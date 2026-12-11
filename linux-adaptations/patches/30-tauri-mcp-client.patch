@@ -1,0 +1,12 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/src/mcp_client.rs b/Horosa_Desktop_Installer/src-tauri/src/mcp_client.rs
+--- a/Horosa_Desktop_Installer/src-tauri/src/mcp_client.rs
++++ b/Horosa_Desktop_Installer/src-tauri/src/mcp_client.rs
+@@ -1233,7 +1233,7 @@
+             if command.trim().is_empty() {
+                 return Err(anyhow!("stdio transport requires a command"));
+             }
+-            let mut cmd = Command::new(command);
++            let mut cmd = crate::platform::host_command(command);
+             cmd.args(args)
+                 .envs(env)
+                 .stdin(Stdio::piped())

@@ -1233,7 +1233,7 @@ fn open_conn(spec: &ServerSpec) -> Result<Conn> {
             if command.trim().is_empty() {
                 return Err(anyhow!("stdio transport requires a command"));
             }
-            let mut cmd = Command::new(command);
+            let mut cmd = crate::platform::host_command(command);
             cmd.args(args)
                 .envs(env)
                 .stdin(Stdio::piped())

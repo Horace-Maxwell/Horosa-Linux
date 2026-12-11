@@ -1,5 +1,4 @@
 diff --git a/Horosa_Desktop_Installer/src-tauri/src/notify.rs b/Horosa_Desktop_Installer/src-tauri/src/notify.rs
-index 602ae6d..8a62688 100644
 --- a/Horosa_Desktop_Installer/src-tauri/src/notify.rs
 +++ b/Horosa_Desktop_Installer/src-tauri/src/notify.rs
 @@ -2,6 +2,7 @@
@@ -10,7 +9,7 @@ index 602ae6d..8a62688 100644
  pub(crate) fn show_macos_notification(title: &str, body: &str) {
      let _ = Command::new("/usr/bin/osascript")
          .arg("-e")
-@@ -15,6 +16,22 @@ pub(crate) fn show_macos_notification(title: &str, body: &str) {
+@@ -15,6 +16,22 @@
          .spawn();
  }
  
@@ -19,7 +18,7 @@ index 602ae6d..8a62688 100644
 +// (函数名沿用 macOS 版,调用方不分平台)
 +#[cfg(not(target_os = "macos"))]
 +pub(crate) fn show_macos_notification(title: &str, body: &str) {
-+    let _ = Command::new("notify-send")
++    let _ = host_command("notify-send")
 +        .arg("--app-name")
 +        .arg(APP_NAME)
 +        .arg("--")
@@ -33,3 +32,12 @@ index 602ae6d..8a62688 100644
  // ── 桌面通知命令:偏好门(show_status_notifications)+ 脱控制字符/截断 + 令牌桶(6/min,突发 3)+ 10 秒同文去重;
  //    页面永远拿不到 osascript,标题/正文只经本函数清洗后进 show_macos_notification。
  fn sanitize_notification_text(text: &str, max_chars: usize) -> String {
+@@ -245,7 +262,7 @@
+     payload: &str,
+     timeout_ms: u64,
+ ) -> std::result::Result<(Option<i32>, bool), String> {
+-    let mut child = Command::new(path)
++    let mut child = host_command(path)
+         .arg(payload)
+         .stdin(Stdio::null())
+         .stdout(Stdio::null())

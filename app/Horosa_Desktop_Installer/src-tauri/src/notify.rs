@@ -21,7 +21,7 @@ pub(crate) fn show_macos_notification(title: &str, body: &str) {
 // (函数名沿用 macOS 版,调用方不分平台)
 #[cfg(not(target_os = "macos"))]
 pub(crate) fn show_macos_notification(title: &str, body: &str) {
-    let _ = Command::new("notify-send")
+    let _ = host_command("notify-send")
         .arg("--app-name")
         .arg(APP_NAME)
         .arg("--")
@@ -262,7 +262,7 @@ fn run_notify_hook_process_with_timeout(
     payload: &str,
     timeout_ms: u64,
 ) -> std::result::Result<(Option<i32>, bool), String> {
-    let mut child = Command::new(path)
+    let mut child = host_command(path)
         .arg(payload)
         .stdin(Stdio::null())
         .stdout(Stdio::null())

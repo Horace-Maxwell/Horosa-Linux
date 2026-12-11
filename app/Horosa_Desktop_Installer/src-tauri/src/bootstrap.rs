@@ -96,7 +96,7 @@ fn stop_runtime_detached(paths: &RuntimePaths, ports: Option<(u16, u16, u16)>) {
     if !paths.stop_script.exists() {
         return;
     }
-    let mut command = Command::new("/bin/bash");
+    let mut command = host_command("/bin/bash");
     command
         .arg(&paths.stop_script)
         .current_dir(paths.runtime_dir.join("Horosa-Web"))
@@ -494,7 +494,7 @@ pub(crate) fn register_panic_runtime_cleanup() {
     std::panic::set_hook(Box::new(move |info| {
         if let Some((script, cwd)) = PANIC_STOP_SCRIPT.get() {
             if script.exists() {
-                let mut command = Command::new("/bin/bash");
+                let mut command = host_command("/bin/bash");
                 command
                     .arg(script)
                     .current_dir(cwd)

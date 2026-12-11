@@ -896,7 +896,7 @@ fn pid_alive(pid: u32) -> bool {
     #[cfg(unix)]
     {
         Path::new(&format!("/proc/{}", pid)).exists()
-            || std::process::Command::new("/bin/kill")
+            || crate::platform::host_command("/bin/kill")
                 .args(["-0", &pid.to_string()])
                 .stdin(std::process::Stdio::null())
                 .stdout(std::process::Stdio::null())

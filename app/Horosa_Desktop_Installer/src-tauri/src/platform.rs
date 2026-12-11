@@ -24,7 +24,72 @@ pub(crate) fn system_open_command() -> Command {
     }
     #[cfg(not(target_os = "macos"))]
     {
-        Command::new("xdg-open")
+        host_command("xdg-open")
+    }
+}
+
+/// 起一个「宿主系统」的子进程(脚本、xdg-open、notify-send、用户配置的 MCP 服务器……)。
+/// AppImage 的 AppRun 会往环境里塞 LD_LIBRARY_PATH / PYTHONHOME / GTK_PATH 等指向包内旧库的变量;
+/// 原样传给子进程,宿主的 dirname 等会加载包内旧 libsystemd 直接失败(实测启动脚本第 8 行即退出)、
+/// 运行时的 Python 会被 PYTHONHOME 带偏。这里把这些变量从子进程环境里剔掉(只剔指向 $APPDIR 的条目)。
+/// 不是 AppImage(deb、开发构建、macOS)时与 Command::new 完全相同。
+pub(crate) fn host_command(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    #[allow(unused_mut)]
+    let mut command = Command::new(program);
+    #[cfg(target_os = "linux")]
+    scrub_appimage_env(&mut command);
+    command
+}
+
+#[cfg(target_os = "linux")]
+fn scrub_appimage_env(command: &mut Command) {
+    let Some(appdir) = std::env::var_os("APPDIR").map(PathBuf::from) else {
+        return;
+    };
+    // 路径列表类:去掉 $APPDIR 下的条目,留下宿主原有的
+    const PATH_LISTS: &[&str] = &[
+        "PATH",
+        "LD_LIBRARY_PATH",
+        "XDG_DATA_DIRS",
+        "PYTHONPATH",
+        "PERLLIB",
+        "GI_TYPELIB_PATH",
+        "QT_PLUGIN_PATH",
+        "GST_PLUGIN_SYSTEM_PATH",
+        "GST_PLUGIN_SYSTEM_PATH_1_0",
+    ];
+    for var in PATH_LISTS {
+        let Some(value) = std::env::var_os(var) else {
+            continue;
+        };
+        let kept: Vec<PathBuf> = std::env::split_paths(&value)
+            .filter(|p| !p.as_os_str().is_empty() && !p.starts_with(&appdir))
+            .collect();
+        match std::env::join_paths(&kept) {
+            Ok(joined) if !kept.is_empty() => {
+                command.env(var, joined);
+            }
+            _ => {
+                command.env_remove(var);
+            }
+        }
+    }
+    // 只为包内 GTK 服务的单值变量:宿主程序不该继承
+    const APPIMAGE_ONLY: &[&str] = &[
+        "PYTHONHOME",
+        "APPDIR",
+        "GSETTINGS_SCHEMA_DIR",
+        "GTK_DATA_PREFIX",
+        "GTK_THEME",
+        "GTK_EXE_PREFIX",
+        "GTK_PATH",
+        "GTK_IM_MODULE_FILE",
+        "GDK_PIXBUF_MODULE_FILE",
+        "GIO_EXTRA_MODULES",
+        "GDK_BACKEND",
+    ];
+    for var in APPIMAGE_ONLY {
+        command.env_remove(var);
     }
 }
 

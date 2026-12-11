@@ -678,7 +678,7 @@ pub(crate) fn stop_runtime(paths: &RuntimePaths, ports: Option<(u16, u16)>) {
     if !paths.stop_script.exists() {
         return;
     }
-    let mut command = Command::new("/bin/bash");
+    let mut command = host_command("/bin/bash");
     command
         .arg(&paths.stop_script)
         .current_dir(paths.runtime_dir.join("Horosa-Web"))
@@ -769,7 +769,7 @@ pub(crate) fn start_runtime(
 
     let python_bin = runtime_python_bin(&paths.runtime_dir);
     let java_bin = runtime_java_bin(&paths.runtime_dir);
-    let mut command = Command::new("/bin/bash");
+    let mut command = host_command("/bin/bash");
     command
         .arg(&paths.start_script)
         .current_dir(paths.runtime_dir.join("Horosa-Web"))

@@ -1,0 +1,21 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/src/bootstrap.rs b/Horosa_Desktop_Installer/src-tauri/src/bootstrap.rs
+--- a/Horosa_Desktop_Installer/src-tauri/src/bootstrap.rs
++++ b/Horosa_Desktop_Installer/src-tauri/src/bootstrap.rs
+@@ -96,7 +96,7 @@
+     if !paths.stop_script.exists() {
+         return;
+     }
+-    let mut command = Command::new("/bin/bash");
++    let mut command = host_command("/bin/bash");
+     command
+         .arg(&paths.stop_script)
+         .current_dir(paths.runtime_dir.join("Horosa-Web"))
+@@ -494,7 +494,7 @@
+     std::panic::set_hook(Box::new(move |info| {
+         if let Some((script, cwd)) = PANIC_STOP_SCRIPT.get() {
+             if script.exists() {
+-                let mut command = Command::new("/bin/bash");
++                let mut command = host_command("/bin/bash");
+                 command
+                     .arg(script)
+                     .current_dir(cwd)

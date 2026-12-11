@@ -312,7 +312,7 @@ fn runtime_python_ready(runtime_dir: &Path) -> bool {
     if !python_bin.exists() {
         return false;
     }
-    Command::new(&python_bin)
+    host_command(&python_bin)
         .arg("-c")
         .arg(
             // 与 start 脚本的真启动门(6 包)对齐——缺 cn2an/sxtwl/cnlunar 的树
@@ -332,7 +332,7 @@ fn runtime_java_ready(runtime_dir: &Path) -> bool {
     if !java_bin.exists() {
         return false;
     }
-    Command::new(&java_bin)
+    host_command(&java_bin)
         .arg("-version")
         .stdout(Stdio::null())
         .stderr(Stdio::null())

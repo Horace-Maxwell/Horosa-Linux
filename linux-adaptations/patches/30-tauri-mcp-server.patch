@@ -1,0 +1,12 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/src/mcp_server.rs b/Horosa_Desktop_Installer/src-tauri/src/mcp_server.rs
+--- a/Horosa_Desktop_Installer/src-tauri/src/mcp_server.rs
++++ b/Horosa_Desktop_Installer/src-tauri/src/mcp_server.rs
+@@ -896,7 +896,7 @@
+     #[cfg(unix)]
+     {
+         Path::new(&format!("/proc/{}", pid)).exists()
+-            || std::process::Command::new("/bin/kill")
++            || crate::platform::host_command("/bin/kill")
+                 .args(["-0", &pid.to_string()])
+                 .stdin(std::process::Stdio::null())
+                 .stdout(std::process::Stdio::null())
