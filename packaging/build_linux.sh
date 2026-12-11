@@ -38,7 +38,9 @@ say "2/5 前端(dist-file)"
 
 say "3/5 后端 jar"
 mkdir -p "${TOOLCHAIN}"
-if [ -z "${JAVA_HOME:-}" ] || [ ! -x "${JAVA_HOME}/bin/javac" ]; then
+# 只认 JDK 17(后端 pom 的 target=17;CI 镜像缺省 JAVA_HOME 是 11,不能沿用)
+is_jdk17(){ [ -x "${1}/bin/javac" ] && grep -q '^JAVA_VERSION="17\.' "${1}/release" 2>/dev/null; }
+if [ -z "${JAVA_HOME:-}" ] || ! is_jdk17 "${JAVA_HOME}"; then
   if [ ! -x "${TOOLCHAIN}/jdk/bin/javac" ]; then
     curl -fL --retry 3 -o "${TOOLCHAIN}/jdk.tgz" "${JDK_URL}"
     [ "$(sha256sum "${TOOLCHAIN}/jdk.tgz" | cut -d' ' -f1)" = "${JDK_SHA256}" ] || die "JDK 校验和不符"
