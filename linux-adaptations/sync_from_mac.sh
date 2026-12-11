@@ -39,4 +39,5 @@ data = {"repo": url, "tag": tag, "commit": commit,
         "synced_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
 open(path, "w", encoding="utf-8").write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 PY
-echo "完成:UPSTREAM.json 已更新。下一步:bash packaging/build_linux.sh 全量构建并自检。"
+python3 "${REPO}/packaging/gen_readme.py" "${REPO}"   # README 的版本号、截图、功能清单跟上游走
+echo "完成:UPSTREAM.json 与 README 已更新。下一步:bash packaging/build_linux.sh 全量构建并自检。"
