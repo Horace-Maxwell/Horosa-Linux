@@ -62,7 +62,9 @@ fi
 
 if [ "${SKIP_RUNTIME}" = "0" ]; then
   say "4/5 运行时包"
-  bash "${PACKAGING_DIR}/package_runtime_payload_linux.sh"
+  # 前端与 jar 刚在第 2、3 步重建过,新鲜度闸(防手工跑时忘了重建)在这里多余;
+  # 且 CI 的 checkout 把所有源码 mtime 设成「现在」,会误判。
+  HOROSA_SKIP_FRESHNESS_GUARD=1 bash "${PACKAGING_DIR}/package_runtime_payload_linux.sh"
 else
   say "4/5 运行时包(跳过)"
 fi

@@ -80,11 +80,13 @@ DIST_INDEX="${REPO_ROOT}/Horosa-Web/astrostudyui/dist-file/index.html"
 [ -f "${DIST_INDEX}" ] || die "缺前端包:cd Horosa-Web/astrostudyui && npm ci && npm run build:file"
 [ -f "${BOOT_JAR_SOURCE}" ] || die "缺后端 jar:mvn -f Horosa-Web/astrostudysrv/pom.xml clean install -DskipTests"
 if [ "${HOROSA_SKIP_FRESHNESS_GUARD:-0}" != "1" ]; then
-  if [ -n "$(find "${REPO_ROOT}/Horosa-Web/astrostudyui/src" -type f -not -path "*/src/.umi*" -newer "${DIST_INDEX}" -print -quit 2>/dev/null || true)" ]; then
-    die "dist-file 比前端源码旧,先 npm run build:file(确认无需重建可设 HOROSA_SKIP_FRESHNESS_GUARD=1)"
+  stale="$(find "${REPO_ROOT}/Horosa-Web/astrostudyui/src" -type f -not -path "*/src/.umi*" -newer "${DIST_INDEX}" -print -quit 2>/dev/null || true)"
+  if [ -n "${stale}" ]; then
+    die "dist-file 比前端源码旧(例:${stale}),先 npm run build:file(确认无需重建可设 HOROSA_SKIP_FRESHNESS_GUARD=1)"
   fi
-  if [ -n "$(find "${REPO_ROOT}"/Horosa-Web/astrostudysrv/*/src/main -type f -newer "${BOOT_JAR_SOURCE}" -print -quit 2>/dev/null || true)" ]; then
-    die "astrostudyboot.jar 比后端源码旧,先重建 jar(确认无需重建可设 HOROSA_SKIP_FRESHNESS_GUARD=1)"
+  stale="$(find "${REPO_ROOT}"/Horosa-Web/astrostudysrv/*/src/main -type f -newer "${BOOT_JAR_SOURCE}" -print -quit 2>/dev/null || true)"
+  if [ -n "${stale}" ]; then
+    die "astrostudyboot.jar 比后端源码旧(例:${stale}),先重建 jar(确认无需重建可设 HOROSA_SKIP_FRESHNESS_GUARD=1)"
   fi
 fi
 

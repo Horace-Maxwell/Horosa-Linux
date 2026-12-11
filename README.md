@@ -1,33 +1,460 @@
+<div align="center">
+
+简体中文 · [English](README_EN.md)
+
 # 星阙 Horosa · Linux 版
 
-星阙桌面版的 Linux(x86_64)发行仓。产品源码跟随 Mac 仓发版
-([Horosa-Web-App-comprehensively-improved-MacOS](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS)),
-本仓在其上加一层 Linux 适配并负责打包。当前基线见 [UPSTREAM.json](./UPSTREAM.json)。
+### 地表最强全能玄学术数 Linux 工作站
 
-## 安装
+中西术数一站式桌面工作站：占星、八字、紫微、奇门、六壬等 26 门技法，离线排盘、推运与 AI 解读<br />
+*An all-in-one desktop workstation for Chinese and Western divination arts — now on Linux*
 
-两种桌面包任选其一(首次启动会自动下载并安装约 650 MB 的本机组件,之后离线可用):
+[![License](https://img.shields.io/github/license/Horace-Maxwell/Horosa-Linux?style=for-the-badge&color=9a7536)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/Horace-Maxwell/Horosa-Linux?style=for-the-badge&label=release&color=15130f)](https://github.com/Horace-Maxwell/Horosa-Linux/releases/latest)
+[![Platform](https://img.shields.io/badge/Linux-x86__64%20%C2%B7%20glibc%202.35%2B-15130f?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/Horace-Maxwell/Horosa-Linux/releases/latest)
+[![Build](https://img.shields.io/github/actions/workflow/status/Horace-Maxwell/Horosa-Linux/build-linux.yml?branch=main&style=for-the-badge&label=build)](https://github.com/Horace-Maxwell/Horosa-Linux/actions/workflows/build-linux.yml)
 
-- **AppImage**(任意发行版):`chmod +x Horosa-Desktop-linux-x64.AppImage && ./Horosa-Desktop-linux-x64.AppImage`
-  (系统缺 FUSE 2 时加 `--appimage-extract-and-run`,或 `sudo apt install libfuse2t64`)
-- **deb**(Ubuntu / Debian):`sudo apt install ./Horosa-Desktop-linux-x64.deb`
+[![AppImage · deb](https://img.shields.io/badge/package-AppImage%20%C2%B7%20deb-1f6feb?style=flat-square)](https://github.com/Horace-Maxwell/Horosa-Linux/releases/latest)
+[![Upstream](https://img.shields.io/badge/upstream-macOS%20v3.16.1-8a8270?style=flat-square)](UPSTREAM.json)
+[![MCP](https://img.shields.io/badge/AI-MCP%20%C2%B7%20CLI%20%C2%B7%20REST-8a8270?style=flat-square)](#mcp)
+[![Stars](https://img.shields.io/github/stars/Horace-Maxwell/Horosa-Linux?style=flat-square)](https://github.com/Horace-Maxwell/Horosa-Linux/stargazers)
 
-最低系统:glibc 2.35 + WebKitGTK 4.1(Ubuntu 22.04、Debian 12、Fedora 37 及更新)。
+**[⬇️ 下载](#四下载与安装)** · **[🖼 截图](#截图)** · **[📚 全功能清单](#三全功能清单)** · [🐧 Linux 与 macOS 的差异](#五linux-版说明) · [🤖 交给 AI](#mcp) · [📜 所有版本](https://github.com/Horace-Maxwell/Horosa-Linux/releases)
 
-数据位置:应用数据 `~/.local/share/com.horacedong.horosa/`,本机组件在其下 `runtime/current/`。
+</div>
 
-## 开发
+---
 
-| 路径 | 内容 |
-| --- | --- |
-| `app/` | Mac 源码快照 + 已施加的 Linux 适配(可直接构建) |
-| `linux-adaptations/` | Linux 专属改动与同步脚本 —— 改 app/ 前先读 [它的 README](./linux-adaptations/README.md) |
-| `packaging/` | `build_linux.sh` 全量构建;`package_runtime_payload_linux.sh` 运行时包 |
+## 目录
+
+1. [星阙是什么](#一星阙是什么)
+2. [技术栈](#二技术栈)
+3. [全功能清单（命 / 卜 / 工具）](#三全功能清单)
+4. [下载与安装](#四下载与安装)
+5. [Linux 版说明（差异 · 数据位置 · 已知限制）](#五linux-版说明)
+6. [从源码构建](#六从源码构建)
+7. [仓库结构与跟随 macOS 发版](#七仓库结构与跟随-macos-发版)
+8. [无头模式 · MCP · REST](#mcp)
+9. [常见问题与排障](#九常见问题与排障)
+10. [许可与第三方](#十许可与第三方)
+11. [致谢](#十一致谢)
+12. [文档与入口](#十二文档与入口)
+
+---
+
+## 一、星阙是什么
+
+星阙 Horosa 是一套桌面端玄学工作站，把几乎所有玄学术数放进同一个应用里。从西方占星（本命、推运链、合盘）到中国术数（八字、紫微、奇门、六壬、太乙、六爻、风水、七政四余），再到印度吠陀、希腊化、汉堡量化、塔罗、地占等，外加内置多 LLM AI 分析。
+
+目标是：**不再在十几个单一用途的网页排盘器之间来回切换，也不用手工拼装底层的 Python / Java / 星历运行时**。下载一个包，打开就是成品，排盘离线可用。
+
+**本仓是星阙的 Linux 发行版。** 功能与 [macOS 版](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS) 同一套源码、同一版本号，本仓在其上加一层 Linux 适配（系统路径、端口探测、通知、文件管理器、运行时布局等），并负责打出 AppImage / deb 与 Linux 运行时包。
+
+- **当前版本**：3.16.1（运行时 `3.16.1-runtime1`），跟随 macOS 版发版
+- **平台**：Linux x86_64，glibc 2.35+（Ubuntu 22.04 / Debian 12 / Fedora 37 及更新），需要 WebKitGTK 4.1
+- **安装包**：AppImage（任意发行版）· deb（Ubuntu / Debian）
+- **许可**：AGPL-3.0-only
+
+### 截图
+
+<p align="center"><img src="app/docs/assets/tour.gif" alt="星阙 Horosa 六个工作区巡览：占星、八字、紫微、奇门、六壬、三式合一（虚构盘例）" width="900" /></p>
+
+<table>
+<tr>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-astrology-workspace.png" alt="占星工作区" /><br/><sub><b>占星（西方本命盘）</b>—— 左栏起盘参数与流派预设，中栏图盘画布，右栏信息 / 相位 / 行星 / 古典 / 格局页签。</sub></td>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-bazi-workspace.png" alt="八字工作区" /><br/><sub><b>八字</b>—— 简 / 细 / 古法三盘，五行力量、格局用神、月令司令，大运 / 流年 / 流月 / 流日联动。</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-vedic-vargas.png" alt="印度占星分盘" /><br/><sub><b>印度占星（吠陀）</b>—— D1–D60 分盘网格并列，南 / 北 / 东印盘式，Chitrapaksha 岁差、六十分盘吉凶。</sub></td>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-primary-directions-sphere.png" alt="主限天球" /><br/><sub><b>主限法 · 天球</b>—— 黄道 / 赤道 / 地平 / 子午 / 卯酉圈三维呈现，事件时间轴按年龄检索表行。</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-astrocartography.png" alt="占星地图" /><br/><sub><b>占星地图（ACG）</b>—— 行星 ASC / MC / DSC / IC 线投影于世界地图，等距投影与多种宫制切换。</sub></td>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-planetarium.png" alt="天文馆" /><br/><sub><b>天文馆</b>—— 地表观测 / 天球外观双模，实时恒星、黄赤交角、恒星时，Babylon 三维天穹。</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-sanshi-workspace.png" alt="三式合一" /><br/><sub><b>三式合一</b>—— 太乙 / 六壬 / 遁甲同屏，九宫盘面与概览 / 太乙 / 六壬 / 遁甲 / 紫微四化页签。</sub></td>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-qimen-workspace.png" alt="奇门遁甲" /><br/><sub><b>奇门遁甲</b>—— 时家转盘置闰，九宫星 / 门 / 神 / 干，概览 / 神煞 / 八宫 / 化解 / 用神页签。</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-liuren-workspace.png" alt="大六壬" /><br/><sub><b>大六壬</b>—— 三传四课与十二天将，格局 / 毕法 / 占断 / 取象 / 七政多流派判读。</sub></td>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-liuyao-workspace.png" alt="六爻纳甲" /><br/><sub><b>六爻纳甲</b>—— 本卦 / 之卦 / 伏神 / 互卦，世应卦变动态间爻，装卦 / 断诀 / 占类 / 卦辞。</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-geomancy-workspace.png" alt="天文地占" /><br/><sub><b>天文地占</b>—— 护盾方盘十六图形，四母 / 四女 / 四甥 / 判官 / 调和者，行星入宫断语。</sub></td>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-almanac-workspace.png" alt="黄历通书" /><br/><sub><b>黄历通书</b>—— 老黄历宜忌、值神值宿、彭祖百忌、吉神凶煞、冲煞胎神方位与通书择日。</sub></td>
+</tr>
+</table>
+
+<div align="center">
+<img src="app/docs/assets/screenshots/horosa-navigation-overlay.png" alt="导航弹层" width="900" />
+<p><em>导航弹层 — 命盘推运、易与三式、工具工作台分组，支持搜索与最近使用。</em></p>
+</div>
+
+<sub>截图摄于 macOS 版；Linux 版是同一套界面，窗口边框随你的桌面环境（GNOME / KDE 等）。</sub>
+
+---
+
+## 二、技术栈
+
+| 层 | 技术 | 说明 |
+| --- | --- | --- |
+| 桌面壳 | **Tauri 2（Rust）+ WebKitGTK 4.1** | 原生外壳：生命周期 / 窗口 / 运行时引导 / 更新检查 / 缩放持久化；Linux 上界面跑在 WebKitGTK 里 |
+| 前端 | **React 17 + UMI 3 + TypeScript / JS**，Ant Design | D3 绘盘、Babylon.js / Three.js 三维、Plotly 星体地图、Monaco 编辑 AI 导出模板 |
+| 后端（业务） | **Java 17 / Spring Boot 2.7**（多模块 Maven） | 承载占星与中国术数核心服务；运行时内置 jlink 精简 JRE 17（含 CDS 归档） |
+| 后端（计算） | **Python 3.12**（python-build-standalone） | 封装 Swiss Ephemeris（`pyswisseph`）+ flatlib（改写版）+ vendored 传统术数计算引擎；CherryPy REST |
+
+**本机运行**：外壳启动运行时里的 Java 业务后端和 Python 计算引擎（端口动态分配，多实例不撞，也不占用其它软件的端口），界面跑在外壳的 WebView 里。星历、典籍书库等数据都在运行时包里，排盘与推运不用联网。AI 分析经业务后端转发给你配置的模型接口（Anthropic / OpenAI / Gemini / Ollama 等）。
+
+**运行时包**（`horosa-runtime-linux-x64.tar.gz`，约 650 MB，解开约 1.5 GB）：前端构建产物 + Java 后端 + 精简 JRE + 独立 Python 与全部依赖，首次启动时由外壳下载、校验并安装到用户目录，之后离线可用。
+
+---
+
+## 三、全功能清单
+
+导航把所有模块归为三组：**命**（命盘与推运）、**卜**（易与三式）、**工具**。模块名与应用内页签一一对应。
+
+### 命 · 命盘与推运
+
+这一层的强项是连贯：读本命、沿时间推开、再带进第二个人，全程不离开同一个工作面。
+
+#### 占星（西方本命盘）
+- 回归 / 恒星黄道本命盘；左栏起盘参数、中栏 D3 圆盘、右栏多页签信息。
+- **流派一键预设**（含自定）：Brennan / Valens / Ptolemy / Dykes / Houlding / Zoller —— 每档联动黄道·宫制·界系·三分；默认 Brennan 档 = 零回归基线。
+- **黄道系统**：回归 + 多种恒星 ayanāṃśa（印度主流族 / 真星定标 / 西占恒星 / 银道银心 / 历史巴比伦 + 历元）。
+- **宫位制**：整宫 Whole Sign、Alcabitius、Koch、Porphyry、Equal、Meridian、Sunshine、Pullen SD/SR、APC、福点整宫 等多种。
+- **界系（Bounds）**：Egyptian（默认）/ Ptolemaic / Lilly。**三分（Triplicity）**：Dorothean（默认）/ Ptolemaic / Ptolemaic Water Variant。
+- **古典参数**（右栏「古典」页签）：日夜生盘（sect）、出界（out-of-bounds）、喜乐宫（joy）、宗派、野逸、月站、Thema Mundi、衍生宫、显赫度（eminence）、klimata。
+- **右栏页签**：信息 / 相位 / 行星（+希腊点 Lots）/ 古典 / 可能性 / 格局 / 埃及。
+- **3D 盘**（Babylon.js，与 2D 同数据源）、**星体地图 / 占星地理定位 ACG**（含地图选点）。
+- **AI / 储存**：底部快捷坞导航各推运法；多类快照；存为命盘、批注。
+
+#### 星运（推运总台）
+- **主限法（Primary Directions）**：
+  - **方位法（弧算法）**：Ptolemy（半弧比例，默认）/ Alcabitius / Meridian / Porphyry / Equal（黄道）/ Equal（时圈）/ Placidus / Regiomontanus / Campanus / Topocentric / Morinus / Horizontal / Koch / Along-Ecliptic / Edmund Jones 等，均按几何定义实现；两种写法结果确有不同的方法分「（改进）」（严格球面几何，默认）与「（经典）」（传统程序的写法）两项。
+  - **方向类型**：In Zodiaco（黄道，默认）/ In Mundo（世俗，各方位法按自身世俗位置定义，含世俗子午 / 地平平行与急动平行）/ Field Plane（场平面）。
+  - **取点与方向设置**：相位侧、忽略应星 / 迫星黄纬、传统逆向、月亮视差、真位置、相位点黄纬（五档）、日期年长、恒星迫星；当前组合下不起作用的设置置灰并说明原因。
+  - **向运方向**：顺向 Direct / 逆向 Converse / 顺逆合展；**迫星**：映点迫星（antiscia）/ 界限迫星（terms）。
+  - **时间换算（time keys，38 档）**：Ptolemy（默认）、Naibod、Cardano、Umar、Wöllner、Plantiko、真太阳弧、Simmonite、Kepler、Brahe、上升弧 / 垂直弧计时等，逐档按定义实现，另有 7 档「（经典）」传统写法。
+- **其它推运法**（各独立子页 / 页签）：太阳弧、法达（Firdaria）、小限（Profections）、太阳返照、太阴返照、十年法、十年分段、黄道星释（Zodiacal Releasing）、行星年龄、印占推运、Jaynes 二次推运、行星弧、波斯向运、129 年体系、Balbillus、三分主星、关键点、月相推运、其它回归、产前朔望、二次推运总台、返照时间线、分布、年龄推进点、星历、演进推运（Néroman，对数时标）、推运图（Bezza，真太阳弧下的世俗推进与接触）、周日小限（Jay，赤经中天每年 +30°）、双黄道（Michon，回归 / 恒星黄道叠合与五族）。
+
+#### 八字（四柱）
+- 四柱排盘走前端本地引擎；十神、五行力量旺衰、天干地支双层解读。
+- **断命流派选择器**：传统综合（默认）/ 扶抑 / 格局 / 调候 / 病药 / 盲派 / 纳音古法。
+- **解读层**：命宫数法、五行旺衰、格局（正格 / 变格 / 杂格）、用神三派（扶抑 / 格局 / 调候 + 病药 / 通关）、月律分野、神煞补全、虚岁 / 周岁、盲派结构、纳音古法盘。
+- **推运**：大运 / 流年 / 流月 / 流日 / 流时 / 小运（多运限笛卡尔组合）；神煞面板随所选运限刷新。
+
+#### 紫微（紫微斗数）
+- 十二宫本命盘（默认字节零回归；任一传本开关走前端本地引擎双路）。
+- **四化流派**：通行·飞星（默认基表）/ 全书系 / 中州派 / 北派·通用飞星 / 飞星派 / 透派。
+- **分歧点开关**：大限跨度、天马基准、星集、三盘、天伤天使（固定 / 阴阳互换）、闰月、晚子时、定年界线、火铃（三合 / 南派）、空劫命名。
+- 天地人三盘、格局本地化（含断语 / 来源 / 破条件）、长生标签层。
+- **推运（运限）**：大限 / 流年（含小限）/ 流月 / 流日 / 流时；四化滑窗最多 3 层（自化仅无运限时）。
+
+#### 七政（七政四余 / 果老星宗）
+- 28 宿度系 + 七政（日月水金火木土）+ 四余（罗睺 / 计都 / 紫炁 / 月孛）。
+- **双引擎**：Horosa 自研 / Kinastro（Qizheng）。**宿度制**：正恒星 / 古法立成 / 赤道回归。
+- 庙旺陷落、化曜、虚实强弱、罗计真平交点 / 月孛真平远地点、七政擢升度数、报时星真 / 平 / 关太阳时。
+- **大限**：洞微大限（共转法）/ 羽毛大限（古法渐进）。出生神煞 / 流年神煞。三盘面（环形大限盘 / 精选盘 / Qizheng 图）。
+
+#### 印占（印度吠陀占星）
+- 北 / 南 / 东印盘式 + 顺逆时针镜像；多种宫制 + 与西占同族 ayanāṃśa。
+- **分盘 Vargas**：D1 Rashi … D60（主流分盘 + 分盘集网格）。
+- **大运 Dasha**：Vimshottari（默认 120 年）+ Yogini（36）/ Ashtottari（108）/ KP（180）；主期 / Antardasha / 三级子期；Naisargika 自然大运。
+- Yoga 自动识别、27 Nakshatra、Shadbala、Ashtakavarga、Vimsopaka、KP（真 Placidus 体系 + 订正）、Tajika / Argala / Gochara、Muhurta / Choghadia 择时、八分点、六座运、多流派器。
+
+#### 辅盘
+- **量化盘 / 汉堡学派**：四派 = classic / pure / uranian 美国对称 / cosmo 宇宙生物学；90°（或 45°）拨盘（盘基共 22 档）、中点树、中点相位、中点赤经 / 赤纬坐标、公式求解与聚焦因子、六宫框、图形星历、超海王星虚星（TNP）、次限推运层、校时、宇宙图。
+- **希腊星术**：十三分盘（13 次谐波，界限 / 阿拉伯点）。
+- **十二分盘、占星地图 / 重置盘、谐波盘（N 次）、龙盘（Draconic）、卜卦盘（五流派）、择日盘、世俗盘**。
+
+#### 合盘
+- 关系盘：比较盘（双向相位 / 中点 / 映点）/ 组合盘（中点生成第三盘）/ 影响盘（Synastry，内外双层）/ 时空中点盘 / 马克斯盘 + 关系量化评分。
+
+#### 数算
+- 邵子神数 / 铁板神数（扣入法 + 大运）/ 鬼谷分定经（两头钳）/ 北极神数 / 南极神数 / 蠢子数 / 邵子参评数（金锁银匙）/ 河洛理数（先后天八卦 + 爻辞）。
+
+#### 其他（命）
+- 演禽 / 万化仙禽（三宫 / 星禽 / 吞啖）；策天飞星（18 星飞布，两派：书法 / 原法）。
+
+### 卜 · 易与三式
+
+易与三式不止是几个独立页签，三式合一已做成一个真正能工作的整合面。
+
+#### 三式（合一）
+- 奇门 + 太乙 + 六壬整合呈现于一面，与三式各独立页**同输入同结果 + 同富显示**。
+- 快捷页签：概览 / 太乙 / 六壬 / 遁甲（右栏富显示对齐独立页）；全选项流派对齐独立页（奇门各家本地局法、月家定局法、太乙 timeBasis）。
+
+#### 遁甲（奇门遁甲）
+- 起局法（置闰 / 拆补 / 茅山 / 无闰 / 阴盘报数）；盘式（转盘 / 飞盘 / 混合）；时家 / 日家 / 月家 / 年家；空亡驿马（日 / 时）；直使。
+- 用神取用（基本类 + 查用类 + 生克类）；八宫面板。
+
+#### 六壬（大六壬）
+- 四课三传 + 64 课经（课体）。
+- 贵人五法、月将三派、分昼夜三派、涉害取舍（含边界口径）、大格、小局、毕法（64 课匹配库）、七政四余子页。
+- **AI / 储存**：流派挂载快照（含导出补登）。
+
+#### 六爻（六爻纳甲）
+- 全层引擎；**流派预设 + 自定**：通用 / 增删卜易·野鹤 / 卜筮正宗 / 易隐 / 邵伟华新派 / 盲派 / custom。
+- 起卦法：摇卦 / 蓍草 / 时间（梅花）/ 报数 / 装卦；断卦设置（占类 / 月破 / 土长生 / 变爻范围 / 卦身 / 飞伏 / 变卦装法 / 神煞 / 六神 / 年界线）；本 / 互 / 之 / 错 / 综卦。
+
+#### 太乙（太乙神数）
+- 计神积年（多种古法常数）；盘式（時 / 年 / 月 / 日 / 分計 + 命法式样）；主客算几何（默认 / 加一宫 / 不加一宫）；格局胜负；分野；诸神之算（多类数理）。
+- **流派覆盖层**（多轴开关，纯前端派生覆盖）；命法特化；大小限运。盘面落宫高亮 + 格局连线 + 点击面板。
+
+#### 分至（节气盘）
+- 24 节气盘 + 回归 / 恒星黄道行星位置 + 节气时刻。
+
+#### 风水
+- **两类八派**：户型图阳宅（纳气盘法 / 八卦阳宅法）；理气起盘罗盘（八宅·大游年 / 玄空飞星 / 三合·十二长生水法 / 金锁玉关 / 乾坤国宝 / 紫白飞星）。
+- 玄空进阶（替卦兼向 / 城门 / 七星打劫 / 流月）；元运 / 坐向 / 流年流月 / 水口 / 坐卦 / 命。
+
+#### 其他（卜）
+- **宿占**（28 / 27 宿月宿 + 宿主 + 纳音）、**统摄法**（四象映八卦）、**皇极经世 / 皇极轨策**（四起卦法 + 时空盘）、**五兆**（五起盘法 + 五分法）、**太玄**（太玄经 81 首揲筮 + 读卦深度）、**荆诀**、**神易数**。
+- **飞宫**（飞宫排盘）、**小成图**（大衍筮法，两分 / 三分变体）、**小六壬**（掌诀六神）。
+- **金口诀**（多流派）：贵人体系 / 月将换将 / 盘式；五动三动 / 格局 / 四位生克 / 用神 / 神煞 / 应期 / 地分 / 空亡 / 纳音。
+- **地占（天文地占）**：16 图盾牌（四母四女四甥 + 判官 + 调和者 + 两见证）/ 宫位图形入宫 / 占星定局 / 完美相位同伴。**多流派**（古典定局 / 行星共鸣 / 现代综合 / 阿拉伯沙占 / 印度骰占 / Sikidy / Hakata）；范围 L0–L4 / 黄道（古典 / 行星）/ 起卦（随机 / 时间 seed 可复现 / 手工 seed）；断语逐图含义。
+- **塔罗**：**多牌组**（核心四套 + BOTA / Wirth / Egyptian / Etteilla / Lenormand 36 / Grand Tableau / Kipper 36 / Sibilla 52 / 扑克 52 / Visconti / Minchiate 97）；**多牌阵**；定局法（是否 / 精华 / 生命牌 / 年牌 / 计数链 / 合成叙事）；变体 A/B/C / 尊位 / 同 seed 跨流派一致。
+
+### 工具 · 工作台
+
+#### AI 分析
+- **多 LLM 接入**：OpenAI / DeepSeek / Anthropic / Gemini / OpenRouter / Ollama（本地）/ Moonshot(Kimi) / 智谱 / 硅基流动 / Groq / xAI / 自定义 OpenAI 兼容端点。
+- **思考 / 推理档**（off / low / medium / high / xhigh / max）；按协议族映射（Anthropic thinking budget / OpenAI reasoning_effort / Gemini thinkingConfig）；视觉模型自动识别。
+- 流式对话（SSE，可停止）+ 历史记录 + 资料库（RAG：分块 / 向量嵌入 / 检索 / 关键词 + 向量重排）。
+- **技法挂载**：命盘类与事盘类各式法 + 起课时间可铸式法；一键挂载全部式法。
+- **结构化导出**：按技法 / 页签过滤段；md / html / json / csv / pdf / docx。
+
+#### 天文馆
+- Babylon.js 实时三维天象。**纯天文**：只借宫位，无岁差。
+- 日月行星 + 南北交点 + 行星轨迹；中国星官（28 宿四象 / 三垣 / 北斗 / 星官 / 银河，恒真实距星）；西方 88 星座 + IAU 边界 + 星名；四套坐标网格（地平 / 赤道 / 黄道 / 宿度）；刻度叠加；极点与岁差圈 / 日行迹；星等过滤（1.0~6.5，默认 4.0）；点击读坐标 / 角距测量 / 升落中天时刻（大气折射 Bennett）。
+
+#### 黄历
+- 农历日期 / 24 节气 / 择日 / 宜忌。
+
+#### 数据库
+- 内置高可信名人星盘目录（数万条 A/AA 级名人出生数据），全程离线、秒级检索：关键词 / 星座 / 性别 / 出生年 / 评级 / 分类多维筛选与排序。
+- 详情含黄道星盘轮（逆时针、经度递增）、生平事件与分类标签；**一键加入命盘管理**——任选名人导入本地命盘库，在占星 / 八字 / 紫微等任意技法页直接排盘。
+
+#### 玄学史（中国玄学史）
+- 以二十四史、太平广记等公有古籍为底，汇编历代玄学人物 · 故事 · 术数源流与天象记录（数千条玄学事件 + 上万条星象记录）。
+- 离线中国历史地图 + 人物关系力导图 + 编年时间轴，按朝代 / 技法 / 人物检索；选中历史时刻可一键带入排盘，古籍原文支持反查对照。
+
+#### 辅助（参考）
+- 八卦类象 / 十二串宫 / 八字规则速查；真太阳时计算器。
+
+### 跨技法能力
+
+- **本地储存**：命盘与事盘本地保存（标签、快照、后端原始结构化数据），JSON 导入导出，重开恢复现场。
+- **命盘批注**（memo）、起盘配置抽屉（相位选择 / 容许度 / 显示星体 / 星盘组件 / 星盘分布）、小工具抽屉。
+
+---
+
+## 四、下载与安装
+
+到 **[Releases](https://github.com/Horace-Maxwell/Horosa-Linux/releases/latest)** 下载其中一种桌面包即可。首次启动会自动下载并安装本机组件（约 650 MB），装好后离线可用。
+
+> 首个 Linux 正式版发布之前，可以按[「从源码构建」](#六从源码构建)自己打包，或在 [Actions](https://github.com/Horace-Maxwell/Horosa-Linux/actions/workflows/build-linux.yml) 的构建产物里下载。
+
+### AppImage（任意发行版，免安装）
 
 ```bash
-sudo apt install libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev patchelf file
-bash packaging/build_linux.sh                         # 产物在 dist/
-bash linux-adaptations/sync_from_mac.sh v3.17.0       # 跟 Mac 新版本
+chmod +x Horosa-Desktop-linux-x64.AppImage
+./Horosa-Desktop-linux-x64.AppImage
 ```
 
-维护规则(给人和 AI 代理):[AGENTS.md](./AGENTS.md)。
+系统没有 FUSE 2 时会报 `dlopen(): error loading libfuse.so.2`：装上它（Ubuntu 24.04+：`sudo apt install libfuse2t64`；22.04：`sudo apt install libfuse2`），或者直接加参数 `--appimage-extract-and-run` 运行。
+
+### deb（Ubuntu / Debian）
+
+```bash
+sudo apt install ./Horosa-Desktop-linux-x64.deb
+```
+
+装好后在应用菜单里找「星阙」。依赖（`libwebkit2gtk-4.1-0`、`libgtk-3-0`）由 apt 自动补齐。卸载：`sudo apt remove 星阙`（不会删你的数据，见下节「数据位置」）。
+
+### 系统要求
+
+| 项 | 要求 |
+| --- | --- |
+| CPU | x86_64（ARM64 暂不提供） |
+| 系统 | glibc 2.35+：Ubuntu 22.04、Debian 12、Fedora 37、Linux Mint 21、openSUSE Tumbleweed 及更新 |
+| 图形 | WebKitGTK 4.1；X11 与 Wayland 均可 |
+| 磁盘 | 约 2 GB（运行时 1.5 GB + 下载缓存） |
+| 内存 | 建议 4 GB 以上 |
+
+---
+
+## 五、Linux 版说明
+
+### 与 macOS 版的差异
+
+| | macOS 版 | Linux 版 |
+| --- | --- | --- |
+| 安装包 | 签名公证的 `.pkg`（离线全量） | AppImage / deb（桌面壳）+ 首启下载运行时 |
+| 运行时位置 | `/Users/Shared/Horosa` 或用户目录 | `~/.local/share/com.horacedong.horosa/runtime/current` |
+| 应用自更新 | 应用内下载并替换 | 提示有新版本，到 Releases 下载新包替换 |
+| 运行时更新 | 按部件增量更新 | 换上新版桌面包后，首次启动自动下载对应版本的运行时 |
+| 打开链接 / 文件 | `open` | `xdg-open`（跟随系统默认程序） |
+| 系统通知 | 通知中心 | `notify-send`（libnotify） |
+| API 密钥存放 | 系统钥匙串 | 应用数据目录（暂未接入 Secret Service） |
+
+功能、排盘结果、导入导出格式与 macOS 版一致，两边的数据可以互相导入。
+
+### 数据位置
+
+| 内容 | 路径 |
+| --- | --- |
+| 应用数据（命盘、设置、日志） | `~/.local/share/com.horacedong.horosa/` |
+| 本机组件（运行时） | `~/.local/share/com.horacedong.horosa/runtime/current/` |
+| 日志 | `~/.local/share/com.horacedong.horosa/logs/` |
+
+设置了 `XDG_DATA_HOME` 时以它为准。完全删除星阙：卸载桌面包后删掉上面的目录。
+
+### 已知限制（首版）
+
+- 应用本体不自动替换，新版本需手动下载新包；换包后运行时会自动补装到对应版本。
+- API 密钥暂存于应用数据目录，未接入系统钥匙串（GNOME Keyring / KWallet）。
+- 部分 NVIDIA 显卡 + Wayland 组合下界面渲染可能不够流畅，见[排障](#九常见问题与排障)。
+- 只提供 x86_64；ARM64（树莓派、ARM 笔记本）暂未打包。
+
+---
+
+## 六、从源码构建
+
+```bash
+# 1. 系统依赖（Ubuntu / Debian）
+sudo apt install libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev \
+  librsvg2-dev patchelf file curl rsync patch build-essential
+
+# 2. 需要 Node 18+ 与 Rust（rustup）；JDK 17 与 Maven 不用装，脚本会下载钉版本的
+git clone https://github.com/Horace-Maxwell/Horosa-Linux.git && cd Horosa-Linux
+bash packaging/build_linux.sh
+```
+
+产物都在 `dist/`：
+
+| 文件 | 说明 |
+| --- | --- |
+| `Horosa-Desktop-linux-x64.AppImage` | 桌面壳（AppImage） |
+| `Horosa-Desktop-linux-x64.deb` | 桌面壳（deb） |
+| `horosa-runtime-linux-x64.tar.gz` + `.sha256` | 运行时包 |
+| `SHA256SUMS-desktop.txt` | 桌面包校验和 |
+
+只改了桌面壳时用 `bash packaging/build_linux.sh --skip-runtime` 跳过运行时打包。正式发布的包都在 GitHub Actions 的 Ubuntu 22.04 上构建，保证 glibc 2.35 的系统也能运行；在更新的系统上自己打的运行时包只适合本机使用。
+
+---
+
+## 七、仓库结构与跟随 macOS 发版
+
+```
+app/                   macOS 版某个发版的完整源码 + 已施加的 Linux 适配（可直接构建）
+linux-adaptations/
+  patches/             对已有文件的 Linux 改动（一个补丁管一个文件）
+  files/               Linux 新增的文件（platform.rs、tauri.linux.conf.json、release_config.linux.json）
+  apply.sh             施加 / 复核适配层（幂等；--check 只复核）
+  sync_from_mac.sh     跟 macOS 新版本：整份替换 app/ → 施回适配层 → 写 UPSTREAM.json
+  regen_patch.py       改完 app/ 里的文件后重生对应补丁
+packaging/             构建与打包脚本
+UPSTREAM.json          当前 app/ 对应的 macOS tag 与 commit
+```
+
+- **跟 macOS 发版**：`bash linux-adaptations/sync_from_mac.sh v3.17.0`。补丁施不上（上游改了同一处）会停下并指出是哪个补丁，处理办法见 [linux-adaptations/README.md](linux-adaptations/README.md)。
+- **改 Linux 行为**：改 `app/` 后必须用 `regen_patch.py` 把改动落进适配层，`apply.sh --check` 通过才算完成；否则下次同步会被冲掉。
+- **判定方式**：补丁「在不在」靠能否干净地反向施加来判断，不靠标记字符串 —— 上游收编一半、只施上一半都会当场报错，不会被静默跳过。
+- 给人和 AI 代理的维护规则：[AGENTS.md](AGENTS.md)。
+
+---
+
+<a id="mcp"></a>
+
+## 八、无头模式 · MCP · REST
+
+星阙的全部 AI 工具（建档、起盘、合盘取数、各流派择日、名人库、玄学史……）可以交给外部 AI 调用：
+
+- **桌面版内置**：在「AI 分析」里开启「外部智能体连接」，Claude、Cursor、Codex 等即可经外壳的 MCP / REST 接口调用星阙的工具（默认关闭）。
+- **终端 `./horosa`**（在 `app/` 下）：`./horosa doctor` / `./horosa tools` / `./horosa call <工具> k=v …`，Linux 上会自动找 `runtime/linux/` 下的 Java 与 Python。一键 `./horosa setup` 目前仍只支持 macOS，Linux 上请先按上节构建。
+- **只要术数引擎、不要桌面界面**：用 [Horosa Skill](https://github.com/Horace-Maxwell/horosa-skill)，它有官方 linux-x64 运行时，`uvx` 一行即可接入 AI。
+- 完整用法与各 AI 客户端配法见 [app/docs/HEADLESS.md](app/docs/HEADLESS.md)。
+
+---
+
+## 九、常见问题与排障
+
+**需要自己装 Python 或 Java 吗？**
+不需要。首次启动下载的运行时包里自带独立的 Python 3.12 与精简 JRE 17。
+
+**首次启动一直停在「准备本机组件」？**
+它在下载约 650 MB 的运行时包，进度条会显示百分比；网络中断会自动重试并断点续传。仍失败时可在菜单「诊断」里导出诊断包。
+
+**界面卡顿、滚动不跟手或者白屏？**
+多见于 NVIDIA 显卡 + Wayland。可以先试着这样启动，看是否改善：
+
+```bash
+WEBKIT_DISABLE_DMABUF_RENDERER=1 ./Horosa-Desktop-linux-x64.AppImage
+```
+
+仍不行再试 `WEBKIT_DISABLE_COMPOSITING_MODE=1`（关闭硬件合成，3D 天球等会变慢）。欢迎把显卡、发行版、桌面环境和效果[反馈到 Issues](https://github.com/Horace-Maxwell/Horosa-Linux/issues)，我们会把有效的设置做成默认。
+
+**升级会删掉我的数据吗？**
+不会。更新只替换程序和运行时，命盘、事盘与设置都在应用数据目录里。
+
+**能和 macOS / Windows 版互通数据吗？**
+能。用「全量备份」导出，再在另一台机器上导入即可。
+
+**Linux 版和 macOS 版功能一样吗？**
+一样，同一套源码、同一版本号；差异只在系统集成层面，见[第五节](#五linux-版说明)。
+
+---
+
+## 十、许可与第三方
+
+- **本项目**：[AGPL-3.0-only](LICENSE)。
+- **法律与隐私**：服务条款 / 隐私政策 / 安全说明 / 网络说明 / 开源声明，见 [app/docs/legal](app/docs/legal/)（中英双语）。
+- **第三方**：完整清单与许可证文本见 [THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md)。
+  - vendored 传统术数计算引擎：部分上游声明 MIT（许可证文本在对应 `app/Horosa-Web/vendor/*/LICENSE` 保留）；部分上游未声明许可，单独标注、不擅自假定为任何开源许可。
+  - 天球坐标参考数据 d3-celestial（BSD 3-Clause；星座线 / IAU 边界 / 中国三垣派生）。
+  - flatlib（改写版）。
+  - Swiss Ephemeris（`pyswisseph`）。
+  - Linux 运行时另含 [python-build-standalone](https://github.com/astral-sh/python-build-standalone)（Python 软件基金会许可等）与 [Eclipse Temurin](https://adoptium.net/) JRE 17（GPLv2 + Classpath Exception）。
+
+---
+
+## 十一、致谢
+
+星阙的源流不能忘。最早的星阙 Horosa 由**郑大哥**一手创建，**荀爽-Herakleios** 参与辅助设计，并把相关 App 与 Web 公开出来，后来者才有得研究、学习与延展。本 Linux 版建立在他们搭好的星阙体系、术数工作流与公开分享精神之上，也建立在 macOS 版的全部工作之上。
+
+特别感谢 [kentang2017](https://github.com/kentang2017) 长期公开的传统术数 Python 项目 —— 星阙接入或适配了其中多项计算引擎；已声明 MIT 的上游在 [`THIRD_PARTY_NOTICES.md`](app/THIRD_PARTY_NOTICES.md) 与对应 vendored 目录保留许可证，未找到明确开源声明的项目则单独标注、避免混同。感谢 Horosa Skill issue 里呼吁 Linux 支持、贡献 Linux 构建地基的朋友们，也感谢每一位持续测试、反馈、修复，推动星阙变得更完整的人。
+
+---
+
+## 十二、文档与入口
+
+- Linux 适配层机制：[linux-adaptations/README.md](linux-adaptations/README.md)
+- 维护规则（人与 AI 代理）：[AGENTS.md](AGENTS.md)
+- 上游 macOS 版：[Horosa-Web-App-comprehensively-improved-MacOS](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS)
+- 应用源码：`app/Horosa-Web/` —— 前端 `astrostudyui`，后端 `astrostudysrv` 与 `astropy`，vendored 引擎 `vendor`
+- 社区文档：[CONTRIBUTING.md](app/CONTRIBUTING.md) · [SECURITY.md](app/SECURITY.md) · [SUPPORT.md](app/SUPPORT.md) · [CODE_OF_CONDUCT.md](app/CODE_OF_CONDUCT.md)
+
+---
+
+## 作者的其他项目
+
+- **[星阙 Horosa · macOS 版](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS)**：本仓的上游，签名公证的 Apple Silicon 桌面版
+- **[星阙 Horosa · Windows 版](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-Windows)**：同一套功能的 Windows 桌面版
+- **[Horosa Skill](https://github.com/Horace-Maxwell/horosa-skill)**：星阙术数 Skill，让 AI 直接调用星阙的排盘引擎（支持 Linux）
+- **[星阙 Horosa · Apple Watch 版](https://apps.apple.com/app/id6812405168)**：黄历、八字、六壬、奇门、六爻，全部在手表上离线计算，不需要 iPhone；App Store 免费下载（中国大陆区暂未上架）
+- **[星阙 Horosa 手机版 · Mac 适配](https://github.com/Horace-Maxwell/Horosa-PhoneAPP-Mac)**：参考荀爽所发的星阙手机 App 做的 Mac 适配，请不要忘记爽哥和所有开发团队人员的贡献
+- **[FactPack](https://github.com/Horace-Maxwell/factpack)**：个人每日新闻简报助手
+- **[UI-Studio](https://github.com/Horace-Maxwell/UI-Studio)**：从调研到交付的完整界面设计流程
+
+---
+
+## Star History
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=horace-maxwell/horosa-linux&type=Date&theme=dark" />
+  <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=horace-maxwell/horosa-linux&type=Date" width="100%" />
+</picture>
+
+<sub>[star-history.com](https://star-history.com/#Horace-Maxwell/Horosa-Linux&Date)</sub>

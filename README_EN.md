@@ -1,0 +1,378 @@
+<div align="center">
+
+[简体中文](README.md) · English
+
+# Horosa · Linux Edition
+
+### An all-in-one desktop workstation for Chinese and Western divination arts — on Linux
+
+26 techniques, offline charts, timing and AI analysis. *地表最强全能玄学术数 Linux 工作站*
+
+[![License](https://img.shields.io/github/license/Horace-Maxwell/Horosa-Linux?style=for-the-badge&color=9a7536)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/Horace-Maxwell/Horosa-Linux?style=for-the-badge&label=release&color=15130f)](https://github.com/Horace-Maxwell/Horosa-Linux/releases/latest)
+[![Platform](https://img.shields.io/badge/Linux-x86__64%20%C2%B7%20glibc%202.35%2B-15130f?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/Horace-Maxwell/Horosa-Linux/releases/latest)
+[![Build](https://img.shields.io/github/actions/workflow/status/Horace-Maxwell/Horosa-Linux/build-linux.yml?branch=main&style=for-the-badge&label=build)](https://github.com/Horace-Maxwell/Horosa-Linux/actions/workflows/build-linux.yml)
+
+[![AppImage · deb](https://img.shields.io/badge/package-AppImage%20%C2%B7%20deb-1f6feb?style=flat-square)](https://github.com/Horace-Maxwell/Horosa-Linux/releases/latest)
+[![Upstream](https://img.shields.io/badge/upstream-macOS%20v3.16.1-8a8270?style=flat-square)](UPSTREAM.json)
+[![MCP](https://img.shields.io/badge/AI-MCP%20%C2%B7%20CLI%20%C2%B7%20REST-8a8270?style=flat-square)](#mcp)
+[![Stars](https://img.shields.io/github/stars/Horace-Maxwell/Horosa-Linux?style=flat-square)](https://github.com/Horace-Maxwell/Horosa-Linux/stargazers)
+
+**[⬇️ Download](#4-download--install)** · **[🖼 Screenshots](#screenshots)** · **[📚 Features](#3-whats-inside)** · [🐧 Linux vs macOS](#5-about-the-linux-edition) · [🤖 Use with AI](#mcp) · [📜 All releases](https://github.com/Horace-Maxwell/Horosa-Linux/releases)
+
+</div>
+
+---
+
+## Contents
+
+1. [What Horosa Is](#1-what-horosa-is)
+2. [Technology Stack](#2-technology-stack)
+3. [What's Inside (Fate / Divination / Tools)](#3-whats-inside)
+4. [Download & Install](#4-download--install)
+5. [About the Linux Edition (differences · data · known limits)](#5-about-the-linux-edition)
+6. [Build from Source](#6-build-from-source)
+7. [Repository Layout & Following macOS Releases](#7-repository-layout--following-macos-releases)
+8. [Headless · MCP · REST](#mcp)
+9. [FAQ & Troubleshooting](#9-faq--troubleshooting)
+10. [License & Third-Party Notices](#10-license--third-party-notices)
+11. [Acknowledgements](#11-acknowledgements)
+
+---
+
+## 1. What Horosa Is
+
+Horosa is a desktop workstation for metaphysics and divination that puts almost every traditional art inside a single application. Western astrology (natal charts, the full timing chain, relationship charts) sits next to the Chinese systems (Bazi, Ziwei, Qimen, Liuren, Taiyi, Liuyao, Feng Shui, Qizheng Siyu), Vedic astrology, Hellenistic astrology, Hamburg-school quantitative charts, Tarot, geomancy and more — with built-in multi-LLM AI analysis on top.
+
+The goal: **stop hopping between a dozen single-purpose web chart calculators, and never hand-assemble the Python / Java / ephemeris runtime underneath.** Download one package, open a finished app; charting works offline.
+
+**This repository is the Linux distribution of Horosa.** It is the same source and the same version number as the [macOS edition](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS), plus a Linux adaptation layer (system paths, port probing, notifications, file manager, runtime layout) and the packaging that produces the AppImage, the deb and the Linux runtime.
+
+- **Current version**: 3.16.1 (runtime `3.16.1-runtime1`), tracking the macOS releases
+- **Platform**: Linux x86_64, glibc 2.35+ (Ubuntu 22.04 / Debian 12 / Fedora 37 and newer), WebKitGTK 4.1
+- **Packages**: AppImage (any distribution) · deb (Ubuntu / Debian)
+- **License**: AGPL-3.0-only
+
+### Screenshots
+
+<p align="center"><img src="app/docs/assets/tour.gif" alt="A tour of six Horosa workspaces: Western astrology, Bazi, Zi Wei, Qimen, Liu Ren and the Three Arts (sample charts)" width="900" /></p>
+
+<table>
+<tr>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-astrology-workspace.png" alt="Astrology workspace" /><br/><sub><b>Astrology (Western natal chart)</b> — chart parameters and school presets on the left, the wheel canvas in the center, and Info / Aspects / Planets / Classical / Patterns tabs on the right.</sub></td>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-bazi-workspace.png" alt="Bazi workspace" /><br/><sub><b>Bazi</b> — simple / detailed / classical plates, five-element strength, pattern and useful god, monthly commander, with linked major luck / annual / monthly / daily periods.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-vedic-vargas.png" alt="Vedic divisional charts" /><br/><sub><b>Vedic astrology</b> — D1–D60 divisional charts side by side, South / North / East Indian styles, Chitrapaksha ayanamsa, and Shashtiamsa dignities.</sub></td>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-primary-directions-sphere.png" alt="Primary directions sphere" /><br/><sub><b>Primary directions · celestial sphere</b> — ecliptic / equator / horizon / meridian / prime vertical rendered in 3D, with an event timeline that looks up table rows by age.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-astrocartography.png" alt="Astrocartography" /><br/><sub><b>Astrocartography (ACG)</b> — planetary ASC / MC / DSC / IC lines projected on a world map, equidistant projection and switchable house systems.</sub></td>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-planetarium.png" alt="Planetarium" /><br/><sub><b>Planetarium</b> — ground-observer and celestial-sphere modes, real-time stars, obliquity, sidereal time, a Babylon.js 3D sky.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-sanshi-workspace.png" alt="Sanshi United" /><br/><sub><b>Sanshi United</b> — Taiyi / Liuren / Qimen on one screen, the nine-palace plate with Overview / Taiyi / Liuren / Qimen / Ziwei Sihua tabs.</sub></td>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-qimen-workspace.png" alt="Qimen Dunjia" /><br/><sub><b>Qimen Dunjia</b> — hour-based rotating plate with intercalation, stars / doors / deities / stems in nine palaces, Overview / Shensha / Eight Palaces / Remedies / Useful-god tabs.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-liuren-workspace.png" alt="Da Liuren" /><br/><sub><b>Da Liuren</b> — three transmissions, four lessons and the twelve generals, with pattern / Bifa / judgement / imagery / Qizheng readings across schools.</sub></td>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-liuyao-workspace.png" alt="Liuyao Najia" /><br/><sub><b>Liuyao (Najia)</b> — original / changed / hidden / nuclear hexagrams, dynamic intervening lines by Shi-Ying position, with casting / verdicts / question types / hexagram texts.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-geomancy-workspace.png" alt="Astrological geomancy" /><br/><sub><b>Astrological geomancy</b> — the sixteen figures in a shield chart: mothers / daughters / nieces / judge / reconciler, with planet-in-house readings.</sub></td>
+<td width="50%"><img src="app/docs/assets/screenshots/horosa-almanac-workspace.png" alt="Almanac" /><br/><sub><b>Almanac (Huangli / Tongshu)</b> — traditional suitable / unsuitable activities, duty deity and mansion, Pengzu taboos, auspicious and inauspicious spirits, clash directions, fetal-god position, and date selection.</sub></td>
+</tr>
+</table>
+
+<div align="center">
+<img src="app/docs/assets/screenshots/horosa-navigation-overlay.png" alt="Navigation overlay" width="900" />
+<p><em>Navigation overlay — charts & timing, Yi & Sanshi, and tool workbenches grouped together, with search and recents.</em></p>
+</div>
+
+<sub>Screenshots were taken on macOS; the Linux edition has the same interface, with window decorations from your desktop environment.</sub>
+
+---
+
+## 2. Technology Stack
+
+| Layer | Technology | Notes |
+| --- | --- | --- |
+| Desktop shell | **Tauri 2 (Rust) + WebKitGTK 4.1** | Native shell: lifecycle / windows / runtime bootstrap / update checks / zoom persistence |
+| Frontend | **React 17 + UMI 3 + TypeScript / JS**, Ant Design | D3 chart drawing, Babylon.js / Three.js 3D, Plotly astro-maps, Monaco editor for AI export templates |
+| Backend (business) | **Java 17 / Spring Boot 2.7** (multi-module Maven) | Core astrology and Chinese-method services; the runtime ships a jlink-trimmed JRE 17 with a CDS archive |
+| Backend (computation) | **Python 3.12** (python-build-standalone) | Wraps Swiss Ephemeris (`pyswisseph`) + flatlib (modified) + vendored traditional-method engines; CherryPy REST |
+
+The shell starts the Java and Python backends from the runtime on dynamically allocated ports and renders the interface in its WebView. Ephemerides and the classics library ship inside the runtime, so charting and timing need no network. The runtime (`horosa-runtime-linux-x64.tar.gz`, about 650 MB, 1.5 GB unpacked) is downloaded, verified and installed into your user directory on first launch.
+
+---
+
+## 3. What's Inside
+
+The navigation groups every module under three headings: **Fate (命)** — charts and timing, **Divination (卜)** — the Yi and the Three Formulae, and **Tools (工具)**. Module names map one-to-one onto the tabs inside the app.
+
+### Fate (命) · Charts and Timing
+
+The strength of this layer is continuity: read a natal chart, walk it forward through time, then bring in a second person — all on the same surface.
+
+#### Astrology (Western natal chart)
+- Tropical / sidereal natal charts; chart parameters on the left, a D3 wheel in the center, multi-tab details on the right.
+- **One-click school presets** (plus custom): Brennan / Valens / Ptolemy / Dykes / Houlding / Zoller — each preset sets zodiac, house system, bounds and triplicities together; the default Brennan preset is the zero-regression baseline.
+- **Zodiacs**: tropical plus many sidereal ayanāṃśas (mainstream Indian family / true-star calibrated / Western sidereal / galactic / historical Babylonian + epochs).
+- **House systems**: Whole Sign, Alcabitius, Koch, Porphyry, Equal, Meridian, Sunshine, Pullen SD/SR, APC, Whole Sign from the Part of Fortune, and more.
+- **Bounds**: Egyptian (default) / Ptolemaic / Lilly. **Triplicities**: Dorothean (default) / Ptolemaic / Ptolemaic water variant.
+- **Classical parameters** (the "Classical" tab): sect, out-of-bounds, planetary joys, hayz, feral, lunar mansions, Thema Mundi, derived houses, eminence, klimata.
+- **Right-hand tabs**: Info / Aspects / Planets (+ Hellenistic Lots) / Classical / Possibilities / Patterns / Egyptian.
+- **3D chart** (Babylon.js, same data source as the 2D wheel), **astro-map / astrocartography (ACG)** with map point picking.
+- **AI / storage**: the bottom quick dock jumps to each timing technique; multiple snapshot types; save as a chart record, add notes.
+
+#### Timing (the directions hub)
+- **Primary directions**:
+  - **Methods (arc algorithms)**: Ptolemy (semi-arc proportion, default) / Alcabitius / Meridian / Porphyry / Equal (ecliptic) / Equal (hour circle) / Placidus / Regiomontanus / Campanus / Topocentric / Morinus / Horizontal / Koch / Along-Ecliptic / Edmund Jones and more, each implemented from its geometric definition; where the two readings really differ, a method is offered as "(improved)" (strict spherical geometry, default) and "(classic)" (the traditional program convention).
+  - **Direction types**: in zodiaco (default) / in mundo (each method's own mundane position, with mundane meridian / horizon parallels and rapt parallels) / field plane.
+  - **Point and direction settings**: aspect side, ignore significator / promissor latitude, traditional converse, lunar parallax, true position, aspect-point latitude (five modes), date year length, fixed-star promissors; settings with no effect in the current combination are greyed out with the reason.
+  - **Motion**: direct / converse / both; **promissors**: antiscia / terms (bounds).
+  - **Time keys (38)**: Ptolemy (default), Naibod, Cardano, Umar, Wöllner, Plantiko, true solar arc, Simmonite, Kepler, Brahe, ascendant-arc / vertical-arc timing and more, each implemented from its definition, plus 7 "(classic)" traditional variants.
+- **Other timing techniques** (each on its own sub-page or tab): solar arc, Firdaria, profections, solar return, lunar return, decennials, decennial segments, zodiacal releasing, planetary ages, Vedic progressions, Jaynes secondary progressions, planetary arc, Persian directions, the 129-year system, Balbillus, triplicity lords, key points, lunar-phase progressions, other returns, prenatal syzygy, the secondary-progression hub, return timeline, distributions, age-point, the ephemeris, evolutive directions (Néroman, logarithmic time scale), the direction figure (Bezza, mundane motion under the true solar arc with contacts), diurnal profections (Jay, RAMC +30° per year) and the double zodiac (Michon, tropical / sidereal superpositions in five harmonic families).
+
+#### Bazi (Four Pillars)
+- Four-pillar charting runs on the frontend's local engine; ten gods, five-element strength, stem and branch readings on two layers.
+- **School selector for interpretation**: classic synthesis (default) / support-restrain / pattern / seasonal adjustment / disease-remedy / blind school / Nayin classical.
+- **Reading layers**: life-palace numerology, five-element prosperity, patterns (regular / variant / miscellaneous), three schools of useful god (support-restrain / pattern / seasonal adjustment + disease-remedy / mediation), monthly commander, complete Shensha, nominal / actual age, blind-school structure, Nayin classical plate.
+- **Timing**: major luck / annual / monthly / daily / hourly / minor luck (Cartesian combinations of several period levels); the Shensha panel follows the selected period.
+
+#### Ziwei (Purple Star astrology)
+- Twelve-palace natal chart (default output is byte-for-byte stable; any variant switch runs the frontend's local engine as a second path).
+- **Sihua (four transformations) schools**: common Feixing (default base table) / Quanshu lineage / Zhongzhou school / Northern school · general Feixing / Feixing school / Tou school.
+- **Divergence switches**: major-limit span, Tianma basis, star set, three plates, Tianshang / Tianshi (fixed / yin-yang swap), leap month, late Zi hour, year boundary, Huo / Ling (triple-harmony / Southern school), Kong / Jie naming.
+- Heaven / Earth / Human plates, localized patterns (with verdicts / sources / breaking conditions), a long-life label layer.
+- **Timing (luck periods)**: major limit / annual (incl. minor limit) / monthly / daily / hourly; stacked Sihua cards up to 3 layers (self-transformation only when no period is selected).
+
+#### Qizheng (Qizheng Siyu / Guolao)
+- The 28-mansion degree system + the seven governors (Sun, Moon, Mercury, Venus, Mars, Jupiter, Saturn) + the four remainders (Rahu / Ketu / Ziqi / Yuebei).
+- **Two engines**: Horosa's own / Kinastro (Qizheng). **Mansion degree systems**: true sidereal / classical tables / equatorial tropical.
+- Dignities, transformations, true / mean nodes, Yuebei true / mean apogee, exaltation degrees, time-telling star in true / mean / apparent solar time.
+- **Major limits**: Dongwei (co-rotation) / Yumao (classical progressive). Natal and annual Shensha. Three plate views (ring major-limit plate / curated plate / Qizheng diagram).
+
+#### Vedic astrology (Jyotish)
+- North / South / East Indian chart styles with clockwise / counter-clockwise mirroring; many house systems and the same ayanāṃśa family as the Western module.
+- **Vargas**: D1 Rashi … D60 (mainstream divisional charts + a divisional grid).
+- **Dashas**: Vimshottari (default, 120 years) + Yogini (36) / Ashtottari (108) / KP (180); mahadasha / antardasha / third-level sub-periods; Naisargika natural dasha.
+- Automatic Yoga detection, 27 Nakshatras, Shadbala, Ashtakavarga, Vimsopaka, KP (true Placidus system with corrections), Tajika / Argala / Gochara, Muhurta / Choghadia electional timing, octants, six-seat progressions, multi-school toolkits.
+
+#### Auxiliary charts
+- **Quantitative / Hamburg school**: four schools = classic / pure / Uranian (American symmetrical) / cosmobiology; 90° (or 45°) dial (22 dial bases), midpoint trees, midpoint aspects, midpoints in right ascension / declination, a formula solver with a focus factor, six-house frames, graphic ephemeris, trans-Neptunian points (TNPs), a secondary-progression layer, rectification, cosmogram.
+- **Hellenistic**: the thirteen-division chart (13th harmonic; bounds / Arabic parts).
+- **Twelfth-parts, astrocartography / relocation chart, harmonic charts (N-th), Draconic chart, horary charts (five schools), electional charts, mundane charts.**
+
+#### Relationship charts
+- Comparison (bi-directional aspects / midpoints / antiscia) / composite (a third chart from midpoints) / synastry (inner and outer rings) / time-space midpoint / Marks chart, plus quantitative relationship scoring.
+
+#### Numerology (Shushu)
+- Shaozi Shenshu / Tieban Shenshu (the "hooking" method + major luck) / Guigu Fendingjing (two-headed pincers) / Beiji Shenshu / Nanji Shenshu / Chunzi Shu / Shaozi Canping Shu (golden lock and silver key) / Heluo Lishu (pre- and post-heaven trigrams with line texts).
+
+#### Other (Fate)
+- Yanqin / Wanhua Xianqin (three palaces / star-bird / devouring); Cetian Feixing (18 stars, two schools: book method / original method).
+
+### Divination (卜) · The Yi and the Three Formulae
+
+The Yi and the Three Formulae are more than independent tabs: Sanshi United is a genuinely working integrated surface.
+
+#### Sanshi United (the Three Formulae together)
+- Qimen + Taiyi + Liuren presented on one surface, **same input, same result and same rich display** as each standalone page.
+- Quick tabs: Overview / Taiyi / Liuren / Qimen (right-hand rich display aligned with the standalone pages); every school option matches the standalone page (local Qimen plate methods of each lineage, monthly-formula plate setting, Taiyi time basis).
+
+#### Qimen Dunjia
+- Plate-setting methods (intercalation / split-and-supplement / Maoshan / no-leap / yin-plate by number); plate styles (rotating / flying / hybrid); hour / day / month / year formulae; void and post-horse (day / hour); duty envoy.
+- Useful-god selection (basic + lookup + generation/control classes); eight-palace panel.
+
+#### Da Liuren
+- Four lessons, three transmissions + the 64 lesson classics (lesson bodies).
+- Five noble-person methods, three monthly-general schools, three day/night divisions, harm-involvement selection (with boundary conventions), major patterns, minor situations, Bifa (a 64-lesson matching library), a Qizheng Siyu sub-page.
+- **AI / storage**: school-aware mounted snapshots (with export supplements).
+
+#### Liuyao (Najia hexagrams)
+- A full-layer engine; **school presets + custom**: general / Zengshan Buyi · Yehe / Bushi Zhengzong / Yiyin / Shao Weihua's new school / blind school / custom.
+- Casting methods: coins / yarrow stalks / time (Meihua) / numbers / manual; verdict settings (question type / monthly break / earth long-life / changing-line range / hexagram body / flying-hidden / changed-hexagram installation / Shensha / six beasts / year boundary); original / nuclear / changed / inverse / reversed hexagrams.
+
+#### Taiyi (Taiyi Shenshu)
+- Accumulated years for the reckoning deity (several classical constants); plate styles (hour / year / month / day / minute reckoning + fate-method layouts); host–guest reckoning geometry (default / plus one palace / without); pattern win-lose; field allocation; the deities' reckonings (several numerical classes).
+- **School overlay layer** (multi-axis switches, derived purely on the frontend); fate-method specialization; major and minor limits. Palace highlighting + pattern lines + click-through panels.
+
+#### Solstices & Equinoxes (solar-term chart)
+- The 24-solar-term chart + tropical / sidereal planetary positions + solar-term times.
+
+#### Feng Shui
+- **Two families, eight schools**: floor-plan residential (Naqi plate method / Bagua residential method); compass-based Liqi charting (Bazhai · Da Youmian / Xuankong Feixing / Sanhe · twelve-stage water method / Jinsuo Yuguan / Qiankun Guobao / Zibai Feixing).
+- Advanced Xuankong (replacement trigram with inclined facing / city gate / seven-star robbery / monthly stars); period / sitting-facing / annual & monthly / water mouth / sitting trigram / fate.
+
+#### Other (Divination)
+- **Mansion divination** (28 / 27 lunar mansions + mansion lord + Nayin), **Tongshe method** (four images mapped onto the eight trigrams), **Huangji Jingshi / Huangji Guice** (four casting methods + a time-space plate), **Wuzhao** (five plate methods + five division methods), **Taixuan** (the 81 heads of the Taixuan Jing with stalk casting + reading depth), **Jingjue**, **Shenyishu**.
+- **Feigong** (flying-palace charting), **Xiaochengtu** (the Great Derivation yarrow method, two- / three-division variants), **Xiao Liuren** (palm six-deity method).
+- **Jinkou Jue** (several schools): noble-person systems / monthly-general replacement / plate styles; five movements and three movements / patterns / four-position generation and control / useful gods / Shensha / timing / earth division / void / Nayin.
+- **Geomancy (astrological geomancy)**: the sixteen figures in a shield chart (four mothers, four daughters, four nieces + judge + reconciler + two witnesses) / figures in houses / astrological house assignment / perfection and companionship. **Several schools** (classical house assignment / planetary resonance / modern synthesis / Arabic sand divination / Indian dice divination / Sikidy / Hakata); scope L0–L4 / zodiac (classical / planetary) / casting (random / reproducible time seed / manual seed); figure-by-figure meanings.
+- **Tarot**: **many decks** (the core four + BOTA / Wirth / Egyptian / Etteilla / Lenormand 36 / Grand Tableau / Kipper 36 / Sibilla 52 / playing cards 52 / Visconti / Minchiate 97); **many spreads**; reading methods (yes-no / quintessence / life card / year card / counting chains / composite narrative); variants A/B/C / reversals / one seed gives the same result across schools.
+
+### Tools (工具) · Workbenches
+
+#### AI Analysis
+- **Multi-LLM access**: OpenAI / DeepSeek / Anthropic / Gemini / OpenRouter / Ollama (local) / Moonshot (Kimi) / Zhipu / SiliconFlow / Groq / xAI / any custom OpenAI-compatible endpoint.
+- **Thinking / reasoning levels** (off / low / medium / high / xhigh / max), mapped per protocol family (Anthropic thinking budget / OpenAI reasoning effort / Gemini thinking config); vision-capable models are detected automatically.
+- Streaming chat (SSE, stoppable) + conversation history + a materials library (RAG: chunking / vector embeddings / retrieval / keyword + vector re-ranking).
+- **Technique mounting**: every chart-type and case-type technique, plus techniques castable from a casting time; one click mounts them all.
+- **Structured export**: filter sections by technique / tab; md / html / json / csv / pdf / docx.
+
+#### Planetarium
+- Real-time 3D sky on Babylon.js. **Pure astronomy**: it borrows only the house frame and applies no sidereal (precession) offset.
+- Sun, Moon, planets + lunar nodes + planetary tracks; Chinese asterisms (the 28 mansions in four symbols / the three enclosures / the Big Dipper / asterisms / the Milky Way, always on their real stars); the 88 Western constellations + IAU boundaries + star names; four coordinate grids (horizon / equatorial / ecliptic / mansion degrees); scale overlays; poles and the precession circle / the analemma; magnitude filter (1.0–6.5, default 4.0); click to read coordinates / angular-distance measurement / rise, transit and set times (Bennett atmospheric refraction).
+
+#### Almanac
+- Lunar calendar dates / 24 solar terms / date selection / suitable and unsuitable activities.
+
+#### Database
+- A built-in catalog of high-confidence celebrity charts (tens of thousands of A/AA-rated birth records), fully offline with sub-second search: keyword / sign / gender / birth year / rating / category filters and sorting.
+- Each entry shows a zodiac wheel (counter-clockwise, increasing longitude), life events and category tags; **one click adds it to chart management** — import any celebrity into your local chart library and cast it directly on the astrology / Bazi / Ziwei pages.
+
+#### History of Chinese Metaphysics
+- Built on public-domain classics (the Twenty-Four Histories, the Taiping Guangji and others): a compilation of figures, stories, the lineages of the arts and celestial-event records (thousands of events and tens of thousands of observations).
+- An offline historical map of China + a force-directed relationship graph + a chronological timeline, searchable by dynasty / discipline / person; any historical moment can be sent straight into a chart, with the original classical text available for cross-checking.
+
+#### Reference
+- Trigram imagery / the twelve chained palaces / quick Bazi rule lookups; a true-solar-time calculator.
+
+### Cross-technique capabilities
+
+- **Local storage**: chart records and case records are saved locally (tags, snapshots, raw structured backend data), with JSON import / export and full state restore on reopen.
+- **Chart notes** (memo), the charting configuration drawer (aspect selection / orbs / displayed bodies / chart components / chart distribution), and a small-tools drawer.
+
+---
+
+## 4. Download & Install
+
+Grab one of the desktop packages from **[Releases](https://github.com/Horace-Maxwell/Horosa-Linux/releases/latest)**. On first launch Horosa downloads and installs its local runtime (about 650 MB); after that it works offline.
+
+> Until the first Linux release is published, build it yourself ([Build from Source](#6-build-from-source)) or download the build artifacts from [Actions](https://github.com/Horace-Maxwell/Horosa-Linux/actions/workflows/build-linux.yml).
+
+**AppImage** (any distribution, no install):
+
+```bash
+chmod +x Horosa-Desktop-linux-x64.AppImage
+./Horosa-Desktop-linux-x64.AppImage
+```
+
+If it fails with `dlopen(): error loading libfuse.so.2`, install FUSE 2 (`sudo apt install libfuse2t64` on Ubuntu 24.04+, `libfuse2` on 22.04) or run it with `--appimage-extract-and-run`.
+
+**deb** (Ubuntu / Debian):
+
+```bash
+sudo apt install ./Horosa-Desktop-linux-x64.deb
+```
+
+**Requirements**: x86_64 · glibc 2.35+ · WebKitGTK 4.1 (X11 or Wayland) · about 2 GB of disk · 4 GB+ RAM recommended.
+
+---
+
+## 5. About the Linux Edition
+
+| | macOS | Linux |
+| --- | --- | --- |
+| Package | Signed, notarized offline `.pkg` | AppImage / deb shell + runtime downloaded on first launch |
+| Runtime location | `/Users/Shared/Horosa` or the user directory | `~/.local/share/com.horacedong.horosa/runtime/current` |
+| App self-update | Downloads and replaces in place | Notifies you; download the new package from Releases |
+| Runtime updates | Incremental, in-app | After installing a new package, the matching runtime downloads on first launch |
+| Open links / files | `open` | `xdg-open` |
+| Notifications | Notification Center | `notify-send` (libnotify) |
+| API key storage | Keychain | App data directory (Secret Service not wired yet) |
+
+Features, chart results and import / export formats are identical to the macOS edition, so backups move freely between them.
+
+**Data**: app data, charts and settings live in `~/.local/share/com.horacedong.horosa/` (honours `XDG_DATA_HOME`); logs are under its `logs/`. Uninstalling the package leaves your data in place.
+
+**Known limits in the first release**: no in-place app self-update; API keys are not yet stored in the system keyring; rendering can be sluggish on some NVIDIA + Wayland setups (see [troubleshooting](#9-faq--troubleshooting)); x86_64 only.
+
+---
+
+## 6. Build from Source
+
+```bash
+sudo apt install libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev \
+  librsvg2-dev patchelf file curl rsync patch build-essential
+# Node 18+ and Rust (rustup) are required; JDK 17 and Maven are fetched at pinned versions
+git clone https://github.com/Horace-Maxwell/Horosa-Linux.git && cd Horosa-Linux
+bash packaging/build_linux.sh          # outputs land in dist/
+```
+
+`--skip-runtime` rebuilds only the desktop shell. Official packages are built on Ubuntu 22.04 in GitHub Actions so they run on glibc 2.35; a runtime built on a newer distribution is only suitable for that machine.
+
+---
+
+## 7. Repository Layout & Following macOS Releases
+
+- `app/` — the complete source of a macOS release with the Linux adaptations applied (directly buildable); `UPSTREAM.json` records which tag.
+- `linux-adaptations/` — `patches/` (one patch per modified file), `files/` (new Linux-only files), `apply.sh` (idempotent apply / `--check`), `sync_from_mac.sh <tag>` (replace `app/` wholesale and re-apply), `regen_patch.py`.
+- `packaging/` — build scripts.
+
+Whether a patch is present is decided by whether it reverse-applies cleanly, not by marker strings, so a half-absorbed or half-applied patch fails loudly instead of being skipped. Maintenance rules for humans and AI agents: [AGENTS.md](AGENTS.md); mechanism details: [linux-adaptations/README.md](linux-adaptations/README.md).
+
+---
+
+<a id="mcp"></a>
+
+## 8. Headless · MCP · REST
+
+- **Inside the desktop app**: enable "external agent connection" in AI Analysis and Claude, Cursor, Codex and others can call Horosa's tools through the shell's MCP / REST endpoints (off by default).
+- **Terminal `./horosa`** (under `app/`): `doctor` / `tools` / `call <tool> k=v …` find the Java and Python under `runtime/linux/`. The one-shot `./horosa setup` is still macOS-only; on Linux, build first.
+- **Engines without the desktop UI**: use [Horosa Skill](https://github.com/Horace-Maxwell/horosa-skill), which ships an official linux-x64 runtime.
+- Full guide: [app/docs/HEADLESS.md](app/docs/HEADLESS.md).
+
+---
+
+## 9. FAQ & Troubleshooting
+
+**Do I need Python or Java?** No — the runtime carries its own Python 3.12 and JRE 17.
+
+**Stuck at "preparing local components" on first launch?** It is downloading the ~650 MB runtime with resumable retries. If it keeps failing, export a diagnostics bundle from the menu.
+
+**Sluggish scrolling, lag or a blank window?** Most common with NVIDIA + Wayland. Try:
+
+```bash
+WEBKIT_DISABLE_DMABUF_RENDERER=1 ./Horosa-Desktop-linux-x64.AppImage
+```
+
+If that does not help, try `WEBKIT_DISABLE_COMPOSITING_MODE=1` (disables hardware compositing; 3D views get slower). Please [report](https://github.com/Horace-Maxwell/Horosa-Linux/issues) your GPU, distribution, desktop and result so the working settings can become defaults.
+
+**Will updates remove my data?** No. Updates replace the program and the runtime only.
+
+---
+
+## 10. License & Third-Party Notices
+
+- **This project**: [AGPL-3.0-only](LICENSE).
+- **Legal & privacy**: [app/docs/legal](app/docs/legal/) (Chinese and English).
+- **Third parties**: [THIRD_PARTY_NOTICES.md](app/THIRD_PARTY_NOTICES.md) — vendored traditional-method engines (MIT where declared; undeclared upstreams are listed separately with no license assumed), d3-celestial (BSD 3-Clause), flatlib (modified), Swiss Ephemeris (`pyswisseph`). The Linux runtime also bundles [python-build-standalone](https://github.com/astral-sh/python-build-standalone) and an [Eclipse Temurin](https://adoptium.net/) JRE 17 (GPLv2 + Classpath Exception).
+
+---
+
+## 11. Acknowledgements
+
+Horosa was originally created by **郑大哥**, with **荀爽-Herakleios** contributing to the design; they released the related App and Web versions so others could study and extend them. This Linux edition stands on that work and on everything built for the macOS edition. Special thanks to [kentang2017](https://github.com/kentang2017) for the openly shared Python projects on traditional Chinese divination, to everyone who asked for and contributed to Linux support, and to everyone who keeps testing, reporting and fixing things.
+
+---
+
+## Other projects by the author
+
+- **[Horosa for macOS](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS)**: the upstream of this repository
+- **[Horosa for Windows](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-Windows)**: the same workstation for Windows
+- **[Horosa Skill](https://github.com/Horace-Maxwell/horosa-skill)**: the Horosa engines as an agent skill your AI can call (Linux supported)
+- **[Horosa for Apple Watch](https://apps.apple.com/app/id6812405168)**: almanac, Bazi, Da Liuren, Qimen and Liuyao computed offline on the watch
+- **[FactPack](https://github.com/Horace-Maxwell/factpack)** · **[UI-Studio](https://github.com/Horace-Maxwell/UI-Studio)**
+
+---
+
+## Star History
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=horace-maxwell/horosa-linux&type=Date&theme=dark" />
+  <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=horace-maxwell/horosa-linux&type=Date" width="100%" />
+</picture>
+
+<sub>[star-history.com](https://star-history.com/#Horace-Maxwell/Horosa-Linux&Date)</sub>
