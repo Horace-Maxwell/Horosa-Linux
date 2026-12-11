@@ -264,7 +264,7 @@ If it fails with `dlopen(): error loading libfuse.so.2`, install FUSE 2 (`sudo a
 **deb** (Ubuntu / Debian):
 
 ```bash
-sudo apt install ./Horosa-Desktop-linux-x64.deb
+sudo apt install ./Horosa-Desktop-linux-x64.deb      # uninstall: sudo apt remove horosa
 ```
 
 **Requirements**: x86_64 · glibc 2.35+ · WebKitGTK 4.1 (X11 or Wayland) · about 2 GB of disk · 4 GB+ RAM recommended.

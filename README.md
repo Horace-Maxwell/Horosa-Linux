@@ -271,7 +271,7 @@ chmod +x Horosa-Desktop-linux-x64.AppImage
 sudo apt install ./Horosa-Desktop-linux-x64.deb
 ```
 
-装好后在应用菜单里找「星阙」。依赖（`libwebkit2gtk-4.1-0`、`libgtk-3-0`）由 apt 自动补齐。卸载：`sudo apt remove 星阙`（不会删你的数据，见下节「数据位置」）。
+装好后在应用菜单里找「星阙」。依赖（`libwebkit2gtk-4.1-0`、`libgtk-3-0`）由 apt 自动补齐。卸载：`sudo apt remove horosa`（不会删你的数据，见下节「数据位置」）。
 
 ### 系统要求
 

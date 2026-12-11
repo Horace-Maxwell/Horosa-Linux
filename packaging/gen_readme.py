@@ -146,7 +146,7 @@ chmod +x Horosa-Desktop-linux-x64.AppImage
 sudo apt install ./Horosa-Desktop-linux-x64.deb
 ```
 
-装好后在应用菜单里找「星阙」。依赖（`libwebkit2gtk-4.1-0`、`libgtk-3-0`）由 apt 自动补齐。卸载：`sudo apt remove 星阙`（不会删你的数据，见下节「数据位置」）。
+装好后在应用菜单里找「星阙」。依赖（`libwebkit2gtk-4.1-0`、`libgtk-3-0`）由 apt 自动补齐。卸载：`sudo apt remove horosa`（不会删你的数据，见下节「数据位置」）。
 
 ### 系统要求
 
@@ -415,7 +415,7 @@ If it fails with `dlopen(): error loading libfuse.so.2`, install FUSE 2 (`sudo a
 **deb** (Ubuntu / Debian):
 
 ```bash
-sudo apt install ./Horosa-Desktop-linux-x64.deb
+sudo apt install ./Horosa-Desktop-linux-x64.deb      # uninstall: sudo apt remove horosa
 ```
 
 **Requirements**: x86_64 · glibc 2.35+ · WebKitGTK 4.1 (X11 or Wayland) · about 2 GB of disk · 4 GB+ RAM recommended.

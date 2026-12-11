@@ -1,5 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
+  "productName": "horosa",
   "bundle": {
     "targets": ["deb", "appimage"],
     "resources": {
@@ -8,9 +9,14 @@
     "icon": ["icons/icon.png"],
     "category": "Utility",
     "shortDescription": "星阙 Horosa 玄学术数工作站",
+    "longDescription": "星阙 Horosa:占星、八字、紫微、奇门、六壬等 26 门中西术数,离线排盘、推运与 AI 解读。",
+    "publisher": "Horace Maxwell",
     "linux": {
       "deb": {
-        "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0"]
+        "desktopTemplate": "linux/horosa.desktop.hbs"
+      },
+      "appimage": {
+        "bundleMediaFramework": false
       }
     }
   }
