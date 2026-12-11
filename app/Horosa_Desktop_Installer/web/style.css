@@ -1,0 +1,1170 @@
+/* 启动页:黑金品牌,正中一架粗线浑天仪(外圈子午环 = 进度环),下面是标题、大号百分比、当前在做什么、四步。
+   审查 / 出错两种状态改成左右两栏:左边仪器停住、调暗、标出断点 + 四步,右边写停在哪、为什么、能做什么。
+   跟随系统外观(prefers-color-scheme),不另做开关:这是过渡界面,不该有自己的主题设置。 */
+:root {
+  --bg: #f6f2e9;
+  --surface: #fbf8f2;
+  --fg: #1f1a14;
+  --fg2: #3b3329;
+  --mut: #6b6257;
+  --line: rgba(31, 26, 20, 0.14);
+  --line-strong: rgba(31, 26, 20, 0.32);
+  --well: rgba(31, 26, 20, 0.05);
+  --acc: #94631f;
+  --acc-text: #7a541c;
+  --on-acc: #ffffff;
+  --good: #3f7a3a;
+  --warn: #8f5310;
+  --bad: #b8352f;
+  --shadow: 0 18px 44px rgba(31, 26, 20, 0.14);
+  /* 浑天仪:近处环色 / 远处环色 / 外圈暗轨 / 点亮的进度 / 枢钉 / 正中标志 / 停住时仪器的透明度 */
+  --arm-rn: #8a6a3c;
+  --arm-rf: #ddd0b6;
+  --arm-trk: #cbbb9c;
+  --arm-prog: #a4661a;
+  --arm-cap: #6e4f22;
+  --arm-glyph: #7a541c;
+  --arm-dim-op: 0.62;
+  --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --serif: "Songti SC", "STSong", "Noto Serif SC", serif;
+  --num: "New York", "Songti SC", "Iowan Old Style", serif;
+  --mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  /* 版面实测尺寸由 app.js 顶部的密度探测器写入(直接量布局空间,不经缩放换算) */
+  --lx-vh: 760px;
+  --lx-vw: 1180px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f0e0c;
+    --surface: #171512;
+    --fg: #efe4d2;
+    --fg2: #d9cdb9;
+    --mut: #a39a8e;
+    --line: rgba(239, 228, 210, 0.14);
+    --line-strong: rgba(239, 228, 210, 0.3);
+    --well: rgba(239, 228, 210, 0.06);
+    --acc: #e7bd75;
+    --acc-text: #f2cf91;
+    --on-acc: #1a1408;
+    --good: #9fcf9a;
+    --warn: #e8a35c;
+    --bad: #ec644e;
+    --shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+    --arm-rn: #c7a26a;
+    --arm-rf: #3a3022;
+    --arm-trk: #3d3429;
+    --arm-prog: #f4cb80;
+    --arm-cap: #e9c890;
+    --arm-glyph: #efe4d2;
+    --arm-dim-op: 0.42;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+/* 🔴 抵消壳注入的 CSS zoom 补偿。
+   壳对每个 document 注入行内 `body{width:calc(100%/z);height:calc(100%/z)}`,那是按**主应用**
+   的布局假设写的。本页面的 html 已经是布局域尺寸(视口/z)、body 铺满它即可 —— 再补偿一次
+   就变成 视口/z²,页面被缩到 1/z。行内样式只能被 !important 覆盖,这里必须保留 !important。
+   ⚠️ 本页 `html,body{overflow:hidden}`,故 scrollWidth 永远不会超过 clientWidth ——
+   **不能用 scrollWidth 判溢出**,要按关键元素的 rect 是否落在视口内判。 */
+body {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+body {
+  color: var(--fg);
+  background: var(--bg);
+  font-family: var(--ui);
+  letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font: inherit;
+  border: 0;
+}
+
+.svg-defs,
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ── 骨架 ───────────────────────────────────────────────────────────── */
+.lx {
+  position: relative;
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.lx-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 12px 16px 0;
+}
+
+.lx-tool {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: none;
+  color: var(--mut);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.lx-tool:hover {
+  color: var(--fg);
+  background: var(--well);
+}
+
+.lx-tool svg {
+  width: 15px;
+  height: 15px;
+}
+
+.attention-dot {
+  position: absolute;
+  top: 6px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--bad);
+}
+
+.lx-stage {
+  min-height: 0;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  grid-template-areas: "art" "main" "steps";
+  row-gap: 0;
+  padding: 0 32px;
+}
+
+.lx-left {
+  display: contents;
+}
+
+/* ── 浑天仪 ─────────────────────────────────────────────────────────── */
+.lx-art {
+  grid-area: art;
+  position: relative;
+  width: clamp(220px, calc(var(--lx-vh) * 0.5), 520px);
+  aspect-ratio: 360 / 340;
+}
+
+.lx-arm-svg,
+.lx-arm-over {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* 叠层单独成一层:等待态转动只重画这一张,不连带仪器 */
+.lx-arm-over {
+  will-change: transform;
+}
+
+.lx-arm-svg .ag {
+  fill: none;
+  stroke: var(--bg);
+  stroke-linecap: butt;
+}
+
+.lx-arm-svg .al {
+  fill: none;
+  stroke-linecap: butt;
+}
+
+.lx-arm-svg .ag.tip,
+.lx-arm-svg .al.tip {
+  stroke-linecap: round;
+}
+
+.lx-arm-svg .acap {
+  fill: var(--arm-cap);
+  stroke: var(--bg);
+}
+
+.lx-arc {
+  fill: none;
+  stroke: var(--arm-prog);
+  stroke-linecap: butt;
+  stroke-dasharray: 0 100;
+  transition: stroke-dasharray 0.45s ease;
+}
+
+.lx-head-halo {
+  fill: var(--arm-prog);
+  fill-opacity: 0.2;
+}
+
+.lx-head-dot {
+  fill: var(--arm-prog);
+  stroke: var(--bg);
+}
+
+.lx-stop {
+  display: none;
+}
+
+.lx-stop-dot {
+  fill: var(--bg);
+  stroke: var(--acc);
+}
+
+body[data-launcher-tone="error"] .lx-stop-dot {
+  stroke: var(--bad);
+}
+
+.lx-glyph {
+  position: absolute;
+  display: block;
+  background: var(--arm-glyph);
+  -webkit-mask: url("./horosa-glyph-mask.png") center / contain no-repeat;
+  mask: url("./horosa-glyph-mask.png") center / contain no-repeat;
+}
+
+/* 进度头只在「有一个确切的位置」时出现:算不出百分比、走满、停住时都不画 */
+body.is-indeterminate .lx-head,
+body.is-full .lx-head,
+body:not([data-panel="none"]) .lx-head {
+  display: none;
+}
+
+/* 算不出百分比:一段金光绕外圈流动(段长由 app.js 写行内;转动是 SVG 自带动画,
+   系统设了「减少动态效果」就停在原处) */
+body.is-indeterminate .lx-arc {
+  transition: none;
+}
+
+
+/* 停住(审查 / 出错):仪器调暗,断点处一个空心圈 */
+body:not([data-panel="none"]) .lx-arm-inst {
+  opacity: var(--arm-dim-op);
+  filter: saturate(0.3);
+}
+
+body:not([data-panel="none"]) .lx-arc {
+  opacity: 0.5;
+}
+
+body:not([data-panel="none"]) .lx-glyph {
+  opacity: 0.6;
+}
+
+body:not([data-panel="none"]) .lx-stop {
+  display: inline;
+}
+
+/* ── 标题、大号百分比、当前在做什么 ───────────────────────────────────── */
+.lx-main {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 0;
+  max-width: 640px;
+}
+
+.lx-kicker {
+  margin-top: 16px;
+  font-size: 12.5px;
+  letter-spacing: 0.28em;
+  color: var(--acc-text);
+}
+
+.lx-title {
+  margin: 6px 0 8px;
+  font: 500 clamp(22px, calc(var(--lx-vh) * 0.03), 34px)/1.3 var(--serif);
+  letter-spacing: 0.08em;
+  color: var(--fg);
+  text-wrap: balance;
+}
+
+.lx-num {
+  font: 200 clamp(48px, calc(var(--lx-vh) * 0.07), 84px)/1.05 var(--num);
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+
+.lx-num .pct-sign {
+  font-size: 20px;
+  margin-left: 4px;
+  color: var(--mut);
+}
+
+body.is-indeterminate .lx-num {
+  font: 400 clamp(28px, calc(var(--lx-vh) * 0.04), 44px)/1.3 var(--serif);
+  letter-spacing: 0.12em;
+}
+
+/* 屏幕上看的是外圈与大数字;这条只给读屏(role=progressbar)与检查脚本读数 */
+.lx-bar {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.lx-bar span {
+  display: block;
+  height: 1px;
+}
+
+.lx-sub {
+  margin: 8px 0 0;
+  max-width: 46ch;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--mut);
+  white-space: pre-line;
+}
+
+/* 间距挂在按钮上:按钮藏起来(display:none)时间距跟着没了,不用 :has(老 WebKit 不认) */
+.lx-cta > * {
+  margin-top: 14px;
+}
+
+/* ── 四步 ───────────────────────────────────────────────────────────── */
+.lx-steps {
+  grid-area: steps;
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 4px 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 24px;
+}
+
+.step-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.step-marker {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  display: grid;
+  place-items: center;
+  color: var(--on-acc);
+  font: 700 11px/1 var(--ui);
+}
+
+.step-marker svg {
+  width: 11px;
+  height: 11px;
+}
+
+.step-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+}
+
+.step-name {
+  font-size: 13.5px;
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+.step-desc {
+  display: none;
+}
+
+.step-item.is-complete .step-marker,
+.step-item.is-highlight .step-marker {
+  background: var(--acc);
+  border-color: var(--acc);
+}
+
+.step-item.is-active .step-marker {
+  border-color: var(--acc);
+  box-shadow: inset 0 0 0 3px var(--bg), inset 0 0 0 9px var(--acc);
+}
+
+.step-item.is-pending .step-marker {
+  border-color: var(--acc);
+  color: var(--acc-text);
+}
+
+.step-item.is-pending .step-name {
+  color: var(--acc-text);
+}
+
+.step-item.is-failed .step-marker {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.step-item.is-failed .step-name {
+  color: var(--bad);
+}
+
+.step-item:not(.is-complete):not(.is-active):not(.is-failed):not(.is-pending):not(.is-highlight) .step-name {
+  color: var(--mut);
+}
+
+/* ── 按钮 ───────────────────────────────────────────────────────────── */
+.lx-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: none;
+  color: var(--fg);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lx-btn:hover {
+  border-color: var(--acc);
+}
+
+.lx-btn--pri {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--on-acc);
+}
+
+.lx-btn--pri:hover {
+  filter: brightness(1.06);
+}
+
+.lx-btn svg {
+  width: 12px;
+  height: 12px;
+}
+
+.lx-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ── 审查 / 出错两栏 ─────────────────────────────────────────────────── */
+body:not([data-panel="none"]) .lx-stage {
+  grid-template-areas: "left panel";
+  grid-template-columns: auto minmax(0, 620px);
+  justify-content: center;
+  align-items: center;
+  column-gap: 56px;
+}
+
+body:not([data-panel="none"]) .lx-left {
+  grid-area: left;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+body:not([data-panel="none"]) .lx-main {
+  display: none;
+}
+
+body:not([data-panel="none"]) .lx-art {
+  width: clamp(170px, calc(var(--lx-vh) * 0.4), 380px);
+}
+
+body:not([data-panel="none"]) .lx-steps {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 10px 22px;
+  margin-top: 10px;
+}
+
+.lx-panel {
+  grid-area: panel;
+  width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  padding: 8px 4px 12px;
+}
+
+.lx-panel .lx-kicker {
+  margin-top: 0;
+}
+
+.lx-kicker--bad {
+  color: var(--bad);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lx-kicker--bad::before {
+  content: "!";
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--bad);
+  color: var(--bg);
+  font: 700 11px/1 var(--ui);
+  letter-spacing: 0;
+}
+
+.lx-panel-title {
+  margin: 8px 0 6px;
+  font: 600 24px/1.35 var(--serif);
+  color: var(--fg);
+  text-wrap: balance;
+}
+
+.lx-stat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-size: 13.5px;
+}
+
+.lx-stat::before {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2.5px solid currentColor;
+}
+
+.lx-stat--review {
+  color: var(--acc-text);
+}
+
+.lx-stat--error {
+  color: var(--bad);
+}
+
+.lx-panel-intro,
+.lx-panel-summary {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--fg2);
+  max-width: 48ch;
+  text-wrap: pretty;
+}
+
+.lx-panel-detail,
+.lx-panel-meta {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--mut);
+  max-width: 52ch;
+  white-space: pre-line;
+  word-break: break-word; /* 老 WebKit(15.4 以前)不认 anywhere,靠这一行折行 */
+  overflow-wrap: anywhere;
+}
+
+.lx-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.lx-actions--end {
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+/* 清单长、窗口矮时右栏会自己滚:确认 / 取消钉在栏底,不跟着滚走 */
+.lx-panel .lx-actions--end {
+  position: sticky;
+  bottom: -12px;
+  padding: 10px 0 12px;
+  background: var(--bg);
+}
+
+.lx-actions-more {
+  display: contents;
+}
+
+.lx-note {
+  margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--warn);
+}
+
+.lx-note::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+
+.lx-safe-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 0;
+  font-size: 12.5px;
+  color: var(--mut);
+}
+
+.lx-safe-line svg,
+.lx-footnote svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--good);
+}
+
+.lx-raw {
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: var(--mut);
+}
+
+.lx-raw summary {
+  width: fit-content;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.lx-raw summary::-webkit-details-marker {
+  display: none;
+}
+
+.lx-raw summary::before {
+  content: "›";
+  font-size: 15px;
+  line-height: 1;
+  transition: transform 0.15s;
+}
+
+.lx-raw[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.lx-raw pre {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--well);
+  font: 11.5px/1.6 var(--mono);
+  white-space: pre-wrap;
+  word-break: break-word; /* 老 WebKit(15.4 以前)不认 anywhere,靠这一行折行 */
+  overflow-wrap: anywhere;
+  color: var(--mut);
+  max-height: 160px;
+  overflow: auto;
+}
+
+/* 审查清单 */
+.review-blocking {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--bad);
+  color: var(--bad);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.review-item {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 13px 15px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.review-item.is-on {
+  border-color: var(--acc);
+}
+
+.rv-cb {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.rv-box {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  border-radius: 5px;
+  border: 1.5px solid var(--line-strong);
+  display: grid;
+  place-items: center;
+  color: transparent;
+}
+
+.rv-box svg {
+  width: 13px;
+  height: 13px;
+}
+
+.rv-cb:checked + .rv-box {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--on-acc);
+}
+
+.rv-cb:focus-visible + .rv-box {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+.rv-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rv-name {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.rv-act {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--acc-text);
+}
+
+.review-item:not(.is-on) .rv-act {
+  color: var(--mut);
+}
+
+.rv-meta {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--fg2);
+}
+
+.rv-path {
+  font: 12px/1.4 var(--mono);
+  color: var(--mut);
+  word-break: break-word; /* 老 WebKit(15.4 以前)不认 anywhere,靠这一行折行 */
+  overflow-wrap: anywhere;
+}
+
+.rv-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.rv-tag {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.rv-tag--good {
+  color: var(--good);
+  border-color: var(--line-strong);
+}
+
+.rv-tag--warn {
+  color: var(--warn);
+  border-color: var(--line-strong);
+}
+
+/* 淡一档的边框:color-mix 里带 var() 时老 WebKit(16.2 以前)整条声明作废、连前一行的兜底也被盖掉,所以单独放在 @supports 里 */
+@supports (border-color: color-mix(in srgb, red 45%, transparent)) {
+  .review-blocking { border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+  .rv-tag--good { border-color: color-mix(in srgb, var(--good) 45%, transparent); }
+  .rv-tag--warn { border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+}
+
+/* ── 底栏与过程记录 ─────────────────────────────────────────────────── */
+.lx-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 0 18px 12px 22px;
+}
+
+.lx-footnote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--mut);
+}
+
+/* 两栏时右栏自己写了安心话,底栏不再重复;底栏亮着提示时也先让位 */
+body:not([data-panel="none"]) .lx-footnote,
+body.has-notice .lx-footnote {
+  visibility: hidden;
+}
+
+body.has-notice .lx-footnote {
+  position: absolute;
+}
+
+.lx-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--warn);
+}
+
+.lx-notice::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.lx-notice--error {
+  color: var(--bad);
+}
+
+.lx-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: none;
+  color: var(--mut);
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lx-link:hover,
+.lx-link[aria-expanded="true"] {
+  color: var(--fg);
+  background: var(--well);
+}
+
+.lx-link svg {
+  width: 14px;
+  height: 14px;
+}
+
+.lx-log {
+  position: absolute;
+  right: 16px;
+  bottom: 48px;
+  z-index: 5;
+  width: min(540px, calc(100% - 32px));
+  max-height: 46%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.lx-log-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px 8px;
+}
+
+.lx-log-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.lx-log-note {
+  font-size: 12px;
+  color: var(--mut);
+}
+
+.lx-log-links {
+  margin-left: auto;
+  display: flex;
+  gap: 2px;
+}
+
+.lx-log-links .lx-link {
+  min-height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.lx-log-list {
+  min-height: 0;
+  overflow: auto;
+  padding: 0 14px 12px;
+  font: 12px/1.6 var(--mono);
+}
+
+.log-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 3px 0;
+  color: var(--fg2);
+}
+
+.log-time {
+  color: var(--mut);
+}
+
+.log-level {
+  color: var(--mut);
+}
+
+.log-level--ok {
+  color: var(--good);
+}
+
+.log-level--warn {
+  color: var(--warn);
+}
+
+.log-level--error,
+.log-row--error .log-message {
+  color: var(--bad);
+}
+
+.log-message {
+  word-break: break-word; /* 老 WebKit(15.4 以前)不认 anywhere,靠这一行折行 */
+  overflow-wrap: anywhere;
+}
+
+/* ── 密度档(由 app.js 顶部按实测布局空间写入 data-density) ──────────────
+   为什么不用 @media:CSS 媒体查询在 CSS zoom 下按视口 rect 域评估,看不见缩放造成的
+   真实可用空间;布局空间由 JS 直接量出(position:fixed 探针),对任何缩放语义都成立。 */
+:root[data-density="compact"] .lx-stage,
+body.compact-layout .lx-stage {
+  grid-template-areas: "art main" "art steps";
+  grid-template-columns: auto minmax(0, 460px);
+  justify-content: center;
+  align-content: center;
+  align-items: center;
+  column-gap: 44px;
+}
+
+:root[data-density="compact"] .lx-art,
+body.compact-layout .lx-art {
+  width: clamp(170px, min(calc(var(--lx-vh) * 0.56), calc(var(--lx-vw) * 0.34)), 340px);
+}
+
+:root[data-density="compact"] .lx-main,
+body.compact-layout .lx-main {
+  align-items: flex-start;
+  text-align: left;
+  align-self: end;
+  justify-self: start;
+}
+
+:root[data-density="compact"] .lx-note,
+:root[data-density="micro"] .lx-note,
+body.compact-layout .lx-note {
+  flex-basis: 100%;
+}
+
+:root[data-density="compact"] .lx-steps,
+body.compact-layout .lx-steps {
+  justify-content: flex-start;
+  justify-self: start;
+  align-self: start;
+}
+
+:root[data-density="compact"] .lx-kicker,
+body.compact-layout .lx-kicker {
+  margin-top: 0;
+}
+
+:root[data-density="micro"] .lx-stage {
+  grid-template-areas: "art main" "art steps";
+  grid-template-columns: auto minmax(0, 400px);
+  justify-content: center;
+  align-content: center;
+  align-items: center;
+  column-gap: 28px;
+  padding: 0 18px;
+}
+
+:root[data-density="micro"] .lx-art {
+  width: clamp(130px, min(calc(var(--lx-vh) * 0.5), calc(var(--lx-vw) * 0.3)), 240px);
+}
+
+:root[data-density="micro"] .lx-main {
+  align-items: flex-start;
+  text-align: left;
+  align-self: end;
+  justify-self: start;
+}
+
+:root[data-density="micro"] .lx-kicker {
+  margin-top: 0;
+  font-size: 12px;
+}
+
+:root[data-density="micro"] .lx-title {
+  font-size: 20px;
+  margin: 4px 0 4px;
+}
+
+:root[data-density="micro"] .lx-num {
+  font-size: 44px;
+}
+
+:root[data-density="micro"] body.is-indeterminate .lx-num {
+  font-size: 26px;
+}
+
+:root[data-density="micro"] .lx-sub {
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+:root[data-density="micro"] .lx-steps {
+  justify-content: flex-start;
+  justify-self: start;
+  align-self: start;
+  margin-top: 12px;
+  gap: 8px 16px;
+}
+
+:root[data-density="micro"] .lx-tools {
+  padding: 8px 10px 0;
+}
+
+:root[data-density="micro"] .lx-foot {
+  padding: 0 12px 8px 14px;
+}
+
+/* 窄 / 矮窗口里的两栏:仪器缩小,右栏可以自己滚 */
+:root[data-density="compact"] body:not([data-panel="none"]) .lx-stage,
+:root[data-density="micro"] body:not([data-panel="none"]) .lx-stage {
+  grid-template-areas: "left panel";
+  grid-template-columns: auto minmax(0, 560px);
+  column-gap: 32px;
+}
+
+:root[data-density="compact"] body:not([data-panel="none"]) .lx-art {
+  width: clamp(140px, calc(var(--lx-vh) * 0.3), 220px);
+}
+
+:root[data-density="micro"] body:not([data-panel="none"]) .lx-art {
+  width: clamp(110px, calc(var(--lx-vh) * 0.26), 160px);
+}
+
+:root[data-density="micro"] body:not([data-panel="none"]) .lx-steps {
+  grid-template-columns: auto;
+  gap: 6px;
+}
+
+:root[data-density="micro"] .lx-panel-title {
+  font-size: 20px;
+}
+
+:root[data-density="micro"] .lx-panel-intro,
+:root[data-density="micro"] .lx-panel-summary {
+  font-size: 13px;
+}
+
+:root[data-density="micro"] .review-item {
+  padding: 9px 12px;
+}
+
+:root[data-density="micro"] .rv-path {
+  display: none;
+}
+
+/* ── 键盘可达与动态效果 ─────────────────────────────────────────────── */
+:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.lx-btn:focus-visible {
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-arc {
+    transition: none;
+  }
+}

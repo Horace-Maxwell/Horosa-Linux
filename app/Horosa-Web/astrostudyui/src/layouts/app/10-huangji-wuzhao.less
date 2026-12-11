@@ -1,0 +1,817 @@
+// 全站样式 · 皇极、五兆、太玄、神易数、荆诀、轨策。
+// 由 layouts/app.less 在它的 `:global { … }` 里按原顺序 @import:本文件的规则全在 :global 作用域内(不要再包一层 :global)。
+
+    .horosa-workspace-shell .horosa-huangji-redesign .horosa-huangji-redesign-layout {
+        height: 100%;
+        min-height: 0;
+        overflow: hidden;
+        /* 去掉基类 astro-redesign-layout 预留的 64px 底部 dock 行 —— 卜其他/皇极/演禽等嵌入页
+           全 hideQuickDock(底部走工作区级快捷栏,不在本 layout 内),该行恒空=正文与快捷栏间
+           一条死带。改单行让三栏正文竖向撑满到底(实测 grid 1070→1138,死带 83→15px)。 */
+        grid-template-rows: minmax(0, 1fr);
+    }
+
+    .horosa-workspace-shell .horosa-huangji-redesign {
+        --horosa-huangji-accent: var(--horosa-astro-gold);
+        --horosa-huangji-accent-rgb: var(--horosa-astro-gold-rgb);
+        --horosa-huangji-accent-strong: #f2cf91;
+        // 吸底的起卦钮之底与字（其须【不透明】，故不与半透的卡面共用）
+        --horosa-huangji-cta-bg: var(--horosa-astro-gold);
+        --horosa-huangji-ink-on-accent: #1a1408;          // 亮金底 → 深墨字（10.4:1）
+        --horosa-huangji-text: var(--horosa-astro-text);
+        --horosa-huangji-muted: var(--horosa-astro-muted);
+        --horosa-huangji-line: rgba(215, 173, 105, 0.18);
+        --horosa-huangji-line-strong: rgba(224, 180, 105, 0.48);
+        --horosa-huangji-card-bg: rgba(255, 255, 255, 0.025);
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-huangji-redesign {
+        --horosa-huangji-accent: var(--horosa-gold);
+        --horosa-huangji-accent-rgb: var(--horosa-gold-rgb);
+        --horosa-huangji-accent-strong: #9b6a2d;
+        // 亮色下须翻成白字（照抄暗色的深墨则字底同深、糊作一片）。
+        // 底不取 --horosa-gold(#9a6a25)：其配白字才 4.52:1，压着 AA 线毫无富余；
+        // 同色系加深一档至 #7d5419 → 6.4:1。(--horosa-gold 是全局品牌色，26 处在用，不可动)
+        --horosa-huangji-cta-bg: #7d5419;
+        --horosa-huangji-ink-on-accent: #fffaf0;
+        --horosa-huangji-text: var(--horosa-text);
+        --horosa-huangji-muted: var(--horosa-text-soft);
+        --horosa-huangji-line: rgba(184, 137, 63, 0.18);
+        --horosa-huangji-line-strong: rgba(145, 110, 62, 0.40);
+        --horosa-huangji-card-bg: rgba(255, 255, 255, 0.9);
+    }
+
+    .horosa-workspace-shell .horosa-huangji-redesign.horosa-huangji-embedded .horosa-huangji-redesign-layout {
+        grid-template-rows: minmax(0, 1fr);
+    }
+
+    .horosa-workspace-shell .horosa-huangji-redesign .horosa-huangji-redesign-layout > .ant-spin-nested-loading,
+    .horosa-workspace-shell .horosa-huangji-redesign .horosa-huangji-redesign-layout > .ant-spin-nested-loading > .ant-spin-container {
+        height: 100%;
+        min-height: 0;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-redesign .horosa-huangji-redesign-grid {
+        display: grid !important;
+        grid-template-columns: clamp(~"min(285px, calc(26 * var(--horosa-lvw, 1vw)), 29%)", calc(20 * var(--horosa-lvw, 1vw)), 330px) minmax(0, 1fr) clamp(~"min(335px, calc(30 * var(--horosa-lvw, 1vw)), 32%)", calc(25 * var(--horosa-lvw, 1vw)), 400px); /* 中列零底、侧栏下限 min(定值, N·视口宽, 栅格自身宽 29% / 32%):布局宽不够时按比例收窄而不是从右侧裁掉;栅格嵌在别的宿主里(卜 · 其他、辅盘)时视口宽会高估可用宽,由栅格自身宽那一项兜住 */
+        gap: 4px;
+        height: 100%;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-redesign .horosa-huangji-input-panel,
+    .horosa-workspace-shell .horosa-huangji-redesign .horosa-huangji-chart-panel,
+    .horosa-workspace-shell .horosa-huangji-redesign .horosa-huangji-info-panel {
+        border-color: var(--horosa-astro-line) !important;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 46%), var(--horosa-astro-panel) !important;
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-huangji-redesign .horosa-huangji-input-panel,
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-huangji-redesign .horosa-huangji-chart-panel,
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-huangji-redesign .horosa-huangji-info-panel {
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.72)), var(--horosa-astro-panel) !important;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-redesign .horosa-huangji-input-panel {
+        padding: 16px;
+        min-height: 0;
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-input-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-redesign .horosa-spacetime-panel,
+    .horosa-workspace-shell .horosa-huangji-redesign .horosa-field-block,
+    .horosa-workspace-shell .horosa-huangji-redesign .horosa-time-adjust-inline {
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-redesign .horosa-time-adjust-inline {
+        overflow-x: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-redesign .horosa-time-adjust-inline .xq-datetime-adjust-only > .ant-col > .ant-row {
+        grid-template-columns: 30px minmax(72px, 1fr) 30px 40px 40px;
+        max-width: 100%;
+    }
+
+    // [观象左栏统一] 皇极族选项卡对齐七政金标(原皇极墨卡:暖纸底/12padding/7radius/金线 →
+    //   中性金丝 hairline/10 11padding/6radius/亮档中性面)。本类为 卜·其他 7 技法共享
+    //   (guice/geomancy/wuzhao/shenyishu/jingjue/taixuan/huangji),一处齐平全族与七政/命各技法一致。
+    .horosa-workspace-shell .horosa-huangji-input-section {
+        padding: 10px 11px;
+        border: 1px solid rgba(215, 173, 105, 0.16);
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.018);
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-huangji-input-section {
+        border-color: var(--horosa-border);
+        background: var(--horosa-surface-solid);
+    }
+
+    .horosa-workspace-shell .horosa-huangji-field-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 10px;
+        color: var(--horosa-huangji-accent);
+        font-weight: 700;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-select-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-select-field {
+        display: flex;
+        min-width: 0;
+        flex-direction: column;
+        gap: 6px;
+        color: var(--horosa-huangji-muted);
+        font-size: var(--horosa-fs-small);
+        font-weight: 600;
+    }
+
+    /* 标签按词不拆字(keep-all);整段放不下时兜底断行(overflow-wrap:break-word —— 只在越界时断,不改内容最小宽,
+       栏宽计算与此前相同)—— 放大档左栏一百八十来 px 时长标签不再越出被裁;放得下时一字不变 */
+    .horosa-workspace-shell .horosa-huangji-select-field > span {
+        min-width: 0;
+        line-height: 1.32;
+        word-break: keep-all;
+        overflow-wrap: break-word;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-select-field.is-wide {
+        grid-column-start: 1;
+        grid-column-end: -1;
+    }
+
+    /* 两列网格里的按钮(「随机历史年」):格被压窄(放大档左栏每格八十几 px)时按钮字在钮内折成两行,不再左右各被裁掉一截;
+       放得下时单行,与此前逐像素相同。 */
+    .horosa-workspace-shell .horosa-huangji-redesign .horosa-huangji-select-field > .ant-btn {
+        height: auto;
+        white-space: normal;
+    }
+    .horosa-workspace-shell .horosa-huangji-redesign .horosa-huangji-select-field > .ant-btn > span {
+        overflow: visible;
+        text-overflow: clip;
+        white-space: normal;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-redesign .xq-select,
+    .horosa-workspace-shell .horosa-huangji-redesign .ant-input,
+    .horosa-workspace-shell .horosa-huangji-redesign .ant-input-number,
+    .horosa-workspace-shell .horosa-huangji-redesign .ant-btn {
+        width: 100%;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-redesign .xq-select .ant-select-selector,
+    .horosa-workspace-shell .horosa-huangji-redesign .ant-input,
+    .horosa-workspace-shell .horosa-huangji-redesign .ant-input-number,
+    .horosa-workspace-shell .horosa-huangji-redesign .ant-btn {
+        min-height: 36px !important;
+        border-color: var(--horosa-huangji-line) !important;
+        background: rgba(0, 0, 0, 0.2) !important;
+        color: var(--horosa-huangji-text) !important;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-redesign .xq-select .ant-select-selection-item {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        max-width: 100%;
+        overflow: hidden;
+        line-height: 34px !important;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-redesign .xq-select .ant-select-selection-search,
+    .horosa-workspace-shell .horosa-huangji-redesign .xq-select .ant-select-selection-search-input {
+        min-width: 0;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-redesign .ant-input-number-input {
+        height: 34px;
+        min-width: 0;
+        color: var(--horosa-huangji-text) !important;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-redesign .ant-input {
+        padding: 6px 11px;
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-huangji-redesign .xq-select:not(.ant-select-disabled) .ant-select-selector,
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-huangji-redesign .ant-input,
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-huangji-redesign .ant-input-number,
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-huangji-redesign .ant-btn {
+        background: var(--horosa-surface-solid) !important;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-action-row {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-redesign .horosa-huangji-chart-panel {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 10px;
+        overflow: hidden;
+    }
+
+    /* [盘放大] 原盘只占 stage 宽 82%、四周留白过大(实测 820 于 1034 stage)。放宽到 94%(上限抬到 1200)
+       让盘吃满横向可用空间——盘内网格卡按 1fr 随之等比放大。地占页已 override width:100% 不受此影响。 */
+    .horosa-workspace-shell .horosa-huangji-board-host {
+        /* 上限随布局视口放大:zoom=1(lvw≈17.3)70·lvw≈1210 ≈ 原 1200;0.7 档 ~1728(再被 94% 封顶) */
+        width: clamp(640px, 94%, ~"max(1200px, calc(70 * var(--horosa-lvw, 1vw)))");
+        max-width: 100%;
+        min-width: 0;
+        max-height: 100%;
+        overflow: auto;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-board {
+        display: flex;
+        min-height: clamp(560px, calc(72 * var(--horosa-lvh, 1vh)), 760px);
+        flex-direction: column;
+        gap: 14px;
+        padding: clamp(18px, calc(2.2 * var(--horosa-lvw, 1vw)), 28px);
+        border: 1px solid var(--horosa-huangji-line);
+        border-radius: 8px;
+        background: radial-gradient(circle at 50% 0%, rgba(214, 167, 85, 0.12), transparent 30%), rgba(0, 0, 0, 0.16);
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-huangji-board {
+        background:
+            radial-gradient(circle at 50% 0%, rgba(184, 137, 63, 0.04), transparent 34%),
+            linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.9));
+        box-shadow: 0 18px 46px rgba(80, 67, 45, 0.10);
+    }
+
+    .horosa-workspace-shell .horosa-huangji-board-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--horosa-huangji-line);
+    }
+
+    .horosa-workspace-shell .horosa-huangji-board-kicker {
+        display: none;
+        color: var(--horosa-huangji-accent);
+        font-size: var(--horosa-fs-small);
+        font-weight: 700;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-board h2 {
+        margin: 0;
+        color: var(--horosa-huangji-text);
+        font-size: 30px;
+        line-height: 1.15;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-board-time {
+        color: var(--horosa-huangji-muted);
+        font-size: var(--horosa-fs-body);
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-meta-grid,
+    .horosa-workspace-shell .horosa-huangji-cycle-row {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-meta-grid > div,
+    .horosa-workspace-shell .horosa-huangji-cycle-row > div {
+        padding: 10px;
+        border: 1px solid var(--horosa-huangji-line);
+        border-radius: 7px;
+        background: var(--horosa-huangji-card-bg);
+    }
+
+    .horosa-workspace-shell .horosa-huangji-meta-grid span,
+    .horosa-workspace-shell .horosa-huangji-cycle-row span,
+    .horosa-workspace-shell .horosa-huangji-cycle-row small {
+        display: block;
+        color: var(--horosa-huangji-muted);
+        font-size: var(--horosa-fs-small);
+    }
+
+    .horosa-workspace-shell .horosa-huangji-meta-grid strong,
+    .horosa-workspace-shell .horosa-huangji-cycle-row strong {
+        display: block;
+        margin-top: 4px;
+        color: var(--horosa-huangji-text);
+        font-size: var(--horosa-fs-subtitle);
+        line-height: 1.35;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-ganzhi-card {
+        grid-column-start: 1;
+        grid-column-end: -1;
+    }
+
+    /* 五柱格:宽时恰五列(列下限取 max(64px, 五等分),与原「repeat(5, minmax(64px, 1fr))」逐像素相同);
+       卡宽放不下五个 64px(放大档中栏两百来 px)时自动减列折行 —— 此前五列硬撑 348px,末一两柱越出卡框压到右边 */
+    .horosa-workspace-shell .horosa-huangji-ganzhi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(~"max(64px, calc((100% - 28px) / 5 - 1px))", 1fr));
+        gap: 7px;
+        margin-top: 7px;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-ganzhi-item {
+        min-width: 0;
+        padding: 7px 8px;
+        border: 1px solid var(--horosa-huangji-line);
+        border-radius: 6px;
+        background: rgba(0, 0, 0, 0.14);
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-huangji-ganzhi-item {
+        background: rgba(255, 255, 255, 0.56);
+    }
+
+    .horosa-workspace-shell .horosa-huangji-ganzhi-item em {
+        display: block;
+        color: var(--horosa-huangji-muted);
+        font-size: var(--horosa-fs-caption);
+        font-style: normal;
+        line-height: 1.2;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-ganzhi-item strong {
+        margin-top: 3px;
+        color: var(--horosa-huangji-text);
+        font-size: var(--horosa-fs-body-lg);
+        font-weight: 760;
+        line-height: 1.25;
+        white-space: nowrap;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-cycle-row strong {
+        color: var(--horosa-huangji-accent);
+        font-size: 28px;
+        line-height: 1.1;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-section-title {
+        margin-bottom: 8px;
+        color: var(--horosa-huangji-muted);
+        font-weight: 700;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-gua-grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-gua-grid.is-macro {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .horosa-workspace-shell .horosa-huangji-gua-grid.is-xinyi {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        margin-bottom: 10px;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-gua-card {
+        display: flex;
+        min-height: 116px;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 10px 8px;
+        border: 1px solid var(--horosa-huangji-line);
+        border-radius: 7px;
+        background: var(--horosa-huangji-card-bg);
+        text-align: center;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-gua-symbol {
+        color: var(--horosa-huangji-accent);
+        font-size: 40px;
+        line-height: 1;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-gua-card strong {
+        color: var(--horosa-huangji-text);
+        font-size: var(--horosa-fs-title);
+    }
+
+    .horosa-workspace-shell .horosa-huangji-gua-card span {
+        color: var(--horosa-huangji-muted);
+        font-size: var(--horosa-fs-small);
+        line-height: 1.35;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-redesign .horosa-huangji-info-panel {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        overflow: hidden;
+        padding: 16px;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-tabs {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-tabs > .ant-tabs-nav {
+        flex: 0 0 auto;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-tabs .ant-tabs-content-holder {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-tabs .ant-tabs-content,
+    .horosa-workspace-shell .horosa-huangji-tabs .ant-tabs-tabpane {
+        height: 100%;
+        min-height: 0;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-tabs .ant-tabs-tabpane {
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-section-list {
+        display: flex;
+        height: 100%;
+        min-height: 0;
+        flex-direction: column;
+        gap: 10px;
+        overflow-y: auto;
+        padding-right: 4px;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-info-card,
+    .horosa-workspace-shell .horosa-huangji-classic-section {
+        padding: 12px;
+        border: 1px solid var(--horosa-huangji-line);
+        border-radius: 7px;
+        background: rgba(0, 0, 0, 0.18);
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-huangji-info-card,
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-huangji-classic-section {
+        background: var(--horosa-huangji-card-bg);
+        box-shadow: 0 8px 20px rgba(80, 67, 45, 0.045);
+    }
+
+    .horosa-workspace-shell .horosa-huangji-info-heading {
+        margin-bottom: 8px;
+        color: var(--horosa-huangji-text);
+        font-weight: 700;
+    }
+
+    /* 标签列下限 min(90px, 40%):行宽 ≥ 225px 时与原「minmax(90px, 32%)」逐像素相同;更窄(放大档窄网格里的信息卡)时
+       标签列按行宽 40% 收,值列不再被写死的 90px 挤成 0 宽、逐字竖排(min() 要转义,否则 LESS 当自己的函数算)。 */
+    .horosa-workspace-shell .horosa-huangji-info-row {
+        display: grid;
+        grid-template-columns: minmax(~"min(90px, 40%)", 32%) minmax(0, 1fr);
+        gap: 8px;
+        padding: 5px 0;
+        color: var(--horosa-huangji-muted);
+        font-size: var(--horosa-fs-small);
+        line-height: 1.45;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-info-row strong {
+        min-width: 0;
+        color: var(--horosa-huangji-text);
+        font-size: var(--horosa-fs-body);
+        font-weight: 700;
+        white-space: pre-line;
+        word-break: break-word;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-classic-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-classic-section strong {
+        color: var(--horosa-huangji-accent-strong);
+    }
+
+    .horosa-workspace-shell .horosa-huangji-classic-section p {
+        margin: 6px 0 0;
+        color: var(--horosa-huangji-text);
+        font-size: var(--horosa-fs-small);
+        line-height: 1.65;
+        white-space: pre-wrap;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-classic-section em {
+        display: block;
+        margin-top: 8px;
+        color: var(--horosa-huangji-muted);
+        font-size: var(--horosa-fs-small);
+        font-style: normal;
+        line-height: 1.45;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-snapshot {
+        overflow-y: auto;
+        height: 100%;
+        min-height: 100%;
+        margin: 0;
+        padding: 12px;
+        border: 1px solid var(--horosa-huangji-line);
+        border-radius: 7px;
+        background: rgba(0, 0, 0, 0.24);
+        color: var(--horosa-huangji-text);
+        font-size: var(--horosa-fs-small);
+        line-height: 1.65;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-huangji-snapshot {
+        background: var(--horosa-huangji-card-bg);
+    }
+
+    .horosa-workspace-shell .horosa-huangji-empty {
+        display: flex;
+        min-height: 120px;
+        align-items: center;
+        justify-content: center;
+        color: var(--horosa-huangji-muted);
+    }
+
+    /* 中栏盘位的起盘前提示:落在舞台正中(与全站盘面空态同一位置),不贴在顶上。
+       盘宿主是可滚的纵向 flex 容器 → margin:auto 两向居中;宿主非 flex 的页由 align-self / justify-self 兜住横向。 */
+    .horosa-workspace-shell .horosa-huangji-board-host > .horosa-huangji-empty {
+        margin: auto;
+        align-self: center;
+        min-height: 160px;
+        padding: 24px;
+        box-sizing: border-box;
+    }
+
+    .horosa-workspace-shell .horosa-huangji-tabs .ant-tabs-tab:hover,
+    .horosa-workspace-shell .horosa-huangji-tabs .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn {
+        color: var(--horosa-huangji-accent-strong);
+    }
+
+    .horosa-workspace-shell .horosa-huangji-tabs .ant-tabs-ink-bar {
+        background: var(--horosa-tab-ink);
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-redesign .horosa-huangji-redesign-grid {
+        grid-template-columns: clamp(~"min(285px, calc(26 * var(--horosa-lvw, 1vw)), 29%)", calc(19 * var(--horosa-lvw, 1vw)), 330px) minmax(0, 1fr) clamp(~"min(335px, calc(30 * var(--horosa-lvw, 1vw)), 32%)", calc(25 * var(--horosa-lvw, 1vw)), 400px); /* 中列零底、侧栏下限 min(定值, N·视口宽, 栅格自身宽 29% / 32%):布局宽不够时按比例收窄而不是从右侧裁掉;栅格嵌在别的宿主里(卜 · 其他、辅盘)时视口宽会高估可用宽,由栅格自身宽那一项兜住 */
+    }
+
+    /* ===== 左栏展宽态 =====
+       八式起兆各带专属档位,窄栏(≈285px)下须大量滚动、长标签换行挤压。
+       展宽后左栏占三分之一强、选项网格转多列、说明文字不再逐字换行,一屏看全。
+       中栏按 minmax(0,1fr) 让位(原 minmax(560px,…) 会在窄屏把右栏顶出视口)。 */
+    /* 全宽态:设置栏独占工作区,中右两栏暂让位 —— 只把左栏拉宽到 430px 的做法在
+       1280px 窗口下会把中栏压到 ~400px,兆图五列塌成竖排(实测),得不偿失。
+       ⚠️ 必须 !important:全站有一条通用栅格规则
+       `.horosa-workspace-shell .horosa-astro-redesign-grid { grid-template-columns: … !important }`
+       (见「工作台三栏统一宽度」块),不加则本规则恒被压过——按钮点了栏宽纹丝不动。 */
+    .horosa-workspace-shell .horosa-wuzhao-redesign.is-panel-wide .horosa-huangji-redesign-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-redesign.is-panel-wide .horosa-huangji-chart-panel,
+    .horosa-workspace-shell .horosa-wuzhao-redesign.is-panel-wide .horosa-huangji-info-panel {
+        display: none;
+    }
+
+    /* 全宽下选项按可用宽度自适应列数(非固定列数:窗口宽窄皆不留半列空档) */
+    .horosa-workspace-shell .horosa-wuzhao-redesign.is-panel-wide .horosa-huangji-select-grid {
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-redesign.is-panel-wide .horosa-wuzhao-split-grid,
+    .horosa-workspace-shell .horosa-wuzhao-redesign.is-panel-wide .horosa-wuzhao-split-grid.is-qian {
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    }
+
+    /* 全宽下时间面板与操作行也铺开,不再被 285px 的窄栏语境限死 */
+    .horosa-workspace-shell .horosa-wuzhao-redesign.is-panel-wide .horosa-wuzhao-input-stack {
+        max-width: 1180px;
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-redesign.is-panel-wide .horosa-huangji-action-row {
+        grid-template-columns: minmax(0, 220px);
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-panel-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    /* 标题块可收缩(min-width:0 让长标题走省略而非压成竖排),按钮不收缩且不加字距 */
+    .horosa-workspace-shell .horosa-wuzhao-panel-head > div:first-child {
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-panel-head .horosa-side-panel-title,
+    .horosa-workspace-shell .horosa-wuzhao-panel-head .horosa-side-panel-subtitle {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* huangji 族有 `.horosa-huangji-redesign .ant-btn { width: 100% }`(为左栏「起盘」通栏按钮),
+       本按钮在标题行内须按内容宽,故显式收回 width。 */
+    .horosa-workspace-shell .horosa-huangji-redesign .horosa-wuzhao-panel-toggle {
+        width: auto;
+        flex: 0 0 auto;
+        padding: 0 10px;
+        letter-spacing: 0;
+        white-space: nowrap;
+    }
+
+    /* 全宽下 is-wide 字段不再强制跨列(自适应列已足够宽) */
+    .horosa-workspace-shell .horosa-wuzhao-redesign.is-panel-wide .horosa-huangji-select-field.is-wide {
+        grid-column: auto;
+    }
+
+    /* 说明文一律作选项组下的整行注记(窄格里塞长句会逐字换行,最占版面) */
+    .horosa-workspace-shell .horosa-wuzhao-input-stack .horosa-wuzhao-split-note {
+        margin-top: 9px;
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-split-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-split-note {
+        margin-top: 8px;
+        color: var(--horosa-huangji-muted);
+        font-size: var(--horosa-fs-small);
+        line-height: 1.45;
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-redesign .horosa-huangji-action-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-board {
+        display: flex;
+        min-height: clamp(520px, calc(68 * var(--horosa-lvh, 1vh)), 740px);
+        flex-direction: column;
+        gap: 14px;
+        padding: clamp(18px, calc(2.2 * var(--horosa-lvw, 1vw)), 28px);
+        border: 1px solid var(--horosa-huangji-line);
+        border-radius: 8px;
+        background: radial-gradient(circle at 50% 0%, rgba(214, 167, 85, 0.12), transparent 30%), rgba(0, 0, 0, 0.16);
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-wuzhao-board {
+        background:
+            radial-gradient(circle at 50% 0%, rgba(184, 137, 63, 0.04), transparent 34%),
+            linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.9));
+        box-shadow: 0 18px 46px rgba(80, 67, 45, 0.10);
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-board .horosa-wuzhao-title {
+        margin: 0;
+        color: var(--horosa-huangji-text) !important;
+        font-size: 30px !important;
+        line-height: 1.15 !important;
+    }
+
+    /* 元信息六项 + 干支卡片共两行:干支卡片跨两列,与古法层新增的两项(本兆·身宫支 /
+       旬·休王)同处第二行——若任其独占整行,兆图就被挤出视口需滚动才见。 */
+    .horosa-workspace-shell .horosa-wuzhao-meta-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 7px;
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-meta-grid > div {
+        padding: 7px 9px;
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-meta-grid > div > strong {
+        font-size: var(--horosa-fs-body);
+        line-height: 1.35;
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-meta-grid .horosa-huangji-ganzhi-card {
+        grid-column-start: auto;
+        grid-column-end: span 2;
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-meta-grid .horosa-huangji-ganzhi-grid {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-board-grid {
+        display: grid;
+        flex: 1 1 auto;
+        min-height: 0;
+        grid-template-columns: repeat(3, minmax(150px, 1fr));
+        gap: 10px;
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-position-card {
+        display: flex;
+        min-width: 0;
+        min-height: 180px;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 14px;
+        border: 1px solid var(--horosa-huangji-line);
+        border-radius: 7px;
+        background: var(--horosa-huangji-card-bg);
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-position-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-position-head strong {
+        color: var(--horosa-huangji-text);
+        font-size: var(--horosa-fs-title);
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-position-head span,
+    .horosa-workspace-shell .horosa-wuzhao-position-foot span,
+    .horosa-workspace-shell .horosa-wuzhao-position-foot em {
+        color: var(--horosa-huangji-muted);
+        font-size: var(--horosa-fs-small);
+        font-style: normal;
+        line-height: 1.4;
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-number {
+        color: var(--horosa-huangji-accent);
+        font-size: 42px;
+        font-weight: 760;
+        line-height: 1;
+    }
+
+    /* 五行 / 六亲 / 六神三枚芯片:弹性行三等分(放得下时与原三列网格逐像素相同),
+       每枚至少整段字宽(min-width: max-content)—— 窄卡里放不下三枚就折到下一行,两字短标签不再被裁成一个字
+       (CSS 缩放下内核的省略号常常画不出来,「勾陈」只剩「勾」且看不出被截) */
+    .horosa-workspace-shell .horosa-wuzhao-position-main {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-position-main span {
+        flex: 1 1 0;
+        min-width: max-content;
+        overflow: hidden;
+        padding: 6px 7px;
+        border: 1px solid var(--horosa-huangji-line);
+        border-radius: 6px;
+        color: var(--horosa-huangji-text);
+        font-size: var(--horosa-fs-body);
+        font-weight: 700;
+        text-align: center;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .horosa-workspace-shell .horosa-wuzhao-position-foot {
+        display: flex;
+        min-height: 36px;
+        flex-direction: column;
+        gap: 3px;
+    }
+

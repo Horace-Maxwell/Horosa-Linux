@@ -1,0 +1,18 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/src/ui_menu.rs b/Horosa_Desktop_Installer/src-tauri/src/ui_menu.rs
+index 7d77f87..76ab5dd 100644
+--- a/Horosa_Desktop_Installer/src-tauri/src/ui_menu.rs
++++ b/Horosa_Desktop_Installer/src-tauri/src/ui_menu.rs
+@@ -33,11 +33,12 @@ pub(crate) fn build_menu<R: Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result
+     )?;
+     // Translocation 自助搬迁:zip 通道用户从「下载」直接运行时,自更新链路
+     // 找不到真实 App 路径——菜单一键拷入「应用程序」并重开(菜单事件=主线程,弹确认框安全)。
++    // 只有 macOS 的 .app 有「移入应用程序」这回事;Linux(AppImage / deb)置灰
+     let relocate_app = MenuItem::with_id(
+         app,
+         MENU_RELOCATE_APP,
+         &shell_text("menu.relocate_app"),
+-        true,
++        cfg!(target_os = "macos"),
+         None::<&str>,
+     )?;
+     let show_main_window = MenuItem::with_id(

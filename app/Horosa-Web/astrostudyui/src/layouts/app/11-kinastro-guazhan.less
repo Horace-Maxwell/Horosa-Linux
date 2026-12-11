@@ -1,0 +1,1101 @@
+// 全站样式 · 策天 / 演禽、卦占、三式合一、起卦面板、印占补充。
+// 由 layouts/app.less 在它的 `:global { … }` 里按原顺序 @import:本文件的规则全在 :global 作用域内(不要再包一层 :global)。
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-grid.has-technique-rail {
+        grid-template-columns: clamp(~"min(285px, calc(26 * var(--horosa-lvw, 1vw)), 29%)", calc(18 * var(--horosa-lvw, 1vw)), 330px) minmax(0, 1fr) clamp(~"min(335px, calc(30 * var(--horosa-lvw, 1vw)), 32%)", calc(23 * var(--horosa-lvw, 1vw)), 410px) clamp(96px, calc(6 * var(--horosa-lvw, 1vw)), 110px) !important; /* 中列零底、侧栏下限 min(定值, N·视口宽, 栅格自身宽 29% / 32%):布局宽不够时按比例收窄而不是从右侧裁掉;栅格嵌在别的宿主里(卜 · 其他、辅盘)时视口宽会高估可用宽,由栅格自身宽那一项兜住 */
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-huangji-redesign-layout {
+        display: grid;
+        grid-template-rows: minmax(0, 1fr) var(--horosa-bottom-dock-height);   /* 底栏与全站同高 */
+        gap: 4px;
+        height: 100%;
+        max-height: 100%;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign.horosa-huangji-embedded .horosa-huangji-redesign-layout {
+        grid-template-rows: minmax(0, 1fr);
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-huangji-redesign-layout > .ant-spin-nested-loading,
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-huangji-redesign-layout > .ant-spin-nested-loading > .ant-spin-container {
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-quick-dock {
+        align-self: stretch;
+        min-height: 0;
+        height: var(--horosa-bottom-dock-height);
+        margin: 0;
+        padding: 4px 8px;
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-quick-actions {
+        height: 100%;
+        align-content: stretch;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-input-stack {
+        gap: 10px;
+        min-height: 0;
+        overflow: visible;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-huangji-input-section {
+        padding: 10px 11px;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-select-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-select-grid-cetian {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 10px;
+    }
+    /* 策天左栏·显示项卡片:复用紫微 option-card/display-card 规则族,仅补跨双列与间距 */
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-select-grid-cetian .horosa-cetian-display-card {
+        grid-column: ~"1 / -1";
+        margin-top: 4px;
+    }
+
+    /* 策天左栏双列:开关行占一列(label+switch 上下叠,防长文案挤压);提示行跨双列 */
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-select-grid-cetian .horosa-heluo-switch-field {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+    }
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-select-grid-cetian .horosa-heluo-switch-field > span {
+        font-size: var(--horosa-fs-small);
+        line-height: 1.35;
+    }
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-select-grid-cetian .horosa-cetian-settings-hint {
+        grid-column: ~"1 / -1";   /* less 会把 1 / -1 当除法算成 -1(负线起点→隐式第3列,整栏塌0),必须转义 */
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-select-grid-xianqin {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-select-grid-tieban {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        max-height: calc(100 * var(--horosa-lvh, 1vh) - 350px);
+        overflow-y: auto;
+        padding-right: 2px;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-select-grid-fendjing {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-select-grid-beiji {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-select-grid-nanji {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        max-height: calc(100 * var(--horosa-lvh, 1vh) - 350px);
+        overflow-y: auto;
+        padding-right: 2px;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-select-grid-chunzi {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        max-height: calc(100 * var(--horosa-lvh, 1vh) - 350px);
+        overflow-y: auto;
+        padding-right: 2px;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-xianqin-options {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 9px;
+        min-width: 0;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-xianqin-option-row {
+        display: grid;
+        min-width: 0;
+        gap: 8px;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-xianqin-option-row.is-method {
+        grid-template-columns: minmax(82px, 0.52fr) minmax(0, 1.48fr);
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-xianqin-option-row.is-lunar {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-xianqin-option-row .horosa-huangji-select-field > span {
+        white-space: normal;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-xianqin-option-row .ant-select-selector,
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-xianqin-option-row .ant-input-number {
+        min-height: 36px;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-select-grid .horosa-huangji-select-field.is-wide {
+        grid-column: 1 / span 2;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-select-grid-xianqin .horosa-huangji-select-field.is-wide,
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-select-grid-cetian .horosa-huangji-select-field.is-wide {
+        grid-column: 1 / span 1;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-huangji-select-field {
+        min-width: 0;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-huangji-select-field > span {
+        display: block;
+        max-width: 100%;
+        overflow: visible;
+        white-space: normal;
+        text-overflow: clip;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-huangji-select-field .ant-input-number,
+    .horosa-workspace-shell .horosa-kinastro-redesign .horosa-huangji-select-field .ant-select {
+        width: 100%;
+    }
+
+    /* 技法导轨(命 · 其他 / 数算 / 东亚 / 诸方):与全站右侧竖页签(xq-tabs-rail)同一副样子——
+       贴右一条细线分隔、无盒边;项 = 居中文字 + 透明占位边,选中 = 浅金底 + 金边 + 右缘金条。 */
+    .horosa-workspace-shell .horosa-kinastro-technique-rail {
+        display: flex;
+        min-height: 0;
+        flex-direction: column;
+        gap: 0;
+        box-sizing: border-box;
+        padding: 10px 5px;
+        border: 0;
+        border-left: 1px solid rgba(215, 173, 105, 0.18);
+        border-radius: 0;
+        background: #161410;
+        overflow-y: auto;
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-kinastro-technique-rail {
+        border-left-color: var(--horosa-border);
+        background: var(--horosa-surface-raised);
+    }
+
+    /* 纵向导轨的子项不许被压:按钮的 flex-shrink 默认 1、min-height 又不是 flex 下限,项数多 / 缩放放大时会被压扁,
+       文字溢出按钮盒叠到相邻项上(导轨自身 overflow-y:auto,放不下就滚) */
+    .horosa-workspace-shell .horosa-kinastro-technique-rail button {
+        flex: 0 0 auto;
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 34px;
+        margin: 2px 0;
+        padding: 0 4px;
+        border: 1px solid transparent;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--horosa-huangji-muted);
+        font-size: var(--horosa-fs-body-lg);
+        font-weight: 650;
+        line-height: 22px;
+        text-align: center;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: color var(--horosa-tab-motion) var(--horosa-tab-ease), background var(--horosa-tab-motion) var(--horosa-tab-ease), border-color var(--horosa-tab-motion) var(--horosa-tab-ease);
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-technique-rail button:hover {
+        color: var(--horosa-tab-hover-text);
+        background: var(--horosa-tab-hover-bg);
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-technique-rail button:focus-visible {
+        outline: var(--horosa-focus-outline);
+        outline-offset: var(--horosa-focus-offset);
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-technique-rail button.is-active {
+        border-color: rgba(231, 189, 117, 0.42);
+        background: rgba(231, 189, 117, 0.10);
+        color: var(--horosa-tab-active-text);
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-muted-note {
+        display: block;
+        color: var(--horosa-huangji-muted);
+        font-size: var(--horosa-fs-small);
+        font-weight: 600;
+        line-height: 1.5;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-board-host {
+        /* 宿主上限随布局视口放大(68·lvw:zoom=1 ≈1175 ≈ 原 1180) */
+        width: ~"min(100%, max(1180px, calc(68 * var(--horosa-lvw, 1vw))))";
+        height: 100%;
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-board {
+        width: clamp(620px, calc(74 * var(--horosa-lvw, 1vw)), 1040px);
+        max-width: 100%;
+        max-height: 100%;
+        margin-right: auto;
+        margin-left: auto;
+        overflow: auto;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-module-shusuan {
+        --horosa-shusuan-board-line: rgba(228, 184, 111, 0.58);
+        --horosa-shusuan-card-line: rgba(228, 184, 111, 0.42);
+        --horosa-shusuan-card-shadow: rgba(0, 0, 0, 0.18);
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-kinastro-module-shusuan {
+        --horosa-shusuan-board-line: rgba(184, 126, 47, 0.42);
+        --horosa-shusuan-card-line: rgba(184, 126, 47, 0.32);
+        --horosa-shusuan-card-shadow: rgba(113, 82, 31, 0.08);
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-module-shusuan .horosa-huangji-chart-panel {
+        justify-content: center;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-module-shusuan .horosa-kinastro-board {
+        border: 2px solid var(--horosa-shusuan-board-line);
+        box-shadow: 0 18px 44px var(--horosa-shusuan-card-shadow);
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-module-shusuan .horosa-kinastro-meta-grid > div,
+    .horosa-workspace-shell .horosa-kinastro-module-shusuan .horosa-shenyishu-pillar-card,
+    .horosa-workspace-shell .horosa-kinastro-module-shusuan .horosa-kinastro-text-card,
+    .horosa-workspace-shell .horosa-kinastro-module-shusuan .horosa-kinastro-tieban-palace-strip > div,
+    .horosa-workspace-shell .horosa-kinastro-module-shusuan .horosa-kinastro-fendjing-verse-grid > div,
+    .horosa-workspace-shell .horosa-kinastro-module-shusuan .horosa-kinastro-beiji-query-grid > div,
+    .horosa-workspace-shell .horosa-kinastro-module-shusuan .horosa-kinastro-nanji-entry-grid > div,
+    .horosa-workspace-shell .horosa-kinastro-module-shusuan .horosa-kinastro-chunzi-analysis-grid > div,
+    .horosa-workspace-shell .horosa-kinastro-module-shusuan .horosa-kinastro-beiji-dayun-grid > div {
+        border-width: 1.5px;
+        border-color: var(--horosa-shusuan-card-line);
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-cetian-board,
+    .horosa-workspace-shell .horosa-kinastro-xianqin-board {
+        width: clamp(760px, calc(78 * var(--horosa-lvw, 1vw)), 1180px);
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-tieban-board {
+        width: clamp(680px, calc(72 * var(--horosa-lvw, 1vw)), 1040px);
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-fendjing-board {
+        width: clamp(700px, calc(70 * var(--horosa-lvw, 1vw)), 1020px);
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior: contain;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-beiji-board {
+        width: clamp(720px, calc(72 * var(--horosa-lvw, 1vw)), 1060px);
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior: contain;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-nanji-board {
+        width: clamp(760px, calc(72 * var(--horosa-lvw, 1vw)), 1080px);
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior: contain;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-chunzi-board {
+        width: clamp(760px, calc(72 * var(--horosa-lvw, 1vw)), 1080px);
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior: contain;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-ziwei-copy-board {
+        display: flex;
+        position: relative;
+        width: 100%;
+        height: 100%;
+        min-width: 0;
+        min-height: 0;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-ziwei-copy-board .horosa-ziwei-center-info-button {
+        opacity: 0;
+        pointer-events: none;
+    }
+
+
+    .horosa-workspace-shell .horosa-kinastro-ziwei-viewport {
+        --horosa-kinastro-ziwei-bg: #fffdf7;
+        --horosa-kinastro-center-bg: rgba(255, 255, 255, 0.98);
+        --horosa-ziwei-house-line: rgba(60, 78, 106, 0.56);
+        --horosa-ziwei-house-title: #9b6a2d;
+        --horosa-ziwei-house-name: #9b6a2d;
+        --horosa-ziwei-house-age: #526173;
+        --horosa-ziwei-star-main: #9b6a2d;
+        --horosa-ziwei-star-assist: #276977;
+        --horosa-ziwei-star-evil: #9f3f38;
+        --horosa-ziwei-star-others-good: #276977;
+        --horosa-ziwei-star-others-bad: #9f3f38;
+        --horosa-ziwei-star-sixevil: #2b2b2b;
+        --horosa-ziwei-period-xiaoxian: #7048e8;
+        --horosa-ziwei-duigong-line: rgba(90, 120, 190, 0.55);
+        --horosa-ziwei-house-muted: #526476;
+        /* 正方形以视高(vh)为基、px 封顶——与可用的紫微盘(.horosa-ziwei-chart-viewport 纯 vh)同口径。
+           关键:绝不用 height:100%/min(...,100%,...)——父(flex 居中、无确定高)会让百分比高循环解析为 ~0,
+           配 transition 就「逐渐缩成一条线」。纯 vh 永远可解析、宽高相等即正方,绝不塌缩。 */
+        width: ~"min(calc(80 * var(--horosa-lvh, 1vh)), 880px)";
+        height: ~"min(calc(80 * var(--horosa-lvh, 1vh)), 880px)";
+        max-width: 100%;
+        overflow: hidden;
+        transition: none;
+    }
+
+    :root[data-horosa-appearance='dark'] .horosa-workspace-shell .horosa-kinastro-ziwei-viewport {
+        --horosa-kinastro-ziwei-bg: #071823;
+        --horosa-kinastro-center-bg: rgba(10, 12, 14, 0.92);
+        --horosa-ziwei-house-line: rgba(231, 183, 109, 0.58);
+        --horosa-ziwei-house-title: #f4cf82;
+        --horosa-ziwei-house-name: #f4cf82;
+        --horosa-ziwei-house-age: #a7b4bf;
+        --horosa-ziwei-star-main: #f2c975;
+        --horosa-ziwei-star-assist: #7bc4cf;
+        --horosa-ziwei-star-evil: #de756d;
+        --horosa-ziwei-house-muted: #93a5b3;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-ziwei-viewport > svg {
+        display: block;
+        width: 100% !important;
+        height: 100% !important;
+        border-radius: 8px;
+        background: var(--horosa-kinastro-ziwei-bg);
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-ziwei-viewport > svg text:not([fill]) {
+        fill: var(--horosa-ziwei-house-age);
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-ziwei-viewport > svg text {
+        font-weight: 660;
+        text-rendering: geometricPrecision;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-ziwei-viewport > svg text[font-size='8'],
+    .horosa-workspace-shell .horosa-kinastro-ziwei-viewport > svg text[font-size='9'],
+    .horosa-workspace-shell .horosa-kinastro-ziwei-viewport > svg text[font-size='10'] {
+        font-size: 10.5px;
+        font-weight: 680;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-ziwei-viewport > svg rect,
+    .horosa-workspace-shell .horosa-kinastro-ziwei-viewport > svg line {
+        stroke-width: 1.9px;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-ziwei-viewport > svg rect[fill="#FFFFFF"],
+    .horosa-workspace-shell .horosa-kinastro-ziwei-viewport > svg rect[fill="#ffffff"],
+    .horosa-workspace-shell .horosa-kinastro-ziwei-viewport > svg rect[fill="white"],
+    .horosa-workspace-shell .horosa-kinastro-ziwei-viewport > svg rect[fill="rgb(255, 255, 255)"],
+    .horosa-workspace-shell .horosa-kinastro-ziwei-viewport > svg rect[fill="#081622"],
+    .horosa-workspace-shell .horosa-kinastro-ziwei-viewport > svg rect[fill="#071823"],
+    .horosa-workspace-shell .horosa-kinastro-ziwei-viewport > svg rect[fill="rgb(8, 22, 34)"],
+    .horosa-workspace-shell .horosa-kinastro-ziwei-viewport > svg rect[fill="rgb(7, 24, 35)"] {
+        fill: var(--horosa-kinastro-ziwei-bg) !important;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-meta-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-pillar-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 14px;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-feature-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 14px;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-text-card {
+        min-width: 0;
+        min-height: 132px;
+        overflow: auto;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-text-card.is-large {
+        grid-column: span 1;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-tieban-feature-grid {
+        align-items: stretch;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-tieban-palace-strip {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 12px;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-tieban-palace-strip > div {
+        min-width: 0;
+        min-height: 92px;
+        padding: 9px 10px;
+        border: 1px solid var(--horosa-huangji-line);
+        border-radius: 7px;
+        background: var(--horosa-huangji-card-bg);
+        overflow: auto;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-tieban-palace-strip span {
+        display: block;
+        color: var(--horosa-huangji-accent);
+        font-size: var(--horosa-fs-small);
+        font-weight: 760;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-tieban-palace-strip strong {
+        display: block;
+        margin-top: 2px;
+        color: var(--horosa-huangji-text);
+        font-size: var(--horosa-fs-body-lg);
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-tieban-palace-strip p {
+        margin: 3px 0 0;
+        color: var(--horosa-huangji-muted);
+        font-size: var(--horosa-fs-small);
+        line-height: 1.45;
+        word-break: break-word;
+    }
+
+    /* 铁板框架推演层 */
+    .horosa-workspace-shell .horosa-kinastro-tieban-framework {
+        margin-top: 18px;
+        padding: 16px 16px 4px;
+        border-radius: 14px;
+        border: 1px solid var(--horosa-shusuan-card-line, rgba(228,184,111,.32));
+        background: var(--horosa-surface, rgba(228,184,111,.04));
+    }
+    .horosa-workspace-shell .horosa-kinastro-tieban-fw-head {
+        display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 14px;
+    }
+    .horosa-workspace-shell .horosa-kinastro-tieban-fw-head h3 {
+        margin: 0; font-size: var(--horosa-fs-subtitle); font-weight: 700; letter-spacing: .5px; color: var(--horosa-gold, #c9a86a);
+    }
+    .horosa-workspace-shell .horosa-kinastro-tieban-fw-tags {
+        font-size: var(--horosa-fs-small); color: var(--horosa-huangji-muted, #8fa0b9);
+    }
+    /* 两列卡;每列不足 260px(放大档中栏只剩两百来 px)时退成单列 —— 列下限取 max(260px, 半宽):宽时恰为两列(与原两等分逐像素相同),
+       窄时 260px 放不下两列即单列(卡里的信息行不再被压成 90px 标签 + 0 宽值列)。max() 要转义,否则 LESS 当自己的函数算。 */
+    .horosa-workspace-shell .horosa-kinastro-tieban-fw-grid {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(~"max(min(260px, 100%), calc((100% - 14px) / 2 - 1px))", 1fr)); gap: 14px; align-items: start;
+    }
+    /* 批断顺序卡(第3张)横跨整行(单列时即本列) */
+    .horosa-workspace-shell .horosa-kinastro-tieban-fw-grid > .horosa-huangji-info-card:nth-child(3) {
+        grid-column: ~"1 / -1";
+    }
+    /* 八卦滚四列;每列不足 52px 时自动减列(宽时恰四列,与原四等分相同) */
+    .horosa-workspace-shell .horosa-kinastro-tieban-bagua-strip {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(~"max(min(52px, 100%), calc((100% - 18px) / 4 - 1px))", 1fr)); gap: 10px 6px; margin: 10px 0 6px;
+    }
+    .horosa-workspace-shell .horosa-kinastro-tieban-bagua-item {
+        display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0;
+    }
+    /* 卦名放不下一行时在格内折行居中(原 nowrap 在窄格里越界、与邻格卦名叠成一团);放得下时一字不变 */
+    .horosa-workspace-shell .horosa-kinastro-tieban-bagua-item > span {
+        max-width: 100%; font-size: var(--horosa-fs-small); color: var(--horosa-huangji-text, #d8e0ec); text-align: center; overflow-wrap: break-word;
+    }
+    .horosa-workspace-shell .horosa-kinastro-tieban-gua {
+        display: flex; flex-direction: column; gap: 3px; width: 36px;
+    }
+    .horosa-workspace-shell .horosa-kinastro-tieban-yao { display: flex; height: 5px; }
+    .horosa-workspace-shell .horosa-kinastro-tieban-yao i { display: flex; width: 100%; height: 100%; }
+    .horosa-workspace-shell .horosa-kinastro-tieban-yao i.is-yang { background: var(--horosa-gold, #c9a86a); border-radius: 1.5px; }
+    .horosa-workspace-shell .horosa-kinastro-tieban-yao i.is-yin { justify-content: space-between; }
+    .horosa-workspace-shell .horosa-kinastro-tieban-yao i.is-yin b { width: 43%; background: var(--horosa-gold, #c9a86a); border-radius: 1.5px; }
+    .horosa-workspace-shell .horosa-kinastro-tieban-piduan { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .horosa-workspace-shell .horosa-kinastro-tieban-piduan-step {
+        display: inline-flex; align-items: baseline; gap: 5px; padding: 4px 11px; font-size: var(--horosa-fs-small); font-weight: 600;
+        color: var(--horosa-huangji-text, #d8e0ec); background: var(--horosa-surface-raised, rgba(148,163,184,.14)); border-radius: 13px;
+    }
+    .horosa-workspace-shell .horosa-kinastro-tieban-piduan-step em { font-style: normal; font-size: var(--horosa-fs-caption); font-weight: 400; color: var(--horosa-huangji-muted, #8fa0b9); }
+    .horosa-workspace-shell .horosa-kinastro-tieban-keline { display: inline-flex; flex-wrap: wrap; gap: 3px 8px; }
+    .horosa-workspace-shell .horosa-kinastro-tieban-keline em { font-style: normal; }
+    .horosa-workspace-shell .horosa-kinastro-tieban-keline em.is-active { color: var(--horosa-gold, #c9a86a); font-weight: 700; }
+    .horosa-workspace-shell .horosa-kinastro-tieban-fw-note {
+        margin-top: 8px; font-size: var(--horosa-fs-caption); line-height: 1.6; color: var(--horosa-huangji-muted, #8fa0b9);
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-fendjing-feature-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-fendjing-feature-grid > .horosa-kinastro-text-card:first-child {
+        // LESS 会把 1 / -1 求值成 -1(除法),必须拆双属性(或 ~"1 / -1")
+        grid-column-start: 1;
+        grid-column-end: -1;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-fendjing-verse-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 12px;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-fendjing-verse-grid > div {
+        min-width: 0;
+        min-height: 106px;
+        padding: 9px 10px;
+        border: 1px solid var(--horosa-huangji-line);
+        border-radius: 7px;
+        background: var(--horosa-huangji-card-bg);
+        overflow: auto;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-fendjing-verse-grid span {
+        display: block;
+        color: var(--horosa-huangji-accent);
+        font-size: var(--horosa-fs-small);
+        font-weight: 760;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-fendjing-verse-grid p {
+        margin: 4px 0 0;
+        color: var(--horosa-huangji-text);
+        font-size: var(--horosa-fs-small);
+        line-height: 1.5;
+        word-break: break-word;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-beiji-core {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 14px;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-beiji-query-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 12px;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-nanji-entry-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 12px;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-chunzi-analysis-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 12px;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-beiji-query-grid > div,
+    .horosa-workspace-shell .horosa-kinastro-nanji-entry-grid > div,
+    .horosa-workspace-shell .horosa-kinastro-chunzi-analysis-grid > div {
+        min-width: 0;
+        min-height: 118px;
+        padding: 9px 10px;
+        border: 1px solid var(--horosa-huangji-line);
+        border-radius: 7px;
+        background: var(--horosa-huangji-card-bg);
+        overflow: auto;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-beiji-query-grid span,
+    .horosa-workspace-shell .horosa-kinastro-nanji-entry-grid span,
+    .horosa-workspace-shell .horosa-kinastro-chunzi-analysis-grid span,
+    .horosa-workspace-shell .horosa-kinastro-beiji-dayun-grid span {
+        display: block;
+        color: var(--horosa-huangji-accent);
+        font-size: var(--horosa-fs-small);
+        font-weight: 760;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-beiji-query-grid strong,
+    .horosa-workspace-shell .horosa-kinastro-nanji-entry-grid strong,
+    .horosa-workspace-shell .horosa-kinastro-chunzi-analysis-grid strong,
+    .horosa-workspace-shell .horosa-kinastro-beiji-dayun-grid strong {
+        display: block;
+        margin-top: 3px;
+        color: var(--horosa-huangji-text);
+        font-size: var(--horosa-fs-body-lg);
+        line-height: 1.35;
+        word-break: break-word;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-beiji-query-grid p,
+    .horosa-workspace-shell .horosa-kinastro-nanji-entry-grid p {
+        display: -webkit-box;
+        margin: 5px 0 0;
+        color: var(--horosa-huangji-muted);
+        font-size: var(--horosa-fs-small);
+        line-height: 1.45;
+        word-break: break-word;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-beiji-dayun-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 12px;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-beiji-dayun-grid > div {
+        min-width: 0;
+        min-height: 76px;
+        padding: 8px 9px;
+        border: 1px solid var(--horosa-huangji-line);
+        border-radius: 7px;
+        background: var(--horosa-huangji-card-bg);
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-beiji-dayun-grid p {
+        margin: 3px 0 0;
+        color: var(--horosa-huangji-muted);
+        font-size: var(--horosa-fs-small);
+        line-height: 1.35;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-text-card p,
+    .horosa-workspace-shell .horosa-kinastro-cetian-cell p,
+    .horosa-workspace-shell .horosa-kinastro-palace-card em {
+        margin: 4px 0 0;
+        color: var(--horosa-huangji-muted);
+        line-height: 1.45;
+        word-break: break-word;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-palace-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 14px;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-palace-card,
+    .horosa-workspace-shell .horosa-kinastro-cetian-cell {
+        min-width: 0;
+        min-height: 96px;
+        padding: 10px;
+        border: 1px solid var(--horosa-huangji-line);
+        border-radius: 7px;
+        background: var(--horosa-huangji-card-bg);
+        color: var(--horosa-huangji-text);
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-palace-card span,
+    .horosa-workspace-shell .horosa-kinastro-cetian-cell div span {
+        color: var(--horosa-huangji-accent);
+        font-size: var(--horosa-fs-small);
+        // 大运宫位名/干支等加粗到 700 后笔画糊在一起看不清（用户反馈）→ 降到常规字重，靠颜色区分。
+        font-weight: 500;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-palace-card strong,
+    .horosa-workspace-shell .horosa-kinastro-cetian-cell strong {
+        display: block;
+        margin-top: 4px;
+        color: var(--horosa-huangji-text);
+        font-size: var(--horosa-fs-title-sm);
+        // 800 过粗、密集汉字糊成一团 → 降到中等字重保层级又清晰（用户反馈「加粗就看不清」）。
+        font-weight: 600;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-cetian-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-rows: repeat(4, minmax(82px, 1fr));
+        gap: 7px;
+        margin-top: 12px;
+        aspect-ratio: 1.42 / 1;
+        height: clamp(430px, calc(64 * var(--horosa-lvh, 1vh)), 660px);
+        min-height: 0;
+        max-height: calc(100% - 62px);
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-cetian-cell {
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        border-color: var(--horosa-ziwei-house-line);
+        background: rgba(255, 255, 255, 0.018);
+        box-shadow: inset 0 0 0 1px rgba(215, 173, 105, 0.08);
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-kinastro-cetian-cell {
+        background: rgba(255, 255, 255, 0.68);
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-cetian-cell.is-ming {
+        border-color: rgba(210, 106, 95, 0.72);
+        box-shadow: inset 0 0 0 1px rgba(210, 106, 95, 0.28);
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-cetian-cell.is-shen {
+        border-color: rgba(130, 173, 176, 0.68);
+        box-shadow: inset 0 0 0 1px rgba(130, 173, 176, 0.25);
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-cetian-cell.is-tai {
+        border-color: rgba(241, 200, 121, 0.64);
+        box-shadow: inset 0 0 0 1px rgba(241, 200, 121, 0.24);
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-cetian-cell-top {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-cetian-cell .is-main {
+        color: var(--horosa-ziwei-star-main);
+        font-size: clamp(16px, calc(1.25 * var(--horosa-lvw, 1vw)), 20px);
+        font-weight: 820;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-cetian-cell .is-aux {
+        color: var(--horosa-ziwei-star-assist);
+        font-size: clamp(12px, calc(0.82 * var(--horosa-lvw, 1vw)), 14px);
+        font-weight: 680;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-cetian-cell em,
+    .horosa-workspace-shell .horosa-kinastro-cetian-cell small {
+        color: var(--horosa-huangji-muted);
+        font-style: normal;
+        line-height: 1.25;
+        word-break: break-word;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-cetian-starline {
+        min-height: 16px;
+        line-height: 1.25;
+        word-break: break-word;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-cetian-center {
+        /* 起止分写:LESS 会把 `2 / 4` 当除法算成 0.5(非法值整条丢弃 → 中宫块自动排进一格) */
+        grid-row-start: 2; grid-row-end: 4;
+        grid-column-start: 2; grid-column-end: 4;
+        display: flex;
+        min-width: 0;
+        min-height: 0;
+        flex-direction: column;
+        justify-content: center;
+        gap: 6px;
+        padding: 14px;
+        border: 1px solid rgba(215, 173, 105, 0.26);
+        border-radius: 8px;
+        background: rgba(0, 0, 0, 0.22);
+        color: var(--horosa-huangji-text);
+        text-align: center;
+        overflow: hidden;
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-kinastro-cetian-center {
+        background: rgba(255, 255, 255, 0.72);
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-cetian-center h3 {
+        margin: 0;
+        color: var(--horosa-huangji-accent);
+        font-size: var(--horosa-fs-title-lg);
+        font-weight: 820;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-cetian-center p {
+        margin: 0;
+        color: var(--horosa-huangji-muted);
+        line-height: 1.3;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-cetian-center-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-cetian-center-grid span {
+        display: flex;
+        min-width: 0;
+        flex-direction: column;
+        gap: 2px;
+        padding: 6px 8px;
+        border: 1px solid var(--horosa-huangji-line);
+        border-radius: 6px;
+        color: var(--horosa-huangji-muted);
+        font-size: var(--horosa-fs-small);
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-cetian-center-grid strong {
+        color: var(--horosa-huangji-text);
+        font-size: var(--horosa-fs-body);
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-cetian-sihua {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+    }
+
+    .horosa-workspace-shell .horosa-kinastro-cetian-sihua span {
+        padding: 3px 6px;
+        border: 1px solid var(--horosa-huangji-line);
+        border-radius: 999px;
+        color: var(--horosa-ziwei-star-main);
+        font-size: var(--horosa-fs-small);
+        font-weight: 720;
+    }
+
+    /* 快捷栏按实际动作数铺满整行(基础规则的自动列);原先写死 9 列,动作不足 9 个时右侧留空 */
+
+    @media (max-width: 1180px) {
+        .horosa-workspace-shell .horosa-wuzhao-meta-grid,
+        .horosa-workspace-shell .horosa-wuzhao-board-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 900px) {
+        .horosa-workspace-shell .horosa-huangji-redesign .horosa-huangji-redesign-layout {
+            width: 100%;
+            max-width: 100%;
+            height: auto;
+            min-height: 100%;
+            overflow-x: auto;
+            overflow-y: visible;
+        }
+
+        .horosa-workspace-shell .horosa-huangji-redesign .horosa-huangji-redesign-layout > .ant-spin-nested-loading,
+        .horosa-workspace-shell .horosa-huangji-redesign .horosa-huangji-redesign-layout > .ant-spin-nested-loading > .ant-spin-container {
+            width: 100%;
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .horosa-workspace-shell .horosa-huangji-redesign .horosa-huangji-redesign-grid {
+            grid-template-columns: minmax(0, 1fr);
+            width: 100%;
+            min-width: 0;
+            max-width: 100%;
+            height: auto;
+            overflow-x: auto;
+            overflow-y: visible;
+        }
+
+        .horosa-workspace-shell .horosa-huangji-redesign .horosa-huangji-chart-panel,
+        .horosa-workspace-shell .horosa-huangji-redesign .horosa-huangji-info-panel {
+            min-height: 420px;
+        }
+
+        .horosa-workspace-shell .horosa-huangji-board {
+            min-height: 0;
+        }
+
+        .horosa-workspace-shell .horosa-huangji-input-stack,
+        .horosa-workspace-shell .horosa-huangji-redesign .horosa-spacetime-panel,
+        .horosa-workspace-shell .horosa-huangji-redesign .horosa-field-block {
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .horosa-workspace-shell .horosa-huangji-redesign .horosa-time-adjust-inline {
+            overflow-x: hidden;
+        }
+
+        .horosa-workspace-shell .horosa-huangji-redesign .horosa-time-adjust-inline .ant-row,
+        .horosa-workspace-shell .horosa-huangji-redesign .horosa-time-adjust-inline .ant-col {
+            overflow-x: hidden;
+        }
+
+        .horosa-workspace-shell .horosa-huangji-meta-grid,
+        .horosa-workspace-shell .horosa-huangji-cycle-row,
+        .horosa-workspace-shell .horosa-huangji-gua-grid,
+        .horosa-workspace-shell .horosa-huangji-gua-grid.is-macro,
+        .horosa-workspace-shell .horosa-huangji-gua-grid.is-xinyi {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .horosa-workspace-shell .horosa-kinastro-redesign .horosa-kinastro-grid.has-technique-rail {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .horosa-workspace-shell .horosa-kinastro-technique-rail {
+            min-height: auto;
+            flex-direction: row;
+            gap: 4px;
+            border-left: 0;
+            overflow-x: auto;
+            overflow-y: hidden;
+        }
+
+        .horosa-workspace-shell .horosa-kinastro-technique-rail button {
+            width: auto;
+            min-width: 110px;
+            margin: 0;
+        }
+
+        .horosa-workspace-shell .horosa-kinastro-technique-rail button.is-active {
+            box-shadow: inset 0 -3px 0 #e7bd75;
+        }
+
+        .horosa-workspace-shell .horosa-kinastro-board {
+            width: 100%;
+        }
+
+        .horosa-workspace-shell .horosa-kinastro-meta-grid,
+        .horosa-workspace-shell .horosa-kinastro-pillar-grid,
+        .horosa-workspace-shell .horosa-kinastro-feature-grid,
+        .horosa-workspace-shell .horosa-kinastro-beiji-core,
+        .horosa-workspace-shell .horosa-kinastro-beiji-query-grid,
+        .horosa-workspace-shell .horosa-kinastro-beiji-dayun-grid,
+        .horosa-workspace-shell .horosa-kinastro-nanji-entry-grid,
+        .horosa-workspace-shell .horosa-kinastro-chunzi-analysis-grid,
+        .horosa-workspace-shell .horosa-kinastro-fendjing-verse-grid,
+        .horosa-workspace-shell .horosa-kinastro-palace-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .horosa-workspace-shell .horosa-kinastro-cetian-grid {
+            aspect-ratio: auto;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-rows: none;
+            height: auto;
+            max-height: none;
+            min-height: 0;
+        }
+
+        .horosa-workspace-shell .horosa-kinastro-cetian-cell,
+        .horosa-workspace-shell .horosa-kinastro-cetian-center {
+            grid-row: auto !important;
+            grid-column: auto !important;
+        }
+
+        .horosa-workspace-shell .horosa-huangji-ganzhi-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .horosa-workspace-shell .horosa-wuzhao-board-grid,
+        .horosa-workspace-shell .horosa-wuzhao-meta-grid,
+        .horosa-workspace-shell .horosa-wuzhao-split-grid,
+        .horosa-workspace-shell .horosa-taixuan-main-grid,
+        .horosa-workspace-shell .horosa-taixuan-meta-grid,
+        .horosa-workspace-shell .horosa-jingjue-main-grid,
+        .horosa-workspace-shell .horosa-jingjue-meta-grid,
+        .horosa-workspace-shell .horosa-shenyishu-main-grid,
+        .horosa-workspace-shell .horosa-shenyishu-meta-grid,
+        .horosa-workspace-shell .horosa-shenyishu-pillar-grid,
+        .horosa-workspace-shell .horosa-shenyishu-shensha-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    .horosa-workspace-shell .horosa-guazhan-redesign .horosa-guazhan-redesign-layout {
+        grid-template-rows: minmax(0, 1fr) 64px;
+        gap: 4px;
+    }
+
+    .horosa-workspace-shell .horosa-guazhan-redesign .horosa-guazhan-redesign-grid {
+        display: grid !important;
+        grid-template-columns: clamp(~"min(285px, calc(26 * var(--horosa-lvw, 1vw)), 29%)", calc(20 * var(--horosa-lvw, 1vw)), 330px) minmax(0, 1fr) clamp(~"min(335px, calc(30 * var(--horosa-lvw, 1vw)), 32%)", calc(25 * var(--horosa-lvw, 1vw)), 400px); /* 中列零底、侧栏下限 min(定值, N·视口宽, 栅格自身宽 29% / 32%):布局宽不够时按比例收窄而不是从右侧裁掉;栅格嵌在别的宿主里(卜 · 其他、辅盘)时视口宽会高估可用宽,由栅格自身宽那一项兜住 */
+        gap: 4px;
+        min-height: 0;
+        height: 100%;
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-guazhan-redesign .horosa-guazhan-input-panel,
+    .horosa-workspace-shell .horosa-guazhan-redesign .horosa-guazhan-chart-panel,
+    .horosa-workspace-shell .horosa-guazhan-redesign .horosa-guazhan-info-panel {
+        border-color: var(--horosa-astro-line) !important;
+        background:
+            linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 46%),
+            var(--horosa-astro-panel) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035) !important;
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-guazhan-redesign .horosa-guazhan-input-panel,
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-guazhan-redesign .horosa-guazhan-chart-panel,
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-guazhan-redesign .horosa-guazhan-info-panel {
+        border-color: var(--horosa-border) !important;
+        background:
+            linear-gradient(180deg, rgba(255, 255, 255, 0.72), transparent 64%),
+            var(--horosa-surface-raised) !important;
+        box-shadow: var(--horosa-small-shadow) !important;
+    }
+
+    .horosa-workspace-shell .horosa-guazhan-redesign .horosa-guazhan-input-panel {
+        padding: 14px 12px !important;
+        overflow: auto;
+    }
+
+    .horosa-workspace-shell .horosa-guazhan-input-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+        min-height: 0;
+    }
+
+    .horosa-workspace-shell .horosa-guazhan-input-section {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+        padding: 10px 11px;
+        border: 1px solid rgba(215, 173, 105, 0.16);
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.018);
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-guazhan-input-section {
+        border-color: var(--horosa-border);
+        background: var(--horosa-surface-solid);
+    }
+

@@ -1,0 +1,20 @@
+{
+  "repoOwner": "Horace-Maxwell",
+  "repoName": "Horosa-Linux",
+  "runtimeVersion": "3.16.1-runtime1",
+  "runtimeAssetName": "horosa-runtime-linux-x64.tar.gz",
+  "desktopAssetName": "Horosa-Desktop-linux-x64.AppImage",
+  "desktopPkgName": "Horosa-Desktop-linux-x64.deb",
+  "desktopPkgZipName": "Horosa-Desktop-linux-x64-deb.zip",
+  "desktopOfflinePkgName": "Horosa-Desktop-linux-x64.deb",
+  "desktopOfflinePkgZipName": "Horosa-Desktop-linux-x64-deb.zip",
+  "updateManifestName": "horosa-latest.json",
+  "primaryDownload": "Horosa-Desktop-linux-x64.AppImage",
+  "supportedArch": "x64",
+  "releaseChannel": "beta",
+  "releasePrerelease": false,
+  "releaseMakeLatest": true,
+  "releaseTagPrefix": "v",
+  "appName": "星阙",
+  "sharedRootName": "Horosa"
+}

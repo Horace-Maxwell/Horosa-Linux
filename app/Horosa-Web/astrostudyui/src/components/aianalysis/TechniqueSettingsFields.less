@@ -1,0 +1,39 @@
+// 每技法「详细设置」字段面:组 = 细边卡(XQSettingGroup),行 = 标签左 / 控件右(XQSettingRow)。
+// 外观全部走 xq-ui 设置语法;这里只管组间距与控件宽度。
+.techSettingsFields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+// 旧类名保留:段清单(SectionChecklist)与挂载面板拿它当「同款卡」用。
+.techSettingGroup {
+  min-width: 0;
+}
+
+.techSettingGroupTitle {
+  margin: 6px 0 8px;
+  color: var(--horosa-accent-strong);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.techSettingRow {
+  min-width: 0;
+}
+
+// 控件宽度:右侧控件一律同宽,整列右缘 / 左缘都对齐;窄栏里不撑破行。
+// 宽度走变量:窄抽屉用缺省值,宽面板的宿主把 --horosa-tech-control-w 调大,长选项就不用截断。
+// 类名叠写一次提权:antd 给各控件自带的 width 与本类同权重时后者说了算。
+.techSettingControl.techSettingControl {
+  width: var(--horosa-tech-control-w, 208px);
+  max-width: 100%;
+}
+
+// 独占一行的控件(多选 / 填 JSON 的长文本)。
+.techSettingMulti,
+.techSettingWide {
+  width: 100%;
+}

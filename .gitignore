@@ -1,0 +1,18 @@
+# 构建产物与缓存(不入库)
+/build/
+/dist/
+app/Horosa-Web/astrostudyui/node_modules/
+app/Horosa-Web/astrostudyui/dist/
+app/Horosa-Web/astrostudyui/dist-file/
+app/Horosa-Web/astrostudyui/src/.umi*/
+app/Horosa-Web/astrostudysrv/**/target/
+app/Horosa_Desktop_Installer/node_modules/
+app/Horosa_Desktop_Installer/src-tauri/target/
+app/Horosa-Web/.horosa-local-logs/
+app/Horosa-Web/.horosa-cache/
+app/Horosa-Web/.horosa_*.pid
+app/diagnostics/*.log
+app/runtime/linux/
+app/.runtime/
+__pycache__/
+*.pyc

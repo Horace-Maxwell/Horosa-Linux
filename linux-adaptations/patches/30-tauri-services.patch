@@ -1,0 +1,13 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/src/services.rs b/Horosa_Desktop_Installer/src-tauri/src/services.rs
+index 3b02398..11fe638 100644
+--- a/Horosa_Desktop_Installer/src-tauri/src/services.rs
++++ b/Horosa_Desktop_Installer/src-tauri/src/services.rs
+@@ -768,7 +768,7 @@ pub(crate) fn start_runtime(
+     }
+ 
+     let python_bin = runtime_python_bin(&paths.runtime_dir);
+-    let java_bin = paths.runtime_dir.join("runtime/mac/java/bin/java");
++    let java_bin = runtime_java_bin(&paths.runtime_dir);
+     let mut command = Command::new("/bin/bash");
+     command
+         .arg(&paths.start_script)

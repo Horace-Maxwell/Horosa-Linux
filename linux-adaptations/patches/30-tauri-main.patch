@@ -1,0 +1,20 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/src/main.rs b/Horosa_Desktop_Installer/src-tauri/src/main.rs
+index 18593a3..8cd333c 100644
+--- a/Horosa_Desktop_Installer/src-tauri/src/main.rs
++++ b/Horosa_Desktop_Installer/src-tauri/src/main.rs
+@@ -48,6 +48,7 @@ mod diagnostics;
+ mod edition;
+ mod ledger;
+ mod notify;
++mod platform;
+ mod runtime_archive;
+ mod runtime_components;
+ mod runtime_health;
+@@ -81,6 +82,7 @@ use diagnostics::*;
+ use edition::*;
+ use ledger::*;
+ use notify::*;
++use platform::*;
+ use runtime_archive::*;
+ use runtime_components::*;
+ use runtime_health::*;

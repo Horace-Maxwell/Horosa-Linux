@@ -1,0 +1,13 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/src/ui_windows.rs b/Horosa_Desktop_Installer/src-tauri/src/ui_windows.rs
+index 9b64616..491d685 100644
+--- a/Horosa_Desktop_Installer/src-tauri/src/ui_windows.rs
++++ b/Horosa_Desktop_Installer/src-tauri/src/ui_windows.rs
+@@ -729,7 +729,7 @@ pub(crate) fn open_diagnostics_window_command(app: AppHandle) -> std::result::Re
+ }
+ 
+ pub(crate) fn open_path(path: &Path) {
+-    let _ = Command::new("open").arg(path).spawn();
++    let _ = system_open(path);
+ }
+ 
+ pub(crate) fn clamp_zoom_level(value: f64) -> f64 {

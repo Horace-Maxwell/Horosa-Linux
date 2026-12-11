@@ -1,0 +1,36 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/src/asset_review.rs b/Horosa_Desktop_Installer/src-tauri/src/asset_review.rs
+--- a/Horosa_Desktop_Installer/src-tauri/src/asset_review.rs
++++ b/Horosa_Desktop_Installer/src-tauri/src/asset_review.rs
+@@ -262,9 +262,7 @@
+         .into_iter()
+         .find(|path| path.exists())
+     {
+-        Command::new("open")
+-            .arg(&path)
+-            .spawn()
++        system_open(&path)
+             .with_context(|| format!("open offline reinstall asset {}", path.display()))?;
+         return Ok(());
+     }
+@@ -593,11 +591,20 @@
+     let user_replace =
+         decision_for_kind(&merged, DetectedAssetKind::UserRuntime) == AssetDecision::Replace;
+ 
++    // 全新机器上只有缓存归档(没有任何本机组件条目)时,「至少替换一份」无从选起 ——
++    // 审查页会卡住等一个点不了的选择;这时直接走下载/安装,不算阻断。
++    let has_runtime_item = payload.items.iter().any(|item| {
++        matches!(
++            item.kind,
++            DetectedAssetKind::SharedRuntime | DetectedAssetKind::UserRuntime
++        )
++    });
+     let mut issues = Vec::new();
+     if matches!(
+         payload.mode,
+         AssetReviewMode::Install | AssetReviewMode::Repair
+-    ) && !shared_kept_usable
++    ) && has_runtime_item
++        && !shared_kept_usable
+         && !user_kept_usable
+         && !shared_replace
+         && !user_replace

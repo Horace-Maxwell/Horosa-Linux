@@ -1,0 +1,1030 @@
+// 全站样式 · 占星:三维盘、辅盘、量化盘与中点、时间条、相位、古典参数、底部停靠条。
+// 由 layouts/app.less 在它的 `:global { … }` 里按原顺序 @import:本文件的规则全在 :global 作用域内(不要再包一层 :global)。
+
+    .horosa-workspace-shell .horosa-3d-page {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 360px; /* 中列零底、侧栏下限 min(定值, N·视口宽, 栅格自身宽 29% / 32%):布局宽不够时按比例收窄而不是从右侧裁掉;栅格嵌在别的宿主里(卜 · 其他、辅盘)时视口宽会高估可用宽,由栅格自身宽那一项兜住 */
+        gap: 10px;
+        height: 100%;
+        min-width: 980px;
+        min-height: 0;
+        padding: 8px;
+        color: var(--horosa-text);
+    }
+
+    .horosa-workspace-shell .horosa-3d-stage,
+    .horosa-workspace-shell .horosa-3d-side {
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+        /* [右栏满高] 列布局:上方各卡 auto,tabs 区吃掉全部剩余高(配合 JS 实测内容高,消底部死白) */
+        display: flex;
+        flex-direction: column;
+    }
+
+    /* 右栏整列承担滚动:页签区下限 320(导航 38 + 可用内容 ≥ 280)。上方时间卡 / 盘面参数 / 地心条是定高卡,
+       窗口矮 × 放大档时此前页签区被 flex 缩到 0 高(1728×1010 @1.8 只剩 32px 一条缝,设置面板够不着)——
+       现在页签区不低于下限,放不下时右栏整列纵向滚(明暗两套一致);常规窗口页签区 > 320,逐像素不变。 */
+    .horosa-workspace-shell .horosa-3d-side > .horosa-3d-tabs-fill {
+        flex: 1 1 auto;
+        min-height: 320px;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .horosa-workspace-shell .horosa-3d-side {
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
+
+    .horosa-workspace-shell .horosa-3d-side .horosa-3d-tabs {
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+    /* 右栏底衬 12px。3D 盘也嵌在挂了底坞的页里(节气四个 3D 盘):那一层的滚动安全内衬是坞高 + 18(见 01-base「底坞页滚动安全区」),
+       而 3D 右栏是页签内部自滚、底坞是单独的网格行,不压右栏 —— 右栏这一层就地用 12px(变量作用域覆盖,不与 :is 组打特异度战)。 */
+    .horosa-workspace-shell .xq-panel.horosa-3d-side {
+        --horosa-scroll-safe-bottom: 12px;
+        padding-bottom: 12px;
+    }
+
+    /* tabs 内容链满高:content-holder/tabpane 全撑满,残余内边距归零(消底部死白尾巴) */
+    .horosa-workspace-shell .horosa-3d-side .horosa-3d-tabs .ant-tabs-content-holder,
+    .horosa-workspace-shell .horosa-3d-side .horosa-3d-tabs .ant-tabs-content,
+    .horosa-workspace-shell .horosa-3d-side .horosa-3d-tabs .ant-tabs-tabpane-active {
+        height: 100%;
+        min-height: 0;
+    }
+
+    /* [3D 显示设置美化] 分节卡 + 两列开关 + 滑杆读数 + 色板网格(全站设计系统语汇) */
+    .horosa-workspace-shell .horosa-astro3d-settings {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 2px 4px 10px 0;
+        overflow-y: auto;
+        height: 100%;
+    }
+    /* 分节卡的框 / 底 / 标题用全站右栏信息卡那一套(.horosa-info-card / -title),这里只管卡内排法 */
+    .horosa-workspace-shell .horosa-a3ds-sec {
+        flex: 0 0 auto;
+    }
+    .horosa-workspace-shell .horosa-a3ds-blank {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+    }
+    .horosa-workspace-shell .horosa-a3ds-presets {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+    }
+    /* 开关:栏够宽排两列,窄了(放大档)自动落成一列 —— 标签不必折行 */
+    .horosa-workspace-shell .horosa-a3ds-switchgrid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+        gap: 2px 16px;
+    }
+    .horosa-workspace-shell .horosa-a3ds-switchrow {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        min-width: 0;
+        min-height: 28px;
+        cursor: pointer;
+    }
+    .horosa-workspace-shell .horosa-a3ds-label {
+        min-width: 0;
+        font-size: var(--horosa-fs-body);
+        color: var(--horosa-astro-muted, var(--horosa-muted));
+        white-space: normal;
+        overflow-wrap: break-word; overflow-wrap: anywhere;
+    }
+    /* 滑杆一行排完:标签 | 滑杆 | 读数(与信息卡键值行同一标签列宽) */
+    .horosa-workspace-shell .horosa-a3ds-sliderrow {
+        display: grid;
+        grid-template-columns: 92px minmax(0, 1fr) 36px;
+        align-items: center;
+        gap: 8px;
+        min-height: 30px;
+    }
+    .horosa-workspace-shell .horosa-a3ds-sliderrow.is-select {
+        grid-template-columns: 92px minmax(0, 1fr);
+        margin-bottom: 2px;
+    }
+    .horosa-workspace-shell .horosa-a3ds-sliderrow .horosa-a3ds-select {
+        justify-self: end;
+        width: 112px;
+    }
+    .horosa-workspace-shell .horosa-a3ds-sliderrow .ant-slider { margin: 0 4px; }
+    .horosa-workspace-shell .horosa-a3ds-val {
+        font-style: normal;
+        font-size: var(--horosa-fs-small);
+        font-weight: 620;
+        text-align: right;
+        color: rgba(239, 228, 210, 0.82);
+        font-variant-numeric: tabular-nums;
+    }
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-a3ds-val {
+        color: var(--horosa-text);
+    }
+    .horosa-workspace-shell .horosa-a3ds-colorgrid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+        gap: 6px 16px;
+    }
+    .horosa-workspace-shell .horosa-a3ds-colorrow {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 28px;
+        cursor: pointer;
+    }
+    .horosa-workspace-shell .horosa-a3ds-swatch {
+        flex: 0 0 auto;
+        width: 28px;
+        height: 20px;
+        padding: 0;
+        border: 1px solid var(--horosa-astro-line, var(--horosa-border));
+        border-radius: 5px;
+        background: transparent;
+        cursor: pointer;
+    }
+    /* 完整模式信息页(3D 星盘右栏):键值卡与关系卡同一摞,右侧给滚动条留一线 */
+    .horosa-workspace-shell .horosa-astro-info-scroll.horosa-astro-info-full {
+        padding-right: 4px;
+    }
+    .horosa-workspace-shell .horosa-astro-info-full .horosa-classical-card {
+        padding: 11px 13px 12px;
+    }
+    .horosa-workspace-shell .horosa-3d-geo-note {
+        margin: 0 0 6px;
+        padding: 6px 10px;
+        border: 1px solid rgba(215, 173, 105, 0.16);
+        border-radius: 6px;
+        color: var(--horosa-astro-muted, var(--horosa-muted));
+        font-size: var(--horosa-fs-small);
+        line-height: 1.55;
+    }
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-3d-geo-note {
+        border-color: var(--horosa-border);
+    }
+
+    .horosa-workspace-shell .horosa-3d-stage {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        padding: 12px;
+    }
+
+    .horosa-workspace-shell .horosa-3d-stage-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 0 2px 10px;
+    }
+
+    .horosa-workspace-shell .horosa-3d-eyebrow {
+        color: var(--horosa-accent-strong);
+        font-size: var(--horosa-fs-small);
+        font-weight: 720;
+        line-height: 1.2;
+    }
+
+    .horosa-workspace-shell .horosa-3d-title {
+        color: var(--horosa-text);
+        font-size: var(--horosa-fs-title);
+        font-weight: 760;
+        line-height: 1.3;
+    }
+
+    .horosa-workspace-shell .horosa-3d-hint {
+        color: var(--horosa-muted);
+        font-size: var(--horosa-fs-small);
+        line-height: 1.4;
+        white-space: nowrap;
+    }
+
+    .horosa-workspace-shell .horosa-3d-stage-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+    }
+
+    /* 页内全屏:右栏与标题行收起,画布铺满本页。不用元素全屏接口(桌面端网页视图不开放);
+       也不用滚动栏里的 fixed 铺满(桌面端合成层会把它裁在栏内)—— 只改本页栅格,画布宿主按实测重排。 */
+    .horosa-workspace-shell .horosa-3d-page.is-immersive {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+        padding: 0;
+    }
+
+    .horosa-workspace-shell .horosa-3d-page.is-immersive > .horosa-3d-side,
+    .horosa-workspace-shell .horosa-3d-page.is-immersive .horosa-3d-stage-title {
+        display: none;
+    }
+
+    .horosa-workspace-shell .horosa-3d-page.is-immersive > .horosa-3d-stage {
+        grid-template-rows: minmax(0, 1fr);
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    .horosa-workspace-shell .horosa-3d-page.is-immersive .horosa-3d-canvas-wrap {
+        border: 0;
+        border-radius: 0;
+    }
+
+    .horosa-workspace-shell .horosa-3d-canvas-wrap {
+        position: relative;
+    }
+
+    .horosa-workspace-shell .horosa-3d-immersive-exit {
+        position: absolute;
+        top: 14px;
+        right: 14px;
+        z-index: 7;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 34px;
+        padding: 0 12px 0 10px;
+        border: 1px solid var(--horosa-border);
+        border-radius: 999px;
+        background: var(--horosa-panel-bg);
+        box-shadow: var(--horosa-small-shadow);
+        -webkit-backdrop-filter: blur(10px);
+        backdrop-filter: blur(10px);
+        color: var(--horosa-text);
+        font-size: var(--horosa-fs-body);
+        line-height: 1;
+        cursor: pointer;
+        transition: border-color 0.16s ease, color 0.16s ease;
+    }
+
+    .horosa-workspace-shell .horosa-3d-immersive-exit:hover {
+        border-color: var(--horosa-accent);
+        color: var(--horosa-accent-strong);
+    }
+
+    .horosa-workspace-shell .horosa-3d-immersive-exit:focus-visible {
+        border-color: var(--horosa-accent);
+        color: var(--horosa-accent-strong);
+        outline: none;
+    }
+
+    .horosa-workspace-shell .horosa-3d-immersive-exit .xq-icon {
+        width: 16px;
+        height: 16px;
+        font-size: var(--horosa-fs-title-sm);
+    }
+
+    .horosa-workspace-shell .horosa-3d-immersive-exit kbd {
+        margin-left: 2px;
+        padding: 2px 6px;
+        border: 1px solid var(--horosa-border);
+        border-radius: 5px;
+        background: transparent;
+        color: var(--horosa-muted);
+        font-family: inherit;
+        font-size: var(--horosa-fs-caption);
+        line-height: 1.2;
+    }
+
+    .horosa-workspace-shell .horosa-3d-canvas-wrap {
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+        border: 1px solid var(--horosa-border);
+        border-radius: var(--horosa-radius);
+        background:
+            radial-gradient(circle at 50% 44%, rgba(154, 106, 37, 0.10), transparent 35%),
+            linear-gradient(180deg, rgba(255, 255, 255, 0.26), transparent 58%),
+            var(--horosa-surface-solid);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.40);
+    }
+
+    :root[data-horosa-appearance='dark'] .horosa-workspace-shell .horosa-3d-canvas-wrap {
+        background:
+            radial-gradient(circle at 50% 44%, rgba(216, 173, 99, 0.08), transparent 36%),
+            linear-gradient(180deg, rgba(216, 173, 99, 0.035), transparent 58%),
+            var(--horosa-surface-solid);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .horosa-workspace-shell .horosa-3d-canvas-wrap > div {
+        border-radius: inherit;
+        /* 画布宿主的高度由 JS 按「工作区高−50」写成
+           内联 px,与真正装它的这格(grid minmax(0,1fr),已是定高)对不上:0.7 档实测 1351 vs 格 1333 → 底部 18px 被裁,
+           别的档位则留白。宿主直接铺满本格(100%),px 估算作废;three 渲染尺寸随宿主 client 尺寸走(ResizeObserver)。 */
+        height: 100% !important;
+    }
+
+    .horosa-workspace-shell .horosa-3d-side {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 12px;
+    }
+
+    .horosa-workspace-shell .horosa-3d-time {
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--horosa-border);
+    }
+
+    .horosa-workspace-shell .horosa-3d-time .ant-select,
+    .horosa-workspace-shell .horosa-3d-time .ant-input,
+    .horosa-workspace-shell .horosa-3d-time .ant-picker,
+    .horosa-workspace-shell .horosa-3d-time button {
+        border-radius: 8px;
+    }
+
+    .horosa-workspace-shell .horosa-3d-control-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    .horosa-workspace-shell .horosa-3d-control-grid .xq-select {
+        width: 100%;
+    }
+
+    .horosa-workspace-shell .horosa-3d-geo {
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px;
+        border: 1px solid var(--horosa-border);
+        border-radius: 8px;
+        background: var(--horosa-panel-soft);
+    }
+
+    .horosa-workspace-shell .horosa-3d-geo span:last-child {
+        min-width: 0;
+        overflow: hidden;
+        color: var(--horosa-text-soft);
+        font-size: var(--horosa-fs-small);
+        text-align: right;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .horosa-workspace-shell .horosa-3d-tabs {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-3d-tabs > .ant-tabs-nav {
+        margin-bottom: 8px;
+    }
+
+    .horosa-workspace-shell .horosa-3d-tabs .ant-tabs-content-holder,
+    .horosa-workspace-shell .horosa-3d-tabs .ant-tabs-content,
+    .horosa-workspace-shell .horosa-3d-tabs .ant-tabs-tabpane {
+        min-height: 0;
+    }
+
+    .horosa-workspace-shell .horosa-3d-tabs .ant-tabs-content-holder {
+        overflow: hidden;
+        border: 1px solid var(--horosa-border);
+        border-radius: 8px;
+        background: var(--horosa-panel-soft);
+    }
+
+    .horosa-workspace-shell .horosa-3d-tabs .ant-tabs-content,
+    .horosa-workspace-shell .horosa-3d-tabs .ant-tabs-tabpane {
+        height: 100%;
+    }
+
+    /* 各 tab 顶层滚动区(信息/相位/行星/希腊点)自带旧像素估算的内联 height,
+       与容器真实高度失配时内外出双滚动条:以容器实高接管,滚动只留这一层。 */
+    .horosa-workspace-shell .horosa-3d-tabs .ant-tabs-tabpane > div {
+        height: 100% !important;
+        max-height: 100%;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-page,
+    .horosa-workspace-shell .horosa-taiyi-page,
+    .horosa-workspace-shell .horosa-auxchart-page,
+    .horosa-workspace-shell .horosa-india-chart-main,
+    .horosa-workspace-shell .horosa-guazhan-page,
+    .horosa-workspace-shell .horosa-jinkou-page,
+    .horosa-workspace-shell .horosa-direction-page,
+    .horosa-workspace-shell .horosa-fengshui-page,
+    .horosa-workspace-shell .horosa-aux-module-page {
+        height: 100%;
+        min-height: 0;
+        color: var(--horosa-text);
+    }
+
+    .horosa-workspace-shell .horosa-aux-module-page {
+        overflow: hidden;
+        border: 1px solid var(--horosa-border);
+        border-radius: var(--horosa-radius);
+        background: var(--horosa-panel-bg);
+        box-shadow: var(--horosa-small-shadow);
+    }
+
+    .horosa-workspace-shell .horosa-aux-module-page > .xq-tabs {
+        height: 100%;
+    }
+
+    .horosa-workspace-shell .horosa-aux-module-page .ant-tabs-content-holder {
+        min-height: 0;
+        background:
+            linear-gradient(180deg, rgba(255, 255, 255, 0.10), transparent 62%),
+            var(--horosa-surface-solid);
+    }
+
+    .horosa-workspace-shell .horosa-auxchart-page {
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-auxchart-layout {
+        display: grid;
+        grid-template-rows: minmax(0, 1fr) 64px;
+        gap: 4px;
+        height: 100%;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-auxchart-page > .ant-tabs,
+    .horosa-workspace-shell .horosa-auxchart-page > .ant-tabs > .ant-tabs-content-holder,
+    .horosa-workspace-shell .horosa-auxchart-page > .ant-tabs > .ant-tabs-content-holder > .ant-tabs-content,
+    .horosa-workspace-shell .horosa-auxchart-page > .ant-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane,
+    .horosa-workspace-shell .horosa-auxchart-tabs,
+    .horosa-workspace-shell .horosa-auxchart-tabs > .ant-tabs-content-holder,
+    .horosa-workspace-shell .horosa-auxchart-tabs > .ant-tabs-content-holder > .ant-tabs-content,
+    .horosa-workspace-shell .horosa-auxchart-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane {
+        height: 100%;
+        min-height: 0;
+    }
+
+    .horosa-workspace-shell .horosa-auxchart-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane {
+        overflow: hidden;
+        /* antd tabPosition=right 给内容区默认留 24px 右 padding(与竖排 rail 分隔)—— 太宽,
+           形成「正文与 rail 之间的死竖条」(子盘内容比 pane 窄 24px、读数面板白白挤着滚)。
+           收到 6px(仍与 rail 留呼吸)= 全 auxchart 子盘正文右扩吃掉死带,读数/盘面都更宽。 */
+        padding-right: 6px !important;
+    }
+
+    .horosa-workspace-shell .horosa-auxchart-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane:not(.ant-tabs-tabpane-hidden) {
+        display: flex;
+    }
+
+    .horosa-workspace-shell .horosa-auxchart-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane:not(.ant-tabs-tabpane-hidden) > .horosa-aux-module-page {
+        flex: 1 1 auto;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+    }
+
+    .horosa-workspace-shell .horosa-auxchart-tabs .horosa-dice-page,
+    .horosa-workspace-shell .horosa-auxchart-tabs .horosa-dice-layout,
+    .horosa-workspace-shell .horosa-auxchart-tabs .horosa-dice-chart-panel,
+    .horosa-workspace-shell .horosa-auxchart-tabs .horosa-dice-inspector-panel {
+        height: 100%;
+        min-height: 0;
+    }
+
+    .horosa-workspace-shell .horosa-auxchart-tabs .horosa-dice-chart-panel > .ant-tabs,
+    .horosa-workspace-shell .horosa-auxchart-tabs .horosa-dice-inspector-panel > div {
+        height: 100% !important;
+        min-height: 0;
+    }
+
+    .horosa-workspace-shell .horosa-auxchart-page > .ant-tabs,
+    .horosa-workspace-shell .horosa-auxchart-tabs {
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-auxchart-page > .ant-tabs > .ant-tabs-content-holder,
+    .horosa-workspace-shell .horosa-auxchart-tabs > .ant-tabs-content-holder {
+        min-width: 0;
+    }
+
+    .horosa-workspace-shell .horosa-auxchart-page > .ant-tabs > .ant-tabs-nav,
+    .horosa-workspace-shell .horosa-auxchart-tabs > .ant-tabs-nav {
+        /* 🔴 96px 是「十三分盘」这类四字技法名的安全宽度(含左右留白),曾试收窄到 84px
+           → 文字贴死边框(真机实告)。右栏加宽改走 grid clamp,不从这里抠。 */
+        flex: 0 0 96px;
+    }
+
+    .horosa-workspace-shell .xq-chart-renderer-germany .horosa-midpoint-host,
+    .horosa-workspace-shell .xq-chart-renderer-germany .horosa-midpoint-workbench,
+    .horosa-workspace-shell .xq-chart-renderer-germany .horosa-midpoint-layout {
+        height: 100% !important;
+        max-height: 100%;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .xq-chart-renderer-germany .horosa-midpoint-layout {
+        align-items: stretch;
+        margin: 0 !important;
+    }
+
+    .horosa-workspace-shell .xq-chart-renderer-germany .horosa-midpoint-layout > .ant-col {
+        height: 100% !important;
+        max-height: 100%;
+        min-height: 0;
+    }
+
+    .horosa-workspace-shell .xq-chart-renderer-germany .horosa-midpoint-chart-col {
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .xq-chart-renderer-germany .horosa-midpoint-side-col {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-width: 0;
+        overflow: hidden;
+        padding: 6px 10px 8px !important;
+    }
+
+    /* 龙盘/调波 等 aux 模块盘复用 midpoint 布局:限高 host/workbench,使其落在 aux-module-page(height:100%+overflow:hidden)内。 */
+    .horosa-workspace-shell .horosa-aux-module-page .horosa-midpoint-host,
+    .horosa-workspace-shell .horosa-aux-module-page .horosa-midpoint-workbench {
+        height: 100%;
+        max-height: 100%;
+        min-height: 0;
+        overflow: hidden;
+    }
+    .horosa-workspace-shell .horosa-aux-module-page .horosa-midpoint-workbench > .ant-row {
+        height: 100%;
+        min-height: 0;
+        flex-wrap: nowrap;
+    }
+    .horosa-workspace-shell .horosa-aux-module-page .horosa-midpoint-workbench > .ant-row > .ant-col {
+        height: 100%;
+        max-height: 100%;
+        min-height: 0;
+    }
+    /* 🔒 右栏数据列(龙盘/调波/量化盘/中点 共用):内容超出窗口底部时纵向可滚动、横向隐藏(原 germany 是 overflow:hidden 直接裁断,aux 则溢出被 page 裁)。 */
+    .horosa-workspace-shell .horosa-midpoint-side-col {
+        max-height: 100%;
+        overflow-y: auto !important;
+        /* hidden 会把宽表/nowrap 长行直接裁字(赤纬接触行实测);改 auto 让它自己出横滚条。 */
+        overflow-x: auto;
+    }
+
+    /* 90°中点盘 右栏:可收放数据卡片(指针读数 / 中点树 / 行星图 / 中点列表 / 映点)美化 */
+    .horosa-uranian-panels.ant-collapse {
+        width: 100%;
+        background: transparent;
+        border: none;
+    }
+    .horosa-uranian-panels.ant-collapse > .ant-collapse-item {
+        margin-bottom: 9px;
+        border: 1px solid var(--horosa-border);
+        border-radius: 12px;
+        overflow: hidden;
+        background: var(--horosa-panel-soft);
+        box-shadow: var(--horosa-small-shadow);
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .horosa-uranian-panels.ant-collapse > .ant-collapse-item:last-child {
+        margin-bottom: 0;
+    }
+    .horosa-uranian-panels.ant-collapse > .ant-collapse-item:hover {
+        border-color: var(--horosa-border-strong);
+    }
+    .horosa-uranian-panels.ant-collapse > .ant-collapse-item > .ant-collapse-header {
+        align-items: center;
+        padding: 9px 13px;
+        color: inherit;
+        transition: background 0.15s ease;
+    }
+    .horosa-uranian-panels.ant-collapse > .ant-collapse-item > .ant-collapse-header:hover {
+        background: var(--horosa-accent-soft);
+    }
+    .horosa-uranian-panels.ant-collapse > .ant-collapse-item.ant-collapse-item-active > .ant-collapse-header {
+        background: var(--horosa-panel-bg);
+        border-bottom: 1px solid var(--horosa-border);
+    }
+    .horosa-uranian-panels .ant-collapse-content {
+        border-top: none;
+        background: transparent;
+        color: inherit;
+    }
+    .horosa-uranian-panels .ant-collapse-content-box {
+        padding: 7px 11px 9px !important;
+        font-variant-numeric: tabular-nums; /* 度数等宽对齐,读起来整齐 */
+    }
+    /* 数量徽标 pill */
+    .horosa-uranian-panels .horosa-panel-count {
+        display: inline-block;
+        min-width: 20px;
+        padding: 0 8px;
+        line-height: 18px;
+        text-align: center;
+        font-size: var(--horosa-fs-caption);
+        font-weight: 600;
+        color: var(--horosa-accent-strong);
+        background: var(--horosa-accent-soft);
+        border-radius: 9px;
+    }
+
+    /* 90°中点盘 左栏四节(流派 / 盘式与盘基 / 叠盘层 / 显示与读数):观象 P2 收编为 XQSideSection,
+       此类只管节间距与节内行文字色;视觉骨架(标题行/折叠/图标)由 xq-side-section 观象语言统一。 */
+    .horosa-uranian-section {
+        margin-bottom: 10px;
+        font-variant-numeric: tabular-nums;
+    }
+    /* 节内开关行文字跟随主文字色(避免暗黑下偏灰不清;等效原 Card body 规则)。 */
+    .horosa-uranian-section .xq-side-section-body-inner > div > span:first-child {
+        color: var(--horosa-text);
+    }
+    /* 盘式三态 XQSegmented 撑满一行三等分(等效原 Radio.Group 34/33/33 宽)。 */
+    .horosa-uranian-dialstyle {
+        margin-bottom: 10px;
+    }
+    .horosa-uranian-dialstyle .xq-segmented {
+        display: flex;
+        width: 100%;
+    }
+    .horosa-uranian-dialstyle .xq-segmented .ant-radio-button-wrapper {
+        flex: 1;
+        text-align: center;
+    }
+    /* 中点盘右栏控制区(观象 P2 收编):节与下方中点/相位 Tab 之间留距。 */
+    .horosa-midpoint-controls {
+        margin-bottom: 6px;
+    }
+
+    /* 90°中点盘 右栏分组 Tab(读数 / 中点 / 太阳弧 / 接触 / 校时):把原一长列 Collapse 归组,更省力。 */
+    .horosa-uranian-right-tabs.ant-tabs {
+        width: 100%;
+        color: inherit;
+    }
+    .horosa-uranian-right-tabs.ant-tabs > .ant-tabs-nav {
+        margin-bottom: 9px;
+    }
+    /* Tab 较多(5 个)时允许换行不挤压,nav 列表两端对齐铺满右栏。 */
+    .horosa-uranian-right-tabs.ant-tabs > .ant-tabs-nav .ant-tabs-nav-list {
+        flex-wrap: wrap;
+        row-gap: 2px;
+    }
+    .horosa-uranian-right-tabs.ant-tabs > .ant-tabs-nav::before {
+        border-bottom: 1px solid var(--horosa-border);
+    }
+    .horosa-uranian-right-tabs.ant-tabs .ant-tabs-tab {
+        padding: 6px 10px;
+        font-size: var(--horosa-fs-body);
+        color: var(--horosa-text-soft);
+    }
+    .horosa-uranian-right-tabs.ant-tabs .ant-tabs-tab:hover {
+        color: var(--horosa-text);
+    }
+    .horosa-uranian-right-tabs.ant-tabs .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn {
+        color: var(--horosa-accent-strong);
+        font-weight: 600;
+    }
+    .horosa-uranian-right-tabs.ant-tabs .ant-tabs-ink-bar {
+        background: var(--horosa-tab-ink);
+    }
+    /* Tab 内沿用 horosa-uranian-panels 卡片样式;去掉 TabPane 自带额外内边距,贴合右栏。 */
+    .horosa-uranian-right-tabs.ant-tabs .ant-tabs-content-holder {
+        overflow: visible;
+    }
+
+    /* 合盘叠加下拉:分组标题(当前盘/命盘库)用柔和主题色,与库内盘名区分。 */
+    .xq-select-popup .horosa-uranian-syn-select .ant-select-item-group,
+    .ant-select-dropdown .rc-virtual-list .ant-select-item-group {
+        color: var(--horosa-text-soft);
+        font-size: var(--horosa-fs-caption);
+        font-weight: 600;
+    }
+
+    /* 图形星历 行运曲线 hover:可见线加粗 + 提亮(配合透明命中条;任务 F)。 */
+    .horosa-uranian-gephem .horosa-gephem-line:hover .horosa-gephem-line-vis {
+        stroke-width: 3;
+        opacity: 1;
+    }
+
+    // WP-3 差值表(太阳弧到期):紧凑表格 + 主题色;命中目标年龄的行用强调底色高亮。
+    .horosa-uranian-difftable .ant-table {
+        background: transparent;
+        font-size: var(--horosa-fs-small);
+    }
+    .horosa-uranian-difftable .ant-table-thead > tr > th {
+        background: var(--horosa-surface-sunken, rgba(127, 127, 127, 0.08));
+        color: var(--horosa-text-soft);
+        font-weight: 600;
+        padding: 4px 6px;
+        border-bottom-color: var(--horosa-border-soft, rgba(127, 127, 127, 0.18));
+    }
+    .horosa-uranian-difftable .ant-table-tbody > tr > td {
+        padding: 3px 6px;
+        border-bottom-color: var(--horosa-border-soft, rgba(127, 127, 127, 0.1));
+        color: inherit;
+    }
+    .horosa-uranian-difftable .ant-table-tbody > tr.horosa-uranian-diff-due > td {
+        background: var(--horosa-accent-soft);
+    }
+    .horosa-uranian-difftable .ant-table-tbody > tr:hover > td {
+        background: var(--horosa-surface-sunken, rgba(127, 127, 127, 0.06));
+    }
+    .horosa-uranian-difftable .ant-table-tbody > tr.horosa-uranian-diff-due:hover > td {
+        background: var(--horosa-accent-soft);
+    }
+
+    .horosa-workspace-shell .xq-chart-renderer-germany .horosa-midpoint-control-grid {
+        width: 100%;
+        max-width: 430px;
+        margin: 0 auto 8px !important;
+        row-gap: 0;
+    }
+
+    .horosa-workspace-shell .xq-chart-renderer-germany .horosa-midpoint-control-grid > .ant-col {
+        padding-right: 2px !important;
+        padding-left: 2px !important;
+    }
+
+    .horosa-workspace-shell .xq-chart-renderer-germany .horosa-midpoint-control-grid :is(.ant-select-selection-item, .ant-input, .ant-btn) {
+        text-align: center;
+    }
+
+    .horosa-workspace-shell .xq-chart-renderer-germany .horosa-midpoint-control-grid .ant-select-selector {
+        justify-content: center;
+    }
+
+    .horosa-workspace-shell .xq-chart-renderer-germany .horosa-midpoint-side-tabs {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        width: 100%;
+        max-width: 430px;
+        min-height: 0;
+        margin: 0 auto;
+    }
+
+    .horosa-workspace-shell .xq-chart-renderer-germany .horosa-midpoint-side-tabs > .ant-tabs-nav {
+        align-self: center;
+        width: auto;
+        margin-bottom: 8px;
+    }
+
+    .horosa-workspace-shell .xq-chart-renderer-germany .horosa-midpoint-side-tabs > .ant-tabs-nav .ant-tabs-nav-wrap,
+    .horosa-workspace-shell .xq-chart-renderer-germany .horosa-midpoint-side-tabs > .ant-tabs-nav .ant-tabs-nav-list {
+        justify-content: center;
+    }
+
+    .horosa-workspace-shell .xq-chart-renderer-germany .horosa-midpoint-side-tabs > .ant-tabs-nav .ant-tabs-tab {
+        justify-content: center;
+        min-width: 54px;
+        text-align: center;
+    }
+
+    .horosa-workspace-shell .xq-chart-renderer-germany .horosa-midpoint-side-tabs > .ant-tabs-content-holder {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .xq-chart-renderer-germany .horosa-midpoint-side-tabs > .ant-tabs-content-holder > .ant-tabs-content,
+    .horosa-workspace-shell .xq-chart-renderer-germany .horosa-midpoint-side-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane {
+        height: 100%;
+        min-height: 0;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-page > .ant-row,
+    .horosa-workspace-shell .horosa-taiyi-page > .ant-spin-nested-loading,
+    .horosa-workspace-shell .horosa-taiyi-page > .ant-spin-nested-loading > .ant-spin-container,
+    .horosa-workspace-shell .horosa-taiyi-page .ant-row {
+        height: 100%;
+        min-height: 0;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-page > .ant-row > .ant-col,
+    .horosa-workspace-shell .horosa-taiyi-page > .ant-spin-nested-loading > .ant-spin-container > .ant-row > .ant-col {
+        min-height: 0;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-page > .ant-row > .ant-col:first-child,
+    .horosa-workspace-shell .horosa-taiyi-page > .ant-spin-nested-loading > .ant-spin-container > .ant-row > .ant-col:first-child {
+        overflow: hidden;
+        border: 1px solid var(--horosa-border);
+        border-radius: var(--horosa-radius);
+        background: var(--horosa-panel-bg);
+        box-shadow: var(--horosa-small-shadow);
+    }
+
+    .horosa-workspace-shell .horosa-liureng-page > .ant-row > .ant-col:last-child,
+    .horosa-workspace-shell .horosa-taiyi-page > .ant-spin-nested-loading > .ant-spin-container > .ant-row > .ant-col:last-child {
+        overflow: auto;
+        border: 1px solid var(--horosa-border);
+        border-radius: var(--horosa-radius);
+        background: var(--horosa-panel-bg);
+        box-shadow: var(--horosa-small-shadow);
+        padding: 8px;
+    }
+
+    .horosa-workspace-shell .horosa-cntradition-page .ant-tabs-content-holder,
+    .horosa-workspace-shell .horosa-cnyibu-page .ant-tabs-content-holder {
+        border: 1px solid var(--horosa-border);
+        border-radius: var(--horosa-radius);
+        background: var(--horosa-panel-bg);
+        box-shadow: var(--horosa-small-shadow);
+    }
+
+    .horosa-workspace-shell .horosa-cntradition-page .ant-tabs-tabpane,
+    .horosa-workspace-shell .horosa-cnyibu-page .ant-tabs-tabpane {
+        padding: 10px 12px;
+    }
+
+    .horosa-workspace-shell .ant-empty-description,
+    .horosa-workspace-shell .ant-list-item-meta-description,
+    .horosa-workspace-shell .ant-descriptions-item-label,
+    .horosa-workspace-shell .ant-descriptions-item-content {
+        color: var(--horosa-text-soft);
+    }
+
+    .horosa-workspace-shell .ant-card-small > .ant-card-head,
+    .horosa-workspace-shell .ant-card-small > .ant-card-body {
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+
+    .horosa-workspace-shell .ant-card-small > .ant-card-body {
+        padding-top: 10px;
+        padding-bottom: 10px;
+    }
+
+    .horosa-workspace-shell .ant-tag-blue,
+    .horosa-workspace-shell .ant-tag-cyan,
+    .horosa-workspace-shell .ant-tag-purple,
+    .horosa-workspace-shell .ant-tag-magenta,
+    .horosa-workspace-shell .ant-tag-gold {
+        border-color: var(--horosa-border-strong);
+        background: var(--horosa-accent-soft);
+        color: var(--horosa-accent-strong);
+    }
+
+    .horosa-workspace-shell .ant-card,
+    .horosa-workspace-shell .ant-list,
+    .horosa-workspace-shell .ant-collapse,
+    .horosa-workspace-shell .ant-descriptions,
+    .horosa-workspace-shell .ant-alert {
+        border-color: var(--horosa-border);
+        border-radius: var(--horosa-radius);
+        background:
+            linear-gradient(180deg, rgba(255, 255, 255, 0.14), transparent 60%),
+            var(--horosa-panel-bg);
+        color: var(--horosa-text);
+    }
+
+    /* 警示条不与信息条一个样:上一条把所有提示条统一成面板底 + 普通边框,warning 与 info 只剩图标深浅之差(暗色下几乎分不出)。
+       警示条的边框与图标取警示色(--horosa-warn 亮暗两套都过 AA),正文仍是正文色 */
+    .horosa-workspace-shell .ant-alert-warning {
+        border-color: var(--horosa-warn);
+    }
+    .horosa-workspace-shell .ant-alert-warning .ant-alert-icon {
+        color: var(--horosa-warn);
+    }
+
+    /* 🔴 上一条只给【容器】.ant-collapse 设了 color —— 而 antd 给 .ant-collapse-header 与
+       .ant-collapse-content 各【自带】一份 color: rgba(0,0,0,.85)，直接盖过继承。
+       故暗色下折叠头是【黑底黑字】(实测对比度 1.1:1，几乎全不可见)。
+       此坑只在真的往 workspace-shell 里放 Collapse 时才现形 —— 各页从前都各修各的
+       (紫微流派折叠即是)，遂无人补这一条通用的。今补之:此后任谁在此用 Collapse 皆自免此疫。 */
+    .horosa-workspace-shell .ant-collapse > .ant-collapse-item > .ant-collapse-header {
+        color: var(--horosa-text);
+    }
+    .horosa-workspace-shell .ant-collapse > .ant-collapse-item > .ant-collapse-header .ant-collapse-arrow {
+        color: var(--horosa-text-soft);
+    }
+    .horosa-workspace-shell .ant-collapse .ant-collapse-content {
+        color: var(--horosa-text);
+        background: transparent;
+        border-top-color: var(--horosa-border);
+    }
+    .horosa-workspace-shell .ant-collapse .ant-collapse-content-box {
+        color: var(--horosa-text);
+    }
+
+    .horosa-workspace-shell .ant-tag {
+        border-color: var(--horosa-border);
+        border-radius: 6px;
+        background: var(--horosa-panel-soft);
+        color: var(--horosa-text-soft);
+    }
+
+    .horosa-workspace-shell .ant-radio-button-wrapper {
+        border-color: var(--horosa-border);
+        background: var(--horosa-panel-soft);
+        color: var(--horosa-text);
+    }
+
+    .horosa-workspace-shell .ant-radio-button-wrapper:not(:first-child)::before {
+        background-color: var(--horosa-border);
+    }
+
+    /* 裸用的单选按钮组选中态与分段钮同一语言:金色只给字与描边,不铺实心金 */
+    .horosa-workspace-shell .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
+        border-color: var(--horosa-accent);
+        background: var(--horosa-accent-soft);
+        color: var(--horosa-accent-strong);
+        font-weight: 600;
+        box-shadow: none;
+    }
+
+    /* 抽屉 / 弹层 / 气泡挂在 body 下、不在外壳里:同一副勾选框 / 单选圆点也要给到它们(否则是 antd 默认白芯蓝边)。 */
+    .horosa-workspace-shell .ant-checkbox-inner,
+    .horosa-workspace-shell .ant-radio-inner,
+    .ant-drawer .ant-checkbox-inner,
+    .ant-drawer .ant-radio-inner,
+    .ant-modal-root .ant-checkbox-inner,
+    .ant-modal-root .ant-radio-inner,
+    .ant-popover .ant-checkbox-inner,
+    .ant-popover .ant-radio-inner,
+    .ant-dropdown .ant-checkbox-inner,
+    .ant-dropdown .ant-radio-inner {
+        border-color: var(--horosa-border-strong);
+        background: var(--horosa-panel-soft);
+    }
+
+    .horosa-workspace-shell .ant-checkbox-checked .ant-checkbox-inner,
+    .horosa-workspace-shell .ant-radio-checked .ant-radio-inner,
+    .ant-drawer .ant-checkbox-checked .ant-checkbox-inner,
+    .ant-drawer .ant-radio-checked .ant-radio-inner,
+    .ant-modal-root .ant-checkbox-checked .ant-checkbox-inner,
+    .ant-modal-root .ant-radio-checked .ant-radio-inner,
+    .ant-popover .ant-checkbox-checked .ant-checkbox-inner,
+    .ant-popover .ant-radio-checked .ant-radio-inner,
+    .ant-dropdown .ant-checkbox-checked .ant-checkbox-inner,
+    .ant-dropdown .ant-radio-checked .ant-radio-inner {
+        border-color: var(--horosa-accent);
+        background: var(--horosa-accent);
+    }
+
+    /* 选中的单选圆点:金底上的芯走「金底上的字色」(原先芯也是金,糊成一粒实心圆)。 */
+    .horosa-workspace-shell .ant-radio-checked .ant-radio-inner::after,
+    .ant-drawer .ant-radio-checked .ant-radio-inner::after,
+    .ant-modal-root .ant-radio-checked .ant-radio-inner::after,
+    .ant-popover .ant-radio-checked .ant-radio-inner::after,
+    .ant-dropdown .ant-radio-checked .ant-radio-inner::after {
+        background-color: var(--horosa-on-accent, #fff);
+    }
+
+    /* 抽屉 / 弹窗 / 气泡 / 下拉都挂在 body 下、不在工作区壳里:同款滚动条一并补上,
+       否则这些浮层里的滚动条是系统默认的粗灰条,和页内不是一套。 */
+    .horosa-workspace-shell .scrollbar::-webkit-scrollbar,
+    .horosa-workspace-shell ::-webkit-scrollbar,
+    .ant-drawer ::-webkit-scrollbar,
+    .ant-modal-root ::-webkit-scrollbar,
+    .ant-popover ::-webkit-scrollbar,
+    .ant-dropdown ::-webkit-scrollbar,
+    .ant-select-dropdown ::-webkit-scrollbar {
+        width: 7px;
+        height: 7px;
+    }
+
+    .horosa-workspace-shell .scrollbar::-webkit-scrollbar-track,
+    .horosa-workspace-shell ::-webkit-scrollbar-track,
+    .ant-drawer ::-webkit-scrollbar-track,
+    .ant-modal-root ::-webkit-scrollbar-track,
+    .ant-popover ::-webkit-scrollbar-track,
+    .ant-dropdown ::-webkit-scrollbar-track,
+    .ant-select-dropdown ::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .horosa-workspace-shell .scrollbar::-webkit-scrollbar-thumb,
+    .horosa-workspace-shell ::-webkit-scrollbar-thumb,
+    .ant-drawer ::-webkit-scrollbar-thumb,
+    .ant-modal-root ::-webkit-scrollbar-thumb,
+    .ant-popover ::-webkit-scrollbar-thumb,
+    .ant-dropdown ::-webkit-scrollbar-thumb,
+    .ant-select-dropdown ::-webkit-scrollbar-thumb {
+        /* 平时一道淡色细条(7px 轨道里只画中间 3px),鼠标移上去才加深:常驻的金色粗条会被读成一根装饰竖条(macOS 叠加式滚动条同理) */
+        border: 2px solid transparent;
+        border-radius: 999px;
+        background-color: var(--horosa-border);
+        background-clip: padding-box;
+    }
+
+    .horosa-workspace-shell .scrollbar::-webkit-scrollbar-thumb:hover,
+    .horosa-workspace-shell ::-webkit-scrollbar-thumb:hover,
+    .ant-drawer ::-webkit-scrollbar-thumb:hover,
+    .ant-modal-root ::-webkit-scrollbar-thumb:hover,
+    .ant-popover ::-webkit-scrollbar-thumb:hover,
+    .ant-dropdown ::-webkit-scrollbar-thumb:hover,
+    .ant-select-dropdown ::-webkit-scrollbar-thumb:hover {
+        background-color: var(--horosa-border-strong);
+    }
+
+    .horosa-astro-header {
+        box-shadow: 0 1px 0 rgba(218, 177, 111, 0.16) !important;
+    }
+

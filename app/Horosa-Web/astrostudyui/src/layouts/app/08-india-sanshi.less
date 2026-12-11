@@ -1,0 +1,696 @@
+// 全站样式 · 印占主页、六壬、遁甲、太乙、统摄法。
+// 由 layouts/app.less 在它的 `:global { … }` 里按原顺序 @import:本文件的规则全在 :global 作用域内(不要再包一层 :global)。
+
+    .horosa-workspace-shell .horosa-india-redesign,
+    .horosa-workspace-shell .horosa-india-redesign .horosa-india-redesign-layout {
+        height: 100%;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-india-redesign .horosa-india-redesign-layout {
+        grid-template-rows: minmax(0, 1fr) 64px;
+        gap: 4px;
+    }
+
+    .horosa-workspace-shell .horosa-india-redesign .horosa-india-redesign-grid {
+        display: grid !important;
+        grid-template-columns: clamp(~"min(305px, calc(26 * var(--horosa-lvw, 1vw)), 29%)", calc(21 * var(--horosa-lvw, 1vw)), 350px) minmax(0, 1fr) clamp(~"min(335px, calc(30 * var(--horosa-lvw, 1vw)), 32%)", calc(25 * var(--horosa-lvw, 1vw)), 400px); /* 中列零底、侧栏下限 min(定值, N·视口宽, 栅格自身宽 29% / 32%):布局宽不够时按比例收窄而不是从右侧裁掉;栅格嵌在别的宿主里(卜 · 其他、辅盘)时视口宽会高估可用宽,由栅格自身宽那一项兜住 */
+        gap: 4px;
+        min-height: 0;
+        height: 100%;
+        max-height: 100%;
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-india-redesign .horosa-india-input-panel,
+    .horosa-workspace-shell .horosa-india-redesign .horosa-india-chart-panel,
+    .horosa-workspace-shell .horosa-india-redesign .horosa-india-info-panel {
+        border-color: var(--horosa-astro-line) !important;
+        background:
+            linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 46%),
+            var(--horosa-astro-panel) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035) !important;
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-india-redesign .horosa-india-input-panel,
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-india-redesign .horosa-india-chart-panel,
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-india-redesign .horosa-india-info-panel {
+        border-color: var(--horosa-border) !important;
+        background:
+            linear-gradient(180deg, rgba(255, 255, 255, 0.72), transparent 64%),
+            var(--horosa-surface-raised) !important;
+        box-shadow: var(--horosa-small-shadow) !important;
+    }
+
+    .horosa-workspace-shell .horosa-india-redesign .horosa-india-input-panel {
+        padding: 16px 14px 18px !important;
+        overflow: auto;
+    }
+
+    .horosa-workspace-shell .horosa-india-input-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+        min-height: 0;
+    }
+
+    .horosa-workspace-shell .horosa-india-input-section {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+        padding: 10px 11px;
+        border: 1px solid rgba(215, 173, 105, 0.16);
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.018);
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-india-input-section {
+        border-color: var(--horosa-border);
+        background: var(--horosa-surface-solid);
+    }
+
+    .horosa-workspace-shell .horosa-india-field-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--horosa-astro-gold);
+        font-size: var(--horosa-fs-body);
+        font-weight: 720;
+    }
+
+    .horosa-workspace-shell .horosa-india-field-title .xq-icon {
+        font-size: var(--horosa-fs-title-sm);
+    }
+
+    .horosa-workspace-shell .horosa-india-time-control .ant-row {
+        margin-right: 0 !important;
+        margin-left: 0 !important;
+        row-gap: 5px;
+    }
+
+    .horosa-workspace-shell .horosa-india-time-control .ant-col {
+        padding-right: 2px !important;
+        padding-left: 2px !important;
+    }
+
+    .horosa-workspace-shell .horosa-india-redesign .xq-select {
+        width: 100%;
+    }
+
+    .horosa-workspace-shell .horosa-india-redesign .xq-select .ant-select-arrow,
+    .horosa-workspace-shell .horosa-india-redesign .ant-picker-suffix {
+        color: var(--horosa-astro-gold);
+    }
+
+    .horosa-workspace-shell .horosa-india-place-button.ant-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        font-weight: 650;
+    }
+
+    .horosa-workspace-shell .horosa-india-geo-readout {
+        min-height: 32px;
+        padding: 7px 9px;
+        border: 1px solid rgba(215, 173, 105, 0.12);
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.012);
+        color: var(--horosa-astro-muted);
+        font-size: var(--horosa-fs-small);
+        line-height: 1.35;
+        word-break: break-word;
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-india-geo-readout {
+        border-color: var(--horosa-border);
+        background: rgba(255, 255, 255, 0.52);
+    }
+
+    .horosa-workspace-shell .horosa-india-select-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    // ── 印占·流派与算法折叠面板(21 开关 5 组 · 一行两项网格)──────────
+    .horosa-india-variant-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+    .horosa-india-variant-group {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));   // 恒两列(用户定版:一行两个)
+        column-gap: 8px;
+        row-gap: 6px;
+        align-items: start;
+    }
+    .horosa-india-variant-group-title {
+        // LESS 把 1 / -1 求值成 -1(除法坑),拆双属性
+        grid-column-start: 1;
+        grid-column-end: -1;
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        font-size: var(--horosa-fs-caption);
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        color: var(--horosa-accent-strong, #b8963e);
+        opacity: 0.92;
+        padding-bottom: 2px;
+        border-bottom: 1px dashed var(--horosa-border, rgba(127, 127, 127, 0.18));
+        .horosa-india-variant-count {
+            font-style: normal;
+            font-weight: 400;
+            font-size: var(--horosa-fs-caption);
+            color: var(--horosa-text-secondary, rgba(140, 144, 156, 0.9));
+        }
+    }
+    .horosa-india-variant-field {
+        min-width: 0;
+        > span {
+            display: block;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-size: var(--horosa-fs-caption);
+            line-height: 16px;
+        }
+        &.is-full {
+            grid-column: span 2;
+            // XQSegmented 底座是 Radio.Group(兼容两套类名)
+            .ant-segmented,
+            .ant-radio-group {
+                width: 100%;
+                display: flex;
+            }
+            .ant-segmented-item,
+            .ant-radio-button-wrapper {
+                flex: 1;
+                min-width: 0;
+                text-align: center;
+                font-size: var(--horosa-fs-caption);
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                padding: 0 6px;
+                line-height: 24px;
+                height: 26px;
+            }
+        }
+        span > .horosa-india-variant-dot {
+            font-style: normal;
+            font-size: var(--horosa-fs-micro);
+            margin-left: 4px;
+            padding: 0 4px;
+            border-radius: 7px;
+            color: var(--horosa-accent-strong, #b8963e);
+            border: 1px solid var(--horosa-accent-strong, rgba(184, 150, 62, 0.55));
+            line-height: 14px;
+        }
+    }
+    // ── 印占·年盘口径卡(全宽分段 + 胶囊开关一行)─────────────────────
+    .horosa-india-annual-card {
+        // 一行等分只在分段没折行时生效:等分放不下长的一项(阴历返照 Tithi Praveśa)时,交给分段组件自己的折行排布,不再溢出按钮
+        .ant-segmented,
+        > .ant-radio-group:not(.is-wrapped) {
+            width: 100%;
+            display: flex;
+        }
+        .ant-segmented-item,
+        > .ant-radio-group:not(.is-wrapped) .ant-radio-button-wrapper { flex: 1; min-width: 0; text-align: center; }
+        .horosa-india-annual-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 8px;
+            flex-wrap: wrap;
+            .ant-segmented, .ant-radio-group { width: auto; flex: 1; min-width: 132px; display: flex; }
+            .ant-radio-button-wrapper { flex: 1; text-align: center; white-space: nowrap; }
+        }
+    }
+    .horosa-india-pill-toggle {
+        appearance: none;
+        cursor: pointer;
+        font-size: var(--horosa-fs-small);
+        line-height: 20px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        padding: 3px 14px;
+        border-radius: 9px;
+        border: 1px solid rgba(184, 150, 62, 0.45);
+        background: transparent;
+        color: var(--horosa-accent-strong, #b8963e);
+        transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+        strong { color: inherit; font-weight: 600; font-size: var(--horosa-fs-small); line-height: 20px; }
+        &:hover { border-color: rgba(184, 150, 62, 0.85); background: rgba(184, 150, 62, 0.08); }
+        &:active { transform: translateY(0.5px); }
+        &.is-active {
+            background: linear-gradient(180deg, #cfa952 0%, #a9873a 100%);
+            border-color: rgba(140, 110, 40, 0.9);
+            color: #0c0b08;   /* 定色浅金渐变上配定色深墨(白字 2.2:1) */
+            box-shadow: 0 1px 3px rgba(140, 110, 40, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+            strong { color: #0c0b08; }
+            &:hover { background: linear-gradient(180deg, #d6b160 0%, #b08e40 100%); }
+        }
+    }
+    // ── 印占·座运卡时间轴(当前高亮/二轮·gati 徽/滚动区)────────────────
+    .horosa-india-rasi-scroll {
+        max-height: 264px;
+        overflow-y: auto;
+        padding-right: 2px;
+        scrollbar-width: thin;
+    }
+    .horosa-india-data-row.is-dasha-active {
+        background: linear-gradient(90deg, var(--horosa-gold-soft, rgba(184, 150, 62, 0.14)), transparent 82%);
+        border-left: 2px solid var(--horosa-accent-strong, #b8963e);
+        padding-left: 6px;
+        border-radius: 4px;
+        strong { color: var(--horosa-accent-strong, #b8963e); }
+        em { color: var(--horosa-accent-strong, #b8963e); font-weight: 600; }
+    }
+    .horosa-india-cycle-tag,
+    .horosa-india-gati-tag {
+        font-style: normal;
+        font-size: var(--horosa-fs-micro);
+        margin-left: 4px;
+        padding: 0 5px;
+        border-radius: 8px;
+        line-height: 15px;
+        display: inline-block;
+        vertical-align: 1px;
+    }
+    .horosa-india-cycle-tag {
+        color: var(--horosa-text-secondary, rgba(140, 144, 156, 0.95));
+        border: 1px solid var(--horosa-border, rgba(127, 127, 127, 0.3));
+    }
+    .horosa-india-gati-tag {
+        color: var(--horosa-warn, #c0603a);
+        border: 1px solid rgba(192, 96, 58, 0.45);
+        background: rgba(192, 96, 58, 0.08);
+    }
+    .horosa-workspace-shell .horosa-india-select-field {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        min-width: 0;
+        margin: 0;
+        color: var(--horosa-astro-muted);
+        font-size: var(--horosa-fs-small);
+        font-weight: 650;
+    }
+
+    .horosa-workspace-shell .horosa-india-style-block {
+        padding-top: 2px;
+    }
+    /* 「盘式 / 第1宫参照」子标题与同栏「星体」(india-select-field)完全对齐 —— 否则被全局
+       horosa-side-section-title(margin:0 / 14px / label 色)层叠覆盖 = 标题贴控件、字号色都不一致。
+       统一为 12px · muted · 标题↔控件 5px 留距(=select-field 的 gap),高特异性只作用印占。 */
+    .horosa-workspace-shell .horosa-india-style-block > .horosa-side-section-title {
+        margin: 0 0 5px;
+        color: var(--horosa-astro-muted);
+        font-size: var(--horosa-fs-small);
+        font-weight: 650;
+        line-height: 1.2;
+    }
+    /* 相邻设置块之间留距(盘式 / 第1宫参照 两块此前贴在一起) */
+    .horosa-workspace-shell .horosa-india-style-block + .horosa-india-style-block {
+        margin-top: 10px;
+    }
+
+    .horosa-workspace-shell .horosa-india-jyotish-nav {
+        gap: 9px;
+    }
+
+    .horosa-workspace-shell .horosa-india-jyotish-buttons {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px;
+    }
+
+    .horosa-workspace-shell .horosa-india-jyotish-button {
+        display: grid;
+        grid-template-columns: 22px minmax(0, 1fr);
+        grid-template-rows: auto auto;
+        gap: 1px 7px;
+        align-items: center;
+        min-width: 0;
+        min-height: 42px;
+        padding: 7px 8px;
+        border: 1px solid rgba(215, 173, 105, 0.14);
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.018);
+        color: var(--horosa-astro-text);
+        cursor: pointer;
+        font: inherit;
+        text-align: left;
+        transition: border-color 0.16s ease, background 0.16s ease;
+    }
+
+    .horosa-workspace-shell .horosa-india-jyotish-button .xq-icon {
+        grid-row: 1 / span 2;
+        color: var(--horosa-astro-gold);
+        font-size: 17px;
+    }
+
+    .horosa-workspace-shell .horosa-india-jyotish-button span {
+        overflow: hidden;
+        font-size: var(--horosa-fs-small);
+        font-weight: 720;
+        line-height: 1.12;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .horosa-workspace-shell .horosa-india-jyotish-button em {
+        overflow: hidden;
+        color: var(--horosa-astro-muted);
+        font-size: var(--horosa-fs-caption);
+        font-style: normal;
+        line-height: 1.12;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .horosa-workspace-shell .horosa-india-jyotish-button:hover,
+    .horosa-workspace-shell .horosa-india-jyotish-button.is-active {
+        border-color: rgba(231, 189, 117, 0.42);
+        background: rgba(231, 189, 117, 0.08);
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-india-jyotish-button {
+        border-color: var(--horosa-border);
+        background: var(--horosa-surface-solid);
+        color: var(--horosa-text);
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-india-jyotish-button.is-active {
+        background: var(--horosa-gold-soft);
+    }
+
+    .horosa-workspace-shell .horosa-india-redesign .horosa-india-chart-panel {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 0;
+        min-height: 0;
+        padding: 6px !important;
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-india-redesign .horosa-india-chart-panel .horosa-india-chart-instance,
+    .horosa-workspace-shell .horosa-india-redesign .horosa-india-chart-panel .horosa-india-chart-only,
+    .horosa-workspace-shell .horosa-india-redesign .horosa-india-chart-panel .horosa-india-square-shell {
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .horosa-workspace-shell .horosa-india-redesign .horosa-india-info-panel {
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+        padding: 0 !important;
+    }
+
+    .horosa-workspace-shell .horosa-india-redesign .horosa-india-tabs {
+        height: 100%;
+        margin-top: 0;
+        padding: 0 14px 12px;
+    }
+
+    .horosa-workspace-shell .horosa-india-redesign .horosa-india-tabs .ant-tabs-content-holder {
+        height: 100%;
+        overflow: auto;
+    }
+
+    .horosa-workspace-shell .horosa-india-quick-actions {
+        grid-template-columns: repeat(8, minmax(76px, 1fr));
+    }
+
+    .horosa-workspace-shell .horosa-india-quick-button.is-active {
+        border-color: rgba(231, 189, 117, 0.52);
+        background: rgba(231, 189, 117, 0.14);
+        color: var(--horosa-astro-gold);
+    }
+
+    .horosa-workspace-shell .horosa-india-quick-button.is-active .horosa-bottom-quick-icon {
+        background: rgba(231, 189, 117, 0.18);
+        color: var(--horosa-astro-gold);
+    }
+
+    .horosa-workspace-shell .horosa-liureng-redesign .horosa-liureng-redesign-layout {
+        grid-template-rows: minmax(0, 1fr) 64px;
+        gap: 4px;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-redesign .horosa-liureng-redesign-grid {
+        display: grid !important;
+        /* 显式锁死隐式行:不声明时靠各 panel min-height:0 间接收敛,一旦失败中间栏 host 比可视区高 → 图面越底 */
+        grid-template-rows: minmax(0, 1fr);
+        grid-template-columns: clamp(~"min(285px, calc(26 * var(--horosa-lvw, 1vw)), 29%)", calc(20 * var(--horosa-lvw, 1vw)), 330px) minmax(0, 1fr) clamp(~"min(335px, calc(30 * var(--horosa-lvw, 1vw)), 32%)", calc(25 * var(--horosa-lvw, 1vw)), 400px); /* 中列零底、侧栏下限 min(定值, N·视口宽, 栅格自身宽 29% / 32%):布局宽不够时按比例收窄而不是从右侧裁掉;栅格嵌在别的宿主里(卜 · 其他、辅盘)时视口宽会高估可用宽,由栅格自身宽那一项兜住 */
+        gap: 4px;
+        min-height: 0;
+        height: 100%;
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-redesign .horosa-liureng-input-panel,
+    .horosa-workspace-shell .horosa-liureng-redesign .horosa-liureng-chart-panel,
+    .horosa-workspace-shell .horosa-liureng-redesign .horosa-liureng-info-panel {
+        border-color: var(--horosa-astro-line) !important;
+        background:
+            linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 46%),
+            var(--horosa-astro-panel) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035) !important;
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-liureng-redesign .horosa-liureng-input-panel,
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-liureng-redesign .horosa-liureng-chart-panel,
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-liureng-redesign .horosa-liureng-info-panel {
+        border-color: var(--horosa-border) !important;
+        background:
+            linear-gradient(180deg, rgba(255, 255, 255, 0.72), transparent 64%),
+            var(--horosa-surface-raised) !important;
+        box-shadow: var(--horosa-small-shadow) !important;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-redesign .horosa-liureng-input-panel {
+        padding: 14px 12px !important;
+        overflow: auto;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-input-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+        min-height: 0;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-input-section {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+        padding: 10px 11px;
+        border: 1px solid rgba(215, 173, 105, 0.16);
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.018);
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-liureng-input-section {
+        border-color: var(--horosa-border);
+        background: var(--horosa-surface-solid);
+    }
+
+    .horosa-workspace-shell .horosa-liureng-field-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--horosa-astro-gold);
+        font-size: var(--horosa-fs-body);
+        font-weight: 720;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-field-title .xq-icon {
+        font-size: var(--horosa-fs-title-sm);
+    }
+
+    .horosa-workspace-shell .horosa-liureng-redesign .horosa-liureng-input-section .ant-row {
+        margin-right: 0 !important;
+        margin-left: 0 !important;
+        row-gap: 6px;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-redesign .horosa-liureng-input-section .ant-col {
+        flex: 0 0 100% !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        padding-right: 0 !important;
+        padding-left: 0 !important;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-redesign .xq-select {
+        width: 100%;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-redesign .xq-select .ant-select-arrow,
+    .horosa-workspace-shell .horosa-liureng-redesign .ant-picker-suffix {
+        color: var(--horosa-astro-gold);
+    }
+
+    .horosa-workspace-shell .horosa-liureng-select-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        width: 100%;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-select-field {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 5px;
+        min-width: 0;
+        width: 100%;
+        margin: 0;
+        color: var(--horosa-astro-muted);
+        font-size: var(--horosa-fs-small);
+        font-weight: 650;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-select-field-wide {
+        grid-column: ~"1 / -1"; // LESS 会把裸 `1 / -1` 当除法算成 -1,故用 ~"" 转义保留 grid 跨列语义
+    }
+
+    .horosa-workspace-shell .horosa-liureng-select-field > span {
+        text-align: left;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-action-row {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        padding-top: 2px;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-action-row .ant-btn {
+        width: 100%;
+        font-weight: 720;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-quick-actions {
+        grid-template-columns: repeat(9, minmax(72px, 1fr));
+    }
+
+    .horosa-workspace-shell .horosa-liureng-meta-quick-button {
+        border-color: rgba(215, 173, 105, 0.34);
+        background: rgba(255, 255, 255, 0.016);
+    }
+
+    .horosa-workspace-shell .horosa-liureng-meta-quick-button strong {
+        overflow: hidden;
+        width: 100%;
+        color: var(--horosa-astro-gold);
+        font-size: var(--horosa-fs-body);
+        font-weight: 760;
+        text-align: center;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-meta-quick-button span {
+        color: var(--horosa-astro-muted);
+        font-size: var(--horosa-fs-caption);
+    }
+
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-liureng-meta-quick-button {
+        border-color: rgba(184, 137, 63, 0.28);
+        background: var(--horosa-surface-solid);
+    }
+
+    .horosa-workspace-shell .horosa-liureng-redesign .horosa-liureng-chart-panel {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 0;
+        min-height: 0;
+        padding: 6px !important;
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-chart-host {
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        width: 100%;
+        height: 100%;
+        min-width: 0;
+        min-height: 0;
+        /* ② 方盘内容若仍超出小窗,顶端对齐 + 纵向可下滑看全(圆盘自适应不会触发);横向不滚。 */
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-chart-host > svg {
+        display: block;
+        width: 100% !important;
+        max-width: 100%;
+        /* ② 小屏可下滑:不再用 height:100%/min-height:100% 把 svg 锁死或压到 host 高度(flex 容器会裁切)。
+           高度完全由 RengChart.draw 设 inline !important(=max(host视口, 模式最小高度));内容高于 host 时 host(overflow-y:auto)纵向滚动。 */
+        min-height: 0;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-redesign .horosa-liureng-info-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+        padding: 14px 12px 12px !important;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-info-heading {
+        flex: 0 0 auto;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-redesign .horosa-liureng-tabs {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        flex: 1 1 auto;
+        overflow: hidden;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-redesign .horosa-liureng-tabs > .ant-tabs-nav {
+        flex: 0 0 auto;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-redesign .horosa-liureng-tabs .ant-tabs-content-holder {
+        flex: 1 1 auto;
+        height: auto;
+        min-height: 0;
+        overflow: auto;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-reference-tab-body {
+        padding-right: 0;
+        overflow: visible;
+    }
+    // 取象右栏三传 mini 等 SVG 文字会继承祖先的 stroke(var(--horosa-text))而带上深色描边、很难看;
+    // 这里显式 stroke:none 去描边(同风水盘做法),只作用右栏取象、不碰中盘文字。
+    .horosa-workspace-shell .horosa-liureng-reference-tab-body svg text {
+        stroke: none;
+        paint-order: fill;
+    }
+

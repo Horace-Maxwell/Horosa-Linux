@@ -1,0 +1,1288 @@
+// 星运页(组件类在这里;模块级助手按职责拆在 main/ 下):snapshot(主限法 / 法达表的 AI 快照正文与它用到的文字件)
+//   · fetchFields(主限法取盘字段、推运响应解包与主限法子页签判定)。读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
+import { Component } from 'react';
+import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
+import { recordNewChartSeeds } from '../../utils/newChartSeeds';
+import { message, } from 'antd';
+import { XQTabs as Tabs } from '../xq-ui';
+import AstroPrimaryDirection from '../astro/AstroPrimaryDirection';
+import AstroPrimaryDirectionChart from '../astro/AstroPrimaryDirectionChart';
+import { makeLazyBoundary, idleWarm } from '../../utils/lazyBoundary';
+import AstroZR from '../astro/AstroZR';
+import AstroFirdaria from '../astro/AstroFirdaria';
+import AstroDistributions from '../astro/AstroDistributions';
+import AstroAgePoint from '../astro/AstroAgePoint';
+import AstroSolarReturn from '../astro/AstroSolarReturn';
+import AstroLunarReturn from '../astro/AstroLunarReturn';
+import AstroGivenYear from '../astro/AstroGivenYear';
+import AstroSolarArc from '../astro/AstroSolarArc';
+import AstroProfection from '../astro/AstroProfection';
+import AstroDecennials from '../astro/AstroDecennials';
+import AstroPlanetaryAges from '../astro/AstroPlanetaryAges';
+import AstroVedicProgressions from '../astro/AstroVedicProgressions';
+import AstroBalbillus from '../astro/AstroBalbillus';
+import AstroTriplicityRulers from '../astro/AstroTriplicityRulers';
+import AstroKeypoints from '../astro/AstroKeypoints';
+import AstroLunationPhase from '../astro/AstroLunationPhase';
+import AstroExtraReturns from '../astro/AstroExtraReturns';
+import AstroYearSystem129 from '../astro/AstroYearSystem129';
+import AstroPlanetaryArc from '../astro/AstroPlanetaryArc';
+import AstroPersianDirected from '../astro/AstroPersianDirected';
+import AstroJaynesProgressions from '../astro/AstroJaynesProgressions';
+import { AstroNeroman, AstroBezzaFigure, AstroJayProfection, AstroMichon, AstroTimeLords } from '../astro/AstroDirectedFigures';
+import AstroEphemeris from '../astro/AstroEphemeris';
+import AstroProgressions from '../astro/AstroProgressions';
+import AstroReturnTimeline from '../astro/AstroReturnTimeline';
+import AstroPrenatalSyzygy from '../astro/AstroPrenatalSyzygy';
+import request from '../../utils/request';
+import * as Constants from '../../utils/constants';
+import { saveModuleAISnapshot, } from '../../utils/moduleAiSnapshot';
+
+import { PD_SYNC_REV, mergePrimaryDirectionChartObj, normalizePrimaryDirectionSubTabKey, normalizePdType, pickPdExtraSettings, pdExtraSettingsKey } from '../../utils/primaryDirectionSync';
+import FreezeInactive from '../comp/FreezeInactive';
+import { classicalBackendOverridesFromFields, chartOrbOverridesFromFields, chartOrbSignature, classicalGlobalValue, setClassicalChartGlobal } from '../../utils/classicalChartGlobals';
+import { scheduleOptionDispatch } from '../../utils/optionDispatchScheduler';
+import { buildPrimaryDirectSnapshotText, buildFirdariaSnapshotText } from './main/snapshot';
+import QuickDockBar from '../common/QuickDockBar';
+import { normalizePdYears, buildPrimaryDirectionFetchFields, unwrapPredictiveResponse, isPrimaryDirectionTabKey } from './main/fetchFields';
+import { getDesiredPdConfigFor, buildPrimaryDirectionRequestFor, appliedPdConfigFor } from './main/pdRequest';
+export { buildPrimaryDirectSnapshotText, buildFirdariaSnapshotText } from './main/snapshot';
+export { buildPrimaryDirectionFetchFields } from './main/fetchFields';
+
+// 🔴 主限天球必须懒加载,绝不可改回静态 import(2026-08-01 用户实报「进入星运台卡死」的真因):
+//   静态引它 → AstroPDSphere → PDSphereEngine → three,整条链成为本页 chunk 的**同步依赖**,
+//   于是只要进星运页,模块求值期就得先解析完 three(vendors-gl 862KB)+ 引擎(90KB);
+//   而本页默认停在「主限法」表格,二十多个子页签里只有「主限天球」一个用得着 3D ——
+//   从不打开天球的用户每次进页都白等这份解析,配置一般的机器足以让主线程长时间无响应。
+//   本页又是 idle 预取队列 order:1(优先级最高),连「从不进星运页」的用户都可能在空闲期吃到它。
+//   天球子页签是 TabPane + FreezeInactive(不激活不挂载),故懒化后「不打开=零成本」天然成立;
+//   FreezeInactive.render 自带 TechniqueErrorBoundary,此处无需再包一层边界。
+const AstroPDSphere = makeLazyBoundary(
+	() => import(/* webpackChunkName: "pd-sphere" */ '../astro3d/AstroPDSphere'),
+	{ label: '主限天球', tip: '主限天球加载中…' }
+);
+
+const TabPane = Tabs.TabPane;
+class AstroDirectMain extends Component{
+	// 渲染守卫:宿主无关 dispatch 不再全树重渲(nextState 引用变照常放行;
+	// 开关 horosa.perf.chartSCU,语义详 chartUpdateGuard.wrapperPropsEqual)。
+	shouldComponentUpdate(nextProps, nextState){
+		if(nextState !== this.state){
+			return true;
+		}
+		return !wrapperPropsEqual(this.props, nextProps);
+	}
+
+	constructor(props) {
+		super(props);
+		const initialTab = normalizePrimaryDirectionSubTabKey(props.currentSubTab);
+
+		this.state = {
+			currentTab: initialTab,
+			hook:{
+				primarydirect:{
+					fun: null
+				},
+				primarydirchart:{
+					fun: null
+				},
+				primarydirsphere:{
+					fun: null
+				},
+				firdaria:{
+					fun: null
+				},
+				distributions:{
+					fun: null
+				},
+				agepoint:{
+					fun: null
+				},
+				profection:{
+					fun: null
+				},
+				solararc:{
+					fun: null
+				},
+				solarreturn:{
+					fun: null
+				},
+				lunarreturn:{
+					fun: null
+				},
+				givenyear:{
+					fun: null
+				},
+				decennials:{
+					fun: null
+				},
+				planetaryages:{
+					fun: null
+				},
+				vedicprog:{
+					fun: null
+				},
+				balbillus:{
+					fun: null
+				},
+				triplicityrulers:{
+					fun: null
+				},
+				keypoints:{
+					fun: null
+				},
+				lunationphase:{
+					fun: null
+				},
+				extrareturns:{
+					fun: null
+				},
+				neroman:{
+					fun: null
+				},
+				bezzafigure:{
+					fun: null
+				},
+				jayprofection:{
+					fun: null
+				},
+				michon:{
+					fun: null
+				},
+				timelords:{
+					fun: null
+				},
+				yearsystem129:{
+					fun: null
+				},
+				planetaryarc:{
+					fun: null
+				},
+				persiandirected:{
+					fun: null
+				},
+				jaynesprog:{
+					fun: null
+				},
+					zodialrelease:{
+						fun: null
+					},
+					ephemeris:{
+						fun: null
+					},
+					progressions:{
+						fun: null
+					},
+					returntimeline:{
+						fun: null
+					},
+					prenatalsyzygy:{
+						fun: null
+					},
+
+				},
+		};
+
+		this.changeTab = this.changeTab.bind(this);
+		this.applyPrimaryDirectionConfig = this.applyPrimaryDirectionConfig.bind(this);
+		this.saveDirectionSnapshot = this.saveDirectionSnapshot.bind(this);
+		this.savePrimaryDirectSnapshot = this.savePrimaryDirectSnapshot.bind(this);
+		this.saveFirdariaSnapshot = this.saveFirdariaSnapshot.bind(this);
+		this.handleSnapshotRefreshRequest = this.handleSnapshotRefreshRequest.bind(this);
+		this.ensurePrimaryDirectionReady = this.ensurePrimaryDirectionReady.bind(this);
+		this.requestPrimaryDirectionRows = this.requestPrimaryDirectionRows.bind(this);
+		this.buildPrimaryDirectionRequest = this.buildPrimaryDirectionRequest.bind(this);
+		this.getDesiredPdConfig = this.getDesiredPdConfig.bind(this);
+		this.needsPrimaryDirectionLoad = this.needsPrimaryDirectionLoad.bind(this);
+		this.syncCurrentSubTab = this.syncCurrentSubTab.bind(this);
+		this.savePrimaryDirectionRows = this.savePrimaryDirectionRows.bind(this);
+
+		this.unmounted = false;
+		this.primaryDirectionInflightKey = '';
+		this.primaryDirectionRequestSeq = 0;
+
+		if(this.props.hook){
+			this.props.hook.fun = (chartobj)=>{
+				let hook = this.state.hook;
+				if(hook[this.state.currentTab].fun){
+					hook[this.state.currentTab].fun(chartobj);
+				}
+			};
+		}
+
+	}
+
+	syncCurrentSubTab(){
+		if(!this.props.dispatch){
+			return;
+		}
+		const nextTab = normalizePrimaryDirectionSubTabKey(this.state.currentTab);
+		if(this.props.currentSubTab === nextTab){
+			return;
+		}
+		this.props.dispatch({
+			type: 'astro/save',
+			payload: {
+				currentSubTab: nextTab,
+			}
+		});
+	}
+
+	getDesiredPdConfig(chartObj, override = {}){
+		return getDesiredPdConfigFor({ chartObj: this.props.chartObj, fields: this.props.fields }, chartObj, override);
+	}
+
+	buildPrimaryDirectionRequest(chartObj, override = {}){
+		return buildPrimaryDirectionRequestFor({ chartObj: this.props.chartObj, fields: this.props.fields }, chartObj, override);
+	}
+
+	needsPrimaryDirectionLoad(chartObj){
+		if(!isPrimaryDirectionTabKey(this.state.currentTab)){
+			return false;
+		}
+		const chart = chartObj || this.props.chartObj || {};
+		const params = chart.params || {};
+		const predictives = chart.predictives || {};
+		const pds = Array.isArray(predictives.primaryDirection) ? predictives.primaryDirection : [];
+		const desired = this.getDesiredPdConfig(chart);
+		const hasCompleteParams = !!(
+			params.pdMethod
+			&& params.pdTimeKey
+			&& params.pdtype !== undefined
+			&& `${params.pdSyncRev || ''}` === PD_SYNC_REV
+		);
+		if((params.pdMethod || desired.pdMethod) !== desired.pdMethod){
+			return true;
+		}
+		if((params.pdTimeKey || desired.pdTimeKey) !== desired.pdTimeKey){
+			return true;
+		}
+		if(normalizePdYears(params.pdYears !== undefined && params.pdYears !== null ? params.pdYears : desired.pdYears) !== desired.pdYears){
+			return true;
+		}
+		if(!hasCompleteParams){
+			return true;
+		}
+		// 解耦九键漂移 → 重算(与 pdMethod 同级的真实算法维)。
+		if((params.pdProjection || 'ptolemy') !== desired.pdProjection){ return true; }
+		if((params.pdFrame || 'alcabitius') !== desired.pdFrame){ return true; }
+		if((params.pdFramework || 'aspect') !== desired.pdFramework){ return true; }
+		if(((params.pdParallel ? 1 : 0)) !== desired.pdParallel){ return true; }
+		if(((params.pdRaptParallel ? 1 : 0)) !== desired.pdRaptParallel){ return true; }
+		if(((params.termsVariant >= 1 && params.termsVariant <= 4) ? params.termsVariant : 0) !== desired.termsVariant){ return true; }
+		if(pdExtraSettingsKey(params) !== pdExtraSettingsKey(desired.pdExtra)){ return true; }
+		// pdtype/pdDirect/pdConverse/pdAntiscia/pdTerms 现为真实选项,已随 chart.params 持久化;
+		// desired(无 override)即取自 params,故自动加载不因开关而误触发(显式重算走表格「计算」按钮)。
+		return pds.length === 0;
+	}
+
+	savePrimaryDirectionRows(chartObj, req, pdRows, options = {}){
+		if(!this.props.dispatch){
+			return;
+		}
+		// base 盘不完整(如 /chart 失败后 chartObj 为空)时绝不落盘:merge 会合成只有 pd 系
+		// params、无 chart/无 params.zone 的部分态对象,写入全局后宿占/3D 等消费方按
+		// chartObj truthy 解引用 .chart/.params.zone 即崩(2026-07-16 诊断实证链)。
+		if(!chartObj || !chartObj.chart){
+			return;
+		}
+		const nextChartObj = mergePrimaryDirectionChartObj(chartObj, {
+			pdRows,
+			showPdBounds: req.showPdBounds,
+			pdMethod: req.pdMethod,
+			pdTimeKey: req.pdTimeKey,
+			pdYears: req.pdYears,
+			pdtype: req.pdtype,
+			pdDirect: req.pdDirect,
+			pdConverse: req.pdConverse,
+			pdAntiscia: req.pdAntiscia,
+			pdTerms: req.pdTerms,
+			pdProjection: req.pdProjection,
+			pdFrame: req.pdFrame,
+			pdFramework: req.pdFramework,
+			pdParallel: req.pdParallel,
+			pdRaptParallel: req.pdRaptParallel,
+			// req 是完整 desired 解析产物:无键=用户显式清空 → 归一成 null/[] 落库覆盖旧值,
+			// 否则清空后旧勾选残留在 params,天球扩展 Popover 勾选回弹、清空失灵。
+			pdTimeKeyCustom: req.pdTimeKeyCustom !== undefined ? req.pdTimeKeyCustom : null,
+			pdSignificators: Array.isArray(req.pdSignificators) ? req.pdSignificators : [],
+			pdPromissorTypes: Array.isArray(req.pdPromissorTypes) ? req.pdPromissorTypes : [],
+			pdExtra: pickPdExtraSettings(req),
+			termsVariant: req.termsVariant,
+			name: req.name,
+			pos: req.pos,
+			chartId: options.chartId,
+		});
+		const payload = {
+			chartObj: nextChartObj,
+		};
+		if(options.fields){
+			payload.fields = options.fields;
+		}
+		this.props.dispatch({
+			type: 'astro/save',
+			payload,
+		});
+		if(options.runHook && options.fields){
+			this.props.dispatch({
+				type: 'astro/doHook',
+				payload: {
+					chartObj: nextChartObj,
+					fields: options.fields,
+				},
+			});
+		}
+	}
+
+	async requestPrimaryDirectionRows(options = {}){
+		const chartObj = options.chartObj || this.props.chartObj || {};
+		const req = this.buildPrimaryDirectionRequest(chartObj, options);
+		if(!req || !this.props.dispatch){
+			return;
+		}
+		const reqKey = JSON.stringify({
+			tab: this.state.currentTab,
+			date: req.date,
+			time: req.time,
+			zone: req.zone,
+			lat: req.lat,
+			lon: req.lon,
+			hsys: req.hsys,
+			zodiacal: req.zodiacal, siderealAyanamsa: req.siderealAyanamsa,
+			pdMethod: req.pdMethod,
+			pdTimeKey: req.pdTimeKey,
+			pdYears: req.pdYears,
+			showPdBounds: req.showPdBounds,
+			pdtype: req.pdtype,
+			pdDirect: req.pdDirect,
+			pdConverse: req.pdConverse,
+			pdAntiscia: req.pdAntiscia,
+			pdTerms: req.pdTerms,
+			pdProjection: req.pdProjection, pdFrame: req.pdFrame, pdFramework: req.pdFramework,
+			pdParallel: req.pdParallel, pdRaptParallel: req.pdRaptParallel,
+			pdTimeKeyCustom: req.pdTimeKeyCustom, pdSignificators: req.pdSignificators,
+			pdPromissorTypes: req.pdPromissorTypes, termsVariant: req.termsVariant,
+			pdExtra: pdExtraSettingsKey(req),
+			pdaspects: req.pdaspects,
+			// spread 古典键(cazimiOrb/sectBuffer 等)不逐键枚举,整包兜底进 key——
+			// 否则「同 pd 键、异古典档」两请求在在途窗内被误去重(完成后自愈,但窗内丢档)。
+			cls: classicalBackendOverridesFromFields(this.props.fields || {}),
+			orb: chartOrbSignature(chartOrbOverridesFromFields(this.props.fields || {})),
+		});
+		if(this.primaryDirectionInflightKey === reqKey){
+			return;
+		}
+		this.primaryDirectionInflightKey = reqKey;
+		const seq = ++this.primaryDirectionRequestSeq;
+		let result = null;
+		try{
+			const data = await request(`${Constants.ServerRoot}/predict/pd`, {
+				body: JSON.stringify(req),
+			});
+			result = unwrapPredictiveResponse(data);
+		}catch(e){
+			result = null;
+		}
+		if(this.unmounted || seq !== this.primaryDirectionRequestSeq){
+			return;
+		}
+		this.primaryDirectionInflightKey = '';
+		const pdRows = result && Array.isArray(result.pd) ? result.pd : null;
+		if(!pdRows){
+			// 失败不静默:applied 不动(merge 不跑),按钮保持「重新计算」;可见提示防「假已同步」体感
+			try{ message.warning('主限法计算未完成（服务未响应），请点「重新计算」重试'); }catch(e){ /* SSR/测试环境无 message */ }
+			return;
+		}
+		this.savePrimaryDirectionRows(chartObj, req, pdRows, {
+			fields: options.fields,
+			runHook: !!options.runHook,
+			chartId: options.chartId,
+		});
+	}
+
+	ensurePrimaryDirectionReady(){
+		if(!this.needsPrimaryDirectionLoad()){
+			this.primaryDirectionInflightKey = '';
+			return;
+		}
+		this.requestPrimaryDirectionRows();
+	}
+
+	savePrimaryDirectSnapshot(){
+		const chartObj = this.props.chartObj || {};
+		const chartParams = chartObj.params || {};
+		const fields = this.props.fields || {};
+		// 同上:回显恒 1,取值序必须 fields 优先(与表格 convertToDataSource 同源),
+		// 否则选「否」的用户表格没有界限法行、快照里却有,还写着「显示界限法:是」。
+		const showPdBounds = (fields.showPdBounds && fields.showPdBounds.value !== undefined && fields.showPdBounds.value !== null)
+			? fields.showPdBounds.value
+			: (chartParams.showPdBounds !== undefined ? chartParams.showPdBounds : 1);
+		const pdMethod = chartParams.pdMethod
+			? chartParams.pdMethod
+			: (fields.pdMethod ? fields.pdMethod.value : 'core_alchabitius');
+		const pdTimeKey = chartParams.pdTimeKey
+			? chartParams.pdTimeKey
+			: (fields.pdTimeKey ? fields.pdTimeKey.value : 'Ptolemy');
+		const snapshotChartObj = {
+			...chartObj,
+			params: {
+				...(chartObj.params || {}),
+				showPdBounds,
+				pdMethod,
+				pdTimeKey,
+			},
+		};
+		const txt = buildPrimaryDirectSnapshotText(snapshotChartObj);
+		if(!txt){
+			return '';
+		}
+		// meta 是挂载面板显示与快照识别用的「这份快照按哪组设置算的」——P0/P2 九键
+		// 不进 meta 则用户在 AI 分析里看不出快照对应投影/分宫/扩展,与正文自相矛盾。
+		saveModuleAISnapshot('primarydirect', txt, {
+			tab: 'primarydirect',
+			pdMethod,
+			pdTimeKey,
+			showPdBounds,
+			pdProjection: chartParams.pdProjection || 'ptolemy',
+			pdFrame: chartParams.pdFrame || 'alcabitius',
+			pdFramework: chartParams.pdFramework || 'aspect',
+			pdtype: normalizePdType(chartParams.pdtype),
+			pdParallel: chartParams.pdParallel ? 1 : 0,
+			pdRaptParallel: chartParams.pdRaptParallel ? 1 : 0,
+			termsVariant: (chartParams.termsVariant >= 1 && chartParams.termsVariant <= 4) ? chartParams.termsVariant : 0,
+			...(chartParams.pdTimeKeyCustom ? { pdTimeKeyCustom: chartParams.pdTimeKeyCustom } : {}),
+			...(Array.isArray(chartParams.pdSignificators) && chartParams.pdSignificators.length
+				? { pdSignificators: chartParams.pdSignificators } : {}),
+			...(Array.isArray(chartParams.pdPromissorTypes) && chartParams.pdPromissorTypes.length
+				? { pdPromissorTypes: chartParams.pdPromissorTypes } : {}),
+		});
+		return txt;
+	}
+
+	saveFirdariaSnapshot(){
+		const txt = buildFirdariaSnapshotText(this.props.chartObj);
+		if(!txt){
+			return '';
+		}
+		saveModuleAISnapshot('firdaria', txt, {
+			tab: 'firdaria',
+		});
+		return txt;
+	}
+
+	saveDirectionSnapshot(){
+		this.savePrimaryDirectSnapshot();
+		if(this.state.currentTab === 'primarydirect'){
+			return;
+		}
+		if(this.state.currentTab === 'firdaria'){
+			this.saveFirdariaSnapshot();
+		}
+	}
+
+	handleSnapshotRefreshRequest(evt){
+		if(!evt || !evt.detail || typeof evt.detail !== 'object'){
+			return;
+		}
+		if(evt.detail.module === 'primarydirect'){
+			const txt = this.savePrimaryDirectSnapshot();
+			if(txt){
+				evt.detail.snapshotText = txt;
+			}
+			return;
+		}
+		if(evt.detail.module === 'firdaria'){
+			const txt = this.saveFirdariaSnapshot();
+			if(txt){
+				evt.detail.snapshotText = txt;
+			}
+		}
+	}
+
+	componentDidMount(){
+		this.unmounted = false;
+		// 天球 chunk 空闲预热:不打开天球=零成本(它只在空闲拍拉取,不占进页面这一帧),
+		// 真去点「主限天球」时通常已就绪,体感不比静态 import 差。卸载时必须 cancel。
+		this._cancelSphereWarm = idleWarm(AstroPDSphere, { timeout: 2500 });
+		if(typeof window !== 'undefined' && window.addEventListener){
+			window.addEventListener('horosa:refresh-module-snapshot', this.handleSnapshotRefreshRequest);
+		}
+		this.syncCurrentSubTab();
+		this.ensurePrimaryDirectionReady();
+		this.saveDirectionSnapshot();
+		// 底部空白根治:静态 props.height-20 比实际工作区矮(链上全满仅本模块 inline 高偏矮)→ Tabs/表格
+		// 皆按偏矮值设死高度,页底留空白(用户实告 主限法 页底空条)。改测根容器真高驱动各页签高度。
+		this.measureRootHeight();
+		// 🔴 祖先滚动归零闸:overflow:hidden 挡不住 scrollIntoView/focus 等编程式滚动
+		// (选中时间轴章后滚轮,焦点链会把 hidden 祖先滚出视口——App 实告)。捕获期监听全局 scroll,
+		// 凡「本页祖先容器」被滚出即刻复位,机械保证本页任何交互不产生页面级位移。
+		this._scrollZeroGuard = (e)=>{
+			const t = e && e.target;
+			if(!t || !this.rootEl){ return; }
+			// 🔴 页面级滚动(target=document/window)不再放行:WKWebView pageZoom≠1/拖拽 autoscroll 会
+			// 编程式滚动 scrollingElement(html/body 的 overflow:hidden 挡不住编程滚)——真机 0.9 缩放实告。
+			// rAF 复归一帧:WebKit 可能在同帧内恢复滚动位。
+			if(t === document || t === window){
+				const zero = ()=>{
+					const se = document.scrollingElement;
+					if(se){ se.scrollTop = 0; se.scrollLeft = 0; }
+					if(document.documentElement){ document.documentElement.scrollTop = 0; document.documentElement.scrollLeft = 0; }
+					if(document.body){ document.body.scrollTop = 0; document.body.scrollLeft = 0; }
+				};
+				zero();
+				if(typeof requestAnimationFrame === 'function'){ requestAnimationFrame(zero); }
+				return;
+			}
+			// 🔴 页内相关容器(祖先或后代)按「方向合法性」归零:overflow 为 auto/scroll 的
+			// 方向=设计滚动(右栏列表纵滚/时间轴轨道横滚)一律放行;hidden 方向被滚(焦点滚动/
+			// 拖拽 autoscroll/编程滚)=溢出泄漏,归零。绝不可按容器一刀切——曾把推运右栏
+			// 纵滚整体锁死(真机实告)。
+			const related = (typeof t.contains === 'function' && t.contains(this.rootEl)) || (typeof this.rootEl.contains === 'function' && this.rootEl.contains(t));
+			if(related && (t.scrollTop || t.scrollLeft)){
+				let cs = null;
+				try{ cs = window.getComputedStyle(t); }catch(e){ /* ignore */ }
+				const oy = cs ? cs.overflowY : '';
+				const ox = cs ? cs.overflowX : '';
+				if(t.scrollTop && oy !== 'auto' && oy !== 'scroll'){ t.scrollTop = 0; }
+				if(t.scrollLeft && ox !== 'auto' && ox !== 'scroll'){ t.scrollLeft = 0; }
+			}
+		};
+		window.addEventListener('scroll', this._scrollZeroGuard, true);
+		if(typeof ResizeObserver !== 'undefined' && this.rootEl){
+			this._roRoot = new ResizeObserver(()=>{
+				if(this._rafRoot){ cancelAnimationFrame(this._rafRoot); }
+				this._rafRoot = requestAnimationFrame(()=> this.measureRootHeight());
+			});
+			this._roRoot.observe(this.rootEl);
+			// 🔴 子页高取自 Tabs 内容区(见 measureRootHeight),而内容区会在根容器尺寸不变时自己变高矮
+			// (本页 CSS 分包晚到、边框/内距后生效:实测首拍 806、落定后 804);根容器 RO 对此无感 → 子页
+			// 停在首拍值,比面板高 2px,外层滚动条常驻。把内容区本身也纳入观察,变了就重量。
+			try{
+				const content = this.rootEl.querySelector('.ant-tabs-content') || this.rootEl.querySelector('.ant-tabs-content-holder');
+				if(content){ this._roRoot.observe(content); }
+			}catch(e){ /* 无内容区时只观察根 */ }
+		}
+	}
+
+	// 测根容器真高(填满工作区);>120 才采信,变化才 setState(防抖风暴)。回退=静态 props.height-20。
+	// 🔴 取 min(自身高, 父容器 clientHeight):自身高会被内容撑大(实测比父可用高多 16px+,App 窄窗下更多),
+	// 按撑大值设 Tabs/pane 高度 → 整块超出工作区 → 页面可上下滚、底部时间轴被滚出视口。
+	measureRootHeight(){
+		if(this.unmounted || !this.rootEl){ return; }
+		// 🔴 量高必须用布局域 clientHeight,勿用 getBoundingClientRect().height:
+		// 壳级 CSS zoom 下 rect 返回×zoom 的视觉值(0.9 时偏小 ~10%),当布局值用会把
+		// pane 设矮 → 底部恒空带(真机 0.9 实告)。1:1 时两者等值=零回归。
+		let h = this.rootEl.clientHeight;
+		const parent = this.rootEl.parentElement;
+		if(parent && parent.clientHeight > 120){ h = Math.min(h, parent.clientHeight); }
+		// 🔴
+		// 子页拿到的 height 若按根容器算(826),而真正装子页的页签面板只有 824(Tabs 自身边框等吃掉 2px),
+		// 子页根 div 就比面板高 2px → 面板 overflow-y:auto 立刻长出整条滚动条(含滚动槽=那条空带)。
+		// 直接量 Tabs 内容区(页签面板的父,与面板同高)= 子页真正可用高,任何 Tabs 皮肤/边框下都对。
+		// 实测(本机 WebKit,窗高 900):根 826 / .ant-tabs-content-holder 806 / .ant-tabs-content 与页签面板 804 —— 必须量到
+		// 面板那一层(.ant-tabs-content 与面板同高);量 holder 仍多 2px,滚动条照旧长出来。
+		try{
+			// 首选当前页签面板本身(链条已定高:Tabs 100% → holder → content → 面板,面板 = 子页真正可用高);
+			// 面板缺席时退到 content / holder。绝不再从子页自身的高度反推(那是循环)。
+			const pane = this.rootEl.querySelector('.ant-tabs-tabpane-active');
+			const content = this.rootEl.querySelector('.ant-tabs-content') || this.rootEl.querySelector('.ant-tabs-content-holder');
+			const box = (pane && pane.clientHeight > 120) ? pane : content;
+			if(box && box.clientHeight > 120){ h = Math.min(h, box.clientHeight); }
+		}catch(e){ /* 无 Tabs 内容区(极旧 antd)时沿用根容器高 */ }
+		if(h > 120 && h !== this.state.containerH){ this.setState({ containerH: h }); }
+	}
+
+	componentWillUnmount(){
+		this.unmounted = true;
+		if(this._cancelSphereWarm){ this._cancelSphereWarm(); this._cancelSphereWarm = null; }
+		if(this._scrollZeroGuard){ window.removeEventListener('scroll', this._scrollZeroGuard, true); this._scrollZeroGuard = null; }
+		if(typeof window !== 'undefined' && window.removeEventListener){
+			window.removeEventListener('horosa:refresh-module-snapshot', this.handleSnapshotRefreshRequest);
+		}
+		if(this._roRoot){ try{ this._roRoot.disconnect(); }catch(e){} this._roRoot = null; }
+		if(this._rafRoot){ cancelAnimationFrame(this._rafRoot); this._rafRoot = null; }
+	}
+
+	componentDidUpdate(prevProps, prevState){
+		if(prevProps.currentSubTab !== this.props.currentSubTab){
+			const nextTab = normalizePrimaryDirectionSubTabKey(this.props.currentSubTab);
+			if(nextTab !== this.state.currentTab){
+				this.setState({ currentTab: nextTab }, ()=>{
+					this.ensurePrimaryDirectionReady();
+					this.saveDirectionSnapshot();
+					const hook = this.state.hook[nextTab];
+					if(hook && hook.fun){
+						hook.fun(this.props.chartObj);
+					}
+				});
+				return;
+			}
+		}
+		if(
+			prevState.currentTab !== this.state.currentTab ||
+			prevProps.chartObj !== this.props.chartObj ||
+			prevProps.fields !== this.props.fields ||
+			this.state.currentTab === 'primarydirect' ||
+			this.state.currentTab === 'firdaria'
+		){
+			this.saveDirectionSnapshot();
+		}
+		if(prevState.currentTab !== this.state.currentTab || prevProps.currentSubTab !== this.props.currentSubTab){
+			this.syncCurrentSubTab();
+		}
+		if(
+			prevState.currentTab !== this.state.currentTab
+			|| prevProps.chartObj !== this.props.chartObj
+			|| prevProps.fields !== this.props.fields
+		){
+			this.ensurePrimaryDirectionReady();
+		}
+	}
+
+	changeTab(key){
+		let hook = this.state.hook;
+		this.setState({
+			currentTab: key,
+		}, ()=>{
+			this.syncCurrentSubTab();
+			this.ensurePrimaryDirectionReady();
+			this.saveDirectionSnapshot();
+			if(hook[key].fun){
+				hook[key].fun(this.props.chartObj);
+			}
+		});
+	}
+
+	applyPrimaryDirectionConfig(pdMethod, pdTimeKey, pdYears, options){
+		if(!this.props.dispatch || !this.props.fields){
+			return;
+		}
+		const opt = options || {};
+		// 「新盘种子」:主限法口径(方法 / 时间钥匙 / In Zodiaco·Mundo / 投影·定局·框架·平行 / 「扩展」弹层全部项)的亲手改动 = 新命盘缺省;
+		// 没改过 = 内建默认,Alcabitius + Ptolemy 默认路径逐字节不动
+		const seedList = (v)=>(Array.isArray(v) && v.length ? v : null);
+		recordNewChartSeeds({
+			pdMethod, pdTimeKey, pdtype: normalizePdType(opt.pdtype),
+			...(opt.projection ? { pdProjection: opt.projection } : {}),
+			...(opt.frame ? { pdFrame: opt.frame } : {}),
+			...(opt.framework ? { pdFramework: opt.framework } : {}),
+			pdParallel: opt.parallel ? 1 : 0,
+			pdRaptParallel: opt.raptParallel ? 1 : 0,
+			pdAntiscia: opt.antiscia ? 1 : 0,
+			pdTerms: opt.terms ? 1 : 0,
+			...(Array.isArray(opt.significators) ? { pdSignificators: seedList(opt.significators) } : {}),
+			...(Array.isArray(opt.promissorTypes) ? { pdPromissorTypes: seedList(opt.promissorTypes) } : {}),
+			...(opt.extra ? pickPdExtraSettings(opt.extra) : {}),
+		});
+		const resolvedPdYears = pdYears !== undefined && pdYears !== null
+			? normalizePdYears(pdYears)
+			: this.getDesiredPdConfig(this.props.chartObj).pdYears;
+		this.props.dispatch({
+			type: 'app/save',
+			payload: {
+				pdMethod,
+				pdTimeKey,
+				pdYears: resolvedPdYears,
+				pdtype: normalizePdType(opt.pdtype),
+				pdDirect: opt.direct === false ? 0 : 1,
+				// 统一 0/1 数字编码:此前混入布尔,而 PD 链下游惯例是 `x === 0 ? 0 : 1`,
+				// 布尔 false 会被错判成 1(开),埋给未来消费者的雷。
+				pdConverse: opt.converse ? 1 : 0,
+				pdAntiscia: opt.antiscia ? 1 : 0,
+				pdTerms: opt.terms ? 1 : 0,
+				...(opt.projection ? { pdProjection: opt.projection } : {}),
+				...(opt.frame ? { pdFrame: opt.frame } : {}),
+				...(opt.framework ? { pdFramework: opt.framework } : {}),
+				pdParallel: opt.parallel ? 1 : 0,
+				pdRaptParallel: opt.raptParallel ? 1 : 0,
+				...(opt.timeKeyCustom ? { pdTimeKeyCustom: opt.timeKeyCustom } : {}),
+				...(Array.isArray(opt.significators) ? { pdSignificators: opt.significators } : {}),
+				...(Array.isArray(opt.promissorTypes) ? { pdPromissorTypes: opt.promissorTypes } : {}),
+				...(opt.termsVariant !== undefined ? { termsVariant: (opt.termsVariant >= 1 && opt.termsVariant <= 4) ? opt.termsVariant : 0 } : {}),
+				...(opt.extra ? pickPdExtraSettings(opt.extra) : {}),
+			},
+		});
+		const nextFields = buildPrimaryDirectionFetchFields(
+			this.props.fields,
+			this.props.chartObj,
+			pdMethod,
+			pdTimeKey,
+			resolvedPdYears,
+			opt
+		);
+		this.props.dispatch({
+			type: 'astro/saveUserFields',
+			payload: {
+				fields: nextFields,
+			},
+		});
+		// 界系覆写全局:工具条所选界系 ≠ 全局现值 → 写全局仓(localStorage+广播,全站派生盘
+		// 下次构参即读到)并按 ChartDisplaySelector.applyClassicalField 同律调度主盘重算(fields 已在上面回写)。
+		// 同值(缺省路径:工具条本就从全局播种)零动作 → 请求体/缓存键/主盘字节不变。
+		if(opt.termsVariant !== undefined){
+			const tv = (opt.termsVariant >= 1 && opt.termsVariant <= 4) ? Number(opt.termsVariant) : 0;
+			if(Number(classicalGlobalValue('termsVariant')) !== tv){
+				setClassicalChartGlobal('termsVariant', tv);
+				if(nextFields.date && nextFields.time && nextFields.lat && nextFields.lon){
+					scheduleOptionDispatch((payload)=>{
+						this.props.dispatch({ type: 'astro/fetchByFields', payload });
+					}, { termsVariant: { value: tv, name: ['termsVariant'] } }, ()=>({ ...(this.props.fields || {}) }));
+				}
+			}
+		}
+		this.requestPrimaryDirectionRows({
+			chartObj: this.props.chartObj,
+			fields: nextFields,
+			pdMethod,
+			pdTimeKey,
+			pdYears: resolvedPdYears,
+			// 把本次「计算」选择的进阶开关作为 override 直传,优先级高于已落库 params,
+			// 确保用户新选的 方向类型/顺逆/映点/界 立即进入 /predict/pd 请求体。
+			pdtype: normalizePdType(opt.pdtype),
+			pdDirect: opt.direct === false ? 0 : 1,
+			pdConverse: opt.converse ? 1 : 0,
+			pdAntiscia: opt.antiscia ? 1 : 0,
+			pdTerms: opt.terms ? 1 : 0,
+			...(opt.projection ? { pdProjection: opt.projection } : {}),
+			...(opt.frame ? { pdFrame: opt.frame } : {}),
+			...(opt.framework ? { pdFramework: opt.framework } : {}),
+			pdParallel: opt.parallel ? 1 : 0,
+			pdRaptParallel: opt.raptParallel ? 1 : 0,
+			...(opt.timeKeyCustom ? { pdTimeKeyCustom: opt.timeKeyCustom } : {}),
+			...(Array.isArray(opt.significators) ? { pdSignificators: opt.significators } : {}),
+			...(Array.isArray(opt.promissorTypes) ? { pdPromissorTypes: opt.promissorTypes } : {}),
+			...(opt.termsVariant !== undefined ? { termsVariant: (opt.termsVariant >= 1 && opt.termsVariant <= 4) ? opt.termsVariant : 0 } : {}),
+			...(opt.extra ? { pdExtra: pickPdExtraSettings(opt.extra) } : {}),
+			runHook: true,
+		});
+	}
+
+	render(){
+		// 测得的根容器真高优先(填满工作区、消页底空白);未测到时回退静态 props.height-20。
+		let height = (this.state.containerH && this.state.containerH > 120)
+			? this.state.containerH
+			: ((this.props.height ? this.props.height : 760) - 20);
+		// 已落库主限口径(表格 / 天球共读):In Zodiaco(0,黄道) / In Mundo(1,世俗) / Field Plane(4) + 顺逆 + 映点 / 界 开关 ——
+		// 均从已落库 chart.params 读取(applyPrimaryDirectionConfig 写入),缺省回退黄道 / 顺逆都开 / 关。
+		// pdtype 前端只下发 0 / 1 / 4——「界」不是 pdtype=2/3(后端界推运内部值),而是 pdTerms 开关产出的行级 cat='T';
+		// 天球徽章按类别 + pdTerms 尾缀「+界」呈现,与实算一致。顺向缺省开:漏传会让表格 componentDidUpdate 把「顺」
+		// 误判为 undefined→默认 1,选「仅逆」算完后「顺」又自动勾上。取值规则单一出处见 main/pdRequest.appliedPdConfigFor。
+		const applied = appliedPdConfigFor({ chartObj: this.props.chartObj, fields: this.props.fields });
+		const appliedPdMethod = applied.pdMethod;
+		const appliedPdTimeKey = applied.pdTimeKey;
+		const appliedPdYears = applied.pdYears;
+		const appliedPdType = applied.pdType;
+		const appliedPdDirect = applied.pdDirect;
+		const appliedPdConverse = applied.pdConverse;
+		const appliedPdAntiscia = applied.pdAntiscia;
+		const appliedPdTerms = applied.pdTerms;
+		const appliedPdExt = applied.ext;
+
+		return (
+			<div className={`horosa-direction-page xq-chart-renderer xq-chart-renderer-direction${this.props.quickDock ? ' horosa-direction-with-dock' : ''}`} ref={(el)=>{ this.rootEl = el; }} style={{ height: '100%', minHeight: 0, overflow: 'hidden' }}>
+				{/* 🔴 Tabs 必须铺满页根(100%),不能写成 containerH 的 px:
+				    此前 Tabs 高 = containerH、子页高也 = containerH,而页签面板 = Tabs − holder 上下边框 2px,
+				    子页恒比面板高 2px → 外层滚动条常驻;若再按面板重量,Tabs 跟着缩 2px,面板又比子页矮 2px,
+				    循环下去每拍缩 2px(WebKit 实测 806 → 804 → 802 …)。链条定高后子页量面板一次即准。 */}
+				<Tabs
+					activeKey={this.state.currentTab} tabPosition='right'
+					onChange={this.changeTab}
+					style={{ height: '100%' }}
+				>
+					<TabPane tab="赤纬推运" key="jaynesprog">
+						<FreezeInactive active={this.state.currentTab === "jaynesprog"}>
+							<AstroJaynesProgressions
+								value={this.props.chartObj}
+								height={height}
+								chartDisplay={this.props.chartDisplay}
+								planetDisplay={this.props.planetDisplay}
+								lotsDisplay={this.props.lotsDisplay}
+								showAstroMeaning={this.props.showAstroMeaning}
+							/>
+						</FreezeInactive>
+						</TabPane>
+
+					<TabPane tab="恒星推运" key="vedicprog">
+						<FreezeInactive active={this.state.currentTab === "vedicprog"}>
+							<AstroVedicProgressions
+								value={this.props.chartObj}
+								height={height}
+								chartDisplay={this.props.chartDisplay}
+								planetDisplay={this.props.planetDisplay}
+								lotsDisplay={this.props.lotsDisplay}
+								showAstroMeaning={this.props.showAstroMeaning}
+							/>
+						</FreezeInactive>
+						</TabPane>
+
+					<TabPane tab="推运" key="progressions">
+						<FreezeInactive active={this.state.currentTab === "progressions"}>
+							<AstroProgressions
+								value={this.props.chartObj}
+								height={height}
+								chartDisplay={this.props.chartDisplay}
+								planetDisplay={this.props.planetDisplay}
+								lotsDisplay={this.props.lotsDisplay}
+								showAstroMeaning={this.props.showAstroMeaning}
+							/>
+						</FreezeInactive>
+						</TabPane>
+
+					<TabPane tab="主限法" key="primarydirect">
+						<FreezeInactive active={this.state.currentTab === "primarydirect"}>
+							<AstroPrimaryDirection
+								value={this.props.chartObj} height={height}
+								showPdBounds={this.props.fields && this.props.fields.showPdBounds ? this.props.fields.showPdBounds.value : 1}
+								pdMethod={appliedPdMethod}
+								pdTimeKey={appliedPdTimeKey}
+								pdYears={appliedPdYears}
+								pdType={appliedPdType}
+								pdDirect={appliedPdDirect}
+								pdConverse={appliedPdConverse}
+								pdAntiscia={appliedPdAntiscia}
+								pdTerms={appliedPdTerms}
+								pdProjection={appliedPdExt.pdProjection}
+								pdFrame={appliedPdExt.pdFrame}
+								pdFramework={appliedPdExt.pdFramework}
+								pdParallel={appliedPdExt.pdParallel}
+								pdRaptParallel={appliedPdExt.pdRaptParallel}
+								pdTimeKeyCustom={appliedPdExt.pdTimeKeyCustom}
+								pdSignificators={appliedPdExt.pdSignificators}
+								pdPromissorTypes={appliedPdExt.pdPromissorTypes}
+								pdExtra={appliedPdExt.pdExtra}
+								termsVariant={appliedPdExt.termsVariant}
+								buildRequest={this.buildPrimaryDirectionRequest}
+								onPdConfigApply={this.applyPrimaryDirectionConfig}
+								showPlanetHouseInfo={this.props.showPlanetHouseInfo}
+								showAstroMeaning={this.props.showAstroMeaning}
+							/>
+						</FreezeInactive>
+					</TabPane>
+
+					<TabPane tab="界推运" key="distributions">
+						<FreezeInactive active={this.state.currentTab === "distributions"}>
+						<AstroDistributions
+							value={this.props.chartObj}
+							height={height}
+						/>
+						</FreezeInactive>
+					</TabPane>
+
+					<TabPane tab="年龄推进点" key="agepoint">
+						<FreezeInactive active={this.state.currentTab === "agepoint"}>
+						<AstroAgePoint
+							value={this.props.chartObj}
+							height={height}
+						/>
+						</FreezeInactive>
+					</TabPane>
+
+					<TabPane tab="星历" key="ephemeris">
+						<FreezeInactive active={this.state.currentTab === "ephemeris"}>
+							<AstroEphemeris
+								value={this.props.chartObj}
+								height={height}
+							/>
+						</FreezeInactive>
+						</TabPane>
+
+					<TabPane tab="回归轴" key="returntimeline">
+						<FreezeInactive active={this.state.currentTab === "returntimeline"}>
+							<AstroReturnTimeline
+								value={this.props.chartObj}
+								height={height}
+							/>
+						</FreezeInactive>
+						</TabPane>
+
+					<TabPane tab="主限法盘" key="primarydirchart">
+						<FreezeInactive active={this.state.currentTab === "primarydirchart"}>
+							<AstroPrimaryDirectionChart
+								value={this.props.chartObj}
+								height={height}
+								showPdBounds={this.props.fields && this.props.fields.showPdBounds ? this.props.fields.showPdBounds.value : 1}
+								pdMethod={appliedPdMethod}
+								pdTimeKey={appliedPdTimeKey}
+								pdYears={appliedPdYears}
+								pdType={appliedPdType}
+								pdDirect={appliedPdDirect}
+								pdConverse={appliedPdConverse}
+								pdAntiscia={appliedPdAntiscia}
+								pdTerms={appliedPdTerms}
+								pdProjection={appliedPdExt.pdProjection}
+								pdFrame={appliedPdExt.pdFrame}
+								pdFramework={appliedPdExt.pdFramework}
+								pdParallel={appliedPdExt.pdParallel}
+								pdRaptParallel={appliedPdExt.pdRaptParallel}
+								pdTimeKeyCustom={appliedPdExt.pdTimeKeyCustom}
+								pdSignificators={appliedPdExt.pdSignificators}
+								pdPromissorTypes={appliedPdExt.pdPromissorTypes}
+								pdExtra={appliedPdExt.pdExtra}
+								termsVariant={appliedPdExt.termsVariant}
+								fields={this.props.fields}
+								dispatch={this.props.dispatch}
+								onPdConfigApply={this.applyPrimaryDirectionConfig}
+								showPlanetHouseInfo={this.props.showPlanetHouseInfo}
+								showAstroMeaning={this.props.showAstroMeaning}
+								chartDisplay={this.props.chartDisplay}
+								planetDisplay={this.props.planetDisplay}
+								lotsDisplay={this.props.lotsDisplay}
+								hook={this.state.hook.primarydirchart}
+							/>
+						</FreezeInactive>
+					</TabPane>
+
+					<TabPane tab="主限天球" key="primarydirsphere">
+						<FreezeInactive active={this.state.currentTab === "primarydirsphere"}>
+							{/* AI 快照复用主限表既有段(buildPrimaryDirectSnapshotText→'primarydirect'),
+							    本组件零新增快照段 —— 防 AI 段表漂移;pd3d 构参直接复用
+							    buildPrimaryDirectionRequest(与 /predict/pd 同一构参函数,零复刻)。 */}
+							<AstroPDSphere
+								value={this.props.chartObj}
+								height={height}
+								active={this.state.currentTab === "primarydirsphere"}
+								pdMethod={appliedPdMethod}
+								pdTimeKey={appliedPdTimeKey}
+								pdYears={appliedPdYears}
+								pdType={appliedPdType}
+								pdDirect={appliedPdDirect}
+								pdConverse={appliedPdConverse}
+								pdAntiscia={appliedPdAntiscia}
+								pdTerms={appliedPdTerms}
+								pdProjection={appliedPdExt.pdProjection}
+								pdFrame={appliedPdExt.pdFrame}
+								pdFramework={appliedPdExt.pdFramework}
+								pdParallel={appliedPdExt.pdParallel}
+								pdRaptParallel={appliedPdExt.pdRaptParallel}
+								pdTimeKeyCustom={appliedPdExt.pdTimeKeyCustom}
+								pdSignificators={appliedPdExt.pdSignificators}
+								pdPromissorTypes={appliedPdExt.pdPromissorTypes}
+								pdExtra={appliedPdExt.pdExtra}
+								termsVariant={appliedPdExt.termsVariant}
+								buildRequest={this.buildPrimaryDirectionRequest}
+								onPdConfigApply={this.applyPrimaryDirectionConfig}
+							/>
+						</FreezeInactive>
+					</TabPane>
+						<TabPane tab="演进推运" key="neroman">
+							<FreezeInactive active={this.state.currentTab === "neroman"}>
+							<AstroNeroman
+								value={this.props.chartObj}
+								height={height}
+								chartDisplay={this.props.chartDisplay}
+								planetDisplay={this.props.planetDisplay}
+								lotsDisplay={this.props.lotsDisplay}
+								showAstroMeaning={this.props.showAstroMeaning}
+							/>
+							</FreezeInactive>
+						</TabPane>
+						<TabPane tab="Bezza 推运图" key="bezzafigure">
+							<FreezeInactive active={this.state.currentTab === "bezzafigure"}>
+							<AstroBezzaFigure
+								value={this.props.chartObj}
+								height={height}
+								chartDisplay={this.props.chartDisplay}
+								planetDisplay={this.props.planetDisplay}
+								lotsDisplay={this.props.lotsDisplay}
+								showAstroMeaning={this.props.showAstroMeaning}
+							/>
+							</FreezeInactive>
+						</TabPane>
+
+					<TabPane tab="波斯向运" key="persiandirected">
+						<FreezeInactive active={this.state.currentTab === "persiandirected"}>
+							<AstroPersianDirected
+								value={this.props.chartObj}
+								height={height}
+								planetDisplay={this.props.planetDisplay}
+								lotsDisplay={this.props.lotsDisplay}
+								chartDisplay={this.props.chartDisplay}
+								showAstroMeaning={this.props.showAstroMeaning}
+							/>
+						</FreezeInactive>
+						</TabPane>
+
+					<TabPane tab="行星弧" key="planetaryarc">
+						<FreezeInactive active={this.state.currentTab === "planetaryarc"}>
+							<AstroPlanetaryArc
+								value={this.props.chartObj}
+								height={height}
+								planetDisplay={this.props.planetDisplay}
+								lotsDisplay={this.props.lotsDisplay}
+								chartDisplay={this.props.chartDisplay}
+								showAstroMeaning={this.props.showAstroMeaning}
+							/>
+						</FreezeInactive>
+						</TabPane>
+
+					<TabPane tab="小限法" key="profection">
+						<FreezeInactive active={this.state.currentTab === "profection"}>
+						<AstroProfection
+							value={this.props.chartObj}
+							height={height}
+							chartDisplay={this.props.chartDisplay}
+								planetDisplay={this.props.planetDisplay}
+								lotsDisplay={this.props.lotsDisplay}
+								showPlanetHouseInfo={this.props.showPlanetHouseInfo}
+								showAstroMeaning={this.props.showAstroMeaning}
+								hook={this.state.hook.profection}
+							/>
+
+						</FreezeInactive>
+					</TabPane>
+						<TabPane tab="周日小限" key="jayprofection">
+							<FreezeInactive active={this.state.currentTab === "jayprofection"}>
+							<AstroJayProfection
+								value={this.props.chartObj}
+								height={height}
+								chartDisplay={this.props.chartDisplay}
+								planetDisplay={this.props.planetDisplay}
+								lotsDisplay={this.props.lotsDisplay}
+								showAstroMeaning={this.props.showAstroMeaning}
+							/>
+							</FreezeInactive>
+						</TabPane>
+
+					<TabPane tab="太阳弧" key="solararc">
+						<FreezeInactive active={this.state.currentTab === "solararc"}>
+						<AstroSolarArc
+							value={this.props.chartObj}
+							height={height}
+							chartDisplay={this.props.chartDisplay}
+								planetDisplay={this.props.planetDisplay}
+								lotsDisplay={this.props.lotsDisplay}
+								showPlanetHouseInfo={this.props.showPlanetHouseInfo}
+								showAstroMeaning={this.props.showAstroMeaning}
+								hook={this.state.hook.solararc}
+							/>
+
+						</FreezeInactive>
+					</TabPane>
+
+					<TabPane tab="太阳返照" key="solarreturn">
+						<FreezeInactive active={this.state.currentTab === "solarreturn"}>
+						<AstroSolarReturn
+							value={this.props.chartObj}
+							wheelArt={this.props.wheelArt}
+							height={height}
+							chartDisplay={this.props.chartDisplay}
+								planetDisplay={this.props.planetDisplay}
+								lotsDisplay={this.props.lotsDisplay}
+								showPlanetHouseInfo={this.props.showPlanetHouseInfo}
+								showAstroMeaning={this.props.showAstroMeaning}
+								hook={this.state.hook.solarreturn}
+							/>
+						</FreezeInactive>
+					</TabPane>
+
+					<TabPane tab="月亮返照" key="lunarreturn">
+						<FreezeInactive active={this.state.currentTab === "lunarreturn"}>
+						<AstroLunarReturn
+							value={this.props.chartObj}
+							wheelArt={this.props.wheelArt}
+							height={height}
+							chartDisplay={this.props.chartDisplay}
+								planetDisplay={this.props.planetDisplay}
+								lotsDisplay={this.props.lotsDisplay}
+								showPlanetHouseInfo={this.props.showPlanetHouseInfo}
+								showAstroMeaning={this.props.showAstroMeaning}
+								hook={this.state.hook.lunarreturn}
+							/>
+						</FreezeInactive>
+					</TabPane>
+
+					<TabPane tab="流年法" key="givenyear">
+						<FreezeInactive active={this.state.currentTab === "givenyear"}>
+						<AstroGivenYear
+							value={this.props.chartObj}
+							wheelArt={this.props.wheelArt}
+							height={height}
+							chartDisplay={this.props.chartDisplay}
+								planetDisplay={this.props.planetDisplay}
+								lotsDisplay={this.props.lotsDisplay}
+								showPlanetHouseInfo={this.props.showPlanetHouseInfo}
+								showAstroMeaning={this.props.showAstroMeaning}
+								hook={this.state.hook.givenyear}
+							/>
+						</FreezeInactive>
+					</TabPane>
+
+					<TabPane tab="法达星限" key="firdaria">
+						<FreezeInactive active={this.state.currentTab === "firdaria"}>
+						<AstroFirdaria
+								value={this.props.chartObj}
+								height={height}
+								showPlanetHouseInfo={this.props.showPlanetHouseInfo}
+								showAstroMeaning={this.props.showAstroMeaning}
+							/>
+						</FreezeInactive>
+					</TabPane>
+
+					<TabPane tab="十年大运" key="decennials">
+						<FreezeInactive active={this.state.currentTab === "decennials"}>
+						<AstroDecennials
+							value={this.props.chartObj}
+							wheelArt={this.props.wheelArt}
+							height={height}
+							chartDisplay={this.props.chartDisplay}
+							planetDisplay={this.props.planetDisplay}
+							lotsDisplay={this.props.lotsDisplay}
+							showPlanetHouseInfo={this.props.showPlanetHouseInfo}
+							showAstroMeaning={this.props.showAstroMeaning}
+							hook={this.state.hook.decennials}
+						/>
+						</FreezeInactive>
+						</TabPane>
+
+					<TabPane tab="黄道星释" key="zodialrelease">
+						<FreezeInactive active={this.state.currentTab === "zodialrelease"}>
+						<AstroZR
+							value={this.props.chartObj}
+							height={height}
+							chartDisplay={this.props.chartDisplay}
+								planetDisplay={this.props.planetDisplay}
+								lotsDisplay={this.props.lotsDisplay}
+								showPlanetHouseInfo={this.props.showPlanetHouseInfo}
+								showAstroMeaning={this.props.showAstroMeaning}
+								hook={this.state.hook.zodialrelease}
+							/>
+						</FreezeInactive>
+					</TabPane>
+
+					<TabPane tab="行星年龄" key="planetaryages">
+						<FreezeInactive active={this.state.currentTab === "planetaryages"}>
+							<AstroPlanetaryAges
+								value={this.props.chartObj}
+								wheelArt={this.props.wheelArt}
+								height={height}
+								chartDisplay={this.props.chartDisplay}
+								planetDisplay={this.props.planetDisplay}
+								lotsDisplay={this.props.lotsDisplay}
+								showPlanetHouseInfo={this.props.showPlanetHouseInfo}
+								showAstroMeaning={this.props.showAstroMeaning}
+							/>
+						</FreezeInactive>
+						</TabPane>
+
+					<TabPane tab="129年系统" key="yearsystem129">
+						<FreezeInactive active={this.state.currentTab === "yearsystem129"}>
+							<AstroYearSystem129
+								value={this.props.chartObj}
+								height={height}
+								showPlanetHouseInfo={this.props.showPlanetHouseInfo}
+								showAstroMeaning={this.props.showAstroMeaning}
+							/>
+						</FreezeInactive>
+						</TabPane>
+
+						<TabPane tab="Balbillus" key="balbillus">
+							<FreezeInactive active={this.state.currentTab === "balbillus"}>
+							<AstroBalbillus
+								value={this.props.chartObj}
+								height={height}
+								chartDisplay={this.props.chartDisplay}
+								planetDisplay={this.props.planetDisplay}
+								lotsDisplay={this.props.lotsDisplay}
+								showPlanetHouseInfo={this.props.showPlanetHouseInfo}
+								showAstroMeaning={this.props.showAstroMeaning}
+							/>
+							</FreezeInactive>
+						</TabPane>
+
+						<TabPane tab="三分主星" key="triplicityrulers">
+							<FreezeInactive active={this.state.currentTab === "triplicityrulers"}>
+							<AstroTriplicityRulers
+								value={this.props.chartObj}
+								height={height}
+								showAstroMeaning={this.props.showAstroMeaning}
+								tripSystem={this.props.tripSystem}
+							/>
+							</FreezeInactive>
+						</TabPane>
+
+						<TabPane tab="数字相位" key="keypoints">
+							<FreezeInactive active={this.state.currentTab === "keypoints"}>
+							<AstroKeypoints
+								value={this.props.chartObj}
+								height={height}
+								showAstroMeaning={this.props.showAstroMeaning}
+							/>
+							</FreezeInactive>
+						</TabPane>
+
+						<TabPane tab="月相推运" key="lunationphase">
+							<FreezeInactive active={this.state.currentTab === "lunationphase"}>
+							<AstroLunationPhase
+								value={this.props.chartObj}
+								height={height}
+								showAstroMeaning={this.props.showAstroMeaning}
+							/>
+							</FreezeInactive>
+						</TabPane>
+
+						<TabPane tab="产前朔望" key="prenatalsyzygy">
+							<FreezeInactive active={this.state.currentTab === "prenatalsyzygy"}>
+							<AstroPrenatalSyzygy
+								value={this.props.chartObj}
+								wheelArt={this.props.wheelArt}
+								height={height}
+								chartDisplay={this.props.chartDisplay}
+								planetDisplay={this.props.planetDisplay}
+								lotsDisplay={this.props.lotsDisplay}
+								showAstroMeaning={this.props.showAstroMeaning}
+							/>
+							</FreezeInactive>
+						</TabPane>
+
+						<TabPane tab="多重回归" key="extrareturns">
+							<FreezeInactive active={this.state.currentTab === "extrareturns"}>
+							<AstroExtraReturns
+								value={this.props.chartObj}
+								height={height}
+								showAstroMeaning={this.props.showAstroMeaning}
+							/>
+							</FreezeInactive>
+						</TabPane>
+
+						<TabPane tab="双黄道" key="michon">
+							<FreezeInactive active={this.state.currentTab === "michon"}>
+							<AstroMichon
+								value={this.props.chartObj}
+								height={height}
+								chartDisplay={this.props.chartDisplay}
+								planetDisplay={this.props.planetDisplay}
+								lotsDisplay={this.props.lotsDisplay}
+								showAstroMeaning={this.props.showAstroMeaning}
+							/>
+							</FreezeInactive>
+						</TabPane>
+						<TabPane tab="时主轮转" key="timelords">
+							<FreezeInactive active={this.state.currentTab === "timelords"}>
+							<AstroTimeLords
+								value={this.props.chartObj}
+								height={height}
+								wheelArt={this.props.wheelArt}
+								chartDisplay={this.props.chartDisplay}
+								planetDisplay={this.props.planetDisplay}
+								lotsDisplay={this.props.lotsDisplay}
+								showAstroMeaning={this.props.showAstroMeaning}
+							/>
+							</FreezeInactive>
+						</TabPane>
+
+					</Tabs>
+				{/* 本盘动作栏(只在主星运页挂):① 同盘看(可直接落到别的推运页签)③ 笔记 · 命主实况 · AI助手 */}
+				{this.props.quickDock ? (
+					<QuickDockBar page="direction" kind="ming" className="horosa-direction-quick-dock" hasResult={!!this.props.chartObj}
+						note={()=>{ if(this.props.dispatch){ this.props.dispatch({ type: 'astro/openDrawer', payload: { key: 'memo' } }); } }}
+						dispatch={this.props.dispatch} />
+				) : null}
+			</div>
+		);
+	}
+}
+
+export {
+	AstroDirectMain,
+};
+export default AstroDirectMain;

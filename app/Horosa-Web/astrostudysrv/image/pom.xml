@@ -1,0 +1,43 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+	<parent>
+		<groupId>spacex</groupId>
+		<artifactId>astrostudysrv</artifactId>
+		<version>1.0.0</version>
+	</parent>
+	<groupId>spacex</groupId>
+	<artifactId>image</artifactId>
+	<version>1.0.0</version>
+	<name>image</name>
+
+	<dependencies>
+
+		<dependency>
+			<groupId>com.github.depsypher</groupId>
+			<artifactId>pngtastic</artifactId>
+			<version>1.7</version>
+		</dependency>
+
+		<dependency>
+			<groupId>com.twelvemonkeys.imageio</groupId>
+			<artifactId>imageio-jpeg</artifactId>
+			<version>3.3</version>
+		</dependency>
+
+		<dependency>
+			<groupId>org.imgscalr</groupId>
+			<artifactId>imgscalr-lib</artifactId>
+			<version>4.2</version>
+		</dependency>
+
+		
+		<dependency>
+			<groupId>boundless</groupId>
+			<artifactId>boundless</artifactId>
+		</dependency>
+
+	</dependencies>
+
+</project>

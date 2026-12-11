@@ -1,0 +1,73 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/src/diagnostics.rs b/Horosa_Desktop_Installer/src-tauri/src/diagnostics.rs
+index 1f669f4..ef98168 100644
+--- a/Horosa_Desktop_Installer/src-tauri/src/diagnostics.rs
++++ b/Horosa_Desktop_Installer/src-tauri/src/diagnostics.rs
+@@ -196,6 +196,7 @@ fn collect_diagnostics_payload(app: &AppHandle) -> Result<DiagnosticsPayload> {
+ }
+ 
+ // 用 ditto 打 zip(全仓 Command 惯例;比 zip crate 写侧对 xattr/资源叉更稳)
++#[cfg(target_os = "macos")]
+ pub(crate) fn zip_dir_with_ditto(src: &Path, out: &Path) -> Result<()> {
+     let status = Command::new("/usr/bin/ditto")
+         .arg("-c")
+@@ -213,6 +214,34 @@ pub(crate) fn zip_dir_with_ditto(src: &Path, out: &Path) -> Result<()> {
+     Ok(())
+ }
+ 
++// Linux 没有 ditto(也没有 xattr / 资源叉要顾):zip crate 直写,布局与 `ditto -c -k src out` 一致
++// ——包内是 src 的内容(不带 src 这一层目录),只收普通文件与目录。
++#[cfg(not(target_os = "macos"))]
++pub(crate) fn zip_dir_with_ditto(src: &Path, out: &Path) -> Result<()> {
++    let file = File::create(out).with_context(|| format!("create {}", out.display()))?;
++    let mut zip = zip::ZipWriter::new(file);
++    let options = zip::write::SimpleFileOptions::default()
++        .compression_method(zip::CompressionMethod::Deflated);
++    for entry in WalkDir::new(src).follow_links(false) {
++        let entry = entry.context("walk diagnostics staging")?;
++        let rel = match entry.path().strip_prefix(src) {
++            Ok(r) if !r.as_os_str().is_empty() => r,
++            _ => continue,
++        };
++        let name = rel.to_string_lossy().replace('\\', "/");
++        if entry.file_type().is_dir() {
++            zip.add_directory(format!("{name}/"), options)?;
++        } else if entry.file_type().is_file() {
++            zip.start_file(name, options)?;
++            let mut f = File::open(entry.path())
++                .with_context(|| format!("open {}", entry.path().display()))?;
++            std::io::copy(&mut f, &mut zip)?;
++        }
++    }
++    zip.finish().with_context(|| format!("zip 打包失败: {}", out.display()))?;
++    Ok(())
++}
++
+ // 一键导出诊断包:logs 全目录(既有留存策略控体积)+关键状态文件+系统信息
+ // → ~/Desktop/<app>-诊断-<ts>.zip(桌面缺失退回数据目录),并 Finder 定位。
+ // 非技术用户排障从「教对方翻目录」变成「发一个 zip」。
+@@ -352,10 +381,7 @@ pub(crate) fn export_diagnostics_bundle(app: AppHandle) -> std::result::Result<S
+             }
+         }
+         let _ = export_legacy_java_logs(&legacy_bases, &staging, 10 * 1024 * 1024);
+-        let sw = Command::new("/usr/bin/sw_vers")
+-            .output()
+-            .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+-            .unwrap_or_default();
++        let sw = host_os_version_text();
+         let info = format!(
+             "app={}\nshellVersion={}\nlocalRuntime={}\n{}",
+             APP_NAME,
+@@ -376,12 +402,7 @@ pub(crate) fn export_diagnostics_bundle(app: AppHandle) -> std::result::Result<S
+         let out = out_dir.join(format!("{}-诊断-{}.zip", APP_NAME, ts));
+         zip_dir_with_ditto(&staging, &out)?;
+         let _ = remove_dir_if_exists(&staging);
+-        let _ = Command::new("/usr/bin/open")
+-            .arg("-R")
+-            .arg(&out)
+-            .stdout(Stdio::null())
+-            .stderr(Stdio::null())
+-            .status();
++        reveal_in_file_manager(&out);
+         Ok(out.display().to_string())
+     })()
+     .map_err(|e| format!("{e:#}"))

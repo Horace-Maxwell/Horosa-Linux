@@ -1,0 +1,175 @@
+diff --git a/Horosa-Web/start_horosa_local.sh b/Horosa-Web/start_horosa_local.sh
+index 59ab526..552b989 100755
+--- a/Horosa-Web/start_horosa_local.sh
++++ b/Horosa-Web/start_horosa_local.sh
+@@ -42,9 +42,66 @@ if [ -n "${HOROSA_PID_DIR:-}" ]; then
+ elif [ -w "${ROOT}" ]; then
+   PID_DIR="${ROOT}"
+ else
+-  PID_DIR="${HOME:-${TMPDIR:-/tmp}}/Library/Caches/horosa-run/${ROOT//\//_}"
++  case "$(uname -s 2>/dev/null || true)" in
++    Linux) PID_DIR="${XDG_CACHE_HOME:-${HOME:-${TMPDIR:-/tmp}}/.cache}/horosa-run/${ROOT//\//_}" ;;
++    *) PID_DIR="${HOME:-${TMPDIR:-/tmp}}/Library/Caches/horosa-run/${ROOT//\//_}" ;;
++  esac
+ fi
+ # [pid-dir:end]
++# [host-probe:begin]
++# 本脚本 macOS 与 Linux 共用:差异只在「端口上谁在听」的探测与内置运行时子目录(runtime/mac | runtime/linux)。
++# macOS:netstat -anv 读内核连接表(第 4 列=本地地址、第 6 列=状态、第 11 列=pid,macOS 12+ 布局)。
++# Linux:/proc/net/tcp{,6} 读内核监听表(第 4 列状态 0A=LISTEN,第 2 列本地地址的端口是十六进制),零外部依赖;
++#   pid 用 ss(iproute2;非 root 只看得见本账户进程——正合用:只回收自家僵尸),没有 ss 时按 socket inode 扫 /proc/*/fd。
++# ⚠️ 两条路都全量消费输出,awk 绝不提前 exit(set -o pipefail 下早退会让上游吃 SIGPIPE → 管道判失败)。
++case "$(uname -s 2>/dev/null || true)" in
++  Linux) HOROSA_HOST_OS=linux ;;
++  *) HOROSA_HOST_OS=mac ;;
++esac
++RUNTIME_PLAT="${HOROSA_HOST_OS}"
++linux_listen_table() {
++  { cat /proc/net/tcp 2>/dev/null || true; cat /proc/net/tcp6 2>/dev/null || true; }
++}
++host_port_listening() {
++  local port="$1"
++  if [ "${HOROSA_HOST_OS}" = "linux" ]; then
++    linux_listen_table \
++      | awk -v hex="$(printf '%04X' "${port}")" '$4 == "0A" { n = split($2, a, ":"); if (a[n] == hex) found = 1 }
++                                                 END { exit found ? 0 : 1 }'
++    return
++  fi
++  netstat -anv -p tcp 2>/dev/null \
++    | awk -v port="${port}" '$6 == "LISTEN" && $4 ~ ("[.:]" port "$") { exit_found=1 }
++                             END { exit exit_found ? 0 : 1 }'
++}
++host_port_listener_pids() {
++  local port="$1" inodes link ino fd pid
++  if [ "${HOROSA_HOST_OS}" = "linux" ]; then
++    if command -v ss >/dev/null 2>&1; then
++      ss -ltnpH "sport = :${port}" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u || true
++      return 0
++    fi
++    inodes="$(linux_listen_table \
++      | awk -v hex="$(printf '%04X' "${port}")" '$4 == "0A" { n = split($2, a, ":"); if (a[n] == hex) print $10 }' \
++      | sort -u || true)"
++    [ -n "${inodes}" ] || return 0
++    for fd in /proc/[0-9]*/fd/*; do
++      link="$(readlink "${fd}" 2>/dev/null || true)"
++      case "${link}" in
++        socket:\[*\]) ino="${link#socket:[}"; ino="${ino%]}" ;;
++        *) continue ;;
++      esac
++      if grep -qx "${ino}" <<< "${inodes}"; then
++        pid="${fd#/proc/}"; echo "${pid%%/*}"
++      fi
++    done | sort -u || true
++    return 0
++  fi
++  netstat -anv -p tcp 2>/dev/null \
++    | awk -v port="${port}" '$6 == "LISTEN" && $4 ~ ("[.:]" port "$") { print $11 }' \
++    | sort -u || true
++}
++# [host-probe:end]
+ PY_PID_FILE="${PID_DIR}/.horosa_py.${CHART_PORT}.pid"
+ JAVA_PID_FILE="${PID_DIR}/.horosa_java.${BACKEND_PORT}.pid"
+ DESKTOP_MONGO_OPTIONAL="${HOROSA_DESKTOP_MONGO_OPTIONAL:-1}"
+@@ -77,17 +134,17 @@ ENABLE_STARTUP_TRANSGROUP_INIT="${HOROSA_ENABLE_STARTUP_TRANSGROUP_INIT:-0}"
+ if [ -z "${HOROSA_PYTHON:-}" ]; then
+   # Prefer the complete embedded runtime (parallel to the embedded Java below); it ships every chart
+   # dependency. Only fall back to the prepared venv when the embedded interpreter is absent.
+-  if [ -x "${ROOT_PARENT}/runtime/mac/python/bin/python3" ]; then
+-    PYTHON_BIN="${ROOT_PARENT}/runtime/mac/python/bin/python3"
+-  elif [ -x "${ROOT_PARENT}/.runtime/mac/venv/bin/python3" ]; then
+-    PYTHON_BIN="${ROOT_PARENT}/.runtime/mac/venv/bin/python3"
++  if [ -x "${ROOT_PARENT}/runtime/${RUNTIME_PLAT}/python/bin/python3" ]; then
++    PYTHON_BIN="${ROOT_PARENT}/runtime/${RUNTIME_PLAT}/python/bin/python3"
++  elif [ -x "${ROOT_PARENT}/.runtime/${RUNTIME_PLAT}/venv/bin/python3" ]; then
++    PYTHON_BIN="${ROOT_PARENT}/.runtime/${RUNTIME_PLAT}/venv/bin/python3"
+   fi
+ fi
+-if [ -z "${HOROSA_JAVA_BIN:-}" ] && [ -x "${ROOT_PARENT}/runtime/mac/java/bin/java" ]; then
+-  JAVA_BIN="${ROOT_PARENT}/runtime/mac/java/bin/java"
+-elif [ -z "${HOROSA_JAVA_BIN:-}" ] && [ -x "${ROOT_PARENT}/.runtime/mac/java/bin/java" ]; then
++if [ -z "${HOROSA_JAVA_BIN:-}" ] && [ -x "${ROOT_PARENT}/runtime/${RUNTIME_PLAT}/java/bin/java" ]; then
++  JAVA_BIN="${ROOT_PARENT}/runtime/${RUNTIME_PLAT}/java/bin/java"
++elif [ -z "${HOROSA_JAVA_BIN:-}" ] && [ -x "${ROOT_PARENT}/.runtime/${RUNTIME_PLAT}/java/bin/java" ]; then
+   # ./horosa setup 在没有 Homebrew 时直接下载的 JDK 落在 .runtime/mac/java(与网页版启动器同一位置)
+-  JAVA_BIN="${ROOT_PARENT}/.runtime/mac/java/bin/java"
++  JAVA_BIN="${ROOT_PARENT}/.runtime/${RUNTIME_PLAT}/java/bin/java"
+ fi
+ 
+ if [ ! -f "${HTML_PATH}" ]; then
+@@ -181,9 +238,9 @@ cleanup_metadata_files() {
+ # 故拆两段:同步只清致命面(毫秒级 glob),全树递归转后台(服务照常起,垃圾照清不留残)。
+ cleanup_critical_metadata() {
+   local d
+-  for d in "${ROOT_PARENT}"/runtime/mac/python/lib/python*/site-packages \
+-           "${ROOT_PARENT}"/runtime/mac/python/Python.framework/Versions/*/lib/python*/site-packages \
+-           "${ROOT_PARENT}"/.runtime/mac/venv/lib/python*/site-packages; do
++  for d in "${ROOT_PARENT}"/runtime/${RUNTIME_PLAT}/python/lib/python*/site-packages \
++           "${ROOT_PARENT}"/runtime/${RUNTIME_PLAT}/python/Python.framework/Versions/*/lib/python*/site-packages \
++           "${ROOT_PARENT}"/.runtime/${RUNTIME_PLAT}/venv/lib/python*/site-packages; do
+     [ -d "${d}" ] || continue
+     rm -f "${d}"/._* "${d}"/.DS_Store 2>/dev/null || true
+   done
+@@ -230,15 +287,9 @@ esac
+ ledger_log sh.meta_cleanup_done
+ 
+ port_listening() {
+-  local port="$1"
+   # 弃用 lsof:此函数在就绪轮询循环里高频调用,lsof 遍历全系统进程 FD,遇到卡死进程
+-  # 单次可 stall 30~100s(实测,带 -n -P 也偶发)→ 启动假性卡死。netstat 只读内核表 ~0.006s。
+-  # ⚠️ awk 绝不提前 exit:本脚本 set -o pipefail,awk 早退会让 netstat 吃 SIGPIPE(141) →
+-  # 管道整体判失败 → 「端口在听也报未监听」。全新安装首启(untrusted)就绪门靠本函数,曾因此
+-  # 永卡「正在启动本地服务」(2026-06-12 实捕)。netstat 输出仅百余行,全量消费零成本。
+-  netstat -anv -p tcp 2>/dev/null \
+-    | awk -v port="${port}" '$6 == "LISTEN" && $4 ~ ("[.:]" port "$") { exit_found=1 }
+-                             END { exit exit_found ? 0 : 1 }'
++  # 单次可 stall 30~100s → 启动假性卡死。两平台的读内核表实现见上方 [host-probe] 段。
++  host_port_listening "$1"
+ }
+ 
+ http_responding() {
+@@ -575,8 +626,8 @@ resolve_python_bin() {
+   root_parent="$(cd "${ROOT}/.." && pwd)"
+   local candidates=(
+     "${PYTHON_BIN}"
+-    "${root_parent}/runtime/mac/python/bin/python3"
+-    "${root_parent}/.runtime/mac/venv/bin/python3"
++    "${root_parent}/runtime/${RUNTIME_PLAT}/python/bin/python3"
++    "${root_parent}/.runtime/${RUNTIME_PLAT}/venv/bin/python3"
+   )
+ 
+   if [ "${REQUIRE_EMBEDDED_RUNTIME}" = "1" ]; then
+@@ -745,7 +796,7 @@ reclaim_stale_port() {
+   local port="$1" tag="$2" pids pid cmd killed=0
+   port_listening "${port}" || return 0
+   # 弃用 lsof(全进程 FD 扫描可 stall 数十秒),netstat 读内核表取监听 pid(列布局见 stop 脚本同名注释)。
+-  pids="$(netstat -anv -p tcp 2>/dev/null | awk -v port="${port}" '$6 == "LISTEN" && $4 ~ ("[.:]" port "$") { print $11 }' | sort -u)"
++  pids="$(host_port_listener_pids "${port}")"
+   for pid in ${pids}; do
+     cmd="$(ps -p "${pid}" -o command= 2>/dev/null | tr 'A-Z' 'a-z')"
+     case "${cmd}" in
+@@ -782,12 +833,12 @@ if [ "${_rc_backend}" != "0" ]; then
+ fi
+ 
+ JAR="${ROOT}/astrostudysrv/astrostudyboot/target/astrostudyboot.jar"
+-BUNDLE_JAR="${ROOT}/../runtime/mac/bundle/astrostudyboot.jar"
++BUNDLE_JAR="${ROOT}/../runtime/${RUNTIME_PLAT}/bundle/astrostudyboot.jar"
+ 
+ # ── Java exploded 启动(性能):打包产物 bundle/boot-exploded = fat jar 原样解开。
+ # 嵌套 jar 的 NestedJarFile 读取是启动主开销(实测 fat jar 7.0s → exploded 2.6s,同字节同源)。
+ # exploded 存在即优先(HOROSA_JAVA_EXPLODED=0 可关);dev 机无该目录 → 自动走旧 fat-jar 路径,零变化。
+-BOOT_EXPLODED="${ROOT}/../runtime/mac/bundle/boot-exploded"
++BOOT_EXPLODED="${ROOT}/../runtime/${RUNTIME_PLAT}/bundle/boot-exploded"
+ JAVA_EXPLODED_MODE=0
+ if [ "${HOROSA_JAVA_EXPLODED:-1}" = "1" ] && [ -f "${BOOT_EXPLODED}/org/springframework/boot/loader/JarLauncher.class" ]; then
+   JAVA_EXPLODED_MODE=1
+@@ -1138,8 +1189,8 @@ READY_STALL_SECS="${HOROSA_READY_STALL_SECS:-90}"
+ READY_TOTAL_CAP_SECS="${HOROSA_READY_TOTAL_CAP_SECS:-900}"
+ _progress_fingerprint() {
+   local pyb jab pyc jac ll pypid japid
+-  pyb="$(stat -f%z "${PY_LOG}" 2>/dev/null || echo 0)"
+-  jab="$(stat -f%z "${JAVA_LOG}" 2>/dev/null || echo 0)"
++  pyb="$(wc -c < "${PY_LOG}" 2>/dev/null | tr -d ' ' || echo 0)"
++  jab="$(wc -c < "${JAVA_LOG}" 2>/dev/null | tr -d ' ' || echo 0)"
+   pypid="$(cat "${PY_PID_FILE}" 2>/dev/null || true)"
+   japid="$(cat "${JAVA_PID_FILE}" 2>/dev/null || true)"
+   pyc=""

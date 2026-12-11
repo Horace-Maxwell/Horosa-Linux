@@ -1,0 +1,127 @@
+import { ServerRoot } from '../utils/constants';
+import { responseCacheable } from '../utils/resultEnvelope';
+import { postKentang } from './kentangPost';
+import { cachedPost } from './_requestCache';
+import { registerProcessCache } from '../utils/processCacheRegistry';
+
+// 七政四余是确定性纯计算(同 params 必产同结果);对其加「同参复用 + 在途合并」让重开/来回切瞬时,
+// 命中返回的是同一结果的深拷贝(与直连逐值等价、只更快)。不同 params → 不同 key → 重新请求。
+
+export function fetchMoiraQizhengRules(values, requestOptions){
+	return cachedPost(`${ServerRoot}/qizheng/moira`, values || {}, requestOptions, { ns: 'qizheng/moira' });
+}
+
+// ken 后端 /qizhengkin/pan 不走 AstroHelper 缓存层 → 这里在前端做同参去重 + LRU(48 条)。
+const KIN_CACHE_MAX = 48;
+const kinMem = new Map();
+const kinInflight = new Map();
+
+function kinKey(values){
+	try{
+		return JSON.stringify(values || {});
+	}catch(e){
+		return '';
+	}
+}
+
+function kinClone(obj){
+	if(obj === undefined || obj === null){
+		return obj;
+	}
+	try{
+		return JSON.parse(JSON.stringify(obj));
+	}catch(e){
+		return obj;
+	}
+}
+
+function fetchKinastroQizhengRaw(values){ return postKentang('qizhengkin', 'pan', values || {}, { cacheConfig: undefined }); }
+
+export async function fetchKinastroQizheng(values){
+	const key = kinKey(values);
+	if(key && kinMem.has(key)){
+		return kinClone(kinMem.get(key));
+	}
+	if(key && kinInflight.has(key)){
+		return kinClone(await kinInflight.get(key));
+	}
+	const p = fetchKinastroQizhengRaw(values);
+	if(key){
+		kinInflight.set(key, p);
+	}
+	try{
+		const res = await p;
+		if(key && responseCacheable(res)){   // 只缓存真成功的回包(业务错误 Result.err / 顶层 err 不进缓存,判据单一出处 resultEnvelope)
+			if(kinMem.has(key)){
+				kinMem.delete(key);
+			}
+			kinMem.set(key, kinClone(res));
+			if(kinMem.size > KIN_CACHE_MAX){
+				const first = kinMem.keys().next().value;
+				if(first !== undefined){
+					kinMem.delete(first);
+				}
+			}
+		}
+		return kinClone(res);
+	}finally{
+		if(key){
+			kinInflight.delete(key);
+		}
+	}
+}
+
+// ── 天星择日双轮数据(/qizhengelection/pan):kentang 直连惯例 + LRU/在途去重 ──
+const eleMem = new Map();
+const eleInflight = new Map();
+registerProcessCache('services.qizheng', ()=>{ kinMem.clear(); kinInflight.clear(); eleMem.clear(); eleInflight.clear(); });   // 同参复用上次结果:登记清空函数(只供审计仪器取样前清空)
+const ELE_CACHE_MAX = 32;
+
+function eleKey(values){
+	try{
+		return JSON.stringify(values || {});
+	}catch(e){
+		return '';
+	}
+}
+
+function fetchQizhengElectionRaw(values, path = 'pan'){ return postKentang('qizhengelection', path, values || {}, { cacheConfig: undefined }); }
+
+export async function fetchQizhengElection(values){
+	const key = `pan|${eleKey(values)}`;
+	if(key && eleMem.has(key)){
+		return kinClone(eleMem.get(key));
+	}
+	if(key && eleInflight.has(key)){
+		return kinClone(await eleInflight.get(key));
+	}
+	const p = fetchQizhengElectionRaw(values, 'pan');
+	eleInflight.set(key, p);
+	try{
+		const res = await p;
+		if(responseCacheable(res)){
+			if(eleMem.has(key)){
+				eleMem.delete(key);
+			}
+			eleMem.set(key, kinClone(res));
+			if(eleMem.size > ELE_CACHE_MAX){
+				const first = eleMem.keys().next().value;
+				if(first !== undefined){
+					eleMem.delete(first);
+				}
+			}
+		}
+		return kinClone(res);
+	}finally{
+		eleInflight.delete(key);
+	}
+}
+
+// 搜索三件套(方位/日月食):无缓存直查
+export function fetchQizhengEclipses(values){
+	return fetchQizhengElectionRaw(values, 'eclipses');
+}
+
+export function fetchQizhengAzimuthSearch(values){
+	return fetchQizhengElectionRaw(values, 'azimuthsearch');
+}

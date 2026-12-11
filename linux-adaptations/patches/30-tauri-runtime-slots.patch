@@ -1,0 +1,36 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/src/runtime_slots.rs b/Horosa_Desktop_Installer/src-tauri/src/runtime_slots.rs
+index afe8f83..f58598e 100644
+--- a/Horosa_Desktop_Installer/src-tauri/src/runtime_slots.rs
++++ b/Horosa_Desktop_Installer/src-tauri/src/runtime_slots.rs
+@@ -568,14 +568,30 @@ pub(crate) fn atomic_swap_dirs(a: &Path, b: &Path) -> Result<bool> {
+         .with_context(|| format!("swap 路径含 NUL: {}", a.display()))?;
+     let cb = std::ffi::CString::new(b.as_os_str().as_bytes())
+         .with_context(|| format!("swap 路径含 NUL: {}", b.display()))?;
++    // macOS:renamex_np(RENAME_SWAP),APFS 10.12+。
++    // Linux:renameat2(RENAME_EXCHANGE),内核 3.15+;ext4 / btrfs / xfs / tmpfs 支持,
++    //   不支持的文件系统(部分 FUSE、overlayfs 老内核)回 EINVAL / ENOSYS → 走两段 rename 回退。
++    #[cfg(target_os = "macos")]
+     let rc = unsafe { libc::renamex_np(ca.as_ptr(), cb.as_ptr(), libc::RENAME_SWAP) };
++    #[cfg(target_os = "linux")]
++    let rc = unsafe {
++        libc::renameat2(
++            libc::AT_FDCWD,
++            ca.as_ptr(),
++            libc::AT_FDCWD,
++            cb.as_ptr(),
++            libc::RENAME_EXCHANGE,
++        )
++    };
+     if rc == 0 {
+         return Ok(true);
+     }
+     let err = std::io::Error::last_os_error();
+     match err.raw_os_error() {
+         // 卷/内核不支持 → 走回退分支,不算错误
+-        Some(libc::ENOTSUP) | Some(libc::EINVAL) | Some(libc::EXDEV) => Ok(false),
++        Some(libc::ENOTSUP) | Some(libc::EINVAL) | Some(libc::EXDEV) | Some(libc::ENOSYS) => {
++            Ok(false)
++        }
+         _ => Err(anyhow::Error::from(err))
+             .with_context(|| format!("renamex_np swap {} ↔ {}", a.display(), b.display())),
+     }

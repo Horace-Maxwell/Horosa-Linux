@@ -1,0 +1,53 @@
+@import '~antd/lib/style/themes/default.less';
+@import '../components/xq-ui/styles.less';
+@import '../components/xuanshi/xuanshiTheme.less';
+@import '../components/dianji/dianjiTheme.less';
+@import '../components/dianji/dianjiShelf.less';
+@import '../components/dianji/dianjiWorkbench.less';
+@import '../components/dianji/dianjiTypePanel.less';
+@import '../components/dianji/dianjiInAi.less';
+@import '../components/dianji/dianjiSearch.less';
+@import '../components/verify/verifyTheme.less';
+@import '../components/deeplearn/dlFeature.less';
+@import '../components/user/caseVerdict.less';
+@import '../components/common/quickDock.less';
+
+// 全站样式(CSS Modules 文件:类名只有在 :global 里的才保持原样)。正文按区段拆在 ./app/ 下,按原顺序 @import —— 顺序即层叠次序,不要调换。
+// 前 11 段原本就在下面这个 :global { } 里,所以在块内导入(段文件里不再包 :global);其余各段是原来的顶层规则,各自带 :global。
+// 读源码的检查把本文件的 @import 原位展开后读(= 拆分前的整份 app.less;登记表 scripts/source-sets.json)。
+:global {
+@import './app/01-base.less';
+@import './app/02-shell.less';
+@import './app/02b-shell-portal.less';
+@import './app/03-bazi.less';
+@import './app/03b-bazi-info.less';
+@import './app/03c-bazi-ancient.less';
+@import './app/04-calendar.less';
+@import './app/05-astro.less';
+@import './app/05b-astro-layout.less';
+@import './app/05c-astro-tabs.less';
+@import './app/06-guolao-modules.less';
+@import './app/06b-direction-panels.less';
+@import './app/07-qizheng-ziwei.less';
+@import './app/08-india-sanshi.less';
+@import './app/08b-liureng-zeri.less';
+@import './app/08c-dunjia-taiyi.less';
+@import './app/09-jinkou-suzhan.less';
+@import './app/10-huangji-wuzhao.less';
+@import './app/10b-wuzhao-board.less';
+@import './app/11-kinastro-guazhan.less';
+@import './app/11b-guazhan-cast.less';
+@import './app/11c-india-cards.less';
+}
+@import './app/12-india-tarot-geomancy.less';
+@import './app/13-layout-module.less';
+@import './app/14-page-fixes.less';
+@import './app/15-fengshui.less';
+@import './app/16-zhengchuan-heluo.less';
+@import './app/17-divination-cards.less';
+@import './app/18-ziwei.less';
+@import './app/19-cnx-divination.less';
+@import './app/20-india-prashna.less';
+@import './app/21-lingqi.less';
+@import './app/22-tail-fixes.less';
+@import './app/22b-tail-fixes.less';

@@ -1,0 +1,57 @@
+[package]
+name = "horosa-desktop-installer"
+version = "3.16.1"
+description = "Horosa macOS desktop shell"
+authors = ["Horosa"]
+edition = "2021"
+build = "build.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+anyhow = "1"
+# [剪贴板] 原生 NSPasteboard/CF_UNICODETEXT 直写(GUI 无 locale 时 pbcopy 按 MacRoman 解读 stdin 致乱码);
+# 关 image 特性 → macOS 传递依赖(objc2 三件)全在 tauri 树,净新增仅本 crate;Windows 未来直接复用
+arboard = { version = "3", default-features = false }
+base64 = "0.22"
+flate2 = "1"
+# [U-A kill-atomic] renamex_np(RENAME_SWAP) 原子互换目录;0.2 已在 tauri 依赖树,零新增传递依赖
+libc = "0.2"
+mime_guess = "2"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+rfd = "0.15"
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tar = "0.4"
+tauri = { version = "2", features = [] }
+tiny_http = "0.12"
+urlencoding = "2"
+walkdir = "2.5"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+# 键盘可达:给系统网页视图的偏好 tabFocusesLinks 置位要发一条原生消息;objc2 0.6 已在 tauri 依赖树,零新增传递依赖
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+
+# 本机 HTTP 服务库换成仓内源码副本(vendor/tiny_http,改动见其 PATCHES.md):请求体收尾不按客户端声明长度申请缓冲、
+# 连接读写超时、请求头总长上限、accept 遇暂时性错误退避续接、在服连接上限、停服后的请求回 503 并关连接。
+[patch.crates-io]
+tiny_http = { path = "vendor/tiny_http" }
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+strip = true
+
+# 测试专用:tauri::test(MockRuntime + IPC 断言)——用真实 generate_context! 自证 ACL/withGlobalTauri,不起 UI
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }
+
+[features]
+# 本地假 release 全链路验证(verify_update_experience_local.sh):
+# 仅开发构建启用,发布二进制不带 → 「出站仅 GitHub」铁律不破。
+update-url-override = []

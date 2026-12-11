@@ -1,0 +1,29 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/src/updater_check.rs b/Horosa_Desktop_Installer/src-tauri/src/updater_check.rs
+index b268c08..542f84c 100644
+--- a/Horosa_Desktop_Installer/src-tauri/src/updater_check.rs
++++ b/Horosa_Desktop_Installer/src-tauri/src/updater_check.rs
+@@ -8,10 +8,7 @@ pub(crate) fn open_release_page(app: &AppHandle) -> Result<()> {
+         "https://github.com/{}/{}/releases/latest",
+         config.repo_owner, config.repo_name
+     );
+-    Command::new("open")
+-        .arg(url)
+-        .spawn()
+-        .context("open release page")?;
++    system_open(url).context("open release page")?;
+     Ok(())
+ }
+ 
+@@ -204,11 +201,7 @@ pub(crate) fn check_for_updates(app: AppHandle) -> Result<()> {
+             ))
+             .show();
+         if open_page == MessageDialogResult::Custom(shell_text("btn.open_release_page")) {
+-            let _ = Command::new("open")
+-                .arg(&plan.release_url)
+-                .stdout(Stdio::null())
+-                .stderr(Stdio::null())
+-                .spawn();
++            let _ = system_open(&plan.release_url);
+         }
+         return Ok(());
+     }

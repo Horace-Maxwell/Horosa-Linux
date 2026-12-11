@@ -1,0 +1,89 @@
+diff --git a/Horosa-Web/stop_horosa_local.sh b/Horosa-Web/stop_horosa_local.sh
+index b8f675e..044f2aa 100755
+--- a/Horosa-Web/stop_horosa_local.sh
++++ b/Horosa-Web/stop_horosa_local.sh
+@@ -14,9 +14,66 @@ if [ -n "${HOROSA_PID_DIR:-}" ]; then
+ elif [ -w "${ROOT}" ]; then
+   PID_DIR="${ROOT}"
+ else
+-  PID_DIR="${HOME:-${TMPDIR:-/tmp}}/Library/Caches/horosa-run/${ROOT//\//_}"
++  case "$(uname -s 2>/dev/null || true)" in
++    Linux) PID_DIR="${XDG_CACHE_HOME:-${HOME:-${TMPDIR:-/tmp}}/.cache}/horosa-run/${ROOT//\//_}" ;;
++    *) PID_DIR="${HOME:-${TMPDIR:-/tmp}}/Library/Caches/horosa-run/${ROOT//\//_}" ;;
++  esac
+ fi
+ # [pid-dir:end]
++# [host-probe:begin]
++# 本脚本 macOS 与 Linux 共用:差异只在「端口上谁在听」的探测与内置运行时子目录(runtime/mac | runtime/linux)。
++# macOS:netstat -anv 读内核连接表(第 4 列=本地地址、第 6 列=状态、第 11 列=pid,macOS 12+ 布局)。
++# Linux:/proc/net/tcp{,6} 读内核监听表(第 4 列状态 0A=LISTEN,第 2 列本地地址的端口是十六进制),零外部依赖;
++#   pid 用 ss(iproute2;非 root 只看得见本账户进程——正合用:只回收自家僵尸),没有 ss 时按 socket inode 扫 /proc/*/fd。
++# ⚠️ 两条路都全量消费输出,awk 绝不提前 exit(set -o pipefail 下早退会让上游吃 SIGPIPE → 管道判失败)。
++case "$(uname -s 2>/dev/null || true)" in
++  Linux) HOROSA_HOST_OS=linux ;;
++  *) HOROSA_HOST_OS=mac ;;
++esac
++RUNTIME_PLAT="${HOROSA_HOST_OS}"
++linux_listen_table() {
++  { cat /proc/net/tcp 2>/dev/null || true; cat /proc/net/tcp6 2>/dev/null || true; }
++}
++host_port_listening() {
++  local port="$1"
++  if [ "${HOROSA_HOST_OS}" = "linux" ]; then
++    linux_listen_table \
++      | awk -v hex="$(printf '%04X' "${port}")" '$4 == "0A" { n = split($2, a, ":"); if (a[n] == hex) found = 1 }
++                                                 END { exit found ? 0 : 1 }'
++    return
++  fi
++  netstat -anv -p tcp 2>/dev/null \
++    | awk -v port="${port}" '$6 == "LISTEN" && $4 ~ ("[.:]" port "$") { exit_found=1 }
++                             END { exit exit_found ? 0 : 1 }'
++}
++host_port_listener_pids() {
++  local port="$1" inodes link ino fd pid
++  if [ "${HOROSA_HOST_OS}" = "linux" ]; then
++    if command -v ss >/dev/null 2>&1; then
++      ss -ltnpH "sport = :${port}" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u || true
++      return 0
++    fi
++    inodes="$(linux_listen_table \
++      | awk -v hex="$(printf '%04X' "${port}")" '$4 == "0A" { n = split($2, a, ":"); if (a[n] == hex) print $10 }' \
++      | sort -u || true)"
++    [ -n "${inodes}" ] || return 0
++    for fd in /proc/[0-9]*/fd/*; do
++      link="$(readlink "${fd}" 2>/dev/null || true)"
++      case "${link}" in
++        socket:\[*\]) ino="${link#socket:[}"; ino="${ino%]}" ;;
++        *) continue ;;
++      esac
++      if grep -qx "${ino}" <<< "${inodes}"; then
++        pid="${fd#/proc/}"; echo "${pid%%/*}"
++      fi
++    done | sort -u || true
++    return 0
++  fi
++  netstat -anv -p tcp 2>/dev/null \
++    | awk -v port="${port}" '$6 == "LISTEN" && $4 ~ ("[.:]" port "$") { print $11 }' \
++    | sort -u || true
++}
++# [host-probe:end]
+ PY_PID_FILE="${PID_DIR}/.horosa_py.${CHART_PORT}.pid"
+ JAVA_PID_FILE="${PID_DIR}/.horosa_java.${BACKEND_PORT}.pid"
+ WEB_PID_FILE="${PID_DIR}/.horosa_web.${WEB_PORT}.pid"
+@@ -84,14 +141,8 @@ stop_by_pid_file() {
+ }
+ 
+ port_listener_pids() {
+-  local port="$1"
+-  # 弃用 lsof:它要遍历全系统所有进程的 FD,遇到卡死/异常挂载的进程单次可 stall 30~100s
+-  # (实测本机即使带 -n -P 也偶发 91s),是退出/启动「卡住」的隐形大头。
+-  # netstat 只读内核连接表(~0.006s);macOS `netstat -anv` 第 4 列=本地地址、第 6 列=状态、
+-  # 第 11 列=pid(macOS 12+ 布局,Rust 侧行为测试钉住)。
+-  netstat -anv -p tcp 2>/dev/null \
+-    | awk -v port="${port}" '$6 == "LISTEN" && $4 ~ ("[.:]" port "$") { print $11 }' \
+-    | sort -u || true
++  # 弃用 lsof:遍历全系统进程 FD,遇卡死进程单次可 stall 30~100s。两平台的读内核表实现见上方 [host-probe] 段。
++  host_port_listener_pids "$1"
+ }
+ 
+ process_command() {

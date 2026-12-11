@@ -1,0 +1,17 @@
+{
+	"needCheck": true,
+	
+	"superToken": {
+	},
+	
+	"needlogin": [
+		"/user/charts",
+		"/user/charts/update",
+		"/user/charts/delete",
+		"/user/charts/add",
+		"/user/charts/memo",
+		"/user/changepwd",
+		"/user/changeparams",
+		"/user/charts/export"
+	]
+}

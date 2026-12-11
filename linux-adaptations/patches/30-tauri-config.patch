@@ -1,0 +1,65 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/src/config.rs b/Horosa_Desktop_Installer/src-tauri/src/config.rs
+index e185743..859247e 100644
+--- a/Horosa_Desktop_Installer/src-tauri/src/config.rs
++++ b/Horosa_Desktop_Installer/src-tauri/src/config.rs
+@@ -28,14 +28,20 @@ pub(crate) const MAX_ZOOM: f64 = 1.8;
+ pub(crate) const MIN_LAYOUT_WIDTH_CSS_PX: f64 = 1000.0;
+ pub(crate) const ZOOM_STEP: f64 = 0.1;
+ 
++#[cfg(target_os = "macos")]
+ const DEFAULT_RUNTIME_ASSET_NAME: &str = "horosa-runtime-macos-arm64.tar.gz";
++#[cfg(not(target_os = "macos"))]
++const DEFAULT_RUNTIME_ASSET_NAME: &str = "horosa-runtime-linux-x64.tar.gz";
+ const DEFAULT_DESKTOP_ASSET_NAME: &str = "Horosa-Desktop-macos-arm64.zip";
+ const DEFAULT_DESKTOP_PKG_NAME: &str = "Horosa-Installer-macos-arm64.pkg";
+ const DEFAULT_DESKTOP_PKG_ZIP_NAME: &str = "Horosa-Installer-macos-arm64-pkg.zip";
+ const DEFAULT_DESKTOP_OFFLINE_PKG_NAME: &str = "Horosa-Installer-macos-arm64-offline.pkg";
+ const DEFAULT_DESKTOP_OFFLINE_PKG_ZIP_NAME: &str = "Horosa-Installer-macos-arm64-offline-pkg.zip";
+ const DEFAULT_UPDATE_MANIFEST_NAME: &str = "horosa-latest.json";
++#[cfg(target_os = "macos")]
+ const DEFAULT_SUPPORTED_ARCH: &str = "arm64";
++#[cfg(not(target_os = "macos"))]
++const DEFAULT_SUPPORTED_ARCH: &str = "x64";
+ const DEFAULT_RELEASE_TAG_PREFIX: &str = "v";
+ pub(crate) const DOWNLOAD_MAX_ATTEMPTS: usize = 4;
+ pub(crate) const DEFAULT_FRONTEND_PORT: u16 = 38991;
+@@ -270,7 +276,7 @@ pub(crate) fn shared_assets_root() -> PathBuf {
+     shared_runtime_root()
+         .parent()
+         .map(Path::to_path_buf)
+-        .unwrap_or_else(|| PathBuf::from("/Users/Shared/Horosa"))
++        .unwrap_or_else(default_shared_assets_root)
+ }
+ 
+ pub(crate) fn shared_downloads_dir() -> PathBuf {
+@@ -369,6 +375,12 @@ pub(crate) fn merge_window_preferences(
+     next
+ }
+ 
++// 发行配置按平台分文件:资产名、主下载、架构各平台不同(Linux 版由 tauri.linux.conf.json 打进包)
++#[cfg(target_os = "macos")]
++const RELEASE_CONFIG_FILE: &str = "release_config.json";
++#[cfg(not(target_os = "macos"))]
++const RELEASE_CONFIG_FILE: &str = "release_config.linux.json";
++
+ pub(crate) fn load_release_config(app: &AppHandle) -> Result<ReleaseConfig> {
+     let resource_dir = app.path().resource_dir().context("missing resource dir")?;
+     // 发行二进制只从 bundle 资源读 release_config.json。源码树相对路径仅 debug 构建保留
+@@ -376,12 +388,13 @@ pub(crate) fn load_release_config(app: &AppHandle) -> Result<ReleaseConfig> {
+     // 绝对路径(含用户名与仓库目录名)烤进二进制常量,--remap-path-prefix 也去不掉。
+     #[allow(unused_mut)] // release 构建无下方 debug-only push,mut 会被判未用
+     let mut candidates = vec![
+-        resource_dir.join("_up_/config/release_config.json"),
+-        resource_dir.join("config/release_config.json"),
++        resource_dir.join(format!("_up_/config/{RELEASE_CONFIG_FILE}")),
++        resource_dir.join(format!("config/{RELEASE_CONFIG_FILE}")),
+     ];
+     #[cfg(debug_assertions)]
+-    candidates
+-        .push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../config/release_config.json"));
++    candidates.push(
++        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../config/{RELEASE_CONFIG_FILE}")),
++    );
+     let mut parse_errors = Vec::new();
+     for path in candidates {
+         if path.exists() {

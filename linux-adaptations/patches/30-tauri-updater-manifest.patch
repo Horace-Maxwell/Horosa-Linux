@@ -1,0 +1,27 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/src/updater_manifest.rs b/Horosa_Desktop_Installer/src-tauri/src/updater_manifest.rs
+index 4efefad..69d972e 100644
+--- a/Horosa_Desktop_Installer/src-tauri/src/updater_manifest.rs
++++ b/Horosa_Desktop_Installer/src-tauri/src/updater_manifest.rs
+@@ -197,9 +197,19 @@ fn update_manifest_url(config: &ReleaseConfig) -> String {
+ }
+ 
+ fn current_platform_key() -> &'static str {
+-    match std::env::consts::ARCH {
+-        "aarch64" | "arm64" => "darwin-aarch64",
+-        _ => "darwin-x86_64",
++    #[cfg(target_os = "macos")]
++    {
++        match std::env::consts::ARCH {
++            "aarch64" | "arm64" => "darwin-aarch64",
++            _ => "darwin-x86_64",
++        }
++    }
++    #[cfg(not(target_os = "macos"))]
++    {
++        match std::env::consts::ARCH {
++            "aarch64" | "arm64" => "linux-aarch64",
++            _ => "linux-x86_64",
++        }
+     }
+ }
+ 
