@@ -73,6 +73,19 @@ say "5/5 桌面安装包(deb + AppImage)"
 (cd "${INSTALLER}" && npm ci --no-audit --no-fund && npx tauri build --bundles deb,appimage)
 VERSION="$(python3 -c "import json;print(json.load(open('${INSTALLER}/package.json'))['version'])")"
 BUNDLE="${INSTALLER}/src-tauri/target/release/bundle"
+
+# AppImage 去掉自带的 libwayland-*,改用系统的:打包机(22.04)的旧 libwayland-client 配上新系统的
+# NVIDIA EGL Wayland 驱动(libnvidia-egl-wayland2)会在 WebKit 初始化 EGL 时段错误(实测 Ubuntu 26.04 + RTX)。
+# 任何能跑 GTK3 的桌面都自带 libwayland,去掉不影响 X11。改 AppDir 后用 Tauri 缓存里的 appimage 插件重打。
+APPDIR="$(ls -d "${BUNDLE}"/appimage/*.AppDir 2>/dev/null | head -1)"
+[ -n "${APPDIR}" ] || die "找不到 AppImage 的 AppDir"
+rm -f "${APPDIR}"/usr/lib/libwayland-*.so*
+[ -z "$(ls "${APPDIR}"/usr/lib/libwayland-* 2>/dev/null)" ] || die "libwayland 没删干净"
+PLUGIN="${HOME}/.cache/tauri/linuxdeploy-plugin-appimage.AppImage"
+[ -x "${PLUGIN}" ] || die "缺 ${PLUGIN}(tauri build 会下载它)"
+rm -f "${BUNDLE}"/appimage/*.AppImage
+(cd "${BUNDLE}/appimage" && ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 OUTPUT="Horosa-Desktop-linux-x64.AppImage" \
+  "${PLUGIN}" --appdir "${APPDIR}")
 mkdir -p "${DIST}"
 deb="$(ls "${BUNDLE}"/deb/*.deb 2>/dev/null | head -1)"
 appimage="$(ls "${BUNDLE}"/appimage/*.AppImage 2>/dev/null | head -1)"
