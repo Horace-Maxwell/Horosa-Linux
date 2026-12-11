@@ -590,6 +590,9 @@ pub(crate) fn build_main_window(
             .disable_drag_drop_handler()
             .on_navigation(navigation_gate)
             .visible(false);
+    if let Some(script) = crate::platform::webview_platform_init_script() {
+        builder = builder.initialization_script(script);
+    }
     if let Some(role) = instance_role(app) {
         builder = builder.initialization_script(instance_role_init_script(role));
     }
@@ -629,6 +632,9 @@ fn create_secondary_window(
         .initialization_script(shell_script_init_script())
         .on_navigation(navigation_gate)
         .visible(false);
+    if let Some(script) = crate::platform::webview_platform_init_script() {
+        builder = builder.initialization_script(script);
+    }
     if let Some((x, y)) = saved_state.and_then(saved_launch_position) {
         builder = builder.position(x, y);
     } else {

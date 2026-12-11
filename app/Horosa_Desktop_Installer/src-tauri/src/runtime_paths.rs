@@ -349,7 +349,19 @@ pub(crate) fn write_file_replacing(path: &Path, bytes: &[u8]) -> std::io::Result
         .map(|n| n.to_string_lossy().to_string())
         .unwrap_or_default();
     let tmp = path.with_file_name(format!(".{name}.tmp.{}", std::process::id()));
-    if let Err(err) = fs::write(&tmp, bytes) {
+    // 显式 0644:不随 umask 变成组可写(Linux 桌面缺省 umask 002)
+    let written = {
+        use std::io::Write;
+        use std::os::unix::fs::OpenOptionsExt;
+        fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o644)
+            .open(&tmp)
+            .and_then(|mut file| file.write_all(bytes))
+    };
+    if let Err(err) = written {
         let _ = fs::remove_file(&tmp);
         return Err(err);
     }

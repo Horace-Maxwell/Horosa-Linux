@@ -233,6 +233,8 @@ fn main() {
         ]))
         .setup(|app| {
             let app_handle = app.handle().clone();
+            // Linux:注销 / kill 发的 SIGTERM 等转成正常退出,让后端随之回收(见 platform.rs)
+            install_termination_handler(&app_handle);
             // 原生菜单 / 对话框随界面简繁:读上次页面报来的档,是繁体就按繁体重建菜单(页面开机后还会再报一次)
             load_persisted_shell_script(&app_handle);
             if shell_script_is_hant() {

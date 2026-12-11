@@ -282,12 +282,14 @@ sudo apt install ./Horosa-Desktop-linux-x64.deb      # uninstall: sudo apt remov
 | Open links / files | `open` | `xdg-open` |
 | Notifications | Notification Center | `notify-send` (libnotify) |
 | API key storage | Keychain | App data directory (Secret Service not wired yet) |
+| Chinese fonts | PingFang / Songti system fonts | Mapped automatically to the installed Simplified Chinese fonts (Noto CJK SC → Source Han → WenQuanYi) |
+| Quit / logout | Background services stop with the app | Same; SIGTERM from logout, shutdown or `kill` is handled as a normal quit |
 
 Features, chart results and import / export formats are identical to the macOS edition, so backups move freely between them.
 
 **Data**: app data, charts and settings live in `~/.local/share/com.horacedong.horosa/` (honours `XDG_DATA_HOME`); logs are under its `logs/`. Uninstalling the package leaves your data in place.
 
-**Known limits in the first release**: no in-place app self-update; API keys are not yet stored in the system keyring; rendering can be sluggish on some NVIDIA + Wayland setups (see [troubleshooting](#9-faq--troubleshooting)); x86_64 only.
+**Known limits in the first release**: no in-place app self-update; API keys are not yet stored in the system keyring; a few driver + Wayland combinations may show a blank window or rendering glitches (see [troubleshooting](#9-faq--troubleshooting)); x86_64 only.
 
 ---
 
@@ -332,13 +334,15 @@ Whether a patch is present is decided by whether it reverse-applies cleanly, not
 
 **Stuck at "preparing local components" on first launch?** It is downloading the ~650 MB runtime with resumable retries. If it keeps failing, export a diagnostics bundle from the menu.
 
-**Sluggish scrolling, lag or a blank window?** Most common with NVIDIA + Wayland. Try:
+**Blank window, flicker or rendering glitches?** Most common with some NVIDIA drivers on Wayland. Try:
 
 ```bash
 WEBKIT_DISABLE_DMABUF_RENDERER=1 ./Horosa-Desktop-linux-x64.AppImage
 ```
 
-If that does not help, try `WEBKIT_DISABLE_COMPOSITING_MODE=1` (disables hardware compositing; 3D views get slower). Please [report](https://github.com/Horace-Maxwell/Horosa-Linux/issues) your GPU, distribution, desktop and result so the working settings can become defaults.
+If that does not help, try `WEBKIT_DISABLE_COMPOSITING_MODE=1` (disables hardware compositing; 3D views get slower). Both switches only work around driver problems: on a machine that renders correctly (measured on Intel + NVIDIA hybrid graphics, GNOME Wayland) they are not faster and make window resizing choppier, so they are not defaults. Please [report](https://github.com/Horace-Maxwell/Horosa-Linux/issues) your GPU, distribution, desktop and result.
+
+**Chinese text looks Japanese, or switching tabs is slow?** Horosa maps the interface's PingFang / Songti fonts to the Simplified Chinese fonts installed on your system. With no Simplified Chinese font at all, WebKit falls back glyph by glyph, which is slow and may pick Japanese glyph forms. Install Noto CJK (`sudo apt install fonts-noto-cjk` on Ubuntu / Debian, `sudo dnf install google-noto-sans-cjk-fonts google-noto-serif-cjk-fonts` on Fedora).
 
 **Will updates remove my data?** No. Updates replace the program and the runtime only.
 

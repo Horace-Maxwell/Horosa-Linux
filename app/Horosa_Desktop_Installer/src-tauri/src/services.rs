@@ -640,7 +640,8 @@ pub(crate) fn restart_local_services_command(app: AppHandle) -> std::result::Res
 
 /// start / stop 脚本放 pid 文件的目录(与两个脚本里 [pid-dir:begin]…[pid-dir:end] 段同一规则,cargo 用例逐字对拍):
 /// HOROSA_PID_DIR 给了就用它;脚本所在目录可写(单账户机 / 安装者本人)就放那里;
-/// 只读(多账户机上的其他账户加载共享运行环境)落到 ~/Library/Caches/horosa-run/<目录路径把 / 换成 _>。
+/// 只读(多账户机上的其他账户加载共享运行环境)落到 <缓存根>/horosa-run/<目录路径把 / 换成 _>;
+/// 缓存根 macOS = ~/Library/Caches,Linux = $XDG_CACHE_HOME(缺省 ~/.cache),与脚本的 uname 分支一致。
 pub(crate) fn runtime_pid_dir_for(
     web_dir: &Path,
     home: &str,
@@ -654,9 +655,14 @@ pub(crate) fn runtime_pid_dir_for(
         return web_dir.to_path_buf();
     }
     let key = web_dir.to_string_lossy().replace('/', "_");
-    PathBuf::from(home)
-        .join("Library/Caches/horosa-run")
-        .join(key)
+    #[cfg(target_os = "macos")]
+    let cache_root = PathBuf::from(home).join("Library/Caches");
+    #[cfg(not(target_os = "macos"))]
+    let cache_root = std::env::var_os("XDG_CACHE_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(home).join(".cache"));
+    cache_root.join("horosa-run").join(key)
 }
 
 fn runtime_pid_dir(web_dir: &Path) -> PathBuf {

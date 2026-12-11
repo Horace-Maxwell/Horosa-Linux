@@ -32,6 +32,9 @@ jobs:
           HOROSA_LINUX_MAX_GLIBC: "2.35"
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: bash packaging/build_linux.sh
+      - name: 壳层单元测试
+        working-directory: app/Horosa_Desktop_Installer/src-tauri
+        run: cargo test --release
       - uses: actions/upload-artifact@v4
         with:
           name: horosa-linux-desktop

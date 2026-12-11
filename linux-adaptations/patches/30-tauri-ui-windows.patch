@@ -1,8 +1,27 @@
 diff --git a/Horosa_Desktop_Installer/src-tauri/src/ui_windows.rs b/Horosa_Desktop_Installer/src-tauri/src/ui_windows.rs
-index 9b64616..491d685 100644
 --- a/Horosa_Desktop_Installer/src-tauri/src/ui_windows.rs
 +++ b/Horosa_Desktop_Installer/src-tauri/src/ui_windows.rs
-@@ -729,7 +729,7 @@ pub(crate) fn open_diagnostics_window_command(app: AppHandle) -> std::result::Re
+@@ -590,6 +590,9 @@
+             .disable_drag_drop_handler()
+             .on_navigation(navigation_gate)
+             .visible(false);
++    if let Some(script) = crate::platform::webview_platform_init_script() {
++        builder = builder.initialization_script(script);
++    }
+     if let Some(role) = instance_role(app) {
+         builder = builder.initialization_script(instance_role_init_script(role));
+     }
+@@ -629,6 +632,9 @@
+         .initialization_script(shell_script_init_script())
+         .on_navigation(navigation_gate)
+         .visible(false);
++    if let Some(script) = crate::platform::webview_platform_init_script() {
++        builder = builder.initialization_script(script);
++    }
+     if let Some((x, y)) = saved_state.and_then(saved_launch_position) {
+         builder = builder.position(x, y);
+     } else {
+@@ -729,7 +735,7 @@
  }
  
  pub(crate) fn open_path(path: &Path) {

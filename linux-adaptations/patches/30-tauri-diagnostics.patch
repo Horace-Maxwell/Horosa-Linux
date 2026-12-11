@@ -1,8 +1,7 @@
 diff --git a/Horosa_Desktop_Installer/src-tauri/src/diagnostics.rs b/Horosa_Desktop_Installer/src-tauri/src/diagnostics.rs
-index 1f669f4..ef98168 100644
 --- a/Horosa_Desktop_Installer/src-tauri/src/diagnostics.rs
 +++ b/Horosa_Desktop_Installer/src-tauri/src/diagnostics.rs
-@@ -196,6 +196,7 @@ fn collect_diagnostics_payload(app: &AppHandle) -> Result<DiagnosticsPayload> {
+@@ -196,6 +196,7 @@
  }
  
  // 用 ditto 打 zip(全仓 Command 惯例;比 zip crate 写侧对 xattr/资源叉更稳)
@@ -10,7 +9,7 @@ index 1f669f4..ef98168 100644
  pub(crate) fn zip_dir_with_ditto(src: &Path, out: &Path) -> Result<()> {
      let status = Command::new("/usr/bin/ditto")
          .arg("-c")
-@@ -213,6 +214,34 @@ pub(crate) fn zip_dir_with_ditto(src: &Path, out: &Path) -> Result<()> {
+@@ -213,6 +214,34 @@
      Ok(())
  }
  
@@ -45,7 +44,33 @@ index 1f669f4..ef98168 100644
  // 一键导出诊断包:logs 全目录(既有留存策略控体积)+关键状态文件+系统信息
  // → ~/Desktop/<app>-诊断-<ts>.zip(桌面缺失退回数据目录),并 Finder 定位。
  // 非技术用户排障从「教对方翻目录」变成「发一个 zip」。
-@@ -352,10 +381,7 @@ pub(crate) fn export_diagnostics_bundle(app: AppHandle) -> std::result::Result<S
+@@ -245,17 +274,19 @@
+ // 「相对进程 CWD 的字面目录」,目录名就是这两个原样串;CWD 视启动路径为 Horosa-Web /
+ // boot-exploded / bundle。用户机若仍跑旧包,诊断包得把这些目录也收进来,否则活日志全缺。
+ const LEGACY_JAVA_LOG_LITERALS: [&str; 2] = ["${env:HOME:-${sys:user.home}}", "${env:HOME}"];
+-const LEGACY_JAVA_LOG_CWD_SUBDIRS: [&str; 3] = [
+-    "Horosa-Web",
+-    "runtime/mac/bundle/boot-exploded",
+-    "runtime/mac/bundle",
+-];
++fn legacy_java_log_cwd_subdirs() -> [String; 3] {
++    [
++        "Horosa-Web".to_string(),
++        runtime_platform_rel("bundle/boot-exploded"),
++        runtime_platform_rel("bundle"),
++    ]
++}
+ 
+ /// 旧运行时字面目录里的 Java 日志根(存在的才算;跨 runtime 根去重,保持扫描顺序)。
+ fn legacy_java_log_roots(runtime_dirs: &[PathBuf]) -> Vec<PathBuf> {
+     let mut out: Vec<PathBuf> = Vec::new();
+     for base in runtime_dirs {
+-        for sub in LEGACY_JAVA_LOG_CWD_SUBDIRS {
++        for sub in &legacy_java_log_cwd_subdirs() {
+             for lit in LEGACY_JAVA_LOG_LITERALS {
+                 let root = base
+                     .join(sub)
+@@ -352,10 +383,7 @@
              }
          }
          let _ = export_legacy_java_logs(&legacy_bases, &staging, 10 * 1024 * 1024);
@@ -57,7 +82,7 @@ index 1f669f4..ef98168 100644
          let info = format!(
              "app={}\nshellVersion={}\nlocalRuntime={}\n{}",
              APP_NAME,
-@@ -376,12 +402,7 @@ pub(crate) fn export_diagnostics_bundle(app: AppHandle) -> std::result::Result<S
+@@ -376,12 +404,7 @@
          let out = out_dir.join(format!("{}-诊断-{}.zip", APP_NAME, ts));
          zip_dir_with_ditto(&staging, &out)?;
          let _ = remove_dir_if_exists(&staging);

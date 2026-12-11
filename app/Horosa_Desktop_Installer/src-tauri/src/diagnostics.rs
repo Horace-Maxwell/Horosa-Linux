@@ -274,17 +274,19 @@ pub(crate) fn select_recent_files_by_mtime(root: &Path, cap_bytes: u64) -> Vec<P
 // 「相对进程 CWD 的字面目录」,目录名就是这两个原样串;CWD 视启动路径为 Horosa-Web /
 // boot-exploded / bundle。用户机若仍跑旧包,诊断包得把这些目录也收进来,否则活日志全缺。
 const LEGACY_JAVA_LOG_LITERALS: [&str; 2] = ["${env:HOME:-${sys:user.home}}", "${env:HOME}"];
-const LEGACY_JAVA_LOG_CWD_SUBDIRS: [&str; 3] = [
-    "Horosa-Web",
-    "runtime/mac/bundle/boot-exploded",
-    "runtime/mac/bundle",
-];
+fn legacy_java_log_cwd_subdirs() -> [String; 3] {
+    [
+        "Horosa-Web".to_string(),
+        runtime_platform_rel("bundle/boot-exploded"),
+        runtime_platform_rel("bundle"),
+    ]
+}
 
 /// 旧运行时字面目录里的 Java 日志根(存在的才算;跨 runtime 根去重,保持扫描顺序)。
 fn legacy_java_log_roots(runtime_dirs: &[PathBuf]) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = Vec::new();
     for base in runtime_dirs {
-        for sub in LEGACY_JAVA_LOG_CWD_SUBDIRS {
+        for sub in &legacy_java_log_cwd_subdirs() {
             for lit in LEGACY_JAVA_LOG_LITERALS {
                 let root = base
                     .join(sub)

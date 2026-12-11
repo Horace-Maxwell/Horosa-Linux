@@ -171,3 +171,123 @@ pub(crate) fn default_shared_assets_root() -> PathBuf {
         data_home.join("Horosa")
     }
 }
+
+/// 每扇网页视图建窗时额外挂的平台脚本(主窗口 + 次窗口都挂;没有则 None)。
+/// macOS:无。Linux:见 `LINUX_CJK_FONT_ALIAS_INIT_SCRIPT`。
+pub(crate) fn webview_platform_init_script() -> Option<&'static str> {
+    #[cfg(target_os = "linux")]
+    {
+        Some(LINUX_CJK_FONT_ALIAS_INIT_SCRIPT)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        None
+    }
+}
+
+/// Linux:把前端写死的 Mac / Windows 中文字体名映射到本机已装的简体中文字体(只管中日韩字符区段)。
+///
+/// 前端字体栈按 macOS 写:图表文字 `Helvetica Light`、界面 `-apple-system, "PingFang SC"`、
+/// 典籍 `"Songti SC", "STSong"`……Linux 上这些字体都不存在,WebKitGTK 只能对每段中文逐字走
+/// fontconfig 兜底(FcFontSort),首次进一个页签要多花成百上千毫秒排版
+/// (实测 8 个主页签首访合计 6.1 s → 3.4 s;排版 918 → 338 ms、脚本 956 → 470 ms)。
+/// 兜底在英文 locale 下还会挑中「Noto Sans CJK JP」,中文按日本字形画(直、骨、角、化等)。
+///
+/// 做法:页面最早时刻注入一段 @font-face,给这些字体名各定义一个只覆盖中日韩区段(unicode-range)的别名,
+/// 依次试本机真有的同名字体 → Noto CJK SC → 思源 → 文泉驿 → Droid Sans Fallback;
+/// 拉丁字母、数字与扩展 B 以后的罕见字(交给随包的 HorosaRareCJK)仍走原字体栈,外观不变。
+/// local() 不发网络请求,不受页面 CSP 的 font-src 限制;两个页面源的 style-src 都放行 inline。
+#[cfg(target_os = "linux")]
+const LINUX_CJK_FONT_ALIAS_INIT_SCRIPT: &str = r#"(function () {
+  if (window.__horosaLinuxFontAlias) { return; }
+  window.__horosaLinuxFontAlias = true;
+  var RANGE = 'U+2E80-2FDF,U+3000-312F,U+3190-31FF,U+3200-33FF,U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF,U+FE10-FE1F,U+FE30-FE4F,U+FF00-FFEF';
+  var SANS = ['Noto Sans CJK SC', 'Source Han Sans SC', 'Source Han Sans CN', 'Noto Sans SC', 'WenQuanYi Micro Hei', 'WenQuanYi Zen Hei', 'Droid Sans Fallback'];
+  var SERIF = ['Noto Serif CJK SC', 'Source Han Serif SC', 'Source Han Serif CN', 'Noto Serif SC', 'AR PL UMing CN'].concat(SANS);
+  var KAI = ['AR PL UKai CN', 'LXGW WenKai'].concat(SERIF);
+  var GROUPS = [
+    [SANS, ['PingFang SC', 'PingFang TC', 'PingFang HK', '-apple-system', 'BlinkMacSystemFont', 'SF Pro Text', 'SF Pro Display', 'Helvetica Light', 'Hiragino Sans GB', 'Heiti SC', 'STHeiti', 'Microsoft YaHei']],
+    [SERIF, ['Songti SC', 'STSong', 'SimSun', 'song']],
+    [KAI, ['Kaiti SC', 'STKaiti', 'KaiTi']]
+  ];
+  var css = '';
+  GROUPS.forEach(function (g) {
+    g[1].forEach(function (name) {
+      var src = [name].concat(g[0]).map(function (n) { return 'local("' + n + '")'; }).join(',');
+      css += '@font-face{font-family:"' + name + '";src:' + src + ';unicode-range:' + RANGE + ';font-weight:1 1000;}\n';
+    });
+  });
+  function put() {
+    var root = document.head || document.documentElement;
+    if (!root) { return false; }
+    var style = document.createElement('style');
+    style.id = 'horosa-linux-cjk-font-alias';
+    style.textContent = css;
+    root.appendChild(style);
+    return true;
+  }
+  if (!put()) { document.addEventListener('readystatechange', put, { once: true }); }
+})();"#;
+
+/// Linux:把 SIGTERM / SIGHUP / SIGINT 当成「正常退出」。
+///
+/// 注销、关机、`kill`、关掉启动它的终端,发的都是这几个信号;缺省处置是立刻终止进程,
+/// 退出清理(stop 脚本回收 Java / Python 后端)一步都不跑,后端成孤儿常驻吃内存,直到下次启动才被回收。
+/// 这里把信号转成 `app.exit(0)`,走与菜单「退出」同一条清理路径(RunEvent::ExitRequested → spawn_exit_cleanup)。
+/// 信号处理函数只往自建管道写一个字节(异步信号安全);SA_RESETHAND 让第二次收到同一信号时按缺省处置直接终止,
+/// 事件循环卡死时仍能被结束。macOS 上无操作(注销走 AppKit terminate:,本就回调 RunEvent::Exit)。
+#[cfg(target_os = "linux")]
+pub(crate) fn install_termination_handler(app: &tauri::AppHandle) {
+    use std::io::Read;
+    use std::os::fd::FromRawFd;
+    use std::sync::atomic::{AtomicI32, Ordering as AtomicOrdering};
+
+    static SIGNAL_PIPE_WRITE: AtomicI32 = AtomicI32::new(-1);
+
+    extern "C" fn on_termination_signal(sig: libc::c_int) {
+        let fd = SIGNAL_PIPE_WRITE.load(AtomicOrdering::Relaxed);
+        if fd >= 0 {
+            let byte = sig as u8;
+            unsafe {
+                libc::write(fd, &byte as *const u8 as *const libc::c_void, 1);
+            }
+        }
+    }
+
+    if SIGNAL_PIPE_WRITE.load(AtomicOrdering::Relaxed) >= 0 {
+        return;
+    }
+    let mut fds = [0 as libc::c_int; 2];
+    if unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC) } != 0 {
+        return;
+    }
+    let mut reader = unsafe { std::fs::File::from_raw_fd(fds[0]) };
+    let handle = app.clone();
+    let spawned = std::thread::Builder::new()
+        .name("horosa-termination".into())
+        .spawn(move || {
+            let mut byte = [0u8; 1];
+            if reader.read_exact(&mut byte).is_ok() {
+                handle.exit(0);
+            }
+        });
+    if spawned.is_err() {
+        unsafe {
+            libc::close(fds[1]);
+        }
+        return;
+    }
+    SIGNAL_PIPE_WRITE.store(fds[1], AtomicOrdering::Relaxed);
+    for sig in [libc::SIGTERM, libc::SIGHUP, libc::SIGINT] {
+        unsafe {
+            let mut action: libc::sigaction = std::mem::zeroed();
+            action.sa_sigaction = on_termination_signal as extern "C" fn(libc::c_int) as usize;
+            action.sa_flags = libc::SA_RESTART | libc::SA_RESETHAND;
+            libc::sigemptyset(&mut action.sa_mask);
+            libc::sigaction(sig, &action, std::ptr::null_mut());
+        }
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn install_termination_handler(_app: &tauri::AppHandle) {}

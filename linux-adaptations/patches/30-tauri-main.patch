@@ -1,8 +1,7 @@
 diff --git a/Horosa_Desktop_Installer/src-tauri/src/main.rs b/Horosa_Desktop_Installer/src-tauri/src/main.rs
-index 18593a3..8cd333c 100644
 --- a/Horosa_Desktop_Installer/src-tauri/src/main.rs
 +++ b/Horosa_Desktop_Installer/src-tauri/src/main.rs
-@@ -48,6 +48,7 @@ mod diagnostics;
+@@ -48,6 +48,7 @@
  mod edition;
  mod ledger;
  mod notify;
@@ -10,7 +9,7 @@ index 18593a3..8cd333c 100644
  mod runtime_archive;
  mod runtime_components;
  mod runtime_health;
-@@ -81,6 +82,7 @@ use diagnostics::*;
+@@ -81,6 +82,7 @@
  use edition::*;
  use ledger::*;
  use notify::*;
@@ -18,3 +17,12 @@ index 18593a3..8cd333c 100644
  use runtime_archive::*;
  use runtime_components::*;
  use runtime_health::*;
+@@ -231,6 +233,8 @@
+         ]))
+         .setup(|app| {
+             let app_handle = app.handle().clone();
++            // Linux:注销 / kill 发的 SIGTERM 等转成正常退出,让后端随之回收(见 platform.rs)
++            install_termination_handler(&app_handle);
+             // 原生菜单 / 对话框随界面简繁:读上次页面报来的档,是繁体就按繁体重建菜单(页面开机后还会再报一次)
+             load_persisted_shell_script(&app_handle);
+             if shell_script_is_hant() {

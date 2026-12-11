@@ -488,8 +488,8 @@ fn runtime_needs_update_unparseable_falls_back_to_neq() {
 // 撕裂测试用最小「完整」runtime 树(过 runtime_dir_has_required_files 五文件判据)
 fn write_minimal_runtime_tree(dir: &Path, marker: &str) {
     fs::create_dir_all(dir.join("Horosa-Web/astrostudyui/dist-file")).unwrap();
-    fs::create_dir_all(dir.join("runtime/mac/python/bin")).unwrap();
-    fs::create_dir_all(dir.join("runtime/mac/java/bin")).unwrap();
+    fs::create_dir_all(dir.join(&runtime_platform_rel("python/bin"))).unwrap();
+    fs::create_dir_all(dir.join(&runtime_platform_rel("java/bin"))).unwrap();
     fs::write(
         dir.join("runtime-manifest.json"),
         format!("{{\"version\":\"{}\"}}\n", marker),
@@ -505,8 +505,8 @@ fn write_minimal_runtime_tree(dir: &Path, marker: &str) {
         marker,
     )
     .unwrap();
-    fs::write(dir.join("runtime/mac/python/bin/python3"), "stub").unwrap();
-    fs::write(dir.join("runtime/mac/java/bin/java"), "stub").unwrap();
+    fs::write(dir.join(&runtime_platform_rel("python/bin/python3")), "stub").unwrap();
+    fs::write(dir.join(&runtime_platform_rel("java/bin/java")), "stub").unwrap();
 }
 
 #[test]
@@ -564,7 +564,7 @@ fn torn_slot_repair_promotes_complete_candidate() {
     // 场景4:候选不完整(缺 java)绝不收养
     let root4 = temp_test_dir("torn4");
     write_minimal_runtime_tree(&root4.join("previous"), "broken");
-    fs::remove_file(root4.join("previous/runtime/mac/java/bin/java")).unwrap();
+    fs::remove_file(root4.join("previous").join(runtime_platform_rel("java/bin/java"))).unwrap();
     assert!(!repair_torn_runtime_slots(&root4).unwrap());
     assert!(!root4.join("current").exists());
 
@@ -1067,6 +1067,8 @@ fn saved_window_state_accepts_legacy_json_without_maximize_flag() {
     assert_eq!(state.coordinate_space, None);
 }
 
+// macOS 专属语义(标题栏 28pt / 代码签名预检 / ditto · plutil · .app 更新器),Linux 不适用
+#[cfg(target_os = "macos")]
 #[test]
 fn legacy_retina_window_state_migrates_physical_pixels_to_logical_size() {
     let state = SavedWindowState {
@@ -1402,6 +1404,8 @@ fn maximized_launch_uses_saved_bounds_as_builder_size() {
     assert_eq!(saved_launch_position(&state), Some((0.0, 38.0)));
 }
 
+// macOS 专属语义(标题栏 28pt / 代码签名预检 / ditto · plutil · .app 更新器),Linux 不适用
+#[cfg(target_os = "macos")]
 #[test]
 fn previous_maximized_outer_size_state_launches_with_inner_height() {
     let state = SavedWindowState {
@@ -1421,6 +1425,8 @@ fn previous_maximized_outer_size_state_launches_with_inner_height() {
     assert_eq!(saved_launch_position(&state), Some((-1.0, 38.0)));
 }
 
+// macOS 专属语义(标题栏 28pt / 代码签名预检 / ditto · plutil · .app 更新器),Linux 不适用
+#[cfg(target_os = "macos")]
 #[test]
 fn previous_logical_outer_size_state_is_converted_to_inner_height_for_launch() {
     let state = SavedWindowState {
@@ -1541,8 +1547,8 @@ fn create_usable_runtime_archive(root: &Path, version: &str) -> PathBuf {
         "<html></html>\n",
     )
     .unwrap();
-    write_stub_executable(&runtime_dir.join("runtime/mac/python/bin/python3"));
-    write_stub_executable(&runtime_dir.join("runtime/mac/java/bin/java"));
+    write_stub_executable(&runtime_dir.join(&runtime_platform_rel("python/bin/python3")));
+    write_stub_executable(&runtime_dir.join(&runtime_platform_rel("java/bin/java")));
     let archive_path = root.join("usable-runtime.tar.gz");
     let tar_gz = File::create(&archive_path).unwrap();
     let encoder = GzEncoder::new(tar_gz, Compression::default());
@@ -1590,9 +1596,9 @@ fn create_fake_runtime_tree(root: &Path, version: &str, with_java: bool) -> Path
         "<html></html>\n",
     )
     .unwrap();
-    write_stub_executable(&runtime_dir.join("runtime/mac/python/bin/python3"));
+    write_stub_executable(&runtime_dir.join(&runtime_platform_rel("python/bin/python3")));
     if with_java {
-        write_stub_executable(&runtime_dir.join("runtime/mac/java/bin/java"));
+        write_stub_executable(&runtime_dir.join(&runtime_platform_rel("java/bin/java")));
     }
     runtime_dir
 }
@@ -1626,6 +1632,8 @@ fn runtime_update_command_uses_shell_resolved_manifest_path() {
     );
 }
 
+// macOS 专属语义(标题栏 28pt / 代码签名预检 / ditto · plutil · .app 更新器),Linux 不适用
+#[cfg(target_os = "macos")]
 #[test]
 fn runtime_update_command_legacy_extracts_and_switches_payload() {
     // 旧协议(HOROSA_HELPER_RUNTIME_SWAP=0 逃生阀)功能保真:自包含 bash 原地可跑。
@@ -1921,6 +1929,8 @@ fn run_helper_script(fx: &HelperExecFixture) -> i32 {
         .unwrap_or(-1)
 }
 
+// macOS 专属语义(标题栏 28pt / 代码签名预检 / ditto · plutil · .app 更新器),Linux 不适用
+#[cfg(target_os = "macos")]
 #[test]
 fn update_helper_exec_happy_path_orders_wait_app_runtime_then_marks() {
     // 真旧进程:0.3s 后退出,验证 wait_for_old_app_exit 真的等到了它。
@@ -1962,6 +1972,8 @@ fn update_helper_exec_happy_path_orders_wait_app_runtime_then_marks() {
     let _ = fs::remove_dir_all(&fx.root);
 }
 
+// macOS 专属语义(标题栏 28pt / 代码签名预检 / ditto · plutil · .app 更新器),Linux 不适用
+#[cfg(target_os = "macos")]
 #[test]
 fn update_helper_exec_runtime_failure_exits_73_without_marker() {
     let fx = build_helper_exec_fixture("helper-exec-rtfail", 1, "0");
@@ -2523,7 +2535,7 @@ fn export_legacy_java_logs_collects_literal_dirs() {
         .join("${env:HOME:-${sys:user.home}}")
         .join(".horosa-logs/astrostudyboot/2026/09/03/error");
     let lit_b = runtime
-        .join("runtime/mac/bundle/boot-exploded")
+        .join(&runtime_platform_rel("bundle/boot-exploded"))
         .join("${env:HOME}")
         .join(".horosa-logs/astrostudyboot/2026/09/03/access");
     fs::create_dir_all(&lit_a).unwrap();
@@ -2882,23 +2894,25 @@ fn native_prewarm_slices_recognize_macho_and_reject_java_class() {
     assert!(native_prewarm_slices(&[0xcf, 0xfa], 2).is_empty());
 }
 
+// macOS 专属语义(标题栏 28pt / 代码签名预检 / ditto · plutil · .app 更新器),Linux 不适用
+#[cfg(target_os = "macos")]
 #[test]
 fn native_prewarm_tiers_put_startup_libraries_first() {
     let (tiers, startup) = native_prewarm_tiers();
     assert!(tiers.len() >= 4, "顺序表至少四档");
     assert!(startup >= 1 && startup as usize <= tiers.len());
     let t = |rel: &str| native_prewarm_tier_of(rel, &tiers);
-    let py = t("runtime/mac/python/bin/python3.12");
-    let jvm = t("runtime/mac/java/lib/server/libjvm.dylib");
-    let dynload = t("runtime/mac/python/lib/python3.12/lib-dynload/_ssl.cpython-312-darwin.so");
+    let py = t(&runtime_platform_rel("python/bin/python3.12"));
+    let jvm = t(&runtime_platform_rel("java/lib/server/libjvm.dylib"));
+    let dynload = t(&runtime_platform_rel("python/lib/python3.12/lib-dynload/_ssl.cpython-312-darwin.so"));
     let pandas = t(
-        "runtime/mac/python/lib/python3.12/site-packages/pandas/_libs/index.cpython-312-darwin.so",
+        &runtime_platform_rel("python/lib/python3.12/site-packages/pandas/_libs/index.cpython-312-darwin.so"),
     );
-    let swe = t("runtime/mac/python/lib/python3.12/site-packages/swisseph.cpython-312-darwin.so");
+    let swe = t(&runtime_platform_rel("python/lib/python3.12/site-packages/swisseph.cpython-312-darwin.so"));
     let other_pkg = t(
-        "runtime/mac/python/lib/python3.12/site-packages/scipy/linalg/_fblas.cpython-312-darwin.so",
+        &runtime_platform_rel("python/lib/python3.12/site-packages/scipy/linalg/_fblas.cpython-312-darwin.so"),
     );
-    let other_java = t("runtime/mac/java/lib/libawt_lwawt.dylib");
+    let other_java = t(&runtime_platform_rel("java/lib/libawt_lwawt.dylib"));
     assert!(py < dynload && jvm < dynload && dynload < pandas);
     assert_eq!(pandas, swe);
     assert!(pandas < startup, "预热要装的包必须落在启动档内");
@@ -2975,20 +2989,20 @@ fn native_prewarm_collects_only_macho_in_priority_order() {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::copy(&exe, &path).unwrap();
     };
-    put("runtime/mac/python/lib/python3.12/site-packages/zzz/other.so");
-    put("runtime/mac/python/lib/python3.12/lib-dynload/_a.so");
-    put("runtime/mac/java/lib/server/libjvm.dylib");
+    put(&runtime_platform_rel("python/lib/python3.12/site-packages/zzz/other.so"));
+    put(&runtime_platform_rel("python/lib/python3.12/lib-dynload/_a.so"));
+    put(&runtime_platform_rel("java/lib/server/libjvm.dylib"));
     // 扩展名像、内容不是 / 带执行位的脚本 / Java class:都不收
     fs::write(
-        runtime_dir.join("runtime/mac/python/lib/python3.12/lib-dynload/fake.so"),
+        runtime_dir.join(&runtime_platform_rel("python/lib/python3.12/lib-dynload/fake.so")),
         b"not a mach-o",
     )
     .unwrap();
-    let script = runtime_dir.join("runtime/mac/java/bin/tool.sh");
+    let script = runtime_dir.join(&runtime_platform_rel("java/bin/tool.sh"));
     fs::write(&script, b"#!/bin/sh\n").unwrap();
     fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
     fs::write(
-        runtime_dir.join("runtime/mac/java/lib/A.class"),
+        runtime_dir.join(&runtime_platform_rel("java/lib/A.class")),
         [0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 0x34],
     )
     .unwrap();
@@ -3005,9 +3019,9 @@ fn native_prewarm_collects_only_macho_in_priority_order() {
     assert_eq!(
         got,
         vec![
-            "runtime/mac/java/lib/server/libjvm.dylib".to_string(),
-            "runtime/mac/python/lib/python3.12/lib-dynload/_a.so".to_string(),
-            "runtime/mac/python/lib/python3.12/site-packages/zzz/other.so".to_string(),
+            runtime_platform_rel("java/lib/server/libjvm.dylib").to_string(),
+            runtime_platform_rel("python/lib/python3.12/lib-dynload/_a.so").to_string(),
+            runtime_platform_rel("python/lib/python3.12/site-packages/zzz/other.so").to_string(),
         ]
     );
     let stats = native_prewarm_run(&runtime_dir, 2, Duration::from_secs(60), None);
@@ -3042,29 +3056,29 @@ fn stage_dir_by_hardlink_shares_inodes_but_copies_root_files() {
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
     let root = temp_test_dir("stage-hardlink");
     let src = root.join("current");
-    write_file(&src.join("runtime/mac/python/bin/python3"), "py");
-    write_file(&src.join("runtime/mac/java/lib/libjvm.dylib"), "jvm");
+    write_file(&src.join(&runtime_platform_rel("python/bin/python3")), "py");
+    write_file(&src.join(&runtime_platform_rel("java/lib/libjvm.dylib")), "jvm");
     write_file(&src.join("components-lock.json"), "{}");
     write_file(&src.join("runtime-manifest.json"), "{}");
     fs::set_permissions(
-        src.join("runtime/mac/python/bin"),
+        src.join(&runtime_platform_rel("python/bin")),
         fs::Permissions::from_mode(0o755),
     )
     .unwrap();
-    std::os::unix::fs::symlink("python3", src.join("runtime/mac/python/bin/python")).unwrap();
+    std::os::unix::fs::symlink("python3", src.join(&runtime_platform_rel("python/bin/python"))).unwrap();
     let dst = root.join("stage");
     stage_dir_by_hardlink(&src, &dst).unwrap();
     let ino = |p: &Path| fs::metadata(p).unwrap().ino();
     assert_eq!(
-        ino(&src.join("runtime/mac/python/bin/python3")),
-        ino(&dst.join("runtime/mac/python/bin/python3"))
+        ino(&src.join(&runtime_platform_rel("python/bin/python3"))),
+        ino(&dst.join(&runtime_platform_rel("python/bin/python3")))
     );
     assert_eq!(
-        ino(&src.join("runtime/mac/java/lib/libjvm.dylib")),
-        ino(&dst.join("runtime/mac/java/lib/libjvm.dylib"))
+        ino(&src.join(&runtime_platform_rel("java/lib/libjvm.dylib"))),
+        ino(&dst.join(&runtime_platform_rel("java/lib/libjvm.dylib")))
     );
     assert_eq!(
-        fs::metadata(dst.join("runtime/mac/java/lib/libjvm.dylib"))
+        fs::metadata(dst.join(&runtime_platform_rel("java/lib/libjvm.dylib")))
             .unwrap()
             .nlink(),
         2
@@ -3081,14 +3095,14 @@ fn stage_dir_by_hardlink_shares_inodes_but_copies_root_files() {
         fs::read_to_string(dst.join("components-lock.json")).unwrap(),
         "{}"
     );
-    let link = dst.join("runtime/mac/python/bin/python");
+    let link = dst.join(&runtime_platform_rel("python/bin/python"));
     assert!(fs::symlink_metadata(&link)
         .unwrap()
         .file_type()
         .is_symlink());
     assert_eq!(fs::read_link(&link).unwrap(), PathBuf::from("python3"));
     assert_eq!(
-        fs::metadata(dst.join("runtime/mac/python/bin"))
+        fs::metadata(dst.join(&runtime_platform_rel("python/bin")))
             .unwrap()
             .permissions()
             .mode()
@@ -3174,19 +3188,19 @@ fn stage_runtime_copy_clone_fallback_gives_fresh_inodes() {
     use std::os::unix::fs::MetadataExt;
     let root = temp_test_dir("stage-clone-fallback");
     let src = root.join("current");
-    write_file(&src.join("runtime/mac/java/lib/libjvm.dylib"), "jvm");
+    write_file(&src.join(&runtime_platform_rel("java/lib/libjvm.dylib")), "jvm");
     let dst = root.join("stage");
     clone_dir_fast(&src, &dst).unwrap();
     assert_ne!(
-        fs::metadata(src.join("runtime/mac/java/lib/libjvm.dylib"))
+        fs::metadata(src.join(&runtime_platform_rel("java/lib/libjvm.dylib")))
             .unwrap()
             .ino(),
-        fs::metadata(dst.join("runtime/mac/java/lib/libjvm.dylib"))
+        fs::metadata(dst.join(&runtime_platform_rel("java/lib/libjvm.dylib")))
             .unwrap()
             .ino()
     );
     assert_eq!(
-        fs::read_to_string(dst.join("runtime/mac/java/lib/libjvm.dylib")).unwrap(),
+        fs::read_to_string(dst.join(&runtime_platform_rel("java/lib/libjvm.dylib"))).unwrap(),
         "jvm"
     );
 }
@@ -3968,7 +3982,8 @@ fn pid_dir_rule_matches_start_and_stop_scripts() {
         runtime_pid_dir_for(&ro, &home_s, None, false),
         "只读运行环境:脚本与壳层算出的 pid 目录不一致"
     );
-    assert!(got_ro.starts_with(&home_s) && got_ro.contains("Library/Caches/horosa-run/"));
+    let cache_tail = if cfg!(target_os = "macos") { "Library/Caches/horosa-run/" } else { ".cache/horosa-run/" };
+    assert!(got_ro.starts_with(&home_s) && got_ro.contains(cache_tail));
     assert_eq!(
         PathBuf::from(&got_rw),
         runtime_pid_dir_for(&rw, &home_s, None, true)
