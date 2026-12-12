@@ -8,8 +8,8 @@ REPO = pathlib.Path(sys.argv[1])
 APP = REPO / "app"
 R = "Horace-Maxwell/Horosa-Linux"
 GH = f"https://github.com/{R}"
-MAC = "https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS"
-WIN = "https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-Windows"
+MAC = "https://github.com/Horace-Maxwell/Horosa-MacOS"
+WIN = "https://github.com/Horace-Maxwell/Horosa-Windows"
 
 
 def between(text, start, end):
@@ -312,7 +312,7 @@ WEBKIT_DISABLE_DMABUF_RENDERER=1 ./Horosa-Desktop-linux-x64.AppImage
 
 - Linux 适配层机制：[linux-adaptations/README.md](linux-adaptations/README.md)
 - 维护规则（人与 AI 代理）：[AGENTS.md](AGENTS.md)
-- 上游 macOS 版：[Horosa-Web-App-comprehensively-improved-MacOS]({MAC})
+- 上游 macOS 版：[Horosa-MacOS]({MAC})
 - 应用源码：`app/Horosa-Web/` —— 前端 `astrostudyui`，后端 `astrostudysrv` 与 `astropy`，vendored 引擎 `vendor`
 - 社区文档：[CONTRIBUTING.md](app/CONTRIBUTING.md) · [SECURITY.md](app/SECURITY.md) · [SUPPORT.md](app/SUPPORT.md) · [CODE_OF_CONDUCT.md](app/CODE_OF_CONDUCT.md)
 

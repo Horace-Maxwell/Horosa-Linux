@@ -1,6 +1,10 @@
 {
-  "repo": "https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS.git",
+  "repo": "https://github.com/Horace-Maxwell/Horosa-MacOS.git",
   "tag": "v3.16.1",
   "commit": "6fd9f43014bc82d2ea3fc35f2af4fd4578155a4e",
-  "synced_at": "2026-12-11T03:20:30Z"
+  "synced_at": "2026-12-11T03:20:30Z",
+  "extra_commits": {
+    "04e4e79": "docs: repository renamed to Horosa-MacOS",
+    "b30c6e0": "chore: point links, update source and legal documents at Horosa-MacOS"
+  }
 }

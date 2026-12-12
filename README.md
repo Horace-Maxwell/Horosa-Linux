@@ -48,7 +48,7 @@
 
 目标是：**不再在十几个单一用途的网页排盘器之间来回切换，也不用手工拼装底层的 Python / Java / 星历运行时**。下载一个包，打开就是成品，排盘离线可用。
 
-**本仓是星阙的 Linux 发行版。** 功能与 [macOS 版](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS) 同一套源码、同一版本号，本仓在其上加一层 Linux 适配（系统路径、端口探测、通知、文件管理器、运行时布局等），并负责打出 AppImage / deb 与 Linux 运行时包。
+**本仓是星阙的 Linux 发行版。** 功能与 [macOS 版](https://github.com/Horace-Maxwell/Horosa-MacOS) 同一套源码、同一版本号，本仓在其上加一层 Linux 适配（系统路径、端口探测、通知、文件管理器、运行时布局等），并负责打出 AppImage / deb 与 Linux 运行时包。
 
 - **当前版本**：3.16.1（运行时 `3.16.1-runtime1`），跟随 macOS 版发版
 - **平台**：Linux x86_64，glibc 2.35+（Ubuntu 22.04 / Debian 12 / Fedora 37 及更新），需要 WebKitGTK 4.1
@@ -437,7 +437,7 @@ WEBKIT_DISABLE_DMABUF_RENDERER=1 ./Horosa-Desktop-linux-x64.AppImage
 
 - Linux 适配层机制：[linux-adaptations/README.md](linux-adaptations/README.md)
 - 维护规则（人与 AI 代理）：[AGENTS.md](AGENTS.md)
-- 上游 macOS 版：[Horosa-Web-App-comprehensively-improved-MacOS](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS)
+- 上游 macOS 版：[Horosa-MacOS](https://github.com/Horace-Maxwell/Horosa-MacOS)
 - 应用源码：`app/Horosa-Web/` —— 前端 `astrostudyui`，后端 `astrostudysrv` 与 `astropy`，vendored 引擎 `vendor`
 - 社区文档：[CONTRIBUTING.md](app/CONTRIBUTING.md) · [SECURITY.md](app/SECURITY.md) · [SUPPORT.md](app/SUPPORT.md) · [CODE_OF_CONDUCT.md](app/CODE_OF_CONDUCT.md)
 
@@ -445,8 +445,8 @@ WEBKIT_DISABLE_DMABUF_RENDERER=1 ./Horosa-Desktop-linux-x64.AppImage
 
 ## 作者的其他项目
 
-- **[星阙 Horosa · macOS 版](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS)**：本仓的上游，签名公证的 Apple Silicon 桌面版
-- **[星阙 Horosa · Windows 版](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-Windows)**：同一套功能的 Windows 桌面版
+- **[星阙 Horosa · macOS 版](https://github.com/Horace-Maxwell/Horosa-MacOS)**：本仓的上游，签名公证的 Apple Silicon 桌面版
+- **[星阙 Horosa · Windows 版](https://github.com/Horace-Maxwell/Horosa-Windows)**：同一套功能的 Windows 桌面版
 - **[Horosa Skill](https://github.com/Horace-Maxwell/horosa-skill)**：星阙术数 Skill，让 AI 直接调用星阙的排盘引擎（支持 Linux）
 - **[星阙 Horosa · Apple Watch 版](https://apps.apple.com/app/id6812405168)**：黄历、八字、六壬、奇门、六爻，全部在手表上离线计算，不需要 iPhone；App Store 免费下载（中国大陆区暂未上架）
 - **[星阙 Horosa 手机版 · Mac 适配](https://github.com/Horace-Maxwell/Horosa-PhoneAPP-Mac)**：参考荀爽所发的星阙手机 App 做的 Mac 适配，请不要忘记爽哥和所有开发团队人员的贡献

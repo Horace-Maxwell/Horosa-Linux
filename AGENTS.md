@@ -1,7 +1,7 @@
 # AGENTS.md — 星阙 Linux 仓(给 AI 代理与维护者)
 
 本仓 = **星阙 Horosa 桌面版的 Linux 发行仓**。产品源码来自 Mac 仓
-(`Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS`),Linux 只在上面加一层适配。
+(`Horace-Maxwell/Horosa-MacOS`),Linux 只在上面加一层适配。
 模式与 Windows 仓相同(上游快照 + 适配层),但机制更简单。
 
 ## 目录

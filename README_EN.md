@@ -46,7 +46,7 @@ Horosa is a desktop workstation for metaphysics and divination that puts almost 
 
 The goal: **stop hopping between a dozen single-purpose web chart calculators, and never hand-assemble the Python / Java / ephemeris runtime underneath.** Download one package, open a finished app; charting works offline.
 
-**This repository is the Linux distribution of Horosa.** It is the same source and the same version number as the [macOS edition](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS), plus a Linux adaptation layer (system paths, port probing, notifications, file manager, runtime layout) and the packaging that produces the AppImage, the deb and the Linux runtime.
+**This repository is the Linux distribution of Horosa.** It is the same source and the same version number as the [macOS edition](https://github.com/Horace-Maxwell/Horosa-MacOS), plus a Linux adaptation layer (system paths, port probing, notifications, file manager, runtime layout) and the packaging that produces the AppImage, the deb and the Linux runtime.
 
 - **Current version**: 3.16.1 (runtime `3.16.1-runtime1`), tracking the macOS releases
 - **Platform**: Linux x86_64, glibc 2.35+ (Ubuntu 22.04 / Debian 12 / Fedora 37 and newer), WebKitGTK 4.1
@@ -364,8 +364,8 @@ Horosa was originally created by **郑大哥**, with **荀爽-Herakleios** contr
 
 ## Other projects by the author
 
-- **[Horosa for macOS](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS)**: the upstream of this repository
-- **[Horosa for Windows](https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-Windows)**: the same workstation for Windows
+- **[Horosa for macOS](https://github.com/Horace-Maxwell/Horosa-MacOS)**: the upstream of this repository
+- **[Horosa for Windows](https://github.com/Horace-Maxwell/Horosa-Windows)**: the same workstation for Windows
 - **[Horosa Skill](https://github.com/Horace-Maxwell/horosa-skill)**: the Horosa engines as an agent skill your AI can call (Linux supported)
 - **[Horosa for Apple Watch](https://apps.apple.com/app/id6812405168)**: almanac, Bazi, Da Liuren, Qimen and Liuyao computed offline on the watch
 - **[FactPack](https://github.com/Horace-Maxwell/factpack)** · **[UI-Studio](https://github.com/Horace-Maxwell/UI-Studio)**

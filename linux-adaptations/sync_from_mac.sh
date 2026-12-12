@@ -13,7 +13,7 @@ TAG="${1:-}"
 [ -n "${TAG}" ] || { echo "用法: bash linux-adaptations/sync_from_mac.sh <Mac 的 tag,如 v3.17.0>" >&2; exit 2; }
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "${HERE}/.." && pwd)"
-MAC_URL="${HOROSA_MAC_REPO_URL:-https://github.com/Horace-Maxwell/Horosa-Web-App-comprehensively-improved-MacOS.git}"
+MAC_URL="${HOROSA_MAC_REPO_URL:-https://github.com/Horace-Maxwell/Horosa-MacOS.git}"
 CACHE="${REPO}/build/mac-src"
 
 if [ ! -d "${CACHE}/.git" ]; then
