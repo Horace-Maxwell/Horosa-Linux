@@ -97,8 +97,10 @@ export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MOD
 export XDG_RUNTIME_DIR="\$(mktemp -d)"
 unset XDG_DATA_HOME XDG_CONFIG_HOME XDG_CACHE_HOME WAYLAND_DISPLAY
 cd "${SMOKE_HOME}"
-Xvfb :99 -screen 0 1440x900x24 -nolisten tcp >/dev/null 2>&1 &
-sleep 2
+# -noreset:缺省情况下最后一个客户端断开时 Xvfb 会整个复位并掐断连接 —— 启动过程中无障碍总线、桌面门户这些帮手程序连上又退出,
+# 赶上复位的那一刻桌面壳的连接就断了(GDK 遇 X 连接断开直接 exit(1);Ubuntu 22.04 上每次必现,gdb 查到的就是这条栈)。
+Xvfb :99 -screen 0 1440x900x24 -nolisten tcp -noreset > "${SMOKE_HOME}/xvfb.log" 2>&1 &
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e /tmp/.X11-unix/X99 ] && break; sleep 0.5; done
 if [ "${USE_GDB}" = "1" ]; then
   dbus-run-session -- gdb -q -batch -ex "set pagination off" -ex "set confirm off" \\
     -ex "handle SIGPIPE SIGUSR1 SIGUSR2 SIG32 SIG33 SIG34 SIGCHLD nostop noprint pass" \\
@@ -115,6 +117,7 @@ runuser -u "${SMOKE_USER}" -- "${SMOKE_HOME}/run.sh" > "${RUNLOG}" 2>&1 &
 
 dump(){
   say "──── 应用输出(末 400 行)"; tail -400 "${RUNLOG}" 2>/dev/null | cut -c1-400 || true
+  say "──── Xvfb 输出"; tail -20 "${SMOKE_HOME}/xvfb.log" 2>/dev/null | cut -c1-300 || true
   for f in "${APPDATA}"/logs/r*/horosa-startup-ledger.jsonl; do
     [ -f "${f}" ] || continue
     say "──── 启动账本 ${f}"; cut -c1-220 "${f}" | tail -60
