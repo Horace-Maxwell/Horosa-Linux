@@ -79,7 +79,7 @@ jobs:
       matrix:
         include:
           - { image: "ubuntu:22.04", kind: deb, arch: x64 }
-          - { image: "ubuntu:22.04", kind: deb, arch: x64, variant: strace }
+          - { image: "ubuntu:22.04", kind: appimage, arch: x64 }
           - { image: "ubuntu:24.04", kind: deb, arch: x64 }
           - { image: "debian:12", kind: deb, arch: x64 }
           - { image: "debian:13", kind: deb, arch: x64 }

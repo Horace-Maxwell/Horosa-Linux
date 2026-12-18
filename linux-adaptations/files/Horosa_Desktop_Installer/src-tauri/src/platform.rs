@@ -496,12 +496,14 @@ pub(crate) fn handle_platform_menu_event(app: &AppHandle, id: &str) -> bool {
 /// 进程最早时刻(GTK / WebKit 初始化之前)按本机环境补渲染相关的环境变量。用户自己设过的变量一律不动;
 /// `HOROSA_GPU_WORKAROUND=0` 整个关掉。
 ///
-/// 目前只有一条:只有 NVIDIA 专有驱动一块显卡的机器,关掉 WebKitGTK 的 DMABUF 渲染路径
+/// 另外在这里打开 Xlib 的线程安全(见 `init_xlib_threads`;它与显卡无关,只是同样要赶在最前面)。
+/// 环境变量目前只有一条:只有 NVIDIA 专有驱动一块显卡的机器,关掉 WebKitGTK 的 DMABUF 渲染路径
 /// (`WEBKIT_DISABLE_DMABUF_RENDERER=1`)。这条路径在 NVIDIA 专有驱动上的通病是窗口全白或启动即崩;
 /// 核显 / AMD / 核显 + 独显的混合机器不受影响,也就不动(在渲染正常的机器上关掉它,拖窗反而更卡,实测过)。
 pub(crate) fn apply_startup_env_workarounds() {
     #[cfg(target_os = "linux")]
     {
+        init_xlib_threads();
         if std::env::var_os("HOROSA_GPU_WORKAROUND").is_some_and(|v| v == "0") {
             return;
         }
@@ -512,6 +514,34 @@ pub(crate) fn apply_startup_env_workarounds() {
             // 单线程阶段(main 的第一行),此时改环境变量是安全的
             std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
         }
+    }
+}
+
+/// 打开 Xlib 的线程安全(`XInitThreads`),必须赶在进程里任何一次 Xlib 调用之前。
+///
+/// 为什么需要:窗口框架(Tauri)取显示器信息时会在「调用它的那个线程」上直接问 GDK 要工作区(读 `_NET_WORKAREA`),
+/// 而外壳是在后台线程里摆主窗口的 —— 于是有两个线程同时用 GDK 的那条 X 连接。libX11 1.8 起线程安全是缺省打开的,
+/// 所以新系统上相安无事;Ubuntu 22.04 的 libX11 是 1.7.5,缺省不加锁:两个线程的请求序号对不上,Xlib 判成「连接出错」,
+/// GDK 随即 `_exit(1)` —— 表现是星阙启动几秒后(后端刚就绪、要显示主窗口时)整个消失,终端里一行报错都没有。
+/// 这条是在发行版冒烟里用 strace 查出来的:主线程收到的是一条正常的应答,连接并没有断。
+///
+/// libX11 用 dlopen 取,不加链接依赖;系统里没有它(纯 Wayland 的精简系统)就什么都不做。库不卸载。
+#[cfg(target_os = "linux")]
+fn init_xlib_threads() {
+    unsafe {
+        let lib = libc::dlopen(
+            b"libX11.so.6\0".as_ptr() as *const libc::c_char,
+            libc::RTLD_NOW | libc::RTLD_GLOBAL,
+        );
+        if lib.is_null() {
+            return;
+        }
+        let sym = libc::dlsym(lib, b"XInitThreads\0".as_ptr() as *const libc::c_char);
+        if sym.is_null() {
+            return;
+        }
+        let init: extern "C" fn() -> libc::c_int = std::mem::transmute(sym);
+        init();
     }
 }
 

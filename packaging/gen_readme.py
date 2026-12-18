@@ -175,7 +175,7 @@ sudo zypper install --allow-unsigned-rpm ./Horosa-Desktop-linux-x64.rpm     # op
 
 | 发行版 | deb | rpm | AppImage |
 | --- | :-: | :-: | :-: |
-| Ubuntu 22.04 | ✓ | | |
+| Ubuntu 22.04 | ✓ | | ✓ |
 | Ubuntu 24.04 | ✓（x64 · arm64） | | ✓ |
 | Debian 12 | ✓ | | ✓（arm64） |
 | Debian 13 | ✓ | | |
@@ -480,7 +480,7 @@ Before every release, the automated build installs these packages in clean envir
 
 | Distribution | deb | rpm | AppImage |
 | --- | :-: | :-: | :-: |
-| Ubuntu 22.04 | ✓ | | |
+| Ubuntu 22.04 | ✓ | | ✓ |
 | Ubuntu 24.04 | ✓ (x64 · arm64) | | ✓ |
 | Debian 12 | ✓ | | ✓ (arm64) |
 | Debian 13 | ✓ | | |
