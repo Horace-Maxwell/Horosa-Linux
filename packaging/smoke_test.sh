@@ -102,7 +102,7 @@ sleep 2
 if [ "${USE_GDB}" = "1" ]; then
   dbus-run-session -- gdb -q -batch -ex "set pagination off" -ex "set confirm off" \\
     -ex "handle SIGPIPE SIGUSR1 SIGUSR2 SIG32 SIG33 SIG34 SIGCHLD nostop noprint pass" \\
-    -ex run -ex "echo \\n[gdb] ---- backtrace ----\\n" -ex "bt 40" -ex "echo \\n[gdb] ---- all threads ----\\n" -ex "thread apply all bt 14" \\
+    -ex "catch syscall exit_group" -ex run -ex "echo \\n[gdb] ---- backtrace ----\\n" -ex "bt 60" -ex "echo \\n[gdb] ---- all threads ----\\n" -ex "thread apply all bt 14" \\
     --args $(printf '%q ' "${LAUNCH[@]}")
 else
   dbus-run-session -- $(printf '%q ' "${LAUNCH[@]}")
@@ -122,8 +122,12 @@ dump(){
   say "──── 进程"; ps -u "${SMOKE_USER}" -o pid,etime,comm,args 2>/dev/null | cut -c1-200 || true
 }
 
+# 这个用户名下还活着(不是僵尸)的进程里,进程名匹配给定正则的 pid。容器里没有 init 收尸,退出了的进程会一直以 <defunct> 留在表里,不能算。
+alive(){ ps -u "${SMOKE_USER}" -o pid=,stat=,comm= 2>/dev/null | awk -v re="$1" '$2 !~ /^Z/ && $3 ~ re { print $1 }'; }
+alive_cmd(){ ps -u "${SMOKE_USER}" -o pid=,stat=,args= 2>/dev/null | awk -v re="$1" '$2 !~ /^Z/ { line=$0; sub(/^ *[0-9]+ +[^ ]+ +/, "", line); if (line ~ re) print $1 }'; }
+
 # 桌面壳本体的 pid:进程名(comm,内核截到 15 个字符)正好是 horosa-desktop-;包着它的 dbus-run-session / AppRun / gdb 不算
-main_pid(){ pgrep -u "${SMOKE_USER}" -x "horosa-desktop-" | head -1 | grep .; }
+main_pid(){ alive '^horosa-desktop-' | head -1 | grep .; }
 
 ok=0
 for _ in $(seq 1 "${TIMEOUT}"); do
@@ -141,9 +145,9 @@ if [ "${ok}" != "1" ]; then
   exit 1
 fi
 PAINT_MS="$(grep -hs '"web.first_chart_paint"' "${APPDATA}"/logs/r*/horosa-startup-ledger.jsonl | head -1 | grep -oE '"t_ms": ?[0-9.]+' | grep -oE '[0-9.]+$' || true)"
-say "第一张盘已画出(启动后 ${PAINT_MS:-?} ms);后端进程:$(pgrep -u "${SMOKE_USER}" -c java 2>/dev/null || echo 0) 个 java、$(pgrep -u "${SMOKE_USER}" -c python3 2>/dev/null || echo 0) 个 python3"
-pgrep -u "${SMOKE_USER}" java >/dev/null 2>&1 || { say "失败:没有 Java 后端进程"; dump; exit 1; }
-pgrep -u "${SMOKE_USER}" python3 >/dev/null 2>&1 || { say "失败:没有 Python 后端进程"; dump; exit 1; }
+say "第一张盘已画出(启动后 ${PAINT_MS:-?} ms);后端进程:$(alive '^java$' | wc -l) 个 java、$(alive '^python3' | wc -l) 个 python3"
+[ -n "$(alive '^java$')" ] || { say "失败:没有 Java 后端进程"; dump; exit 1; }
+[ -n "$(alive '^python3')" ] || { say "失败:没有 Python 后端进程"; dump; exit 1; }
 
 if [ "${USE_GDB}" = "1" ]; then
   say "gdb 模式:启动通过,不做退出回收检查"
@@ -153,11 +157,13 @@ fi
 
 # ── 首启的 AppCDS 自训练:启动脚本在后端就绪后另起一个 JVM(带 -XX:ArchiveClassesAtExit)训练类归档,训练完自己退出。
 #    它本来就不随桌面壳退出(下次启动要用它的产物),等它跑完再测退出,免得把它当成残留;顺带验这一步在各发行版都能跑完。
+#    训练由启动脚本留下的一个后台子 shell 发起(稍等片刻才起 JVM):等到这个子 shell 和训练 JVM 都不在了为止。
+training(){ [ -n "$(alive_cmd 'start_horosa_local\\.sh|ArchiveClassesAtExit')" ]; }
 for _ in $(seq 1 300); do
-  pgrep -u "${SMOKE_USER}" -f "ArchiveClassesAtExit" >/dev/null 2>&1 || break
+  training || break
   sleep 1
 done
-if pgrep -u "${SMOKE_USER}" -f "ArchiveClassesAtExit" >/dev/null 2>&1; then
+if training; then
   say "失败:AppCDS 自训练 300 秒还没结束"; dump; pkill -KILL -u "${SMOKE_USER}" 2>/dev/null || true; exit 1
 fi
 if ls "${APPDATA}"/runtime/current/runtime/linux/bundle/boot-exploded/.app-cds.jsa >/dev/null 2>&1; then
@@ -171,7 +177,7 @@ MAIN_PID="$(main_pid)" || { say "失败:找不到桌面壳进程"; dump; exit 1;
 kill -TERM "${MAIN_PID}"
 gone=0
 for _ in $(seq 1 30); do
-  if ! pgrep -u "${SMOKE_USER}" -x "java|python3|python3\\.[0-9]+|horosa-desktop-" >/dev/null 2>&1; then gone=1; break; fi
+  if [ -z "$(alive '^(java|python3|python3\\.[0-9]+|horosa-desktop-)$')" ]; then gone=1; break; fi
   sleep 1
 done
 pkill -KILL -u "${SMOKE_USER}" Xvfb 2>/dev/null || true
