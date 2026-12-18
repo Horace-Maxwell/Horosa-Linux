@@ -123,3 +123,10 @@ jobs:
             appimage) pkg="dist/Horosa-Desktop-linux-${{ matrix.arch }}.AppImage" ;;
           esac
           bash packaging/smoke_test.sh "${{ matrix.kind }}" "${pkg}" "dist/horosa-runtime-linux-${{ matrix.arch }}.tar.gz"
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && matrix.variant == 'strace' }}
+        with:
+          name: smoke-strace-${{ matrix.arch }}
+          path: dist/strace.log
+          if-no-files-found: ignore
+          retention-days: 3

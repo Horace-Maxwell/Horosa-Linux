@@ -116,7 +116,8 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e /tmp/.X11-unix/X99 ] && break; sleep 0.5;
 if [ "${USE_CONTROL}" = "1" ]; then
   dbus-run-session -- python3 "${SMOKE_HOME}/control.py"
 elif [ "${USE_STRACE}" = "1" ]; then
-  dbus-run-session -- strace -f -tt -s 96 -e trace=signal,close,shutdown,connect,socket,exit_group,exit,kill,tgkill -o "${SMOKE_HOME}/strace.log" $(printf '%q ' "${LAUNCH[@]}")
+  # -b execve:子进程一 exec 就不再跟(Java / Python / WebKit 帮手各自的系统调用不要),只留桌面壳自己的各线程
+  dbus-run-session -- strace -f -b execve -tt -s 64 -e trace=close,shutdown,connect,socket,exit_group,kill,tgkill,recvmsg,recvfrom,read,writev,sendmsg,dup,dup2,dup3,fcntl -e signal=!SIGCHLD -o "${SMOKE_HOME}/strace.log" $(printf '%q ' "${LAUNCH[@]}")
 elif [ "${USE_GDB}" = "1" ]; then
   dbus-run-session -- gdb -q -batch -ex "set pagination off" -ex "set confirm off" \\
     -ex "handle SIGPIPE SIGUSR1 SIGUSR2 SIG32 SIG33 SIG34 SIGCHLD nostop noprint pass" \\
@@ -155,15 +156,20 @@ runuser -u "${SMOKE_USER}" -- "${SMOKE_HOME}/run.sh" > "${RUNLOG}" 2>&1 &
 dump(){
   say "──── 应用输出(末 400 行)"; tail -400 "${RUNLOG}" 2>/dev/null | cut -c1-400 || true
   if [ -f "${SMOKE_HOME}/strace.log" ]; then
+    set +e +o pipefail
     T="${SMOKE_HOME}/strace.log"
+    cp -f "${T}" "$(dirname "${PKG}")/strace.log" 2>/dev/null
     MP="$(grep -m1 -oE '^[0-9]+' "${T}")"
-    say "──── strace:主进程 ${MP};连 X 的那几次 connect"; grep -E 'connect\(.*X11-unix' "${T}" | head -12 | cut -c1-220
-    say "──── strace:收到的信号(不含 SIGCHLD)"; grep -E -- '--- SIG' "${T}" | grep -v SIGCHLD | head -30 | cut -c1-240
-    say "──── strace:kill / tgkill"; grep -E '(kill|tgkill)\(' "${T}" | head -20 | cut -c1-200
-    say "──── strace:shutdown"; grep -E 'shutdown\(' "${T}" | head -20 | cut -c1-200
-    say "──── strace:exit_group 之前主进程各线程的最后 80 行"; EX="$(grep -n 'exit_group(' "${T}" | grep -E "^[0-9]+:${MP} " | head -1 | cut -d: -f1)"
-    [ -n "${EX}" ] && sed -n "$((EX > 80 ? EX - 80 : 1)),$((EX + 3))p" "${T}" | cut -c1-220
-    say "──── strace:哪些 close 关的是 X 连接的描述符"; for fd in $(grep -E 'connect\(.*X11-unix' "${T}" | grep -E "^${MP} " | grep -oE 'connect\([0-9]+' | grep -oE '[0-9]+$' | sort -u); do echo "fd ${fd}:"; grep -E " close\(${fd}\)" "${T}" | head -8 | cut -c1-160; done
+    say "──── strace($(wc -l < "${T}") 行):主进程 ${MP};连 X 的 connect"; grep -E 'connect\(.*X11-unix' "${T}" | sed -n '1,12p' | cut -c1-220
+    say "──── strace:收到的信号"; grep -E -- '--- SIG' "${T}" | sed -n '1,20p' | cut -c1-240
+    say "──── strace:shutdown"; grep -E 'shutdown\(' "${T}" | sed -n '1,20p' | cut -c1-200
+    for fd in $(grep -E 'connect\(.*X11-unix' "${T}" | grep -oE 'connect\([0-9]+' | grep -oE '[0-9]+$' | sort -u); do
+      say "──── strace:描述符 ${fd} 上的 close / dup / fcntl"; grep -E " (close|dup|dup2|dup3|fcntl)\(${fd}[,)]" "${T}" | sed -n '1,14p' | cut -c1-200
+      say "──── strace:描述符 ${fd} 上最后 12 次读写"; grep -E " (recvmsg|recvfrom|read|writev|sendmsg)\(${fd}," "${T}" | tail -12 | cut -c1-230
+    done
+    say "──── strace:exit_group 前 60 行"; EX="$(grep -n 'exit_group(1)' "${T}" | sed -n '1p' | cut -d: -f1)"
+    [ -n "${EX}" ] && sed -n "$((EX > 60 ? EX - 60 : 1)),$((EX + 2))p" "${T}" | cut -c1-230
+    set -e -o pipefail
   fi
   say "──── Xvfb 输出"; tail -20 "${SMOKE_HOME}/xvfb.log" 2>/dev/null | cut -c1-300 || true
   for f in "${APPDATA}"/logs/r*/horosa-startup-ledger.jsonl; do
