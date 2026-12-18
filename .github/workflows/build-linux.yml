@@ -1,5 +1,6 @@
 # 正式 Linux 包只在这里打:ubuntu-22.04(glibc 2.35 = 运行时包与 WebKitGTK 4.1 的最低系统),x64 与 arm64 各在自己的原生 runner 上打。
-# 每次 push / PR:适配层校验 + 全量构建 + 壳层单测,然后把打出来的包放进一排发行版容器里真启动一次(smoke)。
+# 每次 push / PR:适配层校验 + 全量构建 + 壳层单测,然后把打出来的包放进一排发行版容器里真启动一次(smoke);
+# 安装环节(install.sh、桌面入口、AppStream 元数据)另有一个静态检查任务(install-metadata)。
 # 产物作为 workflow artifact 上传(不自动发 Release)。
 name: build-linux
 on:
@@ -68,29 +69,52 @@ jobs:
             dist/*.sha256
           retention-days: 14
 
+  # 安装环节的静态检查:install.sh(POSIX sh、shellcheck、三种语言文案键名一致)、桌面入口、AppStream 元数据。几秒钟,不依赖构建。
+  install-metadata:
+    name: install metadata
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.reuse_run_id == '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: 工具
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq appstream desktop-file-utils shellcheck dash
+      - name: 检查
+        run: bash packaging/check_install_metadata.sh
+      - name: install.sh 演练(三种语言)
+        run: |
+          for lang in en_US.UTF-8 zh_CN.UTF-8 zh_TW.UTF-8; do
+            LANG="${lang}" LANGUAGE= sh install.sh --dry-run
+            LANG="${lang}" LANGUAGE= sh install.sh --dry-run --user --version 3.17.0
+          done
+
   # 冒烟:每个发行版一个干净容器,装上这次打出来的包,在虚拟显示器上真启动,等第一张盘画出来,再验退出时后端回收。
   # 覆盖三种包(deb / rpm / AppImage)× 主流发行版家族(Debian / Ubuntu、Fedora、openSUSE、Arch)× 两种架构。
   smoke:
-    name: smoke (${{ matrix.image }} · ${{ matrix.kind }} · ${{ matrix.arch }}${{ matrix.variant && format(' · {0}', matrix.variant) || '' }})
+    name: smoke (${{ matrix.image }} · ${{ matrix.kind }} · ${{ matrix.arch }}${{ matrix.installer && ' · install.sh' || '' }}${{ matrix.lang && format(' · {0}', matrix.lang) || '' }}${{ matrix.variant && format(' · {0}', matrix.variant) || '' }})
     needs: build
     if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { image: "ubuntu:22.04", kind: deb, arch: x64 }
+          # lang:这个环境的系统界面语言(缺省 C.UTF-8);首启要按它定档(英文 / 简体 / 繁体)。
+          # installer: true:不直接调包管理器,用仓库根的 install.sh 装、测完再用它卸载。
+          - { image: "ubuntu:22.04", kind: deb, arch: x64, lang: "zh_CN.UTF-8" }
           - { image: "ubuntu:22.04", kind: appimage, arch: x64 }
-          - { image: "ubuntu:24.04", kind: deb, arch: x64 }
-          - { image: "debian:12", kind: deb, arch: x64 }
-          - { image: "debian:13", kind: deb, arch: x64 }
-          - { image: "fedora:latest", kind: rpm, arch: x64 }
-          - { image: "opensuse/tumbleweed:latest", kind: rpm, arch: x64 }
-          - { image: "archlinux:latest", kind: appimage, arch: x64 }
-          - { image: "ubuntu:24.04", kind: appimage, arch: x64 }
-          - { image: "fedora:latest", kind: appimage, arch: x64 }
-          - { image: "ubuntu:24.04", kind: deb, arch: arm64 }
-          - { image: "debian:12", kind: appimage, arch: arm64 }
-          - { image: "fedora:latest", kind: rpm, arch: arm64 }
+          - { image: "ubuntu:24.04", kind: deb, arch: x64, installer: true, lang: "en_US.UTF-8" }
+          - { image: "debian:12", kind: deb, arch: x64, lang: "zh_TW.UTF-8" }
+          - { image: "debian:13", kind: deb, arch: x64, installer: true, lang: "zh_CN.UTF-8" }
+          - { image: "fedora:latest", kind: rpm, arch: x64, installer: true, lang: "zh_TW.UTF-8" }
+          - { image: "opensuse/tumbleweed:latest", kind: rpm, arch: x64, installer: true }
+          - { image: "archlinux:latest", kind: appimage, arch: x64, installer: true, lang: "zh_CN.UTF-8" }
+          - { image: "ubuntu:24.04", kind: appimage, arch: x64, lang: "zh_HK.UTF-8" }
+          - { image: "fedora:latest", kind: appimage, arch: x64, installer: true }
+          - { image: "ubuntu:24.04", kind: deb, arch: arm64, installer: true, lang: "zh_CN.UTF-8" }
+          - { image: "debian:12", kind: appimage, arch: arm64, installer: true }
+          - { image: "fedora:latest", kind: rpm, arch: arm64, lang: "zh_TW.UTF-8" }
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 30
     container:
@@ -116,6 +140,8 @@ jobs:
           HOROSA_SMOKE_COMPOSITING: ${{ matrix.variant == 'compositing' && '1' || '0' }}
           HOROSA_SMOKE_CONTROL: ${{ matrix.variant == 'control' && '1' || '0' }}
           HOROSA_SMOKE_STRACE: ${{ matrix.variant == 'strace' && '1' || '0' }}
+          HOROSA_SMOKE_LANG: ${{ matrix.lang || 'C.UTF-8' }}
+          HOROSA_SMOKE_VIA_INSTALLER: ${{ matrix.installer && '1' || '0' }}
         run: |
           case "${{ matrix.kind }}" in
             deb) pkg="dist/Horosa-Desktop-linux-${{ matrix.arch }}.deb" ;;

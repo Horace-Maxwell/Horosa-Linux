@@ -26,7 +26,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/main.rs b/Horosa_Desktop_Ins
      // 隐藏 CLI 旗标:update helper 用「新版 app 自己的二进制」做原子互换,
      // 位于 tauri::Builder 之前(零 UI、零窗口即退)。
      {
-@@ -231,6 +235,10 @@
+@@ -231,8 +235,14 @@
          ]))
          .setup(|app| {
              let app_handle = app.handle().clone();
@@ -36,8 +36,12 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/main.rs b/Horosa_Desktop_Ins
 +            spawn_environment_checks(&app_handle);
              // 原生菜单 / 对话框随界面显示语言:读上次页面报来的档,不是简体就按那一档重建菜单(页面开机后还会再报一次)
              load_persisted_shell_script(&app_handle);
++            // Linux:全新安装的第一次启动按系统界面语言定档(老用户不动;见 platform.rs)
++            apply_first_run_language(&app_handle);
              if shell_script() != ShellScript::Hans {
-@@ -465,6 +473,8 @@
+                 if let Ok(menu) = build_menu(&app_handle) {
+                     let _ = app_handle.set_menu(menu);
+@@ -465,6 +475,8 @@
                  let _ = adjust_window_zoom(app, -ZOOM_STEP);
              } else if id == MENU_ZOOM_RESET {
                  let _ = set_window_zoom(app, DEFAULT_ZOOM);

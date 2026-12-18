@@ -241,6 +241,8 @@ fn main() {
             spawn_environment_checks(&app_handle);
             // 原生菜单 / 对话框随界面显示语言:读上次页面报来的档,不是简体就按那一档重建菜单(页面开机后还会再报一次)
             load_persisted_shell_script(&app_handle);
+            // Linux:全新安装的第一次启动按系统界面语言定档(老用户不动;见 platform.rs)
+            apply_first_run_language(&app_handle);
             if shell_script() != ShellScript::Hans {
                 if let Ok(menu) = build_menu(&app_handle) {
                     let _ = app_handle.set_menu(menu);

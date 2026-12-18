@@ -36,6 +36,10 @@ bash "${REPO}/linux-adaptations/apply.sh"
 
 say "2/5 前端(dist-file)"
 (cd "${UI}" && npm ci --no-audit --no-fund && npm run build:file)
+# 壳自带三页(启动 / 偏好 / 诊断)的繁体字表与英文表是生成物(web/shell_hant_table.js、shell_en_table.js),
+# 由这条 jest 从源码重新生成并逐字比对。文案层改过源码里的话(「这台 Mac」→「这台电脑」)而字表没跟着重生成时,
+# 繁体界面会出现半句没转的字 —— 在这里拦下。红了:UPDATE_SHELL_PAGE_STRINGS=1 重跑这条命令,再把两张表拷进 linux-adaptations/files/。
+(cd "${UI}" && npx umi-test src/utils/__tests__/shellPageScript.test.js)
 
 say "3/5 后端 jar"
 mkdir -p "${TOOLCHAIN}"
@@ -71,6 +75,9 @@ else
 fi
 
 say "5/5 桌面安装包(deb + rpm + AppImage)"
+bash "${PACKAGING_DIR}/check_install_metadata.sh"
+# AppStream 元数据由上面这条自己校验(appstreamcli 在时);不让 appimagetool 用打包机上的旧版 appstreamcli 再验一遍
+export NO_APPSTREAM=1 LDAI_NO_APPSTREAM=1
 (cd "${INSTALLER}" && npm ci --no-audit --no-fund && npx tauri build --bundles deb,rpm,appimage)
 VERSION="$(python3 -c "import json;print(json.load(open('${INSTALLER}/package.json'))['version'])")"
 BUNDLE="${INSTALLER}/src-tauri/target/release/bundle"

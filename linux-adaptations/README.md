@@ -18,10 +18,20 @@ linux-adaptations/
    改完跑 `bash linux-adaptations/apply.sh --check`,必须 OK。
 2. **「在不在」靠反向施加判定,不靠 marker 字符串。** 补丁能干净地反向施加 = 每一行都在场;上游收编了一半、或只施上一半,
    反向都过不了,`--check` 当场报错。(Windows 仓吃过 marker 被上游收编、整个补丁被静默跳过的亏 —— gotcha #94。)
-3. **一个补丁只管一个文件**,文件名前缀分组:`10-` 启动/停止脚本 · `20-` 无头命令行 · `30-tauri-` 桌面壳 Rust · `40-py-` Python 后端。
+3. **一个补丁只管一个文件**,文件名前缀分组:`10-` 启动/停止脚本 · `20-` 无头命令行 · `30-tauri-` 桌面壳 Rust · `31-` / `32-` 壳自带页面与它的英文对照 · `40-py-` Python 后端。
 4. **平台差异尽量收进 `files/.../src-tauri/src/platform.rs`**(新文件,上游没有,永不冲突);补丁里只留「调用 platform.rs」这一行,
    补丁越小,跟 Mac 同步时越不容易冲突。
 5. 构建与打包脚本在仓根 `packaging/`,不在 app/ 里 —— 它们不跟 Mac 同步,随便改。
+
+## files/ 里的两类特殊文件
+
+- **上游的生成物,Linux 重新生成过的**:`files/Horosa_Desktop_Installer/web/shell_hant_table.js`、`shell_en_table.js`
+  (壳自带三页的繁体字表与英文表)。它们在上游也有,但内容是从源码里的中文生成的;文案层改了源码,字表就得按改后的源码重生成
+  (命令见仓根 `AGENTS.md` 铁律 10)。放在 files/ 里 = 同步后先用上一版的顶着,构建时 jest 核对不过就提醒重生成。
+- **安装环节的本地化资源**:`src-tauri/linux/horosa.desktop.hbs`(桌面入口,中英名称)、
+  `src-tauri/linux/com.horacedong.horosa.metainfo.xml`(软件中心读的 AppStream 元数据)、
+  `src-tauri/linux_strings.json`(壳层 Linux 专属原生文案,简 / 繁 / 英)、`web/lang_switch.js`(启动页的语言切换)。
+  `bash packaging/check_install_metadata.sh` 核对它们。
 
 ## 文案层(wording.py)
 

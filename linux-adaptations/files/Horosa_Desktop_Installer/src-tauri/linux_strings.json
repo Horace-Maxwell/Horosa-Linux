@@ -1,0 +1,13 @@
+{
+  "_说明": "Linux 版壳层自己加的原生文案(通知横幅等;不进壳自带三页)。id → 简体 / 繁体 / 英文,由 platform.rs 的 linux_text 取。放在 src/ 之外:上游 jest shellPageScript 逐字扫 src/*.rs 的字符串字面量来生成三页的字表,这里的话不该进那张表。",
+  "cjk_font.title": {
+    "hans": "系统里没有中文字体",
+    "hant": "系統裡沒有中文字體",
+    "en": "No Chinese font installed"
+  },
+  "cjk_font.body": {
+    "hans": "盘面上的汉字会显示成方框。请安装 Noto CJK(Debian / Ubuntu:fonts-noto-cjk · Fedora:google-noto-sans-cjk-fonts · Arch:noto-fonts-cjk),再重新打开星阙。",
+    "hant": "盤面上的漢字會顯示成方框。請安裝 Noto CJK(Debian / Ubuntu:fonts-noto-cjk · Fedora:google-noto-sans-cjk-fonts · Arch:noto-fonts-cjk),再重新打開星闕。",
+    "en": "Chinese characters in charts will show as boxes. Install Noto CJK (Debian / Ubuntu: fonts-noto-cjk · Fedora: google-noto-sans-cjk-fonts · Arch: noto-fonts-cjk), then reopen Horosa."
+  }
+}

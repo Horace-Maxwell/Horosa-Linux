@@ -10,7 +10,8 @@
 | --- | --- | --- |
 | `app/` | Mac 仓某个 tag 的整份源码快照 **+ 已施加的 Linux 适配层**(能直接构建) | 能,但 Linux 改动**必须同步进 `linux-adaptations/`**,见下 |
 | `linux-adaptations/` | Linux 专属改动:`files/`(新增文件)+ `wording.py`(文案层:Mac 说法 → Linux 说法)+ `patches/`(改已有文件)+ 施加 / 同步脚本 | 能 |
-| `packaging/` | 构建与打包:`build_linux.sh`(全量)、`package_runtime_payload_linux.sh`(运行时包)、`arch.sh`(x64 / arm64 的资产名与钉死的工具链)、`smoke_test.sh`(发行版冒烟) | 能(不跟 Mac 同步) |
+| `packaging/` | 构建与打包:`build_linux.sh`(全量)、`package_runtime_payload_linux.sh`(运行时包)、`arch.sh`(x64 / arm64 的资产名与钉死的工具链)、`smoke_test.sh`(发行版冒烟)、`check_install_metadata.sh`(安装环节静态检查) | 能(不跟 Mac 同步) |
+| `install.sh` | 一行命令安装脚本(`curl … \| sh`):认发行版与架构、下载、校验、安装 / 卸载;提示有简 / 繁 / 英三种 | 能(POSIX sh;三种语言的文案要一起加) |
 | `UPSTREAM.json` | 当前 `app/` 对应的 Mac tag 与 commit | 只由 `sync_from_mac.sh` 写 |
 
 ## 铁律
@@ -31,6 +32,20 @@
 8. **运行时包的 glibc 底线 = 打包机的 glibc。** 正式包只在 CI 的 ubuntu-22.04 上打(glibc 2.35,与 WebKitGTK 4.1 的最低系统一致);
    本机打的包只用于本机测试。
 
+9. **安装过程是双语的,四处要一起维护**(`bash packaging/check_install_metadata.sh` 会核对,CI 的 install-metadata 任务也跑它):
+   - 首启语言:全新安装按系统界面语言定档(`platform.rs`「首次启动的界面语言」;gettext 次序,中文才给中文,其余英文),
+     启动页右上角可切换(`web/lang_switch.js`),壳定的档经地址参数带进主界面。老用户不动。
+   - 桌面入口 `src-tauri/linux/horosa.desktop.hbs`:名称 / 说明 / 关键词有 `zh`、`zh_CN`、`zh_TW`、`zh_HK`、`zh_MO`(桌面入口规范里 zh_HK 不会回退到 zh_TW,要各写一份)。
+   - AppStream 元数据 `src-tauri/linux/com.horacedong.horosa.metainfo.xml`(软件中心读):**发版时在 `<releases>` 最前面加一条**,版本号对不上构建会失败。
+     截图在 `docs/screenshots/`(中英各一套)。
+   - `install.sh` 的三个文案函数 `msg_en` / `msg_zh_hans` / `msg_zh_hant` 键名必须一致。
+   Linux 版壳层自己加的原生文案(通知等)放 `src-tauri/linux_strings.json`(简 / 繁 / 英),不要写成 `src/*.rs` 里的中文字面量。
+10. **跟 Mac 同步、或改了壳自带三页(启动 / 偏好 / 诊断)会显示的文案后,重生成这三页的字表。** 繁体字表与英文表
+    (`web/shell_hant_table.js`、`shell_en_table.js`)是上游 jest 从源码生成的;文案层改了源码里的话,字表不跟着重生成,
+    繁体界面就会出现半句没转的字(v3.17.0 首发时的「這臺电脑」)。做法:
+    `cd app/Horosa-Web/astrostudyui && UPDATE_SHELL_PAGE_STRINGS=1 npx umi-test src/utils/__tests__/shellPageScript.test.js`,
+    再把两张表拷进 `linux-adaptations/files/Horosa_Desktop_Installer/web/`。构建第 2 步会跑同一条 jest 核对,没做会红。
+
 ## Linux 上的布局(与 macOS 的对应)
 
 | | macOS | Linux |
@@ -43,6 +58,8 @@
 | 打开链接 / 文件 | `open` | `xdg-open` |
 | 通知 | `osascript` | `notify-send` |
 | 目录原子互换 | `renamex_np(RENAME_SWAP)` | `renameat2(RENAME_EXCHANGE)` |
+| 首启界面语言 | 简体(在设置里换) | 跟随系统界面语言(`LANGUAGE` → `LC_ALL` → `LC_MESSAGES` → `LANG`),启动页可换;`HOROSA_LANG` 可强制 |
+| 软件中心 / 菜单里的名称 | `.app` 的本地化名 | 桌面入口的 `Name[zh_CN]` 等 + AppStream 元数据 |
 
 ## 构建
 

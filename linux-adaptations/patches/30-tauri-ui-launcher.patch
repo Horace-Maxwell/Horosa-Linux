@@ -1,0 +1,16 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/src/ui_launcher.rs b/Horosa_Desktop_Installer/src-tauri/src/ui_launcher.rs
+--- a/Horosa_Desktop_Installer/src-tauri/src/ui_launcher.rs
++++ b/Horosa_Desktop_Installer/src-tauri/src/ui_launcher.rs
+@@ -641,7 +641,11 @@
+         .and_then(|s| s.zoom_level.lock().ok().map(|z| *z))
+         .unwrap_or(DEFAULT_ZOOM);
+     let sep = if url.contains('?') { '&' } else { '?' };
+-    let url = format!("{url}{sep}shellZoom={zoom}");
++    // Linux:壳定的界面语言(首启按系统语言 / 启动页上点的)随同一条地址带进主界面(macOS 上是空串;见 platform.rs)
++    let url = format!(
++        "{url}{sep}shellZoom={zoom}{}",
++        crate::platform::main_app_url_extra()
++    );
+     let url = escape_js(&url);
+     let _ = window.eval(&format!(
+         "window.__horosaPendingReadyUrl = {url}; \

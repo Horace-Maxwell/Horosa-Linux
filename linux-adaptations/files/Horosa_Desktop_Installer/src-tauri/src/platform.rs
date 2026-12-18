@@ -173,11 +173,14 @@ pub(crate) fn default_shared_assets_root() -> PathBuf {
 }
 
 /// 每扇网页视图建窗时额外挂的平台脚本(主窗口 + 次窗口都挂;没有则 None)。
-/// macOS:无。Linux:见 `LINUX_CJK_FONT_ALIAS_INIT_SCRIPT`。
+/// macOS:无。Linux:见 `LINUX_CJK_FONT_ALIAS_INIT_SCRIPT` 与 `LINUX_ADOPT_SHELL_LANGUAGE_INIT_SCRIPT`。
 pub(crate) fn webview_platform_init_script() -> Option<&'static str> {
     #[cfg(target_os = "linux")]
     {
-        Some(LINUX_CJK_FONT_ALIAS_INIT_SCRIPT)
+        static SCRIPT: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        Some(SCRIPT.get_or_init(|| {
+            format!("{LINUX_CJK_FONT_ALIAS_INIT_SCRIPT}\n{LINUX_ADOPT_SHELL_LANGUAGE_INIT_SCRIPT}")
+        }))
     }
     #[cfg(not(target_os = "linux"))]
     {
@@ -570,6 +573,22 @@ pub(crate) fn only_nvidia_gpus(drm_root: &Path) -> bool {
     nvidia > 0 && other == 0
 }
 
+/// Linux 版壳层自己加的原生文案(通知横幅等),三种写法都在 `linux_strings.json` 里;表里没有的 id 回 id 本身。
+/// 不写成源码里的字符串字面量:上游前端 jest 逐字扫 `src/*.rs` 的字面量生成壳自带三页的字表,这些话不进那三页。
+#[cfg(any(target_os = "linux", test))]
+pub(crate) fn linux_text(id: &str, script: ShellScript) -> String {
+    static TABLE: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
+    TABLE
+        .get_or_init(|| {
+            serde_json::from_str(include_str!("../linux_strings.json")).unwrap_or_default()
+        })
+        .get(id)
+        .and_then(|entry| entry.get(script.as_str()))
+        .and_then(|text| text.as_str())
+        .unwrap_or(id)
+        .to_string()
+}
+
 /// 启动后在后台做的环境体检(不挡启动)。目前一条:系统里一个中文字体都没有时发一次通知 ——
 /// 界面即使切到英文,盘面上的干支、星名、卦名仍是汉字,没有中文字体就全是方框,用户很难猜到原因。
 /// 只提醒一次(应用数据目录里落一个标记);装上字体后不再出现。fontconfig 的 `fc-list` 不在时不判断。
@@ -599,21 +618,10 @@ pub(crate) fn spawn_environment_checks(app: &tauri::AppHandle) {
                 if !out.status.success() || !String::from_utf8_lossy(&out.stdout).trim().is_empty() {
                     return;
                 }
-                let (title, body) = match shell_script() {
-                    ShellScript::En => (
-                        "No Chinese font installed",
-                        "Chinese characters in charts will show as boxes. Install Noto CJK (Debian / Ubuntu: fonts-noto-cjk · Fedora: google-noto-sans-cjk-fonts · Arch: noto-fonts-cjk), then reopen Horosa.",
-                    ),
-                    ShellScript::Hant => (
-                        "系統裡沒有中文字體",
-                        "盤面上的漢字會顯示成方框。請安裝 Noto CJK(Debian / Ubuntu:fonts-noto-cjk · Fedora:google-noto-sans-cjk-fonts · Arch:noto-fonts-cjk),再重新打開星闕。",
-                    ),
-                    ShellScript::Hans => (
-                        "系统里没有中文字体",
-                        "盘面上的汉字会显示成方框。请安装 Noto CJK(Debian / Ubuntu:fonts-noto-cjk · Fedora:google-noto-sans-cjk-fonts · Arch:noto-fonts-cjk),再重新打开星阙。",
-                    ),
-                };
-                show_macos_notification(title, body);
+                let script = shell_script();
+                let title = linux_text("cjk_font.title", script);
+                let body = linux_text("cjk_font.body", script);
+                show_macos_notification(&title, &body);
                 if let Some(marker) = marker {
                     let _ = fs::write(marker, b"1\n");
                 }
@@ -625,3 +633,194 @@ pub(crate) fn spawn_environment_checks(app: &tauri::AppHandle) {
         let _ = app;
     }
 }
+
+// ───────────────────────── 首次启动的界面语言(安装过程双语) ─────────────────────────
+//
+// 上游:界面语言只在主界面的设置里切,壳把上次的档记在配置目录的 `shell_script`;读不到就是简体。
+// 于是全新安装时,首启那一页(下载、解压本机组件,几百兆,要等一阵)不论系统是什么语言都是简体,
+// 进了主界面也是简体 —— 不识中文的人连在哪切语言都找不到。
+//
+// Linux 版补三件事:
+//   1. 全新安装的第一次启动,按系统界面语言定档(gettext 的次序:LANGUAGE → LC_ALL → LC_MESSAGES → LANG);
+//      定下来就写进 `shell_script`,以后不再猜。老用户(已经有偏好 / 窗口记录 / 页面存储)一律不动。
+//   2. 启动页右上角加语言切换(web/lang_switch.js),安装过程中随时可换,不必等进主界面。
+//   3. 壳定的档带进主界面:导航到主界面的地址上挂 `shellScript=<档>&shellScriptForce=1`,主界面最早时刻
+//      (建窗注入的脚本,页面脚本之前)写进它自己的存储键 `horosa.ui.script`,随后把这两个参数从地址上抹掉
+//      (免得「重新载入」时把后来在设置里改的语言又改回去)。只在壳的档与开机时读到的不一样时才挂
+//      (= 这次启动里由系统语言定的、或用户在启动页点的),平时主界面自己的设置说了算。
+//
+// `HOROSA_LANG`(hans / hant / en,或 zh_CN / zh_TW / en_US 这类写法)可强制本次启动的语言,打包测试用。
+
+/// 开机时从 `shell_script` 读到的档(读不到 = 简体,与上游口径一致);见 `main_app_url_extra`
+static SHELL_SCRIPT_AT_BOOT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+/// 本次启动的语言是 `HOROSA_LANG` 指定的
+static SHELL_SCRIPT_FORCED_BY_ENV: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// 一个 locale 名 → 显示档。认 POSIX 写法(zh_TW.UTF-8、zh_CN@pinyin、sr_RS@latin)与 BCP 47 写法(zh-Hant-HK);
+/// 中文按字形分:写明 Hant / Hans 的照写明的,否则台湾、香港、澳门 = 繁体,其余 = 简体;粤语(yue)按繁体。
+/// 英文 = 英文。其它语言、C / POSIX、空串 → None(由调用方决定兜底)。
+#[cfg(any(target_os = "linux", test))]
+pub(crate) fn script_for_locale(tag: &str) -> Option<ShellScript> {
+    let lower = tag.trim().to_ascii_lowercase();
+    match lower.as_str() {
+        "hans" => return Some(ShellScript::Hans),
+        "hant" => return Some(ShellScript::Hant),
+        _ => {}
+    }
+    // 去掉字符集(.UTF-8),留下 @ 修饰(可能写着 hant / hans)
+    let (head, modifier) = match lower.split_once('@') {
+        Some((h, m)) => (h, m),
+        None => (lower.as_str(), ""),
+    };
+    let head = head.split('.').next().unwrap_or("");
+    let mut parts = head.split(['_', '-']).filter(|p| !p.is_empty());
+    let lang = parts.next()?;
+    let rest: Vec<&str> = parts
+        .chain(modifier.split(['_', '-']).filter(|p| !p.is_empty()))
+        .collect();
+    match lang {
+        "en" => Some(ShellScript::En),
+        "zh" | "cmn" | "yue" | "wuu" | "hak" | "nan" | "lzh" => {
+            if rest.contains(&"hant") {
+                Some(ShellScript::Hant)
+            } else if rest.contains(&"hans") {
+                Some(ShellScript::Hans)
+            } else if rest.iter().any(|r| matches!(*r, "tw" | "hk" | "mo"))
+                || (rest.is_empty() && matches!(lang, "yue" | "hak" | "nan" | "lzh"))
+            {
+                Some(ShellScript::Hant)
+            } else {
+                Some(ShellScript::Hans)
+            }
+        }
+        _ => None,
+    }
+}
+
+/// 系统界面语言 → 显示档(`get` 取环境变量,便于单测)。
+/// 次序同 gettext:消息 locale = LC_ALL → LC_MESSAGES → LANG 里第一个非空的;它是 C / POSIX(或都没设)时
+/// LANGUAGE 不作数,按惯例就是英文;否则先按 LANGUAGE 的次序逐个看(「de:zh_TW:en」取第一个认得的),再看消息 locale。
+/// 一个都不认得(德语、日语……)也是英文 —— 系统明说了是中文才给中文,其余一律英文(启动页上随时可换)。
+/// 只看界面语言,不看地区格式(LC_TIME 等):时间、货币用中文格式不等于要中文界面。
+#[cfg(any(target_os = "linux", test))]
+pub(crate) fn detect_system_script(get: impl Fn(&str) -> Option<String>) -> ShellScript {
+    let non_empty = |name: &str| {
+        get(name)
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+    };
+    let Some(locale) = non_empty("LC_ALL")
+        .or_else(|| non_empty("LC_MESSAGES"))
+        .or_else(|| non_empty("LANG"))
+    else {
+        return ShellScript::En;
+    };
+    let base = locale
+        .split(['.', '@'])
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if base == "c" || base == "posix" {
+        return ShellScript::En;
+    }
+    let language = non_empty("LANGUAGE").unwrap_or_default();
+    language
+        .split(':')
+        .chain(std::iter::once(locale.as_str()))
+        .find_map(script_for_locale)
+        .unwrap_or(ShellScript::En)
+}
+
+/// 这台机器上是不是已经用过星阙(偏好、窗口记录、页面存储任何一样在 = 老用户,语言不替他改)
+#[cfg(target_os = "linux")]
+fn has_prior_use(config_dir: &Path, data_dir: Option<&Path>) -> bool {
+    ["preferences.json", "window-state.json"]
+        .iter()
+        .any(|name| config_dir.join(name).exists())
+        || data_dir.is_some_and(|dir| dir.join("localstorage").exists())
+}
+
+/// 开机定档(紧跟在上游 `load_persisted_shell_script` 之后调)。macOS 上什么都不做。
+pub(crate) fn apply_first_run_language(app: &AppHandle) {
+    #[cfg(target_os = "linux")]
+    {
+        SHELL_SCRIPT_AT_BOOT.store(shell_script() as u8, Ordering::Relaxed);
+        let config_dir = app.path().app_config_dir().ok();
+        let persist = |script: ShellScript| {
+            if let Some(dir) = config_dir.as_ref() {
+                let _ = fs::create_dir_all(dir);
+                let _ = fs::write(dir.join("shell_script"), script.as_str());
+            }
+        };
+        if let Some(forced) = std::env::var("HOROSA_LANG")
+            .ok()
+            .and_then(|v| script_for_locale(&v))
+        {
+            SHELL_SCRIPT_FORCED_BY_ENV.store(true, Ordering::Relaxed);
+            set_shell_script(forced);
+            persist(forced);
+            return;
+        }
+        let Some(dir) = config_dir.as_ref() else {
+            return;
+        };
+        if dir.join("shell_script").exists()
+            || has_prior_use(dir, app.path().app_data_dir().ok().as_deref())
+        {
+            return;
+        }
+        let script = detect_system_script(|name| std::env::var(name).ok());
+        set_shell_script(script);
+        persist(script);
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = app;
+    }
+}
+
+/// 导航到主界面的地址上要多挂的参数(以 `&` 起头,没有则空串)。见本节开头第 3 条。
+pub(crate) fn main_app_url_extra() -> String {
+    #[cfg(target_os = "linux")]
+    {
+        main_app_url_extra_for(
+            shell_script(),
+            SHELL_SCRIPT_AT_BOOT.load(Ordering::Relaxed),
+            SHELL_SCRIPT_FORCED_BY_ENV.load(Ordering::Relaxed),
+        )
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        String::new()
+    }
+}
+
+#[cfg(any(target_os = "linux", test))]
+pub(crate) fn main_app_url_extra_for(now: ShellScript, at_boot: u8, forced_by_env: bool) -> String {
+    if now as u8 == at_boot && !forced_by_env {
+        return String::new();
+    }
+    format!("&shellScript={}&shellScriptForce=1", now.as_str())
+}
+
+/// Linux:主界面最早时刻接下壳定的界面语言(见本节开头第 3 条)。只认地址上带 `shellScriptForce=1` 的那一次,
+/// 写完就把两个参数抹掉;启动页自己的地址上没有这两个参数,这段在那里是空转。
+#[cfg(target_os = "linux")]
+const LINUX_ADOPT_SHELL_LANGUAGE_INIT_SCRIPT: &str = r#"(function () {
+  try {
+    var q = new URLSearchParams(window.location.search);
+    if (q.get('shellScriptForce') !== '1') { return; }
+    var s = q.get('shellScript');
+    if (s === 'hans' || s === 'hant' || s === 'en') {
+      if (window.localStorage.getItem('horosa.ui.script') !== s) {
+        window.localStorage.setItem('horosa.ui.script', s);
+      }
+    }
+    q.delete('shellScript');
+    q.delete('shellScriptForce');
+    var rest = q.toString();
+    window.history.replaceState(window.history.state, '',
+      window.location.pathname + (rest ? '?' + rest : '') + window.location.hash);
+  } catch (e) { /* 存储不可用:照主界面自己的默认 */ }
+})();"#;

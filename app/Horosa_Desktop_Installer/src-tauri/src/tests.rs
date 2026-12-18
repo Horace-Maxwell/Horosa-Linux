@@ -5564,3 +5564,154 @@ fn app_menu_title_follows_shell_language_off_macos() {
         assert_eq!(app_menu_title_for(ShellScript::Hant), "星闕");
     }
 }
+
+#[test]
+fn script_for_locale_maps_posix_and_bcp47_names() {
+    use ShellScript::{En, Hans, Hant};
+    for (tag, want) in [
+        ("zh_CN.UTF-8", Some(Hans)),
+        ("zh_SG", Some(Hans)),
+        ("zh", Some(Hans)),
+        ("zh_TW.UTF-8", Some(Hant)),
+        ("zh_HK", Some(Hant)),
+        ("zh_MO.utf8", Some(Hant)),
+        ("zh-Hant-CN", Some(Hant)), // 写明字形的照写明的,不看地区
+        ("zh_Hans_HK", Some(Hans)),
+        ("zh_CN@hant", Some(Hant)),
+        ("yue_HK", Some(Hant)),
+        ("yue", Some(Hant)),
+        ("en_US.UTF-8", Some(En)),
+        ("en-GB", Some(En)),
+        ("EN", Some(En)),
+        ("hans", Some(Hans)),
+        ("hant", Some(Hant)),
+        ("de_DE.UTF-8", None),
+        ("ja_JP", None),
+        ("C", None),
+        ("C.UTF-8", None),
+        ("POSIX", None),
+        ("", None),
+    ] {
+        assert_eq!(script_for_locale(tag), want, "{tag}");
+    }
+}
+
+#[test]
+fn detect_system_script_follows_gettext_precedence() {
+    use ShellScript::{En, Hans, Hant};
+    let detect = |vars: &[(&str, &str)]| {
+        detect_system_script(|name| {
+            vars.iter()
+                .find(|(k, _)| *k == name)
+                .map(|(_, v)| v.to_string())
+        })
+    };
+    // 什么都没设 / C / POSIX:按惯例是英文
+    assert_eq!(detect(&[]), En);
+    assert_eq!(detect(&[("LANG", "C.UTF-8")]), En);
+    assert_eq!(detect(&[("LANG", "POSIX"), ("LANGUAGE", "zh_CN")]), En); // C locale 下 LANGUAGE 不作数
+    assert_eq!(detect(&[("LANG", "")]), En);
+    // LANG 单独
+    assert_eq!(detect(&[("LANG", "en_US.UTF-8")]), En);
+    assert_eq!(detect(&[("LANG", "zh_CN.UTF-8")]), Hans);
+    assert_eq!(detect(&[("LANG", "zh_TW.UTF-8")]), Hant);
+    // LC_MESSAGES 压过 LANG,LC_ALL 压过两者;空串当没设
+    assert_eq!(
+        detect(&[("LANG", "zh_CN.UTF-8"), ("LC_MESSAGES", "en_US.UTF-8")]),
+        En
+    );
+    assert_eq!(
+        detect(&[
+            ("LANG", "en_US.UTF-8"),
+            ("LC_MESSAGES", "en_US.UTF-8"),
+            ("LC_ALL", "zh_HK.UTF-8")
+        ]),
+        Hant
+    );
+    assert_eq!(
+        detect(&[("LANG", "zh_CN.UTF-8"), ("LC_ALL", "")]),
+        Hans
+    );
+    // LANGUAGE 是按优先次序排的清单,取第一个认得的;先于 LC_ALL / LANG
+    assert_eq!(
+        detect(&[("LANG", "en_US.UTF-8"), ("LANGUAGE", "zh_CN:en")]),
+        Hans
+    );
+    assert_eq!(
+        detect(&[("LANG", "zh_CN.UTF-8"), ("LANGUAGE", "de:zh_TW:en")]),
+        Hant
+    );
+    assert_eq!(
+        detect(&[("LANG", "zh_CN.UTF-8"), ("LANGUAGE", "en_GB:en")]),
+        En
+    );
+    // 只按界面语言,不看地区格式(时间、货币用中文格式不等于要中文界面)
+    assert_eq!(
+        detect(&[("LANG", "en_US.UTF-8"), ("LC_TIME", "zh_CN.UTF-8")]),
+        En
+    );
+    // 设了语言但不认得:英文
+    assert_eq!(detect(&[("LANG", "de_DE.UTF-8")]), En);
+    assert_eq!(
+        detect(&[("LANG", "ja_JP.UTF-8"), ("LANGUAGE", "ja:fr")]),
+        En
+    );
+}
+
+#[test]
+fn main_app_url_carries_shell_language_only_when_it_changed_this_launch() {
+    use ShellScript::{En, Hans, Hant};
+    // 平时(壳的档与开机时读到的一样):什么都不挂,主界面自己的设置说了算
+    assert_eq!(main_app_url_extra_for(Hans, Hans as u8, false), "");
+    assert_eq!(main_app_url_extra_for(En, En as u8, false), "");
+    // 首启按系统语言定了档 / 启动页上点了语言:带进主界面
+    assert_eq!(
+        main_app_url_extra_for(En, Hans as u8, false),
+        "&shellScript=en&shellScriptForce=1"
+    );
+    assert_eq!(
+        main_app_url_extra_for(Hans, Hant as u8, false),
+        "&shellScript=hans&shellScriptForce=1"
+    );
+    // HOROSA_LANG 指定的:即使与上次相同也带(主界面存的可能是另一档)
+    assert_eq!(
+        main_app_url_extra_for(Hant, Hant as u8, true),
+        "&shellScript=hant&shellScriptForce=1"
+    );
+}
+
+#[test]
+fn linux_strings_table_has_all_three_scripts_for_every_id() {
+    let table: serde_json::Value =
+        serde_json::from_str(include_str!("../linux_strings.json")).unwrap();
+    let mut ids = 0;
+    for (id, entry) in table.as_object().unwrap() {
+        if id.starts_with('_') {
+            continue;
+        }
+        ids += 1;
+        for script in [ShellScript::Hans, ShellScript::Hant, ShellScript::En] {
+            let text = entry.get(script.as_str()).and_then(|v| v.as_str());
+            assert!(
+                text.is_some_and(|t| !t.trim().is_empty()),
+                "{id} 缺 {}",
+                script.as_str()
+            );
+            assert_eq!(linux_text(id, script), text.unwrap());
+        }
+        // 英文一栏不留汉字
+        let en = entry["en"].as_str().unwrap();
+        assert!(
+            !en.chars().any(|c| ('\u{3400}'..='\u{9fff}').contains(&c)),
+            "{id} 的英文里有汉字"
+        );
+    }
+    assert!(ids >= 2);
+    // platform.rs 里用到的 id 都在表里
+    let src = include_str!("platform.rs");
+    for piece in src.split("linux_text(\"").skip(1) {
+        let id = piece.split('"').next().unwrap();
+        assert!(table.get(id).is_some(), "linux_strings.json 里没有 {id}");
+    }
+    assert_eq!(linux_text("no.such.id", ShellScript::En), "no.such.id");
+}

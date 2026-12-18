@@ -51,7 +51,7 @@ The goal: **stop hopping between a dozen single-purpose web chart calculators, a
 - **Current version**: 3.17.0 (runtime `3.17.0-runtime1`), tracking the macOS releases
 - **Platform**: Linux x86_64 and arm64 (aarch64), glibc 2.35+ (Ubuntu 22.04 / Debian 12 / Fedora 37 and newer), WebKitGTK 4.1
 - **Packages**: AppImage (any distribution) · deb (Ubuntu / Debian / Mint) · rpm (Fedora / openSUSE)
-- **Interface languages**: Simplified Chinese · Traditional Chinese · English (switch in Settings)
+- **Interface languages**: Simplified Chinese · Traditional Chinese · English (follows the system language on first launch; switch on the setup screen or in Settings)
 - **License**: AGPL-3.0-only
 
 ### Screenshots
@@ -264,7 +264,40 @@ The Yi and the Three Formulae are more than independent tabs: Sanshi United is a
 
 ## 4. Download & Install
 
-Grab one of the desktop packages from **[Releases](https://github.com/Horace-Maxwell/Horosa-Linux/releases/latest)**. On first launch Horosa downloads and installs its local runtime (about 650 MB); after that it works offline.
+**One-line install (recommended):**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/install.sh | sh
+```
+
+The script detects the CPU architecture and distribution, downloads the matching package from [Releases](https://github.com/Horace-Maxwell/Horosa-Linux/releases/latest) (deb on Debian / Ubuntu, rpm on Fedora / openSUSE, AppImage everywhere else), verifies its SHA-256, and installs it. Its messages follow the system language: English, Simplified Chinese or Traditional Chinese.
+
+| To | Run |
+| --- | --- |
+| Install for the current user only, no administrator password (AppImage) | `curl -fsSL https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/install.sh \| sh -s -- --user` |
+| See what it would do without changing anything | `… \| sh -s -- --dry-run` |
+| Install a specific release | `… \| sh -s -- --version 3.17.0` |
+| Uninstall (charts and settings are kept) | `… \| sh -s -- --uninstall` |
+| List all options | `… \| sh -s -- --help` |
+
+Prefer not to pipe a script into sh? Download it with `curl -fsSLO https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/install.sh`, read it, then run `sh install.sh`. Or install by hand as described below.
+
+**Language during setup:**
+
+- The **first launch** (the screen that downloads and installs the local runtime) follows the system interface language: Simplified Chinese systems get Simplified Chinese, Traditional Chinese systems (Taiwan, Hong Kong, Macau) get Traditional Chinese, everything else gets English. The lookup order is the usual one on Linux: `LANGUAGE` → `LC_ALL` → `LC_MESSAGES` → `LANG`.
+- That screen has **简体中文 / 繁體中文 / English** buttons in the top-right corner, so the language can be changed mid-setup; the choice carries into the main window. It can also be changed later in Settings.
+- Existing users keep their current language after upgrading.
+- The application-menu entry follows the system language too (Horosa, 星阙 or 星闕), and the description shown in GNOME Software and KDE Discover is available in English and Chinese.
+- To force a language at launch (for packaging tests): `HOROSA_LANG=en` (or `zh_CN`, `zh_TW`).
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/en/setup.png" alt="First launch on an English system" /><br/><sub>First launch on an English system; switch language in the top-right corner</sub></td>
+<td width="50%"><img src="docs/screenshots/zh-CN/setup.png" alt="First launch on a Chinese system" /><br/><sub>First launch on a Chinese system</sub></td>
+</tr>
+</table>
+
+**Manual download:** grab one of the desktop packages from **[Releases](https://github.com/Horace-Maxwell/Horosa-Linux/releases/latest)**. On first launch Horosa downloads and installs its local runtime (about 650 MB); after that it works offline.
 
 `x64` in the file names is for Intel / AMD 64-bit computers (most desktops and laptops). On ARM computers (Raspberry Pi 4 / 5, ARM laptops, ARM cloud machines) replace `x64` with `arm64` in the commands below. Not sure? Run `uname -m`: `x86_64` means x64, `aarch64` means arm64.
 

@@ -53,7 +53,7 @@
 - **当前版本**：3.17.0（运行时 `3.17.0-runtime1`），跟随 macOS 版发版
 - **平台**：Linux x86_64 与 arm64（aarch64），glibc 2.35+（Ubuntu 22.04 / Debian 12 / Fedora 37 及更新），需要 WebKitGTK 4.1
 - **安装包**：AppImage（任意发行版）· deb（Ubuntu / Debian / Mint）· rpm（Fedora / openSUSE）
-- **界面语言**：简体中文 · 繁體中文 · English（「设置」里切换）
+- **界面语言**：简体中文 · 繁體中文 · English（首次启动跟随系统语言，安装页与「设置」里都能切换）
 - **许可**：AGPL-3.0-only
 
 ### 截图
@@ -268,11 +268,46 @@
 
 ## 四、下载与安装
 
+### 一行命令安装（推荐）
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/install.sh | sh
+```
+
+脚本会认出这台电脑的处理器架构与发行版，从 [Releases](https://github.com/Horace-Maxwell/Horosa-Linux/releases/latest) 下载对应的包（Debian / Ubuntu 系用 deb，Fedora / openSUSE 用 rpm，其余发行版用 AppImage），核对 SHA-256 后安装。提示文字跟随系统语言：简体中文、繁體中文或 English。
+
+| 想要 | 命令 |
+| --- | --- |
+| 只装给当前用户，不要管理员密码（AppImage） | `curl -fsSL https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/install.sh \| sh -s -- --user` |
+| 先看它会做什么，不改动任何东西 | `… \| sh -s -- --dry-run` |
+| 装指定版本 | `… \| sh -s -- --version 3.17.0` |
+| 卸载（命盘和设置保留） | `… \| sh -s -- --uninstall` |
+| 全部选项 | `… \| sh -s -- --help` |
+
+不想把网上的脚本直接交给 sh：先 `curl -fsSLO https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/install.sh` 下载下来看一遍，再 `sh install.sh`。也可以照下面的办法手动下载安装。
+
+### 安装过程的语言
+
+- **第一次启动**（下载并安装本机组件的那一页）跟随系统界面语言：系统是简体中文就显示简体，台湾 / 香港 / 澳门的繁体中文显示繁体，其余语言显示英文。判定次序与大多数 Linux 程序相同：`LANGUAGE` → `LC_ALL` → `LC_MESSAGES` → `LANG`。
+- 那一页右上角有 **简体中文 / 繁體中文 / English** 三个按钮，安装中途随时可换；选的语言会带进主界面。之后在「设置」里也能换。
+- 已经在用的老用户升级后语言不变。
+- 应用菜单里的名称同样跟随系统语言：中文系统显示「星阙」（繁体「星闕」），其余显示 Horosa；GNOME「软件」、KDE Discover 里的简介也有中英两种。
+- 想强制某种语言启动（比如打包测试）：`HOROSA_LANG=zh_CN`（或 `zh_TW`、`en`）。
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/zh-CN/setup.png" alt="首次启动（中文系统）" /><br/><sub>中文系统上的首次启动</sub></td>
+<td width="50%"><img src="docs/screenshots/en/setup.png" alt="首次启动（英文系统）" /><br/><sub>英文系统上的首次启动；右上角随时切换</sub></td>
+</tr>
+</table>
+
+### 手动下载
+
 到 **[Releases](https://github.com/Horace-Maxwell/Horosa-Linux/releases/latest)** 下载其中一种桌面包即可。首次启动会自动下载并安装本机组件（约 650 MB），装好后离线可用。
 
 文件名里的 `x64` 是 Intel / AMD 的 64 位电脑（绝大多数台式机与笔记本）；ARM 电脑（树莓派 4 / 5、ARM 笔记本、ARM 云主机）把下面命令里的 `x64` 换成 `arm64`。拿不准就在终端里敲 `uname -m`：`x86_64` 选 x64，`aarch64` 选 arm64。
 
-### AppImage（任意发行版，免安装）
+#### AppImage（任意发行版，免安装）
 
 ```bash
 chmod +x Horosa-Desktop-linux-x64.AppImage
@@ -281,7 +316,7 @@ chmod +x Horosa-Desktop-linux-x64.AppImage
 
 AppImage 不带依赖声明，系统里要有 WebKitGTK 4.1 与 GTK 3（桌面版发行版大多自带；没有时 Ubuntu / Debian：`sudo apt install libwebkit2gtk-4.1-0`，Fedora：`sudo dnf install webkit2gtk4.1`，Arch：`sudo pacman -S webkit2gtk-4.1`，openSUSE：`sudo zypper install libwebkit2gtk-4_1-0`）。它不需要 libfuse2；容器之类没有 FUSE 的环境里加参数 `--appimage-extract-and-run` 运行。
 
-### deb（Ubuntu / Debian / Linux Mint）
+#### deb（Ubuntu / Debian / Linux Mint）
 
 ```bash
 sudo apt install ./Horosa-Desktop-linux-x64.deb
@@ -289,7 +324,7 @@ sudo apt install ./Horosa-Desktop-linux-x64.deb
 
 依赖（`libwebkit2gtk-4.1-0`、`libgtk-3-0`）由 apt 自动补齐。卸载：`sudo apt remove horosa`。
 
-### rpm（Fedora / openSUSE）
+#### rpm（Fedora / openSUSE）
 
 ```bash
 sudo dnf install ./Horosa-Desktop-linux-x64.rpm                             # Fedora

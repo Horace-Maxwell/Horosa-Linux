@@ -224,11 +224,11 @@
  {
   "hans": [
    "完整安装包(.pkg)",
-   "完整安装包(AppImage 或 deb)"
+   "完整安装包(AppImage、deb 或 rpm)"
   ],
   "hant": [
    "完整安裝包(.pkg)",
-   "完整安裝包(AppImage 或 deb)"
+   "完整安裝包(AppImage、deb 或 rpm)"
   ]
  },
  {
@@ -378,7 +378,7 @@
  {
   "en": [
    "full installer (.pkg)",
-   "full installer (AppImage or deb)"
+   "full installer (AppImage, deb or rpm)"
   ]
  },
  {

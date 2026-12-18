@@ -40,4 +40,8 @@ data = {"repo": url, "tag": tag, "commit": commit,
 open(path, "w", encoding="utf-8").write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 PY
 python3 "${REPO}/packaging/gen_readme.py" "${REPO}"   # README 的版本号、截图、功能清单跟上游走
-echo "完成:UPSTREAM.json 与 README 已更新。下一步:bash packaging/build_linux.sh 全量构建并自检。"
+echo "完成:UPSTREAM.json 与 README 已更新。下一步:"
+echo "  1. python3 linux-adaptations/wording.py --left        看有没有新冒出来的 Mac 说法"
+echo "  2. 重生成壳自带三页的字表(见 AGENTS.md 铁律 10),拷进 linux-adaptations/files/Horosa_Desktop_Installer/web/"
+echo "  3. src-tauri/linux/com.horacedong.horosa.metainfo.xml 的 <releases> 最前面加这一版"
+echo "  4. bash packaging/build_linux.sh                      全量构建并自检"

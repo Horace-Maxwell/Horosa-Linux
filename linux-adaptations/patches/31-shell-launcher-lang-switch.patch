@@ -1,0 +1,10 @@
+diff --git a/Horosa_Desktop_Installer/web/index.html b/Horosa_Desktop_Installer/web/index.html
+--- a/Horosa_Desktop_Installer/web/index.html
++++ b/Horosa_Desktop_Installer/web/index.html
+@@ -147,5 +147,6 @@
+     <script src="./shell_bridge.js"></script>
+     <script src="./launcher_armillary.js"></script>
+     <script src="./app.js"></script>
++    <script src="./lang_switch.js"></script>
+   </body>
+ </html>

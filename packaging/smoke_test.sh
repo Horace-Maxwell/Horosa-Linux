@@ -7,6 +7,9 @@
 # 判据(都得成立,否则退出 1 并把日志打出来):
 #   ① 启动账本里出现 web.first_chart_paint —— 桌面壳、网页视图、Java 与 Python 两个后端、前端全都真跑通了;
 #   ② 发 SIGTERM 后,这个用户名下不再有任何进程 —— 退出时后端跟着回收。
+#   ③ 首启语言:全新账户第一次启动,壳按系统界面语言定档(HOROSA_SMOKE_LANG,缺省 C.UTF-8 → 英文;zh_CN.UTF-8 → 简体;
+#      zh_TW.UTF-8 / zh_HK.UTF-8 → 繁体),记在配置目录的 shell_script 里;deb / rpm 还要带上本地化的桌面入口与 AppStream 元数据。
+# HOROSA_SMOKE_VIA_INSTALLER=1:不直接调包管理器,改用仓库根的 install.sh 装(--from 指向这次构建的产物),测完再用它卸载。
 # 运行时包不走首启下载(测的是这次构建的产物,它还没发布):预先解到应用数据目录,与首启下载完的布局相同。
 #
 # 这个脚本给 CI 用(.github/workflows/build-linux.yml 的 smoke 任务,发行版矩阵见那里);
@@ -27,7 +30,25 @@ USE_GDB="${HOROSA_SMOKE_GDB:-0}"
 USE_STRACE="${HOROSA_SMOKE_STRACE:-0}"
 USE_COMPOSITING="${HOROSA_SMOKE_COMPOSITING:-0}"
 USE_CONTROL="${HOROSA_SMOKE_CONTROL:-0}"
+SMOKE_LANG="${HOROSA_SMOKE_LANG:-C.UTF-8}"
+VIA_INSTALLER="${HOROSA_SMOKE_VIA_INSTALLER:-0}"
+INSTALL_SH="$(cd "$(dirname "$0")/.." && pwd)/install.sh"
+case "${SMOKE_LANG}" in
+  zh_TW*|zh_HK*|zh_MO*) WANT_SCRIPT=hant ;;
+  zh*) WANT_SCRIPT=hans ;;
+  *) WANT_SCRIPT=en ;;
+esac
 say(){ echo "[smoke] $*"; }
+# 装桌面包:缺省直接调包管理器;VIA_INSTALLER=1 时走 install.sh(它自己认发行版、校验 sha256、调同一个包管理器)
+install_pkg(){  # $@ = 直接安装时的命令
+  if [ "${VIA_INSTALLER}" = "1" ]; then
+    say "用 install.sh 安装(${KIND},提示语言跟随 ${SMOKE_LANG})"
+    # 不指定 --format:顺带验它自己认得出这个发行版该用哪种包(随后查 horosa-desktop-installer 在不在 PATH 里)
+    LANG="${SMOKE_LANG}" LANGUAGE= LC_ALL= sh "${INSTALL_SH}" --from "$(dirname "${PKG}")"
+  else
+    "$@" >/dev/null
+  fi
+}
 
 . /etc/os-release 2>/dev/null || true
 say "发行版:${PRETTY_NAME:-未知} · $(uname -m) · glibc $(ldd --version 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+$' || echo '?')"
@@ -38,7 +59,7 @@ if command -v apt-get >/dev/null 2>&1; then
   apt-get update -qq
   apt-get install -y -qq --no-install-recommends xvfb dbus dbus-x11 procps ca-certificates fonts-noto-cjk libgl1-mesa-dri libegl1 file >/dev/null
   case "${KIND}" in
-    deb) apt-get install -y -qq "${PKG}" >/dev/null ;;
+    deb) install_pkg apt-get install -y -qq "${PKG}" ;;
     appimage) apt-get install -y -qq libwebkit2gtk-4.1-0 libgtk-3-0 >/dev/null ;;
     *) echo "apt 系发行版测 deb 或 appimage" >&2; exit 2 ;;
   esac
@@ -46,14 +67,14 @@ elif command -v dnf >/dev/null 2>&1; then
   dnf install -y -q xorg-x11-server-Xvfb dbus-daemon procps-ng google-noto-sans-cjk-vf-fonts mesa-dri-drivers mesa-libEGL file util-linux shadow-utils >/dev/null \
     || dnf install -y -q xorg-x11-server-Xvfb dbus-daemon procps-ng google-noto-sans-cjk-fonts mesa-dri-drivers mesa-libEGL file util-linux shadow-utils >/dev/null
   case "${KIND}" in
-    rpm) dnf install -y -q "${PKG}" >/dev/null ;;
+    rpm) install_pkg dnf install -y -q "${PKG}" ;;
     appimage) dnf install -y -q webkit2gtk4.1 gtk3 >/dev/null ;;
     *) echo "dnf 系发行版测 rpm 或 appimage" >&2; exit 2 ;;
   esac
 elif command -v zypper >/dev/null 2>&1; then
   zypper --non-interactive --quiet install xorg-x11-server-Xvfb dbus-1-daemon procps google-noto-sans-sc-fonts Mesa-dri Mesa-libEGL1 file util-linux shadow >/dev/null
   case "${KIND}" in
-    rpm) zypper --non-interactive --quiet --no-gpg-checks install --allow-unsigned-rpm "${PKG}" >/dev/null ;;
+    rpm) install_pkg zypper --non-interactive --quiet --no-gpg-checks install --allow-unsigned-rpm "${PKG}" ;;
     appimage) zypper --non-interactive --quiet install libwebkit2gtk-4_1-0 libgtk-3-0 >/dev/null ;;
     *) echo "zypper 系发行版测 rpm 或 appimage" >&2; exit 2 ;;
   esac
@@ -80,8 +101,14 @@ case "${KIND}" in
   appimage) chmod +x "${PKG}"; LAUNCH=("${PKG}" --appimage-extract-and-run) ;;
   *) command -v horosa-desktop-installer >/dev/null 2>&1 || { echo "装完包后 PATH 里没有 horosa-desktop-installer" >&2; exit 1; }
      LAUNCH=(horosa-desktop-installer)
-     # 桌面入口与图标装到位(deb / rpm 都该带)
-     ls /usr/share/applications/ | grep -qi horosa || { echo "没有装上 .desktop 入口" >&2; exit 1; } ;;
+     # 桌面入口与图标装到位(deb / rpm 都该带);入口带中文各地区的名称,软件中心读的 AppStream 元数据也在
+     ls /usr/share/applications/ | grep -qi horosa || { echo "没有装上 .desktop 入口" >&2; exit 1; }
+     for loc in zh_CN zh_TW zh_HK; do
+       grep -q "^Name\[${loc}\]=" /usr/share/applications/horosa.desktop || { echo "桌面入口缺 Name[${loc}]" >&2; exit 1; }
+     done
+     grep -q '^Name=Horosa$' /usr/share/applications/horosa.desktop || { echo "桌面入口的英文名不对" >&2; exit 1; }
+     [ -s /usr/share/metainfo/com.horacedong.horosa.metainfo.xml ] || { echo "没有装上 AppStream 元数据" >&2; exit 1; }
+     say "桌面入口(中英名称)与 AppStream 元数据已装到位" ;;
 esac
 
 # Xvfb 以普通用户起,自己建不了 /tmp/.X11-unix(要 root):先建好,不然它只能听抽象套接字
@@ -98,12 +125,26 @@ tar -xzf "${RUNTIME}" -C "${APPDATA}/runtime"
 mv "${APPDATA}/runtime/runtime-payload" "${APPDATA}/runtime/current"
 chown -R "${SMOKE_USER}:" "${SMOKE_HOME}"
 chmod a+rx "$(dirname "${PKG}")" 2>/dev/null || true; chmod a+rx "${PKG}" 2>/dev/null || true
+chmod a+r "$(dirname "${PKG}")"/* 2>/dev/null || true
+
+# AppImage 走 install.sh:以普通用户身份装到他自己的家目录(~/.local/lib/horosa + 菜单项),从装好的位置启动
+if [ "${KIND}" = "appimage" ] && [ "${VIA_INSTALLER}" = "1" ]; then
+  say "用 install.sh 安装(AppImage,普通用户,提示语言跟随 ${SMOKE_LANG})"
+  cp "${INSTALL_SH}" "${SMOKE_HOME}/install.sh"; chown "${SMOKE_USER}:" "${SMOKE_HOME}/install.sh"
+  runuser -u "${SMOKE_USER}" -- env HOME="${SMOKE_HOME}" LANG="${SMOKE_LANG}" sh "${SMOKE_HOME}/install.sh" --user --from "$(dirname "${PKG}")"
+  [ -x "${SMOKE_HOME}/.local/bin/horosa" ] || { echo "install.sh 没有装出 ~/.local/bin/horosa" >&2; exit 1; }
+  ENTRY="${SMOKE_HOME}/.local/share/applications/horosa.desktop"
+  grep -q '^Name\[zh_CN\]=' "${ENTRY}" && grep -q '^X-Horosa-Installed-By=install.sh' "${ENTRY}" || { echo "install.sh 写的菜单项不对" >&2; cat "${ENTRY}" >&2; exit 1; }
+  [ -s "${SMOKE_HOME}/.local/lib/horosa/horosa.png" ] || { echo "install.sh 没有取出图标" >&2; exit 1; }
+  LAUNCH=("${SMOKE_HOME}/.local/bin/horosa" --appimage-extract-and-run)
+fi
 
 # ── 启动(Xvfb + 独立会话总线;容器里没有 bubblewrap 可用的命名空间,关掉 WebKit 的沙箱;软件渲染)
 RUNLOG="${SMOKE_HOME}/horosa-smoke.log"
 cat > "${SMOKE_HOME}/run.sh" <<EOF
 #!/usr/bin/env bash
-export HOME="${SMOKE_HOME}" LANG=C.UTF-8 DISPLAY=:99
+export HOME="${SMOKE_HOME}" LANG="${SMOKE_LANG}" DISPLAY=:99
+unset LANGUAGE LC_ALL LC_MESSAGES HOROSA_LANG
 export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11
 [ "${USE_COMPOSITING}" = "1" ] || export WEBKIT_DISABLE_COMPOSITING_MODE=1
 export XDG_RUNTIME_DIR="\$(mktemp -d)"
@@ -231,6 +272,13 @@ say "第一张盘已画出(启动后 ${PAINT_MS:-?} ms);后端进程:$(alive '^j
 [ -n "$(alive '^java$')" ] || { say "失败:没有 Java 后端进程"; dump; exit 1; }
 [ -n "$(alive '^python3')" ] || { say "失败:没有 Python 后端进程"; dump; exit 1; }
 
+# ── 首启语言:全新账户,壳按系统界面语言定的档
+GOT_SCRIPT="$(cat "${SMOKE_HOME}/.config/com.horacedong.horosa/shell_script" 2>/dev/null || true)"
+if [ "${GOT_SCRIPT}" != "${WANT_SCRIPT}" ]; then
+  say "失败:系统语言 ${SMOKE_LANG} 下首启应定为 ${WANT_SCRIPT},实际是「${GOT_SCRIPT}」"; dump; pkill -KILL -u "${SMOKE_USER}" 2>/dev/null || true; exit 1
+fi
+say "首启语言:${SMOKE_LANG} → ${GOT_SCRIPT}"
+
 if [ "${USE_GDB}" = "1" ]; then
   say "gdb 模式:启动通过,不做退出回收检查"
   pkill -KILL -u "${SMOKE_USER}" 2>/dev/null || true
@@ -270,4 +318,20 @@ if [ "${gone}" != "1" ]; then
   exit 1
 fi
 say "退出干净:后端全部回收"
+
+# ── 走 install.sh 装的,再用它卸载:程序与菜单项要没了,用户数据要还在
+if [ "${VIA_INSTALLER}" = "1" ]; then
+  if [ "${KIND}" = "appimage" ]; then
+    runuser -u "${SMOKE_USER}" -- env HOME="${SMOKE_HOME}" LANG="${SMOKE_LANG}" sh "${SMOKE_HOME}/install.sh" --uninstall
+    [ ! -e "${SMOKE_HOME}/.local/lib/horosa/Horosa.AppImage" ] && [ ! -e "${SMOKE_HOME}/.local/bin/horosa" ] \
+      && [ ! -e "${SMOKE_HOME}/.local/share/applications/horosa.desktop" ] || { say "失败:install.sh --uninstall 后还有残留"; exit 1; }
+  else
+    LANG="${SMOKE_LANG}" sh "${INSTALL_SH}" --uninstall
+    if command -v horosa-desktop-installer >/dev/null 2>&1 || [ -e /usr/share/applications/horosa.desktop ]; then
+      say "失败:install.sh --uninstall 后程序还在"; exit 1
+    fi
+  fi
+  [ -d "${APPDATA}" ] || { say "失败:卸载把用户数据也删了"; exit 1; }
+  say "install.sh 卸载干净,用户数据保留"
+fi
 say "通过:${PRETTY_NAME:-未知} · ${KIND}"

@@ -243,5 +243,6 @@
 	"远端 {0} 比本机 {1} 旧": "Server version {0} is older than installed version {1}",
 	"星阙 backend start failed (exit {0})": "Horosa backend start failed (exit {0})",
 	"星阙 backend start failed (port retry exhausted)": "Horosa backend start failed (port retry exhausted)",
-	"error while running 星阙 desktop shell": "error while running Horosa desktop shell"
+	"error while running 星阙 desktop shell": "error while running Horosa desktop shell",
+	"zip 打包失败: {0}": "zip couldn't pack the files: {0}"
 }

@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  星阙 Linux 版的 AppStream 元数据(装到 /usr/share/metainfo/;GNOME「软件」、KDE Discover 等软件中心的
+  「已安装」页与详情页读它)。规范:https://www.freedesktop.org/software/appstream/docs/
+
+  语言标记为什么写两套:规范要求 BCP 47 写法(zh-CN),KDE Discover 用的 libappstream 1.0.x 只认这种;
+  GNOME「软件」用的 libxmlb 在 0.3.30 之前只认 POSIX 写法(zh_CN)。新版两边都会归一化。
+  所以名称、一句话简介、截图说明两种写法各写一份(归一化后同键同文,无害);
+  长描述只按规范写 BCP 47 一份 —— 写两份的话新版会把同一语言的段落显示两遍,旧版 GNOME「软件」里长描述退回英文。
+
+  发版时:在 <releases> 最前面加一条,版本号要与 tauri.conf.json 一致(packaging/build_linux.sh 会核对)。
+-->
+<component type="desktop-application">
+  <id>com.horacedong.horosa</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only</project_license>
+
+  <name>Horosa</name>
+  <name xml:lang="zh-CN">星阙</name>
+  <name xml:lang="zh-TW">星闕</name>
+  <name xml:lang="zh-HK">星闕</name>
+  <name xml:lang="zh_CN">星阙</name>
+  <name xml:lang="zh_TW">星闕</name>
+  <name xml:lang="zh_HK">星闕</name>
+
+  <summary>Astrology and divination workstation</summary>
+  <summary xml:lang="zh-CN">中西术数排盘工作站</summary>
+  <summary xml:lang="zh-TW">中西術數排盤工作站</summary>
+  <summary xml:lang="zh-HK">中西術數排盤工作站</summary>
+  <summary xml:lang="zh_CN">中西术数排盘工作站</summary>
+  <summary xml:lang="zh_TW">中西術數排盤工作站</summary>
+  <summary xml:lang="zh_HK">中西術數排盤工作站</summary>
+
+  <developer id="com.horacedong">
+    <name>Horace Maxwell</name>
+  </developer>
+
+  <description>
+    <p>Horosa is a desktop workstation for Western and Chinese divination arts. Charts are cast on your own computer, and forecasting, classical references and optional AI reading sit in the same window.</p>
+    <p xml:lang="zh-CN">星阙是一套中西术数工作站。排盘在你自己的电脑上完成,推运、典籍与可选的 AI 解读都在同一个窗口里。</p>
+    <p xml:lang="zh-TW">星闕是一套中西術數工作站。排盤在你自己的電腦上完成,推運、典籍與可選的 AI 解讀都在同一個視窗裡。</p>
+    <p xml:lang="zh-HK">星闕是一套中西術數工作站。排盤在你自己的電腦上完成,推運、典籍與可選的 AI 解讀都在同一個視窗裡。</p>
+    <p>Techniques:</p>
+    <p xml:lang="zh-CN">收录的技法:</p>
+    <p xml:lang="zh-TW">收錄的技法:</p>
+    <p xml:lang="zh-HK">收錄的技法:</p>
+    <ul>
+      <li>Western astrology: natal charts, transits, primary directions, astrocartography and a planetarium</li>
+      <li xml:lang="zh-CN">西方占星:本命盘、行运、主限法、占星地图与天文馆</li>
+      <li xml:lang="zh-TW">西方占星:本命盤、行運、主限法、占星地圖與天文館</li>
+      <li xml:lang="zh-HK">西方占星:本命盤、行運、主限法、占星地圖與天文館</li>
+      <li>Vedic astrology with divisional charts</li>
+      <li xml:lang="zh-CN">印度占星与分盘</li>
+      <li xml:lang="zh-TW">印度占星與分盤</li>
+      <li xml:lang="zh-HK">印度占星與分盤</li>
+      <li>BaZi (Four Pillars) and Zi Wei Dou Shu</li>
+      <li xml:lang="zh-CN">八字与紫微斗数</li>
+      <li xml:lang="zh-TW">八字與紫微斗數</li>
+      <li xml:lang="zh-HK">八字與紫微斗數</li>
+      <li>Qi Men Dun Jia, Da Liu Ren and Tai Yi, separately or on one board</li>
+      <li xml:lang="zh-CN">奇门遁甲、大六壬、太乙,可分开看,也可三式合一</li>
+      <li xml:lang="zh-TW">奇門遁甲、大六壬、太乙,可分開看,也可三式合一</li>
+      <li xml:lang="zh-HK">奇門遁甲、大六壬、太乙,可分開看,也可三式合一</li>
+      <li>Liu Yao (I Ching) hexagram casting</li>
+      <li xml:lang="zh-CN">六爻纳甲</li>
+      <li xml:lang="zh-TW">六爻納甲</li>
+      <li xml:lang="zh-HK">六爻納甲</li>
+    </ul>
+    <p>The interface is available in Simplified Chinese, Traditional Chinese and English. It follows your system language on first launch and can be changed at any time.</p>
+    <p xml:lang="zh-CN">界面有简体中文、繁体中文和英文,第一次启动时跟随系统语言,之后随时可换。</p>
+    <p xml:lang="zh-TW">介面有簡體中文、繁體中文和英文,第一次啟動時跟隨系統語言,之後隨時可換。</p>
+    <p xml:lang="zh-HK">介面有簡體中文、繁體中文和英文,第一次啟動時跟隨系統語言,之後隨時可換。</p>
+    <p>On first launch Horosa downloads its chart engine (about 700 MB). After that, charting works offline.</p>
+    <p xml:lang="zh-CN">第一次启动会下载排盘引擎(约 700 MB),之后排盘不需要联网。</p>
+    <p xml:lang="zh-TW">第一次啟動會下載排盤引擎(約 700 MB),之後排盤不需要連網。</p>
+    <p xml:lang="zh-HK">第一次啟動會下載排盤引擎(約 700 MB),之後排盤不需要連網。</p>
+  </description>
+
+  <launchable type="desktop-id">horosa.desktop</launchable>
+
+  <url type="homepage">https://github.com/Horace-Maxwell/Horosa-Linux</url>
+  <url type="bugtracker">https://github.com/Horace-Maxwell/Horosa-Linux/issues</url>
+  <url type="help">https://github.com/Horace-Maxwell/Horosa-Linux#readme</url>
+  <url type="vcs-browser">https://github.com/Horace-Maxwell/Horosa-Linux</url>
+
+  <categories>
+    <category>Utility</category>
+  </categories>
+
+  <keywords>
+    <keyword>astrology</keyword>
+    <keyword>horoscope</keyword>
+    <keyword>divination</keyword>
+    <keyword>bazi</keyword>
+    <keyword>ziwei</keyword>
+    <keyword>qimen</keyword>
+    <keyword>liuren</keyword>
+    <keyword xml:lang="zh-CN">占星</keyword>
+    <keyword xml:lang="zh-CN">八字</keyword>
+    <keyword xml:lang="zh-CN">紫微</keyword>
+    <keyword xml:lang="zh-CN">奇门</keyword>
+    <keyword xml:lang="zh-CN">六壬</keyword>
+    <keyword xml:lang="zh-CN">排盘</keyword>
+    <keyword xml:lang="zh-TW">占星</keyword>
+    <keyword xml:lang="zh-TW">八字</keyword>
+    <keyword xml:lang="zh-TW">紫微</keyword>
+    <keyword xml:lang="zh-TW">奇門</keyword>
+    <keyword xml:lang="zh-TW">六壬</keyword>
+    <keyword xml:lang="zh-TW">排盤</keyword>
+  </keywords>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#e9dcc3</color>
+    <color type="primary" scheme_preference="dark">#3a2f22</color>
+  </branding>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>Western natal chart with aspects and classical details</caption>
+      <caption xml:lang="zh-CN">西方本命盘:相位、行星与古典信息</caption>
+      <caption xml:lang="zh-TW">西方本命盤:相位、行星與古典資訊</caption>
+      <caption xml:lang="zh_CN">西方本命盘:相位、行星与古典信息</caption>
+      <caption xml:lang="zh_TW">西方本命盤:相位、行星與古典資訊</caption>
+      <image type="source" width="1600" height="900">https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/docs/screenshots/en/astrology.png</image>
+      <image type="source" width="1600" height="900" xml:lang="zh-CN">https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/docs/screenshots/zh-CN/astrology.png</image>
+      <image type="source" width="1600" height="900" xml:lang="zh_CN">https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/docs/screenshots/zh-CN/astrology.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>BaZi (Four Pillars) with luck cycles</caption>
+      <caption xml:lang="zh-CN">八字:四柱与大运流年</caption>
+      <caption xml:lang="zh-TW">八字:四柱與大運流年</caption>
+      <caption xml:lang="zh_CN">八字:四柱与大运流年</caption>
+      <caption xml:lang="zh_TW">八字:四柱與大運流年</caption>
+      <image type="source" width="1600" height="900">https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/docs/screenshots/en/bazi.png</image>
+      <image type="source" width="1600" height="900" xml:lang="zh-CN">https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/docs/screenshots/zh-CN/bazi.png</image>
+      <image type="source" width="1600" height="900" xml:lang="zh_CN">https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/docs/screenshots/zh-CN/bazi.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>First launch: setup follows the system language and can be switched on the spot</caption>
+      <caption xml:lang="zh-CN">首次启动:安装过程跟随系统语言,当场可换</caption>
+      <caption xml:lang="zh-TW">首次啟動:安裝過程跟隨系統語言,當場可換</caption>
+      <caption xml:lang="zh_CN">首次启动:安装过程跟随系统语言,当场可换</caption>
+      <caption xml:lang="zh_TW">首次啟動:安裝過程跟隨系統語言,當場可換</caption>
+      <image type="source" width="1600" height="900">https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/docs/screenshots/en/setup.png</image>
+      <image type="source" width="1600" height="900" xml:lang="zh-CN">https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/docs/screenshots/zh-CN/setup.png</image>
+      <image type="source" width="1600" height="900" xml:lang="zh_CN">https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/docs/screenshots/zh-CN/setup.png</image>
+    </screenshot>
+  </screenshots>
+
+  <content_rating type="oars-1.1"/>
+
+  <requires>
+    <internet>first-run</internet>
+  </requires>
+  <recommends>
+    <control>keyboard</control>
+    <control>pointing</control>
+    <display_length compare="ge">1024</display_length>
+  </recommends>
+
+  <provides>
+    <binary>horosa-desktop-installer</binary>
+  </provides>
+
+  <releases>
+    <release version="3.17.0" date="2026-12-18">
+      <url type="details">https://github.com/Horace-Maxwell/Horosa-Linux/releases/tag/v3.17.0</url>
+      <description>
+        <p>Full English interface, a command palette and keyboard shortcuts. On Linux: setup follows the system language, rpm and arm64 packages, and a fix for the app closing right after launch on Ubuntu 22.04.</p>
+        <p xml:lang="zh-CN">完整英文界面、命令面板与快捷键。Linux 版:安装过程跟随系统语言,新增 rpm 与 arm64 安装包,修复 Ubuntu 22.04 上启动后随即退出的问题。</p>
+        <p xml:lang="zh-TW">完整英文介面、命令面板與快捷鍵。Linux 版:安裝過程跟隨系統語言,新增 rpm 與 arm64 安裝包,修復 Ubuntu 22.04 上啟動後隨即退出的問題。</p>
+        <p xml:lang="zh-HK">完整英文介面、命令面板與快捷鍵。Linux 版:安裝過程跟隨系統語言,新增 rpm 與 arm64 安裝包,修復 Ubuntu 22.04 上啟動後隨即退出的問題。</p>
+      </description>
+    </release>
+  </releases>
+</component>

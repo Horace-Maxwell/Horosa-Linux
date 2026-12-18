@@ -266,9 +266,9 @@
 		"en": "{summary}\n\nThe update manifest can't be fetched right now, so the automatic download was stopped to keep the installer trustworthy.\nTry again later, or open the release page now and download the installer yourself."
 	},
 	"update.notify_only.full_pkg": {
-		"hans": "{reason}。请到发布页下载完整安装包(AppImage 或 deb)安装。",
-		"hant": "{reason}。請到發佈頁下載完整安裝包(AppImage 或 deb)安裝。",
-		"en": "{reason}. Download the full installer (AppImage or deb) from the release page and install it."
+		"hans": "{reason}。请到发布页下载完整安装包(AppImage、deb 或 rpm)安装。",
+		"hant": "{reason}。請到發佈頁下載完整安裝包(AppImage、deb 或 rpm)安裝。",
+		"en": "{reason}. Download the full installer (AppImage, deb or rpm) from the release page and install it."
 	},
 	"update.notify_only.no_manifest": {
 		"hans": "检测到新版本，但更新清单暂不可获取，已暂停自动下载。可稍后重试，或到发布页手动下载安装包。",
@@ -276,9 +276,9 @@
 		"en": "A new version was found, but the update manifest can't be fetched, so the automatic download is paused. Try again later, or download the installer from the release page."
 	},
 	"update.shared_tree.foreign": {
-		"hans": "共享运行环境 {path} 归别的账户(uid {uid})所有、所有本机账户都能改(权限 {mode}):请用完整安装包(AppImage 或 deb)更新一次以收紧权限 —— 这一次不走 App 内更新",
-		"hant": "共享運行環境 {path} 歸別的賬戶(uid {uid})所有、所有本機賬戶都能改(權限 {mode}):請用完整安裝包(AppImage 或 deb)更新一次以收緊權限 —— 這一次不走 App 內更新",
-		"en": "The shared runtime {path} belongs to another account (uid {uid}) and every account on this computer can change it (permissions {mode}). Update once with the full installer (AppImage or deb) to tighten permissions; updating inside the App is skipped this time"
+		"hans": "共享运行环境 {path} 归别的账户(uid {uid})所有、所有本机账户都能改(权限 {mode}):请用完整安装包(AppImage、deb 或 rpm)更新一次以收紧权限 —— 这一次不走 App 内更新",
+		"hant": "共享運行環境 {path} 歸別的賬戶(uid {uid})所有、所有本機賬戶都能改(權限 {mode}):請用完整安裝包(AppImage、deb 或 rpm)更新一次以收緊權限 —— 這一次不走 App 內更新",
+		"en": "The shared runtime {path} belongs to another account (uid {uid}) and every account on this computer can change it (permissions {mode}). Update once with the full installer (AppImage, deb or rpm) to tighten permissions; updating inside the App is skipped this time"
 	},
 	"btn.open_release_page": {
 		"hans": "打开发布页",
