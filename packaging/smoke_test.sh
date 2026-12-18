@@ -18,6 +18,8 @@ KIND="${1:-}"; PKG="${2:-}"; RUNTIME="${3:-}"
 [ "$(id -u)" = "0" ] || { echo "要以 root 运行(装包)" >&2; exit 2; }
 PKG="$(readlink -f "${PKG}")"; RUNTIME="$(readlink -f "${RUNTIME}")"
 TIMEOUT="${HOROSA_SMOKE_TIMEOUT:-300}"
+# HOROSA_SMOKE_GDB=1:在 gdb 里跑桌面壳,进程被信号打死时打出各线程的调用栈(排查「某个发行版上启动即崩」用;此时不做退出回收那一步)
+USE_GDB="${HOROSA_SMOKE_GDB:-0}"
 say(){ echo "[smoke] $*"; }
 
 . /etc/os-release 2>/dev/null || true
@@ -58,6 +60,14 @@ else
   echo "认不出这个发行版的包管理器" >&2; exit 2
 fi
 
+if [ "${USE_GDB}" = "1" ]; then
+  if command -v apt-get >/dev/null 2>&1; then apt-get install -y -qq gdb >/dev/null
+  elif command -v dnf >/dev/null 2>&1; then dnf install -y -q gdb >/dev/null
+  elif command -v zypper >/dev/null 2>&1; then zypper --non-interactive --quiet install gdb >/dev/null
+  elif command -v pacman >/dev/null 2>&1; then pacman -S --noconfirm --needed --quiet gdb >/dev/null
+  fi
+fi
+
 case "${KIND}" in
   appimage) chmod +x "${PKG}"; LAUNCH=("${PKG}" --appimage-extract-and-run) ;;
   *) command -v horosa-desktop-installer >/dev/null 2>&1 || { echo "装完包后 PATH 里没有 horosa-desktop-installer" >&2; exit 1; }
@@ -89,14 +99,22 @@ unset XDG_DATA_HOME XDG_CONFIG_HOME XDG_CACHE_HOME WAYLAND_DISPLAY
 cd "${SMOKE_HOME}"
 Xvfb :99 -screen 0 1440x900x24 -nolisten tcp >/dev/null 2>&1 &
 sleep 2
-exec dbus-run-session -- $(printf '%q ' "${LAUNCH[@]}")
+if [ "${USE_GDB}" = "1" ]; then
+  dbus-run-session -- gdb -q -batch -ex "set pagination off" -ex "set confirm off" \\
+    -ex "handle SIGPIPE SIGUSR1 SIGUSR2 SIG32 SIG33 SIG34 SIGCHLD nostop noprint pass" \\
+    -ex run -ex "echo \\n[gdb] ---- backtrace ----\\n" -ex "bt 40" -ex "echo \\n[gdb] ---- all threads ----\\n" -ex "thread apply all bt 14" \\
+    --args $(printf '%q ' "${LAUNCH[@]}")
+else
+  dbus-run-session -- $(printf '%q ' "${LAUNCH[@]}")
+fi
+echo "[run] 桌面壳退出,状态码 \$?(128+N = 被信号 N 打死:139 段错误、134 abort、143 SIGTERM)"
 EOF
 chmod +x "${SMOKE_HOME}/run.sh"; chown "${SMOKE_USER}:" "${SMOKE_HOME}/run.sh"
 say "启动:${LAUNCH[*]}"
 runuser -u "${SMOKE_USER}" -- "${SMOKE_HOME}/run.sh" > "${RUNLOG}" 2>&1 &
 
 dump(){
-  say "──── 应用输出(末 60 行)"; tail -60 "${RUNLOG}" 2>/dev/null || true
+  say "──── 应用输出(末 400 行)"; tail -400 "${RUNLOG}" 2>/dev/null | cut -c1-400 || true
   for f in "${APPDATA}"/logs/r*/horosa-startup-ledger.jsonl; do
     [ -f "${f}" ] || continue
     say "──── 启动账本 ${f}"; cut -c1-220 "${f}" | tail -60
@@ -104,12 +122,15 @@ dump(){
   say "──── 进程"; ps -u "${SMOKE_USER}" -o pid,etime,comm,args 2>/dev/null | cut -c1-200 || true
 }
 
+# 桌面壳本体的 pid:进程名(comm,内核截到 15 个字符)正好是 horosa-desktop-;包着它的 dbus-run-session / AppRun / gdb 不算
+main_pid(){ pgrep -u "${SMOKE_USER}" -x "horosa-desktop-" | head -1 | grep .; }
+
 ok=0
 for _ in $(seq 1 "${TIMEOUT}"); do
   if grep -qs '"web.first_chart_paint"' "${APPDATA}"/logs/r*/horosa-startup-ledger.jsonl 2>/dev/null; then ok=1; break; fi
-  if ! pgrep -u "${SMOKE_USER}" -f "horosa-desktop-installer|AppRun|Horosa-Desktop" >/dev/null 2>&1; then
+  if ! main_pid >/dev/null; then
     sleep 3
-    pgrep -u "${SMOKE_USER}" -f "horosa-desktop-installer|AppRun|Horosa-Desktop" >/dev/null 2>&1 || { say "应用进程没了"; break; }
+    main_pid >/dev/null || { say "桌面壳进程没了"; break; }
   fi
   sleep 1
 done
@@ -124,12 +145,33 @@ say "第一张盘已画出(启动后 ${PAINT_MS:-?} ms);后端进程:$(pgrep -u 
 pgrep -u "${SMOKE_USER}" java >/dev/null 2>&1 || { say "失败:没有 Java 后端进程"; dump; exit 1; }
 pgrep -u "${SMOKE_USER}" python3 >/dev/null 2>&1 || { say "失败:没有 Python 后端进程"; dump; exit 1; }
 
-# ── 退出:SIGTERM 给桌面壳,后端应当跟着走
-MAIN_PID="$(pgrep -u "${SMOKE_USER}" -f "horosa-desktop-installer" | head -1)"
+if [ "${USE_GDB}" = "1" ]; then
+  say "gdb 模式:启动通过,不做退出回收检查"
+  pkill -KILL -u "${SMOKE_USER}" 2>/dev/null || true
+  exit 0
+fi
+
+# ── 首启的 AppCDS 自训练:启动脚本在后端就绪后另起一个 JVM(带 -XX:ArchiveClassesAtExit)训练类归档,训练完自己退出。
+#    它本来就不随桌面壳退出(下次启动要用它的产物),等它跑完再测退出,免得把它当成残留;顺带验这一步在各发行版都能跑完。
+for _ in $(seq 1 300); do
+  pgrep -u "${SMOKE_USER}" -f "ArchiveClassesAtExit" >/dev/null 2>&1 || break
+  sleep 1
+done
+if pgrep -u "${SMOKE_USER}" -f "ArchiveClassesAtExit" >/dev/null 2>&1; then
+  say "失败:AppCDS 自训练 300 秒还没结束"; dump; pkill -KILL -u "${SMOKE_USER}" 2>/dev/null || true; exit 1
+fi
+if ls "${APPDATA}"/runtime/current/runtime/linux/bundle/boot-exploded/.app-cds.jsa >/dev/null 2>&1; then
+  say "AppCDS 类归档已生成(下次启动更快)"
+else
+  say "注意:没有生成 AppCDS 类归档(不影响功能,只是下次启动少一点加速)"
+fi
+
+# ── 退出:SIGTERM 给桌面壳本体(注销 / 关机 / kill 就是这样),后端应当跟着走
+MAIN_PID="$(main_pid)" || { say "失败:找不到桌面壳进程"; dump; exit 1; }
 kill -TERM "${MAIN_PID}"
 gone=0
 for _ in $(seq 1 30); do
-  if ! pgrep -u "${SMOKE_USER}" -f "java|python3|horosa-desktop-installer" >/dev/null 2>&1; then gone=1; break; fi
+  if ! pgrep -u "${SMOKE_USER}" -x "java|python3|python3\\.[0-9]+|horosa-desktop-" >/dev/null 2>&1; then gone=1; break; fi
   sleep 1
 done
 pkill -KILL -u "${SMOKE_USER}" Xvfb 2>/dev/null || true
