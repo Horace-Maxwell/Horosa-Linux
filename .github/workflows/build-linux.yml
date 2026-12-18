@@ -71,7 +71,7 @@ jobs:
   # 冒烟:每个发行版一个干净容器,装上这次打出来的包,在虚拟显示器上真启动,等第一张盘画出来,再验退出时后端回收。
   # 覆盖三种包(deb / rpm / AppImage)× 主流发行版家族(Debian / Ubuntu、Fedora、openSUSE、Arch)× 两种架构。
   smoke:
-    name: smoke (${{ matrix.image }} · ${{ matrix.kind }} · ${{ matrix.arch }}${{ matrix.gdb && ' · gdb' || '' }})
+    name: smoke (${{ matrix.image }} · ${{ matrix.kind }} · ${{ matrix.arch }}${{ matrix.variant && format(' · {0}', matrix.variant) || '' }})
     needs: build
     if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     strategy:
@@ -79,7 +79,9 @@ jobs:
       matrix:
         include:
           - { image: "ubuntu:22.04", kind: deb, arch: x64 }
-          - { image: "ubuntu:22.04", kind: deb, arch: x64, gdb: "1" }
+          - { image: "ubuntu:22.04", kind: deb, arch: x64, variant: compositing }
+          - { image: "ubuntu:22.04", kind: deb, arch: x64, variant: control }
+          - { image: "ubuntu:22.04", kind: appimage, arch: x64 }
           - { image: "ubuntu:24.04", kind: deb, arch: x64 }
           - { image: "debian:12", kind: deb, arch: x64 }
           - { image: "debian:13", kind: deb, arch: x64 }
@@ -112,7 +114,9 @@ jobs:
           github-token: ${{ github.token }}
       - name: 装包并启动
         env:
-          HOROSA_SMOKE_GDB: ${{ matrix.gdb || '0' }}
+          HOROSA_SMOKE_GDB: ${{ matrix.variant == 'gdb' && '1' || '0' }}
+          HOROSA_SMOKE_COMPOSITING: ${{ matrix.variant == 'compositing' && '1' || '0' }}
+          HOROSA_SMOKE_CONTROL: ${{ matrix.variant == 'control' && '1' || '0' }}
         run: |
           case "${{ matrix.kind }}" in
             deb) pkg="dist/Horosa-Desktop-linux-${{ matrix.arch }}.deb" ;;

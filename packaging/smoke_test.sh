@@ -20,6 +20,11 @@ PKG="$(readlink -f "${PKG}")"; RUNTIME="$(readlink -f "${RUNTIME}")"
 TIMEOUT="${HOROSA_SMOKE_TIMEOUT:-300}"
 # HOROSA_SMOKE_GDB=1:在 gdb 里跑桌面壳,进程被信号打死时打出各线程的调用栈(排查「某个发行版上启动即崩」用;此时不做退出回收那一步)
 USE_GDB="${HOROSA_SMOKE_GDB:-0}"
+# 排查用的两个对照(平时不开):
+#   HOROSA_SMOKE_COMPOSITING=1  不关 WebKit 的硬件合成(缺省关掉,走纯软件绘制)
+#   HOROSA_SMOKE_CONTROL=1      不跑星阙,改跑一个几行的 WebKitGTK 小窗口(同一个 Xvfb、同样的环境变量)——它也活不了就是环境的问题
+USE_COMPOSITING="${HOROSA_SMOKE_COMPOSITING:-0}"
+USE_CONTROL="${HOROSA_SMOKE_CONTROL:-0}"
 say(){ echo "[smoke] $*"; }
 
 . /etc/os-release 2>/dev/null || true
@@ -76,6 +81,9 @@ case "${KIND}" in
      ls /usr/share/applications/ | grep -qi horosa || { echo "没有装上 .desktop 入口" >&2; exit 1; } ;;
 esac
 
+# Xvfb 以普通用户起,自己建不了 /tmp/.X11-unix(要 root):先建好,不然它只能听抽象套接字
+mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
+
 # ── 普通用户 + 运行时
 SMOKE_USER="horosa-smoke"
 id "${SMOKE_USER}" >/dev/null 2>&1 || useradd -m -s /bin/bash "${SMOKE_USER}"
@@ -93,15 +101,18 @@ RUNLOG="${SMOKE_HOME}/horosa-smoke.log"
 cat > "${SMOKE_HOME}/run.sh" <<EOF
 #!/usr/bin/env bash
 export HOME="${SMOKE_HOME}" LANG=C.UTF-8 DISPLAY=:99
-export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11
+export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11
+[ "${USE_COMPOSITING}" = "1" ] || export WEBKIT_DISABLE_COMPOSITING_MODE=1
 export XDG_RUNTIME_DIR="\$(mktemp -d)"
 unset XDG_DATA_HOME XDG_CONFIG_HOME XDG_CACHE_HOME WAYLAND_DISPLAY
 cd "${SMOKE_HOME}"
 # -noreset:缺省情况下最后一个客户端断开时 Xvfb 会整个复位并掐断连接 —— 启动过程中无障碍总线、桌面门户这些帮手程序连上又退出,
 # 赶上复位的那一刻桌面壳的连接就断了(GDK 遇 X 连接断开直接 exit(1);Ubuntu 22.04 上每次必现,gdb 查到的就是这条栈)。
-Xvfb :99 -screen 0 1440x900x24 -nolisten tcp -noreset > "${SMOKE_HOME}/xvfb.log" 2>&1 &
+Xvfb :99 -screen 0 1440x900x24 -nolisten tcp -noreset -audit 4 > "${SMOKE_HOME}/xvfb.log" 2>&1 &
 for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e /tmp/.X11-unix/X99 ] && break; sleep 0.5; done
-if [ "${USE_GDB}" = "1" ]; then
+if [ "${USE_CONTROL}" = "1" ]; then
+  dbus-run-session -- python3 "${SMOKE_HOME}/control.py"
+elif [ "${USE_GDB}" = "1" ]; then
   dbus-run-session -- gdb -q -batch -ex "set pagination off" -ex "set confirm off" \\
     -ex "handle SIGPIPE SIGUSR1 SIGUSR2 SIG32 SIG33 SIG34 SIGCHLD nostop noprint pass" \\
     -ex "catch syscall exit_group" -ex run -ex "echo \\n[gdb] ---- backtrace ----\\n" -ex "bt 60" -ex "echo \\n[gdb] ---- all threads ----\\n" -ex "thread apply all bt 14" \\
@@ -111,6 +122,27 @@ else
 fi
 echo "[run] 桌面壳退出,状态码 \$?(128+N = 被信号 N 打死:139 段错误、134 abort、143 SIGTERM)"
 EOF
+if [ "${USE_CONTROL}" = "1" ]; then
+  apt-get install -y -qq python3-gi gir1.2-webkit2-4.1 gir1.2-gtk-3.0 >/dev/null
+  cat > "${SMOKE_HOME}/control.py" <<'PY'
+import gi, sys, time
+gi.require_version("Gtk", "3.0"); gi.require_version("WebKit2", "4.1")
+from gi.repository import Gtk, WebKit2, GLib
+win = Gtk.Window(title="control"); win.set_default_size(1280, 800)
+view = WebKit2.WebView(); win.add(view)
+t0 = time.time()
+def say(msg): print(f"[control] {time.time() - t0:5.1f}s {msg}", flush=True)
+view.connect("load-changed", lambda v, e: say(f"load-changed {e.value_nick}"))
+view.connect("web-process-terminated", lambda v, r: say(f"web-process-terminated {r.value_nick}"))
+html = "<h1 id=t>control</h1><canvas id=c width=600 height=300></canvas><script>let n=0;const x=c.getContext('2d');(function f(){x.fillStyle='hsl('+(n++%360)+',70%,50%)';x.fillRect(0,0,600,300);document.title='frame '+n;requestAnimationFrame(f)})()</script>"
+view.load_html(html, "http://127.0.0.1/")
+view.connect("notify::title", lambda v, p: (v.get_title() or "").endswith(("frame 1", "frame 60", "frame 600")) and say(f"title {v.get_title()}"))
+win.show_all()
+GLib.timeout_add_seconds(25, lambda: (say("alive after 25 s: OK"), Gtk.main_quit()))
+Gtk.main()
+PY
+  chown "${SMOKE_USER}:" "${SMOKE_HOME}/control.py"
+fi
 chmod +x "${SMOKE_HOME}/run.sh"; chown "${SMOKE_USER}:" "${SMOKE_HOME}/run.sh"
 say "启动:${LAUNCH[*]}"
 runuser -u "${SMOKE_USER}" -- "${SMOKE_HOME}/run.sh" > "${RUNLOG}" 2>&1 &
@@ -132,12 +164,25 @@ alive_cmd(){ ps -u "${SMOKE_USER}" -o pid=,stat=,args= 2>/dev/null | awk -v re="
 # 桌面壳本体的 pid:进程名(comm,内核截到 15 个字符)正好是 horosa-desktop-;包着它的 dbus-run-session / AppRun / gdb 不算
 main_pid(){ alive '^horosa-desktop-' | head -1 | grep .; }
 
+if [ "${USE_CONTROL}" = "1" ]; then
+  sleep 40
+  say "──── 对照窗口的输出"; cut -c1-300 "${RUNLOG}" | grep -v "dbus-daemon" || true
+  say "──── Xvfb 输出"; tail -30 "${SMOKE_HOME}/xvfb.log" | cut -c1-300 || true
+  pkill -KILL -u "${SMOKE_USER}" 2>/dev/null || true
+  grep -q "alive after 25 s: OK" "${RUNLOG}" && { say "对照窗口正常"; exit 0; }
+  say "对照窗口也没活下来:是这个环境(WebKitGTK + Xvfb)的问题,不是星阙的"; exit 1
+fi
+
 ok=0
-for _ in $(seq 1 "${TIMEOUT}"); do
+seen=0
+for i in $(seq 1 "${TIMEOUT}"); do
   if grep -qs '"web.first_chart_paint"' "${APPDATA}"/logs/r*/horosa-startup-ledger.jsonl 2>/dev/null; then ok=1; break; fi
-  if ! main_pid >/dev/null; then
-    sleep 3
-    main_pid >/dev/null || { say "桌面壳进程没了"; break; }
+  # 桌面壳起来过之后又没了 = 它死了;一直没起来过的,给 30 秒(run.sh 要先等 Xvfb)
+  if main_pid >/dev/null; then
+    seen=1
+  elif [ "${seen}" = "1" ] || [ "${i}" -gt 30 ]; then
+    sleep 2
+    main_pid >/dev/null || { say "桌面壳进程没了(起来过:${seen})"; break; }
   fi
   sleep 1
 done
