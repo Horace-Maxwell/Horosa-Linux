@@ -51,10 +51,15 @@ class ScanError(Exception):
 
 def cache_root() -> str:
     base = os.environ.get("HOROSA_DATA_DIR")
+    linux = None
     if not base:
+        # Linux:缓存放 $XDG_CACHE_HOME(缺省 ~/.cache)/Horosa,不照 macOS 写 ~/Library/Caches(见 figures._linux_home_dir)
+        from .figures import _linux_home_dir
+
+        linux = _linux_home_dir("XDG_CACHE_HOME", ".cache", ("Library", "Caches"), "dianji_scans")
         home = os.path.expanduser("~")
         base = os.path.join(home, "Library", "Caches", "Horosa") if home and home != "~" else "/tmp"
-    p = os.path.join(base, "dianji_scans")
+    p = linux or os.path.join(base, "dianji_scans")
     try:
         os.makedirs(p, exist_ok=True)
     except Exception:  # noqa: BLE001

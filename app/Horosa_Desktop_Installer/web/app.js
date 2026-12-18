@@ -108,7 +108,7 @@
   let primaryActionKind = null;
   let retryPending = false;
   let noticeTimer = null;
-  const APP_VERSION = '3.16.1';
+  const APP_VERSION = '3.17.0';
 
   const invoke = window.HorosaShellBridge.invoke;
 
@@ -147,7 +147,7 @@
     },
     install: {
       tag: '首次准备',
-      title: '正在为这台 Mac 准备星阙',
+      title: '正在为这台电脑准备星阙',
       steps: ['检查程序', '部署组件', '排盘服务', '进入主界面'],
       footer: '只准备需要的组件，不会删除你的数据。'
     },

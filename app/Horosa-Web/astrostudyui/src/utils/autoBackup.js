@@ -124,7 +124,7 @@ export function describeAutoBackupFailure(reason){
 	if(!r){ return '没写成'; }
 	if(/self-verify-failed/.test(r)){ return '备份内容自检没通过，这次没有写盘'; }
 	if(/operation not permitted|permission denied|not permitted|access denied|os error 1\b|os error 13\b/i.test(r)){
-		return '没有写入「文稿 › Horosa Backups」的权限（备份放在其中以本应用命名的子文件夹）：请到「系统设置 › 隐私与安全性 › 文件与文件夹」里允许星阙访问「文稿」文件夹';
+		return '没有写入「文档 › Horosa Backups」的权限（备份放在其中以本应用命名的子文件夹）：请检查这个文件夹是否只读、当前账户有没有写入权限';
 	}
 	if(/no space left|os error 28|disk full/i.test(r)){ return '磁盘空间不足，没写成'; }
 	return '没写成（原始错误见诊断信息）';

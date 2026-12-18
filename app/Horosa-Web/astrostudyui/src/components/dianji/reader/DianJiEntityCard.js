@@ -72,7 +72,7 @@ export default function DianJiEntityCard({ hit, onClose, onSearchAll, onOpenBook
 		onClose();
 		// 可撤回:原来词表里有这个词 → 放回原样;原来没有 → 删掉刚加的「不要标」
 		pushDianjiUndo({ label: `「${word}」不要标`, undo: ()=>(prev ? saveUserTerm(prev) : (r.entry ? removeUserTerm(r.entry.id) : { ok: false })) });
-		message.success(`「${word}」以后不标了(⌘Z 可撤回;「我的词表」里也能恢复)`);
+		message.success(`「${word}」以后不标了(Ctrl+Z 可撤回;「我的词表」里也能恢复)`);
 	};
 	const save = ()=>{
 		const r = saveUserTerm({ id: ent.user || undefined, word, kind, note: note.trim() });
@@ -87,7 +87,7 @@ export default function DianJiEntityCard({ hit, onClose, onSearchAll, onOpenBook
 		if(!r.ok){ message.error('没能删:本机存储写不进(多半是磁盘空间不足,腾出空间后再试)'); return; }
 		onClose();
 		if(prev){ pushDianjiUndo({ label: `词表里的「${prev.word}」`, undo: ()=>saveUserTerm(prev) }); }
-		message.success('已从我的词表删除(⌘Z 可撤回)');
+		message.success('已从我的词表删除(Ctrl+Z 可撤回)');
 	};
 	return (
 		<div ref={rootRef} tabIndex={-1} className={`dianji-selbar dianji-entcard${className ? ` ${className}` : ''}`} role="dialog" aria-label={`${DIANJI_ENTITY_KIND_LABELS[ent.kind] || ''}:${ent.label}`} onKeyDown={(e)=>{ if(e.key === 'Escape' && !((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229)){ e.stopPropagation(); onClose(); } }}>
@@ -135,7 +135,7 @@ export function UserTermList({ terms }){
 					<b className="horosa-script-keep">{t.word}</b>
 					<span className={`dianji-entcard-kind is-${t.kind}`}>{t.kind === 'mute' ? '不标' : DIANJI_ENTITY_KIND_LABELS[t.kind]}</span>
 					{t.note ? <span className="dianji-termlist-note" title={t.note}>{t.note}</span> : null}
-					<XQButton size="small" type="link" onClick={()=>{ const r = removeUserTerm(t.id); if(!r.ok){ message.error('没能删:本机存储写不进(多半是磁盘空间不足,腾出空间后再试)'); return; } pushDianjiUndo({ label: `词表里的「${t.word}」`, undo: ()=>saveUserTerm(t) }); message.success(`${t.kind === 'mute' ? `「${t.word}」恢复标注了` : `已删「${t.word}」`}(⌘Z 可撤回)`); }}>{t.kind === 'mute' ? '恢复标注' : '删除'}</XQButton>
+					<XQButton size="small" type="link" onClick={()=>{ const r = removeUserTerm(t.id); if(!r.ok){ message.error('没能删:本机存储写不进(多半是磁盘空间不足,腾出空间后再试)'); return; } pushDianjiUndo({ label: `词表里的「${t.word}」`, undo: ()=>saveUserTerm(t) }); message.success(`${t.kind === 'mute' ? `「${t.word}」恢复标注了` : `已删「${t.word}」`}(Ctrl+Z 可撤回)`); }}>{t.kind === 'mute' ? '恢复标注' : '删除'}</XQButton>
 				</li>
 			))}
 		</ul>

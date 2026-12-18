@@ -31,8 +31,8 @@ import { Token, PredicateForm, SampleForm, ProportionForm, Choice, TitleEdit } f
 //   结果 = 第一屏只放结论、一句白话、一张比例图;各组一致性 / 判据计数 / 统计细节各收成一行(实验平台结果页的「一个主信号 +
 //   细节展开」,倒金字塔与渐进披露)。命题文件(JSON)、凭据、旧版留档、复制、导入导出、删除 → 右上角「⋯」。
 // 保存:还没锁定的断语改一步存一步(macOS 文档应用的自动存储);已锁定的,改动先存成写盘的「待定新版」(重开软件还在),
-//   点「保存」才生成新版 —— 看过完整结论之后再改,要写一句为什么改(记在留档的那一版上)。⌘S 保存、⌘↩ 运行。
-// 撤销:本页一个撤销栈,改命题、放弃、排除、删除、改名、新建都记一步,⌘Z / ⇧⌘Z(桌面应用撤销 / 重做的通行规范);提示里的「撤销」撤的是那一件。
+//   点「保存」才生成新版 —— 看过完整结论之后再改,要写一句为什么改(记在留档的那一版上)。Ctrl+S 保存、Ctrl+Enter 运行。
+// 撤销:本页一个撤销栈,改命题、放弃、排除、删除、改名、新建都记一步,Ctrl+Z / Ctrl+Shift+Z(桌面应用撤销 / 重做的通行规范);提示里的「撤销」撤的是那一件。
 // 锁定 = 运行留档:第一次完整运行(或导出给命令行)前记下命题指纹与时刻;之后再改命题,旧版连同结果留档、新版重新锁定 ——
 //   「看了结果再改断语」在记录里看得出来。试跑不锁定(只看判据写得对不对、看不到结论,调判据不算「看了结果再改」:盲分析的做法)。
 // 它不是开放科学意义上的预注册(那要求看结果之前在第三方登记、带不可改的时间戳),界面不这么叫。
@@ -95,7 +95,7 @@ function eta(p, startedAt){
 	const ms = ((Date.now() - startedAt) / p.done) * (p.total - p.done);
 	return ms < 60000 ? `${Math.max(1, Math.round(ms / 1000))} 秒` : `${Math.round(ms / 60000)} 分钟`;
 }
-// 焦点在打字的地方时,⌘Z 归那个输入框自己的撤销(复选框、单选、按钮不算打字)
+// 焦点在打字的地方时,Ctrl+Z 归那个输入框自己的撤销(复选框、单选、按钮不算打字)
 const TEXT_INPUT = /^(text|search|number|email|url|tel|password)$/;
 const isTyping = (el)=>!!(el && (el.isContentEditable || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && TEXT_INPUT.test(el.type || 'text'))));
 
@@ -370,7 +370,7 @@ export default function VerifyMain(){
 		dropDraft(id); setDraftState(null); setDraftMeta(null); setDraftIds(new Set(listDrafts().map((d)=>d.id)));
 		const entry = pushUndo({ id, label: `放弃「${(cur.title || '').slice(0, 16)}」没存的改动`, undo: ()=>{ const r = putDraft(id, before, base); if(r.ok && curIdRef.current === id){ setDraftState(before); setDraftMeta(getDraft(id)); } setDraftIds(new Set(listDrafts().map((d)=>d.id))); return r; }, redo: ()=>{ dropDraft(id); if(curIdRef.current === id){ setDraftState(null); setDraftMeta(null); } setDraftIds(new Set(listDrafts().map((d)=>d.id))); return true; } });
 		const mk = `verify-discard-${id}`;
-		notify('info', '已放弃没存的改动(⌘Z 可撤销)', { key: mk, content: <span>已放弃没存的改动 <XQButton size="small" type="link" onClick={()=>{ message.destroy(mk); undoNow(entry); }}>撤销(⌘Z)</XQButton></span> });
+		notify('info', '已放弃没存的改动(Ctrl+Z 可撤销)', { key: mk, content: <span>已放弃没存的改动 <XQButton size="small" type="link" onClick={()=>{ message.destroy(mk); undoNow(entry); }}>撤销(Ctrl+Z)</XQButton></span> });
 	};
 	// 撤销「新建 / 复制」(含导入命题文件、换下一批复验、用旧版另建、从例子开始):只增不删 —— 建好后没动过才撤,撤 = 放进回收站(可放回);
 	//   之后锁定过、跑过、改过的不自动撤(撤了会把之后的记录一起拿走),说清楚为什么;重做 = 从回收站放回
@@ -379,7 +379,7 @@ export default function VerifyMain(){
 		const go = ()=>{
 			const r = trashIfUntouched(made);
 			if(r.touched){ notify('info', `「${made.title.slice(0, 20)}」之后又锁定过、跑过或改过:不自动撤销(撤了会把之后的记录一起拿走);不要这条就从「⋯」删除,进回收站`); return r; }
-			if(r.ok){ notify('success', `已撤销:「${made.title.slice(0, 20)}」进了回收站,可以放回(⇧⌘Z 重做)`); return { ...r, said: true }; }
+			if(r.ok){ notify('success', `已撤销:「${made.title.slice(0, 20)}」进了回收站,可以放回(Ctrl+Shift+Z 重做)`); return { ...r, said: true }; }
 			return r;
 		};
 		// 会进回收站、回收站又满了:先问(动过的不进回收站,不必问)
@@ -643,7 +643,7 @@ export default function VerifyMain(){
 		pushUndo({ id, label: `并入「${(before.title || '').slice(0, 16)}」`, undo: ()=>{ const e = findEntry(id); if(!e || e.updatedAt !== afterAt){ notify('info', '并入之后又跑过或改过：不自动撤销(撤了会把之后的记录一起抹掉)'); return { ok: false, said: true }; } return replaceClaim(before); }, redo: ()=>{ const e = findEntry(id); return e ? replaceClaim(withStamp(mergeClaimEntries(e, incoming, fromFile))) : false; } });
 		const runsText = gain.runs ? `${gain.runs} 次运行${gain.runsWithDetails ? `(其中 ${gain.runsWithDetails} 次带着逐例明细)` : ''}` : '';
 		const brought = [gain.versions ? `${gain.versions} 份旧版留档` : '', runsText, gain.details ? `${gain.details} 次运行的逐例明细` : '', gain.locked ? '锁定记录' : ''].filter(Boolean).join('、');
-		notify('success', `已并入「${before.title}」：带来了 ${brought}(⌘Z 可撤销)${gain.skippedCurrent ? `。${leftOut}；${asCopy}` : ''}`);
+		notify('success', `已并入「${before.title}」：带来了 ${brought}(Ctrl+Z 可撤销)${gain.skippedCurrent ? `。${leftOut}；${asCopy}` : ''}`);
 	};
 	// 导入:认三种文件 —— 凭据(certificate.json,挂到这一条)/ 整条断语(.verify.json)/ 命题文件(claim.json,另建一条)。
 	//   文件来路不明:每一项按类型收(坏的丢掉),整个过程出错只报一句、不让本页崩掉
@@ -685,7 +685,7 @@ export default function VerifyMain(){
 		const why = excludeLine(excludedWhoText(exDlg.keys, whoOf), reason);
 		setExDlg(null);
 		// 有没存的改动 / 还没锁定:当作一步普通改动(自动存或进待定新版)
-		if(lockedDraft || !cur.locked){ edit(next); notify('success', lockedDraft ? `已在没存的改动里排除「${who}」;保存后生效` : `已排除「${who}」(写进了命题,重新运行看新的;⌘Z 可撤销)`); return; }
+		if(lockedDraft || !cur.locked){ edit(next); notify('success', lockedDraft ? `已在没存的改动里排除「${who}」;保存后生效` : `已排除「${who}」(写进了命题,重新运行看新的;Ctrl+Z 可撤销)`); return; }
 		// 已锁定、没有草稿:存成新版(排除的理由就是改动理由);撤销只在之后没再跑、没再改时可撤 —— 不把这期间的运行记录一起抹掉
 		const id = cur.id; const before = findEntry(id);
 		const r = saveClaim({ ...cur, claim: next }, { reason: why });
@@ -693,7 +693,7 @@ export default function VerifyMain(){
 		const afterAt = r.entry.updatedAt;
 		const entry = pushUndo({ id, label: `排除「${who}」`, undo: ()=>{ const e = findEntry(id); if(!e || e.updatedAt !== afterAt){ notify('info', '排除之后又跑过或改过:不自动撤销(撤了会把之后的记录一起抹掉);要放回,在命题文件里删掉「排除的例」里的编号'); return { ok: false, said: true }; } return replaceClaim(before); }, redo: ()=>{ const e = findEntry(id); return e ? saveClaim({ ...e, claim: next }, { reason: why }) : false; } });
 		const mk = `verify-undo-${id}`;
-		notify('success', `已排除「${who}」(写进了命题;命题变了,重新运行看新的)`, { key: mk, content: <span>已排除「{who}」(写进了命题;命题变了,重新运行看新的) <XQButton size="small" type="link" onClick={()=>{ message.destroy(mk); undoNow(entry); }}>撤销(⌘Z)</XQButton></span> });
+		notify('success', `已排除「${who}」(写进了命题;命题变了,重新运行看新的)`, { key: mk, content: <span>已排除「{who}」(写进了命题;命题变了,重新运行看新的) <XQButton size="small" type="link" onClick={()=>{ message.destroy(mk); undoNow(entry); }}>撤销(Ctrl+Z)</XQButton></span> });
 	};
 	// 看反例的命盘:名人库的人在「数据库」页搜;「我的命盘」的人在顶栏「命盘列表」里搜(复制名字时照实说)
 	const openCase = (key, n)=>{
@@ -734,7 +734,7 @@ export default function VerifyMain(){
 					const redoRemove = ()=>{ const ev = findEntry(before.id) ? trashEvictionFor(before.id) : null; const go = ()=>removeClaim(before.id); return ev ? { ok: false, said: true, askEvict: { evict: ev, run: go, what: `重做删除会把「${(before.title || '').slice(0, 20)}」放进回收站。` } } : go(); };
 					const entry = pushUndo({ id: before.id, label: `删除「${(before.title || '').slice(0, 16)}」`, undo: ()=>{ const u = restoreFromTrash(before.id); if(u.ok){ deletedRef.current.delete(before.id); setCurId(before.id); } return u; }, redo: redoRemove });
 					const mk = `verify-del-${before.id}`;
-					notify('success', `已删除「${(before.title || '').slice(0, 20)}」,进了回收站`, { key: mk, content: <span>已删除「{(before.title || '').slice(0, 20)}」,进了回收站 <XQButton size="small" type="link" onClick={()=>{ message.destroy(mk); undoNow(entry); }}>撤销(⌘Z)</XQButton></span> });
+					notify('success', `已删除「${(before.title || '').slice(0, 20)}」,进了回收站`, { key: mk, content: <span>已删除「{(before.title || '').slice(0, 20)}」,进了回收站 <XQButton size="small" type="link" onClick={()=>{ message.destroy(mk); undoNow(entry); }}>撤销(Ctrl+Z)</XQButton></span> });
 				};
 				// 没存的改动不清:放回后接着改(永久删除时才清)
 				const r = removeClaim(before.id);
@@ -765,7 +765,7 @@ export default function VerifyMain(){
 		if(se){ setJsonErr(se); return; }
 		try{ K.compileClaim(v); }catch(err){ setJsonErr(err && err.message ? err.message : `${err}`); return; }
 		setJsonErr(''); edit(v); shutJson();
-		notify('success', cur && cur.locked ? '已按命题文件更新(存成了待定新版,点「保存」生成新版)' : '已按命题文件更新(已保存;⌘Z 可撤销)');
+		notify('success', cur && cur.locked ? '已按命题文件更新(存成了待定新版,点「保存」生成新版)' : '已按命题文件更新(已保存;Ctrl+Z 可撤销)');
 		setTimeout(()=>{ if(moreBtnRef.current){ moreBtnRef.current.focus(); } }, 60);
 	};
 	// 结果过了就去下一批人复验:另建一条,名人库从这一批之后取同样多的人(cases.offset)
@@ -778,7 +778,7 @@ export default function VerifyMain(){
 		create({ ...JSON.parse(JSON.stringify(c)), title: `${e0.title}(复验:第 ${off + 1}–${off + c.cases.limit} 人)`.slice(0, 120), cases: { ...c.cases, offset: off } });
 	};
 
-	// 键盘:⌘Z / ⇧⌘Z(⌘Y)撤销重做,⌘S 保存,⌘↩ 运行 —— 只在本页在前台时;在输入框里打字时 ⌘Z 归输入框,弹窗与抽屉里不接
+	// 键盘:Ctrl+Z / Ctrl+Shift+Z(Ctrl+Y)撤销重做,Ctrl+S 保存,Ctrl+Enter 运行 —— 只在本页在前台时;在输入框里打字时 Ctrl+Z 归输入框,弹窗与抽屉里不接
 	const keyRef = React.useRef(null);
 	keyRef.current = (e)=>{
 		const root = rootRef.current;
@@ -960,7 +960,7 @@ export default function VerifyMain(){
 	React.useEffect(()=>{ if(!versionsOpen){ return undefined; } const t = setTimeout(()=>{ if(versionsHeadRef.current){ versionsHeadRef.current.focus(); } }, 60); return ()=>clearTimeout(t); }, [viewVersion, versionsOpen]);
 	const fromVersion = (v, i)=>create({ ...JSON.parse(JSON.stringify(v.claim)), title: `${(cur && cur.title) || '断语'}(第 ${cur.versions.length - i} 版另建)`.slice(0, 120) });
 	const resultActions = cur && run0 && !stale ? {
-		onAskRate: st0 && st0.kind === 'implication' ? ()=>{ setKind('rate'); notify('info', '已改问「占几成」:看有条件的人里结果占几成(⌘Z 可撤销)'); } : null,
+		onAskRate: st0 && st0.kind === 'implication' ? ()=>{ setKind('rate'); notify('info', '已改问「占几成」:看有条件的人里结果占几成(Ctrl+Z 可撤销)'); } : null,
 		onRetest: cur.claim.cases && cur.claim.cases.celebrities && Number.isInteger(cur.claim.cases.limit) ? retestNext : null,
 		onOpenSample: ()=>{ const b = rootRef.current && Array.from(rootRef.current.querySelectorAll('.verify-tok')).find((x)=>/^样本/.test(x.getAttribute('data-tok') || '')); /* 认词块用不随界面简繁变的标记(读屏名切到繁体后是「樣本」) */ if(b){ b.focus(); b.click(); } },
 	} : null;
@@ -1042,14 +1042,14 @@ export default function VerifyMain(){
 									<React.Fragment>
 										{dirty ? (
 											<p className={`verify-dirty${draftConflict ? ' is-conflict' : ''}`}>
-												{draftConflict ? '没存的改动基于的那一版之后又变了(别处存过或恢复了备份):保存会以现在这份为准' : (draftFromBefore ? `上次(${fmtTime(draftMeta.at)})有没存的改动` : '已锁定:改动先存成待定新版')}(⌘S 保存 · ⌘Z 撤销)
+												{draftConflict ? '没存的改动基于的那一版之后又变了(别处存过或恢复了备份):保存会以现在这份为准' : (draftFromBefore ? `上次(${fmtTime(draftMeta.at)})有没存的改动` : '已锁定:改动先存成待定新版')}(Ctrl+S 保存 · Ctrl+Z 撤销)
 												<XQButton size="small" type="link" onClick={()=>requestSave()}>保存</XQButton><XQButton size="small" type="link" onClick={discard}>放弃</XQButton>
 											</p>
 										) : null}
 										{running && !runningHere ? <p className="verify-busy">「{runningTitle.slice(0, 16)}」正在运行{progress && progress.total ? ` ${progress.done} / ${progress.total}` : ''} <XQButton size="small" type="link" onClick={()=>pick(runningId)}>去看</XQButton><XQButton size="small" type="link" onClick={stopRun}>停下</XQButton></p> : null}
 										<div className="verify-acts is-run">
 											<XQButton onClick={()=>run(TRIAL_N)} disabled={running || (!!compileErr && !blanks.length)} aria-describedby="verify-trial-hint">先试 {TRIAL_N} 人</XQButton>
-											<XQButton type="primary" onClick={()=>run()} disabled={running || (!!compileErr && !blanks.length)} title="⌘↩">{runLabel}</XQButton>
+											<XQButton type="primary" onClick={()=>run()} disabled={running || (!!compileErr && !blanks.length)} title="Ctrl+Enter">{runLabel}</XQButton>
 											<span className="verify-acts-note" id="verify-trial-hint">先试 {TRIAL_N} 人只看判据写得对不对:不锁定、不下结论。完整运行前会先锁定这一版。</span>
 										</div>
 									</React.Fragment>
@@ -1140,7 +1140,7 @@ export default function VerifyMain(){
 						<p className="verify-line horosa-script-keep">{exDlg.keys.map((k)=>(exDlg.names[k] || {}).name || k).join('、')}</p>
 						<label className="verify-f-label" htmlFor="verify-ex-reason">理由(必填,至少两个字：资料上哪里有误)</label>
 						<XQInput.TextArea id="verify-ex-reason" autoFocus value={exReason} onChange={(e)=>setExReason(e.target.value)} onKeyDown={(e)=>{ if(e.key === 'Enter' && (e.metaKey || e.ctrlKey)){ e.preventDefault(); doExclude(); } }} autoSize={{ minRows: 2, maxRows: 6 }} maxLength={200} placeholder="如：出生时刻有两说,资料等级应为 C" aria-describedby="verify-ex-help" />
-						<p className="verify-hint" id="verify-ex-help">写够两个字「排除」才能点(⌘↩ 也行)。理由与排除的人写进命题(命题改了,{cur && cur.locked ? '这一版连同结果留档,' : ''}要重新运行)。只从反例里排除会让结果偏向「未见反例」：排除要有资料上的理由,谁来复核都看得到。</p>
+						<p className="verify-hint" id="verify-ex-help">写够两个字「排除」才能点(Ctrl+Enter 也行)。理由与排除的人写进命题(命题改了,{cur && cur.locked ? '这一版连同结果留档,' : ''}要重新运行)。只从反例里排除会让结果偏向「未见反例」：排除要有资料上的理由,谁来复核都看得到。</p>
 					</div>
 				) : null}
 			</XQModal>

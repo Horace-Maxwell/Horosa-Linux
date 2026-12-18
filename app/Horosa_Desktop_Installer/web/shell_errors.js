@@ -20,7 +20,7 @@
     [/no space left|disk full|os error 28\b/i, '磁盘空间不足'],
     [/read-only file system|os error 30\b/i, '磁盘或文件夹是只读的，写不进去'],
     [/permission denied|operation not permitted|not permitted|access denied|os error 1\b|os error 13\b/i,
-      '没有访问权限（文件夹可能只读，或需要在「系统设置 › 隐私与安全性」里允许星阙访问）'],
+      '没有访问权限（文件夹可能只读，或当前账户没有写入权限）'],
     [/no such file|not found|os error 2\b/i, '找不到需要的文件或文件夹'],
     [/timed out|timeout/i, '等待超时'],
     [/connection refused|os error 61\b/i, '本机服务没有响应'],

@@ -1,8 +1,7 @@
 diff --git a/Horosa_Desktop_Installer/src-tauri/src/config.rs b/Horosa_Desktop_Installer/src-tauri/src/config.rs
-index e185743..859247e 100644
 --- a/Horosa_Desktop_Installer/src-tauri/src/config.rs
 +++ b/Horosa_Desktop_Installer/src-tauri/src/config.rs
-@@ -28,14 +28,20 @@ pub(crate) const MAX_ZOOM: f64 = 1.8;
+@@ -30,14 +30,20 @@
  pub(crate) const MIN_LAYOUT_WIDTH_CSS_PX: f64 = 1000.0;
  pub(crate) const ZOOM_STEP: f64 = 0.1;
  
@@ -23,7 +22,7 @@ index e185743..859247e 100644
  const DEFAULT_RELEASE_TAG_PREFIX: &str = "v";
  pub(crate) const DOWNLOAD_MAX_ATTEMPTS: usize = 4;
  pub(crate) const DEFAULT_FRONTEND_PORT: u16 = 38991;
-@@ -270,7 +276,7 @@ pub(crate) fn shared_assets_root() -> PathBuf {
+@@ -272,7 +278,7 @@
      shared_runtime_root()
          .parent()
          .map(Path::to_path_buf)
@@ -32,7 +31,7 @@ index e185743..859247e 100644
  }
  
  pub(crate) fn shared_downloads_dir() -> PathBuf {
-@@ -369,6 +375,12 @@ pub(crate) fn merge_window_preferences(
+@@ -371,6 +377,12 @@
      next
  }
  
@@ -45,7 +44,7 @@ index e185743..859247e 100644
  pub(crate) fn load_release_config(app: &AppHandle) -> Result<ReleaseConfig> {
      let resource_dir = app.path().resource_dir().context("missing resource dir")?;
      // 发行二进制只从 bundle 资源读 release_config.json。源码树相对路径仅 debug 构建保留
-@@ -376,12 +388,13 @@ pub(crate) fn load_release_config(app: &AppHandle) -> Result<ReleaseConfig> {
+@@ -378,12 +390,13 @@
      // 绝对路径(含用户名与仓库目录名)烤进二进制常量,--remap-path-prefix 也去不掉。
      #[allow(unused_mut)] // release 构建无下方 debug-only push,mut 会被判未用
      let mut candidates = vec![
@@ -63,3 +62,25 @@ index e185743..859247e 100644
      let mut parse_errors = Vec::new();
      for path in candidates {
          if path.exists() {
+@@ -403,6 +416,21 @@
+                         if config.supported_arch.trim().is_empty() {
+                             config.supported_arch = DEFAULT_SUPPORTED_ARCH.to_string();
+                         }
++                        // Linux arm64:配置里的资产名按 x64 写,这里把 linux-x64 换成 linux-arm64(打包脚本 arch.sh 同一条规则)
++                        if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
++                            for name in [
++                                &mut config.runtime_asset_name,
++                                &mut config.desktop_asset_name,
++                                &mut config.desktop_pkg_name,
++                                &mut config.desktop_pkg_zip_name,
++                                &mut config.desktop_offline_pkg_name,
++                                &mut config.desktop_offline_pkg_zip_name,
++                                &mut config.primary_download,
++                            ] {
++                                *name = name.replace("linux-x64", "linux-arm64");
++                            }
++                            config.supported_arch = "arm64".to_string();
++                        }
+                         return Ok(config);
+                     }
+                     Err(err) => {

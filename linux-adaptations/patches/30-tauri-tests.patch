@@ -91,7 +91,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/tests.rs b/Horosa_Desktop_In
  #[test]
  fn runtime_update_command_legacy_extracts_and_switches_payload() {
      // 旧协议(HOROSA_HELPER_RUNTIME_SWAP=0 逃生阀)功能保真:自包含 bash 原地可跑。
-@@ -1921,6 +1929,8 @@
+@@ -1945,6 +1953,8 @@
          .unwrap_or(-1)
  }
  
@@ -100,7 +100,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/tests.rs b/Horosa_Desktop_In
  #[test]
  fn update_helper_exec_happy_path_orders_wait_app_runtime_then_marks() {
      // 真旧进程:0.3s 后退出,验证 wait_for_old_app_exit 真的等到了它。
-@@ -1962,6 +1972,8 @@
+@@ -1986,6 +1996,8 @@
      let _ = fs::remove_dir_all(&fx.root);
  }
  
@@ -109,7 +109,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/tests.rs b/Horosa_Desktop_In
  #[test]
  fn update_helper_exec_runtime_failure_exits_73_without_marker() {
      let fx = build_helper_exec_fixture("helper-exec-rtfail", 1, "0");
-@@ -2523,7 +2535,7 @@
+@@ -2547,7 +2559,7 @@
          .join("${env:HOME:-${sys:user.home}}")
          .join(".horosa-logs/astrostudyboot/2026/09/03/error");
      let lit_b = runtime
@@ -118,7 +118,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/tests.rs b/Horosa_Desktop_In
          .join("${env:HOME}")
          .join(".horosa-logs/astrostudyboot/2026/09/03/access");
      fs::create_dir_all(&lit_a).unwrap();
-@@ -2882,23 +2894,25 @@
+@@ -2906,23 +2918,25 @@
      assert!(native_prewarm_slices(&[0xcf, 0xfa], 2).is_empty());
  }
  
@@ -151,7 +151,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/tests.rs b/Horosa_Desktop_In
      assert!(py < dynload && jvm < dynload && dynload < pandas);
      assert_eq!(pandas, swe);
      assert!(pandas < startup, "预热要装的包必须落在启动档内");
-@@ -2975,20 +2989,20 @@
+@@ -2999,20 +3013,20 @@
          fs::create_dir_all(path.parent().unwrap()).unwrap();
          fs::copy(&exe, &path).unwrap();
      };
@@ -178,7 +178,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/tests.rs b/Horosa_Desktop_In
          [0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 0x34],
      )
      .unwrap();
-@@ -3005,9 +3019,9 @@
+@@ -3029,9 +3043,9 @@
      assert_eq!(
          got,
          vec![
@@ -191,7 +191,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/tests.rs b/Horosa_Desktop_In
          ]
      );
      let stats = native_prewarm_run(&runtime_dir, 2, Duration::from_secs(60), None);
-@@ -3042,29 +3056,29 @@
+@@ -3066,29 +3080,29 @@
      use std::os::unix::fs::{MetadataExt, PermissionsExt};
      let root = temp_test_dir("stage-hardlink");
      let src = root.join("current");
@@ -230,7 +230,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/tests.rs b/Horosa_Desktop_In
              .unwrap()
              .nlink(),
          2
-@@ -3081,14 +3095,14 @@
+@@ -3105,14 +3119,14 @@
          fs::read_to_string(dst.join("components-lock.json")).unwrap(),
          "{}"
      );
@@ -247,7 +247,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/tests.rs b/Horosa_Desktop_In
              .unwrap()
              .permissions()
              .mode()
-@@ -3174,19 +3188,19 @@
+@@ -3198,19 +3212,19 @@
      use std::os::unix::fs::MetadataExt;
      let root = temp_test_dir("stage-clone-fallback");
      let src = root.join("current");
@@ -271,7 +271,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/tests.rs b/Horosa_Desktop_In
          "jvm"
      );
  }
-@@ -3968,7 +3982,8 @@
+@@ -4010,7 +4024,8 @@
          runtime_pid_dir_for(&ro, &home_s, None, false),
          "只读运行环境:脚本与壳层算出的 pid 目录不一致"
      );
@@ -281,3 +281,46 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/tests.rs b/Horosa_Desktop_In
      assert_eq!(
          PathBuf::from(&got_rw),
          runtime_pid_dir_for(&rw, &home_s, None, true)
+@@ -5510,3 +5525,42 @@
+     assert!((unit_r * 1.507964 - 24.0).abs() < 1e-3);
+     assert!((1.1937_f64 * 1.507964 - 1.8).abs() < 1e-3);
+ }
++
++// ── Linux 适配层(platform.rs)──
++#[test]
++fn only_nvidia_gpus_reads_drm_cards_and_ignores_connectors() {
++    let root = std::env::temp_dir().join(format!("horosa-drm-{}", std::process::id()));
++    let _ = fs::remove_dir_all(&root);
++    let card = |name: &str, vendor: Option<&str>| {
++        let dir = root.join(name).join("device");
++        fs::create_dir_all(&dir).unwrap();
++        if let Some(v) = vendor {
++            fs::write(dir.join("vendor"), format!("{v}\n")).unwrap();
++        }
++    };
++    // 没有 /sys/class/drm、或一块显卡都没有:不开开关
++    assert!(!only_nvidia_gpus(&root));
++    card("card0", Some("0x10de"));
++    card("card0-DP-1", Some("0x8086")); // 接口目录不算显卡
++    card("renderD128", Some("0x8086")); // 渲染节点不算显卡
++    assert!(only_nvidia_gpus(&root));
++    // 再多一块 NVIDIA 仍然成立;厂商号大小写不论
++    card("card2", Some("0x10DE"));
++    assert!(only_nvidia_gpus(&root));
++    // 混合机器(核显 + 独显):渲染走核显,不动
++    card("card1", Some("0x8086"));
++    assert!(!only_nvidia_gpus(&root));
++    let _ = fs::remove_dir_all(&root);
++}
++
++#[test]
++fn app_menu_title_follows_shell_language_off_macos() {
++    assert_eq!(app_menu_title_for(ShellScript::Hans), APP_NAME);
++    if cfg!(target_os = "macos") {
++        assert_eq!(app_menu_title_for(ShellScript::En), APP_NAME);
++        assert_eq!(app_menu_title_for(ShellScript::Hant), APP_NAME);
++    } else {
++        assert_eq!(app_menu_title_for(ShellScript::En), "Horosa");
++        assert_eq!(app_menu_title_for(ShellScript::Hant), "星闕");
++    }
++}

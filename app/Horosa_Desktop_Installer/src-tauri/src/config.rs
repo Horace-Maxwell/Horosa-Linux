@@ -17,6 +17,8 @@ pub(crate) const MENU_OPEN_DATA: &str = "open_data";
 pub(crate) const MENU_OPEN_RUNTIME: &str = "open_runtime";
 pub(crate) const MENU_RELOAD_MAIN: &str = "reload_main";
 pub(crate) const MENU_OPEN_RELEASES: &str = "open_releases";
+/// 点了就在主窗口执行页面命令的菜单项:id = 前缀 + 命令号(命令号与页面的命令表同一份)
+pub(crate) const MENU_PAGE_COMMAND_PREFIX: &str = "page:";
 pub(crate) const MENU_ZOOM_IN: &str = "zoom_in";
 pub(crate) const MENU_ZOOM_OUT: &str = "zoom_out";
 pub(crate) const MENU_ZOOM_RESET: &str = "zoom_reset";
@@ -413,6 +415,21 @@ pub(crate) fn load_release_config(app: &AppHandle) -> Result<ReleaseConfig> {
                         }
                         if config.supported_arch.trim().is_empty() {
                             config.supported_arch = DEFAULT_SUPPORTED_ARCH.to_string();
+                        }
+                        // Linux arm64:配置里的资产名按 x64 写,这里把 linux-x64 换成 linux-arm64(打包脚本 arch.sh 同一条规则)
+                        if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
+                            for name in [
+                                &mut config.runtime_asset_name,
+                                &mut config.desktop_asset_name,
+                                &mut config.desktop_pkg_name,
+                                &mut config.desktop_pkg_zip_name,
+                                &mut config.desktop_offline_pkg_name,
+                                &mut config.desktop_offline_pkg_zip_name,
+                                &mut config.primary_download,
+                            ] {
+                                *name = name.replace("linux-x64", "linux-arm64");
+                            }
+                            config.supported_arch = "arm64".to_string();
                         }
                         return Ok(config);
                     }

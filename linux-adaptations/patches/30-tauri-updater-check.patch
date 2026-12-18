@@ -1,8 +1,7 @@
 diff --git a/Horosa_Desktop_Installer/src-tauri/src/updater_check.rs b/Horosa_Desktop_Installer/src-tauri/src/updater_check.rs
-index b268c08..542f84c 100644
 --- a/Horosa_Desktop_Installer/src-tauri/src/updater_check.rs
 +++ b/Horosa_Desktop_Installer/src-tauri/src/updater_check.rs
-@@ -8,10 +8,7 @@ pub(crate) fn open_release_page(app: &AppHandle) -> Result<()> {
+@@ -8,10 +8,7 @@
          "https://github.com/{}/{}/releases/latest",
          config.repo_owner, config.repo_name
      );
@@ -14,7 +13,7 @@ index b268c08..542f84c 100644
      Ok(())
  }
  
-@@ -204,11 +201,7 @@ pub(crate) fn check_for_updates(app: AppHandle) -> Result<()> {
+@@ -238,11 +235,7 @@
              ))
              .show();
          if open_page == MessageDialogResult::Custom(shell_text("btn.open_release_page")) {

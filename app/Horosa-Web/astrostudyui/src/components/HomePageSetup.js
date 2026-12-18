@@ -179,7 +179,7 @@ class HomePageSetup extends Component{
 							onChange={this.changeSearch}
 							placeholder="搜索模块或术法"
 						/>
-						<kbd>⌘ K</kbd>
+						<kbd>Ctrl+K</kbd>
 					</label>
 					<button
 						type="button"

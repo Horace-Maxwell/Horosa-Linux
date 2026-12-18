@@ -173,13 +173,13 @@ export function GoldNote({ gold, viewId, onBack }){
 // 顶上「在哪」:书名 › 卷名 › 当前篇名
 function Where({ title, chapterTitle, head, idx, total, unit = '卷' }){
 	return (
-		<div className="dianji-reader-where horosa-script-keep">
-			<b title={title}>{title}</b>
-			{chapterTitle ? <span title={chapterTitle}>{chapterTitle}</span> : null}
-			{head ? <span className="is-head" title={head}>{head}</span> : null}
+		<div className="dianji-reader-where">
+			<b className="horosa-script-keep" title={title}>{title}</b>
+			{chapterTitle ? <span className="horosa-script-keep" title={chapterTitle}>{chapterTitle}</span> : null}
+			{head ? <span className="is-head horosa-script-keep" title={head}>{head}</span> : null}
 			{total ? <i>第 {idx + 1} / {total} {unit}</i> : null}
 			{/* 读屏只在换卷时念一次「卷名 · 第几卷」(篇名随滚动变,每过一篇就念会刷屏);区域常驻,只换文字 */}
-			<span className="dianji-sr-only" aria-live="polite">{chapterTitle ? `${chapterTitle},第 ${idx + 1} / ${total} ${unit}` : ''}</span>
+			<span className="dianji-sr-only" aria-live="polite">{chapterTitle ? <React.Fragment><span className="horosa-script-keep">{chapterTitle}</span>{`,第 ${idx + 1} / ${total} ${unit}`}</React.Fragment> : ''}</span>
 		</div>
 	);
 }
@@ -642,7 +642,7 @@ export default function DianJiReader({ bookId, mine, chapter, highlight, width, 
 	}, [findWord]);
 	const openFind = React.useCallback(()=>{ setFindOpen(true); setTimeout(()=>{ const el = findInputRef.current; const input = el && (el.input || (el.querySelector ? el.querySelector('input') : null) || el); if(input && input.focus){ input.focus(); if(input.select){ input.select(); } } }, 0); }, []);
 	const closeFind = React.useCallback(()=>{ setFindOpen(false); const box = textRef.current; if(box && box.focus){ box.focus(); } }, []);
-	// ← → 翻卷,⌘F 查找,Esc 依次关查找 / 浮栏 / 返回(不在输入框里、没按修饰键时)。
+	// ← → 翻卷,Ctrl+F 查找,Esc 依次关查找 / 浮栏 / 返回(不在输入框里、没按修饰键时)。
 	// 竖排(自右向左读):← / PageDown / 空格往下读一屏、↓ 一小步,→ / PageUp / Shift+空格往回;读到本卷末尾再按 ← 进下一卷、在开头按 → 回上一卷
 	// (竖排时 ← 是「往下读」的方向,不能再拿它翻回上一卷)。空格只在焦点不在按钮等控件上时接管。
 	React.useEffect(()=>{
@@ -653,7 +653,7 @@ export default function DianJiReader({ bookId, mine, chapter, highlight, width, 
 			// 控件自己已经处理了的键(工具条里的左右键、段旁「⋯」的上下键……)不再当阅读快捷键
 			if(e.defaultPrevented){ return; }
 			if((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && `${e.key}`.toLowerCase() === 'f'){ e.preventDefault(); openFind(); return; }
-			// ⌘[ = 返回(macOS 通行的「后退」);在输入框里不接
+			// Ctrl+[ = 返回(macOS 通行的「后退」);在输入框里不接
 			if((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key === '[' && !(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable))){ e.preventDefault(); onBack(); return; }
 			// 浮出的目录 / 侧栏里的输入框(在目录里找、书内检索)按 Esc:收起这块浮层、焦点回到它的开关(输入法组字中的 Esc 不算)
 			if(e.key === 'Escape' && !e.isComposing && e.keyCode !== 229 && t && t.tagName === 'INPUT' && t.closest && ((tocOpen && !dock.toc && t.closest('.dianji-reader-toc')) || (sideOpen && !dock.side && t.closest('.dianji-reader-side')))){
@@ -687,7 +687,7 @@ export default function DianJiReader({ bookId, mine, chapter, highlight, width, 
 			if(e.key === 'ArrowLeft'){ if(viewingScan){ setScanPage((x)=>Math.max(1, x - 1)); }else{ go(idx - 1); } }
 			else if(e.key === 'ArrowRight'){ if(viewingScan){ const sc = scanBook ? bookScans[idx] : collation[scanVol]; const n = Math.max(1, Number(sc && sc.pages) || 1); setScanPage((x)=>Math.min(n, x + 1)); }else{ go(idx + 1); } }
 			// Esc 后开先关:选中工具条 → 人名书名小卡 → 查找条 → 浮出的目录 / 侧栏 → 专注模式;都收了只收起顶上的提示条。
-			// Esc 不离开这本书(macOS 惯例:Esc 是取消 / 关掉弹出物;后退是 ⌘[ 与「返回」按钮)
+			// Esc 不离开这本书(macOS 惯例:Esc 是取消 / 关掉弹出物;后退是 Ctrl+[ 与「返回」按钮)
 			else if(e.key === 'Escape'){ if(sel){ closeSel(); }else if(ent){ setEnt(null); }else if(findOpen){ closeFind(); }else if(!focus && ((tocOpen && !dock.toc) || (sideOpen && !dock.side))){ setTocOpen(false); setSideOpen(false); }else if(focus){ setFocus(false); }else{ message.destroy(); } }
 		};
 		window.addEventListener('keydown', onKey);
@@ -869,11 +869,11 @@ export default function DianJiReader({ bookId, mine, chapter, highlight, width, 
 		if(r.ok === false){ message.error('没能记下:本机存储写不进(多半是磁盘空间不足,腾出空间后再试)'); return; }
 		onMarks(r.list);
 		if(r.marked){ message.success('已收进整段收藏'); return; }
-		// 移出:可撤回(⌘Z 或提示里的「撤销」)—— 放回原来那条(原段号与原文);已经又收回来了就不动,满了如实报
+		// 移出:可撤回(Ctrl+Z 或提示里的「撤销」)—— 放回原来那条(原段号与原文);已经又收回来了就不动,满了如实报
 		const was = had;
 		const undo = pushDianjiUndo({ label: '移出的整段收藏', undo: ()=>{ const u = setDianjiMark(was, true); if(u.ok !== false){ onMarks(u.list); } return u.full ? { ok: false } : u; } });
 		const key = `dianji-unmark-${i}`;
-		message.open({ key, type: 'success', duration: 8, content: <span>已移出整段收藏 <XQButton size="small" type="link" onClick={()=>{ undo(); message.destroy(key); }}>撤销(⌘Z)</XQButton></span> });
+		message.open({ key, type: 'success', duration: 8, content: <span>已移出整段收藏 <XQButton size="small" type="link" onClick={()=>{ undo(); message.destroy(key); }}>撤销(Ctrl+Z)</XQButton></span> });
 	};
 	const bookMarks = marks.filter((m)=>book && m.book === book.id && m.mine === !!mine);
 	// 侧栏收着时,开关上的小数字 = 这本书的批注 + 整段收藏(侧栏里有东西,外面看得见:系统状态可见,可用性启发式第 1 条)
@@ -1001,7 +1001,7 @@ export default function DianJiReader({ bookId, mine, chapter, highlight, width, 
 		closeSel();
 		const key = `dianji-undo-${n.id}`;
 		const undo = pushDianjiUndo({ label: '删掉的批注', undo: ()=>notesApi.save(n) });
-		message.open({ key, type: 'success', duration: 8, content: <span>已删掉这条批注 <XQButton size="small" type="link" onClick={()=>{ undo(); message.destroy(key); }}>撤销(⌘Z)</XQButton></span> });
+		message.open({ key, type: 'success', duration: 8, content: <span>已删掉这条批注 <XQButton size="small" type="link" onClick={()=>{ undo(); message.destroy(key); }}>撤销(Ctrl+Z)</XQButton></span> });
 	};
 	const copySel = async ()=>{
 		if(!sel){ return; }
@@ -1162,7 +1162,7 @@ export default function DianJiReader({ bookId, mine, chapter, highlight, width, 
 				<button type="button" onClick={()=>{ const h = textRef.current && textRef.current.querySelector('.dianji-handle[tabindex="0"]'); if(h && h.focus){ h.focus({ preventScroll: true }); } }}>到读着的那一段(「⋯」)</button>
 				<button type="button" onClick={()=>{ const f = textRef.current && textRef.current.querySelector('.dianji-chapter-foot'); if(f && f.focus){ f.focus(); } }}>到卷末(上一卷 / 下一卷)</button>
 			</div>
-			<h1 className="dianji-chapter-title">{data.title}</h1>
+			<h1 className="dianji-chapter-title horosa-script-keep">{data.title}</h1>
 			{blocks.map((b, i)=>{
 				const pb0 = Array.isArray(b.pb) && b.pb.length && b.pb[0][0] === 0 ? b.pb[0][1] : '';
 				const actable = b.k !== 'h' && b.k !== 'by' && b.k !== 'f';
@@ -1172,7 +1172,7 @@ export default function DianJiReader({ bookId, mine, chapter, highlight, width, 
 							{showParaNo && nums[i] ? <span className="dianji-pno" aria-hidden="true">{nums[i]}</span> : null}
 							{pb0 && !mine ? <PageMark id={pb0} onPage={onPage} hidden={!showPages} gutter /> : null}
 						</div>
-						<div className="dianji-p-body"><BlockViewMemo block={b} queries={finding ? findQueries : hq} current={finding ? currentHitOf(i) : -1} onPage={!mine ? onPage : null} showPages={showPages && !mine} highlights={hlByPara[i] || NONE} zhupi={zhupi && !meiOn} onNote={onNoteStable}
+						<div className="dianji-p-body horosa-script-keep"><BlockViewMemo block={b} queries={finding ? findQueries : hq} current={finding ? currentHitOf(i) : -1} onPage={!mine ? onPage : null} showPages={showPages && !mine} highlights={hlByPara[i] || NONE} zhupi={zhupi && !meiOn} onNote={onNoteStable}
 							entities={entPropsByPara[i] || NONE} onEntity={onEntityStable} view={scriptConv} figureBook={!mine ? bookId : undefined} /></div>
 						{actable ? (
 							<DianJiParaActs no={nums[i]} cited={!!citedKeyAt(i)} marked={isMarked(i)} cites={citeRecs[i] || []} aiNotes={aiNotesAt(i)} claims={verifyByPara[i] || []} claimVerdictOf={claimVerdict} claimTextOf={claimVerdictText}
@@ -1201,13 +1201,13 @@ export default function DianJiReader({ bookId, mine, chapter, highlight, width, 
 		<div className={`dianji-reader${dock.toc ? '' : ' is-narrow'}${focus ? ' is-focus' : ''} is-theme-${typo.readTheme}`}>
 			{focus ? null : <header className="dianji-reader-bar">
 				{/* 工具条三组:返回 · 在哪 │ 层次切换 │ 目录 / 查找 / 排版 / 专注 / 侧栏 │ 翻卷;按钮平时无框,悬停才出淡底(桌面应用工具栏的通行做法:按频率取舍、分组) */}
-				<XQButton className="dianji-tb is-back" onClick={onBack} aria-label={`返回${backLabel}`} title={`返回${backLabel}(⌘[)`}><XQIcon name="back" />{backLabel}</XQButton>
+				<XQButton className="dianji-tb is-back" onClick={onBack} aria-label={`返回${backLabel}`} title={`返回${backLabel}(Ctrl+[)`}><XQIcon name="back" />{backLabel}</XQButton>
 				<Where title={title} chapterTitle={chapterTitle} head={wantLayer === 'base' ? '' : curHeadText} idx={idx} total={total} unit={unit} />
 				<div className="dianji-reader-tools">
 					{!mine && !scanBook ? <XQSegmented name="dianji-layer" aria-label="看哪一层:阅读层 / 底本层 / 对照" value={layer} options={LAYER_OPTIONS} onChange={(e)=>{ setPinPage(''); onPrefs({ layer: e.target.value }); }} /> : null}
 					<span className="dianji-tb-group" role="group" aria-label="阅读工具">
 						{dock.toc ? null : <XQButton className={`dianji-tb${tocOpen ? ' is-on' : ''}`} onClick={()=>{ setSideOpen(false); setTocOpen((v)=>!v); }} aria-expanded={tocOpen} aria-label="目录" title="目录"><XQIcon name="list" /></XQButton>}
-						{scanBook ? null : <XQButton className={`dianji-tb${findOpen ? ' is-on' : ''}`} onClick={()=>(findOpen ? closeFind() : openFind())} aria-expanded={findOpen} aria-label="在这一卷里查找" title="在这一卷里查找(⌘F)"><XQIcon name="search" /></XQButton>}
+						{scanBook ? null : <XQButton className={`dianji-tb${findOpen ? ' is-on' : ''}`} onClick={()=>(findOpen ? closeFind() : openFind())} aria-expanded={findOpen} aria-label="在这一卷里查找" title="在这一卷里查找(Ctrl+F)"><XQIcon name="search" /></XQButton>}
 						{scanBook ? null : (
 							<XQPopover open={typeOpen} onOpenChange={setTypeOpen} ariaLabel="排版与显示" tabOut initialFocus={typeInitialFocus} placement="bottomRight" overlayClassName="dianji-display-pop" content={(
 								<DianJiTypePanel typo={typo} onPrefs={onPrefs} getRoot={getTextRoot} mine={mine} readingLayer={wantLayer !== 'base' && !scanBook} showParaNo={showParaNo} showPages={showPages} zhupi={zhupi} meipi={meipi} citeFormat={citeFormat} entities={entities} userTerms={entIndex.user} paraActs={paraActs} onManageTerms={()=>{ setTypeOpen(false); setTermsOpen(true); }} />
@@ -1245,19 +1245,19 @@ export default function DianJiReader({ bookId, mine, chapter, highlight, width, 
 							<XQButton size="small" className="dianji-findbar-btn is-close" onClick={closeFind} aria-label="关闭查找" title="关闭(Esc)"><XQIcon name="close" /></XQButton>
 						</div>
 					) : null}
-				<article className={`dianji-reader-text horosa-script-keep${wantLayer === 'base' ? ' is-base' : ''}${vertical ? ' is-vertical' : ''}${typo.justify ? '' : ' no-justify'}${typo.noteBoost ? ' note-boost' : ''}${focus && focusDim ? ' is-focus-dim' : ''}${switching ? ' is-switching' : ''}${meiOn ? ' has-mei' : ''}`} ref={textRef} tabIndex={0} aria-label={`${title} ${chapterTitle}`} aria-busy={switching || undefined} style={meiOn ? { ...typographyStyle(typo), '--dj-mei-h': `${meiBand}px` } : typographyStyle(typo)}>
+				<article className={`dianji-reader-text${wantLayer === 'base' ? ' is-base' : ''}${vertical ? ' is-vertical' : ''}${typo.justify ? '' : ' no-justify'}${typo.noteBoost ? ' note-boost' : ''}${focus && focusDim ? ' is-focus-dim' : ''}${switching ? ' is-switching' : ''}${meiOn ? ' has-mei' : ''}`} ref={textRef} tabIndex={0} aria-label={`${title} ${chapterTitle}`} aria-busy={switching || undefined} style={meiOn ? { ...typographyStyle(typo), '--dj-mei-h': `${meiBand}px` } : typographyStyle(typo)}>
 					{err ? <XQState status="error" title="这一卷没取到" error={err} onRetry={book ? loadChapter : loadBook} /> : null}
 					{!err && (!book || (busy && !data)) ? <XQState status="loading" title="正在取正文…" /> : null}
 					{switching ? <div className="dianji-switching" role="status">正在打开第 {idx + 1} {unit}…</div> : null}
 					{!err && scanBook && book ? (
 						<div className="dianji-text is-scan">
-							<h1 className="dianji-chapter-title">{chapterTitle || '影印本'}<small>影印本 · 原书扫描页(正文尚未录入)</small></h1>
+							<h1 className="dianji-chapter-title">{chapterTitle ? <span className="horosa-script-keep">{chapterTitle}</span> : '影印本'}<small>影印本 · 原书扫描页(正文尚未录入)</small></h1>
 							<DianJiScan scans={bookScans} vol={idx} onVol={(x)=>go(x)} page={scanPage} onPage={setScanPage} title={title} />
 						</div>
 					) : null}
 					{!err && data && !scanBook && wantLayer === 'base' ? (
 						<div className="dianji-text">
-							<h1 className="dianji-chapter-title">{data.title}<small>底本层 · {baseSrc === 'scan' && collation.length ? '对校影印本(原书扫描页,版本可能与转录所据不同)' : (hasPages ? '按原书行款竖排(转录文字,不是影印图)' : '来源原貌')}</small></h1>
+							<h1 className="dianji-chapter-title"><span className="horosa-script-keep">{data.title}</span><small>底本层 · {baseSrc === 'scan' && collation.length ? '对校影印本(原书扫描页,版本可能与转录所据不同)' : (hasPages ? '按原书行款竖排(转录文字,不是影印图)' : '来源原貌')}</small></h1>
 							{collation.length ? <div className="dianji-basesrc"><XQSegmented name="dianji-basesrc" aria-label="底本看哪一种" value={baseSrc} options={[{ value: 'text', label: '转录版式' }, { value: 'scan', label: `影印本 · ${collation.length} 册` }]} onChange={(e)=>setBaseSrc(e.target.value)} /></div> : null}
 							{baseSrc === 'scan' && collation.length ? <DianJiScan scans={collation} vol={scanVol} onVol={setScanVol} page={scanPage} onPage={setScanPage} title={title} /> : <DianJiFolios data={data} activePage={pinPage} onRef={(id, el)=>{ folioRefs.current[id] = el; }} figureBook={!mine ? bookId : undefined} />}
 						</div>
@@ -1276,7 +1276,7 @@ export default function DianJiReader({ bookId, mine, chapter, highlight, width, 
 				</div>
 				{/* 竖排时正文区横向滚动:小卡「钉在底边」会落到本卷最左端看不见 —— 放到正文区外、浮在可见区底部 */}
 				{entCard && vertical ? <div className="dianji-entcard-dock" style={entDockStyle()}>{entCard}</div> : null}
-				<XQModal open={termsOpen} title={`我的词表(${entIndex.user.length} 条)`} footer={null} onCancel={()=>{ setTermsOpen(false); setTimeout(()=>{ if(aaRef.current){ aaRef.current.focus(); } }, 0); }} width={560} destroyOnClose>
+				<XQModal data-agent-ok="1" open={termsOpen} title={`我的词表(${entIndex.user.length} 条)`} footer={null} onCancel={()=>{ setTermsOpen(false); setTimeout(()=>{ if(aaRef.current){ aaRef.current.focus(); } }, 0); }} width={560} destroyOnClose>
 					<p className="dianji-draft-hint">自己加的人名 / 书名 / 术语,以及「不要标」的词;全书库读到都按这里标。加词:选中几个字点「⋯ → 加进词表」,或点正文里的标注。</p>
 					<UserTermList terms={entIndex.user} />
 				</XQModal>
@@ -1320,7 +1320,8 @@ export default function DianJiReader({ bookId, mine, chapter, highlight, width, 
 			</div>
 			{focus || !book ? null : (
 				<DianJiStatusBar
-					where={[chapterTitle, wantLayer === 'base' ? '' : curHeadText, wantLayer !== 'base' && readPara >= 0 ? `第 ${nums[readPara]} 段` : ''].filter((x, i, a)=>x && a.indexOf(x) === i).join(' · ')}
+					where={[chapterTitle, wantLayer === 'base' ? '' : curHeadText].filter((x, i, a)=>x && a.indexOf(x) === i).join(' · ')}
+					para={wantLayer !== 'base' && readPara >= 0 ? `第 ${nums[readPara]} 段` : ''}
 					page={scanBook ? `影印本第 ${scanPage} 页` : (!mine && wantLayer !== 'base' && viewPage ? `原书${pageLabel(viewPage).long}` : '')}
 					punct={scanBook ? null : readingLayoutOf(book, mine)}
 					source={book.source ? [book.source.name, book.source.license].filter(Boolean).join(' · ') : ''}

@@ -868,10 +868,10 @@ S197_HITS2="$(pf_prod_grep -nE "window\.__(EPOCHLOG|MARK|probe|netProbe)" "${S19
 seg_220() {
 # seg_220 壳内页面版面体检(启动/诊断/偏好三页)。
 #   3 页 × 多尺寸(含各自最小与极端宽高比) × 12 缩放档(0.7–1.8) × 明暗两态 = 384 组合,
-#   七类判据(横向出界/纵向滚不到/被 hidden 切/卡片压盖/文本裁切/中文竖排/对比度 AA)。
+#   八类判据(横向出界/纵向滚不到/被 hidden 切/卡片压盖/文本裁切/中文竖排/对比度 AA/英文界面剩中文)。
 #   跑之前先自证判别力(人为制造每类缺陷必须判红)——审查器自身出过多次误报漏报,
 #   故把自证做成体检的前置步骤:自证不过 ⇒ 体检结论不作数。
-echo "[${PF_NO}] 壳内页面版面体检(3 页 × 尺寸 × 12 缩放 × 明暗;启动页含等待 / 就绪 / 确认 / 出错四态 × 七类判据)"
+echo "[${PF_NO}] 壳内页面版面体检(3 页 × 尺寸 × 12 缩放 × 明暗 + 英文浅色;启动页含等待 / 就绪 / 确认 / 出错四态 × 八类判据)"
 S220_AUDIT="${REPO_ROOT}/Horosa_Desktop_Installer/scripts/audit_shell_pages.py"
 if [ ! -f "${S220_AUDIT}" ]; then
     bad "[${PF_NO}] 缺 audit_shell_pages.py —— 门面体检闸门丢失"
@@ -1292,6 +1292,13 @@ for S51_SCRIPT in "${REPO_ROOT}/Horosa-Web/stop_horosa_local.sh" "${REPO_ROOT}/H
   fi
 done
 grep -q "netstat -anv -p tcp" "${REPO_ROOT}/Horosa-Web/stop_horosa_local.sh" || { bad "[51] stop 脚本缺 netstat 端口扫描"; S51_BAD=1; }
+# netstat 第 11 列:macOS 12–15 是裸 pid,macOS 26 起是「进程名:pid」(java:35255)。取 pid 必须剥到最后一个冒号后,
+# 否则按端口兜底停服 / 回收残留进程时拿到的「pid」喂 ps / kill 全落空(残留进程永远收不回)。
+for S51_SCRIPT in "${REPO_ROOT}/Horosa-Web/stop_horosa_local.sh" "${REPO_ROOT}/Horosa-Web/start_horosa_local.sh" "${REPO_ROOT}/tools/mac/Horosa_Local.command"; do
+  if grep -v '^[[:space:]]*#' "${S51_SCRIPT}" | pipe_has -F 'print $11'; then
+    bad "[51] $(basename "${S51_SCRIPT}") netstat 取 pid 直接 print \$11(macOS 26 起第 11 列是「进程名:pid」,须先剥前缀)"; S51_BAD=1
+  fi
+done
 # port_listening 的 awk 不得提前 exit:set -o pipefail 下早退令 netstat SIGPIPE(141) → 端口在听也判失败,
 # 全新安装首启(untrusted)就绪门永不过 → 卡死「正在启动本地服务」。
 grep -A12 "^port_listening()" "${REPO_ROOT}/Horosa-Web/start_horosa_local.sh" | pipe_has "exit_found=1; exit }" && { bad "[51] port_listening awk 回归了提前 exit(pipefail 下 SIGPIPE 假失败)"; S51_BAD=1; }
@@ -2376,6 +2383,13 @@ S158_MAIN="$(pf_shell_rs_prod)"
 grep -q -- "--horosa-preseed-health" "${S158_MAIN}" 2>/dev/null || { bad "[${PF_NO}] 🔴 main.rs 缺 --horosa-preseed-health 子命令"; S158_BAD=1; }
 grep -q "fn run_preseed_health_cli" "${S158_MAIN}" 2>/dev/null || { bad "[${PF_NO}] 🔴 缺 run_preseed_health_cli 本体"; S158_BAD=1; }
 grep -q -- "--horosa-preseed-health" "${REPO_ROOT}/Horosa_Desktop_Installer/installer-scripts/postinstall.template" 2>/dev/null || { bad "[${PF_NO}] 🔴 postinstall 未调用预置信任(首启回 untrusted 慢档)"; S158_BAD=1; }
+# 安装脚本调 App 二进制必须限时(2026-12-10:包后真装在调二进制前被系统挡住近 6 小时);包后真装整体有看门狗,超时判红并打出卡在哪。
+S158_PI="${REPO_ROOT}/Horosa_Desktop_Installer/installer-scripts/postinstall.template"; S158_E2E="${REPO_ROOT}/Horosa_Desktop_Installer/scripts/verify_offline_pkg_install_e2e.sh"
+grep -q "^run_with_timeout() {" "${S158_PI}" 2>/dev/null && grep -qE 'run_with_timeout [0-9]+ "\$\{APP_BIN\}" --horosa-preseed-health' "${S158_PI}" 2>/dev/null \
+  && [ "$(grep -cE '^[[:space:]]*(if )?"\$\{APP_BIN\}" --horosa-preseed-health' "${S158_PI}" 2>/dev/null || true)" = "0" ] \
+  || { bad "[${PF_NO}] 🔴 postinstall 调预置信任没经 run_with_timeout 限时 —— 系统挡住时安装器会一直转圈"; S158_BAD=1; }
+grep -q 'HOROSA_PKG_E2E_TIMEOUT' "${S158_E2E}" 2>/dev/null && grep -qF 'pkill -9 -P "${PI_PID}"' "${S158_E2E}" 2>/dev/null \
+  || { bad "[${PF_NO}] 🔴 包后真装缺看门狗(超时杀进程树判红)—— 卡住会让打包干等"; S158_BAD=1; }
 grep -q "preseed_health_cli_enables_trusted_fast_path" "$(pf_shell_rs_tests)" 2>/dev/null || { bad "[${PF_NO}] 缺 preseed cargo 金标"; S158_BAD=1; }
 # ⑥ Python warmup 并行三锚
 S158_PY="${REPO_ROOT}/Horosa-Web/astropy/websrv/webchartsrv.py"

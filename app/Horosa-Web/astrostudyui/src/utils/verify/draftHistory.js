@@ -2,7 +2,7 @@
 //
 // 草稿跟着断语走:离开本页(切到别的页签再回来)不丢 —— 存在内存里、这次开机内有效;不写盘(存不存由人决定,
 // 「保存」或运行时才写进断语库)。每条断语一份,最多 DRAFTS_MAX 条,多了丢最早放下的那条。
-// 编辑历史:每改一次命题记一步,⌘Z 撤销、⇧⌘Z 重做(桌面应用撤销 / 重做的通行规范:撤销要覆盖用户做的每一步编辑,
+// 编辑历史:每改一次命题记一步,Ctrl+Z 撤销、Ctrl+Shift+Z 重做(桌面应用撤销 / 重做的通行规范:撤销要覆盖用户做的每一步编辑,
 // 不只文本框里的字)。一步 = 改之前的草稿(null = 已存的那份,即没有改动)。
 export const DRAFTS_MAX = 20;
 export const HISTORY_MAX = 50;
@@ -32,7 +32,7 @@ export function historyRedo(h, cur){
 	return { history: { past: h.past.concat([cur === undefined ? null : cur]).slice(-HISTORY_MAX), future: h.future.slice(1) }, value: h.future[0] };
 }
 
-// ── 本页的撤销栈(验证页):改命题、放弃、排除、删除、改名、新建都记一步;⌘Z 撤回、⇧⌘Z 重做 ──
+// ── 本页的撤销栈(验证页):改命题、放弃、排除、删除、改名、新建都记一步;Ctrl+Z 撤回、Ctrl+Shift+Z 重做 ──
 // 一步 = { id(哪条断语), label(给人看), undo(), redo(), key(可合并的同一处改动), at };
 // 同一处(key 相同)连着改、间隔不到 COALESCE_MS 的合成一步(在同一个输入框里打字不会每个字一步):留最早那步的撤回、换成最新的重做
 export const UNDO_MAX = 100;

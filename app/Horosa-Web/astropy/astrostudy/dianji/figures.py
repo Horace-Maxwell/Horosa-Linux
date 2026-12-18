@@ -34,9 +34,38 @@ class FigureError(Exception):
     """code:dianji.figure.unknown(库里没登记)/ dianji.figure.bad(内容与指纹对不上 / 太大)/ dianji.figure.not_installed"""
 
 
+def _linux_home_dir(xdg_var: str, fallback: str, mac_parts: tuple, leaf: str, app_dir: str = "Horosa") -> Optional[str]:
+    """Linux:数据放 XDG 目录($XDG_DATA_HOME / $XDG_CACHE_HOME,缺省 ~/.local/share、~/.cache)下的 <app_dir>/<leaf>。
+    早先的 Linux 版照 macOS 写进了 ~/Library/…:那份还在而新位置没有时挪过来(挪不动就继续用旧的,不丢已装的数据)。"""
+    import sys
+
+    if not sys.platform.startswith("linux"):
+        return None
+    home = os.path.expanduser("~")
+    if not home or home == "~":
+        return None
+    xdg = os.environ.get(xdg_var) or ""
+    base = os.path.join(xdg if os.path.isabs(xdg) else os.path.join(home, *fallback.split("/")), app_dir)
+    target = os.path.join(base, leaf)
+    legacy = os.path.join(home, *mac_parts, "Horosa", leaf)
+    if os.path.isdir(legacy) and not os.path.exists(target):
+        try:
+            os.makedirs(base, exist_ok=True)
+            os.replace(legacy, target)
+        except OSError:
+            return legacy
+    return target
+
+
 def root() -> str:
     base = os.environ.get("HOROSA_DATA_DIR")
     if not base:
+        # ~/.local/share/Horosa 是本机组件(运行环境)的根,重装 / 修复会整目录处理:图版另放 HorosaData,不与它同住
+        linux = _linux_home_dir(
+            "XDG_DATA_HOME", ".local/share", ("Library", "Application Support"), "dianji_figures", "HorosaData"
+        )
+        if linux:
+            return linux
         home = os.path.expanduser("~")
         base = os.path.join(home, "Library", "Application Support", "Horosa") if home and home != "~" else "/tmp"
     return os.path.join(base, "dianji_figures")

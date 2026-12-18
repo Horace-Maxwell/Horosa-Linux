@@ -1,7 +1,7 @@
 diff --git a/Horosa_Desktop_Installer/src-tauri/src/diagnostics.rs b/Horosa_Desktop_Installer/src-tauri/src/diagnostics.rs
 --- a/Horosa_Desktop_Installer/src-tauri/src/diagnostics.rs
 +++ b/Horosa_Desktop_Installer/src-tauri/src/diagnostics.rs
-@@ -196,6 +196,7 @@
+@@ -198,6 +198,7 @@
  }
  
  // 用 ditto 打 zip(全仓 Command 惯例;比 zip crate 写侧对 xattr/资源叉更稳)
@@ -9,7 +9,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/diagnostics.rs b/Horosa_Desk
  pub(crate) fn zip_dir_with_ditto(src: &Path, out: &Path) -> Result<()> {
      let status = Command::new("/usr/bin/ditto")
          .arg("-c")
-@@ -213,6 +214,34 @@
+@@ -215,6 +216,34 @@
      Ok(())
  }
  
@@ -44,7 +44,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/diagnostics.rs b/Horosa_Desk
  // 一键导出诊断包:logs 全目录(既有留存策略控体积)+关键状态文件+系统信息
  // → ~/Desktop/<app>-诊断-<ts>.zip(桌面缺失退回数据目录),并 Finder 定位。
  // 非技术用户排障从「教对方翻目录」变成「发一个 zip」。
-@@ -245,17 +274,19 @@
+@@ -247,17 +276,19 @@
  // 「相对进程 CWD 的字面目录」,目录名就是这两个原样串;CWD 视启动路径为 Horosa-Web /
  // boot-exploded / bundle。用户机若仍跑旧包,诊断包得把这些目录也收进来,否则活日志全缺。
  const LEGACY_JAVA_LOG_LITERALS: [&str; 2] = ["${env:HOME:-${sys:user.home}}", "${env:HOME}"];
@@ -70,7 +70,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/diagnostics.rs b/Horosa_Desk
              for lit in LEGACY_JAVA_LOG_LITERALS {
                  let root = base
                      .join(sub)
-@@ -352,10 +383,7 @@
+@@ -354,10 +385,7 @@
              }
          }
          let _ = export_legacy_java_logs(&legacy_bases, &staging, 10 * 1024 * 1024);
@@ -82,7 +82,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/diagnostics.rs b/Horosa_Desk
          let info = format!(
              "app={}\nshellVersion={}\nlocalRuntime={}\n{}",
              APP_NAME,
-@@ -376,12 +404,7 @@
+@@ -378,12 +406,7 @@
          let out = out_dir.join(format!("{}-诊断-{}.zip", APP_NAME, ts));
          zip_dir_with_ditto(&staging, &out)?;
          let _ = remove_dir_if_exists(&staging);

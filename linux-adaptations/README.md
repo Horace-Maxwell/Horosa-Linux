@@ -5,9 +5,10 @@ Linux 专属的改动不在 Mac 仓里,替换会把它们冲掉 —— 所以它
 
 ```
 linux-adaptations/
-  patches/NN-名字.patch   对 app/ 里已有文件的改动(统一 diff,路径相对 app/,-p1)
   files/<app 内路径>       Linux 新增的整文件(app/ 里原本没有)
-  apply.sh                 施加 + 复核(幂等);--check 只复核不改文件
+  wording.py               文案层:把只对 Mac 成立的说法改成 Linux 的(规则在 wording_rules.json)
+  patches/NN-名字.patch   对 app/ 里已有文件的改动(统一 diff,路径相对 app/,-p1;以「上游 + 文案层」为底)
+  apply.sh                 施加 + 复核(幂等):整文件 → 文案层 → 补丁;--check 只复核不改文件
   sync_from_mac.sh <tag>   跟 Mac 发版:整份替换 app/ → apply.sh → 写 UPSTREAM.json
 ```
 
@@ -17,15 +18,30 @@ linux-adaptations/
    改完跑 `bash linux-adaptations/apply.sh --check`,必须 OK。
 2. **「在不在」靠反向施加判定,不靠 marker 字符串。** 补丁能干净地反向施加 = 每一行都在场;上游收编了一半、或只施上一半,
    反向都过不了,`--check` 当场报错。(Windows 仓吃过 marker 被上游收编、整个补丁被静默跳过的亏 —— gotcha #94。)
-3. **一个补丁只管一个文件**,文件名前缀分组:`10-` 启动/停止脚本 · `20-` 无头命令行 · `30-tauri-` 桌面壳 Rust。
+3. **一个补丁只管一个文件**,文件名前缀分组:`10-` 启动/停止脚本 · `20-` 无头命令行 · `30-tauri-` 桌面壳 Rust · `40-py-` Python 后端。
 4. **平台差异尽量收进 `files/.../src-tauri/src/platform.rs`**(新文件,上游没有,永不冲突);补丁里只留「调用 platform.rs」这一行,
    补丁越小,跟 Mac 同步时越不容易冲突。
 5. 构建与打包脚本在仓根 `packaging/`,不在 app/ 里 —— 它们不跟 Mac 同步,随便改。
 
+## 文案层(wording.py)
+
+上游界面里有一批只对 Mac 成立的说法:快捷键写 ⌘Z、「在 Finder 中显示」、「这台 Mac」、「系统钥匙串」、`.pkg`、`~/Library/…`。
+它们散在几十个前端源文件、桌面壳三页和三张对照表里(英文界面的对照表以简体原文为键),一处一个补丁每次同步都会冲突。
+所以这类改动不做成补丁,而是一张规则表:`wording.py` 对范围内的文件做纯文本替换,**同一条规则同时改源文、对照表的键和简 / 繁 / 英三种语言的值**,
+键值始终对得上;新上游带来同样的说法时自动跟着改。
+
+- 规则在 `wording_rules.json`:`{"re": [正则, 替换]}`(快捷键写法,与语言无关)、`{"hans": [原文, 新文], "hant": [...]}`、`{"en": [原文, 新文]}`。
+  繁体一栏必须是上游显示层转换器(`scriptConvert/hantConverter.js` 的 `toHant`)对同一句的结果,不要手写:用 esbuild 把它打成 node 脚本算出来。
+- 每条规则都要「改完就不再命中」(幂等):`wording.py --check` 就是再跑一遍看有没有文件会变,`apply.sh --check` 会调它。
+- `wording.py --left` 列出改写后仍带 Mac 字样的行。跟 Mac 同步后过一遍:新冒出来的说法补进规则表;留着的应当只剩不会在 Linux 上显示的
+  (「移入『应用程序』文件夹」一族、测试夹具里的 `/Users/…`)和功能代码(`osFlag === 'Mac'`)。
+- 不在范围内:前端 jest(Linux 构建不跑)、`utils/commands/shortcuts.js`(它按平台现算快捷键写法)、`platform.rs`。
+- 说法牵涉事实的要按 Linux 的事实写,不是只换词:例如 Linux 版没接系统密钥环,帮助里就写「暂未加密」而不是把「钥匙串」换个名字。
+
 ## 改一个已有补丁 / 新增补丁
 
 `python3 linux-adaptations/regen_patch.py <app 内路径>` —— 拿 `UPSTREAM.json` 记的 Mac commit 里
-这个文件的原样做底,和 app/ 里的现状做 diff,写回 `patches/` 里对应的补丁(没有就新建 `30-tauri-<名字>.patch` 之类)。
+这个文件(过一遍文案层)做底,和 app/ 里的现状做 diff,写回 `patches/` 里对应的补丁(没有就新建 `30-tauri-<名字>.patch` 之类)。
 
 ## 补丁冲突(跟 Mac 同步时)
 

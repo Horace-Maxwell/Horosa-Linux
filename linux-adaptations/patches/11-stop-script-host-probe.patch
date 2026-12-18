@@ -1,8 +1,7 @@
 diff --git a/Horosa-Web/stop_horosa_local.sh b/Horosa-Web/stop_horosa_local.sh
-index b8f675e..044f2aa 100755
 --- a/Horosa-Web/stop_horosa_local.sh
 +++ b/Horosa-Web/stop_horosa_local.sh
-@@ -14,9 +14,66 @@ if [ -n "${HOROSA_PID_DIR:-}" ]; then
+@@ -14,9 +14,66 @@
  elif [ -w "${ROOT}" ]; then
    PID_DIR="${ROOT}"
  else
@@ -63,14 +62,14 @@ index b8f675e..044f2aa 100755
 +    return 0
 +  fi
 +  netstat -anv -p tcp 2>/dev/null \
-+    | awk -v port="${port}" '$6 == "LISTEN" && $4 ~ ("[.:]" port "$") { print $11 }' \
++    | awk -v port="${port}" '$6 == "LISTEN" && $4 ~ ("[.:]" port "$") { p = $11; sub(/^.*:/, "", p); print p }' \
 +    | sort -u || true
 +}
 +# [host-probe:end]
  PY_PID_FILE="${PID_DIR}/.horosa_py.${CHART_PORT}.pid"
  JAVA_PID_FILE="${PID_DIR}/.horosa_java.${BACKEND_PORT}.pid"
  WEB_PID_FILE="${PID_DIR}/.horosa_web.${WEB_PORT}.pid"
-@@ -84,14 +141,8 @@ stop_by_pid_file() {
+@@ -84,15 +141,9 @@
  }
  
  port_listener_pids() {
@@ -78,11 +77,13 @@ index b8f675e..044f2aa 100755
 -  # 弃用 lsof:它要遍历全系统所有进程的 FD,遇到卡死/异常挂载的进程单次可 stall 30~100s
 -  # (实测本机即使带 -n -P 也偶发 91s),是退出/启动「卡住」的隐形大头。
 -  # netstat 只读内核连接表(~0.006s);macOS `netstat -anv` 第 4 列=本地地址、第 6 列=状态、
--  # 第 11 列=pid(macOS 12+ 布局,Rust 侧行为测试钉住)。
+-  # 第 11 列=pid —— 新版 macOS(本机 26 实测)这一列是「进程名:pid」(表头 process:pid),旧版是纯数字;
+-  # 两种都取最后一个冒号之后(此前直接取整列,新版拿到「java:35255」交给 ps 认不出,按端口兜底回收全失效)。
 -  netstat -anv -p tcp 2>/dev/null \
--    | awk -v port="${port}" '$6 == "LISTEN" && $4 ~ ("[.:]" port "$") { print $11 }' \
+-    | awk -v port="${port}" '$6 == "LISTEN" && $4 ~ ("[.:]" port "$") { p = $11; sub(/^.*:/, "", p); print p }' \
 -    | sort -u || true
-+  # 弃用 lsof:遍历全系统进程 FD,遇卡死进程单次可 stall 30~100s。两平台的读内核表实现见上方 [host-probe] 段。
++  # 弃用 lsof:遍历全系统进程 FD,遇卡死进程单次可 stall 30~100s。两平台的读内核表实现见上方 [host-probe] 段
++  # (macOS 分支取 netstat 第 11 列最后一个冒号之后:新版是「进程名:pid」,旧版是纯数字)。
 +  host_port_listener_pids "$1"
  }
  

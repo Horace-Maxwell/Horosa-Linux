@@ -30,7 +30,7 @@ pub(crate) const DESKTOP_WINDOW_INIT_SCRIPT: &str = r#"
   // 🔴 壳级缩放应用函数(每个 document 都由本 init 脚本重新挂上,导航后永不丢):
   // CSS zoom 域实现——documentElement.zoom + body 补偿(实测探针决策,详见函数内注释)
   // + 当前 origin localStorage 落键 + resize 通知量高链。z=1 清样式=零残留。
-  // 运行时 ⌘±/⌘0 由壳 eval 调用;页面早期由 global.js 以 URL query(shellZoom)同构先行,
+  // 运行时 ⌘±/Ctrl+0 由壳 eval 调用;页面早期由 global.js 以 URL query(shellZoom)同构先行,
   // 此处后到幂等覆盖。探针决策核心与 global.js 逐 token 同构(jest shellZoomProbeGuard 对偶锁)。
   /* [zoom-apply-fn:begin] audit_app_layout.py 运行时抽取本段注入体检页(测的=跑的,零拷贝防 drift) */
   try {

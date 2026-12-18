@@ -51,7 +51,7 @@ pub(crate) fn build_offline_ready_state(config: &ReleaseConfig) -> LauncherState
     LauncherStatePayload {
         kind: LauncherStateKind::OfflineReady,
         badge: "离线安装已完成".to_string(),
-        title: "这台 Mac 已准备好，可直接打开使用".to_string(),
+        title: "这台电脑已准备好，可直接打开使用".to_string(),
         summary: "当前离线安装来源已经把所需本机组件准备到位，本次不会联网下载。".to_string(),
         detail: format!(
             "当前安装来源：{}。本机组件版本 {} 已可直接使用；如需修复，请重新安装离线包。",
@@ -80,7 +80,7 @@ pub(crate) fn build_offline_review_state(mode: AssetReviewMode) -> LauncherState
         summary: "这次不会自动覆盖已有资产，只有你勾选为“替换”的内容才会被处理。".to_string(),
         detail: "离线路径下会尽量复用已经可用的本机组件，不会因为审查而自动转为联网准备。"
             .to_string(),
-        recommendation: Some("如果这台 Mac 已经能正常使用，通常保留可复用内容就够了。".to_string()),
+        recommendation: Some("如果这台电脑已经能正常使用，通常保留可复用内容就够了。".to_string()),
         install_source: Some(InstallSource::PkgOffline),
         recovery_kind: None,
         primary_action: None,
@@ -170,14 +170,14 @@ fn build_offline_repair_required_state(
         kind: LauncherStateKind::OfflineRepairRequired,
         badge: "离线修复".to_string(),
         title: "本机组件不完整，当前无法继续打开 星阙".to_string(),
-        summary: "这台 Mac 之前通过离线安装包完成准备，但当前共享本机组件缺失、损坏或版本不完整。"
+        summary: "这台电脑之前通过离线安装包完成准备，但当前共享本机组件缺失、损坏或版本不完整。"
             .to_string(),
         detail: format!(
             "请优先重新运行 {}。重新安装会把离线路径需要的本机组件重新接管到位。",
             config.desktop_offline_pkg_name
         ),
         recommendation: Some(
-            "重新安装离线包是首选恢复方式；诊断中心和 Finder 入口仍然保留给你排查。".to_string(),
+            "重新安装离线包是首选恢复方式；诊断中心和文件管理器入口仍然保留给你排查。".to_string(),
         ),
         install_source: Some(InstallSource::PkgOffline),
         recovery_kind: Some(RecoveryKind::OfflineReinstallRequired),
@@ -207,11 +207,11 @@ pub(crate) fn build_launcher_error_payload(
         }
         build_generic_launcher_error(&raw_error)
     };
-    // 全球用户自助:失败面必须给出日志的确切路径(菜单「打开日志」不一定被发现;
+    // 全球用户自助:失败面必须给出日志的确切路径(菜单「在文件管理器中显示日志」不一定被发现;
     // 远程求助时用户只要把这个目录打包发来即可定位)。
     if let Ok(dir) = app.path().app_data_dir() {
         payload.detail = format!(
-            "{}\n诊断日志目录:{}(菜单栏「打开日志」可直达)",
+            "{}\n诊断日志目录:{}(菜单栏「在文件管理器中显示日志」可直达)",
             payload.detail,
             dir.join("logs").display()
         );
@@ -339,7 +339,7 @@ fn emit_overlay(
           #${{CARD_ID}} .hip-axis {{ fill: none; stroke: var(--hip-rn); stroke-width: 1.5; stroke-linecap: round; }}
           #${{CARD_ID}} .hip-cap {{ fill: var(--hip-rn); stroke: var(--hip-bg); stroke-width: 1.2; }}
           #${{CARD_ID}} .hip-trk {{ fill: none; stroke: var(--hip-trk); stroke-width: 1.6; }}
-          #${{CARD_ID}} .hip-arc {{ fill: none; stroke: var(--hip-prog); stroke-width: 1.8; stroke-dasharray: 0 100; transition: stroke-dasharray 0.4s ease; }}
+          #${{CARD_ID}} .hip-arc {{ fill: none; stroke: var(--hip-prog); stroke-width: 1.1937; stroke-dasharray: 0 100; transition: stroke-dasharray 0.4s ease; }}
           #${{CARD_ID}} .hip-head {{ fill: var(--hip-prog); stroke: var(--hip-bg); stroke-width: 1.4; }}
           #${{CARD_ID}} .hip-glyph {{ fill: var(--hip-glyph); }}
           #${{CARD_ID}}[data-indeterminate='true'] .hip-head,
@@ -382,6 +382,7 @@ fn emit_overlay(
             font-size: 12.5px;
             line-height: 1.55;
             color: var(--hip-mut);
+            word-break: break-word;
             overflow-wrap: anywhere;
             display: -webkit-box;
             -webkit-line-clamp: 2;
@@ -417,7 +418,7 @@ fn emit_overlay(
           <circle class="hip-cap" cx="13.6" cy="16.6" r="1.7"/>
           <circle class="hip-cap" cx="50.4" cy="47.4" r="1.7"/>
           <g class="hip-orbit-g">
-            <circle class="hip-arc" cx="32" cy="32" r="24" pathLength="100" transform="rotate(-90 32 32)"/>
+            <circle class="hip-arc" r="15.915494" transform="translate(32 32) scale(1.507964) rotate(-90)"/>
             <animateTransform class="hip-orbit" attributeName="transform" type="rotate" values="0 32 32;360 32 32" dur="2.2s" repeatCount="indefinite" begin="indefinite"/>
           </g>
           <circle class="hip-head" cx="32" cy="8" r="2.6"/>

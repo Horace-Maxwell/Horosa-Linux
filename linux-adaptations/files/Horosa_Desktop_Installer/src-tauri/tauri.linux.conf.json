@@ -2,14 +2,20 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "horosa",
   "bundle": {
-    "targets": ["deb", "appimage"],
+    "targets": [
+      "deb",
+      "rpm",
+      "appimage"
+    ],
     "resources": {
       "../config/release_config.linux.json": "config/release_config.linux.json"
     },
-    "icon": ["icons/icon.png"],
+    "icon": [
+      "icons/icon.png"
+    ],
     "category": "Utility",
-    "shortDescription": "星阙 Horosa 玄学术数工作站",
-    "longDescription": "星阙 Horosa:占星、八字、紫微、奇门、六壬等 26 门中西术数,离线排盘、推运与 AI 解读。",
+    "shortDescription": "Horosa (星阙): astrology & divination workstation",
+    "longDescription": "Horosa (星阙): Western astrology, BaZi, Zi Wei Dou Shu, Qi Men Dun Jia, Liu Ren and other Chinese and Western divination arts. Offline charts, forecasting and AI reading, in Simplified Chinese, Traditional Chinese and English.\n星阙 Horosa:占星、八字、紫微、奇门、六壬等中西术数,离线排盘、推运与 AI 解读。",
     "publisher": "Horace Maxwell",
     "linux": {
       "deb": {
@@ -17,6 +23,13 @@
       },
       "appimage": {
         "bundleMediaFramework": false
+      },
+      "rpm": {
+        "desktopTemplate": "linux/horosa.desktop.hbs",
+        "depends": [
+          "libwebkit2gtk-4.1.so.0()(64bit)",
+          "libgtk-3.so.0()(64bit)"
+        ]
       }
     }
   }

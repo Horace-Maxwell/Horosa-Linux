@@ -568,7 +568,7 @@ pub(crate) fn build_main_window(
     let size = saved_launch_size(state, MAIN_WINDOW_DEFAULT_SIZE, MAIN_WINDOW_MIN_SIZE);
     let mut builder =
         WebviewWindowBuilder::new(app, MAIN_WINDOW_LABEL, WebviewUrl::App("index.html".into()))
-            .title(APP_NAME)
+            .title(main_window_title())
             .resizable(true)
             .inner_size(size.0, size.1)
             .min_inner_size(MAIN_WINDOW_MIN_SIZE.0, MAIN_WINDOW_MIN_SIZE.1)
@@ -740,7 +740,7 @@ pub(crate) fn open_path(path: &Path) {
 
 pub(crate) fn clamp_zoom_level(value: f64) -> f64 {
     // [zoom-snap] ⌘± 为 f64 累加,历史 prefs 实锤出现 0.8999999999999999/1.0000000000000002;
-    // 全部写入路径(启动加载/⌘±/⌘0/URL query 格式化)都流经本函数——吸到 0.1 档=单点根治,
+    // 全部写入路径(启动加载/⌘±/Ctrl+0/URL query 格式化)都流经本函数——吸到 0.1 档=单点根治,
     // 脏 prefs 下次启动即自愈,`v===1` 判等收到的是精确 1.0(菜单本就 0.1 步进,语义无损)。
     let snapped = (value * 10.0).round() / 10.0;
     snapped.clamp(MIN_ZOOM, MAX_ZOOM)

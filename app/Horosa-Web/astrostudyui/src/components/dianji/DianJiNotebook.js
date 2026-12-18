@@ -44,7 +44,7 @@ export default function DianJiNotebook({ marks, onOpenNote, onOpenMark, onDropMa
 		if(!r.ok){ message.error('没能删除:本机存储写不进(多半是磁盘空间不足,腾出空间后再试)'); return; }
 		const key = `dianji-undo-${n.id}`;
 		const undo = pushDianjiUndo({ label: '删掉的批注', undo: ()=>saveDianjiNote(n) });
-		message.open({ key, type: 'success', duration: 8, content: <span>已删掉这条批注 <XQButton size="small" type="link" onClick={()=>{ undo(); message.destroy(key); }}>撤销(⌘Z)</XQButton></span> });
+		message.open({ key, type: 'success', duration: 8, content: <span>已删掉这条批注 <XQButton size="small" type="link" onClick={()=>{ undo(); message.destroy(key); }}>撤销(Ctrl+Z)</XQButton></span> });
 	};
 	const title = book ? `《${(books.find((b)=>b.key === book) || {}).title || ''}》笔记` : '典籍笔记';
 	// 导出:存成了 / 取消了 / 没存成都如实说(桌面版走系统的存储对话框)

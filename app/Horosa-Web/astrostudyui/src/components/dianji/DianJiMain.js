@@ -13,6 +13,7 @@ import DianJiNotebook from './DianJiNotebook';
 import DianJiReader from './DianJiReader';
 import DianJiMine from './DianJiMine';
 import DianJiShelf from './shelf/DianJiShelf';
+import { AuthorName } from './BookByline';
 import DianJiSearchView from './search/DianJiSearchView';
 import { openExternalUrl } from '../../utils/aiAnalysisDesktop';
 import { pushDianjiUndo, undoLastDianji } from '../../utils/dianjiUndo';
@@ -161,7 +162,7 @@ export default function DianJiMain(){
 	}, [catalog, railShown]);
 	const load = React.useCallback(()=>{ setErr(''); fetchDianjiCatalog().then(setCatalog).catch((e)=>setErr(dianjiErrorText(e))); }, []);
 	React.useEffect(()=>{ load(); ensureNeutralMatcher().catch(()=>{}); }, [load]);
-	// ⌘Z 撤回最近一件删除 / 移出(不在输入框里时;输入框里的 ⌘Z 归输入框自己)
+	// Ctrl+Z 撤回最近一件删除 / 移出(不在输入框里时;输入框里的 Ctrl+Z 归输入框自己)
 	React.useEffect(()=>{
 		const onKey = (e)=>{
 			const t = e.target;
@@ -177,7 +178,7 @@ export default function DianJiMain(){
 		window.addEventListener('keydown', onKey);
 		return ()=>window.removeEventListener('keydown', onKey);
 	}, []);
-	// 「/」(不在输入框里时)或 ⌘F 聚焦搜索框;阅读页没有搜索框,两个键都留给阅读器(⌘F 是本卷查找)
+	// 「/」(不在输入框里时)或 Ctrl+F 聚焦搜索框;阅读页没有搜索框,两个键都留给阅读器(Ctrl+F 是本卷查找)
 	React.useEffect(()=>{
 		const onKey = (e)=>{
 			const t = e.target;
@@ -187,7 +188,7 @@ export default function DianJiMain(){
 			const root = rootRef.current;
 			if(!root || root.offsetParent === null){ return; }   // 本页不在前台
 			const el = root.querySelector('.dianji-searchbox input');
-			if(!el){ return; }   // 阅读页里没有搜索框:「/」与 ⌘F 照常给阅读器(不吞掉)
+			if(!el){ return; }   // 阅读页里没有搜索框:「/」与 Ctrl+F 照常给阅读器(不吞掉)
 			e.preventDefault();
 			el.focus(); el.select();
 		};
@@ -289,7 +290,7 @@ export default function DianJiMain(){
 		setMarks(r.list);
 		const undo = pushDianjiUndo({ label: '移出的整段收藏', undo: ()=>{ const u = setDianjiMark(m, true); if(u.ok !== false){ setMarks(u.list); } return u.full ? { ok: false } : u; } });
 		const key = `dianji-unmark-${m.book}-${m.chapter}-${m.paragraph}`;
-		message.open({ key, type: 'success', duration: 8, content: <span>已移出整段收藏 <XQButton size="small" type="link" onClick={()=>{ undo(); message.destroy(key); }}>撤销(⌘Z)</XQButton></span> });
+		message.open({ key, type: 'success', duration: 8, content: <span>已移出整段收藏 <XQButton size="small" type="link" onClick={()=>{ undo(); message.destroy(key); }}>撤销(Ctrl+Z)</XQButton></span> });
 	}} />; }
 	else if(state.view === 'about'){ body = <AboutView />; }
 	else{ body = <DianJiShelf catalog={catalog} state={state} patch={patch} recent={recent} onRead={openBook} keep={keep} query={draft} onClearQuery={()=>setDraft('')} onSearchAll={searchAll} />; }
@@ -300,13 +301,13 @@ export default function DianJiMain(){
 			{inReader ? null : (
 				<nav className="dianji-rail" aria-label="典籍">
 					<div className="dianji-searchbox">
-						<XQSearch ref={searchRef} allowClear placeholder="搜书名或正文" title="搜书名、作者或正文(按 / 或 ⌘F 聚焦)" value={draft} onChange={(e)=>setDraft(e.target.value)} onSearch={submitSearch} aria-label="搜书名、作者或正文(⌘F)"
-							onKeyDown={(e)=>{ if(e.key === 'Escape' && draft){ e.preventDefault(); e.stopPropagation(); setDraft(''); } }} />
-						{!draft ? <kbd className="dianji-searchbox-kbd" aria-hidden="true">⌘F</kbd> : null}
+						<XQSearch ref={searchRef} allowClear placeholder="搜书名或正文" title="搜书名、作者或正文(按 / 或 Ctrl+F 聚焦)" value={draft} onChange={(e)=>setDraft(e.target.value)} onSearch={submitSearch} aria-label="搜书名、作者或正文(Ctrl+F)"
+							onKeyDown={(e)=>{ if((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229){ return; } if(e.key === 'Escape' && draft){ e.preventDefault(); e.stopPropagation(); setDraft(''); } }} />
+						{!draft ? <kbd className="dianji-searchbox-kbd" aria-hidden="true">Ctrl+F</kbd> : null}
 						{draft.trim() && state.view === 'shelf' ? <p className="dianji-searchbox-tip"><kbd>↵</kbd> 搜正文 · <kbd>esc</kbd> 清空</p> : null}
 						{titleHit.length && draft.trim() && state.view !== 'reader' ? (
 							<ul className="dianji-suggest" aria-label="书名匹配">
-								{titleHit.map((b)=><li key={b.id}><button type="button" className="horosa-script-keep" onClick={()=>{ setDraft(''); go('shelf', { bookId: b.id, category: '', panelOpen: true, query: '' }); }}><b>{b.title}</b><span>{b.author || '佚名'}</span></button></li>)}
+								{titleHit.map((b)=><li key={b.id}><button type="button" onClick={()=>{ setDraft(''); go('shelf', { bookId: b.id, category: '', panelOpen: true, query: '' }); }}><b className="horosa-script-keep">{b.title}</b><AuthorName name={b.author || '佚名'} /></button></li>)}
 							</ul>
 						) : null}
 					</div>

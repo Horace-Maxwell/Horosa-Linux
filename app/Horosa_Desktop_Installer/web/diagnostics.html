@@ -6,6 +6,7 @@
     <title>诊断中心</title>
     <link rel="stylesheet" href="./diagnostics.css" />
     <script src="./shell_hant_table.js"></script>
+    <script src="./shell_en_table.js"></script>
     <script src="./shell_script.js"></script>
   </head>
   <body>
@@ -61,17 +62,17 @@
           <div class="path-row">
             <div class="path-label">日志文件</div>
             <code class="path-value" id="logPath">读取中…</code>
-            <button type="button" class="btn btn--small" data-reveal="logs" aria-label="在 Finder 中显示日志目录">显示</button>
+            <button type="button" class="btn btn--small" data-reveal="logs" aria-label="在文件管理器中显示日志目录">显示</button>
           </div>
           <div class="path-row">
             <div class="path-label">数据目录</div>
             <code class="path-value" id="appDataDir">读取中…</code>
-            <button type="button" class="btn btn--small" data-reveal="data" aria-label="在 Finder 中显示数据目录">显示</button>
+            <button type="button" class="btn btn--small" data-reveal="data" aria-label="在文件管理器中显示数据目录">显示</button>
           </div>
           <div class="path-row">
             <div class="path-label">本机组件</div>
             <code class="path-value" id="runtimeDir">读取中…</code>
-            <button type="button" class="btn btn--small" data-reveal="runtime" aria-label="在 Finder 中显示本机组件">显示</button>
+            <button type="button" class="btn btn--small" data-reveal="runtime" aria-label="在文件管理器中显示本机组件">显示</button>
           </div>
           <div class="info-warning hidden" id="sharedRuntimeWarning" role="note"></div>
         </div>

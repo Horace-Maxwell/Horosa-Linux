@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# 星阙 Linux 全量构建:适配层校验 → 前端 → 后端 jar → 运行时包 → 桌面安装包(deb + AppImage)。
+# 星阙 Linux 全量构建:适配层校验 → 前端 → 后端 jar → 运行时包 → 桌面安装包(deb + rpm + AppImage)。按本机架构出 x64 或 arm64。
 # 产物都在 dist/:
-#   horosa-runtime-linux-x64.tar.gz(+ .sha256)  运行时(首启下载解压到 ~/.local/share/Horosa/runtime/current)
-#   Horosa-Desktop-linux-x64.deb / .AppImage       桌面壳
+#   horosa-runtime-linux-<架构>.tar.gz(+ .sha256)        运行时(首启下载解压到 ~/.local/share/Horosa/runtime/current)
+#   Horosa-Desktop-linux-<架构>.deb / .rpm / .AppImage   桌面壳(<架构> = x64 或 arm64)
 #
 #   bash packaging/build_linux.sh                  全量
 #   bash packaging/build_linux.sh --skip-runtime   只重打桌面壳(运行时没变时)
@@ -25,8 +25,9 @@ for a in "$@"; do [ "${a}" = "--skip-runtime" ] && SKIP_RUNTIME=1; done
 say(){ echo; echo "══ $* ══"; }
 die(){ echo "ERROR: $*" >&2; exit 1; }
 
-JDK_URL="https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.20.1%2B1/OpenJDK17U-jdk_x64_linux_hotspot_17.0.20.1_1.tar.gz"
-JDK_SHA256="3808d1d15e3ec6bd5b84057fb5d84c33d8a1536a258146bcea2e603fc726e08e"
+# 架构短名(x64 / arm64)与 JDK 的 URL、sha256
+# shellcheck source=packaging/arch.sh
+. "${PACKAGING_DIR}/arch.sh"
 MAVEN_URL="https://archive.apache.org/dist/maven/maven-3/3.9.9/binaries/apache-maven-3.9.9-bin.tar.gz"
 MAVEN_SHA512="a555254d6b53d267965a3404ecb14e53c3827c09c3b94b5678835887ab404556bfaf78dcfe03ba76fa2508649dca8531c74bca4d5846513522404d48e8c4ac8b"
 
@@ -69,8 +70,8 @@ else
   say "4/5 运行时包(跳过)"
 fi
 
-say "5/5 桌面安装包(deb + AppImage)"
-(cd "${INSTALLER}" && npm ci --no-audit --no-fund && npx tauri build --bundles deb,appimage)
+say "5/5 桌面安装包(deb + rpm + AppImage)"
+(cd "${INSTALLER}" && npm ci --no-audit --no-fund && npx tauri build --bundles deb,rpm,appimage)
 VERSION="$(python3 -c "import json;print(json.load(open('${INSTALLER}/package.json'))['version'])")"
 BUNDLE="${INSTALLER}/src-tauri/target/release/bundle"
 
@@ -84,17 +85,24 @@ rm -f "${APPDIR}"/usr/lib/libwayland-*.so*
 PLUGIN="${HOME}/.cache/tauri/linuxdeploy-plugin-appimage.AppImage"
 [ -x "${PLUGIN}" ] || die "缺 ${PLUGIN}(tauri build 会下载它)"
 rm -f "${BUNDLE}"/appimage/*.AppImage
-(cd "${BUNDLE}/appimage" && ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 OUTPUT="Horosa-Desktop-linux-x64.AppImage" \
+OUT_BASE="Horosa-Desktop-linux-${HOROSA_ARCH_TAG}"
+(cd "${BUNDLE}/appimage" && ARCH="${HOROSA_ARCH}" APPIMAGE_EXTRACT_AND_RUN=1 OUTPUT="${OUT_BASE}.AppImage" \
   "${PLUGIN}" --appdir "${APPDIR}")
 mkdir -p "${DIST}"
 deb="$(ls "${BUNDLE}"/deb/*.deb 2>/dev/null | head -1)"
+rpm="$(ls "${BUNDLE}"/rpm/*.rpm 2>/dev/null | head -1)"
 appimage="$(ls "${BUNDLE}"/appimage/*.AppImage 2>/dev/null | head -1)"
 [ -n "${deb}" ] || die "没打出 deb"
+[ -n "${rpm}" ] || die "没打出 rpm"
 [ -n "${appimage}" ] || die "没打出 AppImage"
-cp -f "${deb}" "${DIST}/Horosa-Desktop-linux-x64.deb"
-cp -f "${appimage}" "${DIST}/Horosa-Desktop-linux-x64.AppImage"
-chmod +x "${DIST}/Horosa-Desktop-linux-x64.AppImage"
-(cd "${DIST}" && sha256sum Horosa-Desktop-linux-x64.deb Horosa-Desktop-linux-x64.AppImage > SHA256SUMS-desktop.txt)
+cp -f "${deb}" "${DIST}/${OUT_BASE}.deb"
+cp -f "${rpm}" "${DIST}/${OUT_BASE}.rpm"
+cp -f "${appimage}" "${DIST}/${OUT_BASE}.AppImage"
+chmod +x "${DIST}/${OUT_BASE}.AppImage"
+# 校验和文件:x64 沿用首版的名字 SHA256SUMS-desktop.txt,其余架构带后缀
+SUMS="SHA256SUMS-desktop.txt"
+[ "${HOROSA_ARCH_TAG}" = "x64" ] || SUMS="SHA256SUMS-desktop-${HOROSA_ARCH_TAG}.txt"
+(cd "${DIST}" && sha256sum "${OUT_BASE}.deb" "${OUT_BASE}.rpm" "${OUT_BASE}.AppImage" > "${SUMS}")
 
 say "完成 v${VERSION}"
 ls -la "${DIST}"

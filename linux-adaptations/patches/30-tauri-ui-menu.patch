@@ -1,18 +1,43 @@
 diff --git a/Horosa_Desktop_Installer/src-tauri/src/ui_menu.rs b/Horosa_Desktop_Installer/src-tauri/src/ui_menu.rs
-index 7d77f87..76ab5dd 100644
 --- a/Horosa_Desktop_Installer/src-tauri/src/ui_menu.rs
 +++ b/Horosa_Desktop_Installer/src-tauri/src/ui_menu.rs
-@@ -33,11 +33,12 @@ pub(crate) fn build_menu<R: Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result
-     )?;
-     // Translocation 自助搬迁:zip 通道用户从「下载」直接运行时,自更新链路
-     // 找不到真实 App 路径——菜单一键拷入「应用程序」并重开(菜单事件=主线程,弹确认框安全)。
-+    // 只有 macOS 的 .app 有「移入应用程序」这回事;Linux(AppImage / deb)置灰
-     let relocate_app = MenuItem::with_id(
+@@ -174,6 +174,39 @@
+     let manual = page_command_item(app, "help.page")?;
+     let shortcuts = page_command_item(app, "help.shortcuts")?;
+ 
++    // 非 macOS:系统自带项在 GTK 菜单库里大半不支持(退出、关闭窗口、全屏都会被静默丢掉),换一份 Linux 版排法(见 platform.rs)
++    if let Some(menu) = crate::platform::build_platform_menu(
++        app,
++        &crate::platform::PlatformMenuItems {
++            preferences: &preferences,
++            check_updates: &check_updates,
++            reinstall_runtime: &reinstall_runtime,
++            restart_services: &restart_services,
++            show_main_window: &show_main_window,
++            show_diagnostics: &show_diagnostics,
++            open_logs: &open_logs,
++            open_data: &open_data,
++            open_runtime: &open_runtime,
++            reload_main: &reload_main,
++            open_releases: &open_releases,
++            zoom_in: &zoom_in,
++            zoom_out: &zoom_out,
++            zoom_reset: &zoom_reset,
++            chart_new: &chart_new,
++            chart_list: &chart_list,
++            case_list: &case_list,
++            chart_save: &chart_save,
++            palette: &palette,
++            nav_back: &nav_back,
++            nav_forward: &nav_forward,
++            ai_open: &ai_open,
++            manual: &manual,
++            shortcuts: &shortcuts,
++        },
++    ) {
++        return menu;
++    }
++
+     let app_menu = Submenu::with_items(
          app,
-         MENU_RELOCATE_APP,
-         &shell_text("menu.relocate_app"),
--        true,
-+        cfg!(target_os = "macos"),
-         None::<&str>,
-     )?;
-     let show_main_window = MenuItem::with_id(
+         APP_NAME,

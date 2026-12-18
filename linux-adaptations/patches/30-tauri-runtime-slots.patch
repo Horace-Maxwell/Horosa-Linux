@@ -1,8 +1,7 @@
 diff --git a/Horosa_Desktop_Installer/src-tauri/src/runtime_slots.rs b/Horosa_Desktop_Installer/src-tauri/src/runtime_slots.rs
-index afe8f83..f58598e 100644
 --- a/Horosa_Desktop_Installer/src-tauri/src/runtime_slots.rs
 +++ b/Horosa_Desktop_Installer/src-tauri/src/runtime_slots.rs
-@@ -568,14 +568,30 @@ pub(crate) fn atomic_swap_dirs(a: &Path, b: &Path) -> Result<bool> {
+@@ -568,14 +568,30 @@
          .with_context(|| format!("swap 路径含 NUL: {}", a.display()))?;
      let cb = std::ffi::CString::new(b.as_os_str().as_bytes())
          .with_context(|| format!("swap 路径含 NUL: {}", b.display()))?;

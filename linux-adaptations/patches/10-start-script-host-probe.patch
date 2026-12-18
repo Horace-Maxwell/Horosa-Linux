@@ -1,8 +1,7 @@
 diff --git a/Horosa-Web/start_horosa_local.sh b/Horosa-Web/start_horosa_local.sh
-index 59ab526..552b989 100755
 --- a/Horosa-Web/start_horosa_local.sh
 +++ b/Horosa-Web/start_horosa_local.sh
-@@ -42,9 +42,66 @@ if [ -n "${HOROSA_PID_DIR:-}" ]; then
+@@ -42,9 +42,66 @@
  elif [ -w "${ROOT}" ]; then
    PID_DIR="${ROOT}"
  else
@@ -63,14 +62,14 @@ index 59ab526..552b989 100755
 +    return 0
 +  fi
 +  netstat -anv -p tcp 2>/dev/null \
-+    | awk -v port="${port}" '$6 == "LISTEN" && $4 ~ ("[.:]" port "$") { print $11 }' \
++    | awk -v port="${port}" '$6 == "LISTEN" && $4 ~ ("[.:]" port "$") { p = $11; sub(/^.*:/, "", p); print p }' \
 +    | sort -u || true
 +}
 +# [host-probe:end]
  PY_PID_FILE="${PID_DIR}/.horosa_py.${CHART_PORT}.pid"
  JAVA_PID_FILE="${PID_DIR}/.horosa_java.${BACKEND_PORT}.pid"
  DESKTOP_MONGO_OPTIONAL="${HOROSA_DESKTOP_MONGO_OPTIONAL:-1}"
-@@ -77,17 +134,17 @@ ENABLE_STARTUP_TRANSGROUP_INIT="${HOROSA_ENABLE_STARTUP_TRANSGROUP_INIT:-0}"
+@@ -77,17 +134,17 @@
  if [ -z "${HOROSA_PYTHON:-}" ]; then
    # Prefer the complete embedded runtime (parallel to the embedded Java below); it ships every chart
    # dependency. Only fall back to the prepared venv when the embedded interpreter is absent.
@@ -96,7 +95,7 @@ index 59ab526..552b989 100755
  fi
  
  if [ ! -f "${HTML_PATH}" ]; then
-@@ -181,9 +238,9 @@ cleanup_metadata_files() {
+@@ -181,9 +238,9 @@
  # 故拆两段:同步只清致命面(毫秒级 glob),全树递归转后台(服务照常起,垃圾照清不留残)。
  cleanup_critical_metadata() {
    local d
@@ -109,7 +108,7 @@ index 59ab526..552b989 100755
      [ -d "${d}" ] || continue
      rm -f "${d}"/._* "${d}"/.DS_Store 2>/dev/null || true
    done
-@@ -230,15 +287,9 @@ esac
+@@ -230,15 +287,9 @@
  ledger_log sh.meta_cleanup_done
  
  port_listening() {
@@ -127,7 +126,7 @@ index 59ab526..552b989 100755
  }
  
  http_responding() {
-@@ -575,8 +626,8 @@ resolve_python_bin() {
+@@ -575,8 +626,8 @@
    root_parent="$(cd "${ROOT}/.." && pwd)"
    local candidates=(
      "${PYTHON_BIN}"
@@ -138,16 +137,16 @@ index 59ab526..552b989 100755
    )
  
    if [ "${REQUIRE_EMBEDDED_RUNTIME}" = "1" ]; then
-@@ -745,7 +796,7 @@ reclaim_stale_port() {
-   local port="$1" tag="$2" pids pid cmd killed=0
+@@ -746,7 +797,7 @@
    port_listening "${port}" || return 0
    # 弃用 lsof(全进程 FD 扫描可 stall 数十秒),netstat 读内核表取监听 pid(列布局见 stop 脚本同名注释)。
--  pids="$(netstat -anv -p tcp 2>/dev/null | awk -v port="${port}" '$6 == "LISTEN" && $4 ~ ("[.:]" port "$") { print $11 }' | sort -u)"
+   # 第 11 列新版 macOS 是「进程名:pid」(本机 26 实测),旧版是纯数字 —— 取最后一个冒号之后(此前整列交给 ps,新版一个也认不出)。
+-  pids="$(netstat -anv -p tcp 2>/dev/null | awk -v port="${port}" '$6 == "LISTEN" && $4 ~ ("[.:]" port "$") { p = $11; sub(/^.*:/, "", p); print p }' | sort -u)"
 +  pids="$(host_port_listener_pids "${port}")"
    for pid in ${pids}; do
-     cmd="$(ps -p "${pid}" -o command= 2>/dev/null | tr 'A-Z' 'a-z')"
-     case "${cmd}" in
-@@ -782,12 +833,12 @@ if [ "${_rc_backend}" != "0" ]; then
+     cmd="$(ps -p "${pid}" -o command= 2>/dev/null || true)"
+     [ -n "${cmd}" ] || continue
+@@ -784,12 +835,12 @@
  fi
  
  JAR="${ROOT}/astrostudysrv/astrostudyboot/target/astrostudyboot.jar"
@@ -162,7 +161,7 @@ index 59ab526..552b989 100755
  JAVA_EXPLODED_MODE=0
  if [ "${HOROSA_JAVA_EXPLODED:-1}" = "1" ] && [ -f "${BOOT_EXPLODED}/org/springframework/boot/loader/JarLauncher.class" ]; then
    JAVA_EXPLODED_MODE=1
-@@ -1138,8 +1189,8 @@ READY_STALL_SECS="${HOROSA_READY_STALL_SECS:-90}"
+@@ -1140,8 +1191,8 @@
  READY_TOTAL_CAP_SECS="${HOROSA_READY_TOTAL_CAP_SECS:-900}"
  _progress_fingerprint() {
    local pyb jab pyc jac ll pypid japid

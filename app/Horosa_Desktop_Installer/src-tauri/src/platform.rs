@@ -291,3 +291,307 @@ pub(crate) fn install_termination_handler(app: &tauri::AppHandle) {
 
 #[cfg(not(target_os = "linux"))]
 pub(crate) fn install_termination_handler(_app: &tauri::AppHandle) {}
+
+// ───────────────────────── 菜单栏(非 macOS)─────────────────────────
+//
+// macOS 的菜单栏靠一批「系统自带项」(退出 / 关闭窗口 / 最小化 / 全屏 / 隐藏 / 服务…)。Linux 上菜单库(muda,GTK)
+// 不支持其中大半,建菜单时静默丢掉:结果是菜单里没有「退出」、「窗口」菜单整个是空的、分隔线叠在一起,
+// 还留着一条只对 .app 有意义的「移入『应用程序』文件夹」。这里按同一批菜单项重排一份 Linux 版:
+// 系统项换成自己接事件的普通项(退出 Ctrl+Q、关闭窗口 Ctrl+W、全屏 F11),去掉 Mac 专属项与空菜单。
+
+pub(crate) const MENU_PLATFORM_QUIT: &str = "platform_quit";
+pub(crate) const MENU_PLATFORM_CLOSE_WINDOW: &str = "platform_close_window";
+pub(crate) const MENU_PLATFORM_FULLSCREEN: &str = "platform_fullscreen";
+
+/// 应用菜单的标题。macOS 由系统按应用名显示;Linux 的菜单栏画在窗口里,跟着界面显示语言走。
+pub(crate) fn app_menu_title() -> String {
+    app_menu_title_for(shell_script())
+}
+
+pub(crate) fn app_menu_title_for(script: ShellScript) -> String {
+    if cfg!(target_os = "macos") {
+        return APP_NAME.to_string();
+    }
+    match script {
+        ShellScript::En => "Horosa".to_string(),
+        ShellScript::Hant => "星闕".to_string(),
+        ShellScript::Hans => APP_NAME.to_string(),
+    }
+}
+
+/// `build_menu` 建好的各菜单项(引用);字段与 ui_menu.rs 里的局部变量同名。上游加了新菜单项时这里要跟着加。
+pub(crate) struct PlatformMenuItems<'a, R: Runtime> {
+    pub(crate) preferences: &'a MenuItem<R>,
+    pub(crate) check_updates: &'a MenuItem<R>,
+    pub(crate) reinstall_runtime: &'a MenuItem<R>,
+    pub(crate) restart_services: &'a MenuItem<R>,
+    pub(crate) show_main_window: &'a MenuItem<R>,
+    pub(crate) show_diagnostics: &'a MenuItem<R>,
+    pub(crate) open_logs: &'a MenuItem<R>,
+    pub(crate) open_data: &'a MenuItem<R>,
+    pub(crate) open_runtime: &'a MenuItem<R>,
+    pub(crate) reload_main: &'a MenuItem<R>,
+    pub(crate) open_releases: &'a MenuItem<R>,
+    pub(crate) zoom_in: &'a MenuItem<R>,
+    pub(crate) zoom_out: &'a MenuItem<R>,
+    pub(crate) zoom_reset: &'a MenuItem<R>,
+    pub(crate) chart_new: &'a MenuItem<R>,
+    pub(crate) chart_list: &'a MenuItem<R>,
+    pub(crate) case_list: &'a MenuItem<R>,
+    pub(crate) chart_save: &'a MenuItem<R>,
+    pub(crate) palette: &'a MenuItem<R>,
+    pub(crate) nav_back: &'a MenuItem<R>,
+    pub(crate) nav_forward: &'a MenuItem<R>,
+    pub(crate) ai_open: &'a MenuItem<R>,
+    pub(crate) manual: &'a MenuItem<R>,
+    pub(crate) shortcuts: &'a MenuItem<R>,
+}
+
+/// 非 macOS 的菜单栏(见上方说明)。返回 None = 本平台用上游原样的菜单(macOS)。
+pub(crate) fn build_platform_menu<R: Runtime>(
+    app: &tauri::AppHandle<R>,
+    items: &PlatformMenuItems<'_, R>,
+) -> Option<tauri::Result<Menu<R>>> {
+    if cfg!(target_os = "macos") {
+        return None;
+    }
+    Some(build_platform_menu_inner(app, items))
+}
+
+fn build_platform_menu_inner<R: Runtime>(
+    app: &tauri::AppHandle<R>,
+    i: &PlatformMenuItems<'_, R>,
+) -> tauri::Result<Menu<R>> {
+    let sep = || PredefinedMenuItem::separator(app);
+    let quit = MenuItem::with_id(
+        app,
+        MENU_PLATFORM_QUIT,
+        &shell_text("menu.quit"),
+        true,
+        Some("CmdOrCtrl+Q"),
+    )?;
+    let close_window = MenuItem::with_id(
+        app,
+        MENU_PLATFORM_CLOSE_WINDOW,
+        &shell_text("menu.close_window"),
+        true,
+        Some("CmdOrCtrl+W"),
+    )?;
+    let fullscreen = MenuItem::with_id(
+        app,
+        MENU_PLATFORM_FULLSCREEN,
+        &shell_text("menu.fullscreen"),
+        true,
+        Some("F11"),
+    )?;
+
+    let app_menu = Submenu::with_items(
+        app,
+        app_menu_title(),
+        true,
+        &[
+            &PredefinedMenuItem::about(app, Some(&shell_text("menu.about")), None)?,
+            &sep()?,
+            i.preferences,
+            &sep()?,
+            i.check_updates,
+            i.reinstall_runtime,
+            i.restart_services,
+            &sep()?,
+            &quit,
+        ],
+    )?;
+    let file_menu = Submenu::with_items(
+        app,
+        &shell_text("menu.file"),
+        true,
+        &[
+            i.chart_new,
+            i.chart_list,
+            i.case_list,
+            &sep()?,
+            i.chart_save,
+            &sep()?,
+            i.show_main_window,
+            i.show_diagnostics,
+            &sep()?,
+            i.open_runtime,
+            i.open_logs,
+            i.open_data,
+            &sep()?,
+            &close_window,
+        ],
+    )?;
+    let edit_menu = Submenu::with_items(
+        app,
+        &shell_text("menu.edit"),
+        true,
+        &[
+            &PredefinedMenuItem::cut(app, Some(&shell_text("menu.cut")))?,
+            &PredefinedMenuItem::copy(app, Some(&shell_text("menu.copy")))?,
+            &PredefinedMenuItem::paste(app, Some(&shell_text("menu.paste")))?,
+            &PredefinedMenuItem::select_all(app, Some(&shell_text("menu.select_all")))?,
+        ],
+    )?;
+    let view_menu = Submenu::with_items(
+        app,
+        &shell_text("menu.view"),
+        true,
+        &[
+            i.palette,
+            i.nav_back,
+            i.nav_forward,
+            i.ai_open,
+            &sep()?,
+            i.reload_main,
+            &sep()?,
+            i.zoom_in,
+            i.zoom_out,
+            i.zoom_reset,
+            &sep()?,
+            &fullscreen,
+        ],
+    )?;
+    let help_menu = Submenu::with_items(
+        app,
+        &shell_text("menu.help"),
+        true,
+        &[i.manual, i.shortcuts, &sep()?, i.open_releases],
+    )?;
+    Menu::with_items(
+        app,
+        &[&app_menu, &file_menu, &edit_menu, &view_menu, &help_menu],
+    )
+}
+
+/// 上面三条自接事件的菜单项。返回 true = 这个 id 是它们之一(已处理)。
+pub(crate) fn handle_platform_menu_event(app: &AppHandle, id: &str) -> bool {
+    let focused = || {
+        app.webview_windows()
+            .into_values()
+            .find(|w| w.is_focused().unwrap_or(false))
+            .or_else(|| app.get_webview_window(MAIN_WINDOW_LABEL))
+    };
+    match id {
+        // 与 SIGTERM 同一条路:走正常退出流程,后端随之回收
+        MENU_PLATFORM_QUIT => app.exit(0),
+        MENU_PLATFORM_CLOSE_WINDOW => {
+            if let Some(window) = focused() {
+                let _ = window.close();
+            }
+        }
+        MENU_PLATFORM_FULLSCREEN => {
+            if let Some(window) = focused() {
+                let on = window.is_fullscreen().unwrap_or(false);
+                let _ = window.set_fullscreen(!on);
+            }
+        }
+        _ => return false,
+    }
+    true
+}
+
+// ───────────────────────── 启动时的环境适配(Linux)─────────────────────────
+
+/// 进程最早时刻(GTK / WebKit 初始化之前)按本机环境补渲染相关的环境变量。用户自己设过的变量一律不动;
+/// `HOROSA_GPU_WORKAROUND=0` 整个关掉。
+///
+/// 目前只有一条:只有 NVIDIA 专有驱动一块显卡的机器,关掉 WebKitGTK 的 DMABUF 渲染路径
+/// (`WEBKIT_DISABLE_DMABUF_RENDERER=1`)。这条路径在 NVIDIA 专有驱动上的通病是窗口全白或启动即崩;
+/// 核显 / AMD / 核显 + 独显的混合机器不受影响,也就不动(在渲染正常的机器上关掉它,拖窗反而更卡,实测过)。
+pub(crate) fn apply_startup_env_workarounds() {
+    #[cfg(target_os = "linux")]
+    {
+        if std::env::var_os("HOROSA_GPU_WORKAROUND").is_some_and(|v| v == "0") {
+            return;
+        }
+        if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none()
+            && Path::new("/sys/module/nvidia").exists()
+            && only_nvidia_gpus(Path::new("/sys/class/drm"))
+        {
+            // 单线程阶段(main 的第一行),此时改环境变量是安全的
+            std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+        }
+    }
+}
+
+/// `/sys/class/drm` 下的显卡(card0、card1…,不含 card0-DP-1 这类接口)是否全是 NVIDIA(PCI 厂商号 0x10de)。
+/// 一块显卡都认不出时回 false(不乱开开关)。
+#[cfg(any(target_os = "linux", test))]
+pub(crate) fn only_nvidia_gpus(drm_root: &Path) -> bool {
+    let Ok(entries) = fs::read_dir(drm_root) else {
+        return false;
+    };
+    let (mut nvidia, mut other) = (0, 0);
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        let Some(index) = name.strip_prefix("card") else {
+            continue;
+        };
+        if index.is_empty() || !index.bytes().all(|b| b.is_ascii_digit()) {
+            continue;
+        }
+        match fs::read_to_string(entry.path().join("device/vendor")) {
+            Ok(vendor) if vendor.trim().eq_ignore_ascii_case("0x10de") => nvidia += 1,
+            Ok(_) => other += 1,
+            Err(_) => {}
+        }
+    }
+    nvidia > 0 && other == 0
+}
+
+/// 启动后在后台做的环境体检(不挡启动)。目前一条:系统里一个中文字体都没有时发一次通知 ——
+/// 界面即使切到英文,盘面上的干支、星名、卦名仍是汉字,没有中文字体就全是方框,用户很难猜到原因。
+/// 只提醒一次(应用数据目录里落一个标记);装上字体后不再出现。fontconfig 的 `fc-list` 不在时不判断。
+pub(crate) fn spawn_environment_checks(app: &tauri::AppHandle) {
+    #[cfg(target_os = "linux")]
+    {
+        let marker = app
+            .path()
+            .app_data_dir()
+            .ok()
+            .map(|dir| dir.join(".linux-cjk-font-hint-shown"));
+        std::thread::Builder::new()
+            .name("horosa-env-checks".into())
+            .spawn(move || {
+                std::thread::sleep(Duration::from_secs(8));
+                if marker.as_ref().is_some_and(|m| m.exists()) {
+                    return;
+                }
+                let Ok(out) = host_command("fc-list")
+                    .args([":lang=zh", "family"])
+                    .stdin(Stdio::null())
+                    .stderr(Stdio::null())
+                    .output()
+                else {
+                    return;
+                };
+                if !out.status.success() || !String::from_utf8_lossy(&out.stdout).trim().is_empty() {
+                    return;
+                }
+                let (title, body) = match shell_script() {
+                    ShellScript::En => (
+                        "No Chinese font installed",
+                        "Chinese characters in charts will show as boxes. Install Noto CJK (Debian / Ubuntu: fonts-noto-cjk · Fedora: google-noto-sans-cjk-fonts · Arch: noto-fonts-cjk), then reopen Horosa.",
+                    ),
+                    ShellScript::Hant => (
+                        "系統裡沒有中文字體",
+                        "盤面上的漢字會顯示成方框。請安裝 Noto CJK(Debian / Ubuntu:fonts-noto-cjk · Fedora:google-noto-sans-cjk-fonts · Arch:noto-fonts-cjk),再重新打開星闕。",
+                    ),
+                    ShellScript::Hans => (
+                        "系统里没有中文字体",
+                        "盘面上的汉字会显示成方框。请安装 Noto CJK(Debian / Ubuntu:fonts-noto-cjk · Fedora:google-noto-sans-cjk-fonts · Arch:noto-fonts-cjk),再重新打开星阙。",
+                    ),
+                };
+                show_macos_notification(title, body);
+                if let Some(marker) = marker {
+                    let _ = fs::write(marker, b"1\n");
+                }
+            })
+            .ok();
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = app;
+    }
+}

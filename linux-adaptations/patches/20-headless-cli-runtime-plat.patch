@@ -1,8 +1,7 @@
 diff --git a/Horosa-Web/astrostudyui/headless/cli.js b/Horosa-Web/astrostudyui/headless/cli.js
-index 0c18e91..9bfd6a8 100644
 --- a/Horosa-Web/astrostudyui/headless/cli.js
 +++ b/Horosa-Web/astrostudyui/headless/cli.js
-@@ -12,6 +12,8 @@ const { spawn, spawnSync } = require('child_process');
+@@ -12,6 +12,8 @@
  
  const UI_ROOT = path.resolve(__dirname, '..');
  const REPO_ROOT = path.resolve(UI_ROOT, '../..');
@@ -11,7 +10,7 @@ index 0c18e91..9bfd6a8 100644
  // NEEDS_HUMAN:人工子命令没得到本人确认(非交互被闸住,或交互里答了不)——与「用法错」分开,脚本据此知道该交给人
  const EXIT = { OK: 0, TOOL_ERROR: 1, USAGE: 2, NOT_RUNNING: 3, AUTH: 4, FAILED: 5, NEEDS_HUMAN: 6, INTERRUPTED: 130 };
  const SHORTCUTS = [['records', 'list_records', 'query'], ['tasks', 'list_tasks', null], ['context', 'get_current_context', null], ['proposals', 'list_proposals', null], ['actions', 'list_actions', null], ['materials', 'search_materials', 'query']];
-@@ -867,14 +869,14 @@ async function cmdDoctor(opts){
+@@ -867,14 +869,14 @@
  	add(fs.existsSync(path.join(UI_ROOT, 'node_modules/jsdom')) && fs.existsSync(path.join(UI_ROOT, 'node_modules/esbuild')), '前端依赖', fs.existsSync(path.join(UI_ROOT, 'node_modules')) ? 'Horosa-Web/astrostudyui/node_modules 在' : '缺:./horosa setup(或在 Horosa-Web/astrostudyui 里 npm ci)');
  	const bundle = path.join(__dirname, 'dist/horosa-runtime.cjs');
  	add(true, '无头运行时', fs.existsSync(bundle) ? '已打包(源码变了下次运行自动重打)' : '还没打包(首次运行时自动打,约 1 秒)');

@@ -91,7 +91,7 @@
     if (!rt) {
       tone = 'warn';
       title = '还没装好';
-      sub = '排盘要用的组件不在这台 Mac 上';
+      sub = '排盘要用的组件不在这台电脑上';
       note = '点「重装本机组件」装上，命盘、事盘和设置不受影响。';
     } else if (broken) {
       tone = 'warn';
@@ -119,7 +119,7 @@
     ];
     const needsRepair = !rt || broken || !versionOk;
     // 权限问题排在修复之后时,标题与说明都让给了修复 —— 原话放在这一项里,不丢
-    if (warn) checks.push(checkItem(false, '权限过宽', needsRepair ? esc(warn) : '这台 Mac 上的其他账户也能改动里面的文件'));
+    if (warn) checks.push(checkItem(false, '权限过宽', needsRepair ? esc(warn) : '这台电脑上的其他账户也能改动里面的文件'));
     checks.push(`<li class="check-path"><span class="check-mark is-plain" aria-hidden="true"></span><span class="check-label">位置</span><code class="path-value">${pathHtml(payload.runtimeDir)}</code></li>`);
     $('runtimeChecks').innerHTML = checks.join('');
     // 主按钮按问题主次给:组件没装好 / 坏了 / 版本对不上 → 重装;只剩权限问题 → 收紧权限
@@ -246,7 +246,7 @@
   bind('repairRuntimeBtn', () => invoke('trigger_runtime_repair_command'));
   bind('checkUpdatesBtn', async () => {
     await invoke('trigger_update_check_command');
-    showToast('正在检查，查完会弹出结果');
+    showToast('正在检查，结果见主窗口的更新卡');
     // 检查在主窗口那边跑;过一会儿重读一次,好把「上次检查」刷新
     setTimeout(() => loadPayload().catch(() => {}), 8000);
   });

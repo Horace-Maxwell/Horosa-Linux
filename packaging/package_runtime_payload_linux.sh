@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 星阙 Linux(x86_64)运行时包:dist/horosa-runtime-linux-x64.tar.gz
+# 星阙 Linux 运行时包:dist/horosa-runtime-linux-<x64|arm64>.tar.gz(按本机架构,见 arch.sh)
 #
 # 与 macOS 的 scripts/package_runtime_payload.sh 同一布局(包内顶层 runtime-payload/,内置运行时在 runtime/linux/),
 # 桌面壳首启下载解压后按 platform.rs 的 RUNTIME_PLATFORM_DIR 找 Python / Java。差别只在来源与工具:
@@ -27,17 +27,14 @@ BOOT_JAR_SOURCE="${REPO_ROOT}/Horosa-Web/astrostudysrv/astrostudyboot/target/ast
 # 与 macOS 打包脚本同一份模块表(改一边要改另一边)
 JAVA_JLINK_MODULES="java.base,java.desktop,java.instrument,java.logging,java.management,java.naming,java.net.http,java.prefs,java.scripting,java.security.jgss,java.sql,java.xml,jdk.charsets,jdk.crypto.ec,jdk.management,jdk.unsupported,jdk.zipfs"
 
-# ── 钉死的工具链(与 horosa-skill contracts/runtime_toolchain.json 的 linux 条目同一组版本与 sha256)
-PY_STANDALONE_URL="https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz"
-PY_STANDALONE_SHA256="c2f87d4b4e8db3abddb0f116c6ccfc503d0cbdbb9ee8faacddad1b679ec12e99"
-JDK_URL="https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.20.1%2B1/OpenJDK17U-jdk_x64_linux_hotspot_17.0.20.1_1.tar.gz"
-JDK_SHA256="3808d1d15e3ec6bd5b84057fb5d84c33d8a1536a258146bcea2e603fc726e08e"
+# ── 架构与钉死的工具链(arch.sh:x86_64 / aarch64 各一组 URL 与 sha256)
+# shellcheck source=packaging/arch.sh
+. "$(cd "$(dirname "$0")" && pwd)/arch.sh"
 
 say(){ echo "[linux-payload] $*"; }
 die(){ echo "[linux-payload] ERROR: $*" >&2; exit 1; }
 
 [ "$(uname -s)" = "Linux" ] || die "只能在 Linux 上打(要现编 Linux 原生扩展)"
-[ "$(uname -m)" = "x86_64" ] || die "目前只出 x86_64 包(当前 $(uname -m))"
 for tool in curl rsync tar sha256sum readelf unzip zip gzip; do
   command -v "${tool}" >/dev/null 2>&1 || die "缺少 ${tool}"
 done
@@ -71,6 +68,7 @@ print(runtime_version, config['runtimeAssetName'], config['appName'], sep='\t')
 PY
 )
 EOF
+ARCHIVE_NAME="$(horosa_arch_name "${ARCHIVE_NAME}")"
 ARCHIVE_PATH="${DIST_ROOT}/${ARCHIVE_NAME}"
 BUILT_AT="$(date '+%Y-%m-%d %H:%M:%S')"
 say "版本 ${VERSION} → ${ARCHIVE_PATH}"
@@ -133,7 +131,7 @@ PIP_CACHE_DIR="${BUILD_ROOT}/pip-cache" PYTHONNOUSERSITE=1 CC="${CC:-gcc}" CXX="
   -r "${REPO_ROOT}/scripts/requirements/linux-python.txt"
 PYLIB="${PLAT_DIR}/python/lib/python3.12"
 rm -rf "${PLAT_DIR}/python/include" "${PLAT_DIR}/python/share" "${PYLIB}/ensurepip" \
-       "${PYLIB}/config-3.12-x86_64-linux-gnu" "${PYLIB}/idlelib" "${PYLIB}/turtledemo" "${PYLIB}/tkinter" \
+       "${PYLIB}/config-3.12-${HOROSA_ARCH}-linux-gnu" "${PYLIB}/idlelib" "${PYLIB}/turtledemo" "${PYLIB}/tkinter" \
        "${PLAT_DIR}/python/lib/tcl"* "${PLAT_DIR}/python/lib/tk"* "${PLAT_DIR}/python/lib/itcl"* "${PLAT_DIR}/python/lib/thread"*
 find "${PYLIB}" -path "${PYLIB}/site-packages" -prune -o -type d \( -name test -o -name tests \) -prune -exec rm -rf {} + 2>/dev/null || true
 find "${PLAT_DIR}/python/lib" -type f \( -name '*.a' -o -name '*.o' \) -delete 2>/dev/null || true
@@ -207,11 +205,11 @@ if [ -n "${HOROSA_LINUX_MAX_GLIBC:-}" ] && [ -n "${GLIBC_MAX}" ]; then
 fi
 
 # ── 清单 + 打包
-python3 - "${STAGE_ROOT}/runtime-manifest.json" "${VERSION}" "${BUILT_AT}" "${PAYLOAD_APP_NAME}" "${GLIBC_MAX}" <<'PY'
+python3 - "${STAGE_ROOT}/runtime-manifest.json" "${VERSION}" "${BUILT_AT}" "${PAYLOAD_APP_NAME}" "${GLIBC_MAX}" "linux-${HOROSA_ARCH_TAG}" <<'PY'
 import json, sys
-path, version, built_at, app_name, glibc = sys.argv[1:6]
+path, version, built_at, app_name, glibc, platform = sys.argv[1:7]
 manifest = {"version": version, "built_at": built_at, "appName": app_name,
-            "platform": "linux-x64", "minGlibc": glibc or None}
+            "platform": platform, "minGlibc": glibc or None}
 open(path, "w", encoding="utf-8").write(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
 PY
 say "打包 tar.gz …"

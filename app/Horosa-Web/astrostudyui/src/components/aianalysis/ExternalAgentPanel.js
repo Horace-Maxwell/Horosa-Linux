@@ -112,7 +112,7 @@ function NotifyHookBlock(){
 				control={<XQSwitch checked={!!st.enabled} disabled={!!st.killSwitch || busy} data-notify-hook-switch="1" checkedChildren="开" unCheckedChildren="关"
 					onChange={(on)=>{ if(!on){ apply(false); return; } if(!`${path || ''}`.trim()){ message.warning('先填脚本的绝对路径'); return; } Modal.confirm({ title: '启用通知脚本钩?', content: NOTIFY_HOOK_CONFIRM_COPY, okText: '启用', cancelText: '取消', onOk: ()=>apply(true) }); }} />}>
 				<div className={[styles.stack, styles.gapTop].join(' ')}>
-					<Input size="small" addonBefore="脚本路径" value={path} onChange={(e)=>setPath(e.target.value)} placeholder="/Users/你/bin/horosa-notify.sh" data-notify-hook-path="1" />
+					<Input size="small" addonBefore="脚本路径" value={path} onChange={(e)=>setPath(e.target.value)} placeholder="/home/你/bin/horosa-notify.sh" data-notify-hook-path="1" />
 					<div className={styles.inline}>
 						<Button size="small" disabled={!st.enabled || busy} data-notify-hook-test="1" onClick={async ()=>{ const r = await desktopNotifyHookRun({ event: 'test', title: '星阙测试', text: '通知脚本钩测试运行', at: new Date().toISOString(), payload: { note: '测试运行:真实事件载荷为 { event, title, at, payload }' } }, true); if(r && r.ran){ message.success(`脚本已运行(exit ${r.exit == null ? '?' : r.exit}${r.timedOut ? ',超时被停' : ''})`); }else{ message.warning(`未运行:${(r && r.reason) || '不可用'}`); } }}>测试运行</Button>
 						{st.enabled && `${path || ''}`.trim() !== `${st.path || ''}` ? <Button size="small" disabled={busy} data-notify-hook-save="1" onClick={()=>apply(true)}>保存新路径</Button> : null}

@@ -138,7 +138,7 @@ export default function DianJiSelectBar({ text, clipped = false, draftKey = '', 
 			{editing && fromDraft ? <p className="dianji-type-hint dianji-selbar-clip" role="status">接着写上次没存的批注</p> : null}
 			{editing ? (
 				<div className="dianji-selbar-edit">
-					<XQInput.TextArea ref={areaRef} value={note} onChange={(e)=>{ setNote(e.target.value); keepDraft(e.target.value, tags); }} maxLength={DIANJI_NOTE_TEXT_MAX} autoSize={{ minRows: 2, maxRows: 6 }} placeholder="写下你的批注(⌘ + 回车保存)" aria-label="批注"
+					<XQInput.TextArea ref={areaRef} value={note} onChange={(e)=>{ setNote(e.target.value); keepDraft(e.target.value, tags); }} maxLength={DIANJI_NOTE_TEXT_MAX} autoSize={{ minRows: 2, maxRows: 6 }} placeholder="写下你的批注(Ctrl + 回车保存)" aria-label="批注"
 						onKeyDown={(e)=>{ if(e.key === 'Enter' && (e.metaKey || e.ctrlKey)){ e.preventDefault(); save(); } }} />
 					<div className="dianji-selbar-row">
 						<XQInput size="small" value={tags} onChange={(e)=>{ setTags(e.target.value); keepDraft(note, e.target.value); }} placeholder="标签(空格隔开,如 羊刃 七政)" aria-label="标签" style={{ flex: '1 1 160px' }} />

@@ -6,6 +6,7 @@
     <title>偏好设置</title>
     <link rel="stylesheet" href="./settings.css" />
     <script src="./shell_hant_table.js"></script>
+    <script src="./shell_en_table.js"></script>
     <script src="./shell_script.js"></script>
   </head>
   <body>
@@ -28,7 +29,7 @@
         <ul class="checks" id="runtimeChecks"></ul>
         <div class="tile-actions">
           <button type="button" class="btn hidden" id="sealSharedBtn">收紧共享权限</button>
-          <button type="button" class="btn" id="openRuntimeBtn">在 Finder 中显示</button>
+          <button type="button" class="btn" id="openRuntimeBtn">在文件管理器中显示</button>
           <button type="button" class="btn" id="repairRuntimeBtn">重装本机组件</button>
         </div>
       </section>
@@ -70,7 +71,7 @@
         <div class="switch-row">
           <div class="switch-text">
             <div class="switch-title" id="notifyLabel">显示状态通知</div>
-            <div class="switch-copy" id="notifyCopy">更新完成等时刻，用 macOS 通知告诉你。</div>
+            <div class="switch-copy" id="notifyCopy">更新完成等时刻，用系统通知告诉你。</div>
           </div>
           <button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="notifyLabel" aria-describedby="notifyCopy" data-key="showStatusNotifications"></button>
         </div>
@@ -92,12 +93,12 @@
         <div class="path-row">
           <div class="path-name">数据目录</div>
           <code class="path-value" id="appDataDir">读取中…</code>
-          <button type="button" class="btn btn--small" id="openDataBtn" aria-label="在 Finder 中显示数据目录">显示</button>
+          <button type="button" class="btn btn--small" id="openDataBtn" aria-label="在文件管理器中显示数据目录">显示</button>
         </div>
         <div class="path-row">
           <div class="path-name">日志目录</div>
           <code class="path-value" id="logsDir">读取中…</code>
-          <button type="button" class="btn btn--small" id="openLogsBtn" aria-label="在 Finder 中显示日志目录">显示</button>
+          <button type="button" class="btn btn--small" id="openLogsBtn" aria-label="在文件管理器中显示日志目录">显示</button>
         </div>
         <div class="tile-actions">
           <button type="button" class="btn" id="openDiagnosticsBtn">打开诊断中心</button>

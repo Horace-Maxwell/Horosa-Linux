@@ -213,7 +213,7 @@ export default function StorageHealthModal({ visible, onClose }){
 							return '未启用（浏览器环境或独立实例窗口）';
 						}
 						if(!ab.last){
-							return '已启用（每 30 分钟自动备份到「文稿/Horosa Backups」里以本应用命名的子文件夹；尚未执行首轮）';
+							return '已启用（每 30 分钟自动备份到「文档/Horosa Backups」里以本应用命名的子文件夹；尚未执行首轮）';
 						}
 						const when = new Date(parseDateTimeMs(ab.last.at)).toLocaleString();
 						const deep = ab.last.oldestVerified ? ` · 最老备份抽验：${ab.last.oldestVerified.ok ? '通过' : '⚠ 未通过'}` : '';

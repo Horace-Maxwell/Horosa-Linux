@@ -467,7 +467,7 @@ export const renderProviderModal = ({
 						(pt === 'openai' || pt === 'deepseek' || pt === 'openrouter' || pt === 'groq' || pt === 'siliconflow') ? 'sk-...' :
 						pt === 'ollama' ? '可留空（本地服务）' : '留空表示不设置';
 					return (
-						<Form.Item name="apiKey" label="API Key" extra={editingProvider && editingProvider.apiKeyDecryptFailed ? '当前 Key 密文无法解密(主密钥缺失):留空保存则原密文原样保留,填入新 Key 则覆盖。' : 'Key 只存本机(桌面版静态加密,主密钥由系统钥匙串保管),不入库、不出站;只随你的请求发给所选接口。'}>
+						<Form.Item name="apiKey" label="API Key" extra={editingProvider && editingProvider.apiKeyDecryptFailed ? '当前 Key 密文无法解密(主密钥缺失):留空保存则原密文原样保留,填入新 Key 则覆盖。' : 'Key 只存本机(Linux 版暂未加密,还没有接入系统密钥环),不入库、不出站;只随你的请求发给所选接口。'}>
 							<AntdInput.Password
 								placeholder={ph}
 								autoComplete="off"

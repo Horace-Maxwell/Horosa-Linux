@@ -1,8 +1,7 @@
 diff --git a/Horosa_Desktop_Installer/src-tauri/src/desktop_io.rs b/Horosa_Desktop_Installer/src-tauri/src/desktop_io.rs
-index 7db4074..3095d66 100644
 --- a/Horosa_Desktop_Installer/src-tauri/src/desktop_io.rs
 +++ b/Horosa_Desktop_Installer/src-tauri/src/desktop_io.rs
-@@ -78,9 +78,16 @@ pub(crate) fn open_external_url_command(url: String) -> std::result::Result<(),
+@@ -78,9 +78,16 @@
      if !(lower.starts_with("https://") || lower.starts_with("http://")) {
          return Err(format!("拒绝打开非 http(s) 链接: {target}"));
      }

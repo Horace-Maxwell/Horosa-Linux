@@ -1,0 +1,390 @@
+[
+ {
+  "re": [
+   "⌘\\s?/\\s?Ctrl",
+   "Ctrl"
+  ]
+ },
+ {
+  "re": [
+   "⇧⌘\\s?([A-Z0-9\\[\\]/↓↑←→])",
+   "Ctrl+Shift+\\1"
+  ]
+ },
+ {
+  "re": [
+   "⌥⌘\\s?([A-Z0-9\\[\\]/↓↑←→])",
+   "Ctrl+Alt+\\1"
+  ]
+ },
+ {
+  "re": [
+   "⌘\\s?(?:↩|Enter)",
+   "Ctrl+Enter"
+  ]
+ },
+ {
+  "re": [
+   "⌘\\s?([A-Z0-9\\[\\]/↓↑←→])",
+   "Ctrl+\\1"
+  ]
+ },
+ {
+  "re": [
+   "keyCap\\('⌘'\\)",
+   "keyCap('Ctrl')"
+  ]
+ },
+ {
+  "re": [
+   "⌘ \\+ ",
+   "Ctrl + "
+  ]
+ },
+ {
+  "hans": [
+   "这台 Mac 上",
+   "这台电脑上"
+  ],
+  "hant": [
+   "這臺 Mac 上",
+   "這臺電腦上"
+  ]
+ },
+ {
+  "hans": [
+   "这台 Mac ",
+   "这台电脑"
+  ],
+  "hant": [
+   "這臺 Mac ",
+   "這臺電腦"
+  ]
+ },
+ {
+  "hans": [
+   "这台 Mac",
+   "这台电脑"
+  ],
+  "hant": [
+   "這臺 Mac",
+   "這臺電腦"
+  ]
+ },
+ {
+  "hans": [
+   "输入一次 Mac 登录密码",
+   "输入一次登录密码"
+  ],
+  "hant": [
+   "輸入一次 Mac 登錄密碼",
+   "輸入一次登錄密碼"
+  ]
+ },
+ {
+  "hans": [
+   "在 Finder 中显示",
+   "在文件管理器中显示"
+  ],
+  "hant": [
+   "在 Finder 中顯示",
+   "在文件管理器中顯示"
+  ]
+ },
+ {
+  "hans": [
+   "诊断中心和 Finder 入口",
+   "诊断中心和文件管理器入口"
+  ],
+  "hant": [
+   "診斷中心和 Finder 入口",
+   "診斷中心和文件管理器入口"
+  ]
+ },
+ {
+  "hans": [
+   "用 macOS 通知告诉你",
+   "用系统通知告诉你"
+  ],
+  "hant": [
+   "用 macOS 通知告訴你",
+   "用系統通知告訴你"
+  ]
+ },
+ {
+  "hans": [
+   "第一次写「文稿」时 macOS 可能弹出授权框，点了「不允许」之后自动备份就写不进，可到「系统设置 › 隐私与安全性 › 文件与文件夹」里允许星阙访问「文稿」；",
+   "「文档」文件夹写不进（只读，或当前账户没有写入权限）时，自动备份就存不了；"
+  ],
+  "hant": [
+   "第一次寫「文稿」時 macOS 可能彈出授權框，點了「不允許」之後自動備份就寫不進，可到「系統設置 › 隱私與安全性 › 文件與文件夾」裡允許星闕訪問「文稿」；",
+   "「文檔」文件夾寫不進（只讀，或當前賬戶沒有寫入權限）時，自動備份就存不了；"
+  ]
+ },
+ {
+  "hans": [
+   "请到「系统设置 › 隐私与安全性 › 文件与文件夹」里允许星阙访问「文稿」文件夹",
+   "请检查这个文件夹是否只读、当前账户有没有写入权限"
+  ],
+  "hant": [
+   "請到「系統設置 › 隱私與安全性 › 文件與文件夾」裡允許星闕訪問「文稿」文件夾",
+   "請檢查這個文件夾是否只讀、當前賬戶有沒有寫入權限"
+  ]
+ },
+ {
+  "hans": [
+   "或需要在「系统设置 › 隐私与安全性」里允许星阙访问",
+   "或当前账户没有写入权限"
+  ],
+  "hant": [
+   "或需要在「系統設置 › 隱私與安全性」裡允許星闕訪問",
+   "或當前賬戶沒有寫入權限"
+  ]
+ },
+ {
+  "hans": [
+   "备份存在「文稿」里",
+   "备份存在「文档」里"
+  ],
+  "hant": [
+   "備份存在「文稿」裡",
+   "備份存在「文檔」裡"
+  ]
+ },
+ {
+  "hans": [
+   "「文稿 › Horosa Backups」",
+   "「文档 › Horosa Backups」"
+  ]
+ },
+ {
+  "hans": [
+   "「文稿/Horosa Backups」",
+   "「文档/Horosa Backups」"
+  ]
+ },
+ {
+  "hans": [
+   "(文稿 / Horosa Exports)",
+   "(文档 / Horosa Exports)"
+  ]
+ },
+ {
+  "hans": [
+   "桌面版会把密钥加密(AES-256-GCM)后存进本机,解密用的主密钥则放在系统钥匙串里",
+   "Linux 版还没有接入系统密钥环(GNOME Keyring / KWallet),密钥暂时不加密,只存在本机这个应用的数据里"
+  ],
+  "hant": [
+   "桌面版會把密鑰加密(AES-256-GCM)後存進本機,解密用的主密鑰則放在系統鑰匙串裡",
+   "Linux 版還沒有接入系統密鑰環(GNOME Keyring / KWallet),密鑰暫時不加密,只存在本機這個應用的數據裡"
+  ]
+ },
+ {
+  "hans": [
+   "密钥的主密钥由本机系统钥匙串保管,不随备份迁移;",
+   "接口密钥不随备份迁移;"
+  ],
+  "hant": [
+   "密鑰的主密鑰由本機系統鑰匙串保管,不隨備份遷移;",
+   "接口密鑰不隨備份遷移;"
+  ]
+ },
+ {
+  "hans": [
+   "Key 只存本机(桌面版静态加密,主密钥由系统钥匙串保管)",
+   "Key 只存本机(Linux 版暂未加密,还没有接入系统密钥环)"
+  ],
+  "hant": [
+   "Key 只存本機(桌面版靜態加密,主密鑰由系統鑰匙串保管)",
+   "Key 只存本機(Linux 版暫未加密,還沒有接入系統密鑰環)"
+  ]
+ },
+ {
+  "hans": [
+   "无法解密(钥匙串主密钥缺失)",
+   "无法解密(主密钥缺失)"
+  ],
+  "hant": [
+   "無法解密(鑰匙串主密鑰缺失)",
+   "無法解密(主密鑰缺失)"
+  ]
+ },
+ {
+  "hans": [
+   "~/Library/Application Support/Horosa/dianji_figures",
+   "~/.local/share/HorosaData/dianji_figures"
+  ]
+ },
+ {
+  "hans": [
+   "/Users/你/bin/horosa-notify.sh",
+   "/home/你/bin/horosa-notify.sh"
+  ]
+ },
+ {
+  "hans": [
+   "完整安装包(.pkg)",
+   "完整安装包(AppImage 或 deb)"
+  ],
+  "hant": [
+   "完整安裝包(.pkg)",
+   "完整安裝包(AppImage 或 deb)"
+  ]
+ },
+ {
+  "en": [
+   "this Mac’s",
+   "this computer’s"
+  ]
+ },
+ {
+  "en": [
+   "This Mac’s",
+   "This computer’s"
+  ]
+ },
+ {
+  "en": [
+   "This Mac",
+   "This computer"
+  ]
+ },
+ {
+  "en": [
+   "this Mac",
+   "this computer"
+  ]
+ },
+ {
+  "en": [
+   "your Mac",
+   "your computer"
+  ]
+ },
+ {
+  "en": [
+   "a managed Mac",
+   "a managed computer"
+  ]
+ },
+ {
+  "en": [
+   "macOS will ask for your login password once",
+   "The system will ask for your login password once"
+  ]
+ },
+ {
+  "en": [
+   "Sends a macOS notification",
+   "Sends a system notification"
+  ]
+ },
+ {
+  "en": [
+   "macOS didn't confirm",
+   "the system didn't confirm"
+  ]
+ },
+ {
+  "en": [
+   "Show in Finder",
+   "Show in File Manager"
+  ]
+ },
+ {
+  "en": [
+   "Logs in Finder",
+   "Logs in File Manager"
+  ]
+ },
+ {
+  "en": [
+   "Data Folder in Finder",
+   "Data Folder in File Manager"
+  ]
+ },
+ {
+  "en": [
+   "Local Components in Finder",
+   "Local Components in File Manager"
+  ]
+ },
+ {
+  "en": [
+   "in Finder",
+   "in the file manager"
+  ]
+ },
+ {
+  "en": [
+   "Finder buttons",
+   "file manager buttons"
+  ]
+ },
+ {
+  "en": [
+   "The first time the app writes to \\\"Documents\\\", macOS may show a permission prompt; if you click \\\"Don't Allow\\\", auto backups can't be written — you can allow Horosa to access \\\"Documents\\\" in \\\"System Settings › Privacy & Security › Files and Folders\\\";",
+   "If the \\\"Documents\\\" folder can't be written to (it is read-only, or your account has no write permission), auto backups can't be saved;"
+  ]
+ },
+ {
+  "en": [
+   "go to “System Settings › Privacy & Security › Files and Folders” and allow Horosa to access the “Documents” folder",
+   "check that the folder isn’t read-only and that your account can write to it"
+  ]
+ },
+ {
+  "en": [
+   "or you may need to allow Horosa in System Settings › Privacy & Security",
+   "or your account may not have permission to write to it"
+  ]
+ },
+ {
+  "en": [
+   "the desktop app encrypts them (AES-256-GCM) before storing them locally, and the master key for decryption is kept in the system keychain",
+   "the Linux build isn't connected to the system keyring (GNOME Keyring / KWallet) yet, so for now they are stored unencrypted in this app's local data"
+  ]
+ },
+ {
+  "en": [
+   "The master key protecting your API keys is kept in this machine's system keychain and isn't carried over by backups;",
+   "API keys aren't carried over by backups;"
+  ]
+ },
+ {
+  "en": [
+   "(encrypted at rest in the desktop app; the master key is kept in the system Keychain)",
+   "(not encrypted yet on Linux: the system keyring isn't connected)"
+  ]
+ },
+ {
+  "en": [
+   "(Keychain master key missing)",
+   "(master key missing)"
+  ]
+ },
+ {
+  "en": [
+   "Ctrl + Return to save",
+   "Ctrl + Enter to save"
+  ]
+ },
+ {
+  "en": [
+   "/Users/<you>/bin/horosa-notify.sh",
+   "/home/<you>/bin/horosa-notify.sh"
+  ]
+ },
+ {
+  "en": [
+   "full installer (.pkg)",
+   "full installer (AppImage or deb)"
+  ]
+ },
+ {
+  "en": [
+   "notify_only_message().contains(\".pkg\")",
+   "notify_only_message().contains(\"AppImage\")"
+  ]
+ }
+]

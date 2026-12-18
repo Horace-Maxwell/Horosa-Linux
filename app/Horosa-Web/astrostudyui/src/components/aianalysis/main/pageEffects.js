@@ -62,7 +62,7 @@ export const loadWorkspaceCb = async ({
 		// 密文解不开(换机器/钥匙串被清)→ 提示重填,绝不带密文串发请求
 		// 原密文在本会话内保留不覆写(未重填即照旧),卡片打「请重填」标记;额外请求头令牌同此
 		if((nextProfiles || []).some((p)=>p && (p.apiKeyDecryptFailed || p.extraHeadersDecryptFailed))){
-			message.warning('部分 AI 接口的 API Key 或鉴权请求头无法解密(钥匙串主密钥缺失),请到「接口设置」重新填入;未重填前原密文保留不覆盖。', 8);
+			message.warning('部分 AI 接口的 API Key 或鉴权请求头无法解密(主密钥缺失),请到「接口设置」重新填入;未重填前原密文保留不覆盖。', 8);
 		}
 		setMaterialFolders(compareByName(nextFolders));
 		setTagGroups(compareByName(nextTagGroups));

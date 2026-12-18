@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""重生某个 app/ 内文件的 Linux 补丁:以 UPSTREAM.json 记的 Mac commit 里该文件原样为底,diff app/ 现状。
+"""重生某个 app/ 内文件的 Linux 补丁:以 UPSTREAM.json 记的 Mac commit 里该文件(过一遍文案层 wording.py)为底,diff app/ 现状。
 
     python3 linux-adaptations/regen_patch.py <app 内路径> [--name 30-tauri-xxx]
 
@@ -38,7 +38,17 @@ def main() -> int:
         return 1
     tmp = REPO / "build" / "regen-base"
     tmp.parent.mkdir(parents=True, exist_ok=True)
-    tmp.write_bytes(base.stdout)
+    base_bytes = base.stdout
+    # 补丁以「上游 + 文案层」为底(apply.sh 的顺序:整文件 → 文案层 → 补丁),文案层改的字不进补丁
+    sys.path.insert(0, str(HERE))
+    import wording
+
+    if wording.in_scope(rel):
+        try:
+            base_bytes = wording.rewrite(base_bytes.decode("utf-8")).encode("utf-8")
+        except UnicodeDecodeError:
+            pass
+    tmp.write_bytes(base_bytes)
     diff = subprocess.run(["diff", "-u", "--label", f"a/{rel}", "--label", f"b/{rel}", str(tmp), str(REPO / "app" / rel)],
                           capture_output=True)
     tmp.unlink()
