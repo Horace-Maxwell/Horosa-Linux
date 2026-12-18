@@ -23,6 +23,8 @@ USE_GDB="${HOROSA_SMOKE_GDB:-0}"
 # 排查用的两个对照(平时不开):
 #   HOROSA_SMOKE_COMPOSITING=1  不关 WebKit 的硬件合成(缺省关掉,走纯软件绘制)
 #   HOROSA_SMOKE_CONTROL=1      不跑星阙,改跑一个几行的 WebKitGTK 小窗口(同一个 Xvfb、同样的环境变量)——它也活不了就是环境的问题
+#   HOROSA_SMOKE_STRACE=1        在 strace 下跑(信号、关闭描述符、连接、退出),桌面壳死掉后打出相关的几段
+USE_STRACE="${HOROSA_SMOKE_STRACE:-0}"
 USE_COMPOSITING="${HOROSA_SMOKE_COMPOSITING:-0}"
 USE_CONTROL="${HOROSA_SMOKE_CONTROL:-0}"
 say(){ echo "[smoke] $*"; }
@@ -65,6 +67,7 @@ else
   echo "认不出这个发行版的包管理器" >&2; exit 2
 fi
 
+if [ "${USE_STRACE}" = "1" ] && command -v apt-get >/dev/null 2>&1; then apt-get install -y -qq strace >/dev/null; fi
 if [ "${USE_GDB}" = "1" ]; then
   if command -v apt-get >/dev/null 2>&1; then apt-get install -y -qq gdb >/dev/null
   elif command -v dnf >/dev/null 2>&1; then dnf install -y -q gdb >/dev/null
@@ -112,6 +115,8 @@ Xvfb :99 -screen 0 1440x900x24 -nolisten tcp -noreset -audit 4 > "${SMOKE_HOME}/
 for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e /tmp/.X11-unix/X99 ] && break; sleep 0.5; done
 if [ "${USE_CONTROL}" = "1" ]; then
   dbus-run-session -- python3 "${SMOKE_HOME}/control.py"
+elif [ "${USE_STRACE}" = "1" ]; then
+  dbus-run-session -- strace -f -tt -s 96 -e trace=signal,close,shutdown,connect,socket,exit_group,exit,kill,tgkill -o "${SMOKE_HOME}/strace.log" $(printf '%q ' "${LAUNCH[@]}")
 elif [ "${USE_GDB}" = "1" ]; then
   dbus-run-session -- gdb -q -batch -ex "set pagination off" -ex "set confirm off" \\
     -ex "handle SIGPIPE SIGUSR1 SIGUSR2 SIG32 SIG33 SIG34 SIGCHLD nostop noprint pass" \\
@@ -149,6 +154,17 @@ runuser -u "${SMOKE_USER}" -- "${SMOKE_HOME}/run.sh" > "${RUNLOG}" 2>&1 &
 
 dump(){
   say "──── 应用输出(末 400 行)"; tail -400 "${RUNLOG}" 2>/dev/null | cut -c1-400 || true
+  if [ -f "${SMOKE_HOME}/strace.log" ]; then
+    T="${SMOKE_HOME}/strace.log"
+    MP="$(grep -m1 -oE '^[0-9]+' "${T}")"
+    say "──── strace:主进程 ${MP};连 X 的那几次 connect"; grep -E 'connect\(.*X11-unix' "${T}" | head -12 | cut -c1-220
+    say "──── strace:收到的信号(不含 SIGCHLD)"; grep -E -- '--- SIG' "${T}" | grep -v SIGCHLD | head -30 | cut -c1-240
+    say "──── strace:kill / tgkill"; grep -E '(kill|tgkill)\(' "${T}" | head -20 | cut -c1-200
+    say "──── strace:shutdown"; grep -E 'shutdown\(' "${T}" | head -20 | cut -c1-200
+    say "──── strace:exit_group 之前主进程各线程的最后 80 行"; EX="$(grep -n 'exit_group(' "${T}" | grep -E "^[0-9]+:${MP} " | head -1 | cut -d: -f1)"
+    [ -n "${EX}" ] && sed -n "$((EX > 80 ? EX - 80 : 1)),$((EX + 3))p" "${T}" | cut -c1-220
+    say "──── strace:哪些 close 关的是 X 连接的描述符"; for fd in $(grep -E 'connect\(.*X11-unix' "${T}" | grep -E "^${MP} " | grep -oE 'connect\([0-9]+' | grep -oE '[0-9]+$' | sort -u); do echo "fd ${fd}:"; grep -E " close\(${fd}\)" "${T}" | head -8 | cut -c1-160; done
+  fi
   say "──── Xvfb 输出"; tail -20 "${SMOKE_HOME}/xvfb.log" 2>/dev/null | cut -c1-300 || true
   for f in "${APPDATA}"/logs/r*/horosa-startup-ledger.jsonl; do
     [ -f "${f}" ] || continue
@@ -158,8 +174,20 @@ dump(){
 }
 
 # 这个用户名下还活着(不是僵尸)的进程里,进程名匹配给定正则的 pid。容器里没有 init 收尸,退出了的进程会一直以 <defunct> 留在表里,不能算。
-alive(){ ps -u "${SMOKE_USER}" -o pid=,stat=,comm= 2>/dev/null | awk -v re="$1" '$2 !~ /^Z/ && $3 ~ re { print $1 }'; }
-alive_cmd(){ ps -u "${SMOKE_USER}" -o pid=,stat=,args= 2>/dev/null | awk -v re="$1" '$2 !~ /^Z/ { line=$0; sub(/^ *[0-9]+ +[^ ]+ +/, "", line); if (line ~ re) print $1 }'; }
+# 直接读 /proc(不靠 ps / awk 的输出格式,各发行版不一样)。
+alive_scan(){  # $1 = comm|cmd, $2 = 正则(bash ERE)
+  local d st text
+  for d in /proc/[0-9]*; do
+    [ "$(stat -c %U "${d}" 2>/dev/null)" = "${SMOKE_USER}" ] || continue
+    st="$(sed -n 's/^State:[[:space:]]*\([A-Za-z]\).*/\1/p' "${d}/status" 2>/dev/null)"
+    [ -n "${st}" ] && [ "${st}" != "Z" ] && [ "${st}" != "X" ] || continue
+    if [ "$1" = "comm" ]; then text="$(cat "${d}/comm" 2>/dev/null)"; else text="$(tr '\0' ' ' < "${d}/cmdline" 2>/dev/null)"; fi
+    [[ "${text}" =~ $2 ]] && echo "${d#/proc/}"
+  done
+  return 0
+}
+alive(){ alive_scan comm "$1"; }
+alive_cmd(){ alive_scan cmd "$1"; }
 
 # 桌面壳本体的 pid:进程名(comm,内核截到 15 个字符)正好是 horosa-desktop-;包着它的 dbus-run-session / AppRun / gdb 不算
 main_pid(){ alive '^horosa-desktop-' | head -1 | grep .; }
@@ -206,7 +234,7 @@ fi
 # ── 首启的 AppCDS 自训练:启动脚本在后端就绪后另起一个 JVM(带 -XX:ArchiveClassesAtExit)训练类归档,训练完自己退出。
 #    它本来就不随桌面壳退出(下次启动要用它的产物),等它跑完再测退出,免得把它当成残留;顺带验这一步在各发行版都能跑完。
 #    训练由启动脚本留下的一个后台子 shell 发起(稍等片刻才起 JVM):等到这个子 shell 和训练 JVM 都不在了为止。
-training(){ [ -n "$(alive_cmd 'start_horosa_local\\.sh|ArchiveClassesAtExit')" ]; }
+training(){ [ -n "$(alive_cmd 'start_horosa_local[.]sh|ArchiveClassesAtExit')" ]; }
 for _ in $(seq 1 300); do
   training || break
   sleep 1
@@ -225,7 +253,7 @@ MAIN_PID="$(main_pid)" || { say "失败:找不到桌面壳进程"; dump; exit 1;
 kill -TERM "${MAIN_PID}"
 gone=0
 for _ in $(seq 1 30); do
-  if [ -z "$(alive '^(java|python3|python3\\.[0-9]+|horosa-desktop-)$')" ]; then gone=1; break; fi
+  if [ -z "$(alive '^(java|python3|python3[.][0-9]+|horosa-desktop-)$')" ]; then gone=1; break; fi
   sleep 1
 done
 pkill -KILL -u "${SMOKE_USER}" Xvfb 2>/dev/null || true

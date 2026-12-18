@@ -79,9 +79,7 @@ jobs:
       matrix:
         include:
           - { image: "ubuntu:22.04", kind: deb, arch: x64 }
-          - { image: "ubuntu:22.04", kind: deb, arch: x64, variant: compositing }
-          - { image: "ubuntu:22.04", kind: deb, arch: x64, variant: control }
-          - { image: "ubuntu:22.04", kind: appimage, arch: x64 }
+          - { image: "ubuntu:22.04", kind: deb, arch: x64, variant: strace }
           - { image: "ubuntu:24.04", kind: deb, arch: x64 }
           - { image: "debian:12", kind: deb, arch: x64 }
           - { image: "debian:13", kind: deb, arch: x64 }
@@ -117,6 +115,7 @@ jobs:
           HOROSA_SMOKE_GDB: ${{ matrix.variant == 'gdb' && '1' || '0' }}
           HOROSA_SMOKE_COMPOSITING: ${{ matrix.variant == 'compositing' && '1' || '0' }}
           HOROSA_SMOKE_CONTROL: ${{ matrix.variant == 'control' && '1' || '0' }}
+          HOROSA_SMOKE_STRACE: ${{ matrix.variant == 'strace' && '1' || '0' }}
         run: |
           case "${{ matrix.kind }}" in
             deb) pkg="dist/Horosa-Desktop-linux-${{ matrix.arch }}.deb" ;;
