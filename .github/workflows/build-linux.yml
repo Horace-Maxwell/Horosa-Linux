@@ -93,7 +93,7 @@ jobs:
   # 冒烟:每个发行版一个干净容器,装上这次打出来的包,在虚拟显示器上真启动,等第一张盘画出来,再验退出时后端回收。
   # 覆盖三种包(deb / rpm / AppImage)× 主流发行版家族(Debian / Ubuntu、Fedora、openSUSE、Arch)× 两种架构。
   smoke:
-    name: smoke (${{ matrix.image }} · ${{ matrix.kind }} · ${{ matrix.arch }}${{ matrix.installer && ' · install.sh' || '' }}${{ matrix.lang && format(' · {0}', matrix.lang) || '' }}${{ matrix.variant && format(' · {0}', matrix.variant) || '' }})
+    name: smoke (${{ matrix.image }} · ${{ matrix.kind }} · ${{ matrix.arch }}${{ matrix.installer && ' · install.sh' || '' }}${{ matrix.lang && format(' · {0}', matrix.lang) || '' }}${{ matrix.pick && format(' · 选 {0}', matrix.pick) || '' }}${{ matrix.variant && format(' · {0}', matrix.variant) || '' }})
     needs: build
     if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     strategy:
@@ -102,18 +102,19 @@ jobs:
         include:
           # lang:这个环境的系统界面语言(缺省 C.UTF-8);首启要按它定档(英文 / 简体 / 繁体)。
           # installer: true:不直接调包管理器,用仓库根的 install.sh 装、测完再用它卸载。
+          # pick:安装时选的语言(install.sh --lang),故意与系统语言不同;首启要按选的来。
           - { image: "ubuntu:22.04", kind: deb, arch: x64, lang: "zh_CN.UTF-8" }
           - { image: "ubuntu:22.04", kind: appimage, arch: x64 }
-          - { image: "ubuntu:24.04", kind: deb, arch: x64, installer: true, lang: "en_US.UTF-8" }
+          - { image: "ubuntu:24.04", kind: deb, arch: x64, installer: true, lang: "en_US.UTF-8", pick: "zh-TW" }
           - { image: "debian:12", kind: deb, arch: x64, lang: "zh_TW.UTF-8" }
-          - { image: "debian:13", kind: deb, arch: x64, installer: true, lang: "zh_CN.UTF-8" }
+          - { image: "debian:13", kind: deb, arch: x64, installer: true, lang: "zh_CN.UTF-8", pick: "en" }
           - { image: "fedora:latest", kind: rpm, arch: x64, installer: true, lang: "zh_TW.UTF-8" }
-          - { image: "opensuse/tumbleweed:latest", kind: rpm, arch: x64, installer: true }
-          - { image: "archlinux:latest", kind: appimage, arch: x64, installer: true, lang: "zh_CN.UTF-8" }
+          - { image: "opensuse/tumbleweed:latest", kind: rpm, arch: x64, installer: true, pick: "zh-CN" }
+          - { image: "archlinux:latest", kind: appimage, arch: x64, installer: true, lang: "zh_CN.UTF-8", pick: "en" }
           - { image: "ubuntu:24.04", kind: appimage, arch: x64, lang: "zh_HK.UTF-8" }
           - { image: "fedora:latest", kind: appimage, arch: x64, installer: true }
-          - { image: "ubuntu:24.04", kind: deb, arch: arm64, installer: true, lang: "zh_CN.UTF-8" }
-          - { image: "debian:12", kind: appimage, arch: arm64, installer: true }
+          - { image: "ubuntu:24.04", kind: deb, arch: arm64, installer: true, lang: "zh_CN.UTF-8", pick: "zh-TW" }
+          - { image: "debian:12", kind: appimage, arch: arm64, installer: true, pick: "zh-CN" }
           - { image: "fedora:latest", kind: rpm, arch: arm64, lang: "zh_TW.UTF-8" }
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 30
@@ -142,6 +143,7 @@ jobs:
           HOROSA_SMOKE_STRACE: ${{ matrix.variant == 'strace' && '1' || '0' }}
           HOROSA_SMOKE_LANG: ${{ matrix.lang || 'C.UTF-8' }}
           HOROSA_SMOKE_VIA_INSTALLER: ${{ matrix.installer && '1' || '0' }}
+          HOROSA_SMOKE_PICK_LANG: ${{ matrix.pick || '' }}
         run: |
           case "${{ matrix.kind }}" in
             deb) pkg="dist/Horosa-Desktop-linux-${{ matrix.arch }}.deb" ;;

@@ -51,7 +51,7 @@ The goal: **stop hopping between a dozen single-purpose web chart calculators, a
 - **Current version**: 3.17.0 (runtime `3.17.0-runtime1`), tracking the macOS releases
 - **Platform**: Linux x86_64 and arm64 (aarch64), glibc 2.35+ (Ubuntu 22.04 / Debian 12 / Fedora 37 and newer), WebKitGTK 4.1
 - **Packages**: AppImage (any distribution) · deb (Ubuntu / Debian / Mint) · rpm (Fedora / openSUSE)
-- **Interface languages**: Simplified Chinese · Traditional Chinese · English (follows the system language on first launch; switch on the setup screen or in Settings)
+- **Interface languages**: Simplified Chinese · Traditional Chinese · English (you choose during installation; otherwise it follows the system language; switch on the setup screen or in Settings)
 - **License**: AGPL-3.0-only
 
 ### Screenshots
@@ -270,13 +270,25 @@ The Yi and the Three Formulae are more than independent tabs: Sanshi United is a
 curl -fsSL https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/install.sh | sh
 ```
 
-The script detects the CPU architecture and distribution, downloads the matching package from [Releases](https://github.com/Horace-Maxwell/Horosa-Linux/releases/latest) (deb on Debian / Ubuntu, rpm on Fedora / openSUSE, AppImage everywhere else), verifies its SHA-256, and installs it. Its messages follow the system language: English, Simplified Chinese or Traditional Chinese.
+The script detects the CPU architecture and distribution, downloads the matching package from [Releases](https://github.com/Horace-Maxwell/Horosa-Linux/releases/latest) (deb on Debian / Ubuntu, rpm on Fedora / openSUSE, AppImage everywhere else), verifies its SHA-256, and installs it.
+
+**It starts by asking for a language.** The first thing the script does is ask which language to use (English / 简体中文 / 繁體中文; the default is the system language, so pressing Enter is enough). From then on every message of the installation is in that language, and so is Horosa the first time it opens: both the screen that downloads the local runtime and the main window.
+
+```text
+Language · 语言 · 語言
+  1) English
+  2) 简体中文
+  3) 繁體中文
+Enter 1, 2 or 3 · 输入 1、2 或 3 · 輸入 1、2 或 3 [1]:
+```
 
 | To | Run |
 | --- | --- |
 | Install for the current user only, no administrator password (AppImage) | `curl -fsSL https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/install.sh \| sh -s -- --user` |
 | See what it would do without changing anything | `… \| sh -s -- --dry-run` |
 | Install a specific release | `… \| sh -s -- --version 3.17.0` |
+| Set the language without being asked | `… \| sh -s -- --lang en` (or `zh-CN`, `zh-TW`) |
+| Ask nothing and follow the system language (scripts, CI) | `… \| sh -s -- -y` |
 | Uninstall (charts and settings are kept) | `… \| sh -s -- --uninstall` |
 | List all options | `… \| sh -s -- --help` |
 
@@ -284,7 +296,8 @@ Prefer not to pipe a script into sh? Download it with `curl -fsSLO https://raw.g
 
 **Language during setup:**
 
-- The **first launch** (the screen that downloads and installs the local runtime) follows the system interface language: Simplified Chinese systems get Simplified Chinese, Traditional Chinese systems (Taiwan, Hong Kong, Macau) get Traditional Chinese, everything else gets English. The lookup order is the usual one on Linux: `LANGUAGE` → `LC_ALL` → `LC_MESSAGES` → `LANG`.
+- **Installed with the one-line command**: the language chosen at the start applies throughout: the installer's messages, the first-launch screen and the main window. On an account that already uses Horosa, the default offered is Horosa's current language; choosing another one switches it.
+- **Installed by double-clicking a deb / rpm / AppImage** (no install script involved): the **first launch** (the screen that downloads and installs the local runtime) follows the system interface language: Simplified Chinese systems get Simplified Chinese, Traditional Chinese systems (Taiwan, Hong Kong, Macau) get Traditional Chinese, everything else gets English. The lookup order is the usual one on Linux: `LANGUAGE` → `LC_ALL` → `LC_MESSAGES` → `LANG`.
 - That screen has **简体中文 / 繁體中文 / English** buttons in the top-right corner, so the language can be changed mid-setup; the choice carries into the main window. It can also be changed later in Settings.
 - Existing users keep their current language after upgrading.
 - The application-menu entry follows the system language too (Horosa, 星阙 or 星闕), and the description shown in GNOME Software and KDE Discover is available in English and Chinese.

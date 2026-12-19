@@ -5,7 +5,9 @@
 #
 # What it does: detects CPU architecture and distribution, downloads the matching package from
 # GitHub Releases (deb / rpm / AppImage), verifies its SHA-256 against the release checksum file,
-# and installs it. Messages follow the system language (简体中文 / 繁體中文 / English).
+# and installs it. In a terminal it first asks which language to use (English / 简体中文 / 繁體中文);
+# that choice is used for the rest of the installation and for Horosa itself when it first opens.
+# Without a terminal (CI, scripts) or with -y it does not ask and follows the system language.
 #
 #   sh install.sh --help          all options, in your language
 #   sh install.sh --uninstall     remove the program (your charts and settings stay)
@@ -16,6 +18,8 @@
 #   · 三种语言的文案各一个函数(msg_en / msg_zh_hans / msg_zh_hant),键名相同;加文案三处都要加
 #     (CI 的 install-script 任务核对三处键名一致)。
 #   · 语言判定与桌面壳首启同一套规则(gettext 次序:LANGUAGE → LC_ALL → LC_MESSAGES → LANG)。
+#   · 选定的语言写进应用配置目录的 language_handoff,桌面壳下次启动时照办(见 platform.rs「安装时选的语言」)。
+#   · 只依赖 coreutils 与下载器:不用 awk / sed / grep(openSUSE、Fedora 的最小容器里没有 awk)。
 
 set -eu
 
@@ -40,7 +44,10 @@ Options:
   --user                      Install the AppImage for the current user only
                               (no administrator password; same as --format appimage)
   --version X.Y.Z             Install a specific release (default: latest)
-  --lang zh-CN|zh-TW|en       Language of these messages (default: system language)
+  --lang zh-CN|zh-TW|en       Language for this installation and for Horosa when it
+                              first opens (default: you are asked; without a
+                              terminal, the system language)
+  -y, --yes                   Do not ask anything; follow the system language
   --from DIR                  Use packages already downloaded to DIR (offline install)
   --base URL                  Download from a mirror of the Releases page
   --dry-run                   Show what would be done; change nothing
@@ -76,6 +83,11 @@ NO_COLOR.'
   M_DONE="Horosa is installed."
   M_LAUNCH_MENU="Open it from the application menu (search for \"Horosa\"), or run: %s"
   M_FIRST_RUN="On first launch Horosa downloads its chart engine (about 700 MB) and follows your system language. You can switch language on that screen."
+  M_FIRST_RUN_LANG="On first launch Horosa downloads its chart engine (about 700 MB). It will open in %s; you can switch language on that screen or later in the app."
+  M_LANG_SET="Language: %s"
+  M_NAME_EN="English"
+  M_NAME_HANS="Simplified Chinese"
+  M_NAME_HANT="Traditional Chinese"
   M_PATH_HINT="Note: %s is not on your PATH. Add it, or use the application menu."
   M_FONT_HINT="No Chinese font was found. Chart glyphs need one, for example: %s"
   M_DRY="[dry run] %s"
@@ -98,7 +110,9 @@ deb(Debian / Ubuntu / Mint)、rpm(Fedora / openSUSE),其余发行版(含 Arch)�
   --user                      只为当前用户安装 AppImage
                               (不需要管理员密码;等同于 --format appimage)
   --version X.Y.Z             安装指定版本(默认:最新版)
-  --lang zh-CN|zh-TW|en       这些提示用哪种语言(默认:跟随系统语言)
+  --lang zh-CN|zh-TW|en       安装过程和星阙首次打开时用哪种语言
+                              (默认:开头会问你;没有终端时跟随系统语言)
+  -y, --yes                   什么都不问,跟随系统语言
   --from 目录                 用已经下载到该目录的安装包(离线安装)
   --base 网址                 从 Releases 页面的镜像下载
   --dry-run                   只显示会做什么,不改动任何东西
@@ -133,6 +147,11 @@ deb(Debian / Ubuntu / Mint)、rpm(Fedora / openSUSE),其余发行版(含 Arch)�
   M_DONE="星阙已安装。"
   M_LAUNCH_MENU="在应用菜单里搜索「星阙」打开,或运行:%s"
   M_FIRST_RUN="第一次启动会下载排盘引擎(约 700 MB),界面跟随系统语言;在那一页就可以切换语言。"
+  M_FIRST_RUN_LANG="第一次启动会下载排盘引擎(约 700 MB)。界面会是%s;在那一页或者之后在应用里都可以再换。"
+  M_LANG_SET="语言:%s"
+  M_NAME_EN="英文"
+  M_NAME_HANS="简体中文"
+  M_NAME_HANT="繁体中文"
   M_PATH_HINT="提示:%s 不在 PATH 里。把它加进 PATH,或从应用菜单打开。"
   M_FONT_HINT="没有找到中文字体。盘面上的汉字需要中文字体,例如:%s"
   M_DRY="[演练] %s"
@@ -155,7 +174,9 @@ deb(Debian / Ubuntu / Mint)、rpm(Fedora / openSUSE),其餘發行版(含 Arch)�
   --user                      只為目前使用者安裝 AppImage
                               (不需要管理員密碼;等同於 --format appimage)
   --version X.Y.Z             安裝指定版本(預設:最新版)
-  --lang zh-CN|zh-TW|en       這些提示用哪種語言(預設:跟隨系統語言)
+  --lang zh-CN|zh-TW|en       安裝過程和星闕首次開啟時用哪種語言
+                              (預設:開頭會問你;沒有終端機時跟隨系統語言)
+  -y, --yes                   什麼都不問,跟隨系統語言
   --from 目錄                 使用已經下載到該目錄的安裝檔(離線安裝)
   --base 網址                 從 Releases 頁面的鏡像下載
   --dry-run                   只顯示會做什麼,不變更任何東西
@@ -190,6 +211,11 @@ deb(Debian / Ubuntu / Mint)、rpm(Fedora / openSUSE),其餘發行版(含 Arch)�
   M_DONE="星闕已安裝。"
   M_LAUNCH_MENU="在應用程式選單裡搜尋「星闕」開啟,或執行:%s"
   M_FIRST_RUN="第一次啟動會下載排盤引擎(約 700 MB),介面跟隨系統語言;在那一頁就可以切換語言。"
+  M_FIRST_RUN_LANG="第一次啟動會下載排盤引擎(約 700 MB)。介面會是%s;在那一頁或者之後在應用程式裡都可以再換。"
+  M_LANG_SET="語言:%s"
+  M_NAME_EN="英文"
+  M_NAME_HANS="簡體中文"
+  M_NAME_HANT="繁體中文"
   M_PATH_HINT="提示:%s 不在 PATH 裡。把它加進 PATH,或從應用程式選單開啟。"
   M_FONT_HINT="找不到中文字型。盤面上的漢字需要中文字型,例如:%s"
   M_DRY="[演練] %s"
@@ -255,6 +281,145 @@ load_messages() {
   esac
 }
 
+# Can this terminal show Chinese? Yes unless the locale names a charset other than UTF-8, or is plain C / POSIX.
+term_utf8() {
+  tu_locale=${LC_ALL:-}
+  [ -n "$tu_locale" ] || tu_locale=${LC_CTYPE:-}
+  [ -n "$tu_locale" ] || tu_locale=${LANG:-}
+  case "$(printf '%s' "$tu_locale" | tr '[:upper:]' '[:lower:]')" in
+    *.utf8* | *.utf-8*) return 0 ;;
+    "" | c | posix | *.*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
+# The name of language $1 (hans / hant / en) in the language currently loaded
+lang_name() {
+  case "$1" in
+    hans) printf '%s' "$M_NAME_HANS" ;;
+    hant) printf '%s' "$M_NAME_HANT" ;;
+    *) printf '%s' "$M_NAME_EN" ;;
+  esac
+}
+
+# Where the desktop app keeps its settings, for the person who will use it. When the whole script runs under
+# sudo that person is $SUDO_USER, not root; CONFIG_OWNER is then set so files written there are handed back.
+app_config_dir() {
+  CONFIG_OWNER=""
+  CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/$APP_ID"
+  if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && have getent; then
+    ac_entry=$(getent passwd "$SUDO_USER" 2>/dev/null) || ac_entry=""
+    ac_home=""
+    if [ -n "$ac_entry" ]; then
+      # name:password:uid:gid:gecos:home:shell
+      IFS=: read -r ac_f1 ac_f2 ac_f3 ac_f4 ac_f5 ac_home ac_f7 <<EOF
+$ac_entry
+EOF
+    fi
+    : "${ac_f1:-}${ac_f2:-}${ac_f3:-}${ac_f4:-}${ac_f5:-}${ac_f7:-}" # 只要第 6 段
+    if [ -n "$ac_home" ] && [ -d "$ac_home" ]; then
+      CONFIG_DIR="$ac_home/.config/$APP_ID"
+      CONFIG_OWNER=$SUDO_USER
+    fi
+  fi
+}
+
+# The language Horosa is already using on this account: hans / hant / en, or "" if it has never been opened.
+existing_app_lang() {
+  ea_lang=""
+  if [ -f "$CONFIG_DIR/shell_script" ]; then
+    IFS= read -r ea_lang <"$CONFIG_DIR/shell_script" || true
+    ea_lang=$(lang_of "$ea_lang")
+  fi
+  if [ -z "$ea_lang" ]; then
+    # opened before, language never changed → the app's built-in default
+    if [ -f "$CONFIG_DIR/preferences.json" ] || [ -f "$CONFIG_DIR/window-state.json" ]; then ea_lang=hans; fi
+  fi
+  printf '%s' "$ea_lang"
+}
+
+# Is there a person to ask? (curl … | sh has the script on stdin, so the answer is read from /dev/tty.)
+can_ask() {
+  [ "$ASSUME_YES" = 0 ] || return 1
+  [ -t 1 ] || return 1
+  [ -t 0 ] && return 0
+  (: </dev/tty) 2>/dev/null
+}
+
+read_answer() {
+  ra_line=""
+  if [ -t 0 ]; then
+    IFS= read -r ra_line || true
+  else
+    IFS= read -r ra_line </dev/tty || true
+  fi
+  printf '%s' "$ra_line"
+}
+
+# ask_language DEFAULT → sets CHOSEN_LANG (hans / hant / en). The question is shown in all three languages,
+# because the answer is what decides which one to speak. Enter keeps the default.
+ask_language() {
+  al_default=$1
+  case "$al_default" in hans) al_num=2 ;; hant) al_num=3 ;; *) al_default=en al_num=1 ;; esac
+  al_try=0
+  while :; do
+    echo
+    if term_utf8; then
+      printf '%s\n' "${C_BOLD}Language · 语言 · 語言${C_OFF}"
+      printf '%s\n' "  1) English" "  2) 简体中文" "  3) 繁體中文"
+      printf '%s' "Enter 1, 2 or 3 · 输入 1、2 或 3 · 輸入 1、2 或 3 [$al_num]: "
+    else
+      printf '%s\n' "${C_BOLD}Language${C_OFF}"
+      printf '%s\n' "  1) English" "  2) Chinese (Simplified)" "  3) Chinese (Traditional)"
+      printf '%s' "Enter 1, 2 or 3 [$al_num]: "
+    fi
+    al_reply=$(read_answer | tr -d ' \t\r' | tr '[:upper:]' '[:lower:]')
+    case "$al_reply" in
+      "") CHOSEN_LANG=$al_default ;;
+      1 | e | english) CHOSEN_LANG=en ;;
+      2 | s | cn | simplified | 简* | 簡*) CHOSEN_LANG=hans ;;
+      3 | t | tw | hk | traditional | 繁*) CHOSEN_LANG=hant ;;
+      *) CHOSEN_LANG=$(lang_of "$al_reply") ;;
+    esac
+    [ -z "$CHOSEN_LANG" ] || break
+    al_try=$((al_try + 1))
+    if [ "$al_try" -ge 3 ]; then
+      CHOSEN_LANG=$al_default
+      break
+    fi
+  done
+  echo
+}
+
+# Hand the chosen language to the desktop app: it reads this file the next time it starts, switches to that
+# language (first-run screen and main window alike) and removes the file. Never fatal: the app then simply
+# follows the system language, as it does after a double-click install.
+write_language_handoff() {
+  [ -n "$APP_LANG" ] || return 0
+  wl_file="$CONFIG_DIR/language_handoff"
+  wl_current=""
+  if [ -f "$CONFIG_DIR/shell_script" ]; then
+    IFS= read -r wl_current <"$CONFIG_DIR/shell_script" || true
+  fi
+  if [ "$wl_current" = "$APP_LANG" ]; then
+    # Already the app's language. Drop an older, different choice that was never picked up.
+    if [ -f "$wl_file" ] && ! file_has_line "$wl_file" adopt; then run rm -f "$wl_file"; fi
+    return 0
+  fi
+  if [ "$DRY_RUN" = 1 ]; then
+    say "$M_DRY" "$wl_file ← $APP_LANG"
+    return 0
+  fi
+  wl_made=""
+  [ -d "${CONFIG_DIR%/*}" ] || wl_made=${CONFIG_DIR%/*}
+  mkdir -p "$CONFIG_DIR" 2>/dev/null || return 0
+  printf '%s\n' "$APP_LANG" >"$wl_file" 2>/dev/null || return 0
+  if [ -n "$CONFIG_OWNER" ]; then
+    # shellcheck disable=SC2086
+    chown "$CONFIG_OWNER:" $wl_made "$CONFIG_DIR" "$wl_file" 2>/dev/null || true
+  fi
+}
+
 # ───────────────────────────── output ─────────────────────────────
 
 setup_colors() {
@@ -279,6 +444,14 @@ die() { die_fmt=$1; shift; printf "${C_RED}${M_ERR}:${C_OFF} ${die_fmt}\n" "$@" 
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
+# file_has_line FILE LINE — true if FILE contains exactly that line
+file_has_line() {
+  while IFS= read -r fl_line || [ -n "$fl_line" ]; do
+    [ "$fl_line" != "$2" ] || return 0
+  done <"$1"
+  return 1
+}
+
 # run CMD… — honours --dry-run
 run() {
   if [ "$DRY_RUN" = 1 ]; then
@@ -301,13 +474,14 @@ detect_arch() {
 detect_glibc() {
   GLIBC=""
   if have getconf; then
-    GLIBC=$(getconf GNU_LIBC_VERSION 2>/dev/null | awk '{print $2}') || GLIBC=""
+    GLIBC=$(getconf GNU_LIBC_VERSION 2>/dev/null) || GLIBC=""
+    GLIBC=${GLIBC##* } # "glibc 2.39" → "2.39"
   fi
   if [ -z "$GLIBC" ] && have ldd; then
     dg_first=$(ldd --version 2>&1 | head -n 1) || dg_first=""
     case "$dg_first" in
       *musl*) die "$M_MUSL" "$MIN_GLIBC_MINOR" ;;
-      *) GLIBC=$(printf '%s' "$dg_first" | awk '{print $NF}') ;;
+      *) GLIBC=${dg_first##* } ;; # last word of "ldd (GNU libc) 2.39"
     esac
   fi
   case "$GLIBC" in
@@ -412,9 +586,17 @@ verify() {
     return
   fi
   have sha256sum || die "$M_NEED_SHA"
-  v_want=$(awk -v f="$PKG_FILE" '{ n = $2; sub(/^\*/, "", n); if (n == f) { print $1; exit } }' "$TMP/$SUMS_FILE")
+  # lines look like "<hash>  <name>" (or "<hash> *<name>" in binary mode)
+  v_want=""
+  while read -r v_hash v_name || [ -n "$v_hash" ]; do
+    if [ "${v_name#\*}" = "$PKG_FILE" ]; then
+      v_want=$v_hash
+      break
+    fi
+  done <"$TMP/$SUMS_FILE"
   [ -n "$v_want" ] || die "$M_SUM_MISSING" "$PKG_FILE"
-  v_got=$(sha256sum "$TMP/$PKG_FILE" | awk '{print $1}')
+  v_got=$(sha256sum "$TMP/$PKG_FILE")
+  v_got=${v_got%% *}
   [ "$v_want" = "$v_got" ] || die "$M_SUM_BAD" "$PKG_FILE"
   ok "$M_SUM_OK"
 }
@@ -468,7 +650,12 @@ appimage_paths() {
 write_appimage_desktop() {
   wd_src=$1
   if [ -n "$wd_src" ] && [ -f "$wd_src" ]; then
-    grep -v -e '^Exec=' -e '^TryExec=' -e '^Icon=' -e '^X-Horosa-' "$wd_src" >"$AI_DESKTOP"
+    while IFS= read -r wd_line || [ -n "$wd_line" ]; do
+      case "$wd_line" in
+        Exec=* | TryExec=* | Icon=* | X-Horosa-*) ;;
+        *) printf '%s\n' "$wd_line" ;;
+      esac
+    done <"$wd_src" >"$AI_DESKTOP"
   else
     cat >"$AI_DESKTOP" <<'DESKTOP'
 [Desktop Entry]
@@ -556,7 +743,7 @@ install_appimage() {
 
 font_hint() {
   have fc-list || return 0
-  [ -z "$(fc-list :lang=zh family 2>/dev/null | head -n 1)" ] || return 0
+  [ -z "$(fc-list :lang=zh family 2>/dev/null)" ] || return 0
   case "$FORMAT" in
     deb) fh_cmd="sudo apt install fonts-noto-cjk" ;;
     rpm)
@@ -604,6 +791,7 @@ do_install() {
     rpm) install_rpm ;;
     appimage) install_appimage ;;
   esac
+  write_language_handoff
 
   echo
   if [ "$DRY_RUN" = 1 ]; then
@@ -612,7 +800,11 @@ do_install() {
   fi
   ok "$M_DONE"
   say "$M_LAUNCH_MENU" "$LAUNCH_CMD"
-  say "$M_FIRST_RUN"
+  if [ -n "$APP_LANG" ]; then
+    say "$M_FIRST_RUN_LANG" "$(lang_name "$APP_LANG")"
+  else
+    say "$M_FIRST_RUN"
+  fi
   [ -z "$PATH_HINT" ] || warn "$M_PATH_HINT" "$PATH_HINT"
   font_hint
 }
@@ -622,7 +814,9 @@ do_install() {
 do_uninstall() {
   du_found=0
   appimage_paths
-  if have dpkg-query && dpkg-query -W -f='${Status}' "$PKG_NAME" 2>/dev/null | grep -q "install ok installed"; then
+  du_status=""
+  if have dpkg-query; then du_status=$(dpkg-query -W -f='${Status}' "$PKG_NAME" 2>/dev/null) || du_status=""; fi
+  if [ "$du_status" = "install ok installed" ]; then
     du_found=1
     setup_sudo deb
     step "$M_UNINSTALLING" "apt"
@@ -650,7 +844,7 @@ do_uninstall() {
     step "$M_UNINSTALLING" "AppImage"
     # 只删本脚本装的东西:固定路径的 AppImage 与图标;软链接指向它才删;菜单项带本脚本的标记才删
     if [ -L "$AI_BIN" ] && [ "$(readlink "$AI_BIN")" = "$AI_FILE" ]; then run rm -f "$AI_BIN"; fi
-    if [ -f "$AI_DESKTOP" ] && grep -q '^X-Horosa-Installed-By=install.sh' "$AI_DESKTOP"; then
+    if [ -f "$AI_DESKTOP" ] && file_has_line "$AI_DESKTOP" 'X-Horosa-Installed-By=install.sh'; then
       run rm -f "$AI_DESKTOP"
       [ ! -f "$AI_METAINFO" ] || run rm -f "$AI_METAINFO"
     fi
@@ -664,6 +858,8 @@ do_uninstall() {
     say "$M_UNINSTALL_NONE"
     return 0
   fi
+  # 安装时留给应用、还没被取走的语言交接文件是本脚本的东西,一并收走
+  [ ! -f "$CONFIG_DIR/language_handoff" ] || run rm -f "$CONFIG_DIR/language_handoff"
   echo
   if [ "$DRY_RUN" = 1 ]; then
     say "$M_DRY_DONE"
@@ -690,7 +886,7 @@ main() {
   VERSION=${HOROSA_VERSION:-}
   BASE=${HOROSA_RELEASE_BASE:-$DEFAULT_BASE}
   LANG_OPT=${HOROSA_LANG:-}
-  FROM_DIR="" DRY_RUN=0 ACTION=install
+  FROM_DIR="" DRY_RUN=0 ACTION=install ASSUME_YES=0
 
   # 先定语言(--lang 可能排在后面;报错也要用对语言)
   m_prev=""
@@ -699,8 +895,11 @@ main() {
     case "$m_arg" in --lang=*) LANG_OPT=${m_arg#--lang=} ;; esac
     m_prev=$m_arg
   done
-  UI_LANG=""
-  [ -z "$LANG_OPT" ] || UI_LANG=$(lang_of "$LANG_OPT")
+  # APP_LANG = a language somebody actually chose (--lang, HOROSA_LANG, or the question below); it is handed
+  # to the desktop app. Empty = nobody chose: messages follow the system, and so does the app on first launch.
+  UI_LANG="" APP_LANG=""
+  [ -z "$LANG_OPT" ] || APP_LANG=$(lang_of "$LANG_OPT")
+  UI_LANG=$APP_LANG
   [ -n "$UI_LANG" ] || UI_LANG=$(detect_lang)
   load_messages "$UI_LANG"
   setup_colors
@@ -729,7 +928,7 @@ main() {
       --from=*) FROM_DIR=${1#*=} ;;
       --base=*) BASE=${1#*=} ;;
       --lang=*) ;;
-      -y | --yes) ;; # 本脚本不提问;为与其它安装脚本的习惯兼容而接受
+      -y | --yes) ASSUME_YES=1 ;;
       *) die "$M_UNKNOWN_OPT" "$1" ;;
     esac
     shift
@@ -738,7 +937,25 @@ main() {
   VERSION=${VERSION#v}
   BASE=${BASE%/}
 
+  app_config_dir
+  m_existing=$(existing_app_lang)
+  if [ -z "$APP_LANG" ]; then
+    if [ "$ACTION" = install ] && can_ask; then
+      # 默认项:这个账户上星阙已经在用的语言;没用过就是系统语言
+      ask_language "${m_existing:-$UI_LANG}"
+      APP_LANG=$CHOSEN_LANG
+      # 终端显示不了中文时,提示仍用英文,选的语言照样交给应用
+      if [ "$APP_LANG" = en ] || term_utf8; then UI_LANG=$APP_LANG; fi
+      load_messages "$UI_LANG"
+    elif [ "$ACTION" = uninstall ] && [ -n "$m_existing" ]; then
+      # 卸载不提问:用星阙自己正在用的语言说话
+      if [ "$m_existing" = en ] || term_utf8; then UI_LANG=$m_existing; fi
+      load_messages "$UI_LANG"
+    fi
+  fi
+
   printf '%s\n' "${C_BOLD}${M_TITLE}${C_OFF}"
+  [ -z "$APP_LANG" ] || say "$M_LANG_SET" "$(lang_name "$APP_LANG")"
   if [ "$ACTION" = uninstall ]; then
     do_uninstall
   else

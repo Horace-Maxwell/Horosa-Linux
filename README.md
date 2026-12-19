@@ -53,7 +53,7 @@
 - **当前版本**：3.17.0（运行时 `3.17.0-runtime1`），跟随 macOS 版发版
 - **平台**：Linux x86_64 与 arm64（aarch64），glibc 2.35+（Ubuntu 22.04 / Debian 12 / Fedora 37 及更新），需要 WebKitGTK 4.1
 - **安装包**：AppImage（任意发行版）· deb（Ubuntu / Debian / Mint）· rpm（Fedora / openSUSE）
-- **界面语言**：简体中文 · 繁體中文 · English（首次启动跟随系统语言，安装页与「设置」里都能切换）
+- **界面语言**：简体中文 · 繁體中文 · English（安装时自己选；没选过就跟随系统语言，安装页与「设置」里都能切换）
 - **许可**：AGPL-3.0-only
 
 ### 截图
@@ -274,13 +274,25 @@
 curl -fsSL https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/install.sh | sh
 ```
 
-脚本会认出这台电脑的处理器架构与发行版，从 [Releases](https://github.com/Horace-Maxwell/Horosa-Linux/releases/latest) 下载对应的包（Debian / Ubuntu 系用 deb，Fedora / openSUSE 用 rpm，其余发行版用 AppImage），核对 SHA-256 后安装。提示文字跟随系统语言：简体中文、繁體中文或 English。
+脚本会认出这台电脑的处理器架构与发行版，从 [Releases](https://github.com/Horace-Maxwell/Horosa-Linux/releases/latest) 下载对应的包（Debian / Ubuntu 系用 deb，Fedora / openSUSE 用 rpm，其余发行版用 AppImage），核对 SHA-256 后安装。
+
+**开头先选语言。** 脚本第一步会问用哪种语言（English / 简体中文 / 繁體中文，默认项是系统语言，直接回车即可）。选定之后，安装过程的全部提示都用这种语言，星阙第一次打开时——下载本机组件的那一页和主界面——也是这种语言。
+
+```text
+Language · 语言 · 語言
+  1) English
+  2) 简体中文
+  3) 繁體中文
+Enter 1, 2 or 3 · 输入 1、2 或 3 · 輸入 1、2 或 3 [2]:
+```
 
 | 想要 | 命令 |
 | --- | --- |
 | 只装给当前用户，不要管理员密码（AppImage） | `curl -fsSL https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/install.sh \| sh -s -- --user` |
 | 先看它会做什么，不改动任何东西 | `… \| sh -s -- --dry-run` |
 | 装指定版本 | `… \| sh -s -- --version 3.17.0` |
+| 直接指定语言，不提问 | `… \| sh -s -- --lang zh-CN`（或 `zh-TW`、`en`） |
+| 什么都不问，跟随系统语言（脚本、CI 里用） | `… \| sh -s -- -y` |
 | 卸载（命盘和设置保留） | `… \| sh -s -- --uninstall` |
 | 全部选项 | `… \| sh -s -- --help` |
 
@@ -288,7 +300,8 @@ curl -fsSL https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/in
 
 ### 安装过程的语言
 
-- **第一次启动**（下载并安装本机组件的那一页）跟随系统界面语言：系统是简体中文就显示简体，台湾 / 香港 / 澳门的繁体中文显示繁体，其余语言显示英文。判定次序与大多数 Linux 程序相同：`LANGUAGE` → `LC_ALL` → `LC_MESSAGES` → `LANG`。
+- **用一行命令安装**：开头选的语言管到底——安装提示、第一次启动的那一页、主界面都是它。已经在用星阙的账户重装时，默认项是星阙当前的语言；选了别的就换成新选的。
+- **双击 deb / rpm / AppImage 安装**（没有经过安装脚本）：**第一次启动**（下载并安装本机组件的那一页）跟随系统界面语言：系统是简体中文就显示简体，台湾 / 香港 / 澳门的繁体中文显示繁体，其余语言显示英文。判定次序与大多数 Linux 程序相同：`LANGUAGE` → `LC_ALL` → `LC_MESSAGES` → `LANG`。
 - 那一页右上角有 **简体中文 / 繁體中文 / English** 三个按钮，安装中途随时可换；选的语言会带进主界面。之后在「设置」里也能换。
 - 已经在用的老用户升级后语言不变。
 - 应用菜单里的名称同样跟随系统语言：中文系统显示「星阙」（繁体「星闕」），其余显示 Horosa；GNOME「软件」、KDE Discover 里的简介也有中英两种。

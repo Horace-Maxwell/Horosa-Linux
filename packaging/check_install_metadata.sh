@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 安装环节的静态检查(CI 的 install-metadata 任务跑;本机也能跑,缺的工具会跳过并说明):
-#   ① install.sh:POSIX sh 语法(dash)、shellcheck、三种语言的文案键名一致、每种语言的帮助都能打出来
+#   ① install.sh:POSIX sh 语法(dash)、shellcheck、三种语言的文案键名一致、每种语言的帮助都能打出来;
+#      不依赖 awk / sed / grep;开头的语言提问(伪终端里实跑)与语言交接文件
 #   ② 桌面入口模板:渲染后过 desktop-file-validate;中文各地区(zh / zh_CN / zh_TW / zh_HK / zh_MO)的名称齐全
 #   ③ AppStream 元数据:appstreamcli validate;<releases> 最新一条 = 当前版本;简繁英三种名称都在
 #   ④ 壳层 Linux 文案表 linux_strings.json:每个 id 三种写法都有
@@ -52,9 +53,69 @@ for lang in en zh-CN zh-TW; do
     *) bad "--help(${lang})的语言不对:$(echo "${out}" | head -1)" ;;
   esac
 done
+# 只依赖 coreutils:最小容器(openSUSE、Fedora)里没有 awk,sed / grep 也不保证有
+if grep -nE '(^|[^_[:alnum:]-])(awk|sed|grep)([[:space:]]|$)' "${REPO}/install.sh" | grep -vE '^[0-9]+:[[:space:]]*#'; then
+  bad "install.sh 调用了 awk / sed / grep(见上面几行)"
+else ok "不依赖 awk / sed / grep"; fi
+
+TMP="$(mktemp -d)"; trap 'rm -rf "${TMP}"' EXIT
+# 语言交接:明说了语言(--lang)才把它交给应用;没人选(无终端、没给 --lang)就不写,应用首启自己看系统语言
+mkdir -p "${TMP}/home"
+out="$(HOME="${TMP}/home" XDG_CONFIG_HOME= LANG=en_US.UTF-8 LANGUAGE= LC_ALL= sh "${REPO}/install.sh" --dry-run --user --lang zh-TW </dev/null)"
+case "${out}" in *"language_handoff ← hant"*) ok "--lang 选的语言会交给应用(language_handoff)" ;; *) bad "--lang zh-TW 的演练里没有写 language_handoff ← hant" ;; esac
+out="$(HOME="${TMP}/home" XDG_CONFIG_HOME= LANG=zh_CN.UTF-8 LANGUAGE= LC_ALL= sh "${REPO}/install.sh" --dry-run --user </dev/null)"
+case "${out}" in *language_handoff*) bad "没人选语言时不该写 language_handoff" ;; *"星阙安装程序"*) ok "无终端时不提问,跟随系统语言" ;; *) bad "无终端 + zh_CN 的演练输出不对" ;; esac
+# 开头的语言提问要在真终端里才出现:开一个伪终端,分别从终端直接跑、和 curl … | sh 那样从管道喂脚本
+python3 - "${REPO}/install.sh" "${TMP}/home" <<'PY' || fail=1
+import os, pty, select, sys, time
+script, home = sys.argv[1], sys.argv[2]
+def run(argv, answer, lang):
+    env = {"PATH": os.environ["PATH"], "HOME": home, "LANG": lang, "TERM": "dumb"}
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.execvpe(argv[0], argv, env)
+    out, sent, t0 = b"", False, time.time()
+    while time.time() - t0 < 60:
+        r, _, _ = select.select([fd], [], [], 0.5)
+        if r:
+            try:
+                d = os.read(fd, 4096)
+            except OSError:
+                break
+            if not d:
+                break
+            out += d
+        if not sent and b"]: " in out:
+            os.write(fd, answer.encode()); sent = True
+    os.waitpid(pid, 0)
+    return out.decode("utf-8", "replace")
+cases = [
+    ("终端里直接跑,英文系统选 3", ["sh", script, "--dry-run", "--user"], "3\n", "en_US.UTF-8",
+     ["Language · 语言 · 語言", "[1]: ", "星闕安裝程式", "language_handoff ← hant"]),
+    ("curl | sh 的方式(脚本走管道,答案读 /dev/tty),中文系统选 1", ["sh", "-c", f"cat '{script}' | sh -s -- --dry-run --user"], "1\n", "zh_CN.UTF-8",
+     ["[2]: ", "Horosa installer", "Language: English", "language_handoff ← en"]),
+    ("直接回车 = 默认项(系统语言)", ["sh", script, "--dry-run", "--user"], "\n", "zh_TW.UTF-8",
+     ["[3]: ", "星闕安裝程式", "language_handoff ← hant"]),
+    ("终端不是 UTF-8:选项用英文写,提示保持英文,选的语言照样交给应用", ["sh", script, "--dry-run", "--user"], "2\n", "C",
+     ["2) Chinese (Simplified)", "Horosa installer", "Language: Simplified Chinese", "language_handoff ← hans"]),
+]
+rc = 0
+for name, argv, answer, lang, wants in cases:
+    out = run(argv, answer, lang)
+    missing = [w for w in wants if w not in out]
+    if missing:
+        print(f"  ✗ 语言提问({name}):输出里缺 {missing}\n{out}", file=sys.stderr); rc = 1
+    else:
+        print(f"  ✓ 语言提问:{name}")
+out = run(["sh", script, "--dry-run", "--user", "-y"], "", "en_US.UTF-8")
+if "]: " in out or "language_handoff" in out:
+    print(f"  ✗ -y 不该提问\n{out}", file=sys.stderr); rc = 1
+else:
+    print("  ✓ -y 不提问")
+sys.exit(rc)
+PY
 
 echo "② 桌面入口"
-TMP="$(mktemp -d)"; trap 'rm -rf "${TMP}"' EXIT
 sed -e 's/{{categories}}/Utility;/' -e 's/{{exec}}/horosa-desktop-installer/g' -e 's/{{icon}}/horosa-desktop-installer/' \
   "${LINUX_DIR}/linux/horosa.desktop.hbs" > "${TMP}/horosa.desktop"
 if command -v desktop-file-validate >/dev/null 2>&1; then

@@ -281,7 +281,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/tests.rs b/Horosa_Desktop_In
      assert_eq!(
          PathBuf::from(&got_rw),
          runtime_pid_dir_for(&rw, &home_s, None, true)
-@@ -5510,3 +5525,193 @@
+@@ -5510,3 +5525,223 @@
      assert!((unit_r * 1.507964 - 24.0).abs() < 1e-3);
      assert!((1.1937_f64 * 1.507964 - 1.8).abs() < 1e-3);
  }
@@ -433,11 +433,41 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/tests.rs b/Horosa_Desktop_In
 +        main_app_url_extra_for(Hans, Hant as u8, false),
 +        "&shellScript=hans&shellScriptForce=1"
 +    );
-+    // HOROSA_LANG 指定的:即使与上次相同也带(主界面存的可能是另一档)
++    // HOROSA_LANG 指定的、或交接文件还在的:即使与上次相同也带(主界面存的可能是另一档)
 +    assert_eq!(
 +        main_app_url_extra_for(Hant, Hant as u8, true),
 +        "&shellScript=hant&shellScriptForce=1"
 +    );
++}
++
++#[test]
++fn first_run_plan_honours_the_language_chosen_at_install_time() {
++    use FirstRunPlan::{Adopt, Keep, Switch};
++    use ShellScript::{En, Hans, Hant};
++    let never = || -> ShellScript { panic!("不该去看系统语言") };
++    // 安装时选了语言:不论新老用户都照办(这是用户刚刚明说的),也不去看系统语言
++    assert_eq!(first_run_plan(Some("en\n"), false, false, never), Switch(En));
++    assert_eq!(first_run_plan(Some("hant"), true, true, never), Switch(Hant));
++    assert_eq!(first_run_plan(Some(" hans "), true, false, never), Switch(Hans));
++    assert_eq!(first_run_plan(Some("zh-TW"), false, true, never), Switch(Hant));
++    // 壳的档已定、主界面还没接过去(上次首启那一页没走完就关了):档不变,只是再带一次
++    assert_eq!(
++        first_run_plan(Some(LANGUAGE_HANDOFF_ADOPT), true, false, never),
++        Adopt
++    );
++    assert_eq!(first_run_plan(Some("adopt\n"), true, true, never), Adopt);
++    // 没有交接文件:全新安装按系统语言,老用户不动
++    assert_eq!(first_run_plan(None, false, false, || En), Switch(En));
++    assert_eq!(first_run_plan(None, false, false, || Hant), Switch(Hant));
++    assert_eq!(first_run_plan(None, true, false, never), Keep);
++    assert_eq!(first_run_plan(None, false, true, never), Keep);
++    // 交接文件写坏了:当它不存在
++    assert_eq!(first_run_plan(Some("klingon"), false, false, || En), Switch(En));
++    assert_eq!(first_run_plan(Some(""), true, true, never), Keep);
++    // 文件名与标记是安装脚本和壳之间的约定,install.sh 里写的是同一个名字
++    assert_eq!(LANGUAGE_HANDOFF_FILE, "language_handoff");
++    let installer = include_str!("../../../../install.sh");
++    assert!(installer.contains("$CONFIG_DIR/language_handoff"));
 +}
 +
 +#[test]

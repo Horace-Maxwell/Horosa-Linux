@@ -649,6 +649,12 @@ pub(crate) fn spawn_environment_checks(app: &tauri::AppHandle) {
 //      (免得「重新载入」时把后来在设置里改的语言又改回去)。只在壳的档与开机时读到的不一样时才挂
 //      (= 这次启动里由系统语言定的、或用户在启动页点的),平时主界面自己的设置说了算。
 //
+//   4. 安装时选的语言(install.sh 开头会问):安装脚本把选定的档写进配置目录的 `language_handoff`
+//      (内容 hans / hant / en)。壳开机读到就照办 —— 不论新老用户,这是用户刚刚明说的 —— 写进 `shell_script`,
+//      再把交接文件改成 `adopt`。`adopt` 的意思是「壳的档已定,主界面还没接过去」:导航到主界面时挂上第 3 条的
+//      参数,并删掉交接文件。第 1 条按系统语言定档时也留一个 `adopt`。这样首启那一页没走完就关掉(下载到一半
+//      退出),下次启动主界面照样接得上;否则主界面开机时会把自己的默认档(简体)报回给壳,选的语言就丢了。
+//
 // `HOROSA_LANG`(hans / hant / en,或 zh_CN / zh_TW / en_US 这类写法)可强制本次启动的语言,打包测试用。
 
 /// 开机时从 `shell_script` 读到的档(读不到 = 简体,与上游口径一致);见 `main_app_url_extra`
@@ -656,6 +662,47 @@ static SHELL_SCRIPT_AT_BOOT: std::sync::atomic::AtomicU8 = std::sync::atomic::At
 /// 本次启动的语言是 `HOROSA_LANG` 指定的
 static SHELL_SCRIPT_FORCED_BY_ENV: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
+/// 交接文件还在(主界面还没接过壳定的档);值是它的路径,接过去时删
+#[cfg(target_os = "linux")]
+static LANGUAGE_HANDOFF_PENDING: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
+
+/// 安装脚本与壳之间交接语言的文件名(在应用配置目录下);见本节开头第 4 条
+#[cfg(any(target_os = "linux", test))]
+pub(crate) const LANGUAGE_HANDOFF_FILE: &str = "language_handoff";
+/// 交接文件的内容:壳的档已定、主界面待接
+#[cfg(any(target_os = "linux", test))]
+pub(crate) const LANGUAGE_HANDOFF_ADOPT: &str = "adopt";
+
+/// 开机时拿交接文件的内容与现状定怎么办(纯函数,便于单测)。
+#[cfg(any(target_os = "linux", test))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FirstRunPlan {
+    /// 什么都不动(老用户,或以前定过档)
+    Keep,
+    /// 主界面还没接过壳现在的档:档不变,导航时带过去
+    Adopt,
+    /// 改成这一档并记下,导航时带过去(安装时选的,或全新安装按系统语言定的)
+    Switch(ShellScript),
+}
+
+#[cfg(any(target_os = "linux", test))]
+pub(crate) fn first_run_plan(
+    handoff: Option<&str>,
+    has_shell_script_file: bool,
+    prior_use: bool,
+    system: impl FnOnce() -> ShellScript,
+) -> FirstRunPlan {
+    match handoff.map(str::trim) {
+        Some(LANGUAGE_HANDOFF_ADOPT) => FirstRunPlan::Adopt,
+        Some(text) => match script_for_locale(text) {
+            Some(script) => FirstRunPlan::Switch(script),
+            // 内容认不得(写坏了):当它不存在
+            None => first_run_plan(None, has_shell_script_file, prior_use, system),
+        },
+        None if has_shell_script_file || prior_use => FirstRunPlan::Keep,
+        None => FirstRunPlan::Switch(system()),
+    }
+}
 
 /// 一个 locale 名 → 显示档。认 POSIX 写法(zh_TW.UTF-8、zh_CN@pinyin、sr_RS@latin)与 BCP 47 写法(zh-Hant-HK);
 /// 中文按字形分:写明 Hant / Hans 的照写明的,否则台湾、香港、澳门 = 繁体,其余 = 简体;粤语(yue)按繁体。
@@ -765,14 +812,27 @@ pub(crate) fn apply_first_run_language(app: &AppHandle) {
         let Some(dir) = config_dir.as_ref() else {
             return;
         };
-        if dir.join("shell_script").exists()
-            || has_prior_use(dir, app.path().app_data_dir().ok().as_deref())
-        {
-            return;
+        let handoff_path = dir.join(LANGUAGE_HANDOFF_FILE);
+        let handoff = fs::read_to_string(&handoff_path).ok();
+        let plan = first_run_plan(
+            handoff.as_deref(),
+            dir.join("shell_script").exists(),
+            has_prior_use(dir, app.path().app_data_dir().ok().as_deref()),
+            || detect_system_script(|name| std::env::var(name).ok()),
+        );
+        if let FirstRunPlan::Switch(script) = plan {
+            set_shell_script(script);
+            persist(script);
+            let _ = fs::write(&handoff_path, LANGUAGE_HANDOFF_ADOPT);
         }
-        let script = detect_system_script(|name| std::env::var(name).ok());
-        set_shell_script(script);
-        persist(script);
+        if plan != FirstRunPlan::Keep {
+            if let Ok(mut pending) = LANGUAGE_HANDOFF_PENDING.lock() {
+                *pending = Some(handoff_path);
+            }
+        } else if handoff.is_some() {
+            // 认不得的交接文件:清掉,免得每次开机都读
+            let _ = fs::remove_file(&handoff_path);
+        }
     }
     #[cfg(not(target_os = "linux"))]
     {
@@ -784,10 +844,19 @@ pub(crate) fn apply_first_run_language(app: &AppHandle) {
 pub(crate) fn main_app_url_extra() -> String {
     #[cfg(target_os = "linux")]
     {
+        // 交接文件到这里就算交到了:主界面这次载入会接下这一档
+        let handed_off = LANGUAGE_HANDOFF_PENDING
+            .lock()
+            .ok()
+            .and_then(|mut pending| pending.take())
+            .map(|path| {
+                let _ = fs::remove_file(path);
+            })
+            .is_some();
         main_app_url_extra_for(
             shell_script(),
             SHELL_SCRIPT_AT_BOOT.load(Ordering::Relaxed),
-            SHELL_SCRIPT_FORCED_BY_ENV.load(Ordering::Relaxed),
+            SHELL_SCRIPT_FORCED_BY_ENV.load(Ordering::Relaxed) || handed_off,
         )
     }
     #[cfg(not(target_os = "linux"))]
@@ -797,8 +866,8 @@ pub(crate) fn main_app_url_extra() -> String {
 }
 
 #[cfg(any(target_os = "linux", test))]
-pub(crate) fn main_app_url_extra_for(now: ShellScript, at_boot: u8, forced_by_env: bool) -> String {
-    if now as u8 == at_boot && !forced_by_env {
+pub(crate) fn main_app_url_extra_for(now: ShellScript, at_boot: u8, forced: bool) -> String {
+    if now as u8 == at_boot && !forced {
         return String::new();
     }
     format!("&shellScript={}&shellScriptForce=1", now.as_str())

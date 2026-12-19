@@ -11,7 +11,7 @@
 | `app/` | Mac 仓某个 tag 的整份源码快照 **+ 已施加的 Linux 适配层**(能直接构建) | 能,但 Linux 改动**必须同步进 `linux-adaptations/`**,见下 |
 | `linux-adaptations/` | Linux 专属改动:`files/`(新增文件)+ `wording.py`(文案层:Mac 说法 → Linux 说法)+ `patches/`(改已有文件)+ 施加 / 同步脚本 | 能 |
 | `packaging/` | 构建与打包:`build_linux.sh`(全量)、`package_runtime_payload_linux.sh`(运行时包)、`arch.sh`(x64 / arm64 的资产名与钉死的工具链)、`smoke_test.sh`(发行版冒烟)、`check_install_metadata.sh`(安装环节静态检查) | 能(不跟 Mac 同步) |
-| `install.sh` | 一行命令安装脚本(`curl … \| sh`):认发行版与架构、下载、校验、安装 / 卸载;提示有简 / 繁 / 英三种 | 能(POSIX sh;三种语言的文案要一起加) |
+| `install.sh` | 一行命令安装脚本(`curl … \| sh`):认发行版与架构、下载、校验、安装 / 卸载;开头先问语言(简 / 繁 / 英),选的语言用于整个安装过程并交给应用首次启动 | 能(POSIX sh;三种语言的文案要一起加) |
 | `UPSTREAM.json` | 当前 `app/` 对应的 Mac tag 与 commit | 只由 `sync_from_mac.sh` 写 |
 
 ## 铁律
@@ -39,6 +39,8 @@
    - AppStream 元数据 `src-tauri/linux/com.horacedong.horosa.metainfo.xml`(软件中心读):**发版时在 `<releases>` 最前面加一条**,版本号对不上构建会失败。
      截图在 `docs/screenshots/`(中英各一套)。
    - `install.sh` 的三个文案函数 `msg_en` / `msg_zh_hans` / `msg_zh_hant` 键名必须一致。
+   - **安装时选的语言要管到底。** `install.sh` 开头会问用哪种语言(有终端才问;`--lang` / `HOROSA_LANG` 等于直接答了,`-y` 或没有终端则不问、跟随系统语言)。选定的档(hans / hant / en)写进应用配置目录的 `language_handoff`,桌面壳下次启动读到就照办并带进主界面(`platform.rs`「首次启动的界面语言」一节第 4 条,判定在纯函数 `first_run_plan` 里)。文件名、三个取值和 `adopt` 标记是脚本与壳之间的约定,改一边必须改另一边;`tests.rs` 的 `first_run_plan_honours_the_language_chosen_at_install_time` 和冒烟的 `pick` 组合各守一头。
+   - `install.sh` 只依赖 coreutils 和下载器,不要用 awk / sed / grep(openSUSE、Fedora 的最小容器里没有 awk;检查脚本会拦)。
    Linux 版壳层自己加的原生文案(通知等)放 `src-tauri/linux_strings.json`(简 / 繁 / 英),不要写成 `src/*.rs` 里的中文字面量。
 10. **跟 Mac 同步、或改了壳自带三页(启动 / 偏好 / 诊断)会显示的文案后,重生成这三页的字表。** 繁体字表与英文表
     (`web/shell_hant_table.js`、`shell_en_table.js`)是上游 jest 从源码生成的;文案层改了源码里的话,字表不跟着重生成,

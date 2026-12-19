@@ -98,7 +98,7 @@ ZH = f"""<div align="center">
 - **当前版本**：{APP_VER}（运行时 `{RT_VER}`），跟随 macOS 版发版
 - **平台**：Linux x86_64 与 arm64（aarch64），glibc 2.35+（Ubuntu 22.04 / Debian 12 / Fedora 37 及更新），需要 WebKitGTK 4.1
 - **安装包**：AppImage（任意发行版）· deb（Ubuntu / Debian / Mint）· rpm（Fedora / openSUSE）
-- **界面语言**：简体中文 · 繁體中文 · English（首次启动跟随系统语言，安装页与「设置」里都能切换）
+- **界面语言**：简体中文 · 繁體中文 · English（安装时自己选；没选过就跟随系统语言，安装页与「设置」里都能切换）
 - **许可**：AGPL-3.0-only
 
 {zh_shots}
@@ -134,13 +134,25 @@ ZH = f"""<div align="center">
 curl -fsSL https://raw.githubusercontent.com/{R}/main/install.sh | sh
 ```
 
-脚本会认出这台电脑的处理器架构与发行版，从 [Releases]({GH}/releases/latest) 下载对应的包（Debian / Ubuntu 系用 deb，Fedora / openSUSE 用 rpm，其余发行版用 AppImage），核对 SHA-256 后安装。提示文字跟随系统语言：简体中文、繁體中文或 English。
+脚本会认出这台电脑的处理器架构与发行版，从 [Releases]({GH}/releases/latest) 下载对应的包（Debian / Ubuntu 系用 deb，Fedora / openSUSE 用 rpm，其余发行版用 AppImage），核对 SHA-256 后安装。
+
+**开头先选语言。** 脚本第一步会问用哪种语言（English / 简体中文 / 繁體中文，默认项是系统语言，直接回车即可）。选定之后，安装过程的全部提示都用这种语言，星阙第一次打开时——下载本机组件的那一页和主界面——也是这种语言。
+
+```text
+Language · 语言 · 語言
+  1) English
+  2) 简体中文
+  3) 繁體中文
+Enter 1, 2 or 3 · 输入 1、2 或 3 · 輸入 1、2 或 3 [2]:
+```
 
 | 想要 | 命令 |
 | --- | --- |
 | 只装给当前用户，不要管理员密码（AppImage） | `curl -fsSL https://raw.githubusercontent.com/{R}/main/install.sh \\| sh -s -- --user` |
 | 先看它会做什么，不改动任何东西 | `… \\| sh -s -- --dry-run` |
 | 装指定版本 | `… \\| sh -s -- --version {APP_VER}` |
+| 直接指定语言，不提问 | `… \\| sh -s -- --lang zh-CN`（或 `zh-TW`、`en`） |
+| 什么都不问，跟随系统语言（脚本、CI 里用） | `… \\| sh -s -- -y` |
 | 卸载（命盘和设置保留） | `… \\| sh -s -- --uninstall` |
 | 全部选项 | `… \\| sh -s -- --help` |
 
@@ -148,7 +160,8 @@ curl -fsSL https://raw.githubusercontent.com/{R}/main/install.sh | sh
 
 ### 安装过程的语言
 
-- **第一次启动**（下载并安装本机组件的那一页）跟随系统界面语言：系统是简体中文就显示简体，台湾 / 香港 / 澳门的繁体中文显示繁体，其余语言显示英文。判定次序与大多数 Linux 程序相同：`LANGUAGE` → `LC_ALL` → `LC_MESSAGES` → `LANG`。
+- **用一行命令安装**：开头选的语言管到底——安装提示、第一次启动的那一页、主界面都是它。已经在用星阙的账户重装时，默认项是星阙当前的语言；选了别的就换成新选的。
+- **双击 deb / rpm / AppImage 安装**（没有经过安装脚本）：**第一次启动**（下载并安装本机组件的那一页）跟随系统界面语言：系统是简体中文就显示简体，台湾 / 香港 / 澳门的繁体中文显示繁体，其余语言显示英文。判定次序与大多数 Linux 程序相同：`LANGUAGE` → `LC_ALL` → `LC_MESSAGES` → `LANG`。
 - 那一页右上角有 **简体中文 / 繁體中文 / English** 三个按钮，安装中途随时可换；选的语言会带进主界面。之后在「设置」里也能换。
 - 已经在用的老用户升级后语言不变。
 - 应用菜单里的名称同样跟随系统语言：中文系统显示「星阙」（繁体「星闕」），其余显示 Horosa；GNOME「软件」、KDE Discover 里的简介也有中英两种。
@@ -455,7 +468,7 @@ The goal: **stop hopping between a dozen single-purpose web chart calculators, a
 - **Current version**: {APP_VER} (runtime `{RT_VER}`), tracking the macOS releases
 - **Platform**: Linux x86_64 and arm64 (aarch64), glibc 2.35+ (Ubuntu 22.04 / Debian 12 / Fedora 37 and newer), WebKitGTK 4.1
 - **Packages**: AppImage (any distribution) · deb (Ubuntu / Debian / Mint) · rpm (Fedora / openSUSE)
-- **Interface languages**: Simplified Chinese · Traditional Chinese · English (follows the system language on first launch; switch on the setup screen or in Settings)
+- **Interface languages**: Simplified Chinese · Traditional Chinese · English (you choose during installation; otherwise it follows the system language; switch on the setup screen or in Settings)
 - **License**: AGPL-3.0-only
 
 {en_shots}
@@ -489,13 +502,25 @@ The shell starts the Java and Python backends from the runtime on dynamically al
 curl -fsSL https://raw.githubusercontent.com/{R}/main/install.sh | sh
 ```
 
-The script detects the CPU architecture and distribution, downloads the matching package from [Releases]({GH}/releases/latest) (deb on Debian / Ubuntu, rpm on Fedora / openSUSE, AppImage everywhere else), verifies its SHA-256, and installs it. Its messages follow the system language: English, Simplified Chinese or Traditional Chinese.
+The script detects the CPU architecture and distribution, downloads the matching package from [Releases]({GH}/releases/latest) (deb on Debian / Ubuntu, rpm on Fedora / openSUSE, AppImage everywhere else), verifies its SHA-256, and installs it.
+
+**It starts by asking for a language.** The first thing the script does is ask which language to use (English / 简体中文 / 繁體中文; the default is the system language, so pressing Enter is enough). From then on every message of the installation is in that language, and so is Horosa the first time it opens: both the screen that downloads the local runtime and the main window.
+
+```text
+Language · 语言 · 語言
+  1) English
+  2) 简体中文
+  3) 繁體中文
+Enter 1, 2 or 3 · 输入 1、2 或 3 · 輸入 1、2 或 3 [1]:
+```
 
 | To | Run |
 | --- | --- |
 | Install for the current user only, no administrator password (AppImage) | `curl -fsSL https://raw.githubusercontent.com/{R}/main/install.sh \\| sh -s -- --user` |
 | See what it would do without changing anything | `… \\| sh -s -- --dry-run` |
 | Install a specific release | `… \\| sh -s -- --version {APP_VER}` |
+| Set the language without being asked | `… \\| sh -s -- --lang en` (or `zh-CN`, `zh-TW`) |
+| Ask nothing and follow the system language (scripts, CI) | `… \\| sh -s -- -y` |
 | Uninstall (charts and settings are kept) | `… \\| sh -s -- --uninstall` |
 | List all options | `… \\| sh -s -- --help` |
 
@@ -503,7 +528,8 @@ Prefer not to pipe a script into sh? Download it with `curl -fsSLO https://raw.g
 
 **Language during setup:**
 
-- The **first launch** (the screen that downloads and installs the local runtime) follows the system interface language: Simplified Chinese systems get Simplified Chinese, Traditional Chinese systems (Taiwan, Hong Kong, Macau) get Traditional Chinese, everything else gets English. The lookup order is the usual one on Linux: `LANGUAGE` → `LC_ALL` → `LC_MESSAGES` → `LANG`.
+- **Installed with the one-line command**: the language chosen at the start applies throughout: the installer's messages, the first-launch screen and the main window. On an account that already uses Horosa, the default offered is Horosa's current language; choosing another one switches it.
+- **Installed by double-clicking a deb / rpm / AppImage** (no install script involved): the **first launch** (the screen that downloads and installs the local runtime) follows the system interface language: Simplified Chinese systems get Simplified Chinese, Traditional Chinese systems (Taiwan, Hong Kong, Macau) get Traditional Chinese, everything else gets English. The lookup order is the usual one on Linux: `LANGUAGE` → `LC_ALL` → `LC_MESSAGES` → `LANG`.
 - That screen has **简体中文 / 繁體中文 / English** buttons in the top-right corner, so the language can be changed mid-setup; the choice carries into the main window. It can also be changed later in Settings.
 - Existing users keep their current language after upgrading.
 - The application-menu entry follows the system language too (Horosa, 星阙 or 星闕), and the description shown in GNOME Software and KDE Discover is available in English and Chinese.
