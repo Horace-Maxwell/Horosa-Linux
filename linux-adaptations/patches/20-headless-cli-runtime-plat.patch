@@ -5,7 +5,7 @@ diff --git a/Horosa-Web/astrostudyui/headless/cli.js b/Horosa-Web/astrostudyui/h
  
  const UI_ROOT = path.resolve(__dirname, '..');
  const REPO_ROOT = path.resolve(UI_ROOT, '../..');
-+// 内置运行时子目录:macOS = runtime/mac,Linux = runtime/linux(与 start_horosa_local.sh 的 RUNTIME_PLAT、桌面壳 platform.rs 同一取值)
++// 内置运行时子目录:macOS = runtime/mac,Linux = runtime/linux(与 start_horosa_local.sh 的 RUNTIME_PLAT 同一取值)
 +const RUNTIME_PLAT = process.platform === 'linux' ? 'linux' : 'mac';
  // NEEDS_HUMAN:人工子命令没得到本人确认(非交互被闸住,或交互里答了不)——与「用法错」分开,脚本据此知道该交给人
  const EXIT = { OK: 0, TOOL_ERROR: 1, USAGE: 2, NOT_RUNNING: 3, AUTH: 4, FAILED: 5, NEEDS_HUMAN: 6, INTERRUPTED: 130 };

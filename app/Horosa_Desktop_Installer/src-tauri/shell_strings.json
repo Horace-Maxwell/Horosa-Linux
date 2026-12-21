@@ -256,14 +256,14 @@
 		"en": "Update Check"
 	},
 	"dlg.update_notify.title": {
-		"hans": "发现可用更新（暂不能自动更新）",
-		"hant": "發現可用更新（暫不能自動更新）",
-		"en": "Update Available (Can't Update Automatically)"
+		"hans": "发现新版本",
+		"hant": "發現新版本",
+		"en": "New Version Available"
 	},
 	"dlg.update_notify.manifest_unavailable": {
-		"hans": "{summary}\n\n更新清单暂时无法获取，为确保安装包完整性，已停止自动下载。\n可稍后重试，或现在打开发布页手动下载安装包。",
-		"hant": "{summary}\n\n更新清單暫時無法獲取，為確保安裝包完整性，已停止自動下載。\n可稍後重試，或現在打開發布頁手動下載安裝包。",
-		"en": "{summary}\n\nThe update manifest can't be fetched right now, so the automatic download was stopped to keep the installer trustworthy.\nTry again later, or open the release page now and download the installer yourself."
+		"hans": "{summary}\n\nLinux 版不在应用内下载更新。\n请到发布页下载新的安装包(AppImage、deb 或 rpm)装上，数据会保留。",
+		"hant": "{summary}\n\nLinux 版不在應用內下載更新。\n請到發佈頁下載新的安裝包(AppImage、deb 或 rpm)裝上，數據會保留。",
+		"en": "{summary}\n\nThe Linux version doesn't download updates inside the app.\nDownload the new package (AppImage, deb or rpm) from the release page and install it. Your data is kept."
 	},
 	"update.notify_only.full_pkg": {
 		"hans": "{reason}。请到发布页下载完整安装包(AppImage、deb 或 rpm)安装。",
@@ -271,9 +271,9 @@
 		"en": "{reason}. Download the full installer (AppImage, deb or rpm) from the release page and install it."
 	},
 	"update.notify_only.no_manifest": {
-		"hans": "检测到新版本，但更新清单暂不可获取，已暂停自动下载。可稍后重试，或到发布页手动下载安装包。",
-		"hant": "檢測到新版本，但更新清單暫不可獲取，已暫停自動下載。可稍後重試，或到發佈頁手動下載安裝包。",
-		"en": "A new version was found, but the update manifest can't be fetched, so the automatic download is paused. Try again later, or download the installer from the release page."
+		"hans": "有新版本。请到发布页下载安装包(AppImage、deb 或 rpm)装上，数据会保留。",
+		"hant": "有新版本。請到發佈頁下載安裝包(AppImage、deb 或 rpm)裝上，數據會保留。",
+		"en": "A new version is available. Download the package (AppImage, deb or rpm) from the release page and install it. Your data is kept."
 	},
 	"update.shared_tree.foreign": {
 		"hans": "共享运行环境 {path} 归别的账户(uid {uid})所有、所有本机账户都能改(权限 {mode}):请用完整安装包(AppImage、deb 或 rpm)更新一次以收紧权限 —— 这一次不走 App 内更新",

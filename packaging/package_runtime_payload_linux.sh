@@ -2,7 +2,7 @@
 # 星阙 Linux 运行时包:dist/horosa-runtime-linux-<x64|arm64>.tar.gz(按本机架构,见 arch.sh)
 #
 # 与 macOS 的 scripts/package_runtime_payload.sh 同一布局(包内顶层 runtime-payload/,内置运行时在 runtime/linux/),
-# 桌面壳首启下载解压后按 platform.rs 的 RUNTIME_PLATFORM_DIR 找 Python / Java。差别只在来源与工具:
+# 桌面壳首启下载解压后按 platform/mod.rs 的 RUNTIME_PLATFORM_DIR 找 Python / Java。差别只在来源与工具:
 #   · Python:python-build-standalone 3.12(可搬移的完整解释器,不是 venv),依赖按 scripts/requirements/linux-python.txt 装进去;
 #     个别包(pyswisseph / sxtwl)没有 manylinux 轮子会现编 —— 产物要求的 glibc = 构建机的 glibc,所以正式包在 CI 的
 #     ubuntu-22.04 上打(glibc 2.35;Tauri 要的 WebKitGTK 4.1 本来就只有 22.04 起才有,两条底线一致)。
@@ -186,6 +186,8 @@ zip -q -d "${STAGE_BOOT_JAR}" 'BOOT-INF/lib/netty-transport-native-kqueue-*' 'BO
 mkdir -p "${STAGE_BOOT_EXPLODED}"
 unzip -q "${STAGE_BOOT_JAR}" -d "${STAGE_BOOT_EXPLODED}"
 [ -f "${STAGE_BOOT_EXPLODED}/org/springframework/boot/loader/JarLauncher.class" ] || die "boot-exploded 缺 JarLauncher"
+say "后端:平铺类路径 + 预训练 AppCDS(首次启动就用得上)"
+python3 "${PACKAGING_DIR}/java_fast_start.py" "${STAGE_BOOT_EXPLODED}" "${PLAT_DIR}/java/bin/java"
 sha256sum "${STAGE_BOOT_JAR}" | cut -d' ' -f1 > "${STAGE_BOOT_EXPLODED}/.source-jar.sha256"
 rm -f "${STAGE_BOOT_JAR}"
 

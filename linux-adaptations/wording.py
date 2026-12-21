@@ -39,7 +39,7 @@ SCOPE_GLOBS = [
 ]
 # 不碰:前端 jest(Linux 构建不跑,留着与上游逐字一致)、构建产物、快捷键模块(它按平台现算写法,里面的 ⌘ 是苹果键盘分支)
 SKIP_PARTS = ("/__tests__/", "/.umi/", "/.umi-production/", "/node_modules/")
-SKIP_SUFFIXES = (".test.js", "/utils/commands/shortcuts.js", "/src-tauri/src/platform.rs")
+SKIP_SUFFIXES = (".test.js", "/utils/commands/shortcuts.js")
 
 
 def load_rules():
@@ -52,8 +52,6 @@ def load_rules():
         for lang in ("hans", "hant", "en"):
             if lang in item:
                 rules.append(("lit", item[lang][0], item[lang][1]))
-        if "hans" in item and "hant" not in item:
-            pass  # 繁体与简体同形(或这句在繁体表里不存在)
     return rules
 
 

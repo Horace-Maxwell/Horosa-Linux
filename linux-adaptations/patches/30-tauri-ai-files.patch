@@ -1,0 +1,36 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/src/ai_files.rs b/Horosa_Desktop_Installer/src-tauri/src/ai_files.rs
+--- a/Horosa_Desktop_Installer/src-tauri/src/ai_files.rs
++++ b/Horosa_Desktop_Installer/src-tauri/src/ai_files.rs
+@@ -24,6 +24,10 @@
+ /// AI 接口 key 静态加密主密钥:存 macOS 登录钥匙串(service 唯一定位),首次调用生成
+ /// 32 字节随机密钥。返回 base64;任何失败走 Err → 前端回落明文兼容路径(不阻断功能)。
+ /// 密钥本身绝不落日志/落盘文件。
++#[cfg(target_os = "linux")]
++use crate::platform::ai_master_key as get_or_create_ai_master_key;
++
++#[cfg(not(target_os = "linux"))]
+ fn get_or_create_ai_master_key() -> Result<String> {
+     get_or_create_ai_master_key_with(&|args: &[&str]| {
+         Command::new("/usr/bin/security")
+@@ -34,6 +38,7 @@
+ }
+ 
+ /// 主密钥取/建逻辑与 `security` 命令解耦(测试注入执行器):find 命中且非空 ⇒ 原样回;find 退出码 44(不存在)⇒ 生成 32 字节随机 → add-generic-password -U;find 其它失败 / 命中空串 ⇒ Err(不动旧钥,前端回退明文路径);add 失败 ⇒ Err
++#[cfg_attr(target_os = "linux", allow(dead_code))]
+ pub(crate) fn get_or_create_ai_master_key_with(
+     run: &dyn Fn(&[&str]) -> std::io::Result<std::process::Output>,
+ ) -> Result<String> {
+@@ -92,8 +97,11 @@
+ }
+ 
+ #[tauri::command]
+-pub(crate) fn ai_master_key_command() -> std::result::Result<String, String> {
+-    get_or_create_ai_master_key().map_err(|err| err.to_string())
++pub(crate) async fn ai_master_key_command() -> std::result::Result<String, String> {
++    tauri::async_runtime::spawn_blocking(get_or_create_ai_master_key)
++        .await
++        .map_err(|err| err.to_string())?
++        .map_err(|err| err.to_string())
+ }
+ 
+ fn ai_analysis_async_dialog() -> AsyncFileDialog {

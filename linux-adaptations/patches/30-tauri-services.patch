@@ -49,3 +49,13 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/services.rs b/Horosa_Desktop
      command
          .arg(&paths.start_script)
          .current_dir(paths.runtime_dir.join("Horosa-Web"))
+@@ -907,7 +913,8 @@
+         })
+     };
+     ledger_mark("rust.script_spawn", None);
+-    let output_result = command.output().context("launch start_horosa_local.sh");
++    let output_result = run_start_script(&mut command, paths, (backend_port, chart_port))
++        .context("launch start_horosa_local.sh");
+     heartbeat_stop.store(true, Ordering::Relaxed);
+     let _ = heartbeat.join();
+     let output = output_result?;

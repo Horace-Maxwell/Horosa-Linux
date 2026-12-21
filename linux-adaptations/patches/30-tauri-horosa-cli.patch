@@ -1,0 +1,59 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/src/horosa_cli.rs b/Horosa_Desktop_Installer/src-tauri/src/horosa_cli.rs
+--- a/Horosa_Desktop_Installer/src-tauri/src/horosa_cli.rs
++++ b/Horosa_Desktop_Installer/src-tauri/src/horosa_cli.rs
+@@ -1207,9 +1207,21 @@
+     Some(inner.replace("'\\''", "'"))
+ }
+ 
++fn links_to(path: &Path, exe: &Path) -> bool {
++    path.is_symlink()
++        && match (path.canonicalize(), exe.canonicalize()) {
++            (Ok(a), Ok(b)) => a == b,
++            _ => false,
++        }
++}
++
+ pub fn shim_status(dir: &Path, exe: &Path) -> Value {
+     let path = dir.join(SHIM_NAME);
+-    let text = std::fs::read_to_string(&path).ok();
++    let text = if links_to(&path, exe) {
++        None
++    } else {
++        std::fs::read_to_string(&path).ok()
++    };
+     let target = text.as_deref().and_then(shim_target);
+     json!({
+         "path": path.display().to_string(),
+@@ -1224,7 +1236,9 @@
+ /// 写垫片:同名文件不是本应用写的 → 拒绝(绝不覆盖用户自己的 horosa);临时文件 + 改名;0755
+ pub fn install_shim(dir: &Path, exe: &Path) -> Result<PathBuf, String> {
+     let path = dir.join(SHIM_NAME);
+-    if let Ok(text) = std::fs::read_to_string(&path) {
++    if links_to(&path, exe) {
++        // install.sh 建的、指向本程序的快捷命令:换成垫片(下面的改名会替换链接本身)
++    } else if let Ok(text) = std::fs::read_to_string(&path) {
+         if shim_target(&text).is_none() {
+             return Err(format!("{} 已存在且不是星阙写的,不覆盖", path.display()));
+         }
+@@ -1263,18 +1277,18 @@
+ /// 壳命令用:当前用户的垫片状态 / 安装 / 移除(都回最新状态;垫片指向正在运行的这份二进制)
+ pub fn shim_status_now() -> Result<Value, String> {
+     let dir = default_shim_dir().ok_or_else(|| "HOME 未设置".to_string())?;
+-    let exe = std::env::current_exe().map_err(|e| format!("取不到本程序路径: {}", e.kind()))?;
++    let exe = crate::platform::own_executable().map_err(|e| format!("取不到本程序路径: {}", e.kind()))?;
+     Ok(shim_status(&dir, &exe))
+ }
+ pub fn shim_install_now() -> Result<Value, String> {
+     let dir = default_shim_dir().ok_or_else(|| "HOME 未设置".to_string())?;
+-    let exe = std::env::current_exe().map_err(|e| format!("取不到本程序路径: {}", e.kind()))?;
++    let exe = crate::platform::own_executable().map_err(|e| format!("取不到本程序路径: {}", e.kind()))?;
+     install_shim(&dir, &exe)?;
+     Ok(shim_status(&dir, &exe))
+ }
+ pub fn shim_remove_now() -> Result<Value, String> {
+     let dir = default_shim_dir().ok_or_else(|| "HOME 未设置".to_string())?;
+-    let exe = std::env::current_exe().map_err(|e| format!("取不到本程序路径: {}", e.kind()))?;
++    let exe = crate::platform::own_executable().map_err(|e| format!("取不到本程序路径: {}", e.kind()))?;
+     remove_shim(&dir)?;
+     Ok(shim_status(&dir, &exe))
+ }

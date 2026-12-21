@@ -16,22 +16,6 @@ pub(crate) fn show_macos_notification(title: &str, body: &str) {
         .spawn();
 }
 
-// Linux:freedesktop 通知走 notify-send(libnotify-bin;GNOME / KDE / Xfce 桌面基本自带)。没装就静默不发——
-// 通知只是状态提示,缺了不影响功能。标题 / 正文作独立 arg 传入,不经 shell;已由 sanitize 去掉控制字符。
-// (函数名沿用 macOS 版,调用方不分平台)
-#[cfg(not(target_os = "macos"))]
-pub(crate) fn show_macos_notification(title: &str, body: &str) {
-    let _ = host_command("notify-send")
-        .arg("--app-name")
-        .arg(APP_NAME)
-        .arg("--")
-        .arg(title)
-        .arg(body)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn();
-}
-
 // ── 桌面通知命令:偏好门(show_status_notifications)+ 脱控制字符/截断 + 令牌桶(6/min,突发 3)+ 10 秒同文去重;
 //    页面永远拿不到 osascript,标题/正文只经本函数清洗后进 show_macos_notification。
 fn sanitize_notification_text(text: &str, max_chars: usize) -> String {

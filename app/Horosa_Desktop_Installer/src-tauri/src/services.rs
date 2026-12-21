@@ -913,7 +913,8 @@ pub(crate) fn start_runtime(
         })
     };
     ledger_mark("rust.script_spawn", None);
-    let output_result = command.output().context("launch start_horosa_local.sh");
+    let output_result = run_start_script(&mut command, paths, (backend_port, chart_port))
+        .context("launch start_horosa_local.sh");
     heartbeat_stop.store(true, Ordering::Relaxed);
     let _ = heartbeat.join();
     let output = output_result?;

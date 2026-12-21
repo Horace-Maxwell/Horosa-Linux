@@ -1,0 +1,14 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/Cargo.toml b/Horosa_Desktop_Installer/src-tauri/Cargo.toml
+--- a/Horosa_Desktop_Installer/src-tauri/Cargo.toml
++++ b/Horosa_Desktop_Installer/src-tauri/Cargo.toml
+@@ -36,6 +36,10 @@
+ [target.'cfg(target_os = "macos")'.dependencies]
+ objc2 = "0.6"
+ 
++# 系统密钥环(Secret Service);文件对话框已带着它,零新增传递依赖
++[target.'cfg(target_os = "linux")'.dependencies]
++zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
++
+ # 本机 HTTP 服务库换成仓内源码副本(vendor/tiny_http,改动见其 PATCHES.md):请求体收尾不按客户端声明长度申请缓冲、
+ # 连接读写超时、请求头总长上限、accept 遇暂时性错误退避续接、在服连接上限、停服后的请求回 503 并关连接。
+ [patch.crates-io]

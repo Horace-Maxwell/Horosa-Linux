@@ -174,7 +174,7 @@ pub(crate) fn build_menu<R: Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result
     let manual = page_command_item(app, "help.page")?;
     let shortcuts = page_command_item(app, "help.shortcuts")?;
 
-    // 非 macOS:系统自带项在 GTK 菜单库里大半不支持(退出、关闭窗口、全屏都会被静默丢掉),换一份 Linux 版排法(见 platform.rs)
+    // 非 macOS:系统自带项在 GTK 菜单库里大半不支持(退出、关闭窗口、全屏都会被静默丢掉),换一份 Linux 版排法
     if let Some(menu) = crate::platform::build_platform_menu(
         app,
         &crate::platform::PlatformMenuItems {

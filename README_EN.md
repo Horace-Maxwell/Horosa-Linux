@@ -376,7 +376,7 @@ Features, chart results and import / export formats are identical to the macOS e
 
 **Data**: app data, charts and settings live in `~/.local/share/com.horacedong.horosa/` (honours `XDG_DATA_HOME`); logs are under its `logs/`. The optional Classics plate pack goes to `~/.local/share/HorosaData/`, the scan cache to `~/.cache/Horosa/`, and automatic backups to `Horosa Backups/` in your Documents folder. Uninstalling the package leaves your data in place.
 
-**Known limits**: no in-place app self-update; API keys are not yet stored in the system keyring; a few driver + Wayland combinations may show a blank window or rendering glitches (see [troubleshooting](#9-faq--troubleshooting)); the arm64 packages are built and launch-tested on ARM machines by the automated build but have no long-term field feedback yet; in the English interface text width depends on your system font, so a few buttons wrap onto two lines.
+**Known limits**: no in-place app self-update; API keys are encrypted with a master key kept in the system keyring (GNOME Keyring / KWallet), but stay unencrypted on systems without a keyring service; a few driver + Wayland combinations may show a blank window or rendering glitches (see [troubleshooting](#9-faq--troubleshooting)); the arm64 packages are built and launch-tested on ARM machines by the automated build but have no long-term field feedback yet; in the English interface text width depends on your system font, so a few buttons wrap onto two lines.
 
 ---
 

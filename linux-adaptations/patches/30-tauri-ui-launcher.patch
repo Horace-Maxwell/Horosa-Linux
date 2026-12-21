@@ -6,7 +6,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/ui_launcher.rs b/Horosa_Desk
          .unwrap_or(DEFAULT_ZOOM);
      let sep = if url.contains('?') { '&' } else { '?' };
 -    let url = format!("{url}{sep}shellZoom={zoom}");
-+    // Linux:壳定的界面语言(首启按系统语言 / 启动页上点的)随同一条地址带进主界面(macOS 上是空串;见 platform.rs)
++    // Linux:壳定的界面语言(首启按系统语言 / 启动页上点的)随同一条地址带进主界面(macOS 上是空串)
 +    let url = format!(
 +        "{url}{sep}shellZoom={zoom}{}",
 +        crate::platform::main_app_url_extra()

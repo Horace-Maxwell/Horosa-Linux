@@ -126,7 +126,29 @@ diff --git a/Horosa-Web/start_horosa_local.sh b/Horosa-Web/start_horosa_local.sh
  }
  
  http_responding() {
-@@ -575,8 +626,8 @@
+@@ -497,6 +548,12 @@
+   return 1
+ }
+ 
++# 随包解释器:macOS 是 Python.framework 布局,Linux 是 runtime/linux/python
++is_embedded_python_root() {
++  [ -n "$1" ] && [ -d "$1/lib" ] || return 1
++  [ -f "$1/Python" ] || { [ "${RUNTIME_PLAT}" = "linux" ] && [ "${1%/runtime/linux/python}" != "$1" ]; }
++}
++
+ python_runtime_ready() {
+   local py_bin="$1"
+   local py_minor=""
+@@ -510,7 +567,7 @@
+   fi
+ 
+   py_root="$(cd "$(dirname "${py_bin}")/.." 2>/dev/null && pwd)"
+-  if [ -n "${py_root}" ] && [ -f "${py_root}/Python" ] && [ -d "${py_root}/lib" ]; then
++  if is_embedded_python_root "${py_root}"; then
+     use_embedded_runtime="1"
+   fi
+ 
+@@ -575,8 +632,8 @@
    root_parent="$(cd "${ROOT}/.." && pwd)"
    local candidates=(
      "${PYTHON_BIN}"
@@ -137,7 +159,7 @@ diff --git a/Horosa-Web/start_horosa_local.sh b/Horosa-Web/start_horosa_local.sh
    )
  
    if [ "${REQUIRE_EMBEDDED_RUNTIME}" = "1" ]; then
-@@ -746,7 +797,7 @@
+@@ -746,7 +803,7 @@
    port_listening "${port}" || return 0
    # 弃用 lsof(全进程 FD 扫描可 stall 数十秒),netstat 读内核表取监听 pid(列布局见 stop 脚本同名注释)。
    # 第 11 列新版 macOS 是「进程名:pid」(本机 26 实测),旧版是纯数字 —— 取最后一个冒号之后(此前整列交给 ps,新版一个也认不出)。
@@ -146,7 +168,7 @@ diff --git a/Horosa-Web/start_horosa_local.sh b/Horosa-Web/start_horosa_local.sh
    for pid in ${pids}; do
      cmd="$(ps -p "${pid}" -o command= 2>/dev/null || true)"
      [ -n "${cmd}" ] || continue
-@@ -784,12 +835,12 @@
+@@ -784,12 +841,12 @@
  fi
  
  JAR="${ROOT}/astrostudysrv/astrostudyboot/target/astrostudyboot.jar"
@@ -161,7 +183,46 @@ diff --git a/Horosa-Web/start_horosa_local.sh b/Horosa-Web/start_horosa_local.sh
  JAVA_EXPLODED_MODE=0
  if [ "${HOROSA_JAVA_EXPLODED:-1}" = "1" ] && [ -f "${BOOT_EXPLODED}/org/springframework/boot/loader/JarLauncher.class" ]; then
    JAVA_EXPLODED_MODE=1
-@@ -1140,8 +1191,8 @@
+@@ -803,6 +860,11 @@
+     diag_log "java exploded mode ON: ${BOOT_EXPLODED}"
+   fi
+ fi
++# 打包时生成了平铺类路径就用它:JarLauncher 的类加载器加载的类进不了 AppCDS。HOROSA_JAVA_FLAT=0 回旧
++JAVA_BOOT_ARGS=(-cp . org.springframework.boot.loader.JarLauncher)
++if [ "${HOROSA_JAVA_FLAT:-1}" = "1" ] && [ -s "${BOOT_EXPLODED}/java.args" ]; then
++  JAVA_BOOT_ARGS=(@java.args)
++fi
+ # 🔴 档位入账:fat-jar 回退与 exploded 是两条性能宇宙(7.0s vs 2.6s)。2026-07-15 曾整轮
+ # ladder 全跑在回退档还当装机真值分析 —— 档位必须进账本,ladder 汇总据此醒目告警。
+ ledger_log sh.java_mode "{\"exploded\":${JAVA_EXPLODED_MODE}}"
+@@ -878,7 +940,7 @@
+ diag_log "python resolved: ${PYTHON_BIN}"
+ 
+ PY_ROOT="$(cd "$(dirname "${PYTHON_BIN}")/.." 2>/dev/null && pwd || true)"
+-if [ -n "${PY_ROOT}" ] && [ -f "${PY_ROOT}/Python" ] && [ -d "${PY_ROOT}/lib" ]; then
++if is_embedded_python_root "${PY_ROOT}"; then
+   PYTHON_LAUNCH_NOUSERSITE="1"
+   diag_log "python launch isolation enabled for embedded runtime: ${PY_ROOT}"
+ fi
+@@ -1063,7 +1125,7 @@
+     "${JAVA_BIN}" ${JAVA_R5_OPTS[@]+"${JAVA_R5_OPTS[@]}"} -XX:SharedArchiveFile="${CDS_JSA}" -Xlog:cds=off
+     -Djava.net.useSystemProxies=true "-Dhttp.nonProxyHosts=localhost|127.*|[::1]" "-DsocksNonProxyHosts=localhost|127.*|[::1]" -Dhorosa.runtime.owner=horosa-desktop "-Dhorosa.root=${ROOT}"
+     -Duser.language=zh -Duser.country=CN -Dfile.encoding=UTF-8 -Dsun.jnu.encoding=UTF-8 -Dparamhash.cache.redis.enable=false -Dhorosa.cache.lazyinit=true
+-    -cp . org.springframework.boot.loader.JarLauncher
++    "${JAVA_BOOT_ARGS[@]}"
+     --server.port="${BACKEND_PORT}"
+     --server.address=127.0.0.1
+     --astrosrv=http://127.0.0.1:${CHART_PORT}
+@@ -1077,7 +1139,7 @@
+     /bin/bash -c 'cd "$0" && exec "$@"' "${BOOT_EXPLODED}"
+     "${JAVA_BIN}" ${JAVA_R5_OPTS[@]+"${JAVA_R5_OPTS[@]}"} -Djava.net.useSystemProxies=true "-Dhttp.nonProxyHosts=localhost|127.*|[::1]" "-DsocksNonProxyHosts=localhost|127.*|[::1]" -Dhorosa.runtime.owner=horosa-desktop "-Dhorosa.root=${ROOT}"
+     -Duser.language=zh -Duser.country=CN -Dfile.encoding=UTF-8 -Dsun.jnu.encoding=UTF-8 -Dparamhash.cache.redis.enable=false -Dhorosa.cache.lazyinit=true
+-    -cp . org.springframework.boot.loader.JarLauncher
++    "${JAVA_BOOT_ARGS[@]}"
+     --server.port="${BACKEND_PORT}"
+     --server.address=127.0.0.1
+     --astrosrv=http://127.0.0.1:${CHART_PORT}
+@@ -1140,8 +1202,8 @@
  READY_TOTAL_CAP_SECS="${HOROSA_READY_TOTAL_CAP_SECS:-900}"
  _progress_fingerprint() {
    local pyb jab pyc jac ll pypid japid
@@ -172,3 +233,24 @@ diff --git a/Horosa-Web/start_horosa_local.sh b/Horosa-Web/start_horosa_local.sh
    pypid="$(cat "${PY_PID_FILE}" 2>/dev/null || true)"
    japid="$(cat "${JAVA_PID_FILE}" 2>/dev/null || true)"
    pyc=""
+@@ -1299,10 +1361,9 @@
+ fi
+ warm_runtime_routes
+ 
+-# ── AppCDS 首启后台自训练:exploded 模式且 .jsa 未生成时,主服务就绪后在冷门端口
++# ── AppCDS 后台自训练:包里没带 .app-cds.jsa(或它已失效被删)时,主服务就绪后在冷门端口
+ # 以相同 classpath/lazy 配置起一个训练副本,heartbeat 就绪即 SIGTERM 触发 dump,
+ # 原子落盘 .app-cds.jsa → 下次启动自动加载(温启再 -0.3~0.4s)。
+-# .jsa 必须在最终安装路径训练(AppCDS 校验 classpath 绝对路径),故不能随包分发、只能就地自训。
+ # 失败/端口占用/目录只读 → 静默放弃,下次启动再试;runtime 更新=整目录替换,.jsa 随之失效重训。
+ maybe_train_cds_background() {
+   [ "${JAVA_EXPLODED_MODE:-0}" = "1" ] || return 0
+@@ -1330,7 +1391,7 @@
+       -Dlog4j2.statusLevel=WARN -Djava.awt.headless=true \
+       -Djava.security.egd=file:/dev/./urandom -Dspring.backgroundpreinitializer.ignore=true \
+       -Djava.net.useSystemProxies=true "-Dhttp.nonProxyHosts=localhost|127.*|[::1]" "-DsocksNonProxyHosts=localhost|127.*|[::1]" -Dhorosa.runtime.owner=horosa-cds-train \
+-      -cp . org.springframework.boot.loader.JarLauncher \
++      "${JAVA_BOOT_ARGS[@]}" \
+       --server.port="${train_port}" --server.address=127.0.0.1 \
+       --astrosrv=http://127.0.0.1:${CHART_PORT} --mongodb.ip=127.0.0.1 --redis.ip=127.0.0.1 \
+       >/dev/null 2>&1 &

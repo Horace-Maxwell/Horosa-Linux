@@ -3178,7 +3178,7 @@ pub fn status_json(
         "modern": modern_on,
         "endpointFile": if running { endpoint_file } else { ep },
         // 本 App 二进制路径:给 stdio 代理形态的客户端配置(command/args)用;非秘密
-        "binaryPath": std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default(),
+        "binaryPath": crate::platform::own_executable().map(|p| p.display().to_string()).unwrap_or_default(),
         "pageReady": state.bridge.is_ready(),
         // 在途的外部调用数(诊断用;不含任何请求内容)
         "inflightCalls": inner.as_ref().and_then(|i| i.core.as_ref().map(|c| c.inflight_call_count())).unwrap_or(0),

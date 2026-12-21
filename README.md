@@ -413,7 +413,7 @@ sudo zypper install --allow-unsigned-rpm ./Horosa-Desktop-linux-x64.rpm     # op
 ### 已知限制
 
 - 应用本体不自动替换，新版本需手动下载新包；换包后运行时会自动补装到对应版本。
-- API 密钥暂存于应用数据目录，未接入系统密钥环（GNOME Keyring / KWallet）。
+- API 密钥加密保存，主密钥放在系统密钥环（GNOME Keyring / KWallet）；系统没有密钥环服务时不加密，只存在应用数据目录。
 - 少数显卡驱动 + Wayland 组合下可能出现白屏或渲染异常，见[排障](#九常见问题与排障)。
 - arm64 包由自动构建在 ARM 机器上打包并启动验证，尚无真机长期使用的反馈；遇到问题请[提 Issue](https://github.com/Horace-Maxwell/Horosa-Linux/issues)。
 - 英文界面的文字宽度随系统字体而定，个别按钮会折成两行。
@@ -451,7 +451,7 @@ bash packaging/build_linux.sh
 ```
 app/                   macOS 版某个发版的完整源码 + 已施加的 Linux 适配（可直接构建）
 linux-adaptations/
-  files/               Linux 新增的文件（platform.rs、tauri.linux.conf.json、release_config.linux.json）
+  files/               Linux 新增的文件（platform/、tauri.linux.conf.json、release_config.linux.json）
   wording.py           文案层：把界面里只对 Mac 成立的说法按规则改成 Linux 的（简 / 繁 / 英与对照表一起改）
   patches/             对已有文件的 Linux 改动（一个补丁管一个文件）
   apply.sh             施加 / 复核适配层（幂等；--check 只复核）

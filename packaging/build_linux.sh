@@ -8,7 +8,7 @@
 #   bash packaging/build_linux.sh --skip-runtime   只重打桌面壳(运行时没变时)
 #
 # 需要:Node 18+ / npm、Rust(cargo)、gcc、curl、rsync、patch,以及 Tauri 的系统开发包:
-#   sudo apt install libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev patchelf file
+#   sudo apt install libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev patchelf file ibus-gtk3 fcitx5-frontend-gtk3
 # JDK 17 与 Maven 不用装:缺了就下载到 build/toolchain(钉版本 + 校验和)。
 set -euo pipefail
 
@@ -82,13 +82,20 @@ export NO_APPSTREAM=1 LDAI_NO_APPSTREAM=1
 VERSION="$(python3 -c "import json;print(json.load(open('${INSTALLER}/package.json'))['version'])")"
 BUNDLE="${INSTALLER}/src-tauri/target/release/bundle"
 
-# AppImage 去掉自带的 libwayland-*,改用系统的:打包机(22.04)的旧 libwayland-client 配上新系统的
-# NVIDIA EGL Wayland 驱动(libnvidia-egl-wayland2)会在 WebKit 初始化 EGL 时段错误(实测 Ubuntu 26.04 + RTX)。
-# 任何能跑 GTK3 的桌面都自带 libwayland,去掉不影响 X11。改 AppDir 后用 Tauri 缓存里的 appimage 插件重打。
+# 打包机的旧 libwayland-client 配新系统的 NVIDIA EGL Wayland 驱动会段错误;跑 GTK3 的桌面都自带它,用系统的
 APPDIR="$(ls -d "${BUNDLE}"/appimage/*.AppDir 2>/dev/null | head -1)"
 [ -n "${APPDIR}" ] || die "找不到 AppImage 的 AppDir"
 rm -f "${APPDIR}"/usr/lib/libwayland-*.so*
 [ -z "$(ls "${APPDIR}"/usr/lib/libwayland-* 2>/dev/null)" ] || die "libwayland 没删干净"
+# AppImage 只加载包里的输入法模块(宿主的多半要更新的 GLib):缺了就打不出中文
+need_im_module(){  # <模块> [它依赖的库]
+  grep -q "\"im-$1.so\"" "${APPDIR}/usr/lib/gtk-3.0/3.0.0/immodules.cache" && [ -e "${APPDIR}/usr/lib/im-$1.so" ] \
+    && { [ -z "${2:-}" ] || [ -e "${APPDIR}/usr/lib/$2" ]; } \
+    || die "AppImage 里没有完整的输入法模块 im-$1.so(打包机要装 ibus-gtk3 与 fcitx5-frontend-gtk3)"
+}
+need_im_module ibus libibus-1.0.so.5
+need_im_module fcitx5 libFcitx5GClient.so.2
+need_im_module xim
 PLUGIN="${HOME}/.cache/tauri/linuxdeploy-plugin-appimage.AppImage"
 [ -x "${PLUGIN}" ] || die "缺 ${PLUGIN}(tauri build 会下载它)"
 rm -f "${BUNDLE}"/appimage/*.AppImage

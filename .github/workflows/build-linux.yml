@@ -14,6 +14,14 @@ on:
         required: false
         default: ""
 
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: build-linux-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: build (${{ matrix.arch }})
@@ -29,10 +37,10 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: 适配层校验
         run: bash linux-adaptations/apply.sh --check
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - uses: dtolnay/rust-toolchain@stable
@@ -43,7 +51,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev \
-            librsvg2-dev patchelf file rsync patch rpm
+            librsvg2-dev patchelf file rsync patch rpm ibus-gtk3 fcitx5-frontend-gtk3 gnome-keyring dbus
       - name: 全量构建
         env:
           HOROSA_LINUX_MAX_GLIBC: "2.35"
@@ -52,7 +60,15 @@ jobs:
       - name: 壳层单元测试
         working-directory: app/Horosa_Desktop_Installer/src-tauri
         run: cargo test --release
-      - uses: actions/upload-artifact@v4
+      - name: 系统密钥环(真的密钥环服务)
+        working-directory: app/Horosa_Desktop_Installer/src-tauri
+        env:
+          HOROSA_TEST_KEYRING: "1"
+        run: |
+          dbus-run-session -- bash -c '
+            printf ci | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+            cargo test --release ai_master_key'
+      - uses: actions/upload-artifact@v7
         with:
           name: horosa-linux-desktop-${{ matrix.arch }}
           path: |
@@ -61,7 +77,7 @@ jobs:
             dist/*.AppImage
             dist/SHA256SUMS-desktop*.txt
           retention-days: 14
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: horosa-linux-runtime-${{ matrix.arch }}
           path: |
@@ -76,7 +92,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: 工具
         run: |
           sudo apt-get update -qq
@@ -93,7 +109,7 @@ jobs:
   # 冒烟:每个发行版一个干净容器,装上这次打出来的包,在虚拟显示器上真启动,等第一张盘画出来,再验退出时后端回收。
   # 覆盖三种包(deb / rpm / AppImage)× 主流发行版家族(Debian / Ubuntu、Fedora、openSUSE、Arch)× 两种架构。
   smoke:
-    name: smoke (${{ matrix.image }} · ${{ matrix.kind }} · ${{ matrix.arch }}${{ matrix.installer && ' · install.sh' || '' }}${{ matrix.lang && format(' · {0}', matrix.lang) || '' }}${{ matrix.pick && format(' · 选 {0}', matrix.pick) || '' }}${{ matrix.variant && format(' · {0}', matrix.variant) || '' }})
+    name: smoke (${{ matrix.image }} · ${{ matrix.kind }} · ${{ matrix.arch }}${{ matrix.installer && ' · install.sh' || '' }}${{ matrix.lang && format(' · {0}', matrix.lang) || '' }}${{ matrix.pick && format(' · 选 {0}', matrix.pick) || '' }})
     needs: build
     if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     strategy:
@@ -122,14 +138,14 @@ jobs:
       image: ${{ matrix.image }}
       options: --security-opt seccomp=unconfined --shm-size=1g
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: horosa-linux-desktop-${{ matrix.arch }}
           path: dist
           run-id: ${{ inputs.reuse_run_id || github.run_id }}
           github-token: ${{ github.token }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: horosa-linux-runtime-${{ matrix.arch }}
           path: dist
@@ -137,10 +153,6 @@ jobs:
           github-token: ${{ github.token }}
       - name: 装包并启动
         env:
-          HOROSA_SMOKE_GDB: ${{ matrix.variant == 'gdb' && '1' || '0' }}
-          HOROSA_SMOKE_COMPOSITING: ${{ matrix.variant == 'compositing' && '1' || '0' }}
-          HOROSA_SMOKE_CONTROL: ${{ matrix.variant == 'control' && '1' || '0' }}
-          HOROSA_SMOKE_STRACE: ${{ matrix.variant == 'strace' && '1' || '0' }}
           HOROSA_SMOKE_LANG: ${{ matrix.lang || 'C.UTF-8' }}
           HOROSA_SMOKE_VIA_INSTALLER: ${{ matrix.installer && '1' || '0' }}
           HOROSA_SMOKE_PICK_LANG: ${{ matrix.pick || '' }}
@@ -151,10 +163,3 @@ jobs:
             appimage) pkg="dist/Horosa-Desktop-linux-${{ matrix.arch }}.AppImage" ;;
           esac
           bash packaging/smoke_test.sh "${{ matrix.kind }}" "${pkg}" "dist/horosa-runtime-linux-${{ matrix.arch }}.tar.gz"
-      - uses: actions/upload-artifact@v4
-        if: ${{ always() && matrix.variant == 'strace' }}
-        with:
-          name: smoke-strace-${{ matrix.arch }}
-          path: dist/strace.log
-          if-no-files-found: ignore
-          retention-days: 3

@@ -641,7 +641,7 @@ pub(crate) fn emit_ready(window: &WebviewWindow, url: &str) {
         .and_then(|s| s.zoom_level.lock().ok().map(|z| *z))
         .unwrap_or(DEFAULT_ZOOM);
     let sep = if url.contains('?') { '&' } else { '?' };
-    // Linux:壳定的界面语言(首启按系统语言 / 启动页上点的)随同一条地址带进主界面(macOS 上是空串;见 platform.rs)
+    // Linux:壳定的界面语言(首启按系统语言 / 启动页上点的)随同一条地址带进主界面(macOS 上是空串)
     let url = format!(
         "{url}{sep}shellZoom={zoom}{}",
         crate::platform::main_app_url_extra()

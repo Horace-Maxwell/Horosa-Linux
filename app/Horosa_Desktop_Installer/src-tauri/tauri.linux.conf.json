@@ -11,7 +11,12 @@
       "../config/release_config.linux.json": "config/release_config.linux.json"
     },
     "icon": [
-      "icons/icon.png"
+      "linux/icons/256x256.png",
+      "linux/icons/32x32.png",
+      "linux/icons/48x48.png",
+      "linux/icons/64x64.png",
+      "linux/icons/128x128.png",
+      "linux/icons/512x512.png"
     ],
     "category": "Utility",
     "shortDescription": "Horosa (星阙): astrology and divination workstation",
@@ -19,6 +24,12 @@
     "publisher": "Horace Maxwell",
     "linux": {
       "deb": {
+        "section": "utils",
+        "recommends": [
+          "fonts-noto-cjk | fonts-wqy-microhei | fonts-wqy-zenhei",
+          "xdg-utils",
+          "libnotify-bin"
+        ],
         "desktopTemplate": "linux/horosa.desktop.hbs",
         "files": {
           "/usr/share/metainfo/com.horacedong.horosa.metainfo.xml": "linux/com.horacedong.horosa.metainfo.xml"
@@ -35,6 +46,10 @@
         "depends": [
           "libwebkit2gtk-4.1.so.0()(64bit)",
           "libgtk-3.so.0()(64bit)"
+        ],
+        "recommends": [
+          "xdg-utils",
+          "libnotify"
         ],
         "files": {
           "/usr/share/metainfo/com.horacedong.horosa.metainfo.xml": "linux/com.horacedong.horosa.metainfo.xml"

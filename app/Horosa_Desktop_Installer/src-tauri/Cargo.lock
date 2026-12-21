@@ -1651,6 +1651,7 @@ dependencies = [
  "tiny_http",
  "urlencoding",
  "walkdir",
+ "zbus",
  "zip",
 ]
 

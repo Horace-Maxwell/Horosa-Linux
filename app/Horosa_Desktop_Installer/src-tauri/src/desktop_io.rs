@@ -78,19 +78,7 @@ pub(crate) fn open_external_url_command(url: String) -> std::result::Result<(), 
     if !(lower.starts_with("https://") || lower.starts_with("http://")) {
         return Err(format!("拒绝打开非 http(s) 链接: {target}"));
     }
-    // macOS `open -- <url>`;Linux xdg-open 不认 `--`,但上面已挡住非 http(s) 开头(不可能被当成 flag)
-    #[cfg(target_os = "macos")]
-    let mut cmd = {
-        let mut c = system_open_command();
-        c.arg("--");
-        c
-    };
-    #[cfg(not(target_os = "macos"))]
-    let mut cmd = system_open_command();
-    cmd.arg(target)
-        .spawn()
-        .map_err(|err| format!("open 外链失败: {err}"))?;
-    Ok(())
+    system_open(target).map_err(|err| format!("open 外链失败: {err}"))
 }
 
 #[tauri::command]

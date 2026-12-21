@@ -18,7 +18,7 @@
 #   · 三种语言的文案各一个函数(msg_en / msg_zh_hans / msg_zh_hant),键名相同;加文案三处都要加
 #     (CI 的 install-script 任务核对三处键名一致)。
 #   · 语言判定与桌面壳首启同一套规则(gettext 次序:LANGUAGE → LC_ALL → LC_MESSAGES → LANG)。
-#   · 选定的语言写进应用配置目录的 language_handoff,桌面壳下次启动时照办(见 platform.rs「安装时选的语言」)。
+#   · 选定的语言写进应用配置目录的 language_handoff,桌面壳下次启动时照办(见 platform/language.rs)。
 #   · 只依赖 coreutils 与下载器:不用 awk / sed / grep(openSUSE、Fedora 的最小容器里没有 awk)。
 
 set -eu
@@ -60,6 +60,8 @@ NO_COLOR.'
   M_UNKNOWN_OPT="Unknown option: %s (try --help)"
   M_OPT_NEEDS_VALUE="Option %s needs a value"
   M_BAD_FORMAT="Unknown package type: %s (use deb, rpm or appimage)"
+  M_BAD_LANG="Unknown language: %s (use zh-CN, zh-TW or en)"
+  M_USER_NOT_ROOT="The AppImage is installed into your own account, not the administrator's. Run this again without sudo."
   M_NOT_LINUX="This installer is for Linux. For macOS see https://github.com/Horace-Maxwell/Horosa-MacOS"
   M_BAD_ARCH="Unsupported CPU architecture: %s (Horosa ships for x86_64 and arm64)"
   M_MUSL="This system uses musl libc (for example Alpine). Horosa needs glibc 2.%s or newer."
@@ -124,6 +126,8 @@ deb(Debian / Ubuntu / Mint)、rpm(Fedora / openSUSE),其余发行版(含 Arch)�
   M_UNKNOWN_OPT="不认识的选项:%s(用 --help 查看说明)"
   M_OPT_NEEDS_VALUE="选项 %s 后面要跟一个值"
   M_BAD_FORMAT="不认识的包类型:%s(可选 deb、rpm、appimage)"
+  M_BAD_LANG="不认识的语言:%s(可选 zh-CN、zh-TW、en)"
+  M_USER_NOT_ROOT="AppImage 装在你自己的账户里,不是管理员的账户。请去掉 sudo 再运行一次。"
   M_NOT_LINUX="这个脚本只用于 Linux。macOS 版见 https://github.com/Horace-Maxwell/Horosa-MacOS"
   M_BAD_ARCH="不支持的处理器架构:%s(星阙提供 x86_64 和 arm64 两种)"
   M_MUSL="这个系统用的是 musl libc(例如 Alpine)。星阙需要 glibc 2.%s 或更新。"
@@ -188,6 +192,8 @@ deb(Debian / Ubuntu / Mint)、rpm(Fedora / openSUSE),其餘發行版(含 Arch)�
   M_UNKNOWN_OPT="不認得的選項:%s(用 --help 查看說明)"
   M_OPT_NEEDS_VALUE="選項 %s 後面要接一個值"
   M_BAD_FORMAT="不認得的套件類型:%s(可選 deb、rpm、appimage)"
+  M_BAD_LANG="不認得的語言:%s(可選 zh-CN、zh-TW、en)"
+  M_USER_NOT_ROOT="AppImage 裝在你自己的帳戶裡,不是管理員的帳戶。請去掉 sudo 再執行一次。"
   M_NOT_LINUX="這個腳本只用於 Linux。macOS 版見 https://github.com/Horace-Maxwell/Horosa-MacOS"
   M_BAD_ARCH="不支援的處理器架構:%s(星闕提供 x86_64 和 arm64 兩種)"
   M_MUSL="這個系統用的是 musl libc(例如 Alpine)。星闕需要 glibc 2.%s 或更新。"
@@ -320,6 +326,7 @@ EOF
     if [ -n "$ac_home" ] && [ -d "$ac_home" ]; then
       CONFIG_DIR="$ac_home/.config/$APP_ID"
       CONFIG_OWNER=$SUDO_USER
+      OWNER_HOME=$ac_home
     fi
   fi
 }
@@ -640,9 +647,26 @@ appimage_paths() {
   AI_DIR="$HOME/.local/lib/horosa"
   AI_FILE="$AI_DIR/Horosa.AppImage"
   AI_ICON="$AI_DIR/horosa.png"
-  AI_BIN="$HOME/.local/bin/horosa"
+  AI_BIN="$HOME/.local/bin/horosa" # 也是应用内「终端命令」写的位置
   AI_DESKTOP="$DATA_HOME/applications/horosa.desktop"
   AI_METAINFO="$DATA_HOME/metainfo/$APP_ID.metainfo.xml"
+}
+
+# The program that the command written by the app itself ("Terminal command" in its settings) starts, or ""
+app_command_target() {
+  [ -f "$AI_BIN" ] && [ ! -L "$AI_BIN" ] && [ -r "$AI_BIN" ] || return 0
+  ct_ours=0
+  while IFS= read -r ct_line || [ -n "$ct_line" ]; do
+    case "$ct_line" in
+      "# horosa-cli-shim "*) ct_ours=1 ;;
+      "exec '"*"' --horosa-cli "*)
+        [ "$ct_ours" = 1 ] || return 0
+        ct_line=${ct_line#"exec '"}
+        printf '%s' "${ct_line%%"'"*}"
+        return 0
+        ;;
+    esac
+  done <"$AI_BIN"
 }
 
 # The menu entry comes from the AppImage itself (same localized names as the deb / rpm), with Exec / Icon
@@ -689,11 +713,15 @@ DESKTOP
 install_appimage() {
   appimage_paths
   step "$M_INSTALLING_APPIMAGE" "$AI_DIR"
+  # 已经有同名命令(应用内写的终端命令,或用户自己的)就留着,不占用这个名字
+  LAUNCH_CMD="$AI_BIN"
+  if [ -e "$AI_BIN" ] || [ -L "$AI_BIN" ]; then
+    [ -L "$AI_BIN" ] && [ "$(readlink "$AI_BIN")" = "$AI_FILE" ] || LAUNCH_CMD="$AI_FILE"
+  fi
   if [ "$DRY_RUN" = 1 ]; then
     say "$M_DRY" "$AI_FILE"
-    say "$M_DRY" "$AI_BIN -> $AI_FILE"
+    [ "$LAUNCH_CMD" = "$AI_FILE" ] || say "$M_DRY" "$AI_BIN -> $AI_FILE"
     say "$M_DRY" "$AI_DESKTOP"
-    LAUNCH_CMD="$AI_BIN"
     return
   fi
   mkdir -p "$AI_DIR" "$HOME/.local/bin" "$DATA_HOME/applications"
@@ -701,7 +729,7 @@ install_appimage() {
   cp "$TMP/$PKG_FILE" "$AI_FILE.new"
   chmod 755 "$AI_FILE.new"
   mv -f "$AI_FILE.new" "$AI_FILE"
-  ln -sf "$AI_FILE" "$AI_BIN"
+  [ "$LAUNCH_CMD" = "$AI_FILE" ] || ln -sf "$AI_FILE" "$AI_BIN"
 
   # 菜单项、图标、软件中心元数据都从 AppImage 里取(--appimage-extract 不需要 FUSE)
   ia_x="$TMP/extract"
@@ -734,7 +762,6 @@ install_appimage() {
   if have update-desktop-database; then
     update-desktop-database "$DATA_HOME/applications" >/dev/null 2>&1 || true
   fi
-  LAUNCH_CMD="$AI_BIN"
   case ":${PATH}:" in
     *":$HOME/.local/bin:"*) ;;
     *) PATH_HINT="$HOME/.local/bin" ;;
@@ -768,6 +795,7 @@ do_install() {
     appimage) PKG_EXT=AppImage ;;
     *) die "$M_BAD_FORMAT" "$FORMAT" ;;
   esac
+  [ "$FORMAT" != appimage ] || [ -z "$CONFIG_OWNER" ] || die "$M_USER_NOT_ROOT"
   PKG_FILE="Horosa-Desktop-linux-${ARCH_TAG}.${PKG_EXT}"
   SUMS_FILE="SHA256SUMS-desktop.txt"
   [ "$ARCH_TAG" = "x64" ] || SUMS_FILE="SHA256SUMS-desktop-${ARCH_TAG}.txt"
@@ -813,6 +841,7 @@ do_install() {
 
 do_uninstall() {
   du_found=0
+  [ -z "$CONFIG_OWNER" ] || HOME=$OWNER_HOME # sudo 下要找的是那个人装的,不是 root 的
   appimage_paths
   du_status=""
   if have dpkg-query; then du_status=$(dpkg-query -W -f='${Status}' "$PKG_NAME" 2>/dev/null) || du_status=""; fi
@@ -858,6 +887,9 @@ do_uninstall() {
     say "$M_UNINSTALL_NONE"
     return 0
   fi
+  case "$(app_command_target)" in
+    "$AI_FILE" | /usr/bin/horosa-desktop-installer) run rm -f "$AI_BIN" ;;
+  esac
   # 安装时留给应用、还没被取走的语言交接文件是本脚本的东西,一并收走
   [ ! -f "$CONFIG_DIR/language_handoff" ] || run rm -f "$CONFIG_DIR/language_handoff"
   echo
@@ -903,6 +935,7 @@ main() {
   [ -n "$UI_LANG" ] || UI_LANG=$(detect_lang)
   load_messages "$UI_LANG"
   setup_colors
+  [ -z "$LANG_OPT" ] || [ -n "$APP_LANG" ] || die "$M_BAD_LANG" "$LANG_OPT"
 
   while [ $# -gt 0 ]; do
     case "$1" in

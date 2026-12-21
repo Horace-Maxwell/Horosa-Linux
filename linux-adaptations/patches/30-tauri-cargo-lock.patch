@@ -1,0 +1,11 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/Cargo.lock b/Horosa_Desktop_Installer/src-tauri/Cargo.lock
+--- a/Horosa_Desktop_Installer/src-tauri/Cargo.lock
++++ b/Horosa_Desktop_Installer/src-tauri/Cargo.lock
+@@ -1651,6 +1651,7 @@
+  "tiny_http",
+  "urlencoding",
+  "walkdir",
++ "zbus",
+  "zip",
+ ]
+ 

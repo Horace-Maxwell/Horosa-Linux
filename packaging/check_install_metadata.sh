@@ -65,6 +65,35 @@ out="$(HOME="${TMP}/home" XDG_CONFIG_HOME= LANG=en_US.UTF-8 LANGUAGE= LC_ALL= sh
 case "${out}" in *"language_handoff ← hant"*) ok "--lang 选的语言会交给应用(language_handoff)" ;; *) bad "--lang zh-TW 的演练里没有写 language_handoff ← hant" ;; esac
 out="$(HOME="${TMP}/home" XDG_CONFIG_HOME= LANG=zh_CN.UTF-8 LANGUAGE= LC_ALL= sh "${REPO}/install.sh" --dry-run --user </dev/null)"
 case "${out}" in *language_handoff*) bad "没人选语言时不该写 language_handoff" ;; *"星阙安装程序"*) ok "无终端时不提问,跟随系统语言" ;; *) bad "无终端 + zh_CN 的演练输出不对" ;; esac
+out="$(HOME="${TMP}/home" LANG=en_US.UTF-8 LANGUAGE= LC_ALL= sh "${REPO}/install.sh" --dry-run --user --lang klingon </dev/null 2>&1)" \
+  && bad "认不出的 --lang 应当报错" || case "${out}" in *"Unknown language: klingon"*) ok "认不出的 --lang 会报错" ;; *) bad "认不出的 --lang 报的话不对:${out}" ;; esac
+# ~/.local/bin/horosa:别人的文件安装时不覆盖、卸载时不删;应用内写的终端命令安装时留着、卸载时收走
+(
+  export HOME="${TMP}/cmd" XDG_CONFIG_HOME= XDG_DATA_HOME= XDG_CACHE_HOME= LANG=C LANGUAGE= LC_ALL=
+  bin="${HOME}/.local/bin/horosa"; app="${HOME}/.local/lib/horosa/Horosa.AppImage"
+  mkdir -p "${bin%/*}" "${app%/*}"; : > "${app}"
+  # plan <该出现的话> <参数…>:先收下全部输出再找(grep -q 提前退出会让 pipefail 误报)
+  plan(){ local want="$1" out; shift; out="$(sh "${REPO}/install.sh" --dry-run "$@" </dev/null)" || exit 1; [[ "${out}" == *"${want}"* ]]; }
+  plan "${bin} -> ${app}" --user || { echo "没有同名命令时应当建快捷命令"; exit 1; }
+  echo mine > "${bin}"
+  ! plan "${bin} -> " --user || { echo "用户自己的同名命令会被覆盖"; exit 1; }
+  ! plan "rm -f ${bin}" --uninstall || { echo "用户自己的同名命令会被删掉"; exit 1; }
+  printf "#!/bin/sh\n# horosa-cli-shim — x\nexec '%s' --horosa-cli \"\$@\"\n" "${app}" > "${bin}"
+  ! plan "${bin} -> " --user || { echo "应用内写的终端命令会被覆盖"; exit 1; }
+  plan "rm -f ${bin}" --uninstall || { echo "卸载没有收走应用内写的终端命令"; exit 1; }
+) && ok "~/.local/bin/horosa 的保留与清理" || bad "~/.local/bin/horosa 的处理不对"
+# sudo 下:AppImage 不能装进 root 的家目录;卸载要找到那个人自己装的(用假的 id / getent 演)
+(
+  mkdir -p "${TMP}/bin"
+  printf '#!/bin/sh\necho 0\n' > "${TMP}/bin/id"
+  printf '#!/bin/sh\necho "someone:x:1000:1000::%s:/bin/sh"\n' "${TMP}/cmd" > "${TMP}/bin/getent"
+  chmod 755 "${TMP}/bin/id" "${TMP}/bin/getent"
+  export PATH="${TMP}/bin:${PATH}" SUDO_USER=someone HOME="${TMP}/root" XDG_CONFIG_HOME= XDG_DATA_HOME= LANG=C LANGUAGE= LC_ALL=
+  out="$(sh "${REPO}/install.sh" --dry-run --user </dev/null 2>&1)" && { echo "sudo 下装 AppImage 应当拒绝"; exit 1; }
+  case "${out}" in *"without sudo"*) ;; *) echo "${out}"; exit 1 ;; esac
+  out="$(sh "${REPO}/install.sh" --dry-run --uninstall </dev/null)"
+  [[ "${out}" == *"rm -f ${TMP}/cmd/.local/lib/horosa/Horosa.AppImage"* ]] || { echo "${out}"; exit 1; }
+) && ok "sudo 下的安装与卸载" || bad "sudo 下的处理不对"
 # 开头的语言提问要在真终端里才出现:开一个伪终端,分别从终端直接跑、和 curl … | sh 那样从管道喂脚本
 python3 - "${REPO}/install.sh" "${TMP}/home" <<'PY' || fail=1
 import os, pty, select, sys, time
@@ -128,6 +157,25 @@ for key in Name GenericName Comment Keywords; do
   grep -q "^${key}=" "${TMP}/horosa.desktop" || bad "桌面入口缺不带语言的 ${key}"
 done
 [ "${fail}" = 1 ] || ok "名称 / 类别名 / 说明 / 关键词:英文 + zh、zh_CN、zh_TW、zh_HK、zh_MO 齐全"
+
+# hicolor 主题的尺寸表里没有 1024×1024:只带它的话桌面一个图标都找不到
+python3 - "${LINUX_DIR}" <<'PY' || fail=1
+import json, pathlib, struct, sys
+root = pathlib.Path(sys.argv[1])
+icons = json.loads((root / "tauri.linux.conf.json").read_text(encoding="utf-8"))["bundle"]["icon"]
+rc = 0; sizes = set()
+for rel in icons:
+    head = (root / rel).read_bytes()[:26]
+    width, height = struct.unpack(">II", head[16:24])
+    sizes.add(width)
+    if width != height or pathlib.Path(rel).stem != f"{width}x{height}" or head[25] != 6:
+        print(f"  ✗ 图标 {rel} 的尺寸或格式不对(要与文件名一致的 RGBA)", file=sys.stderr); rc = 1
+missing = {32, 48, 64, 128, 256, 512} - sizes
+if missing:
+    print(f"  ✗ 缺图标尺寸 {sorted(missing)}", file=sys.stderr); rc = 1
+if rc == 0: print(f"  ✓ 图标 {len(icons)} 个标准尺寸")
+sys.exit(rc)
+PY
 
 echo "③ AppStream 元数据"
 META="${LINUX_DIR}/linux/com.horacedong.horosa.metainfo.xml"

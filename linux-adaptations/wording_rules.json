@@ -172,41 +172,41 @@
  {
   "hans": [
    "桌面版会把密钥加密(AES-256-GCM)后存进本机,解密用的主密钥则放在系统钥匙串里",
-   "Linux 版还没有接入系统密钥环(GNOME Keyring / KWallet),密钥暂时不加密,只存在本机这个应用的数据里"
+   "桌面版会把密钥加密(AES-256-GCM)后存进本机,解密用的主密钥则放在系统密钥环(GNOME Keyring / KWallet)里;系统没有密钥环服务时不加密,只存在本机这个应用的数据里"
   ],
   "hant": [
    "桌面版會把密鑰加密(AES-256-GCM)後存進本機,解密用的主密鑰則放在系統鑰匙串裡",
-   "Linux 版還沒有接入系統密鑰環(GNOME Keyring / KWallet),密鑰暫時不加密,只存在本機這個應用的數據裡"
+   "桌面版會把密鑰加密(AES-256-GCM)後存進本機,解密用的主密鑰則放在系統密鑰環(GNOME Keyring / KWallet)裡;系統沒有密鑰環服務時不加密,只存在本機這個應用的數據裡"
   ]
  },
  {
   "hans": [
    "密钥的主密钥由本机系统钥匙串保管,不随备份迁移;",
-   "接口密钥不随备份迁移;"
+   "密钥的主密钥由本机系统密钥环保管,不随备份迁移;"
   ],
   "hant": [
    "密鑰的主密鑰由本機系統鑰匙串保管,不隨備份遷移;",
-   "接口密鑰不隨備份遷移;"
+   "密鑰的主密鑰由本機系統密鑰環保管,不隨備份遷移;"
   ]
  },
  {
   "hans": [
    "Key 只存本机(桌面版静态加密,主密钥由系统钥匙串保管)",
-   "Key 只存本机(Linux 版暂未加密,还没有接入系统密钥环)"
+   "Key 只存本机(桌面版静态加密,主密钥由系统密钥环保管;没有密钥环时不加密)"
   ],
   "hant": [
    "Key 只存本機(桌面版靜態加密,主密鑰由系統鑰匙串保管)",
-   "Key 只存本機(Linux 版暫未加密,還沒有接入系統密鑰環)"
+   "Key 只存本機(桌面版靜態加密,主密鑰由系統密鑰環保管;沒有密鑰環時不加密)"
   ]
  },
  {
   "hans": [
    "无法解密(钥匙串主密钥缺失)",
-   "无法解密(主密钥缺失)"
+   "无法解密(密钥环里取不到主密钥)"
   ],
   "hant": [
    "無法解密(鑰匙串主密鑰缺失)",
-   "無法解密(主密鑰缺失)"
+   "無法解密(密鑰環裡取不到主密鑰)"
   ]
  },
  {
@@ -342,25 +342,25 @@
  {
   "en": [
    "the desktop app encrypts them (AES-256-GCM) before storing them locally, and the master key for decryption is kept in the system keychain",
-   "the Linux build isn't connected to the system keyring (GNOME Keyring / KWallet) yet, so for now they are stored unencrypted in this app's local data"
+   "the desktop app encrypts them (AES-256-GCM) before storing them locally, and the master key for decryption is kept in the system keyring (GNOME Keyring / KWallet); if the system has no keyring service, they are stored unencrypted in this app's local data"
   ]
  },
  {
   "en": [
    "The master key protecting your API keys is kept in this machine's system keychain and isn't carried over by backups;",
-   "API keys aren't carried over by backups;"
+   "The master key protecting your API keys is kept in this computer's system keyring and isn't carried over by backups;"
   ]
  },
  {
   "en": [
    "(encrypted at rest in the desktop app; the master key is kept in the system Keychain)",
-   "(not encrypted yet on Linux: the system keyring isn't connected)"
+   "(encrypted at rest in the desktop app; the master key is kept in the system keyring. Without a keyring, not encrypted)"
   ]
  },
  {
   "en": [
    "(Keychain master key missing)",
-   "(master key missing)"
+   "(master key not available from the keyring)"
   ]
  },
  {
@@ -385,6 +385,70 @@
   "en": [
    "notify_only_message().contains(\".pkg\")",
    "notify_only_message().contains(\"AppImage\")"
+  ]
+ },
+ {
+  "hans": [
+   "发现可用更新（暂不能自动更新）",
+   "发现新版本"
+  ],
+  "hant": [
+   "發現可用更新（暫不能自動更新）",
+   "發現新版本"
+  ]
+ },
+ {
+  "en": [
+   "Update Available (Can't Update Automatically)",
+   "New Version Available"
+  ]
+ },
+ {
+  "hans": [
+   "更新清单暂时无法获取，为确保安装包完整性，已停止自动下载。",
+   "Linux 版不在应用内下载更新。"
+  ],
+  "hant": [
+   "更新清單暫時無法獲取，為確保安裝包完整性，已停止自動下載。",
+   "Linux 版不在應用內下載更新。"
+  ]
+ },
+ {
+  "hans": [
+   "可稍后重试，或现在打开发布页手动下载安装包。",
+   "请到发布页下载新的安装包(AppImage、deb 或 rpm)装上，数据会保留。"
+  ],
+  "hant": [
+   "可稍後重試，或現在打開發布頁手動下載安裝包。",
+   "請到發佈頁下載新的安裝包(AppImage、deb 或 rpm)裝上，數據會保留。"
+  ]
+ },
+ {
+  "en": [
+   "The update manifest can't be fetched right now, so the automatic download was stopped to keep the installer trustworthy.",
+   "The Linux version doesn't download updates inside the app."
+  ]
+ },
+ {
+  "en": [
+   "Try again later, or open the release page now and download the installer yourself.",
+   "Download the new package (AppImage, deb or rpm) from the release page and install it. Your data is kept."
+  ]
+ },
+ {
+  "hans": [
+   "检测到新版本，但更新清单暂不可获取，已暂停自动下载。可稍后重试，或到发布页手动下载安装包。",
+   "有新版本。请到发布页下载安装包(AppImage、deb 或 rpm)装上，数据会保留。"
+  ],
+  "hant": [
+   "檢測到新版本，但更新清單暫不可獲取，已暫停自動下載。可稍後重試，或到發佈頁手動下載安裝包。",
+   "有新版本。請到發佈頁下載安裝包(AppImage、deb 或 rpm)裝上，數據會保留。"
+  ]
+ },
+ {
+  "en": [
+   "A new version was found, but the update manifest can't be fetched, so the automatic download is paused. Try again later, or download the installer from the release page.",
+   "A new version is available. Download the package (AppImage, deb or rpm) from the release page and install it. Your data is kept."
   ]
  }
 ]

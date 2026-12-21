@@ -6,7 +6,7 @@
 # 以 root 运行(要装包);应用本身用临时建的普通用户 horosa-smoke 跑,显示器是 Xvfb。
 # 判据(都得成立,否则退出 1 并把日志打出来):
 #   ① 启动账本里出现 web.first_chart_paint —— 桌面壳、网页视图、Java 与 Python 两个后端、前端全都真跑通了;
-#   ② 发 SIGTERM 后,这个用户名下不再有任何进程 —— 退出时后端跟着回收。
+#   ② 发 SIGTERM 后,这个用户名下不再有任何进程 —— 退出时后端跟着回收;启动到一半就退出也一样。
 #   ③ 首启语言:全新账户第一次启动,壳按系统界面语言定档(HOROSA_SMOKE_LANG,缺省 C.UTF-8 → 英文;zh_CN.UTF-8 → 简体;
 #      zh_TW.UTF-8 / zh_HK.UTF-8 → 繁体),记在配置目录的 shell_script 里;deb / rpm 还要带上本地化的桌面入口与 AppStream 元数据。
 # HOROSA_SMOKE_VIA_INSTALLER=1:不直接调包管理器,改用仓库根的 install.sh 装(--from 指向这次构建的产物),测完再用它卸载。
@@ -24,15 +24,6 @@ KIND="${1:-}"; PKG="${2:-}"; RUNTIME="${3:-}"
 [ "$(id -u)" = "0" ] || { echo "要以 root 运行(装包)" >&2; exit 2; }
 PKG="$(readlink -f "${PKG}")"; RUNTIME="$(readlink -f "${RUNTIME}")"
 TIMEOUT="${HOROSA_SMOKE_TIMEOUT:-300}"
-# HOROSA_SMOKE_GDB=1:在 gdb 里跑桌面壳,进程被信号打死时打出各线程的调用栈(排查「某个发行版上启动即崩」用;此时不做退出回收那一步)
-USE_GDB="${HOROSA_SMOKE_GDB:-0}"
-# 排查用的两个对照(平时不开):
-#   HOROSA_SMOKE_COMPOSITING=1  不关 WebKit 的硬件合成(缺省关掉,走纯软件绘制)
-#   HOROSA_SMOKE_CONTROL=1      不跑星阙,改跑一个几行的 WebKitGTK 小窗口(同一个 Xvfb、同样的环境变量)——它也活不了就是环境的问题
-#   HOROSA_SMOKE_STRACE=1        在 strace 下跑(信号、关闭描述符、连接、退出),桌面壳死掉后打出相关的几段
-USE_STRACE="${HOROSA_SMOKE_STRACE:-0}"
-USE_COMPOSITING="${HOROSA_SMOKE_COMPOSITING:-0}"
-USE_CONTROL="${HOROSA_SMOKE_CONTROL:-0}"
 SMOKE_LANG="${HOROSA_SMOKE_LANG:-C.UTF-8}"
 VIA_INSTALLER="${HOROSA_SMOKE_VIA_INSTALLER:-0}"
 PICK_LANG="${HOROSA_SMOKE_PICK_LANG:-}"
@@ -105,15 +96,6 @@ else
   echo "认不出这个发行版的包管理器" >&2; exit 2
 fi
 
-if [ "${USE_STRACE}" = "1" ] && command -v apt-get >/dev/null 2>&1; then apt-get install -y -qq strace >/dev/null; fi
-if [ "${USE_GDB}" = "1" ]; then
-  if command -v apt-get >/dev/null 2>&1; then apt-get install -y -qq gdb >/dev/null
-  elif command -v dnf >/dev/null 2>&1; then dnf install -y -q gdb >/dev/null
-  elif command -v zypper >/dev/null 2>&1; then zypper --non-interactive --quiet install gdb >/dev/null
-  elif command -v pacman >/dev/null 2>&1; then pacman -S --noconfirm --needed --quiet gdb >/dev/null
-  fi
-fi
-
 case "${KIND}" in
   appimage) chmod +x "${PKG}"; LAUNCH=("${PKG}" --appimage-extract-and-run) ;;
   *) command -v horosa-desktop-installer >/dev/null 2>&1 || { echo "装完包后 PATH 里没有 horosa-desktop-installer" >&2; exit 1; }
@@ -125,7 +107,10 @@ case "${KIND}" in
      done
      grep -q '^Name=Horosa$' /usr/share/applications/horosa.desktop || { echo "桌面入口的英文名不对" >&2; exit 1; }
      [ -s /usr/share/metainfo/com.horacedong.horosa.metainfo.xml ] || { echo "没有装上 AppStream 元数据" >&2; exit 1; }
-     say "桌面入口(中英名称)与 AppStream 元数据已装到位" ;;
+     for size in 32 48 64 128 256 512; do
+       [ -s "/usr/share/icons/hicolor/${size}x${size}/apps/horosa-desktop-installer.png" ] || { echo "没有装上 ${size}×${size} 图标" >&2; exit 1; }
+     done
+     say "桌面入口(中英名称)、图标与 AppStream 元数据已装到位" ;;
 esac
 
 # Xvfb 以普通用户起,自己建不了 /tmp/.X11-unix(要 root):先建好,不然它只能听抽象套接字
@@ -166,72 +151,24 @@ cat > "${SMOKE_HOME}/run.sh" <<EOF
 export HOME="${SMOKE_HOME}" LANG="${SMOKE_LANG}" DISPLAY=:99
 unset LANGUAGE LC_ALL LC_MESSAGES HOROSA_LANG
 export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11
-[ "${USE_COMPOSITING}" = "1" ] || export WEBKIT_DISABLE_COMPOSITING_MODE=1
+export WEBKIT_DISABLE_COMPOSITING_MODE=1
+[ "${KIND}" != "appimage" ] || export GTK_IM_MODULE=ibus
 export XDG_RUNTIME_DIR="\$(mktemp -d)"
 unset XDG_DATA_HOME XDG_CONFIG_HOME XDG_CACHE_HOME WAYLAND_DISPLAY
 cd "${SMOKE_HOME}"
 # -noreset:缺省情况下最后一个客户端断开时 Xvfb 会整个复位并掐断连接 —— 启动过程中无障碍总线、桌面门户这些帮手程序连上又退出,
-# 赶上复位的那一刻桌面壳的连接就断了(GDK 遇 X 连接断开直接 exit(1);Ubuntu 22.04 上每次必现,gdb 查到的就是这条栈)。
+# 赶上复位的那一刻桌面壳的连接就断了(GDK 遇 X 连接断开直接 exit(1);Ubuntu 22.04 上每次必现)。
 Xvfb :99 -screen 0 1440x900x24 -nolisten tcp -noreset -audit 4 > "${SMOKE_HOME}/xvfb.log" 2>&1 &
 for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e /tmp/.X11-unix/X99 ] && break; sleep 0.5; done
-if [ "${USE_CONTROL}" = "1" ]; then
-  dbus-run-session -- python3 "${SMOKE_HOME}/control.py"
-elif [ "${USE_STRACE}" = "1" ]; then
-  # -b execve:子进程一 exec 就不再跟(Java / Python / WebKit 帮手各自的系统调用不要),只留桌面壳自己的各线程
-  dbus-run-session -- strace -f -b execve -tt -s 64 -e trace=close,shutdown,connect,socket,exit_group,kill,tgkill,recvmsg,recvfrom,read,writev,sendmsg,dup,dup2,dup3,fcntl -e signal=!SIGCHLD -o "${SMOKE_HOME}/strace.log" $(printf '%q ' "${LAUNCH[@]}")
-elif [ "${USE_GDB}" = "1" ]; then
-  dbus-run-session -- gdb -q -batch -ex "set pagination off" -ex "set confirm off" \\
-    -ex "handle SIGPIPE SIGUSR1 SIGUSR2 SIG32 SIG33 SIG34 SIGCHLD nostop noprint pass" \\
-    -ex "catch syscall exit_group" -ex run -ex "echo \\n[gdb] ---- backtrace ----\\n" -ex "bt 60" -ex "echo \\n[gdb] ---- all threads ----\\n" -ex "thread apply all bt 14" \\
-    --args $(printf '%q ' "${LAUNCH[@]}")
-else
-  dbus-run-session -- $(printf '%q ' "${LAUNCH[@]}")
-fi
+dbus-run-session -- $(printf '%q ' "${LAUNCH[@]}")
 echo "[run] 桌面壳退出,状态码 \$?(128+N = 被信号 N 打死:139 段错误、134 abort、143 SIGTERM)"
 EOF
-if [ "${USE_CONTROL}" = "1" ]; then
-  apt-get install -y -qq python3-gi gir1.2-webkit2-4.1 gir1.2-gtk-3.0 >/dev/null
-  cat > "${SMOKE_HOME}/control.py" <<'PY'
-import gi, sys, time
-gi.require_version("Gtk", "3.0"); gi.require_version("WebKit2", "4.1")
-from gi.repository import Gtk, WebKit2, GLib
-win = Gtk.Window(title="control"); win.set_default_size(1280, 800)
-view = WebKit2.WebView(); win.add(view)
-t0 = time.time()
-def say(msg): print(f"[control] {time.time() - t0:5.1f}s {msg}", flush=True)
-view.connect("load-changed", lambda v, e: say(f"load-changed {e.value_nick}"))
-view.connect("web-process-terminated", lambda v, r: say(f"web-process-terminated {r.value_nick}"))
-html = "<h1 id=t>control</h1><canvas id=c width=600 height=300></canvas><script>let n=0;const x=c.getContext('2d');(function f(){x.fillStyle='hsl('+(n++%360)+',70%,50%)';x.fillRect(0,0,600,300);document.title='frame '+n;requestAnimationFrame(f)})()</script>"
-view.load_html(html, "http://127.0.0.1/")
-view.connect("notify::title", lambda v, p: (v.get_title() or "").endswith(("frame 1", "frame 60", "frame 600")) and say(f"title {v.get_title()}"))
-win.show_all()
-GLib.timeout_add_seconds(25, lambda: (say("alive after 25 s: OK"), Gtk.main_quit()))
-Gtk.main()
-PY
-  chown "${SMOKE_USER}:" "${SMOKE_HOME}/control.py"
-fi
 chmod +x "${SMOKE_HOME}/run.sh"; chown "${SMOKE_USER}:" "${SMOKE_HOME}/run.sh"
 say "启动:${LAUNCH[*]}"
 runuser -u "${SMOKE_USER}" -- "${SMOKE_HOME}/run.sh" > "${RUNLOG}" 2>&1 &
 
 dump(){
   say "──── 应用输出(末 400 行)"; tail -400 "${RUNLOG}" 2>/dev/null | cut -c1-400 || true
-  if [ -f "${SMOKE_HOME}/strace.log" ]; then
-    set +e +o pipefail
-    T="${SMOKE_HOME}/strace.log"
-    cp -f "${T}" "$(dirname "${PKG}")/strace.log" 2>/dev/null
-    MP="$(grep -m1 -oE '^[0-9]+' "${T}")"
-    say "──── strace($(wc -l < "${T}") 行):主进程 ${MP};连 X 的 connect"; grep -E 'connect\(.*X11-unix' "${T}" | sed -n '1,12p' | cut -c1-220
-    say "──── strace:收到的信号"; grep -E -- '--- SIG' "${T}" | sed -n '1,20p' | cut -c1-240
-    say "──── strace:shutdown"; grep -E 'shutdown\(' "${T}" | sed -n '1,20p' | cut -c1-200
-    for fd in $(grep -E 'connect\(.*X11-unix' "${T}" | grep -oE 'connect\([0-9]+' | grep -oE '[0-9]+$' | sort -u); do
-      say "──── strace:描述符 ${fd} 上的 close / dup / fcntl"; grep -E " (close|dup|dup2|dup3|fcntl)\(${fd}[,)]" "${T}" | sed -n '1,14p' | cut -c1-200
-      say "──── strace:描述符 ${fd} 上最后 12 次读写"; grep -E " (recvmsg|recvfrom|read|writev|sendmsg)\(${fd}," "${T}" | tail -12 | cut -c1-230
-    done
-    say "──── strace:exit_group 前 60 行"; EX="$(grep -n 'exit_group(1)' "${T}" | sed -n '1p' | cut -d: -f1)"
-    [ -n "${EX}" ] && sed -n "$((EX > 60 ? EX - 60 : 1)),$((EX + 2))p" "${T}" | cut -c1-230
-    set -e -o pipefail
-  fi
   say "──── Xvfb 输出"; tail -20 "${SMOKE_HOME}/xvfb.log" 2>/dev/null | cut -c1-300 || true
   for f in "${APPDATA}"/logs/r*/horosa-startup-ledger.jsonl; do
     [ -f "${f}" ] || continue
@@ -242,31 +179,19 @@ dump(){
 
 # 这个用户名下还活着(不是僵尸)的进程里,进程名匹配给定正则的 pid。容器里没有 init 收尸,退出了的进程会一直以 <defunct> 留在表里,不能算。
 # 直接读 /proc(不靠 ps / awk 的输出格式,各发行版不一样)。
-alive_scan(){  # $1 = comm|cmd, $2 = 正则(bash ERE)
-  local d st text
+alive(){  # $1 = 正则(bash ERE)
+  local d st
   for d in /proc/[0-9]*; do
     [ "$(stat -c %U "${d}" 2>/dev/null)" = "${SMOKE_USER}" ] || continue
     st="$(sed -n 's/^State:[[:space:]]*\([A-Za-z]\).*/\1/p' "${d}/status" 2>/dev/null)"
     [ -n "${st}" ] && [ "${st}" != "Z" ] && [ "${st}" != "X" ] || continue
-    if [ "$1" = "comm" ]; then text="$(cat "${d}/comm" 2>/dev/null)"; else text="$(tr '\0' ' ' < "${d}/cmdline" 2>/dev/null)"; fi
-    [[ "${text}" =~ $2 ]] && echo "${d#/proc/}"
+    [[ "$(cat "${d}/comm" 2>/dev/null)" =~ $1 ]] && echo "${d#/proc/}"
   done
   return 0
 }
-alive(){ alive_scan comm "$1"; }
-alive_cmd(){ alive_scan cmd "$1"; }
 
-# 桌面壳本体的 pid:进程名(comm,内核截到 15 个字符)正好是 horosa-desktop-;包着它的 dbus-run-session / AppRun / gdb 不算
+# 桌面壳本体的 pid:进程名(comm,内核截到 15 个字符)正好是 horosa-desktop-;包着它的 dbus-run-session / AppRun 不算
 main_pid(){ alive '^horosa-desktop-' | head -1 | grep .; }
-
-if [ "${USE_CONTROL}" = "1" ]; then
-  sleep 40
-  say "──── 对照窗口的输出"; cut -c1-300 "${RUNLOG}" | grep -v "dbus-daemon" || true
-  say "──── Xvfb 输出"; tail -30 "${SMOKE_HOME}/xvfb.log" | cut -c1-300 || true
-  pkill -KILL -u "${SMOKE_USER}" 2>/dev/null || true
-  grep -q "alive after 25 s: OK" "${RUNLOG}" && { say "对照窗口正常"; exit 0; }
-  say "对照窗口也没活下来:是这个环境(WebKitGTK + Xvfb)的问题,不是星阙的"; exit 1
-fi
 
 ok=0
 seen=0
@@ -303,45 +228,42 @@ if [ -e "${SMOKE_HOME}/.config/com.horacedong.horosa/language_handoff" ]; then
 fi
 say "首启语言:系统 ${SMOKE_LANG}${PICK_LANG:+,安装时选 ${PICK_LANG}} → ${GOT_SCRIPT}"
 
-if [ "${USE_GDB}" = "1" ]; then
-  say "gdb 模式:启动通过,不做退出回收检查"
-  pkill -KILL -u "${SMOKE_USER}" 2>/dev/null || true
-  exit 0
+# ── AppImage 自带的输入法模块:加载不了的话,中文输入法在界面里一个字都打不出来(GTK 只是悄悄换成不带输入法的那种)
+if [ "${KIND}" = "appimage" ]; then
+  grep -q '/im-ibus[.]so$' "/proc/$(main_pid)/maps" || { say "失败:AppImage 没有加载 ibus 输入法模块"; dump; pkill -KILL -u "${SMOKE_USER}" 2>/dev/null || true; exit 1; }
+  say "ibus 输入法模块已加载"
 fi
 
-# ── 首启的 AppCDS 自训练:启动脚本在后端就绪后另起一个 JVM(带 -XX:ArchiveClassesAtExit)训练类归档,训练完自己退出。
-#    它本来就不随桌面壳退出(下次启动要用它的产物),等它跑完再测退出,免得把它当成残留;顺带验这一步在各发行版都能跑完。
-#    训练由启动脚本留下的一个后台子 shell 发起(稍等片刻才起 JVM):等到这个子 shell 和训练 JVM 都不在了为止。
-training(){ [ -n "$(alive_cmd 'start_horosa_local[.]sh|ArchiveClassesAtExit')" ]; }
-for _ in $(seq 1 300); do
-  training || break
-  sleep 1
-done
-if training; then
-  say "失败:AppCDS 自训练 300 秒还没结束"; dump; pkill -KILL -u "${SMOKE_USER}" 2>/dev/null || true; exit 1
+# ── 随包的 AppCDS 归档:归档认 jar 的大小与修改时间,打包或解压动了哪一样它都会悄悄失效(后端照常起,只是慢)
+JAVA_PID="$(alive '^java$' | head -1)"
+if ! grep -q '/[.]app-cds[.]jsa$' "/proc/${JAVA_PID}/maps"; then
+  say "失败:Java 后端没有用上随包的 AppCDS 归档"; dump; pkill -KILL -u "${SMOKE_USER}" 2>/dev/null || true; exit 1
 fi
-if ls "${APPDATA}"/runtime/current/runtime/linux/bundle/boot-exploded/.app-cds.jsa >/dev/null 2>&1; then
-  say "AppCDS 类归档已生成(下次启动更快)"
-else
-  say "注意:没有生成 AppCDS 类归档(不影响功能,只是下次启动少一点加速)"
-fi
+say "Java 后端用上了随包的 AppCDS 归档"
 
 # ── 退出:SIGTERM 给桌面壳本体(注销 / 关机 / kill 就是这样),后端应当跟着走
-MAIN_PID="$(main_pid)" || { say "失败:找不到桌面壳进程"; dump; exit 1; }
-kill -TERM "${MAIN_PID}"
-gone=0
-for _ in $(seq 1 30); do
-  if [ -z "$(alive '^(java|python3|python3[.][0-9]+|horosa-desktop-)$')" ]; then gone=1; break; fi
-  sleep 1
-done
-pkill -KILL -u "${SMOKE_USER}" Xvfb 2>/dev/null || true
-if [ "${gone}" != "1" ]; then
-  say "失败:SIGTERM 后 30 秒还有残留进程"
-  dump
-  pkill -KILL -u "${SMOKE_USER}" 2>/dev/null || true
-  exit 1
+quit_app(){  # $1 = 什么时候退的
+  local pid; pid="$(main_pid)" || { say "失败:找不到桌面壳进程($1)"; dump; exit 1; }
+  kill -TERM "${pid}"
+  for _ in $(seq 1 30); do
+    if [ -z "$(alive '^(java|python3|python3[.][0-9]+|horosa-desktop-)$')" ]; then say "$1:后端全部回收"; return 0; fi
+    sleep 1
+  done
+  say "失败:$1,30 秒后还有残留进程"; dump; pkill -KILL -u "${SMOKE_USER}" 2>/dev/null || true; exit 1
+}
+quit_app "正常使用中退出"
+# 启动到一半就退出:那时会话还没登记,启动脚本还在往起拉后端
+pkill -KILL -u "${SMOKE_USER}" Xvfb 2>/dev/null || true; rm -f /tmp/.X11-unix/X99 /tmp/.X99-lock
+runuser -u "${SMOKE_USER}" -- "${SMOKE_HOME}/run.sh" >> "${RUNLOG}" 2>&1 &
+for _ in $(seq 1 150); do [ -n "$(alive '^java$')" ] && break; sleep 0.2; done
+[ -n "$(alive '^java$')" ] || { say "失败:第二次启动没有拉起 Java"; dump; exit 1; }
+quit_app "启动途中退出"
+sleep 3
+[ -z "$(alive '^(java|python3|python3[.][0-9]+)$')" ] || { say "失败:启动途中退出后,启动脚本又拉起了后端"; dump; exit 1; }
+if grep -qs '"rust.fast_path_fallback"' "${APPDATA}"/logs/r*/horosa-startup-ledger.jsonl; then
+  say "失败:启动途中退出被当成了启动失败,下次启动会变慢"; dump; exit 1
 fi
-say "退出干净:后端全部回收"
+pkill -KILL -u "${SMOKE_USER}" Xvfb 2>/dev/null || true
 
 # ── 走 install.sh 装的,再用它卸载:程序与菜单项要没了,用户数据要还在
 if [ "${VIA_INSTALLER}" = "1" ]; then

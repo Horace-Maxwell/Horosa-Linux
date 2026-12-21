@@ -502,7 +502,7 @@ pub(crate) fn extract_tar_gz_native(
 
 /// 外部 /usr/bin/tar 解压(历史行为原样保留,native 的回退路径)。
 pub(crate) fn tar_extract_external(archive: &Path, dest: &Path, strip1: bool) -> Result<()> {
-    let mut cmd = Command::new("/usr/bin/tar");
+    let mut cmd = host_command("/usr/bin/tar");
     if strip1 {
         cmd.arg("--strip-components=1");
     }

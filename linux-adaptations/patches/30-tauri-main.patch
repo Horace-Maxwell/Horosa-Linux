@@ -21,7 +21,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/main.rs b/Horosa_Desktop_Ins
  }
  
  fn main() {
-+    // Linux:GTK / WebKit 初始化之前按本机显卡补渲染相关的环境变量(见 platform.rs;其他平台无操作)
++    // Linux:GTK / WebKit 初始化之前按本机显卡补渲染相关的环境变量(其他平台无操作)
 +    apply_startup_env_workarounds();
      // 隐藏 CLI 旗标:update helper 用「新版 app 自己的二进制」做原子互换,
      // 位于 tauri::Builder 之前(零 UI、零窗口即退)。
@@ -30,13 +30,13 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/main.rs b/Horosa_Desktop_Ins
          ]))
          .setup(|app| {
              let app_handle = app.handle().clone();
-+            // Linux:注销 / kill 发的 SIGTERM 等转成正常退出,让后端随之回收(见 platform.rs)
++            // Linux:注销 / kill 发的 SIGTERM 等转成正常退出,让后端随之回收
 +            install_termination_handler(&app_handle);
 +            // Linux:后台环境体检(没有中文字体时提醒一次)
 +            spawn_environment_checks(&app_handle);
              // 原生菜单 / 对话框随界面显示语言:读上次页面报来的档,不是简体就按那一档重建菜单(页面开机后还会再报一次)
              load_persisted_shell_script(&app_handle);
-+            // Linux:全新安装的第一次启动按系统界面语言定档(老用户不动;见 platform.rs)
++            // Linux:全新安装的第一次启动按系统界面语言定档(老用户不动)
 +            apply_first_run_language(&app_handle);
              if shell_script() != ShellScript::Hans {
                  if let Ok(menu) = build_menu(&app_handle) {
@@ -46,7 +46,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/main.rs b/Horosa_Desktop_Ins
              } else if id == MENU_ZOOM_RESET {
                  let _ = set_window_zoom(app, DEFAULT_ZOOM);
 +            } else if handle_platform_menu_event(app, id.as_ref()) {
-+                // Linux 菜单里自接事件的三项(退出 / 关闭窗口 / 全屏),见 platform.rs
++                // Linux 菜单里自接事件的三项(退出 / 关闭窗口 / 全屏)
              } else if let Some(command) = page_command_of_menu_id(id.as_ref()) {
                  run_page_command(app, command);
              }

@@ -18,7 +18,7 @@ pub(crate) fn available_disk_bytes(path: &Path) -> Option<u64> {
             .map(|p| p.to_path_buf())
             .unwrap_or_else(|| PathBuf::from("/"))
     };
-    let output = Command::new("/bin/df")
+    let output = host_command("/bin/df")
         .arg("-k")
         .arg(&probe)
         .output()
@@ -34,7 +34,7 @@ pub(crate) fn available_disk_bytes(path: &Path) -> Option<u64> {
 }
 
 pub(crate) fn archive_runtime_version(archive_path: &Path) -> Result<String> {
-    let output = Command::new("/usr/bin/tar")
+    let output = host_command("/usr/bin/tar")
         .arg("-xOf")
         .arg(archive_path)
         .arg("runtime-payload/runtime-manifest.json")
@@ -240,7 +240,7 @@ pub(crate) const SHARED_TREE_CHMOD: &str = "u+rwX,go+rX,go-w";
 
 /// 按 SHARED_TREE_CHMOD 收一遍整棵树(best-effort,失败不阻塞)。
 pub(crate) fn seal_tree_permissions(path: &Path) {
-    let _ = Command::new("/bin/chmod")
+    let _ = host_command("/bin/chmod")
         .arg("-R")
         .arg(SHARED_TREE_CHMOD)
         .arg(path)
@@ -894,8 +894,8 @@ pub(crate) fn stage_runtime_copy(current: &Path, stage: &Path, say: &dyn Fn(&str
 
 pub(crate) fn clone_dir_fast(src: &Path, dst: &Path) -> Result<()> {
     // APFS clonefile(秒级零空间);非 APFS 卷退化普通拷贝。cp -R 对 symlink 原样拷。
-    let cloned = Command::new("/bin/cp")
-        .arg("-Rc")
+    let cloned = host_command("/bin/cp")
+        .args(CLONE_DIR_ARGS)
         .arg(src)
         .arg(dst)
         .stdout(Stdio::null())
@@ -907,7 +907,7 @@ pub(crate) fn clone_dir_fast(src: &Path, dst: &Path) -> Result<()> {
         return Ok(());
     }
     remove_dir_if_exists(dst)?;
-    let status = Command::new("/bin/cp")
+    let status = host_command("/bin/cp")
         .arg("-R")
         .arg(src)
         .arg(dst)

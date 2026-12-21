@@ -21,25 +21,25 @@
    只改 app/ = 下次跟 Mac 同步时被整份替换冲掉。
 2. **跟 Mac 发版只走 `bash linux-adaptations/sync_from_mac.sh <tag>`**,不手工拷文件。冲突按
    `linux-adaptations/README.md`「补丁冲突」处理。同步方向永远是 Mac → Linux,本仓的改动不回写 Mac 仓。
-3. **平台差异收进 `app/Horosa_Desktop_Installer/src-tauri/src/platform.rs`**(本仓新增文件)。补丁只保留调用点,越小越好。
+3. **平台差异收进 `app/Horosa_Desktop_Installer/src-tauri/src/platform/`**(本仓新增目录)。补丁只保留调用点,越小越好。
 4. **macOS 专属的东西在 app/ 里原样保留、不删**(签名 / 公证 / .pkg / `scripts/mac/` 等):删了会让每次同步都多出冲突。Linux 构建不用它们就行。
 5. **用户桌面上的星阙用 9999 / 8899 端口**:测试别占这两个端口;后端测试用 `HOROSA_SERVER_PORT` / `HOROSA_CHART_PORT` 换端口。
 6. **界面文字里的 Mac 说法走文案层,不做补丁。** ⌘ 快捷键、Finder、「这台 Mac」、钥匙串、`.pkg` 一类,规则加进
    `linux-adaptations/wording_rules.json`(简 / 繁 / 英与对照表的键一起改),见 `linux-adaptations/README.md`「文案层」。
    跟 Mac 同步后跑 `python3 linux-adaptations/wording.py --left` 看有没有新冒出来的。
 7. **改了打包 / 启动 / 菜单,看 CI 的 smoke 任务。** 它把这次打出来的 deb / rpm / AppImage 放进 Ubuntu、Debian、Fedora、openSUSE、Arch 的干净容器里
-   真启动到第一张盘(x64 与 arm64),本机一台机器测不出发行版差异。
+   真启动到第一张盘,再分别在使用中与启动途中退出(x64 与 arm64),本机一台机器测不出发行版差异。
 8. **运行时包的 glibc 底线 = 打包机的 glibc。** 正式包只在 CI 的 ubuntu-22.04 上打(glibc 2.35,与 WebKitGTK 4.1 的最低系统一致);
    本机打的包只用于本机测试。
 
 9. **安装过程是双语的,四处要一起维护**(`bash packaging/check_install_metadata.sh` 会核对,CI 的 install-metadata 任务也跑它):
-   - 首启语言:全新安装按系统界面语言定档(`platform.rs`「首次启动的界面语言」;gettext 次序,中文才给中文,其余英文),
+   - 首启语言:全新安装按系统界面语言定档(`platform/language.rs`;gettext 次序,中文才给中文,其余英文),
      启动页右上角可切换(`web/lang_switch.js`),壳定的档经地址参数带进主界面。老用户不动。
    - 桌面入口 `src-tauri/linux/horosa.desktop.hbs`:名称 / 说明 / 关键词有 `zh`、`zh_CN`、`zh_TW`、`zh_HK`、`zh_MO`(桌面入口规范里 zh_HK 不会回退到 zh_TW,要各写一份)。
    - AppStream 元数据 `src-tauri/linux/com.horacedong.horosa.metainfo.xml`(软件中心读):**发版时在 `<releases>` 最前面加一条**,版本号对不上构建会失败。
      截图在 `docs/screenshots/`(中英各一套)。
    - `install.sh` 的三个文案函数 `msg_en` / `msg_zh_hans` / `msg_zh_hant` 键名必须一致。
-   - **安装时选的语言要管到底。** `install.sh` 开头会问用哪种语言(有终端才问;`--lang` / `HOROSA_LANG` 等于直接答了,`-y` 或没有终端则不问、跟随系统语言)。选定的档(hans / hant / en)写进应用配置目录的 `language_handoff`,桌面壳下次启动读到就照办并带进主界面(`platform.rs`「首次启动的界面语言」一节第 4 条,判定在纯函数 `first_run_plan` 里)。文件名、三个取值和 `adopt` 标记是脚本与壳之间的约定,改一边必须改另一边;`tests.rs` 的 `first_run_plan_honours_the_language_chosen_at_install_time` 和冒烟的 `pick` 组合各守一头。
+   - **安装时选的语言要管到底。** `install.sh` 开头会问用哪种语言(有终端才问;`--lang` / `HOROSA_LANG` 等于直接答了,`-y` 或没有终端则不问、跟随系统语言)。选定的档(hans / hant / en)写进应用配置目录的 `language_handoff`,桌面壳下次启动读到就照办并带进主界面(`platform/language.rs`,判定在纯函数 `first_run_plan` 里)。文件名、三个取值和 `adopt` 标记是脚本与壳之间的约定,改一边必须改另一边;`tests.rs` 的 `first_run_plan_honours_the_language_chosen_at_install_time` 和冒烟的 `pick` 组合各守一头。
    - `install.sh` 只依赖 coreutils 和下载器,不要用 awk / sed / grep(openSUSE、Fedora 的最小容器里没有 awk;检查脚本会拦)。
    Linux 版壳层自己加的原生文案(通知等)放 `src-tauri/linux_strings.json`(简 / 繁 / 英),不要写成 `src/*.rs` 里的中文字面量。
 10. **跟 Mac 同步、或改了壳自带三页(启动 / 偏好 / 诊断)会显示的文案后,重生成这三页的字表。** 繁体字表与英文表
@@ -47,6 +47,12 @@
     繁体界面就会出现半句没转的字(v3.17.0 首发时的「這臺电脑」)。做法:
     `cd app/Horosa-Web/astrostudyui && UPDATE_SHELL_PAGE_STRINGS=1 npx umi-test src/utils/__tests__/shellPageScript.test.js`,
     再把两张表拷进 `linux-adaptations/files/Horosa_Desktop_Installer/web/`。构建第 2 步会跑同一条 jest 核对,没做会红。
+11. **启动速度靠这两处,改动后要重测:**
+    - 网页视图的字体(`platform/fonts.rs`):前端字体栈里的 Mac / Windows 字体名要同时在别名表和专用 fontconfig 配置里;漏掉的名字每次查找多花约 8 ms。
+      前端用了新的字体名就加进去。配置只给网页视图用,起宿主程序时由 `platform/environment.rs` 还原。
+    - Java 后端(`packaging/java_fast_start.py`):打包时生成平铺类路径 `java.args` 并预训练 `.app-cds.jsa` 随包发。归档认 jar 的大小与修改时间,
+      之后的打包步骤不能再动它们;失效时后端照常起、只是慢,所以由冒烟核对它真的被加载。
+12. **退出要在任何时刻都收得干净。** 会话在引导做完后才登记,之前由 `platform/launch.rs` 记着启动脚本与它拉起的后端;起后端只走 `run_start_script`。被退出打断的启动(`app_is_exiting()`)不算故障,不能清掉快速启动标记。
 
 ## Linux 上的布局(与 macOS 的对应)
 
@@ -73,5 +79,5 @@ bash packaging/build_linux.sh        # 产物在 dist/:运行时 tar.gz + deb + 
 ## 已知缺口
 
 - 应用自更新:只提示去发布页下载(Mac 的 .app 替换流程不适用);运行时更新走原流程。
-- API 密钥:Linux 没接系统密钥环(secret-service),退回明文兼容路径;界面与帮助里的说法已按这个事实写(文案层)。
+- API 密钥:主密钥在系统密钥环(Secret Service:GNOME Keyring / KWallet,`platform/secret_service.rs`);没有密钥环服务的系统退回明文兼容路径。界面与帮助按这个事实写(文案层)。
 - arm64 只在 CI 的原生 runner 上构建与冒烟,没有真机长期使用的反馈。

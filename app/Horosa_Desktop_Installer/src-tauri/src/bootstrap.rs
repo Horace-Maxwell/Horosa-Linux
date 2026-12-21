@@ -132,6 +132,15 @@ pub(crate) fn spawn_exit_cleanup(app: &AppHandle) {
     if let Some(state) = app.try_state::<mcp_client::ClientState>() {
         mcp_client::stop_on_exit(&state);
     }
+    let session_ports = current_session_snapshot(app).map(|s| (s.backend_port, s.chart_port));
+    if let Some((paths, (backend_port, chart_port))) =
+        abort_start_script().filter(|(_, ports)| Some(*ports) != session_ports)
+    {
+        stop_runtime_detached(
+            &paths,
+            Some((backend_port, chart_port, DEFAULT_FRONTEND_PORT)),
+        );
+    }
     if let Some(state) = app.try_state::<AppState>() {
         if let Ok(mut shutdown) = state.web_shutdown.lock() {
             if let Some(flag) = shutdown.take() {
@@ -394,6 +403,9 @@ pub(crate) fn runtime_bootstrap(
         skip_mongo_ping,
         fast_path_enabled,
     ) {
+        if app_is_exiting() {
+            return Err(first_err);
+        }
         clear_runtime_fast_path_marker(&paths.runtime_dir);
         if first_launch_after_update {
             emit_status(&window, "更新后的第一次启动正在自动复检服务，请稍候…");
