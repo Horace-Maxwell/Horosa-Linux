@@ -193,6 +193,9 @@ alive(){  # $1 = 正则(bash ERE)
 # 桌面壳本体的 pid:进程名(comm,内核截到 15 个字符)正好是 horosa-desktop-;包着它的 dbus-run-session / AppRun 不算
 main_pid(){ alive '^horosa-desktop-' | head -1 | grep .; }
 
+# 进程 $1 有没有映射文件名匹配 $2 的文件。要用同一个用户去读:容器里的 root 没有 ptrace 权限,读别人的 maps 会被拒
+mapped(){ runuser -u "${SMOKE_USER}" -- grep -q "$2" "/proc/$1/maps"; }
+
 ok=0
 seen=0
 for i in $(seq 1 "${TIMEOUT}"); do
@@ -230,13 +233,13 @@ say "首启语言:系统 ${SMOKE_LANG}${PICK_LANG:+,安装时选 ${PICK_LANG}} �
 
 # ── AppImage 自带的输入法模块:加载不了的话,中文输入法在界面里一个字都打不出来(GTK 只是悄悄换成不带输入法的那种)
 if [ "${KIND}" = "appimage" ]; then
-  grep -q '/im-ibus[.]so$' "/proc/$(main_pid)/maps" || { say "失败:AppImage 没有加载 ibus 输入法模块"; dump; pkill -KILL -u "${SMOKE_USER}" 2>/dev/null || true; exit 1; }
+  mapped "$(main_pid)" '/im-ibus[.]so$' || { say "失败:AppImage 没有加载 ibus 输入法模块"; dump; pkill -KILL -u "${SMOKE_USER}" 2>/dev/null || true; exit 1; }
   say "ibus 输入法模块已加载"
 fi
 
 # ── 随包的 AppCDS 归档:归档认 jar 的大小与修改时间,打包或解压动了哪一样它都会悄悄失效(后端照常起,只是慢)
 JAVA_PID="$(alive '^java$' | head -1)"
-if ! grep -q '/[.]app-cds[.]jsa$' "/proc/${JAVA_PID}/maps"; then
+if ! mapped "${JAVA_PID}" '/[.]app-cds[.]jsa$'; then
   say "失败:Java 后端没有用上随包的 AppCDS 归档"; dump; pkill -KILL -u "${SMOKE_USER}" 2>/dev/null || true; exit 1
 fi
 say "Java 后端用上了随包的 AppCDS 归档"

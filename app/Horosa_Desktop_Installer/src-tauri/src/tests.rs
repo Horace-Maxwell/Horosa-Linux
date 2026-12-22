@@ -4607,6 +4607,19 @@ fn watchdog_health_state_machine_and_rollback() {
     assert_eq!(launch_health_read(&health).pending_starts, 0);
     assert_eq!(launch_health_note_start(&health), 1);
 
+    // 启动途中很快退出:撤回这一次;已经失败过,或等了很久才退出:照算
+    let pending_after_quit = |began: Option<Instant>| {
+        launch_health_write(&health, &LaunchHealth { pending_starts: 2 });
+        launch_health_set_began(began);
+        launch_health_forgive_early_quit(&health);
+        launch_health_read(&health).pending_starts
+    };
+    assert_eq!(pending_after_quit(Some(Instant::now())), 1);
+    assert_eq!(pending_after_quit(None), 2);
+    let long_ago = Instant::now().checked_sub(Duration::from_secs(31));
+    assert!(long_ago.is_some());
+    assert_eq!(pending_after_quit(long_ago), 2);
+
     // 回滚:previous 完整 → 换回 current,故障槽清除
     let root = work.join("runtime");
     fs::create_dir_all(root.join("current")).unwrap();

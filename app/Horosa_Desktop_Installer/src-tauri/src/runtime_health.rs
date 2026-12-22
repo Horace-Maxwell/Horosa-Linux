@@ -190,3 +190,23 @@ pub(crate) fn launch_health_note_start(path: &Path) -> u32 {
 pub(crate) fn launch_health_confirm(path: &Path) {
     launch_health_write(path, &LaunchHealth { pending_starts: 0 });
 }
+
+/// 等得比这久才退出,多半是起不来:照样计数,坏更新才回滚得了。
+const EARLY_QUIT_WINDOW: Duration = Duration::from_secs(30);
+
+/// 本次启动的起点;已经失败过一次就清空。
+static LAUNCH_BEGAN: Mutex<Option<Instant>> = Mutex::new(None);
+
+pub(crate) fn launch_health_set_began(began: Option<Instant>) {
+    *LAUNCH_BEGAN.lock().unwrap_or_else(|e| e.into_inner()) = began;
+}
+
+/// 退出时调:启动还没出结果、用户很快就退出的,不算没起来,撤回这次登记。
+pub(crate) fn launch_health_forgive_early_quit(path: &Path) {
+    let began = *LAUNCH_BEGAN.lock().unwrap_or_else(|e| e.into_inner());
+    if began.is_some_and(|at| at.elapsed() < EARLY_QUIT_WINDOW) {
+        let mut health = launch_health_read(path);
+        health.pending_starts = health.pending_starts.saturating_sub(1);
+        launch_health_write(path, &health);
+    }
+}

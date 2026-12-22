@@ -10,7 +10,17 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/bootstrap.rs b/Horosa_Deskto
      command
          .arg(&paths.stop_script)
          .current_dir(paths.runtime_dir.join("Horosa-Web"))
-@@ -132,6 +132,15 @@
+@@ -127,11 +127,25 @@
+     if !claim_exit_cleanup() {
+         return;
+     }
++    if bootstrap_busy() {
++        if let Some(health_path) = launch_health_path(app) {
++            launch_health_forgive_early_quit(&health_path);
++        }
++    }
+     // 外部智能体服务:关 socket + 删端点文件(worker 250ms 内退出,不阻塞退出臂)
+     mcp_server::stop_on_exit(app);
      if let Some(state) = app.try_state::<mcp_client::ClientState>() {
          mcp_client::stop_on_exit(&state);
      }
@@ -26,17 +36,26 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/bootstrap.rs b/Horosa_Deskto
      if let Some(state) = app.try_state::<AppState>() {
          if let Ok(mut shutdown) = state.web_shutdown.lock() {
              if let Some(flag) = shutdown.take() {
-@@ -394,6 +403,9 @@
+@@ -220,6 +234,7 @@
+     // 启动健康看门狗:连续 2 次未达 ready → 自动回滚 previous 槽(更新到坏版本的自愈)。
+     if let Some(health_path) = launch_health_path(&app) {
+         let pending = launch_health_note_start(&health_path);
++        launch_health_set_began(Some(Instant::now()));
+         if pending > WATCHDOG_ROLLBACK_THRESHOLD && !force_runtime_install {
+             let mut roots = vec![shared_runtime_root()];
+             if let Ok(user_root) = user_runtime_root(&app) {
+@@ -394,6 +409,10 @@
          skip_mongo_ping,
          fast_path_enabled,
      ) {
 +        if app_is_exiting() {
 +            return Err(first_err);
 +        }
++        launch_health_set_began(None);
          clear_runtime_fast_path_marker(&paths.runtime_dir);
          if first_launch_after_update {
              emit_status(&window, "更新后的第一次启动正在自动复检服务，请稍候…");
-@@ -509,7 +521,7 @@
+@@ -509,7 +528,7 @@
      std::panic::set_hook(Box::new(move |info| {
          if let Some((script, cwd)) = PANIC_STOP_SCRIPT.get() {
              if script.exists() {
