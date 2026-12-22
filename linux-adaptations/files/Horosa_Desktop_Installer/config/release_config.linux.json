@@ -1,7 +1,7 @@
 {
   "repoOwner": "Horace-Maxwell",
   "repoName": "Horosa-Linux",
-  "runtimeVersion": "3.17.0-runtime1",
+  "runtimeVersion": "3.17.0-runtime2",
   "runtimeAssetName": "horosa-runtime-linux-x64.tar.gz",
   "desktopAssetName": "Horosa-Desktop-linux-x64.AppImage",
   "desktopPkgName": "Horosa-Desktop-linux-x64.deb",

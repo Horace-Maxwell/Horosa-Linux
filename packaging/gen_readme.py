@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """生成 Horosa-Linux 仓根 README.md / README_EN.md:Linux 专属段落 + 从 app/ 的 Mac README 抽取的截图与全功能清单。"""
+import json
 import pathlib
 import re
 import sys
@@ -28,8 +29,9 @@ zh_shots = repath(between(zh_src, "### 截图", "## 二、技术栈"))
 zh_features = between(zh_src, "## 三、全功能清单", "## 网页版一键启动")
 en_shots = repath(between(en_src, "### Screenshots", "## 2. Technology Stack"))
 en_features = between(en_src, "## 3. What's Inside", "## 4. Download & Install")
-ver = re.search(r"\*\*当前版本\*\*：([^（\n]+)（运行时 `([^`]+)`）", zh_src)
-APP_VER, RT_VER = ver.group(1).strip(), ver.group(2)
+ver = re.search(r"\*\*当前版本\*\*：([^（\n]+)（运行时", zh_src)
+APP_VER = ver.group(1).strip()
+RT_VER = json.loads((APP / "Horosa_Desktop_Installer/config/release_config.linux.json").read_text(encoding="utf-8"))["runtimeVersion"]
 
 BADGES = f"""[![License](https://img.shields.io/github/license/{R}?style=for-the-badge&color=9a7536)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/{R}?style=for-the-badge&label=release&color=15130f)]({GH}/releases/latest)
@@ -247,7 +249,7 @@ sudo zypper install --allow-unsigned-rpm ./Horosa-Desktop-linux-x64.rpm     # op
 | 运行时更新 | 按部件增量更新 | 换上新版桌面包后，首次启动自动下载对应版本的运行时 |
 | 打开链接 / 文件 | `open` | `xdg-open`（跟随系统默认程序） |
 | 系统通知 | 通知中心 | `notify-send`（libnotify） |
-| API 密钥存放 | 系统钥匙串 | 应用数据目录（暂未接入 Secret Service；界面与帮助里按这个事实写） |
+| API 密钥存放 | 系统钥匙串 | 系统密钥环（GNOME Keyring / KWallet）；没有密钥环服务时不加密，存在应用数据目录 |
 | 快捷键 | ⌘ 系 | Ctrl 系：命令面板 Ctrl+K、新建 Ctrl+N、保存 Ctrl+S、快捷键一览 Ctrl+/；界面与帮助里的提示同步改成 Ctrl 写法 |
 | 菜单栏 | 屏幕顶部的系统菜单 | 窗口内的菜单栏；退出 Ctrl+Q、关闭窗口 Ctrl+W、全屏 F11；标题跟随界面语言 |
 | 界面里的系统说法 | Finder、这台 Mac、系统设置 | 文件管理器、这台电脑；权限、路径类提示按 Linux 的实际情况写（简 / 繁 / 英三种语言） |
@@ -596,7 +598,7 @@ Distributions not in the table (Mint, Pop!_OS, Manjaro, EndeavourOS, Zorin, Kali
 | Runtime updates | Incremental, in-app | After installing a new package, the matching runtime downloads on first launch |
 | Open links / files | `open` | `xdg-open` |
 | Notifications | Notification Center | `notify-send` (libnotify) |
-| API key storage | Keychain | App data directory (Secret Service not wired yet; the interface and help say so) |
+| API key storage | Keychain | System keyring (GNOME Keyring / KWallet); without a keyring service, unencrypted in the app data directory |
 | Shortcuts | ⌘-based | Ctrl-based: Command Palette Ctrl+K, New Ctrl+N, Save Ctrl+S, shortcut sheet Ctrl+/; hints in the interface and help are written the Ctrl way |
 | Menu bar | System menu bar | In-window menu bar; Quit Ctrl+Q, Close Window Ctrl+W, Full Screen F11; its title follows the interface language |
 | Platform wording | Finder, this Mac, System Settings | File manager, this computer; permission and path hints describe Linux (in all three languages) |

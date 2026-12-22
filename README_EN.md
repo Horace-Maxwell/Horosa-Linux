@@ -48,7 +48,7 @@ The goal: **stop hopping between a dozen single-purpose web chart calculators, a
 
 **This repository is the Linux distribution of Horosa.** It is the same source and the same version number as the [macOS edition](https://github.com/Horace-Maxwell/Horosa-MacOS), plus a Linux adaptation layer (system paths, port probing, notifications, file manager, menu bar and shortcuts, platform wording in the interface, runtime layout) and the packaging that produces the AppImage, deb, rpm and the Linux runtime.
 
-- **Current version**: 3.17.0 (runtime `3.17.0-runtime1`), tracking the macOS releases
+- **Current version**: 3.17.0 (runtime `3.17.0-runtime2`), tracking the macOS releases
 - **Platform**: Linux x86_64 and arm64 (aarch64), glibc 2.35+ (Ubuntu 22.04 / Debian 12 / Fedora 37 and newer), WebKitGTK 4.1
 - **Packages**: AppImage (any distribution) · deb (Ubuntu / Debian / Mint) · rpm (Fedora / openSUSE)
 - **Interface languages**: Simplified Chinese · Traditional Chinese · English (you choose during installation; otherwise it follows the system language; switch on the setup screen or in Settings)
@@ -364,7 +364,7 @@ Distributions not in the table (Mint, Pop!_OS, Manjaro, EndeavourOS, Zorin, Kali
 | Runtime updates | Incremental, in-app | After installing a new package, the matching runtime downloads on first launch |
 | Open links / files | `open` | `xdg-open` |
 | Notifications | Notification Center | `notify-send` (libnotify) |
-| API key storage | Keychain | App data directory (Secret Service not wired yet; the interface and help say so) |
+| API key storage | Keychain | System keyring (GNOME Keyring / KWallet); without a keyring service, unencrypted in the app data directory |
 | Shortcuts | ⌘-based | Ctrl-based: Command Palette Ctrl+K, New Ctrl+N, Save Ctrl+S, shortcut sheet Ctrl+/; hints in the interface and help are written the Ctrl way |
 | Menu bar | System menu bar | In-window menu bar; Quit Ctrl+Q, Close Window Ctrl+W, Full Screen F11; its title follows the interface language |
 | Platform wording | Finder, this Mac, System Settings | File manager, this computer; permission and path hints describe Linux (in all three languages) |

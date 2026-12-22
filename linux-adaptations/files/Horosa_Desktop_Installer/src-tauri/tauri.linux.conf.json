@@ -42,6 +42,7 @@
         }
       },
       "rpm": {
+        "release": "2",
         "desktopTemplate": "linux/horosa.desktop.hbs",
         "depends": [
           "libwebkit2gtk-4.1.so.0()(64bit)",

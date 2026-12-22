@@ -50,7 +50,7 @@
 
 **本仓是星阙的 Linux 发行版。** 功能与 [macOS 版](https://github.com/Horace-Maxwell/Horosa-MacOS) 同一套源码、同一版本号，本仓在其上加一层 Linux 适配（系统路径、端口探测、通知、文件管理器、菜单栏与快捷键、界面里的系统说法、运行时布局等），并负责打出 AppImage / deb / rpm 与 Linux 运行时包。
 
-- **当前版本**：3.17.0（运行时 `3.17.0-runtime1`），跟随 macOS 版发版
+- **当前版本**：3.17.0（运行时 `3.17.0-runtime2`），跟随 macOS 版发版
 - **平台**：Linux x86_64 与 arm64（aarch64），glibc 2.35+（Ubuntu 22.04 / Debian 12 / Fedora 37 及更新），需要 WebKitGTK 4.1
 - **安装包**：AppImage（任意发行版）· deb（Ubuntu / Debian / Mint）· rpm（Fedora / openSUSE）
 - **界面语言**：简体中文 · 繁體中文 · English（安装时自己选；没选过就跟随系统语言，安装页与「设置」里都能切换）
@@ -387,7 +387,7 @@ sudo zypper install --allow-unsigned-rpm ./Horosa-Desktop-linux-x64.rpm     # op
 | 运行时更新 | 按部件增量更新 | 换上新版桌面包后，首次启动自动下载对应版本的运行时 |
 | 打开链接 / 文件 | `open` | `xdg-open`（跟随系统默认程序） |
 | 系统通知 | 通知中心 | `notify-send`（libnotify） |
-| API 密钥存放 | 系统钥匙串 | 应用数据目录（暂未接入 Secret Service；界面与帮助里按这个事实写） |
+| API 密钥存放 | 系统钥匙串 | 系统密钥环（GNOME Keyring / KWallet）；没有密钥环服务时不加密，存在应用数据目录 |
 | 快捷键 | ⌘ 系 | Ctrl 系：命令面板 Ctrl+K、新建 Ctrl+N、保存 Ctrl+S、快捷键一览 Ctrl+/；界面与帮助里的提示同步改成 Ctrl 写法 |
 | 菜单栏 | 屏幕顶部的系统菜单 | 窗口内的菜单栏；退出 Ctrl+Q、关闭窗口 Ctrl+W、全屏 F11；标题跟随界面语言 |
 | 界面里的系统说法 | Finder、这台 Mac、系统设置 | 文件管理器、这台电脑；权限、路径类提示按 Linux 的实际情况写（简 / 繁 / 英三种语言） |

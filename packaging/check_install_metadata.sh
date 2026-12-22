@@ -4,7 +4,8 @@
 #      不依赖 awk / sed / grep;开头的语言提问(伪终端里实跑)与语言交接文件
 #   ② 桌面入口模板:渲染后过 desktop-file-validate;中文各地区(zh / zh_CN / zh_TW / zh_HK / zh_MO)的名称齐全
 #   ③ AppStream 元数据:appstreamcli validate;<releases> 最新一条 = 当前版本;简繁英三种名称都在
-#   ④ 壳层 Linux 文案表 linux_strings.json:每个 id 三种写法都有
+#   ④ 运行时版本号:release_config.linux.json、后端的 RuntimeWire(结果缓存按它失效)、README 三处一致
+#   ⑤ 壳层 Linux 文案表 linux_strings.json:每个 id 三种写法都有
 #
 #   bash packaging/check_install_metadata.sh
 set -euo pipefail
@@ -205,7 +206,13 @@ if rc == 0:
 sys.exit(rc)
 PY
 
-echo "④ 壳层 Linux 文案表"
+echo "④ 运行时版本号"
+RT="$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['runtimeVersion'])" "${LINUX_DIR}/../config/release_config.linux.json")"
+for f in app/Horosa-Web/astrostudysrv/basecomm/src/main/java/spacex/basecomm/constants/RuntimeWire.java README.md README_EN.md; do
+  if grep -qF "${RT}" "${REPO}/${f}"; then ok "${f##*/} = ${RT}"; else bad "${f} 里不是 ${RT}(release_config.linux.json 的 runtimeVersion)"; fi
+done
+
+echo "⑤ 壳层 Linux 文案表"
 python3 - "${LINUX_DIR}/linux_strings.json" <<'PY' || fail=1
 import json, sys
 table = json.load(open(sys.argv[1], encoding="utf-8"))

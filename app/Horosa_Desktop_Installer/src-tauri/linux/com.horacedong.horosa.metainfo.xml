@@ -163,13 +163,13 @@
   </provides>
 
   <releases>
-    <release version="3.17.0" date="2026-12-18">
+    <release version="3.17.0" date="2026-12-22">
       <url type="details">https://github.com/Horace-Maxwell/Horosa-Linux/releases/tag/v3.17.0</url>
       <description>
-        <p>Full English interface, a command palette and keyboard shortcuts. On Linux: setup follows the system language, rpm and arm64 packages, and a fix for the app closing right after launch on Ubuntu 22.04.</p>
-        <p xml:lang="zh-CN">完整英文界面、命令面板与快捷键。Linux 版:安装过程跟随系统语言,新增 rpm 与 arm64 安装包,修复 Ubuntu 22.04 上启动后随即退出的问题。</p>
-        <p xml:lang="zh-TW">完整英文介面、命令面板與快捷鍵。Linux 版:安裝過程跟隨系統語言,新增 rpm 與 arm64 安裝包,修復 Ubuntu 22.04 上啟動後隨即退出的問題。</p>
-        <p xml:lang="zh-HK">完整英文介面、命令面板與快捷鍵。Linux 版:安裝過程跟隨系統語言,新增 rpm 與 arm64 安裝包,修復 Ubuntu 22.04 上啟動後隨即退出的問題。</p>
+        <p>Full English interface, a command palette and keyboard shortcuts. On Linux: setup follows the system language, rpm and arm64 packages, and a fix for the app closing right after launch on Ubuntu 22.04. Rebuilt on 22 December: opens about twice as fast, API keys are kept in the system keyring, and Chinese input works in the AppImage.</p>
+        <p xml:lang="zh-CN">完整英文界面、命令面板与快捷键。Linux 版:安装过程跟随系统语言,新增 rpm 与 arm64 安装包,修复 Ubuntu 22.04 上启动后随即退出的问题。12 月 22 日重新打包:打开快约一倍,API 密钥存进系统密钥环,AppImage 里能输入中文。</p>
+        <p xml:lang="zh-TW">完整英文介面、命令面板與快捷鍵。Linux 版:安裝過程跟隨系統語言,新增 rpm 與 arm64 安裝包,修復 Ubuntu 22.04 上啟動後隨即退出的問題。12 月 22 日重新打包:開啟快約一倍,API 金鑰存進系統金鑰環,AppImage 裡能輸入中文。</p>
+        <p xml:lang="zh-HK">完整英文介面、命令面板與快捷鍵。Linux 版:安裝過程跟隨系統語言,新增 rpm 與 arm64 安裝包,修復 Ubuntu 22.04 上啟動後隨即退出的問題。12 月 22 日重新打包:開啟快約一倍,API 金鑰存進系統金鑰環,AppImage 裡能輸入中文。</p>
       </description>
     </release>
   </releases>

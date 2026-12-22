@@ -610,6 +610,7 @@ verify() {
 
 # ───────────────────────────── install ─────────────────────────────
 
+# 版本号不变、内容更新过的包,包管理器会说「已安装」而什么都不换,所以各家都要明说重装
 install_deb() {
   setup_sudo deb
   have apt-get || die "$M_NO_PKG_TOOL" deb
@@ -618,24 +619,27 @@ install_deb() {
   chmod 755 "$TMP"
   [ "$DRY_RUN" = 1 ] || chmod 644 "$TMP/$PKG_FILE"
   # shellcheck disable=SC2086
-  run $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y "$TMP/$PKG_FILE"
+  run $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install --reinstall -y "$TMP/$PKG_FILE"
   LAUNCH_CMD="horosa-desktop-installer"
 }
 
 install_rpm() {
   setup_sudo rpm
+  ir_verb=install
+  if ir_pkg=$(rpm -qp --nosignature --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}' "$TMP/$PKG_FILE" 2>/dev/null) \
+    && rpm -q "$ir_pkg" >/dev/null 2>&1; then ir_verb=reinstall; fi
   if have dnf; then
     step "$M_INSTALLING_PKG" "dnf"
     # shellcheck disable=SC2086
-    run $SUDO dnf install -y "$TMP/$PKG_FILE"
+    run $SUDO dnf "$ir_verb" -y "$TMP/$PKG_FILE"
   elif have zypper; then
     step "$M_INSTALLING_PKG" "zypper"
     # shellcheck disable=SC2086
-    run $SUDO zypper --non-interactive install --allow-unsigned-rpm "$TMP/$PKG_FILE"
+    run $SUDO zypper --non-interactive install --force --allow-unsigned-rpm "$TMP/$PKG_FILE"
   elif have yum; then
     step "$M_INSTALLING_PKG" "yum"
     # shellcheck disable=SC2086
-    run $SUDO yum install -y "$TMP/$PKG_FILE"
+    run $SUDO yum "$ir_verb" -y "$TMP/$PKG_FILE"
   else
     die "$M_NO_PKG_TOOL" rpm
   fi

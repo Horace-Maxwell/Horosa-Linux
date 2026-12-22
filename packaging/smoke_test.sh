@@ -110,7 +110,15 @@ case "${KIND}" in
      for size in 32 48 64 128 256 512; do
        [ -s "/usr/share/icons/hicolor/${size}x${size}/apps/horosa-desktop-installer.png" ] || { echo "没有装上 ${size}×${size} 图标" >&2; exit 1; }
      done
-     say "桌面入口(中英名称)、图标与 AppStream 元数据已装到位" ;;
+     say "桌面入口(中英名称)、图标与 AppStream 元数据已装到位"
+     if [ "${VIA_INSTALLER}" = "1" ]; then
+       # 覆盖发布时版本号不变:再跑一次安装命令,旧程序必须真的被换掉
+       BIN="$(readlink -f "$(command -v horosa-desktop-installer)")"; SUM="$(sha256sum < "${BIN}")"
+       echo stale >> "${BIN}"
+       install_pkg
+       [ "$(sha256sum < "${BIN}")" = "${SUM}" ] || { echo "同一版本号再装一次,旧程序没有被换掉" >&2; exit 1; }
+       say "同一版本号再装一次:旧程序换成了新的"
+     fi ;;
 esac
 
 # Xvfb 以普通用户起,自己建不了 /tmp/.X11-unix(要 root):先建好,不然它只能听抽象套接字
