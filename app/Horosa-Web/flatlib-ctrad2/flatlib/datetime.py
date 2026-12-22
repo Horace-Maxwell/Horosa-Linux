@@ -52,10 +52,12 @@ def jdnDate(jdn):
     year = 100*b + d - 4800 + m//10
     return [year, month, day]
 
+GREGORIAN_START_JDN = dateJDN(1582, 10, 15, GREGORIAN)
+
+
 def sweJdnDate(jdn, utcoffset):
-    geodt = Datetime('1582/10/15', '00:00', utcoffset)
     localJD = jdn + utcoffset.value / 24.0
-    geojd = geodt.jd
+    geojd = GREGORIAN_START_JDN - utcoffset.value / 24.0 - 0.5
     geoflag = 1 if jdn >= geojd else 0
     return swisseph.jdut1_to_utc(localJD, geoflag)
 
@@ -270,14 +272,7 @@ class Datetime:
         return (year, list[1], list[2], list[3], list[4], list[5])
 
     def toCNString(self):
-        list = self.getLocalGregoDate()
-        year = '%02d' % list[0]
-        month = '%02d' % list[1]
-        day = '%02d' % list[2]
-        hour = '%02d' % list[3]
-        min = '%02d' % list[4]
-        sec = '%02d' % list[5]
-        return '{0}-{1}-{2} {3}:{4}:{5}'.format(year, month, day, hour, min, sec)
+        return '%02d-%02d-%02d %02d:%02d:%02d' % self.getLocalGregoDate()
 
     def ad(self):
         return self.date.ad()

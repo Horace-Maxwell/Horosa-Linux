@@ -283,7 +283,8 @@ def pd_extra_settings_echo(perchart):
 
 class PerChart(Su28Mixin, HousesMixin, PlanetsMixin, LotsMixin, AspectsMixin, BesiegeMixin, TimingMixin):
 
-    def __init__(self, data):
+    def __init__(self, data, angles_only=False):
+        """angles_only:只取四轴与星体位置,不算尊贵 / 相位 / 偕日等逐星细节。"""
         self.data = data
 
         # ── 古典口径请求级参数(全局设置「星盘组件」;缺省 None/默认=各保现硬编码值,零回归)──
@@ -652,7 +653,7 @@ class PerChart(Su28Mixin, HousesMixin, PlanetsMixin, LotsMixin, AspectsMixin, Be
 
         if self.southchart and self.pos.lat < 0:
             self.setupSouthChart()
-        else:
+        elif not angles_only:
             self.reinit()
 
     def applyGuolaoSiyu(self):

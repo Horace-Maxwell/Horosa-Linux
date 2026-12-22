@@ -1,0 +1,43 @@
+diff --git a/Horosa-Web/astropy/astrostudy/astroextra_parts/ephemeris.py b/Horosa-Web/astropy/astrostudy/astroextra_parts/ephemeris.py
+--- a/Horosa-Web/astropy/astrostudy/astroextra_parts/ephemeris.py
++++ b/Horosa-Web/astropy/astrostudy/astroextra_parts/ephemeris.py
+@@ -7,6 +7,9 @@
+     PLANET_SWISS_IDS, norm360, norm180, safe_float, geo_to_degree, date_time_from_jd, swe_lon, sign_index,
+     sign_name_from_lon, _SWE_LON_TL,
+ )
++from astrostudy.root_replay import replay_bisect
++
++_STATION_PROBE = 2e-6          # 拟合导数的过零点有百分之几秒的离散,夹缝放宽到盖住它
+ 
+ 
+ def refine_crossing(func, a, b, iterations=24):
+@@ -16,6 +19,9 @@
+         return a
+     if fb == 0:
+         return b
++    if (fa < 0) != (fb < 0):
++        a, b = replay_bisect(func, (lambda v: v < 0) if fa < 0 else (lambda v: v > 0), a, b, fa, fb, iterations)
++        return (a + b) / 2.0
+     for _ in range(iterations):
+         mid = (a + b) / 2.0
+         fm = func(mid)
+@@ -126,14 +132,11 @@
+     if not ((f_lo <= 0 <= f_hi) or (f_lo >= 0 >= f_hi)):
+         return None
+     direction = 'Direct' if f_hi > f_lo else 'Retrograde'   # 由逆转顺是顺留,由顺转逆是逆留
+-    a, b, fa = lo, hi, f_lo
+-    for _ in range(36):                          # 区间半日到一日半,36 次二分 ≈ 2e-11 日(远小于取到的分钟)
+-        mid = 0.5 * (a + b)
+-        fm = lon_rate(body, mid, ref)
+-        if (fa <= 0 <= fm) or (fa >= 0 >= fm):
+-            b = mid
+-        else:
+-            a, fa = mid, fm
++    if f_lo == 0 or f_hi == 0:
++        return (lo if f_lo == 0 else hi), direction
++    is_low = (lambda v: v < 0) if f_lo < 0 else (lambda v: v > 0)
++    # 36 次二分 ≈ 2e-11 日(远小于取到的分钟)
++    a, b = replay_bisect(lambda t: lon_rate(body, t, ref), is_low, lo, hi, f_lo, f_hi, 36, _STATION_PROBE)
+     return 0.5 * (a + b), direction
+ 
+ 

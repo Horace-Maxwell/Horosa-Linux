@@ -4,6 +4,7 @@ from flatlib.datetime import Datetime
 from astrostudy.astroextra_parts.common import date_time_from_jd, center_flag
 # 起止年 / 结果的 year 字段按天文年(公元前 1 年 = 0,与世俗页年份输入同口径);月日按民用历(1582-10-15 以前儒略历)。
 from astrostudy.civil_calendar import civil_julday, civil_revjul
+from astrostudy.root_replay import replay_bisect
 
 
 def _int_arg(data, key, default):
@@ -246,6 +247,12 @@ _RETURN_STEP_DAYS = {
     swisseph.JUPITER: 3.0, swisseph.SATURN: 4.0, swisseph.URANUS: 5.0, swisseph.NEPTUNE: 5.0, swisseph.PLUTO: 5.0,
     swisseph.TRUE_NODE: 0.25, swisseph.MEAN_NODE: 5.0,
 }
+# 各体地心视运动的速度上限(度 / 日,回归或恒星黄道):实测 6990 年内的最大值再放宽约一成。
+MAX_SPEED = {
+    swisseph.SUN: 1.13, swisseph.MOON: 17.0, swisseph.MERCURY: 2.45, swisseph.VENUS: 1.4, swisseph.MARS: 0.88,
+    swisseph.JUPITER: 0.27, swisseph.SATURN: 0.147, swisseph.URANUS: 0.072, swisseph.NEPTUNE: 0.045,
+    swisseph.PLUTO: 0.045, swisseph.TRUE_NODE: 0.3, swisseph.MEAN_NODE: 0.06,
+}
 
 
 def compute_planet_return(data):
@@ -253,8 +260,8 @@ def compute_planet_return(data):
         params: date/time/zone/lat/lon(本命) + body(星名) + count(几回),盘的黄道(回归 / 恒星 + 岁差)
         与月交点真平(westNodeType / guolaoNodeType,缺省平交点)随盘 —— 本命黄经与扫描同一框架。
         算法:按步长采样黄经与速度,速度变号处二分出留点,把时间切成单调段;每段内黄经展开后
-        对每个「本命黄经 + 360°·k」二分求解(单调段内唯一)。同一圈 k 的各次经过(逆行三过)归为同一回,
-        顶层日期取首过,全部经过放 passes。扫到终点仍没齐的回不编造日期(found=False)。 """
+        对每个「本命黄经 + 360°·k」二分求解(单调段内唯一)。离各目标还远、按最大速度也到不了的采样步直接跳过。
+        同一圈 k 的各次经过(逆行三过)归为同一回,顶层日期取首过,全部经过放 passes。扫到终点仍没齐的回不编造日期(found=False)。 """
     from astrostudy.perchart import PerChart
     from astrostudy.astroextra_parts.common import base_params
     from flatlib import const as fconst
@@ -277,66 +284,70 @@ def compute_planet_return(data):
             r = swisseph.calc_ut(jd_, body, flags)[0]
         return float(r[0]) % 360.0, float(r[3])
 
-    natal_lon, _natal_speed = calc(natal_jd)
+    # 圈数方向按平均运动(行星顺行、交点逆行),不按本命瞬时速度:本命正逆行时同样是往后数圈
+    direction = -1.0 if body in (swisseph.TRUE_NODE, swisseph.MEAN_NODE) else 1.0
+    natal_lon, natal_speed = calc(natal_jd)
     span = _RETURN_SPAN_DAYS.get(body, 4332.59)
     step = _RETURN_STEP_DAYS.get(body, 2.0)
     end_jd = natal_jd + (count + 0.6) * span
-    # 采样 + 黄经展开(相邻步长内位移恒 < 180°)
-    samples = []
-    jd, prev_lon, unwrapped = natal_jd, None, None
-    while True:
-        try:
-            lon, spd = calc(jd)
-        except Exception:   # 超出星历范围:算到这里为止,后面的回标 found=False
-            break
-        if prev_lon is None:
-            unwrapped = lon
-        else:
-            unwrapped += ((lon - prev_lon + 180.0) % 360.0) - 180.0
-        samples.append((jd, unwrapped, spd))
-        prev_lon = lon
-        if jd >= end_jd:
-            break
-        jd = min(end_jd, jd + step)
+    # 站心黄经另有周日视差,速度上限不适用 → 逐步采样
+    per_step = MAX_SPEED[body] * step if body in MAX_SPEED and not flags & swisseph.FLG_TOPOCTR else None
+    targets = [natal_lon + 360.0 * direction * k for k in range(1, count + 1)]
 
-    def unwrapped_at(jd_, ref_jd, ref_unw):
+    def steps_clear(unw):
+        """从展开黄经 unw 起,至少多少步之内到不了任何目标(1 = 逐步走)。"""
+        if per_step is None:
+            return 1
+        gap = min(abs(unw - target) for target in targets)
+        return max(1, int(min(gap, 170.0) / per_step))
+
+    def unwrapped_at(jd_, ref_unw):
         lon, _ = calc(jd_)
         return ref_unw + ((lon - (ref_unw % 360.0) + 180.0) % 360.0) - 180.0
 
-    # 单调段端点:采样点 + 速度变号处二分出的留点
-    knots = [samples[0]]
-    for (j0, u0, s0), (j1, u1, s1) in zip(samples, samples[1:]):
-        if (s0 < 0) != (s1 < 0):
-            lo, hi = j0, j1
-            for _ in range(60):
-                mid = (lo + hi) / 2.0
-                if (calc(mid)[1] < 0) == (s0 < 0):
-                    lo = mid
-                else:
-                    hi = mid
-            js = (lo + hi) / 2.0
-            knots.append((js, unwrapped_at(js, j0, u0), 0.0))
-        knots.append((j1, u1, s1))
-    # 圈数方向按平均运动(行星顺行、交点逆行),不按本命瞬时速度:本命正逆行时同样是往后数圈
-    direction = -1.0 if body in (swisseph.TRUE_NODE, swisseph.MEAN_NODE) else 1.0
-    passes_by_k = {}
-    for (j0, u0, _s0), (j1, u1, _s1) in zip(knots, knots[1:]):
+    def add_passes(j0, u0, j1, u1):
+        """单调段 [j0, j1] 内经过各目标的时刻。"""
         lo_u, hi_u = min(u0, u1), max(u0, u1)
-        k_lo = int((lo_u - natal_lon) // 360.0)
-        for k in range(k_lo, k_lo + 3):
-            target = natal_lon + 360.0 * k
-            if not (lo_u < target <= hi_u) or k == 0:
+        for k, target in enumerate(targets, 1):
+            if not (lo_u < target <= hi_u):
                 continue
-            a, b = j0, j1
-            for _ in range(60):
-                mid = (a + b) / 2.0
-                um = unwrapped_at(mid, j0, u0)
-                if (um < target) == (u0 < target):
-                    a = mid
-                else:
-                    b = mid
-            jc = (a + b) / 2.0
-            passes_by_k.setdefault(int(round(k * direction)), []).append(jc)
+            a, b = replay_bisect(lambda t: unwrapped_at(t, u0) - target, lambda d: (d < 0) == (u0 < target),
+                                 j0, j1, u0 - target, u1 - target, 60)
+            passes_by_k.setdefault(k, []).append((a + b) / 2.0)
+
+    passes_by_k = {}
+    jd, unwrapped, spd = natal_jd, natal_lon, natal_speed
+    while jd < end_jd:
+        steps = steps_clear(unwrapped)
+        while True:
+            nxt = min(end_jd, jd + steps * step)
+            try:
+                lon1, spd1 = calc(nxt)
+                break
+            except Exception:       # 超出星历范围:缩短步子贴到边界,逐步也走不动就算到这里为止
+                if steps == 1:
+                    nxt = None
+                    break
+                steps = max(1, steps // 2)
+        if nxt is None:             # 后面的回标 found=False
+            break
+        unwrapped1 = unwrapped + ((lon1 - unwrapped % 360.0 + 180.0) % 360.0) - 180.0
+        if steps == 1:
+            if (spd < 0) != (spd1 < 0):         # 步内有留:在留点断开,两边各自单调
+                lo, hi = jd, nxt
+                for _ in range(60):
+                    mid = (lo + hi) / 2.0
+                    if (calc(mid)[1] < 0) == (spd < 0):
+                        lo = mid
+                    else:
+                        hi = mid
+                js = (lo + hi) / 2.0
+                us = unwrapped_at(js, unwrapped)
+                add_passes(jd, unwrapped, js, us)
+                add_passes(js, us, nxt, unwrapped1)
+            else:
+                add_passes(jd, unwrapped, nxt, unwrapped1)
+        jd, unwrapped, spd = nxt, unwrapped1, spd1
     results = []
     for which in range(1, count + 1):
         ps = sorted(passes_by_k.get(which, []))

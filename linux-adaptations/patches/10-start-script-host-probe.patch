@@ -204,7 +204,23 @@ diff --git a/Horosa-Web/start_horosa_local.sh b/Horosa-Web/start_horosa_local.sh
    PYTHON_LAUNCH_NOUSERSITE="1"
    diag_log "python launch isolation enabled for embedded runtime: ${PY_ROOT}"
  fi
-@@ -1063,7 +1125,7 @@
+@@ -985,12 +1047,9 @@
+ 
+ if [ "${DESKTOP_JAVA_FAST_START}" = "1" ]; then
+   # banner-mode=off:省 Spring 启动横幅的构造/打日志(纯装饰输出,语义零变化)。
+-  JAVA_FAST_TOOL_OPTIONS="-Dlog4j2.statusLevel=WARN -Djava.awt.headless=true -Djava.security.egd=file:/dev/./urandom -Dspring.backgroundpreinitializer.ignore=true -Dspring.main.banner-mode=off"
+-  if [ "${JAVA_EXPLODED_MODE}" != "1" ]; then
+-    # 旧 fat-jar 路径原样保留 C1 快启;exploded 路径不再限档(C2 全速:启动 2.6s 仍远快于旧 7.0s,
+-    # 计算吞吐实测 641→680 rps,双赢。实测表见 perf 基线 CSV)。
+-    JAVA_FAST_TOOL_OPTIONS="${JAVA_FAST_TOOL_OPTIONS} -XX:TieredStopAtLevel=1"
+-  fi
++  # TieredStopAtLevel=1:只用 C1 编译。C2 在启动期白烧约 5 秒 CPU 去优化只跑一次的代码,拖慢启动约 0.35 秒;
++  # 排盘主要耗时在 Python,整批排盘用不用 C2 一样快。
++  JAVA_FAST_TOOL_OPTIONS="-Dlog4j2.statusLevel=WARN -Djava.awt.headless=true -Djava.security.egd=file:/dev/./urandom -Dspring.backgroundpreinitializer.ignore=true -Dspring.main.banner-mode=off -XX:TieredStopAtLevel=1"
+   if [ -n "${DESKTOP_JAVA_EXTRA_TOOL_OPTIONS}" ]; then
+     JAVA_FAST_TOOL_OPTIONS="${JAVA_FAST_TOOL_OPTIONS} ${DESKTOP_JAVA_EXTRA_TOOL_OPTIONS}"
+   fi
+@@ -1063,7 +1122,7 @@
      "${JAVA_BIN}" ${JAVA_R5_OPTS[@]+"${JAVA_R5_OPTS[@]}"} -XX:SharedArchiveFile="${CDS_JSA}" -Xlog:cds=off
      -Djava.net.useSystemProxies=true "-Dhttp.nonProxyHosts=localhost|127.*|[::1]" "-DsocksNonProxyHosts=localhost|127.*|[::1]" -Dhorosa.runtime.owner=horosa-desktop "-Dhorosa.root=${ROOT}"
      -Duser.language=zh -Duser.country=CN -Dfile.encoding=UTF-8 -Dsun.jnu.encoding=UTF-8 -Dparamhash.cache.redis.enable=false -Dhorosa.cache.lazyinit=true
@@ -213,7 +229,7 @@ diff --git a/Horosa-Web/start_horosa_local.sh b/Horosa-Web/start_horosa_local.sh
      --server.port="${BACKEND_PORT}"
      --server.address=127.0.0.1
      --astrosrv=http://127.0.0.1:${CHART_PORT}
-@@ -1077,7 +1139,7 @@
+@@ -1077,7 +1136,7 @@
      /bin/bash -c 'cd "$0" && exec "$@"' "${BOOT_EXPLODED}"
      "${JAVA_BIN}" ${JAVA_R5_OPTS[@]+"${JAVA_R5_OPTS[@]}"} -Djava.net.useSystemProxies=true "-Dhttp.nonProxyHosts=localhost|127.*|[::1]" "-DsocksNonProxyHosts=localhost|127.*|[::1]" -Dhorosa.runtime.owner=horosa-desktop "-Dhorosa.root=${ROOT}"
      -Duser.language=zh -Duser.country=CN -Dfile.encoding=UTF-8 -Dsun.jnu.encoding=UTF-8 -Dparamhash.cache.redis.enable=false -Dhorosa.cache.lazyinit=true
@@ -222,7 +238,7 @@ diff --git a/Horosa-Web/start_horosa_local.sh b/Horosa-Web/start_horosa_local.sh
      --server.port="${BACKEND_PORT}"
      --server.address=127.0.0.1
      --astrosrv=http://127.0.0.1:${CHART_PORT}
-@@ -1140,8 +1202,8 @@
+@@ -1140,8 +1199,8 @@
  READY_TOTAL_CAP_SECS="${HOROSA_READY_TOTAL_CAP_SECS:-900}"
  _progress_fingerprint() {
    local pyb jab pyc jac ll pypid japid
@@ -233,7 +249,7 @@ diff --git a/Horosa-Web/start_horosa_local.sh b/Horosa-Web/start_horosa_local.sh
    pypid="$(cat "${PY_PID_FILE}" 2>/dev/null || true)"
    japid="$(cat "${JAVA_PID_FILE}" 2>/dev/null || true)"
    pyc=""
-@@ -1299,10 +1361,9 @@
+@@ -1299,10 +1358,9 @@
  fi
  warm_runtime_routes
  
@@ -245,7 +261,7 @@ diff --git a/Horosa-Web/start_horosa_local.sh b/Horosa-Web/start_horosa_local.sh
  # 失败/端口占用/目录只读 → 静默放弃,下次启动再试;runtime 更新=整目录替换,.jsa 随之失效重训。
  maybe_train_cds_background() {
    [ "${JAVA_EXPLODED_MODE:-0}" = "1" ] || return 0
-@@ -1330,7 +1391,7 @@
+@@ -1330,7 +1388,7 @@
        -Dlog4j2.statusLevel=WARN -Djava.awt.headless=true \
        -Djava.security.egd=file:/dev/./urandom -Dspring.backgroundpreinitializer.ignore=true \
        -Djava.net.useSystemProxies=true "-Dhttp.nonProxyHosts=localhost|127.*|[::1]" "-DsocksNonProxyHosts=localhost|127.*|[::1]" -Dhorosa.runtime.owner=horosa-cds-train \

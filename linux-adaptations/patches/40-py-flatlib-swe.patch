@@ -1,0 +1,41 @@
+diff --git a/Horosa-Web/flatlib-ctrad2/flatlib/ephem/swe.py b/Horosa-Web/flatlib-ctrad2/flatlib/ephem/swe.py
+--- a/Horosa-Web/flatlib-ctrad2/flatlib/ephem/swe.py
++++ b/Horosa-Web/flatlib-ctrad2/flatlib/ephem/swe.py
+@@ -574,6 +574,7 @@
+ #     (改宫制/显示项/性别)」的重复恒星调用直接命中。有界缓存防增长。
+ _FIXSTAR_MAG_CACHE = {}
+ _FIXSTAR_UT_CACHE = {}
++_FIXSTAR_FUNC = {}
+ _FIXSTAR_UT_CACHE_MAX = 8192
+ 
+ 
+@@ -590,12 +591,28 @@
+     return _FIXSTAR_MAG_CACHE[star]
+ 
+ 
++def _fixstarPosition(star, jd, flags):
++    """恒星位置(只用黄经黄纬 / 赤经赤纬)。fixstar2_ut 把星表留在内存里,快十倍以上,位置与 fixstar_ut 逐位相同;
++    但少数重名的星两者会认成不同的一颗,故每个星名先对一次,认得一致才换用。"""
++    func = _FIXSTAR_FUNC.get(star)
++    if func is not None:
++        return func(star, jd, flags)[0]
++    old = swisseph.fixstar_ut(star, jd, flags)
++    try:
++        new = swisseph.fixstar2_ut(star, jd, flags)
++        same = new[1] == old[1] and new[0][:2] == old[0][:2]
++    except Exception:
++        same = False
++    _FIXSTAR_FUNC[star] = swisseph.fixstar2_ut if same else swisseph.fixstar_ut
++    return old[0]
++
++
+ def _fixstarUtCached(star, jd, flags):
+     key = (star, jd, flags, _sidCtxKey())
+     hit = _FIXSTAR_UT_CACHE.get(key)
+     if hit is None:
+         # applySiderealMode 已由调用方执行;此处 set→use 相邻纪律由外层保证
+-        hit = swisseph.fixstar_ut(star, jd, flags)[0]
++        hit = _fixstarPosition(star, jd, flags)
+         if len(_FIXSTAR_UT_CACHE) >= _FIXSTAR_UT_CACHE_MAX:
+             _FIXSTAR_UT_CACHE.clear()
+         _FIXSTAR_UT_CACHE[key] = hit

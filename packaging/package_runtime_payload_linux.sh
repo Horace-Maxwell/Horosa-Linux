@@ -174,6 +174,11 @@ rm -rf "${JDK_TMP}" && mkdir -p "${JDK_TMP}"
 tar -xzf "${DOWNLOADS}/temurin-jdk17.tar.gz" -C "${JDK_TMP}" --strip-components=1
 "${JDK_TMP}/bin/jlink" --module-path "${JDK_TMP}/jmods" --add-modules "${JAVA_JLINK_MODULES}" \
   --strip-debug --no-header-files --no-man-pages --output "${PLAT_DIR}/java"
+# 这四个安全提供者的模块不在精简 JRE 里;留在表上的话,启动时会为了找它们扫遍类路径(约 0.17 秒)
+JAVA_SECURITY="${PLAT_DIR}/java/conf/security/java.security"
+awk '/^security\.provider\.[0-9]+=(XMLDSig|SunPCSC|JdkSASL|SunPKCS11)$/ { next }
+     /^security\.provider\.[0-9]+=/ { sub(/[0-9]+/, ++n) } { print }' "${JAVA_SECURITY}" > "${JAVA_SECURITY}.new"
+mv "${JAVA_SECURITY}.new" "${JAVA_SECURITY}"
 "${PLAT_DIR}/java/bin/java" -Xshare:dump >/dev/null 2>&1 || say "WARN: base CDS dump 失败(只是少一点启动加速)"
 
 # ── 后端:fat jar 解开成 boot-exploded(启动脚本按这个布局走快启路径)

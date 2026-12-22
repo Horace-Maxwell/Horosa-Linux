@@ -1,0 +1,12 @@
+diff --git a/Horosa-Web/astrostudysrv/astrostudyboot/src/main/resources/conf/properties/param/webparams.properties b/Horosa-Web/astrostudysrv/astrostudyboot/src/main/resources/conf/properties/param/webparams.properties
+--- a/Horosa-Web/astrostudysrv/astrostudyboot/src/main/resources/conf/properties/param/webparams.properties
++++ b/Horosa-Web/astrostudysrv/astrostudyboot/src/main/resources/conf/properties/param/webparams.properties
+@@ -31,7 +31,7 @@
+ 
+ jstacklogpath=/logs/astrostudy/jstack
+ 
+-response.prettyformat=true
++response.prettyformat=false
+ response.unified.result.key=Result
+ 
+ #当为true时，结果经过JsonConverter，将不进行额外处理；如果为false，结果为非简单对象时，会被置入一个新的Map对象的Result键值中，然后返回Map对象

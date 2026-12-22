@@ -1,6 +1,7 @@
 package boundless.security;
 
 import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -9,6 +10,11 @@ import java.util.concurrent.atomic.AtomicLong;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+
+import org.bouncycastle.crypto.engines.AESEngine;
+import org.bouncycastle.crypto.modes.GCMBlockCipher;
+import org.bouncycastle.crypto.params.AEADParameters;
+import org.bouncycastle.crypto.params.KeyParameter;
 
 import boundless.exception.DecryptException;
 import boundless.exception.DecryptTimeoutException;
@@ -104,12 +110,12 @@ public class SimpleWebSocketSecUtility {
 		try{
 			byte[] iv = new byte[GCM_IV_BYTES];
 			GCM_RANDOM.nextBytes(iv);
-			Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-			cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(GCM_TAG_BITS, iv));
-			byte[] ct = cipher.doFinal(plaindata);
-			byte[] out = new byte[iv.length + ct.length];
-			System.arraycopy(iv, 0, out, 0, iv.length);
-			System.arraycopy(ct, 0, out, iv.length, ct.length);
+			// JDK 自带的 GCM 只有经 C2 编译才用得上硬件指令,后端只开 C1:查表实现快一倍,输出相同
+			GCMBlockCipher cipher = new GCMBlockCipher(new AESEngine());
+			cipher.init(true, new AEADParameters(new KeyParameter(key), GCM_TAG_BITS, iv));
+			byte[] out = Arrays.copyOf(iv, iv.length + cipher.getOutputSize(plaindata.length));
+			int written = cipher.processBytes(plaindata, 0, plaindata.length, out, iv.length);
+			cipher.doFinal(out, iv.length + written);
 			return SecurityUtility.base64(out);
 		}catch(Exception e){
 			throw new EncryptException(e);

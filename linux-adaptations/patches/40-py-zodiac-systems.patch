@@ -1,0 +1,144 @@
+diff --git a/Horosa-Web/astropy/astrostudy/zodiac_systems.py b/Horosa-Web/astropy/astrostudy/zodiac_systems.py
+--- a/Horosa-Web/astropy/astrostudy/zodiac_systems.py
++++ b/Horosa-Web/astropy/astrostudy/zodiac_systems.py
+@@ -3,11 +3,13 @@
+ 黄经本身不变,变的只是怎么分段。各版本的座头与座长在 zodiac_data。
+ """
+ import math
++from bisect import bisect_right
+ 
+ import swisseph
+ from flatlib import const
+ 
+ from astrostudy.astroextra_parts.common import base_params, chart_points, date_time_from_jd
++from astrostudy.astroextra_parts.cycles import MAX_SPEED
+ from astrostudy.perchart import PerChart, pop_classical_request, push_classical_request
+ from astrostudy.zodiac_data import IAU_BLOCKS, ZODIAC_VERSIONS
+ 
+@@ -97,25 +99,78 @@
+     return zeta, zed, theta
+ 
+ 
++_ZETA_B1875, _ZED_B1875, _THETA_B1875 = _precession_angles((B1875 - J2000) / 36525.0)
++_COS_B1875, _SIN_B1875 = math.cos(math.radians(_THETA_B1875)), math.sin(math.radians(_THETA_B1875))
++
++
+ def j2000_to_b1875(ra, dec):
+     """J2000 赤道坐标岁差到 B1875(边界表的坐标)。"""
+-    zeta, zed, theta = _precession_angles((B1875 - J2000) / 36525.0)
+-    a, d = math.radians(ra + zeta), math.radians(dec)
+-    th = math.radians(theta)
+-    x = math.cos(d) * math.cos(a) * math.cos(th) - math.sin(d) * math.sin(th)
+-    y = math.cos(d) * math.sin(a)
+-    z = math.cos(d) * math.cos(a) * math.sin(th) + math.sin(d) * math.cos(th)
+-    return norm360(math.degrees(math.atan2(y, x)) + zed), math.degrees(math.asin(max(-1.0, min(1.0, z))))
++    a, d = math.radians(ra + _ZETA_B1875), math.radians(dec)
++    cos_d, sin_d, cos_a = math.cos(d), math.sin(d), math.cos(a)
++    x = cos_d * cos_a * _COS_B1875 - sin_d * _SIN_B1875
++    y = cos_d * math.sin(a)
++    z = cos_d * cos_a * _SIN_B1875 + sin_d * _COS_B1875
++    return norm360(math.degrees(math.atan2(y, x)) + _ZED_B1875), math.degrees(math.asin(max(-1.0, min(1.0, z))))
++
++
++def _constellation_columns():
++    """边界表按赤经切成竖条:(竖条左缘, [由北到南的 (下界赤纬, 星座)])。每条里先匹配到的块在前,被它盖住的块不列。"""
++    edges = sorted({x for low, high, _, _ in IAU_BLOCKS for x in (low, high)})
++    columns = []
++    for left, right in zip(edges, edges[1:]):
++        column, ceiling = [], 91.0
++        for low, high, floor, name in IAU_BLOCKS:
++            if low <= left and right <= high and floor < ceiling:
++                column.append((floor, name))
++                ceiling = floor
++        columns.append(column + [(-91.0, 'Oct')])
++    return edges, columns
++
++
++_COLUMN_EDGES, _COLUMNS = _constellation_columns()
++
++
++def _name_in_column(column, dec):
++    return next(name for floor, name in column if dec >= floor)
++
++
++def _constellation_b1875(ra, dec):
++    hours = ra / 15.0
++    return _name_in_column(_COLUMNS[bisect_right(_COLUMN_EDGES, hours) - 1], dec) if hours < 24.0 else 'Oct'
+ 
+ 
+ def constellation_of(ra, dec):
+     """J2000 赤经赤纬所在的星座缩写。"""
+-    ra0, dec0 = j2000_to_b1875(ra, dec)
+-    hours = ra0 / 15.0
+-    for low, high, floor, name in IAU_BLOCKS:
+-        if low <= hours < high and dec0 >= floor:
+-            return name
+-    return 'Oct'
++    return _constellation_b1875(*j2000_to_b1875(ra, dec))
++
++
++def _clear_radius(ra, dec, name):
++    """以该点(B1875)为心、多大半径(度)之内整个都在星座 name 里;取几档试,都不行返回 0。"""
++    for radius in (12.0, 6.0, 3.0, 1.5, 0.7, 0.3):
++        south, north = dec - radius, dec + radius
++        if max(abs(south), abs(north)) > 80.0:
++            continue
++        half = radius / math.cos(math.radians(max(abs(south), abs(north)))) / 15.0
++        first, last = ra / 15.0 - half, ra / 15.0 + half
++        spans = [(first, last)]
++        if first < 0.0:
++            spans = [(first + 24.0, 24.0), (0.0, last)]
++        elif last >= 24.0:
++            spans = [(first, 24.0), (0.0, last - 24.0)]
++        if all(_column_is(column, south, north, name) for low, high in spans
++               for column in _COLUMNS[bisect_right(_COLUMN_EDGES, low) - 1:bisect_right(_COLUMN_EDGES, high)]):
++            return radius
++    return 0.0
++
++
++def _column_is(column, south, north, name):
++    """竖条在 [south, north] 这一段赤纬里是否全属 name。"""
++    ceiling = 91.0
++    for floor, owner in column:
++        if floor <= north and ceiling > south and owner != name:
++            return False
++        ceiling = floor
++    return True
+ 
+ 
+ def _equatorial(jd, name):
+@@ -140,17 +195,28 @@
+ 
+ 
+ def _scan(name, jd, direction, limit):
+-    step = SEARCH_STEP.get(name, SEARCH_STEP_SLOW) * direction
+-    here = _constellation_at(jd, name)
++    """从 jd 起按步长找第一次换星座的时刻。离边界还远、按最大速度也到不了的步子直接跨过。"""
++    step = SEARCH_STEP.get(name, SEARCH_STEP_SLOW)
++    reach = MAX_SPEED[BODY_IDS[name]] * step
++    place = j2000_to_b1875(*_equatorial(jd, name))
++    here = _constellation_b1875(*place)
+     done = 0.0
+     while done < limit:
+-        following = jd + (done + abs(step)) * direction
+-        there = _constellation_at(following, name)
+-        if there != here:
++        clear = int(_clear_radius(*place, here) / reach)
++        if clear > 1:
++            for _ in range(clear):
++                done += step
++                if done >= limit:
++                    return None
++            place = j2000_to_b1875(*_equatorial(jd + done * direction, name))
++            continue
++        following = jd + (done + step) * direction
++        place = j2000_to_b1875(*_equatorial(following, name))
++        if _constellation_b1875(*place) != here:
+             previous = jd + done * direction
+             low, high = (previous, following) if direction > 0 else (following, previous)
+             return _crossing(name, low, high)
+-        done += abs(step)
++        done += step
+     return None
+ 
+ 

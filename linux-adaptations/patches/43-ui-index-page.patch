@@ -1,0 +1,20 @@
+diff --git a/Horosa-Web/astrostudyui/src/pages/index.js b/Horosa-Web/astrostudyui/src/pages/index.js
+--- a/Horosa-Web/astrostudyui/src/pages/index.js
++++ b/Horosa-Web/astrostudyui/src/pages/index.js
+@@ -14,6 +14,7 @@
+ import AstroChartMain from '../components/astro/AstroChartMain';
+ import TechniqueErrorBoundary from '../components/common/TechniqueErrorBoundary';
+ import { makeLazyBoundary } from '../utils/lazyBoundary';
++import { noteFirstChart } from '../utils/afterFirstChart';
+ import { orderByUsage, recordTechniqueVisit } from '../utils/techUsage';
+ import { clientToFixed } from '../utils/zoomDomain';
+ 
+@@ -368,7 +369,7 @@
+     // 双闸:horosa.perf.idleWarmQueue(总)/ horosa.perf.dataWarmTasks(细)。失败静默。
+     // 首张盘已提交(chartObj 首次带 chartId 的 commit 之后;只记一次)
+     React.useEffect(()=>{
+-        if(chartObj && chartObj.chartId){ markWebLedger('web.first_chart_paint'); }
++        if(chartObj && chartObj.chartId){ markWebLedger('web.first_chart_paint'); noteFirstChart(); }
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+     }, [chartObj && chartObj.chartId]);
+     // 温启直接显示上次的盘:每次出盘(chartObj 换代)把当前 fields + 页签按载入命盘 record 口径落快照

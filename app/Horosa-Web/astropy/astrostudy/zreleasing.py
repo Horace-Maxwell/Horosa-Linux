@@ -1,5 +1,5 @@
 import math
-from flatlib.datetime import Datetime
+from flatlib.datetime import Datetime, Time
 from flatlib import const
 from astrostudy import helper
 
@@ -26,20 +26,12 @@ ZodiacalReleasing[const.AQUARIUS] = 30
 ZodiacalReleasing[const.PISCES] = 12
 
 def computeLevelInfo(sign, startDate: Datetime, levelIdx):
-    unitdays = ZRLevels[levelIdx]
-    unitcnt = ZodiacalReleasing[sign]
-    totaldays = unitdays * unitcnt
-
-    datestr = startDate.toCNString()
-    parts = datestr.split(' ')
-
-    res = {
+    return {
         'sign': sign,
         'level':  levelIdx + 1,
-        'date': parts[0],
-        'days': totaldays
+        'date': '%02d-%02d-%02d' % startDate.getLocalGregoDate()[:3],
+        'days': ZRLevels[levelIdx] * ZodiacalReleasing[sign]
     }
-    return res
 
 def _truncateLevel(node, maxDays):
     """把子期(含其下级列表)截到父期剩余天数:days 取 min(原, 剩余),越界下级整段剔除、跨界下级递归同截;
@@ -70,9 +62,14 @@ def computeLevel(startSign, startDate: Datetime, levelIdx, stopLevelIdx, zone):
     if levelIdx > stopLevelIdx or stopLevelIdx > 3 or stopLevelIdx < 0 or levelIdx < 0:
         return None
 
-    signidx = const.LIST_SIGNS.index(startSign)
     levelInfo = computeLevelInfo(startSign, startDate, levelIdx)
-    totaldays = levelInfo['days'];
+    if levelIdx == stopLevelIdx or levelIdx == 3:
+        return levelInfo
+
+    if not isinstance(zone, Time):
+        zone = Time(zone)       # 时区串只解析一次
+    signidx = const.LIST_SIGNS.index(startSign)
+    totaldays = levelInfo['days']
     cnt = 0
     idx = signidx
     nextDate = startDate
@@ -84,9 +81,6 @@ def computeLevel(startSign, startDate: Datetime, levelIdx, stopLevelIdx, zone):
     while cnt < totaldays:
         sublevelSign = const.LIST_SIGNS[idx]
         sublevelObj = computeLevel(sublevelSign, nextDate, levelIdx + 1, stopLevelIdx, zone)
-        if sublevelObj == None:
-            return levelInfo
-
         days = sublevelObj['days']
         daydelta = days if cnt + days < totaldays else totaldays - cnt + 1
         # 末段子期溢出父期时此前只让游标少走,子项 days 仍是全长、其下级也按全长铺开 →

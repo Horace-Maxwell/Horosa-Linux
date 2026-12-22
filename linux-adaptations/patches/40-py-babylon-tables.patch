@@ -1,0 +1,59 @@
+diff --git a/Horosa-Web/astropy/astrostudy/babylon_tables.py b/Horosa-Web/astropy/astrostudy/babylon_tables.py
+--- a/Horosa-Web/astropy/astrostudy/babylon_tables.py
++++ b/Horosa-Web/astropy/astrostudy/babylon_tables.py
+@@ -182,10 +182,28 @@
+     return out
+ 
+ 
++def _arc_openings(start, end, name):
++    """各类偕日现象所在弧的开头(合 / 冲的时刻),和现象可以比它早多少天。
++    金星黄纬大时下合前几天就能在清晨看见,故留 0.15 个会合周期的提前量。"""
++    body = dict(PHENOMENA_PLANETS)[name]
++    lead = 0.15 * SYNODIC[name]
++    step = 2.0 if name in INNER else 5.0
++    conjunctions = _roots(lambda t: _elong(t, body)[1], start, end + lead, step)
++    if name in INNER:
++        inferior = [t for t in conjunctions if _speed(t, body) < 0]
++        superior = [t for t in conjunctions if t not in inferior]
++        return {1: inferior, 2: superior, 3: superior, 4: inferior}, lead
++    oppositions = _roots(lambda t: (_elong(t, body)[1] + 360.0) % 360.0 - 180.0, start, end + lead, step)
++    return {1: conjunctions, 2: oppositions}, lead
++
++
+ def _helio_events(start, end, geopos, name):
++    """[start, end] 内的偕日现象 [(时刻, 编号)]。每一类在每个会合周期里至多一次,落在一段固定的弧上:
++    1 晨始见在(下)合之后,2 夕末见在上合 / 冲之后,3 夕始见在上合之后,4 晨末见在下合之后。
++    所以找到一次后直接跳到下一段弧的开头再搜;下一段弧在 end 之后就不必搜了。"""
+     events = []
+-    kinds = (1, 2, 3, 4) if name in INNER else (1, 2)
+-    for kind in kinds:
++    openings, lead = _arc_openings(start, end, name)
++    for kind in ((1, 2, 3, 4) if name in INNER else (1, 2)):
+         t = start
+         while t < end:
+             try:
+@@ -196,7 +214,10 @@
+             if not jd or jd <= t or jd > end:
+                 break
+             events.append((jd, kind))
+-            t = jd + 1.0
++            opening = next((c for c in openings[kind] if c > jd), None)
++            if opening is None:
++                break
++            t = max(jd + 1.0, opening - lead)
+     return events
+ 
+ 
+@@ -239,8 +260,10 @@
+             else:
+                 kind, sym = ('firstStation', 'Φ') if turning_retro else ('secondStation', 'Ψ')
+             rows.append({'jd': t, 'kind': kind, 'sym': sym, 'akk': 'UŠ'})
+-        # 偕日现象一次算到底:往前多找一个周期,用来判出生时可见与否;极圈内可见度模型不成立,不算
+-        found = [] if polar else sorted(_helio_events(jd - 2.0 * period, end, geopos, name))
++        # 极圈内可见度模型不成立,不算;出生前一个周期里一次都没有时再往前找一个周期,用来判出生时可见与否
++        found = [] if polar else sorted(_helio_events(start, end, geopos, name))
++        if not polar and not (found and found[0][0] <= jd):
++            found = sorted(_helio_events(start - period, end, geopos, name))
+         twilight = [(t, k) for t, k in found if abs(_elong(t, body)[1]) > HELIACAL_MAX_ELONGATION]
+         for t, kind in found:
+             if t < start:

@@ -12,10 +12,12 @@
 """
 
 import math
+from functools import lru_cache
 
 import swisseph
 
 from astrostudy.pd_engine import ecl_to_eq, eq_to_ecl, ascensional_difference, solar_arc_for_years, key_placidus_true_solar_arc
+from astrostudy.root_replay import replay_bisect
 from astrostudy.stable_order import TIE_EPS, snap_mod, tie_sorted
 
 TROPICAL_YEAR = 365.2422
@@ -113,25 +115,25 @@ def mundane_hours(lon, lat, armc, phi, eps):
     return mundane_hours_eq(ra, dec, armc, phi)
 
 
+@lru_cache(maxsize=64)
+def _hours_by_degree(armc, phi, eps):
+    """黄道上 0..360 每个整度的世俗时位。"""
+    return [mundane_hours(float(i), 0.0, armc, phi, eps) for i in range(361)]
+
+
 def ecliptic_point_at_hours(target, armc, phi, eps):
     """世俗时位恰为 target 的黄道点(黄纬 0)的黄经。时位随黄经单调转一周,逐度扫描找跨越再二分。"""
     def f(lon):
         return signed12(mundane_hours(lon, 0.0, armc, phi, eps) - target)
-    prev_lon, prev = 0.0, f(0.0)
+    grid = _hours_by_degree(armc, phi, eps)
+    prev_lon, prev = 0.0, signed12(grid[0] - target)
     for i in range(1, 361):
         lon = float(i)
-        cur = f(lon)
+        cur = signed12(grid[i] - target)
         if prev == 0.0:
             return norm360(prev_lon)
         if prev * cur < 0 and abs(cur - prev) < 6.0:
-            a, b, fa = prev_lon, lon, prev
-            for _ in range(60):
-                m = 0.5 * (a + b)
-                fm = f(m)
-                if fa * fm <= 0:
-                    b = m
-                else:
-                    a, fa = m, fm
+            a, b = replay_bisect(f, lambda v: prev * v > 0, prev_lon, lon, prev, cur, 60, probe=1e-11)
             return norm360(0.5 * (a + b))
         prev_lon, prev = lon, cur
     return None

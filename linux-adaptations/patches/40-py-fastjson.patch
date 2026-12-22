@@ -1,0 +1,86 @@
+diff --git a/Horosa-Web/astropy/websrv/fastjson.py b/Horosa-Web/astropy/websrv/fastjson.py
+--- a/Horosa-Web/astropy/websrv/fastjson.py
++++ b/Horosa-Web/astropy/websrv/fastjson.py
+@@ -81,51 +81,45 @@
+     return False
+ 
+ 
+-_SCALAR_TYPES = (str, int, float, bool, type(None))
++_SCALAR_TYPES = frozenset((str, int, float, bool, type(None)))
++_STR_ONLY = frozenset((str,))
+ _KEY_OK_TYPES = (int, float, type(None))
+ 
+ 
+ def _fast_shape_ok_iter(obj, _depth=0):
+     """与 _fast_shape_ok_recursive 逐节点同判据(深度 > 200 判否、字典键 / 子类 / 名单外类型规则一致),
+-    结果 = 全部节点判据的「与」;迭代遍历、标量子节点就地判定。"""
++    结果 = 全部节点判据的「与」;逐层遍历,标量子节点当场筛掉。"""
+     allowed = _allowed_types()
+     scalars = _SCALAR_TYPES
+-    stack = [(obj, _depth)]
+-    pop = stack.pop
+-    push = stack.append
+-    while stack:
+-        o, d = pop()
+-        if d > 200:
++    if type(obj) in scalars:
++        return _depth <= 200
++    level, depth = [obj], _depth
++    while level:
++        if depth > 200:
+             return False
+-        t = type(o)
+-        if t is dict:
+-            nd = d + 1
+-            for k, v in o.items():
+-                tk = type(k)
+-                # 非有限浮点键:json.dumps 写 "NaN" / "Infinity",jsonpickle 写 repr 的 "nan" / "inf" —— 不同构,回退
+-                if tk is not str and (tk is bool or tk not in _KEY_OK_TYPES or (tk is float and not math.isfinite(k))):
+-                    return False
+-                if type(v) in scalars:
+-                    if nd > 200:
+-                        return False
+-                    continue
+-                push((v, nd))
+-        elif t is list or t is tuple:
+-            nd = d + 1
+-            for v in o:
+-                if type(v) in scalars:
+-                    if nd > 200:
+-                        return False
+-                    continue
+-                push((v, nd))
+-        elif t in scalars:
+-            continue
+-        elif t in allowed:
+-            dd = getattr(o, "__dict__", None)
+-            if dd is not None:
+-                push((dd, d + 1))
+-        else:
+-            return False   # 子类(OrderedDict / numpy 标量 / str 子类…)与名单外类型:同递归版,一律回退
++        below = []
++        for o in level:
++            t = type(o)
++            if t is dict:
++                if not _STR_ONLY.issuperset(map(type, o)):
++                    for k in o:
++                        tk = type(k)
++                        # 非有限浮点键:json.dumps 写 "NaN" / "Infinity",jsonpickle 写 repr 的 "nan" / "inf" —— 不同构,回退
++                        if tk is not str and (tk is bool or tk not in _KEY_OK_TYPES or (tk is float and not math.isfinite(k))):
++                            return False
++                below += [v for v in o.values() if type(v) not in scalars]
++            elif t is list or t is tuple:
++                below += [v for v in o if type(v) not in scalars]
++            elif t in allowed:
++                o = getattr(o, "__dict__", None)
++                if o is not None:
++                    below.append(o)
++            else:
++                return False   # 子类(OrderedDict / numpy 标量 / str 子类…)与名单外类型:同递归版,一律回退
++            if depth == 200 and o:
++                return False
++        level = below
++        depth += 1
+     return True
+ 
+ 

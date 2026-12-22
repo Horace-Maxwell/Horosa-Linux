@@ -91,7 +91,7 @@ class PlanetsMixin:
 
     def _feralPtolTargets(self, obj):
         """obj 向七政发出的托勒密相位(0/60/90/120/180)目标集,复用本盘 dynchart(moiety 容许度,
-        与星图所绘/相位tab 同源);本盘缓存,7 星共 7 次调用。异常返回 None。"""
+        与星图所绘/相位tab 同源);只问七政,本盘缓存,7 星共 7 次调用。异常返回 None。"""
         cache = getattr(self, '_feralAspCache', None)
         if cache is None:
             cache = self._feralAspCache = {}
@@ -99,7 +99,7 @@ class PlanetsMixin:
             return cache[obj]
         targets = set()
         try:
-            asp = self.dynchart.aspectsByCat(obj, list(self._FERAL_PTOL), False)
+            asp = self.dynchart.aspectsByCat(obj, list(self._FERAL_PTOL), False, others=const.LIST_SEVEN_PLANETS)
             for cat in ('Exact', 'Applicative', 'Separative'):
                 for a in (asp.get(cat) or []):
                     if a.get('asp') in self._FERAL_PTOL and a.get('id') is not None:

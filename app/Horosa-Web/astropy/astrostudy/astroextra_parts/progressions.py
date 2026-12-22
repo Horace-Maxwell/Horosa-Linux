@@ -187,12 +187,12 @@ def build_return_timeline(data):
         solar_params = chart_params_from_jd(params, solar_dt.jd)
         lunar_params = chart_params_from_jd(params, lunar_dt.jd)
         try:
-            solar_perchart = PerChart(solar_params)
+            solar_perchart = PerChart(solar_params, angles_only=True)
             solar_asc = object_to_dict(solar_perchart.chart.getAngle(const.ASC))
         except Exception:
             solar_asc = None
         try:
-            lunar_perchart = PerChart(lunar_params)
+            lunar_perchart = PerChart(lunar_params, angles_only=True)
             lunar_asc = object_to_dict(lunar_perchart.chart.getAngle(const.ASC))
         except Exception:
             lunar_asc = None

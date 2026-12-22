@@ -30,6 +30,10 @@ from .ephem import swe
 import swisseph
 from flatlib.tools import arabicparts
 
+# 各 ID 在盘里归哪个列表(不在表里的都是星体)
+_LIST_OF_ID = {**dict.fromkeys(const.LIST_HOUSES, 'houses'), **dict.fromkeys(const.LIST_ANGLES, 'angles'),
+               **dict.fromkeys(arabicparts.LIST_PARS, 'pars')}
+
 def getGregoNewStart(zone):
     dateTime = Datetime('1582/10/15', '00:00:00', zone)
     return dateTime
@@ -135,14 +139,7 @@ class Chart:
         from the chart.
         
         """
-        if ID.startswith('House'):
-            return self.getHouse(ID)
-        elif ID in const.LIST_ANGLES:
-            return self.getAngle(ID)
-        elif ID in arabicparts.LIST_PARS:
-            return self.getPars(ID)
-        else:
-            return self.getObject(ID)
+        return getattr(self, _LIST_OF_ID.get(ID, 'objects')).get(ID)
 
 
     # === Fixed stars === #

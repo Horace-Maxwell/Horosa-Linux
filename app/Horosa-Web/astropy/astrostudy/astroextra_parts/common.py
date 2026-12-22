@@ -94,6 +94,16 @@ def signed_aspect_delta(lon_a, lon_b, aspect):
     return abs(norm180(lon_a - lon_b)) - target
 
 
+def signed_aspect_deltas(lons, lon_b, aspect):
+    """一串黄经对同一点的 signed_aspect_delta。"""
+    target = float(aspect)
+    if target <= 0.0:
+        return [(lon - lon_b + 180.0) % 360.0 - 180.0 for lon in lons]
+    if target >= 180.0:
+        return [(lon - lon_b - 180.0 + 180.0) % 360.0 - 180.0 for lon in lons]
+    return [abs((lon - lon_b + 180.0) % 360.0 - 180.0) - target for lon in lons]
+
+
 def safe_float(value, default=0.0):
     try:
         return float(value)
@@ -275,9 +285,9 @@ def chart_points(perchart, include_angles=True):
     return points
 
 
-def find_aspect(points, a, b, target, orb):
-    pa = next((item for item in points if item['id'] == a), None)
-    pb = next((item for item in points if item['id'] == b), None)
+def find_aspect(points_by_id, a, b, target, orb):
+    pa = points_by_id.get(a)
+    pb = points_by_id.get(b)
     if not pa or not pb:
         return None
     delta = abs(angle_distance(pa['lon'], pb['lon']) - target)

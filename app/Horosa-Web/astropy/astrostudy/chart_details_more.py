@@ -5,13 +5,16 @@
 都吃 chart_details 的 frame / ChartView,结果并进 /astroextra/chartdetails 同一个响应。
 """
 import math
+from functools import lru_cache
 from itertools import combinations
 
 import swisseph
 from flatlib import const
 from flatlib.dignities import essential, tables as dignity_tables
 
+from astrostudy.astroextra_parts.cycles import MAX_SPEED
 from astrostudy.directed_figures import norm360
+from astrostudy.root_replay import replay_bisect
 from astrostudy.stable_order import tie_sorted
 
 FLAGS = swisseph.FLG_SWIEPH
@@ -33,6 +36,7 @@ def sep(a, b):
     return abs(fold180(a - b))
 
 
+@lru_cache(maxsize=4096)
 def _lon(jd, name):
     return swisseph.calc_ut(jd, SWE_ID[name], FLAGS)[0][0]
 
@@ -444,6 +448,7 @@ def in_mundo(frame, view, system):
 # ---------------------------------------------------------------------------
 PERFECT_POINTS = TEN + ('North Node',)
 PERFECT_LIMIT_DAYS = 150 * 365.25
+PERFECT_MAX_STEP = 20.0
 
 
 def _pair_gap(jd, a, b, target, fixed):
@@ -454,24 +459,27 @@ def _pair_gap(jd, a, b, target, fixed):
 
 
 def _signed_root(jd0, a, b, target, fixed):
-    """带号差第一次过零的时刻。步长随剩余差与相对速度自调;±180 处的跳变不算根。"""
+    """带号差第一次过零的时刻。步长随剩余差与相对速度自调;±180 处的跳变不算根。
+    差距大到「按最大相对速度走也必取最大步长」时,一次跨过若干个最大步,不逐步求值。"""
     t = jd0
     g = _pair_gap(t, a, b, target, fixed)
     floor = 0.02 if 'Moon' in (a, b) else 0.2
+    stride = PERFECT_MAX_STEP * (MAX_SPEED[SWE_ID[a]] + (0.0 if b in fixed else MAX_SPEED[SWE_ID[b]]))   # 最大步内的最大位移
     while t - jd0 < PERFECT_LIMIT_DAYS:
+        if abs(g) >= 2.0 * stride:
+            for _ in range(int(abs(g) / stride) - 1):
+                t += PERFECT_MAX_STEP
+                if t - jd0 >= PERFECT_LIMIT_DAYS:
+                    return None
+            g = _pair_gap(t, a, b, target, fixed)
+            continue
         rate = abs(fold180(_pair_gap(t + 0.5, a, b, target, fixed) - _pair_gap(t - 0.5, a, b, target, fixed)))
         step = abs(g) / rate * 0.5 if rate > 1e-6 else 5.0
-        step = max(floor, min(step, 20.0))
+        step = max(floor, min(step, PERFECT_MAX_STEP))
         t2 = t + step
         g2 = _pair_gap(t2, a, b, target, fixed)
         if g * g2 < 0 and abs(g - g2) < 180.0:
-            lo, hi = t, t2
-            for _ in range(50):
-                mid = (lo + hi) / 2.0
-                if _pair_gap(mid, a, b, target, fixed) * g > 0:
-                    lo = mid
-                else:
-                    hi = mid
+            lo, hi = replay_bisect(lambda x: _pair_gap(x, a, b, target, fixed), lambda v: v * g > 0, t, t2, g, g2, 50)
             return (lo + hi) / 2.0
         t, g = t2, g2
     return None

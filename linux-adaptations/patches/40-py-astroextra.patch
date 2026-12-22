@@ -1,0 +1,31 @@
+diff --git a/Horosa-Web/astropy/astrostudy/astroextra.py b/Horosa-Web/astropy/astrostudy/astroextra.py
+--- a/Horosa-Web/astropy/astrostudy/astroextra.py
++++ b/Horosa-Web/astropy/astrostudy/astroextra.py
+@@ -18,7 +18,7 @@
+ from astrostudy.thirteenthchart import HarmonicChart, DraconicChart
+ from astrostudy.astroextra_parts.common import (
+     PLANET_SWISS_IDS, DEFAULT_EVENT_PLANETS, DEFAULT_NATAL_POINTS, MAJOR_ASPECTS, SIGN_ELEMENTS, SIGN_MODES,
+-    HOUSE_SCORES, DIGNITY_SCORES, norm360, norm180, angle_distance, signed_aspect_delta, safe_float, to_bool,
++    HOUSE_SCORES, DIGNITY_SCORES, norm360, norm180, angle_distance, signed_aspect_delta, signed_aspect_deltas, safe_float, to_bool,
+     zone_value, geo_to_degree, base_params, dt_from_data, date_time_from_jd, chart_params_from_jd, CENTER_FLAGS,
+     center_flag, _SWE_LON_MEMO_ON, _SWE_LON_TL, swe_lon_memo_begin, swe_lon_memo_end, swe_lon_memo, swe_lon, sign_index,
+     sign_name_from_lon, object_to_dict, chart_points, find_aspect,
+@@ -85,14 +85,14 @@
+         for n_id, n_point in natal.items():
+             for aspect in aspects:
+                 target = float(aspect)
+-                prev = signed_aspect_delta(grid[0][1], n_point['lon'], target)
++                deltas = signed_aspect_deltas([lon for _, lon in grid], n_point['lon'], target)
++                prev = deltas[0]
+                 for gi in range(1, len(grid)):
+-                    jd_prev = grid[gi - 1][0]
+-                    nxt, cur_lon = grid[gi]
+-                    cur = signed_aspect_delta(cur_lon, n_point['lon'], target)
++                    cur = deltas[gi]
+                     # 有符号角差在对径处 ±180 跳变(合相式在冲位、冲相式在合位)会伪装成变号:真过零两步之差
+                     # 远小于 180°(月亮 0.25 日步 <4°、行星 1 日步 <3°),跳变约 360° → 以 |prev-cur|<180 甄别。
+                     if ((prev <= 0 <= cur) or (prev >= 0 >= cur)) and abs(prev - cur) < 180.0:
++                        jd_prev, nxt = grid[gi - 1][0], grid[gi][0]
+                         def f(x, _b=t_body, _n=n_point['lon'], _t=target):
+                             l, _, _ = swe_lon(_b, x)
+                             return signed_aspect_delta(l, _n, _t)

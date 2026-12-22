@@ -105,22 +105,6 @@ def _signDistanceMatches(obj1, obj2, asp):
 
 # === Private functions === #
     
-def _orbList(obj1, obj2, aspList):
-    """ Returns a list with the orb and angular
-    distances from obj1 to obj2, considering a
-    list of possible aspects. 
-    
-    """
-    sep = angle.closestdistance(obj1.lon, obj2.lon)
-    absSep = abs(sep)
-    return [
-        {
-            'type': asp,
-            'orb': abs(absSep - asp),
-            'separation': sep,
-        } for asp in aspList
-    ]
-
 # 相位请求级 memo:同一请求里 getAspects / getImmediateAspects / getSignAspects / 围攻 / 互容各自
 # 对同一批星对反复算 _aspectDict(一张本命盘约 5000 次,占计算约 1/4)。在 perchart 的古典临界区
 # (push_classical_request → pop)内按 (两星对象身份, 两星黄经, 相位表, 轨策略令牌) 记忆结果;
@@ -202,11 +186,12 @@ def _aspectDictCompute(obj1, obj2, aspList):
     if obj1 == obj2 or obj1.id == const.SYZYGY:
         return None
     
-    orbs = _orbList(obj1, obj2, aspList)
-    for aspDict in orbs:
-        asp = aspDict['type']
-        orb = aspDict['orb']  
-        
+    sep = angle.closestdistance(obj1.lon, obj2.lon)
+    absSep = abs(sep)
+    reach = None
+    for asp in aspList:
+        orb = abs(absSep - asp)
+
         # Check if aspect is within orb
         if asp in const.MAJOR_ASPECTS:
             # 主相位按当前 orb 体系判(默认 perObject=历史现状)。
@@ -224,7 +209,9 @@ def _aspectDictCompute(obj1, obj2, aspList):
                     continue
             else:
                 # Ignore major aspects out of orb (perObject 现状:任一星轨覆盖即保留)
-                if _effOrb(obj1) < orb and _effOrb(obj2) < orb:
+                if reach is None:
+                    reach = max(_effOrb(obj1), _effOrb(obj2))
+                if reach < orb:
                     continue
         else:
             # Ignore minor aspects out of max orb
@@ -242,7 +229,7 @@ def _aspectDictCompute(obj1, obj2, aspList):
             continue
         
         # We have a valid aspect within orb
-        return aspDict
+        return {'type': asp, 'orb': orb, 'separation': sep}
 
     return None
 

@@ -13,6 +13,8 @@
 一刻都没有 → 事件不可能在七天内 → 这一次搜索不用做。有可能看得见的才照原样去搜,结果与直接搜逐例相同。
 只在纬度绝对值不小于 63° 时先做这一步;其余纬度星历库本来就快,照原样直接搜。
 
+另外,晨始见时星在太阳以西,夕末见时星在太阳以东:出生前后这段日子里星一直在另一边的,那一种事件不必搜。
+
 同一颗星、同一时刻、同一地点的结果按进程缓存:附属接口重起同一张盘时不再重搜。
 """
 import math
@@ -53,6 +55,9 @@ _FINE_STEP_DAYS = 20.0 / 86400.0   # 细看:高点前后 3 分钟内每 20 秒�
 _FINE_HALF_STEPS = 9
 _VIS_FINE_MARGIN = 0.15       # 细看后仍比该星暗这么多以上 = 这一段确实看不见(事件时刻的差值实测 ≥ 0)
 _SIDEREAL_DEG_PER_DAY = 360.98564736629
+
+# 出生前后七天再各放宽这么多天,看星在太阳哪一边(金星黄纬大,合日前后几天早晚都看得见,放得最宽)
+_SIDE_PAD_DAYS = {const.VENUS: 20.0, const.MERCURY: 8.0}
 
 _CACHE_MAX = 512
 _cache = OrderedDict()
@@ -173,6 +178,18 @@ def _may_be_visible(samples, t0, count, geopos, obj, lat, morning):
         return True
 
 
+def _always_on_side(birth_jd, obj, west):
+    """出生前后这段日子里,星是否一直在太阳以西(west)/ 以东。"""
+    reach = WINDOW_DAYS + _SIDE_PAD_DAYS.get(obj, 5.0)
+    steps = int(math.ceil(2.0 * reach / 4.0))
+    for i in range(steps + 1):
+        t = birth_jd - reach + 2.0 * reach * i / steps
+        gap = swisseph.calc_ut(t, _BODY_IDS[obj], swisseph.FLG_SWIEPH)[0][0] - swisseph.calc_ut(t, swisseph.SUN, swisseph.FLG_SWIEPH)[0][0]
+        if ((gap + 540.0) % 360.0 - 180.0 < 0) != west:
+            return False
+    return True
+
+
 def _search(birth_jd, geopos, obj, event):
     """照原样问星历库:出生前十五天之后的第一次事件离出生是否不超过七天。"""
     tret = swisseph.heliacal_ut(birth_jd - SEARCH_BACK_DAYS, geopos, list(_ATMO), list(_OBSERVER), obj, event, _HEL_FLAG)
@@ -190,6 +207,8 @@ def compute_phasis_event(birth_jd, lon, lat, obj, stats=None):
     polar = abs(float(lat)) >= POLAR_LATITUDE
     window = None
     for event, label, morning in _EVENTS:
+        if obj in _BODY_IDS and _always_on_side(birth_jd, obj, west=not morning):
+            continue
         if polar:
             if window is None:
                 try:

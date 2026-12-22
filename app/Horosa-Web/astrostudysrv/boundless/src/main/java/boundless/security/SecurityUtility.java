@@ -63,22 +63,9 @@ public class SecurityUtility {
 		if(data == null || data.length == 0){
 			return null;
 		}
-		ByteArrayOutputStream os = new ByteArrayOutputStream();
-		Base64Encoder base64=new Base64Encoder(); 
-		try {
-			base64.encode(data, 0, data.length, os);
-			String res = new String(os.toByteArray(), "UTF-8");
-			return res;
-		} catch (Exception e) {
-			throw new RuntimeException(e);
-		}finally{
-			try {
-				os.close();
-			} catch (IOException e) {
-			}
-		}
+		return java.util.Base64.getEncoder().encodeToString(data);
 	}
-	
+
 	public static String base64(String txt) {
 		try {
 			byte[] raw = txt.getBytes("UTF-8");

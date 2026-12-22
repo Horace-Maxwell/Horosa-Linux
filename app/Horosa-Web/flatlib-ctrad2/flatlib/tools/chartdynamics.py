@@ -70,17 +70,20 @@ class ChartDynamics:
     
     # === Aspects === #
     
-    def validAspects(self, ID, aspList, excludeVirtualPnt=False):
+    def validAspects(self, ID, aspList, excludeVirtualPnt=False, others=None):
         """ Returns a list with the aspects an object 
         makes with the other six planets, considering a
         list of possible aspects. 
+        others: 只看这些点(缺省 = 全部点)。
         
         """
         obj = self.chart.get(ID)
         res = []
 
         list = LIST_POINTS_PARS
-        if excludeVirtualPnt:
+        if others is not None:
+            list = others
+        elif excludeVirtualPnt:
             list = const.LIST_ALL_POINTS_EXCLUDE_VIRTUALPNT
         
         for otherID in list:
@@ -99,7 +102,7 @@ class ChartDynamics:
 
         return res
     
-    def aspectsByCat(self, ID, aspList, excludeVirtualPnt=False):
+    def aspectsByCat(self, ID, aspList, excludeVirtualPnt=False, others=None):
         """ Returns the aspects an object makes with the
         other six planets, separated by category (applicative,
         separative, exact). 
@@ -115,7 +118,7 @@ class ChartDynamics:
 
 
         objA = self.chart.get(ID)
-        valid = self.validAspects(ID, aspList, excludeVirtualPnt)
+        valid = self.validAspects(ID, aspList, excludeVirtualPnt, others)
         for elem in valid:
             objB = self.chart.get(elem['id'])
             asp = aspects.getAspect(objA, objB, aspList, self.simpleAsp)

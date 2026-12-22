@@ -1047,12 +1047,9 @@ JAVA_LAUNCH_CMD=(env \
 
 if [ "${DESKTOP_JAVA_FAST_START}" = "1" ]; then
   # banner-mode=off:省 Spring 启动横幅的构造/打日志(纯装饰输出,语义零变化)。
-  JAVA_FAST_TOOL_OPTIONS="-Dlog4j2.statusLevel=WARN -Djava.awt.headless=true -Djava.security.egd=file:/dev/./urandom -Dspring.backgroundpreinitializer.ignore=true -Dspring.main.banner-mode=off"
-  if [ "${JAVA_EXPLODED_MODE}" != "1" ]; then
-    # 旧 fat-jar 路径原样保留 C1 快启;exploded 路径不再限档(C2 全速:启动 2.6s 仍远快于旧 7.0s,
-    # 计算吞吐实测 641→680 rps,双赢。实测表见 perf 基线 CSV)。
-    JAVA_FAST_TOOL_OPTIONS="${JAVA_FAST_TOOL_OPTIONS} -XX:TieredStopAtLevel=1"
-  fi
+  # TieredStopAtLevel=1:只用 C1 编译。C2 在启动期白烧约 5 秒 CPU 去优化只跑一次的代码,拖慢启动约 0.35 秒;
+  # 排盘主要耗时在 Python,整批排盘用不用 C2 一样快。
+  JAVA_FAST_TOOL_OPTIONS="-Dlog4j2.statusLevel=WARN -Djava.awt.headless=true -Djava.security.egd=file:/dev/./urandom -Dspring.backgroundpreinitializer.ignore=true -Dspring.main.banner-mode=off -XX:TieredStopAtLevel=1"
   if [ -n "${DESKTOP_JAVA_EXTRA_TOOL_OPTIONS}" ]; then
     JAVA_FAST_TOOL_OPTIONS="${JAVA_FAST_TOOL_OPTIONS} ${DESKTOP_JAVA_EXTRA_TOOL_OPTIONS}"
   fi

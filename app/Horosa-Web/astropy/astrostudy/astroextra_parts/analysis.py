@@ -1,4 +1,5 @@
 """/astroextra/analysis 一族:格局 / 元素模式分布 / 宫主星表 / 希腊点 / 恒星 / 古典格局 / 偶然尊贵 / 吉凶化 / 相位动态 / 逐题主星 / 汇总分析(由 astroextra.py 整段搬出,astrostudy.astroextra 照旧可取这些名字)。"""
+import itertools
 import traceback
 from flatlib import const
 from flatlib import aspects as _faspects
@@ -15,14 +16,22 @@ from astrostudy.astroextra_parts.calendars import (
 )
 
 
+def _first_by_id(points):
+    by_id = {}
+    for p in points:
+        by_id.setdefault(p['id'], p)
+    return by_id
+
+
 def detect_patterns(points):
     ids = [p['id'] for p in points if p['id'] in DEFAULT_EVENT_PLANETS or p['id'] in (const.ASC, const.MC)]
     patterns = []
     aspects = {}
+    points_by_id = _first_by_id(points)
     for i, ida in enumerate(ids):
         for idb in ids[i + 1:]:
             for asp in MAJOR_ASPECTS:
-                hit = find_aspect(points, ida, idb, asp['angle'], asp['orb'])
+                hit = find_aspect(points_by_id, ida, idb, asp['angle'], asp['orb'])
                 if hit:
                     aspects[(ida, idb, asp['angle'])] = hit
                     aspects[(idb, ida, asp['angle'])] = hit
@@ -46,11 +55,15 @@ def detect_patterns(points):
                         patterns.append({'type': 't_square', 'label': 'T-Square', 'points': [apex, left, right], 'apex': apex})
 
     n = len(ids)
+    linked = {(x, y) for x, y, _ in aspects}
     for a in range(n):
         for b in range(a + 1, n):
             for c in range(b + 1, n):
                 for d in range(c + 1, n):
                     quad = [ids[a], ids[b], ids[c], ids[d]]
+                    # 下面各四星格局至少要四对星成相
+                    if sum(pair in linked for pair in itertools.combinations(quad, 2)) < 4:
+                        continue
                     opps = 0
                     squares = 0
                     sextiles = 0
@@ -74,8 +87,7 @@ def detect_patterns(points):
                                 patterns.append({'type': 'kite', 'label': 'Kite', 'points': quad, 'tail': rest_id})
                     # Cradle 摇篮:四星链 a-b-c-d 三段连续 60° + 首尾 a-d 180°(半盘弧上的缓冲结构)。
                     # 枚举 quad 的链排列(首尾无序、链向无序 → 12 种有向排列/4=3 种本质链×首尾 2 向,直接全排列去重)。
-                    import itertools as _it
-                    for perm in _it.permutations(quad):
+                    for perm in itertools.permutations(quad):
                         pa, pb, pc, pd = perm
                         if pa > pd:
                             continue   # 链反向等价,半序去重
@@ -85,8 +97,7 @@ def detect_patterns(points):
 
     # Grand Sextile 大六角:六星按黄经环序相邻皆 60°(两套大三角嵌套的六芒星,极罕见)。
     lon_of = {p['id']: p['lon'] for p in points if p['id'] in ids}
-    import itertools as _it6
-    for combo in _it6.combinations(ids, 6):
+    for combo in itertools.combinations(ids, 6):
         if any(pid not in lon_of for pid in combo):
             continue
         ring = sorted(combo, key=lambda pid: lon_of[pid])
@@ -322,16 +333,14 @@ def detect_basket(points):
     orb_of = {asp['angle']: asp['orb'] for asp in MAJOR_ASPECTS}
     gaps = (90, 60, 90, 120)
     found = []
-    import itertools as _it4
-    for combo in _it4.combinations(ids, 4):
+    by_id = _first_by_id(points)
+    close = {(a, b, angle) for a in ids for b in ids for angle in (60, 90, 120, 150) if find_aspect(by_id, a, b, angle, orb_of[angle])}
+    for combo in itertools.combinations(ids, 4):
         ring = sorted(combo, key=lambda pid: lon_of[pid])
         for shift in range(4):
-            sides = all(find_aspect(points, ring[(shift + k) % 4], ring[(shift + k + 1) % 4], gaps[k], orb_of[gaps[k]])
-                        for k in range(4))
             # 四条边的容许度会累加,两条对角线也要成 150°,否则形状已经走样
-            diagonals = all(find_aspect(points, ring[(shift + k) % 4], ring[(shift + k + 2) % 4], 150, orb_of[150])
-                            for k in range(2))
-            if sides and diagonals:
+            if all((ring[(shift + k) % 4], ring[(shift + k + 1) % 4], gaps[k]) in close for k in range(4)) \
+                    and all((ring[(shift + k) % 4], ring[(shift + k + 2) % 4], 150) in close for k in range(2)):
                 found.append({'type': 'basket', 'label': 'Basket', 'points': ring})
                 break
     return found

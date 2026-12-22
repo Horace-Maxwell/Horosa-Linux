@@ -1,0 +1,43 @@
+diff --git a/Horosa-Web/astropy/astrostudy/chart_details.py b/Horosa-Web/astropy/astrostudy/chart_details.py
+--- a/Horosa-Web/astropy/astrostudy/chart_details.py
++++ b/Horosa-Web/astropy/astrostudy/chart_details.py
+@@ -292,16 +292,28 @@
+     return None
+ 
+ 
++# 黄经速度每日变化的上限(度 / 日²,实测最大值再放宽两成);速度还远离零时据此跨过不可能有留的日子
++MAX_SPEED_CHANGE = {'Mercury': 0.24, 'Venus': 0.052, 'Mars': 0.0185, 'Jupiter': 0.0054, 'Saturn': 0.0054}
++
++
+ def next_station(name, jd):
+     """下一次留的时刻与转向后的方向。"""
+     def speed(when):
+         return swisseph.calc_ut(when, BODY_IDS[name], swisseph.FLG_SWIEPH | swisseph.FLG_SPEED)[0][3]
+ 
+     low = jd
+-    start = speed(low)
+-    for day in range(1, STATION_SEARCH_DAYS):
++    now = start = speed(low)
++    day = 1
++    while day < STATION_SEARCH_DAYS:
++        clear = int(abs(now) / MAX_SPEED_CHANGE[name])
++        if clear > 1:
++            low = jd + day - 1 + clear
++            now = speed(low)
++            day += clear
++            continue
+         high = jd + day
+-        if (speed(high) < 0.0) != (start < 0.0):
++        now = speed(high)
++        if (now < 0.0) != (start < 0.0):
+             for _ in range(40):
+                 mid = (low + high) / 2.0
+                 if (speed(mid) < 0.0) == (start < 0.0):
+@@ -310,6 +322,7 @@
+                     high = mid
+             return high, 'retrograde' if start >= 0.0 else 'direct'
+         low = high
++        day += 1
+     return None, None
+ 
+ 

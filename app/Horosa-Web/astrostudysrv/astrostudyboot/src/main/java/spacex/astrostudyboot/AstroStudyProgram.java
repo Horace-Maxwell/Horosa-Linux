@@ -129,6 +129,8 @@ public class AstroStudyProgram {
 							return "ok";
 						}
 					}.execute();
+					// 注册加密提供者约 0.1 秒,也提前付掉;放在后面,免得和首个探活抢类加载
+					boundless.security.SecurityUtility.initProvider();
 				} catch (Throwable ignore) {
 				}
 			}, "hystrix-core-warmup");

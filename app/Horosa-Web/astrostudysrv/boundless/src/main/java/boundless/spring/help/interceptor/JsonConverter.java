@@ -207,7 +207,7 @@ public class JsonConverter extends MappingJackson2HttpMessageConverter {
 		
 		if(rawData || StringUtility.isNullOrEmpty(ResultKey) || (object instanceof Map && ((Map)object).containsKey(KeyConstants.ResultCode))) {
 			if(needEncryp(outputMessage) && privexp!= null) {
-				String str = JsonUtility.encodePretty(object);
+				String str = JsonUtility.encode(object);
 				byte[] raw = str.getBytes("UTF-8");
 				String encoded = ResponseCrypto.encrypt(raw, modulus, privexp, outputMessage.getHeaders());   // webencrypt_gcm_v1
 				outputMessage.getBody().write(encoded.getBytes("UTF-8"));
@@ -254,7 +254,7 @@ public class JsonConverter extends MappingJackson2HttpMessageConverter {
 			}
 
 			if(needEncryp(outputMessage) && privexp!= null) {
-				String str = JsonUtility.encodePretty(map);
+				String str = JsonUtility.encode(map);
 				byte[] raw = str.getBytes("UTF-8");
 				String encoded = ResponseCrypto.encrypt(raw, modulus, privexp, outputMessage.getHeaders());   // webencrypt_gcm_v1
 				outputMessage.getBody().write(encoded.getBytes("UTF-8"));
