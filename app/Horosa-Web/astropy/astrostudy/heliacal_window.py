@@ -179,14 +179,17 @@ def _may_be_visible(samples, t0, count, geopos, obj, lat, morning):
 
 
 def _always_on_side(birth_jd, obj, west):
-    """出生前后这段日子里,星是否一直在太阳以西(west)/ 以东。"""
+    """出生前后这段日子里,星是否一直在太阳以西(west)/ 以东。算不出来按「不是」处理,照原样去搜。"""
     reach = WINDOW_DAYS + _SIDE_PAD_DAYS.get(obj, 5.0)
     steps = int(math.ceil(2.0 * reach / 4.0))
-    for i in range(steps + 1):
-        t = birth_jd - reach + 2.0 * reach * i / steps
-        gap = swisseph.calc_ut(t, _BODY_IDS[obj], swisseph.FLG_SWIEPH)[0][0] - swisseph.calc_ut(t, swisseph.SUN, swisseph.FLG_SWIEPH)[0][0]
-        if ((gap + 540.0) % 360.0 - 180.0 < 0) != west:
-            return False
+    try:
+        for i in range(steps + 1):
+            t = birth_jd - reach + 2.0 * reach * i / steps
+            star, sun = (swisseph.calc_ut(t, body, swisseph.FLG_SWIEPH)[0][0] for body in (_BODY_IDS[obj], swisseph.SUN))
+            if ((star - sun + 540.0) % 360.0 - 180.0 < 0) != west:
+                return False
+    except Exception:
+        return False
     return True
 
 
@@ -207,7 +210,7 @@ def compute_phasis_event(birth_jd, lon, lat, obj, stats=None):
     polar = abs(float(lat)) >= POLAR_LATITUDE
     window = None
     for event, label, morning in _EVENTS:
-        if obj in _BODY_IDS and _always_on_side(birth_jd, obj, west=not morning):
+        if _always_on_side(birth_jd, obj, west=not morning):
             continue
         if polar:
             if window is None:

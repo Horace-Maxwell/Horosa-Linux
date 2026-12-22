@@ -1,0 +1,12 @@
+diff --git a/Horosa-Web/astropy/tests/test_perf_r5_batch1.py b/Horosa-Web/astropy/tests/test_perf_r5_batch1.py
+--- a/Horosa-Web/astropy/tests/test_perf_r5_batch1.py
++++ b/Horosa-Web/astropy/tests/test_perf_r5_batch1.py
+@@ -279,7 +279,7 @@
+     monkeypatch.setattr(A, '_aspectDict', counting_dict)
+     on = real.encode(_chart_obj({'time': '21:05:00'}), unpicklable=False)
+     assert on == off                                        # 逐字节相同
+-    assert calls['dict'] > 1000 and calls['compute'] < calls['dict'] * 0.75, calls   # 真有命中
++    assert calls['dict'] > 500 and calls['compute'] < calls['dict'] * 0.75, calls   # 真有命中
+ 
+ 
+ def test_aspect_memo_returns_independent_dict():

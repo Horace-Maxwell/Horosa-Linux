@@ -395,6 +395,7 @@ class ScanContext(object):
             'houseCuspAdvance': _parse_house_advance(data.get('houseCuspAdvance')),
         }
         self._moments = {}
+        self.flatcharts = {}
         self._ayan_cache = {}
         self._syzygies = None
         self._syz_lo = None   # scan() 入口按域界回填;直调 ScanContext 的测试须自行设置
@@ -682,12 +683,18 @@ class LightMoment(object):
             from flatlib.datetime import Datetime
             from flatlib.geopos import GeoPos
             rec = date_time_from_jd(self.jd, self.ctx.zone)
+            # 建盘只精确到秒:二分到最后二十几步落在同一秒里,同一张盘只建一次
+            key = (rec['date'], rec['time'])
+            self._chart = self.ctx.flatcharts.get(key)
+            if self._chart is not None:
+                return self._chart
             date = Datetime(rec['date'], rec['time'], self.ctx.zone)
             pos = GeoPos(self.ctx.lat, self.ctx.lon)
             zodiacal = fconst.SIDEREAL if self.ctx.zodiacal else fconst.TROPICAL
             self._chart = Chart(date, pos, zodiacal, hsys=self.ctx.hsys_name,
                                 IDs=fconst.LIST_OBJECTS, needpars=False,
                                 sidereal_mode=self.ctx.sid_mode)
+            self.ctx.flatcharts[key] = self._chart
         return self._chart
 
     def dynamics(self):

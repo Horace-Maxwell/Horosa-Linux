@@ -1,0 +1,41 @@
+diff --git a/Horosa-Web/vendor/kin_year_domain.py b/Horosa-Web/vendor/kin_year_domain.py
+--- a/Horosa-Web/vendor/kin_year_domain.py
++++ b/Horosa-Web/vendor/kin_year_domain.py
+@@ -12,6 +12,37 @@
+ _DZ = "子丑寅卯辰巳午未申酉戌亥"
+ 
+ 
++def _memo_solar_terms():
++    """sxtwl 的节气三问(当天有没有 / 是哪个 / 交节时刻)按日记住:只取决于日期,而每个新建的日期对象首次被问都要重算约 0.1 毫秒,
++    各引擎逐日回扫找节气,一个奇门盘就要问几百次。本件被各引擎共同导入,装一次全体生效。"""
++    try:
++        from sxtwl import Day
++    except ImportError:
++        return
++
++    def memo(method):
++        table = {}
++
++        def wrapped(self):
++            key = (self.getSolarYear(), self.getSolarMonth(), self.getSolarDay())
++            value = table.get(key)
++            if value is None:
++                value = method(self)
++                if len(table) >= 20000:
++                    table.clear()
++                table[key] = value
++            return value
++        wrapped.memoized = True
++        return wrapped
++    for name in ("hasJieQi", "getJieQi", "getJieQiJD"):
++        method = getattr(Day, name)
++        if not getattr(method, "memoized", False):
++            setattr(Day, name, memo(method))
++
++
++_memo_solar_terms()
++
++
+ def in_sxtwl_domain(year):
+     return 1 <= year <= 9999
+ 

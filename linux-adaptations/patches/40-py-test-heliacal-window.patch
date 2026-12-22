@@ -1,0 +1,70 @@
+diff --git a/Horosa-Web/astropy/tests/test_heliacal_window.py b/Horosa-Web/astropy/tests/test_heliacal_window.py
+--- a/Horosa-Web/astropy/tests/test_heliacal_window.py
++++ b/Horosa-Web/astropy/tests/test_heliacal_window.py
+@@ -86,6 +86,11 @@
+ 
+ 
+ # 高纬度实例(出生时刻儒略日, 经度, 纬度, 星),事件都不在窗内;直接搜一次约 0.5–3 秒。
++def _without_side_check(monkeypatch):
++    """只看另一层机制时,关掉「星在太阳哪一侧」的预判。"""
++    monkeypatch.setattr(hw, '_always_on_side', lambda *args, **kwargs: False)
++
++
+ _POLAR_NIGHT = (2447904.9632, 18.07, 75.0, const.VENUS)     # 1990-01-13 北纬 75°:前后七天太阳都不升起
+ _POLAR_DAY = (2448072.9632, 18.07, 70.0, const.JUPITER)     # 1990-06-30:没有暗空
+ _POLAR_AUTUMN = (2448174.9632, 18.07, 70.0, const.MERCURY)  # 1990-10-10:清晨一侧只差一点看得见
+@@ -100,7 +105,8 @@
+         assert stats.get('skipped', 0) >= 1, (jd, name, stats)
+ 
+ 
+-def test_polar_night_and_polar_day_skip_both_searches():
++def test_polar_night_and_polar_day_skip_both_searches(monkeypatch):
++    _without_side_check(monkeypatch)
+     night, day = {}, {}
+     assert hw.compute_phasis_event(*_POLAR_NIGHT, night) is None
+     assert hw.compute_phasis_event(*_POLAR_DAY, day) is None
+@@ -124,6 +130,7 @@
+ 
+ 
+ def test_events_are_judged_independently(monkeypatch):
++    _without_side_check(monkeypatch)
+     def rising_fails(birth_jd, geopos, obj, event):
+         if event == swisseph.HELIACAL_RISING:
+             raise RuntimeError('no heliacal date found')
+@@ -138,6 +145,7 @@
+ 
+ 
+ def test_anything_uncertain_falls_back_to_the_search(monkeypatch):
++    _without_side_check(monkeypatch)
+     calls = []
+     monkeypatch.setattr(hw, '_search', lambda birth_jd, geopos, obj, event: calls.append(event) or False)
+ 
+@@ -196,3 +204,28 @@
+     hit = [obj for _lat, obj in seen]
+     for obj in hit:
+         assert chart.chart.get(obj).phasisEvent == 'morningRising'
++
++
++def test_side_of_the_sun_never_drops_an_event():
++    """星一直在太阳另一侧而不去搜的,直接搜也确实没有;合日前后(两侧都沾)不许跳过。"""
++    rng = random.Random(41)
++    skipped = 0
++    for _ in range(60):
++        jd, lat, lon = rng.uniform(2378497, 2488070), rng.uniform(-60, 60), rng.uniform(-180, 180)
++        name = rng.choice((const.VENUS, const.MERCURY) + _PLANETS)
++        for event, _label, morning in hw._EVENTS:
++            if hw._always_on_side(jd, name, west=not morning):
++                skipped += 1
++                try:
++                    found = hw._search(jd, [lon, lat, 0.0], name, event)
++                except Exception:
++                    found = False
++                assert not found, (jd, lon, lat, name, event)
++    assert skipped > 20
++
++
++def test_side_check_that_cannot_be_computed_still_searches(monkeypatch):
++    monkeypatch.setattr(hw, '_search', lambda *a: True)
++    assert hw._always_on_side(1e9, const.VENUS, west=True) is False       # 超出星历范围
++    assert hw._always_on_side(2451545.0, 'Sirius', west=True) is False    # 不在表里的星
++    assert hw.compute_phasis_event(1e9, 10.0, 40.0, const.VENUS) == 'morningRising'

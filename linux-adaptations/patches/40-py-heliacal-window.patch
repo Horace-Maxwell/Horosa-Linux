@@ -20,30 +20,33 @@ diff --git a/Horosa-Web/astropy/astrostudy/heliacal_window.py b/Horosa-Web/astro
  _CACHE_MAX = 512
  _cache = OrderedDict()
  _cache_lock = threading.Lock()
-@@ -173,6 +178,18 @@
+@@ -173,6 +178,21 @@
          return True
  
  
 +def _always_on_side(birth_jd, obj, west):
-+    """出生前后这段日子里,星是否一直在太阳以西(west)/ 以东。"""
++    """出生前后这段日子里,星是否一直在太阳以西(west)/ 以东。算不出来按「不是」处理,照原样去搜。"""
 +    reach = WINDOW_DAYS + _SIDE_PAD_DAYS.get(obj, 5.0)
 +    steps = int(math.ceil(2.0 * reach / 4.0))
-+    for i in range(steps + 1):
-+        t = birth_jd - reach + 2.0 * reach * i / steps
-+        gap = swisseph.calc_ut(t, _BODY_IDS[obj], swisseph.FLG_SWIEPH)[0][0] - swisseph.calc_ut(t, swisseph.SUN, swisseph.FLG_SWIEPH)[0][0]
-+        if ((gap + 540.0) % 360.0 - 180.0 < 0) != west:
-+            return False
++    try:
++        for i in range(steps + 1):
++            t = birth_jd - reach + 2.0 * reach * i / steps
++            star, sun = (swisseph.calc_ut(t, body, swisseph.FLG_SWIEPH)[0][0] for body in (_BODY_IDS[obj], swisseph.SUN))
++            if ((star - sun + 540.0) % 360.0 - 180.0 < 0) != west:
++                return False
++    except Exception:
++        return False
 +    return True
 +
 +
  def _search(birth_jd, geopos, obj, event):
      """照原样问星历库:出生前十五天之后的第一次事件离出生是否不超过七天。"""
      tret = swisseph.heliacal_ut(birth_jd - SEARCH_BACK_DAYS, geopos, list(_ATMO), list(_OBSERVER), obj, event, _HEL_FLAG)
-@@ -190,6 +207,8 @@
+@@ -190,6 +210,8 @@
      polar = abs(float(lat)) >= POLAR_LATITUDE
      window = None
      for event, label, morning in _EVENTS:
-+        if obj in _BODY_IDS and _always_on_side(birth_jd, obj, west=not morning):
++        if _always_on_side(birth_jd, obj, west=not morning):
 +            continue
          if polar:
              if window is None:
