@@ -69,7 +69,7 @@ fn panic_stop_ports_slot_refreshes() {
 
 #[test]
 fn web_port_ladder_steps_instead_of_random_drift() {
-    let preferred: u16 = 48991;
+    let preferred: u16 = 28991; // 避开 Linux 的临时端口段(32768 起):落在段里会和并行测试随机撞口
     let idle = choose_port_with_preference(preferred).expect("choose idle");
     assert_eq!(idle, preferred, "空闲时必须拿到偏好口");
     let _hold = TcpListener::bind(("127.0.0.1", preferred)).expect("hold preferred");
