@@ -647,7 +647,7 @@ pub(crate) fn build_main_window(
 ) -> Result<WebviewWindow> {
     let size = saved_launch_size(state, MAIN_WINDOW_DEFAULT_SIZE, MAIN_WINDOW_MIN_SIZE);
     let mut builder =
-        WebviewWindowBuilder::new(app, MAIN_WINDOW_LABEL, WebviewUrl::App("index.html".into()))
+        WebviewWindowBuilder::new(app, MAIN_WINDOW_LABEL, crate::platform::main_window_url(app))
             .title(main_window_title())
             .resizable(true)
             .inner_size(size.0, size.1)

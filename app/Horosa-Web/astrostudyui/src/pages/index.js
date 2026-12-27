@@ -663,8 +663,14 @@ function AstroIndex({dispatch, astro, app, user, rules, }){
     const updatingBadgeRef = React.useRef(null);
     React.useLayoutEffect(()=>{
         const el = updatingBadgeRef.current;
-        if(!keepUpdatingBadge || !el){ return; }
-        if(loading){ positionUpdatingBadge(el); }else if(el.style.display !== 'none'){ el.style.display = 'none'; }
+        if(!keepUpdatingBadge || !el){ return undefined; }
+        if(!loading){
+            if(el.style.display !== 'none'){ el.style.display = 'none'; }
+            return undefined;
+        }
+        // 位置要量整页,合到这一帧开头做;结果当帧就到的请求不必亮徽标
+        const frame = requestAnimationFrame(()=>positionUpdatingBadge(el));
+        return ()=>cancelAnimationFrame(frame);
     });
 
     // horosa_convert_memo_v1(R4-B7/C15):五个 convertToArray 按源对象身份 memo——收益不在计算本身

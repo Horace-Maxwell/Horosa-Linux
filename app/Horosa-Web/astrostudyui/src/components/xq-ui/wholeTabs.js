@@ -35,7 +35,9 @@ export function syncCutTabs(nav){
 /** 看着一条页签条:平移、换选中、增减页签、宽度变了都重算一次。返回停止函数 */
 export function watchCutTabs(nav){
 	if(!nav){ return ()=>{}; }
-	const sync = ()=>syncCutTabs(nav);
+	// 合到下一帧开头做:点页签当拍量,会逼着刚换上的整页内容先排一遍版
+	let frame = 0;
+	const sync = ()=>{ if(!frame){ frame = requestAnimationFrame(()=>{ frame = 0; syncCutTabs(nav); }); } };
 	sync();
 	const list = nav.querySelector('.ant-tabs-nav-list');
 	const mo = list && typeof MutationObserver !== 'undefined' ? new MutationObserver(sync) : null;
@@ -45,7 +47,7 @@ export function watchCutTabs(nav){
 		ro.observe(nav);
 		if(list){ ro.observe(list); ro.observe(list.parentNode); }
 	}
-	return ()=>{ if(mo){ mo.disconnect(); } if(ro){ ro.disconnect(); } };
+	return ()=>{ cancelAnimationFrame(frame); if(mo){ mo.disconnect(); } if(ro){ ro.disconnect(); } };
 }
 
 // 页签库原样的页签条 + 上面那一件事

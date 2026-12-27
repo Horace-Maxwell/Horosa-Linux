@@ -1,0 +1,50 @@
+diff --git a/Horosa-Web/astrostudyui/src/utils/chartDrawGuard.js b/Horosa-Web/astrostudyui/src/utils/chartDrawGuard.js
+--- a/Horosa-Web/astrostudyui/src/utils/chartDrawGuard.js
++++ b/Horosa-Web/astrostudyui/src/utils/chartDrawGuard.js
+@@ -3,6 +3,7 @@
+ import { subscribeScriptMode } from './scriptMode';
+ import { isUiEnglish } from './uiEnglish';
+ import { registerZoomSyncRemeasure, inZoomChangeFrame } from './zoomSyncRemeasure';
++import { svgBox, forgetSvgBoxes } from './svgBox';
+ 
+ // 主题重画订阅(单源):盘面颜色是绘制时从 AstroConst.AstroColor 烘焙进 SVG / canvas 的,切明暗后不重画就停在旧色。
+ // 每个「宿主组件」(挂着 svg/canvas、调 draw 的那个)在 componentDidMount 挂一次,componentWillUnmount 调返回的 detach;
+@@ -24,6 +25,7 @@
+ const THEME_REDRAWERS = new Set();
+ export function redrawChartsNowForExport(flush){
+ 	const run = typeof flush === 'function' ? flush : (fn)=>fn();
++	forgetSvgBoxes();
+ 	Array.from(THEME_REDRAWERS).forEach((redraw)=>{
+ 		try{ run(()=>redraw({ now: true })); }catch(e){ /* 单个宿主画不了不拦别的 */ }
+ 	});
+@@ -52,7 +54,7 @@
+ // 全等 → 跳过整树 d3 重建;任一变化(重排盘换 value、切显示项、切主题、resize)→ 签名变 → 真重画。
+ // 注意:引用相等是「只多画、绝不少画」的安全侧 —— 内容变而引用不变才会漏画,而这些输入均来自 dva/props 引用稳定。
+ export function buildChartDrawSig(chartid, inputs){
+-	const svgdom = (typeof document !== 'undefined' && chartid) ? document.getElementById(chartid) : null;
++	const box = svgBox((typeof document !== 'undefined' && chartid) ? document.getElementById(chartid) : null);
+ 	return {
+ 		...inputs,
+ 		// 主题(亮↔暗)只改 <html data-horosa-appearance> + 调色板,不一定触发本组件 re-render;
+@@ -63,8 +65,8 @@
+ 		__themeKey: currentChartThemeKey(),
+ 		// 有的盘英文档排版不同(中宫行数 / 最小版面半径):切换显示语言后必重画
+ 		__uiEn: isUiEnglish(),
+-		__w: svgdom ? svgdom.clientWidth : 0,
+-		__h: svgdom ? svgdom.clientHeight : 0,
++		__w: box.width,
++		__h: box.height,
+ 	};
+ }
+ 
+@@ -102,8 +104,8 @@
+ 
+ // 仅「非零尺寸成功绘制」后才记录签名:隐藏期(0×0)不记 → 变可见时 w/h 变 → 必重画。
+ export function chartDrawnAtNonZeroSize(chartid){
+-	const svgdom = (typeof document !== 'undefined' && chartid) ? document.getElementById(chartid) : null;
+-	return !!(svgdom && svgdom.clientWidth > 0 && svgdom.clientHeight > 0);
++	const box = svgBox((typeof document !== 'undefined' && chartid) ? document.getElementById(chartid) : null);
++	return box.width > 0 && box.height > 0;
+ }
+ 
+ // 可见性感知重画(2026-07-12 实案):上面「隐藏期不记签名」隐含假设「变可见时组件必再 render」。

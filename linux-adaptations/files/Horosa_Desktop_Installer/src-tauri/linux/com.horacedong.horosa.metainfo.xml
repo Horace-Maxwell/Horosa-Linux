@@ -187,11 +187,11 @@
     <release version="3.18.0" date="2026-12-27">
       <url type="details">https://github.com/Horace-Maxwell/Horosa-Linux/releases/tag/v3.18.0</url>
       <description>
-        <p>Every technique can be exported as a typeset report (TXT, Markdown, Word or PDF), the interface is available in Japanese, and election search, the planetarium and the 3D chart have been rebuilt. On Linux: PDF reports are laid out by WebKitGTK, characters use the local glyph forms of each language, and the installer can be used in Japanese.</p>
-        <p xml:lang="zh-CN">每门技法都能导出成排好版的报告（TXT、Markdown、Word、PDF）；界面新增日文；择日、天文馆与 3D 星盘重做。Linux 版：PDF 报告由 WebKitGTK 排版，简、繁、日各用当地字形，安装脚本也能用日文。</p>
-        <p xml:lang="zh-TW">每門技法都能匯出成排好版的報告（TXT、Markdown、Word、PDF）；介面新增日文；擇日、天文館與 3D 星盤重做。Linux 版：PDF 報告由 WebKitGTK 排版，簡、繁、日各用當地字形，安裝指令碼也能用日文。</p>
-        <p xml:lang="zh-HK">每門技法都能匯出成排好版的報告（TXT、Markdown、Word、PDF）；介面新增日文；擇日、天文館與 3D 星盤重做。Linux 版：PDF 報告由 WebKitGTK 排版，簡、繁、日各用當地字形，安裝指令碼也能用日文。</p>
-        <p xml:lang="ja">すべての技法を、組版済みの報告書（TXT、Markdown、Word、PDF）として書き出せるようになりました。日本語の画面を追加し、日取り、天文館、3D チャートを作り直しました。Linux 版：PDF は WebKitGTK で組版し、漢字は言語ごとの字形で表示し、インストーラーも日本語で使えます。</p>
+        <p>Every technique can be exported as a typeset report (TXT, Markdown, Word or PDF), the interface is available in Japanese, and election search, the planetarium and the 3D chart have been rebuilt. On Linux: PDF reports are laid out by WebKitGTK, characters use the local glyph forms of each language, and the installer can be used in Japanese. It also starts faster, PDF export takes about half the time, and an optional menu setting keeps it ready in the background after closing so that it reopens at once.</p>
+        <p xml:lang="zh-CN">每门技法都能导出成排好版的报告（TXT、Markdown、Word、PDF）；界面新增日文；择日、天文馆与 3D 星盘重做。Linux 版：PDF 报告由 WebKitGTK 排版，简、繁、日各用当地字形，安装脚本也能用日文。启动与页面切换更快，导出 PDF 的时间约减半；菜单里可以打开「关闭窗口后在后台待命」，再次打开时立刻回来。</p>
+        <p xml:lang="zh-TW">每門技法都能匯出成排好版的報告（TXT、Markdown、Word、PDF）；介面新增日文；擇日、天文館與 3D 星盤重做。Linux 版：PDF 報告由 WebKitGTK 排版，簡、繁、日各用當地字形，安裝指令碼也能用日文。啟動與頁面切換更快，匯出 PDF 的時間約減半；選單裡可以打開「關閉視窗後在背景待命」，再次打開時立刻回來。</p>
+        <p xml:lang="zh-HK">每門技法都能匯出成排好版的報告（TXT、Markdown、Word、PDF）；介面新增日文；擇日、天文館與 3D 星盤重做。Linux 版：PDF 報告由 WebKitGTK 排版，簡、繁、日各用當地字形，安裝指令碼也能用日文。啟動與頁面切換更快，匯出 PDF 的時間約減半；選單裡可以打開「關閉視窗後在背景待命」，再次打開時立刻回來。</p>
+        <p xml:lang="ja">すべての技法を、組版済みの報告書（TXT、Markdown、Word、PDF）として書き出せるようになりました。日本語の画面を追加し、日取り、天文館、3D チャートを作り直しました。Linux 版：PDF は WebKitGTK で組版し、漢字は言語ごとの字形で表示し、インストーラーも日本語で使えます。起動とページの切り替えも速くなり、PDF の書き出し時間は約半分になりました。メニューで「閉じたあともバックグラウンドで待機」をオンにすると、次回すぐに開きます。</p>
       </description>
     </release>
     <release version="3.17.0" date="2026-12-22">

@@ -268,7 +268,7 @@
     title.style.fontSize = k.titleSize + 'px';
     num.style.fontSize = k.numSize + 'px';
   }
-  fit();
+  requestAnimationFrame(fit);
   window.addEventListener('resize', fit);
   var anim = art.querySelector('.lx-orbit');
   var reduce = false;

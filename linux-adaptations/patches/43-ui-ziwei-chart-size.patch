@@ -1,0 +1,40 @@
+diff --git a/Horosa-Web/astrostudyui/src/components/ziwei/ZiWeiChart.js b/Horosa-Web/astrostudyui/src/components/ziwei/ZiWeiChart.js
+--- a/Horosa-Web/astrostudyui/src/components/ziwei/ZiWeiChart.js
++++ b/Horosa-Web/astrostudyui/src/components/ziwei/ZiWeiChart.js
+@@ -7,6 +7,7 @@
+ import { sameJsonContent } from '../../utils/sameContent';
+ import ZWChart from './ZWChart';
+ import { createDeferredResizeObserver } from '../../utils/deferredResizeObserver';
++import { svgBox } from '../../utils/svgBox';
+ 
+ class ZiWeiChart extends Component{
+ 	constructor(props) {
+@@ -76,7 +77,7 @@
+ 		const panel = viewport ? viewport.parentElement : null; // .horosa-chart-stage
+ 		const source = panel || viewport;
+ 		if(source === undefined || source === null || typeof source.offsetWidth !== 'number'){
+-			return svgdom.clientWidth > 0 && svgdom.clientHeight > 0;
++			return svgBox(svgdom).width > 0 && svgBox(svgdom).height > 0;
+ 		}
+ 
+ 		// 量容器必须用布局域读数(offsetWidth/offsetHeight,border-box),
+@@ -87,7 +88,7 @@
+ 		const w = Math.floor(source.offsetWidth - pad);
+ 		const h = Math.floor(source.offsetHeight - pad);
+ 		if(w <= 0 || h <= 0){
+-			return svgdom.clientWidth > 0 && svgdom.clientHeight > 0;
++			return svgBox(svgdom).width > 0 && svgBox(svgdom).height > 0;
+ 		}
+ 
+ 		if(viewport){
+@@ -157,8 +158,8 @@
+ 				//    localStorage 也是输入,只是没走 props 而已(2026-07-31 运行时死开关审计实证)。
+ 				zwDisplayRev: this.props.zwDisplayRev || 0,
+ 				script: currentScriptMode(), // 界面语言:英文档宫名 / 四化徽字按译文收字号(ZWHouse),切语言必重画,否则字号停在上一种语言
+-				w: svgdom ? svgdom.clientWidth : 0,
+-				h: svgdom ? svgdom.clientHeight : 0,
++				w: svgBox(svgdom).width,
++				h: svgBox(svgdom).height,
+ 			};
+ 			const last = this._lastDrawnSig;
+ 			// value:引用相同,或内容逐字相同(切走再切回:中途可能换过别的盘又换回来,拿到的是内容相同的新对象)

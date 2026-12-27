@@ -1,0 +1,20 @@
+diff --git a/Horosa-Web/astrostudyui/src/components/ziwei/ZWChart.js b/Horosa-Web/astrostudyui/src/components/ziwei/ZWChart.js
+--- a/Horosa-Web/astrostudyui/src/components/ziwei/ZWChart.js
++++ b/Horosa-Web/astrostudyui/src/components/ziwei/ZWChart.js
+@@ -7,6 +7,7 @@
+ import * as ZiWeiHelper from './ZiWeiHelper';
+ import { addDisplayYears } from '../../utils/dateStrSafe';
+ import { fitSvgDesignBox } from '../../utils/svgDesignBox';
++import { svgBox } from '../../utils/svgBox';
+ 
+ // 紫微盘绘制坐标的设计下限(CSS px)。宫内星列按宫宽切、四化徽 / 小星字号随列宽变(实测最小字:520 → 2.3 px、640 → 5.7、
+ // 734 → 7.9、774 → 10.4):设计尺寸要让「按设计尺寸画、不缩」时最小字已 ≥ 9 px —— 否则放大档盘一放得下就按像素画、字仍不到 9 px,
+@@ -186,7 +187,7 @@
+ 		if(svgdom === undefined || svgdom === null){
+ 			return null;
+ 		}
+-		if(svgdom.clientWidth === 0 || svgdom.clientHeight === 0){
++		if(svgBox(svgdom).width === 0 || svgBox(svgdom).height === 0){
+ 			return null;
+ 		}
+ 		// 盘小于设计下限(放大档 / 择日窄栏)时按下限绘制、viewBox 整体等比缩回 —— 宫内星列按像素切,窄盘里四化徽宽度会算成负数

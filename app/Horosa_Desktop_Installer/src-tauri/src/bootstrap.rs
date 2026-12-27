@@ -283,25 +283,37 @@ pub(crate) fn runtime_bootstrap(
     // 并先收掉本进程上一台静态服务器;首次引导没有旧会话,按 38991 起的阶梯选口。
     let previous_web_port = current_session_snapshot(&app).map(|s| s.web_port);
     let preferred_web_port = previous_web_port.unwrap_or(DEFAULT_FRONTEND_PORT);
-    let mut web_port = match app.try_state::<AppState>() {
-        Some(state) => pick_web_port_for_bootstrap(&state.web_shutdown, previous_web_port)?,
-        None => choose_port_with_preference(preferred_web_port)?,
+    let direct = crate::platform::take_direct_start(&paths.frontend_dir);
+    let mut web_port = match (&direct, app.try_state::<AppState>()) {
+        (Some(direct), _) => direct.web_port,
+        (None, Some(state)) => pick_web_port_for_bootstrap(&state.web_shutdown, previous_web_port)?,
+        (None, None) => choose_port_with_preference(preferred_web_port)?,
     };
-    let shutdown = Arc::new(AtomicBool::new(false));
+    let shutdown = direct
+        .as_ref()
+        .map(|direct| direct.shutdown.clone())
+        .unwrap_or_default();
     // TOCTOU 防线:「探口空闲」与「真正 bind」之间存在毫秒级窗口,被其它进程抢先会
     // bind 失败——从首选口起重走阶梯 ×3,而不是把整次首启判死。
-    let mut server_handle =
-        start_static_server(paths.frontend_dir.clone(), web_port, shutdown.clone());
-    for _ in 0..3 {
-        if server_handle.is_ok() {
-            break;
+    if direct.is_none() {
+        let mut server_handle =
+            start_static_server(paths.frontend_dir.clone(), web_port, shutdown.clone());
+        for _ in 0..3 {
+            if server_handle.is_ok() {
+                break;
+            }
+            web_port = retry_web_port_after_bind_race(preferred_web_port)?;
+            server_handle =
+                start_static_server(paths.frontend_dir.clone(), web_port, shutdown.clone());
         }
-        web_port = retry_web_port_after_bind_race(preferred_web_port)?;
-        server_handle = start_static_server(paths.frontend_dir.clone(), web_port, shutdown.clone());
+        server_handle?;
     }
-    let _server_handle = server_handle?;
-    let mut backend_port = choose_free_port()?;
-    let mut chart_port = choose_free_port()?;
+    let mut backend_port = direct
+        .as_ref()
+        .map_or_else(choose_free_port, |direct| Ok(direct.backend_port))?;
+    let mut chart_port = direct
+        .as_ref()
+        .map_or_else(choose_free_port, |direct| Ok(direct.chart_port))?;
 
     ledger_mark(
         "rust.ports_chosen",
@@ -374,7 +386,7 @@ pub(crate) fn runtime_bootstrap(
         && std::env::var("HOROSA_EARLY_NAV")
             .map(|v| v != "0")
             .unwrap_or(true);
-    if early_nav {
+    if early_nav && direct.is_none() {
         ledger_mark(
             "rust.early_nav",
             Some(serde_json::json!({

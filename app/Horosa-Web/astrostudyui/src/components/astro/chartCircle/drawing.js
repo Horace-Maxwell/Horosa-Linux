@@ -11,6 +11,7 @@ import { EN_KEEP_CLASS } from '../../../utils/scriptMode';
 import { BOARD_PROSE_ATTR } from '../../../utils/scriptModeScope';
 import { isUiEnglish, userNameClass } from '../../../utils/uiEnglish';
 import { KEY_HOUSE_FILL_OPACITY, NON_KEY_HOUSE_MASK_OPACITY, buildChartCircleDisplayModeText } from './displayStyle';
+import { svgBox } from '../../../utils/svgBox';
 
 
 // 星盘最小版面半径(px):外圈宫头度数与星座符号在 ≥340 不互压(1.8 倍缩放实测:300 有 8 处叠、340 为 0),留余量取 360;再小就整盘等比缩小而不是挤
@@ -163,8 +164,7 @@ export const drawingMethods = {
 		if(svgdom === undefined || svgdom === null){
 			return null;
 		}
-		let width = svgdom.clientWidth;
-		let height = svgdom.clientHeight;
+		const { width, height } = svgBox(svgdom);
 		if(width === 0 || height === 0){
 			return null;
 		}
@@ -195,8 +195,7 @@ export const drawingMethods = {
 		if(svgdom === undefined || svgdom === null){
 			return null;
 		}
-		let width = svgdom.clientWidth;
-		let height = svgdom.clientHeight;
+		const { width, height } = svgBox(svgdom);
 		if(width === 0 || height === 0){
 			return null;
 		}
@@ -237,7 +236,8 @@ export const drawingMethods = {
 		const node = svg.node && svg.node();
 		if(node && node.setAttribute && radius > 0){
 			// 盘半径以外的余量(半边 − 半径):最小字号机制(utils/chartTextFloor)按它反推盘位至少要多大
-			const half = Math.min(node.clientWidth || 0, node.clientHeight || 0) / 2;
+			const box = svgBox(node);
+			const half = Math.min(box.width, box.height) / 2;
 			if(half > radius){ node.setAttribute('data-horosa-fit-radius', `${minR},${Math.round(half - radius)}`); }
 		}
 		if(!Number.isFinite(radius) || radius <= 0 || radius >= minR){ return { root: svg, radius }; }

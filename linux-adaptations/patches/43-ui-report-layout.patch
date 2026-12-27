@@ -1,0 +1,440 @@
+diff --git a/Horosa-Web/astrostudyui/src/utils/aiExport/report/layoutEngine.js b/Horosa-Web/astrostudyui/src/utils/aiExport/report/layoutEngine.js
+--- a/Horosa-Web/astrostudyui/src/utils/aiExport/report/layoutEngine.js
++++ b/Horosa-Web/astrostudyui/src/utils/aiExport/report/layoutEngine.js
+@@ -61,24 +61,33 @@
+ 		return res.slice(0, 60).concat(res.slice(60).filter(function(b){ return b.use.some(function(i){ return mods[i].lead; }); }).slice(0, 20));
+ 	}
+ 	var memo = {};
+-	function bandsOf(left){ var key = left.slice(0, 8).join(','); if(!memo[key]){ memo[key] = bands(left); } return memo[key]; }
+-	// 从某一页的某个高度起,把余下的块排出一份代价最小的次序
++	// 记到整串余下的块为止:只记前几块,会把排过的块从旧结果里再排一次
++	function bandsOf(left){ var key = left.join(','); if(!memo[key]){ memo[key] = bands(left); } return memo[key]; }
++	var areaOf = function(m){ return m.area || (m.area = Math.min.apply(null, SPANS.filter(function(k){ return m.h[k] !== undefined; }).map(function(k){ return m.h[k] * k / 12; }))); };
++	var leads = function(l){ return l.filter(function(i){ return mods[i].lead; }).length; };
++	// 从某一页的某个高度起,把余下的块排出一份代价最小的次序。候选只记「上一步 + 加了什么」,留下来的才展开
+ 	function planFrom(rest, atPage, atY){
+-	var beam = [{ left: rest, p: atPage, y: atY, cost: 0, plan: [] }];
++	var beam = [{ left: rest, p: atPage, y: atY, cost: 0, got: 0 }];
+ 	var done = null;
+ 	while(beam.length){
+ 		var next = [];
+ 		beam.forEach(function(s){
+ 			if(!s.left.length){ if(!done || s.cost < done.cost){ done = s; } return; }
+-			var from = next.length;
++			var ahead = s.p === 0 ? leads(s.left) : 0;
++			var top = tallOf(s.p);
++			var y = s.y ? s.y + VGAP : 0;
++			// 标了「放首页」的那几节,第一页翻过去还没排到就重罚
++			var add = function(b, p, y2, at, bad, steps){
++				if(ahead && p > 0){ bad += 20000 * (ahead - (b ? leads(b.use.filter(function(i){ return s.left.indexOf(i) >= 0; })) : 0)); }
++				var cost = at + bad;
++				var got = b ? s.got + b.use.reduce(function(z, i){ return z + areaOf(mods[i]); }, 0) : s.got;
++				next.push({ from: s, b: b, steps: steps, p: p, y: y2, bad: bad, cost: cost, got: got, rate: cost - got });
++			};
+ 			bandsOf(s.left).forEach(function(b){
+-				var top = tallOf(s.p);
+-				var y = s.y ? s.y + VGAP : 0;
+ 				var one = mods[b.c[0][0]];
+-				var rest = s.left.filter(function(i){ return b.use.indexOf(i) < 0; });
+-				var push = function(p, y2, extra, cut){ next.push({ left: rest, p: p, y: y2, cost: 0, at: p * H + y2, bad: (s.bad || 0) + b.waste * 0.55 + extra, plan: s.plan.concat([{ b: b, cut: !!cut, newPage: extra === -1 }]), head: one.kind === 'head' }); };
++				var push = function(p, y2, extra){ add(b, p, y2, p * H + y2, (s.bad || 0) + b.waste * 0.55 + extra, [{ b: b }]); };
+ 				if(y + b.h <= top + 0.5){
+-					if(one.kind === 'head' && y + b.h > top - 90){ next.push({ left: s.left, p: s.p + 1, y: 0, at: (s.p + 1) * H, bad: (s.bad || 0) + (top - s.y) * 0.4, plan: s.plan.concat([{ brk: true }]) }); return; }
++					if(one.kind === 'head' && y + b.h > top - 90){ add(null, s.p + 1, 0, (s.p + 1) * H, (s.bad || 0) + (top - s.y) * 0.4, [{ brk: true }]); return; }
+ 					push(s.p, y + b.h, 0); return;
+ 				}
+ 				if(b.t.length === 1 && one.split && top - y > 92){
+@@ -87,22 +96,27 @@
+ 					var p2 = s.p + 1;
+ 					while(left2 > H){ left2 -= H - 20; p2 += 1; }
+ 					// 短表断开难看,页尾空一块也难看:剩得越多越该断开接着排
+-					push(p2, left2, one.kind === 'flow' ? 0 : (one.rows <= 16 ? Math.max(20, 100 - (top - y) * 0.5) : 20), true);
++					push(p2, left2, one.kind === 'flow' ? 0 : (one.rows <= 16 ? Math.max(20, 100 - (top - y) * 0.5) : 20));
+ 				}
+ 				if(s.y > 0){
+-					if(b.h <= tallOf(s.p + 1) || !one.split || top - y <= 92){ next.push({ left: rest, p: s.p + 1 + Math.floor(b.h / H), y: b.h % H, at: (s.p + 1) * H + b.h, bad: (s.bad || 0) + b.waste * 0.55 + gapCost(top - s.y, top), plan: s.plan.concat([{ brk: true }, { b: b, cut: b.h > H }]) }); }
+-				}else{ push(s.p + Math.floor(b.h / top), b.h % top, 30, true); }
++					if(b.h <= tallOf(s.p + 1) || !one.split || top - y <= 92){ add(b, s.p + 1 + Math.floor(b.h / H), b.h % H, (s.p + 1) * H + b.h, (s.bad || 0) + b.waste * 0.55 + gapCost(top - s.y, top), [{ brk: true }, { b: b }]); }
++				}else{ push(s.p + Math.floor(b.h / top), b.h % top, 30); }
+ 			});
+-			// 标了「放首页」的那几节,第一页翻过去还没排到就重罚
+-			if(s.p === 0){ next.slice(from).forEach(function(x){ if(x.p > 0){ x.bad += 20000 * x.left.filter(function(i){ return mods[i].lead; }).length; } }); }
+ 		});
+-		next.forEach(function(s){ s.cost = s.at + s.bad; s.rate = s.cost - s.plan.reduce(function(a, q){ return a + (q.b ? q.b.use.reduce(function(z, i){ var m = mods[i]; return z + (m.area || (m.area = Math.min.apply(null, SPANS.filter(function(k){ return m.h[k] !== undefined; }).map(function(k){ return m.h[k] * k / 12; })))); }, 0) : 0); }, 0); });
+ 		next.sort(function(a, b){ return a.rate - b.rate; });
+ 		var seen = {};
+-		beam = next.filter(function(s){ var k = s.left.join(',') + '|' + s.p + '|' + Math.round(s.y / 12); if(seen[k]){ return false; } seen[k] = 1; return true; }).slice(0, 60);
++		beam = [];
++		for(var i = 0; i < next.length && beam.length < 60; i += 1){
++			var s = next[i];
++			s.left = s.b ? s.from.left.filter(function(x){ return s.b.use.indexOf(x) < 0; }) : s.from.left;
++			var k = s.left.join(',') + '|' + s.p + '|' + Math.round(s.y / 12);
++			if(!seen[k]){ seen[k] = 1; beam.push(s); }
++		}
+ 	}
++	var steps = [];
++	for(var at = done; at && at.from; at = at.from){ steps = at.steps.concat(steps); }
+ 	// 一份排法都凑不出也不许出白页:余下的按原来的次序逐块通栏
+-	var got = done ? done.plan : rest.map(function(i){ return { b: full(mods[i], mods[i].wide || mods[i].h[12] || 0) }; });
++	var got = done ? steps : rest.map(function(i){ return { b: full(mods[i], mods[i].wide || mods[i].h[12] || 0) }; });
+ 	got.pages = done ? done.p + 1 : 0;
+ 	got.y = done ? done.y : 0;
+ 	return got;
+@@ -112,6 +126,12 @@
+ export function layoutReport(doc, makePlanner){
+ 	var src = doc.getElementById('src');
+ 	var out = doc.getElementById('out');
++	var arr = function(l){ return Array.prototype.slice.call(l); };
++	// 盘面图的框有写定的宽高,试排时先空着(一张图排一遍要一两百毫秒),定稿才挂上;趁还没量任何东西就取下。图里带表的照旧跟着走:页尾匀行距要数它的行
++	var art = arr(src.children).map(function(m){
++		var f = m.getAttribute('data-kind') === 'fig' && !m.querySelector('table,.kvs') ? m.firstElementChild : null;
++		return f && f.firstElementChild ? f.removeChild(f.firstElementChild) : null;
++	});
+ 	var W = src.clientWidth;
+ 	var GAP = 18;
+ 	var VGAP = 13;
+@@ -122,21 +142,21 @@
+ 	var lab = doc.createElement('div');
+ 	lab.className = 'lab';
+ 	src.parentNode.appendChild(lab);
+-	var arr = function(l){ return Array.prototype.slice.call(l); };
+ 	var has = function(e, c){ return (' ' + e.className + ' ').indexOf(' ' + c + ' ') >= 0; };
+ 	var high = function(e){ return e.getBoundingClientRect().height; };
+-	// 能放字的宽(浅底栏的内边距不算)
+-	var inner = function(e){ var c = doc.defaultView.getComputedStyle(e); return e.clientWidth - (parseFloat(c.paddingLeft) || 0) - (parseFloat(c.paddingRight) || 0); };
+ 
+ 	// ── 一块内部:表折几组、键值排几列 ──
+-	function natural(e){
+-		var w = doc.createElement('div');
+-		w.style.cssText = 'position:absolute;width:max-content';
+-		w.appendChild(e);
+-		lab.appendChild(w);
+-		var r = Math.ceil(w.getBoundingClientRect().width);
+-		lab.removeChild(w);
+-		w.removeChild(e);
++	// 每次「改一处就量一次」都要当场排版一遍;一份报告有几万次。所以候选一次全摆进量尺区,同一步里先统一读、再统一改
++	function shelf(list){
++		var hold = doc.createDocumentFragment();
++		list.forEach(function(e){ hold.appendChild(e); });
++		lab.appendChild(hold);
++	}
++	function natural(list){
++		var boxes = list.map(function(e){ var w = doc.createElement('div'); w.style.cssText = 'position:absolute;width:max-content'; w.appendChild(e); return w; });
++		shelf(boxes);
++		var r = boxes.map(function(w){ return Math.ceil(w.getBoundingClientRect().width); });
++		lab.textContent = '';
+ 		return r;
+ 	}
+ 	function splitTable(t, k){
+@@ -153,49 +173,142 @@
+ 		}
+ 		return box;
+ 	}
+-	// 在给定宽度里把一块排好,返回新元素
+-	function fit(master, w){
+-		var e = master.cloneNode(true);
+-		e.style.width = w + 'px';
+-		lab.appendChild(e);
+-		arr(e.querySelectorAll('table[data-nw]')).forEach(function(t){
++	// 把一块摆成某一档栏宽。表与键值都直接放在块里、块没有内边距(测试会查),宽度就是栏宽,不必先排一遍版去读。
++	// 压到自然宽的一半以下的,这一档不要
++	function shape(m, s){
++		var w = spanW(s);
++		var x = { m: m, s: s, used: 0, kv: [], e: m.el.cloneNode(true) };
++		var tabs = arr(x.e.querySelectorAll('table[data-nw]'));
++		if(s !== 12 && tabs.some(function(t){ return Number(t.getAttribute('data-nw')) > w * 2.1; })){ return null; }
++		x.e.style.width = w + 'px';
++		x.e.style.display = 'flow-root';   // 与落到页上时一样,末行的外边距算在块内
++		tabs.forEach(function(t){
+ 			var n = t.tBodies[0].rows.length;
+ 			var nw = Number(t.getAttribute('data-nw'));
+-			var room = t.parentNode.clientWidth;
++			x.used = Math.max(x.used, Math.min(1, nw / w));
+ 			if(t.hasAttribute('data-one') || n < 6){ return; }
+-			var k = Math.min(5, Math.floor((room + 20) / (nw + 20)), Math.floor(n / 3));
++			var k = Math.min(5, Math.floor((w + 20) / (nw + 20)), Math.floor(n / 3));
+ 			if(k > 1){ t.parentNode.replaceChild(splitTable(t, k), t); }
+ 		});
+-		arr(e.querySelectorAll('.kvs')).forEach(function(b){
+-			var best = 1;
+-			var low = Infinity;
+-			var most = Math.min(6, b.children.length, Math.floor((inner(b) + 14) / 96));
+-			for(var k = 1; k <= most; k += 1){
+-				setKv(b, k);
+-				var h = high(b);
+-				if(h < low - 1){ low = h; best = k; }
+-			}
+-			setKv(b, best);
++		x.tabs = arr(x.e.querySelectorAll('table'));
++		x.keys = arr(x.e.querySelectorAll('td.k1'));
++		arr(x.e.querySelectorAll('.kvs')).forEach(function(b){
++			var room = w - Number(b.getAttribute('data-pad'));
++			x.kv.push({ b: b, room: room, items: arr(b.children).map(function(c){ return { e: c, need: Number(c.getAttribute('data-nw')) + 2 }; }), most: Math.min(6, b.children.length, Math.floor((room + 14) / 96)) });
++		});
++		return x;
++	}
++	// 量尺区里的全部候选:键值试出最矮的列数,再量各块的高与放不放得下
++	function gauge(list){
++		var kv = [].concat.apply([], list.map(function(x){ return x.kv; }));
++		kv.forEach(function(v){ v.best = 1; v.low = Infinity; });
++		for(var k = 1; k <= 6; k += 1){
++			var now = kv.filter(function(v){ return k <= v.most; });
++			now.forEach(function(v){ setKv(v, k); });
++			now.forEach(function(v){ var h = high(v.b); if(h < v.low - 1){ v.low = h; v.best = k; } });
++		}
++		kv.forEach(function(v){ if(v.best !== v.most){ setKv(v, v.best); } });
++		list.forEach(function(x){
++			x.h = high(x.e);
++			x.bad = x.s !== 12 && (x.e.scrollWidth > x.e.clientWidth + 1
++				|| x.tabs.some(function(t){ return t.scrollWidth > t.parentNode.clientWidth + 1; })
++				|| x.keys.some(function(td){ return high(td) > 34 * Z; }));
+ 		});
+-		lab.removeChild(e);
++	}
++	// 落到页上的是副本:原件留在量尺区,下一轮换行距只重排、不重建
++	function take(m, s){
++		var e = m.made[s].cloneNode(true);
++		e.style.width = '';
++		e.style.display = '';
+ 		return e;
+ 	}
+ 	// 键值排 k 列:一项放不下就跨列,跨满还放不下才折行
+-	function setKv(b, k){
+-		b.style.gridTemplateColumns = 'repeat(' + k + ',minmax(0,1fr))';
+-		var one = (inner(b) - 14 * (k - 1)) / k;
+-		arr(b.children).forEach(function(c){
+-			var need = Number(c.getAttribute('data-nw')) + 2;
+-			c.style.gridColumn = 'span ' + Math.min(k, Math.max(1, Math.ceil((need + 14) / (one + 14))));
++	function setKv(v, k){
++		var one = (v.room - 14 * (k - 1)) / k;
++		v.b.style.gridTemplateColumns = 'repeat(' + k + ',minmax(0,1fr))';
++		v.items.forEach(function(c){
++			var span = Math.min(k, Math.max(1, Math.ceil((c.need + 14) / (one + 14))));
++			if(span !== c.span){ c.span = span; c.e.style.gridColumn = 'span ' + span; }
+ 		});
+ 	}
+ 
++
+ 	var foot = [];
+ 	var bd = null;
+ 	var pages = [];
+ 	var Z = 1;
++	var sized = {};   // 各档字号的全部块与候选
++	var kept = {};    // 各次排出来的页:同样的行距与字号再要一次,原样放回去
++	var worded = art.some(function(a){ return a && a.querySelector('p,td,th,h2,h3,span,i'); });   // 图里有要查出界的字
++	function hang(){
++		arr(out.querySelectorAll('[data-art]')).forEach(function(f){
++			var pic = art[Number(f.getAttribute('data-art'))].cloneNode(true);
++			pic.style.transform = 'scale(' + f.getAttribute('data-q') + ')';
++			f.insertBefore(pic, f.firstChild);
++			f.removeAttribute('data-art');
++			f.removeAttribute('data-q');
++		});
++	}
++	// 某一档字号下的全部候选:每块在各档栏宽下各摆一份,放进量尺区备量
++	function prepare(){
++		var all = src.cloneNode(true);
++		var tables = arr(all.querySelectorAll('table'));
++		natural(tables.map(function(t){ var c = t.cloneNode(true); c.style.width = 'auto'; return c; })).forEach(function(w, n){ tables[n].setAttribute('data-nw', w); });
++		var pads = {};
++		arr(all.querySelectorAll('.kvs')).forEach(function(b){
++			var c = b.className;
++			if(pads[c] === undefined){
++				var probe = doc.createElement('div');
++				probe.className = c;
++				lab.appendChild(probe);
++				var s = doc.defaultView.getComputedStyle(probe);
++				pads[c] = (parseFloat(s.paddingLeft) || 0) + (parseFloat(s.paddingRight) || 0);
++				lab.removeChild(probe);
++			}
++			b.setAttribute('data-pad', pads[c]);
++		});
++		var pairs = arr(all.querySelectorAll('.kvs>*'));
++		natural(pairs.map(function(c){ var b = doc.createElement('div'); b.className = c.parentNode.className; b.style.display = 'block'; b.style.padding = '0'; b.style.setProperty('--kw', c.parentNode.style.getPropertyValue('--kw')); b.appendChild(c.cloneNode(true)); return b; })).forEach(function(w, n){ pairs[n].setAttribute('data-nw', w); });
++		var got = { box: doc.createElement('div'), mods: [], list: [], figs: [] };
++		arr(all.children).forEach(function(el, i){
++			var m = { i: i, el: el, kind: el.getAttribute('data-kind') || 'block', part: el.getAttribute('data-part') || '', lead: el.hasAttribute('data-lead'), only: (el.getAttribute('data-span') || '').split(',').filter(Boolean).map(Number) };
++			var alone = m.kind === 'title' || m.kind === 'head' || m.kind === 'flow';
++			m.free = !m.only.length || m.only.indexOf(12) >= 0;
++			m.rows = 0;
++			got.mods.push(m);
++			SPANS.forEach(function(s){
++				// 通栏那一份总要量好:指定的几档都放不下、或放得下却找不到同伴时用它
++				if(s !== 12 && (alone || m.only.length && m.only.indexOf(s) < 0)){ return; }
++				var x = m.kind === 'fig' ? figure(m, s) : shape(m, s);
++				if(!x){ return; }
++				(m.kind === 'fig' ? got.figs : got.list).push(x);
++				if(s === 12){ arr(x.e.querySelectorAll('table')).forEach(function(t){ m.rows = Math.max(m.rows, t.tBodies[0].rows.length); }); }
++			});
++			m.long = m.rows > 5;
++		});
++		got.list.forEach(function(x){ var b = doc.createElement('div'); b.style.display = 'flow-root'; b.appendChild(x.e); got.box.appendChild(b); });
++		return got;
++	}
++	function figure(m, s){
++		var wide = m.el.hasAttribute('data-wide');
++		var w = spanW(s);
++		var fw = Number(m.el.getAttribute('data-w'));
++		var fh = Number(m.el.getAttribute('data-h'));
++		var across = wide || fw > fh * 1.9;      // 很宽的图(世界地图、长曲线)缩进半栏就看不清了,只放通栏
++		if(s < 6 || s === 8 || across && s !== 12 || s === 7 && fh > fw * 1.6){ return null; }
++		var e = m.el.cloneNode(true);
++		var f = e.firstElementChild;
++		var q = Math.min(w / fw, (wide ? 600 : 470) * Z / fh);
++		if(s === 12){ q = Math.min(q, Z); }
++		f.style.width = fw * q + 'px';
++		f.style.height = fh * q + 'px';
++		if(art[m.i]){ f.setAttribute('data-art', m.i); f.setAttribute('data-q', q); }else{ f.firstElementChild.style.transform = 'scale(' + q + ')'; }
++		e.style.width = w + 'px';
++		return { m: m, s: s, e: e, h: fh * q + 4, slack: (w - fw * q) / w };
++	}
+ 	function attempt(base, z){
+ 	Z = z || Z;
++	var key = base + '|' + Z;
+ 	lab.style.setProperty('--z', Z);
+ 	out.style.setProperty('--z', Z);
+ 	tight = base < 0;
+@@ -203,6 +316,12 @@
+ 	out.style.setProperty('--vg', VGAP + 'px');
+ 	lab.style.setProperty('--rp', base + 'px');
+ 	out.style.setProperty('--rp', base + 'px');
++	if(kept[key]){
++		out.textContent = '';
++		pages = kept[key].pages; foot = kept[key].foot;
++		pages.forEach(function(p){ out.appendChild(p); });
++		return kept[key].got;
++	}
+ 	// 大标题一行放不下就收字号(不从词中间折行)
+ 	arr(src.querySelectorAll('.ttl h1')).forEach(function(h){
+ 		if(h.getAttribute('data-fit')){ return; }
+@@ -212,55 +331,20 @@
+ 		if(h.parentNode.scrollWidth > h.parentNode.clientWidth + 1){ h.style.whiteSpace = ''; }
+ 	});
+ 	// ── 量 ──
+-	var mods = arr(src.cloneNode(true).children).map(function(m, i){
+-		arr(m.querySelectorAll('table')).forEach(function(t){ var c = t.cloneNode(true); c.style.width = 'auto'; t.setAttribute('data-nw', natural(c)); });
+-		arr(m.querySelectorAll('.kvs>*')).forEach(function(c){ var b = doc.createElement('div'); b.className = c.parentNode.className; b.style.display = 'block'; b.style.padding = '0'; b.style.setProperty('--kw', c.parentNode.style.getPropertyValue('--kw')); b.appendChild(c.cloneNode(true)); c.setAttribute('data-nw', natural(b)); });
+-		return { i: i, el: m, kind: m.getAttribute('data-kind') || 'block', part: m.getAttribute('data-part') || '', lead: m.hasAttribute('data-lead'), only: (m.getAttribute('data-span') || '').split(',').filter(Boolean).map(Number), h: {}, slack: {}, made: {}, split: false };
++	if(!sized[Z]){ sized[Z] = prepare(); }
++	var mods = sized[Z].mods;
++	lab.textContent = '';
++	lab.appendChild(sized[Z].box);
++	gauge(sized[Z].list);
++	mods.forEach(function(m){ m.h = {}; m.slack = {}; m.made = {}; m.area = 0; });
++	sized[Z].figs.concat(sized[Z].list).forEach(function(x){
++		if(x.bad){ return; }
++		x.m.made[x.s] = x.e; x.m.h[x.s] = x.h; x.m.slack[x.s] = x.slack !== undefined ? x.slack : (x.used ? Math.max(0, 0.86 - x.used) : 0);
+ 	});
+ 	mods.forEach(function(m){
+-		var measure = function(s, any){
+-			if((m.kind === 'title' || m.kind === 'head' || m.kind === 'flow') && s !== 12){ return; }
+-			if(m.only.length && !any && m.only.indexOf(s) < 0){ return; }
+-			var w = spanW(s);
+-			var e;
+-			if(m.kind === 'fig'){
+-				var wide = m.el.hasAttribute('data-wide');
+-				var across = wide || Number(m.el.getAttribute('data-w')) > Number(m.el.getAttribute('data-h')) * 1.9;      // 很宽的图(世界地图、长曲线)缩进半栏就看不清了,只放通栏
+-				if(s < 6 || s === 8 || across && s !== 12 || s === 7 && Number(m.el.getAttribute('data-h')) > Number(m.el.getAttribute('data-w')) * 1.6){ return; }
+-				e = m.el.cloneNode(true);
+-				var f = e.firstElementChild;
+-				var fw = Number(m.el.getAttribute('data-w'));
+-				var fh = Number(m.el.getAttribute('data-h'));
+-				var q = Math.min(w / fw, (wide ? 600 : 470) * Z / fh);
+-				if(s === 12){ q = Math.min(q, Z); }
+-				f.style.width = fw * q + 'px';
+-				f.style.height = fh * q + 'px';
+-				f.firstElementChild.style.transform = 'scale(' + q + ')';
+-				e.style.width = w + 'px';
+-				m.made[s] = e; m.h[s] = fh * q + 4; m.slack[s] = (w - fw * q) / w;
+-				return;
+-			}
+-			e = fit(m.el, w);
+-			e.style.display = 'flow-root';   // 与落到页上时一样,末行的外边距算在块内
+-			lab.appendChild(e);
+-			var wide = arr(e.querySelectorAll('table')).some(function(t){ return t.scrollWidth > t.parentNode.clientWidth + 1; }) || e.scrollWidth > e.clientWidth + 1;
+-			var squeezed = arr(e.querySelectorAll('table')).some(function(t){ return Number(t.getAttribute('data-nw')) > t.parentNode.clientWidth * (s === 12 ? 9 : 2.1); });
+-			var tall = arr(e.querySelectorAll('td.k1')).some(function(td){ return td.getBoundingClientRect().height > 34 * Z; });
+-			var hh = high(e);
+-			e.style.display = '';
+-			var used = 0;
+-			arr(e.querySelectorAll('table')).forEach(function(t){ used = Math.max(used, Math.min(1, Number(t.getAttribute('data-nw')) / t.parentNode.clientWidth)); });
+-			lab.removeChild(e);
+-			if((wide || squeezed || tall) && s !== 12){ return; }
+-			m.made[s] = e; m.h[s] = hh; m.slack[s] = used ? Math.max(0, 0.86 - used) : 0;
+-		};
+-		SPANS.forEach(function(s){ measure(s, false); });
+-		// 通栏那一份总要量好:指定的几档都放不下、或放得下却找不到同伴时用它
+-		if(!Object.keys(m.h).length){ measure(12, true); }
+-		else if(m.h[12] === undefined){ measure(12, true); m.wide = m.h[12]; delete m.h[12]; }
+-		if(m.wide === undefined){ m.wide = m.h[12]; }
+-		m.rows = m.made[12] ? Math.max.apply(null, arr(m.made[12].querySelectorAll('table')).map(function(t){ return t.tBodies[0].rows.length; }).concat([0])) : 0;
+-		m.split = m.kind === 'flow' || (m.made[12] && arr(m.made[12].querySelectorAll('table')).some(function(t){ return t.tBodies[0].rows.length > 5; })) || (m.h[12] > 420 && !!m.made[12].querySelector('.kvs,.ls'));
++		m.wide = m.h[12];
++		if(!m.free && Object.keys(m.h).length > 1){ delete m.h[12]; }
++		m.split = m.kind === 'flow' || m.long || (m.h[12] > 420 && !!m.made[12].querySelector('.kvs,.ls'));
+ 	});
+ 
+ 	// ── 排 ──
+@@ -303,7 +387,7 @@
+ 	}
+ 	function cutFlow(band, m){
+ 		// 成段文字分两栏:一页放多少取多少,剩下的换页接着排
+-		var kids = arr(m.el.querySelector('.fl').children);
++		var kids = arr(m.el.querySelector('.fl').cloneNode(true).children);
+ 		var headEl = m.el.querySelector('.fl').previousElementSibling;
+ 		var first = true;
+ 		while(kids.length){
+@@ -451,23 +535,22 @@
+ 		else{
+ 			var g = el('band', bd);
+ 			g.style.gridTemplateColumns = b.t.map(function(s){ return spanW(s) + 'px'; }).join(' ');
+-			b.c.forEach(function(l, c){ var k = el('col', g); l.forEach(function(i){ var e = mods[i].made[b.t[c]]; e.style.width = ''; k.appendChild(e); }); });
++			b.c.forEach(function(l, c){ var k = el('col', g); l.forEach(function(i){ k.appendChild(take(mods[i], b.t[c])); }); });
+ 			if(!under(g)){
+ 				again = true;
+ 				bd.removeChild(g);
+-				if(b.t.length === 1 && m0.split){ cutBlock(m0.made[12]); }
++				if(b.t.length === 1 && m0.split){ cutBlock(take(m0, 12)); }
+ 				else{
+ 					if(bd.children.length){ newPage(); }
+ 					bd.appendChild(g);
+-					if(!under(g) && b.t.length === 1){ bd.removeChild(g); cutBlock(m0.made[12]); }
++					if(!under(g) && b.t.length === 1){ bd.removeChild(g); cutBlock(take(m0, 12)); }
+ 					else if(!under(g)){
+ 						// 并排的一带占满一页还差一点:先把行距收紧;仍放不下就拆成一块一块往下排,不让末几行掉到页脚里
+ 						g.style.setProperty('--rp', Math.max(0.4, base * 0.45) + 'px');
+ 						if(!under(g)){
+ 							bd.removeChild(g);
+ 							b.use.forEach(function(i){
+-								var e = mods[i].made[12];
+-								e.style.width = '';
++								var e = take(mods[i], 12);
+ 								var one = el('band', bd);
+ 								one.style.gridTemplateColumns = '1fr';
+ 								el('col', one).appendChild(e);
+@@ -527,11 +610,14 @@
+ 	});
+ 	var tail = pages.length ? pages[pages.length - 1].querySelector('.bd') : null;
+ 	var z = tail && tail.lastElementChild;
+-	return { n: pages.length, fill: z ? (z.getBoundingClientRect().bottom - tail.getBoundingClientRect().top) / tail.getBoundingClientRect().height : 1 };
++	var got = { n: pages.length, fill: z ? (z.getBoundingClientRect().bottom - tail.getBoundingClientRect().top) / tail.getBoundingClientRect().height : 1 };
++	kept[key] = { pages: pages, foot: foot, got: got };
++	return got;
+ 	}
+ 
+ 	// 有没有字落到版心外面(应当一直是 0;测试与出样时也查)
+ 	function spilled(){
++		if(worded){ hang(); }
+ 		var n = 0;
+ 		pages.forEach(function(pg){
+ 			var lim = pg.querySelector('.bd').getBoundingClientRect();
+@@ -568,6 +654,8 @@
+ 	pages.forEach(function(pg, i){ foot[i].textContent = (i + 1) + ' / ' + pages.length; arr(pg.querySelectorAll('h2')).forEach(function(h){ marks.push({ t: h.textContent, p: i }); }); });
+ 	// 目录里的页码
+ 	arr(doc.querySelectorAll('[data-toc]')).forEach(function(e){ var hit = marks.filter(function(x){ return x.t === e.getAttribute('data-toc'); })[0]; if(hit){ e.textContent = hit.p + 1; } });
+-	return JSON.stringify({ pages: pages.length, marks: marks, lost: want.filter(function(t){ return !marks.some(function(x){ return x.t === t; }); }), spill: spilled(), size: Z, fill: pages.map(function(pg){ var b = pg.querySelector('.bd'); var r = b.getBoundingClientRect(); var z = b.lastElementChild; return z ? Math.round((z.getBoundingClientRect().bottom - r.top) / r.height * 100) : 0; }) });
++	var info = JSON.stringify({ pages: pages.length, marks: marks, lost: want.filter(function(t){ return !marks.some(function(x){ return x.t === t; }); }), spill: spilled(), size: Z, fill: pages.map(function(pg){ var b = pg.querySelector('.bd'); var r = b.getBoundingClientRect(); var z = b.lastElementChild; return z ? Math.round((z.getBoundingClientRect().bottom - r.top) / r.height * 100) : 0; }) });
++	hang();
++	return info;
+ }
+ export const PAGINATOR = `(${layoutReport.toString()})(document,${makePlanner.toString()})`;

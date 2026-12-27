@@ -401,6 +401,7 @@ sudo zypper install --allow-unsigned-rpm ./Horosa-Desktop-linux-x64.rpm     # op
 | API 密钥存放 | 系统钥匙串 | 系统密钥环（GNOME Keyring / KWallet）；没有密钥环服务时不加密，存在应用数据目录 |
 | 快捷键 | ⌘ 系 | Ctrl 系：命令面板 Ctrl+K、新建 Ctrl+N、保存 Ctrl+S、快捷键一览 Ctrl+/；界面与帮助里的提示同步改成 Ctrl 写法 |
 | 菜单栏 | 屏幕顶部的系统菜单 | 窗口内的菜单栏；退出 Ctrl+Q、关闭窗口 Ctrl+W、全屏 F11；标题跟随界面语言 |
+| 关窗后待命 | — | 菜单「星阙 → 关闭窗口后在后台待命」，缺省关；打开后关窗只是藏起来，再启动时窗口立刻回来 |
 | 界面里的系统说法 | Finder、这台 Mac、系统设置 | 文件管理器、这台电脑；权限、路径类提示按 Linux 的实际情况写（四种语言都是） |
 | 典籍图版 / 影印缓存 | `~/Library/Application Support/Horosa`、`~/Library/Caches/Horosa` | `~/.local/share/HorosaData`、`~/.cache/Horosa`（早先版本写在 `~/Library` 下的会自动挪过来） |
 | 汉字字体 | 苹方 / 宋体等系统字体 | 自动映射到本机已装的字体（Noto CJK → 思源 → 文泉驿等），简、繁、日各用当地字形 |
@@ -512,6 +513,9 @@ WEBKIT_DISABLE_DMABUF_RENDERER=1 ./Horosa-Desktop-linux-x64.AppImage
 
 **怎么切换界面语言？**
 右上角「设置」里切换显示语言：简体、繁體、English、日本語 四档，菜单栏和系统对话框跟着一起换。
+
+**想让它打开得更快？**
+在菜单「星阙」里勾上「关闭窗口后在后台待命」。之后关窗只是把窗口藏起来，再点图标立刻回到刚才那一页，不用重新启动。待命期间后台服务仍占内存；两小时没人叫、或装了新版，它会自己退出。要当场退出用 Ctrl+Q。
 
 **盘面上的汉字都是方框？**
 系统里没有中文字体（星阙会提醒一次）。装上 Noto CJK 后重新打开即可，命令见下一条。

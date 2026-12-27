@@ -153,6 +153,10 @@ fn main() {
         if args.len() == 3 && args[1] == mcp_stdio::MCP_STDIO_FLAG {
             std::process::exit(mcp_stdio::run_cli(Path::new(&args[2])));
         }
+        // Linux:有一份在后台待命就把它叫到前台,本进程到此为止
+        if args.len() == 1 && wake_standby() {
+            return;
+        }
     }
     configure_macos_native_window_restoration();
     register_panic_runtime_cleanup();
@@ -478,7 +482,7 @@ fn main() {
             } else if id == MENU_ZOOM_RESET {
                 let _ = set_window_zoom(app, DEFAULT_ZOOM);
             } else if handle_platform_menu_event(app, id.as_ref()) {
-                // Linux 菜单里自接事件的三项(退出 / 关闭窗口 / 全屏)
+                // Linux 菜单里自接事件的几项(退出 / 关闭窗口 / 全屏 / 后台待命)
             } else if let Some(command) = page_command_of_menu_id(id.as_ref()) {
                 run_page_command(app, command);
             }
@@ -487,6 +491,11 @@ fn main() {
         .expect("error while running 星阙 desktop shell")
         .run(|app, event| match event {
             RunEvent::WindowEvent { label, event, .. } => {
+                if let WindowEvent::CloseRequested { api, .. } = &event {
+                    if hide_instead_of_close(app, &label) {
+                        api.prevent_close();
+                    }
+                }
                 // [tahoe-resize-bridge] macOS 26(Tahoe)WKWebView 实测出现过拖窗页面不重排(window
                 // resize 事件链缺席)——壳侧对每次 Resized/ScaleFactorChanged 主动补发一次页面
                 // resize 通知。健康引擎上=多派发一次,页面各消费端(80ms 去抖/rAF 合并/签名守卫)

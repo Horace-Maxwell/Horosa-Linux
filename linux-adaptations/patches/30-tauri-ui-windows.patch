@@ -1,7 +1,16 @@
 diff --git a/Horosa_Desktop_Installer/src-tauri/src/ui_windows.rs b/Horosa_Desktop_Installer/src-tauri/src/ui_windows.rs
 --- a/Horosa_Desktop_Installer/src-tauri/src/ui_windows.rs
 +++ b/Horosa_Desktop_Installer/src-tauri/src/ui_windows.rs
-@@ -590,6 +590,9 @@
+@@ -647,7 +647,7 @@
+ ) -> Result<WebviewWindow> {
+     let size = saved_launch_size(state, MAIN_WINDOW_DEFAULT_SIZE, MAIN_WINDOW_MIN_SIZE);
+     let mut builder =
+-        WebviewWindowBuilder::new(app, MAIN_WINDOW_LABEL, WebviewUrl::App("index.html".into()))
++        WebviewWindowBuilder::new(app, MAIN_WINDOW_LABEL, crate::platform::main_window_url(app))
+             .title(main_window_title())
+             .resizable(true)
+             .inner_size(size.0, size.1)
+@@ -670,6 +670,9 @@
              .disable_drag_drop_handler()
              .on_navigation(navigation_gate)
              .visible(false);
@@ -11,7 +20,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/ui_windows.rs b/Horosa_Deskt
      if let Some(role) = instance_role(app) {
          builder = builder.initialization_script(instance_role_init_script(role));
      }
-@@ -629,6 +632,9 @@
+@@ -710,6 +713,9 @@
          .initialization_script(shell_script_init_script())
          .on_navigation(navigation_gate)
          .visible(false);
@@ -21,7 +30,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/ui_windows.rs b/Horosa_Deskt
      if let Some((x, y)) = saved_state.and_then(saved_launch_position) {
          builder = builder.position(x, y);
      } else {
-@@ -729,7 +735,7 @@
+@@ -811,7 +817,7 @@
  }
  
  pub(crate) fn open_path(path: &Path) {

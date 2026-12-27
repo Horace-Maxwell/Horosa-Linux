@@ -14,6 +14,7 @@ import { HourZi, } from '../gua/GuaConst';
 import { JinKouElementColor } from './JinKouCalc';
 import { fitSvgDesignBox, fitSvgTextWidth } from '../../utils/svgDesignBox';
 import { enBoardWord, estTextWidth, wrapBoardWords } from '../graph/enBoardText';
+import { svgBox } from '../../utils/svgBox';
 
 // 金口诀盘的设计尺寸下限(CSS px):外边距 20×2 + 标题 50 + 两行象限各 ≥ 338(表格段 72+150+76 + 两处间距 20 + 象限内边距 20)= 766 高,
 // 末段四行神煞每行 19 高,字不压到格线;
@@ -148,7 +149,7 @@ class JinKouPanChart {
 		if(svgdom === undefined || svgdom === null){
 			return null;
 		}
-		if(svgdom.clientWidth === 0 || svgdom.clientHeight === 0){
+		if(svgBox(svgdom).width === 0 || svgBox(svgdom).height === 0){
 			return null;
 		}
 		const { width, height } = fitSvgDesignBox(svgdom, JK_DESIGN_MIN_W, JK_DESIGN_MIN_H);

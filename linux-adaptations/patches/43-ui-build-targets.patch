@@ -1,0 +1,16 @@
+diff --git a/Horosa-Web/astrostudyui/.umirc.js b/Horosa-Web/astrostudyui/.umirc.js
+--- a/Horosa-Web/astrostudyui/.umirc.js
++++ b/Horosa-Web/astrostudyui/.umirc.js
+@@ -16,7 +16,12 @@
+ 	dva: {
+ 		immer: false,
+ 	},
++	// Linux 版的内核最低是 WebKitGTK 2.36(≈ Safari 15.4):不必改写成旧语法、也不必带 core-js 补丁库,
++	// 开机少执行三百多个模块,对象展开 / 异步函数用引擎自带的(快得多)。写 13 而不是 15:webpack 4 不认 ?. 与类字段,这两样照旧转。
++	targets: { safari: 13, chrome: 79, firefox: 72, edge: 79, ios: 13 },
++	polyfill: { imports: ['regenerator-runtime/runtime'] },   // 留空数组等于「全要」
+ 	antd: {},
++	extraPostCSSPlugins: [require('./scripts/postcss-lean-pseudo.js')()],
+ 	// antd 文字三色接主题变量(变量在 layouts/app/01-base.less 亮 / 暗两个 :root 各定义一份;兜底 = antd 原值)。
+ 	// 不接时 antd 把 rgba(0,0,0,.85) / #bfbfbf 编译死在样式表里:暗色下 h1–h6、提示条标题、未单独着色的正文是黑字隐身,
+ 	// 亮色下选择框 / 输入框占位符在宣纸底只有 1.6–1.8:1。只接这三个 —— 它们在 antd 源码里不进任何颜色函数

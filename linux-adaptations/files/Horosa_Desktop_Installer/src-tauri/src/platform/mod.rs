@@ -1,5 +1,6 @@
 //! 宿主平台差异的收口:业务模块只调这里的函数,不在各处散写 cfg。
 
+mod direct_start;
 mod environment;
 #[cfg(target_os = "linux")]
 mod fonts;
@@ -12,10 +13,12 @@ mod report_pdf;
 #[cfg(target_os = "linux")]
 mod secret_service;
 mod session;
+mod standby;
 #[cfg(test)]
 mod tests;
 mod webview;
 
+pub(crate) use direct_start::*;
 pub(crate) use environment::*;
 pub(crate) use language::*;
 pub(crate) use launch::*;
@@ -26,6 +29,7 @@ pub(crate) use report_pdf::render_report_pdf;
 #[cfg(target_os = "linux")]
 pub(crate) use secret_service::ai_master_key;
 pub(crate) use session::*;
+pub(crate) use standby::*;
 pub(crate) use webview::*;
 
 use crate::*;

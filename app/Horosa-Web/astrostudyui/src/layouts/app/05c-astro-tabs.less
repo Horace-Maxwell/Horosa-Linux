@@ -119,6 +119,11 @@
         background: transparent;
         border-color: var(--horosa-border, rgba(127, 127, 127, 0.18));
     }
+    // 卡片一长串、一屏只看得见一两张:看不见的先不排版(滚到时现排;排过的按真实高度占位)
+    .horosa-astro-data-card.ant-card {
+        content-visibility: auto;
+        contain-intrinsic-size: auto 600px;
+    }
     .horosa-astro-data-card .ant-card-head {
         background: transparent;
         border-bottom-color: var(--horosa-border, rgba(127, 127, 127, 0.18));
@@ -292,6 +297,8 @@
         padding: 11px 13px 12px;
         border-radius: 8px;
         transition: border-color 0.16s ease, background 0.16s ease;
+        content-visibility: auto;
+        contain-intrinsic-size: auto 200px;
     }
     .horosa-workspace-shell .horosa-classical-scroll .horosa-classical-card:hover {
         border-color: rgba(215, 173, 105, 0.34);

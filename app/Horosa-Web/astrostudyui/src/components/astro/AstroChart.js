@@ -9,6 +9,7 @@ import { isUiEnglish, subscribeUiScript } from '../../utils/uiEnglish';
 import { sameDisplayList, shallowPropsEqual } from '../../utils/chartUpdateGuard';
 import AstroChartCircle from './AstroChartCircle';
 import AstroWheelArtChart from './AstroWheelArtChart';
+import { svgBox } from '../../utils/svgBox';
 
 // sCU(根因 E):本组件 render 输出 + drawChart/AstroChartCircle 消费的「全部影响盘面输出的 props」。
 // 逐项核(grep this.props.* 全集 = 12 项,见 drawChart 转发与 render):
@@ -108,7 +109,7 @@ class AstroChart extends Component{
 	// 签名 = 绘制实际消费的全部输入(数据引用 + 显示设置 + 容器尺寸):全等 → skip。
 	// 不用 chartObj.chartId(每次 fetch 都换新值,同数据不同 id),用引用相等(dva state 不变更新引用稳定)。
 	buildDrawSignature(chartobj){
-		const svgdom = document.getElementById(this.state.chartid);
+		const box = svgBox(document.getElementById(this.state.chartid));
 		return {
 			value: chartobj,
 			chartDisplay: this.props.chartDisplay,
@@ -135,8 +136,8 @@ class AstroChart extends Component{
 			appearance: (typeof document !== 'undefined' && document.documentElement) ? document.documentElement.getAttribute('data-horosa-appearance') : '',
 			themeFill: (AstroConst.AstroColor && AstroConst.AstroColor.ChartBackgroud) || '',
 			uiEn: isUiEnglish(),   // 英文档有最小版面半径:切换显示语言后必重画
-			w: svgdom ? svgdom.clientWidth : 0,
-			h: svgdom ? svgdom.clientHeight : 0,
+			w: box.width,
+			h: box.height,
 		};
 	}
 
@@ -233,8 +234,9 @@ class AstroChart extends Component{
 			}
 		}
 
-		let svgdom = document.getElementById(this.state.chartid);
-		if(svgdom && (svgdom.clientWidth === 0 || svgdom.clientHeight === 0)){
+		const svgdom = document.getElementById(this.state.chartid);
+		const box = svgBox(svgdom);
+		if(svgdom && (box.width === 0 || box.height === 0)){
 			this.scheduleDrawRetry();
 		}else if(sig && drawOk){
 			// 仅「非零尺寸成功绘制」后记录签名:隐藏期 retry 轮询、tab 变可见首画、resize 重画

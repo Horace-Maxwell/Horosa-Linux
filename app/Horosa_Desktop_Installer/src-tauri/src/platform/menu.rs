@@ -6,6 +6,8 @@ use crate::*;
 pub(crate) const MENU_PLATFORM_QUIT: &str = "platform_quit";
 pub(crate) const MENU_PLATFORM_CLOSE_WINDOW: &str = "platform_close_window";
 pub(crate) const MENU_PLATFORM_FULLSCREEN: &str = "platform_fullscreen";
+#[cfg(target_os = "linux")]
+const MENU_PLATFORM_STANDBY: &str = "platform_standby";
 
 /// 应用菜单的标题。macOS 由系统按应用名显示;Linux 的菜单栏画在窗口里,跟着界面显示语言走。
 pub(crate) fn app_menu_title() -> String {
@@ -82,6 +84,16 @@ fn build_platform_menu_inner<R: Runtime>(
         Some("F11"),
     )?;
 
+    #[cfg(target_os = "linux")]
+    let standby = tauri::menu::CheckMenuItem::with_id(
+        app,
+        MENU_PLATFORM_STANDBY,
+        linux_text("standby.menu", shell_script()),
+        true,
+        standby_enabled(),
+        None::<&str>,
+    )?;
+
     let app_menu = Submenu::with_items(
         app,
         app_menu_title(),
@@ -90,6 +102,8 @@ fn build_platform_menu_inner<R: Runtime>(
             &PredefinedMenuItem::about(app, Some(&shell_text("menu.about")), None)?,
             &sep()?,
             i.preferences,
+            #[cfg(target_os = "linux")]
+            &standby,
             &sep()?,
             i.check_updates,
             i.reinstall_runtime,
@@ -161,7 +175,7 @@ fn build_platform_menu_inner<R: Runtime>(
     )
 }
 
-/// 上面三条自接事件的菜单项。返回 true = 这个 id 是它们之一(已处理)。
+/// 上面几条自接事件的菜单项。返回 true = 这个 id 是它们之一(已处理)。
 pub(crate) fn handle_platform_menu_event(app: &AppHandle, id: &str) -> bool {
     let focused = || {
         app.webview_windows()
@@ -183,6 +197,8 @@ pub(crate) fn handle_platform_menu_event(app: &AppHandle, id: &str) -> bool {
                 let _ = window.set_fullscreen(!on);
             }
         }
+        #[cfg(target_os = "linux")]
+        MENU_PLATFORM_STANDBY => toggle_standby(),
         _ => return false,
     }
     true

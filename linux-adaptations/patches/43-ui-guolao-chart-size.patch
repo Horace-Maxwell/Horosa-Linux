@@ -1,0 +1,20 @@
+diff --git a/Horosa-Web/astrostudyui/src/components/guolao/GuoLaoChart.js b/Horosa-Web/astrostudyui/src/components/guolao/GuoLaoChart.js
+--- a/Horosa-Web/astrostudyui/src/components/guolao/GuoLaoChart.js
++++ b/Horosa-Web/astrostudyui/src/components/guolao/GuoLaoChart.js
+@@ -9,6 +9,7 @@
+ import { visualFloorPx } from '../../utils/zoomDomain';
+ import { viewportRemainHeight } from '../../utils/viewportCap';   // 「盘按窗口底封顶」单源(整页可滚时不封顶)
+ import * as SZConst from '../suzhan/SZConst';
++import { svgBox } from '../../utils/svgBox';
+ 
+ const SQUARE_SIDE_MIN = 620;
+ const SQUARE_SIDE_MAX = 980;
+@@ -192,7 +193,7 @@
+ 		}
+ 
+ 		let svgdom = document.getElementById(this.state.chartid);
+-		if(svgdom && (svgdom.clientWidth === 0 || svgdom.clientHeight === 0)){
++		if(svgdom && (svgBox(svgdom).width === 0 || svgBox(svgdom).height === 0)){
+ 			this.scheduleDrawRetry();
+ 		}else if(sig){
+ 			this._lastDrawnSig = sig;

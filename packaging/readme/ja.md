@@ -212,6 +212,7 @@ sudo zypper install --allow-unsigned-rpm ./Horosa-Desktop-linux-x64.rpm     # op
 | API キーの保存先 | キーチェーン | システムのキーリング（GNOME Keyring / KWallet）。キーリングのサービスがない場合は暗号化せず、アプリのデータディレクトリに保存 |
 | ショートカット | ⌘ 系 | Ctrl 系：コマンドパレット Ctrl+K、新規 Ctrl+N、保存 Ctrl+S、ショートカット一覧 Ctrl+/。画面とヘルプの表記も Ctrl に合わせています |
 | メニューバー | 画面上部のシステムメニュー | ウィンドウ内のメニューバー。終了 Ctrl+Q、ウィンドウを閉じる Ctrl+W、全画面 F11。タイトルは表示言語に従う |
+| 閉じたあとの待機 | — | メニュー「星闕 → 閉じたあともバックグラウンドで待機」。初期状態はオフ。オンにすると、閉じてもウィンドウを隠すだけで、次の起動ですぐに戻る |
 | 画面の中のシステムの呼び方 | Finder、この Mac、システム設定 | ファイルマネージャー、このコンピュータ。権限やパスの説明も Linux の実際に合わせています（四つの言語すべて） |
 | 古典の図版 / 影印のキャッシュ | `~/Library/Application Support/Horosa`、`~/Library/Caches/Horosa` | `~/.local/share/HorosaData`、`~/.cache/Horosa`（以前のバージョンが `~/Library` に書いたものは自動で移動） |
 | 漢字のフォント | PingFang / Songti などのシステムフォント | 入っているフォント（Noto CJK → 源ノ角ゴシック / 源ノ明朝 → IPA など）に自動で割り当て。日本語・簡体字・繁体字それぞれの字形を使う |
@@ -332,6 +333,9 @@ WEBKIT_DISABLE_DMABUF_RENDERER=1 ./Horosa-Desktop-linux-x64.AppImage
 
 **盤面の漢字が四角（□）になります。**
 漢字のフォントが入っていません（星闕が一度だけお知らせします）。Noto CJK を入れてから開き直してください。コマンドは次の項目にあります。
+
+**もっと速く開くには？**
+メニュー「星闕」の「閉じたあともバックグラウンドで待機」をオンにします。以後、閉じてもウィンドウは隠れるだけで、次に起動すると同じページがすぐに戻ります。待機中もバックグラウンドのサービスはメモリを使います。2 時間使わなかったとき、または新しい版を入れたときは自動的に終了します。すぐに終了するには Ctrl+Q を使います。
 
 **漢字が中国の字形で表示される、タブの切り替えが遅い場合は？**
 星闕は、画面で使うフォントを、入っているフォントに自動で割り当てます。日本語のフォントが一つもないと中国の字形になり、漢字のフォント自体がないと WebKit が一字ずつ代わりを探すため遅くなります。Noto CJK を入れると解決します（Ubuntu / Debian：`sudo apt install fonts-noto-cjk`、Fedora：`sudo dnf install google-noto-sans-cjk-fonts google-noto-serif-cjk-fonts`、Arch：`sudo pacman -S noto-fonts-cjk`、openSUSE：`sudo zypper install google-noto-sans-jp-fonts`）。

@@ -26,7 +26,18 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/main.rs b/Horosa_Desktop_Ins
      // 隐藏 CLI 旗标:update helper 用「新版 app 自己的二进制」做原子互换,
      // 位于 tauri::Builder 之前(零 UI、零窗口即退)。
      {
-@@ -234,8 +238,13 @@
+@@ -149,6 +153,10 @@
+         if args.len() == 3 && args[1] == mcp_stdio::MCP_STDIO_FLAG {
+             std::process::exit(mcp_stdio::run_cli(Path::new(&args[2])));
+         }
++        // Linux:有一份在后台待命就把它叫到前台,本进程到此为止
++        if args.len() == 1 && wake_standby() {
++            return;
++        }
+     }
+     configure_macos_native_window_restoration();
+     register_panic_runtime_cleanup();
+@@ -234,8 +242,13 @@
          ]))
          .setup(|app| {
              let app_handle = app.handle().clone();
@@ -40,12 +51,24 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/main.rs b/Horosa_Desktop_Ins
              if shell_script() != ShellScript::Hans {
                  if let Ok(menu) = build_menu(&app_handle) {
                      let _ = app_handle.set_menu(menu);
-@@ -468,6 +477,8 @@
+@@ -468,6 +481,8 @@
                  let _ = adjust_window_zoom(app, -ZOOM_STEP);
              } else if id == MENU_ZOOM_RESET {
                  let _ = set_window_zoom(app, DEFAULT_ZOOM);
 +            } else if handle_platform_menu_event(app, id.as_ref()) {
-+                // Linux 菜单里自接事件的三项(退出 / 关闭窗口 / 全屏)
++                // Linux 菜单里自接事件的几项(退出 / 关闭窗口 / 全屏 / 后台待命)
              } else if let Some(command) = page_command_of_menu_id(id.as_ref()) {
                  run_page_command(app, command);
              }
+@@ -476,6 +491,11 @@
+         .expect("error while running 星阙 desktop shell")
+         .run(|app, event| match event {
+             RunEvent::WindowEvent { label, event, .. } => {
++                if let WindowEvent::CloseRequested { api, .. } = &event {
++                    if hide_instead_of_close(app, &label) {
++                        api.prevent_close();
++                    }
++                }
+                 // [tahoe-resize-bridge] macOS 26(Tahoe)WKWebView 实测出现过拖窗页面不重排(window
+                 // resize 事件链缺席)——壳侧对每次 Resized/ScaleFactorChanged 主动补发一次页面
+                 // resize 通知。健康引擎上=多派发一次,页面各消费端(80ms 去抖/rAF 合并/签名守卫)

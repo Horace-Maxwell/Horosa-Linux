@@ -3,6 +3,7 @@ import * as AstroConst from '../../constants/AstroConst';
 import GuoLaoNatalChart from './GuoLaoNatalChart';
 import GLSZSignChart from './GLSZSignChart';
 import * as SZConst from '../suzhan/SZConst';
+import { svgBox } from '../../utils/svgBox';
 
 // 七政宿盘盘形单源(版面量尺寸与画盘选圆 / 方同一判据):fields.szshape 有值即为准,缺省回落宿盘盘形单例。
 export function glChartShape(fields){
@@ -48,8 +49,7 @@ class GLChart {
 		if(svgdom === undefined || svgdom === null){
 			return null;
 		}
-		let width = svgdom.clientWidth;
-		let height = svgdom.clientHeight;
+		const { width, height } = svgBox(svgdom);
 		if(width === 0 || height === 0){
 			return null;
 		}

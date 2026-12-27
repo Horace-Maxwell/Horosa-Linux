@@ -379,6 +379,7 @@ Distributions not in the table (Mint, Pop!_OS, Manjaro, EndeavourOS, Zorin, Kali
 | API key storage | Keychain | System keyring (GNOME Keyring / KWallet); without a keyring service, unencrypted in the app data directory |
 | Shortcuts | ⌘-based | Ctrl-based: Command Palette Ctrl+K, New Ctrl+N, Save Ctrl+S, shortcut sheet Ctrl+/; hints in the interface and help are written the Ctrl way |
 | Menu bar | System menu bar | In-window menu bar; Quit Ctrl+Q, Close Window Ctrl+W, Full Screen F11; its title follows the interface language |
+| Keep ready after closing | — | Menu “Horosa → Keep Ready in Background After Closing”, off by default; when on, closing only hides the window and the next launch brings it straight back |
 | Platform wording | Finder, this Mac, System Settings | File manager, this computer; permission and path hints describe Linux (in all four languages) |
 | Classics plates / scan cache | `~/Library/Application Support/Horosa`, `~/Library/Caches/Horosa` | `~/.local/share/HorosaData`, `~/.cache/Horosa` (data that earlier versions wrote under `~/Library` is moved automatically) |
 | Chinese and Japanese fonts | PingFang / Songti system fonts | Mapped automatically to the installed fonts (Noto CJK → Source Han → WenQuanYi and others), with the local glyph forms for each interface language |
@@ -435,6 +436,8 @@ Whether a patch is present is decided by whether it reverse-applies cleanly, not
 **Stuck at "preparing local components" on first launch?** It is downloading the ~650 MB runtime with resumable retries. If it keeps failing, export a diagnostics bundle from the menu.
 
 **How do I change the interface language?** In Settings (top right), choose Simplified Chinese, Traditional Chinese, English or Japanese. The menu bar and system dialogs follow.
+
+**Want it to open faster?** Tick “Keep Ready in Background After Closing” in the Horosa menu. Closing the window then only hides it, and the next launch returns to the same page at once instead of starting over. The background services keep using memory meanwhile; Horosa quits by itself after two hours unused or once a new version is installed. Ctrl+Q quits straight away.
 
 **Chinese characters show as boxes?** No Chinese font is installed (Horosa tells you once). Install Noto CJK and reopen: `sudo apt install fonts-noto-cjk` (Ubuntu / Debian), `sudo dnf install google-noto-sans-cjk-fonts` (Fedora), `sudo pacman -S noto-fonts-cjk` (Arch), `sudo zypper install google-noto-sans-sc-fonts` (openSUSE).
 

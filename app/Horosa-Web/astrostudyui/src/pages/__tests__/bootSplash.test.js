@@ -50,7 +50,7 @@ function buildBlock(){
 		"    title.style.fontSize = k.titleSize + 'px';",
 		"    num.style.fontSize = k.numSize + 'px';",
 		'  }',
-		'  fit();',
+		'  requestAnimationFrame(fit);',   // 界面多半在骨架画出来之前就接手了:当场量一次是白排一遍版
 		"  window.addEventListener('resize', fit);",
 		"  var anim = art.querySelector('.lx-orbit');",
 		'  var reduce = false;',

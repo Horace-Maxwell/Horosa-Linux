@@ -454,7 +454,8 @@ export default function QuickDockBar(props){
 	React.useEffect(()=>{
 		const el = dockRef.current;
 		if(!el){ return; }
-		let extra = 0;
+		// 读和写分批做:逐个按钮边写边量,每量一次整页就要重排一遍
+		const rows = [];
 		el.querySelectorAll('.horosa-bottom-quick-button').forEach((b)=>{
 			const lab = b.querySelector('span:last-child');
 			if(!lab || b.classList.contains('horosa-quick-customize')){ return; }
@@ -462,22 +463,28 @@ export default function QuickDockBar(props){
 			const raw = lab.textContent || '';
 			const text = uiEn ? toDisplayScript(raw) : raw;
 			const cs = getComputedStyle(lab);
-			const key = `${text}|${cs.fontSize}`;
-			let natural = LABEL_WIDTH_CACHE.get(key);
-			const widthOf = natural === undefined && uiEn ? canvasWidthOf(`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`) : null;
+			const row = { b, lab, key: `${text}|${cs.fontSize}` };
+			row.natural = LABEL_WIDTH_CACHE.get(row.key);
+			const widthOf = row.natural === undefined && uiEn ? canvasWidthOf(`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`) : null;
 			if(widthOf){
-				natural = twoLineLabelWidth(text, widthOf);
-				LABEL_WIDTH_CACHE.set(key, natural);
-			}else if(natural === undefined){
-				// 标签自然宽:临时按内容排一次(scrollWidth 在放得下时报的是盒宽,不是字宽)
-				const prevW = lab.style.width;
-				lab.style.width = 'max-content';
-				natural = lab.offsetWidth;
-				lab.style.width = prevW;
-				if(LABEL_WIDTH_CACHE.size >= 400){ LABEL_WIDTH_CACHE.clear(); }   // 标签 × 字号档本是有限的;封个顶防长会话里换档无数次
-				LABEL_WIDTH_CACHE.set(key, natural);
+				row.natural = twoLineLabelWidth(text, widthOf);
+				LABEL_WIDTH_CACHE.set(row.key, row.natural);
 			}
-			const need = Math.ceil(natural + (b.offsetWidth - lab.clientWidth));
+			rows.push(row);
+		});
+		rows.forEach((row)=>{ row.pad = row.b.offsetWidth - row.lab.clientWidth; });
+		// 标签自然宽:临时按内容排一次(scrollWidth 在放得下时报的是盒宽,不是字宽)
+		const unknown = rows.filter((row)=>row.natural === undefined);
+		unknown.forEach((row)=>{ row.prevW = row.lab.style.width; row.lab.style.width = 'max-content'; });
+		unknown.forEach((row)=>{ row.natural = row.lab.offsetWidth; });
+		unknown.forEach((row)=>{
+			row.lab.style.width = row.prevW;
+			if(LABEL_WIDTH_CACHE.size >= 400){ LABEL_WIDTH_CACHE.clear(); }   // 标签 × 字号档本是有限的;封个顶防长会话里换档无数次
+			LABEL_WIDTH_CACHE.set(row.key, row.natural);
+		});
+		let extra = 0;
+		rows.forEach(({ b, natural, pad })=>{
+			const need = Math.ceil(natural + pad);
 			if(need > DOCK_MIN.button){ b.style.minWidth = `${need}px`; extra += need - DOCK_MIN.button; }
 			else if(b.style.minWidth){ b.style.minWidth = ''; }
 		});

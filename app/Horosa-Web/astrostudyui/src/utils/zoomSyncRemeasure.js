@@ -4,6 +4,7 @@
 // 这里在那次 resize 事件里同步把登记的量盘函数各跑一次(事件回调里改属性 / 重画不构成观察器回环);
 // 量盘函数各自有「值没变不写 / 签名没变不重画」的守卫,不变时零开销。延帧观察器照旧兜底(窗口拖动、内容变高等)。
 import { getDeclaredZoom } from './zoomDomain';
+import { forgetSvgBoxes } from './svgBox';
 
 const fns = new Set();
 let installed = false;
@@ -28,6 +29,7 @@ export function markZoomChangeFrame(){
 
 // 当场把登记的量盘函数各跑一次(取盘图时临时改窄盘框,版式开关要在同一段同步代码里跟上)
 export function remeasureBoardsNow(){
+	forgetSvgBoxes();
 	fns.forEach((fn)=>{ try{ fn(); }catch(e){ /* 单个量盘失败不影响其余 */ } });
 }
 

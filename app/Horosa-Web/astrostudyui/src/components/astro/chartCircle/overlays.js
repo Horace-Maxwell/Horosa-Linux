@@ -10,6 +10,7 @@ import { fitSvgTextWidth } from '../../../utils/svgDesignBox';
 import { BOARD_PROSE_ATTR } from '../../../utils/scriptModeScope';
 import { cssVar } from '../../../utils/cssVar';
 import { stackOutsideLabels } from '../../../utils/circleSpread';
+import { svgBox } from '../../../utils/svgBox';
 
 // 盘外圈宫头度数 / 行星字伸出盘圈的宽度(px)
 const CORNER_RING = 40;
@@ -268,8 +269,7 @@ export const overlayMethods = {
 		if(svgdom === undefined || svgdom === null){
 			return null;
 		}
-		let width = svgdom.clientWidth;
-		let height = svgdom.clientHeight;
+		const { width, height } = svgBox(svgdom);
 		if(width === 0 || height === 0){
 			return null;
 		}

@@ -57,6 +57,6 @@ export function attachHeaderDensity(el, onLevel, createObserver){
 	if(typeof MutationObserver === 'function'){
 		try{ mo = new MutationObserver(schedule); mo.observe(el, { childList: true, subtree: true, characterData: true }); }catch(e){ mo = null; }
 	}
-	check();
+	schedule();   // 不在挂载当拍量:那一刻整页还没排过版,量一次就要整页排一遍
 	return ()=>{ if(handle){ caf(handle); } if(ro){ ro.disconnect(); } if(mo){ mo.disconnect(); } };
 }

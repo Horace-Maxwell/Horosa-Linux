@@ -2,6 +2,7 @@ import * as d3 from 'd3';
 import * as AstroConst from '../../constants/AstroConst';
 import YinYao from './YinYao';
 import YangYao from './YangYao';
+import { svgBox } from '../../utils/svgBox';
 
 export default class GuaChart {
     // bgColor / color 按访问时读当前调色板(切明暗后重画即新色);显式赋值仍优先 —— 构造期 this.x = AstroColor.y 会把旧主题的色存进实例
@@ -36,8 +37,7 @@ export default class GuaChart {
 		if(svgdom === undefined || svgdom === null){
 			return null;
 		}
-		let width = svgdom.clientWidth;
-		let height = svgdom.clientHeight;
+		const { width, height } = svgBox(svgdom);
 		if(width === 0 || height === 0){
 			return null;
 		}

@@ -10,6 +10,7 @@ import { randYao, setupYao, HourZi, getXunEmpty} from '../gua/GuaConst';
 import { LIUYAO_PRESETS } from '../gua/liuyaoSchools';
 import { fitSvgDesignBox, fitSvgTextWidth } from '../../utils/svgDesignBox';
 import { isUiEnglish } from '../../utils/uiEnglish';
+import { svgBox } from '../../utils/svgBox';
 
 // 主盘绘制坐标的设计下限:盘比它小(放大档 / 窄中栏)时按 viewBox 整体等比缩小,而不是在三百来 px 里硬排四宫格(列宽成负数 → 爻线不画、字互叠)
 export const GZ_DESIGN_MIN_W = 720;
@@ -91,7 +92,7 @@ class GZChart {
 		if(svgdom === undefined || svgdom === null){
 			return null;
 		}
-		if(svgdom.clientWidth === 0 || svgdom.clientHeight === 0){
+		if(svgBox(svgdom).width === 0 || svgBox(svgdom).height === 0){
 			return null;
 		}
 		const { width, height } = fitSvgDesignBox(svgdom, GZ_DESIGN_MIN_W, GZ_DESIGN_MIN_H);

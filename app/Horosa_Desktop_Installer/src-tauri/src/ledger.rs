@@ -105,6 +105,9 @@ pub(crate) fn prune_logs_dir_best_effort(logs_dir: &Path) {
 }
 
 pub(crate) fn ledger_init(logs_dir: &Path) {
+    if STARTUP_LEDGER.get().is_some() {
+        return;
+    }
     let enabled = std::env::var("HOROSA_STARTUP_LEDGER")
         .map(|v| {
             !matches!(

@@ -1,0 +1,13 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/src/ledger.rs b/Horosa_Desktop_Installer/src-tauri/src/ledger.rs
+--- a/Horosa_Desktop_Installer/src-tauri/src/ledger.rs
++++ b/Horosa_Desktop_Installer/src-tauri/src/ledger.rs
+@@ -105,6 +105,9 @@
+ }
+ 
+ pub(crate) fn ledger_init(logs_dir: &Path) {
++    if STARTUP_LEDGER.get().is_some() {
++        return;
++    }
+     let enabled = std::env::var("HOROSA_STARTUP_LEDGER")
+         .map(|v| {
+             !matches!(

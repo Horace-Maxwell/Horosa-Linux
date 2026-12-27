@@ -25,6 +25,7 @@ const rel = (p)=>path.relative(SRC, p).split(path.sep).join('/');
 // 直接 new ResizeObserver 的登记表:文件 → 为什么不会回环
 const DIRECT_RO = {
 	'utils/deferredResizeObserver.js': '统一入口本身',
+	'utils/svgBox.js': '回调只把新尺寸记进表里,不碰页面;要赶在盘面自己的观察器重画之前更新,不能延帧',
 	'utils/chartDrawGuard.js': '回调只置位,重画排进下一帧(schedule)',
 	'models/app.js': '观察最外层版面容器(尺寸由外壳决定、不随页内内容变),当帧同步工作区高不会回到它自身',
 	'components/calendar/NongLi.js': '回调只按根宽改格内字号 / 行距档(变量与 state),不改被观察根的宽;逐拍收敛由 calendarCellFit 测试锁',

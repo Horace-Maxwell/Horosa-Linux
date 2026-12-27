@@ -18,6 +18,7 @@ import SZDunJiaChartCircle from '../szdunjia/SZDunJiaChartCircle';
 import SZTaiYiChartCircle from '../sztaiyi/SZTaiYiChartCircle';
 import * as SZConst from './SZConst';
 import { fitSvgDesignBox } from '../../utils/svgDesignBox';
+import { svgBox } from '../../utils/svgBox';
 
 // 宿盘绘制坐标的设计下限(CSS px)
 export const SZ_DESIGN_MIN = 520;
@@ -77,7 +78,7 @@ class SZChart {
 		if(svgdom === undefined || svgdom === null){
 			return null;
 		}
-		if(svgdom.clientWidth === 0 || svgdom.clientHeight === 0){
+		if(svgBox(svgdom).width === 0 || svgBox(svgdom).height === 0){
 			return null;
 		}
 		// 盘比设计下限小(放大档 / 窄中栏)时按下限绘制、viewBox 整体等比缩回 —— 写死 px 的星名 / 宿名不再越出盘边被裁

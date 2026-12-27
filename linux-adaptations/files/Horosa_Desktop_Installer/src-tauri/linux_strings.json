@@ -11,5 +11,11 @@
     "hant": "盤面上的漢字會顯示成方框。請安裝 Noto CJK（Debian / Ubuntu：fonts-noto-cjk · Fedora：google-noto-sans-cjk-fonts · Arch：noto-fonts-cjk），再重新開啟星闕。",
     "en": "Chinese characters in charts will show as boxes. Install Noto CJK (Debian / Ubuntu: fonts-noto-cjk · Fedora: google-noto-sans-cjk-fonts · Arch: noto-fonts-cjk), then reopen Horosa.",
     "ja": "盤面の漢字が四角（□）で表示されます。Noto CJK（Debian / Ubuntu：fonts-noto-cjk · Fedora：google-noto-sans-cjk-fonts · Arch：noto-fonts-cjk）をインストールしてから、星闕を開き直してください。"
+  },
+  "standby.menu": {
+    "hans": "关闭窗口后在后台待命(下次秒开)",
+    "hant": "關閉視窗後在背景待命(下次秒開)",
+    "en": "Keep Ready in Background After Closing (Opens Instantly)",
+    "ja": "閉じたあともバックグラウンドで待機(次回すぐに開く)"
   }
 }

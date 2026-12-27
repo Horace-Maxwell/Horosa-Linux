@@ -304,6 +304,34 @@ describe('网页版面(交给壳里的排版引擎)', ()=>{
 		expect(order.slice().sort()).toEqual(mods.map((m)=>m.i));
 		expect([].concat(...plan[0].b.c).every((i)=>i < 5)).toBe(true);
 	});
+	test('拼版:细目多、又有标了「放首页」的,每一块也恰好排一次', ()=>{
+		let seed = 1;
+		const rnd = ()=>{ seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+		for(let n = 0; n < 20; n += 1){
+			const mods = Array.from({ length: 14 }, (_, i)=>{
+				const tall = 100 + rnd() * 400;
+				const h = { 12: tall };
+				const slack = { 12: rnd() * 0.5 };
+				[8, 7, 6, 5, 4].forEach((k)=>{ if(rnd() < 0.8){ h[k] = tall * 12 / k * (0.7 + rnd() * 0.3); slack[k] = rnd() * 0.4; } });
+				return { i, kind: 'block', part: rnd() < 0.6 ? 'detail' : '', lead: rnd() < 0.3, h, slack, split: rnd() < 0.5, rows: Math.floor(rnd() * 40), wide: tall };
+			});
+			const plan = makePlanner(mods, 900, 1000, 13).plan(mods.map((m)=>m.i), 0, 0).filter((q)=>q.b);
+			expect([].concat(...plan.map((q)=>[].concat(...q.b.c))).sort((x, y)=>x - y)).toEqual(mods.map((m)=>m.i));
+		}
+	});
+	test('表与键值都直接放在块里,块没有左右内边距:排版引擎拿栏宽当它们的宽', ()=>{
+		const dir = path.join(__dirname, 'fixtures', 'report');
+		const names = fs.readdirSync(dir).filter((x)=>/\.txt$/.test(x) && !/\.private\./.test(x));
+		let seen = 0;
+		names.forEach((x)=>{
+			const d = buildReportDoc(x.split(/[-.]/)[0], fs.readFileSync(path.join(dir, x), 'utf8'), { level: 'full', now: NOW, title: x });
+			if(!d){ return; }
+			const page = new DOMParser().parseFromString(buildReportHtml(say(d, 'hans'), { paged: true }), 'text/html');
+			page.querySelectorAll('#src .m:not([data-kind="fig"]) table, #src .m:not([data-kind="fig"]) .kvs').forEach((e)=>{ seen += 1; expect(e.parentNode.classList.contains('m')).toBe(true); });
+			expect(page.querySelector('style').textContent).not.toMatch(/(^|[},\n])\.m\{[^}]*(padding|border)/);
+		});
+		expect(seen).toBeGreaterThan(500);
+	});
 	test('用户的字进版面先转义', ()=>{
 		expect(buildReportHtml({ ...doc, subject: '<img src=x onerror=1>' }, {})).not.toContain('<img src=x');
 	});

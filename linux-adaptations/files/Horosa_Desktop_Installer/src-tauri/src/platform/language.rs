@@ -98,8 +98,14 @@ pub(crate) fn note_boot_language(app: &AppHandle) {
     }
 }
 
+/// 给主界面地址补上壳定的缩放与界面语言(首启按系统语言 / 启动页上点的)。
+pub(crate) fn with_shell_params(url: &str, zoom: f64) -> String {
+    let sep = if url.contains('?') { '&' } else { '?' };
+    format!("{url}{sep}shellZoom={zoom}{}", main_app_url_extra())
+}
+
 /// 导航到主界面的地址上要多挂的参数(以 `&` 起头,没有则空串);webview.rs 的脚本接。
-pub(crate) fn main_app_url_extra() -> String {
+fn main_app_url_extra() -> String {
     #[cfg(target_os = "linux")]
     {
         main_app_url_extra_for(

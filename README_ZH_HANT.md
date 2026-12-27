@@ -401,6 +401,7 @@ sudo zypper install --allow-unsigned-rpm ./Horosa-Desktop-linux-x64.rpm     # op
 | API 金鑰存放 | 系統鑰匙圈 | 系統金鑰環（GNOME Keyring / KWallet）；沒有金鑰環服務時不加密，存在應用資料目錄 |
 | 快速鍵 | ⌘ 系 | Ctrl 系：命令面板 Ctrl+K、新建 Ctrl+N、儲存 Ctrl+S、快速鍵一覽 Ctrl+/；介面與幫助裡的提示同步改成 Ctrl 寫法 |
 | 選單列 | 螢幕頂部的系統選單 | 視窗內的選單列；退出 Ctrl+Q、關閉視窗 Ctrl+W、全螢幕 F11；標題跟隨介面語言 |
+| 關窗後待命 | — | 選單「星闕 → 關閉視窗後在背景待命」，預設關；開啟後關窗只是藏起來，再啟動時視窗立刻回來 |
 | 介面裡的系統說法 | Finder、這台 Mac、系統設定 | 檔案管理器、這台電腦；權限、路徑類提示按 Linux 的實際情況寫（四種語言都是） |
 | 典籍圖版 / 影印快取 | `~/Library/Application Support/Horosa`、`~/Library/Caches/Horosa` | `~/.local/share/HorosaData`、`~/.cache/Horosa`（早先版本寫在 `~/Library` 下的會自動挪過來） |
 | 漢字字型 | 蘋方 / 宋體等系統字型 | 自動映射到本機已裝的字型（Noto CJK → 思源 → 文泉驛等），簡、繁、日各用當地字形 |
@@ -512,6 +513,9 @@ WEBKIT_DISABLE_DMABUF_RENDERER=1 ./Horosa-Desktop-linux-x64.AppImage
 
 **怎麼切換介面語言？**
 右上角「設定」裡切換顯示語言：简体、繁體、English、日本語 四檔，選單列和系統對話框跟著一起換。
+
+**想讓它打開得更快？**
+在選單「星闕」裡勾上「關閉視窗後在背景待命」。之後關窗只是把視窗藏起來，再點圖示立刻回到剛才那一頁，不用重新啟動。待命期間背景服務仍佔記憶體；兩小時沒人叫、或裝了新版，它會自己退出。要當場退出用 Ctrl+Q。
 
 **盤面上的漢字都是方框？**
 系統裡沒有中文字型（星闕會提醒一次）。裝上 Noto CJK 後重新開啟即可，命令見下一條。

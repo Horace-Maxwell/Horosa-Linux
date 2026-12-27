@@ -47,14 +47,24 @@
     繁体界面就会出现半句没转的字(v3.17.0 首发时的「這臺电脑」)。做法:
     `cd app/Horosa-Web/astrostudyui && UPDATE_SHELL_PAGE_STRINGS=1 npx umi-test src/utils/__tests__/shellPageScript.test.js`,
     再把三张表拷进 `linux-adaptations/files/Horosa_Desktop_Installer/web/`。构建第 2 步会跑同一条 jest 核对,没做会红。
-11. **启动速度靠这两处,改动后要重测:**
+11. **启动速度靠这几处,改动后要重测:**
     - 网页视图的字体(`platform/fonts.rs`):前端字体栈里的 Mac / Windows 字体名要同时在别名表和专用 fontconfig 配置里;漏掉的名字每次查找多花约 8 ms。
       前端用了新的字体名就加进去。配置只给网页视图用,起宿主程序时由 `platform/environment.rs` 还原。
       别名按界面语言分三套(简英 / 繁 / 日),同一个汉字各用当地的字形。
     - Java 后端(`packaging/java_fast_start.py`):打包时生成平铺类路径 `java.args` 并预训练 `.app-cds.jsa` 随包发。归档认 jar 的大小与修改时间,
       之后的打包步骤不能再动它们;失效时后端照常起、只是慢,所以由冒烟核对它真的被加载。
-12. **退出要在任何时刻都收得干净。** 会话在引导做完后才登记,之前由 `platform/launch.rs` 记着启动脚本与它拉起的后端;起后端只走 `run_start_script`。被退出打断的启动(`app_is_exiting()`)不算故障,不能清掉快速启动标记。
-13. **版本号不变、覆盖发布时,这三处要加一**,否则已经装过的人拿不到新内容:
+    - 主窗口直接开在主界面上(`platform/direct_start.rs`):WebKitGTK 跨来源跳转要换网页进程,先开启动页再跳等于多付一次。
+      只有「已装好、版本对得上、上次正常」才走这条;其余情况照上游的次序。
+    - 前端按现代内核编译、不带 core-js(`.umirc.js` 的 `targets` / `polyfill`):同步后若上游用了比 WebKitGTK 2.36 还新的内置方法,要么改写,要么把补丁单独加进 `polyfill.imports`。
+12. **界面卡顿多半是「逼着当场排版」。** 在一帧里改了页面再读 `clientWidth` / `offsetParent` / `getBoundingClientRect`,WebKitGTK 会把整页重排一遍(一次 4~50 ms)。
+    盘面尺寸一律用 `utils/svgBox.js`,别直接读;要量多个元素就先读完再改。组件库里的两处由 `scripts/patch-antd-layout-reads.js` 在构建时改掉,
+    `*::before, *::after` 那条全局规则由 `scripts/postcss-lean-pseudo.js` 改写(否则每个元素都要多算两份样式)。
+    前一个脚本找不到要改的原文会让构建失败(升级组件库后按新原文改脚本);后一个找不到就什么也不改,同步后看一眼产物里那条规则还在不在。
+    - 报告排版引擎(`aiExport/report/layoutEngine.js`)把一档字号下的全部候选一次摆进量尺区、一起量;别改回逐个摆、逐个量。拼版搜索里每块只许排一次,测试用随机样本守着。
+13. **后台待命(`platform/standby.rs`,菜单开关,缺省关)**:关窗只藏起来,下次启动经 `$XDG_RUNTIME_DIR` 里的套接字叫回。程序文件被换成新版、或藏满两小时就真退出。
+    新加「关主窗口时要做的事」要想到这条路径上窗口并没有关。
+14. **退出要在任何时刻都收得干净。** 会话在引导做完后才登记,之前由 `platform/launch.rs` 记着启动脚本与它拉起的后端;起后端只走 `run_start_script`。被退出打断的启动(`app_is_exiting()`)不算故障,不能清掉快速启动标记。
+15. **版本号不变、覆盖发布时,这三处要加一**,否则已经装过的人拿不到新内容:
     - 运行时内容变了:`release_config.linux.json` 的 `runtimeVersion` 与后端 `RuntimeWire.RUNTIME_VERSION`(`…-runtime2`、`3`…),运行时发到同名的新 tag;旧 tag 留着,旧安装包还要从那里下载。
     - 桌面壳重新打包:`tauri.linux.conf.json` 的 `rpm.release`(dnf / zypper 按它判断有没有更新)。升了版本号就改回 `1`。
     - 跟 Mac 同步到新版本后,`patches/42-java-runtime-wire.patch` 不再需要,删掉;`runtimeVersion` 改成新版本的 `-runtime1`。

@@ -9,7 +9,7 @@ app/Horosa-Web/astrostudysrv/**/target/
 app/Horosa_Desktop_Installer/node_modules/
 app/Horosa_Desktop_Installer/src-tauri/target/
 app/Horosa-Web/.horosa-local-logs/
-app/Horosa-Web/.horosa-cache/
+.horosa-cache/
 app/Horosa-Web/.horosa_*.pid
 app/diagnostics/*.log
 app/runtime/linux/

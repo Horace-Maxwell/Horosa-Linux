@@ -219,7 +219,7 @@ describe('⑤ 盘面最小字视觉下限', () => {
 		out.filter((p)=>!isSourceSetPart(p)).forEach((p)=>{
 			const rel = path.relative(SRC, p).split(path.sep).join('/');
 			const t = strip(readSource(p));
-			if(!/\b(svgdom|svgDom|svg)\.clientWidth\b/.test(t)){ return; }
+			if(!/\b(svgdom|svgDom|svg)\.clientWidth\b|\bsvgBox\(/.test(t)){ return; }
 			found.add(rel);
 			if(/fitSvgDesignBox\(/.test(t)){ return; }
 			if(!DRAW_BY_PIXEL[rel]){ bad.push(rel); }
