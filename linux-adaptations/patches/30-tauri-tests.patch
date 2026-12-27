@@ -297,9 +297,36 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/tests.rs b/Horosa_Desktop_In
      let _ = fs::remove_dir_all(&shared);
  }
  
-@@ -4010,7 +4024,8 @@
+@@ -3894,7 +3908,7 @@
+ 
+ /// 安装器里选的界面语言只归当时选它的账户:换一个账户来装(整棵树改属主之前)先删掉上一个账户留下的那份,
+ /// 自己上次选的留着;那个名字若是条链接,删的是链接、指向的文件不动。
+-#[cfg(unix)]
++#[cfg(target_os = "macos")]
+ #[test]
+ fn postinstall_drops_language_choice_of_another_account() {
+     let template = fs::read_to_string(repo_postinstall_template_path()).expect("read template");
+@@ -3944,7 +3958,7 @@
+ 
+ /// 🔴 增量更新用硬链接搭新槽,current 与 previous 共用文件:去外来硬链时这些不许碰(删了就没有回退的运行环境);
+ /// 有名字在树外面的才删,一次塞进上千个也删得净。安装脚本与更新助手两份各跑一遍(属主取 1 = 树里的文件都「不归该账户」)
+-#[cfg(unix)]
++#[cfg(target_os = "macos")]
+ #[test]
+ fn outside_hard_links_are_dropped_but_shared_slots_stay() {
+     let template = fs::read_to_string(repo_postinstall_template_path()).expect("read template");
+@@ -4005,7 +4019,7 @@
+ }
+ 
+ /// 固定文件名若被换成链接:动笔前先去掉链接,指向的文件不动
+-#[cfg(unix)]
++#[cfg(target_os = "macos")]
+ #[test]
+ fn postinstall_drops_planted_links_before_writing() {
+     let template = fs::read_to_string(repo_postinstall_template_path()).expect("read template");
+@@ -4181,7 +4195,8 @@
          runtime_pid_dir_for(&ro, &home_s, None, false),
-         "只读运行环境:脚本与壳层算出的 pid 目录不一致"
+         "只读运行环境：脚本与壳层算出的 pid 目录不一致"
      );
 -    assert!(got_ro.starts_with(&home_s) && got_ro.contains("Library/Caches/horosa-run/"));
 +    let cache_tail = if cfg!(target_os = "macos") { "Library/Caches/horosa-run/" } else { ".cache/horosa-run/" };
@@ -307,7 +334,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/tests.rs b/Horosa_Desktop_In
      assert_eq!(
          PathBuf::from(&got_rw),
          runtime_pid_dir_for(&rw, &home_s, None, true)
-@@ -4592,6 +4607,19 @@
+@@ -4774,6 +4789,19 @@
      assert_eq!(launch_health_read(&health).pending_starts, 0);
      assert_eq!(launch_health_note_start(&health), 1);
  

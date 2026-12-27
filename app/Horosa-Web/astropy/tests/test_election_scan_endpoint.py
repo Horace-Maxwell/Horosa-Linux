@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """天星择日搜索端点层测试(WP-1):挂载注册 + handler exposed + 响应包装契约。
 
-业务逻辑测试在 test_election_scan_engine.py(引擎直调);本文件照 test_pd3d_endpoint.py 范式
+业务逻辑测试在 test_election_scan_engine.py(引擎直调);本文件只验接口层
 只锁「挂上了 + exposed + 包装口径」,不起 :8899。
 """
 from astrostudy import election_scan

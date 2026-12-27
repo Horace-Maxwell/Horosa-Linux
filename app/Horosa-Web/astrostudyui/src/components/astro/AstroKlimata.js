@@ -6,12 +6,12 @@
 import { Component } from 'react';
 import { XQToggleCaret } from '../xq-icons';
 import { SmallTable } from './AstroExtraCommon';
+import Hint from '../common/Hint';
 import { SIGN_CN } from '../../divination/data/hellenisticData';
 import { buildBands, readLatDeg, currentBandIndex, obliqueAscensions, toSiderealHour, OBLIQUITY } from '../../utils/astroClassicalDerived';
 import { pressable } from '../../utils/pressable';
 
 const MUTED = 'var(--horosa-muted, #999)';
-const BORDER = 'var(--horosa-border, rgba(120,120,120,0.28))';
 const GOLD = 'var(--horosa-gold, #b8860b)';
 const HILITE = 'rgba(184,134,11,.12)';
 
@@ -52,13 +52,15 @@ class AstroKlimata extends Component{
 				{open ? (
 					<div style={{ marginTop: 8 }}>
 						<div style={{ color: MUTED, fontSize: 12, marginBottom: 6 }}>
-							古典占星以七条标志性纬线(气候带)划分可居地带,每带最长昼递增半小时。下表标志带为地理固定值;
 							{hasLat
-								? <span>　当前出生纬度 <b style={{ color: GOLD }}>{Math.abs(latDeg).toFixed(2)}°{latDeg < 0 ? 'S' : 'N'}</b>,归入第 <b style={{ color: GOLD }}>{bands[curIdx] ? bands[curIdx].n : '-'}</b> 带({bands[curIdx] ? bands[curIdx].cityCn : '-'})。</span>
-								: <span style={{ color: GOLD }}>　需出生纬度方可定带与斜升时度。</span>}
+								? <span>当前出生纬度 <b style={{ color: GOLD }}>{Math.abs(latDeg).toFixed(2)}°{latDeg < 0 ? 'S' : 'N'}</b>，归入第 <b style={{ color: GOLD }}>{bands[curIdx] ? bands[curIdx].n : '-'}</b> 带({bands[curIdx] ? bands[curIdx].cityCn : '-'})。</span>
+								: <span style={{ color: GOLD }}>需出生纬度方可定带与斜升时度。</span>}
 						</div>
 
-						<div style={{ fontSize: 12, fontWeight: 600, margin: '8px 0 2px' }}>七气候带表</div>
+						<div style={{ fontSize: 12, fontWeight: 600, margin: '8px 0 2px' }}>七气候带表<Hint>
+							<p>古典占星以七条标志性纬线(气候带)划分可居地带，每带最长昼递增半小时；标志带为地理固定值。</p>
+							<p>半圆上升时度：巨蟹至射手六座上升时度之和 = 15 × 最长昼(夏至日这半圈恰在白昼内升完)，逐带 195 → 240、每带 +7.5。</p>
+						</Hint></div>
 						<SmallTable
 							rowKey={(r)=>r.n}
 							rows={bandRows}
@@ -71,11 +73,11 @@ class AstroKlimata extends Component{
 								{ key: 'valens', title: '半圆上升时度', render: (v, r)=>(<span style={{ color: r._cur ? GOLD : 'inherit' }}>{v}</span>) },
 							]}
 						/>
-						<div style={{ color: MUTED, fontSize: 11, marginTop: 3 }}>
-							半圆上升时度:巨蟹至射手六座上升时度之和 = 15 × 最长昼(夏至日这半圈恰在白昼内升完),逐带 195 → 240、每带 +7.5。
-						</div>
 
-						<div style={{ fontSize: 12, fontWeight: 600, margin: '12px 0 2px' }}>当前纬度 · 十二座斜升时度</div>
+						<div style={{ fontSize: 12, fontWeight: 600, margin: '12px 0 2px' }}>当前纬度 · 十二座斜升时度<Hint>
+							斜升时度按 δ=asin(sinε·sinλ)、α=atan2(cosε·sinλ,cosλ)、AD=asin(tanδ·tanφ)、OA=α−AD 闭式，
+							ε≈{OBLIQUITY}°；各座之和恒为 360 时度(全黄道升起一周)，15 时度折 1 恒星小时。
+						</Hint></div>
 						{hasLat ? (
 							<div>
 								<SmallTable
@@ -87,10 +89,6 @@ class AstroKlimata extends Component{
 										{ key: 'hour', title: '折恒星时', render: (v)=>`${v.toFixed(2)}h` },
 									]}
 								/>
-								<div style={{ color: MUTED, fontSize: 11, marginTop: 3 }}>
-									斜升时度按 δ=asin(sinε·sinλ)、α=atan2(cosε·sinλ,cosλ)、AD=asin(tanδ·tanφ)、OA=α−AD 闭式,
-									ε≈{OBLIQUITY}°;各座之和恒为 360 时度(全黄道升起一周),15 时度折 1 恒星小时。
-								</div>
 							</div>
 						) : (
 							<div style={{ color: GOLD, fontSize: 12 }}>需出生纬度。</div>

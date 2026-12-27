@@ -4,6 +4,7 @@ import { getLocalStorageSafe as getLocalStorage } from '../safeStorage';
 import { shadowMirrorEligible } from '../shadowMirror';
 import { parseLocalDateTimeMs } from '../dateTimeParse';
 import { safeParseJson, RECORD_MANAGEMENT_KEYS } from './recordShape';
+import { TRASH_RETENTION_DAYS } from './deletionTime';
 
 // config = {
 //   storageKey        持久化键('horosa.localCharts.v1' | 'horosa.localCases.v1')
@@ -16,7 +17,7 @@ import { safeParseJson, RECORD_MANAGEMENT_KEYS } from './recordShape';
 // }
 // 回收站保留期(命盘 / 事盘同):超期的条目打开回收站时惰性清掉。恢复备份合并回收站 / 删除日志时判「这条还在不在回收站里」
 // 必须用同一判据(unifiedBackup),否则已过期、下次就被清掉的条目会被当成「还在」—— 两头都没了
-export const TRASH_RETENTION_DAYS = 30;
+export { TRASH_RETENTION_DAYS };
 // 回收站上限(命盘 / 事盘各一):超出时最早删的条目被挤出、先记进删除日志
 export const TRASH_CAP = 200;
 // 删除日志(命盘 / 事盘共用一把键,带 store 标):最多留 500 条,满了最早的那条被挤掉(永久删除)
@@ -63,6 +64,12 @@ export function withLocalManagementFields(item, local){
 		if(local && local[k] !== undefined){ out[k] = local[k]; }
 	});
 	return out;
+}
+// 导入 / 恢复把某条带回库里之后,回收站里删除时刻不晚于带回那版更新时刻的同号条目就是旧版重影(要让位)。
+// revived:Map(cid → 带回那版的更新时刻毫秒)。真导入与恢复前的预览都用这一句,预览写的条数才与结果一致
+export function supersededInTrash(it, revived){
+	const k = it && it.cid !== undefined && it.cid !== null ? `${it.cid}` : null;
+	return !!(k && revived && revived.has(k)) && (parseLocalDateTimeMs(it.deletedAt || '') || 0) <= revived.get(k);
 }
 export function trashEntryLive(it, now){
 	const t = parseLocalDateTimeMs((it && it.deletedAt) || '') || 0;

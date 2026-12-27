@@ -1,124 +1,126 @@
-import { Component } from 'react';
+// 占星地图 · 含义速查抽屉:每颗星一组(图符与名字 = 图上那条线的颜色),四条角线各带角的图符与线样;
+// 本地空间方向、派状四阶段、固定星、附加角、敏感点、合盘与食点、影响带各配各的小图形。最上面一排图符点了就跳到那颗星。
+import { memo, useRef, useState } from 'react';
 import { XQDrawer } from '../xq-ui';
 import * as AstroConst from '../../constants/AstroConst';
+import { ACG_ANGLE_CONST, bodyName } from '../../utils/acgLineModel';
+import { lineLook, useAcgInk } from './acgInk';
+import { CompassMark, ExtraMark, Glyph, Hint, LineMark, PointFigure, SpecialMark, StageMark, StarMark, ZoneMark } from './acgMarks';
 import {
 	PLANET_ANGLE, ANGLE_NAME, LS_DIRECTION, PARAN_STAGE, STAR_MEANING,
 	ANGLE_EXTRA, SENSITIVE_MEANING, SPECIAL_MEANING, ZONE_MEANING,
 } from './interpretations.zh';
 
-// 含义速查抽屉(P4):行星×四角 / 本地空间方向 / paran人生阶段 / 固定星 / 附加角 / 敏感点 / 影响带
-// 全量原创中文,与右侧「落点分析」并列(同 placement=right)。传 activeLines 时先列"当前盘已激活线"的定向解读。
-const PLANET_CN = {
-	[AstroConst.SUN]: '太阳', [AstroConst.MOON]: '月亮', [AstroConst.MERCURY]: '水星', [AstroConst.VENUS]: '金星',
-	[AstroConst.MARS]: '火星', [AstroConst.JUPITER]: '木星', [AstroConst.SATURN]: '土星', [AstroConst.URANUS]: '天王星',
-	[AstroConst.NEPTUNE]: '海王星', [AstroConst.PLUTO]: '冥王星', [AstroConst.NORTH_NODE]: '北交点', [AstroConst.SOUTH_NODE]: '南交点',
-	[AstroConst.CHIRON]: '凯龙星', [AstroConst.DARKMOON]: '莉莉丝', [AstroConst.PURPLE_CLOUDS]: '紫炁',
-	[AstroConst.CERES]: '谷神星', [AstroConst.PALLAS]: '智神星', [AstroConst.JUNO]: '婚神星', [AstroConst.VESTA]: '灶神星', [AstroConst.ERIS]: '阋神星',
-};
-const ANGLE_ORDER = ['MC', 'IC', 'Asc', 'Desc'];
+const ANGLES = [['MC', 'mc'], ['IC', 'ic'], ['Asc', 'asc'], ['Desc', 'desc']];
+const STAGES = [['rise', '升起'], ['culminate', '中天'], ['set', '落下'], ['lowerculminate', '下中天']];
 const EXTRA_CN = { vertex: '宿命点线', antivertex: '反宿命点线', eastpoint: '东点线', cusp: '宫尖线', oob: '超界 OOB', antiscia: '映点线' };
 const SENS_CN = { vertex: '宿命点', eastpoint: '东点', coasc_koch: '副上升(Koch)', coasc_munkasey: '副上升(Munkasey)', polarasc: '极地上升' };
 const SPECIAL_CN = { davison: 'Davison 合盘地点', eclipse: '食点角化' };
 const ZONE_CN = { core: '核心带 0–1°', strong: '强影响 1–3°', wide: '余韵 3–5°', paran: 'paran 纬带 ~1°' };
+const BODIES = Object.keys(PLANET_ANGLE), TOTAL = BODIES.length * ANGLES.length;
+const latText = (v)=>`${Math.abs(v).toFixed(1)}°${v >= 0 ? 'N' : 'S'}`;
+const lonText = (v)=>`${Math.abs(v).toFixed(1)}°${v >= 0 ? 'E' : 'W'}`;
 
-const H = (t) => ({ fontWeight: 600, fontSize: 13.5, margin: '14px 0 6px', color: 'var(--horosa-astro-gold, #d7ad69)' });
-const ROW = { fontSize: 12, lineHeight: 1.6, padding: '3px 0', borderBottom: '1px solid rgba(128,128,128,0.12)' };
+// 小节:标题 + 一行行「小图形 | 名字与释义」
+const Section = ({ title, hint, extra, children })=><section className="acg-ref-section"><h3><span>{title}</span>{hint ? <Hint>{hint}</Hint> : null}{extra}</h3>{children}</section>;
+const Row = ({ mark, name, color, note, children, wide })=>(
+	<div className={`acg-ref-row${wide ? ' is-wide' : ''}`}>
+		<span className="acg-ref-mark">{mark}</span>
+		<div><b style={color ? { color } : undefined}>{name}</b>{note}<p>{children}</p></div>
+	</div>
+);
 
-class AcgReferencePanel extends Component {
-	render() {
-		const active = Array.isArray(this.props.activeLines) ? this.props.activeLines : [];
-		// 当前盘已激活线的定向解读(planet:angle 选集 → 逐条富义)
-		const activeInterps = active.map((l) => {
-			const [p, a] = l.split(':');
-			const angKey = { asc: 'Asc', desc: 'Desc', mc: 'MC', ic: 'IC' }[a] || a;
-			const txt = PLANET_ANGLE[p] && PLANET_ANGLE[p][angKey];
-			return txt ? { p, angKey, txt } : null;
-		}).filter(Boolean);
-		return (
-			<XQDrawer data-agent-ok="1" title="含义速查" width={420} placement="right" open={!!this.props.open}
-				onClose={this.props.onClose} maskClosable={true}
-				style={{ height: 'calc(100% - 0px)', overflow: 'auto', paddingBottom: 40, backgroundColor: 'transparent' }}>
-				<div style={{ padding: '4px 4px 20px' }}>
-					{activeInterps.length ? (
-						<>
-							<div style={H()}>当前盘已激活线</div>
-							{activeInterps.slice(0, 40).map((x, i) => (
-								<div key={i} style={ROW}>
-									<b>{PLANET_CN[x.p] || x.p} {ANGLE_NAME[x.angKey]}</b>：{x.txt}
+function AcgReferencePanel({ open, onClose, activeLines, planets, onGlobe }){
+	const ink = useAcgInk(), root = useRef(null), [only, setOnly] = useState(false);
+	const active = new Set(Array.isArray(activeLines) ? activeLines : []);
+	const isOn = (body, angle)=>active.has(`${body}:${ACG_ANGLE_CONST[angle]}`);
+	const count = BODIES.reduce((n, b)=>n + ANGLES.filter(([, a])=>isOn(b, a)).length, 0), some = count > 0 && count < TOTAL, narrow = only && some;
+	const shown = narrow ? BODIES.filter((b)=>ANGLES.some(([, a])=>isOn(b, a))) : BODIES;
+	const jump = (body)=>{
+		const box = root.current, to = box && box.querySelector(`[data-body="${body}"]`), view = box && box.closest('.ant-drawer-body');
+		if(!to || !view){ return; }
+		const top = to.offsetTop - box.firstChild.offsetHeight;
+		const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		if(view.scrollTo){ view.scrollTo({ top, behavior: still ? 'auto' : 'smooth' }); } else { view.scrollTop = top; }
+	};
+	return (
+		<XQDrawer data-agent-ok="1" title="含义速查" className="acg-ref-drawer" width={440} placement="right" open={!!open} onClose={onClose} maskClosable={true}>
+			<div className="acg-ref" ref={root}>
+				<nav className="acg-ref-index" aria-label="行星">
+					{shown.map((b)=><button key={b} type="button" aria-label={bodyName(b)} title={bodyName(b)} onClick={()=>jump(b)}><Glyph of={b} color={ink.line[b]} /></button>)}
+				</nav>
+
+				{planets ? (
+					<Section title="星下点（此刻这颗星正在头顶的地方）" hint="星下点的纬度就是这颗星的赤纬；脚下是地球另一面正对着的那一处。它和中天线不同：整条中天线上这颗星都过子午圈，只有星下点上它才在正头顶。OOB＝赤纬超过黄赤交角，越出南北回归线。">
+						{Object.keys(planets).map((b)=>{
+							const z = planets[b].zenith;
+							return z ? (
+								<div key={b} className="acg-ref-zenith">
+									<Glyph of={b} color={ink.line[b]} />
+									<b style={{ color: ink.text[b] }}>{bodyName(b)}</b>
+									{planets[b].oob ? <em>OOB</em> : <span />}
+									<p className="acg-num"><span>头顶 {latText(z.lat)} {lonText(z.lon)}</span> <span>脚下 {latText(-z.lat)} {lonText(z.lon > 0 ? z.lon - 180 : z.lon + 180)}</span></p>
 								</div>
-							))}
-						</>
-					) : null}
+							) : null;
+						})}
+					</Section>
+				) : null}
 
-					{this.props.planets ? (
-						<>
-							<div style={H()}>天顶点 · 天底点（此星直落头顶处）</div>
-							<div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', margin: '0 0 4px' }}>天顶=行星正当头顶的地点(纬=赤纬);天底=其对跖点。OOB=赤纬超黄赤交角(越回归线,能量出格)。</div>
-							{Object.keys(this.props.planets).map((pk) => {
-								const z = this.props.planets[pk].zenith;
-								if (!z) return null;
-								const fmtLat = (v) => `${Math.abs(v).toFixed(1)}°${v >= 0 ? 'N' : 'S'}`;
-								const fmtLon = (v) => `${Math.abs(v).toFixed(1)}°${v >= 0 ? 'E' : 'W'}`;
-								return (
-									<div key={pk} style={{ ...ROW, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-										<span>{PLANET_CN[pk] || pk}{this.props.planets[pk].oob ? <span style={{ color: 'var(--horosa-decl-oob)', fontSize: 10, marginLeft: 5 }}>OOB</span> : null}</span>
-										<span style={{ opacity: 0.8, fontSize: 11 }}>天顶 {fmtLat(z.lat)} {fmtLon(z.lon)} · 天底 {fmtLat(-z.lat)} {fmtLon(z.lon > 0 ? z.lon - 180 : z.lon + 180)}</span>
+				<Section title="行星 × 四角（落地含义）" extra={some
+					? <button type="button" className="acg-ref-only" aria-pressed={only} onClick={()=>setOnly(!only)}><span>当前盘已激活线</span> <i>{count} / {TOTAL}</i></button>
+					: <span className="acg-ref-only"><span>当前盘已激活线</span> <i>{count} / {TOTAL}</i></span>}>
+					{shown.map((b)=>(
+						<article key={b} data-body={b} className="acg-ref-body">
+							<h4 style={{ color: ink.text[b] }}><Glyph of={b} color={ink.line[b]} /><span>{bodyName(b)}</span></h4>
+							{ANGLES.filter(([, a])=>!narrow || isOn(b, a)).map(([k, a])=>(
+								<div key={k} className="acg-ref-line">
+									<div>
+										<span><Glyph of={ACG_ANGLE_CONST[a]} color={ink.text[b]} /><LineMark color={ink.line[b]} {...lineLook(a, onGlobe)} /></span>
+										<b style={{ color: ink.text[b] }}>{ANGLE_NAME[k]}</b>
+										{isOn(b, a) ? null : <i>图上未勾选</i>}
 									</div>
-								);
-							})}
-						</>
-					) : null}
-
-					<div style={H()}>行星 × 四角(落地含义)</div>
-					{Object.keys(PLANET_ANGLE).map((p) => (
-						<div key={p} style={{ padding: '6px 0', borderBottom: '1px solid rgba(128,128,128,0.12)' }}>
-							<div style={{ fontWeight: 600, fontSize: 12.5, marginBottom: 2 }}>{PLANET_CN[p] || p}</div>
-							{ANGLE_ORDER.map((a) => (
-								<div key={a} style={{ fontSize: 11.5, lineHeight: 1.55, opacity: 0.82, padding: '1px 0' }}>
-									<span style={{ color: 'var(--horosa-text-secondary)' }}>{ANGLE_NAME[a]}</span>：{PLANET_ANGLE[p][a]}
+									<p>{PLANET_ANGLE[b][k]}</p>
 								</div>
 							))}
-						</div>
+						</article>
 					))}
+				</Section>
 
-					<div style={H()}>本地空间方向</div>
-					{Object.keys(LS_DIRECTION).map((p) => (
-						<div key={p} style={ROW}><b>{PLANET_CN[p] || p}</b>：{LS_DIRECTION[p]}</div>
-					))}
+				<Section title="本地空间方向">
+					{Object.keys(LS_DIRECTION).map((b)=>{
+						const at = planets && planets[b] && planets[b].lines && planets[b].lines.lsAz;
+						const az = at && typeof at.az === 'number' ? at.az : null;
+						return <Row key={b} mark={<CompassMark az={az} color={ink.line[b]} />} name={<><Glyph of={b} color={ink.line[b]} /><span>{bodyName(b)}</span></>} color={ink.text[b]} note={az === null ? null : <i className="acg-num">{az.toFixed(0)}°</i>}>{LS_DIRECTION[b]}</Row>;
+					})}
+				</Section>
 
-					<div style={H()}>派状 · 人生阶段</div>
-					{[['rise', '升起'], ['culminate', '中天'], ['set', '落下'], ['lowerculminate', '下中天']].map(([k, cn]) => (
-						PARAN_STAGE[k] ? <div key={k} style={ROW}><b>{cn}</b>：{PARAN_STAGE[k]}</div> : null
-					))}
+				<Section title="派状 · 人生阶段">
+					{STAGES.map(([k, cn])=>(PARAN_STAGE[k] ? <Row key={k} mark={<StageMark stage={k} />} name={cn}>{PARAN_STAGE[k]}</Row> : null))}
+				</Section>
 
-					<div style={H()}>固定星角化</div>
-					{Object.keys(STAR_MEANING).map((s) => (
-						<div key={s} style={ROW}><b>{s}</b>：{STAR_MEANING[s]}</div>
-					))}
+				<Section title="固定星角化">
+					{Object.keys(STAR_MEANING).map((s)=><Row key={s} mark={<StarMark star={s} color={ink.star} />} name={s}>{STAR_MEANING[s]}</Row>)}
+				</Section>
 
-					<div style={H()}>附加角</div>
-					{Object.keys(ANGLE_EXTRA).map((k) => (
-						<div key={k} style={ROW}><b>{EXTRA_CN[k] || k}</b>：{ANGLE_EXTRA[k]}</div>
-					))}
+				<Section title="附加角">
+					{Object.keys(ANGLE_EXTRA).map((k)=><Row key={k} mark={<ExtraMark kind={k} />} name={EXTRA_CN[k] || k}>{ANGLE_EXTRA[k]}</Row>)}
+				</Section>
 
-					<div style={H()}>落点敏感点</div>
-					{Object.keys(SENSITIVE_MEANING).map((k) => (
-						<div key={k} style={ROW}><b>{SENS_CN[k] || k}</b>：{SENSITIVE_MEANING[k]}</div>
-					))}
+				<Section title="落点敏感点">
+					{Object.keys(SENSITIVE_MEANING).map((k)=><Row key={k} mark={k === 'vertex' || k === 'eastpoint' ? <PointFigure kind={k} /> : <Glyph of={AstroConst.ASC} />} name={SENS_CN[k] || k}>{SENSITIVE_MEANING[k]}</Row>)}
+				</Section>
 
-					<div style={H()}>Davison · 食点</div>
-					{Object.keys(SPECIAL_MEANING).map((k) => (
-						<div key={k} style={ROW}><b>{SPECIAL_CN[k] || k}</b>：{SPECIAL_MEANING[k]}</div>
-					))}
+				<Section title="Davison · 食点">
+					{Object.keys(SPECIAL_MEANING).map((k)=><Row key={k} mark={<SpecialMark kind={k} />} name={SPECIAL_CN[k] || k}>{SPECIAL_MEANING[k]}</Row>)}
+				</Section>
 
-					<div style={H()}>影响带速查</div>
-					{Object.keys(ZONE_MEANING).map((k) => (
-						<div key={k} style={ROW}><b>{ZONE_CN[k] || k}</b>：{ZONE_MEANING[k]}</div>
-					))}
-				</div>
-			</XQDrawer>
-		);
-	}
+				<Section title="影响带速查">
+					{Object.keys(ZONE_MEANING).map((k)=><Row key={k} wide mark={<ZoneMark zone={k} />} name={ZONE_CN[k] || k}>{ZONE_MEANING[k]}</Row>)}
+				</Section>
+			</div>
+		</XQDrawer>
+	);
 }
 
-export default AcgReferencePanel;
+// 收着的时候不跟着页面重画(变形、拖动期间页面会重画几次)
+export default memo(AcgReferencePanel, (a, b)=>!a.open && !b.open);

@@ -17,7 +17,7 @@ import threading
 import itertools
 import time
 import zlib
-from typing import Any, Iterable, Optional
+from typing import Any, Optional
 
 from . import db
 from .prep.layers import NOTE_CLOSE, NOTE_OPEN, block_text, notes_to_paren, strip_notes
@@ -50,19 +50,19 @@ PROVIDERS = {
         "name": "Kanseki Repository(漢籍リポジトリ)",
         "url": "https://www.kanripo.org/",
         "license": "CC BY-SA 4.0",
-        "note": "数字文本多以四库本、四部丛刊本等为底本,保留原书行款与页码;本库保留来源地址与获取日期。",
+        "note": "数字文本多以四库本、四部丛刊本等为底本，保留原书行款与页码；本库保留来源地址与获取日期。",
     },
     "wikisource": {
         "name": "中文维基文库",
         "url": "https://zh.wikisource.org/",
         "license": "CC BY-SA 4.0",
-        "note": "含《古今图书集成》相术、堪舆、选择诸部的转录;本库保留来源页面地址与获取日期。",
+        "note": "含《古今图书集成》相术、堪舆、选择诸部的转录；本库保留来源页面地址与获取日期。",
     },
     "commons": {
         "name": "维基共享资源(Wikimedia Commons)",
         "url": "https://commons.wikimedia.org/",
         "license": "公有领域",
-        "note": "公藏机构公开的古籍影印本(原书年代久远,属公有领域);本库只记文件名与页数,翻阅时按页取图。",
+        "note": "公藏机构公开的古籍影印本(原书年代久远，属公有领域)；本库只记文件名与页数，翻阅时按页取图。",
     },
 }
 LICENSE_URL = "https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hans"
@@ -75,11 +75,6 @@ _TEXT_CACHE_PATH: Optional[str] = None
 
 def _unpack(blob: bytes) -> Any:
     return json.loads(zlib.decompress(blob).decode("utf-8"))
-
-
-def split_paragraphs(text: str) -> list[str]:
-    """(兼容)一段纯文本按空行切段。"""
-    return [p.strip("\n") for p in re.split(r"\n\s*\n", text) if p.strip()]
 
 
 def _book_row(r) -> dict[str, Any]:
@@ -528,15 +523,10 @@ def about() -> dict[str, Any]:
     return {
         "license": "CC BY-SA 4.0",
         "licenseUrl": LICENSE_URL,
-        "statement": "古籍原作属公版;本库的数字文本取自下列开放来源,按「署名—相同方式共享 4.0」许可使用:转载或再加工这些文本时须署名来源,并以同样的许可共享。这一许可只针对这些文本,不涉及软件本身。影印本取自公有领域的扫描件。",
+        "statement": "古籍原作属公版；本库的数字文本取自下列开放来源，按「署名—相同方式共享 4.0」许可使用：转载或再加工这些文本时须署名来源，并以同样的许可共享。这一许可只针对这些文本，不涉及软件本身。影印本取自公有领域的扫描件。",
         "providers": [{"key": k, **v, "books": counts.get(k, 0)} for k, v in PROVIDERS.items() if counts.get(k, 0) or k in ("kanripo", "wikisource")],
-        "readingLayerNote": "阅读层在底本上整理了版式:按原书行款转录的书还原了篇名、段落与双行小注。句读各书不同:来源自带标点的照原样按段落重排;来源没有标点的,一部分由机器初步插入句读(只加标点、不改字),一部分仍是白文;只有影印本的书正文尚未录入。每本书是哪一种,见该书详情。未经逐字人工校对,引用时请对照底本层。",
+        "readingLayerNote": "阅读层在底本上整理了版式：按原书行款转录的书还原了篇名、段落与双行小注。句读各书不同：来源自带标点的照原样按段落重排；来源没有标点的，一部分由机器初步插入句读(只加标点、不改字)，一部分仍是白文；只有影印本的书正文尚未录入。每本书是哪一种，见该书详情。未经逐字人工校对，引用时请对照底本层。",
         "totals": {"books": int(m.get("book_count") or 0), "chapters": int(m.get("chapter_count") or 0), "chars": int(m.get("char_count") or 0)},
         "generated": m.get("generated") or "",
     }
 
-
-def iter_books(ids: Optional[Iterable[str]] = None) -> list[dict[str, Any]]:
-    rows = db.conn().execute("SELECT * FROM book ORDER BY sort").fetchall()
-    want = set(ids) if ids is not None else None
-    return [_book_row(r) for r in rows if want is None or r["id"] in want]

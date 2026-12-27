@@ -1,83 +1,89 @@
-// 天星征象搜索与九家工作台的同一套行为(替换留住连接门 / 撤销 / 清空确认 / 方案统一件 / 警示 / 时段预设 / 类型分组 /
-// 颜色走主题变量 / 已选行键盘);天星 AI 快照取扫描冻结的口径与条件树;
+// 天星与九家同一套行为(替换条件留住连接门 / 撤销 / 清空确认 / 方案统一件 / 快捷范围 / 类型分组 / 颜色走主题变量);天星 AI 快照取扫描冻结的口径与条件树;
 // 六壬 / 三式 / 太乙择日的事盘带工作台、载入还原工作台(盘由内嵌页复原,不动点选时刻与覆盖层);
 // 八字「农历日 / 月 / 闰月」取值随判面换值域。
-import React from 'react';
-import ReactDOM from 'react-dom';
-import { act } from 'react-dom/test-utils';
 import fs from 'fs';
 import path from 'path';
 import { CONDITION_TYPES, newLeaf } from '../../../divination/zeri/conditionTypes';
-import { tianxingTypeGroups } from '../ConditionBuilderModal';
+import { tianxingTypeGroups } from '../TianxingZeriWorkbench';
+import { mountPage, pageProps } from './helpers/findPage';
 import { BAZI_CONDITION_TYPES } from '../../../divination/zeri/baziZeriConditionTypes';
 import { auditTreeAgainstRegistry } from '../../../divination/zeri/conditionTypes';
 import { restoreZeriWorkbenchFromCase } from '../zeriCaseRestore';
 import { setGlobalStore } from '../../../utils/storageutil';
 
-global.React = React;
 const DIR = path.join(__dirname, '..');
 
-describe('天星征象搜索', ()=>{
-	let host = null;
-	beforeEach(()=>{ window.localStorage.clear(); host = document.createElement('div'); document.body.appendChild(host); });
-	afterEach(()=>{ ReactDOM.unmountComponentAtNode(host); host.remove(); document.body.innerHTML = ''; });
-	const tree2 = { kind: 'group', op: 'all', children: [newLeaf('aspect'), { ...newLeaf('aspect'), joiner: 'xor' }] };
-	const props = (over)=>({
-		open: true, onClose: jest.fn(),
-		cfg: { startDate: '2026-01-01', startTime: '00:00', endDate: '2026-01-02', endTime: '23:59', zone: '+08:00', gpsLat: 30, gpsLon: 120, pos: '杭州' }, onCfgChange: jest.fn(),
-		tree: tree2, onTreeChange: jest.fn(), onRun: jest.fn(), onCancelScan: jest.fn(), onPickInterval: jest.fn(), onExplain: jest.fn(),
-		scanning: false, progress: null, results: null, truncated: false, scanErr: '',
-		...over,
+describe('点结果起盘:按那次搜索的口径整套写回', ()=>{
+	test('🔴 搜索时没填地名、用默认岁差:写空,不留上一次的地名与岁差', ()=>{
+		const { default: Main } = require('../TianxingElectionMain');
+		const h = Object.create(Main.prototype);
+		h.setState = jest.fn();
+		h._scanZone = '+08:00';
+		h._scanGeo = { gpsLon: 121.5, gpsLat: 31.2, pos: '' };
+		h._scanChart = { hsys: 1, zodiacal: 1, siderealAyanamsa: undefined };
+		const patch = jest.fn();
+		h.useInterval({ start: '2026-05-01 10:00:00', end: '2026-05-01 11:00:00', pick: '2026-05-01 10:00:01' }, patch);
+		expect(patch).toHaveBeenCalledTimes(1);
+		expect(patch.mock.calls[0][0]).toMatchObject({ pos: '', siderealAyanamsa: '', hsys: 1, zodiacal: 1, gpsLon: 121.5, gpsLat: 31.2, zone: '+08:00' });
 	});
-	const Cmp = ()=>require('../ConditionBuilderModal').default;
-	const render = (p)=>act(()=>{ ReactDOM.render(React.createElement(Cmp(), p), host); });
-	const btn = (text, root)=>[...(root || document.body).querySelectorAll('button')].find((b)=>b.textContent.replace(/\s/g, '') === text);
+});
 
-	test('🔴 替换选中留住连接门「异或」;删除可撤销;清空先确认', ()=>{
+describe('天星择日', ()=>{
+	let pg = null;
+	beforeEach(()=>{ window.localStorage.clear(); });
+	afterEach(()=>{ if(pg){ pg.unmount(); pg = null; } });
+	const tree2 = { kind: 'group', op: 'all', children: [newLeaf('aspect'), { ...newLeaf('aspect'), joiner: 'xor' }] };
+	const flatCfg = { startDate: '2026-01-01', startTime: '00:00', endDate: '2026-01-02', endTime: '23:59', zone: '+08:00', gpsLat: 30, gpsLon: 120, pos: '杭州', hsys: 0, zodiacal: 0 };
+	const props = (over)=>pageProps({ flatCfg, onCfgPatch: jest.fn(), onFlatCfgChange: jest.fn(), onCalibreChange: jest.fn(), tree: tree2, ...over });
+	const open = (p)=>{ pg = mountPage('TianxingZeriWorkbench'); pg.render(p); };
+
+	test('🔴 替换选中留住连接门「异或」;清空先确认、可撤销', ()=>{
 		const p = props();
-		render(p);
-		act(()=>{ host.querySelectorAll('button.horosa-zeri-cond-pick')[1].click(); });
-		act(()=>{ btn('替换选中').click(); });
-		expect(p.onTreeChange.mock.calls[0][0].children[1].joiner).toBe('xor');
-		act(()=>{ btn('清空全部').click(); });
+		open(p);
+		pg.pick(1);
+		pg.click(pg.all('.zr-types-scroll button[aria-pressed="false"]', pg.host)[0]);
+		pg.click('替换选中');
+		const replaced = p.onTreeChange.mock.calls[0][0].children[1];
+		expect(replaced.type).not.toBe('aspect');
+		expect(replaced.joiner).toBe('xor');
+		pg.click('清空全部');
 		expect(p.onTreeChange).toHaveBeenCalledTimes(1);
-		act(()=>{ btn('清空', document.body).click(); });
+		pg.confirm('清空');
 		const cleared = p.onTreeChange.mock.calls[1][0];
 		expect(cleared.children).toEqual([]);
-		render({ ...p, tree: cleared });
-		act(()=>{ btn('撤销清空').click(); });
+		pg.render({ ...p, tree: cleared });
+		pg.click('撤销清空');
 		expect(p.onTreeChange).toHaveBeenLastCalledWith(tree2);
 	});
-	test('🔴 标题带免责警示;有时段预设;征象类型分组(新增的类型自动进「其他」)', ()=>{
-		render(props());
-		expect(host.textContent).toContain('结果为星盘征象的机械筛选');
-		['今日', '3天', '7天', '30天'].forEach((t)=>{ expect(btn(t)).toBeTruthy(); });
+	test('🔴 有快捷范围;征象类型分组(新增的类型自动进「其他」);选条件的分类就是这一份', ()=>{
+		open(props());
+		['今日', '3天', '7天', '30天'].forEach((t)=>{ expect(pg.btn(t)).toBeTruthy(); });
 		const groups = tianxingTypeGroups(CONDITION_TYPES);
 		const listed = groups.flatMap(([, keys])=>keys);
 		expect(listed.slice().sort()).toEqual(Object.keys(CONDITION_TYPES).sort());
 		expect(groups.find(([l])=>l === '其他')).toBeFalsy();
 		const withNew = tianxingTypeGroups({ ...CONDITION_TYPES, brand_new: { label: '新' } });
 		expect(withNew[withNew.length - 1]).toEqual(['其他', ['brand_new']]);
+		const shown = pg.all('.zr-types-scroll section', pg.host);
+		expect(shown.map((x)=>x.getAttribute('aria-label'))).toEqual(groups.map(([l])=>l));
+		expect(shown.map((x)=>x.querySelectorAll('button').length)).toEqual(groups.map(([, keys])=>keys.length));
 	});
 	test('🔴 方案:导入走统一按钮(键盘可达,不是手写 span.ant-btn);载入条件不改时间段与地点,连时间地点载入才改', ()=>{
 		const { tianxingSchemeStore } = require('../../../divination/zeri/schemeStore');
 		tianxingSchemeStore.saveScheme('旧', { startDate: '2025-01-01', endDate: '2025-01-02', pos: '北京', gpsLat: 39.9, gpsLon: 116.4, zone: '+08:00', hsys: 3 }, tree2);
 		const p = props();
-		render(p);
-		act(()=>{ btn('方案管理…').click(); });
-		expect(host.querySelector('span.ant-btn')).toBe(null);
-		expect(btn('导入方案(JSON)')).toBeTruthy();
-		act(()=>{ btn('载入条件').click(); });
-		const conf = p.onCfgChange.mock.calls[0][0];
-		expect(conf.startDate).toBe('2026-01-01');
-		expect(conf.pos).toBe('杭州');
-		expect(conf.hsys).toBe(3);
-		act(()=>{ btn('方案管理…').click(); });
-		act(()=>{ btn('连时间地点载入').click(); });
-		expect(p.onCfgChange.mock.calls[1][0]).toMatchObject({ startDate: '2025-01-01', pos: '北京' });
+		open(p);
+		pg.openManager();
+		expect(document.querySelector('span.ant-btn')).toBe(null);
+		expect(pg.btn('导入方案(JSON)')).toBeTruthy();
+		pg.click('载入条件');
+		expect(p.onFlatCfgChange.mock.calls[0][0]).toMatchObject({ startDate: '2026-01-01', pos: '杭州', hsys: 3 });
+		pg.openManager();
+		pg.click('连时间地点载入');
+		expect(p.onFlatCfgChange.mock.calls[1][0]).toMatchObject({ startDate: '2025-01-01', pos: '北京' });
 	});
 	test('源码:颜色走主题变量(不写死亮金 / 亮红)', ()=>{
-		['ConditionBuilderModal.js', 'ZeriRowBadge.js', 'ZeriWorkbenchShell.js', 'ZeriSchemeKit.js'].forEach((f)=>{
+		fs.readdirSync(DIR).filter((f)=>/\.(js|less)$/.test(f)).forEach((f)=>{
 			const src = fs.readFileSync(path.join(DIR, f), 'utf8');
 			expect([f, /rgba\(212,\s*175,\s*55/.test(src)]).toEqual([f, false]);
 			expect([f, /rgba\(229,\s*72,\s*77/.test(src)]).toEqual([f, false]);
@@ -109,7 +115,7 @@ describe('六壬 / 三式 / 太乙择日:事盘带工作台,载入还原工作�
 		const extra = h.casePayloadExtra();
 		expect(extra.zeri.results.length).toBe(1);
 		expect(extra.zeri.tree).toBe(tree);
-		expect(extra.zeri.pickText).toBeUndefined();
+		expect(extra.zeri.pickText).toBe(h.state.pickText);   // 点选的是哪一行也记下:重开时「第几个 / 共几个」那一条靠它认行
 		expect(extra.zeri.embedPatch).toBeUndefined();
 		// 载入:工作台还原,点选时刻 / 覆盖层不动(盘由内嵌页复原)
 		const fresh = new Host({});

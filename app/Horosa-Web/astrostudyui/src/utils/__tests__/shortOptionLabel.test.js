@@ -49,6 +49,16 @@ describe('参数表同组短名唯一性', () => {
 		expect(broken).toEqual([]);
 	});
 
+	test('太乙流派与年月计交界逐组唯一(太乙页与三式合一同一份)', () => {
+		// eslint-disable-next-line global-require
+		const { TAIYI_SCHOOL_OPTIONS } = require('../../components/taiyi/core/taiyiSchool');
+		// eslint-disable-next-line global-require
+		const { TAIYI_YEAR_BOUND_OPTIONS } = require('../../components/taiyi/core/TaiYiCore');
+		const groups = Object.keys(TAIYI_SCHOOL_OPTIONS).map((k) => TAIYI_SCHOOL_OPTIONS[k]).concat([TAIYI_YEAR_BOUND_OPTIONS]);
+		expect(groups.length).toBe(6);
+		expect(groups.filter((g) => !shortLabelsUnique(g.map((o) => o.label)))).toEqual([]);
+	});
+
 	test('印占左栏「流派与算法」各下拉逐组唯一(流派开关 + 宿数口径 + 卡拉卡方案 + 星曜战判据 + 分盘变体)', () => {
 		// eslint-disable-next-line global-require
 		const AstroConst = require('../../constants/AstroConst');

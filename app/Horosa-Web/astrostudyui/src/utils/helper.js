@@ -3,6 +3,7 @@ import {GPS} from './gps';
 import {innerHandleError} from './request';
 import { clientToFixed } from './zoomDomain';
 import { randomInt } from './trueRandom';
+import { markChartTipSelection } from './chartTipRegistry';
 
 export function twoTextOneLine(ary, howmanyLines){
 	let res = [];
@@ -334,6 +335,10 @@ function renderTooltipInlineBoldHtml(text){
 }
 
 function renderTooltipRichLineHtml(line){
+	// { html }:已排好加粗与重点色的一行(只收代码里自带的说明正文,不收外来文字)
+	if(line && typeof line === 'object' && typeof line.html === 'string'){
+		return `<div style="margin-bottom:3px;font-size:13px;line-height:21px;color:var(--horosa-text, #262626);white-space:pre-wrap;">${line.html}</div>`;
+	}
 	const oneLine = `${line || ''}`;
 	const trimmed = oneLine.trim();
 	if(trimmed === '=='){
@@ -420,7 +425,10 @@ export function genHtml(tipobj, needpadding, forceRich){
 	if(!useRich){
 		return genHtmlLegacy(tipobj, needpadding);
 	}
-	let parts = ['<div style="max-width:560px;max-height:calc(62 * var(--horosa-lvh, 1vh));overflow-y:auto;white-space:normal;">'];
+	// i18n:说明自带的译文分区,标在根节点上;fullHeight:短卡不设六成高的上限(浮窗不接指针、滚不动,矮窗里要能整张看到)
+	const scope = tipobj.i18n ? ` data-horosa-i18n="${escapeTooltipHtml(tipobj.i18n)}"` : '';
+	const maxHeight = tipobj.fullHeight ? 'calc(100 * var(--horosa-lvh, 1vh) - 46px)' : 'calc(62 * var(--horosa-lvh, 1vh))';
+	let parts = [`<div${scope} style="max-width:560px;max-height:${maxHeight};overflow-y:auto;white-space:normal;">`];
 	if(tipobj.title){
 		parts.push(`<div style="font-size:17px;line-height:24px;font-weight:700;color:var(--horosa-text, #1f1f1f);">${renderTooltipInlineBoldHtml(tipobj.title)}</div>`);
 		parts.push('<div style="border-top:1px solid var(--horosa-border, #d9d9d9);margin:6px 0 8px;"></div>');
@@ -536,6 +544,7 @@ function placeTooltipWithinViewport(anchorRect, tooltipRect, viewportWidth, view
 	);
 
 	let top = anchorRect.bottom + verticalOffset;
+	let besideAnchor = false;
 	const bottomOverflow = top + tooltipRect.height + viewportPadding - viewportHeight;
 	if(bottomOverflow > 0){
 		const aboveTop = anchorRect.top - verticalOffset - tooltipRect.height;
@@ -546,6 +555,7 @@ function placeTooltipWithinViewport(anchorRect, tooltipRect, viewportWidth, view
 				viewportPadding,
 				viewportHeight - tooltipRect.height - viewportPadding,
 			);
+			besideAnchor = true;
 		}
 	}
 
@@ -556,6 +566,14 @@ function placeTooltipWithinViewport(anchorRect, tooltipRect, viewportWidth, view
 	}
 	if((left < viewportPadding || anchorRect.left < tooltipRect.width / 2) && leftSpace >= tooltipRect.width){
 		left = anchorRect.left - sideOffset - tooltipRect.width;
+	}
+	// 上下都放不下(卡高、窗矮):放到悬停字的旁边,不压在字上;两侧都不够宽才维持原位
+	if(besideAnchor){
+		if(rightSpace >= tooltipRect.width + sideOffset){
+			left = anchorRect.right + sideOffset;
+		}else if(leftSpace >= tooltipRect.width + sideOffset){
+			left = anchorRect.left - sideOffset - tooltipRect.width;
+		}
 	}
 
 	left = Math.min(
@@ -648,6 +666,8 @@ export function creatTooltip(divTooltip, titleSvg, tipobj, onTipClick, needpaddi
 	};
 	const enterEvent = useMouseEnterLeave ? 'mouseenter' : 'mouseover';
 	const leaveEvent = useMouseEnterLeave ? 'mouseleave' : 'mouseout';
+	// 登记同一份说明(导出交互盘面网页时按节点取回;只登记不改 DOM)
+	markChartTipSelection(titleSvg, ()=>genHtml(tipobj, needpadding, forceRich));
 	titleSvg
 		.on(enterEvent, showTooltip)
 		.on(leaveEvent, hideTooltip)

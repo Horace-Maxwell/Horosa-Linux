@@ -10,6 +10,7 @@ import { ProgPageShell } from './progPageLayout';
 import { today, chartZone, methodTab } from './astroProgSnapshot';
 import { DIRECTION_PAGE_SETTINGS } from '../../utils/directionPageSettings';
 import { natalSourceKey, pickKeyedDerived } from '../../utils/derivedChartSource';
+import { keepRequestScope } from '../../utils/requestPriority';
 
 
 function typeLabel(t){ return t === 'contraparallel' ? '反平行' : '平行'; }
@@ -145,7 +146,7 @@ class AstroJaynesProgressions extends Component{
 
 	ensureLoaded(){
 		const key = chartRequestKey(this.props.value, `jaynesprog|${this.state.targetDate}|${this.state.targetTime}|${this.state.minorVariant}`);
-		if(key && key !== this.state.requestKey && !this.state.loading && !loadParked(this, key)){ setTimeout(this.load, 0); }
+		if(key && key !== this.state.requestKey && !this.state.loading && !loadParked(this, key)){ setTimeout(keepRequestScope(this.load), 0); }
 	}
 
 	async load(){
@@ -186,7 +187,7 @@ class AstroJaynesProgressions extends Component{
 		const side = (
 			<ProgPageSide
 				title="赤纬推运"
-				desc="推运后看赤纬:推运星与本命星赤纬相同(同侧)为平行、等值异侧为反平行,作用类同合 / 冲。左图按赤纬画本命与推运两列并连出平行 / 反平行。"
+				desc="推运后看赤纬：推运星与本命星赤纬相同(同侧)为平行、等值异侧为反平行，作用类同合 / 冲。左图按赤纬画本命与推运两列并连出平行 / 反平行。"
 				result={result}
 				method={method}
 				methodLabel={methodTab}

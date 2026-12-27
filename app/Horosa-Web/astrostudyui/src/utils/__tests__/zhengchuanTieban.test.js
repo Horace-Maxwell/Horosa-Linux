@@ -112,8 +112,8 @@ describe('神数正传·铁板 本命链（古籍算例逐步断言）', () => {
 		['性格', '才能前程', '财运', '兄弟个数'].forEach((cn) => {
 			(r.items[cn].nums || []).forEach((n) => expect(VERSES[String(n)]).toBeTruthy());
 		});
-		expect(VERSES['2408']).toBe('吹落黃花弄笛聲,愁人聽後思難禁');
-		expect(VERSES['3188']).toBe('童年三四歲,皎皎碧玉枝');
+		expect(VERSES['2408']).toBe('吹落黃花弄笛聲，愁人聽後思難禁');
+		expect(VERSES['3188']).toBe('童年三四歲，皎皎碧玉枝');
 	});
 
 	// 所收条文库与古籍算例同属一系，个别条目用字微异（传本差异）。

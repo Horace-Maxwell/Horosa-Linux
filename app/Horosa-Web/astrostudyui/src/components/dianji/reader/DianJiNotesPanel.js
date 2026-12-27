@@ -37,10 +37,10 @@ function AiAnswerModal({ note, onClose }){
 		<XQModal data-agent-ok="1" open={!!note} title="AI 解释 · 全文" onCancel={onClose} width={680} destroyOnClose
 			footer={[st.text ? <XQButton key="copy" onClick={()=>copyTextSmart(st.text).then((ok)=>(ok === false ? message.error('没能复制') : message.success('已复制'))).catch(()=>message.error('没能复制'))}>复制全文</XQButton> : null, <XQButton key="ok" type="primary" onClick={onClose}>关闭</XQButton>].filter(Boolean)}>
 			<div className="dianji-draft">
-				{q ? <p className="dianji-draft-hint">问:{q}</p> : null}
+				{q ? <p className="dianji-draft-hint">问：{q}</p> : null}
 				{st.loading ? <XQState status="loading" title="正在读…" layout="inline" /> : null}
 				{st.err ? <XQState status="error" title="没读到" error="本机存储不可用" layout="inline" /> : null}
-				{!st.loading && !st.err && st.text === null ? <p className="dianji-warn" role="status">这份 AI 解释的全文已经不在资料库里了(可能在 AI 分析的「资料」里删掉了);卡上的摘录照旧保留。</p> : null}
+				{!st.loading && !st.err && st.text === null ? <p className="dianji-warn" role="status">这份 AI 解释的全文已经不在资料库里了（可能在 AI 分析的「资料」里删掉了）；卡上的摘录照旧保留。</p> : null}
 				{st.text ? <div className="dianji-ai-full horosa-script-keep" tabIndex={0} aria-label="AI 解释全文">{st.text}</div> : null}
 			</div>
 		</XQModal>
@@ -140,7 +140,7 @@ export default function DianJiNotesPanel({ notes, marks, chapter, lost, moved, a
 	const sendLabel = narrowed ? '把筛出的这些发给 AI' : (showBook ? '把这些笔记发给 AI' : (reader && scope === 'chapter' ? '把本卷笔记发给 AI' : '把本书笔记发给 AI'));
 	// 导出也写明导出的是哪些(本卷 / 本书 / 筛出的),文件名与标题跟着写
 	const exportScope = narrowed ? 'filtered' : (reader && scope === 'chapter' ? 'chapter' : 'book');
-	const exportLabel = narrowed ? '导出筛出的(Markdown)' : (showBook ? '导出 Markdown' : (exportScope === 'chapter' ? '导出本卷笔记(Markdown)' : '导出本书笔记(Markdown)'));
+	const exportLabel = narrowed ? '导出筛出的（Markdown）' : (showBook ? '导出 Markdown' : (exportScope === 'chapter' ? '导出本卷笔记（Markdown）' : '导出本书笔记（Markdown）'));
 	const where = (n)=>{ const pn = paraNoOf ? paraNoOf(n) : n.paraNo; return `《${n.title || n.book}》${n.chapterTitle ? ` ${n.chapterTitle}` : ''}${pn ? ` · 第 ${pn} 段` : ''}`; };
 	const bookN = (notes || []).length + (marks || []).length;
 	const chapterN = (notes || []).filter((n)=>n.chapter === chapter).length + (marks || []).filter((m)=>m.chapter === chapter).length;
@@ -149,10 +149,11 @@ export default function DianJiNotesPanel({ notes, marks, chapter, lost, moved, a
 			{reader && bookN ? (
 				<div className="dianji-notes-top">
 					<XQSegmented name="dianji-notes-scope" aria-label="看哪些笔记" value={scope} onChange={(e)=>setScope(e.target.value)} options={[{ value: 'chapter', label: `本卷 ${chapterN}` }, { value: 'book', label: `本书 ${bookN}` }]} />
-					<XQInput size="small" allowClear value={q} onChange={(e)=>setQ(e.target.value)} placeholder="在笔记里找" aria-label="在笔记里找(原句、批注、标签、AI 解释;简繁都认)" />
+					<XQInput size="small" allowClear value={q} onChange={(e)=>setQ(e.target.value)} placeholder="在笔记里找" aria-label="在笔记里找（原句、批注、标签、AI 解释；简繁都认）" />
 				</div>
 			) : null}
-			<div className="dianji-notes-filter" role="group" aria-label="筛选笔记">
+			{/* 一条都没有时不摆「全部 0」 */}
+			{scopeNotes.length || filtered ? <div className="dianji-notes-filter" role="group" aria-label="筛选笔记">
 				<button type="button" className={`dianji-chipbtn${!filtered ? ' is-on' : ''}`} aria-pressed={!filtered} onClick={()=>{ setColor(''); setTag(''); }}>全部 {scopeNotes.length}</button>
 				{DIANJI_NOTE_COLORS.filter((c)=>counts[c]).map((c)=>(
 					<button key={c} type="button" className={`dianji-chipbtn${color === c ? ' is-on' : ''}`} aria-pressed={color === c} onClick={()=>setColor(color === c ? '' : c)}><i className={`dianji-dot is-${c}`} aria-hidden="true" />{DIANJI_NOTE_COLOR_LABELS[c]} {counts[c]}</button>
@@ -160,10 +161,10 @@ export default function DianJiNotesPanel({ notes, marks, chapter, lost, moved, a
 				{tagChips.map((t)=>(
 					<button key={t.tag} type="button" className={`dianji-chipbtn${tag === t.tag ? ' is-on' : ''}`} aria-pressed={tag === t.tag} onClick={()=>setTag(tag === t.tag ? '' : t.tag)}>#{t.tag} {t.count}</button>
 				))}
-			</div>
+			</div> : null}
 			{reader && scope === 'chapter' && !chapterN && bookN ? <p className="dianji-side-hint">这一卷还没有笔记。<XQButton size="small" type="link" onClick={()=>setScope('book')}>看本书的 {bookN} 条</XQButton></p> : null}
 			{word && !shown.length && !shownMarks.length && !shownClaims.length ? <p className="dianji-side-hint" role="status">{scope === 'chapter' && reader ? '本卷' : '这里'}的笔记里没有「{word}」。</p> : null}
-			{!notes.length && !marks.length ? <p className="dianji-side-hint">在正文里选中几个字(键盘:段落右侧「⋯」→「选中整段」,或按 H),选区旁会出工具条:划线、写批注、问 AI、验证这句、加进词表、复制带出处。整段收藏:段落右侧「⋯」→「整段收藏」(或按 B)。</p> : null}
+			{!notes.length && !marks.length ? <p className="dianji-side-hint">还没有笔记</p> : null}
 			<ul className="dianji-notes-list" ref={listRef}>
 				{shown.map((n)=>{
 					const isLost = lostSet.has(n.id);
@@ -173,20 +174,20 @@ export default function DianJiNotesPanel({ notes, marks, chapter, lost, moved, a
 					const open = study && studyOpen && studyOpen.id === n.id && !isLost ? studyOpen : null;
 					return (
 						<li key={n.id} data-note={n.id} className={`dianji-notecard${n.id === activeId ? ' is-active' : ''}`}>
-							<button type="button" className="dianji-notecard-quote horosa-script-keep" onClick={()=>onOpen(n)} disabled={isLost && here} title={isLost ? '书库更新后,原处找不到这段原文了' : '跳到原处'}>
+							<button type="button" className="dianji-notecard-quote horosa-script-keep" onClick={()=>onOpen(n)} disabled={isLost && here} title={isLost ? '书库更新后，原处找不到这段原文了' : '跳到原处'}>
 								{n.color ? <i className={`dianji-dot is-${n.color}`} aria-hidden="true" /> : null}
-								{n.anchor && n.anchor.exact ? `「${n.anchor.exact.length > 60 ? `${n.anchor.exact.slice(0, 60)}…` : n.anchor.exact}」` : '(整段)'}
+								{n.anchor && n.anchor.exact ? `「${n.anchor.exact}」` : '（整段）'}
 							</button>
 							{editId === n.id ? (
 								<div className="dianji-notecard-edit">
 									<XQInput.TextArea value={draft.note} onChange={(e)=>setDraft({ ...draft, note: e.target.value })} maxLength={DIANJI_NOTE_TEXT_MAX} autoSize={{ minRows: 2, maxRows: 8 }} aria-label="批注" />
-									<XQInput size="small" value={draft.tags} onChange={(e)=>setDraft({ ...draft, tags: e.target.value })} placeholder="标签(空格隔开)" aria-label="标签" />
+									<XQInput size="small" value={draft.tags} onChange={(e)=>setDraft({ ...draft, tags: e.target.value })} placeholder="标签（空格隔开）" aria-label="标签" />
 									<div className="dianji-notecard-acts"><XQButton size="small" type="primary" onClick={()=>commit(n)}>保存</XQButton><XQButton size="small" onClick={()=>setEditId('')}>取消</XQButton></div>
 								</div>
 							) : (n.note ? <p className="dianji-notecard-note">{n.note}</p> : null)}
 							{n.ai ? (
 								<div className="dianji-notecard-ai">
-									<b>AI 解释</b>{n.ai.question ? <span>问:{n.ai.question}</span> : null}
+									<b>AI 解释</b>{n.ai.question ? <span>问：{n.ai.question}</span> : null}
 									<p>{n.ai.excerpt}{n.ai.excerpt.length >= 300 ? '…' : ''}</p>
 									{n.ai.materialId ? <XQButton size="small" type="link" onClick={()=>openAi(n)}>看全文</XQButton> : null}
 								</div>
@@ -194,7 +195,7 @@ export default function DianJiNotesPanel({ notes, marks, chapter, lost, moved, a
 							<div className="dianji-notecard-meta">
 								<span>{showBook ? <React.Fragment><span className="horosa-script-keep">{`《${n.title || n.book}》${n.chapterTitle ? ` ${n.chapterTitle}` : ''}`}</span>{n.mine ? ' · 我的藏书' : ''}</React.Fragment> : (here ? '本卷' : <span className="horosa-script-keep">{n.chapterTitle}</span>)}{n.page ? ` · ${leafText(n.page)}` : ''}{(paraNoOf ? paraNoOf(n) : n.paraNo) ? ` · 第 ${paraNoOf ? paraNoOf(n) : n.paraNo} 段` : ''}</span>
 								{isLost ? <span className="is-warn">原处找不到了</span> : null}
-								{here && movedSet.has(n.id) ? <span className="is-warn" title="书库更新后,这段原文换了位置:按原文与前后文找回到现在这里">位置按原文找回,请核对</span> : null}
+								{here && movedSet.has(n.id) ? <span className="is-warn" title="书库更新后，这段原文换了位置：按原文与前后文找回到现在这里">位置按原文找回，请核对</span> : null}
 								{n.tags.map((t)=><span key={t} className="dianji-tag">#{t}</span>)}
 							</div>
 							{study && n.anchor && n.anchor.exact && !isLost && editId !== n.id ? <NoteStudyBar n={n} study={study} open={open} onOpen={setStudyOpen} /> : null}

@@ -17,7 +17,7 @@ export default function BestOfCards({ item, onAdopt, onJudge, onMerge, onStop, b
 		return (
 			<div data-bestof="collapsed" data-bestof-adopted={bo.adoptedId} style={{ ...soft, display: 'flex', gap: 8, alignItems: 'center', margin: '4px 0' }}>
 				<Tag style={{ margin: 0 }}>多模型 {cands.length} 份</Tag>
-				<span>采用:{bo.adoptedId === 'merged' ? '合并稿' : (adopted ? adopted.label : bo.adoptedId)}{bo.judge && bo.judge.model ? ` · 判官 ${bo.judge.model}` : ''}</span>
+				<span>采用：{bo.adoptedId === 'merged' ? '合并稿' : (adopted ? adopted.label : bo.adoptedId)}{bo.judge && bo.judge.model ? ` · 判官 ${bo.judge.model}` : ''}</span>
 				<Button size="small" type="link" onClick={()=>setExpanded(true)}>展开候选</Button>
 			</div>
 		);
@@ -30,7 +30,7 @@ export default function BestOfCards({ item, onAdopt, onJudge, onMerge, onStop, b
 					<div key={c.id} data-bestof-card={c.id} data-bestof-status={c.status || ''} style={{ border: `1px solid ${bo.adoptedId === c.id ? 'var(--horosa-link, #1677ff)' : 'var(--horosa-border, #e5e7eb)'}`, borderRadius: 8, padding: 8, display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
 						<div style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12 }}>
 							<Tag style={{ margin: 0 }}>{c.id}</Tag>
-							<span style={{ flex: '1 1 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.label}>{c.label}</span>
+							<span style={{ flex: '1 1 auto', minWidth: 0, overflowWrap: 'break-word' }} title={c.label}>{c.label}</span>
 							{score(c.id) != null ? <Tag color={bo.ranking && bo.ranking[0] === c.id ? 'gold' : undefined} style={{ margin: 0 }}>{score(c.id)} 分</Tag> : null}
 							<span style={soft}>{c.status === 'streaming' ? '生成中' : (c.status === 'error' ? '失败' : `${`${c.text || ''}`.length} 字`)}{c.elapsedMs ? ` · ${(c.elapsedMs / 1000).toFixed(1)}s` : ''}{c.costUsd != null ? ` · $${c.costUsd.toFixed(4)}` : ''}</span>
 							{!streaming && c.status !== 'error' ? <Button size="small" type={bo.adoptedId === c.id ? 'primary' : 'default'} data-bestof-adopt={c.id} onClick={()=>onAdopt && onAdopt(c.id)}>{bo.adoptedId === c.id ? '已采用' : '采用'}</Button> : null}
@@ -44,7 +44,7 @@ export default function BestOfCards({ item, onAdopt, onJudge, onMerge, onStop, b
 				{!streaming ? <Button size="small" onClick={()=>onJudge && onJudge()} loading={busy === 'judge'} data-bestof-judge="1">判官打分</Button> : null}
 				{!streaming ? <Button size="small" onClick={()=>onMerge && onMerge()} loading={busy === 'merge'} data-bestof-merge="1">合并为一稿</Button> : null}
 				{bo.adoptedId && expanded ? <Button size="small" type="link" onClick={()=>setExpanded(false)}>收起</Button> : null}
-				{bo.judge && bo.judge.error ? <span style={{ ...soft, color: 'var(--horosa-warn, #d48806)' }}>判官未给出有效结果,已按完成顺序采用第一份</span> : null}
+				{bo.judge && bo.judge.error ? <span style={{ ...soft, color: 'var(--horosa-warn, #d48806)' }}>判官未给出有效结果，已按完成顺序采用第一份</span> : null}
 			</div>
 		</div>
 	);

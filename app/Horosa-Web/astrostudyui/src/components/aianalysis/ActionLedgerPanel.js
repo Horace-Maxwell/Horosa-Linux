@@ -1,13 +1,13 @@
-// AI 助手·动作账本面板(进阶页折叠区 / 任务中心):所有写入动作一览(含外部客户端 mcp、目标任务、定时任务、自动规则来源),
+// AI 助手·动作账本(「进阶」页子分类 / 任务中心):所有写入动作一览(含外部客户端 mcp、目标任务、定时任务、自动规则来源),
 // 撤销按钮=用户的权利,这里是对话气泡之外唯一的撤销入口——外部程序经本机服务建的档在这里可见可撤。
-// title 由宿主决定(进阶页折叠头已有标题 → 不传;任务中心传「助手动作账本」);≥20 条分页。
+// title 由宿主决定:任务中心传「助手动作账本」= 抽屉里的一小段;进阶页不传 = 自成一类设置(标题 / 圆角框 / 右栏说明)。≥20 条分页。
 import { parseDateTimeMs } from '../../utils/dateTimeParse';
 import React from 'react';
 import { Button, Select, Tag, Pagination, message } from 'antd';
 import { listActions, undoAction, subscribeLedger, LEDGER_MAX } from '../../utils/aiTools/ledger';
 import { getErrorMeta } from '../../utils/aiTools/errorCodes';
 import { toolLabel } from '../../utils/aiTools/labels';
-import { advStyles as styles } from './chat/AdvCard';
+import { AdvBlock, AdvCard, AdvGroup, AdvRow, ADV_SECTION_IDS, advStyles as styles } from './chat/AdvCard';
 
 export const ORIGIN_LABELS = { 'in-app': '对话', mcp: '外部客户端', goal: '目标任务', scheduled: '定时任务', automation: '自动规则' };
 const ORIGIN_OPTIONS = [{ value: 'all', label: '全部来源' }].concat(Object.keys(ORIGIN_LABELS).map((k)=>({ value: k, label: ORIGIN_LABELS[k] })));
@@ -36,36 +36,49 @@ export default function ActionLedgerPanel({ limit = LEDGER_MAX, title = null }){
 		setTick((n)=>n + 1);
 	}
 
-	return (
-		<div data-action-ledger-panel="1" className={styles.subPanel}>
-			<div className={styles.subhead}>
-				<div className={styles.soft}>{title ? <span className={styles.subtitle}>{title} </span> : null}对话内、外部客户端与任务做过的写入动作;撤销只能在这里或气泡下由你点按钮。</div>
-				<Select size="small" value={origin} data-ledger-origin="1" onChange={(v)=>{ setOrigin(v); setPage(1); }} options={ORIGIN_OPTIONS} style={{ width: 130 }} />
+	const originSelect = <Select size="small" value={origin} data-ledger-origin="1" aria-label="来源" onChange={(v)=>{ setOrigin(v); setPage(1); }} options={ORIGIN_OPTIONS} className={styles.wNum} />;
+	const line = (a)=>{
+		const o = `${a.origin || 'in-app'}`;
+		const canUndo = !a.undone && a.undo && a.undo.kind && a.undo.kind !== 'none';
+		return (
+			<div key={a.id} data-ledger-row={o} className={[styles.ledgerRow, a.undone ? styles.ledgerRowDone : ''].filter(Boolean).join(' ')}>
+				<span className={styles.soft}>{fmtAt(a.at)}</span>
+				<Tag color={o === 'mcp' ? 'gold' : undefined} style={{ margin: 0 }} className={styles.ellipsis}>{ORIGIN_LABELS[o] || o}{a.clientName ? `·${a.clientName}` : ''}</Tag>
+				{/* 工具写中文名(与动作条同一张标签表);工具名放悬停提示 */}
+				<span className={styles.ellipsis} title={a.tool} data-ledger-tool={a.tool}>{toolLabel(a.tool)}</span>
+				<span className={styles.ellipsis} title={a.summary}>{a.summary}</span>
+				{a.undone ? <Tag style={{ margin: 0 }}>已撤销</Tag> : (canUndo ? <Button size="small" danger data-ledger-undo={a.id} onClick={()=>handleUndo(a)}>撤销</Button> : <span />)}
 			</div>
-			{rows.length ? (
-				<div className={styles.stack}>
-					{paged.map((a)=>{
-						const o = `${a.origin || 'in-app'}`;
-						const canUndo = !a.undone && a.undo && a.undo.kind && a.undo.kind !== 'none';
-						return (
-							<div key={a.id} data-ledger-row={o} className={[styles.ledgerRow, a.undone ? styles.ledgerRowDone : ''].filter(Boolean).join(' ')}>
-								<span className={styles.soft}>{fmtAt(a.at)}</span>
-								<Tag color={o === 'mcp' ? 'gold' : undefined} style={{ margin: 0 }} className={styles.ellipsis}>{ORIGIN_LABELS[o] || o}{a.clientName ? `·${a.clientName}` : ''}</Tag>
-								{/* 工具写中文名(与动作条同一张标签表);工具名放悬停提示 */}
-								<span className={styles.ellipsis} title={a.tool} data-ledger-tool={a.tool}>{toolLabel(a.tool)}</span>
-								<span className={styles.ellipsis} title={a.summary}>{a.summary}</span>
-								{a.undone ? <Tag style={{ margin: 0 }}>已撤销</Tag> : (canUndo ? <Button size="small" danger data-ledger-undo={a.id} onClick={()=>handleUndo(a)}>撤销</Button> : <span />)}
-							</div>
-						);
-					})}
-					{rows.length > PAGE_SIZE ? <div data-ledger-pagination="1" style={{ display: 'contents' }}><Pagination size="small" simple current={page} pageSize={PAGE_SIZE} total={rows.length} onChange={setPage} /></div> : null}
-				</div>
-			) : (
-				<div className={styles.empty} data-ledger-empty="1">
-					<span className={styles.emptyTitle}>暂无动作记录</span>
-					<span className={styles.emptyHint}>AI 在对话、任务或外部客户端里做过写入后，会逐条记在这里，可撤销的在行尾给出按钮。</span>
-				</div>
-			)}
+		);
+	};
+	const pager = rows.length > PAGE_SIZE ? <div data-ledger-pagination="1" className={styles.pager}><Pagination size="small" simple current={page} pageSize={PAGE_SIZE} total={rows.length} onChange={setPage} /></div> : null;
+	const empty = (
+		<div className={styles.empty} data-ledger-empty="1">
+			<span className={styles.emptyTitle}>暂无动作记录</span>
+			{title ? <span className={styles.emptyHint}>AI 在对话、任务或外部客户端里做过写入后，会逐条记在这里，可撤销的在行尾给出按钮。</span> : null}
 		</div>
+	);
+	if(title){
+		return (
+			<div data-action-ledger-panel="1" className={styles.stack}>
+				<div className={styles.subhead}>
+					<div className={styles.soft}><span className={styles.subtitle}>{title}</span></div>
+					{originSelect}
+				</div>
+				{rows.length ? <div className={styles.ledgerNarrow}>{paged.map(line)}{pager}</div> : empty}
+			</div>
+		);
+	}
+	const total = listActions().length;
+	return (
+		<AdvCard id={ADV_SECTION_IDS.agentLedger} title="助手动作账本" nav={{ text: total ? `${total} 条` : '没有记录', on: total > 0 }}
+			tip="写入动作一览，可撤销" about={{ label: '助手动作账本', help: '对话内、外部客户端与任务做过的写入动作；撤销只能在这里或气泡下由你点按钮。' }}
+			data-action-ledger-panel="1">
+			<AdvGroup>
+				<AdvRow k="ledger.origin" label="来源">{originSelect}</AdvRow>
+				{rows.length ? paged.map((a)=>(<AdvBlock key={a.id} search={[toolLabel(a.tool), a.summary, a.tool]} className={styles.ledgerBlock}>{line(a)}</AdvBlock>)) : <AdvBlock>{empty}</AdvBlock>}
+				{pager ? <AdvBlock>{pager}</AdvBlock> : null}
+			</AdvGroup>
+		</AdvCard>
 	);
 }

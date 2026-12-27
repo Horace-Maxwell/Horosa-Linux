@@ -297,3 +297,26 @@ describe('R5 全类全字段扫描', ()=>{
 		});
 	});
 });
+
+describe('摘要把判的是什么说全(口径不同的两条读得出不同)', ()=>{
+	const leafOf = (type, params)=>{ const l = newLeaf(type); return { ...l, params: { ...l.params, ...params } }; };
+	const say = (type, params)=>conditionSummaryText(leafOf(type, params));
+	test('🔴 希腊点按所选的点写', ()=>{
+		const at = (lotId)=>say('point_relation', { planet: 'Moon', pointKind: 'lot', lotId, relation: 'angles', angles: [0] });
+		expect(at('fortuna')).toContain('福点'); expect(at('spirit')).toContain('精神点');
+		expect(at('basis')).toContain('根基点'); expect(at('exaltation')).toContain('擢升点');
+		expect(at('spirit')).not.toContain('福点');
+	});
+	test('🔴 宫头状态写出第几宫、哪些座 / 离座界多少度', ()=>{
+		expect(say('cusp_state', { house: 10, mode: 'in_sign', signs: [0, 4] })).toMatch(/第10宫宫头 在 .*白羊.*\/.*狮子/);
+		expect(say('cusp_state', { house: 7, mode: 'near_boundary', orb: 2 })).toBe('查找 第7宫宫头 距座界 ≤2°');
+	});
+	test('择日考量、互容、接纳、高度的口径写在后面', ()=>{
+		expect(say('considerations', { item: 'moon_voc', vocMode: 'classic' })).not.toBe(say('considerations', { item: 'moon_voc', vocMode: 'by_orb' }));
+		expect(say('considerations', { item: 'moon_early_sign', earlyDeg: 3 })).toContain('初度阈3°');
+		expect(say('considerations', { item: 'asc_near_boundary', earlyDeg: 3, lateDeg: 27 })).toContain('(初度阈3°·末度阈27°)');
+		expect(say('mutual_reception', { levels: ['ruler', 'exalt'], pairing: 'same_level', requireAspect: true })).toContain('(庙·旺·同级·须相位)');
+		expect(say('reception', { levels: ['ruler', 'term'], match: 'all', requireAspect: false })).toContain('(庙·界·全部层级)');
+		expect(say('numeric', { planet: 'Moon', field: 'Altitude', altitudeKind: 'apparent' })).toContain('视高度');
+	});
+});

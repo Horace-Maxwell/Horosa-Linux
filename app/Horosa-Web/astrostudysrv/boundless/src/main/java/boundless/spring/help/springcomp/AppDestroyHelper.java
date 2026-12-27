@@ -1,121 +1,46 @@
 package boundless.spring.help.springcomp;
 
-import java.sql.Driver;
-import java.sql.DriverManager;
-import java.util.Enumeration;
+import java.util.concurrent.TimeUnit;
 
 import org.springframework.context.ApplicationListener;
 import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.stereotype.Component;
 
-import com.mysql.cj.jdbc.AbandonedConnectionCleanupThread;
+import com.netflix.hystrix.Hystrix;
+import com.netflix.hystrix.util.HystrixTimer;
 
 import boundless.log.QueueLog;
-import boundless.net.client.TcpClient;
-import boundless.netty.ClientPoolFactory;
-import boundless.netty.NettyUDPBroadcaster;
-import boundless.netty.NettyUDPServer;
-import boundless.netty.TcpSender;
-import boundless.netty.UDPClient;
-import boundless.spring.brave.BraveHelper;
 import boundless.types.cache.CacheFactory;
-import boundless.types.mq.MsgQueueFactory;
 import boundless.types.period.CronTask;
-import boundless.types.wsclient.WSFactory;
 import boundless.utility.CalculatePool;
-import boundless.utility.HystrixUtility;
 import boundless.utility.PeriodTask;
 import boundless.utility.ProcessUtility;
 import boundless.utility.SerialCalculatePool;
 import rx.schedulers.Schedulers;
 
-
+/** 应用关闭时收掉自家起过的线程池与定时器;一项失败不挡后面的。日志队列倒数第二个关(前面的收尾还要写日志)。 */
 @Component
 public class AppDestroyHelper implements ApplicationListener<ContextClosedEvent>{
 
 	public static void shutdownAll(){
-		try{
-			PeriodTask.shutdown();
-		}catch(Exception e){ e.printStackTrace(); }
-		try{
-			CronTask.shutdown();
-		}catch(Exception e){ e.printStackTrace(); }
-		try{
-			HystrixUtility.shutdown();
-		}catch(Exception e){ e.printStackTrace(); }
-		try{
-			CalculatePool.shutdown();
-		}catch(Exception e){ e.printStackTrace(); }
-		try{
-			SerialCalculatePool.shutdown();
-		}catch(Exception e){ e.printStackTrace(); }
-		try{
-			ProcessUtility.shutdown();
-		}catch(Exception e){ e.printStackTrace(); }
-		try{
-			CacheFactory.close();
-		}catch(Exception e){ e.printStackTrace(); }
-		try{
-			MsgQueueFactory.close();
-		}catch(Exception e){ e.printStackTrace(); }
-		try{
-			UDPClient.shutdown();
-		}catch(Exception e){ e.printStackTrace(); }
-		try{
-			TcpSender.shutdown();
-		}catch(Exception e){ e.printStackTrace(); }
-		try{
-			TcpClient.shutdown();
-		}catch(Exception e){ e.printStackTrace(); }
-		try{
-			ClientPoolFactory.clear();
-		}catch(Exception e){ e.printStackTrace(); }
-		try{
-			NettyUDPServer.shutdown();
-		}catch(Exception e){ e.printStackTrace(); }
-		try{
-			NettyUDPBroadcaster.shutdown();
-		}catch(Exception e){ e.printStackTrace(); }
-		try{
-			WSFactory.close();
-		}catch(Exception e){ e.printStackTrace(); }
-		try{
-			QueueLog.shutdown();
-		}catch(Exception e){ e.printStackTrace(); }
-		
-		closeThirdPartyLib();
+		quietly(PeriodTask::shutdown);
+		quietly(CronTask::shutdown);
+		quietly(HystrixTimer::reset);
+		quietly(()->Hystrix.reset(1, TimeUnit.MILLISECONDS));
+		quietly(CalculatePool::shutdown);
+		quietly(SerialCalculatePool::shutdown);
+		quietly(ProcessUtility::shutdown);
+		quietly(CacheFactory::close);
+		quietly(QueueLog::shutdown);
+		quietly(Schedulers::shutdown);
 	}
 
-	private static void closeJDBC(){
-		try {
-			AbandonedConnectionCleanupThread.checkedShutdown();
-		} catch (Exception e) {
+	private static void quietly(Runnable step){
+		try{
+			step.run();
+		}catch(Exception e){
 			e.printStackTrace();
 		}
-		
-		Enumeration drivers = DriverManager.getDrivers();
-		while (drivers.hasMoreElements()) {
-			Driver driver = (Driver)drivers.nextElement();
-			try {
-				DriverManager.deregisterDriver(driver);
-			} catch (Exception e) {
-				e.printStackTrace();
-			}
-		}		
-	}
-	
-	private static void closeThirdPartyLib(){
-		try{
-			Schedulers.shutdown();
-		}catch(Exception e){ e.printStackTrace(); }
-		try{
-			BraveHelper.shutdown();
-		}catch(Exception e){ e.printStackTrace(); }
-
-		try{
-			closeJDBC();
-		}catch(Exception e){ e.printStackTrace(); }
-		
 	}
 
 	@Override

@@ -79,7 +79,14 @@ describe('六壬参考条目卡 · 渲染', ()=>{
 		expect(html).toContain('<strong class="horosa-lr-ref-key">局式</strong>一上克下');
 		expect(html).toContain('<span class="horosa-lr-ref-term">“元首”</span>');
 		expect(html).toContain('<del class="horosa-lr-ref-del">旧</del>');
-		expect(html).toContain('class="horosa-lr-ref-evidence"><strong>依据</strong><span>四课一上克下；初传子</span>');
+		// 每条依据各占一个节点(英日界面按条对照),连起来的字不变
+		expect(html).toContain('class="horosa-lr-ref-evidence"><strong>依据</strong><span><span>四课一上克下</span>；<span>初传子</span></span>');
+	});
+
+	test('毕法各条的释文是说明,不是口诀:版式同口诀,但不标「保持原文」(此前英文界面命中的毕法整条露中文)', ()=>{
+		const html = renderToStaticMarkup(<LiuRengRefCard name="1. 前后引从升迁吉" tag="毕法" text="初传居干(支)前为引、末传居后为从，主升官或迁宅" prose />);
+		expect(html).toContain('class="horosa-lr-ref-poem"');
+		expect(html).not.toContain('horosa-en-keep');
 	});
 
 	test('无依据不出依据行;无文本不出文档块', ()=>{

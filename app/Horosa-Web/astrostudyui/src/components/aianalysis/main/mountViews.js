@@ -265,6 +265,7 @@ export function renderTechniqueSettingsDrawer({
 								toolbarClassName={styles.techSettingsActions}
 								checklistClassName={styles.techSectionChecks}
 								groupTitleClassName={styles.techSettingGroupTitle}
+								techKey={key}
 							/>
 							{exportMeta && exportMeta.supportsPlanetInfo && planetInfo ? (
 								<div>
@@ -277,13 +278,13 @@ export function renderTechniqueSettingsDrawer({
 							) : null}
 							{exportMeta && exportMeta.supportsAstroMeaning && astroMeaning ? (
 								<div>
-									<div className={styles.techSettingGroupTitle}>{exportMeta.astroMeaningTitle || '注释（仅AI导出）：'}</div>
+									<div className={styles.techSettingGroupTitle}>{exportMeta.astroMeaningTitle || '注释（仅AI导出）'}</div>
 									<XQCheckItem compact checked={astroMeaning.enabled === 1} onClick={()=>toggleAstroMeaningForTech(key, astroMeaning.enabled !== 1)}>
 										{exportMeta.astroMeaningCheckbox || '在对应分段输出释义'}
 									</XQCheckItem>
 								</div>
 							) : null}
-							<div className={styles.techSettingsHint}>内容勾选与「AI导出设置」同源；取消某段 → 该技法挂载卡片与导出均去掉该段（默认全选＝现状）。</div>
+							<div className={styles.techSettingsHint}>取消某段，这门技法的挂载卡片与 AI 导出都不再带它。</div>
 						</React.Fragment>
 					) : (
 						<div className={styles.techSettingsReadonly}>该技法暂未检测到可选分段；请先在该技法完成一次排盘后再设置。</div>
@@ -361,8 +362,8 @@ export function renderMountDrawer({
 									<div className={styles.qcInline}>
 										<Input value={draft.name} placeholder="可留空" onChange={(e)=>setDraft((prev)=>({ ...prev, name: e.target.value }))} />
 										<Select value={draft.gender} style={{ minWidth: 92 }} onChange={(val)=>setDraft((prev)=>({ ...prev, gender: val }))}>
-											<Select.Option value={1}>男</Select.Option>
-											<Select.Option value={0}>女</Select.Option>
+											<Select.Option value={1}><span data-horosa-i18n="gender">男</span></Select.Option>
+											<Select.Option value={0}><span data-horosa-i18n="gender">女</span></Select.Option>
 											<Select.Option value={-1}>未知</Select.Option>
 										</Select>
 									</div>
@@ -373,7 +374,7 @@ export function renderMountDrawer({
 									{isNatal ? null : <Button size="small" type="primary" title="含六爻(无存卦则按时间起卦)、皇极经世、太玄、荆诀、五兆、神易数、小六壬、飞宫、小成图(时间卦)；奇门遁甲不随一键加入，需手动勾选" onClick={()=>setSelectedTechniqueKeys(listAnalysisTechniqueOptions({ sourceType: 'timepoint' }).map((o)=>o.value).filter((k)=>QUICK_MOUNT_EXCLUDED_KEYS.indexOf(k) < 0))}>一键挂载全部式法</Button>}
 									<Button size="small" onClick={handleSaveQuickDraftAsSource}>{isNatal ? '保存为命盘' : '保存为事盘'}</Button>
 								</div>
-								<div className={styles.qcHint}>{isNatal ? '默认设置即时起命盘（八字 / 紫微 / 星盘 / 各推运），可改时间·地点·时区；保存后进入案例列表复用。' : '统摄法 / 宿占 / 世俗盘 需手动起盘后存为事盘再挂载（凭时间起会得无意义默认值，不在白名单）；其余 卜卦 / 报数 / 起例 全部式法均可按起课时间即时起盘。'}</div>
+								<div className={styles.qcHint}>{isNatal ? '默认设置即时起命盘（八字 / 紫微 / 星盘 / 各推运），可改时间·地点·时区；保存后进入案例列表复用。' : '统摄法、宿占先在各自的页面起盘、存为事盘，再从案例列表挂载。其余卜卦、报数、起例各法，都可以按起课时间即时起盘。'}</div>
 							</div>
 					</div>
 				);
@@ -406,7 +407,7 @@ export function renderMountDrawer({
 						showSearch
 						allowClear
 						value={partnerSource ? partnerSource.id : undefined}
-						placeholder="选另一张命盘,两人一起挂载"
+						placeholder="选另一张命盘，两人一起挂载"
 						style={{ width: '100%' }}
 						filterOption={(input, option)=>{
 							const hit = partnerOptions.find((item)=>item.value === option.value);
@@ -418,7 +419,7 @@ export function renderMountDrawer({
 							<Select.Option key={item.value} value={item.value}>{item.label}</Select.Option>
 						))}
 					</Select>
-					<div className={styles.qcHint}>选了对方后,上面勾选的每个技法都会挂两人的盘面(分开标注本人 / 对方);也可以在输入框用 /合盘 对方名字,或 @ 两张命盘。</div>
+					<div className={styles.qcHint}>选了对方后，上面勾选的每个技法都会挂两人的盘面(分开标注本人 / 对方)；也可以在输入框用 /合盘 对方名字，或 @ 两张命盘。</div>
 				</div>
 			) : null}
 			<div className={styles.mountSection}>
@@ -487,13 +488,13 @@ export function renderMountDrawer({
 									) : (item.subjectFacts ? <SubjectFactsCardExtra item={item} /> : null)}
 									header={(
 										<div className={styles.contextPanelHeader}>
-											<span className={styles.contextPanelTitle}>{item.title}</span>
+											<span className={styles.contextPanelTitle} data-horosa-own="">{item.title}</span>
 											<span className={styles.contextPanelTags}>
 												<Tag>{getContextTypeLabel(item)}</Tag>
 												<Tag color={statusMeta.color}>{statusMeta.text}</Tag>
 												{techCustomized ? <Tag color="purple">已自定义</Tag> : null}
 												{item.type === 'technique' && item.content && snapshotSourceMismatch(item.meta, (item.partner ? (partnerSource && partnerSource.record) : (activeSource && activeSource.record)) || null) === 'mismatch' ? (
-													<Tooltip title="快照的起盘时空与当前案例不一致(可能是旧盘/他盘残留)。不会自动重算;到该技法页面按本案例重新排盘,或在「设置」里应用重算即可刷新。">
+													<Tooltip title="快照的起盘时空与当前案例不一致(可能是旧盘/他盘残留)。不会自动重算；到该技法页面按本案例重新排盘，或在「设置」里应用重算即可刷新。">
 														<Tag color="gold">快照或非本盘</Tag>
 													</Tooltip>
 												) : null}
@@ -547,7 +548,7 @@ export function renderContextBanner({
 			    banner 常驻「存 MM-DD HH:mm」+ tooltip 讲清这层语义。 */}
 			<span
 				className={styles.contextBannerItem}
-				title={`${activeSource.title}${activeSource.sourceType === 'case' ? `\n挂载内容 = 该案例存档(保存时刻的盘面数据)。\n在技法页改动信息/重新起课后,需在技法页重新保存案例,再回此处点「刷新案例」才会更新。` : ''}`}
+				title={`${activeSource.title}${activeSource.sourceType === 'case' ? `\n挂载内容 = 该案例存档(保存时刻的盘面数据)。\n在技法页改动信息/重新起课后，需在技法页重新保存案例，再回此处点「刷新案例」才会更新。` : ''}`}
 			>{activeSource.sourceType === 'chart' ? '📊' : '📋'} {activeSource.title}{(() => {
 				if(activeSource.sourceType !== 'case' || !activeSource.updatedAt){
 					return null;
@@ -560,7 +561,7 @@ export function renderContextBanner({
 				const p2 = (n)=>`${n < 10 ? '0' : ''}${n}`;
 				return <span className={styles.contextBannerSavedAt}>（存 {p2(d.getMonth() + 1)}-{p2(d.getDate())} {p2(d.getHours())}:{p2(d.getMinutes())}）</span>;
 			})()}</span>
-			{partnerSource ? <span className={styles.contextBannerItem} title="合盘对方:所选技法同时挂两人的盘面">👥 对方 {partnerSource.title}</span> : null}
+			{partnerSource ? <span className={styles.contextBannerItem} title="合盘对方：所选技法同时挂两人的盘面">👥 对方 {partnerSource.title}</span> : null}
 			{tCnt > 0 ? <span className={styles.contextBannerItem}>🧮 {tCnt} 技法</span> : null}
 			{refCnt > 0 ? <span className={styles.contextBannerItem}>📚 {refCnt} 资料/组合</span> : null}
 			{promptClipStats && promptClipStats.stats ? (

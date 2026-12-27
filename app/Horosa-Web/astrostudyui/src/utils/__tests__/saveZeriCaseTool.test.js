@@ -98,6 +98,11 @@ describe('天星择日:与天星择日页存案同形(aiSnapshot + 盘面口径)
 		const rec = getLocalCase(r.data.cid);
 		const p = payloadOf(r.data.cid);
 		expect([rec.caseType, p.module]).toEqual(['tianxing', 'tianxing']);
+		// 与天星页「存为事盘」同形的那一份:载入能回到当时的条件、时段与结果
+		expect(p.extra.zeri).toMatchObject({ version: 1, cancelled: null, cfg: { startDate: '2026-05-01', endDate: '2026-05-31', zone: rec.zone, zoneAuto: false } });
+		expect(p.extra.zeri.results.length).toBe(r.data.total);
+		expect(p.extra.zeri.tree.children.length).toBe(1);
+		expect(p.extra.zeri.pickText).toBe(rec.divTime);
 		expect(rec.divTime).toBe('2026-05-02 10:15:00');
 		expect(p.settings).toMatchObject({ hsys: 1, zodiacal: 0, tradition: 1 });
 		expect(`${p.aiSnapshot}`).toContain('[征象搜索配置]');

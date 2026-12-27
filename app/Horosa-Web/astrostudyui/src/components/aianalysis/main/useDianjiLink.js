@@ -68,7 +68,7 @@ export default function useDianjiLink({ materials, referenceIds, setPrompt }){
 			if(dead){ return; }
 			setPrompt((prev)=>`${prev ? `${prev}${/\s$/.test(prev) ? '' : '\n'}` : ''}「${quote}」〔典${r.citeNo}〕`);
 			message.success(`已引到输入框(〔典${r.citeNo}〕)`);
-		}catch(e){ message.error('没能引:本机存储写不进'); }
+		}catch(e){ message.error('没能引：本机存储写不进'); }
 	}, [setPrompt]);
 	const openFull = React.useCallback((at)=>{
 		const ui = getWorkspaceUi() || {};
@@ -84,14 +84,14 @@ export default function useDianjiLink({ materials, referenceIds, setPrompt }){
 			if(r.replaced){
 				// 那一处原来挂着另一条解释:换成这一条,给撤销(原来那条的全文一直在资料库里)
 				const key = `dianji-ai-replace-${r.note.id}`;
-				message.open({ key, type: 'success', duration: 8, content: <span>已存到《{bookTitle || ''}》那一处,换掉了原来挂着的那条解释(原来那条仍在资料库里) <a href="#" role="button" onClick={(e)=>{ e.preventDefault(); const u = restoreAiAnswerLink(r.note.id, r.replaced); message.destroy(key); if(u.ok){ message.success('已换回原来那条解释'); }else{ message.error('没能换回:本机存储写不进'); } }}>撤销</a></span> });
+				message.open({ key, type: 'success', duration: 8, content: <span>已存到《{bookTitle || ''}》那一处，换掉了原来挂着的那条解释(原来那条仍在资料库里) <a href="#" role="button" onClick={(e)=>{ e.preventDefault(); const u = restoreAiAnswerLink(r.note.id, r.replaced); message.destroy(key); if(u.ok){ message.success('已换回原来那条解释'); }else{ message.error('没能换回：本机存储写不进'); } }}>撤销</a></span> });
 				return r;
 			}
-			message.success(`已存到《${bookTitle || ''}》那一处的批注;到典籍「笔记」里看`);
+			message.success(`已存到《${bookTitle || ''}》那一处的批注；到典籍「笔记」里看`);
 			return r;
 		}catch(e){
 			const code = e && e.message;
-			message.error(code === 'dianji.note.full' ? '批注已满 3000 条:先到典籍「笔记」里删掉一些' : '没能存:本机存储写不进');
+			message.error(code === 'dianji.note.full' ? '批注已满 3000 条：先到典籍「笔记」里删掉一些' : '没能存：本机存储写不进');
 			return null;
 		}
 	}, []);

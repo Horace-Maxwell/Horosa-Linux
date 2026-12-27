@@ -1,5 +1,4 @@
 import React, { Component } from 'react';
-import { safeLocalStorageSet } from '../../utils/safeStorage';
 import { freezeInactiveTabsEnabled, freezeSubTabsEnabled, subTabDeferMountEnabled } from '../../utils/perfFlags';
 import TechniqueErrorBoundary from '../common/TechniqueErrorBoundary';
 

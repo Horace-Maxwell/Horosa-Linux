@@ -121,10 +121,10 @@ describe('问卷口径与拼装', ()=>{
 		expect(f.count).toBe(SUBJECT_FACTS_JOURNAL_MAX + 5);
 		const g = f.items.find((x)=>x.kind === 'journal');
 		expect(g.entries.length).toBe(SUBJECT_FACTS_JOURNAL_MAX);
-		expect(f.text).toContain(`[命主实况·断事日志](共 ${SUBJECT_FACTS_JOURNAL_MAX + 5} 条,只列最近 ${SUBJECT_FACTS_JOURNAL_MAX} 条)(新在前)`);
-		expect(f.text).toContain(`2026-10-30 10:00：${'验'.repeat(SUBJECT_FACTS_JOURNAL_CHARS)}…[截断,原 ${SUBJECT_FACTS_JOURNAL_CHARS + 50} 字]`);
+		expect(f.text).toContain(`[命主实况·断事日志](共 ${SUBJECT_FACTS_JOURNAL_MAX + 5} 条，只列最近 ${SUBJECT_FACTS_JOURNAL_MAX} 条)(新在前)`);
+		expect(f.text).toContain(`2026-10-30 10:00：${'验'.repeat(SUBJECT_FACTS_JOURNAL_CHARS)}…[截断，原 ${SUBJECT_FACTS_JOURNAL_CHARS + 50} 字]`);
 		expect(f.text).not.toContain(`第 ${SUBJECT_FACTS_JOURNAL_MAX} 条`);
-		expect(clipText('abcdef', 3)).toBe('abc…[截断,原 6 字]');
+		expect(clipText('abcdef', 3)).toBe('abc…[截断，原 6 字]');
 		expect(clipText('abc', 3)).toBe('abc');
 		// 问卷与日志一起:问卷在前、日志在后;日志以库里那条为准(传进来的旧记录没有日志也照样读到)
 		answer(rec.cid, { 10000: { 10003: 1 } });
@@ -138,12 +138,12 @@ describe('问卷口径与拼装', ()=>{
 		answer(huge.cid, { 30000: many });
 		const fh = buildSubjectFacts(huge);
 		expect(fh.text.length).toBeLessThanOrEqual(SUBJECT_FACTS_TEXT_MAX + 30);
-		expect(fh.text).toMatch(/…\[截断,原 \d+ 字\]$/);
+		expect(fh.text).toMatch(/…\[截断，原 \d+ 字\]$/);
 	});
 });
 
 describe('按命盘的发送开关(缺省关)', ()=>{
-	it('🔴 缺省一张都不发;开 / 关只动这张;全关删键;写入广播;坏值读回缺省;键已登记、随备份', ()=>{
+	it('🔴 缺省一张都不发;开 / 关只动这张；全关删键;写入广播;坏值读回缺省;键已登记、随备份', ()=>{
 		expect(readSubjectFactsPrefs()).toEqual({ bySubject: {} });
 		expect(isSubjectFactsEnabled('local-a')).toBe(false);
 		const seen = [];
@@ -176,7 +176,7 @@ describe('按命盘的发送开关(缺省关)', ()=>{
 		window.removeEventListener(FATE_EVENTS_CHANGED_EVENT, h);
 		expect(got).toEqual([{ cid: 'local-z' }]);
 	});
-	it('🔴 恢复备份取较严一档:只留两边都开着的命盘;本机缺省不放宽;来源缺省(设置面完整)= 收回本机的;已在恢复的权限类开关里', ()=>{
+	it('🔴 恢复备份取较严一档:只留两边都开着的命盘;本机缺省不放宽;来源缺省(设置面完整)= 收回本机的；已在恢复的权限类开关里', ()=>{
 		const K = SUBJECT_FACTS_KEY;
 		expect(BACKUP_SECURITY_KEYS).toContain(K);
 		const on = (...ids)=>JSON.stringify({ bySubject: Object.fromEntries(ids.map((i)=>[i, true])) });
@@ -257,12 +257,12 @@ describe('对话与无头:关 = 逐字节不变;开 = 独立稳定层排在案�
 });
 
 describe('挂载预览卡与命主工作区', ()=>{
-	it('🔴 开 = 照常出卡(键与层同、正文即发送全文);关但有内容 = 灰卡「此盘有命主实况 N 项,未发送」;没内容 = 不出卡', ()=>{
+	it('🔴 开 = 照常出卡(键与层同、正文即发送全文);关但有内容 = 灰卡「此盘有命主实况 N 项，未发送」;没内容 = 不出卡', ()=>{
 		const rec = newChart();
 		expect(subjectFactsContextItem(subjectFactsPreview(sourceOf(rec)), '张三')).toBeNull();
 		answer(rec.cid, { 10000: { 10003: 1, 10005: 2 } });
 		const off = subjectFactsContextItem(subjectFactsPreview(sourceOf(rec)), '张三');
-		expect(off).toEqual(expect.objectContaining({ key: SUBJECT_FACTS_OFF_KEY, title: '此盘有命主实况 2 项,未发送', status: 'off', muted: true, content: '' }));
+		expect(off).toEqual(expect.objectContaining({ key: SUBJECT_FACTS_OFF_KEY, title: '此盘有命主实况 2 项，未发送', status: 'off', muted: true, content: '' }));
 		expect(off.subjectFacts).toEqual({ cid: rec.cid, enabled: false, count: 2 });
 		setSubjectFactsEnabled(rec.cid, true);
 		const on = subjectFactsContextItem(subjectFactsPreview(sourceOf(rec)), '张三');
@@ -289,7 +289,7 @@ describe('挂载预览卡与命主工作区', ()=>{
 		expect(main).toContain("off: { text: '未发送', color: 'default' }");
 		expect(main.indexOf('items.push(subjectFacts.card);')).toBeGreaterThan(main.indexOf('key: `source:${activeSource.id}`'));
 	});
-	it('🔴 命主工作区:命主实况一节显示条数、开关即这张盘的发送开关、「编辑命主实况」打开同一份问卷;事盘只给说明', async ()=>{
+	it('🔴 命主工作区:命主实况一节显示条数、开关即这张盘的发送开关、「编辑命主实况」打开同一份问卷；事盘只给说明', async ()=>{
 		const rec = newChart();
 		answer(rec.cid, { 10000: { 10003: 1 } });
 		const dispatch = jest.fn();
@@ -297,7 +297,7 @@ describe('挂载预览卡与命主工作区', ()=>{
 		await act(async ()=>{ ReactDOM.render(<SubjectWorkspaceDrawer open source={sourceOf(rec)} conversations={[]} materials={[]} onClose={onClose} dispatch={dispatch} />, host); await flush(); });
 		const sec = document.querySelector('[data-subject-facts-section]');
 		expect(sec.textContent).toContain('命主实况 1');
-		expect(sec.textContent).toContain('1 项,未发送');
+		expect(sec.textContent).toContain('1 项，未发送');
 		const sw = document.querySelector('[data-subject-facts-switch]');
 		expect(sw.getAttribute('data-subject-facts-switch')).toBe('off');
 		await act(async ()=>{ sw.dispatchEvent(new MouseEvent('click', { bubbles: true })); await flush(); });
@@ -338,7 +338,7 @@ describe('AI 导出「附命主实况」', ()=>{
 		storageutil.setGlobalStore({ astro: { fields: { cid: { value: null } } } });
 		expect(buildSubjectFactsExportSection('bazi')).toBe('');
 	});
-	it('🔴 拼装点:段筛选与范围统计之后、图例之前;受开关门控;外部读「当前页正文」不附;设置面有勾选', ()=>{
+	it('🔴 拼装点：段筛选与范围统计之后、图例之前;受开关门控;外部读「当前页正文」不附;设置面有勾选', ()=>{
 		const src = read('utils/aiExport.js');
 		const at = src.indexOf('const keptSectionCount = extractSectionTitles(content).length;');
 		const sf = src.indexOf('if(content && !(opts && opts.omitSubjectFacts) && isAIExportSubjectFactsEnabled()){');

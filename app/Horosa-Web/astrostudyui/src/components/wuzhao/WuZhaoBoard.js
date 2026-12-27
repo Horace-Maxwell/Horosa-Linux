@@ -94,10 +94,9 @@ class WuZhaoBoard extends Component{
 				<strong>{item.branch}</strong>
 				{hits.length ? (
 					<div className="horosa-wuzhao-ring-badges">
-						{hits.slice(0, 4).map((hit, idx)=>(
+						{hits.map((hit, idx)=>(
 							<em key={`${hit.label}_${idx}`} className={`is-${hit.kind}`}>{hit.label}</em>
 						))}
-						{hits.length > 4 ? <em className="is-more">+{hits.length - 4}</em> : null}
 					</div>
 				) : null}
 			</div>
@@ -234,7 +233,7 @@ class WuZhaoBoard extends Component{
 			return <div className="horosa-huangji-empty">暂无五兆数据</div>;
 		}
 		return (
-			<div className="horosa-wuzhao-classic-board" ref={this.boardRef}>
+			<div data-horosa-export-root="wuzhao" data-figure-fluid="flow" data-figure-wide-en="960" className="horosa-wuzhao-classic-board" ref={this.boardRef}>
 				<div className="horosa-wuzhao-grid">
 					{RING.map((item)=>this.renderRingCell(item))}
 					{CELLS.map((cell)=>this.renderCell(cell))}

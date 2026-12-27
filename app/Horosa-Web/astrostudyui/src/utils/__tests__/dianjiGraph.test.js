@@ -1,5 +1,5 @@
-// 典籍检索页的关系图谱:同段词怎么数、线上的字怎么取、怎么摆(纯函数)
-import { sameAsQuery, sharedClause, cooccurringEntities, sourceBooks, radialLayout, labelWidth, shortWord, graphHeight, entityCap, GRAPH_CLAUSE_MAX, GRAPH_ENTITY_MAX, NODE_WORD_MAX, SOURCE_WORD_MAX } from '../dianjiGraph';
+// 典籍检索页的关系图谱：同段词怎么数、线上的字怎么取、怎么摆(纯函数)
+import { sameAsQuery, sharedClause, cooccurringEntities, sourceBooks, radialLayout, labelWidth, wordLines, LINE_EM, graphHeight, entityCap, GRAPH_CLAUSE_MAX, GRAPH_ENTITY_MAX, NODE_WORD_MAX, SOURCE_WORD_MAX } from '../dianjiGraph';
 import { buildEntityMatcher } from '../dianjiEntities';
 import { withSelected, earliestEra } from '../../components/dianji/search/DianJiSearchCharts';
 import { ensureNeutralMatcher } from '../scriptNeutralMatch';
@@ -108,12 +108,12 @@ describe('摆位', ()=>{
 		expect(g.nodes.some((n)=>n.y > g.center.y + 10)).toBe(true);
 		expect(inside(g)).toBe(true);
 	});
-	test('节点名:过长截断加「…」;书名先去掉末尾括号里的附注', ()=>{
-		expect(shortWord('天乙貴人', NODE_WORD_MAX)).toBe('天乙貴人');
-		expect(shortWord('子平真詮評註本', NODE_WORD_MAX)).toBe('子平真詮…');
-		expect(shortWord('管氏地理指蒙（附青烏先生葬經）', SOURCE_WORD_MAX, { dropNote: true })).toBe('管氏地理指蒙');
-		expect(shortWord('御定星曆考原(四庫本)', SOURCE_WORD_MAX, { dropNote: true })).toBe('御定星曆考原');
-		expect(shortWord('（只有附注）', 6, { dropNote: true })).toBe('（只有附注）');
+	test('节点名写全:一行写不下就均匀折行;书名先去掉末尾括号里的附注', ()=>{
+		expect(wordLines('天乙貴人', NODE_WORD_MAX)).toEqual(['天乙貴人']);
+		expect(wordLines('子平真詮評註本', NODE_WORD_MAX)).toEqual(['子平真詮', '評註本']);
+		expect(wordLines('管氏地理指蒙（附青烏先生葬經）', SOURCE_WORD_MAX, { dropNote: true })).toEqual(['管氏地理指蒙']);
+		expect(wordLines('御定星曆考原(四庫本)', SOURCE_WORD_MAX, { dropNote: true })).toEqual(['御定星曆考原']);
+		expect(wordLines('（只有附注）', 6, { dropNote: true })).toEqual(['（只有附注）']);
 	});
 	test('🔴 节点名互不相压:各种栏宽下,名字不压别的名字、别的节点、中心,也不出画布(真书名长短)', ()=>{
 		const names = ['七殺', '天乙貴人', '萬民英', '正官', '子平真詮評註本', '傷官見官', '劉基', '食神制殺格', '偏財', '三命通會'];
@@ -137,7 +137,8 @@ describe('摆位', ()=>{
 						expect(ov(b, o.lbox)).toBe(false);
 						expect(ov(b, { x: o.x - o.r, y: o.y - o.r, w: o.r * 2, h: o.r * 2 })).toBe(false);
 					});
-					expect(Array.from(n.label).length).toBeLessThanOrEqual(n.kind === 'source' ? SOURCE_WORD_MAX : NODE_WORD_MAX);
+					n.lines.forEach((s)=>expect(Array.from(s).length).toBeLessThanOrEqual(n.kind === 'source' ? SOURCE_WORD_MAX : NODE_WORD_MAX));
+					expect(n.word.startsWith(n.lines.join(''))).toBe(true);
 				});
 			});
 		}
@@ -158,14 +159,16 @@ describe('摆位', ()=>{
 			.sort((a, b)=>((a.ang < -Math.PI / 2 ? a.ang + 2 * Math.PI : a.ang) - (b.ang < -Math.PI / 2 ? b.ang + 2 * Math.PI : b.ang)));
 		for(let i = 1; i < ring.length; i += 1){ expect(Math.abs(ring[i].d - ring[i - 1].d)).toBeGreaterThan(5); }
 	});
-	test('检索词较长:菱形里只写前三字加「…」(全文在读屏名与标题里),字落在菱形里', ()=>{
+	test('检索词较长:菱形里折行写全,字落在菱形里', ()=>{
 		const fs = 11;
 		const g = radialLayout([], [], { w: 360, h: 342, fs, centerWord: '身弱不能任財' });
-		expect(g.center.text).toBe('身弱不…');
+		expect(g.center.lines).toEqual(['身弱不', '能任財']);
 		[['羊'], ['羊刃'], ['三奇貴'], ['天乙貴人'], ['身弱不能任財']].forEach(([q])=>{
 			const c = radialLayout([], [], { w: 360, h: 342, fs, centerWord: q }).center;
-			// 字的半高处菱形的宽 ≥ 字宽(汉字一个字号)
-			expect(Array.from(c.text).length * c.fs).toBeLessThanOrEqual(2 * (c.r - c.fs / 2));
+			// 这几行字的上下沿处,菱形的宽 ≥ 字宽(汉字一个字号)
+			expect(c.lines.join('')).toBe(q);
+			const half = (c.fs + (c.lines.length - 1) * c.fs * LINE_EM) / 2;
+			expect(Math.max(...c.lines.map((s)=>Array.from(s).length)) * c.fs).toBeLessThanOrEqual(2 * (c.r - half));
 		});
 	});
 	test('字宽:汉字一个字号、拉丁字母半个', ()=>{

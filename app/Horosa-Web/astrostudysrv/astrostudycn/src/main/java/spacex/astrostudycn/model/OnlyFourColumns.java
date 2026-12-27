@@ -136,34 +136,4 @@ public class OnlyFourColumns extends BaZi {
 		}
 	}
 	
-	public static void main(String[] args) {
-		String dtstr = "1976-07-06 21:11:00";
-//		dtstr = "1-06-10 11:20:38";
-//		dtstr = "1-01-01 11:20:38";
-//		dtstr = "1500-02-28 11:20:38";
-//		dtstr = "1-06-10 11:20:38";
-//		dtstr = "-1-12-31 16:48:00";
-//		dtstr = "1995-09-30 01:10:00";
-		dtstr = "2020-11-07 07:14:04";
-		
-		String zone = "+08:00";
-		String lon = "118e32";
-		String lat = "36n37";
-		
-		lon = "119e18";
-		lat = "26n05";
-		
-		int ad = 1;
-		if(dtstr.startsWith("-")) {
-			ad = -1;
-		}
-		
-		OnlyFourColumns bz = new OnlyFourColumns(ad, dtstr, zone, lon, lat, false, true);
-		Map<String, Object> res = bz.getNongli();
-		
-		
-		String json = JsonUtility.encodePretty(res);
-		System.out.println(json);
-	}
-	
 }

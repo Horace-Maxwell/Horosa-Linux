@@ -105,6 +105,6 @@ describe('[对读] 快照段', () => {
 		expect(r.draws.some((d) => d.card.arcana === 'major')).toBe(true);
 		expect(buildReadingText(r)).toContain('[对读]');
 		const three = buildReading('rws', 'three', 'tp2-f22', { quintMode: 'fool22' });
-		expect(buildReadingText(three)).toContain('数值加法:');
+		expect(buildReadingText(three)).toContain('数值加法：');
 	});
 });

@@ -11,6 +11,7 @@ import {
 	exaltationOf,
 } from '../../divination/data/babylonianData';
 import { kiVerdict } from '../../divination/babylon/horoscope';
+import BabylonFrame from './BabylonFrame';
 
 const GLYPH_KEY = {
 	moon: AstroConst.MOON, sun: AstroConst.SUN, jupiter: AstroConst.JUPITER, venus: AstroConst.VENUS,
@@ -46,16 +47,15 @@ class BabylonHoroscope extends Component{
 		const R_TICK_IN = 200;     // 刻度内缘
 		const R_PLANET = 158;      // 七曜环
 		const R_CORE = 96;         // 中心徽记圈
-		const dark = (typeof document !== 'undefined' && document.documentElement.getAttribute('data-horosa-appearance') === 'dark');
-		const ink = dark ? '#d3c49b' : '#4a381c';
-		const soft = dark ? 'rgba(211,196,155,0.45)' : 'rgba(112,86,44,0.45)';
-		const faint = dark ? 'rgba(211,196,155,0.22)' : 'rgba(112,86,44,0.2)';
+		const ink = 'var(--xq-bab-wheel-ink)';
+		const soft = 'var(--xq-bab-wheel-soft)';
+		const faint = 'var(--xq-bab-wheel-faint)';
 		// 盘面上的说明字 / 楔形名:不透明度不低于 0.8(线条仍用 soft;旧字也用 soft = 0.45,亮底 2.0:1)
-		const softInk = dark ? 'rgba(211,196,155,0.82)' : 'rgba(112,86,44,0.85)';
-		const gold = dark ? '#c2a35c' : '#9a6a25';
-		const bandFill = dark ? 'rgba(194,163,92,0.07)' : 'rgba(154,106,37,0.055)';
-		const bandFillAlt = dark ? 'rgba(194,163,92,0.028)' : 'rgba(154,106,37,0.022)';
-		const bandExalt = dark ? 'rgba(194,163,92,0.17)' : 'rgba(154,106,37,0.13)';
+		const softInk = 'var(--xq-bab-wheel-note)';
+		const gold = 'var(--xq-bab-wheel-gold)';
+		const bandFill = 'var(--xq-bab-band)';
+		const bandFillAlt = 'var(--xq-bab-band-alt)';
+		const bandExalt = 'var(--xq-bab-band-exalt)';
 		// 黄经→坐标:白羊 0° 在左(9 点),逆时针增(天文惯例);t = 数学极角(度)
 		const angT = (lon) => 180 - lon;
 		const ang = (lon, r) => {
@@ -100,7 +100,7 @@ class BabylonHoroscope extends Component{
 			<svg role="group" aria-label="巴比伦星盘" className="horosa-plain-text-board" viewBox={`0 0 ${VB} ${VB}`} style={{ width: '100%', height: '100%' }}>
 				<defs>
 					<radialGradient id="bab-core-glow" cx="50%" cy="50%" r="50%">
-						<stop offset="0%" stopColor={dark ? 'rgba(194,163,92,0.10)' : 'rgba(154,106,37,0.07)'} />
+						<stop offset="0%" stopColor="var(--xq-bab-core)" />
 						<stop offset="78%" stopColor="transparent" />
 					</radialGradient>
 				</defs>
@@ -110,7 +110,7 @@ class BabylonHoroscope extends Component{
 				<circle cx={C} cy={C} r={R_SIGN_IN} fill="none" stroke={soft} strokeWidth="1" />
 				<circle cx={C} cy={C} r={R_TICK_IN} fill="none" stroke={faint} strokeWidth="0.6" />
 
-				{/* 宫带(统一弧带;旺位宫加深)+ 宫界贯穿线(黄道坐标界,非宫位线) */}
+				{/* 宫带(统一弧带;旺位宫加深)+ 宫界贯穿线(黄道坐标界,非宫位线)。宫名标成说明字:日文界面写「牡羊 / 牡牛 / 蟹 / 山羊 / 魚」,与右栏同一套叫法 */}
 				{BABYLON_SIGNS.map((s, i) => {
 					const from = i * 30, to = from + 30;
 					const isExalt = !!exaltSigns[s.n];
@@ -128,14 +128,14 @@ class BabylonHoroscope extends Component{
 								x2={ang(from, R_NS)[0]} y2={ang(from, R_NS)[1]}
 								stroke={soft} strokeWidth="0.9" />
 							<g transform={`translate(${nx},${ny}) rotate(${rot})`}>
-								<text ref={svgFitRef(104, 10)} fontSize="15" fill={ink} textAnchor="middle" fontWeight="600" letterSpacing="2">{s.cn}</text>
+								<text data-horosa-prose="" ref={svgFitRef(104, 10)} fontSize="15" fill={ink} textAnchor="middle" fontWeight="600" letterSpacing="2">{s.cn}</text>
 							</g>
 							<g transform={`translate(${cx2},${cy2}) rotate(${rot})`}>
 								<text fontSize="7.2" fill={softInk} textAnchor="middle" letterSpacing="0.5" fontStyle="italic">{cuneShort}</text>
 							</g>
 							{isExalt ? (
 								<g transform={`translate(${ang(mid, R_SIGN_IN - 9)[0]},${ang(mid, R_SIGN_IN - 9)[1]}) rotate(${rot})`}>
-									<text fontSize="8.4" fill={gold} textAnchor="middle" fontWeight="600">◆ {exaltSigns[s.n].cn}之屋</text>
+									<text data-horosa-prose="" fontSize="8.4" fill={gold} textAnchor="middle" fontWeight="600">◆ {exaltSigns[s.n].cn}之屋</text>
 								</g>
 							) : null}
 						</g>
@@ -221,10 +221,10 @@ class BabylonHoroscope extends Component{
 					const [x1, y1] = ang(a, R_CORE - 5), [x2, y2] = ang(a, R_CORE - 12);
 					return <line key={a} x1={x1} y1={y1} x2={x2} y2={y2} stroke={faint} strokeWidth="0.7" />;
 				})}
-				<text x={C} y={C - 14} fontSize="11.5" fill={ink} textAnchor="middle" fontWeight="600" letterSpacing="3">恒星黄道</text>
-				<text x={C} y={C + 4} fontSize="8.5" fill={softInk} textAnchor="middle" letterSpacing="1.5">毕宿锚 · 塞琉古框架</text>
+				<text data-horosa-prose="" x={C} y={C - 14} fontSize="11.5" fill={ink} textAnchor="middle" fontWeight="600" letterSpacing="3">恒星黄道</text>
+				<text data-horosa-prose="" ref={svgFitRef(170, 6.5)} x={C} y={C + 4} fontSize="8.5" fill={softInk} textAnchor="middle" letterSpacing="1.5">毕宿锚 · 塞琉古框架</text>
 				<line x1={C - 34} y1={C + 13} x2={C + 34} y2={C + 13} stroke={faint} strokeWidth="0.6" />
-				<text x={C} y={C + 27} fontSize="8" fill={softInk} textAnchor="middle" letterSpacing="1">无宫位 · 无相位 · 无上升</text>
+				<text data-horosa-prose="" ref={svgFitRef(170, 6.5)} x={C} y={C + 27} fontSize="8" fill={softInk} textAnchor="middle" letterSpacing="1">无宫位 · 无相位 · 无上升</text>
 			</svg>
 		);
 	}
@@ -237,31 +237,31 @@ class BabylonHoroscope extends Component{
 		return (
 			<div className="horosa-babylon-card">
 				<div className="horosa-babylon-card-title">Lunar Three 与邻近食(实算)</div>
-				<div>前月长:{this.props.bab ? (this.props.bab.monthLen === 30 ? '满(30 日)' : '缺(29 日)') : '—'}(Lunar Three 之一)</div>
+				<div>前月长：{this.props.bab ? (this.props.bab.monthLen === 30 ? '满(30 日)' : '缺(29 日)') : '—'}(Lunar Three 之一)</div>
 				{dg.fullBefore ? (
-					<div>出生前最近满月:{dg.fullBefore.date}(月在{EN_CN[dg.fullBefore.sign] || dg.fullBefore.sign})
+					<div>出生前最近满月：{dg.fullBefore.date}(月在{EN_CN[dg.fullBefore.sign] || dg.fullBefore.sign})
 						{dg.na ? <span style={{ marginLeft: 6 }}>· NA(日出→月落)≈ <b>{dg.na} UŠ</b></span> : null}
 					</div>
 				) : null}
 				{dg.newNear ? (
-					<div>最近新月(朔):{dg.newNear.date}
+					<div>最近新月(朔)：{dg.newNear.date}
 						{dg.kur ? <span style={{ marginLeft: 6 }}>· 残月晨 KUR(月出→日出)≈ <b>{dg.kur} UŠ</b></span> : null}
 					</div>
 				) : null}
 				{dg.eclipses && dg.eclipses.length ? (
 					<div>
-						出生邻近之食:
+						出生邻近之食：
 						{dg.eclipses.map((e, i) => (
 							<div key={i} style={{ paddingLeft: 10 }}>
-								· {e.date} {e.kind}{e.sub ? `·${e.sub}` : ''}
-								{e.digit ? <span style={{ opacity: 0.8 }}>(食分 {e.digit} 指)</span> : null}
+								· {e.date} <span>{e.kind}</span>{e.sub ? <span> · </span> : null}{e.sub ? <span>{e.sub}</span> : null}
+								{e.digit ? <span>(食分 {e.digit} 指)</span> : null}
 								<span className={`horosa-babylon-badge ${e.before ? 'muted' : ''}`}>{e.before ? '生前' : '生后'}</span>
 							</div>
 						))}
 					</div>
 				) : null}
 				<div className="horosa-babylon-caveat">
-					朔望/食/NA/KUR 皆为现代星历按本盘地点实算;食分以指(月/日径 1/12)计,时距以 UŠ(=4 分钟)计——皆与楔文口径同构。NA/KUR 仅当该日事件次序成立时给值(1 UŠ 精度按分钟折算)。
+					朔望/食/NA/KUR 皆为现代星历按本盘地点实算；食分以指(月/日径 1/12)计，时距以 UŠ(=4 分钟)计——皆与楔文口径同构。NA/KUR 仅当该日事件次序成立时给值(1 UŠ 精度按分钟折算)。
 				</div>
 			</div>
 		);
@@ -279,56 +279,58 @@ class BabylonHoroscope extends Component{
 				<div className="horosa-babylon-card">
 					<div className="horosa-babylon-card-title">出生历日(算术历)</div>
 					<div>{bab.babylonianDateText}</div>
-					<div style={{ opacity: 0.75 }}>{eraText} · 19 年周期第 {bab.babylonianDate.cycleYear} 年 · 该月{bab.monthLen === 30 ? '满(30 日)' : '缺(29 日)'}</div>
-					<div className="horosa-babylon-caveat">算术历以纪元锚+平均朔望月递推,与逐月观测实历可差 ±1–2 日。</div>
+					<div className="horosa-babylon-soft">{eraText} · 19 年周期第 {bab.babylonianDate.cycleYear} 年 · 该月{bab.monthLen === 30 ? '满(30 日)' : '缺(29 日)'}</div>
+					<div className="horosa-babylon-caveat">算术历以纪元锚+平均朔望月递推，与逐月观测实历可差 ±1–2 日。</div>
 				</div>
 				<div className="horosa-babylon-card">
 					<div className="horosa-babylon-card-title">七曜按宫(固定序 月-日-木-金-水-土-火)</div>
 					{bab.rows.map((r) => r.missing ? (
 						<div key={r.key} style={{ color: 'var(--horosa-text-secondary)' }}>{r.key} · 待星历数据</div>
 					) : (
-						<div key={r.key} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '3px 0' }}>
+						<div key={r.key} className="horosa-babylon-row">
 							<span style={{ fontFamily: AstroConst.AstroFont, fontSize: 15, color: PLANET_COLOR[r.key], width: 18, textAlign: 'center' }}>{glyph(r.key)}</span>
 							<span style={{ width: 44, minWidth: 'max-content' }}>{r.cn}</span>
-							<span style={{ flex: 1 }}>
+							<span className="at">
 								{r.signInfo ? r.signInfo.cn : ''} {degMin(r.deg)}
-								<span style={{ color: 'var(--horosa-text-secondary)', marginLeft: 5, fontSize: 11 }}>{r.signInfo ? r.signInfo.cune : ''}</span>
+								<span className="horosa-babylon-soft" style={{ marginLeft: 5 }}>{r.signInfo ? r.signInfo.cune : ''}</span>
 							</span>
-							{r.combust ? <span className="horosa-babylon-badge muted">已没 ŠÚ</span> : null}
-							{r.inExalt ? <span className="horosa-babylon-badge ji">秘密之屋</span> : null}
-							{natureBadge(r.nature)}
+							<span className="tags">
+								{r.combust ? <span className="horosa-babylon-badge muted">已没 ŠÚ</span> : null}
+								{r.inExalt ? <span className="horosa-babylon-badge ji">秘密之屋</span> : null}
+								{natureBadge(r.nature)}
+							</span>
 						</div>
 					))}
-					<div className="horosa-babylon-caveat">「已没」按与日距 ≤15° 图式判据;行星序为吉→中→凶的编排序,非空间序。</div>
+					<div className="horosa-babylon-caveat">「已没」按与日距 ≤15° 图式判据；行星序为吉→中→凶的编排序，非空间序。</div>
 				</div>
 				{this.renderEphemCard()}
 				<div className="horosa-babylon-card">
 					<div className="horosa-babylon-card-title">该年分至与天狼星(19 年图式方案)</div>
 					<div>春分 {bab.uruk.text.ve} · 夏至 {bab.uruk.text.ss}</div>
 					<div>秋分 {bab.uruk.text.ae} · 冬至 {bab.uruk.text.ws}</div>
-					<div>天狼星:偕日升 {bab.uruk.text.siriusRise} · 偕日没 {bab.uruk.text.siriusSet}</div>
-					<div className="horosa-babylon-caveat">星盘所记分至/天狼星取图式方案(非实测):夏至逐年步进 12 月 + 11;3,10 tithi,三季各 +3 月 3 tithi,天狼没 = 春分 + 1 月 18 tithi。</div>
+					<div>天狼星：偕日升 {bab.uruk.text.siriusRise} · 偕日没 {bab.uruk.text.siriusSet}</div>
+					<div className="horosa-babylon-caveat">星盘所记分至/天狼星取图式方案(非实测)：夏至逐年步进 12 月 + 11;3,10 tithi，三季各 +3 月 3 tithi，天狼没 = 春分 + 1 月 18 tithi。</div>
 				</div>
 				<div className="horosa-babylon-card">
 					<div className="horosa-babylon-card-title">「位」(bīt niṣirti / KI)三法</div>
-					<div>① 近生分至月三分主:{bab.bitNisirti.bySolsticeMonth ? bab.bitNisirti.bySolsticeMonth.lordCn : '—'}(组 {bab.bitNisirti.bySolsticeMonth ? bab.bitNisirti.bySolsticeMonth.cn : ''})</div>
-					<div>② 行星实宫三分:{bab.rows.filter((r) => !r.missing && r.inOwnTrip).map((r) => `${r.cn}(${kiVerdict(r)})`).join('；') || '本盘无行星落其本三分'}</div>
-					<div>③ 生日日段主:第 {bab.babylonianDate.day} 日 → {bab.bitNisirti.byDaySegment ? bab.bitNisirti.byDaySegment.cn : '—'}星段</div>
-					<div className="horosa-babylon-caveat">「位」于星盘中为三分+日段方案,非希腊宫位、亦非「旺=力量增强」;楔文旺位只给宫,度数属希腊叠加。</div>
+					<div>① 近生分至月三分主：{bab.bitNisirti.bySolsticeMonth ? bab.bitNisirti.bySolsticeMonth.lordCn : '—'}(组 {bab.bitNisirti.bySolsticeMonth ? bab.bitNisirti.bySolsticeMonth.cn : ''})</div>
+					<div>② 行星实宫三分：{bab.rows.filter((r) => !r.missing && r.inOwnTrip).map((r) => `${r.cn}(${kiVerdict(r)})`).join('；') || '本盘无行星落其本三分'}</div>
+					<div>③ 生日日段主：第 {bab.babylonianDate.day} 日 → {bab.bitNisirti.byDaySegment ? bab.bitNisirti.byDaySegment.cn : '—'}星段</div>
+					<div className="horosa-babylon-caveat">「位」于星盘中为三分+日段方案，非希腊宫位、亦非「旺=力量增强」；楔文旺位只给宫，度数属希腊叠加。</div>
 				</div>
 				<div className="horosa-babylon-card">
 					<div className="horosa-babylon-card-title">行星-神-圣数-吉凶</div>
 					{bab.rows.filter((r) => !r.missing).map((r) => (
 						<div key={r.key} style={{ padding: '2px 0' }}>
 							<b>{r.cn}</b> · {r.god}{r.number ? ` · 圣数 ${r.number}` : ''}{natureBadge(r.nature)}
-							<span style={{ opacity: 0.7, marginLeft: 6, fontSize: 11.5 }}>{(BABYLON_PLANETS.find((p) => p.key === r.key) || {}).note}</span>
+							<span className="horosa-babylon-soft" style={{ marginLeft: 6 }}>{(BABYLON_PLANETS.find((p) => p.key === r.key) || {}).note}</span>
 						</div>
 					))}
 				</div>
 				<div className="horosa-babylon-card">
 					<div className="horosa-babylon-card-title">神祇祈请</div>
 					<div style={{ fontStyle: 'italic' }}>ina amat Bēl u Bēltīja lišlim —— 愿凭 Bēl 与 Bēltīja 之命而安。</div>
-					<div className="horosa-babylon-caveat">星盘多以此式收尾;另一城邦作 Anu 与 Antu。多数星盘仅记数据不作预言;少数附「其寿将长/他将有子嗣/他将见获利」类后件。</div>
+					<div className="horosa-babylon-caveat">星盘多以此式收尾；另一城邦作 Anu 与 Antu。多数星盘仅记数据不作预言；少数附「其寿将长/他将有子嗣/他将见获利」类后件。</div>
 				</div>
 				<div className="horosa-babylon-card">
 					<div className="horosa-babylon-card-title">距星说明</div>
@@ -340,12 +342,11 @@ class BabylonHoroscope extends Component{
 
 	render(){
 		return (
-			<div className="horosa-babylon-body" style={{ height: this.props.height }}>
+			<BabylonFrame frame={this.props.frame} right={this.renderReadout()}>
 				<div className="horosa-babylon-stage">
 					<div className="horosa-babylon-svgwrap">{this.renderWheel()}</div>
 				</div>
-				<div className="horosa-babylon-readout">{this.props.schemePanel}{this.renderReadout()}</div>
-			</div>
+			</BabylonFrame>
 		);
 	}
 }

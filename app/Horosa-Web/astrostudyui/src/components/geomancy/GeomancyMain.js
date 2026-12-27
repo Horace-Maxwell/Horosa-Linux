@@ -6,7 +6,6 @@ import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
 // 🔴 React 须显式导入:JSX 编译成 React.createElement,应用构建靠 umi 自动注入才没炸,
 //    但 jest 直接载入本模块时无此注入 → render 期 ReferenceError。仓内同族坑已犯过一次。
 import React, { Component } from 'react';
-import XQIcon from '../xq-icons';
 import { XQSpin } from '../xq-ui';
 import TechniqueErrorBoundary from '../common/TechniqueErrorBoundary';
 import { subscribeRemoteNongli } from '../../utils/divinationTimeDraft';

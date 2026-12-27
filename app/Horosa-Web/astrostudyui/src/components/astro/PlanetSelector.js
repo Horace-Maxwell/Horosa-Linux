@@ -83,7 +83,7 @@ class PlanetSelector extends Component{
 		return (
 			<span className="xq-pick-item">
 				<span className="xq-pick-glyph" aria-hidden="true" style={{fontFamily: AstroConst.AstroFont}}>{AstroText.AstroMsg[item]}</span>
-				<span className="xq-pick-name">{AstroText.AstroTxtMsg[item]}</span>
+				<span className="xq-pick-name" data-horosa-i18n="astropt astrochart">{AstroText.AstroTxtMsg[item]}</span>
 			</span>
 		);
 	}
@@ -163,7 +163,7 @@ class PlanetSelector extends Component{
 							<XQCheckItem
 								key={item}
 								disabled={!!only}
-								title={only ? `本盘不绘制;请到「${only}」查看` : undefined}
+								title={only ? `本盘不绘制；请到「${only}」查看` : undefined}
 								checked={!only && values.includes(item)}
 								onClick={()=>toggle(item)}
 							>

@@ -27,16 +27,21 @@ import { pushRecordRevision } from './recordRevisions';
 // 写路径开关(默认开):逐记录序列化缓存/装饰排序/缓存对象身份保持;关=整库 stringify/parse 旧路径。
 import { recordStoreFastWriteEnabled } from './perfFlags';
 import { matchesUserQuery } from './scriptMode';
-import { CORRUPT, safeParseJson, nowStr, LOCAL_RECORD_SCHEMA_VERSION, applyRecordMigrations } from './localRecordStore/recordShape';
+import { CORRUPT, safeParseJson, nowStr, LOCAL_RECORD_SCHEMA_VERSION, applyRecordMigrations, parseGroupTags } from './localRecordStore/recordShape';
 import { effOrderKey, sortByUpdateTimeDesc, serializeList, canonicalizeRecord } from './localRecordStore/listSerialize';
-import { TRASH_CAP, DELETED_LOG_KEY, DELETED_LOG_CAP, shadowCanRestore, resolveSameCid, withLocalManagementFields, trashEntryLive } from './localRecordStore/trashLog';
+import { TRASH_CAP, DELETED_LOG_KEY, DELETED_LOG_CAP, shadowCanRestore, resolveSameCid, withLocalManagementFields, trashEntryLive, supersededInTrash } from './localRecordStore/trashLog';
 import { exportBackup as exportBackupImpl, validateBackupEnvelope as validateBackupEnvelopeImpl, incomingIsNewer as incomingIsNewerImpl, deletedAfter as deletedAfterImpl, previewImportBackup as previewImportBackupImpl, isExactDuplicate as isExactDuplicateImpl } from './localRecordStore/backupIO';
-import { readTrashText as readTrashTextImpl, restoreTrashText as restoreTrashTextImpl, pruneTrash as pruneTrashImpl, listTrash as listTrashImpl, countLiveTrash as countLiveTrashImpl, restoreRecord as restoreRecordImpl, restoreFromTrash as restoreFromTrashImpl, undoDeletedLog as undoDeletedLogImpl } from './localRecordStore/trashOps';
+import { readTrashText as readTrashTextImpl, restoreTrashText as restoreTrashTextImpl, pruneTrash as pruneTrashImpl, listTrash as listTrashImpl, countLiveTrash as countLiveTrashImpl, peekTrash as peekTrashImpl, restoreRecord as restoreRecordImpl, restoreFromTrash as restoreFromTrashImpl, undoDeletedLog as undoDeletedLogImpl, earlierOrSameVersion } from './localRecordStore/trashOps';
+import { deletionTimeOf } from './localRecordStore/deletionTime';
 import { listTags as listTagsImpl, getPaged as getPagedImpl, setFlag as setFlagImpl, setTags as setTagsImpl, touchRecord as touchRecordImpl, setPin as setPinImpl, moveRecord as moveRecordImpl } from './localRecordStore/recordOps';
 import { outcomeStatusOf } from './caseOutcomeStatus';
 export { safeParseJson, nowStr, parseGroupTags, normalizeGroup, normalizePayload, LOCAL_RECORD_SCHEMA_VERSION, RECORD_MANAGEMENT_KEYS, RECORD_DISPLAY_FIELDS, RECORD_BOOKKEEPING_KEYS, RECORD_LINK_KEYS, RECORD_NON_CAST_FIELDS, recordChangeAffectsCast, recordChangedFields, RECORD_COPY_STRIP_KEYS, toRecordCopy, applyRecordMigrations } from './localRecordStore/recordShape';
 export { __serializeListForTests } from './localRecordStore/listSerialize';
-export { TRASH_RETENTION_DAYS, TRASH_CAP, DELETED_LOG_KEY, DELETED_LOG_CAP, countDeletedLogEntries, trashEntryLive } from './localRecordStore/trashLog';
+export { TRASH_RETENTION_DAYS, TRASH_CAP, DELETED_LOG_KEY, DELETED_LOG_CAP, countDeletedLogEntries, trashEntryLive, supersededInTrash } from './localRecordStore/trashLog';
+export { deletionTimeOf } from './localRecordStore/deletionTime';
+export { sameRecordVersion } from './localRecordStore/trashOps';
+
+export const LOCAL_RECORDS_CHANGED_EVENT = 'horosa.localRecordStore.changed';
 
 export function createLocalRecordStore(config){
 	const storageKey = config.storageKey;
@@ -45,7 +50,6 @@ export function createLocalRecordStore(config){
 	const envelopeListField = config.envelopeListField;
 	const buildRecord = config.buildRecord;
 	const saveErrorCode = config.saveErrorCode;
-	const deleteErrorCode = config.deleteErrorCode;
 	const warnLabel = config.warnLabel;
 	// 独立 trash 键(读端零波及:主 list 天然不含已删):删除=主库移出+trash 追加
 	// (带 deletedAt);30 天惰性清理+上限 FIFO;trash 写失败绝不阻断删除主流程。
@@ -302,7 +306,14 @@ export function createLocalRecordStore(config){
 	// 改为如实返回 { persisted, reason:'ok'|'memory-mode'|'quota'|'storage-error' }:
 	// - quota 终败**不再粘死内存模式**(用户删几条/清缓存后下一次写自动重试真储存);
 	// - memory-mode / storage-error 走降级事件+横幅(会话内数据仍可用,不逐次弹错)。
+	// 写过就说一声:开着的清单据此重读(改名、删掉、恢复、导入都走这里)
 	function writeRaw(list){
+		const done = writeList(list);
+		try{ window.dispatchEvent(new CustomEvent(LOCAL_RECORDS_CHANGED_EVENT, { detail: { storageKey } })); }catch(_e){ /* 没有窗口 / 收听方出错都不影响保存 */ }
+		return done;
+	}
+
+	function writeList(list){
 		const next = list instanceof Array ? list.slice() : [];
 		memoryList = next;
 		if(fallbackToMemoryStore){
@@ -393,8 +404,7 @@ export function createLocalRecordStore(config){
 			const tag = filter.tag + '';
 			if(tag !== ''){
 				out = out.filter((item)=>{
-					const grp = safeParseJson(item.group, []);
-					return grp instanceof Array && grp.indexOf(tag) >= 0;
+					return parseGroupTags(item.group).indexOf(tag) >= 0;
 				});
 			}
 		}
@@ -646,18 +656,26 @@ export function createLocalRecordStore(config){
 			return noop;
 		}
 		const prevTrash = fallbackToMemoryStore ? null : readTrashText();
-		const rest = readTrashRaw().filter((it)=> !(it && it.cid === record.cid));
-		const { kept, evicted } = pruneTrash([{ ...record, deletedAt: nowStr() }, ...rest]);
+		const trashNow = readTrashRaw();
+		const rest = trashNow.filter((it)=> !(it && it.cid === record.cid));
+		// 回收站里同 cid 的旧版(先前留着的重影)被新删的这版顶掉:它可能带着本机才有的改动,同挤出条目一样先记进删除日志
+		const replaced = trashNow.filter((it)=> it && it.cid === record.cid);
+		const deletedAt = nowStr();
+		const pruned = pruneTrash([{ ...record, deletedAt }, ...rest]);
+		const kept = pruned.kept;
+		const evicted = [...pruned.evicted, ...replaced];
+		// 先写缩小后的回收站(挤出 / 过期条目一并腾出空间),再追加删除日志;日志记不进 → 回收站退回原样。
+		// 次序与 purgeTrashItem / clearTrash 相同:存储将满时先记日志会因日志变长先撞配额,删除与清理一起失败。
+		if(!writeTrashRaw(kept) && !fallbackToMemoryStore){
+			return { ok: false, reason: lastTrashFailure, undo: ()=>{} };
+		}
 		let logRes = null;
-		if(evicted.length){
-			logRes = appendDeletedLog(evicted);
+		if(evicted.length && !fallbackToMemoryStore){
+			logRes = appendDeletedLog(evicted, { stamp: replaced.length ? deletedAt : undefined, auto: pruned.evicted });
 			if(!logRes.ok){
+				restoreTrashText(prevTrash);
 				return { ok: false, reason: lastTrashFailure, undo: ()=>{} };
 			}
-		}
-		if(!writeTrashRaw(kept) && !fallbackToMemoryStore){
-			undoDeletedLog(logRes);
-			return { ok: false, reason: lastTrashFailure, undo: ()=>{} };
 		}
 		if(fallbackToMemoryStore){
 			return noop;
@@ -665,9 +683,10 @@ export function createLocalRecordStore(config){
 		return { ok: true, undo: ()=>{ restoreTrashText(prevTrash); undoDeletedLog(logRes); } };
 	}
 
-	function listTrash(...args){ return listTrashImpl({ readTrashRaw, pruneTrash, appendDeletedLog, writeTrashRaw }, ...args); }   // 实现在 ./localRecordStore/trashOps.js
+	function listTrash(...args){ return listTrashImpl({ readTrashRaw, pruneTrash, appendDeletedLog, writeTrashRaw, inMemory: ()=>fallbackToMemoryStore }, ...args); }   // 实现在 ./localRecordStore/trashOps.js
 
 	function countLiveTrash(...args){ return countLiveTrashImpl({ readTrashRaw }, ...args); }   // 实现在 ./localRecordStore/trashOps.js
+	function peekTrash(...args){ return peekTrashImpl({ readTrashRaw }, ...args); }   // 实现在 ./localRecordStore/trashOps.js
 
 	function restoreRecord(...args){ return restoreRecordImpl({ getByCid, upsert, searchField }, ...args); }   // 实现在 ./localRecordStore/trashOps.js
 
@@ -691,7 +710,9 @@ export function createLocalRecordStore(config){
 
 	// 返回 { ok, prev }:ok = 写成了(或这次不必写);prev = 写之前的原串(undoDeletedLog 退回用)。
 	// 日志内容坏了:原串先留档再从空开始;留不成档就不写(ok:false)。
-	function appendDeletedLog(records){
+	// stamp:同一动作里另一份记录的时刻(moveToTrash 让被顶掉的旧版与新删的这版同一时刻入账,找回时的先后比较才不会因跨秒判反)
+	// auto:其中由程序自动清理的(到期 / 满了挤出)—— 入账带 auto 标记,比先后时按当初放进回收站的时刻(见 localRecordStore/deletionTime.js)
+	function appendDeletedLog(records, { stamp, auto } = {}){
 		if(!(records instanceof Array) || !records.length || fallbackToMemoryStore){
 			return { ok: true };   // 仅本次会话模式下的彻底删除不落盘,重启后回收站原样还在,不必记
 		}
@@ -716,7 +737,7 @@ export function createLocalRecordStore(config){
 			}
 			records.forEach((r)=>{
 				if(r && r.cid){
-					log.unshift({ store: warnLabel, purgedAt: nowStr(), record: r });
+					log.unshift({ store: warnLabel, purgedAt: stamp || nowStr(), ...(auto && auto.indexOf(r) >= 0 ? { auto: true } : {}), record: r });
 				}
 			});
 			text = JSON.stringify(log.slice(0, DELETED_LOG_CAP));
@@ -761,12 +782,14 @@ export function createLocalRecordStore(config){
 				// 摘不掉无害:最坏是再点一次多一条副本(与此前同)
 			}
 		}
-		// 动作时去重:回收站里同 cid 的条目一并摘掉(这条已按原 cid 回到库里;不摘则再从回收站恢复只多一张副本)
+		// 动作时去重:回收站里同 cid、删除时刻早于这条日志条目(同一时刻则须是同一版)的一并摘掉(这条已按原 cid 回到库里;不摘则再从回收站恢复只多一张副本)。
+		// 回收站里那份删得更晚(全量恢复合并日志不拿回收站拦、重影挪进日志后都会出现)= 更新的一版:留在回收站,
+		// 之后从回收站恢复按副本回来(与 restoreFromTrash 只摘不晚于它的日志条目对称);此前一律摘掉,新版无声没了
 		const rcid = entry.record.cid;
 		if(restored && rcid !== undefined && rcid !== null && `${restored.cid || (restored.record && restored.record.cid) || ''}` === `${rcid}`){
 			try{
 				const trash = readTrashRaw();
-				const next = trash.filter((it)=>!(it && `${it.cid}` === `${rcid}`));
+				const next = trash.filter((it)=>!(it && `${it.cid}` === `${rcid}` && earlierOrSameVersion(it.deletedAt, it, deletionTimeOf(entry), entry.record)));
 				if(next.length !== trash.length){ writeTrashRaw(next); }
 			}catch(_e){ /* 摘不掉无害 */ }
 		}
@@ -824,7 +847,7 @@ export function createLocalRecordStore(config){
 
 	function incomingIsNewer(...args){ return incomingIsNewerImpl(...args); }   // 实现在 ./localRecordStore/backupIO.js
 
-	// 本机对各 cid 最晚一次删除的时刻(毫秒):回收站的 deletedAt、删除日志里本库的 purgedAt(恢复备份时据此不带回本机之后删掉的记录)
+	// 本机对各 cid 最晚一次删除的时刻(毫秒):回收站的 deletedAt、删除日志里本库条目的删除时刻(deletionTimeOf;恢复备份时据此不带回本机之后删掉的记录)
 	function localDeletionIndex(){
 		const m = new Map();
 		const put = (cid, at)=>{
@@ -834,12 +857,13 @@ export function createLocalRecordStore(config){
 			if(t > (m.get(k) || 0)){ m.set(k, t); }
 		};
 		readTrashRaw().forEach((it)=>{ if(it && it.cid){ put(it.cid, it.deletedAt); } });
-		const storage = fallbackToMemoryStore ? null : getLocalStorage();
+		// 删除日志只读:内存降级模式(主键坏了)下也照读 —— 从自动备份恢复时同样不许把彻底删掉的记录带回来
+		const storage = getLocalStorage();
 		if(storage){
 			try{
 				const cur = safeParseJson(storage.getItem(DELETED_LOG_KEY), []);
 				if(cur instanceof Array){
-					cur.forEach((e)=>{ if(e && e.store === warnLabel && e.record && e.record.cid){ put(e.record.cid, e.purgedAt); } });
+					cur.forEach((e)=>{ if(e && e.store === warnLabel && e.record && e.record.cid){ put(e.record.cid, deletionTimeOf(e)); } });
 				}
 			}catch(_e){ /* 读不到日志:只看回收站 */ }
 		}
@@ -856,6 +880,66 @@ export function createLocalRecordStore(config){
 
 	// opts.dupStrategy: 'skip'(默认,同名同时刻的新 cid 记录不灌)|'keep-both'(照旧全收)。
 	// opts.sameCid / opts.mergeCids / opts.respectLocalDeletions:同 previewImportBackup(缺省 'newer':较新者整条胜出)。
+	// 两份断事日志并集([{at,text}],新在前):按「时刻 + 正文」去重;两边都没有 → null(不添这个键)
+	function unionJournal(a, b){
+		const la = Array.isArray(a) ? a : [];
+		const lb = Array.isArray(b) ? b : [];
+		if(!la.length && !lb.length){ return null; }
+		const seen = new Set();
+		return [...la, ...lb].filter((j)=>{
+			if(!j || typeof j !== 'object'){ return false; }
+			const k = `${j.at || ''}\u0000${`${j.text || ''}`.trim()}`;
+			if(seen.has(k)){ return false; }
+			seen.add(k);
+			return true;
+		}).sort((x, y)=>`${(y && y.at) || ''}`.localeCompare(`${(x && x.at) || ''}`));
+	}
+
+	// 只增字段两边并集:有值的才给(两边都没有 → 不添这个键)
+	function appendOnlyUnion(local, incoming){
+		const out = {};
+		const journal = unionJournal(local.journal, incoming.journal);
+		if(journal){ out.journal = journal; }
+		const ra = Array.isArray(local.relations) ? local.relations : [];
+		const rb = Array.isArray(incoming.relations) ? incoming.relations : [];
+		if(ra.length || rb.length){
+			const seen = new Set();
+			out.relations = [...ra, ...rb].filter((e)=>{
+				const k = e && e.cid !== undefined && e.cid !== null ? `${e.cid}` : '';
+				if(!k || k === `${local.cid}` || seen.has(k)){ return false; }
+				seen.add(k);
+				return true;
+			});
+		}
+		const ga = parseGroupTags(local.group);
+		const gb = parseGroupTags(incoming.group);
+		if(ga.length || gb.length){ out.group = JSON.stringify([...new Set([...ga, ...gb])]); }
+		return out;
+	}
+	function sameUnionValue(key, a, b){
+		if(key === 'group'){ return JSON.stringify(parseGroupTags(a)) === JSON.stringify(parseGroupTags(b)); }
+		return JSON.stringify(Array.isArray(a) ? a : []) === JSON.stringify(Array.isArray(b) ? b : []);
+	}
+
+	// 导入 / 恢复把某条带回库里之后,回收站里删除时刻不晚于带回那版更新时刻的同 cid 条目就是旧版重影:
+	// 留着的话之后点「恢复」只会多出一张「(恢复)」副本。挪进删除日志(本机那版若有带回那版没有的改动,仍可按副本找回);
+	// 删除得比带回那版更晚的留着(那是本机更新的一版,由用户自己决定)。写不进去不影响导入结果
+	function dropSupersededTrash(revived){
+		if(!trashKey || !revived || !revived.size){ return; }
+		const trash = readTrashRaw();
+		const dropped = [];
+		const kept = trash.filter((it)=>{
+			if(!supersededInTrash(it, revived)){ return true; }
+			dropped.push(it);
+			return false;
+		});
+		if(!dropped.length){ return; }
+		// 回收站那版可能带着本机才有的改动(备注 / 批注 / 分叉的另一版):先记进删除日志(仍可「按副本找回」),记成了才摘;
+		// 日志写不进就整个不摘(留着重影也比无声抹掉强)
+		if(!appendDeletedLog(dropped).ok){ return; }
+		writeTrashRaw(kept);
+	}
+
 	function importBackup(payload, opts){
 		if(!payload || typeof payload !== 'object'){
 			return { imported: 0, total: readRaw().length };
@@ -879,6 +963,8 @@ export function createLocalRecordStore(config){
 		// 此前拿刚导入的那条去比,第二条被悄悄丢掉、结果还报成功
 		const before = readRaw();
 		const deletions = opts && opts.respectLocalDeletions ? localDeletionIndex() : null;
+		// 本机库里没有、这次带回库里的 cid → 包里那版的更新时刻(收尾时摘掉回收站里删除得更早的同 cid 条目)
+		const revived = new Map();
 		incoming.forEach((item)=>{
 			if(!item || typeof item !== 'object'){
 				return;
@@ -916,11 +1002,22 @@ export function createLocalRecordStore(config){
 			let replaceRecord = false;
 			if(local && mode !== 'merge'){
 				if(mode === 'newer'){
+					// 断事日志 / 标签 / 关系边写入时都不刷新更新时间(AI 追加、批量打标签、关联记录):按更新时间整条胜出会把另一边
+					// 新加的丢掉 → 不论哪版胜出,这三项都取两边并集(日志按时刻 + 正文去重,标签按名,关系边按对端、本机那条优先)
+					const union = appendOnlyUnion(local, item);
 					if(!incomingIsNewer(item, local)){
 						keptLocal += 1;
+						const patch = {};
+						Object.keys(union).forEach((k)=>{ if(!sameUnionValue(k, local[k], union[k])){ patch[k] = union[k]; } });
+						if(Object.keys(patch).length){
+							try{
+								upsert({ cid: local.cid, ...patch, preserveUpdateTime: true, updateTime: local.updateTime });
+								changedCids.push(`${item.cid}`);
+							}catch(e){ /* 并不进去:本机那版原样,不算导入失败 */ }
+						}
 						return;
 					}
-					values = withLocalManagementFields(item, local);
+					values = { ...withLocalManagementFields(item, local), ...union };
 				}
 				replaceRecord = true;
 			}
@@ -937,12 +1034,14 @@ export function createLocalRecordStore(config){
 				imported += 1;
 				if(local && mode === 'merge'){ merged += 1; }
 				if(local){ changedCids.push(`${item.cid}`); }
+				if(!local && item.cid){ revived.set(`${item.cid}`, parseLocalDateTimeMs(item.updateTime || '') || 0); }
 			}catch(e){
 				failed += 1;
 			}finally{
 				forceRevision = false;
 			}
 		});
+		dropSupersededTrash(revived);
 		const total = readRaw().length;
 		return { imported, merged, failed, dupSkipped, keptLocal, skippedDeleted, invalid, invalidItems, total, changedCids };
 	}
@@ -973,7 +1072,8 @@ export function createLocalRecordStore(config){
 			if(!writeTrashRaw(trash.map((rec)=>(missing(rec) ? { ...rec, [key]: value } : rec))) && !fallbackToMemoryStore && trash.some((rec)=>trashEntryLive(rec, nowTs) && missing(rec))){ partial = true; }
 		}
 		// 删除日志里本库的记录同样补:从日志「找回」的旧盘也按本机原来的口径(此前只补主库与回收站)
-		const storage = fallbackToMemoryStore ? null : getLocalStorage();
+		// 删除日志只读:内存降级模式(主键坏了)下也照读 —— 从自动备份恢复时同样不许把彻底删掉的记录带回来
+		const storage = getLocalStorage();
 		if(storage){
 			try{
 				const cur = safeParseJson(storage.getItem(DELETED_LOG_KEY), []);
@@ -991,7 +1091,8 @@ export function createLocalRecordStore(config){
 		const missing = (rec)=>rec && typeof rec === 'object' && (rec[key] === undefined || rec[key] === null);
 		const now = Date.now();
 		let n = readRaw().filter(missing).length + readTrashRaw().filter((it)=>trashEntryLive(it, now) && missing(it)).length;   // 回收站只数没过期的(过期的打开回收站就被清掉)
-		const storage = fallbackToMemoryStore ? null : getLocalStorage();
+		// 删除日志只读:内存降级模式(主键坏了)下也照读 —— 从自动备份恢复时同样不许把彻底删掉的记录带回来
+		const storage = getLocalStorage();
 		if(storage){
 			try{
 				const cur = safeParseJson(storage.getItem(DELETED_LOG_KEY), []);
@@ -1039,5 +1140,5 @@ export function createLocalRecordStore(config){
 		trashWriteLocked = false;
 	}
 
-	return { list, listTags, getPaged, getByCid, upsert, remove, setPin, moveRecord, setFlag, setTags, touchRecord, exportBackup, importBackup, validateBackupEnvelope, previewImportBackup, getHealth, listTrash, countLiveTrash, restoreFromTrash, restoreRecord, restoreFromDeletedLog, purgeTrashItem, clearTrash, backfillMissingField, countMissingField, __resetForTests };
+	return { list, listTags, getPaged, getByCid, upsert, remove, setPin, moveRecord, setFlag, setTags, touchRecord, exportBackup, importBackup, validateBackupEnvelope, previewImportBackup, getHealth, listTrash, peekTrash, countLiveTrash, restoreFromTrash, restoreRecord, restoreFromDeletedLog, purgeTrashItem, clearTrash, backfillMissingField, countMissingField, __resetForTests };
 }

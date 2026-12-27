@@ -20,7 +20,7 @@ describe('内容波次 · 传统义层', () => {
 			expect(t.rev.length).toBeGreaterThan(8);
 		});
 	});
-	test('Wave B/C:数字牌 40 + 宫廷 16 全覆盖,每条 up/rev 非空 → 传统义层 78 张已满', () => {
+	test('Wave B/C:数字牌 40 + 宫廷 16 全覆盖，每条 up/rev 非空 → 传统义层 78 张已满', () => {
 		SUITS.forEach((s) => {
 			for(let r = 1; r <= 10; r++){
 				const t = TRAD_PIP[s][r];
@@ -44,7 +44,7 @@ describe('内容波次 · 传统义层', () => {
 		expect(TRAD_COURT.wands.queen.rev).toContain('过度(有时正位义亦适用)');
 		expect(TRAD_COURT.wands.king.rev.startsWith('认真的好人')).toBe(true);
 		expect(TRAD_COURT.pentacles.knight.rev.startsWith('和平')).toBe(true);
-		expect(TRAD_COURT.cups.queen.rev).toContain('亦有:');
+		expect(TRAD_COURT.cups.queen.rev).toContain('亦有：');
 		// 数字牌:四处最鲜明的正逆倒挂(今义与此层方向相反)
 		expect(TRAD_PIP.wands[2].up).toContain('哀痛'); // 今义=远景雄图
 		expect(TRAD_PIP.wands[5].up).toContain('黄金'); // 今义=竞争扰攘

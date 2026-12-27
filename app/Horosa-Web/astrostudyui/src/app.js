@@ -3,6 +3,7 @@ import { installWindowSizePersistence } from './utils/windowSizePersistence';
 import { installExternalLinkDelegate } from './utils/externalLink';
 import { notePageChartFields } from './utils/pageChartOrb';
 import { installAccessibleToasts } from './utils/accessibleToasts';
+import { installQuietWave } from './utils/quietWave';
 
 if (typeof window !== 'undefined' && typeof EventTarget !== 'undefined') {
     const proto = EventTarget.prototype;
@@ -23,6 +24,8 @@ installWindowSizePersistence();
 installExternalLinkDelegate();
 // 全站提示挂进常驻的播报区:读屏念得到「已保存 / 没存成 / 已撤销」(antd 4 的提示容器不带播报区)
 installAccessibleToasts();
+// 按钮水波的颜色写在按钮自己身上:点一下不再让整页重算两次样式
+installQuietWave();
 
 export const dva = {
     config: {

@@ -1,4 +1,5 @@
-import { invalidItemsText } from '../../utils/recordStoreNotice';
+import React from 'react';
+import { invalidItemsSentences, sentenceSpans } from '../../utils/recordStoreNotice';
 // 命盘 / 事盘列表共用的几句提示(两列表同一口径)。
 
 // 批量删除确认:回收站有上限,这次删除会超出时写明超出几条、转去哪里(此前一律写「可恢复」,超出的条目却无声消失);
@@ -19,34 +20,48 @@ export function batchRemoveConfirmTitle(selected, trashLive, cap, logCount, logC
 
 // 彻底删除 / 清空回收站没做成(删除日志写不进):记录仍在回收站
 export function trashPurgeFailedText(n){
-	return `${n === 1 ? '彻底删除' : '清空回收站'}没有完成：删除日志写不进（可能是存储空间不足），记录仍在回收站，请先导出清理后重试`;
+	// 两种动作各写成整句(动作名填进空里时,日文成了「ゴミ箱を空にする完了できませんでした」)
+	return n === 1 ? '没能彻底删除：删除日志写不进（可能是存储空间不足），记录仍在回收站，请先导出清理后重试'
+		: '没能清空回收站：删除日志写不进（可能是存储空间不足），记录仍在回收站，请先导出清理后重试';
 }
 
-// 单库 JSON 导入确认:同一 ID 两版谁胜写清楚。opts.extra:追加在条数后的一句;opts.total:备份共几条
+// 单库 JSON 导入确认:同一 ID 两版谁胜写清楚。返回一组整句(每句一个文字节点,界面语言按整句换)。
+// opts.extra:追加的一句;opts.total:备份共几条
 export function recordImportConfirmText(preview, opts = {}){
 	const p = preview || {};
-	const parts = [`将新增 ${p.adds || 0} 条`];
+	const out = [`将新增 ${p.adds || 0} 条。`];
 	if(p.sameCid === 'merge'){
-		if(p.updates){ parts.push(`同一 ID 的 ${p.updates} 条按字段合并`); }
+		if(p.updates){ out.push(`同一 ID 的 ${p.updates} 条按字段合并。`); }
 	}else{
-		if(p.merges){ parts.push(`名人库里已有的 ${p.merges} 条只刷新出生数据（按字段合并）`); }
+		if(p.merges){ out.push(`名人库里已有的 ${p.merges} 条只刷新出生数据（按字段合并）。`); }
 		if(p.updates){
-			parts.push(p.sameCid === 'backup'
-				? `同一 ID 的 ${p.updates} 条一律用备份里的（整条替换本机的）`
-				: `同一 ID 备份里较新的 ${p.updates} 条整条替换本机的（置顶、星标、归档等列表状态留本机的）`);
+			out.push(p.sameCid === 'backup'
+				? `同一 ID 的 ${p.updates} 条一律用备份里的（整条替换本机的）。`
+				: `同一 ID 备份里较新的 ${p.updates} 条整条替换本机的（置顶、星标、归档等列表状态留本机的）。`);
 		}
-		if(p.keptLocal){ parts.push(`同一 ID 本机较新或一样新的 ${p.keptLocal} 条保留本机的`); }
+		if(p.keptLocal){ out.push(`同一 ID 本机较新或一样新的 ${p.keptLocal} 条保留本机的。`); }
 	}
-	if(p.skippedDeleted){ parts.push(`本机在这份备份之后删掉的 ${p.skippedDeleted} 条不带回（仍在回收站或删除日志里）`); }
-	if(p.dupSkips){ parts.push(`与本机已有记录同名同生辰跳过 ${p.dupSkips} 条`); }
-	const bad = invalidItemsText(p.invalidItems);
-	if(bad){ parts.push(bad); }
+	if(p.skippedDeleted){ out.push(`本机在这份备份之后删掉的 ${p.skippedDeleted} 条不带回（仍在回收站或删除日志里）。`); }
+	if(p.dupSkips){ out.push(`与本机已有记录同名同生辰跳过 ${p.dupSkips} 条。`); }
+	invalidItemsSentences(p.invalidItems).forEach((t)=>out.push(t));
+	if(opts.extra){ out.push(opts.extra); }
 	const total = opts.total !== undefined ? opts.total : p.total;
-	return `${parts.join('、')}${opts.extra || ''}（备份共 ${total || 0} 条）。现有记录不会被删除。`;
+	out.push(`备份共 ${total || 0} 条。`);
+	out.push('现有记录不会被删除。');
+	return out;
 }
 
-// 批量删除之后:有几条删掉了、却因存储写满没能留进回收站或删除日志(横幅里可以当场导出它们)
-export function batchRemoveUnkeptNote(unkept){
-	const n = Number(unkept) || 0;
-	return n > 0 ? `；其中 ${n} 条因本地存储空间不足没能留进回收站或删除日志，请用顶部提示里的「导出这些记录」留一份` : '';
+// 批量删除之后的提示:一句一个文字节点(交 toastRecordBatch 原样分句显示),界面语言按整句换
+export function batchRemoveDoneSentences(n, logged, unkept){
+	const out = [`已删除 ${n} 条。`];
+	if(logged){ out.push(`其中 ${logged} 条回收站写不进，已直接记进删除日志。`); }
+	const u = Number(unkept) || 0;
+	if(u > 0){ out.push(`其中 ${u} 条因本地存储空间不足没能留进回收站或删除日志，请用顶部提示里的「导出这些记录」留一份。`); }
+	return out;
+}
+
+// 导入确认框正文:几句分开成段(每段整句换界面语言;拼成一串时英日对不上、半截露中文)
+export function importConfirmParagraphs(sentences){
+	// 一项是一组整句(数组)时排成同一段、每句一个文字节点
+	return sentences.filter((t)=>t && (!Array.isArray(t) || t.length)).map((t, i)=><p key={i} style={{ margin: i ? '6px 0 0' : 0 }}>{Array.isArray(t) ? sentenceSpans(t) : t}</p>);
 }

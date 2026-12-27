@@ -1,0 +1,583 @@
+// 塔罗页 · 开场、牌桌、左栏、右栏读法、单牌详情、选牌阵 / 选牌组 / 更多设置三个弹窗。只用全站令牌,亮 / 暗随主题。
+// 牌的本色就是纸与金:牌面、牌背的线都取全站强调色,不另立颜色。
+
+// ── 骨架 ──
+// 牌的投影(亮暗同一套黑影)、连线让字的蒙版、符号牌面里按 100 × 170 坐标写的字号
+.trt-page, .trt-modal {
+	--trt-lift: 0 1px 2px rgba(0, 0, 0, 0.22), 0 6px 16px rgba(0, 0, 0, 0.16);
+	--trt-lift-hover: 0 2px 4px rgba(0, 0, 0, 0.24), 0 14px 28px rgba(0, 0, 0, 0.24);
+	--trt-lift-small: 0 1px 3px rgba(0, 0, 0, 0.24);
+	--trt-mask-on: #fff;
+	--trt-mask-off: #000;
+	--trt-no: 13px;
+	--trt-no-small: 10px;
+	--trt-inset: 11px;
+	--trt-sign: 52px;
+}
+.trt-page { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.trt-page .trt-grid { flex: 1 1 auto; min-height: 0; }
+.trt-page .trt-center { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.trt-stage { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; padding: 18px 22px 10px; color: var(--horosa-text); }
+.trt-head {
+	display: flex;
+	flex: 0 0 auto;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 8px 24px;
+	margin-bottom: 10px;
+	h2 {
+		margin: 0;
+		color: var(--horosa-text);
+		font-family: var(--horosa-font-ui);
+		font-size: var(--horosa-fs-title-lg);
+		font-weight: 500;
+		letter-spacing: 0.03em;
+		line-height: 1.4;
+		overflow-wrap: break-word;
+	}
+	p { display: flex; flex-wrap: wrap; gap: 0 1.2em; margin: 2px 0 0; color: var(--horosa-muted); font-size: var(--horosa-fs-body); line-height: 1.6; }
+}
+.trt-head-text { min-width: 0; }
+.trt-head-acts { display: flex; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; gap: 4px 20px; padding-top: 5px; .is-main { font-weight: 600; } }
+.trt-attr { flex: 0 0 auto; margin: 8px 0 0; color: var(--horosa-muted); font-size: var(--horosa-fs-small); line-height: 1.5; text-align: center; }
+.trt-hint {
+	max-width: 420px;
+	margin: 0 auto;
+	padding: 40px 16px;
+	color: var(--horosa-muted);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.8;
+	text-align: center;
+	p { margin: 0 0 14px; }
+}
+
+// ── 牌 ──
+.trt-card {
+	display: block;
+	width: 100%;
+	height: 100%;
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	perspective: 900px;
+	cursor: pointer;
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 4px; }
+}
+span.trt-card { cursor: default; }
+.trt-card-inner {
+	position: relative;
+	display: block;
+	width: 100%;
+	height: 100%;
+	transform-style: preserve-3d;
+	transition: transform 460ms cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.trt-card.is-open .trt-card-inner { transform: rotateY(180deg); }
+.trt-side {
+	position: absolute;
+	inset: 0;
+	display: block;
+	overflow: hidden;
+	border-radius: 6px;
+	background: var(--horosa-surface-raised);   // 牌图还没读到时的底
+	box-shadow: var(--trt-lift);
+	-webkit-backface-visibility: hidden;
+	backface-visibility: hidden;
+	transition: box-shadow 180ms ease;
+	&.is-front { border: 2px solid ~"var(--trt-suit, transparent)"; transform: rotateY(180deg); }   // 牌框 = 花色色
+}
+.trt-card.is-reversed .trt-side.is-front { transform: rotateY(180deg) rotateZ(180deg); }
+button.trt-card:hover .trt-side { box-shadow: var(--trt-lift-hover); }
+.trt-card.is-current .trt-side { outline: 2px solid var(--horosa-accent); outline-offset: 2px; }
+.trt-face-img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; }
+.trt-face-svg, .trt-back-svg { display: block; width: 100%; height: 100%; }
+.trt-face-paper { fill: var(--horosa-surface-solid); stroke: none; }
+.trt-face-tint, .trt-back-tint { fill: var(--horosa-accent-soft); stroke: none; }
+.trt-face-line, .trt-back-line { fill: none; stroke: var(--horosa-accent); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.trt-face-line.is-thin, .trt-back-line.is-thin { stroke-width: 0.6px; }
+.trt-back-lattice { fill: none; stroke: var(--horosa-accent); stroke-width: 0.45px; vector-effect: non-scaling-stroke; }
+.trt-back-well { fill: var(--horosa-surface-solid); stroke: var(--horosa-accent); stroke-width: 0.8px; vector-effect: non-scaling-stroke; }
+// 全站图形规则给 svg 里没写描边的形状描白边:这里写明不描
+.trt-back-mark { fill: var(--horosa-accent); stroke: none; &.is-in { fill: var(--horosa-surface-solid); } }
+.trt-ink { fill: none; stroke: var(--horosa-accent-strong); stroke-width: 1.2px; stroke-linecap: round; stroke-linejoin: round; path, circle, line { vector-effect: non-scaling-stroke; } }
+.trt-ink-fill { fill: var(--horosa-accent-strong); stroke: none; }
+.trt-ink-thin { stroke-width: 0.7px; }
+.trt-face-no, .trt-face-index, .trt-face-inset, .trt-face-sign { fill: var(--horosa-accent-strong); stroke: none; font-family: var(--horosa-font-ui); font-size: var(--trt-no); }
+.trt-face-no.is-small { font-size: var(--trt-no-small); }
+.trt-face-inset { font-size: var(--trt-inset); }
+.trt-face-sign { font-size: var(--trt-sign); }
+.trt-face-svg.is-red { .trt-ink { stroke: var(--horosa-jx-xiong); } .trt-ink-fill, .trt-face-no, .trt-face-index { fill: var(--horosa-jx-xiong); } }
+.trt-face-svg.is-black { .trt-ink { stroke: var(--horosa-text); } .trt-ink-fill, .trt-face-no, .trt-face-index { fill: var(--horosa-text); } }
+
+// ── 牌桌 ──
+.trt-table { position: relative; display: flex; flex: 1 1 auto; min-height: 0; overflow: auto; }
+.trt-table.is-shuffling { overflow: hidden; }
+.trt-cloth { position: relative; flex: 0 0 auto; margin: auto; }
+.trt-links { position: absolute; inset: 0; pointer-events: none; line { stroke: var(--horosa-accent); stroke-width: 1; stroke-dasharray: 2 5; } .trt-mask-on { fill: var(--trt-mask-on); stroke: none; } .trt-mask-off { fill: var(--trt-mask-off); stroke: none; } }
+.trt-slot { position: absolute; }
+.trt-slot.is-crossing { z-index: 2; }
+.trt-deal {
+	position: relative;
+	width: 100%;
+	height: 100%;
+	transition: transform 180ms ease;
+	animation: trt-deal 420ms cubic-bezier(0.2, 0.75, 0.3, 1) var(--trt-delay, 0ms) backwards;
+}
+.trt-slot:hover { z-index: 3; }
+.trt-slot:not(.is-crossing) .trt-deal:hover { transform: translateY(-4px); }
+.trt-slot.is-crossing .trt-deal > .trt-card { transform: rotate(90deg); }
+@keyframes trt-deal {
+	from { opacity: 0; transform: translate(var(--trt-dx, 0), var(--trt-dy, 0)) scale(0.94); }
+}
+.trt-slot-label {
+	position: absolute;
+	bottom: 100%;
+	left: 50%;
+	margin-bottom: 7px;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.35;
+	text-align: center;
+}
+.trt-cap { position: absolute; color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); line-height: 1.45; }
+.trt-cap.is-below { top: 100%; left: 50%; padding-top: 7px; text-align: center; }
+.trt-cap.is-beside { top: 0; left: 100%; padding-left: 12px; text-align: left; }
+.trt-cap.is-beside.is-left { right: 100%; left: auto; padding-right: 12px; padding-left: 0; text-align: right; }
+.trt-cap-label { margin-bottom: 3px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); line-height: 1.35; }
+.trt-cap-name {
+	line-height: 1.4;
+	b { color: var(--horosa-text); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-subtitle); font-weight: 600; }
+	i { margin-inline-start: 6px; color: var(--horosa-muted); font-size: var(--horosa-fs-small); font-style: normal; white-space: nowrap; }
+	i.is-reversed { color: var(--horosa-jx-xiong); }
+}
+// 写在牌右侧时:一行放得下牌名就不拆开,放不下正逆才换行
+.trt-cap.is-beside:not(.is-left) .trt-cap-name { b { display: inline-block; max-width: 100%; margin-inline-end: 6px; } i { margin-inline-start: 0; } }
+.trt-cap-en { color: var(--horosa-muted); font-size: var(--horosa-fs-small); line-height: 17px; }
+.trt-cap-words { margin-top: 2px; color: var(--horosa-muted); word-break: keep-all; }   // 只在顿号后折行,不把一个词拆开
+.trt-cap-mark { margin-top: 1px; color: var(--horosa-accent-strong); }
+// 张数多的大阵:牌名写小一号,正逆看牌面、悬停和右栏
+.trt-cloth.is-crowd {
+	.trt-cap.is-below { padding-top: 5px; }
+	.trt-cap-name { line-height: 1.25; }
+	.trt-cap-en { font-size: var(--horosa-fs-caption); line-height: 14px; }
+	.trt-cap-name b { color: var(--horosa-text-soft); font-family: inherit; font-size: var(--horosa-fs-small); font-weight: 400; }
+	.trt-slot-label { margin-bottom: 4px; font-size: var(--horosa-fs-small); line-height: 1.2; }
+}
+.trt-headword { position: absolute; color: var(--horosa-accent-strong); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-body); line-height: 1.35; text-align: center; &.is-row { box-sizing: border-box; padding-inline-end: 8px; text-align: end; transform: translateY(-50%); } }
+.trt-overlay { position: absolute; right: -10%; bottom: -8%; display: block; z-index: 2; }
+
+// ── 开场 ──
+.trt-hall { .xq-hall-title { margin-top: 46px; } .xq-hall-ask { margin-top: 18px; } }
+.trt-fan { position: relative; width: 100%; height: 196px; }
+.trt-fan-card {
+	position: absolute;
+	top: 8px;
+	left: 50%;
+	width: 96px;
+	height: 163px;
+	margin-left: -48px;
+	overflow: hidden;
+	border-radius: 6px;
+	box-shadow: var(--trt-lift);
+	transform: rotate(calc(var(--trt-k) * 6.5deg));
+	transform-origin: 50% 340%;
+}
+.trt-hall-spreads { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 100%; margin-top: 26px; }
+.trt-spread-tile {
+	display: flex;
+	flex: 0 1 108px;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	padding: 12px 6px 10px;
+	border: 1px solid transparent;
+	border-radius: 10px;
+	background: transparent;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.35;
+	cursor: pointer;
+	&:hover { background: var(--horosa-accent-soft); color: var(--horosa-text); }
+	&[aria-checked='true'] { border-color: var(--horosa-accent); background: var(--horosa-accent-soft); color: var(--horosa-accent-strong); }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 2px; }
+}
+.trt-diagram {
+	display: block;
+	flex: 0 0 auto;
+	rect { fill: var(--horosa-accent-soft); stroke: var(--horosa-accent); stroke-width: 0.9; }
+	rect.is-over { fill: var(--horosa-surface-solid); }
+}
+.trt-hall-more { margin-top: 12px; }
+.trt-hall-sig { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; margin-top: 18px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); .xq-select { width: 180px; text-align: left; } }
+
+// 洗牌:一叠左右交错两回,再合拢
+.trt-shuffle { position: relative; width: 132px; height: 224px; margin: auto; }
+.trt-shuffle-card {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	border-radius: 7px;
+	box-shadow: var(--trt-lift-small);
+	transform: translateY(calc(var(--trt-k) * -1.4px));
+	animation: trt-riffle-l 940ms ease-in-out both;
+	animation-delay: calc(var(--trt-k) * 6ms);
+	&.is-right { animation-name: trt-riffle-r; }
+}
+@keyframes trt-riffle-l {
+	0%, 100% { transform: translateY(calc(var(--trt-k) * -1.4px)); }
+	22%, 62% { transform: translate(-86px, calc(var(--trt-k) * -1.4px)) rotate(-7deg); }
+	42%, 82% { transform: translateY(calc(var(--trt-k) * -1.4px)); }
+}
+@keyframes trt-riffle-r {
+	0%, 100% { transform: translateY(calc(var(--trt-k) * -1.4px)); }
+	22%, 62% { transform: translate(86px, calc(var(--trt-k) * -1.4px)) rotate(7deg); }
+	42%, 82% { transform: translateY(calc(var(--trt-k) * -1.4px)); }
+}
+
+// 摊开来自己挑
+.trt-pick { display: flex; flex: 1 1 auto; flex-direction: column; align-items: center; justify-content: center; gap: 26px; min-height: 0; padding: 20px 18px 24px; overflow: auto; }
+.trt-pick-head { text-align: center; }
+.trt-pick-next {
+	display: flex;
+	align-items: baseline;
+	justify-content: center;
+	gap: 6px;
+	min-height: 28px;
+	margin: 10px 0 0;
+	color: var(--horosa-muted);
+	font-size: var(--horosa-fs-body);
+	b { color: var(--horosa-accent-strong); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title); font-weight: 500; }
+	i { font-style: normal; }
+	em { margin-inline-start: 10px; color: var(--horosa-text); font-size: var(--horosa-fs-title-sm); font-style: normal; }
+}
+.trt-pick-rows { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 860px; }
+.trt-pick-row { display: flex; justify-content: center; padding-inline-end: 52px; }
+.trt-pick-card {
+	flex: 0 1 28px;
+	min-width: 0;
+	height: 122px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	transform: translateY(var(--trt-drop)) rotate(var(--trt-turn));
+	cursor: pointer;
+	transition: transform 160ms ease;
+	.trt-back-svg { width: 72px; border-radius: 5px; box-shadow: 0 0 0 0.5px var(--horosa-border-strong), var(--trt-lift-small); }
+	&:hover:not(:disabled) { z-index: 1; transform: translateY(calc(var(--trt-drop) - 14px)) rotate(var(--trt-turn)); }
+	&:focus-visible { z-index: 1; outline: none; transform: translateY(calc(var(--trt-drop) - 14px)) rotate(var(--trt-turn)); }
+	&:focus-visible .trt-back-svg { outline: var(--horosa-focus-outline); outline-offset: 2px; }
+	&.is-gone { visibility: hidden; }
+}
+
+// 自己抽好的牌,逐张报
+.trt-report .xq-hall-inner { max-width: 760px; }
+.trt-report-rows { display: grid; gap: 0 32px; width: 100%; max-width: 560px; margin-top: 24px; text-align: left; &.is-two { grid-template-columns: ~"repeat(auto-fit, minmax(min(330px, 100%), 1fr))"; max-width: none; } }
+.trt-report-row {
+	display: grid;
+	grid-template-columns: 22px minmax(72px, 0.8fr) minmax(130px, 1fr) max-content;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 0;
+	border-bottom: 1px solid var(--horosa-border);
+	color: var(--horosa-text);
+	font-size: var(--horosa-fs-body);
+	.ant-checkbox-wrapper { margin: 0; white-space: nowrap; }
+	.xq-hall-link { grid-column: ~"3 / -1"; justify-self: start; }
+}
+.trt-report-no { color: var(--horosa-accent-strong); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title-sm); text-align: right; }
+.trt-report-add { margin-top: 12px; }
+
+// ── 开钥 ──
+.trt-ook {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: auto;
+	section + section { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--horosa-border); }
+	header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-bottom: 10px; }
+	header > i { color: var(--horosa-accent-strong); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title); font-style: normal; }
+	h3 { margin: 0; color: var(--horosa-text); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title-sm); font-weight: 600; }
+	header p { display: flex; flex-wrap: wrap; gap: 0 8px; margin: 0; color: var(--horosa-muted); font-size: var(--horosa-fs-body); b { color: var(--horosa-accent-strong); font-weight: 500; } }
+	ul { margin: 0; padding: 0; list-style: none; }
+	li { display: flex; flex-wrap: wrap; gap: 0 14px; padding: 4px 0; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); b { color: var(--horosa-text); font-weight: 500; } em { color: var(--horosa-muted); font-style: normal; } }
+}
+.trt-ook-chain { display: flex; flex-wrap: wrap; gap: 14px 12px; }
+.trt-ook-card {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	> span { display: block; }
+	> b { color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); font-weight: 400; line-height: 1.35; text-align: center; }
+	&.is-sig > b { color: var(--horosa-accent-strong); font-weight: 600; }
+}
+
+// ── 左栏 ──
+.horosa-workspace-shell .trt-page .trt-stack {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	.xq-side-section-body-inner { display: flex; flex-direction: column; gap: 10px; }
+	.trt-act.ant-btn { height: 38px; font-size: var(--horosa-fs-body-lg); font-weight: 600; }
+}
+:root:is([data-horosa-script='en'], [data-horosa-script='ja']) .horosa-workspace-shell .trt-page .trt-stack .trt-act.ant-btn:not(.ant-btn-icon-only) { min-height: 38px; }
+.trt-choose {
+	display: grid;
+	grid-template-columns: 44px minmax(0, 1fr) max-content;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	padding: 8px 12px 8px 10px;
+	border: 1px solid var(--horosa-border);
+	border-radius: 10px;
+	background: transparent;
+	color: var(--horosa-text);
+	text-align: left;
+	cursor: pointer;
+	> .trt-thumb { justify-self: center; }
+	> em { color: var(--horosa-accent-strong); font-size: var(--horosa-fs-body); font-style: normal; }
+	&:hover { border-color: var(--horosa-border-strong); background: var(--horosa-accent-soft); }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 1px; }
+}
+.trt-choose-text {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	line-height: 1.4;
+	b { font-size: var(--horosa-fs-body-lg); font-weight: 500; }
+	span { color: var(--horosa-muted); font-size: var(--horosa-fs-small); }
+	i { font-style: normal; }
+}
+.trt-thumb { position: relative; display: block; flex: 0 0 auto; width: 26px; height: 44px; overflow: hidden; border-radius: 3px; box-shadow: var(--trt-lift-small); }
+.trt-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 2px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); }
+.trt-field { display: flex; align-items: center; gap: 12px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); > label, > span:first-child { flex: 0 0 auto; } > .xq-select, > .ant-input { flex: 1 1 0; min-width: 0; } }
+.trt-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; &.is-tight { display: flex; margin-top: 8px; } }
+.trt-quiet { margin: 0; color: var(--horosa-muted); font-size: var(--horosa-fs-small); line-height: 1.7; overflow-wrap: break-word; code { background: transparent; color: inherit; font-size: inherit; } }
+.trt-more { display: flex; flex-direction: column; gap: 8px; }
+.trt-more-note { display: flex; justify-content: space-between; column-gap: 10px; color: var(--horosa-muted); font-size: var(--horosa-fs-body); }
+
+// ── 右栏 ──
+.trt-right-scroll { box-sizing: border-box; height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 6px 14px 28px 4px; color: var(--horosa-text); font-size: var(--horosa-fs-body); line-height: 1.75; }
+// 看一张牌时没有上面那排页签:左右与页签页对齐,上边自己留开
+.trt-right-scroll.is-detail { padding: 14px 28px 28px 18px; }
+.trt-sec, .trt-item {
+	padding: 18px 0;
+	border-top: 1px solid var(--horosa-border);
+	&:first-child { border-top: 0; padding-top: 10px; }
+	h3 { margin: 0 0 2px; color: var(--horosa-accent-strong); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title-sm); font-weight: 600; line-height: 1.5; }
+	p { margin: 0; overflow-wrap: break-word; }
+}
+.trt-sec > h3 { margin-bottom: 8px; time { margin-inline-start: 8px; color: var(--horosa-muted); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-small); font-weight: 400; } }
+.trt-item-ask { color: var(--horosa-muted); font-size: var(--horosa-fs-body); line-height: 1.6; }
+.trt-item-body {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	align-items: start;
+	gap: 14px;
+	margin-top: 10px;
+}
+.trt-mini {
+	position: relative;
+	display: block;
+	box-sizing: border-box;
+	padding: 0;
+	overflow: hidden;
+	border: 2px solid ~"var(--trt-suit, transparent)";
+	border-radius: 4px;
+	background: var(--horosa-surface-solid);
+	box-shadow: var(--trt-lift-small);
+	cursor: pointer;
+	&.is-reversed > * { transform: rotate(180deg); }
+	&:hover { box-shadow: var(--trt-lift); }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 2px; }
+}
+.trt-link {
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: inherit;
+	cursor: pointer;
+	&:hover { color: var(--horosa-accent-strong); text-decoration: underline; text-underline-offset: 3px; }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 2px; }
+}
+.trt-item-name {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 8px;
+	> .trt-link { color: var(--horosa-text); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title-sm); font-weight: 600; }
+	i { color: var(--horosa-muted); font-size: var(--horosa-fs-body); font-style: normal; }
+	i.is-reversed { color: var(--horosa-jx-xiong); }
+	> span { color: var(--horosa-muted); }
+}
+.trt-en { display: block; color: var(--horosa-muted); font-size: var(--horosa-fs-small); font-weight: 400; line-height: 1.5; }
+// 牌位 / 牌义总表
+.trt-sheet {
+	width: 100%;
+	border-collapse: collapse;
+	color: var(--horosa-text);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.6;
+	th { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--horosa-border-strong); color: var(--horosa-muted); font-size: var(--horosa-fs-small); font-weight: 400; text-align: start; white-space: nowrap; }
+	td { padding: 9px 8px 9px 0; border-bottom: 1px solid var(--horosa-border); text-align: start; vertical-align: top; overflow-wrap: break-word; }
+	th:last-child, td:last-child { padding-inline-end: 0; }
+	td b { color: var(--horosa-accent-strong); font-weight: 500; font-variant-numeric: tabular-nums; }
+	td em { display: block; margin-top: 3px; color: var(--horosa-muted); font-size: var(--horosa-fs-small); font-style: normal; }
+	.trt-sheet-turn { white-space: nowrap; }
+	td.is-reversed { color: var(--horosa-jx-xiong); }
+	.trt-suit-name { white-space: nowrap; }
+	.trt-sheet-corr { color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); }
+}
+.trt-suit-name { font-weight: 600; i { margin-inline-start: 4px; font-style: normal; } }
+.trt-item-mean { color: var(--horosa-text); font-size: var(--horosa-fs-body-lg); line-height: 1.75; }
+.trt-item .trt-item-note, .trt-item .trt-corr { margin-top: 4px; color: var(--horosa-muted); font-size: var(--horosa-fs-small); line-height: 1.6; }
+.trt-dig { display: flex; flex-wrap: wrap; gap: 0 10px; b { color: var(--horosa-accent-strong); font-weight: 500; } }
+.trt-over { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--horosa-border); }
+.trt-scales { display: inline-flex; gap: 3px; align-self: center; i { width: 10px; height: 10px; border-radius: 2px; box-shadow: 0 0 0 1px var(--horosa-border); } }
+.trt-read.is-many .trt-item { padding: 12px 0; }
+.trt-say { color: var(--horosa-text); font-size: var(--horosa-fs-body-lg); line-height: 1.8; }
+.trt-sec p.trt-quiet { margin-top: 8px; }
+.trt-answer { margin: 8px 0 2px; color: var(--horosa-accent-strong); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-hero); line-height: 1.3; }
+.trt-sec .trt-field { margin: 4px 0 8px; }
+.trt-asks { margin: 6px 0 0; padding: 0; list-style: none; li { padding: 3px 0; color: var(--horosa-text); overflow-wrap: break-word; } li + li { border-top: 1px dashed var(--horosa-border); } b { font-weight: 500; } }
+
+// 牌数小图:名字、横条、张数三列对齐
+.trt-bars {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr) max-content;
+	align-items: center;
+	gap: 7px 12px;
+	margin-top: 14px;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.4;
+	> div { display: contents; }
+	> div > i { display: block; height: 4px; overflow: hidden; border-radius: 3px; background: var(--horosa-accent-soft); }
+	> div > i > b { display: block; height: 100%; border-radius: 3px; background: var(--horosa-accent); }
+	em { color: var(--horosa-text); font-style: normal; font-variant-numeric: tabular-nums; text-align: end; }
+	> .is-zero, > .is-zero em { color: var(--horosa-muted); }
+}
+
+// 名目 · 内容
+.trt-dl {
+	margin: 0;
+	> div { display: grid; grid-template-columns: minmax(5.5em, 0.42fr) minmax(0, 1fr); gap: 12px; padding: 7px 0; }
+	> div + div { border-top: 1px solid var(--horosa-border); }
+	dt { color: var(--horosa-muted); font-weight: 400; line-height: 1.7; }
+	dd { margin: 0; color: var(--horosa-text); line-height: 1.7; overflow-wrap: break-word; b { font-weight: 500; } em { color: var(--horosa-muted); font-style: normal; } }
+	&.is-when dd { display: flex; flex-wrap: wrap; gap: 0 10px; .trt-link { color: var(--horosa-text-soft); } b { color: var(--horosa-text); } em { font-variant-numeric: tabular-nums; } }
+	&.is-pairs dd { display: flex; flex-wrap: wrap; gap: 2px 16px; }
+}
+.trt-two { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; margin: 0; i { color: var(--horosa-muted); font-style: normal; } em { color: var(--horosa-muted); font-style: normal; } &.is-wrap { gap: 0 14px; } }
+p.trt-two { display: flex; gap: 0 14px; color: var(--horosa-text-soft); }
+.trt-chain i { color: var(--horosa-muted); font-style: normal; }
+.trt-top { margin-inline-end: 14px; em { margin-inline-start: 5px; } }
+.trt-rel {
+	padding: 9px 0;
+	& + .trt-rel { border-top: 1px solid var(--horosa-border); }
+	h4 { margin: 0 0 2px; color: var(--horosa-text); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-subtitle); font-weight: 600; line-height: 1.6; }
+	> p { color: var(--horosa-text-soft); line-height: 1.75; }
+}
+.trt-met { margin-inline-start: 8px; color: var(--horosa-accent-strong); font-weight: 500; }
+.trt-plus { margin-inline: 8px; color: var(--horosa-muted); font-style: normal; }
+.trt-traits { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.trt-counts {
+	margin: 6px 0 0;
+	> div { display: grid; grid-template-columns: minmax(6.5em, 0.5fr) minmax(0, 1fr); gap: 12px; padding: 6px 0; }
+	> div + div { border-top: 1px solid var(--horosa-border); }
+	dt { color: var(--horosa-muted); font-weight: 400; }
+	dd { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 0; }
+	dd > span { display: inline-flex; gap: 5px; color: var(--horosa-text-soft); }
+	b { color: var(--horosa-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+	em { flex: 1 0 100%; color: var(--horosa-muted); font-size: var(--horosa-fs-small); font-style: normal; }
+}
+.trt-houses {
+	display: grid;
+	grid-template-columns: ~"repeat(auto-fill, minmax(150px, 1fr))";
+	gap: 0 14px;
+	margin: 6px 0 0;
+	padding: 0;
+	list-style: none;
+	li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; padding: 4px 0; color: var(--horosa-muted); line-height: 1.5; }
+	i { min-width: 1.4em; color: var(--horosa-accent-strong); font-style: normal; font-variant-numeric: tabular-nums; }
+	.trt-link { color: var(--horosa-text); }
+}
+.trt-no { margin-inline-end: 8px; font-style: normal; }
+.trt-birth + .trt-say { margin-top: 10px; }
+.trt-birth {
+	display: grid;
+	grid-template-columns: ~"repeat(auto-fit, minmax(72px, 1fr))";
+	gap: 8px;
+	width: 100%;
+	label { display: flex; flex-direction: column; gap: 3px; min-width: 0; margin: 0; color: var(--horosa-muted); font-size: var(--horosa-fs-small); }
+	.ant-input-number { width: 100%; }
+}
+.trt-birthcards {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px 20px;
+	margin-top: 16px;
+	> div { display: flex; flex: 0 1 112px; flex-direction: column; gap: 1px; line-height: 1.5; }
+	.trt-mini { margin-bottom: 7px; }
+	b { color: var(--horosa-accent-strong); font-weight: 500; }
+	span { color: var(--horosa-text); }
+	em { color: var(--horosa-muted); font-size: var(--horosa-fs-small); font-style: normal; }
+}
+
+// 单牌详情
+.trt-back { margin: 4px 0 10px; &::before { content: '←'; margin-inline-end: 6px; } }
+.trt-detail-head {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: 18px;
+	padding-bottom: 18px;
+	h2 { margin: 6px 0 0; color: var(--horosa-text); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title); font-weight: 600; line-height: 1.4; }
+	p { margin: 0; overflow-wrap: break-word; }
+}
+.trt-detail-en { color: var(--horosa-muted); }
+.trt-detail-at { padding-top: 14px; b { color: var(--horosa-accent-strong); font-weight: 500; } i { margin-inline-start: 8px; color: var(--horosa-muted); font-style: normal; } i.is-reversed { color: var(--horosa-jx-xiong); } }
+.trt-bigcard { position: relative; box-sizing: border-box; display: block; overflow: hidden; border: 2px solid ~"var(--trt-suit, transparent)"; border-radius: 6px; box-shadow: var(--trt-lift); &.is-reversed > * { transform: rotate(180deg); } }
+.trt-mynote { display: flex; flex-direction: column; }
+.trt-detail .trt-sec:first-of-type { border-top: 1px solid var(--horosa-border); padding-top: 18px; }
+
+// ── 弹窗 ──
+.trt-modal-body { height: ~"min(640px, calc(66 * var(--horosa-lvh, 1vh)))"; margin-top: 12px; overflow-y: auto; padding-inline-end: 6px;
+	section + section { margin-top: 20px; }
+	h3 { margin: 0 0 6px; color: var(--horosa-accent-strong); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title-sm); font-weight: 600; }
+}
+.trt-spread-list { display: grid; grid-template-columns: ~"repeat(auto-fill, minmax(min(400px, 100%), 1fr))"; gap: 4px 12px; }
+.trt-spread-row {
+	display: grid;
+	grid-template-columns: 84px minmax(0, 1fr);
+	align-items: center;
+	gap: 16px;
+	padding: 10px 12px;
+	border: 1px solid transparent;
+	border-radius: 10px;
+	background: transparent;
+	color: var(--horosa-text);
+	text-align: left;
+	cursor: pointer;
+	&:hover { background: var(--horosa-accent-soft); }
+	&[aria-checked='true'] { border-color: var(--horosa-accent); background: var(--horosa-accent-soft); }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: -1px; }
+	&.is-deck { grid-template-columns: 58px minmax(0, 1fr); .trt-thumb { width: 58px; height: 98px; border-radius: 5px; } }
+}
+.trt-spread-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.55; b { font-size: var(--horosa-fs-body-lg); font-weight: 600; } span { color: var(--horosa-muted); font-size: var(--horosa-fs-body); overflow-wrap: break-word; } }
+.trt-none { padding: 48px 0; text-align: center; p { margin: 0 0 14px; color: var(--horosa-muted); } }
+.trt-settings-page { height: ~"min(540px, calc(58 * var(--horosa-lvh, 1vh)))"; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 2px 6px 6px 0; }
+.trt-settings {
+	.xq-setting-row-hint { max-width: 420px; font-size: var(--horosa-fs-body); line-height: 1.6; }
+	.xq-setting-row-control .xq-select { min-width: 176px; max-width: 280px; }
+	.xq-setting-row-stacked .xq-setting-row-hint { max-width: none; }
+}
+.trt-settings-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 12px; > span { margin-inline-end: auto; color: var(--horosa-muted); } }
+
+// 减少动态效果:不翻、不发、不洗
+@media (prefers-reduced-motion: reduce) {
+	.trt-card-inner, .trt-deal, .trt-pick-card { transition: none; }
+	.trt-deal, .trt-shuffle-card { animation: none; }
+}

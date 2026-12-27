@@ -8,6 +8,7 @@ import { XQTabs as Tabs } from '../xq-ui';
 import AstroPrimaryDirection from '../astro/AstroPrimaryDirection';
 import AstroPrimaryDirectionChart from '../astro/AstroPrimaryDirectionChart';
 import { makeLazyBoundary, idleWarm } from '../../utils/lazyBoundary';
+import { afterFirstChart } from '../../utils/afterFirstChart';
 import AstroZR from '../astro/AstroZR';
 import AstroFirdaria from '../astro/AstroFirdaria';
 import AstroDistributions from '../astro/AstroDistributions';
@@ -501,9 +502,11 @@ class AstroDirectMain extends Component{
 
 	componentDidMount(){
 		this.unmounted = false;
-		// 天球 chunk 空闲预热:不打开天球=零成本(它只在空闲拍拉取,不占进页面这一帧),
+		// 天球 chunk 空闲预热:首张盘画完之后才排进空闲拍(开机停在本页时不与排盘抢主线程),
 		// 真去点「主限天球」时通常已就绪,体感不比静态 import 差。卸载时必须 cancel。
-		this._cancelSphereWarm = idleWarm(AstroPDSphere, { timeout: 2500 });
+		let left = false, cancelWarm = null;
+		this._cancelSphereWarm = ()=>{ left = true; if(cancelWarm){ cancelWarm(); } };
+		afterFirstChart().then(()=>{ if(!left){ cancelWarm = idleWarm(AstroPDSphere, { timeout: 2500 }); } });
 		if(typeof window !== 'undefined' && window.addEventListener){
 			window.addEventListener('horosa:refresh-module-snapshot', this.handleSnapshotRefreshRequest);
 		}

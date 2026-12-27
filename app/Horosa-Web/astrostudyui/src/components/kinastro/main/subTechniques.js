@@ -50,39 +50,27 @@ export const subTechniqueMethods = {
 		return (
 			<>
 				<label className="horosa-huangji-select-field is-wide">
-					<span>所推流年（余者自出）</span>
+					<span>所推流年</span>
 					<XQInputNumber
 						min={birthYear || 1} max={(birthYear || nowYear) + 120}
 						value={Number.isFinite(cur) ? cur : undefined}
-						placeholder="未择"   /* 未择时虚岁暗取 40,占位不再冒充今年 */
+						placeholder="还没选"   /* 没选时虚岁暂按 40,占位不冒充今年 */
 						onChange={(v)=>this.setUserOpt({ zhengchuanDadingYear: v ? `${v}` : '' })} />
 				</label>
-				<div className="horosa-cetian-settings-hint horosa-heluo-diverge-hint">
-					{birthYear ? '择一年，其虚岁·大运·小运·岁君即自本命推运表出（与八字盘同源）；留空则三运取本命月/时/年柱。' : '先定生辰，方可推年。'}
-				</div>
 				<Collapse ghost className="horosa-huangji-sub-collapse horosa-heluo-diverge-hint">
 					<Collapse.Panel key="manual" header={`手订七位${manual ? `（已订 ${manual} 项）` : ''}`}>
 						<label className="horosa-huangji-select-field">
-							<span>虚岁（留空自出）</span>
+							<span>虚岁</span>
 							<XQInputNumber min={1} max={120} value={parseInt(this.state.zhengchuanAge, 10) || undefined}
-								placeholder="自流年出"
+								placeholder="按流年"
 								onChange={(v)=>this.setUserOpt({ zhengchuanAge: v ? `${v}` : '' })} />
 						</label>
-						<label className="horosa-huangji-select-field">
-							<span>大运（干支）</span>
-							<Input value={this.state.zhengchuanDayun} maxLength={2} placeholder="自流年出，未起运取月柱"
-								onChange={(e)=>this.setUserOpt({ zhengchuanDayun: e.target.value })} />
-						</label>
-						<label className="horosa-huangji-select-field">
-							<span>小运（干支）</span>
-							<Input value={this.state.zhengchuanXiaoyun} maxLength={2} placeholder="自流年出"
-								onChange={(e)=>this.setUserOpt({ zhengchuanXiaoyun: e.target.value })} />
-						</label>
-						<label className="horosa-huangji-select-field">
-							<span>岁君（干支）</span>
-							<Input value={this.state.zhengchuanSuijun} maxLength={2} placeholder="自流年出，即当年太岁"
-								onChange={(e)=>this.setUserOpt({ zhengchuanSuijun: e.target.value })} />
-						</label>
+						{[['大运', 'zhengchuanDayun'], ['小运', 'zhengchuanXiaoyun'], ['岁君', 'zhengchuanSuijun']].map(([label, key])=>(
+							<label className="horosa-huangji-select-field" key={key}>
+								<span>{label}</span>
+								<Input value={this.state[key]} maxLength={2} placeholder="按流年" onChange={(e)=>this.setUserOpt({ [key]: e.target.value })} />
+							</label>
+						))}
 					</Collapse.Panel>
 				</Collapse>
 			</>
@@ -177,15 +165,18 @@ export const subTechniqueMethods = {
 
 	renderCenter(){
 		if(this.config.serviceKey === 'canping'){
-			return <CanPingMain slot="center" fields={this.props.fields} gender={this.state.gender} method={this.state.canpingMethod} opts={this.buildCanpingOpts()} />;
+			return this.renderShuSuanCenter(<CanPingMain slot="center" fields={this.props.fields} gender={this.state.gender} method={this.state.canpingMethod} opts={this.buildCanpingOpts()} />);
 		}
 		if(this.config.serviceKey === 'heluo'){
-			return <HeLuoMain slot="center" fields={this.props.fields} gender={this.state.gender} quHuaGong={this.state.heluoQuHuaGong} opts={this.buildHeluoOpts()} />;
+			return this.renderShuSuanCenter(<HeLuoMain slot="center" fields={this.props.fields} gender={this.state.gender} quHuaGong={this.state.heluoQuHuaGong} opts={this.buildHeluoOpts()} />);
 		}
 		if(this.config.serviceKey === 'zhengchuan'){
-			return <Suspense fallback={<div className="horosa-zhengchuan-loading"><XQSpin size="small" /> 载入中</div>}>
+			return this.renderShuSuanCenter(<Suspense fallback={<div className="horosa-zhengchuan-loading"><XQSpin size="small" /> 载入中</div>}>
 					<ZhengChuanMain slot="center" fields={this.props.fields} gender={this.state.gender} opts={this.buildZhengChuanOpts()} onOwnHourZhi={this.onZcOwnHourZhi} />
-				</Suspense>;
+				</Suspense>);
+		}
+		if(this.isShuSuan()){
+			return this.renderShuSuanCenter();
 		}
 		if(this.config.serviceKey === 'yizhangjing'){
 			return <YiZhangJingMain slot="center" fields={this.props.fields} gender={this.state.gender} opts={this.buildYizhangjingOpts()} />;
@@ -194,27 +185,6 @@ export const subTechniqueMethods = {
 		if(!pan){
 			return <div className="horosa-huangji-empty">暂无{this.config.techniqueLabel}数据</div>;
 		}
-		if(this.config.serviceKey === 'xianqin'){
-			return this.renderZiWeiCopiedCenter(pan);
-		}
-		if(this.config.serviceKey === 'cetian'){
-			return this.renderZiWeiCopiedCenter(pan);
-		}
-		if(this.config.serviceKey === 'tieban'){
-			return this.renderTiebanCenter(pan);
-		}
-		if(this.config.serviceKey === 'fendjing'){
-			return this.renderFendjingCenter(pan);
-		}
-		if(this.config.serviceKey === 'beiji'){
-			return this.renderBeijiCenter(pan);
-		}
-		if(this.config.serviceKey === 'nanji'){
-			return this.renderNanjiCenter(pan);
-		}
-		if(this.config.serviceKey === 'chunzi'){
-			return this.renderChunziCenter(pan);
-		}
-		return this.renderShaoziCenter(pan);
+		return this.renderZiWeiCopiedCenter(pan);   // 策天 / 演禽
 	},
 };

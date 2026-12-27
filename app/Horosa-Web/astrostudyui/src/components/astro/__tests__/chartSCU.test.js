@@ -175,13 +175,10 @@ describe('盘面 sCU:量化中点盘 MidpointMain', ()=>{
 		planetDisplay: ['Sun'],
 		lotsDisplay: [],
 		showAstroMeaning: 0,
-		height: 760,
 		onChange: ()=>{},
 		fields: { zodiacal: { value: 0 } },
-		hidezodiacal: false,
-		hidehsys: false,
-		hidedateselector: false,
-		indiahsys: false,
+		nav: { view: 'Midpoint' },
+		loadError: '',
 	});
 
 	it('value 外层引用变但两内部引用(midpoints/chartObj)不变 → false(跳过父每帧重建字面量)', ()=>{
@@ -212,12 +209,11 @@ describe('盘面 sCU:量化中点盘 MidpointMain', ()=>{
 		planetDisplay: ['Sun', 'Moon'],
 		lotsDisplay: ['PartOfFortune'],
 		showAstroMeaning: 1,
-		height: 600,
 		onChange: ()=>{},
-		hidezodiacal: true,
-		hidehsys: true,
-		hidedateselector: true,
-		indiahsys: true,
+		nav: { view: 'Midpoint' },
+		loadError: '没有取到',
+		wheelArt: 'classicWheel',
+		chartStyle: 1,
 	};
 	Object.keys(MUT).forEach((key)=>{
 		it(`prop「${key}」变 → true`, ()=>{

@@ -18,18 +18,20 @@ export function indiaWorkbenchParamFields(){
 	];
 }
 
-const INDIA_SCHOOL = {
-	name: '印度择日', tech: 'india',
+export const INDIA_SCHOOL = {
+	key: 'india',
+	name: '印度择日', continuous: true, sunriseTypes: ['vara', 'day_kalam', 'muhurta_seg', 'choghadia', 'hora_vedic', 'panchaka', 'day_night_in'], tech: 'india',
+	title: '印度择日·择时工作台', disclaimer: '⚠ 结果为印度盘面的机械筛选，仅供术数研习参考；不构成任何现实决策依据，勿迷信滥用——据此行事，后果自负。',
+	defaultDraftType: 'tithi',
 	types: INDIA_CONDITION_TYPES, newLeaf: newIndiaLeaf, newGroup: newIndiaGroup, leafSummary: indiaLeafSummary,
 	categorySeed: ['五肢', '上升', '曜位', '日段', '本命'],
-	defaultDraftType: 'tithi',
 	store: indiaZeriSchemeStore,
-	reloadFromBoard: '用当前命盘的地点覆盖本面板的地点(时区按时间范围起始日求)',	// 「从主盘重载」只换地点(本家参数与命盘无关)
-	disclaimerSubject: '印度盘面',
-	params: { layout: 'inline', fields: indiaWorkbenchParamFields },
-	natal: null,	// 本命月宿 / 月座在参数行(0 = 未设)
+	reloadFromBoard: '用当前命盘的地点覆盖本面板的地点(时区按时间范围起始日求)',	// 只换地点(本家参数与命盘无关)
+	params: { fields: indiaWorkbenchParamFields },
+	natal: null,
+	natalParams: ['natalMoonNak', 'natalMoonSign'],	// 用事人只要月宿 / 月座两项(0 = 未设):放在「用事人本命」那一行
 	badge: null,
-	vocab: { progressUnit: '段' },	// 远端按段扫描
+	vocab: { emptyResult: '时间范围内无满足条件的时刻。' },	// 一段能连几天,不说「时辰」
 };
 
 export default function IndiaZeriWorkbench(props){

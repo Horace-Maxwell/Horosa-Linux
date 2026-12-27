@@ -34,11 +34,11 @@ const { readAppSection, readSource } = require('./helpers/sourceSet');
 // 定色面板:[文件, 命中处的一段原文(JS = 命中行;less = 选择器;'' = 整个文件), 面板底色, 理由]
 // 登记的底色取该面板里最亮的那层(字压在最亮的片上最吃亏);半透明的片先压在它上面再算。
 const FIXED_BG = [
-	['components/planetarium/planetarium.less', 'planetarium', '#1e2e4f', '天文馆整页是定色夜空(.horosa-planetarium-page #050812,侧栏 rgba(7,11,24,.9),按钮 / 片最亮到 rgba(31,48,82,.95)),不随界面主题;按最亮的片算'],
-	['layouts/app/02-shell.less', 'pdsphere', '#141720', '主限天球工具条 / 下拉 / 浮层恒为定色暗底(#05080f · #0b1120 · #101725,按钮 rgba(255,255,255,.07) 压在上面 ≈ #141720),不随界面主题'],
-	['components/astro3d/AstroPDSphere.js', '', '#141720', '主限天球 3D 场景与它的图例 / 工具条 / 时间轴是定色暗底(#05080f / #070b14,按钮 rgba(255,255,255,.07) ≈ #141720)'],
-	['components/xq-ui/styles/navigation.less', '.xq-nav-', '#29251f', '导航命令面板是品牌定色暗面板(#050607 – #0b0d10,选中卡片金色淡底压上去最亮 ≈ #29251f),亮暗主题同一套'],
-	['components/acg/AcgD3Map.js', '寻宝图 ·', '#1c212a', '地图左下角图例条:底是 th.tipBg(两种地图底都取深色 rgba(16–28,20–33,28–42,.95)),金 / 蓝两色是热力图本身的色'],
+	['components/planetarium/planetarium.less', '.sky-head', '#3f5c82', '天文馆顶上一排字压在真实天空的画面上(夜里近黑,白天是最深的一段蓝天再盖一层 rgba(8,7,6,.62) 的渐隐暗罩),不随界面主题;按正午天顶附近最亮的底算'],
+	['components/planetarium/planetarium.less', '.sky-home', '#3f5c82', '同上:时刻下面的几个链接'],
+	['components/planetarium/planetarium.less', '.sky-find', '#24221f', '天文馆的查找框:底是定色暗片 rgba(16,14,12,.72) 压在天空上,不随界面主题'],
+	['layouts/app/02-shell.less', 'pdsphere', '#212734', '主限天球工具条 / 下拉 / 浮层恒为定色藏青底(#05080f · #0b1120 · #101725,按钮 rgba(255,255,255,.07) 压在上面 ≈ #212734),不随界面主题'],
+	['components/xq-ui/styles/navigation.less', 'xq-nav-', '#191510', '「选择功能模块」弹窗恒为定色暗底(弹窗 #0f0e0c、页头 #080a0d,卡片与选中项的浅金片压上去最亮 ≈ #191510),不随界面主题'],
 	['layouts/app/04-calendar.less', 'is-medal', '#c07b45', '择日排行名次奖牌:金 / 银 / 铜定色渐变实底(两主题同值),字是定色深墨;按最深的铜色算'],
 ];
 function fixedBase(rel, text){
@@ -49,9 +49,8 @@ function fixedBase(rel, text){
 }
 // 画在画布 / 3D 场景 / 图表库里的绘制参数(不是 DOM 文字):[文件, 理由]
 const NON_DOM = [
-	// 主限天球引擎的方法按职责拆在 astro3d/pdSphere/ 下:文字精灵在天球结构线(frames)与选中行(selection)两处画
+	// 主限天球引擎的方法按职责拆在 astro3d/pdSphere/ 下:文字精灵在天球结构线(frames)里画
 	['components/astro3d/pdSphere/frames.js', '主限天球 three.js 文字精灵的绘制参数(画进 canvas 纹理,在定色暗夜空里;不是 DOM 字)'],
-	['components/astro3d/pdSphere/selection.js', '主限天球 three.js 文字精灵的绘制参数(画进 canvas 纹理,在定色暗夜空里;不是 DOM 字)'],
 	['components/jinkou/JinKouPanChart.js', '金口诀盘面 d3 svg 绘制(表格格子文字经绘制助手画进 svg;盘面字归盘面主题审计)'],
 ];
 // 其余(装饰,或静态推不出的覆盖关系):[文件, 命中处的一段原文, 理由]

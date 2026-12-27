@@ -1,6 +1,7 @@
 import { Component } from 'react';
 import XQIcon from './xq-icons';
 import { preloadNavByKey } from '../utils/navPreload';
+import { readRecentTechniques } from '../utils/techUsage';
 import { matchesUserQuery } from '../utils/scriptMode';
 
 const Pages = [{
@@ -147,22 +148,12 @@ class HomePageSetup extends Component{
 		}, {});
 		const groupOrder = ['命', '卜', '工具', '其他'].filter((name)=>allGroupedPages[name]);
 		const contentGroupOrder = searchValue ? groupOrder.filter((name)=>groupedPages[name]) : groupOrder;
-		const railLabels = {
-			'命': '命盘与推运',
-			'卜': '易与三式',
-			'工具': '工具工作台',
-			'其他': '其他模块',
-		};
-		const railMarks = {
-			'命': '命',
-			'卜': '卜',
-			'工具': '工',
-			'其他': '其',
-		};
-		const recentKeys = [currentKey, 'aianalysis', 'sanshiunited'];
-		const recentPages = recentKeys.map((key)=>pages.find((rec)=>rec.key === key)).filter(Boolean).filter((item, idx, arr)=>{
-			return arr.findIndex((rec)=>rec.key === item.key) === idx;
-		});
+		// 整块限定 navgroup 词组:页名不跟当前页的专页词走(停在八字页时「星运」曾被译成十二运)
+		const railLabels = { '命': '命盘与推运', '卜': '易与三式', '工具': '工具工作台', '其他': '其他模块' };
+		const railMarks = { '命': '命', '卜': '卜', '工具': '工', '其他': '其' };
+		// 真去过的页,不含正停着的这一页;一页都没去过就不出这一栏
+		const recentPages = readRecentTechniques().filter((key)=>key !== currentKey)
+			.map((key)=>pages.find((rec)=>rec.key === key)).filter(Boolean).slice(0, 5);
 		
 		let dom = (
 			<>
@@ -203,14 +194,16 @@ class HomePageSetup extends Component{
 								<span>{railLabels[groupName] || groupName}</span>
 							</button>
 						))}
-						<div className="xq-nav-recent">
-							<div className="xq-nav-recent-title">最近使用</div>
-							{recentPages.map((rec)=>(
-								<button type="button" className="xq-nav-recent-chip" key={rec.key} onClick={()=>this.clickPage(rec)} onMouseEnter={()=>preloadNavByKey(rec.key)}>
-									{rec.label}
-								</button>
-							))}
-						</div>
+						{recentPages.length ? (
+							<div className="xq-nav-recent">
+								<div className="xq-nav-recent-title">最近使用</div>
+								{recentPages.map((rec)=>(
+									<button type="button" className="xq-nav-recent-chip" key={rec.key} onClick={()=>this.clickPage(rec)} onMouseEnter={()=>preloadNavByKey(rec.key)}>
+										{rec.label}
+									</button>
+								))}
+							</div>
+						) : null}
 					</aside>
 					<main className="xq-nav-popup-content">
 						{contentGroupOrder.map((groupName)=>(
@@ -224,26 +217,21 @@ class HomePageSetup extends Component{
 												type="button"
 												key={rec.key}
 												className={`xq-nav-card ${currentKey === rec.key ? 'xq-nav-card-active' : ''}`}
+												aria-current={currentKey === rec.key ? 'page' : undefined}
 												onClick={()=>{ this.clickPage(rec); }}
-													onMouseEnter={()=>preloadNavByKey(rec.key)}
+												onMouseEnter={()=>preloadNavByKey(rec.key)}
 												title={hit ? `${rec.label} · 含 ${hit}` : rec.label}
 											>
 												<span className="xq-nav-card-label">
-													<small>{rec.group || groupName}</small>
 													<strong>{rec.label}</strong>
 													{hit ? <em className="xq-nav-card-hit">含 {hit}</em> : null}
 												</span>
 											</button>
 										);
 									})}
-									{groupName === '工具' ? (
+									{groupName === '工具' && !searchValue ? (
 										<div className="xq-nav-tool-launcher">
-											<button
-												type="button"
-												className="xq-nav-tool-button"
-												onClick={this.clickTools}
-													onMouseEnter={()=>preloadNavByKey('commtools')}
-											>
+											<button type="button" className="xq-nav-tool-button" onClick={this.clickTools} onMouseEnter={()=>preloadNavByKey('commtools')}>
 												<span>小工具</span>
 											</button>
 										</div>
@@ -254,7 +242,6 @@ class HomePageSetup extends Component{
 						{contentGroupOrder.length === 0 ? (
 							<div className="xq-nav-empty">没有找到匹配的模块</div>
 						) : null}
-						<div className="xq-nav-micro-note">高频入口支持搜索、分组扫视与最近使用</div>
 					</main>
 				</div>
 			</>
@@ -265,7 +252,7 @@ class HomePageSetup extends Component{
 	render(){
 		let dom = this.genDom();
 		return (
-			<div className="xq-nav-popup-inner">
+			<div className="xq-nav-popup-inner" data-horosa-i18n="navgroup">
 				{dom}
 			</div>
 		);

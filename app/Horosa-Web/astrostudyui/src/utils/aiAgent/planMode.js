@@ -58,18 +58,18 @@ export function summarizeManifest(manifest){
 export function buildPlanSystem(manifest){
 	const list = summarizeManifest(manifest).map((t)=>`- ${t.name}(${t.level === 'additive' ? '写' : '读'}):${t.brief}`).join('\n');
 	return [
-		'你是行动规划者。用户给出目标,你只输出一份 JSON 计划:不执行任何工具、不给出分析结论、不猜测排盘结果。',
-		'JSON 形状:{"summary":"一句话概括","steps":[{"purpose":"这一步做什么","tool":"工具名或 null","writes":false}],"risks":["可选"],"questions":["可选:执行前必须先问用户的问题"]}',
-		`约束:步骤 ≤ ${PLAN_MAX_STEPS} 条;tool 只能取下面目录里的名字(没有合适工具就填 null);会写入的步骤 writes 填 true;只输出 JSON,不要围栏、不要解释。`,
-		'可用工具目录:',
+		'你是行动规划者。用户给出目标，你只输出一份 JSON 计划：不执行任何工具、不给出分析结论、不猜测排盘结果。',
+		'JSON 形状:{"summary":"一句话概括","steps":[{"purpose":"这一步做什么","tool":"工具名或 null","writes":false}],"risks":["可选"],"questions":["可选：执行前必须先问用户的问题"]}',
+		`约束：步骤 ≤ ${PLAN_MAX_STEPS} 条；tool 只能取下面目录里的名字(没有合适工具就填 null)；会写入的步骤 writes 填 true；只输出 JSON，不要围栏、不要解释。`,
+		'可用工具目录：',
 		list || '(空)',
 	].join('\n');
 }
 export function buildPlanUser(goal, ctx){
 	const c = ctx || {};
-	const lines = [`目标:${`${goal || ''}`.trim().slice(0, PLAN_GOAL_MAX)}`];
-	if(c.subjectTitle){ lines.push(`当前挂载:${`${c.subjectTitle}`.slice(0, 80)}${c.sourceType === 'case' ? '(事盘)' : ''}`); }
-	if(Array.isArray(c.techniqueKeys) && c.techniqueKeys.length){ lines.push(`已选技法:${c.techniqueKeys.slice(0, 8).join('、')}`); }
+	const lines = [`目标：${`${goal || ''}`.trim().slice(0, PLAN_GOAL_MAX)}`];
+	if(c.subjectTitle){ lines.push(`当前挂载：${`${c.subjectTitle}`.slice(0, 80)}${c.sourceType === 'case' ? '(事盘)' : ''}`); }
+	if(Array.isArray(c.techniqueKeys) && c.techniqueKeys.length){ lines.push(`已选技法：${c.techniqueKeys.slice(0, 8).join('、')}`); }
 	return lines.join('\n');
 }
 // 解析 + 剔越界:tool 不在目录里 → 置 null 并记入 dropped(计划照常可批,只是那一步没有工具可用);超长/超条数一律硬截而不是判红
@@ -100,14 +100,14 @@ export function parseActionPlan(text, manifest){
 // 批准后发出的用户消息:目标 + 编号步骤(用户在气泡里看得见自己批了什么)
 export function renderPlanText(plan, goal){
 	const p = plan || { steps: [] };
-	const lines = [`目标:${`${goal || ''}`.trim().slice(0, PLAN_GOAL_MAX)}`, '请按下面这份已批准的计划执行:'];
-	(p.steps || []).forEach((s, i)=>{ lines.push(`${i + 1}. ${s.purpose}${s.tool ? `(工具:${s.tool}${s.writes ? ',写入' : ''})` : ''}`); });
-	if(p.questions && p.questions.length){ lines.push(`执行前先确认:${p.questions.join(';')}`); }
+	const lines = [`目标：${`${goal || ''}`.trim().slice(0, PLAN_GOAL_MAX)}`, '请按下面这份已批准的计划执行：'];
+	(p.steps || []).forEach((s, i)=>{ lines.push(`${i + 1}. ${s.purpose}${s.tool ? `(工具：${s.tool}${s.writes ? '，写入' : ''})` : ''}`); });
+	if(p.questions && p.questions.length){ lines.push(`执行前先确认：${p.questions.join('；')}`); }
 	return lines.join('\n');
 }
 // 随 Turn 附加的系统约束(经 extraSystemContext 进「本轮附加上下文」挥发层,缓存断点之后;不含「行动计划」四字,免得被当成规划调用)
 export function approvedPlanDirective(plan){
 	const n = plan && plan.steps ? plan.steps.length : 0;
 	const writes = plan && plan.steps ? plan.steps.filter((s)=>s.writes).length : 0;
-	return `${PLAN_APPROVED_HEAD}用户已批准用户消息里的 ${n} 步计划(其中 ${writes} 步写入)。严格按步骤执行,不得超出计划范围:不调用计划外的写入工具;写入步骤照常走审批。若执行中必须偏离计划,先用 ask_user 说明再继续。`;
+	return `${PLAN_APPROVED_HEAD}用户已批准用户消息里的 ${n} 步计划(其中 ${writes} 步写入)。严格按步骤执行，不得超出计划范围：不调用计划外的写入工具；写入步骤照常走审批。若执行中必须偏离计划，先用 ask_user 说明再继续。`;
 }

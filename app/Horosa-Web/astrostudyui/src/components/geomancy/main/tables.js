@@ -92,14 +92,14 @@ export const GRANULAR_FIELDS = [
 // 十六图形马达加斯加名与词义(参考名录)。所据基准只载名与词义、**未载「名↔图」之配对**,
 // 故仅作名录呈现,绝不臆造配对;lunar 者亦为太阴月名。
 export const MALAGASY_NAMES = [
-	{ n: 'Taraiky', g: '消瘦;道路' }, { n: 'Alohotsy', g: '钱;不幸', lunar: true },
-	{ n: 'Karija', g: '奴;冷语' }, { n: 'Adalo', g: '首领/子;泪', lunar: true },
-	{ n: 'Alakaosy', g: '子;恶念', lunar: true }, { n: 'Alatsimay', g: '奴;恶念' },
-	{ n: 'Adabara', g: '至圣/神' }, { n: 'Alokola', g: '屋;食' },
-	{ n: 'Alikasajy', g: '符咒;哀悼' }, { n: 'Alabiavo', g: '水灵;喜' },
-	{ n: 'Alahijana', g: '女;死' }, { n: 'Alahamora', g: '占者;群;忧' },
-	{ n: 'Alikisy', g: '地;吉' }, { n: 'Alahasady', g: '食;怒', lunar: true },
-	{ n: 'Asombola', g: '丰盛', lunar: true }, { n: 'Alakarabo', g: '盗;不幸', lunar: true },
+	{ n: 'Taraiky', g: '消瘦；道路' }, { n: 'Alohotsy', g: '钱；不幸', lunar: true },
+	{ n: 'Karija', g: '奴；冷语' }, { n: 'Adalo', g: '首领/子；泪', lunar: true },
+	{ n: 'Alakaosy', g: '子；恶念', lunar: true }, { n: 'Alatsimay', g: '奴；恶念' },
+	{ n: 'Adabara', g: '至圣/神' }, { n: 'Alokola', g: '屋；食' },
+	{ n: 'Alikasajy', g: '符咒；哀悼' }, { n: 'Alabiavo', g: '水灵；喜' },
+	{ n: 'Alahijana', g: '女；死' }, { n: 'Alahamora', g: '占者；群；忧' },
+	{ n: 'Alikisy', g: '地；吉' }, { n: 'Alahasady', g: '食；怒', lunar: true },
+	{ n: 'Asombola', g: '丰盛', lunar: true }, { n: 'Alakarabo', g: '盗；不幸', lunar: true },
 ];
 
 // [北印度式] 十二宫多边形,与本仓印度占星北盘同一套几何(外方+菱形+四角向心半对角线)。
@@ -253,47 +253,49 @@ export const ZODIAC_SYSTEM_OPTIONS = [
 // 🔴 传本首行「吉吉吉」结构上不可达(法官=二证异或,吉图同奇偶两两相配之和恒非吉图,全 16⁴ 穷举实证),
 //    故留表以存原貌,界面不宣称其可得。
 export const COURT_VERDICT_ZH = {
-	all_good: '吉,自天佑之,吉无不利',
-	end_good_delay: '终吉,但会延迟或出问题',
-	end_good_hard: '终吉,但漫长曲折或事倍功半',
-	gain_not_self: '求而可得,非利于己,行道偏欹',
+	all_good: '吉，自天佑之，吉无不利',
+	end_good_delay: '终吉，但会延迟或出问题',
+	end_good_hard: '终吉，但漫长曲折或事倍功半',
+	gain_not_self: '求而可得，非利于己，行道偏欹',
 	no_success_has_end: '无成有终',
-	well_unused: '井渫不食,为我心恻,可用汲,受福',
+	well_unused: '井渫不食，为我心恻，可用汲，受福',
 	all_bad: '凶',
-	unlisted: '传本表未载此组合,当具体分析',
+	unlisted: '传本表未载此组合，当具体分析',
 };
 export const COURT_JUDGE_SPECIAL_ZH = {
-	via: '法官为道路:事情变化剧烈、彻底转变',
-	populus: '法官为群众:还是原样、影响因素过多',
+	via: '法官为道路：事情变化剧烈、彻底转变',
+	populus: '法官为群众：还是原样、影响因素过多',
 };
 export const TONE_CLASS_ZH = { good: '吉', bad: '凶', mid: '中' };
 // 成败八格(有无精准相位 × 两指示图吉凶)
 export const SUCCESS_ZH = {
-	occur_both_good: '事件发生,双方都好', occur_querent_better: '事件发生,事主更好',
-	occur_quesited_better: '事件发生,对象更好', occur_both_bad: '事件发生,双方都不好',
-	fail_both_good: '事件不发生,双方都好', fail_querent_better: '事件不发生,事主更好',
-	fail_quesited_better: '事件不发生,对象更好', fail_both_bad: '事件不发生,双方都不好',
-	not_covered: '传本表只列吉凶两态,此局有「中」图,当具体分析',
+	occur_both_good: '事件发生，双方都好', occur_querent_better: '事件发生，事主更好',
+	occur_quesited_better: '事件发生，对象更好', occur_both_bad: '事件发生，双方都不好',
+	fail_both_good: '事件不发生，双方都好', fail_querent_better: '事件不发生，事主更好',
+	fail_quesited_better: '事件不发生，对象更好', fail_both_bad: '事件不发生，双方都不好',
+	not_covered: '传本表只列吉凶两态，此局有「中」图，当具体分析',
 };
 // 有效性五则
 export const VALIDITY_RULES_ZH = {
-	not_asked_or_decided: '首图龙尾:此事不问,或事主已自决',
-	deceit: '首图红色:自欺、隐瞒、有意欺骗',
-	deceive_quesited: '首图红色且两指示卦有精准相位:事主有意欺骗对象',
-	insufficient_info: '首图失去:信息不足',
-	question_not_real: '首图群众:所问非事主真实之问,宜重新提问',
-	false_question: '一宫群众并十一宫红色:问题虚假,宜重新提问',
+	not_asked_or_decided: '首图龙尾：此事不问，或事主已自决',
+	deceit: '首图红色：自欺、隐瞒、有意欺骗',
+	deceive_quesited: '首图红色且两指示卦有精准相位：事主有意欺骗对象',
+	insufficient_info: '首图失去：信息不足',
+	question_not_real: '首图群众：所问非事主真实之问，宜重新提问',
+	false_question: '一宫群众并十一宫红色：问题虚假，宜重新提问',
 };
 export const VALIDITY_LABELS = ['一 龙尾', '二 红色', '三 失去', '四 群众', '五 盘式'];
 // 得地四档
 export const TENANCY_GRADE_ZH = {
-	full: { t: '最强', d: '卦与位元素全同,此位最强,能全展此卦之力' },
-	assist: { t: '辅助', d: '温度同而湿度异,作补充辅助而现,目标随时而移' },
-	stall: { t: '停滞', d: '湿度同而温度异,平衡而稳致行动停滞,他日有增长之潜力,须释放或引外力' },
-	weak: { t: '无力', d: '全不相同,于此位无力,不能(或不欲)完成其任' },
+	full: { t: '最强', d: '卦与位元素全同，此位最强，能全展此卦之力' },
+	assist: { t: '辅助', d: '温度同而湿度异，作补充辅助而现，目标随时而移' },
+	stall: { t: '停滞', d: '湿度同而温度异，平衡而稳致行动停滞，他日有增长之潜力，须释放或引外力' },
+	weak: { t: '无力', d: '全不相同，于此位无力，不能(或不欲)完成其任' },
 };
 export const TENANCY_GRADE_MARK = { full: '◎', assist: '○', stall: '◇', weak: '✕' };
 export const ELEMENT_ZH_BY_EN = { Fire: '火', Air: '风', Water: '水', Earth: '土' };
+// 计算服务把第四元素写成「地」;全页与快照只用「火风水土」一套
+export const elementName = (v)=>(v === '地' ? '土' : (v || ''));
 // 寻源四线之义
 export const VIA_LINE_ZH = {
 	fire: { n: '火', d: '目的、目标、渴望、指引、意志' },
@@ -307,23 +309,23 @@ export const ELEMENT_LEVEL_ZH = { abundant: '相对充沛(阳爻三以上)', sca
 // 精准相位方向细则
 export const PERF_DIRECTION_ZH = { forward: '前宫', backward: '后宫' };
 export const PERF_KNOWLEDGE_ZH = {
-	third_party_hidden: '事主后宫与对象后宫传递:第三方背后做事',
-	quesited_knows: '事主后宫与对象前宫传递:对象知晓第三方',
-	querent_knows: '事主前宫与对象后宫传递:事主知晓第三方',
-	both_know: '事主前宫与对象前宫传递:双方知晓第三方',
+	third_party_hidden: '事主后宫与对象后宫传递：第三方背后做事',
+	quesited_knows: '事主后宫与对象前宫传递：对象知晓第三方',
+	querent_knows: '事主前宫与对象后宫传递：事主知晓第三方',
+	both_know: '事主前宫与对象前宫传递：双方知晓第三方',
 };
 export const PERF_CONJ_ZH = {
-	backward: '联合于对方后宫:其功成于对方背后,用对方不解之知',
-	forward: '联合于对方台面(前宫):用通识之知,或双方已有协议认可',
+	backward: '联合于对方后宫：其功成于对方背后，用对方不解之知',
+	forward: '联合于对方台面(前宫)：用通识之知，或双方已有协议认可',
 };
 // 宣判(补卦)奇偶
 export const RECON_PARITY_ZH = {
-	objective_real: '偶数卦:客观事实、外在 → 事偏于实',
-	subjective_virtual: '奇数卦:主观意志、内在 → 事偏于虚',
+	objective_real: '偶数卦：客观事实、外在 → 事偏于实',
+	subjective_virtual: '奇数卦：主观意志、内在 → 事偏于虚',
 };
 // 稳定性三联 与 奇偶主客观(传本对应系统)
 export const STABILITY_ZH = { stable: '稳·慢·长', mobile: '变·快·短' };
-export const PARITY_VIEW_ZH = { odd: '奇数卦:主观意志、内在', even: '偶数卦:客观事实、外在' };
+export const PARITY_VIEW_ZH = { odd: '奇数卦：主观意志、内在', even: '偶数卦：客观事实、外在' };
 // 相位吉凶(传本:吉相位六合、拱;凶相位刑、冲)
 export const ASPECT_TONE_ZH = {
 	sextile: '吉', trine: '吉', square: '凶', opposition: '凶', conjunction: '中', none: '—',
@@ -334,15 +336,15 @@ export const TRIANGLE_SCHOOLS = [
 	{ key: 'renaissance', label: '弗卢德古本' },
 ];
 export const TRIANGLE_MEANINGS = {
-	recent: ['事主当下的自我状况和条件状况', '事件目前情况,或对象状态',
-		'事主所处环境状况,或问题中环境地点', '事主生命中他人的互动、相互作用,或问题中其他人的状态'],
+	recent: ['事主当下的自我状况和条件状况', '事件目前情况，或对象状态',
+		'事主所处环境状况，或问题中环境地点', '事主生命中他人的互动、相互作用，或问题中其他人的状态'],
 	renaissance: ['事主当下的自我状况和条件状况', '事主未来的自我状况和条件状况',
-		'事主当下环境状况,或对象当下状态', '环境或对象未来的发展状况'],
+		'事主当下环境状况，或对象当下状态', '环境或对象未来的发展状况'],
 };
 // 盾十六位之占断含义(传本另立一套,书明言「不要与法庭三角、地占三角合用,角度不同」)
 export const SHIELD16_MEANINGS = [
 	'身体、事项、目的、目标、意识、灵魂、生命、初始生命',
-	'处理金钱和所有形式的财务事项(购买、销售、接受、馈赠、结算、个人财务状况、赏金、抢劫、民生、收购、获奖、寻找宝藏失物等),表孩子的房子',
+	'处理金钱和所有形式的财务事项(购买、销售、接受、馈赠、结算、个人财务状况、赏金、抢劫、民生、收购、获奖、寻找宝藏失物等)，表孩子的房子',
 	'兄弟姐妹、短期旅行、交通、法律、亲密的举动、短距离运动、新闻记者',
 	'事主的主题或焦点、父亲、母亲、产权、房地产、住宅、次要结果、丢失物品的交易、谋杀、小病、后代、母亲的合作者、存储的地方、地穴、珍品、耕作、农业、暗处',
 	'儿童、礼物、衣服、好消息、活动庆典、需求、下雨、灵性、送信员、军队骑兵、死后灵魂状态',
@@ -353,7 +355,7 @@ export const SHIELD16_MEANINGS = [
 	'事业、专业、荣耀、政府、权利、公务员、处理问题的能力、调解事务、羞辱、推广、纪念、来世的事项、不同伴侣的孩子、生存、高军衔、国家',
 	'社团、团体、希望期望、目的地的描述、应酬、友谊、朋友、政府部长及其下属、统治阶级的财富、远距离运动',
 	'敌人、对手、叛军、嫉妒或羡的人、弄虚作假、焦虑、困难、监狱、医院、不好的东西、佣人、墓地、长途或极远的旅行、坐骑、埋藏的宝藏',
-	'调查者、隐秘的学识、忽略的线索、细节(加强一宫,与一宫含义相同)',
+	'调查者、隐秘的学识、忽略的线索、细节(加强一宫，与一宫含义相同)',
 	'预防、障碍、期望、期望的事项(加强十宫)',
 	'官、统治者、平衡、测量称量(加强七宫)',
 	'空虚、失败、家庭、被国家流放、最终结果(加强四宫)',

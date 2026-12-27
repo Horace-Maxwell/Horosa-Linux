@@ -40,10 +40,9 @@ export function useDianjiFigureStatus(){
 	}, [s]);
 	return s;
 }
-export function refreshDianjiFigureStatus(){ return loadStatus(true); }
 
 function Placeholder({ block, why, children }){
-	return <div className="dianji-figure" role="note">原书此处有图:{block.t}<span>{why}</span>{children}</div>;
+	return <div className="dianji-figure" role="note">原书此处有图：{block.t}<span>{why}</span>{children}</div>;
 }
 // 没装图版:就地说明去哪拿、给两个按钮(打开发布页 / 选已下载的包),不必退回书目详情去找;正在装时写进度、可取消。
 // 进度不做成播报区:一卷里几处图同时念会刷屏;装完由全局提示报一次
@@ -61,7 +60,7 @@ function InstallHere(){
 	if(!open){ return <button type="button" className="dianji-figure-act" data-skip="1" aria-expanded={false} onClick={(e)=>{ e.stopPropagation(); setOpen(true); }}>装原书图…</button>; }
 	return (
 		<span className="dianji-figure-how" data-skip="1">
-			原书图在可选的「典籍图版包」里(约 139 MB,不随安装包):先在星阙发布页下载 {DIANJI_FIGURE_PACK_ASSET},再选它安装。
+			原书图在可选的「典籍图版包」里（约 139 MB，不随安装包）：先在星阙发布页下载 {DIANJI_FIGURE_PACK_ASSET}，再选它安装。
 			<button type="button" className="dianji-figure-act" onClick={(e)=>{ e.stopPropagation(); openExternalUrl(HOROSA_RELEASES_URL); }}>打开发布页 ↗</button>
 			<button type="button" className="dianji-figure-act" onClick={(e)=>{ e.stopPropagation(); pickFigurePack(); }}>选已下载的包…</button>
 		</span>
@@ -98,14 +97,14 @@ export default function DianJiFigure({ book, block }){
 		fetchDianjiFigure(book, b.img).then((u)=>{ if(!superseded){ setUrl(u); } }).catch((e)=>{ if(superseded){ return; } const m = `${(e && e.message) || ''}`; setFailed(/^dianji\.figure\./.test(m) ? 'missing' : 'offline'); });
 		return ()=>{ superseded = true; };
 	}, [near, installed, book, b.img]);
-	if(!b.img){ return <Placeholder block={b} why="(本库不带这一幅的图版)" />; }
-	if(status && status.offline){ return <div ref={ref}><Placeholder block={b} why="(本机计算服务暂时连不上,取不到图)" /></div>; }
-	if(!installed){ return <div ref={ref}><Placeholder block={b} why={status ? '(图版未安装)' : ''}>{status ? <InstallHere /> : null}</Placeholder></div>; }
-	if(failed === 'offline'){ return <Placeholder block={b} why="(本机计算服务暂时连不上,取不到这一幅;服务恢复后重开这一卷即可)" />; }
-	if(failed){ return <Placeholder block={b} why="(这一幅图版没装上:再选图版包补装即可)" />; }
+	if(!b.img){ return <Placeholder block={b} why="（本库不带这一幅的图版）" />; }
+	if(status && status.offline){ return <div ref={ref}><Placeholder block={b} why="（本机计算服务暂时连不上，取不到图）" /></div>; }
+	if(!installed){ return <div ref={ref}><Placeholder block={b} why={status ? '（图版未安装）' : ''}>{status ? <InstallHere /> : null}</Placeholder></div>; }
+	if(failed === 'offline'){ return <Placeholder block={b} why="（本机计算服务暂时连不上，取不到这一幅；服务恢复后重开这一卷即可）" />; }
+	if(failed){ return <Placeholder block={b} why="（这一幅图版没装上：再选图版包补装即可）" />; }
 	return (
 		<figure ref={ref} className="dianji-figure-img">
-			{url ? <img src={url} alt={`原书图:${b.t}`} /> : <div className="dianji-figure-wait" aria-hidden="true" />}
+			{url ? <img src={url} alt={`原书图：${b.t}`} /> : <div className="dianji-figure-wait" aria-hidden="true" />}
 			<figcaption className="horosa-script-keep">{b.t}</figcaption>
 		</figure>
 	);

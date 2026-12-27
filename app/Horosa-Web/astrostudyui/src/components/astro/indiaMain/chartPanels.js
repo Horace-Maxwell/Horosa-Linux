@@ -6,6 +6,7 @@ import IndiaChart from '../IndiaChart';
 import { resolveLagnaRefSignNumber } from '../IndiaSouthChart';
 import INDIA_JUDGMENT_NOTES from '../indiaJudgmentNotes';
 import QuickDockBar from '../../common/QuickDockBar';
+import Hint from '../../common/Hint';
 import * as AstroConst from '../../../constants/AstroConst';
 import { pickKeyedDerived } from '../../../utils/derivedChartSource';
 import { VARGA_GRID_LABEL, VARGA_GRID_MAX, VARGA_GRID_DEFAULT, indiaSnapshotScope } from './optionState';
@@ -33,6 +34,11 @@ export const chartPanelMethods = {
 		return pickKeyedDerived(this.state.lastChartObj, this.state.lastChartObjSig, this.state.activeNatalSig);
 	},
 
+	// 已经画出过盘、正在等下一张:画面停在上一张(utils/steadyFrame);第一次加载不算,走「计算中」
+	waitingNewChart(){
+		return !!(this.state.dashaUpdating && this._drewOnce);
+	},
+
 	buildOverlayPoints(){
 		// B4:盘面叠加(默认 undefined = 三盘式零视觉回归)。KP cusp 信息在非整宫制下由各宫 cusp 度标呈现,不重复叠加。
 		if(!this.state.indiaOverlayBB){ return undefined; }
@@ -53,7 +59,7 @@ export const chartPanelMethods = {
 			return <div className="horosa-india-dasha-panel"><div className="horosa-india-dasha-empty">纳迪数据计算中…</div></div>;
 		}
 		const bb = nd.bhriguBindu || {};
-		const fmtD = (v)=>`${Math.floor(v)}°${String(Math.round((v % 1) * 60)).padStart(2, '0')}′`;
+		const fmtD = (v)=>{ const t = Math.round(v * 60); return `${Math.floor(t / 60)}°${String(t % 60).padStart(2, '0')}′`; };
 		// 木星推进:当前年龄段高亮
 		const jp = nd.jupiterProgression;
 		let curAge = null;
@@ -64,19 +70,20 @@ export const chartPanelMethods = {
 		return (
 			<div className="horosa-india-dasha-panel">
 				<div className="horosa-info-card">
-					<div className="horosa-info-card-title">Bhrigu Bindu 福德点（Rahu·Moon 短弧中点）</div>
 					{/* 口径注明:本组(BB / D150 / 同座合 / 木星推进)恒按 D1 本命盘的绝对黄经算,不随左栏所选分盘漂移 */}
-					<div className="horosa-india-card-note">口径:本组恒按 D1 本命盘的绝对黄经计算,不随左栏所选分盘(D9 等)漂移。</div>
+					<div className="horosa-info-card-title">Bhrigu Bindu 福德点（Rahu·Moon 短弧中点）<Hint>
+						<p>口径：本组恒按 D1 本命盘的绝对黄经计算，不随左栏所选分盘(D9 等)漂移。</p>
+						{nd.note ? <p>{nd.note}</p> : null}
+					</Hint></div>
 					<div className="horosa-info-row"><span>落座</span><strong>{bb.signLabel}（{fmtD(bb.signlon || 0)}）</strong></div>
 					<div className="horosa-info-row"><span>月宿</span><strong>{bb.nakshatra ? `${bb.nakshatra.index}. ${bb.nakshatra.name}` : '—'}</strong></div>
 					<div className="horosa-info-row"><span>黄经</span><strong>{fmtD(bb.lon || 0)}（{bb.sign}）</strong></div>
-					<div className="horosa-india-card-note">{nd.note}</div>
 				</div>
 				<div className="horosa-info-card">
-					<div className="horosa-info-card-title">D150 纳地盘（每格 0°12′ · 精确边界）</div>
+					<div className="horosa-info-card-title">D150 纳地盘（每格 0°12′ · 精确边界）{nd.d150Note ? <Hint>{nd.d150Note}</Hint> : null}</div>
 					<div className="horosa-india-maitri-wrap">
-						<table className="horosa-india-maitri-table horosa-india-shad-table">
-							<thead><tr><th>曜</th><th>第 N/150</th><th>座</th><th>座内度区</th><th>专名</th></tr></thead>
+						<table className="horosa-india-maitri-table horosa-india-shad-table" data-horosa-i18n="indiatbl indiachart">
+							<thead><tr><th>曜</th><th>第 N/150</th><th>座</th><th>座内度区</th></tr></thead>
 							<tbody>
 								{(nd.d150 || []).map((r)=>(
 									<tr key={r.planet}>
@@ -84,16 +91,14 @@ export const chartPanelMethods = {
 										<td>{r.nadiamsa}</td>
 										<td>{r.signLabel}</td>
 										<td>{r.startLon !== undefined ? `${fmtD(r.startLon % 30)}–${fmtD(r.endLon % 30)}` : '—'}</td>
-										<td><span className="horosa-india-source-tag">专名表待补</span></td>
 									</tr>
 								))}
 							</tbody>
 						</table>
 					</div>
-					<div className="horosa-india-card-note">{nd.d150Note}</div>
 				</div>
 				<div className="horosa-info-card">
-					<div className="horosa-info-card-title">行星组合（同座 = 合）</div>
+					<div className="horosa-info-card-title">行星组合（同座 = 合）{nd.combinationNote ? <Hint>{nd.combinationNote}</Hint> : null}</div>
 					{(nd.combinations || []).length ? (
 						<div className="horosa-india-data-list">
 							{nd.combinations.map((c)=>(
@@ -105,7 +110,6 @@ export const chartPanelMethods = {
 							))}
 						</div>
 					) : <div className="horosa-india-card-note">本盘无同座组合。</div>}
-					<div className="horosa-india-card-note">{nd.combinationNote}</div>
 				</div>
 				<div className="horosa-info-card">
 					<div className="horosa-info-card-title">星座交换 Parivartana（庙座互驻 · 强联动）</div>
@@ -122,7 +126,7 @@ export const chartPanelMethods = {
 				</div>
 				{jp ? (
 					<div className="horosa-info-card">
-						<div className="horosa-info-card-title">木星推进时间轴（Bhrigu 应期）</div>
+						<div className="horosa-info-card-title">木星推进时间轴（Bhrigu 应期）{jp.ruleLabel ? <Hint>{jp.ruleLabel}</Hint> : null}</div>
 						<div className="horosa-india-data-list">
 							{jp.segments.map((seg)=>{
 								const active = curAge !== null && curAge >= seg.startAge && curAge < seg.endAge;
@@ -135,11 +139,14 @@ export const chartPanelMethods = {
 								);
 							})}
 						</div>
-						<div className="horosa-india-card-note">{jp.ruleLabel}</div>
 					</div>
 				) : null}
 				<div className="horosa-info-card">
-					<div className="horosa-info-card-title">Nadi Karaka 体系（木星为首要 karaka）</div>
+					<div className="horosa-info-card-title">Nadi Karaka 体系（木星为首要 karaka）<Hint>
+						<p>Nadi 有两类：叶片 Nadi(仙人预写的个人命书，以拇指纹索引匹配)无起盘算法、不可程序化；计算型 Nadi(Bhrigu Nadi 体系)用标准恒星盘+独特规则，可复现。本模块只做计算型。</p>
+						<p>主要文本：Chandra Kala Nadi / Deva Keralam(最系统的计算型 Nadi，含 D150 与大量组合断语)· Saptarishi Nadi(七仙对话体)· Bhrigu Nadi / Bhrigu Samhita(木星 karaka 法)· Dhruva/Shukra/Surya Nadi 等分支。</p>
+						<p>判读逻辑：只看行星落座与行星间关系，弱化宫位与相位；同座=合；庙座互驻=强联动；以木星推进定应期。</p>
+					</Hint></div>
 					<div className="horosa-india-data-list">
 						{(nd.karakas || []).map((k)=>(
 							<div className="horosa-india-data-row" key={k.planet}>
@@ -148,12 +155,6 @@ export const chartPanelMethods = {
 							</div>
 						))}
 					</div>
-				</div>
-				<div className="horosa-info-card">
-					<div className="horosa-info-card-title">关于 Nadi</div>
-					<div className="horosa-india-card-note">Nadi 有两类:叶片 Nadi(仙人预写的个人命书,以拇指纹索引匹配)无起盘算法、不可程序化;计算型 Nadi(Bhrigu Nadi 体系)用标准恒星盘+独特规则,可复现。本模块只做计算型。</div>
-					<div className="horosa-india-card-note">主要文本:Chandra Kala Nadi / Deva Keralam(最系统的计算型 Nadi,含 D150 与大量组合断语)· Saptarishi Nadi(七仙对话体)· Bhrigu Nadi / Bhrigu Samhita(木星 karaka 法)· Dhruva/Shukra/Surya Nadi 等分支。</div>
-					<div className="horosa-india-card-note">判读逻辑:只看行星落座与行星间关系,弱化宫位与相位;同座=合;庙座互驻=强联动;以木星推进定应期。</div>
 				</div>
 			</div>
 		);
@@ -231,7 +232,7 @@ export const chartPanelMethods = {
 			<div className="horosa-india-jyotish-panel horosa-india-varga-analysis">
 				{shashti && shashti.planets && shashti.planets.length ? (
 					<div className="horosa-info-card">
-						<div className="horosa-info-card-title">D60 Ṣaṣṭyāṃśa 六十分盘吉凶（各曜本命落第几段 · Krūra 恶段为凶）</div>
+						<div className="horosa-info-card-title">D60 Ṣaṣṭyāṃśa 六十分盘吉凶（各曜本命落第几段 · Krūra 恶段为凶）<Hint>{shashti.note || 'Krūra 恶段→凶，余吉；偶象神名逆序。'}</Hint></div>
 						<div className="horosa-info-row"><span>统计</span><strong>吉 {shashti.beneficCount} · 凶 {shashti.maleficCount}</strong></div>
 						<div className="horosa-india-data-list">
 							{shashti.planets.map((x)=>(
@@ -242,16 +243,15 @@ export const chartPanelMethods = {
 								</div>
 							))}
 						</div>
-						<div className="horosa-india-card-note">{shashti.note || 'Krūra 恶段→凶，余吉；偶象神名逆序。'}</div>
 					</div>
 				) : null}
 				{vargaVar && vargaVar.charts && vargaVar.charts.length ? (
 					<div className="horosa-info-card">
-						<div className="horosa-info-card-title">分盘变体对照（D2/D3/D24/D30 各流派落座 · 标准 Parāśara 为默认）</div>
+						<div className="horosa-info-card-title">分盘变体对照（各流派落座 · 标准 Parāśara 为默认）<Hint>{vargaVar.note || '只列有差异的曜；标准 Parāśara 为默认。'}</Hint></div>
 						{vargaVar.charts.map((ch)=>(
 							<div className="horosa-india-varga-variant-block" key={ch.key} style={{ marginBottom: 10 }}>
-								<div className="horosa-india-data-subhead" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-									<strong>{ch.label}{ch.selected && ch.selected !== 'standard' ? ` · 当前:${(ch.variants.find((v)=>v.key === ch.selected) || {}).label || ch.selected}` : ''}</strong>
+								<div className="horosa-india-data-subhead" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 14 }}>
+									<strong style={{ flex: 'none', maxWidth: '60%' }}>{ch.label}{ch.selected && ch.selected !== 'standard' ? ` · 当前：${(ch.variants.find((v)=>v.key === ch.selected) || {}).label || ch.selected}` : ''}</strong>
 									<em style={{ opacity: 0.7, fontSize: '0.85em' }}>{ch.variants.map((v)=>v.label).join(' · ')}</em>
 								</div>
 								<div className="horosa-india-data-list">
@@ -270,12 +270,11 @@ export const chartPanelMethods = {
 								</div>
 							</div>
 						))}
-						<div className="horosa-india-card-note">{vargaVar.note || '仅列差异曜；标准 Parāśara 为默认，未列变体为文档未全列者（不臆造）。'}</div>
 					</div>
 				) : null}
 				{nadi && nadi.d150 && nadi.d150.length ? (
 					<div className="horosa-info-card">
-						<div className="horosa-info-card-title">Nāḍī · D150 纳地盘（各曜 nāḍiāṃśa · 150/座 · 每格 0°12′）</div>
+						<div className="horosa-info-card-title">Nāḍī · D150 纳地盘（各曜 nāḍiāṃśa · 150/座 · 每格 0°12′）<Hint>{nadi.d150Note || '只标序号，不列专名。'}</Hint></div>
 						<div className="horosa-india-data-list">
 							{nadi.d150.map((x)=>(
 								<div className="horosa-india-data-row" key={x.planet}>
@@ -284,7 +283,6 @@ export const chartPanelMethods = {
 								</div>
 							))}
 						</div>
-						<div className="horosa-india-card-note">{nadi.d150Note || '150 专名待录入原典表，暂显号位。'}</div>
 					</div>
 				) : null}
 			</div>

@@ -16,7 +16,8 @@ export const AI_EXPORT_CONTENT_AUDIT = {
 	suzhan: { at: 'v56', t1: 'exempt:外盘环=已文档化受控取舍(曾跨模块污染 qimen 槽)', t2: 'ok', t3: 'ok', t5: 'exempt:2 段走三级兜底', note: 'schema szchart/szshape 与外盘同根缓' },
 	heluo: { at: 'v56', t1: 'gap:起卦详情10项', t2: 'gap:卦气详参7项', t3: 'gap:流月/流日两层钻取(四候选段,showLiuRi 键随附)', t5: 'ok:段名切片', note: '本轮最重未修键,台账有逐项改法' },
 	zhufang: { at: 'v64', t1: 'ok:[玛雅历][十三月亮历][人类图][灵名字母]四段专属快照(无头按出生资料重算)', t2: 'ok', t3: 'ok', t5: 'ok:段名切片', note: '人类图 / 灵名后端取不到时只少两段内容' },
-	dongya: { at: 'v64', t1: 'ok:[藏历]…[易卦星盘]七段专属快照(无头按出生资料重算)', t2: 'ok', t3: 'ok', t5: 'ok:段名切片', note: '易卦星盘缺本命盘时只少该段' },
+	xingming: { at: 'v71', t1: 'ok:[姓名与笔画]…[候选比较]六段专属快照(无头按命盘姓名 / 性别 + 记录里的逐字选择重算)', t2: 'ok', t3: 'ok:五格图 / 数理 / 三才 / 比名入段;选名是交互查询不入段', t5: 'ok:段名切片', note: '命盘无中文姓名时快照为空' },
+	dongya: { at: 'v64', t1: 'ok:[藏历]…[易卦星盘]八段专属快照(无头按出生资料重算;v70 补五运六气)', t2: 'ok', t3: 'ok', t5: 'ok:段名切片', note: '易卦星盘缺本命盘时只少该段' },
 	yizhangjing: { at: 'v56', t1: 'ok', t2: 'gap:各柱逢星速断/六道分布/主星象义', t3: 'ok', t5: 'ok:段名切片', note: '' },
 	canping: { at: 'v56', t1: 'ok', t2: 'gap:四柱行+起数三值', t3: 'ok', t5: 'ok:段名切片', note: 'dayunRule 三档已入 schema(旧记「缺 canpingDayun」已过时)' },
 	zhengchuan: { at: 'v56', t1: 'ok', t2: 'ok', t3: 'gap:铁板流年总纲两行+大定死月扫描全表', t5: 'ok:passthrough', note: '' },
@@ -93,7 +94,7 @@ export const AI_EXPORT_CONTENT_AUDIT = {
 	shenyishu: { at: 'v56', t1: 'ok:透传', t2: 'ok', t3: 'ok', t5: 'ok', note: 'classics 豁免' },
 	huangji: { at: 'v56', t1: 'ok:透传+心易全文已入', t2: 'ok', t3: 'ok', t5: 'ok', note: '事盘源起盘方式自声明(M-4)' },
 	/* ── 卜术族 ── */
-	sixyao: { at: 'v56', t1: 'ok', t2: 'gap:逐爻岁破日破+次用神+取用说明', t3: 'gap:关联卦三卡(伏/综/错完整装卦)', t5: 'exempt:techSegSlicer 同源', note: '' },
+	sixyao: { at: 'v72', t1: 'ok', t2: 'ok:逐爻岁破日破、次用神、取用说明已入', t3: 'ok:关联卦已入;梅花三段(体用 / 断语 / 应期)随卦恒出', t5: 'exempt:techSegSlicer 同源', note: '梅花类象大表是参考资料,不进快照(AI 可经 get_reference 查)' },
 	tongshefa: { at: 'v56', t1: 'ok', t2: 'ok', t3: 'gap:爻位取纳判语+取舍总览([爻位]候选段)', t5: 'exempt:无第二 GT 口径(techSegSlicer 同源切片或通用兜底)', note: '三界tab=静态教义低优' },
 	liureng: { at: 'v56', t1: 'gap:三传递生递克关系+逐传空禄马徽记(抽纯函数双供)', t2: 'ok', t3: 'ok:31段极全', t5: 'exempt:无第二 GT 口径(techSegSlicer 同源切片或通用兜底)', note: '' },
 	jinkou: { at: 'v56', t1: 'ok', t2: 'fixed:地支关系说明句+四位类象行', t3: 'gap:参考页八步/赋文两块古籍层(默认关段候选)', t5: 'exempt:无第二 GT 口径(techSegSlicer 同源切片或通用兜底)', note: '' },
@@ -117,6 +118,7 @@ export const AI_EXPORT_CONTENT_AUDIT = {
 	geomancy: { at: 'v56', t1: 'ok:十式判定量逐项对位', t2: 'ok', t3: 'exempt:历史tab=既往起课列表', t5: 'exempt:无第二 GT 口径(techSegSlicer 同源切片或通用兜底)', note: '零缺口' },
 	tarot: { at: 'v56', t1: 'ok', t2: 'fixed:位义列+元素相合注+自问句', t3: 'ok:日课自带书面豁免', t5: 'exempt:无第二 GT 口径(techSegSlicer 同源切片或通用兜底)', note: '' },
 	lingqi: { at: 'v56', t1: 'ok', t2: 'ok', t3: 'gap:卷首仪轨([仪轨]候选段,教义默认关)', t5: 'exempt:无第二 GT 口径(techSegSlicer 同源切片或通用兜底)', note: '' },
+	lingqian: { at: 'v69', t1: 'ok:签谱 / 签号 / 求签经过逐项入段', t2: 'ok:签诗与解签各段照录原文', t3: 'ok:分类断 / 典故 / 出处入段;录本校勘记(校记)只在页面,不参与判读', t5: 'exempt:无第二 GT 口径(techSegSlicer 同源切片或通用兜底)', note: '零缺口' },
 	otherbu: { at: 'v56', t1: 'gap:两盘相位与逆行标(盘画着 AI 看不见)', t2: 'ok', t3: 'ok', t5: 'exempt:无第二 GT 口径(techSegSlicer 同源切片或通用兜底)', note: '挂载豁免=随机不可复算定谳' },
 	fengshui: { at: 'v56', t1: 'ok:画布态全入引擎行', t2: 'gap:罗经派采参/盘式注/分金穿山逐候选行(verdict-only→明细)', t3: 'ok:20 派各有段', t5: 'exempt:无第二 GT 口径(techSegSlicer 同源切片或通用兜底)', note: '挂载豁免=F5 定谳' },
 	/* ── 工具族 ── */

@@ -4,6 +4,7 @@
 import fs from 'fs';
 import path from 'path';
 import { buildGeomancySnapshotText } from '../GeomancyMain';
+import LIVE from './fixtures/geomancyLiveResults.json';
 
 function extractFacts(text) {
 	const lines = `${text || ''}`.split('\n');
@@ -52,5 +53,17 @@ describe('地占 [十二宫·图形入宫]/[十六图形] 表化 · 数值不变
 		const now = build();
 		expect(now).toMatch(/\[十二宫·图形入宫\][\s\S]*?\| --- \|/);
 		expect(now).toMatch(/\[十六图形\][\s\S]*?\| --- \|/);
+	});
+});
+
+test('同一份快照里图形只有一套中文名,第四元素只写「土」', () => {
+	const LATIN = /Via|Cauda Draconis|Caput Draconis|Puer|Puella|Fortuna|Amissio|Carcer|Laetitia|Coniunctio|Acquisitio|Tristitia|Rubeus|Albus|Populus/;
+	const all = Object.keys(LIVE).map((k) => LIVE[k]).filter((r) => r && r.reading && r.reading.technique);
+	expect(all.length).toBeGreaterThan(0);
+	all.forEach((r) => {
+		// 图形释义逐图写着拉丁名与各语言名,是唯一对照处;第十二宫的宫名本就叫 Carcer,不算图形
+		const body = buildGeomancySnapshotText({ ...r, aiPrompt: '' }).split('[图形释义]')[0];
+		expect(body.split('\n').map((l) => l.replace(/^(\| 第\d+宫 \|)[^|]*/, '$1')).filter((l) => LATIN.test(l))).toEqual([]);
+		expect(body.split('\n').filter((l) => /· 地( ·|$)|\| 地 \||（地三方）/.test(l))).toEqual([]);
 	});
 });

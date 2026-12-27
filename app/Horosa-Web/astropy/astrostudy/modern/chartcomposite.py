@@ -1,6 +1,7 @@
 from flatlib import const
 from astrostudy.perchart import PerChart
 from astrostudy import helper
+from astrostudy.modern.borrowed import drop_body_facts, still_point
 
 # perchart.hsys 列表里 Porphyry 的下标(列表只在末尾追加,下标稳定)
 PORPHYRY_INDEX = 9
@@ -56,7 +57,7 @@ class ChartComposite:
                 # 此前只看 A 的标记:只有 B 回退时取中 = A 的所选制宫头与 B 的 Porphyry 宫头混合,且没有任何标记;
                 # 只有 A 回退时标记说 Porphyry,实际一半是所选制。
                 which = '两盘' if (fbA and fbB) else ('星盘A' if fbA else '星盘B')
-                self.houseNote = '{}在所选宫制下处于极区无解,两盘统一改用 Porphyry 合出组合宫头'.format(which)
+                self.houseNote = '{}在所选宫制下处于极区无解，两盘统一改用 Porphyry 合出组合宫头'.format(which)
                 self.polarFallback = 'Porphyry'
                 self.innerData['hsys'] = PORPHYRY_INDEX
                 self.outerData['hsys'] = PORPHYRY_INDEX
@@ -74,6 +75,7 @@ class ChartComposite:
         for objA in innerChart.chart.objects:
             objB = outerChart.chart.getObject(objA.id)
             objA.relocate(self.shortArcMid(objA.lon, objB.lon))
+            still_point(objA)
 
         # 希腊点同样逐点取短弧中点(福点在上面的星体表里已取过;此前其余各点原样留着第一张盘的本命位置)
         outerPars = {p.id: p.lon for p in (getattr(outerChart.chart, 'pars', None) or [])}
@@ -120,6 +122,17 @@ class ChartComposite:
         res = helper.getChartObj(self.innerData, innerChart)
         if self.houseNote and isinstance(res, dict):
             res['compositeHouseNote'] = self.houseNote
+        return self._positionsOnly(res, innerChart)
+
+    @staticmethod
+    def _positionsOnly(res, chart):
+        """组合盘只有中点位置,没有自己的时刻:星期、日主星、时主星、日出日没与各点的速度、坐标都不给。"""
+        for key in ('dayerStar', 'timerStar', 'dayofweek', 'sunRiseTime', 'sunSetTime', 'moonRiseTime', 'moonSetTime'):
+            res['chart'][key] = None
+        res['chart']['positionsOnly'] = True
+        res['declParallel'] = {'parallel': [], 'contraParallel': {}}
+        for obj in list(chart.chart.objects) + list(chart.chart.angles):
+            drop_body_facts(obj)
         return res
 
     @staticmethod

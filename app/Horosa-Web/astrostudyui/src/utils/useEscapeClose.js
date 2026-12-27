@@ -1,7 +1,7 @@
 // 自绘弹层(点遮罩关闭的那种 / 择日概览浮窗)的键盘关闭:按 Esc 关「最上面那一层」。
 // 层栈:每个开着的自绘弹层登记一层,后开的在栈顶;Esc 在捕获阶段(window,先于 React 与 antd 的监听)只交给栈顶那层,
-// 交出去就 stopPropagation —— 包着它的 antd Modal(如择日工作台)不会跟着整台关掉(此前冒泡阶段监听、不拦截,
-// 按 Esc 想关日卡 / 概览浮窗,工作台一起关了)。栈空时不拦,Esc 照常给 antd 弹窗。输入法组字中的 Esc 不算(那是取消组字)。
+// 交出去就 stopPropagation —— 包着它的 antd Modal 不会跟着整台关掉(此前冒泡阶段监听、不拦截,
+// 按 Esc 想关日卡 / 概览浮窗,外面的弹窗一起关了)。栈空时不拦,Esc 照常给 antd 弹窗。输入法组字中的 Esc 不算(那是取消组字)。
 import { useEffect, useRef } from 'react';
 
 const layers = [];

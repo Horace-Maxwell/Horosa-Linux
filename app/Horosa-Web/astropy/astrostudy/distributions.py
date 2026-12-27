@@ -116,7 +116,11 @@ def compute(start_lon, partners, settings, phi, eps, terms_variant, label_turn=0
                         key=lambda t: t[2])
     # 起点所在之界,再往后逐界(跨 360° 循环)
     n = len(bounds)
-    idx = next(i for i, b in enumerate(bounds) if b[2] <= start < b[3])
+    idx = max((i for i, b in enumerate(bounds) if b[2] <= start), default=-1)
+    if idx < 0:
+        # 转过的盘里有一界横跨 360°(如 353.7–365.7):起点落在它过了 0° 的那半段时,把起点当作 360° 之后来量
+        start += 360.0
+        idx = n - 1
     dists = []
     d_start = 0.0
     for k in range(idx, idx + 3 * n):

@@ -90,31 +90,4 @@ public class ShaUtility {
 		}
 	}
 	
-
-	
-	public static void main(String[] args){
-		String str = "123";
-		
-		String hex = getSha1(str);
-		System.out.println(hex);
-		
-		hex = getSha256(str);
-		System.out.println(hex.toLowerCase());
-
-		hex = getSha512(str);
-		System.out.println(hex);
-		
-//		String file = "/Users/zjf/Documents/fivevisual/lib/LicenseUtil.class";
-//		byte[] data = FileUtility.getBytesFromFile(file);
-//		byte[] raw = getSha256(data);
-//		String base64 = SecurityUtility.base64(raw);
-//		System.out.println(base64);
-//		
-//		file = "/Users/zjf/Documents/fivevisual/n4crack/LicenseUtil.class";
-//		data = FileUtility.getBytesFromFile(file);
-//		raw = getSha256(data);
-//		base64 = SecurityUtility.base64(raw);
-//		System.out.println(base64);
-	}
-	
 }

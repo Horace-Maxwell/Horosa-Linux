@@ -1,10 +1,11 @@
 import React from 'react';
 import { message } from 'antd';
-import { XQButton, XQSearch, XQState } from '../xq-ui';
+import DataText from './DataText';
+import { XQButton, XQState } from '../xq-ui';
 import { fetchDianjiCatalog, fetchDianjiAbout, dianjiErrorText } from '../../services/dianji';
 import { loadDianjiState, saveDianjiState, listDianjiRecent, listDianjiMarks, setDianjiMark } from '../../utils/dianjiState';
 import { readableUrl } from '../../utils/dianjiText';
-import { ensureNeutralMatcher, containsNeutral } from '../../utils/scriptNeutralMatch';
+import { ensureNeutralMatcher } from '../../utils/scriptNeutralMatch';
 import { createDeferredResizeObserver } from '../../utils/deferredResizeObserver';
 import { revealInScroller } from '../../utils/revealInScroller';
 import { takePendingDianjiOpen, DIANJI_OPEN_EVENT } from '../../utils/dianjiCiteLinks';
@@ -12,14 +13,18 @@ import { listDianjiNotes, subscribeDianjiNotes } from '../../utils/dianjiNotes';
 import DianJiNotebook from './DianJiNotebook';
 import DianJiReader from './DianJiReader';
 import DianJiMine from './DianJiMine';
-import DianJiShelf from './shelf/DianJiShelf';
-import { AuthorName } from './BookByline';
+import DianJiLibrary from './shelf/DianJiLibrary';
+import DianJiBookPanel from './shelf/DianJiBookPanel';
+import DianJiMinePanel from './shelf/DianJiMinePanel';
+import BookDock, { useBookClicks } from './shelf/bookDock';
+import DianJiSearchBox from './DianJiSearchBox';
 import DianJiSearchView from './search/DianJiSearchView';
 import { openExternalUrl } from '../../utils/aiAnalysisDesktop';
 import { pushDianjiUndo, undoLastDianji } from '../../utils/dianjiUndo';
 
-// 典籍(玄学古籍书库)主页。版式与「玄学史」同族(左栏 + 主区),识别元素是线装书封:
-//   书架(书封卡片 / 书目表)+ 右侧一本书的详情 → 点进阅读器;全文检索、我的藏书、笔记(划线 / 批注 / 整段收藏)、出处与许可各一页。
+// 典籍(玄学古籍书库)主页:左栏只管去哪(全部典籍 / 各门类 / 我的),右边是舞台,搜索框在舞台顶上正中(五页同一处)。
+//   书架(封面 / 书目)→ 点一本,右边并排开出它的详情(书架让出宽度)→ 点进阅读器;全文检索、我的藏书、笔记(划线 / 批注 / 整段收藏)、出处与许可各一页。
+//   检索结果的书目与我的藏书里点书,也是同一条右栏。
 // 样式在 dianjiTheme.less(经 app.less 全局加载,只用全站令牌);古籍文字一律加 horosa-script-keep(界面切繁体时不改原文)。
 
 const NAV = [
@@ -52,7 +57,8 @@ function useWidth(ref){
 	return w;
 }
 
-function Chip({ tone, children }){ return <span className={`dianji-chip${tone ? ` is-${tone}` : ''}`}>{children}</span>; }
+// 右栏开着时检索页少掉的宽(图谱常驻不常驻按剩下的算)
+const SIDE_ROOM = 440;
 
 // 题签拆括注的写法在书阁模块里(旧引用照旧可用)
 export { coverTitle } from './shelf/shelfModel';
@@ -60,58 +66,46 @@ export { coverTitle } from './shelf/shelfModel';
 // 全文检索在 search/DianJiSearchView.js(分布即筛选 + 结果 + 关系图谱);出处行的写法从那里转出(旧引用照旧可用)
 export { hitCitation } from './search/DianJiSearchView';
 
-const ABOUT_THREE_COL_MIN = 760;   // 三列各约 240px(含间距)才放得下卡里的地址框与说明
 function AboutView(){
 	const [a, setA] = React.useState(null);
 	const [err, setErr] = React.useState('');
 	const load = React.useCallback(()=>{ setErr(''); fetchDianjiAbout().then(setA).catch((e)=>setErr(dianjiErrorText(e))); }, []);
 	React.useEffect(()=>{ load(); }, [load]);
-	// 每排三张卡,放不下三列就一张一行(不出现 2 + 1 的落单卡);按内容区自己的宽度判(壳缩放下媒体查询不准)
-	const scrollRef = React.useRef(null);
-	const w = useWidth(scrollRef);
-	const oneCol = w > 0 && w < ABOUT_THREE_COL_MIN;
 	return (
 		<div className="dianji-main">
-			<header className="dianji-head"><div><h1 className="dianji-h1">出处与许可</h1><div className="dianji-sub">这些书从哪来、可以怎么用</div></div></header>
-			<div className="dianji-scroll dianji-about" ref={scrollRef}>
-				{err ? <XQState status="error" title="没取到" error={err} onRetry={load} /> : null}
-				{!a && !err ? <XQState status="loading" title="正在取出处说明…" /> : null}
-				{a ? (
-					// 宽窗口铺开:来源一排、用法一排,各排等高卡片随宽度自动分列(窄时一列);导语限行长好读
-					<div className="dianji-about-wrap">
-						<p className="dianji-about-lead">{a.statement}</p>
-						<h2 className="dianji-about-h">数字文本的来源</h2>
-						<div className={`dianji-about-grid${oneCol ? ' is-one' : ''}`}>
+			<div className="dianji-scroll dianji-about">
+				<div className="dianji-about-wrap">
+					<h1 className="dianji-h1">出处与许可</h1>
+					{err ? <XQState status="error" title="没取到" error={err} onRetry={load} /> : null}
+					{!a && !err ? <XQState status="loading" title="正在取出处说明…" /> : null}
+					{a ? (
+						<React.Fragment>
+							<p className="dianji-about-lead"><DataText text={a.statement} /></p>
+							<h2 className="dianji-about-h">数字文本的来源</h2>
 							{a.providers.map((p)=>(
-								<section className="dianji-card dianji-about-card" key={p.key} aria-label={p.name}>
-									<div className="dianji-about-card-head">
-										<h3>{p.name}</h3>
-										<Chip tone="gold">{p.books} 种</Chip>
-									</div>
-									<div className="dianji-chips"><Chip>{p.license}</Chip></div>
-									<p>{p.note}</p>
+								<section className="dianji-about-it" key={p.key} aria-label={p.name}>
+									<div className="dianji-about-head"><h3><DataText text={p.name} /></h3><span>{p.books} 种 · {p.license}</span></div>
+									<p><DataText text={p.note} /></p>
 									<SourceUrl label="地址" url={p.url} />
 								</section>
 							))}
-						</div>
-						<h2 className="dianji-about-h">怎么用这些文本</h2>
-						<div className={`dianji-about-grid${oneCol ? ' is-one' : ''}`}>
-							<section className="dianji-card dianji-about-card">
-								<h3>许可:{a.license}(署名—相同方式共享)</h3>
-								<p>可以复制、转载、改编这些数字文本,条件是写明来源,并让改编后的文本继续用同样的许可。每本书的来源地址在它的详情里。</p>
+							<h2 className="dianji-about-h">怎么用这些文本</h2>
+							<section className="dianji-about-it">
+								<h3>许可：{a.license}（署名—相同方式共享）</h3>
+								<p>可以复制、转载、改编这些数字文本，条件是写明来源，并让改编后的文本继续用同样的许可。每本书的来源地址在它的详情里。</p>
 								<SourceUrl label="许可全文" url={a.licenseUrl} />
 							</section>
-							<section className="dianji-card dianji-about-card">
+							<section className="dianji-about-it">
 								<h3>关于阅读层</h3>
-								<p>{a.readingLayerNote}</p>
+								<p><DataText text={a.readingLayerNote} /></p>
 							</section>
-							<section className="dianji-card dianji-about-card">
+							<section className="dianji-about-it">
 								<h3>你自己加的书</h3>
-								<p>只存在这台电脑上,不随软件分发,也不会上传。引用到 AI 分析时,只把你选的段落发给你自己配置的模型。</p>
+								<p>只存在这台电脑上，不随软件分发，也不会上传。引用到 AI 分析时，只把你选的段落发给你自己配置的模型。</p>
 							</section>
-						</div>
-					</div>
-				) : null}
+						</React.Fragment>
+					) : null}
+				</div>
 			</div>
 		</div>
 	);
@@ -126,14 +120,14 @@ export function backView(reading, state){
 	return 'shelf';
 }
 export function backLabelOf(view, state){
-	if(view === 'search'){ const q = `${(state && state.query) || ''}`; return `检索「${q.length > 6 ? `${q.slice(0, 6)}…` : q}」`; }
+	if(view === 'search'){ const q = `${(state && state.query) || ''}`; return `检索「${q}」`; }
 	return ({ mine: '我的藏书', marks: '笔记', about: '出处与许可' })[view] || '书库';
 }
 
 export default function DianJiMain(){
 	const rootRef = React.useRef(null);
-	const searchRef = React.useRef(null);
 	const width = useWidth(rootRef);
+	// 重新打开典籍页时照离开时的样子:停在哪、右边的详情开着没有,都照旧
 	const [state, setState] = React.useState(loadDianjiState);
 	const [catalog, setCatalog] = React.useState(null);
 	const [err, setErr] = React.useState('');
@@ -173,7 +167,7 @@ export default function DianJiMain(){
 			const r = undoLastDianji();
 			if(!r){ return; }
 			e.preventDefault();
-			if(r.ok){ message.success(`已撤销:${r.label}放回去了`); }else{ message.error(`没能撤销${r.label}:本机存储写不进(多半是磁盘空间不足,腾出空间后再试)`); }
+			if(r.ok){ message.success(`已撤销：${r.label}放回去了`); }else{ message.error(`没能撤销${r.label}：本机存储写不进（多半是磁盘空间不足，腾出空间后再试）`); }
 		};
 		window.addEventListener('keydown', onKey);
 		return ()=>window.removeEventListener('keydown', onKey);
@@ -200,6 +194,8 @@ export default function DianJiMain(){
 	viewRef.current = state.view;
 	const draftRef = React.useRef(draft);
 	draftRef.current = draft;
+	const panelRef = React.useRef(state.panelOpen);
+	panelRef.current = state.panelOpen;
 	const openBook = React.useCallback((book, chapter, opts)=>{
 		const o = opts || {};
 		const cur = viewRef.current;
@@ -213,11 +209,14 @@ export default function DianJiMain(){
 			keep.current.shelfQuery = cur === 'shelf' ? draftRef.current : '';
 		}
 		setReading((r)=>({ book, chapter: chapter || 0, mine: !!o.mine, highlight: o.highlight || null, from: cur === 'reader' ? ((r && r.from) || 'shelf') : cur }));
-		patch({ view: 'reader', ...(o.mine ? { mineBookId: book } : { bookId: book, chapter: chapter || 0, mineBookId: '' }) });
+		// 书架的右栏开没开,读完回来照旧,重开软件也照旧(o.panel:双击开读的,头一下带出来的右栏不算)
+		if(cur === 'shelf'){ keep.current.shelfPanel = o.panel === undefined ? panelRef.current : o.panel; }
+		patch({ view: 'reader', ...(cur === 'shelf' ? { panelOpen: keep.current.shelfPanel } : {}), ...(o.mine ? { mineBookId: book } : { bookId: book, chapter: chapter || 0, mineBookId: '' }) });
 	}, [patch]);
+	const fullTextRef = React.useRef(()=>{});   // 从搜索框点「在典籍全文里找」进来:去全文检索(函数在下面定义)
 	// 从 AI 分析的回答里点了引过的书名:落到引的那一段(典籍页第一次打开时取记下的那一处;已打开时收事件)
 	React.useEffect(()=>{
-		const go = ()=>{ const at = takePendingDianjiOpen(); if(at){ openBook(at.book, at.chapter, { mine: at.mine, highlight: Number.isInteger(at.paragraph) ? { paragraph: at.paragraph, queries: [], ...(at.text ? { text: at.text } : {}) } : null }); } };
+		const go = ()=>{ const at = takePendingDianjiOpen(); if(at && at.search){ fullTextRef.current(at.search); }else if(at){ openBook(at.book, at.chapter, { mine: at.mine, highlight: Number.isInteger(at.paragraph) ? { paragraph: at.paragraph, queries: [], ...(at.text ? { text: at.text } : {}) } : null }); } };
 		go();
 		window.addEventListener(DIANJI_OPEN_EVENT, go);
 		return ()=>window.removeEventListener(DIANJI_OPEN_EVENT, go);
@@ -229,9 +228,11 @@ export default function DianJiMain(){
 		else if(state.bookId){ setReading({ book: state.bookId, chapter: state.chapter, mine: false, highlight: null, from: 'shelf' }); }
 		else{ patch({ view: 'shelf' }); }
 	}, [state.view, reading, state.bookId, state.mineBookId, state.chapter, patch]);
-	const submitSearch = (v)=>{ const q = `${v || ''}`.trim(); setDraft(q); patch({ query: q, view: q ? 'search' : (state.view === 'search' ? 'shelf' : state.view) }); };
+	const refocus = React.useRef(false);   // 从书架回车进检索页(或清空后回书架):搜索框换了地方,焦点跟过去
+	const submitSearch = (v)=>{ const q = `${v || ''}`.trim(); setDraft(q); setSide(null); const a = typeof document !== 'undefined' ? document.activeElement : null; refocus.current = !!(a && a.closest && a.closest('.dianji-searchbox')); patch({ query: q, view: q ? 'search' : (state.view === 'search' ? 'shelf' : state.view) }); };
 	// 书阁「正文里也有」那一句:去全文检索;点了某一本 = 检索页开出来就只看那一本
 	const searchAll = (v, bookId)=>{ const q = `${v || ''}`.trim(); if(!q){ return; } keep.current.search = null; keep.current.searchCarry = bookId ? { q, books: [bookId] } : null; submitSearch(q); };
+	fullTextRef.current = (q)=>{ setReading(null); searchAll(q); };
 	const narrow = width > 0 && width < 980;
 	// 去笔记 / 藏书 / 出处,或从别的页回书架:搜索框清空(留着上次的词会让人以为这一页被它筛过);回到检索页时框里写回那次的词。
 	// 书架上换门类时留着:框里的字就是书架上正生效的书名 / 作者筛选(「已筛」条里写着,可去掉)
@@ -240,7 +241,23 @@ export default function DianJiMain(){
 		setReading(null);
 		if(view === 'shelf' && state.view === 'reader' && !extra){ setDraft(keep.current.shelfQuery || ''); }
 		else if(view !== 'search' && !(view === 'shelf' && state.view === 'shelf')){ setDraft(''); }
-		patch({ view, ...(extra || {}) });
+		if(state.view !== 'reader'){ setSide(null); }
+		patch({ view, ...(view === 'shelf' && state.view === 'reader' && !extra && keep.current.shelfPanel ? { panelOpen: true } : {}), ...(extra || {}) });
+	};
+	// 检索结果的书目、我的藏书里点一本:右栏给它的详情,那一页照旧在左边。只在当前这一页有效,换页就收;进书读完回来还在
+	const [side, setSide] = React.useState(null);   // { view, id, rec }
+	const sideNow = side && side.view === state.view ? side : null;
+	const readMine = (id, chapter)=>{ const r = listDianjiRecent().find((x)=>x.mine && x.book === id); openBook(id, Number.isInteger(chapter) ? chapter : (r ? r.chapter : 0), { mine: true }); };
+	const { armed: sideArmed, clicked: sideClicked, onDoubleClick: onSideDouble } = useBookClicks((id)=>{ if(state.view === 'mine'){ readMine(id); }else if(state.view === 'search'){ openBook(id, 0); } });
+	const pickSide = (view, id, rec, clicks)=>{
+		if(clicks > 1){ return; }
+		if(clicks){ sideClicked(id, !sideNow); }
+		setSide(sideNow && sideNow.id === id ? null : { view, id, rec: rec || null });
+	};
+	const closeSide = ()=>{
+		const id = sideNow ? sideNow.id : '';
+		setSide(null);
+		setTimeout(()=>{ const root = rootRef.current; const el = root && id ? root.querySelector(`[data-dianji-book="${id}"]`) : null; if(el && el.focus){ el.focus({ preventScroll: true }); } }, 0);
 	};
 	React.useEffect(()=>{ if(state.view === 'search'){ setDraft(state.query || ''); } }, [state.view, state.query]);
 	// 从阅读页回来:焦点落回打开这本书的那个控件(找不到就落到这一页的标题),不掉到页面顶层(WCAG 2.4.3)
@@ -263,11 +280,10 @@ export default function DianJiMain(){
 		}, 60);
 		return ()=>clearTimeout(id);
 	}, [state.view]);   // eslint-disable-line react-hooks/exhaustive-deps
-	const titleHit = React.useMemo(()=>{
-		const q = draft.trim();
-		if(!catalog || !q || q.length > 20 || state.view === 'shelf'){ return []; }   // 书架上不弹直达列表:书架本身原地筛
-		return catalog.books.filter((b)=>containsNeutral(`${b.title} ${b.author || ''}`, q)).slice(0, 6);
-	}, [catalog, draft, state.view]);
+	const pickTitle = (id)=>{ setDraft(''); go('shelf', { bookId: id, category: '', panelOpen: true, query: '' }); };
+	const onShelf = state.view === 'shelf';
+	const searchBox = catalog ? <DianJiSearchBox value={draft} onChange={setDraft} onSubmit={submitSearch} books={catalog.books} onShelf={onShelf} onPickBook={pickTitle} autoFocus={refocus.current} /> : null;
+	React.useEffect(()=>{ refocus.current = false; });
 
 	let body = null;
 	if(err){ body = <div className="dianji-main"><XQState status="error" title="书库没打开" error={err} onRetry={load} /></div>; }
@@ -275,59 +291,57 @@ export default function DianJiMain(){
 	else if(state.view === 'reader' && reading){
 		body = (
 			<DianJiReader key={`${reading.mine ? 'm' : 'b'}:${reading.book}`} bookId={reading.book} mine={reading.mine} chapter={reading.chapter} highlight={reading.highlight} width={width}
-				layer={state.layer} typo={state} showParaNo={state.showParaNo} showPages={state.showPages} sideTab={state.sideTab} zhupi={state.zhupi} meipi={state.meipi} citeFormat={state.citeFormat} entities={state.entities} sidePanel={state.sidePanel} paraActs={state.paraActs} paraHint={state.paraHint} catalogBook={catalog.books.find((b)=>b.id === reading.book) || null}
+				layer={state.layer} typo={state} showParaNo={state.showParaNo} showPages={state.showPages} sideTab={state.sideTab} zhupi={state.zhupi} meipi={state.meipi} citeFormat={state.citeFormat} entities={state.entities} sidePanel={state.sidePanel} sideWidth={state.sideWidth} paraActs={state.paraActs} paraHint={state.paraHint} catalogBook={catalog.books.find((b)=>b.id === reading.book) || null}
 				onPrefs={patch} onBack={()=>go(backView(reading, state))} backLabel={backLabelOf(backView(reading, state), state)}
 				onChapter={(idx, para, queries, noteId, text)=>{ setReading((r)=>({ ...r, chapter: idx, highlight: Number.isInteger(para) ? { paragraph: para, queries: Array.isArray(queries) ? queries : [], ...(noteId ? { noteId } : {}), ...(text ? { text } : {}) } : null })); if(!reading.mine){ patch({ chapter: idx }); } }}
 				onRecent={()=>setRecent(listDianjiRecent())} marks={marks} onMarks={setMarks}
 				onSearchAll={(q)=>submitSearch(q)} onOpenBook={(id)=>openBook(id, 0)} />
 		);
 	}
-	else if(state.view === 'search'){ body = <DianJiSearchView key={state.query} catalog={catalog} state={state} keep={keep} narrow={narrow} width={width} onSearch={submitSearch} onOpenHit={(book, it, queries, back)=>openBook(book, it.chapter, { highlight: { paragraph: it.paragraph, queries }, back })} onOpenBook={(id)=>go('shelf', { bookId: id, category: '', panelOpen: true })} onReadBook={(id, back)=>openBook(id, 0, { back })} />; }
-	else if(state.view === 'mine'){ body = <DianJiMine onOpen={(id)=>{ const r = listDianjiRecent().find((x)=>x.mine && x.book === id); openBook(id, r ? r.chapter : 0, { mine: true }); }} onOpenCite={(at)=>openBook(at.book, at.chapter, { mine: at.mine, highlight: Number.isInteger(at.paragraph) ? { paragraph: at.paragraph, queries: [], ...(at.text ? { text: at.text } : {}) } : null })} />; }
+	else if(state.view === 'search'){ body = <DianJiSearchView key={state.query} catalog={catalog} state={state} keep={keep} narrow={narrow} width={sideNow ? width - SIDE_ROOM : width} sideId={sideNow ? sideNow.id : ''} onSearch={submitSearch} onOpenHit={(book, it, queries, back)=>openBook(book, it.chapter, { highlight: { paragraph: it.paragraph, queries }, back })} onOpenBook={(id, clicks)=>pickSide('search', id, null, clicks)} onReadBook={(id, back)=>openBook(id, 0, { back })} />; }
+	else if(state.view === 'mine'){ body = <DianJiMine onOpen={(id)=>readMine(id)} sideId={sideNow ? sideNow.id : ''} onPick={(rec, clicks)=>pickSide('mine', rec.id, rec, clicks)} onSide={(rec)=>setSide((x)=>(x && x.view === 'mine' ? (rec ? { ...x, rec } : null) : x))} onOpenCite={(at)=>openBook(at.book, at.chapter, { mine: at.mine, highlight: Number.isInteger(at.paragraph) ? { paragraph: at.paragraph, queries: [], ...(at.text ? { text: at.text } : {}) } : null })} />; }
 	else if(state.view === 'marks'){ body = <DianJiNotebook keep={keep} marks={marks} onOpenNote={(n)=>openBook(n.book, n.chapter, { mine: n.mine, highlight: { paragraph: n.anchor ? n.anchor.para : null, noteId: n.id, queries: [] } })} onOpenMark={(m)=>openBook(m.book, m.chapter, { mine: m.mine, highlight: { paragraph: m.paragraph, queries: [], text: m.text } })} onDropMark={(m)=>{
 		const r = setDianjiMark(m, false);
-		if(r.ok === false){ message.error('没能移出:本机存储写不进(多半是磁盘空间不足,腾出空间后再试)'); return; }
+		if(r.ok === false){ message.error('没能移出：本机存储写不进（多半是磁盘空间不足，腾出空间后再试）'); return; }
 		setMarks(r.list);
 		const undo = pushDianjiUndo({ label: '移出的整段收藏', undo: ()=>{ const u = setDianjiMark(m, true); if(u.ok !== false){ setMarks(u.list); } return u.full ? { ok: false } : u; } });
 		const key = `dianji-unmark-${m.book}-${m.chapter}-${m.paragraph}`;
-		message.open({ key, type: 'success', duration: 8, content: <span>已移出整段收藏 <XQButton size="small" type="link" onClick={()=>{ undo(); message.destroy(key); }}>撤销(Ctrl+Z)</XQButton></span> });
+		message.open({ key, type: 'success', duration: 8, content: <span>已移出整段收藏 <XQButton size="small" type="link" onClick={()=>{ undo(); message.destroy(key); }}>撤销（Ctrl+Z）</XQButton></span> });
 	}} />; }
 	else if(state.view === 'about'){ body = <AboutView />; }
-	else{ body = <DianJiShelf catalog={catalog} state={state} patch={patch} recent={recent} onRead={openBook} keep={keep} query={draft} onClearQuery={()=>setDraft('')} onSearchAll={searchAll} />; }
+	else{ body = <DianJiLibrary catalog={catalog} state={state} patch={patch} recent={recent} onRead={openBook} keep={keep} query={draft} onClearQuery={()=>setDraft('')} onSearchAll={searchAll} searchBox={searchBox} />; }
 
 	const inReader = state.view === 'reader' && !!reading;
+	const sideBook = sideNow && !sideNow.rec && catalog ? catalog.books.find((b)=>b.id === sideNow.id) : null;
+	const sidePanel = !sideNow ? null : sideNow.rec
+		? (over)=><DianJiMinePanel rec={sideNow.rec} recent={recent} armed={sideArmed} over={over} backLabel="返回我的藏书" onRead={readMine} onClose={closeSide} />
+		: sideBook ? (over)=><DianJiBookPanel book={sideBook} recent={recent} armed={sideArmed} over={over} backLabel="返回检索结果" onRead={openBook} onClose={closeSide} /> : null;
 	return (
 		<div className={`dianji-app${narrow ? ' is-narrow' : ''}${inReader ? ' is-reading' : ''}`} ref={rootRef} style={{ height: '100%', minHeight: 0 }}>
 			{inReader ? null : (
 				<nav className="dianji-rail" aria-label="典籍">
-					<div className="dianji-searchbox">
-						<XQSearch ref={searchRef} allowClear placeholder="搜书名或正文" title="搜书名、作者或正文(按 / 或 Ctrl+F 聚焦)" value={draft} onChange={(e)=>setDraft(e.target.value)} onSearch={submitSearch} aria-label="搜书名、作者或正文(Ctrl+F)"
-							onKeyDown={(e)=>{ if((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229){ return; } if(e.key === 'Escape' && draft){ e.preventDefault(); e.stopPropagation(); setDraft(''); } }} />
-						{!draft ? <kbd className="dianji-searchbox-kbd" aria-hidden="true">Ctrl+F</kbd> : null}
-						{draft.trim() && state.view === 'shelf' ? <p className="dianji-searchbox-tip"><kbd>↵</kbd> 搜正文 · <kbd>esc</kbd> 清空</p> : null}
-						{titleHit.length && draft.trim() && state.view !== 'reader' ? (
-							<ul className="dianji-suggest" aria-label="书名匹配">
-								{titleHit.map((b)=><li key={b.id}><button type="button" onClick={()=>{ setDraft(''); go('shelf', { bookId: b.id, category: '', panelOpen: true, query: '' }); }}><b className="horosa-script-keep">{b.title}</b><AuthorName name={b.author || '佚名'} /></button></li>)}
-							</ul>
-						) : null}
-					</div>
 					{/* 书架(全部 + 各门类)一个滚动区;「我的」钉在栏底始终看得见,两组之间留出间距并隔一道细线(同系统文件管理器 / 邮件侧栏的分组) */}
 					<div className="dianji-nav-scroll" ref={navRef}>
-						<div className="dianji-nav-group">书架</div>
-						<button type="button" className={`dianji-nav${state.view === 'shelf' && !state.category ? ' is-on' : ''}`} aria-current={state.view === 'shelf' && !state.category ? 'page' : undefined} onClick={()=>go('shelf', { category: '' })}><span>全部典籍</span><i>{catalog ? catalog.totals.books : ''}</i></button>
+						<button type="button" className={`dianji-nav is-all${state.view === 'shelf' && !state.category ? ' is-on' : ''}`} aria-current={state.view === 'shelf' && !state.category ? 'page' : undefined} onClick={()=>go('shelf', { category: '', panelOpen: false })}><span>全部典籍</span><i>{catalog ? catalog.totals.books : ''}</i></button>
 						{(catalog ? catalog.categories : []).map((c)=>(
-							<button type="button" key={c.name} className={`dianji-nav${state.view === 'shelf' && state.category === c.name ? ' is-on' : ''}`} aria-current={state.view === 'shelf' && state.category === c.name ? 'page' : undefined} onClick={()=>go('shelf', { category: c.name })}><span>{c.name}</span><i>{c.count}</i></button>
+							<button type="button" key={c.name} className={`dianji-nav${state.view === 'shelf' && state.category === c.name ? ' is-on' : ''}`} aria-current={state.view === 'shelf' && state.category === c.name ? 'page' : undefined} onClick={()=>go('shelf', { category: c.name, panelOpen: false })}><span>{c.name}</span><i>{c.count}</i></button>
 						))}
 					</div>
 					<div className="dianji-nav-mine">
 						<div className="dianji-nav-group">我的</div>
 						{NAV.map((n)=>(
-							<button type="button" key={n.key} className={`dianji-nav${state.view === n.key ? ' is-on' : ''}`} aria-current={state.view === n.key ? 'page' : undefined} onClick={()=>go(n.key)}><span>{n.label}</span>{n.key === 'marks' && (marks.length + noteTotal) ? <React.Fragment><i aria-hidden="true">{marks.length + noteTotal}</i><span className="dianji-sr-only">{`(${noteTotal} 条划线与批注、${marks.length} 段整段收藏)`}</span></React.Fragment> : null}</button>
+							<button type="button" key={n.key} className={`dianji-nav${state.view === n.key ? ' is-on' : ''}`} aria-current={state.view === n.key ? 'page' : undefined} onClick={()=>go(n.key)}><span>{n.label}</span>{n.key === 'marks' && (marks.length + noteTotal) ? <React.Fragment><i aria-hidden="true">{marks.length + noteTotal}</i><span className="dianji-sr-only">{`（${noteTotal} 条划线与批注、${marks.length} 段整段收藏）`}</span></React.Fragment> : null}</button>
 						))}
 					</div>
 				</nav>
 			)}
-			<div className="dianji-stage">{body}</div>
+			<div className="dianji-stage">
+				{inReader || onShelf || !catalog ? body : (
+					<BookDock keep={keep} onDoubleClick={onSideDouble} panel={sidePanel}>
+						<div className="dianji-dock-main"><div className="dianji-topbar">{searchBox}</div>{body}</div>
+					</BookDock>
+				)}
+			</div>
 		</div>
 	);
 }

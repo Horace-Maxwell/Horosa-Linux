@@ -56,11 +56,11 @@ def beeja_kshetra_sphuta(sun_lon, venus_lon, jupiter_lon, moon_lon, mars_lon):
         nav = _sign_pack(nav_lon)
         natures = {rasi['lordNature'], nav['lordNature']}
         if natures == {'benefic'}:
-            verdict, verdict_label = 'favorable', '两座主皆吉星,生育力佳'
+            verdict, verdict_label = 'favorable', '两座主皆吉星，生育力佳'
         elif natures == {'malefic'}:
-            verdict, verdict_label = 'unfavorable', '两座主皆凶星,不利'
+            verdict, verdict_label = 'unfavorable', '两座主皆凶星，不利'
         else:
-            verdict, verdict_label = 'mixed', '座主吉凶相杂,中平'
+            verdict, verdict_label = 'mixed', '座主吉凶相杂，中平'
         return {
             'available': True, 'kind': kind, 'lon': lon,
             'rasi': rasi, 'navamsa': nav,
@@ -71,7 +71,7 @@ def beeja_kshetra_sphuta(sun_lon, venus_lon, jupiter_lon, moon_lon, mars_lon):
     return {
         'beeja': _one((sun_lon, venus_lon, jupiter_lon), 'beeja'),
         'kshetra': _one((moon_lon, mars_lon, jupiter_lon), 'kshetra'),
-        'note': 'Beeja=(日+金+木)男精 / Kshetra=(月+火+木)女宫;古典生育力指示,仅供参考',
+        'note': 'Beeja=(日+金+木)男精 / Kshetra=(月+火+木)女宫；古典生育力指示，仅供参考',
     }
 
 
@@ -152,7 +152,7 @@ def _nth_drekkana(lon, n):
         'containingSign': containing['sign'], 'containingSignLabel': containing['signLabel'],
         'drekkanaSign': d3['sign'], 'drekkanaSignLabel': d3['signLabel'],
         'lord': d3['lord'], 'lordLabel': d3['lordLabel'],
-        'lordBasis': 'D3 映射座之主(标准);所落 rasi 一并出参供对照',
+        'lordBasis': 'D3 映射座之主(标准)；所落 rasi 一并出参供对照',
     }
 
 
@@ -166,7 +166,7 @@ def _nth_navamsa(lon, n):
         'containingSign': containing['sign'], 'containingSignLabel': containing['signLabel'],
         'navamsaSign': d9['sign'], 'navamsaSignLabel': d9['signLabel'],
         'lord': d9['lord'], 'lordLabel': d9['lordLabel'],
-        'lordBasis': 'D9 映射座之主(Kharesha 标准);所落 rasi 一并出参供对照',
+        'lordBasis': 'D9 映射座之主(Kharesha 标准)；所落 rasi 一并出参供对照',
     }
 
 
@@ -182,7 +182,7 @@ def death_indicator_points(lagna_lon, moon_lon):
         out['navamsa64FromMoon'] = _nth_navamsa(moon_lon, 64)     # Kharesha 主口径
     else:
         out['navamsa64FromMoon'] = None
-    out['disclaimer'] = '古典风险指示,仅作研究性标注,不构成任何寿命预测'
+    out['disclaimer'] = '古典风险指示，仅作研究性标注，不构成任何寿命预测'
     return out
 
 

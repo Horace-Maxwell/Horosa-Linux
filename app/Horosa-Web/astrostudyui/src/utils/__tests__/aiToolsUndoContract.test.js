@@ -24,7 +24,7 @@ it('🔴 应用内手册对每个豁免项写明标签与理由,且保留「每�
 	const s = fs.readFileSync(path.resolve(__dirname, '..', '..', 'components', 'help', 'AIAnalysisHelpDoc.js'), 'utf8');
 	Object.keys(UNDO_EXEMPT).forEach((k)=>{
 		expect(s).toContain(`除「${toolLabel(k)}」`);
-		expect(s).toContain(UNDO_EXEMPT[k].split(';')[0]);
+		expect(s).toContain(UNDO_EXEMPT[k].split(/[;；]/)[0]);
 	});
 	expect(s).toContain('每个写入都可在对话里一键撤销');
 	['建档', '改设置', '载入工作区', '任务'].forEach((w)=>expect(s).toContain(w));

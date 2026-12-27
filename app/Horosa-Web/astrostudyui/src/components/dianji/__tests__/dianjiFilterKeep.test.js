@@ -21,7 +21,7 @@ const renderPanel = (props)=>act(()=>{ ReactDOM.render(<DianJiNotesPanel notes={
 const scopeInput = (v)=>{ const w = $$('.ant-radio-button-wrapper').find((x)=>x.textContent.indexOf(v === 'book' ? '本书' : '本卷') === 0); return w ? w.querySelector('input') : null; };
 const pickScope = (v)=>click(scopeInput(v));
 // reader 态由 study 决定(读书页侧栏):给个空桩
-const STUDY = { claimFor: ()=>null, chapterClaims: ()=>[], claimNote: ()=>({ ok: true }), openClaim: ()=>{}, copy: ()=>{}, askElsewhere: ()=>{}, saveAnswer: ()=>{}, ask: async ()=>({ ok: false }) };
+const STUDY = { claimFor: ()=>null, chapterClaims: ()=>[], claimNote: ()=>({ ok: true }), openClaim: ()=>{}, copy: ()=>{}, askElsewhere: ()=>{}, askNote: ()=>{}, saveAnswer: ()=>{}, ask: async ()=>({ ok: false }) };
 const cards = ()=>$$('.dianji-notes-list > li').length;
 
 describe('笔记页:换看本卷 / 本书后,看不见的筛选一并取消', ()=>{

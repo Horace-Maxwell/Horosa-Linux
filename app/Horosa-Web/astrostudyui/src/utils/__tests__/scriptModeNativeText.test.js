@@ -106,11 +106,11 @@ describe('画在网页之外的文字随界面简繁', ()=>{
 		const sm = require('../scriptMode');
 		sm.__resetScriptModeForTest();
 		const hc = require('../scriptConvert/hantConverter');
-		sm.__setConverterForTest(hc.toHant, hc.toMatchKey, hc);
+		sm.__setConverterForTest(hc.toHantUi, hc.toMatchKey, hc);
 		expect(sm.toDisplayScript('目标任务完成')).toBe('目标任务完成');
 		await sm.applyScriptMode(sm.SCRIPT_HANT);
 		expect(sm.toDisplayScript('目标任务完成')).toBe('目標任務完成');
-		expect(sm.toDisplayScript('打印 · 只影响本页')).toBe('打印 · 只影響本頁');
+		expect(sm.toDisplayScript('打印 · 只影响本页')).toBe('列印 · 只影響本頁');
 		expect(sm.toDisplayScript(null)).toBe('');
 		expect(sm.toDisplayScript(12)).toBe('12');
 		await sm.applyScriptMode(sm.SCRIPT_HANS);
@@ -125,7 +125,7 @@ describe('画在网页之外的文字随界面简繁', ()=>{
 			const sm = require('../scriptMode');
 			sm.__resetScriptModeForTest();
 			const hc = require('../scriptConvert/hantConverter');
-			sm.__setConverterForTest(hc.toHant, hc.toMatchKey, hc);
+			sm.__setConverterForTest(hc.toHantUi, hc.toMatchKey, hc);
 			await sm.applyScriptMode(sm.SCRIPT_HANT);
 			const desk = require('../aiAnalysisDesktop');
 			await desk.desktopShowNotification('定时任务失败', '报告已生成');

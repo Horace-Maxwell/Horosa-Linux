@@ -131,10 +131,11 @@ const PARITY = [
 	{ tech: '六壬', file: 'components/zeri/ZeriMiniPanPopup.js', from: '../lrzhan/LiuRengMain', names: ['buildLiuRengCastOverride'] },
 	// 扫描起课的分昼夜 / 涉害口径与六壬页同一实现;内嵌页口径 × 扫描的单一登记处 zeriPageCalibre
 	{ tech: '六壬', file: 'divination/zeri/liurengZeriScanEngine.js', from: '../../components/lrzhan/LiuRengMain', names: ['liurengSeHaiOptsOf', 'liurengFenZhouYeDiurnal'] },
-	{ tech: '六壬', file: 'components/zeri/LiurengZeriMain.js', from: '../../divination/zeri/zeriPageCalibre', names: ['LIURENG_PAGE_SCAN_KEYS', 'LIURENG_ZERI_LOCKED', 'liurengWorkbenchToPage'] },
+	{ tech: '六壬', file: 'components/zeri/LiurengZeriMain.js', from: '../../divination/zeri/zeriPageCalibre', names: ['LIURENG_PAGE_SCAN_KEYS', 'LIURENG_ZERI_LOCKED', 'liurengScanToPage'] },
 	{ tech: '六壬', file: 'components/zeri/ZeriMiniPanPopup.js', from: '../../divination/zeri/zeriPageCalibre', names: ['LIURENG_PAGE_SCAN_KEYS', 'LIURENG_ZERI_LOCKED', 'liurengWorkbenchToPage'] },
-	{ tech: '三式', file: 'components/zeri/SanshiZeriMain.js', from: '../../divination/zeri/zeriPageCalibre', names: ['SANSHI_LR_PAGE_SCAN_KEYS', 'SANSHI_TY_PAGE_SCAN_KEYS', 'SANSHI_ZERI_LOCKED', 'liurengWorkbenchToPage'] },
-	{ tech: '太乙', file: 'components/zeri/TaiyiZeriMain.js', from: '../../divination/zeri/zeriPageCalibre', names: ['TAIYI_PAGE_SCAN_KEYS', 'TAIYI_ZERI_LOCKED'] },
+	{ tech: '三式', file: 'components/zeri/SanshiZeriMain.js', from: '../../divination/zeri/zeriPageCalibre', names: ['SANSHI_LR_PAGE_SCAN_KEYS', 'SANSHI_TY_PAGE_SCAN_KEYS', 'SANSHI_ZERI_LOCKED'] },
+	{ tech: '三式', file: 'components/zeri/SanshiZeriMain.js', from: '../../divination/zeri/sanshiOptionSplit', names: ['QM_SEED_KEYS', 'sanshiWorkbenchToPage'] },
+	{ tech: '太乙', file: 'components/zeri/TaiyiZeriMain.js', from: '../../divination/zeri/zeriPageCalibre', names: ['TAIYI_PAGE_SCAN_KEYS', 'TAIYI_ZERI_LOCKED', 'taiyiWorkbenchToPage'] },
 	{ tech: '太乙', file: 'divination/zeri/taiyiZeriScanEngine.js', from: './zeriPageCalibre', names: ['TAIYI_ZERI_LOCKED'] },
 	// 三式合一:内嵌整页;浮窗用三式合一盘本体(缩写节点的整词属性随之)与三式页的装配函数
 	{ tech: '三式', file: 'components/zeri/SanshiZeriMain.js', from: '../sanshi/SanShiUnitedMain', names: ['default'] },
@@ -185,6 +186,10 @@ const ZERI_INTERNAL_SINGLE_SOURCE = {
 	ziweiScanCalcArgs: 'divination/zeri/ziweiZeriScanEngine.js',
 	baziScanParams: 'divination/zeri/baziZeriScanEngine.js',
 	liurengWorkbenchToPage: 'divination/zeri/zeriPageCalibre.js',
+	liurengScanToPage: 'divination/zeri/zeriPageCalibre.js',
+	taiyiWorkbenchToPage: 'divination/zeri/zeriPageCalibre.js',
+	ziweiWorkbenchToRecord: 'divination/zeri/zeriPageCalibre.js',
+	sanshiWorkbenchToPage: 'divination/zeri/sanshiOptionSplit.js',
 	lockedValuesOf: 'divination/zeri/zeriPageCalibre.js',
 	zeriLockProps: 'divination/zeri/zeriPageCalibre.js',
 };
@@ -372,7 +377,7 @@ describe('墙钟时间串:年补足 4 位、0-99 年不走 Date.UTC(与技法侧
 	test('解析不把 0-99 年映射到 20 世纪,往返恒等', ()=>{
 		const t = wallTextToMs('0050-03-01 12:30');
 		expect(new Date(t).getUTCFullYear()).toBe(50);
-		['0050-03-01 12:30', '0500-07-19 00:00', '2026-10-23 23:59'].forEach((s)=>{ expect(msToWallText(wallTextToMs(s))).toBe(s); });
+		['0050-03-01 12:30:07', '0500-07-19 00:00:00', '2026-10-23 23:59:59'].forEach((s)=>{ expect(msToWallText(wallTextToMs(s))).toBe(s); });
 		expect(wallTextToMs('50-03-01 12:30')).toBe(t);   // 不足 4 位的旧串照认
 		const w = msToWall(wallToMs('0050-03-01', '12:30', 480), 480);
 		expect([w.y, w.mo, w.dd, w.hh, w.mm]).toEqual([50, 3, 1, 12, 30]);
@@ -495,6 +500,7 @@ const EMBED_CALIBRE = {
 		guireng: 'workbench', yueJiangMethod: 'workbench', yinyangSystem: 'workbench',
 		fenZhouYe: 'page', seHaiMethod: 'page', seHaiBoundary: 'page', shiRuKe: 'page',
 		castMethod: 'locked',
+		calcFields: ex(`起这一课用的时间地点是${SAME_CAST}`),
 		timeAlg: ex('择日内嵌页不出该控件,起课恒按真太阳时(genGodsParams 内嵌恒 0,与扫描同)'),
 		yearShenShaSort: ex('只改右栏年神参考表与快照的年神段;择日条件的太岁神取神煞表,与该排序无关'),
 		tuWangShuai: ex('只改右栏旺衰 / 空亡判读与快照;择日条件不判旺衰'),

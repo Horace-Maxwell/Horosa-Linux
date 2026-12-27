@@ -44,7 +44,7 @@ function backendPorts(opts, env){
 		if(u.protocol !== 'http:' && u.protocol !== 'https:'){ throw new PortConfigError(`HOROSA_SERVER_ROOT=${JSON.stringify(text)} 不是 http(s) 地址`); }
 		const rootPort = u.port ? parsePort(u.port, 'HOROSA_SERVER_ROOT 的端口') : (u.protocol === 'https:' ? 443 : 80);
 		if(portRaw !== '' && rootPort !== server){
-			throw new PortConfigError(`HOROSA_SERVER_ROOT(端口 ${rootPort})与 HOROSA_SERVER_PORT=${server} 不一致:只留一个,或改成同一个端口`);
+			throw new PortConfigError(`HOROSA_SERVER_ROOT(端口 ${rootPort})与 HOROSA_SERVER_PORT=${server} 不一致：只留一个，或改成同一个端口`);
 		}
 		server = rootPort;
 		protocol = u.protocol;

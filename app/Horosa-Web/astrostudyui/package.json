@@ -21,7 +21,6 @@
     "prettier": "prettier --write '**/*.{js,jsx,tsx,ts,less,md,json}'",
     "test": "umi-test",
     "test:coverage": "umi-test --coverage",
-    "planetarium:perf": "node scripts/planetariumPerfSmoke.js",
     "ratchet:ui": "node scripts/ui-ratchet.js",
     "lint:ratchet": "node scripts/lint-ratchet.js",
     "lint:changed": "node scripts/lint-ratchet.js --changed"
@@ -42,7 +41,6 @@
     "ajv": "^8.17.1",
     "ajv-formats": "^3.0.1",
     "astronomy-engine": "2.1.19",
-    "babylonjs": "^7.54.3",
     "d3": "^7.8.4",
     "docx": "^9.5.1",
     "dompurify": "^2.5.9",

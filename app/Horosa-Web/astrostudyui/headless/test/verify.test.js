@@ -79,7 +79,7 @@ describe('① 精确检验(与手算 / 朴素求和逐例相同)', ()=>{
 		assert.equal(K.ratToSci(1n, 3n, 6), '3.33333e-01'); assert.equal(K.ratToSci(999999n, 1000000n, 3), '1.00e+00'); assert.equal(K.ratToSci(123456789n, 1n, 4), '1.235e+08');
 		assert.equal(K.ratToText(0n, 5n), '0'); assert.equal(K.ratToText(3n, 0n), '无定义'); assert.equal(K.ratToText(1n, 1000000n), '1.00000e-06');
 	});
-	it('指纹:键的先后、空白不影响;值变了就变', ()=>{
+	it('指纹:键的先后、空白不影响；值变了就变', ()=>{
 		assert.equal(K.fingerprint({ a: 1, b: [1, 2, { c: 'x' }] }), K.fingerprint({ b: [1, 2, { c: 'x' }], a: 1 }));
 		assert.notEqual(K.fingerprint({ a: 1 }), K.fingerprint({ a: 2 }));
 		assert.equal(K.canonical({ b: undefined, a: null }), '{"a":null}');
@@ -115,7 +115,7 @@ describe('② 判据:是 / 否 / 不知道', ()=>{
 		assert.equal(t({ any: [p, { const: false }] }, failed), null);
 		assert.equal(t({ technique: 'ziwei', contains: 'x' }), null);        // 根本没算这个技法
 	});
-	it('🔴 正文被截断的格:看得见的部分里找到了 = 是;没找到 / 那一段不在 = 不知道(可能在被裁掉的后半截里),不是「否」', ()=>{
+	it('🔴 正文被截断的格:看得见的部分里找到了 = 是；没找到 / 那一段不在 = 不知道(可能在被裁掉的后半截里),不是「否」', ()=>{
 		const cut = CASE('t', { results: { bazi: { ok: true, truncated: true, content: '命造：乾造 评分：72', sections: [{ title: '起盘信息', text: '命造：乾造' }] } } });
 		assert.equal(t({ technique: 'bazi', contains: '乾造' }, cut), true);
 		assert.equal(t({ technique: 'bazi', contains: '羊刃' }, cut), null);
@@ -137,7 +137,7 @@ describe('② 判据:是 / 否 / 不知道', ()=>{
 		assert.equal(JSON.stringify([K.evaluateClaim(comp, lean), K.countDefinitions(comp, lean)]), want);
 		assert.ok(comp.leaves.length >= 2);
 	});
-	it('看这一例自带的资料:字段 / 分类 / 事件', ()=>{
+	it('看这一例自带的资料：字段 / 分类 / 事件', ()=>{
 		const c = CASE('c', { fields: { gender: 'female', birthYear: 1947, note: '' }, categories: ['1947 births', 'Birthplace Paris, FR'], events: [{ type: 'Relationship : Marriage', date: '1 May 1970' }] });
 		assert.equal(t({ field: 'gender', eq: 'female' }, c), true);
 		assert.equal(t({ field: 'gender', in: ['male', 'unknown'] }, c), false);
@@ -229,7 +229,7 @@ describe('③ 三种命题与裁决', ()=>{
 		const [b] = run([{ kind: 'rate', feature: '刃', p0: '0.25' }], { correction: 'none' });
 		assert.equal(b.verdict, 'not_supported');     // 正好是 1/4:看不出不同
 	});
-	it('🔴 没起出来的例不进计数,并如实报出;where 圈定人群', ()=>{
+	it('🔴 没起出来的例不进计数，并如实报出;where 圈定人群', ()=>{
 		const mixed = cases.concat([CASE('bad1', { results: { bazi: { ok: false, code: 'E_X' } } }), CASE('bad2', { results: {} })]);
 		const comp = K.compileClaim({ statements: [{ kind: 'association', feature: { field: 'gender', eq: 'male' }, label: { technique: 'bazi', contains: '乾造' }, where: { field: 'gender', in: ['male', 'female'] } }], correction: 'none' });
 		const [a] = K.evaluateClaim(comp, mixed);
@@ -238,14 +238,14 @@ describe('③ 三种命题与裁决', ()=>{
 		const [b] = K.evaluateClaim(comp2, cases);
 		assert.deepEqual([b.population, b.n, b.hits], [20, 20, 10]);
 	});
-	it('多条一起判的校正:bonferroni 把门槛除以条数;holm 逐条放宽;none 不动', ()=>{
+	it('多条一起判的校正：bonferroni 把门槛除以条数；holm 逐条放宽;none 不动', ()=>{
 		const st = [{ id: 'a', kind: 'rate', feature: '刃', p0: '1/2', alpha: '0.05' }, { id: 'b', kind: 'rate', feature: '乾', p0: '1/2', alpha: '0.05' }];
 		const none = run(st, { correction: 'none' }); const bonf = run(st, { correction: 'bonferroni' }); const holm = run(st, { correction: 'holm' });
 		assert.equal(none[0].threshold, '5.0000000e-02'); assert.equal(bonf[0].threshold, '2.5000000e-02');
 		assert.deepEqual(holm.map((x)=>x.threshold), ['2.5000000e-02', '5.0000000e-02']);     // a 的 p 更小,先按 alpha/2;b 再按 alpha/1
 		assert.deepEqual(none.map((x)=>x.verdict), ['holds', 'not_supported']);
 	});
-	it('🔴 报告用的显示说明不进判定层:holm 按顺序已停的那一条标出来;p 与门槛写出来一样而实际不等时多给几位', ()=>{
+	it('🔴 报告用的显示说明不进判定层:holm 按顺序已停的那一条标出来；p 与门槛写出来一样而实际不等时多给几位', ()=>{
 		const def = { define: { 刃: { technique: 'bazi', contains: '羊刃' } } };
 		const p = K.binomialExact(10, 40, 1n, 2n, 'two-sided');
 		// 两条 p 相同,alpha = 1.5 p:第一条按 alpha / 2 判,没过 → 到此为止;第二条那一档的门槛是 alpha,它的 p 不大于门槛,仍记不支持
@@ -270,12 +270,12 @@ describe('③ 三种命题与裁决', ()=>{
 		const cert = { title: '', cases: { count: 40, source: 'x' }, claim: { clock: { now: 'n', tz: 'z' }, techniques: ['bazi'], correction: 'holm' }, run: { inputErrors: 0, missing: 0, cells: {}, environment: { pythonOnly: true, timeoutSec: 300, backendsUsedByTechnique: {} } },
 			statements: holm.statements, display: holm.hints, verdict: 'not_all_hold', fingerprints: { claim: 'c'.repeat(64), cases: 'c'.repeat(64), results: 'c'.repeat(64), statements: 'c'.repeat(64) }, engine: { version: 'v', platform: 'p', arch: 'a', node: 'n' } };
 		const text = V.reportText(cert);
-		assert.match(text, /2\. \[看不出关系\] b\n.*\n.*按顺序已停/);
+		assert.match(text, /2\. \[没有看出差别\] b\n.*\n.*按顺序已停/);
 		assert.equal(text.split('按顺序已停').length, 2, '只有被截停的那一条带这句');
-		assert.match(text, /起盘环境:只用 Python 排盘服务\(要 Java 的技法起不出来\);每技法时限 300 秒/);
+		assert.match(text, /起盘环境：只用 Python 排盘服务\(要 Java 的技法起不出来\)；每技法时限 300 秒/);
 		const cert2 = { ...cert, claim: { ...cert.claim, correction: 'none' }, statements: below.statements, display: below.hints, run: { ...cert.run, environment: null } };
 		const text2 = V.reportText(cert2);
-		assert.ok(text2.includes(`p = ${below.hints.a.pMore};门槛 ${below.hints.a.thresholdMore}`)); assert.doesNotMatch(text2, /起盘环境/);
+		assert.ok(text2.includes(`p = ${below.hints.a.pMore}；门槛 ${below.hints.a.thresholdMore}`)); assert.doesNotMatch(text2, /起盘环境/);
 	});
 	it('🔴 校正的条数 = 命题文件里带检验的命题总数:样本不足的那几条也算(够不够要看数据,不能看了数据再决定除以几);「凡…则…」不算', ()=>{
 		const st = [{ id: 'a', kind: 'rate', feature: '刃', p0: '1/2', alpha: '0.05' }, { id: 'b', kind: 'rate', feature: '乾', p0: '1/2', alpha: '0.05', minCases: 1000 },
@@ -318,15 +318,15 @@ describe('③b 凭据复核的两层:判定层必须逐项相同;正文的差异
 	it('四层都对得上 → 一致(full)', ()=>{
 		const r = V.compareCertificates(cert, mk(), {});
 		assert.deepEqual([r.consistent, r.level, r.differing, r.differingTechniques], [true, 'full', [], []]);
-		assert.match(r.lines[0], /复核一致:命题、命例清单、起盘结果、判据计数、判定各层指纹都对得上;裁决 全部命题(通过|显著支持|未见反例)/);
+		assert.match(r.lines[0], /复核一致：命题、命例清单、起盘结果、判据计数、判定各层指纹都对得上；裁决 全部命题(通过|支持|没碰到反例)/);
 	});
-	it('🔴 只有正文不同(换了处理器 / 数学库的末位取整):判定层一致 → 缺省算一致并指出是哪些技法;--strict 算不一致', ()=>{
+	it('🔴 只有正文不同(换了处理器 / 数学库的末位取整):判定层一致 → 缺省算一致并指出是哪些技法；--strict 算不一致', ()=>{
 		const again = mk({ engine: { version: '9.9.9', platform: 'linux', arch: 'x64' },
 			fingerprints: { claim: 'c', cases: 'k', results: 'r2', statements: 's', resultsByTechnique: { bazi: 'b1', astrochart: 'a1', ephemeris: 'e2' } } });
 		const loose = V.compareCertificates(cert, again, {});
 		assert.deepEqual([loose.consistent, loose.level, loose.differing, loose.differingTechniques], [true, 'statements', ['起盘结果'], ['ephemeris']]);
-		assert.match(loose.lines.join('\n'), /复核一致\(判定层\)/); assert.match(loose.lines.join('\n'), /技法:ephemeris/);
-		assert.match(loose.lines.join('\n'), /darwin arm64;这里:星阙 9\.9\.9 · linux x64/); assert.match(loose.lines.join('\n'), /--strict/);
+		assert.match(loose.lines.join('\n'), /复核一致\(判定层\)/); assert.match(loose.lines.join('\n'), /技法：ephemeris/);
+		assert.match(loose.lines.join('\n'), /darwin arm64；这里：星阙 9\.9\.9 · linux x64/); assert.match(loose.lines.join('\n'), /--strict/);
 		const strict = V.compareCertificates(cert, again, { strict: true });
 		assert.deepEqual([strict.consistent, strict.level], [false, 'statements']);
 		assert.match(strict.lines[0], /复核不一致\(--strict\)/);
@@ -336,7 +336,7 @@ describe('③b 凭据复核的两层:判定层必须逐项相同;正文的差异
 			fingerprints: { ...cert.fingerprints, statements: 's-other' } });
 		const r = V.compareCertificates(cert, changed, {});
 		assert.deepEqual([r.consistent, r.level, r.differing], [false, 'none', ['判定(计数 / 检验值 / 裁决)']]);
-		assert.match(r.lines.join('\n'), /命题 s2:凭据里是「显著支持」,这里是「看不出关系」/);
+		assert.match(r.lines.join('\n'), /命题 s2：凭据里是「支持」，这里是「没有看出差别」/);
 		const counts = mk({ fingerprints: { ...cert.fingerprints, results: 'r2', statements: 's-other' } });
 		const r2 = V.compareCertificates(cert, counts, {});
 		assert.equal(r2.consistent, false); assert.match(r2.lines.join('\n'), /各条命题的裁决与凭据相同\(差在计数或检验值的细处\)/);
@@ -405,7 +405,7 @@ describe('④ 端到端:命题 → 起盘 → 裁决 → 凭据 → 复核', { c
 		fs.writeFileSync(path.join(home, 'claim.json'), JSON.stringify(CLAIM()));
 		const r = await runVerify(['claim.json'], home);
 		assert.equal(r.code, 0, r.err + r.out);
-		assert.match(r.out, /\[(未见反例|显著支持)\] 男即乾造/); assert.match(r.out, /\[(未见反例|显著支持)\] 男与乾造/); assert.match(r.out, /裁决:全部命题(通过|显著支持|未见反例)/);
+		assert.match(r.out, /\[(没碰到反例|支持)\] 男即乾造/); assert.match(r.out, /\[(没碰到反例|支持)\] 男与乾造/); assert.match(r.out, /裁决：全部命题(通过|支持|没碰到反例)/);
 		const dir = path.join(home, 'claim.verify');
 		const cert = JSON.parse(fs.readFileSync(path.join(dir, 'certificate.json'), 'utf8'));
 		assert.equal(cert.format, V.FORMAT); assert.equal(cert.verdict, 'holds'); assert.equal(cert.cases.count, 24);
@@ -417,7 +417,7 @@ describe('④ 端到端:命题 → 起盘 → 裁决 → 凭据 → 复核', { c
 		assert.deepEqual(Object.keys(cert.fingerprints.resultsByTechnique), ['bazi']); assert.match(cert.fingerprints.resultsByTechnique.bazi, /^[0-9a-f]{64}$/);
 		assert.deepEqual(cert.definitions, [{ name: '乾造', yes: 12, no: 12, unknown: 0 }, { name: '男', yes: 12, no: 12, unknown: 0 }]);
 		assert.equal(cert.fingerprints.definitions, K.fingerprint(cert.definitions));
-		assert.match(r.out, /判据\(在全部命例上\):\n {2}乾造:是 12 · 否 12\n {2}男:是 12 · 否 12/);
+		assert.match(r.out, /判据\(在全部命例上\)：\n {2}乾造：是 12 · 否 12\n {2}男：是 12 · 否 12/);
 		assert.ok(fs.existsSync(path.join(dir, 'report.txt')) && fs.existsSync(path.join(dir, 'cases.jsonl')) && fs.existsSync(path.join(dir, 'results.jsonl')));
 		const chk = await runVerify(['--check', path.join(dir, 'certificate.json')], home);
 		assert.equal(chk.code, 0, chk.err + chk.out); assert.match(chk.out, /复核一致/);
@@ -443,11 +443,11 @@ describe('④ 端到端:命题 → 起盘 → 裁决 → 凭据 → 复核', { c
 		assert.deepEqual(certB.fingerprints, certA.fingerprints); assert.deepEqual(certB.definitions, certA.definitions);
 		assert.doesNotMatch(fs.readFileSync(path.join(home, 'b', 'certificate.json'), 'utf8'), /「/);
 		// 乾造 看正文:两例,各带正文里含「乾造」的那一行;男 看资料列:两例,没有命中句
-		const block = withEx.out.split('判据(在全部命例上):')[1].split('\n\n')[0].split('\n');
+		const block = withEx.out.split('判据(在全部命例上)：')[1].split('\n\n')[0].split('\n');
 		const after = (head)=>{ const out = []; for(let i = block.findIndex((l)=>head.test(l)) + 1; i < block.length && /^ {6}是 · /.test(block[i]); i++){ out.push(block[i]); } return out; };
-		const qian = after(/^ {2}乾造:/);
-		assert.equal(qian.length, 2, block.join('\n')); qian.forEach((l)=>assert.match(l, /^ {6}是 · \S+.*:「[^」\n]*乾造[^」\n]*」$/));
-		const man = after(/^ {2}男:/);
+		const qian = after(/^ {2}乾造：/);
+		assert.equal(qian.length, 2, block.join('\n')); qian.forEach((l)=>assert.match(l, /^ {6}是 · \S+.*：「[^」\n]*乾造[^」\n]*」$/));
+		const man = after(/^ {2}男：/);
 		assert.equal(man.length, 2, block.join('\n')); man.forEach((l)=>assert.doesNotMatch(l, /「/));
 		assert.doesNotMatch(plain.out, / {6}是 · /);
 		// 用法:范围外 / 与 --check 同用 → 退 2
@@ -456,7 +456,7 @@ describe('④ 端到端:命题 → 起盘 → 裁决 → 凭据 → 复核', { c
 			assert.equal(r.code, 2, `${bad.join(' ')} → ${r.code}`);
 		}
 	});
-	it('🔴 本机存的技法设置不进结果:数据目录里改过八字的设置,凭据各层指纹与空目录跑出来的相同(口径只认命题里的 options)', async ()=>{
+	it('🔴 本机存的技法设置不进结果:数据目录里改过八字的设置，凭据各层指纹与空目录跑出来的相同(口径只认命题里的 options)', async ()=>{
 		const mk = async (settings)=>{
 			const home = tmp();
 			if(settings){ const d = path.join(home, 'headless', 'data'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'localStorage.json'), JSON.stringify(settings)); }
@@ -496,14 +496,14 @@ describe('④ 端到端:命题 → 起盘 → 裁决 → 凭据 → 复核', { c
 			assert.equal(b.code, 2, JSON.stringify(bad) + b.err); assert.match(b.err, /sections/);
 		}
 	});
-	it('🔴 不成立的命题退 1 并列出反例;--reuse 不重跑起盘;--json 只打凭据', async ()=>{
+	it('🔴 不成立的命题退 1 并列出反例；--reuse 不重跑起盘;--json 只打凭据', async ()=>{
 		const home = tmp();
 		writeCases(path.join(home, 'cases.csv'), 12);
 		const claim = CLAIM({ statements: [{ id: '甲业即乾造', kind: 'implication', if: { field: '职业', eq: '甲' }, then: '乾造' }] });
 		fs.writeFileSync(path.join(home, 'c.json'), JSON.stringify(claim));
 		const r = await runVerify(['c.json', '-o', 'out'], home);
 		assert.equal(r.code, 1, r.err + r.out);
-		assert.match(r.out, /\[有反例\] 甲业即乾造/); assert.match(r.out, /反例:p2、p4、p8、p10/);
+		assert.match(r.out, /\[有反例\] 甲业即乾造/); assert.match(r.out, /反例：p2、p4、p8、p10/);
 		const stat0 = fs.statSync(path.join(home, 'out', 'results.jsonl')).mtimeMs;
 		const again = await runVerify(['c.json', '-o', 'out', '--reuse', '--json'], home);
 		assert.equal(again.code, 1);
@@ -615,7 +615,7 @@ describe('④ 端到端:命题 → 起盘 → 裁决 → 凭据 → 复核', { c
 		const txt = fs.readFileSync(path.join(home, 'cases.csv'), 'utf8').replace('p1,人1,', 'p1,人壹,');
 		fs.writeFileSync(path.join(home, 'cases.csv'), txt);
 		const c = await runVerify(['--check', file], home);
-		assert.equal(c.code, 1, c.err + c.out); assert.match(c.out, /复核不一致:命例清单/);
+		assert.equal(c.code, 1, c.err + c.out); assert.match(c.out, /复核不一致：命例清单/);
 	});
 	it('🔴 判据写错(没有一例满足)在报告里点出来;随包的示例命题跑得通', async ()=>{
 		const home = tmp();
@@ -624,7 +624,7 @@ describe('④ 端到端:命题 → 起盘 → 裁决 → 凭据 → 复核', { c
 			statements: [{ id: 's', kind: 'rate', feature: '写错', p0: '1/2', minCases: 5 }] });
 		fs.writeFileSync(path.join(home, 'claim.json'), JSON.stringify(claim));
 		const r = await runVerify(['claim.json'], home);
-		assert.match(r.out, /写错:是 0 · 否 12 {2}← 没有一例满足:检查写法/);
+		assert.match(r.out, /写错：是 0 · 否 12 {2}← 没有一例满足：检查写法/);
 		// 示例:三条命题各得一种裁决里的两种(成立 ×2、证据不足以支持 ×1)→ 退 1
 		const ex = path.join(__dirname, '..', 'examples', 'verify');
 		const home2 = tmp();
@@ -637,7 +637,7 @@ describe('④ 端到端:命题 → 起盘 → 裁决 → 凭据 → 复核', { c
 		assert.equal(cert.cases.count, 60);
 		assert.ok(cert.definitions.every((d)=>d.yes > 0 && d.no > 0 && d.unknown === 0), JSON.stringify(cert.definitions));
 	});
-	it('🔴 判据只看资料的命题不用起盘(软件里能跑的,命令行同样收):照常判定、出凭据、复核一致;报告写明不用起盘', async ()=>{
+	it('🔴 判据只看资料的命题不用起盘(软件里能跑的，命令行同样收):照常判定、出凭据、复核一致;报告写明不用起盘', async ()=>{
 		const home = tmp();
 		writeCases(path.join(home, 'cases.csv'), 12);
 		fs.writeFileSync(path.join(home, 'claim.json'), JSON.stringify(CLAIM({ define: { 男: { field: 'gender', eq: '男' }, 甲: { field: '职业', eq: '甲' } },
@@ -689,7 +689,7 @@ describe('④a 命例文件的编号列:大小写 / 空格子 / map 指定列', 
 		manifest.forEach((row)=>{ assert.deepEqual(Object.keys(row).filter((k)=>k.trim().toLowerCase() === 'id'), ['id'], '清单里编号只留一列'); });
 		assert.deepEqual(manifest.slice(0, 3).map((x)=>x.id), ['r1', 'k1', 'k2']);
 		assert.deepEqual(cert.run.environment, { pythonOnly: true, timeoutSec: 120, backendsUsedByTechnique: cert.run.environment.backendsUsedByTechnique });
-		assert.match(fs.readFileSync(path.join(dir, 'report.txt'), 'utf8'), /起盘环境:只用 Python 排盘服务/);
+		assert.match(fs.readFileSync(path.join(dir, 'report.txt'), 'utf8'), /起盘环境：只用 Python 排盘服务/);
 		assert.doesNotMatch(fs.readFileSync(path.join(dir, 'report.txt'), 'utf8'), /没有结果的/);
 		const chk = await runVerify(['--check', path.join(dir, 'certificate.json')], home);
 		assert.equal(chk.code, 0, chk.err + chk.out); assert.match(chk.out, /复核一致/);   // 复核只看两次对不对得上,与命题成不成立无关
@@ -750,7 +750,7 @@ describe('⑤ 运行包带上了命题验证', ()=>{
 			while((m = re.exec(src))){ queue.push(`${m[1]}.js`); }
 		}
 		const missing = Array.from(seen).filter((f)=>P.HEADLESS_FILES.indexOf(f) < 0).sort();
-		assert.deepEqual(missing, [], `随包清单(batchPack.HEADLESS_FILES)里缺:${missing.join(', ')}`);
+		assert.deepEqual(missing, [], `随包清单(batchPack.HEADLESS_FILES)里缺：${missing.join(', ')}`);
 		assert.ok(seen.has('verifyKernel.js') && seen.has('runtime.js') && seen.size >= 6);
 		P.VERIFY_EXAMPLES.forEach((f)=>assert.ok(fs.existsSync(path.join(dir, 'examples', 'verify', f)), f));
 		assert.match(P.VERIFY_LAUNCHER, /headless\/verify\.js" "\$@"\n$/); assert.match(P.LAUNCHER, /headless\/batch\.js" "\$@"\n$/);

@@ -7,6 +7,7 @@ import { buildMeaningTipByCategory } from './AstroMeaningData';
 import { isMeaningEnabled, wrapWithMeaning } from './AstroMeaningPopover';
 import { labelCellStyle } from '../../utils/labelCell';
 import { pressable } from '../../utils/pressable';
+import { ayanKeyPart } from '../../utils/customCalibreStores';
 import request from '../../utils/request';
 
 export function unwrapResult(data){
@@ -42,11 +43,13 @@ function isGlyphCode(value){
 
 export function astroSymbol(id){
 	const glyph = (AstroText.AstroMsg && AstroText.AstroMsg[id]) || (isGlyphCode(id) ? `${id}` : '');
-	const title = (AstroText.AstroTxtMsg && AstroText.AstroTxtMsg[id]) || (AstroText.AstroMsgCN && AstroText.AstroMsgCN[id]) || `${id || ''}`;
+	const short = (AstroText.AstroTxtMsg && AstroText.AstroTxtMsg[id]) || (AstroText.AstroMsgCN && AstroText.AstroMsgCN[id]) || `${id || ''}`;
 	if(!glyph){
-		return title || '-';
+		return short || '-';
 	}
-	return <span style={astroSymbolStyle} title={title}>{glyph}</span>;
+	// 悬停提示写全名(太阳 / 海王星):单字简称(日 / 海)在中文里也难认,换到英文 / 日文时单字有歧义(日 = 日子、水 = 五行)会译错
+	const full = (AstroText.AstroMsgCN && AstroText.AstroMsgCN[id]) || short;
+	return <span style={astroSymbolStyle} title={full}>{glyph}</span>;
 }
 
 export function astroSymbolList(ids, separator = ' / '){
@@ -78,7 +81,7 @@ export function fmtNum(value, digits = 2){
 	if(!Number.isFinite(num)){
 		return '-';
 	}
-	return num.toFixed(digits);
+	return num.toFixed(digits).replace(/^-(?=0(?:\.0+)?$)/, '');   // 「-0.00」写成「0.00」
 }
 
 export function fmtDegree(item){
@@ -208,7 +211,7 @@ export function chartRequestKey(chartObj, extra = ''){
 		params.lon || '',
 		params.hsys !== undefined ? params.hsys : '',
 		params.zodiacal !== undefined ? params.zodiacal : '',
-		params.siderealAyanamsa !== undefined ? params.siderealAyanamsa : '',
+		ayanKeyPart(params.siderealAyanamsa, (k)=>params[k]),
 		params.orbScale !== undefined ? params.orbScale : '',
 		params.orbs ? JSON.stringify(params.orbs) : '',
 		// 古典占星参数纳入缓存键:改三分/界/福点反转等后派生盘(调波/龙盘)须重取,不能命中旧缓存。
@@ -264,28 +267,35 @@ export const gridStyle = {
 // 被切、「旬位」列被压成逐字竖排)。缺省不传=旧行为逐字节不变(全站 41+ 处窄表靠 100% 撑满)。
 // 短标签(≤ 4 字的纯文本,如「10宫」「宫主」「触发点」)整段不折行、带括号的标签(「宫主落宫(整宫)」)只在括号处换行:
 // 表被压窄(放大档右栏)时此前逐字竖排;长文本照常折行。口径单源 utils/labelCell(全站表格同一条)
-const shortCellStyle = labelCellStyle;
+// 英文界面里这些短标签译成一两个单词:容许在空格处换行(变量在英文样式里放开),别把后面几列顶出窄栏
+const shortCellStyle = (content)=>{
+	const s = labelCellStyle(content);
+	return s && s.whiteSpace ? { whiteSpace: 'var(--horosa-label-ws, nowrap)' } : s;
+};
 // 可选(缺省不传 = 旧表逐像素不变):
 //   col.align  表头与单元格按它对齐并用等宽数字;右对齐列右侧多留 14px,不和下一列左对齐的文字贴在一起
 //   col.width  列定宽(宽表把多余宽度留到行尾,不平摊到行中间)
 //   maxHeight / scrollClassName  外包盒定高纵向滚动、表头吸顶(吸顶底色走主题变量,明暗两套都对);maxHeight 可给 '100%'(外层定高)
+//   hideHead  不画表头(「项目 → 值」两列的摘要用)
+//   i18nScope  表头的译文分区(窄表的表头要短一点的译名时用;单元格仍随页面分区)
 //   onRowClick(row, idx)  行可点(手形光标)
 //   fill  外包盒作 flex 子项吃满父容器剩余高(父须 display:flex 纵向),表在盒内滚动、表头吸顶
-const alignPad = (col)=>(col.align === 'right' ? { paddingRight: 14 } : null);
-export function SmallTable({columns, rows, rowKey, rowStyle, rowRef, scrollX, maxHeight, scrollClassName, onRowClick, fill}){
+//   col.pad  右对齐列右侧少留一点(一排全是一两位数字的表)
+const alignPad = (col)=>(col.align === 'right' ? { paddingRight: col.pad === undefined ? 14 : col.pad } : null);
+export function SmallTable({columns, rows, rowKey, rowStyle, rowRef, scrollX, maxHeight, scrollClassName, onRowClick, fill, i18nScope, hideHead}){
 	// 合并边框下吸顶的 th 底线不跟着走,用内阴影补一条
 	const sticky = (maxHeight || fill) ? { position: 'sticky', top: 0, zIndex: 1, background: 'var(--horosa-surface-solid, #1b1d22)', boxShadow: 'inset 0 -1px 0 var(--horosa-border-strong)' } : null;
 	const table = (
 		<table style={scrollX ? {borderCollapse: 'collapse', fontSize: 12, whiteSpace: 'nowrap'} : {width: '100%', borderCollapse: 'collapse', fontSize: 12}}>
-			<thead>
+			{hideHead ? null : <thead data-horosa-i18n={i18nScope}>
 				<tr>
 					{columns.map((col)=>(
-						<th key={col.key} style={{textAlign: col.align || 'left', borderBottom: '1px solid var(--horosa-border)', padding: '6px 4px', ...shortCellStyle(col.title), ...alignPad(col), ...(col.width ? { width: col.width } : null), ...sticky}}>
+						<th key={col.key} style={{textAlign: col.align || 'left', borderBottom: '1px solid var(--horosa-border)', padding: '6px var(--horosa-label-px, 4px)', ...shortCellStyle(col.title), ...alignPad(col), ...(col.width ? { width: col.width } : null), ...sticky}}>
 							{col.title}
 						</th>
 					))}
 				</tr>
-			</thead>
+			</thead>}
 			<tbody>
 				{(rows || []).map((row, idx)=>(
 					<tr key={rowKey ? rowKey(row, idx) : idx}
@@ -295,7 +305,7 @@ export function SmallTable({columns, rows, rowKey, rowStyle, rowRef, scrollX, ma
 						{columns.map((col)=>{
 							const content = col.render ? col.render(row[col.key], row, idx) : row[col.key];
 							return (
-								<td key={col.key} style={{borderBottom: '1px solid var(--horosa-border-soft)', padding: '6px 4px', verticalAlign: 'top', ...shortCellStyle(content), ...(col.align ? { textAlign: col.align, fontVariantNumeric: 'tabular-nums' } : null), ...alignPad(col)}}>
+								<td key={col.key} style={{borderBottom: '1px solid var(--horosa-border-soft)', padding: '6px var(--horosa-label-px, 4px)', verticalAlign: 'top', ...shortCellStyle(content), ...(col.align ? { textAlign: col.align, fontVariantNumeric: 'tabular-nums' } : null), ...alignPad(col)}}>
 									{content}
 								</td>
 							);

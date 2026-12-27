@@ -1,13 +1,13 @@
-import * as d3 from 'd3';
 import * as AstroConst from '../../constants/AstroConst';
 import * as ZWCont from '../../constants/ZWConst';
 import * as ZiWeiHelper from './ZiWeiHelper';
 import * as GraphHelper from '../graph/GraphHelper';
 import ZWCommHouse from './ZWCommHouse';
 import { isLaiyinPalace } from './ziweiSchools';
-import {randomStr,} from '../../utils/helper';
-import { enFitFontSize, enFitBadgeText } from './zwEnFit';
+import { enFitFontSize, enFitBadgeText, palaceCellName, palaceNameSize, drawPalaceMark, starLightShort, drawStarLightShort, drawLifeStage } from './zwEnFit';
 import { fitSvgTextWidth } from '../../utils/svgDesignBox';
+// 星曜悬停:白话一句在前、判语在后(白话表按需加载;星名全集的覆盖率由 plainGloss 测试钉住)
+import { ziweiStarTipsLazy } from '../../utils/plainGlossLazy';
 // 注:getYearJiang/getTaisui 原用于「点宫后把本命将前/岁前十二神改写成流年神煞」,
 // 该逻辑已按 BUG-H 移除(本命神煞应恒定),故不再 import。
 
@@ -111,7 +111,7 @@ class ZWHouseSangHe extends ZWCommHouse {
 			const smColor = star.flow ? ZWCont.ZWPeriodColor.liunian : ZWCont.ZWColor.StarSmallStroke;
 			const smG = GraphHelper.drawTextH(container.append('g'), data, x, sy, w, h/3, 1.5, smColor, 400);
 			if(star.flow && star.natal && smG){
-				this.genTooltip(smG, { title: star.name, tips: [`流年神煞(随所选流年);本命此位为「${star.natal}」`] }, star.name);
+				this.genTooltip(smG, { title: star.name, tips: [`流年神煞(随所选流年)；本命此位为「${star.natal}」`] }, star.name);
 			}
 		}
 
@@ -168,11 +168,7 @@ class ZWHouseSangHe extends ZWCommHouse {
 				.attr('y2', dirSubY2)
 				.attr('stroke', ZWCont.ZWColor.HouseLineStroke);
 
-		let dirData = [];
-		dirData[0] = this.houseObj.direction[0] + '';
-		dirData[1] = '~';
-		dirData[2] = this.houseObj.direction[1] + '';
-		GraphHelper.drawTextH(container.append('g'), dirData, dirSubX1, dirSubY2, dirW, dirH / 2, this.margin, ZWCont.ZWColor.HouseAgeStroke, 140);
+		this.drawAgeRange(container.append('g'), dirSubX1, dirSubY2, dirW, dirH / 2);
 
 		let titleX = dirX + dirW;
 		let titleY = y;
@@ -234,14 +230,14 @@ class ZWHouseSangHe extends ZWCommHouse {
 	}
 
 	drawHouseTitleText(group, ord){
-		const name = `${this.effectiveHouseName()}`.replace(/[宫宮]$/, '');   // 活盘:太极点重排后的人事宫名(基类共用)
+		const name = palaceCellName(this.effectiveHouseName());   // 活盘:太极点重排后的人事宫名(基类共用)
 		const ganzi = this.houseObj.ganzi || '';
-		const nameSize = enFitFontSize(name, ord.w, Math.max(14, Math.min(ord.w * 0.46, ord.h * 0.54)));
+		const nameSize = palaceNameSize(name, ord.w, Math.max(14, Math.min(ord.w * 0.46, ord.h * 0.54)));
 		const ganziSize = Math.max(9, Math.min(ord.w * 0.30, ord.h * 0.28));
 		const cx = ord.x + ord.w / 2;
 		const nameY = ord.y + ord.h * 0.36;
 		const ganziY = ord.y + ord.h * 0.72;
-		group.append('text')
+		const nameText = group.append('text')
 			.attr('class', 'horosa-ziwei-house-name-hit')
 			.attr('x', cx)
 			.attr('y', nameY)
@@ -253,6 +249,7 @@ class ZWHouseSangHe extends ZWCommHouse {
 			.attr('font-weight', 800)
 			.attr('font-family', AstroConst.NormalFont)
 			.text(name);
+		fitSvgTextWidth(nameText.node(), ord.w * 0.96, 8, 'zw-name');   // 译文长短不一:十二宫收成同一个字号(中文两字放得下,不动)
 		const ganziText = group.append('text')
 			.attr('class', 'horosa-ziwei-house-ganzi-hit')
 			.attr('x', cx)
@@ -266,7 +263,7 @@ class ZWHouseSangHe extends ZWCommHouse {
 			.attr('font-family', AstroConst.NormalFont)
 			.text(ganzi);
 		// 英文干支(Bing Shen)比两个汉字宽:按格宽收字号,不压格线;中文两字放得下,不动
-		fitSvgTextWidth(ganziText.node(), ord.w * 0.94, 8);
+		fitSvgTextWidth(ganziText.node(), ord.w * 0.94, 8, 'zw-ganzi');   // 十二宫同一个字号
 		return group;
 	}
 
@@ -375,13 +372,15 @@ class ZWHouseSangHe extends ZWCommHouse {
 			starsvg = GraphHelper.drawTextV(starGroup, txt, nameX, y, nameW, nameH, mgn, color, nameWeight);
 			starsvg.selectAll('text').attr('fill', color).attr('stroke', 'none');
 		}
-		if(lightTxt.length){
+		if(sl && starLightShort(sl)){
+			drawStarLightShort(starGroup, sl, { x, y: y + nameH + lightGap, w, h: lightH, color: 'var(--horosa-muted, #8a8f95)' });
+		}else if(lightTxt.length){
 			let lightW = Math.max(12, Math.min(w, lightFontSize + mgn * 2));
 			let lightX = x + (w - lightW) / 2;
 			GraphHelper.drawTextV(starGroup, lightTxt, lightX, y + nameH + lightGap, lightW, lightH, mgn, star.flyTo ? 'var(--horosa-gold)' : 'var(--horosa-muted, #8a8f95)');
 		}
 
-		let tip = this.ZWRules.RuleStars[star.name];
+		let tip = ziweiStarTipsLazy(this.ZWRules && this.ZWRules.RuleStars, star.name);
 		if(tip){
 			let tipobj = {
 				title: star.name,
@@ -426,7 +425,7 @@ class ZWHouseSangHe extends ZWCommHouse {
 
 		if(sl){
 			group.append('text')
-				.attr('class', 'horosa-ziwei-kinastro-star-light')
+				.attr('class', 'horosa-ziwei-kinastro-star-light horosa-en-keep')
 				.attr('x', x + w / 2)
 				.attr('y', cursorY + 6)
 				.attr('dominant-baseline', 'middle')
@@ -505,7 +504,7 @@ class ZWHouseSangHe extends ZWCommHouse {
 			cursorY += flyH + tipH + 3;
 		}
 
-		let tip = this.ZWRules && this.ZWRules.RuleStars ? this.ZWRules.RuleStars[star.name] : null;
+		let tip = ziweiStarTipsLazy(this.ZWRules && this.ZWRules.RuleStars, star.name);
 		if(tip){
 			this.genTooltip(group, {
 				title: star.name,
@@ -526,22 +525,25 @@ class ZWHouseSangHe extends ZWCommHouse {
 		let hx = this.x + this.width - 25;
 		let hy = this.y + this.height - this.height/4 - hh - 10;
 		let color = AstroConst.AstroColor.Stroke;
+		const mark = (word, x)=>drawPalaceMark(this.svg, word, { x, y: hy, w: hw, h: hh, color }, (chars)=>{
+			GraphHelper.drawTextV(this.svg.append('g'), chars, x, hy, hw, hh, 2, color, null, null, color);
+		});
 	
 		// 来因判据走 isLaiyinPalace 单源(宫干==年干且非子丑借干宫)——旧实现不排子丑,
 		// 辛年丑宫/壬年子宫会画假来因,与四化盘/快照/报告口径分叉(复查实锤已统一)
 		if(ZiWeiHelper.zwShowLaiyin() && isLaiyinPalace(this.houseObj.ganzi, this.chartObj.yearGan)){
-			let txt = ['来', '因'];
-			GraphHelper.drawTextV(this.svg.append('g'), txt, hx, hy, hw, hh, 2, 
-				color, null, null, color);		
-
-			hx = hx - hw - this.margin;
+			hx = hx - mark('来因', hx) - this.margin;
 		}
 		
 		if(ZiWeiHelper.zwShowBodyPalace() && this.houseObj.isBody && !this.kinastroBorrowed){
-			let txt = ['身', '宫'];
-			GraphHelper.drawTextV(this.svg.append('g'), txt, hx, hy, hw, hh, 2, 
-				color, null, null, color);		
-			hx = hx - hw - this.margin;
+			hx = hx - mark('身宫', hx) - this.margin;
+		}
+
+		const stageBottom = this.y + this.height * 3 / 4 - 2;
+		const stageW = drawLifeStage(this.svg, this.houseObj.phase, { right: hx + hw, bottom: stageBottom, color });
+		if(stageW){
+			this.drawLuckLabels(hx + hw - stageW - 3, stageBottom);
+			return;
 		}
 
 		let txt = [this.houseObj.phase.substr(0, 1)];

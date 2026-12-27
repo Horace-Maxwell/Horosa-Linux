@@ -141,7 +141,7 @@ class NadiVargaMixin:
                         seg['endDate'] = format_dt(ed)
                     segments.append(seg)
                 jup_prog = {'rule': 'one_year_per_sign',
-                            'ruleLabel': '推进规则:每座 1 木星年(各 Bhrigu 派年数不同,版本可调)',
+                            'ruleLabel': '推进规则：每座 1 木星年(各 Bhrigu 派年数不同，版本可调)',
                             'startSign': const.LIST_SIGNS[start_sidx],
                             'segments': segments}
             # ── A3:Nadi Karaka 体系(九曜象征,Bhrigu Nadi 木星为首要 karaka)──
@@ -169,13 +169,13 @@ class NadiVargaMixin:
                 },
                 'd150': d150,
                 'namesAvailable': False,
-                'd150Note': 'D150 纳地盘:各曜落第几个 nāḍiāṃśa(150/座,0°12′);150 专名待录入原典表,暂显号位。',
+                'd150Note': '各曜落在第几个 nāḍiāṃśa：每座 150 个，每个 0°12′。只标序号，不列专名。',
                 'combinations': combinations,
                 'exchanges': exchanges,
                 'jupiterProgression': jup_prog,
                 'karakas': nadi_karakas,
-                'combinationNote': '同座=合;仅出结构不出断语(组合字典原典未列全,不臆造)。',
-                'note': 'Bhrigu Bindu = Rahu/Moon 短弧中点;业力焦点,过运触发为重大应期。',
+                'combinationNote': '同座=合；只列组合，不下断语。',
+                'note': 'Bhrigu Bindu = Rahu/Moon 短弧中点；业力焦点，过运触发为重大应期。',
             }
         except Exception as exc:
             return {'available': False, 'reason': str(exc)}
@@ -202,7 +202,7 @@ class NadiVargaMixin:
             'gandanta': {
                 'orbArcmin': 48,
                 'hits': sp.boundary_flags_for(bodies),
-                'note': '三处水火交界(双鱼↔白羊/巨蟹↔狮子/天蝎↔射手)±0°48′;Rasi Sandhi 为任意座界 ±1°,判力减分',
+                'note': '三处水火交界(双鱼↔白羊/巨蟹↔狮子/天蝎↔射手)±0°48′;Rasi Sandhi 为任意座界 ±1°，判力减分',
             },
             'deathIndicators': sp.death_indicator_points(lagna_lon, lons.get(const.MOON)),
             'mrityuBhaga': sp.mrityu_bhaga_hits(bodies),
@@ -243,7 +243,7 @@ class NadiVargaMixin:
                 'planets': rows,
                 'beneficCount': benefic,
                 'maleficCount': len(rows) - benefic,
-                'note': 'D60 六十分盘吉凶:本命经度落第几段(1..60);Krūra 恶段→凶,余吉。偶象神名逆序(61−段)。60 神名(BPHS 译本)已显。',
+                'note': 'D60 六十分盘吉凶：本命经度落第几段(1..60)；Krūra 恶段→凶，余吉。偶象神名逆序(61−段)。60 神名(BPHS 译本)已显。',
             }
         except Exception as exc:
             return {'available': False, 'reason': str(exc)}
@@ -298,7 +298,7 @@ class NadiVargaMixin:
             return {
                 'available': True,
                 'charts': charts,
-                'note': '分盘变体对照:同曜在各流派分盘落座可异;标准 Parāśara 为默认。含 Kashinatha/Somanatha 等变体。',
+                'note': '分盘变体对照：同曜在各流派分盘落座可异；标准 Parāśara 为默认。含 Kashinatha/Somanatha 等变体。',
             }
         except Exception as exc:
             return {'available': False, 'reason': str(exc)}

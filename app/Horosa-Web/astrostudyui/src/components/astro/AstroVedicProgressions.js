@@ -3,11 +3,13 @@ import { XQSpin } from '../xq-ui';
 import request from '../../utils/request';
 import * as Constants from '../../utils/constants';
 import { unwrapResult, chartParams, chartRequestKey, parkLoadFailure, clearLoadFailure, loadParked } from './AstroExtraCommon';
-import ProgMethodPanel, { ProgPageSide } from './AstroProgChart';
+import ProgMethodPanel, { ProgPageSide, createProgressionPrefetch } from './AstroProgChart';
+import { pageStepPrefetchEnabled } from '../../utils/perfFlags';
 import { ProgPageShell } from './progPageLayout';
 import { buildVedicProgSnapshotText, today, chartZone, methodTab } from './astroProgSnapshot';
 import { DIRECTION_PAGE_SETTINGS } from '../../utils/directionPageSettings';
 import { natalSourceKey, pickKeyedDerived } from '../../utils/derivedChartSource';
+import { keepRequestScope } from '../../utils/requestPriority';
 
 
 // [Windows #80] builder 已抽到共享 astroProgSnapshot.js(恒星/回归两支同源);此处按原名再导出,
@@ -27,6 +29,7 @@ class AstroVedicProgressions extends Component{
 			requestKey: '', progMethod: 'secondary',
 		};
 		this.load = this.load.bind(this);
+		this.stepAhead = createProgressionPrefetch(this, 'sidereal');   // 目标时刻步进后先备好前后几步
 		this.handleSnapshotRefreshRequest = this.handleSnapshotRefreshRequest.bind(this);
 	}
 
@@ -61,8 +64,19 @@ class AstroVedicProgressions extends Component{
 	ensureLoaded(){
 		const key = chartRequestKey(this.props.value, `vedicprog|${this.state.targetDate}|${this.state.targetTime}|${this.state.minorVariant}`);
 		if(key && key !== this.state.requestKey && !this.state.loading && !loadParked(this, key)){
-			setTimeout(this.load, 0);
+			setTimeout(keepRequestScope(this.load), 0);
 		}
+	}
+
+	requestBody(targetDate, targetTime){
+		return {
+			...chartParams(this.props.value),
+			zodiacal: 1,
+			targetDate,
+			targetTime,
+			minorVariant: this.state.minorVariant,
+			orb: 1.5,
+		};
 	}
 
 	async load(){
@@ -73,20 +87,13 @@ class AstroVedicProgressions extends Component{
 		this.setState({ loading: true });
 		try{
 			const data = await request(`${Constants.ServerRoot}/astroextra/progressions`, {
-				body: JSON.stringify({
-					...chartParams(this.props.value),
-					zodiacal: 1,
-					targetDate: this.state.targetDate,
-					targetTime: this.state.targetTime,
-					minorVariant: this.state.minorVariant,
-					orb: 1.5,
-				}),
+				body: JSON.stringify(this.requestBody(this.state.targetDate, this.state.targetTime)),
 				timeoutMs: 45000,
 			});
 			const result = unwrapResult(data) || {};
 			if(!this._mounted || seq !== this._loadSeq) return;
 			clearLoadFailure(this);
-			this.setState({ result, resultSig, loading: false, requestKey: key });
+			this.setState({ result, resultSig, loading: false, requestKey: key }, ()=>this.stepAhead.settled());
 		}catch(e){
 			// 失败不把 key 记成已完成(改日期失败=永远没反应);泊车该 key,窗口期后自动重试。
 			parkLoadFailure(this, key);
@@ -111,7 +118,7 @@ class AstroVedicProgressions extends Component{
 		const side = (
 			<ProgPageSide
 				title="恒星推运"
-				desc="恒星黄道下的二次 / 三次 / 小推运:本命与推运两圈都按恒星黄道重取(不混坐标);推运时刻的折算与回归推运相同。"
+				desc="恒星黄道下的二次 / 三次 / 小推运：本命与推运两圈都按恒星黄道重取(不混坐标)；推运时刻的折算与回归推运相同。"
 				result={result}
 				method={method}
 				methodLabel={methodTab}
@@ -119,7 +126,8 @@ class AstroVedicProgressions extends Component{
 				targetTime={this.state.targetTime}
 				zone={chartZone(this.props.value)}
 				minorVariant={this.state.minorVariant}
-				onTime={(targetDate, targetTime)=>this.setState({ targetDate, targetTime })}
+				onTime={(targetDate, targetTime, step)=>{ this.stepAhead.note(step); this.setState({ targetDate, targetTime }); }}
+				onStepSelect={pageStepPrefetchEnabled() ? this.stepAhead.select : undefined}
 				onMinor={(v)=>{ DIRECTION_PAGE_SETTINGS.save({ minorVariant: v }); this.setState({ minorVariant: v }); }}
 				onMethod={(v)=>this.setState({ progMethod: v })}
 			/>

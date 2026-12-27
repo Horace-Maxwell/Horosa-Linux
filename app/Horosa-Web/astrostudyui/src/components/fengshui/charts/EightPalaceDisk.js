@@ -21,17 +21,13 @@ function estTextWidth(text, fontSize){
 	return w;
 }
 
-// 返回 [显示文本, 实际字号]:先按比例缩字号(下限 minRatio),仍超宽再尾部截断加省略号。
-function fitText(text, fontSize, maxWidth, minRatio){
+// 返回 [显示文本, 实际字号]:放不下就按比例缩字号,字一个不丢。
+function fitText(text, fontSize, maxWidth){
 	const s = `${text || ''}`;
 	if(!s || !(maxWidth > 0)){ return [s, fontSize]; }
 	const w = estTextWidth(s, fontSize);
 	if(w <= maxWidth){ return [s, fontSize]; }
-	const shrunk = Math.max(fontSize * (minRatio || 0.72), fontSize * (maxWidth / w));
-	if(estTextWidth(s, shrunk) <= maxWidth){ return [s, shrunk]; }
-	let cut = s;
-	while(cut.length > 1 && estTextWidth(`${cut}…`, shrunk) > maxWidth){ cut = cut.slice(0, -1); }
-	return [`${cut}…`, shrunk];
+	return [s, fontSize * (maxWidth / w)];
 }
 
 // props: palaces[{gong, gua, dir, primary, secondary, jx}]、centerLabel、size。
@@ -80,7 +76,7 @@ export default function EightPalaceDisk({ palaces = [], centerLabel = '', size =
 		const x = c * cell; const y = r * cell;
 		const inner = cell - gap * 2 - 6;   // 瓦片内可写宽度(去掉间隙与左右各 3 的呼吸位)
 		if (g === 5) {
-			const [ctext, cfs] = fitText(centerLabel, cell * 0.155, inner, 0.6);
+			const [ctext, cfs] = fitText(centerLabel, cell * 0.155, inner);
 			cells.push(
 				<g key={g} transform={`translate(${x},${y})`}>
 					<rect x={gap / 2} y={gap / 2} width={cell - gap} height={cell - gap} rx={9}
@@ -94,15 +90,17 @@ export default function EightPalaceDisk({ palaces = [], centerLabel = '', size =
 		const fill = p.jx === 'good' ? 'var(--fs-good-soft, rgba(46,156,90,.13))' : (p.jx === 'bad' ? 'var(--fs-bad-soft, rgba(192,57,43,.12))' : 'var(--fs-tile, rgba(127,140,170,.10))');
 		const stroke = hot ? JX_COLOR[p.jx] : 'var(--fs-grid, rgba(127,140,170,.3))';
 		const corner = `${p.gua || ''}${p.dir ? ` ${p.dir.replace(/[（(].*/, '')}` : ''}`;
-		const [ctext2, cfs2] = fitText(corner, 10.5, inner, 0.7);
-		const [ptext, pfs] = fitText(p.primary || '', cell * 0.21, inner, 0.6);
+		const [ctext2, cfs2] = fitText(corner, 10.5, inner);
+		const [ptext, pfs] = fitText(p.primary || '', cell * 0.21, inner);
 		// secondary 支持数组:并列多项(如同一宫的两条煞)各占一行,好过挤成一行再被截掉尾字
 		// —— 实测「理·阴神满地／理·先后天火煞」单行放不下,截断后「火煞」二字丢失。
 		// 仍传字符串的调用点(金锁/乾坤/八宅/辅星)按单行走,行为不变。
 		const secLines = (Array.isArray(p.secondary) ? p.secondary : (p.secondary ? [p.secondary] : []))
-			.filter(Boolean).slice(0, 2);
-		const secFs = cell * (secLines.length > 1 ? 0.112 : 0.125);
-		const secY = secLines.length > 1 ? [cell * 0.735, cell * 0.865] : [cell * 0.79];
+			.filter(Boolean);
+		// 一项居中写;两项上下两行;再多就把这一段高均分,字号跟着行距收
+		const secStep = secLines.length > 2 ? 0.24 / (secLines.length - 1) : 0.13;
+		const secFs = cell * (secLines.length > 1 ? Math.min(0.112, secStep * 0.9) : 0.125);
+		const secY = secLines.length > 1 ? secLines.map((_, i)=>cell * (0.735 - (secLines.length > 2 ? 0.055 : 0) + secStep * i)) : [cell * 0.79];
 		cells.push(
 			<g key={g} transform={`translate(${x},${y})`}>
 				<rect x={gap / 2} y={gap / 2} width={cell - gap} height={cell - gap} rx={9}
@@ -111,7 +109,7 @@ export default function EightPalaceDisk({ palaces = [], centerLabel = '', size =
 				<text x={cell * 0.5} y={cell * 0.55} fontSize={pfs} textAnchor="middle" fontWeight={800}
 					fill={JX_COLOR[p.jx] || 'var(--fs-text,#999)'}>{ptext}</text>
 				{secLines.map((ln, li)=>{
-					const [lt, lfs] = fitText(ln, secFs, inner, 0.62);
+					const [lt, lfs] = fitText(ln, secFs, inner);
 					return (<text key={`s${li}`} x={cell * 0.5} y={secY[li]} fontSize={lfs} textAnchor="middle"
 						fill="var(--fs-muted, #9aa)">{lt}</text>);
 				})}

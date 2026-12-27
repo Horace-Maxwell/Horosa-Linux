@@ -1,7 +1,7 @@
 import * as d3 from 'd3';
-import { buildChartDrawSig, sameChartDrawSig, chartDrawnAtNonZeroSize, watchChartSvgResize, watchChartAppearance } from '../../utils/chartDrawGuard';
+import { buildChartDrawSig, reuseSameValue, sameChartDrawSig, chartDrawnAtNonZeroSize, watchChartSvgResize, watchChartAppearance } from '../../utils/chartDrawGuard';
 import { subscribeUiScript } from '../../utils/uiEnglish';
-import { chartDrawGuardEnabled } from '../../utils/perfFlags';
+import { chartDrawGuardEnabled, doubleChartStableEnabled } from '../../utils/perfFlags';
 import { Component } from 'react';
 import {randomStr} from '../../utils/helper';
 import * as AstroConst from '../../constants/AstroConst';
@@ -75,6 +75,19 @@ class AstroDoubleChart extends Component{
 		}
 	}
 
+	// 画盘时读、却不在 props 引用里的输入:相位显示档(存在本机设置里)、星体释义档的全局回落值、
+	// 盘角信息字读的本命参数与外圈时刻地点(合盘页会就地改本命名字)。按内容进签名,它们一变就重画。
+	hiddenDrawInputs(chartobj){
+		let aspKey = '';
+		try{ aspKey = window.localStorage.getItem(AstroConst.AspKey) || ''; }catch(e){ /* 读不到按缺省档 */ }
+		const dir = chartobj.dirChart;
+		try{
+			return JSON.stringify([aspKey, this.getShowAstroMeaning(), chartobj.natualChart.params, dir.params, dir.date, dir.pos]);
+		}catch(e){
+			return {};   // 写不成字 = 每次都算不同,照旧重画
+		}
+	}
+
 	drawChart(){
 		let chartobj = this.props.value;
 		if(chartobj === undefined || chartobj === null || 
@@ -86,15 +99,21 @@ class AstroDoubleChart extends Component{
 		// 重绘签名守卫(与 ZiWeiChart 同款):cDU 无条件 drawChart,父层无关 setState 也会
 		// 穿透到这里整树 d3 重建。签名=draw 实际消费的全部 props 引用+主题+尺寸;全等→跳过。
 		if(chartDrawGuardEnabled()){
+			const stable = doubleChartStableEnabled();
+			if(stable){
+				this._stableValue = reuseSameValue(this._stableValue, chartobj, ['dirChart']);
+				this._stableTerm = reuseSameValue(this._stableTerm, this.props.termHighlight);
+			}
 			const sig = buildChartDrawSig(this.state.chartid, {
-				value: this.props.value,
+				value: stable ? this._stableValue : this.props.value,
 				chartDisplay: this.props.chartDisplay,
 				planetDisplay: this.props.planetDisplay,
 				lotsDisplay: this.props.lotsDisplay,
 				showAstroMeaning: this.props.showAstroMeaning,
-				termHighlight: this.props.termHighlight,
+				termHighlight: stable ? this._stableTerm : this.props.termHighlight,
 				width: this.props.width,
 				height: this.props.height,
+				hidden: stable ? this.hiddenDrawInputs(chartobj) : '',
 			});
 			if(sameChartDrawSig(this._lastDrawSig, sig)){
 				return;
@@ -157,7 +176,8 @@ class AstroDoubleChart extends Component{
 		// 切回 tab 又无 React 更新可触发重画 → 表新盘旧;尺寸变化(含 0→非0)时补一次 drawChart。
 		this._detachSvgResize = watchChartSvgResize(this.state.chartid, this.drawChart);
 		// 主题重画(单源订阅):componentDidUpdate 会 drawChart(签名含主题指纹,必真重画)
-		this._detachScript = subscribeUiScript(()=>{ this.drawChart(); });
+		// 切显示语言:先清重画签名(签名里没有语言档,不清就被守卫跳过),同宿占 / 七政 / 卦占盘
+		this._detachScript = subscribeUiScript(()=>{ this._lastDrawSig = null; this.drawChart(); });
 		this._detachAppearance = watchChartAppearance(()=>{ this._lastDrawSig = null; this.forceUpdate(); });   // 签名字段是 _lastDrawSig(此前清错了名字,只靠签名里的主题指纹兜着)
 	}
 

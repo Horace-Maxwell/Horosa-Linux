@@ -1,528 +1,633 @@
 {
-	"_note": "桌面壳原生菜单栏 / 原生对话框 / 系统通知横幅 / 原生窗口标题文案单源(凡画在网页之外、由壳自己写的字)(id → 简体 / 繁体 / 英文)。三种写法都由本表给出,壳里不做转换;繁体一栏须与页面显示层转换器的结果逐字一致,英文一栏手写、页面也有的叫法须与页面英文一致(前端 jest shellStrings.test.js 比对,不一致即红)。{name} 一类是占位符,三栏必须相同(英文里次序可换)。",
+	"_note": "桌面壳原生菜单栏 / 原生对话框 / 系统通知横幅 / 原生窗口标题文案单源(凡画在网页之外、由壳自己写的字)(id → 简体 / 繁体 / 英文 / 日文)。四种写法都由本表给出,壳里不做转换;繁体一栏须与页面显示层转换器的结果逐字一致,英文一栏手写、页面也有的叫法须与页面英文一致(前端 jest shellStrings.test.js 比对,不一致即红)。{name} 一类是占位符,各栏必须相同(英文 / 日文里次序可换);日文一栏手写,按 macOS 日文界面的叫法。",
 	"menu.preferences": {
 		"hans": "偏好设置…",
-		"hant": "偏好設置…",
-		"en": "Preferences…"
+		"hant": "偏好設定…",
+		"en": "Preferences…",
+		"ja": "設定…"
 	},
 	"menu.check_updates": {
 		"hans": "检查更新",
 		"hant": "檢查更新",
-		"en": "Check for Updates"
+		"en": "Check for Updates",
+		"ja": "アップデートを確認"
 	},
 	"menu.reinstall_runtime": {
 		"hans": "重装本机组件",
-		"hant": "重裝本機組件",
-		"en": "Reinstall Local Components"
+		"hant": "重裝本機元件",
+		"en": "Reinstall Local Components",
+		"ja": "ローカルコンポーネントを再インストール"
 	},
 	"menu.restart_services": {
 		"hans": "重启本地服务",
 		"hant": "重啟本地服務",
-		"en": "Restart Local Services"
+		"en": "Restart Local Services",
+		"ja": "ローカルサービスを再起動"
 	},
 	"menu.relocate_app": {
 		"hans": "移入「应用程序」文件夹…",
-		"hant": "移入「應用程序」文件夾…",
-		"en": "Move to Applications Folder…"
+		"hant": "移入「應用程式」資料夾…",
+		"en": "Move to Applications Folder…",
+		"ja": "「アプリケーション」フォルダに移動…"
 	},
 	"menu.show_main_window": {
 		"hans": "显示主窗口",
-		"hant": "顯示主窗口",
-		"en": "Show Main Window"
+		"hant": "顯示主視窗",
+		"en": "Show Main Window",
+		"ja": "メインウインドウを表示"
 	},
 	"menu.show_diagnostics": {
 		"hans": "诊断中心",
 		"hant": "診斷中心",
-		"en": "Diagnostics Center"
+		"en": "Diagnostics Center",
+		"ja": "診断センター"
 	},
 	"menu.open_logs": {
 		"hans": "在文件管理器中显示日志",
-		"hant": "在文件管理器中顯示日誌",
-		"en": "Show Logs in File Manager"
+		"hant": "在檔案管理器中顯示日誌",
+		"en": "Show Logs in File Manager",
+		"ja": "ログをファイルマネージャーで表示"
 	},
 	"menu.open_data": {
 		"hans": "在文件管理器中显示数据目录",
-		"hant": "在文件管理器中顯示數據目錄",
-		"en": "Show Data Folder in File Manager"
+		"hant": "在檔案管理器中顯示數據目錄",
+		"en": "Show Data Folder in File Manager",
+		"ja": "データフォルダをファイルマネージャーで表示"
 	},
 	"menu.open_runtime": {
 		"hans": "在文件管理器中显示本机组件",
-		"hant": "在文件管理器中顯示本機組件",
-		"en": "Show Local Components in File Manager"
+		"hant": "在檔案管理器中顯示本機元件",
+		"en": "Show Local Components in File Manager",
+		"ja": "ローカルコンポーネントをファイルマネージャーで表示"
 	},
 	"menu.reload_main": {
 		"hans": "重新载入主界面",
-		"hant": "重新載入主界面",
-		"en": "Reload Main Window"
+		"hant": "重新載入主介面",
+		"en": "Reload Main Window",
+		"ja": "メインウインドウを再読み込み"
 	},
 	"menu.open_releases": {
 		"hans": "打开下载与版本说明",
 		"hant": "打開下載與版本說明",
-		"en": "Downloads and Release Notes"
+		"en": "Downloads and Release Notes",
+		"ja": "ダウンロードとリリースノート"
 	},
 	"menu.zoom_in": {
 		"hans": "放大",
 		"hant": "放大",
-		"en": "Zoom In"
+		"en": "Zoom In",
+		"ja": "拡大"
 	},
 	"menu.zoom_out": {
 		"hans": "缩小",
 		"hant": "縮小",
-		"en": "Zoom Out"
+		"en": "Zoom Out",
+		"ja": "縮小"
 	},
 	"menu.zoom_reset": {
 		"hans": "实际大小",
 		"hant": "實際大小",
-		"en": "Actual Size"
+		"en": "Actual Size",
+		"ja": "実際のサイズ"
 	},
 	"menu.chart_new": {
 		"hans": "新命盘",
 		"hant": "新命盤",
-		"en": "New Chart"
+		"en": "New Chart",
+		"ja": "新規出生図"
 	},
 	"menu.chart_list": {
 		"hans": "命盘列表",
-		"hant": "命盤列表",
-		"en": "Chart List"
+		"hant": "命盤清單",
+		"en": "Chart List",
+		"ja": "出生図一覧"
 	},
 	"menu.case_list": {
 		"hans": "事盘列表",
-		"hant": "事盤列表",
-		"en": "Case List"
+		"hant": "事盤清單",
+		"en": "Case List",
+		"ja": "占断一覧"
 	},
 	"menu.chart_save": {
 		"hans": "存为…",
 		"hant": "存為…",
-		"en": "Save As…"
+		"en": "Save As…",
+		"ja": "別名で保存…"
 	},
 	"menu.palette": {
 		"hans": "命令面板",
 		"hant": "命令面板",
-		"en": "Command Palette"
+		"en": "Command Palette",
+		"ja": "コマンドパレット"
 	},
 	"menu.nav_back": {
 		"hans": "上一页",
 		"hant": "上一頁",
-		"en": "Previous Page"
+		"en": "Previous Page",
+		"ja": "前のページ"
 	},
 	"menu.nav_forward": {
 		"hans": "下一页",
 		"hant": "下一頁",
-		"en": "Next Page"
+		"en": "Next Page",
+		"ja": "次のページ"
 	},
 	"menu.ai_open": {
 		"hans": "AI 助手",
 		"hant": "AI 助手",
-		"en": "AI Assistant"
+		"en": "AI Assistant",
+		"ja": "AIアシスタント"
 	},
 	"menu.manual": {
 		"hans": "操作手册",
 		"hant": "操作手冊",
-		"en": "Manual"
+		"en": "Manual",
+		"ja": "操作マニュアル"
 	},
 	"menu.shortcuts": {
 		"hans": "快捷键一览",
-		"hant": "快捷鍵一覽",
-		"en": "Keyboard Shortcuts"
+		"hant": "快速鍵一覽",
+		"en": "Keyboard Shortcuts",
+		"ja": "キーボードショートカット"
 	},
 	"menu.file": {
 		"hans": "文件",
-		"hant": "文件",
-		"en": "File"
+		"hant": "檔案",
+		"en": "File",
+		"ja": "ファイル"
 	},
 	"menu.edit": {
 		"hans": "编辑",
 		"hant": "編輯",
-		"en": "Edit"
+		"en": "Edit",
+		"ja": "編集"
 	},
 	"menu.view": {
 		"hans": "视图",
 		"hant": "視圖",
-		"en": "View"
+		"en": "View",
+		"ja": "表示"
 	},
 	"menu.window": {
 		"hans": "窗口",
 		"hant": "窗口",
-		"en": "Window"
+		"en": "Window",
+		"ja": "ウインドウ"
 	},
 	"menu.help": {
 		"hans": "帮助",
 		"hant": "幫助",
-		"en": "Help"
+		"en": "Help",
+		"ja": "ヘルプ"
 	},
 	"win.preferences": {
 		"hans": "偏好设置",
-		"hant": "偏好設置",
-		"en": "Preferences"
+		"hant": "偏好設定",
+		"en": "Preferences",
+		"ja": "設定"
 	},
 	"win.diagnostics": {
 		"hans": "诊断中心",
 		"hant": "診斷中心",
-		"en": "Diagnostics Center"
+		"en": "Diagnostics Center",
+		"ja": "診断センター"
 	},
 	"notify.update_done.title": {
 		"hans": "星阙 已完成更新",
 		"hant": "星闕 已完成更新",
-		"en": "Horosa has been updated"
+		"en": "Horosa has been updated",
+		"ja": "星闕のアップデートが完了しました"
 	},
 	"notify.update_done.body": {
-		"hans": "新版已经安装完成,并已重新生效。",
-		"hant": "新版已經安裝完成,並已重新生效。",
-		"en": "The new version is installed and in use."
+		"hans": "新版已经安装完成，并已重新生效。",
+		"hant": "新版已經安裝完成，並已重新生效。",
+		"en": "The new version is installed and in use.",
+		"ja": "新しいバージョンのインストールが完了し、適用されました。"
 	},
 	"dlg.update_failed.title": {
 		"hans": "检查更新失败",
 		"hant": "檢查更新失敗",
-		"en": "Update Check Failed"
+		"en": "Update Check Failed",
+		"ja": "アップデートを確認できませんでした"
 	},
 	"dlg.relocate.title": {
 		"hans": "移入「应用程序」文件夹",
-		"hant": "移入「應用程序」文件夾",
-		"en": "Move to Applications Folder"
+		"hant": "移入「應用程式」資料夾",
+		"en": "Move to Applications Folder",
+		"ja": "「アプリケーション」フォルダに移動"
 	},
 	"dlg.relocate.already": {
-		"hans": "当前已从「应用程序」文件夹运行,无需搬迁。",
-		"hant": "當前已從「應用程序」文件夾運行,無需搬遷。",
-		"en": "Horosa is already running from the Applications folder. There is nothing to move."
+		"hans": "当前已从「应用程序」文件夹运行，无需搬迁。",
+		"hant": "當前已從「應用程式」資料夾運行，無需搬遷。",
+		"en": "Horosa is already running from the Applications folder. There is nothing to move.",
+		"ja": "すでに「アプリケーション」フォルダから実行されているため、移動する必要はありません。"
 	},
 	"dlg.relocate.confirm": {
-		"hans": "将把本应用拷贝到「应用程序」文件夹并重新打开(自动更新等功能需要固定安装位置)。是否继续?",
-		"hant": "將把本應用拷貝到「應用程序」文件夾並重新打開(自動更新等功能需要固定安裝位置)。是否繼續?",
-		"en": "Horosa will be copied to the Applications folder and reopened (automatic updates need a fixed location). Continue?"
+		"hans": "将把本应用拷贝到「应用程序」文件夹并重新打开(自动更新等功能需要固定安装位置)。是否继续？",
+		"hant": "將把本應用拷貝到「應用程式」資料夾並重新打開(自動更新等功能需要固定安裝位置)。是否繼續？",
+		"en": "Horosa will be copied to the Applications folder and reopened (automatic updates need a fixed location). Continue?",
+		"ja": "このアプリを「アプリケーション」フォルダにコピーして開き直します（自動アップデートなどの機能には決まったインストール場所が必要です）。続けますか？"
 	},
 	"dlg.relocate.failed": {
-		"hans": "搬迁未完成:{err}",
-		"hant": "搬遷未完成:{err}",
-		"en": "The move didn't finish: {err}"
+		"hans": "搬迁未完成：{err}",
+		"hant": "搬遷未完成：{err}",
+		"en": "The move didn't finish: {err}",
+		"ja": "移動が完了しませんでした：{err}"
 	},
 	"dlg.relocate.exists": {
-		"hans": "「应用程序」里已存在 {path},请直接打开它(或先删除旧副本再试)。",
-		"hant": "「應用程序」裡已存在 {path},請直接打開它(或先刪除舊副本再試)。",
-		"en": "{path} already exists in Applications. Open that copy instead, or delete it first and try again."
+		"hans": "「应用程序」里已存在 {path}，请直接打开它(或先删除旧副本再试)。",
+		"hant": "「應用程式」裡已存在 {path}，請直接打開它(或先刪除舊副本再試)。",
+		"en": "{path} already exists in Applications. Open that copy instead, or delete it first and try again.",
+		"ja": "「アプリケーション」にすでに {path} があります。そちらを開くか、古いコピーを削除してからもう一度お試しください。"
 	},
 	"dlg.relocate.copy_failed": {
 		"hans": "拷贝到「应用程序」失败(可能没有写入权限)",
-		"hant": "拷貝到「應用程序」失敗(可能沒有寫入權限)",
-		"en": "Couldn't copy to Applications (you may not have permission to write there)"
+		"hant": "拷貝到「應用程式」失敗(可能沒有寫入權限)",
+		"en": "Couldn't copy to Applications (you may not have permission to write there)",
+		"ja": "「アプリケーション」にコピーできませんでした（書き込み権限がない可能性があります）"
 	},
 	"dlg.relocate.not_in_bundle": {
-		"hans": "未在 .app 包内运行,无需搬迁",
-		"hant": "未在 .app 包內運行,無需搬遷",
-		"en": "Horosa isn't running from an .app bundle. There is nothing to move"
+		"hans": "未在 .app 包内运行，无需搬迁",
+		"hant": "未在 .app 包內運行，無需搬遷",
+		"en": "Horosa isn't running from an .app bundle. There is nothing to move",
+		"ja": ".app パッケージ内で実行されていないため、移動する必要はありません"
 	},
 	"dlg.relocate.open_failed": {
 		"hans": "没能打开「应用程序」里的新副本",
-		"hant": "沒能打開「應用程序」裡的新副本",
-		"en": "Couldn't open the new copy in Applications"
+		"hant": "沒能打開「應用程式」裡的新副本",
+		"en": "Couldn't open the new copy in Applications",
+		"ja": "「アプリケーション」内の新しいコピーを開けませんでした"
 	},
 	"dlg.restart.title": {
 		"hans": "重启本地服务",
 		"hant": "重啟本地服務",
-		"en": "Restart Local Services"
+		"en": "Restart Local Services",
+		"ja": "ローカルサービスを再起動"
 	},
 	"dlg.restart.ok": {
-		"hans": "本地服务已重启完成。若界面上有请求刚好失败,重新操作一次即可。",
-		"hant": "本地服務已重啟完成。若界面上有請求剛好失敗,重新操作一次即可。",
-		"en": "Local services have restarted. If something in the window just failed, do it again."
+		"hans": "本地服务已重启完成。若界面上有请求刚好失败，重新操作一次即可。",
+		"hant": "本地服務已重啟完成。若介面上有請求剛好失敗，重新操作一次即可。",
+		"en": "Local services have restarted. If something in the window just failed, do it again.",
+		"ja": "ローカルサービスを再起動しました。画面上の操作がちょうど失敗していた場合は、もう一度操作してください。"
 	},
 	"dlg.restart.failed": {
-		"hans": "重启本地服务未成功:{err}\n可稍后再试;菜单「在文件管理器中显示日志」可取诊断日志。",
-		"hant": "重啟本地服務未成功:{err}\n可稍後再試;菜單「在文件管理器中顯示日誌」可取診斷日誌。",
-		"en": "Local services didn't restart: {err}\nTry again later. “Show Logs in File Manager” in the menu opens the diagnostic logs."
+		"hans": "重启本地服务未成功：{err}\n可稍后再试；菜单「在文件管理器中显示日志」可取诊断日志。",
+		"hant": "重啟本地服務未成功：{err}\n可稍後再試；選單「在檔案管理器中顯示日誌」可取診斷日誌。",
+		"en": "Local services didn't restart: {err}\nTry again later. “Show Logs in File Manager” in the menu opens the diagnostic logs.",
+		"ja": "ローカルサービスを再起動できませんでした：{err}\nしばらくしてからもう一度お試しください。メニューの「ログをファイルマネージャーで表示」から診断ログを確認できます。"
 	},
 	"dlg.reinstall.title": {
 		"hans": "重新安装离线包",
 		"hant": "重新安裝離線包",
-		"en": "Reinstall Offline Package"
+		"en": "Reinstall Offline Package",
+		"ja": "オフラインパッケージを再インストール"
 	},
 	"dlg.reinstall.not_found": {
 		"hans": "没有在 Downloads 或 Desktop 中找到 {pkg}。\n\n我已经为你打开最新 Release 页面，请重新获取离线安装包后再次安装。",
-		"hant": "沒有在 Downloads 或 Desktop 中找到 {pkg}。\n\n我已經為你打開最新 Release 頁面，請重新獲取離線安裝包後再次安裝。",
-		"en": "{pkg} wasn't found in Downloads or on the Desktop.\n\nThe latest release page has been opened for you. Download the offline installer again, then install it."
+		"hant": "沒有在 Downloads 或 Desktop 中找到 {pkg}。\n\n我已經為你打開最新 Release 頁面，請重新獲取離線安裝檔後再次安裝。",
+		"en": "{pkg} wasn't found in Downloads or on the Desktop.\n\nThe latest release page has been opened for you. Download the offline installer again, then install it.",
+		"ja": "「ダウンロード」フォルダにもデスクトップにも {pkg} が見つかりませんでした。\n\n最新のリリースページを開きました。オフラインインストーラをもう一度ダウンロードしてからインストールしてください。"
 	},
 	"dlg.stdio_confirm.title": {
-		"hans": "允许星阙启动这个本机命令?",
-		"hant": "允許星闕啟動這個本機命令?",
-		"en": "Allow Horosa to run this command on your computer?"
+		"hans": "允许星阙启动这个本机命令？",
+		"hant": "允許星闕啟動這個本機命令？",
+		"en": "Allow Horosa to run this command on your computer?",
+		"ja": "このコマンドを星闕がこのコンピュータで実行することを許可しますか？"
 	},
 	"dlg.stdio_confirm.body": {
-		"hans": "外部服务器「{name}」要在本机以你的身份运行下面的命令(首次连接或命令有改动时才会问;看不见的字符已转义成 \\n、\\u{…}):\n\n{display}\n\n只在你认得这条命令时允许。",
-		"hant": "外部服務器「{name}」要在本機以你的身份運行下面的命令(首次連接或命令有改動時才會問;看不見的字符已轉義成 \\n、\\u{…}):\n\n{display}\n\n只在你認得這條命令時允許。",
-		"en": "The external server “{name}” wants to run the command below on this computer as you (you are asked only on first connection or when the command changes; invisible characters are shown escaped as \\n, \\u{…}):\n\n{display}\n\nAllow it only if you recognize this command."
+		"hans": "外部服务器「{name}」要在本机以你的身份运行下面的命令(首次连接或命令有改动时才会问；看不见的字符已转义成 \\n、\\u{…})：\n\n{display}\n\n只在你认得这条命令时允许。",
+		"hant": "外部伺服器「{name}」要在本機以你的身份運行下面的命令(首次連接或命令有改動時才會問；看不見的字元已轉義成 \\n、\\u{…})：\n\n{display}\n\n只在你認得這條命令時允許。",
+		"en": "The external server “{name}” wants to run the command below on this computer as you (you are asked only on first connection or when the command changes; invisible characters are shown escaped as \\n, \\u{…}):\n\n{display}\n\nAllow it only if you recognize this command.",
+		"ja": "外部サーバ「{name}」が、あなたの権限でこのコンピュータ上で次のコマンドを実行しようとしています（初回接続時とコマンドが変わったときだけ確認します。見えない文字は \\n、\\u{…} のようにエスケープして表示しています）：\n\n{display}\n\nこのコマンドに心当たりがある場合だけ許可してください。"
 	},
 	"dlg.update_result.title": {
 		"hans": "更新检查结果",
 		"hant": "更新檢查結果",
-		"en": "Update Check"
+		"en": "Update Check",
+		"ja": "アップデートの確認結果"
 	},
 	"dlg.update_notify.title": {
 		"hans": "发现新版本",
 		"hant": "發現新版本",
-		"en": "New Version Available"
+		"en": "New Version Available",
+		"ja": "アップデートがあります（現在は自動でアップデートできません）"
 	},
 	"dlg.update_notify.manifest_unavailable": {
 		"hans": "{summary}\n\nLinux 版不在应用内下载更新。\n请到发布页下载新的安装包(AppImage、deb 或 rpm)装上，数据会保留。",
-		"hant": "{summary}\n\nLinux 版不在應用內下載更新。\n請到發佈頁下載新的安裝包(AppImage、deb 或 rpm)裝上，數據會保留。",
-		"en": "{summary}\n\nThe Linux version doesn't download updates inside the app.\nDownload the new package (AppImage, deb or rpm) from the release page and install it. Your data is kept."
+		"hant": "{summary}\n\nLinux 版不在應用內下載更新。\n請到發佈頁下載新的安裝檔(AppImage、deb 或 rpm)裝上，數據會保留。",
+		"en": "{summary}\n\nThe Linux version doesn't download updates inside the app.\nDownload the new package (AppImage, deb or rpm) from the release page and install it. Your data is kept.",
+		"ja": "{summary}\n\nLinux 版はアプリ内でアップデートをダウンロードしません。\nリリースページから新しいパッケージ（AppImage、deb、rpm）をダウンロードしてインストールしてください。データはそのまま残ります。"
 	},
 	"update.notify_only.full_pkg": {
 		"hans": "{reason}。请到发布页下载完整安装包(AppImage、deb 或 rpm)安装。",
-		"hant": "{reason}。請到發佈頁下載完整安裝包(AppImage、deb 或 rpm)安裝。",
-		"en": "{reason}. Download the full installer (AppImage, deb or rpm) from the release page and install it."
+		"hant": "{reason}。請到發佈頁下載完整安裝檔(AppImage、deb 或 rpm)安裝。",
+		"en": "{reason}. Download the full installer (AppImage, deb or rpm) from the release page and install it.",
+		"ja": "{reason}。リリースページから完全版インストーラ（AppImage、deb、rpm）をダウンロードしてインストールしてください。"
 	},
 	"update.notify_only.no_manifest": {
 		"hans": "有新版本。请到发布页下载安装包(AppImage、deb 或 rpm)装上，数据会保留。",
-		"hant": "有新版本。請到發佈頁下載安裝包(AppImage、deb 或 rpm)裝上，數據會保留。",
-		"en": "A new version is available. Download the package (AppImage, deb or rpm) from the release page and install it. Your data is kept."
+		"hant": "有新版本。請到發佈頁下載安裝檔(AppImage、deb 或 rpm)裝上，數據會保留。",
+		"en": "A new version is available. Download the package (AppImage, deb or rpm) from the release page and install it. Your data is kept.",
+		"ja": "新しいバージョンがあります。リリースページからパッケージ（AppImage、deb、rpm）をダウンロードしてインストールしてください。データはそのまま残ります。"
 	},
 	"update.shared_tree.foreign": {
-		"hans": "共享运行环境 {path} 归别的账户(uid {uid})所有、所有本机账户都能改(权限 {mode}):请用完整安装包(AppImage、deb 或 rpm)更新一次以收紧权限 —— 这一次不走 App 内更新",
-		"hant": "共享運行環境 {path} 歸別的賬戶(uid {uid})所有、所有本機賬戶都能改(權限 {mode}):請用完整安裝包(AppImage、deb 或 rpm)更新一次以收緊權限 —— 這一次不走 App 內更新",
-		"en": "The shared runtime {path} belongs to another account (uid {uid}) and every account on this computer can change it (permissions {mode}). Update once with the full installer (AppImage, deb or rpm) to tighten permissions; updating inside the App is skipped this time"
+		"hans": "共享运行环境 {path} 归别的账户(uid {uid})所有、所有本机账户都能改(权限 {mode})：请用完整安装包(AppImage、deb 或 rpm)更新一次以收紧权限 —— 这一次不走 App 内更新",
+		"hant": "共享運行環境 {path} 歸別的帳戶(uid {uid})所有、所有本機帳戶都能改(權限 {mode})：請用完整安裝檔(AppImage、deb 或 rpm)更新一次以收緊權限 —— 這一次不走 App 內更新",
+		"en": "The shared runtime {path} belongs to another account (uid {uid}) and every account on this computer can change it (permissions {mode}). Update once with the full installer (AppImage, deb or rpm) to tighten permissions; updating inside the App is skipped this time",
+		"ja": "共有実行環境 {path} は別のアカウント（uid {uid}）の所有で、このコンピュータのすべてのアカウントが変更できます（権限 {mode}）。権限を絞るため、一度だけ完全版インストーラ（AppImage、deb、rpm）でアップデートしてください。今回はアプリ内アップデートを行いません"
 	},
 	"btn.open_release_page": {
 		"hans": "打开发布页",
 		"hant": "打開發布頁",
-		"en": "Open Release Page"
+		"en": "Open Release Page",
+		"ja": "リリースページを開く"
 	},
 	"btn.later": {
 		"hans": "稍后再说",
 		"hant": "稍後再說",
-		"en": "Later"
+		"en": "Later",
+		"ja": "あとで"
 	},
 	"dlg.update_found.title": {
 		"hans": "发现可用更新",
 		"hant": "發現可用更新",
-		"en": "Update Available"
+		"en": "Update Available",
+		"ja": "アップデートがあります"
 	},
 	"dlg.update_found.body": {
 		"hans": "{summary}{notice}\n\n是否现在开始更新？选择“否”只会结束本次检查，不会开始下载。",
 		"hant": "{summary}{notice}\n\n是否現在開始更新？選擇“否”只會結束本次檢查，不會開始下載。",
-		"en": "{summary}{notice}\n\nStart the update now? Choosing “No” only ends this check. Nothing will be downloaded."
+		"en": "{summary}{notice}\n\nStart the update now? Choosing “No” only ends this check. Nothing will be downloaded.",
+		"ja": "{summary}{notice}\n\n今すぐアップデートを開始しますか？「いいえ」を選ぶと今回の確認を終えるだけで、ダウンロードは始まりません。"
 	},
 	"dlg.update_starting.title": {
 		"hans": "更新即将开始",
 		"hant": "更新即將開始",
-		"en": "Update Starting"
+		"en": "Update Starting",
+		"ja": "アップデートを開始します"
 	},
 	"dlg.update_starting.body": {
 		"hans": "当前没有主窗口可显示进度卡片，将按推荐选项继续下载、校验与替换。",
-		"hant": "當前沒有主窗口可顯示進度卡片，將按推薦選項繼續下載、校驗與替換。",
-		"en": "There is no main window to show progress in. Horosa will download, verify and replace using the recommended options."
+		"hant": "當前沒有主視窗可顯示進度卡片，將按推薦選項繼續下載、校驗與替換。",
+		"en": "There is no main window to show progress in. Horosa will download, verify and replace using the recommended options.",
+		"ja": "進行状況を表示するメインウインドウがないため、推奨オプションでダウンロード・検証・置き換えを続けます。"
 	},
 	"dlg.update_skipped.title": {
 		"hans": "未执行更新",
 		"hant": "未執行更新",
-		"en": "Not Updated"
+		"en": "Not Updated",
+		"ja": "アップデートしませんでした"
 	},
 	"dlg.update_skipped.body": {
 		"hans": "你保留了当前已安装内容，本次没有需要替换的资产。",
 		"hant": "你保留了當前已安裝內容，本次沒有需要替換的資產。",
-		"en": "You kept what is installed. There is nothing to replace this time."
+		"en": "You kept what is installed. There is nothing to replace this time.",
+		"ja": "インストール済みの内容をそのまま残しました。今回置き換えるものはありません。"
 	},
 	"update.status.available": {
 		"hans": "发现可用更新",
 		"hant": "發現可用更新",
-		"en": "Update available"
+		"en": "Update available",
+		"ja": "アップデートがあります"
 	},
 	"update.status.runtime_only": {
 		"hans": "应用已是最新，运行环境可更新",
 		"hant": "應用已是最新，運行環境可更新",
-		"en": "The app is up to date; the runtime can be updated"
+		"en": "The app is up to date; the runtime can be updated",
+		"ja": "アプリは最新です。実行環境をアップデートできます"
 	},
 	"update.status.latest": {
 		"hans": "已是最新版本",
 		"hant": "已是最新版本",
-		"en": "You're up to date"
+		"en": "You're up to date",
+		"ja": "最新バージョンです"
 	},
 	"update.status.ahead": {
 		"hans": "当前版本高于远端版本",
 		"hant": "當前版本高於遠端版本",
-		"en": "This version is newer than the one online"
+		"en": "This version is newer than the one online",
+		"ja": "このバージョンはオンラインのバージョンより新しいです"
 	},
 	"update.source.manifest": {
 		"hans": "固定更新清单",
 		"hant": "固定更新清單",
-		"en": "Update manifest"
+		"en": "Update manifest",
+		"ja": "アップデートマニフェスト"
 	},
 	"update.source.manifest_via_api": {
 		"hans": "更新清单(经 GitHub Releases 取回)",
 		"hant": "更新清單(經 GitHub Releases 取回)",
-		"en": "Update manifest (fetched through GitHub Releases)"
+		"en": "Update manifest (fetched through GitHub Releases)",
+		"ja": "アップデートマニフェスト（GitHub Releases 経由で取得）"
 	},
 	"update.source.github_api": {
 		"hans": "GitHub Releases 回退通道",
 		"hant": "GitHub Releases 回退通道",
-		"en": "GitHub Releases fallback"
+		"en": "GitHub Releases fallback",
+		"ja": "GitHub Releases の予備経路"
 	},
 	"update.runtime.latest": {
 		"hans": "{local} (已是最新)",
 		"hant": "{local} (已是最新)",
-		"en": "{local} (up to date)"
+		"en": "{local} (up to date)",
+		"ja": "{local}（最新）"
 	},
 	"update.runtime.not_installed": {
 		"hans": "未安装 -> {remote}",
 		"hant": "未安裝 -> {remote}",
-		"en": "Not installed -> {remote}"
+		"en": "Not installed -> {remote}",
+		"ja": "未インストール -> {remote}"
 	},
 	"update.runtime.remote_unknown": {
 		"hans": "{local} (远端未声明版本)",
 		"hant": "{local} (遠端未聲明版本)",
-		"en": "{local} (no version stated online)"
+		"en": "{local} (no version stated online)",
+		"ja": "{local}（オンライン側にバージョンの記載なし）"
 	},
 	"update.summary": {
 		"hans": "检查结果\n{status}\n\n当前版本\n{current}\n\n新版本号\n{latest}\n\n运行环境\n{runtime}\n\n更新来源\n{source}\n\n更新摘要\n{summary}\n\n完整 Changelog\n{changelog}\n\nGitHub 仓库\n{repo}\n\nRelease 页面\n{release}",
 		"hant": "檢查結果\n{status}\n\n當前版本\n{current}\n\n新版本號\n{latest}\n\n運行環境\n{runtime}\n\n更新來源\n{source}\n\n更新摘要\n{summary}\n\n完整 Changelog\n{changelog}\n\nGitHub 倉庫\n{repo}\n\nRelease 頁面\n{release}",
-		"en": "Result\n{status}\n\nCurrent version\n{current}\n\nNew version\n{latest}\n\nRuntime\n{runtime}\n\nUpdate source\n{source}\n\nSummary\n{summary}\n\nFull changelog\n{changelog}\n\nGitHub repository\n{repo}\n\nRelease page\n{release}"
+		"en": "Result\n{status}\n\nCurrent version\n{current}\n\nNew version\n{latest}\n\nRuntime\n{runtime}\n\nUpdate source\n{source}\n\nSummary\n{summary}\n\nFull changelog\n{changelog}\n\nGitHub repository\n{repo}\n\nRelease page\n{release}",
+		"ja": "確認結果\n{status}\n\n現在のバージョン\n{current}\n\n新しいバージョン\n{latest}\n\n実行環境\n{runtime}\n\nアップデート元\n{source}\n\n概要\n{summary}\n\n変更履歴の全文\n{changelog}\n\nGitHub リポジトリ\n{repo}\n\nリリースページ\n{release}"
 	},
 	"dlg.update_found.admin_notice": {
 		"hans": "\n\n由于当前应用安装在 /Applications，macOS 接下来会要求管理员密码来完成应用替换。",
 		"hant": "\n\n由於當前應用安裝在 /Applications，macOS 接下來會要求管理員密碼來完成應用替換。",
-		"en": "\n\nHorosa is installed in /Applications, so macOS will ask for an administrator password to replace it."
+		"en": "\n\nHorosa is installed in /Applications, so macOS will ask for an administrator password to replace it.",
+		"ja": "\n\n星闕は /Applications にインストールされているため、置き換えの際に macOS から管理者パスワードを求められます。"
 	},
 	"menu.about": {
 		"hans": "关于星阙",
 		"hant": "關於星闕",
-		"en": "About Horosa"
+		"en": "About Horosa",
+		"ja": "星闕について"
 	},
 	"menu.services": {
 		"hans": "服务",
 		"hant": "服務",
-		"en": "Services"
+		"en": "Services",
+		"ja": "サービス"
 	},
 	"menu.hide": {
 		"hans": "隐藏星阙",
 		"hant": "隱藏星闕",
-		"en": "Hide Horosa"
+		"en": "Hide Horosa",
+		"ja": "星闕を非表示"
 	},
 	"menu.hide_others": {
 		"hans": "隐藏其他",
 		"hant": "隱藏其他",
-		"en": "Hide Others"
+		"en": "Hide Others",
+		"ja": "ほかを非表示"
 	},
 	"menu.show_all": {
 		"hans": "全部显示",
 		"hant": "全部顯示",
-		"en": "Show All"
+		"en": "Show All",
+		"ja": "すべてを表示"
 	},
 	"menu.quit": {
 		"hans": "退出星阙",
 		"hant": "退出星闕",
-		"en": "Quit Horosa"
+		"en": "Quit Horosa",
+		"ja": "星闕を終了"
 	},
 	"menu.close_window": {
 		"hans": "关闭窗口",
 		"hant": "關閉窗口",
-		"en": "Close Window"
+		"en": "Close Window",
+		"ja": "ウインドウを閉じる"
 	},
 	"menu.undo": {
 		"hans": "撤销",
 		"hant": "撤銷",
-		"en": "Undo"
+		"en": "Undo",
+		"ja": "取り消す"
 	},
 	"menu.redo": {
 		"hans": "重做",
 		"hant": "重做",
-		"en": "Redo"
+		"en": "Redo",
+		"ja": "やり直す"
 	},
 	"menu.cut": {
 		"hans": "剪切",
 		"hant": "剪切",
-		"en": "Cut"
+		"en": "Cut",
+		"ja": "カット"
 	},
 	"menu.copy": {
 		"hans": "拷贝",
 		"hant": "拷貝",
-		"en": "Copy"
+		"en": "Copy",
+		"ja": "コピー"
 	},
 	"menu.paste": {
 		"hans": "粘贴",
-		"hant": "粘貼",
-		"en": "Paste"
+		"hant": "貼上",
+		"en": "Paste",
+		"ja": "ペースト"
 	},
 	"menu.select_all": {
 		"hans": "全选",
 		"hant": "全選",
-		"en": "Select All"
+		"en": "Select All",
+		"ja": "すべて選択"
 	},
 	"menu.fullscreen": {
 		"hans": "切换全屏幕",
-		"hant": "切換全屏幕",
-		"en": "Toggle Full Screen"
+		"hant": "切換全螢幕",
+		"en": "Toggle Full Screen",
+		"ja": "フルスクリーンにする"
 	},
 	"menu.maximize": {
 		"hans": "缩放窗口",
 		"hant": "縮放窗口",
-		"en": "Zoom"
+		"en": "Zoom",
+		"ja": "拡大／縮小"
 	},
 	"menu.minimize": {
 		"hans": "最小化",
 		"hant": "最小化",
-		"en": "Minimize"
+		"en": "Minimize",
+		"ja": "しまう"
 	},
 	"update.notes.none": {
 		"hans": "暂无更新说明。",
 		"hant": "暫無更新說明。",
-		"en": "No release notes."
+		"en": "No release notes.",
+		"ja": "リリースノートはありません。"
 	},
 	"update.notes.no_summary": {
 		"hans": "暂无可提炼的更新摘要。",
 		"hant": "暫無可提煉的更新摘要。",
-		"en": "No summary available."
+		"en": "No summary available.",
+		"ja": "まとめられる概要はありません。"
 	},
 	"update.notes.truncated": {
 		"hans": "[更新说明较长，已截断显示。完整内容请查看 GitHub Release。]",
 		"hant": "[更新說明較長，已截斷顯示。完整內容請查看 GitHub Release。]",
-		"en": "[The release notes are long and have been cut here. See the GitHub Release for the full text.]"
+		"en": "[The release notes are long and have been cut here. See the GitHub Release for the full text.]",
+		"ja": "[リリースノートが長いため途中で省略しています。全文は GitHub Release をご覧ください。]"
 	},
 	"win.main": {
 		"hans": "星阙",
 		"hant": "星闕",
-		"en": "Horosa"
+		"en": "Horosa",
+		"ja": "星闕"
 	},
 	"menu.zoom_window": {
 		"hans": "缩放窗口",
 		"hant": "縮放窗口",
-		"en": "Zoom Window"
+		"en": "Zoom Window",
+		"ja": "拡大／縮小"
 	},
 	"err.busy": {
-		"hans": "启动/修复/更新流程正在进行,请稍候片刻再试",
-		"hant": "啟動/修復/更新流程正在進行,請稍候片刻再試",
-		"en": "Horosa is starting, repairing or updating. Try again in a moment."
+		"hans": "启动/修复/更新流程正在进行，请稍候片刻再试",
+		"hant": "啟動/修復/更新流程正在進行，請稍候片刻再試",
+		"en": "Horosa is starting, repairing or updating. Try again in a moment.",
+		"ja": "起動・修復・アップデートの処理中です。しばらくしてからもう一度お試しください"
 	},
 	"err.no_main_window": {
 		"hans": "主窗口不可用",
-		"hant": "主窗口不可用",
-		"en": "The main window isn't available"
+		"hant": "主視窗不可用",
+		"en": "The main window isn't available",
+		"ja": "メインウインドウを利用できません"
 	},
 	"err.no_session": {
 		"hans": "本地服务会话尚未建立(应用可能仍在启动中)",
 		"hant": "本地服務會話尚未建立(應用可能仍在啟動中)",
-		"en": "The local services aren't connected yet (Horosa may still be starting)"
+		"en": "The local services aren't connected yet (Horosa may still be starting)",
+		"ja": "ローカルサービスにまだ接続していません（アプリが起動中の可能性があります）"
 	},
 	"err.permission": {
-		"hans": "目录权限异常:{dir} 不可写。可尝试菜单「重装本机组件」修复;公司管控机请联系管理员放开该目录。",
-		"hant": "目錄權限異常:{dir} 不可寫。可嘗試菜單「重裝本機組件」修復;公司管控機請聯繫管理員放開該目錄。",
-		"en": "Folder permission problem: {dir} can't be written. Try “Reinstall Local Components” in the menu; on a managed computer, ask your administrator to allow this folder."
+		"hans": "目录权限异常：{dir} 不可写。可尝试菜单「重装本机组件」修复；公司管控机请联系管理员放开该目录。",
+		"hant": "目錄權限異常：{dir} 不可寫。可嘗試選單「重裝本機元件」修復；公司管控機請聯繫管理員放開該目錄。",
+		"en": "Folder permission problem: {dir} can't be written. Try “Reinstall Local Components” in the menu; on a managed computer, ask your administrator to allow this folder.",
+		"ja": "フォルダの権限に問題があります：{dir} に書き込めません。メニューの「ローカルコンポーネントを再インストール」で修復を試してください。管理対象のコンピュータでは、このフォルダへの書き込みを許可するよう管理者に依頼してください。"
 	},
 	"err.update_busy": {
-		"hans": "本地服务正在启动或恢复,请稍候片刻再点更新",
-		"hant": "本地服務正在啟動或恢復,請稍候片刻再點更新",
-		"en": "The local services are starting or recovering. Wait a moment, then click Update again"
+		"hans": "本地服务正在启动或恢复，请稍候片刻再点更新",
+		"hant": "本地服務正在啟動或恢復，請稍候片刻再點更新",
+		"en": "The local services are starting or recovering. Wait a moment, then click Update again",
+		"ja": "ローカルサービスが起動中または復旧中です。しばらくしてからもう一度アップデートをクリックしてください"
 	},
 	"err.update_no_app_sha": {
 		"hans": "更新清单缺少桌面包 sha256，已停止自动更新",
 		"hant": "更新清單缺少桌面包 sha256，已停止自動更新",
-		"en": "The update manifest has no sha256 for the desktop package, so the automatic update was stopped"
+		"en": "The update manifest has no sha256 for the desktop package, so the automatic update was stopped",
+		"ja": "アップデートマニフェストにデスクトップパッケージの sha256 がないため、自動アップデートを停止しました"
 	},
 	"err.update_no_runtime_sha": {
 		"hans": "更新清单缺少运行环境 sha256，已停止自动更新",
 		"hant": "更新清單缺少運行環境 sha256，已停止自動更新",
-		"en": "The update manifest has no sha256 for the runtime, so the automatic update was stopped"
+		"en": "The update manifest has no sha256 for the runtime, so the automatic update was stopped",
+		"ja": "アップデートマニフェストに実行環境の sha256 がないため、自動アップデートを停止しました"
 	},
 	"err.update_review_blocked": {
 		"hans": "更新前检查发现默认替换方案仍有阻断问题：",
-		"hant": "更新前檢查發現默認替換方案仍有阻斷問題：",
-		"en": "The check before updating found problems with the default plan:"
+		"hant": "更新前檢查發現預設替換方案仍有阻斷問題：",
+		"en": "The check before updating found problems with the default plan:",
+		"ja": "アップデート前の確認で、デフォルトのプランに問題が見つかりました："
 	}
 }

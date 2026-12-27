@@ -237,26 +237,4 @@ public class PropertyPlaceholder extends PropertySourcesPlaceholderConfigurer {
 		return list;
 	}
 	
-
-	public static void main(String[] args){
-		String str = "this is test{0} aaa.{8}.bbb{9}";
-		String regex = "\\{[0-9]*\\}";
-
-		String[] parts = str.split(regex);
-		System.out.println(parts.length);
-		for(String part : parts){
-			System.out.println(part);
-		}
-		
-		String teststr = "$127.0.0.1";
-		String teststr2 = "$LOCALHOST";
-		
-		long st = System.nanoTime();
-		for(int i=0; i<1000; i++){
-			teststr = teststr.replace(teststr, teststr2).replace(teststr2, teststr);
-			String localip = IPUtility.getLocalIps()[0];
-		}
-		System.out.println((System.nanoTime()-st)/1000000);
-	}
-	
 }

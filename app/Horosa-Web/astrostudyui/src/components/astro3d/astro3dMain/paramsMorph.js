@@ -7,8 +7,9 @@ import { astro3dMorphEnabled } from '../../../utils/perfFlags';
 import { sph } from '../sphMath';
 import { norm360, shortestArcDelta, easeInOutCubic } from '../morphMath';
 import * as AstroHelper from '../../astro/AstroHelper';
-import { getPosOffset } from './bodyScale';
 import { Y_AXIS } from './sceneConst';
+import { skyPalette } from './skyPalette';
+import { earthQuaternion, horizonQuaternion } from './globe';
 
 export const paramsMorphMethods = {
 	getPlanetsAry(){
@@ -17,35 +18,12 @@ export const paramsMorphMethods = {
 		if(this.chartMode !== 'geo' && this.pctrMode){
 			return this.pctrMode.getPickables();
 		}
-		let ary = [];
-		this.planetMap.forEach((item)=>{
-			ary.push(item);
+		const ary = Array.from(this.planetMap.values());
+		if(!this.chartOpt['隐藏地球'] && !this.chartOpt['隐藏地球附近星体']){ ary.push(...this.planetEarthMap.values()); }
+		[[this.starGroup, this.starMap], [this.beidouGroup, this.beidouMap], [this.beijiGroup, this.beijiMap],
+			[this.su28Group, this.su28Map], [this.su28VirGroup, this.su28VirMap]].forEach(([g, m])=>{
+			if(g && g.visible){ ary.push(...m.values()); }
 		});
-		if(!this.chartOpt['隐藏地球附近星体']){
-			this.planetEarthMap.forEach((item)=>{
-				ary.push(item);
-			});
-		}
-		this.starMap.forEach((item)=>{
-			ary.push(item);
-		});
-		this.beidouMap.forEach((item)=>{
-			ary.push(item);
-		});
-		this.beijiMap.forEach((item)=>{
-			ary.push(item);
-		});
-
-		if(this.chartOpt['使用虚拟28宿']){
-			this.su28VirMap.forEach((item)=>{
-				ary.push(item);
-			});
-		}else{
-			this.su28Map.forEach((item)=>{
-				ary.push(item);
-			});
-		}
-
 		return ary;
 	},
 
@@ -58,7 +36,7 @@ export const paramsMorphMethods = {
 		if(this.width < this.height){
 			this.radius = this.width / 2 - this.radiusOffset;
 		}
-		this.earthRadius = this.radius / 2;
+		this.pal = skyPalette();
 
 		this.chartId = option.chartId;
 		this.fields = option.fields;
@@ -71,12 +49,12 @@ export const paramsMorphMethods = {
 			let n = this.chartDisp[i];
 			this.chartDispNum = this.chartDispNum + n
 		}
-		if((this.chartDispNum & AstroConst.CHART_3D_EARTH_RADIUS_SAMESKY) === AstroConst.CHART_3D_EARTH_RADIUS_SAMESKY){
-			this.earthRadius = this.radius;
-		}
 	},
 
 	needRecreate(option){
+		if(this.pal !== skyPalette()){
+			return true;   // 明暗 / 浅色配色档换了
+		}
 		if(option.chartObj && this.chartObj != option.chartObj){
 			return true;
 		}
@@ -133,39 +111,16 @@ export const paramsMorphMethods = {
 		this._tweenActive = false;
 		this.disposeMesh();
 		this.initOption(option);
-		this.chartOpt.maxEarthRadius = this.radius - 20;
 		this.rebuildSceneGraph();
 		this.disposed = false;
 	},
 
 	// 场景骨架重建(setParams 全量路径与补间交账兜底共用;逐字保留旧 setParams 建组顺序)
 	rebuildSceneGraph(){
-		this.skyGroup = new THREE.Group();
-		this.earthGroup = new THREE.Group();
-		this.lightGroup = new THREE.Group();
-		this.group = new THREE.Group();
-		this.group.add(this.skyGroup);
-		this.group.add(this.earthGroup);
-		this.group.add(this.lightGroup);
-
-		this.starGroup = new THREE.Group();
-		this.beidouGroup = new THREE.Group();
-		this.beijiGroup = new THREE.Group();
-		this.su28Group = new THREE.Group();
-		this.su28VirGroup = new THREE.Group();
-		this.doubingGroup = new THREE.Group();
-
-		this.group.add(this.starGroup);
-		this.group.add(this.beidouGroup);
-		this.group.add(this.beijiGroup);
-		this.group.add(this.su28Group);
-		this.group.add(this.su28VirGroup);
-		this.group.add(this.doubingGroup);
-
-		this.scene.add(this.group);
-
+		this.buildGroups();
 		this.initLight();
 		this.initMesh();
+		this.applyBackground();
 
 		// WS-2:非地心模式下的全量重建(改显示集合等)不得把本命组重新亮出来;
 		// 地心模式(默认)此判恒假,零行为变化
@@ -190,7 +145,7 @@ export const paramsMorphMethods = {
 		if(!option.chartObj || !this.chartObj || option.chartObj === this.chartObj){
 			return false;
 		}
-		if(option.width !== this.width || option.height !== this.height){
+		if(this.pal !== skyPalette() || option.width !== this.width || option.height !== this.height){
 			return false;   // 尺寸变化牵动 radius,全量重建
 		}
 		if(option.chartDisp){
@@ -344,25 +299,16 @@ export const paramsMorphMethods = {
 			};
 		}
 
-		// 地球自转跟随(建盘转角 = MC黄经 − 出生地经度,genEarth 已记 _mcDelta)
-		let earth = null;
-		if(this.earthMesh && this.earthMesh.userData && this.earthMesh.userData._mcDelta !== undefined){
-			const mcNew = AstroHelper.getObject(newChart, AstroConst.MC);
-			let gpslon = newChart.params ? newChart.params.gpsLon : undefined;
-			if((gpslon === undefined || gpslon === null) && newFields && newFields.gpsLon){
-				gpslon = newFields.gpsLon.value;
+		// 地球与地平架:各是一副刚体架子,从当前姿态转到新盘姿态
+		const spins = [];
+		const nextFrame = this.frameOf(newChart, newFields || this.fields);
+		if(nextFrame){
+			const gpsLon = this.gpsLonOf(newChart, newFields || this.fields);
+			if(this.earthMesh && this.earthMesh.userData.oriented && gpsLon !== null){
+				spins.push({ obj: this.earthMesh, from: this.earthMesh.quaternion.clone(), to: earthQuaternion(nextFrame, gpsLon) });
 			}
-			if(mcNew && mcNew.lon !== undefined && gpslon !== undefined && gpslon !== null){
-				const ud = this.earthMesh.userData;
-				const fromDelta = ud._vDelta !== undefined ? ud._vDelta : ud._mcDelta;
-				if(!ud._baseQuat){
-					const unspin = new THREE.Quaternion().setFromAxisAngle(Y_AXIS, -fromDelta * Math.PI / 180);
-					ud._baseQuat = this.earthMesh.quaternion.clone().multiply(unspin);
-				}
-				earth = {
-					fromDelta: fromDelta,
-					dDelta: shortestArcDelta(fromDelta, mcNew.lon - gpslon),
-				};
+			if(this.horizonGroup && nextFrame.lat !== null){
+				spins.push({ obj: this.horizonGroup, from: this.horizonGroup.quaternion.clone(), to: horizonQuaternion(nextFrame) });
 			}
 		}
 
@@ -372,7 +318,7 @@ export const paramsMorphMethods = {
 			ascFrom: ascFrom,
 			ascDelta: shortestArcDelta(ascFrom, ascNew.lon),
 			sun: sun,
-			earth: earth,
+			spins: spins,
 		};
 	},
 
@@ -403,21 +349,16 @@ export const paramsMorphMethods = {
 		const prevRotY = this.group.rotation.y;
 		this.group.rotation.y = (270 - asc) * DEG;
 		this.group.userData._vAscLon = norm360(asc);
-		this.rotateCameraWithGroup((this.group.rotation.y - prevRotY) * 180 / Math.PI);   // 相机随盘面同框架
+		if(this.cameraFollowsZodiac()){ this.rotateCameraWithGroup((this.group.rotation.y - prevRotY) * 180 / Math.PI); }
 		if(plan.sun && this.sunDirectLight){
 			const lon = norm360(plan.sun.fromLon + plan.sun.dLon * e);
 			const lat = plan.sun.fromLat + (plan.sun.toLat - plan.sun.fromLat) * e;
-			const p = sph(lon, lat, this.radius + getPosOffset(AstroConst.SUN));
-			this.sunDirectLight.position.set(p.x, p.y, p.z);
+			this.placeSunLight(lon, lat);
 			this.sunDirectLight.userData._vLon = lon;
 			this.sunDirectLight.userData._vLat = lat;
 		}
-		if(plan.earth && this.earthMesh && this.earthMesh.userData._baseQuat){
-			const delta = plan.earth.fromDelta + plan.earth.dDelta * e;
-			spin.setFromAxisAngle(Y_AXIS, delta * DEG);
-			this.earthMesh.quaternion.copy(this.earthMesh.userData._baseQuat).multiply(spin);
-			this.earthMesh.userData._vDelta = delta;
-		}
+		plan.spins.forEach((it)=>{ it.obj.quaternion.copy(it.from).slerp(it.to, e); });
+		this.updateTilt();
 	},
 
 	/** 启动 ~600ms 补间(手写 rAF,同 flyToPreset 范式不引 gsap;token 支持连续拨时间中途接管) */
@@ -457,13 +398,13 @@ export const paramsMorphMethods = {
 		}
 		try{
 			this.applyMorphFrame(plan, 1);
-			this.initHouses(this.radius, AstroConst.Astro3DColor.SkyLine);
+			this.initRealCircles();
+			this.initHouses(this.radius);
 			this.initAxesLines();
-			this.rebuildSkyLat();
+			this.followStars();
+			this.relabelPlanets();
 			this.initEarth();
-			if(this.chartOpt['隐藏地球附近星体']){
-				this.hideEarthPlanets();
-			}
+			this.updateTilt();
 			this.rebuildAspectsWithFade();
 		}catch(e){
 			// 交账失败兜底:整场全量重建,保证最终画面以新盘为准
@@ -476,16 +417,6 @@ export const paramsMorphMethods = {
 		this.wake(2);
 	},
 
-	/** 终帧交账:天球纬圈组(含 ASC/MC 黄纬特征圈)按新盘重建 */
-	rebuildSkyLat(){
-		if(this.skyLatGroup && this.skyLatGroup.parent){
-			this.skyLatGroup.parent.remove(this.skyLatGroup);
-			this.disposeGroupDeep(this.skyLatGroup);
-		}
-		this.skyLatGroup = this.initLatLine(this.radius, AstroConst.Astro3DColor.SkyLine, true);
-		this.skyGroup.add(this.skyLatGroup);
-	},
-
 	/** 撤下全部相位线(补间起步用;组保留在 skyGroup 挂点上) */
 	clearAspects(){
 		if(this.aspectGroup){
@@ -494,7 +425,7 @@ export const paramsMorphMethods = {
 		}
 	},
 
-	/** 终帧按新盘重建相位线并 240ms 淡入(材质临时开 transparent,完成后还原) */
+	/** 终帧按新盘重建相位线并 240ms 淡入(终值 = 各线自己的透明度) */
 	rebuildAspectsWithFade(){
 		this.initAspects();
 		if(!this.aspectGroup || !this.aspectGroup.children.length){
@@ -503,9 +434,9 @@ export const paramsMorphMethods = {
 		const mats = [];
 		this.aspectGroup.traverse((node)=>{
 			if(node.material){
+				mats.push({ m: node.material, to: node.material.opacity });
 				node.material.transparent = true;
 				node.material.opacity = 0;
-				mats.push(node.material);
 			}
 		});
 		const token = this._morphToken;
@@ -518,16 +449,11 @@ export const paramsMorphMethods = {
 			}
 			const t = Math.min(1, (performance.now() - t0) / dur);
 			mats.forEach((m)=>{
-				m.opacity = t;
+				m.m.opacity = m.to * t;
 			});
 			if(t < 1){
 				window.requestAnimationFrame(step);
 			}else{
-				mats.forEach((m)=>{
-					m.opacity = 1;
-					m.transparent = false;
-					m.needsUpdate = true;
-				});
 				this._tweenActive = false;
 			}
 		};

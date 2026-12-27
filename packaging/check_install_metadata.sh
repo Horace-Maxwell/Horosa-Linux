@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # 安装环节的静态检查(CI 的 install-metadata 任务跑;本机也能跑,缺的工具会跳过并说明):
-#   ① install.sh:POSIX sh 语法(dash)、shellcheck、三种语言的文案键名一致、每种语言的帮助都能打出来;
-#      不依赖 awk / sed / grep;开头的语言提问(伪终端里实跑)与语言交接文件
-#   ② 桌面入口模板:渲染后过 desktop-file-validate;中文各地区(zh / zh_CN / zh_TW / zh_HK / zh_MO)的名称齐全
-#   ③ AppStream 元数据:appstreamcli validate;<releases> 最新一条 = 当前版本;简繁英三种名称都在
+#   ① install.sh:POSIX sh 语法(dash)、shellcheck、四种语言的文案键名一致、每种语言的帮助都能打出来;
+#      不依赖 awk / sed / grep;开头的语言提问(伪终端里实跑)与语言选择文件
+#   ② 桌面入口模板:渲染后过 desktop-file-validate;中文各地区(zh / zh_CN / zh_TW / zh_HK / zh_MO)与日文的名称齐全
+#   ③ AppStream 元数据:appstreamcli validate;<releases> 最新一条 = 当前版本;简繁英日四种名称都在
 #   ④ 运行时版本号:release_config.linux.json、后端的 RuntimeWire(结果缓存按它失效)、README 三处一致
-#   ⑤ 壳层 Linux 文案表 linux_strings.json:每个 id 三种写法都有
+#   ⑤ 壳层 Linux 文案表 linux_strings.json:每个 id 四种写法都有
 #
 #   bash packaging/check_install_metadata.sh
 set -euo pipefail
@@ -26,7 +26,7 @@ python3 - "${REPO}/install.sh" <<'PY' || fail=1
 import re, sys
 src = open(sys.argv[1], encoding="utf-8").read()
 packs = {}
-for name in ("msg_en", "msg_zh_hans", "msg_zh_hant"):
+for name in ("msg_en", "msg_zh_hans", "msg_zh_hant", "msg_ja"):
     body = re.search(r"^%s\(\) \{\n(.*?)^\}" % name, src, re.S | re.M).group(1)
     packs[name] = set(re.findall(r"^  (M_[A-Z_]+)=", body, re.M))
 used = set(re.findall(r"\$\{?(M_[A-Z_]+)", src))
@@ -44,13 +44,13 @@ en = re.search(r"^msg_en\(\) \{\n(.*?)^\}", src, re.S | re.M).group(1)
 if re.search(r"[㐀-鿿]", en):
     print("  ✗ msg_en 里有汉字", file=sys.stderr); rc = 1
 if rc == 0:
-    print(f"  ✓ 三种语言各 {len(base)} 条文案,键名一致、全部用到")
+    print(f"  ✓ 四种语言各 {len(base)} 条文案,键名一致、全部用到")
 sys.exit(rc)
 PY
-for lang in en zh-CN zh-TW; do
+for lang in en zh-CN zh-TW ja; do
   out="$(sh "${REPO}/install.sh" --lang "${lang}" --help)" || { bad "--lang ${lang} --help 失败"; continue; }
   case "${lang}:${out}" in
-    en:Usage*|zh-CN:用法*选项*|zh-TW:用法*選項*) ok "--help(${lang})" ;;
+    en:Usage*|zh-CN:用法*选项*|zh-TW:用法*選項*|ja:使い方*) ok "--help(${lang})" ;;
     *) bad "--help(${lang})的语言不对:$(echo "${out}" | head -1)" ;;
   esac
 done
@@ -60,12 +60,12 @@ if grep -nE '(^|[^_[:alnum:]-])(awk|sed|grep)([[:space:]]|$)' "${REPO}/install.s
 else ok "不依赖 awk / sed / grep"; fi
 
 TMP="$(mktemp -d)"; trap 'rm -rf "${TMP}"' EXIT
-# 语言交接:明说了语言(--lang)才把它交给应用;没人选(无终端、没给 --lang)就不写,应用首启自己看系统语言
+# 语言选择:明说了语言(--lang)才把它交给应用;没人选(无终端、没给 --lang)就不写,应用首启自己看系统语言
 mkdir -p "${TMP}/home"
 out="$(HOME="${TMP}/home" XDG_CONFIG_HOME= LANG=en_US.UTF-8 LANGUAGE= LC_ALL= sh "${REPO}/install.sh" --dry-run --user --lang zh-TW </dev/null)"
-case "${out}" in *"language_handoff ← hant"*) ok "--lang 选的语言会交给应用(language_handoff)" ;; *) bad "--lang zh-TW 的演练里没有写 language_handoff ← hant" ;; esac
+case "${out}" in *"/Horosa/installer-ui-language.txt ← hant"*) ok "--lang 选的语言会交给应用" ;; *) bad "--lang zh-TW 的演练里没有写 installer-ui-language.txt ← hant" ;; esac
 out="$(HOME="${TMP}/home" XDG_CONFIG_HOME= LANG=zh_CN.UTF-8 LANGUAGE= LC_ALL= sh "${REPO}/install.sh" --dry-run --user </dev/null)"
-case "${out}" in *language_handoff*) bad "没人选语言时不该写 language_handoff" ;; *"星阙安装程序"*) ok "无终端时不提问,跟随系统语言" ;; *) bad "无终端 + zh_CN 的演练输出不对" ;; esac
+case "${out}" in *installer-ui-language*) bad "没人选语言时不该写 installer-ui-language.txt" ;; *"星阙安装程序"*) ok "无终端时不提问,跟随系统语言" ;; *) bad "无终端 + zh_CN 的演练输出不对" ;; esac
 out="$(HOME="${TMP}/home" LANG=en_US.UTF-8 LANGUAGE= LC_ALL= sh "${REPO}/install.sh" --dry-run --user --lang klingon </dev/null 2>&1)" \
   && bad "认不出的 --lang 应当报错" || case "${out}" in *"Unknown language: klingon"*) ok "认不出的 --lang 会报错" ;; *) bad "认不出的 --lang 报的话不对:${out}" ;; esac
 # ~/.local/bin/horosa:别人的文件安装时不覆盖、卸载时不删;应用内写的终端命令安装时留着、卸载时收走
@@ -121,13 +121,15 @@ def run(argv, answer, lang):
     return out.decode("utf-8", "replace")
 cases = [
     ("终端里直接跑,英文系统选 3", ["sh", script, "--dry-run", "--user"], "3\n", "en_US.UTF-8",
-     ["Language · 语言 · 語言", "[1]: ", "星闕安裝程式", "language_handoff ← hant"]),
+     ["Language · 语言 · 語言 · 言語", "[1]: ", "星闕安裝程式", "installer-ui-language.txt ← hant"]),
     ("curl | sh 的方式(脚本走管道,答案读 /dev/tty),中文系统选 1", ["sh", "-c", f"cat '{script}' | sh -s -- --dry-run --user"], "1\n", "zh_CN.UTF-8",
-     ["[2]: ", "Horosa installer", "Language: English", "language_handoff ← en"]),
+     ["[2]: ", "Horosa installer", "Language: English", "installer-ui-language.txt ← en"]),
     ("直接回车 = 默认项(系统语言)", ["sh", script, "--dry-run", "--user"], "\n", "zh_TW.UTF-8",
-     ["[3]: ", "星闕安裝程式", "language_handoff ← hant"]),
+     ["[3]: ", "星闕安裝程式", "installer-ui-language.txt ← hant"]),
+    ("英文系统选 4(日文)", ["sh", script, "--dry-run", "--user"], "4\n", "en_US.UTF-8",
+     ["4) 日本語", "インストーラー", "言語：日本語", "installer-ui-language.txt ← ja"]),
     ("终端不是 UTF-8:选项用英文写,提示保持英文,选的语言照样交给应用", ["sh", script, "--dry-run", "--user"], "2\n", "C",
-     ["2) Chinese (Simplified)", "Horosa installer", "Language: Simplified Chinese", "language_handoff ← hans"]),
+     ["2) Chinese (Simplified)", "Horosa installer", "Language: Simplified Chinese", "installer-ui-language.txt ← hans"]),
 ]
 rc = 0
 for name, argv, answer, lang, wants in cases:
@@ -138,7 +140,7 @@ for name, argv, answer, lang, wants in cases:
     else:
         print(f"  ✓ 语言提问:{name}")
 out = run(["sh", script, "--dry-run", "--user", "-y"], "", "en_US.UTF-8")
-if "]: " in out or "language_handoff" in out:
+if "]: " in out or "installer-ui-language" in out:
     print(f"  ✗ -y 不该提问\n{out}", file=sys.stderr); rc = 1
 else:
     print("  ✓ -y 不提问")
@@ -152,12 +154,12 @@ if command -v desktop-file-validate >/dev/null 2>&1; then
   if desktop-file-validate "${TMP}/horosa.desktop"; then ok "desktop-file-validate"; else bad "桌面入口不合规范"; fi
 else skip "没有 desktop-file-validate(desktop-file-utils)"; fi
 for key in Name GenericName Comment Keywords; do
-  for loc in zh zh_CN zh_TW zh_HK zh_MO; do
+  for loc in zh zh_CN zh_TW zh_HK zh_MO ja; do
     grep -q "^${key}\[${loc}\]=" "${TMP}/horosa.desktop" || bad "桌面入口缺 ${key}[${loc}]"
   done
   grep -q "^${key}=" "${TMP}/horosa.desktop" || bad "桌面入口缺不带语言的 ${key}"
 done
-[ "${fail}" = 1 ] || ok "名称 / 类别名 / 说明 / 关键词:英文 + zh、zh_CN、zh_TW、zh_HK、zh_MO 齐全"
+[ "${fail}" = 1 ] || ok "名称 / 类别名 / 说明 / 关键词:英文 + zh、zh_CN、zh_TW、zh_HK、zh_MO、ja 齐全"
 
 # hicolor 主题的尺寸表里没有 1024×1024:只带它的话桌面一个图标都找不到
 python3 - "${LINUX_DIR}" <<'PY' || fail=1
@@ -195,22 +197,24 @@ if top is None or top.get("version") != version:
     print(f"  ✗ <releases> 最新一条是 {None if top is None else top.get('version')},当前版本是 {version}:发版时要加一条", file=sys.stderr); rc = 1
 for tag in ("name", "summary"):
     langs = {e.get(XML) for e in root.findall(tag)}
-    need = {None, "zh-CN", "zh-TW", "zh-HK", "zh_CN", "zh_TW", "zh_HK"}
+    need = {None, "zh-CN", "zh-TW", "zh-HK", "zh_CN", "zh_TW", "zh_HK", "ja"}
     if not need <= langs:
         print(f"  ✗ <{tag}> 缺语言:{sorted(str(x) for x in need - langs)}", file=sys.stderr); rc = 1
 plangs = {e.get(XML) for e in root.findall("description/p")}
-if not {None, "zh-CN", "zh-TW", "zh-HK"} <= plangs or any(l and "_" in l for l in plangs):
-    print(f"  ✗ <description> 要有英文 + zh-CN / zh-TW / zh-HK,且只用 BCP 47 写法:{plangs}", file=sys.stderr); rc = 1
+if not {None, "zh-CN", "zh-TW", "zh-HK", "ja"} <= plangs or any(l and "_" in l for l in plangs):
+    print(f"  ✗ <description> 要有英文 + zh-CN / zh-TW / zh-HK / ja,且只用 BCP 47 写法:{plangs}", file=sys.stderr); rc = 1
 if rc == 0:
-    print(f"  ✓ 最新发布条目 = {version};名称、简介、描述三种语言齐全")
+    print(f"  ✓ 最新发布条目 = {version};名称、简介、描述四种语言齐全")
 sys.exit(rc)
 PY
 
 echo "④ 运行时版本号"
 RT="$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['runtimeVersion'])" "${LINUX_DIR}/../config/release_config.linux.json")"
-for f in app/Horosa-Web/astrostudysrv/basecomm/src/main/java/spacex/basecomm/constants/RuntimeWire.java README.md README_EN.md; do
+for f in app/Horosa-Web/astrostudysrv/basecomm/src/main/java/spacex/basecomm/constants/RuntimeWire.java README.md README_ZH_HANT.md README_EN.md README_JA.md; do
   if grep -qF "${RT}" "${REPO}/${f}"; then ok "${f##*/} = ${RT}"; else bad "${f} 里不是 ${RT}(release_config.linux.json 的 runtimeVersion)"; fi
 done
+
+if python3 "${REPO}/packaging/gen_readme.py" "${REPO}" --check >/dev/null; then ok "四份 README 与模板、上游一致,链接都有着落"; else bad "README 要重新生成:python3 packaging/gen_readme.py ."; fi
 
 echo "⑤ 壳层 Linux 文案表"
 python3 - "${LINUX_DIR}/linux_strings.json" <<'PY' || fail=1
@@ -220,10 +224,10 @@ rc = 0; n = 0
 for key, entry in table.items():
     if key.startswith("_"): continue
     n += 1
-    for col in ("hans", "hant", "en"):
+    for col in ("hans", "hant", "en", "ja"):
         if not str(entry.get(col, "")).strip():
             print(f"  ✗ {key} 缺 {col}", file=sys.stderr); rc = 1
-if rc == 0: print(f"  ✓ {n} 条,简 / 繁 / 英齐全")
+if rc == 0: print(f"  ✓ {n} 条,简 / 繁 / 英 / 日齐全")
 sys.exit(rc)
 PY
 

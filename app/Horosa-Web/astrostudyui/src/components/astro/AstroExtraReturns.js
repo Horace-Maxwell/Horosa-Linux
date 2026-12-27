@@ -3,7 +3,7 @@ import { Component } from 'react';
 import { XQSelect as Select, XQSpin, XQSideNote } from '../xq-ui';
 import request from '../../utils/request';
 import * as Constants from '../../utils/constants';
-import { isUiEnglish, subscribeUiScript } from '../../utils/uiEnglish';
+import { isUiEnglish, isUiLongLabels, subscribeUiScript } from '../../utils/uiEnglish';
 import { unwrapResult, chartParams, chartRequestKey, astroSymbol } from './AstroExtraCommon';
 import { saveModuleAISnapshot } from '../../utils/moduleAiSnapshot';
 // [YB] 三段补厚共享 helper(起盘信息/当前时点/方法说明)。namespace import + typeof 守卫:
@@ -87,7 +87,12 @@ export async function buildExtraReturnsSnapshotText(chartObj, opts){
 			const ps = returnPasses(x).length > 1 ? returnPasses(x) : null;
 			return ps ? `第${x.which}回 ${ps.map((pp) => `${pp.date}${pp.retrograde ? '(逆)' : ''}`).join('/')}` : `第${x.which}回 ${x.date}`;
 		}).join('，');
-		const timesTxt = rows.map((x) => `第${x.which}回 ${x.found === false ? '-' : (x.time || '-')}`).join('，');
+		// 时刻与上面的日期一一对应:一回经过几次就写几个
+		const timesTxt = rows.map((x) => {
+			if(x.found === false){ return `第${x.which}回 -`; }
+			const ps = returnPasses(x);
+			return `第${x.which}回 ${ps.length > 1 ? ps.map((pp) => pp.time || '-').join('/') : (x.time || '-')}`;
+		}).join('，');
 		const natalLonTxt = (r && r.natalLon !== undefined && r.natalLon !== null) ? `；本命黄经 ${Number(r.natalLon).toFixed(1)}°` : '';
 		const nodeTxt = b.key === 'Node' ? `（${nodeTypeText(chartObj)}）` : '';
 		bodyLines.push(`${b.cn}${nodeTxt}（${b.period}）：${datesTxt}；时刻：${timesTxt}${natalLonTxt}`);
@@ -181,11 +186,13 @@ class AstroExtraReturns extends Component{
 				<div className="horosa-balbillus-head">
 				<div className="horosa-balbillus-title">多重回归<span className="horosa-balbillus-sub">行星回到本命黄经的时刻 · 人生周期标记</span></div>
 				<XQSideNote>第 n 回 = 该星从出生起走满 n 圈、回到本命黄经那一次；逆行年份同一回会经过本命黄经三次，逐次列出。常用：土返≈29.5 年（成熟/责任/结构转折）、木返≈12 年（扩展/机遇）、月交返≈18.6 年（关系/方向循环）。</XQSideNote>
-				<div style={{ display: 'flex', gap: 8, marginBottom: 12, maxWidth: 360 }}>
-					<Select value={this.state.body} onChange={this.changeBody} style={{ flex: 1 }}>
+				<div style={{ display: 'flex', gap: 8, marginBottom: 12, maxWidth: 440 }}>
+					<span className="horosa-balbillus-label" style={{ alignSelf: 'center' }}>星体</span>
+					<Select aria-label="星体" value={this.state.body} onChange={this.changeBody} style={{ flex: 1 }}>
 						{BODIES.map((b) => <Option key={b.key} value={b.key}>{b.cn}（{b.period}）</Option>)}
 					</Select>
-					<Select value={this.state.count} onChange={this.changeCount} style={{ width: 96 }}>
+					<span className="horosa-balbillus-label" style={{ alignSelf: 'center' }}>回数</span>
+					<Select aria-label="回数" value={this.state.count} onChange={this.changeCount} style={{ width: 'auto', minWidth: 96 }} dropdownMatchSelectWidth={false}>
 						{COUNT_OPTIONS.map((n) => <Option key={n} value={n}>前 {n} 回</Option>)}
 					</Select>
 				</div>
@@ -215,7 +222,7 @@ class AstroExtraReturns extends Component{
 									</div>
 									{passes ? passes.map((pp, j) => (
 										<div key={j} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '2px 12px 6px 70px', fontSize: 12, opacity: 0.8 }}>
-											<span style={{ width: isUiEnglish() ? 118 : 52, whiteSpace: 'nowrap' }}>第 {pp.pass} 过{pp.retrograde ? '（逆）' : ''}</span>
+											<span style={{ width: isUiLongLabels() ? 136 : 84, whiteSpace: 'nowrap' }}>第 {pp.pass} 过{pp.retrograde ? '（逆）' : ''}</span>
 											<span style={{ flex: 1 }}>{pp.date}</span>
 											<span style={{ color: 'var(--horosa-text-secondary)' }}>{pp.time || ''}</span>
 										</div>
@@ -224,7 +231,7 @@ class AstroExtraReturns extends Component{
 								);
 							})}
 							<div style={{ fontSize: 10.5, color: 'var(--horosa-text-secondary)', padding: '6px 12px' }}>
-								本命黄经 {(data && data.natalLon != null) ? Number(data.natalLon).toFixed(2) + '°' : ''}（{zodiacText}{this.state.body === 'Node' ? `，${nodeTypeText(this.props.value)}` : ''}，与本盘设置一致）；时刻为当地时间，swisseph 精算到秒。
+								本命黄经 {(data && data.natalLon != null) ? Number(data.natalLon).toFixed(2) + '°' : ''}（{zodiacText}{this.state.body === 'Node' ? `，${nodeTypeText(this.props.value)}` : ''}，与本盘设置一致）；时刻为当地时间，精算到秒。
 							</div>
 						</div>
 					) : (

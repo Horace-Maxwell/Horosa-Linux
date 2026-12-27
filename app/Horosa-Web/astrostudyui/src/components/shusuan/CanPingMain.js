@@ -6,14 +6,13 @@ import { deriveNongliUniversalSync, subscribeRemoteNongli } from '../../utils/di
 import { createSignatureMemo } from '../../utils/memoBySignature';
 import { fieldVal, devFreeze } from './shusuanShared';   // 数算族共用小工具(单源)
 import { sharedNativeModelEnabled } from '../../utils/perfFlags';
-import { XQTabs as Tabs, XQStageEmpty } from '../xq-ui';
 import { buildLocalBaziResult } from '../../utils/baziLunarLocal';
 import { lunarByDayBoundary } from '../../utils/dayBoundary';
 import { calculate as canpingCalculate, liunianSeries, buildSnapshotText } from '../../utils/canpingLocal';
 import { saveModuleAISnapshot } from '../../utils/moduleAiSnapshot';
 import { chartDayBoundary } from '../../utils/dayBoundaryResolve';
-
-const { TabPane } = Tabs;
+import { Stage } from './StageParts';
+import { CanPingCenter, CanPingDetail } from './CanPingViews';
 
 // 受控：method 由上层(数算宿主)左栏「取法」提供；slot: 'center'(主信息·滑动) | 'aux'(辅助信息·卡片)。
 // 四柱来自 baziLunarLocal（星阙自己的八字，不走后端）。
@@ -216,109 +215,13 @@ class CanPingMain extends Component {
 		if (text) saveModuleAISnapshot('canping', text, { source: 'react', savedAt: Date.now() });
 	}
 
-	renderAux(m) {
-		const r = m.r;
-		const card = (title, rows) => (
-			<div className="horosa-huangji-info-card" key={title}>
-				<div className="horosa-huangji-info-heading">{title}</div>
-				{rows.map((x, i) => (
-					<div className="horosa-huangji-info-row" key={i}><span>{x[0]}</span><strong>{x[1]}</strong></div>
-				))}
-			</div>
-		);
-		return (
-			<Tabs activeKey="info" tabPosition="top" className="horosa-huangji-tabs horosa-kinastro-tabs">
-				<TabPane tab="命盘信息" key="info">
-					<div className="horosa-canping-aux horosa-huangji-section-list">
-						{card('四柱', [
-							['年柱', r.fourPillars.yearGz], ['月支', r.fourPillars.monthBranch],
-							['日支', r.fourPillars.dayBranch], ['时支', r.fourPillars.hourBranch],
-						])}
-						{card('纳音 · 取法', [
-							['年纳音', `${r.element}（${r.partName}）`],
-							['取法', r.method === 'gu' ? '古法（八字日支）' : '明法（月支反向）'],
-							['日宫支', r.dayPalaceBranch], ['命宫', r.mingGong],
-						])}
-						{card('起数', [
-							['顺数', r.benming.shun], ['逆数', r.benming.ni], ['子上轮', r.benming.ziRound],
-							['本命数·顺', r.benming.verses.numShun], ['本命数·逆', r.benming.verses.numNi],
-						])}
-					</div>
-				</TabPane>
-			</Tabs>
-		);
-	}
-
-	renderCenter(m) {
-		const r = m.r;
-		const bv = r.benming.verses;
-		const kindLabel = r.kindMain === 'female' ? '女命' : '男命';
-		const rows = (m.series && m.series.rows) || [];
-		return (
-			<div className="horosa-canping-center">
-				<div className="horosa-canping-toolbar">
-					<span className="horosa-canping-part">{r.element}（{r.partName}）· {kindLabel}</span>
-					<span className="horosa-canping-sub">取法 {r.method === 'gu' ? '古法（八字日支）' : '明法（月支反向）'} · 日宫支 {r.dayPalaceBranch} · 命宫 {r.mingGong}（左栏可切换取法）</span>
-				</div>
-
-				<div className="horosa-huangji-info-card">
-					<div className="horosa-huangji-info-heading">本命（{kindLabel}）</div>
-					<div className="horosa-canping-verse-num">顺 {bv.numShun}</div>
-					<div className="horosa-canping-verse-text">{bv.textShun || '（空条·主贫贱夭折/灾咎）'}</div>
-					<div className="horosa-canping-verse-num">逆 {bv.numNi}</div>
-					<div className="horosa-canping-verse-text">{bv.textNi || '（空条·主贫贱夭折/灾咎）'}</div>
-				</div>
-
-				<div className="horosa-huangji-info-card">
-					{/* 标题随大运法档实变（防「换了档看不出换没换」）；起运岁另附推算明细。
-					    baziSourced=八字真源注入成功:起运/年份与八字盘同源,表加干支与公历年两列。 */}
-					<div className="horosa-huangji-info-heading">大运（歲運）· {r.dayunRule === 'baziStyle' ? `八字大运法·${r.dayunForward ? '顺行' : '逆行'}${r.baziSourced ? '·与八字盘同源' : ''}` : '命宫顺行'}{r.baziSourced ? ` · 节气起运（自 ${r.qiyunAge} 岁行运）` : (r.qiyunDetail && r.qiyunDetail.usable ? ` · 起运 ${r.qiyunDetail.years}岁${r.qiyunDetail.months ? `${r.qiyunDetail.months}个月` : ''}（自 ${r.qiyunAge} 岁行运）` : ' · 一岁起运')}</div>
-					<table className="horosa-canping-table horosa-canping-dayun">
-						<thead><tr><th>年龄</th>{r.baziSourced ? <th>公历年</th> : null}<th>{r.baziSourced ? '干支' : '支'}</th><th>顺 · 歲運</th><th>逆 · 歲運</th></tr></thead>
-						<tbody>
-							{r.dayun.map((d) => (
-								<tr key={d.index}>
-									<td>{d.ageStart}-{d.ageEnd}</td>
-									{r.baziSourced ? <td>{d.startYear && d.endYear ? `${d.startYear}-${d.endYear}` : '—'}</td> : null}
-									<td>{r.baziSourced && d.ganzi ? d.ganzi : d.branch}</td>
-									<td><b>{d.numShun}</b> {(d.verses || {}).textShun}</td>
-									<td><b>{d.numNi}</b> {(d.verses || {}).textNi}</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
-				</div>
-
-				<div className="horosa-huangji-info-card">
-					<div className="horosa-huangji-info-heading">流年（歲運）· 全表 1–120 岁（太岁替日、大运替时）</div>
-					{rows.length ? (
-						<table className="horosa-canping-table horosa-canping-liunian">
-							<thead><tr><th>岁</th><th>干支</th><th>大运</th><th>顺 · 歲運</th><th>逆 · 歲運</th></tr></thead>
-							<tbody>
-								{rows.map((y) => (
-									<tr key={y.age}>
-										<td>{y.age}</td>
-										<td>{y.ganzhi}</td>
-										<td>{y.dayunBranch}</td>
-										<td><b>{y.verses.numShun}</b> {y.verses.textShun}</td>
-										<td><b>{y.verses.numNi}</b> {y.verses.textNi}</td>
-									</tr>
-								))}
-							</tbody>
-						</table>
-					) : <div className="horosa-canping-helper">需出生年份方能列全表流年。</div>}
-				</div>
-			</div>
-		);
-	}
-
 	render() {
 		const m = this.getModel();
 		if (!m) {
 			if (this.props.slot === 'aux') return null;
-			return <XQStageEmpty>请先在左侧输入出生时间</XQStageEmpty>;
+			return <Stage title="邵子参评数"><p className="shus-quiet">还没填出生时间</p></Stage>;
 		}
-		return this.props.slot === 'aux' ? this.renderAux(m) : this.renderCenter(m);
+		return this.props.slot === 'aux' ? <CanPingDetail m={m} /> : <CanPingCenter m={m} />;
 	}
 }
 

@@ -3,6 +3,9 @@ import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
 
 import { XQTabs as Tabs, XQSpin } from '../xq-ui';
 import { randomStr } from '../../utils/helper';
+import QuickDockBar from '../common/QuickDockBar';
+import { CNYIBU_SUBTABS } from '../../constants/SubTabRegistry';
+import { switchSubTab } from '../../utils/subTabSwitch';
 // 十子技法组件级 lazy(照下方 guice 四件既有范式):进「卜·其他」只拉壳+当前子页,
 // 其余子页首次点击才拉(idle 预取与悬停预取照旧);ref 经 React.lazy 透传,dock 判空自动降级。
 const SuZhanMain = React.lazy(() => import(/* webpackChunkName: "suzhan-main" */ '../suzhan/SuZhanMain'));
@@ -22,8 +25,7 @@ const XiaoLiuRenMain = React.lazy(() => import(/* webpackChunkName: "xiaoliuren-
 const XiaoChengTuMain = React.lazy(() => import(/* webpackChunkName: "xiaochengtu-main" */ '../xiaochengtu/XiaoChengTuMain'));
 const FeiGongMain = React.lazy(() => import(/* webpackChunkName: "feigong-main" */ '../feigong/FeiGongMain'));
 const LingQiMain = React.lazy(() => import(/* webpackChunkName: "lingqi-main" */ '../lingqi/LingQiMain'));
-import QuickDockBar from '../common/QuickDockBar';
-import { CNYIBU_SUBTABS } from '../../constants/SubTabRegistry';
+const LingQianMain = React.lazy(() => import(/* webpackChunkName: "lingqian-main" */ '../lingqian/LingQianMain'));
 
 
 const TabPane = Tabs.TabPane;
@@ -106,6 +108,9 @@ class CnYiBuMain extends Component{
 				},
 				lingqi:{
 					fun: null
+				},
+				lingqian:{
+					fun: null
 				}
 			},
 		};
@@ -125,6 +130,7 @@ class CnYiBuMain extends Component{
 			shenyishu: createRef(),
 			geomancy: createRef(),
 			lingqi: createRef(),
+			lingqian: createRef(),
 		};
 
 		this.changeTab = this.changeTab.bind(this);
@@ -146,20 +152,10 @@ class CnYiBuMain extends Component{
 	changeTab(key){
 		setRuntimeCnYiBuTab(key);
 		let hook = this.state.hook;
-		this.setState({
-			currentTab: key,
-		}, ()=>{
+		switchSubTab(this, key, ()=>{
 			if(hook[key].fun){
 				hook[key].fun(this.props.fields, this.props.chart);
 			}
-			if(this.props.dispatch){
-				this.props.dispatch({
-					type: 'astro/save',
-					payload: {
-						currentSubTab: key,
-					}
-				});
-			}	
 		});
 	}
 
@@ -480,6 +476,21 @@ class CnYiBuMain extends Component{
 								height={contentHeight}
 								fields={this.props.fields}
 								hook={this.state.hook.lingqi}
+								dispatch={this.props.dispatch}
+								onResultChange={this.refreshDock}
+								hideQuickDock
+							/>
+						</Suspense>
+					</TabPane>
+
+					<TabPane tab="灵签" key="lingqian">
+						<Suspense fallback={<div className="horosa-guice-loading"><XQSpin size="small" /> 载入中</div>}>
+							<LingQianMain
+								ref={this.attachChildRef('lingqian')}
+								value={this.props.chart}
+								height={contentHeight}
+								fields={this.props.fields}
+								hook={this.state.hook.lingqian}
 								dispatch={this.props.dispatch}
 								onResultChange={this.refreshDock}
 								hideQuickDock

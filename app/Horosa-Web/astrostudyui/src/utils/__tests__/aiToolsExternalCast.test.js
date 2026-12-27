@@ -209,7 +209,75 @@ describe('六爻起卦细项与六爻页同名按钮同一算法', ()=>{
 	});
 });
 
+describe('六爻格里的梅花各法:与六爻页梅花盘同一起卦函数,起卦记录随卦存', ()=>{
+	const { castByMeihua } = require('../../components/gua/meihua/castBy');
+	const { GUAZHAN_PAGE_SETTINGS } = require('../../components/guazhan/main/pageSettings');
+	const cast = (inputs, ev)=>runTool('cast_divination_case', base({ caseType: 'liuyao', inputs, event: ev }), ctx());
+	const linesOf = (g)=>g.yao.map((y)=>y.value);
+	const moveOf = (g)=>g.yao.map((y, i)=>(y.change ? i + 1 : 0)).filter(Boolean);
+	[
+		[{ time: true }, 'time', {}], [{ report: [8, 3] }, 'baoshu', { nums: [8, 3] }], [{ report: [5] }, 'baoshu', { nums: [5] }],
+		[{ extra: '4', extraLabel: '王姓' }, 'jiashu', { extra: 4 }], [{ count: 7 }, 'wushu', { count: 7 }], [{ count: 3, countOf: 'sound' }, 'shengyin', { count: 3 }],
+		[{ measure: { zhang: 2, chi: 3 } }, 'zhangchi', { zhang: 2, chi: 3 }], [{ measure: { chi: 5, cun: 4 } }, 'chicun', { chi: 5, cun: 4 }],
+		[{ object: '乾', direction: '东南', thing: '老人' }, 'duanfa', { wu: '乾', fang: '东南' }],
+		[{ text: '今日动静如何', tones: ['平', '入', '去', '去', '平', '平'] }, 'zizhan', { text: '今日动静如何', tones: ['平', '入', '去', '去', '平', '平'] }],
+		[{ text: '西林', strokes: [7, 8] }, 'zizhan', { text: '西林', strokes: [7, 8] }],
+	].forEach(([inputs, fa, input])=>{
+		it(`🔴 ${JSON.stringify(inputs)}:卦与动爻同 castByMeihua;起卦记录随卦存,摘要给体、用、变`, async ()=>{
+			const r = await cast(inputs, '梅花'); okShaped('cast_divination_case', r);
+			const p = payloadOf(r.data.cid); const g = p.gua;
+			const want = castByMeihua(fa, input, g.nongli, {});
+			expect({ lines: linesOf(g), moving: moveOf(g) }).toEqual({ lines: want.lines, moving: want.moving });
+			expect(g.cast).toMatchObject({ fa, shi: 6 });
+			expect(g.cast.steps.length).toBeGreaterThan(1);
+			expect(p.version).toBe(2);
+			expect(r.data.cast).toMatch(/梅花 体[乾兑离震巽坎艮坤]用[乾兑离震巽坎艮坤]变[乾兑离震巽坎艮坤]/);
+			expect(p.snapshot).toContain('[梅花体用]');
+		});
+	});
+	it('🔴 两三个字没给笔画:按康熙笔画自动补(与页面自动填同一份)', async ()=>{
+		const r = await cast({ text: '西林' }, '两字'); okShaped('cast_divination_case', r);
+		expect(payloadOf(r.data.cid).gua.cast.input.strokes).toEqual([6, 8]);   // 西康熙六画、林八画
+	});
+	it('🔴 时间起卦读本机记住的三项,与页面同一刻同一卦;六爻各法也记下怎么起的', async ()=>{
+		GUAZHAN_PAGE_SETTINGS.save({ timeYear: 'lunar' });
+		const r = await cast({ time: true }, '时间·正月初一'); okShaped('cast_divination_case', r);
+		const g = payloadOf(r.data.cid).gua;
+		expect(moveOf(g)).toEqual(castByMeihua('time', {}, g.nongli, { yearBoundary: 'lunar' }).moving);
+		const d = payloadOf((await cast({ dice: [8, 7, 6] }, '掷骰八面')).data.cid).gua;
+		expect(d.cast.fa).toBe('dice');
+		expect(d.cast.steps.map((x)=>x.label)).toEqual(['上卦', '下卦', '动爻']);
+		expect(payloadOf((await cast({ yao: [7, 8, 9, 7, 6, 8] }, '六爻数记法')).data.cid).gua.cast.fa).toBe('four');
+	});
+	it('盘式:board 指定的先看;没指定跟六爻页记住的;方位单给仍是方位外应', async ()=>{
+		expect(payloadOf((await cast({ report: [8, 3], board: 'meihua' }, '盘式一')).data.cid).gua.meihua.board).toBe('meihua');
+		expect(payloadOf((await cast({ report: [8, 3] }, '盘式二')).data.cid).gua.meihua.board).toBe('liuyao');
+		GUAZHAN_PAGE_SETTINGS.save({ boardMode: 'meihua' });
+		expect(payloadOf((await cast({ report: [1, 3] }, '盘式三')).data.cid).gua.meihua.board).toBe('meihua');
+		expect(payloadOf((await cast({ direction: '北', hourNum: 1 }, '方位单给')).data.cid).gua.cast.fa).toBe('fangwei');
+	});
+	it('🔴 写不对的当场拒并说明要什么', async ()=>{
+		const bads = [{ time: 1 }, { report: [] }, { report: [1, 2, 3] }, { extra: 0 }, { count: -1 }, { count: 3, countOf: 'x' }, { measure: { zhang: 2 } }, { object: '乾' }, { object: '马', direction: '东' }, { text: '' },
+			{ text: '天下太平' }, { text: '天下太平', tones: ['平', '去', '去', '高'] }, { text: '林', strokes: [8] }, { report: [1], board: 'x' }];
+		for(const b of bads){
+			// eslint-disable-next-line no-await-in-loop
+			const r = await cast(b, 'x');
+			expect(`${JSON.stringify(b)}:${r.code}`).toBe(`${JSON.stringify(b)}:E_ARGS_INVALID`);
+			expect(r.message.length).toBeGreaterThan(5);
+		}
+	});
+});
+
 describe('皇极轨策:报出的数 / 字 / 尺寸 = 轨策页同一起卦核心,卦冻结进 payload', ()=>{
+	it('🔴 字占两三个字按笔画:没给笔画按康熙笔画补;存档照页面形状记,页面载回看得到', async ()=>{
+		const a = await runTool('cast_divination_case', base({ caseType: 'guice', inputs: { fa: 'zizhan', text: '西林' }, event: '轨策两字' }), ctx());
+		okShaped('cast_divination_case', a);
+		const p = payloadOf(a.data.cid);
+		expect([p.gua.up, p.gua.lo, p.gua.dongYao]).toEqual(['坎', '坤', 2]);   // 6 → 坎、8 → 坤、14 → 2
+		expect(p.inputs.strokes).toEqual({ '0西': 6, '1林': 8 });
+		const b = await runTool('cast_divination_case', base({ caseType: 'guice', inputs: { fa: 'zizhan', text: '西林', strokes: [7, 8] }, event: '轨策两字自给' }), ctx());
+		expect(payloadOf(b.data.cid).gua.up).toBe('艮');
+	});
 	const { qiGua } = require('../../components/guice/core/guiceQiGua');
 	it('🔴 报数两数:卦与页面同一核心算出的相同;改口径只重排断法、卦不变', async ()=>{
 		const r = await runTool('cast_divination_case', base({ caseType: 'guice', inputs: { fa: 'baoshu', nums: [3, 5] }, event: '轨策报数' }), ctx());

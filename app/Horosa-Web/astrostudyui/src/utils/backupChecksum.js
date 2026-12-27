@@ -79,7 +79,7 @@ export function sha256Hex(text){
 	return H.map((x)=>(x >>> 0).toString(16).padStart(8, '0')).join('');
 }
 
-// manifest 分段校验和:整体 + 逐段(charts/cases/trash/raw 逐键/aiWorkspace)。
+// manifest 分段校验和:整体 + 逐段(charts/cases/trash/raw 逐键/aiWorkspace/idb 逐库)。
 // 恢复前逐段复核 → 坏了指认具体段而非整包拒收。
 export function buildManifestChecksums(manifest){
 	const sections = {};
@@ -101,6 +101,10 @@ export function buildManifestChecksums(manifest){
 	if(manifest.aiWorkspace !== undefined && manifest.aiWorkspace !== null){
 		sections.aiWorkspace = sha256Hex(JSON.stringify(manifest.aiWorkspace));
 	}
+	if(manifest.idb && typeof manifest.idb === 'object'){
+		sections.idb = {};
+		Object.keys(manifest.idb).sort().forEach((k)=>{ sections.idb[k] = sha256Hex(JSON.stringify(manifest.idb[k])); });
+	}
 	return sections;
 }
 
@@ -119,16 +123,11 @@ export function verifyManifestChecksums(manifest){
 			bad.push(s);
 		}
 	});
-	const expectRaw = expect.raw && typeof expect.raw === 'object' ? expect.raw : {};
-	Object.keys(expectRaw).forEach((k)=>{
-		if(!actual.raw || actual.raw[k] !== expectRaw[k]){
-			bad.push(`raw.${k}`);
-		}
-	});
-	Object.keys(actual.raw || {}).forEach((k)=>{
-		if(!Object.prototype.hasOwnProperty.call(expectRaw, k)){
-			bad.push(`raw.${k}`);
-		}
+	['raw', 'idb'].forEach((sec)=>{
+		const want = expect[sec] && typeof expect[sec] === 'object' ? expect[sec] : {};
+		const have = actual[sec] || {};
+		Object.keys(want).forEach((k)=>{ if(have[k] !== want[k]){ bad.push(`${sec}.${k}`); } });
+		Object.keys(have).forEach((k)=>{ if(!Object.prototype.hasOwnProperty.call(want, k)){ bad.push(`${sec}.${k}`); } });
 	});
 	return { ok: !bad.length, badSections: bad, legacy: false };
 }

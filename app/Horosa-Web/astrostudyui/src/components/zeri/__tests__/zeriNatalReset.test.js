@@ -82,12 +82,34 @@ describe('方案库载入:四个工作台与载入存案同一校验', ()=>{
 		expect(restoredNatalInput([1])).toEqual(zeriNatalInputDefault());
 		expect(restoredNatalInput({ date: 'x' })).toEqual({ ...zeriNatalInputDefault(), date: 'x' });
 	});
-	test.each(['BaziZeriWorkbench.js', 'ZiweiZeriWorkbench.js', 'SanshiZeriWorkbench.js', 'LiurengZeriWorkbench.js'])('%s', (f)=>{
-		expect(fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).toMatch(/natal: \{\s*label:/);   // 本家派描述带本命区
-		const src = require('../../../utils/__tests__/helpers/zeriWorkbenchSource').readWorkbench(f);   // 派文件 + 共用壳(方案回灌在壳里)
-		expect(src).toContain('onRestoreNatal(normalizeSavedNatal(rec.config.natal))');
-		expect(src).toContain('onNatalInputChange(restoredNatalInput(rec.config.natalInput))');
-		expect(src).not.toContain('rec.config.natal || null');
+	// 真载一遍:方案里的本命坏形 = 没有;输入框叠在构造缺省上,不留会话里上一位的
+	test.each([['BaziZeriWorkbench', 'baziZeriSchemeStore'], ['ZiweiZeriWorkbench', 'ziweiZeriSchemeStore'], ['SanshiZeriWorkbench', 'sanshiZeriSchemeStore'], ['LiurengZeriWorkbench', 'liurengZeriSchemeStore']])('%s', (file, key)=>{
+		const { mountPage, pageProps } = require('./helpers/findPage');
+		const store = require('../../../divination/zeri/schemeStore')[key];
+		const load = (config)=>{
+			const spy = jest.spyOn(store, 'listSchemes').mockReturnValue([{ id: 's1', name: '旧', savedAt: '2026-01-01T00:00:00Z', tree: { kind: 'group', children: [] }, config }]);
+			const p = pageProps({ natal: SESSION_NATAL, natalInput: SESSION_INPUT });
+			const pg = mountPage(file);
+			pg.render(p);
+			expect(pg.host.querySelector('.zr-natal')).toBeTruthy();   // 本家带本命区
+			pg.openManager();
+			pg.click('载入条件');
+			pg.unmount();
+			spy.mockRestore();
+			return p;
+		};
+		[[], '1990-05-18', 19900518, {}, null].forEach((bad)=>{
+			const p = load({ natal: bad });
+			expect(p.onRestoreNatal.mock.calls).toEqual([[null]]);
+			expect(p.onNatalInputChange.mock.calls).toEqual([[zeriNatalInputDefault()]]);
+		});
+		const ok = load({ natal: { yearGZ: '庚午' }, natalInput: { date: '1990-05-18' } });
+		expect(ok.onRestoreNatal.mock.calls).toEqual([[{ yearGZ: '庚午' }]]);
+		expect(ok.onNatalInputChange.mock.calls).toEqual([[{ ...zeriNatalInputDefault(), date: '1990-05-18' }]]);
+		// 方案整个没提本命:会话里的不动
+		const none = load({ options: {} });
+		expect(none.onRestoreNatal).not.toHaveBeenCalled();
+		expect(none.onNatalInputChange).not.toHaveBeenCalled();
 	});
 	test.each(['BaziZeriMain.js', 'ZiweiZeriMain.js', 'SanshiZeriMain.js', 'LiurengZeriMain.js'])('%s 构造缺省出自单源、方案回灌同一校验', (f)=>{
 		const src = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');

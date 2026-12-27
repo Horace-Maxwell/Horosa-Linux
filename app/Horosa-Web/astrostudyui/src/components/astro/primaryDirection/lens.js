@@ -138,7 +138,7 @@ export const lensMethods = {
 		const pts = this.shownLensPoints() || null;
 		const pt = pts && pts[id];
 		if(!pt){ return pts ? '(引擎点表无此 id)' : '坐标载入中…(hover 稍候)'; }
-		const f = (v)=>{ const d = Math.floor(Math.abs(v)); const mn = Math.round((Math.abs(v) - d) * 60); return `${v < 0 ? '-' : ''}${d}°${mn < 10 ? '0' : ''}${mn}′`; };
+		const f = (v)=>{ const t = Math.round(Math.abs(v) * 60); const mn = t % 60; return `${v < 0 ? '-' : ''}${Math.floor(t / 60)}°${mn < 10 ? '0' : ''}${mn}′`; };
 		return `λ=${f(((Number(pt.lon) % 360) + 360) % 360)} β=${f(Number(pt.lat) || 0)} · α=${f(Number(pt.ra))} δ=${f(Number(pt.decl))}${Number.isFinite(Number(pt.raZ)) ? ` · 投影α=${f(Number(pt.raZ))} δ=${f(Number(pt.declZ))}` : ''}`;
 	},
 
@@ -150,7 +150,7 @@ export const lensMethods = {
 					<div style={{ fontSize: 12, lineHeight: 1.8, maxWidth: 380 }}>
 						<div><b>迫星</b> {this.convertText(record.Promittor)}：{this.lensCoordText(record.Promittor)}</div>
 						<div><b>应星</b> {this.convertText(record.Significator)}：{this.lensCoordText(record.Significator)}</div>
-						<div style={{ color: 'var(--horosa-text-secondary)' }}>引擎坐标与主限天球/表格同源(pd3d);λβ=黄道 αδ=赤道,投影=β取0。</div>
+						<div style={{ color: 'var(--horosa-text-secondary)' }}>λβ=黄道 αδ=赤道，投影=β取0</div>
 					</div>
 				}>
 				<span style={{ cursor: 'help' }}>{this.convertText(text)}</span>

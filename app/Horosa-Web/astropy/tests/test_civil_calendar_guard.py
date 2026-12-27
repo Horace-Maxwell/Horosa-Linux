@@ -28,7 +28,6 @@ GREG_EXPLICIT = {
     ('astrostudy/qizheng_election_scan.py', 'pred'): (1, '取连续天文年定年干,与立春初值同在格里历'),
     ('astrostudy/india_election_scan.py', '_greg_local_ymd'): (1, '日出方程按格里历年内日序取季节,内部演算不作显示'),
     ('astrostudy/india_election_scan.py', '_greg_local_jd'): (1, '同上(反函数)'),
-    ('astrostudy/india_election_scan.py', '_sun_event'): (2, '同上(年内日序)'),
     ('astrostudy/cetian_ziwei.py', '_get_cny_jd'): (3, '农历新年表按格里历月日登记(旧法回退)'),
     ('astrostudy/cetian_ziwei.py', '_solar_to_lunar'): (1, '同上,按格里历年查新年表'),
     ('astrostudy/perchart_parts/su28_moira.py', '_moira_ayanamsha'): (1, '岁差基准历元常量,按格里历定义'),
@@ -43,7 +42,6 @@ VENDOR_GREG_ENTRIES = {
     ('astro.qizheng.calculator', 'compute_chart'): (1, '出生年月日'),
     ('astro.qizheng.qizheng_transit', 'compute_transit'): (1, '流时年月日'),
     ('astro.qizheng.qizheng_transit', 'compute_transit_now'): (0, '取此刻(现代日期),无日期入参'),
-    ('astro.qizheng.qizheng_electional', 'find_auspicious_dates'): (2, '择日起止日期'),
 }
 VENDOR_CONVERTER = 'vendor_greg_ymd'
 

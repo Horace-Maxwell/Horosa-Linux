@@ -1,3 +1,4 @@
+import { answerNothing } from '../../utils/moduleSnapshotRefresh';
 import QuickDockBar from '../common/QuickDockBar';
 import { claimTrigger, settleTrigger } from '../../utils/singleTrigger';   // 双触发收敛
 import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
@@ -6,7 +7,6 @@ import { Component } from 'react';
 import DateTime from '../comp/DateTime';
 import SpaceTimePanel, { buildDateTimeFromFields, formatSpaceTime } from '../comp/SpaceTimePanel';
 import { subscribeRemoteNongli, geoPatchFromRec } from '../../utils/divinationTimeDraft';
-import XQIcon from '../xq-icons';
 import { XQButton as Button, XQSelect as Select, XQTabs as Tabs, XQSideSection, XQInputNumber, XQSpin } from '../xq-ui';
 import { saveModuleAISnapshotLazy, saveModuleAISnapshot, clearModuleAISnapshot } from '../../utils/moduleAiSnapshot';
 import { castSourceKey, castFailureKeeps } from '../../utils/derivedChartSource';
@@ -18,6 +18,8 @@ import { parseFieldsDateTimeWithDayBoundary } from '../../utils/fieldsDateTime';
 
 import { notePendingTime, pendingTimePatch, clearPendingTimeOnFieldsChange } from '../../utils/pendingTimeDraft';
 import { ownedBoxSizeRef, narrowBoardVars } from '../../utils/boxSizeVars';
+import { hansShown } from '../../utils/hansDisplay';
+import { subscribeUiScript } from '../../utils/uiEnglish';
 const { TabPane } = Tabs;
 const { Option } = Select;
 
@@ -26,6 +28,9 @@ function postShenYiShu(path, payload){ return postKentang('shenyishu', path, pay
 function fmtValue(value){
 	return formatHumanValue(value);
 }
+
+// 上屏用:引擎的理由、判语夹着繁体字,简体界面折成简体(快照与导出照原字)
+const shown = (value)=>hansShown(fmtValue(value));
 
 function buildSnapshotText(pan){
 	if(!pan){
@@ -109,6 +114,7 @@ class ShenYiShuMain extends Component{
 
 	componentDidMount(){
 		this._unsubNongli = subscribeRemoteNongli(() => this.forceUpdate());
+		this._unsubScript = subscribeUiScript(() => { if(!this.unmounted){ this.forceUpdate(); } });
 		this.unmounted = false;
 		window.addEventListener('horosa:refresh-module-snapshot', this.handleSnapshotRefreshRequest);
 		if(this.restoreFromCurrentCase(true)){
@@ -156,6 +162,7 @@ class ShenYiShuMain extends Component{
 
 	componentWillUnmount(){
 		if(this._unsubNongli){ this._unsubNongli(); }
+		if(this._unsubScript){ this._unsubScript(); }
 		this.unmounted = true;
 		window.removeEventListener('horosa:refresh-module-snapshot', this.handleSnapshotRefreshRequest);
 	}
@@ -167,6 +174,7 @@ class ShenYiShuMain extends Component{
 		}
 		const pan = this.state ? this.state.pan : null;
 		if(!pan){
+			answerNothing(evt);
 			return;
 		}
 		let text = '';
@@ -438,8 +446,8 @@ class ShenYiShuMain extends Component{
 				{(ss.pillars || []).map((item)=>(
 					<div className="horosa-shenyishu-pillar-card" key={item.key}>
 						<span>{item.label}</span>
-						<strong>{fmtValue(item.ganzhi)}</strong>
-						<em data-horosa-i18n='elempair cnyibu'>{fmtValue(item.wuxing)}</em>
+						<strong>{shown(item.ganzhi)}</strong>
+						<em data-horosa-i18n='elempair cnyibu'>{shown(item.wuxing)}</em>
 					</div>
 				))}
 			</div>
@@ -453,8 +461,8 @@ class ShenYiShuMain extends Component{
 				{(ss.roles || []).map((item)=>(
 					<div className="horosa-shenyishu-role-card" key={item.key}>
 						<span>{item.key} · {item.role}</span>
-						<strong>{fmtValue(item.number)} → {fmtValue(item.gua)}</strong>
-						<em>{fmtValue(item.yinyang)}数</em>
+						<strong>{shown(item.number)} → {shown(item.gua)}</strong>
+						<em>{shown(item.yinyang)}数</em>
 					</div>
 				))}
 			</div>
@@ -470,44 +478,44 @@ class ShenYiShuMain extends Component{
 		const jixiong = ss.jixiong || {};
 		const zhuke = ss.zhuke || {};
 		return (
-			<div className="horosa-taixuan-board horosa-shenyishu-board" ref={ownedBoxSizeRef(this, 'board', narrowBoardVars)}>
+			<div data-horosa-export-root="shenyishu" data-figure-fluid="flow" className="horosa-taixuan-board horosa-shenyishu-board" ref={ownedBoxSizeRef(this, 'board', narrowBoardVars)}>
 				<div className="horosa-huangji-board-header">
 					<div>
 						<h2 className="horosa-taixuan-title">神易数</h2>
 					</div>
-					<div className="horosa-huangji-board-time">{fmtValue(pan.dateStr)} {fmtValue(pan.timeStr)}</div>
+					<div className="horosa-huangji-board-time">{shown(pan.dateStr)} {shown(pan.timeStr)}</div>
 				</div>
 				<div className="horosa-huangji-meta-grid horosa-taixuan-meta-grid horosa-shenyishu-meta-grid">
-					<div><span>入式小时</span><strong>{fmtValue(pan.hour)}时</strong></div>
-					<div><span>五行季令</span><strong>{fmtValue(pan.season)}</strong></div>
-					<div><span>总数</span><strong>{fmtValue(ss.total)}</strong></div>
-					<div><span>连山卦</span><strong>{fmtValue(ss.lianshan)}</strong></div>
-					<div><span>归藏卦</span><strong>{fmtValue(ss.guicang)}</strong></div>
-					<div><span>八卦</span><strong>{fmtValue(ss.bagua)}</strong></div>
-					<div><span>吉凶</span><strong>{fmtValue(jixiong.level)} · {fmtValue(jixiong.score)}</strong></div>
+					<div><span>入式小时</span><strong>{shown(pan.hour)}时</strong></div>
+					<div><span>五行季令</span><strong>{shown(pan.season)}</strong></div>
+					<div><span>总数</span><strong>{shown(ss.total)}</strong></div>
+					<div><span>连山卦</span><strong>{shown(ss.lianshan)}</strong></div>
+					<div><span>归藏卦</span><strong>{shown(ss.guicang)}</strong></div>
+					<div><span>八卦</span><strong>{shown(ss.bagua)}</strong></div>
+					<div><span>吉凶</span><strong>{shown(jixiong.level)} · {shown(jixiong.score)}</strong></div>
 				</div>
 				{this.renderPillars()}
 				<div className="horosa-taixuan-main-grid horosa-shenyishu-main-grid">
 					<div className="horosa-taixuan-symbol-card horosa-shenyishu-symbol-card">
 						<div className="horosa-taixuan-symbol-head">
 							<span>兵占三位</span>
-							<strong>{fmtValue(ss.total)}</strong>
+							<strong>{shown(ss.total)}</strong>
 						</div>
 						{this.renderRoles()}
 					</div>
 					<div className="horosa-taixuan-text-card horosa-shenyishu-text-card">
 						<span>主客判断</span>
-						<strong>{fmtValue(zhuke.結論)}</strong>
+						<strong>{shown(zhuke.結論)}</strong>
 						<div className="horosa-shenyishu-reason-list">
 							{(zhuke.分析 || []).map((item, idx)=>(
-								<p key={`${item}_${idx}`}>{fmtValue(item)}</p>
+								<p key={`${item}_${idx}`}>{shown(item)}</p>
 							))}
 						</div>
 						<span>吉凶结论</span>
-						<strong>{fmtValue(jixiong.detail)}</strong>
+						<strong>{shown(jixiong.detail)}</strong>
 						<div className="horosa-shenyishu-reason-list">
 							{(jixiong.reasons || []).map((item, idx)=>(
-								<p key={`${item}_${idx}`}>{fmtValue(item)}</p>
+								<p key={`${item}_${idx}`}>{shown(item)}</p>
 							))}
 						</div>
 					</div>
@@ -527,7 +535,7 @@ class ShenYiShuMain extends Component{
 				{(section.rows || []).map((row, idx)=>(
 					<div className="horosa-huangji-info-row" key={`${section.title}_${row.label}_${idx}`}>
 						<span>{row.label}</span>
-						<strong data-horosa-i18n='elempair cnyibu'>{fmtValue(row.value)}</strong>
+						<strong data-horosa-i18n='elempair cnyibu'>{shown(row.value)}</strong>
 					</div>
 				))}
 			</div>
@@ -545,7 +553,7 @@ class ShenYiShuMain extends Component{
 				{list.map((item)=>(
 					<div className="horosa-shenyishu-shensha-card" key={item.label}>
 						<span>{item.label}</span>
-						<strong>{fmtValue(item.value)}</strong>
+						<strong>{shown(item.value)}</strong>
 					</div>
 				))}
 			</div>
@@ -559,15 +567,15 @@ class ShenYiShuMain extends Component{
 			<div className="horosa-huangji-section-list">
 				<div className="horosa-huangji-info-card">
 					<div className="horosa-huangji-info-heading">五行生克</div>
-					<div className="horosa-huangji-info-row"><span>相生</span><strong>{fmtValue(rules.sheng)}</strong></div>
-					<div className="horosa-huangji-info-row"><span>相克</span><strong>{fmtValue(rules.ke)}</strong></div>
-					<div className="horosa-huangji-info-row"><span>季令</span><strong>{fmtValue(rules.season)}（{rules.seasonSource === 'manual' ? '手动' : '自动'}）</strong></div>
+					<div className="horosa-huangji-info-row"><span>相生</span><strong>{shown(rules.sheng)}</strong></div>
+					<div className="horosa-huangji-info-row"><span>相克</span><strong>{shown(rules.ke)}</strong></div>
+					<div className="horosa-huangji-info-row"><span>季令</span><strong>{shown(rules.season)}（{rules.seasonSource === 'manual' ? '手动' : '自动'}）</strong></div>
 				</div>
 				<div className="horosa-shenyishu-shensha-grid">
 					{(rules.seasonStrength || []).map((item)=>(
 						<div className="horosa-shenyishu-shensha-card" key={item.label}>
 							<span>{item.label}</span>
-							<strong>{fmtValue(item.value)}</strong>
+							<strong>{shown(item.value)}</strong>
 						</div>
 					))}
 				</div>

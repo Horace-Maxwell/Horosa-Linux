@@ -8,6 +8,7 @@ import {getStore, } from '../utils/storageutil';
 import * as Constants from '../utils/constants';
 import { waitForBackendBoot } from '../utils/backendBootGate';
 import { restoredSubTab } from '../constants/SubTabRegistry';
+import { chartCommitTicketLive } from './astro/chartFlow';
 import * as appService from '../services/app';
 import {setDispatch} from '../utils/request';
 import {detectPlatform} from '../utils/helper';
@@ -193,7 +194,9 @@ function userInfoToFields(flds, userInfo){
 }
 
 // 启动首盘二选一:setup 里已按快照重放上次的盘(pending / done)→ 只落 fields(预测设置 / 用户档),不再起
-// 「此刻」盘;无快照 / 恢复失败(failed)/ 用户已先动手(dropped)→ 今日路径「此刻」。
+// 「此刻」盘;无快照 / 恢复失败(failed)→ 今日路径「此刻」。
+// 用户已先动手 → 不再起「此刻」盘(它晚到会把用户改的时间 / 打开的命盘冲掉):恢复途中动过手 = dropped;
+// 先画出来的「此刻」盘上动过手 = 那次取的提交代次已不是最新。等一段后仍没有任何盘(用户那次没取成)才回「此刻」。
 const BOOT_RESTORE_PENDING_TIMEOUT_MS = 30000;
 // 兜底计时从「后端可达」起算:桌面壳提前导航(early)时后端可能要几十秒才起(更新后首启常见),若从页面挂载起算,
 // 恢复请求还在就绪门里排队就会被判失败、另起「此刻」盘(恢复白费且多一次冷算)。非 early 模式就绪门立即返回,计时同旧。
@@ -201,9 +204,19 @@ async function bootRestoreWait(ms){
     try{ await waitForBackendBoot(`${Constants.ServerRoot}/chart`); }catch(e){ /* 门异常不影响兜底计时 */ }
     await new Promise((resolve)=>setTimeout(resolve, ms));
 }
+function userActedDuringBoot(astrost){
+    if(!astrost){ return false; }
+    return astrost.bootChartRestore === 'dropped' || (!!astrost.bootNowTicket && !chartCommitTicketLive(astrost.bootNowTicket));
+}
 export function* bootChartOrNow(fld, select, put, call){
     const astrost = yield select((s)=>s.astro);
     const flag = astrost ? astrost.bootChartRestore : null;
+    if(userActedDuringBoot(astrost)){
+        if(typeof call === 'function'){ yield call(bootRestoreWait, BOOT_RESTORE_PENDING_TIMEOUT_MS); }
+        const later = yield select((s)=>s.astro);
+        if(later && !later.chartObj){ yield put({ type: 'astro/nowChart', payload: { fields: later.fields || fld, asNewChart: true, bootFirst: true } }); }
+        return;
+    }
     if(flag === 'pending' || flag === 'done'){
         yield put({ type: 'astro/save', payload: { fields: fld, bootFieldsApplied: true } });
         if(flag === 'pending' && typeof call === 'function'){
@@ -213,12 +226,12 @@ export function* bootChartOrNow(fld, select, put, call){
             const later = yield select((s)=>s.astro);
             if(later && later.bootChartRestore === 'pending' && !later.chartObj){
                 yield put({ type: 'astro/save', payload: { bootChartRestore: 'failed' } });
-                yield put({ type: 'astro/nowChart', payload: { fields: later.fields || fld, asNewChart: true } });   // 启动的「此刻」盘 = 新盘
+                yield put({ type: 'astro/nowChart', payload: { fields: later.fields || fld, asNewChart: true, bootFirst: true } });   // 启动的「此刻」盘 = 新盘
             }
         }
         return;
     }
-    yield put({ type: 'astro/nowChart', payload: { fields: fld, asNewChart: true } });   // 启动的「此刻」盘 = 新盘(紫微用回你自己的设置)
+    yield put({ type: 'astro/nowChart', payload: { fields: fld, asNewChart: true, bootFirst: true } });   // 启动的「此刻」盘 = 新盘(紫微用回你自己的设置)
 }
 
 // 主限法方法 / 时间钥匙不在这里写:盘上的值本就来自新盘种子(新盘)或记录(载入的盘),
@@ -982,6 +995,8 @@ export default {
                         },
                     });
                     dispatch({ type: 'astro/fetchByChartData', payload: { ...bootSnap.record, bootRestore: true, ...(bootSnap.fromLibrary ? { bootFromLibrary: true } : {}), ...(!bootSnap.fromLibrary && bootSnap.dayBoundaryUserOverride ? { bootDayBoundaryUserOverride: bootSnap.dayBoundaryUserOverride } : {}), ...(bootSnap.unpinnedTimeAlg !== undefined && bootSnap.unpinnedTimeAlg !== null ? { bootUnpinnedTimeAlg: bootSnap.unpinnedTimeAlg } : {}) } });
+                }else if(!localStorage.getItem(Constants.TokenKey)){
+                    dispatch({ type: 'astro/drawNowChartEarly', payload: {} });   // 没有上次的盘:「此刻」盘等登录检查之前先画出来(登录过的起盘参数要等回包,不先画)
                 }
             }catch(e){ /* 恢复是优化不是功能,失败静默回今日路径 */ }
 

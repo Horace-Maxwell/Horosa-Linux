@@ -12,10 +12,7 @@
 
 from __future__ import annotations
 
-from .wuzhao_classics import (
-    ELEMS, SHENG, KE, BRANCH_ELEM, STEM_ELEM, ELEM_GANPAIR, XIANG_ORDER,
-    liuqin_of, sanhe_group, MU_KU, BRANCHES,
-)
+from .wuzhao_classics import SHENG, KE, STEM_ELEM, ELEM_GANPAIR, XIANG_ORDER, liuqin_of, MU_KU
 
 MEN_ORDER = ('卜病', '卜官事', '卜财', '卜行人', '卜六亲', '卜宅田丘墓',
              '卜数射覆', '卜怪异', '杂卜')
@@ -97,13 +94,13 @@ BING_ZHUANG_KE = {
     ('水', '火'): '水来克火，乍寒。', ('火', '金'): '火来克金，身肚热灼烂生疮。',
     ('金', '木'): '金来克木，体皮急，骨节痛。',
 }
-# 兆支 → 崇在何处
+# 兆支 → 祟在何处
 BING_CHONG = {
-    ('木', '土'): '木兆土支，崇在门户、丘陵、冢墓。',
+    ('木', '土'): '木兆土支，祟在门户、丘陵、冢墓。',
     ('土', '水'): '土兆水支，江河。',
     ('水', '火'): '水兆火支，灶神厝。',
-    ('火', '金'): '火兆金支，崇在刑像。',
-    ('金', '木'): '金兆木支，崇在社公、社地林木为祟。',
+    ('火', '金'): '火兆金支，祟在刑像。',
+    ('金', '木'): '金兆木支，祟在社公、社地林木为祟。',
 }
 BING_CHONG_QI = '王天地神；相，北君及四方(西方)山神；囚为家鬼神。'
 
@@ -726,7 +723,7 @@ def leizhan(*, zhao, zhi, elements, ganzhi, season, beasts, shensha_map,
         rules.append(_rule('兆病状', kz, source='卜兆病状法（五兆相克致病）'))
     cz = BING_CHONG.get((zhao, zhi))
     if cz:
-        rules.append(_rule('崇在何处', cz + BING_CHONG_QI, source='卜兆病状法（崇在处）'))
+        rules.append(_rule('祟在何处', cz + BING_CHONG_QI, source='卜兆病状法（祟在处）'))
     out['卜病'] = {'rules': rules, 'texts': BING_TEXTS}
 
     # ---- 卜官事 ----

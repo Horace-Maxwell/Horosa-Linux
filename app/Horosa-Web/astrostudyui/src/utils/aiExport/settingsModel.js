@@ -9,7 +9,7 @@ import {
 	AI_EXPORT_V54_UNION_VERSION, AI_EXPORT_V54_SECTION_UNION, AI_EXPORT_V55_UNION_VERSION,
 	AI_EXPORT_V55_SECTION_UNION, AI_EXPORT_V56_UNION_VERSION, AI_EXPORT_V56_SECTION_UNION,
 	AI_EXPORT_V57_UNION_VERSION, AI_EXPORT_V57_SECTION_UNION, AI_EXPORT_V58_UNION_VERSION,
-	AI_EXPORT_V58_SECTION_UNION, AI_EXPORT_V59_UNION_VERSION, AI_EXPORT_V59_SECTION_UNION, AI_EXPORT_V61_UNION_VERSION, AI_EXPORT_V61_SECTION_UNION, AI_EXPORT_V62_UNION_VERSION, AI_EXPORT_V62_SECTION_UNION, AI_EXPORT_V64_UNION_VERSION, AI_EXPORT_V64_SECTION_UNION, AI_EXPORT_V65_UNION_VERSION, AI_EXPORT_V65_SECTION_UNION, AI_EXPORT_V66_UNION_VERSION, AI_EXPORT_V66_SECTION_UNION, AI_EXPORT_V67_UNION_VERSION, AI_EXPORT_V67_SECTION_UNION, AI_EXPORT_V68_UNION_VERSION, AI_EXPORT_V68_SECTION_UNION, AI_EXPORT_V60_UNION_VERSION, AI_EXPORT_V60_SECTION_UNION, AI_EXPORT_V45_SECTION_UNION, AI_EXPORT_FORMAT_DEFAULT, isAstroLikeExportKey,
+	AI_EXPORT_V58_SECTION_UNION, AI_EXPORT_V59_UNION_VERSION, AI_EXPORT_V59_SECTION_UNION, AI_EXPORT_V61_UNION_VERSION, AI_EXPORT_V61_SECTION_UNION, AI_EXPORT_V62_UNION_VERSION, AI_EXPORT_V62_SECTION_UNION, AI_EXPORT_V64_UNION_VERSION, AI_EXPORT_V64_SECTION_UNION, AI_EXPORT_V65_UNION_VERSION, AI_EXPORT_V65_SECTION_UNION, AI_EXPORT_V70_UNION_VERSION, AI_EXPORT_V70_SECTION_UNION, AI_EXPORT_V72_UNION_VERSION, AI_EXPORT_V72_SECTION_UNION, AI_EXPORT_V73_UNION_VERSION, AI_EXPORT_V73_SECTION_UNION, AI_EXPORT_V74_UNION_VERSION, AI_EXPORT_V74_SECTION_UNION, AI_EXPORT_V66_UNION_VERSION, AI_EXPORT_V66_SECTION_UNION, AI_EXPORT_V67_UNION_VERSION, AI_EXPORT_V67_SECTION_UNION, AI_EXPORT_V68_UNION_VERSION, AI_EXPORT_V68_SECTION_UNION, AI_EXPORT_V60_UNION_VERSION, AI_EXPORT_V60_SECTION_UNION, AI_EXPORT_V45_SECTION_UNION, AI_EXPORT_FORMAT_DEFAULT, isAstroLikeExportKey,
 	AI_EXPORT_SECTION_MIGRATION_KEYS, AI_EXPORT_PLANET_INFO_DEFAULT, AI_EXPORT_ASTRO_MEANING_DEFAULT,
 	AI_EXPORT_PLANET_INFO_TECHNIQUES, AI_EXPORT_ASTRO_MEANING_TECHNIQUES, AI_EXPORT_HOVER_MEANING_TECHNIQUES,
 	JIEQI_SPLIT_SETTING_KEYS, AI_EXPORT_PRESET_SECTIONS,
@@ -19,8 +19,9 @@ import { mapLegacySectionTitle, getForbiddenSectionSet } from './sectionFilter';
 import { loadAIExportSettings, getAIExportDefaultOffSet } from './settingsGroups';
 import { getAstroCachedContent, getModuleCachedContent, getIndiaCachedContent } from './snapshotLookup';
 import { readOriginalText } from '../scriptMode';
-import { dispatchModuleSnapshotRefresh, requestModuleSnapshotRefreshSync } from '../moduleSnapshotRefresh';
+import { dispatchModuleSnapshotRefresh, requestModuleSnapshotRefreshSync, settleStalePanes } from '../moduleSnapshotRefresh';
 import { getTechniqueAliasList } from '../techniqueSlotAliases';
+import { foregroundPendingSince } from '../requestActivity';
 
 function sleep(ms){
 	return new Promise((resolve)=>setTimeout(resolve, ms));
@@ -87,13 +88,13 @@ export function isHoverMeaningTechnique(key){
 export function getMeaningSettingMetaByTechnique(key){
 	if(isHoverMeaningTechnique(key)){
 		return {
-			title: '悬浮注释（仅AI导出）：',
+			title: '悬浮注释（仅AI导出）',
 			checkbox: '在对应分段输出六壬/遁甲/占星悬浮注释',
 		};
 	}
 	if(isAstroMeaningTechnique(key)){
 		return {
-			title: '占星注释（仅AI导出）：',
+			title: '占星注释（仅AI导出）',
 			checkbox: '在对应分段输出星/宫/座/相/希腊点释义',
 		};
 	}
@@ -195,7 +196,7 @@ export function extractSectionTitles(content){
 	return uniqueArray(titles);
 }
 
-// 全局导出偏好(非 per-technique):format=v1/v2;attachScreenshot=PDF/Word 附当前页面截图
+// 全局导出偏好(非 per-technique):format=v1/v2;attachScreenshot=PDF/Word 放整幅盘图(经典格式:附当前页面截图)
 // (用户拍板:默认开);legend=[图例]段(注册表为空时天然无输出)。未知值一律回默认(前向兼容)。
 export function normalizeAIExportPrefs(prefs){
 	const src = prefs && typeof prefs === 'object' ? prefs : {};
@@ -203,8 +204,31 @@ export function normalizeAIExportPrefs(prefs){
 		format: src.format === 'v2' ? 'v2' : (src.format === 'v1' ? 'v1' : AI_EXPORT_FORMAT_DEFAULT),
 		attachScreenshot: src.attachScreenshot !== false,
 		legend: src.legend === true,   // 缺省关:此前缺省开但表空(零输出);首批填表后若仍缺省开会改变缺省导出字节与模型载荷 ⇒ 翻关,设置面勾选后才拼装
+		level: src.level === 'full' ? 'full' : 'curated',   // 复制给 AI 的内容:精选(缺省)/ 完整;单个技法可另选(见 levels)
+		fileLevel: src.fileLevel === 'curated' ? 'curated' : 'full',   // 导出成文件(TXT / Markdown / Word / PDF)的内容:完整(缺省)/ 精选;单个技法可另选(见 fileLevels)
+		paper: src.paper === 'letter' ? 'letter' : (src.paper === 'a4' ? 'a4' : ''),   // 纸张:空 = 按界面语言(英文 Letter,其余 A4)
+		showName: src.showName !== false,   // PDF / Word 题头写命主姓名;复制与文本从不写
 		subjectFacts: src.subjectFacts === true,   // 附「命主实况」(当前命盘本人填写的):缺省关 = 导出字节不变;不是 preset 段,不吃段勾选
 	};
+}
+
+// 单个技法的档:'curated' 精选 / 'full' 完整 / 'custom' 按勾选的分段
+const EXPORT_LEVELS = ['curated', 'full', 'custom'];
+function normalizeAIExportLevels(raw){
+	const out = {};
+	if(raw && typeof raw === 'object'){
+		Object.keys(raw).forEach((key)=>{ if(EXPORT_LEVELS.includes(raw[key])){ out[key] = raw[key]; } });
+	}
+	return out;
+}
+// 某技法此刻用哪一档:单独选过的 > 勾过分段的(= 自定义)> 全部技法共用的。
+// use = 'copy' 复制给 AI(要短,缺省精选)/ 'file' 导出成文件(要全,缺省完整);两边各记各的,勾选的分段共用一份
+export function getAIExportLevelForTechnique(key, settings = loadAIExportSettings(), use = 'copy'){
+	const own = settings && settings[use === 'file' ? 'fileLevels' : 'levels'];
+	if(own && EXPORT_LEVELS.includes(own[key])){ return own[key]; }
+	if(settings && settings.sections && Array.isArray(settings.sections[key])){ return 'custom'; }
+	const prefs = normalizeAIExportPrefs(settings && settings.prefs);
+	return use === 'file' ? prefs.fileLevel : prefs.level;
 }
 
 export function normalizeAIExportSettings(settings){
@@ -216,6 +240,8 @@ export function normalizeAIExportSettings(settings){
 		sections: {},
 		planetInfo: {},
 		astroMeaning: {},
+		levels: normalizeAIExportLevels(settings && settings.levels),
+		fileLevels: normalizeAIExportLevels(settings && settings.fileLevels),
 		prefs: normalizeAIExportPrefs(settings && settings.prefs),
 	};
 	// prefs.format='v1' 且来源版本 <41 = 未发布中间态构建的持久化残留
@@ -454,6 +480,58 @@ export function normalizeAIExportSettings(settings){
 			]);
 		});
 	}
+	// 同机制的下一窗(东亚诸术「五运六气」段)。
+	if(sourceVersion < AI_EXPORT_V70_UNION_VERSION){
+		Object.keys(AI_EXPORT_V70_SECTION_UNION).forEach((key)=>{
+			const existing = normalized.sections[key];
+			if(!Array.isArray(existing) || !existing.length){
+				return;
+			}
+			normalized.sections[key] = uniqueArray([
+				...existing,
+				...AI_EXPORT_V70_SECTION_UNION[key].map((item)=>normalizeSectionTitle(item)).filter(Boolean),
+			]);
+		});
+	}
+	// 同机制的下一窗(六爻梅花三段)。
+	if(sourceVersion < AI_EXPORT_V72_UNION_VERSION){
+		Object.keys(AI_EXPORT_V72_SECTION_UNION).forEach((key)=>{
+			const existing = normalized.sections[key];
+			if(!Array.isArray(existing) || !existing.length){
+				return;
+			}
+			normalized.sections[key] = uniqueArray([
+				...existing,
+				...AI_EXPORT_V72_SECTION_UNION[key].map((item)=>normalizeSectionTitle(item)).filter(Boolean),
+			]);
+		});
+	}
+	// 同机制的下一窗(量化盘「叠盘接触 / 次限推运接触」两段)。
+	if(sourceVersion < AI_EXPORT_V73_UNION_VERSION){
+		Object.keys(AI_EXPORT_V73_SECTION_UNION).forEach((key)=>{
+			const existing = normalized.sections[key];
+			if(!Array.isArray(existing) || !existing.length){
+				return;
+			}
+			normalized.sections[key] = uniqueArray([
+				...existing,
+				...AI_EXPORT_V73_SECTION_UNION[key].map((item)=>normalizeSectionTitle(item)).filter(Boolean),
+			]);
+		});
+	}
+	// 同机制的下一窗(神数正传·大定「逐年总表」段)。
+	if(sourceVersion < AI_EXPORT_V74_UNION_VERSION){
+		Object.keys(AI_EXPORT_V74_SECTION_UNION).forEach((key)=>{
+			const existing = normalized.sections[key];
+			if(!Array.isArray(existing) || !existing.length){
+				return;
+			}
+			normalized.sections[key] = uniqueArray([
+				...existing,
+				...AI_EXPORT_V74_SECTION_UNION[key].map((item)=>normalizeSectionTitle(item)).filter(Boolean),
+			]);
+		});
+	}
 	// 同机制的下一窗(风水·阳宅判断:峦头/理气/客星三方合参)。
 	if(sourceVersion < AI_EXPORT_V55_UNION_VERSION){
 		Object.keys(AI_EXPORT_V55_SECTION_UNION).forEach((key)=>{
@@ -586,6 +664,7 @@ export function snapshotModuleKeyByContextKey(key){
 		geomancy: 'geomancy',
 		tarot: 'tarot',
 		lingqi: 'lingqi',
+		lingqian: 'lingqian',
 		shaozi: 'kinastro-shaozi',
 		tieban: 'kinastro-tieban',
 		fendjing: 'kinastro-fendjing',
@@ -639,46 +718,54 @@ function getJieQiCachedContent(){
 // 派发 / 同步刷新的单一来源在 moduleSnapshotRefresh(存案、对话挂载、导出三条路共用);此处沿用原导出名。
 export { requestModuleSnapshotRefreshSync };
 
+const ANSWER_STEP_MS = 40;
+const ANSWER_QUIET_MS = 480;    // 没有请求在路上时最多等这么久
+const ANSWER_MAX_MS = 15000;    // 后端再慢也只等到这里
+const EMPTY_AGAIN_MS = 300;     // 同一次导出里会把同一页连问几遍:刚等满、确实什么都没有的,这么久之内再问不重新等
+const emptyAt = {};
+// 页面在场、答了「还没起课」的槽:这一次导出不读以前存的
+const nothingShown = new Set();
+export const pageHasNothing = (moduleName)=>nothingShown.has(moduleName);
+
 export async function requestModuleSnapshotRefresh(moduleName){
 	if(!moduleName || typeof window === 'undefined'){
 		return '';
 	}
+	const settling = settleStalePanes();
+	if(settling){ await settling; }
+	nothingShown.delete(moduleName);
 	const before = `${getModuleCachedContent(moduleName) || ''}`.trim();
 	// 按别名表逐个槽请页面重存(与挂载侧 refreshModuleSnapshotSlots 同一张表):此前只刷本名,
 	// 读却按整张别名表读 —— 别名槽里的旧盘可能被当成此刻的盘
+	const askedAt = Date.now();
 	getTechniqueAliasList(moduleName).forEach((slot)=>{ if(slot !== moduleName){ try{ dispatchModuleSnapshotRefresh(slot); }catch(e){ /* 页面应答异常 → 按槽里已有的 */ } } });
 	const detail = dispatchModuleSnapshotRefresh(moduleName);
 	if(!detail){
 		return '';
 	}
-	// 某些模块会在事件回调里触发异步重算后才写快照；轮询一小段时间。
-	const stepMs = 120;
-	const maxWaitMs = 1800;
-	let waited = 0;
-	while(waited <= maxWaitMs){
-		const direct = typeof detail.snapshotText === 'string'
-			? `${detail.snapshotText}`.trim()
-			: '';
-		if(direct){
-			return direct;
+	// 页面的应答有三种:当场写回(绝大多数)/ 先请求后端、回来才写 / 没有这一页或还没起盘。
+	// 这次引出来的请求还在路上就等它回来(后端慢也不拿旧正文顶替);路上没有请求、过了 ANSWER_QUIET_MS 仍没写回 = 没有内容可给,不再干等。
+	const direct = ()=>(typeof detail.snapshotText === 'string' ? `${detail.snapshotText}`.trim() : '');
+	const cached = ()=>`${getModuleCachedContent(moduleName) || ''}`.trim();
+	let quietFrom = askedAt - (askedAt - (emptyAt[moduleName] || 0) < EMPTY_AGAIN_MS ? ANSWER_QUIET_MS : 0);
+	for(;;){
+		const text = direct();
+		if(text){ return text; }
+		const slot = cached();
+		if(slot && slot !== before){ return slot; }
+		const now = Date.now();
+		if(foregroundPendingSince(askedAt)){ quietFrom = now; }
+		if(now - quietFrom >= ANSWER_QUIET_MS || now - askedAt >= ANSWER_MAX_MS){
+			// 先前答「没有」的再问一遍:等的这段时间里可能刚起好
+			const again = detail.nothing ? dispatchModuleSnapshotRefresh(moduleName) : null;
+			if(again && again.nothing && !again.snapshotText){ nothingShown.add(moduleName); return ''; }
+			const out = (again && again.snapshotText) || slot || before || '';
+			if(out){ delete emptyAt[moduleName]; }else{ emptyAt[moduleName] = now; }
+			return out;
 		}
-		const cached = `${getModuleCachedContent(moduleName) || ''}`.trim();
-		if(cached && (cached !== before || waited >= 480)){
-			return cached;
-		}
-		// 等待下一个轮询周期
 		// eslint-disable-next-line no-await-in-loop
-		await sleep(stepMs);
-		waited += stepMs;
+		await sleep(ANSWER_STEP_MS);
 	}
-	const direct = typeof detail.snapshotText === 'string'
-		? `${detail.snapshotText}`.trim()
-		: '';
-	if(direct){
-		return direct;
-	}
-	const cached = `${getModuleCachedContent(moduleName) || ''}`.trim();
-	return cached || before || '';
 }
 
 function getCachedContentForTechnique(key){

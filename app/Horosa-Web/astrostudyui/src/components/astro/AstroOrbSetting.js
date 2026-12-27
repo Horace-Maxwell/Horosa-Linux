@@ -103,10 +103,6 @@ class AstroOrbSetting extends Component {
 		return (
 			<div className="horosa-selector-drawer horosa-pick-panel horosa-orb-panel">
 				<div className="horosa-setting-body">
-					<div className="horosa-setting-scope">
-						调整相位容许度。整体缩放按比例放大 / 缩小全部默认值；逐星输入可单独覆盖某一颗。改动在按「应用并排盘」后生效。
-					</div>
-
 					<XQSettingGroup title="整体缩放" hint={scaled ? `当前 ${scale}×` : '默认 1×'}>
 						<div className="horosa-orb-scale">
 							<XQSlider

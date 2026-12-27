@@ -1,0 +1,226 @@
+// 占星地图:顶栏、地球仪、读数行、落点面板。颜色一律走全站令牌;骨架高度勿用视口单位(壳缩放走 html{zoom}),取容器 100%。
+@acg-figure: var(--horosa-font-ui);
+
+.horosa-acg-page {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	min-height: 0;
+	color: var(--horosa-text);
+	font-size: var(--horosa-fs-body);
+	&.is-globe .acg-bar { background: var(--horosa-surface-solid); }                          // 与球四周同色:顶栏与画布连成一片。画布那一块不换底色:地球仪自己有实底,换了会连累平面图整张重画
+}
+
+// ---------- 顶栏:时间地点 | 平面 / 地球 | 找地点与三个抽屉 ----------
+.acg-bar {
+	position: relative;
+	z-index: 4;
+	display: grid;
+	flex: none;
+	grid-template-columns: auto auto minmax(0, 1fr);
+	align-items: center;
+	gap: 6px 20px;
+	padding: 8px 14px 9px 16px;
+	transition: padding 0.24s ease;
+}
+.acg-when {
+	min-width: 0;
+	font-family: @acg-figure;
+	font-size: var(--horosa-fs-title-sm);
+	font-variant-numeric: tabular-nums;
+	line-height: 1.35;
+	> span { min-width: 0; overflow-wrap: break-word; display: block; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); }
+}
+.acg-switch .ant-radio-button-wrapper { min-width: 68px; text-align: center; }
+.acg-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 6px; min-width: 0; }
+.acg-tool,
+.acg-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	height: 34px;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--horosa-text-soft);
+	cursor: pointer;
+	&:hover { background: var(--horosa-accent-soft); color: var(--horosa-text); }
+	&[aria-pressed='true'] { background: var(--horosa-accent-soft); color: var(--horosa-accent-strong); }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 1px; }
+}
+.acg-tool { padding: 0 11px; font: inherit; white-space: nowrap; }
+.acg-pick { flex: none; }
+.acg-icon { width: 34px; padding: 0; font-size: var(--horosa-fs-title); }
+
+.acg-find {
+	position: relative;
+	flex: 1 1 108px;                                   // 地方窄就先缩它,三个按钮不掉到下一行
+	max-width: 210px;
+	margin-right: 4px;
+	> .xq-icon { position: absolute; top: 9px; left: 11px; color: var(--horosa-muted); font-size: var(--horosa-fs-title-sm); pointer-events: none; }
+	input {
+		width: 100%;
+		height: 34px;
+		padding: 0 10px 0 34px;
+		border: 1px solid var(--horosa-border);
+		border-radius: 17px;
+		background: transparent;
+		color: var(--horosa-text);
+		font: inherit;
+		outline: none;
+		&::placeholder { color: var(--horosa-muted); opacity: 1; }
+		&::-webkit-search-cancel-button { display: none; }
+		&:hover { border-color: var(--horosa-accent); }
+		&:focus { border-color: var(--horosa-accent); }
+		&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: -2px; }
+	}
+	ul {
+		position: absolute;
+		top: 40px;
+		right: 0;
+		z-index: 6;
+		width: 340px;
+		margin: 0;
+		padding: 6px;
+		border: 1px solid var(--horosa-border);
+		border-radius: 12px;
+		background: var(--horosa-surface-solid);
+		box-shadow: var(--horosa-shadow);
+		list-style: none;
+	}
+	li {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: baseline;
+		gap: 0 14px;
+		padding: 7px 10px;
+		border-radius: 8px;
+		cursor: pointer;
+		span { font-size: var(--horosa-fs-body-lg); }
+		i { grid-column: 2; grid-row: 1; color: var(--horosa-muted); font-size: var(--horosa-fs-small); font-style: normal; font-variant-numeric: tabular-nums; }
+		em { grid-column: 1; color: var(--horosa-muted); font-size: var(--horosa-fs-small); font-style: normal; }
+		&[aria-selected='true'] { background: var(--horosa-accent-soft); }
+		&.is-none { display: block; color: var(--horosa-text-soft); cursor: default; }
+	}
+}
+
+// ---------- 图 ----------
+.horosa-acg-d3-map { will-change: transform; }           // 平面图单独成层:旁边换底色、开关按钮时不跟着重画(重画一次要几十毫秒)
+.acg-stage {
+	position: relative;
+	flex: 1 1 0;
+	min-height: 0;
+	outline: none;
+	&:focus-visible::after { content: ''; position: absolute; inset: 0; z-index: 4; border: 1px solid var(--horosa-accent); border-radius: 0 0 8px 8px; pointer-events: none; }     // 图铺满整块,焦点框画在最上面才看得见
+}
+.acg-globe {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	overflow: hidden;
+	background: var(--horosa-surface-solid);
+	will-change: opacity;                              // 与平面图交接时淡入淡出:一直单独成层,免得那一拍重新分层
+	&.is-away { pointer-events: none; }
+	&.is-gone { visibility: hidden; }
+	canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+}
+.acg-globe-ink { cursor: grab; outline: none; touch-action: none; transition: opacity 0.16s ease; will-change: opacity; }
+.acg-wait {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--horosa-text-soft);
+	font-family: var(--horosa-font-ui);
+	font-size: var(--horosa-fs-title-sm);
+}
+.horosa-acg-loading {
+	position: absolute;
+	top: 8px;
+	left: 12px;                                        // 右上角是关系盘的说明
+	z-index: 5;
+	padding: 2px 10px;
+	border-radius: 8px;
+	background: var(--horosa-surface-solid);
+	color: var(--horosa-accent-strong);
+	pointer-events: none;
+}
+.acg-viewbar {
+	position: absolute;
+	right: 12px;
+	bottom: 8px;
+	z-index: 3;
+	display: flex;
+	gap: 2px;
+	padding: 2px;
+	border-radius: 10px;
+	background: var(--horosa-surface-solid);
+	transition: right 0.24s ease;
+}
+.acg-readout {
+	position: absolute;
+	bottom: 11px;
+	left: 50%;
+	z-index: 3;
+	display: flex;
+	align-items: baseline;
+	justify-content: center;
+	gap: 0 8px;
+	max-width: ~"calc(100% - 460px)";
+	padding: 3px 12px;
+	border-radius: 10px;
+	transform: translateX(-50%);
+	color: var(--horosa-text-soft);
+	pointer-events: none;
+	white-space: nowrap;
+	&:not(:empty) { background: var(--horosa-surface-solid); }
+	b { color: var(--horosa-text); font-weight: 600; }
+	i { color: var(--horosa-muted); font-style: normal; }
+	.is-num { font-family: @acg-figure; font-variant-numeric: tabular-nums; }
+}
+
+// ---------- 图上的附注:关系盘 / 时间地图(右上)、寻宝图图例(左下) ----------
+.acg-notes {
+	position: absolute;
+	z-index: 2;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 6px;
+	pointer-events: none;
+	> div {
+		padding: 4px 10px;
+		border: 1px solid var(--horosa-border);
+		border-radius: 8px;
+		background: var(--horosa-surface-solid);
+		color: var(--horosa-text-soft);
+		font-size: var(--horosa-fs-small);
+		line-height: 1.55;
+		b { margin-right: 8px; color: var(--horosa-text); font-weight: 500; }
+		span + i { margin-left: 10px; }
+	}
+	.acg-weights {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 14px;
+		> span { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
+		.acg-glyph { font-size: var(--horosa-fs-title-sm); }
+	}
+}
+
+// 分段控件放不下时改成下拉,原来那排选项藏着但仍占宽:抽屉不许因此能左右拖
+.horosa-acg-drawer .ant-drawer-body { overflow-x: hidden; }
+
+@media (prefers-reduced-motion: reduce) { .acg-bar, .acg-viewbar, .acg-globe-ink { transition: none; } }
+// 窄窗:时间与切换一行,找地点与三个抽屉另起一行;读数行让开右下角的按钮
+.acg-stage.is-snug .acg-readout { bottom: 52px; max-width: ~"calc(100% - 24px)"; }   // 图窄了:说明升到角上那排钮的上面
+.acg-bar-tight() {
+	grid-template-columns: minmax(0, 1fr) auto;
+	.acg-tools { grid-column: ~"1 / -1"; justify-content: flex-start; }
+	.acg-find { max-width: 260px; ul { right: auto; left: 0; } }
+}
+.acg-bar.is-tight { .acg-bar-tight(); }                                         // 落点面板盖住右边、剩下的地方不够一行

@@ -302,11 +302,11 @@ describe('断语库:运行结果挂在跑的那一版上', ()=>{
 });
 
 describe('结论说法与事件类型中文名', ()=>{
-	test('断语库 / 典籍段旁的说法按问法给:「是否全都」的支持只说「未见反例」', ()=>{
+	test('断语库 / 典籍段旁的说法按问法给:「是否全都」的支持只说「没碰到反例」', ()=>{
 		const ent = (kind, verdict)=>({ lastRun: { statements: [{ kind, verdict }] } });
-		expect(claimVerdictText(ent('implication', 'holds'))).toBe('未见反例');
-		expect(claimVerdictText(ent('association', 'holds'))).toBe('显著支持');
-		expect(claimVerdictText(ent('rate', 'not_supported'))).toBe('看不出关系');
+		expect(claimVerdictText(ent('implication', 'holds'))).toBe('没碰到反例');
+		expect(claimVerdictText(ent('association', 'holds'))).toBe('支持');
+		expect(claimVerdictText(ent('rate', 'not_supported'))).toBe('没有看出差别');
 		expect(claimVerdictText({})).toBe('还没跑');
 		// 试跑 / 中途停下只看了一部分人:不当结论说(断语库与典籍段旁都写「不作结论」)
 		expect(claimVerdictText({ lastRun: { trial: true, statements: [{ kind: 'association', verdict: 'holds' }] } })).toBe('未跑完 · 不作结论');

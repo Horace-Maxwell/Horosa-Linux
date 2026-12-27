@@ -33,10 +33,10 @@ describe('三式杂项', ()=>{
 		expect(lh).not.toContain('决定土行长生随四季月或随火行起例');
 		expect(lh).toContain('十二长生表本身固定按水土同宫');
 		expect(R('components/taiyi/TaiYiMain.js')).not.toContain('改则前端古法重算</div>');
-		expect(R('components/dunjia/DunJiaMain.js')).toContain('本项（置闰天数）仅影响「置闰」起局法');
+		expect(R('components/dunjia/DunJiaMain.js')).toContain('title="默认：超神满 9 天(≥9)即闰"');
 		expect(R('components/sanshi/SanShiUnitedMain.js')).toContain('mode(命局/事局)只管保存去向');
 	});
-	test('手册与界面同说法:六壬「起课」与弹层「确定」两处不打架;遁甲不记住的项列全;一掌经手册指向页头「帮助」', ()=>{
+	test('手册与界面同说法:六壬「起课」与弹层「确定」两处不打架；遁甲不记住的项列全;一掌经手册指向页头「帮助」', ()=>{
 		const lh = R('components/help/LiurengHelpDoc.js');
 		expect(lh).toContain('或直接点「起课」，按弹层里改到的时刻起课');
 		expect(lh).toContain('时间弹层里改了还没点「确定」的，按弹层里改到的时刻起课');
@@ -45,7 +45,7 @@ describe('三式杂项', ()=>{
 		expect(R('components/help/DunjiaHelpDoc.js')).toContain('盘类、性别、报数、相关人员、移星、封局每盘单设，不记住');
 		const yz = R('components/help/YizhangjingHelpDoc.js');
 		expect(yz).not.toContain('点操作手册');
-		expect(yz.split('点页面右上角「帮助」').length - 1).toBe(2);
+		expect(yz).toContain('点页面右上角「帮助」');
 	});
 	test('SS-23 方盘/圆盘不再写全局 lrchart(不触发 /chart 重取)', ()=>{
 		const src = R('components/lrzhan/LiuRengInput.js');

@@ -50,7 +50,7 @@ NAKSHATRA_DATA = [
     },
     {
         'index': 5, 'sanskrit': 'Mrigashira', 'labelCn': '觜', 'rangeStart': 53.3333,
-        'lord': 'Mars', 'activity': '被动', 'varna': '奴僕', 'facing': '水平',
+        'lord': 'Mars', 'activity': '被动', 'varna': '奴仆', 'facing': '水平',
         'windDir': '南', 'gunas': 'RTT', 'purushartha': '解脱', 'element': '地',
         'gender': '中', 'gana': '神', 'bodyPart': '眼睛·眉毛', 'symbol': '鹿头',
         'deity': 'Soma', 'yoniAnimal': '蛇',  # 标准补充
@@ -113,7 +113,7 @@ NAKSHATRA_DATA = [
     },
     {
         'index': 14, 'sanskrit': 'Chitra', 'labelCn': '角', 'rangeStart': 173.3333,
-        'lord': 'Mars', 'activity': '主动', 'varna': '奴僕', 'facing': '水平',
+        'lord': 'Mars', 'activity': '主动', 'varna': '奴仆', 'facing': '水平',
         'windDir': '西', 'gunas': 'TTT', 'purushartha': '欲', 'element': '火',
         'gender': '阴', 'gana': '鬼', 'bodyPart': '颈·前额', 'symbol': '珍珠',
         'deity': 'Tvashtar', 'yoniAnimal': '虎',  # 标准补充
@@ -141,7 +141,7 @@ NAKSHATRA_DATA = [
     },
     {
         'index': 18, 'sanskrit': 'Jyeshtha', 'labelCn': '心', 'rangeStart': 226.6667,
-        'lord': 'Mercury', 'activity': '主动', 'varna': '奴僕', 'facing': '水平',
+        'lord': 'Mercury', 'activity': '主动', 'varna': '奴仆', 'facing': '水平',
         'windDir': '西', 'gunas': 'TSS', 'purushartha': '利', 'element': '风',
         'gender': '阴', 'gana': '鬼', 'bodyPart': '颈·身右侧', 'symbol': '耳坠',
         'deity': 'Indra', 'yoniAnimal': '鹿',  # 标准补充
@@ -176,7 +176,7 @@ NAKSHATRA_DATA = [
     },
     {
         'index': 23, 'sanskrit': 'Dhanishtha', 'labelCn': '虚', 'rangeStart': 293.3333,
-        'lord': 'Mars', 'activity': '主动', 'varna': '奴僕', 'facing': '向上',
+        'lord': 'Mars', 'activity': '主动', 'varna': '奴仆', 'facing': '向上',
         'windDir': '东', 'gunas': 'STT', 'purushartha': '法', 'element': '乙太',
         'gender': '阴', 'gana': '鬼', 'bodyPart': '背部·肛门', 'symbol': '鼓/笛',
         'deity': 'Vasus', 'yoniAnimal': '狮',  # 标准补充
@@ -244,5 +244,5 @@ ABHIJIT_ENTRY = {
     'index28': 22, 'sanskrit': 'Abhijit', 'labelCn': '牛',
     'rangeStart': 276.0 + 40.0 / 60.0,                    # 276°40′00″
     'rangeEnd': 280.0 + 53.0 / 60.0 + 20.0 / 3600.0,      # 280°53′20″
-    'deity': 'Brahma', 'symbol': '织女星 Vega', 'note': '28 宿择吉口径专用,不入 Vimshottari/Varga',
+    'deity': 'Brahma', 'symbol': '织女星 Vega', 'note': '28 宿择吉口径专用，不入 Vimshottari/Varga',
 }

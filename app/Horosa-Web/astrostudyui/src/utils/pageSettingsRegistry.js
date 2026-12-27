@@ -38,13 +38,14 @@ export const PAGE_SETTINGS_REGISTRY = [
 		page: 'liureng', storageKey: 'horosa.liureng.settings.v1', file: 'components/lrzhan/LiuRengMain.js', exportName: 'LIURENG_PAGE_SETTINGS', changeVia: 'stateKey',
 		fields: ['timeAlg', 'guireng', 'castMethod', 'yueJiangMethod', 'fenZhouYe', 'seHaiMethod', 'seHaiBoundary', 'shiRuKe', 'yearShenShaSort', 'yinyangSystem', 'tuWangShuai'],
 		exempt: {
-			wuxing: '十二长生五行缺省随日干;保留了就再也回不到「随日干」',
+			wuxing: '十二长生五行缺省随日干；保留了就再也回不到「随日干」',
 			xuanShiZhi: '选时时辰是每一课的输入',
 			yanShuNum: '演数 / 报数数字是每一课的输入',
 			zhanCategory: '占事类型是每一课的输入',
 			xiangOn: '取象开关早已由旧键 liurengXiangOn 保留',
 			chartType: '盘式早已由旧键 liurengPanView 保留',
-			bifaQuery: '毕法检索词,输入',
+			bifaQuery: '毕法检索词，输入',
+			calcFields: '起这一课时用的时间地点，随课走',
 		},
 	},
 	{
@@ -58,7 +59,7 @@ export const PAGE_SETTINGS_REGISTRY = [
 			faRelatedPeople: '法奇门相关人是每一课的输入',
 			shiftPalace: '移星换斗是逐盘操作',
 			fengJu: '封局是逐盘状态',
-			after23NewDay: '23 点换日归全局设置管(全局现值为准;页内改动只覆盖本会话)',
+			after23NewDay: '23 点换日归全局设置管(全局现值为准；页内改动只覆盖本会话)',
 			lateZiHourUseNextDay: '晚子时归全局设置管(同上)',
 		},
 	},
@@ -99,7 +100,7 @@ export const PAGE_SETTINGS_REGISTRY = [
 			yueJiang: '月将覆写是每一课的输入(缺省自动)',
 			zhanShi: '占时覆写是每一课的输入(缺省自动)',
 			diFenAuto: '地分自动 / 手选是每一课的状态',
-			wuxingAuto: '十二长生五行缺省随日干;保留了就再也回不到「随日干」',
+			wuxingAuto: '十二长生五行缺省随日干；保留了就再也回不到「随日干」',
 		},
 	},
 	{
@@ -110,8 +111,8 @@ export const PAGE_SETTINGS_REGISTRY = [
 			qianThrows: '掷钱结果是每一课的输入',
 			zhaoNums: '五兆数是每一课的输入',
 			manualSplits: '手分蓍策是每一课的输入',
-			leizhanTab: '类占门类是浏览位置,不是口径',
-			mingZhi: '本命支随问卜人,是每一课的输入',
+			leizhanTab: '类占门类是浏览位置，不是口径',
+			mingZhi: '本命支随问卜人，是每一课的输入',
 			gender: '性别随问卜人',
 		},
 	},
@@ -129,11 +130,11 @@ export const PAGE_SETTINGS_REGISTRY = [
 	},
 	{
 		page: 'tarot', storageKey: 'horosa.tarot.settings.v1', file: 'components/tarot/TarotMain.js', exportName: 'TAROT_PAGE_SETTINGS', changeVia: 'stateKey', stateAlias: 's',
-		fields: ['deckId', 'spreadType', 'artStyle', 'seedMode', 'useReversals', 'useDignities', 'variant', 'showCorrespondences', 'meaningSystem', 'showBottomCard', 'showCutCard', 'majorsOverlay', 'includeBlank', 'courtElementSystem', 'courtZodiacSystem', 'edVersion', 'reversalMode', 'reversalGen', 'astroModern', 'suitElementSwap', 'crossingUpright', 'ookTable', 'dummettOrder', 'verdictMode', 'quintMode', 'timingMethod', 'timingUnit'],
+		fields: ['deckId', 'spreadType', 'artStyle', 'seedMode', 'useReversals', 'useDignities', 'variant', 'showCorrespondences', 'meaningSystem', 'showBottomCard', 'showCutCard', 'majorsOverlay', 'includeBlank', 'courtElementSystem', 'courtZodiacSystem', 'edVersion', 'reversalMode', 'reversalGen', 'astroModern', 'suitElementSwap', 'crossingUpright', 'ookTable', 'dummettOrder', 'verdictMode', 'quintMode', 'timingMethod', 'timingUnit', 'autoReveal'],
 		exempt: {
 			question: '所问是每一局的输入',
 			manualSeed: '手动种子是每一局的输入',
-			sig: '指示牌随问卜人的性别 / 年龄 / 星座,是每一局的输入',
+			sig: '指示牌随问卜人的性别 / 年龄 / 星座，是每一局的输入',
 		},
 	},
 	{
@@ -144,6 +145,16 @@ export const PAGE_SETTINGS_REGISTRY = [
 			manualSeed: '手动种子是每一卦的输入',
 			manualMode: '手动摆棋是这一卦的起法(逐卦操作)',
 			question: '所问之事是每一卦的输入',
+		},
+	},
+	{
+		page: 'lingqian', storageKey: 'horosa.lingqian.settings.v1', file: 'components/lingqian/LingQianMain.js', exportName: 'LINGQIAN_PAGE_SETTINGS', changeVia: 'stateKey', stateAlias: 's',
+		fields: ['set', 'jiao', 'seedMode', 'display', 'category', 'visible'],
+		exempt: {
+			manualSeed: '手动种子是每一签的输入',
+			manualPick: '手动查签是这一签的求法(逐签操作)',
+			pickNo: '签号是每一签的输入',
+			question: '所问之事是每一签的输入',
 		},
 	},
 	{
@@ -160,7 +171,7 @@ export const PAGE_SETTINGS_REGISTRY = [
 		page: 'feigong', storageKey: 'horosa.feigong.settings.v1', file: 'components/feigong/FeiGongMain.js', exportName: 'FEIGONG_PAGE_SETTINGS', changeVia: 'stateKey', stateAlias: 'settings',
 		fields: ['heKuiKoujing'],
 		exempt: {
-			qiMode: '起支法除占时外都离不开这一局的输入(支 / 数 / 生年支):只留法不留数,重开后会拿缺省输入起一局错盘;随事盘存、载档回填',
+			qiMode: '起支法除占时外都离不开这一局的输入(支 / 数 / 生年支)：只留法不留数，重开后会拿缺省输入起一局错盘；随事盘存、载档回填',
 		},
 	},
 	{
@@ -170,10 +181,10 @@ export const PAGE_SETTINGS_REGISTRY = [
 		exempt: {
 			gender: '性别随命主',
 			cetianLiunianYear: '流年年份是每次查看的输入(缺省今年)',
-			...sameReason(['ke', 'tiebanKe', 'beijiKe', 'chunziKe', 'tiebanStartAge', 'tiebanTwinFen', 'tiebanGuofang'], '刻数 / 起运年龄 / 双胞胎分 / 过房养子随命主,是每一盘的输入'),
-			...sameReason(['pillarOverride', 'yearGz', 'monthGz', 'dayGz', 'hourGz', 'fendjingStemOverride', 'fendjingYearStem', 'fendjingHourStem', 'beijiKeMode', 'chunziKeMode', 'chunziLunarMode', 'chunziLunarMonth', 'chunziLunarDay', 'calendarMode', 'lunarYear', 'lunarMonth', 'lunarDay', 'nanjiMode', 'nanjiAfterLichun', 'nanjiLunarYear', 'nanjiSolarMonth', 'nanjiDay', 'nanjiHourZhi', 'nanjiDayGan', 'nanjiDayZhi', 'chunziHourBranch', 'chunziMansion'], '手动覆写 / 手动指定模式与它的手填值是一体的,是每一盘的输入;只留模式不留值,重开后会拿缺省值起一张错盘'),
-			...sameReason(['fatherBirthYear', 'fatherDeathYear', 'motherBirthYear', 'motherDeathYear', 'siblingsInfo', 'maritalStatus', 'childrenInfo'], '六亲考刻资料随命主,是每一盘的输入'),
-			...sameReason(['beijiLookupCode', 'beijiKeyword', 'chunziLookupCode', 'chunziKeyword', 'chunziTags', 'nanjiSection', 'nanjiJianchu', 'nanjiXiu', 'nanjiPasswordCode', 'nanjiChart', 'nanjiPalace', 'nanjiDegree'], '查询码 / 关键词 / 推演宫 / 密码表 / 星图 / 宿度是查询位置,不是口径'),
+			...sameReason(['ke', 'tiebanKe', 'beijiKe', 'chunziKe', 'tiebanStartAge', 'tiebanTwinFen', 'tiebanGuofang'], '刻数 / 起运年龄 / 双胞胎分 / 过房养子随命主，是每一盘的输入'),
+			...sameReason(['pillarOverride', 'yearGz', 'monthGz', 'dayGz', 'hourGz', 'fendjingStemOverride', 'fendjingYearStem', 'fendjingHourStem', 'beijiKeMode', 'chunziKeMode', 'chunziLunarMode', 'chunziLunarMonth', 'chunziLunarDay', 'calendarMode', 'lunarYear', 'lunarMonth', 'lunarDay', 'nanjiMode', 'nanjiAfterLichun', 'nanjiLunarYear', 'nanjiSolarMonth', 'nanjiDay', 'nanjiHourZhi', 'nanjiDayGan', 'nanjiDayZhi', 'chunziHourBranch', 'chunziMansion'], '手动覆写 / 手动指定模式与它的手填值是一体的，是每一盘的输入；只留模式不留值，重开后会拿缺省值起一张错盘'),
+			...sameReason(['fatherBirthYear', 'fatherDeathYear', 'motherBirthYear', 'motherDeathYear', 'siblingsInfo', 'maritalStatus', 'childrenInfo'], '六亲考刻资料随命主，是每一盘的输入'),
+			...sameReason(['beijiLookupCode', 'beijiKeyword', 'chunziLookupCode', 'chunziKeyword', 'chunziTags', 'nanjiSection', 'nanjiJianchu', 'nanjiXiu', 'nanjiPasswordCode', 'nanjiChart', 'nanjiPalace', 'nanjiDegree'], '查询码 / 关键词 / 推演宫 / 密码表 / 星图 / 宿度是查询位置，不是口径'),
 			...sameReason(['zhengchuanAskGz', 'zhengchuanFatherAge', 'zhengchuanMotherAge', 'zhengchuanYuan', 'zhengchuanDadingYear', 'zhengchuanAge', 'zhengchuanDayun', 'zhengchuanXiaoyun', 'zhengchuanSuijun', 'zhengchuanAskHourZhi', 'zhengchuanEnv', 'zhengchuanItem', 'zhengchuanSound', 'zhengchuanKe', 'zhengchuanGong', 'zhengchuanXqZhi', 'zhengchuanXqYushu'], '神数正传各流派的求测时辰 / 父母年龄 / 元运 / 流年 / 查询项目是每一次推演的输入'),
 		},
 	},
@@ -184,7 +195,7 @@ export const PAGE_SETTINGS_REGISTRY = [
 		exempt: {
 			questionText: '所问之事是每一问的输入',
 			questionCategory: '问题类别是每一问的输入',
-			castingCamp: '起盘阵营与问卜者时地是一体的,是每一问的输入',
+			castingCamp: '起盘阵营与问卜者时地是一体的，是每一问的输入',
 			querent: '问卜者时刻 / 地点是每一问的输入',
 			sincerityConfirmed: '问题真诚自评是对这一问的表态',
 			confirmYouthMatch: '体貌合上升是对这一位问卜者的表态',
@@ -205,7 +216,7 @@ export const PAGE_SETTINGS_REGISTRY = [
 		fields: ['westSchool', 'electionParams', 'zodiacal', 'siderealAyanamsa', 'hsys'],
 		exempt: {
 			...sameReason(['topicId', 'tradeSide', 'talismanStar', 'surgeryPart', 'surgeryPartOpposite', 'crisisBase'], '用事类型 / 买卖方 / 护符星 / 手术部位 / 危机盘基准是每一次择日的输入'),
-			natalRecordId: '合参的本命盘是这一次择日选的那一张(随事盘存档),不是页面口径',
+			natalRecordId: '合参的本命盘是这一次择日选的那一张(随事盘存档)，不是页面口径',
 		},
 	},
 	{
@@ -224,36 +235,56 @@ export const PAGE_SETTINGS_REGISTRY = [
 		fields: ['nodeRetrograde', 'minorVariant', 'yearBand', 'triplicityDivision', 'triplicityLifespan', 'ephemerisTransits', 'givenYearInverse', 'lunarReturnInverse', 'solarReturnInverse', 'persianRateKey', 'persianYear', 'persianDirection', 'persianMaxYears', 'decennialStartMode', 'decennialOrderType', 'decennialDayMethod', 'decennialCalendarType', 'profGrain', 'profStart', 'balbillusStartPlanet', 'balbillusYearType', 'balbillusMode', 'balbillusSubRule', 'ys129StartPlanet', 'ys129Order', 'ys129YearType', 'ys129SubRule', 'distReleaser', 'distMethod', 'distYear', 'distYears', 'apMethod', 'apEvents', 'apYear', 'apMaxAge', 'keypointsMode', 'nerK', 'nerT0', 'nerKeepDec', 'nerOrb', 'bezzaOrb', 'jayFrom', 'michonOrb', 'michonSwap', 'michonEqual', 'michonAll', 'tlMethod', 'tlYearType', 'tlMovingYear', 'tlTurnStart', 'tlTurnOrder', 'tlOrbMode', 'tlAnnualDays', 'tlAnnualOrder', 'tlReleaser', 'tlVariant', 'tlNineTime', 'tlNineReverse', 'tlRateKind', 'tlMovingStart', 'tlDevBasis', 'tlDiurnalMode'],
 		exempt: {
 			...sameReason(['targetDate', 'targetTime', 'startDate', 'endDate'], '目标日期 / 起止日期是每一次查看的输入'),
-			system: '三分体系初值随本盘排盘口径与流派预设;页内改动只覆盖本会话',
-			aiMode: 'AI 输出范围(全部 L1 / 某个 L1 下的 L2 …)是查看位置,不是口径',
-			asporb: '容许度初值归「星盘设置」的全局行运容许度管;页内改动只覆盖本会话',
-			tlOpenRow: '时主轮转选中哪一段看子段是查看位置,不是口径',
-			tlMoonRow: '月亮日选中哪一行看该时刻的盘是查看位置,不是口径',
-			tlMoonChart: '月亮日当前行的盘是接口结果,不是设置',
-			tlMoonSig: '月亮日那张盘对应哪张本命盘的校验值,不是设置',
+			system: '三分体系初值随本盘排盘口径与流派预设；页内改动只覆盖本会话',
+			aiMode: 'AI 输出范围(全部 L1 / 某个 L1 下的 L2 …)是查看位置，不是口径',
+			asporb: '容许度初值归「星盘设置」的全局行运容许度管；页内改动只覆盖本会话',
+			tlOpenRow: '时主轮转选中哪一段看子段是查看位置，不是口径',
+			tlMoonRow: '月亮日选中哪一行看该时刻的盘是查看位置，不是口径',
+			tlMoonChart: '月亮日当前行的盘是接口结果，不是设置',
+			tlMoonSig: '月亮日那张盘对应哪张本命盘的校验值，不是设置',
 		},
 	},
 	{
 		page: 'guazhan', storageKey: 'horosa.guazhan.settings.v1', file: 'components/guazhan/GuaZhanMain.js', exportName: 'GUAZHAN_PAGE_SETTINGS', changeVia: 'stateKey',
-		fields: ['custGuaDongYao', 'numGuaDongYao'],
+		fields: ['custGuaDongYao', 'numGuaDongYao', 'boardMode', 'castFa', 'timeYear', 'timeLeap', 'timeDayRoll'],
 		exempt: {
 			...sameReason(['upGuaIdx', 'downGuaIdx', 'currentGua', 'number'], '上下卦 / 成卦 / 起卦数字是每一卦的输入'),
 		},
 	},
 	{
-		page: 'planetarium', storageKey: 'horosa.planetarium.settings.v1', file: 'components/planetarium/PlanetariumBabylon.js', exportName: 'PLANETARIUM_PAGE_SETTINGS', changeVia: 'stateKey',
-		fields: ['layers', 'magLimit', 'viewMode'],
+		// 梅花盘的取法(与六爻页同页);盘式切换、时间起卦三项归上面 guazhan 一条
+		page: 'meihua', storageKey: 'horosa.meihua.settings.v1', file: 'components/gua/meihua/settings.js', exportName: 'MEIHUA_PAGE_SETTINGS', changeVia: 'saveKey',
+		consumers: ['components/guazhan/GuaZhanMain.js', 'components/gua/meihua/state.js'],
+		fields: ['multiDong', 'tiRule', 'ziShi', 'showNum', 'showYaoci'],
+		exempt: {
+			...sameReason(['pick', 'topic', 'posture', 'ying'], '手选动爻 / 看成哪一占 / 坐站走 / 当时看见听见什么，是每一卦的输入，随卦存'),
+			...sameReason(['text', 'strokes', 'tones'], '字占写的字、笔画、声调是每一卦的输入，随卦存'),
+		},
+	},
+	{
+		page: 'planetarium', storageKey: 'horosa.planetarium.settings.v1', file: 'components/planetarium/sky/settings.js', exportName: 'PLANETARIUM_PAGE_SETTINGS', changeVia: 'saveKey',
+		consumers: ['components/planetarium/PlanetariumPage.js', 'components/planetarium/sky/settings.js'],
+		fields: ['on', 'starLimit', 'viewMode', 'mount', 'bigDiscs'],
 		exempt: {
 			time: '观测时刻是每次查看的输入',
 			searchQuery: '搜索词是视图态',
 		},
 	},
 	{
+		// 3D 星盘「浑天仪」那一套显示设置(「简洁」的显示设置由三维引擎自己存在 chart3dOpt)
+		page: 'astrochart3D', storageKey: 'horosa.astro3d.skyball.v1', file: 'components/astro3d/skyball/settings.js', exportName: 'SKYBALL_PAGE_SETTINGS', changeVia: 'saveKey',
+		consumers: ['components/astro3d/skyball/SkyBall.js', 'components/astro3d/skyball/SkyBallSettings.js'],
+		fields: ['layers', 'view', 'up', 'spin', 'spread', 'backdrop', 'houseLabel', 'bodyColor', 'chartOrbs', 'orb', 'speed', 'step', 'textSize', 'bodySize', 'starLimit', 'starSize', 'starLight', 'starShell', 'glow', 'colors'],
+		exempt: {},
+	},
+	{
 		// 改设置的入口有三十多个且零非用户入口 → componentDidUpdate 里按保留键前后值统一落盘(前提由合同测试看守)
 		page: 'acg', storageKey: 'horosa.acg.settings.v1', file: 'components/acg/AstroAcg.js', exportName: 'ACG_PAGE_SETTINGS', changeVia: 'stateDiff',
-		fields: ['lines', 'projection', 'mapStyle', 'showLabels', 'showGeo', 'showLS', 'showAspects', 'showPoints', 'showMidpoints', 'showLots', 'showCrossings', 'showCuspLines', 'showStars', 'showStarParans', 'showTreasure', 'showZones', 'zoneWidth', 'showGeodetic', 'geodetic', 'geodeticVar', 'geodeticZero', 'hsys', 'orb', 'mode', 'coord', 'posType', 'horizon', 'nodeType', 'lilithType', 'draconic', 'harmonic', 'showVibration', 'midpointMode', 'ayanamsa', 'lsMode', 'paranMode', 'eclipse', 'eclipseFilter', 'climes', 'climesObliquity'],
+		fields: ['lines', 'projection', 'mapStyle', 'showLabels', 'showGeo', 'showLS', 'showAspects', 'showPoints', 'showMidpoints', 'showLots', 'showCrossings', 'showCuspLines', 'showStars', 'showStarParans', 'showTreasure', 'showZones', 'zoneWidth', 'showGeodetic', 'geodetic', 'geodeticVar', 'geodeticZero', 'hsys', 'orb', 'mode', 'coord', 'posType', 'horizon', 'nodeType', 'lilithType', 'draconic', 'harmonic', 'showVibration', 'midpointMode', 'ayanamsa', 'lsMode', 'paranMode', 'eclipse', 'eclipseFilter', 'climes', 'climesObliquity', 'flatProjection', 'globeNight'],
 		exempt: {
-			...sameReason(['acgData', 'linesSet', 'pointReport', 'pointLoading', 'clickMarker'], '后端数据 / 由 lines 派生的集合 / 落点报告,不是设置'),
+			...sameReason(['picked', 'Globe', 'globeSettled', 'pointFailed'], '选中的那颗星 / 按需取来的地球仪组件 / 过渡是否放完 / 落点取数失败，都是视图态'),
+			...sameReason(['acgData', 'linesSet', 'pointReport', 'pointLoading', 'clickMarker'], '后端数据 / 由 lines 派生的集合 / 落点报告，不是设置'),
+			...sameReason(['mapUp', 'warm'], '平面图此刻要不要画 / 地球仪可以先备着了，都是切换过程中的状态'),
 			...sameReason(['drawerVisible', 'layersOpen', 'refOpen', 'pointOpen', 'lsDialOpen'], '抽屉 / 面板开合是视图态'),
 			...sameReason(['ccgPlay', 'ccgDate', 'ccgTime', 'ccgMix'], 'CCG 时间地图的目标时刻与播放态是每次查看的输入'),
 			...sameReason(['relMode', 'relDate', 'relTime', 'relPos', 'relZone', 'showRelCross'], '关系盘的 B 盘资料与其渲染层是每次查看的输入'),
@@ -265,7 +296,7 @@ export const PAGE_SETTINGS_REGISTRY = [
 		consumers: ['components/mundane/MundaneCycleTables.js'],
 		fields: ['cycleTable', 'conjKind', 'meanTable', 'flood', 'cycleYear', 'firdariaLevel', 'firdariaYears', 'profRate', 'profBase', 'dawrStart', 'eraKind', 'ingressPoint', 'cycleVariant', 'mpdKey', 'weatherMonths'],
 		exempt: {
-			startYear: '年份是查看范围的输入,不是口径', endYear: '年份是查看范围的输入,不是口径', startDraft: '年份输入框里还没确认的值', endDraft: '年份输入框里还没确认的值', outOfRange: '年份超出星历的提示状态', result: '表结果是接口返回,不是设置', requestKey: '已取结果对应的请求键,不是设置',
+			startYear: '年份是查看范围的输入，不是口径', endYear: '年份是查看范围的输入，不是口径', startDraft: '年份输入框里还没确认的值', endDraft: '年份输入框里还没确认的值', outOfRange: '年份超出星历的提示状态', result: '表结果是接口返回，不是设置', requestKey: '已取结果对应的请求键，不是设置',
 			loading: '加载中状态', failed: '加载失败状态',
 		},
 	},
@@ -274,25 +305,37 @@ export const PAGE_SETTINGS_REGISTRY = [
 		consumers: ['components/astro/AstroChartDetails.js'],
 		fields: ['detailTable', 'detailFaces', 'detailVariant', 'detailLunar', 'detailMundo', 'detailMidpoint'],
 		exempt: {
-			result: '细节表结果是接口返回,不是设置', resultSig: '结果对应哪张本命盘的校验值,不是设置', requestKey: '已取结果对应的请求键,不是设置',
+			result: '细节表结果是接口返回，不是设置', resultSig: '结果对应哪张本命盘的校验值，不是设置', requestKey: '已取结果对应的请求键，不是设置',
 			loading: '加载中状态', failed: '加载失败状态',
 		},
 	},
 	{
-		page: 'transformchart', storageKey: 'horosa.transform.settings.v1', file: 'utils/transformCharts.js', exportName: 'TRANSFORM_PAGE_SETTINGS', changeVia: 'stateKey',
+		page: 'transformchart', storageKey: 'horosa.transform.settings.v1', file: 'utils/transformCharts.js', exportName: 'TRANSFORM_PAGE_SETTINGS', changeVia: 'changePatch',
 		consumers: ['components/auxchart/AstroTransformLab.js'],
 		fields: ['kind', 'planet', 'shift', 'house', 'variant', 'view'],
 		exempt: {
-			result: '变换盘结果是接口返回,不是设置', resultSig: '结果对应哪张本命盘的校验值,不是设置', requestKey: '已取结果对应的请求键,不是设置',
+			result: '变换盘结果是接口返回，不是设置', resultSig: '结果对应哪张本命盘的校验值，不是设置', requestKey: '已取结果对应的请求键，不是设置',
 			loading: '加载中状态', loadError: '加载失败提示',
 		},
 	},
 	{
 		page: 'zhufang', storageKey: 'horosa.zhufang.settings.v1', file: 'utils/zhufangArts.js', exportName: 'ZHUFANG_PAGE_SETTINGS', changeVia: 'stateKey',
 		consumers: ['components/zhufang/ZhufangMain.js'],
-		fields: ['tab', 'mayanCorrelation', 'hdTrueNode', 'spiritQuadrant'],
+		fields: ['tab', 'mayanCorrelation', 'hdTrueNode', 'spiritQuadrant', 'dreamView'],
 		exempt: {
-			remote: '人类图 / 灵名字母是接口返回,不是设置', remoteKey: '已取结果对应的请求键,不是设置', loading: '加载中状态', loadError: '加载失败提示',
+			remote: '人类图 / 灵名字母是接口返回，不是设置', remoteKey: '已取结果对应的请求键，不是设置', loading: '加载中状态', loadError: '加载失败提示',
+		},
+	},
+	{
+		page: 'xingming', storageKey: 'horosa.xingming.settings.v1', file: 'components/xingming/xingmingSnapshot.js', exportName: 'XINGMING_PAGE_SETTINGS', changeVia: 'stateKey', stateAlias: 's',
+		consumers: ['components/xingming/XingMingMain.js'],
+		fields: ['tab', 'surnameMode', 'detail', 'pickLen', 'pickSancai'],
+		exempt: {
+			source: '来源(当前命盘 / 自己填)是每次查看的输入', free: '自己填的姓名与逐字选择是输入(要留就存成事盘，不进页面设置)',
+			chartX: '当前命盘的逐字选择与候选随该命盘记录存，不进页面设置', chartKey: '读逐字选择时对应的命盘(记录号或未存档盘的姓名)，不是设置',
+			candidateDraft: '比名输入框里正在打的字', pickRow: '起名表点中的一行(逐次操作)', pickA: '起名点中的第一字(逐次操作)', pickB: '起名点中的第二字(逐次操作)',
+			pickSig: '起名点选所对应的姓笔画 / 性别 / 选项(换了就作废)，不是设置', preview: '中栏正在预览的名(逐次操作)',
+			linkedCid: '连在页面上的那条姓名事盘(随改随存回那一条)，不是设置', caseMsg: '存回事盘失败的提示',
 		},
 	},
 	{
@@ -300,7 +343,7 @@ export const PAGE_SETTINGS_REGISTRY = [
 		consumers: ['components/dongya/EastAsiaMain.js'],
 		fields: ['tab', 'fenyeVersion', 'ichingMerge'],
 		exempt: {
-			flowYear: '流年是每次查看的输入(缺省今年),不跨会话保留',
+			flowYear: '流年是每次查看的输入(缺省今年)，不跨会话保留',
 		},
 	},
 	{
@@ -308,7 +351,7 @@ export const PAGE_SETTINGS_REGISTRY = [
 		consumers: ['components/auxchart/AstroZodiacLab.js'],
 		fields: ['version', 'view'],
 		exempt: {
-			result: '黄道制结果是接口返回,不是设置', resultSig: '结果对应哪张本命盘的校验值,不是设置', requestKey: '已取结果对应的请求键,不是设置',
+			result: '黄道制结果是接口返回，不是设置', resultSig: '结果对应哪张本命盘的校验值，不是设置', requestKey: '已取结果对应的请求键，不是设置',
 			loading: '加载中状态', loadError: '加载失败提示',
 		},
 	},
@@ -325,7 +368,7 @@ export const PAGE_SETTINGS_REGISTRY = [
 	{
 		page: 'fengshui', storageKey: 'horosa.fengshui.settings.v1', file: 'components/fengshui/FengShuiMain.js', exportName: 'FENGSHUI_PAGE_SETTINGS', changeVia: 'stateKey',
 		fields: ['school', 'diskSkin'],   // diskSkin(盘面样式)住在画布引擎的视图模型里(value={vm.diskSkin}),枚举器看不到,这里手工登记
-		exempt: {},
+		exempt: { whole: '中栏看平面图还是整盘，是查看位置' },
 	},
 	{
 		// 宿占(含二十八宿宿盘):排盘口径(外盘 / 盘形 / 宿法 / 人事十二宫起宫)随命盘字段走,不在本表;
@@ -350,13 +393,13 @@ export const PAGE_SETTINGS_REGISTRY = [
 		fields: ['yogaTableVariant', 'yogaTableScope', 'dirahVariant', 'indiaNakshatraCount', 'indiaStageMode', 'indiaOverlayBB', 'transitPlanet', 'transitKind', 'transitDays'],
 		exempt: {
 			...sameReason(['indiaSchool', 'indiaAnnualChartType', 'indiaDashaYearLength', 'indiaKarakaScheme', 'indiaYuddhaCriterion', 'indiaPanelBasis', 'indiaVargaVariantMap', 'vargaSetFractals'],
-				'印占排盘口径随命盘存进记录字段(INDIA_OPTION_FIELD_STATE_MAP),载入命盘时还原,新命盘按新盘种子'),
+				'印占排盘口径随命盘存进记录字段(INDIA_OPTION_FIELD_STATE_MAP)，载入命盘时还原，新命盘按新盘种子'),
 			indiaTripatakiOn: '三旗盘开关随命盘写进记录字段 indiaTripataki',
 			...sameReason(['rectifyWindowMinutes', 'rectifyStepSeconds', 'rectifyRpSource'], '生时校正三偏好早已由 horosa.india.rectify.prefs.v1 保留'),
 			...sameReason(['prashnaCast', 'prashnaNumberInput', 'prashnaMatterInput', 'prashnaCuspModeInput', 'prashnaPrimaryHouseInput', 'prasnaNumber'], '问事起卦的数字、占事与宫位是每一课的输入'),
 			...sameReason(['currentTab', 'currentFractal'], '当前分盘页签是视图态'),
-			mainChartObj: '盘数据是接口返回,不是设置(控件只读它显示子项)',
-			indiaShowRiskFactors: '风险因子区块涉及敏感内容,每次打开默认收起,由用户当次自己展开',
+			mainChartObj: '盘数据是接口返回，不是设置(控件只读它显示子项)',
+			indiaShowRiskFactors: '风险因子区块涉及敏感内容，每次打开默认收起，由用户当次自己展开',
 		},
 	},
 ];

@@ -197,12 +197,12 @@ def pop_request_exalt_variants(token):
 
 
 # ── 落宫宫头前移(five-degree rule)请求级参数化 ─────────────────────────────
-# flatlib House._OFFSET 是类全局(-5.0=传统 5° 律):象限制 inHouse 以 [cusp+OFFSET, +size) 收纳,
+# flatlib House._OFFSET 是类全局(默认 0 = 过了宫头才算这一宫;-5.0 = 传统 5° 律):象限制 inHouse 以 [cusp+OFFSET, +size) 收纳,
 # 星距下一宫头 |OFFSET|° 内前移入下一宫;整宫制分支天然豁免(无偏移)。落宫输出(object.house/
 # house.planets/四角 house)全走 getHouseByLon→inHouse → 换 OFFSET 即全站落宫随动,且随当前 hsys 宫表。
-# 照 push_request_trip 范式:默认 5° 不 push(零回归零锁开销);仅非默认才 锁+换值,finally 配对 pop。
+# 照 push_request_trip 范式:默认 0° 不 push(零锁开销);仅非默认才 锁+换值,finally 配对 pop。
 _PERCHART_HOUSE_OFFSET_LOCK = threading.Lock()
-_HOUSE_CUSP_ADVANCE_DEFAULT = 5.0
+_HOUSE_CUSP_ADVANCE_DEFAULT = 0.0
 
 def _optional_float(v):
     """None/缺省/畸形 → None(调用方回落现值);数字/数串 → float。"""
@@ -215,7 +215,7 @@ def _optional_float(v):
 
 
 def parse_house_cusp_advance(v):
-    """收编 houseCuspAdvance(度):仅认 0/1/3/5,缺省/畸形一律回 5=现状。"""
+    """收编 houseCuspAdvance(度):仅认 0/1/3/5,缺省/畸形一律回 0(纯宫界)。"""
     try:
         n = float(v)
     except (TypeError, ValueError):

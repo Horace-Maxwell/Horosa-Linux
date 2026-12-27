@@ -15,8 +15,8 @@
 APHETIC_HOUSES = (1, 10, 11, 7, 9)
 
 RELEASE_DISCLAIMER = (
-    '释放框架(hyleg-anareta)为古典寿限技术的还原:仅展示定向弧与对应年龄。'
-    '寿命计算是历史技术,各家规则分歧极大,不应据以预测真实寿命。'
+    '释放框架(hyleg-anareta)为古典寿限技术的还原：仅展示定向弧与对应年龄。'
+    '寿命计算是历史技术，各家规则分歧极大，不应据以预测真实寿命。'
 )
 
 MALEFICS = ('Saturn', 'Mars')
@@ -105,7 +105,7 @@ def alcocoden_identify(hyleg_sign, hyleg_signlon, hyleg_lon, planet_lons,
     return {
         'candidates': ranked[:5],
         'winner': winner,
-        'note': 'Alcocoden 仅作技术识别(almuten 得分+与 hyleg 相位标记),不输出行星年与寿命估值。',
+        'note': 'Alcocoden 仅作技术识别(almuten 得分+与 hyleg 相位标记)，不输出行星年与寿命估值。',
     }
 
 

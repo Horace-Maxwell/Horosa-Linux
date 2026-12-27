@@ -200,7 +200,10 @@ describe('源码合同:astro 模型换主盘的 effect', ()=>{
 			if(!fetches.length || !saves.length){ return; }
 			subjects.push(name);
 			const take = calls.find((c)=>c.name === 'takeChartCommitTicket');
-			if(!take || take.start > yields[0].start){ bad.push(`${name}: 没在第一个 yield 之前取主盘提交代次`); }
+			// 开机旧结果的核对不是新发起的换盘:用画上那张盘时取的号(payload.ticket),自己不取号
+			if(name === 'revalidateBootChart'){
+				if(take || !/chartCommitTicketLive\(payload\.ticket\)/.test(src.slice(m.start, m.end))){ bad.push(`${name}: 该沿用已画那张盘的提交代次`); }
+			}else if(!take || take.start > yields[0].start){ bad.push(`${name}: 没在第一个 yield 之前取主盘提交代次`); }
 			saves.forEach((sv)=>{
 				const lastFetch = fetches.filter((f)=>f.start < sv.start).pop();
 				if(!lastFetch){ return; }
@@ -220,7 +223,7 @@ describe('源码合同:astro 模型换主盘的 effect', ()=>{
 	}
 	test('四个入口都受管;每个都取号、比号;换盘代次提交时取最新', ()=>{
 		const { bad, subjects } = violations(SRC);
-		expect(subjects.sort()).toEqual(['fetch', 'fetchByChartData', 'fetchByFields', 'nowChart']);
+		expect(subjects.sort()).toEqual(['fetch', 'fetchByChartData', 'fetchByFields', 'nowChart', 'revalidateBootChart']);
 		expect(bad).toEqual([]);
 	});
 	test('判别力:拿掉一处比号 / 取号挪到 yield 之后 / 代次沿用请求前的 state → 各自红', ()=>{

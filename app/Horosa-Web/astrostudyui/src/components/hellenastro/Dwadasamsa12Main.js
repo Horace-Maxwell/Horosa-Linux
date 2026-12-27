@@ -40,7 +40,6 @@ class Dwadasamsa12Main extends Component{
 	}
 
 	changeTab(key){
-		let hook = this.state.hook;
 		this.setState({ currentTab: key }, ()=>{
 			if(this.state.hook[key] && this.state.hook[key].fun){
 				this.state.hook[key].fun();

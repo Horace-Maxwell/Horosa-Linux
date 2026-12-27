@@ -1,11 +1,13 @@
 // 星运 · 操作手册:右侧 33 个页签每个一章(左栏父级菜单按类分组),打开帮助停在当前页签那一章。
-// 章节正文分两个文件:direction/chaptersDirectional(方向 / 推运 / 推运图 / 工具)与 direction/chaptersTimelord(时主 / 返照 / 流年 / 历表)。
+// 章节正文在 direction/ 下四个文件:chaptersDirectional(主限法 / 方向 / 工具)· chaptersProg(推运与推运图)· chaptersTimelord(时主)· chaptersReturns(返照 / 流年 / 历表)。
 import { Component } from 'react';
 import HelpBook from './HelpBook';
 import { DIRECTION_CHAPTERS_A } from './direction/chaptersDirectional';
+import { DIRECTION_CHAPTERS_P } from './direction/chaptersProg';
 import { DIRECTION_CHAPTERS_B } from './direction/chaptersTimelord';
+import { DIRECTION_CHAPTERS_R } from './direction/chaptersReturns';
 
-const ALL = [...DIRECTION_CHAPTERS_A, ...DIRECTION_CHAPTERS_B];
+const ALL = [...DIRECTION_CHAPTERS_A, ...DIRECTION_CHAPTERS_P, ...DIRECTION_CHAPTERS_B, ...DIRECTION_CHAPTERS_R];
 const pick = (keys)=>keys.map((k)=>ALL.find((c)=>c.key === k)).filter(Boolean);
 
 // 分组 = 推运法的四大类 + 主限法家族单列(三个页签:表 / 盘 / 天球)

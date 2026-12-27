@@ -8,12 +8,14 @@ import { resolveGeoZone } from '../../../utils/timezone';
 import { geoNameFieldPatch } from '../../../utils/geoName';
 import { buildYanqinYanfaSnapshot } from '../../yanqin/yanqinSnapshot';
 import { saveModuleAISnapshot } from '../../../utils/moduleAiSnapshot';
+import { castOf, rememberCast } from '../../../utils/castPair';
 import { normBinaryGender, parseFieldsDateTime } from '../../../utils/kinAstroFieldsSync';
 import { stepPrefetchEnabled, kentangCacheEnabled, stepSelectPrefetchEnabled } from '../../../utils/perfFlags';
 import { notePendingTime, pendingTimePatch } from '../../../utils/pendingTimeDraft';
 import { chartDayBoundary } from '../../../utils/dayBoundaryResolve';
 import { postKinAstro, buildSnapshotText, kinAstroSnapshotMeta, saveKinAstroAISnapshots } from './snapshot';
 import { normalizeGanzhiInput } from './ziweiChart';
+import { kePatch, postWithKe } from '../../shusuan/kaokePan';
 
 export const computeMethods = {
 	// AI 导出/挂载实时取数:导出侧派发 refresh 事件,这里用当前盘即时构建快照并回填,
@@ -34,13 +36,13 @@ export const computeMethods = {
 		}
 		let text = '';
 		try{
-			const suffix = this.tiebanFrameworkSuffix(pan);
+			const suffix = this.snapshotSuffix(pan);
 			text = `${buildSnapshotText(pan) || ''}${suffix ? `\n\n${suffix}` : ''}`.trim();
 			// refresh 路径同构补演法段(与 saveKinAstroAISnapshots/无头同律):
 			// 实时导出走此处,不补则「当前页导出」也缺 [演法]。同步 lunar-js 域内即全对。
 			if(cfg.serviceKey === 'xianqin' && text && this.props.fields){
 				try{
-					const yf = buildYanqinYanfaSnapshot(parseFieldsDateTime(this.props.fields));
+					const yf = buildYanqinYanfaSnapshot(parseFieldsDateTime(castOf(pan, this.props.fields)));   // 演法段与正文出自同一张盘的生辰
 					if(yf){ text = `${text}\n\n${yf}`; }
 				}catch(e2){ /* 演法失败不拖主快照 */ }
 			}
@@ -136,7 +138,7 @@ export const computeMethods = {
 			};
 			const payload = this.buildPayload(flds2);
 			if(!payload){ return; }
-			postKinAstro(this.config.serviceKey, payload).catch(()=>null);
+			this.postPan(payload).catch(()=>null);
 		}catch(e){ /* 预取失败无害 */ }
 	},
 
@@ -303,6 +305,8 @@ export const computeMethods = {
 				payload.hourGz = hourGz;
 			}
 		}
+		// 考刻定下的刻压过左栏的刻参数
+		Object.assign(payload, kePatch(this.config.serviceKey, this.ssChosenKe(fields)));
 		return payload;
 	},
 
@@ -331,17 +335,19 @@ export const computeMethods = {
 		}
 		const reqSeq = ++this.requestSeq;
 		this._inFlightSig = sig;
-		this.setState({ loading: true });
+		this.setState({ loading: true, panFailed: false });
 		try{
-			const pan = await postKinAstro(this.config.serviceKey, payload);
+			const pan = await this.postPan(payload);
 			if(this._inFlightSig === sig){
 				this._inFlightSig = null;
 			}
 			if(this.unmounted || reqSeq !== this.requestSeq){
 				return;
 			}
+			rememberCast(pan, fields);
 			this.setState({ pan, loading: false }, ()=>{
-				saveKinAstroAISnapshots(this.config, pan, this.tiebanFrameworkSuffix(pan), this.props.hostModuleKey, this.props.fields);
+				this.savePanSnapshot(pan);
+				this.ssRefreshSnapshot();
 			});
 		}catch(e){
 			if(this._inFlightSig === sig){
@@ -350,9 +356,35 @@ export const computeMethods = {
 			settleTrigger(this, 'fetchPan', panTrig, false);
 			console.warn('kinastro backend failed', this.config.serviceKey, e);
 			if(!this.unmounted && reqSeq === this.requestSeq){
-				this.setState({ loading: false });
+				this.setState({ loading: false, panFailed: true });
 			}
 		}
+	},
+
+	// 起一次盘(考刻定了刻的,按那一刻起;见 shusuan/kaokePan)
+	postPan(payload){
+		const service = this.config.serviceKey;
+		return this.isShuSuan() ? postWithKe(postKinAstro, service, payload) : postKinAstro(service, payload);
+	},
+
+	// 考刻对照:同一张盘换成第 idx 刻各起一遍(走同一份请求缓存)
+	panOfKe(idx){
+		const payload = this.buildPayload(this.props.fields);
+		return payload ? this.postPan({ ...this.stripKe(payload), ...kePatch(this.config.serviceKey, idx) }) : Promise.resolve(null);
+	},
+	// 去掉刻的起盘请求(对照表按它认「还是不是同一张盘」)
+	stripKe(payload){
+		if(!payload){ return payload; }
+		const { ke, keMode, beijiKeMode, beijiKe, useKe, tiebanDingKe, chunziKeMode, chunziKe, ...rest } = payload;
+		return rest;
+	},
+
+	savePanSnapshot(pan){
+		saveKinAstroAISnapshots(this.config, pan, this.snapshotSuffix(pan), this.props.hostModuleKey, this.props.fields);
+	},
+	// 接在引擎正文后面的几段:铁板框架推演、数算考刻
+	snapshotSuffix(pan){
+		return [this.tiebanFrameworkSuffix(pan), this.ssKeSection()].filter(Boolean).join('\n\n');
 	},
 
 	setRightPanelTab(key){

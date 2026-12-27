@@ -4,6 +4,7 @@ import DateTime from '../comp/DateTime';
 import * as AstroConst from '../../constants/AstroConst';
 import { drawTextH, } from '../graph/GraphHelper';
 import Gua from '../gua/Gua';
+import { YAO_CHANGED_NAME_INK } from '../gua/Yao';
 import TextTable from '../graph/TextTable';
 import { randYao, setupYao, HourZi, getXunEmpty} from '../gua/GuaConst';
 import { LIUYAO_PRESETS } from '../gua/liuyaoSchools';
@@ -26,6 +27,15 @@ export function gzTimeLabel(fields){
 	if(n === 1 || n === 2){ return '直接时间'; }
 	if(n === 3){ return '平太阳时'; }
 	return '真太阳时';
+}
+
+// 盘头第一行:有农历写「称呼:时刻(农历月日)」,没有就写起卦时间。at = 起卦那一刻;不给取本盘时区的此刻(随机翻动中、还没定卦)。
+// 六爻盘与梅花盘同一份
+export function gzTimeText(nongli, fields, at){
+	const lunar = nongli && nongli.month && nongli.day ? `（${leapPrefix(nongli)}${nongli.month}${nongli.day}）` : '';
+	if(nongli && nongli.birth){ return `${gzTimeLabel(fields)}:${nongli.birth}${lunar}`; }
+	const dt = at || DateTime.nowForChart(fields && fields.zone ? fields.zone.value : undefined);
+	return `起卦时间：${dt.format('YYYY-MM-DD HH:mm')} ${HourZi[parseInt(dt.hour, 10)]}时${lunar}`;
 }
 
 class GZChart {
@@ -217,7 +227,7 @@ class GZChart {
 				hasChange = true;
 				obj.value = obj.value === 1 ? 0 : 1;
 				obj.change = false;
-				obj.nameColor = AstroConst.AstroColor['Purple Clouds'] || '#800080';
+				obj.nameColor = YAO_CHANGED_NAME_INK;   // 与本卦动爻同一个色;旧写法取的紫气星色,亮色主题下就是灰黑,看不出是哪几爻变的
 			}
 			yao[i] = obj;
 		}
@@ -427,26 +437,15 @@ class GZChart {
 		if(this.hasDrawGua === false){
 			return;
 		}
-		let txt = '';
+		// 起卦时刻的称呼随所用时间算法(取农历时按它换算;春分定卯时按直接时间);还没定卦时按本盘时区的此刻
+		const txt = gzTimeText(this.nongli, this.fields);
 		let bztxt = null;
-		let nltxt = null;
 		if(this.nongli){
-			let leap = leapPrefix(this.nongli);
-			nltxt = '农历：' + this.nongli.year + '年 ' + this.nongli.monthGanZi + '月 ' 
-				+ this.nongli.dayGanZi + '日 '+ this.nongli.time + '时';
-			// 起卦时刻的称呼随所用时间算法(取农历时按它换算;春分定卯时按直接时间);此前写死「真太阳时」
-			txt = gzTimeLabel(this.fields) + ':' + this.nongli.birth+ '（' + leap + this.nongli.month + this.nongli.day + '）';
-
-			let bz = this.nongli.bazi;
-
-			bztxt = nltxt + '； 八字：' + bz.year.ganzi + '年 ' + bz.month.ganzi + '月 '
+			const bz = this.nongli.bazi;
+			bztxt = '农历：' + this.nongli.year + '年 ' + this.nongli.monthGanZi + '月 '
+				+ this.nongli.dayGanZi + '日 '+ this.nongli.time + '时'
+				+ '； 八字：' + bz.year.ganzi + '年 ' + bz.month.ganzi + '月 '
 				+ bz.day.ganzi + '日 '+ bz.time.ganzi + '时';
-		}else{
-			// 还没定卦(随机翻动中):按本盘时区的此刻显示(此前取本机钟面,不在东八区的电脑上与盘面时刻差几个小时)
-			const zone = this.fields && this.fields.zone ? this.fields.zone.value : undefined;
-			const nowDt = DateTime.nowForChart(zone);
-			let zi = HourZi[nowDt.hour];
-			txt = '起卦时间：' + nowDt.format('YYYY-MM-DD HH:mm') + ' ' + zi + '时';
 		}
 		
 		let marg = 2;
@@ -485,14 +484,14 @@ class GZChart {
 			let parts = [];
 			let sc = a.settings && a.settings.school;
 			let lbl = (LIUYAO_PRESETS[sc] && LIUYAO_PRESETS[sc].label) || (sc === 'custom' ? '自定义' : sc) || '';
-			if(lbl){ parts.push('流派:' + lbl); }
+			if(lbl){ parts.push('流派：' + lbl); }
 			if(a.palaceType){ parts.push(a.palaceType.palace + '宫·' + a.palaceType.type); }
 			if(a.yongShen){
 				let yloc = (a.yongShen.located && a.yongShen.located.yong && a.yongShen.located.yong.candidates && a.yongShen.located.yong.candidates.length)
 					? a.yongShen.located.yong.candidates.map((c)=>c.pos + '爻').join('/') : '不上卦';
-				parts.push('用神:' + a.yongShen.yong + '(' + yloc + ')');
+				parts.push('用神：' + a.yongShen.yong + '(' + yloc + ')');
 			}
-			if(a.guaShen){ parts.push('卦身:' + a.guaShen.body + (a.guaShen.onChart ? '' : '伏')); }
+			if(a.guaShen){ parts.push('卦身：' + a.guaShen.body + (a.guaShen.onChart ? '' : '伏')); }
 			if(parts.length){
 				y = y + h + marg;
 				let str = parts.join('  ');
@@ -504,7 +503,7 @@ class GZChart {
 						const line = this.svgTopgroup.append('g').append('text').attr('x', cord.x + cord.w/2).attr('y', y + h/2 + ri * 18)
 							.attr('dominant-baseline', 'middle').attr('text-anchor', 'middle')
 							.attr('font-size', fontsz).attr('font-weight', 500).attr('stroke', 'none').attr('fill', this.color);
-						ps.forEach((part, i)=>{ line.append('tspan').attr('dx', i ? fontsz * 1.4 : 0).text(part); });
+						ps.forEach((part, i)=>{ line.append('tspan').attr('dominant-baseline', 'middle').attr('dx', i ? fontsz * 1.4 : 0).text(part); });
 						fitLast();
 					});
 				}else{

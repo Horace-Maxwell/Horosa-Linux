@@ -5,7 +5,7 @@
 // 尾部脚注给出条数与键位提示;不可用项(缺前提/开关未开/技法不适用当前案例)灰显并写明原因;键盘导航仍走扁平 list(首项不变)。
 import React from 'react';
 import { parseSlashInput, groupCommandItems, typedCommandName } from '../../../utils/aiChat/commands';
-import { isUiEnglish } from '../../../utils/uiEnglish';
+import { isUiPhraseMode, useUiScriptMode } from '../../../utils/uiEnglish';
 import { findMentionQuery, insertMentionAtCaret, candidateToken } from '../../../utils/aiChat/mentions';
 
 // 菜单宿主:AI 页全局规则给页内所有 inline `overflow-y: auto` 的滚动区加 `padding-bottom: var(--horosa-scroll-safe-bottom)`(底栏滚动安全区 82px),
@@ -23,6 +23,7 @@ function groupBy(list, keyOf){
 }
 
 export default function ComposerAssist({ prompt, setPrompt, items, onRun, mentionItems, argItems, enabled = true, canSteer = false, onSteer }){
+	useUiScriptMode();   // 斜杠菜单的命令名按档出:任一档切换都重画
 	const wrapRef = React.useRef(null);
 	const [active, setActive] = React.useState(0);
 	// @引用:跟踪光标,光标处是 @查询 → 弹候选(与 / 菜单互斥:/ 菜单优先)
@@ -94,8 +95,8 @@ export default function ComposerAssist({ prompt, setPrompt, items, onRun, mentio
 					e.preventDefault(); e.stopPropagation();
 					const it = st.list[st.active] || st.list[0];
 					if(!it){ return; }
-					if(it.argsHint){ st.setPrompt(`/${typedCommandName(it, isUiEnglish())} `); }
-					else if(typeof st.onRun === 'function'){ st.onRun(`/${typedCommandName(it, isUiEnglish())}`); }
+					if(it.argsHint){ st.setPrompt(`/${typedCommandName(it, isUiPhraseMode())} `); }
+					else if(typeof st.onRun === 'function'){ st.onRun(`/${typedCommandName(it, isUiPhraseMode())}`); }
 					return;
 				}
 				return;
@@ -126,7 +127,7 @@ export default function ComposerAssist({ prompt, setPrompt, items, onRun, mentio
 		<div data-composer-steer-wrap="1" style={{ position: 'absolute', right: 8, bottom: 4, zIndex: 21 }}>
 			<button type="button" data-composer-steer="1" onMouseDown={(e)=>{ e.preventDefault(); }} onClick={()=>{ if(typeof onSteer === 'function'){ onSteer(); } }}
 				style={{ fontSize: 12, lineHeight: '20px', padding: '0 8px', borderRadius: 10, border: '1px solid var(--horosa-border, #e5e7eb)', background: 'var(--horosa-accent-soft, rgba(24,144,255,0.12))', color: 'inherit', cursor: 'pointer' }}
-				title="生成中:把这句话排到 AI 下一轮工具回合(回车同效)">插话 ↵</button>
+				title="生成中：把这句话排到 AI 下一轮工具回合(回车同效)">插话 ↵</button>
 		</div>
 	) : null;
 	if(mentionOpen){
@@ -151,7 +152,7 @@ export default function ComposerAssist({ prompt, setPrompt, items, onRun, mentio
 						</React.Fragment>
 					))}
 					<div data-mention-foot="1" style={FOOT_STYLE}>
-						{`共 ${mentionMeta.total || list.length} 项`}{mentionMeta.hiddenCount ? (mq && mq.query ? `,还有 ${mentionMeta.hiddenCount} 条未显示,再多打几个字筛选` : `,命盘 / 资料等还有 ${mentionMeta.hiddenCount} 条未显示,输入名字筛选`) : ''}{list.some((it)=>it.kind === 'technique') ? (mq && mq.query ? ' · 技法可搜中文 / 英文键 / 拼音首字母;`@技法名/` 列它的内容段' : ' · 技法已全部列出(中文 / 英文键 / 拼音首字母都可搜;`@技法名/` 列它的内容段)') : ''}{unavailable ? ' · 灰色 = 当前案例不适用' : ''}{' · ↑↓ 选 · Enter 插入 · Esc 关'}
+						{`共 ${mentionMeta.total || list.length} 项`}{mentionMeta.hiddenCount ? (mq && mq.query ? `，还有 ${mentionMeta.hiddenCount} 条未显示，再多打几个字筛选` : `，命盘 / 资料等还有 ${mentionMeta.hiddenCount} 条未显示，输入名字筛选`) : ''}{list.some((it)=>it.kind === 'technique') ? (mq && mq.query ? ' · 技法可搜中文 / 英文键 / 拼音首字母;`@技法名/` 列它的内容段' : ' · 技法已全部列出(中文 / 英文键 / 拼音首字母都可搜;`@技法名/` 列它的内容段)') : ''}{unavailable ? ' · 灰色 = 当前案例不适用' : ''}{' · ↑↓ 选 · Enter 插入 · Esc 关'}
 					</div>
 				</div>
 			</div>
@@ -190,9 +191,9 @@ export default function ComposerAssist({ prompt, setPrompt, items, onRun, mentio
 						{g.group ? <div data-command-group={g.group} style={GROUP_STYLE}>{g.group}</div> : null}
 						{g.rows.map(({ it, i })=>(
 							<div key={`${it.kind}:${it.name}`} role="option" aria-selected={i === active} data-command-item={it.name} data-available={it.available ? '1' : '0'}
-								onMouseDown={(e)=>{ e.preventDefault(); setActive(i); if(it.argsHint){ setPrompt(`/${typedCommandName(it, isUiEnglish())} `); } else if(typeof onRun === 'function'){ onRun(`/${typedCommandName(it, isUiEnglish())}`); } }}
+								onMouseDown={(e)=>{ e.preventDefault(); setActive(i); if(it.argsHint){ setPrompt(`/${typedCommandName(it, isUiPhraseMode())} `); } else if(typeof onRun === 'function'){ onRun(`/${typedCommandName(it, isUiPhraseMode())}`); } }}
 								style={{ display: 'flex', gap: 8, alignItems: 'baseline', padding: '5px 8px', borderRadius: 6, cursor: 'pointer', scrollMarginTop: 26, background: i === active ? 'var(--horosa-accent-soft, rgba(24,144,255,0.12))' : 'transparent', opacity: it.available ? 1 : 0.55 }}>
-								<span style={{ fontFamily: 'ui-monospace, Menlo, monospace', minWidth: 96 }}><span className={isUiEnglish() ? 'horosa-script-keep' : undefined}>{`/${typedCommandName(it, isUiEnglish())}`}</span>{it.argsHint ? ` ${it.argsHint}` : ''}</span>
+								<span style={{ fontFamily: 'ui-monospace, Menlo, monospace', minWidth: 96 }}><span className={isUiPhraseMode() ? 'horosa-script-keep' : undefined}>{`/${typedCommandName(it, isUiPhraseMode())}`}</span>{it.argsHint ? ` ${it.argsHint}` : ''}</span>
 								<span style={{ flex: '1 1 auto', color: 'var(--horosa-text-soft, #8a8f99)' }}>{it.help}{it.available ? '' : ` · ${it.why}`}</span>
 								{it.kind === 'skill' ? <span style={{ fontSize: 11, color: 'var(--horosa-text-soft, #8a8f99)' }}>技能</span> : null}
 							</div>

@@ -90,4 +90,15 @@ describe('[占卜自由起盘] divinationTimeDraft 共享工具契约', ()=>{
 		expect(meta.lon).toBe('116e23');
 		expect(meta.lat).toBe('39n54');
 	});
+
+	it('起卦时间行:农历年月日同用汉字(四月廿四、冬月初四),四柱照写', ()=>{
+		const { buildQiKeTimeLines } = require('../divinationTimeDraft');
+		const { lunarDateName } = require('../lunarText');
+		const DateTime = require('../../components/comp/DateTime').default;
+		const at = (t)=>{ const d = new DateTime().parse(t, 'YYYY-MM-DD HH:mm:ss'); return { date: { value: d }, time: { value: d }, zone: { value: '+08:00' }, lon: { value: '118e27' }, lat: { value: '31n38' } }; };
+		expect(buildQiKeTimeLines(at('1990-05-18 10:00:00'))).toEqual(['起卦时间：1990-05-18 10:00:00(+08:00)', '农历：一九九〇年四月廿四', '四柱：庚午年 辛巳月 癸未日 丁巳时']);
+		expect(buildQiKeTimeLines(at('2003-11-27 10:00:00'))[1]).toBe('农历：二〇〇三年冬月初四');
+		expect(buildQiKeTimeLines(at('1990-06-24 10:00:00'))[1]).toBe('农历：一九九〇年闰五月初二');
+		expect([1, 10, 11, 19, 20, 21, 29, 30].map((d)=>lunarDateName(1, d).slice(2))).toEqual(['初一', '初十', '十一', '十九', '二十', '廿一', '廿九', '三十']);
+	});
 });

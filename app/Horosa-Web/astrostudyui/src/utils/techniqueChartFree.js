@@ -16,8 +16,8 @@
 /** 已声明 chartFree 的组件(源文件路径 → 所在 tab 说明) */
 export const CHART_FREE_DECLARED = {
 	'components/cntradition/BaZi.js': '八字(本地引擎 baziLunarLocal,fields 即算)',
-	'components/kinastro/KinAstroMain.js': '数算/其他命(native 技法本地算;pan 技法自发 kentang 请求,均只吃 fields)',
-	'components/ziwei/ZiWeiMain.js': '紫微(/ziwei/birth 只依赖 fields;本地引擎同)',
+	'components/kinastro/KinAstroMain.js': '数算/其他命(native 技法本地算；pan 技法自发 kentang 请求，均只吃 fields)',
+	'components/ziwei/ZiWeiMain.js': '紫微(/ziwei/birth 只依赖 fields；本地引擎同)',
 };
 
 /** 已核实但尚未声明(候选,逐个核毕子组件树后迁入上表) */

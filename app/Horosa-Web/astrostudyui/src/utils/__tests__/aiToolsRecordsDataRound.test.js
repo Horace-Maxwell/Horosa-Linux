@@ -37,14 +37,16 @@ describe('删除日志', ()=>{
 });
 
 describe('存成择日方案', ()=>{
-	const tree = { op: 'and', children: [{ type: 'moonPhase', value: 'waxing' }] };
-	test('新增一个方案:择日页同一份存储里能读到,口径进 cfg', async ()=>{
-		const r = await runTool('save_zeri_scheme', { school: 'tianxing', name: ' 开业吉时 ', conditions: tree, calibre: { start: '2026-12-01', end: '2026-12-31', place: '北京', 不认识的键: 1 } }, ctx());
+	const tree = { type: 'aspect', params: { orb: 2 } };
+	test('新增一个方案:择日页同一份存储里能读到,是页面的写法', async ()=>{
+		const r = await runTool('save_zeri_scheme', { school: 'tianxing', name: ' 开业吉时 ', conditions: tree, calibre: { start: '2026-12-01', end: '2026-12-31', gpsLat: 39.9, gpsLon: 116.4, pos: '北京', 不认识的键: 1 } }, ctx());
 		expect([r.ok, r.data.name, r.data.total]).toEqual([true, '开业吉时', 1]);
 		const saved = listSchemes()[0];
-		expect([saved.name, saved.tree, saved.config]).toEqual(['开业吉时', tree, { cfg: { start: '2026-12-01', end: '2026-12-31', place: '北京' } }]);
+		expect([saved.name, saved.tree.children[0].type, saved.tree.children[0].params.orb]).toEqual(['开业吉时', 'aspect', 2]);
+		expect(saved.config).toMatchObject({ startDate: '2026-12-01', startTime: '00:00', endDate: '2026-12-31', endTime: '23:59', pos: '北京', gpsLat: 39.9 });
+		expect(saved.config).not.toHaveProperty('不认识的键');
 		const listed = await runTool('list_zeri_schemes', { school: 'tianxing' }, ctx());
-		expect(listed.data.schemes[0]).toEqual(expect.objectContaining({ name: '开业吉时', conditions: tree }));
+		expect(listed.data.schemes[0]).toEqual(expect.objectContaining({ name: '开业吉时', conditions: { op: 'all', conditions: [{ type: 'aspect', params: expect.objectContaining({ orb: 2 }) }] } }));
 	});
 	test('🔴 只新增:同名不覆盖;已满不挤掉旧的;条件树不是对象 / 太大 → 拒', async ()=>{
 		saveScheme('已有的', {}, { op: 'and', children: [] });
@@ -61,7 +63,8 @@ describe('存成择日方案', ()=>{
 		expect([big.ok, big.code]).toEqual([false, 'E_ARGS_INVALID']);
 	});
 	test('各流派各存各的', async ()=>{
-		await runTool('save_zeri_scheme', { school: 'qimen', name: '奇门方案', conditions: tree }, ctx());
+		const qimenType = (await runTool('list_zeri_conditions', { school: 'qimen' }, ctx())).data.types[0].type;
+		await runTool('save_zeri_scheme', { school: 'qimen', name: '奇门方案', conditions: { type: qimenType } }, ctx());
 		expect((await runTool('list_zeri_schemes', { school: 'qimen' }, ctx())).data.schemes.map((x)=>x.name)).toEqual(['奇门方案']);
 		expect((await runTool('list_zeri_schemes', { school: 'tianxing' }, ctx())).data.schemes).toEqual([]);
 	});

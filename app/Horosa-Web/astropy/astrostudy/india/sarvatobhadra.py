@@ -28,7 +28,6 @@ Vedha = 五个反射算子(闭式纯几何,权威只名「对冲/上下/斜」,�
 """
 from __future__ import annotations
 
-from flatlib import const
 
 from astrostudy.india.nakshatra_data import NAKSHATRA_DATA, ABHIJIT_ENTRY
 
@@ -187,7 +186,7 @@ def compute_sbc(natal_refs=None, transit_nak28=None, malefics=None, ops=None):
         'layout': {
             'source': 'classical' if classical else 'placeholder_sequential',
             'rows': layout_rows,
-            'note': None if classical else '环序占位(1..28 顺排)·非经典格位;经典锚待录入,Vedha 判定按纪律禁用',
+            'note': None if classical else '环序占位(1..28 顺排)·非经典格位；经典锚待录入，Vedha 判定按纪律禁用',
         },
         'innerGrid': SBC_INNER_GRID,
         'vedhaEnabled': classical,

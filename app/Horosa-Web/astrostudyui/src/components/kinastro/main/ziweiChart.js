@@ -1,8 +1,11 @@
 // 策天 / 演禽盘 → 紫微式十二宫盘(星曜列表、四化归一、飞星落宫、中宫内容)
 // 从 KinAstroMain.js 按职责拆出(门面保留原导入路径与对外导出;读源码的检查读「子模块 + 门面」全集,见 scripts/source-sets.json)。
+import { lunarDateName } from '../../../utils/lunarText';
 import { buildLocalBaziResult } from '../../../utils/baziLunarLocal';   // 中宫四柱兜底(策天/演禽后端不产 pillars)
 import { datePartOf } from '../../../utils/dateStrSafe';
 import { formatZoneLabel } from '../../../utils/zoneText';
+import { resolveAfter23NewDay, resolveLateZiHourUseNextDay } from '../../../utils/dayBoundaryResolve';
+import { pillarsWithoutLuckEnabled } from '../../../utils/perfFlags';
 import { formatLonDms, formatLatDms } from '../../astro/AstroHelper';
 import { GANZHI_PATTERN, HUA_NORMALIZE, BRANCH_NAMES, XIANQIN_PALACE_STAR_MAP, SIHUA_KEYS, KIN_CENTER_CONTENT_KEY, STEM_NAMES, CETIAN_LIUNIAN_SHORT, BRANCH_INDEX } from './config';
 import { fmtValue } from './snapshot';
@@ -153,6 +156,20 @@ export function buildZiWeiRulesForChart(chart){
 	};
 }
 
+// 四柱只看起盘时刻、地点与全局日界两键:同一张盘重渲多少次都只排一次(键含全部输入,任一变就重排);只要干支,不展开运限表。
+const LOCAL_PILLARS = new WeakMap();
+function localPillarsOf(pan, params){
+	const lean = pillarsWithoutLuckEnabled();
+	const key = lean ? JSON.stringify([params, resolveAfter23NewDay(), resolveLateZiHourUseNextDay()]) : '';
+	const hit = lean ? LOCAL_PILLARS.get(pan) : null;
+	if(hit && hit.key === key){ return hit.value; }
+	const fc = ((buildLocalBaziResult(lean ? { ...params, withoutLuck: true } : params) || {}).bazi || {}).fourColumns || {};
+	const gz = (p)=>(p && (p.ganzi || p.ganZhi)) || '';
+	const value = { year: gz(fc.year), month: gz(fc.month), day: gz(fc.day), time: gz(fc.time) };
+	if(lean){ LOCAL_PILLARS.set(pan, { key, value }); }
+	return value;
+}
+
 // 借用的紫微中宫要画四柱。
 // 🔴 中宫此前四格恒画占位符「—」——演禽四格全空、策天只有年柱(上一轮补年干支时只补了年那一格),
 // 用户实报「中间栏严重失真」。
@@ -173,19 +190,18 @@ function pillarsFromPan(pan){
 		const dateStr = pan && pan.dateStr;
 		const timeStr = pan && pan.timeStr;
 		if(!dateStr || !timeStr){ return out; }
-		const fc = ((buildLocalBaziResult({
+		const local = localPillarsOf(pan, {
 			date: datePartOf(`${dateStr}`),
 			time: `${timeStr}`.slice(0, 8),
 			zone: pan.timezone,
 			lon: pan.longitude,
 			lat: pan.latitude,
-		}) || {}).bazi || {}).fourColumns || {};
-		const gz = (p)=>(p && (p.ganzi || p.ganZhi)) || '';
+		});
 		return {
-			year: out.year || gz(fc.year),
-			month: out.month || gz(fc.month),
-			day: out.day || gz(fc.day),
-			time: out.time || gz(fc.time),
+			year: out.year || local.year,
+			month: out.month || local.month,
+			day: out.day || local.day,
+			time: out.time || local.time,
 		};
 	}catch(e){ return out; }
 }
@@ -217,6 +233,15 @@ export function readKinCenterContent(serviceKey){
 	return v === 'clean' || v === 'bazi' || v === 'full' ? v : 'bazi';
 }
 
+// 中宫「农历」一行要的年、月、日:策天给「1990年庚午年 四月廿四」一串,演禽给数字;都没有就不出这一行
+function centerLunar(lunar){
+	const l = lunar || {};
+	const m = `${l.text || ''}`.match(/^(.*)年\s*(闰?)([^年]+)$/);
+	if(m){ return { year: m[1].split('年')[0], month: '', day: m[3], leap: !!m[2] }; }
+	if(l.month && l.day){ return { year: `${l.year}`, month: '', day: lunarDateName(l.month, l.day), leap: !!l.isLeap }; }
+	return { year: '', month: '', day: '', leap: false };
+}
+
 export function buildKinAstroZiWeiChart(pan, serviceKey){
 	const dateStr = pan && pan.dateStr ? pan.dateStr : '2026-01-01';
 	const timeStr = pan && pan.timeStr ? pan.timeStr : '00:00:00';
@@ -242,14 +267,8 @@ export function buildKinAstroZiWeiChart(pan, serviceKey){
 			? ['命宫', '身宫', '紫微', '时辰']
 			: ['命星', '身星', '胎星', '三元'],
 		centerContentMode: readKinCenterContent(serviceKey),
-		nongli: {
-			year: pan && pan.lunar && pan.lunar.text ? pan.lunar.text : dateStr,
-			month: '',
-			day: '',
-			time: ` ${timeStr}`,
-			birth: `${dateStr} ${timeStr}`,
-			leap: false,
-		},
+		timeAlg: 1,   // 这两门按钟表时起盘,中宫写「直接时间」,不写「真太阳时」
+		nongli: { ...centerLunar(pan && pan.lunar), time: gzOf.time || '', birth: `${dateStr} ${timeStr}` },
 		bazi: {
 			bazi: {
 				year: { ganzi: gzOf.year || '—' },
@@ -354,6 +373,17 @@ export function buildKinAstroZiWeiChart(pan, serviceKey){
 			}
 		});
 		const chartData = pan.xianqin || {};
+		// 宫底岁数 = 这张盘的大限(命宫起、按顺逆每宫十年),与右栏「大限」、快照同一份;没有大限就留空
+		const limitAt = {};
+		((chartData.dayun || {}).limits || []).forEach((lim)=>{ if(lim){ limitAt[lim.palace_branch] = [lim.age_start, lim.age_end]; } });
+		const birth = chartData.basic_info || {};
+		if(birth.gender === '女'){ chart.gender = 'Female'; }
+		const yearGz = `${chart.bazi.bazi.year.ganzi || ''}`;
+		if(yearGz.length === 2 && BRANCH_INDEX[yearGz.charAt(1)] !== undefined){
+			chart.yearGan = yearGz.charAt(0);
+			chart.yearZi = yearGz.charAt(1);
+			chart.yearPolar = BRANCH_INDEX[chart.yearZi] % 2 === 0 ? 'Positive' : 'Negative';
+		}
 		BRANCH_NAMES.forEach((branch, idx)=>{
 			const palace = palaces[idx] || {};
 			const palaceName = palace.name || getXianqinPalaceNameByBranch(chartData, branch) || branch;
@@ -367,7 +397,7 @@ export function buildKinAstroZiWeiChart(pan, serviceKey){
 				starsMain: toXianqinStarList(stars.slice ? stars.slice(0, 1) : stars),
 				starsAssist: toXianqinStarList(stars.slice ? stars.slice(1) : []),
 				starsEvil: [],
-				direction: [idx * 10 + 1, idx * 10 + 10],
+				direction: limitAt[branch] || ['', ''],
 			};
 		});
 		const stars = chartData.stars || {};

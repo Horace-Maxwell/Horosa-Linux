@@ -30,7 +30,7 @@ _PLANET_LABEL = {
     'North Node': '罗睺', 'South Node': '计都',
 }
 
-_NOTE = 'Sudarshana Chakra 三盘合参:命宫/太阳/月亮分别为上升,同断一事三方印证'
+_NOTE = 'Sudarshana Chakra 三盘合参：命宫/太阳/月亮分别为上升，同断一事三方印证'
 
 
 def _house_from(ref_sign, planet_sign):

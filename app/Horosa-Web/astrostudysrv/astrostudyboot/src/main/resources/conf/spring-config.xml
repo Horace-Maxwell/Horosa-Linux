@@ -36,10 +36,6 @@
 	    <property name="config" value="classpath:conf/properties/cache/caches.json" />
 	</bean>	
 	
-<!-- 
- 	<import resource="classpath*:/conf/spring-mybatis.xml" />
- -->
-  	
 	<import resource="classpath:/conf/spring-mvc.xml" />
 	<import resource="classpath:/conf/beans.xml" />
  

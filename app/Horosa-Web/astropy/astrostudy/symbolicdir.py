@@ -4,8 +4,6 @@
 # 镜像 solararc.py 的旋转+相位网逻辑，差异：弧=象征弧(age*rate)、houses/angles 不转、向运星对本命宫重挂。
 # 周期律(periodic)：十星各走各的速率(360°/周期)，只推这十星，交点与阿拉伯点不向运。
 from flatlib import const
-from flatlib.chart import Chart
-from flatlib.datetime import Datetime
 
 # 速率（度/年）。persian=1°/年(默认)；prophected=30°/年；naibod=0°59'08"≈0.9856473°/年。
 RATE = {

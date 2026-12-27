@@ -17,6 +17,7 @@ import { isFateDirty } from '../../../utils/localdeeplearn';
 import HomePageSetup from '../../../components/HomePageSetup';
 import { XQDrawer as Drawer, XQModal, XQButton } from '../../../components/xq-ui';
 import { makeLazyBoundary } from '../../../utils/lazyBoundary';
+import { isUiLongLabels } from '../../../utils/uiEnglish';
 
 // 命盘 / 事盘列表(连带存储健康 / 统一恢复 / 删除日志 / 交换格式 / 名人查重各件,约 15 万字节源码):抽屉第一次打开才载入,
 // 不进首屏(抽屉 destroyOnClose={false},开过一次之后常驻;列表模块无载入期副作用)。首屏字节预算 ⑥ / 首屏静态图合同
@@ -91,7 +92,7 @@ export const renderChartListDrawer = ({
 })=>(
 	<Drawer data-agent-ok="1"
 	    title='命盘列表'   /* 与入口「命盘列表」同名(此前抽屉写「星盘列表」) */
-	    width={950}
+	    width={isUiLongLabels() ? 1080 : 950}   /* 英文 / 日文的列名、按钮与筛选框更长 */
 	    placement="left"
 	    onClose={closeDrawer}
 	    maskClosable={true}
@@ -175,7 +176,7 @@ export const renderCaseListDrawer = ({
 })=>(
 	<Drawer data-agent-ok="1"
 	    title='事盘列表'
-	    width={950}
+	    width={isUiLongLabels() ? 1080 : 950}   /* 英文 / 日文的列名、按钮与筛选框更长 */
 	    placement="left"
 	    onClose={closeDrawer}
 	    maskClosable={true}
@@ -377,7 +378,7 @@ export const renderMemoDrawer = ({
 export const renderCommToolsDrawer = ({ closeDrawer, drawerVisible, CommToolsMain, fields, dispatch, loading })=>(
 	<Drawer data-agent-ok="1"
 	    title='小工具'
-	    width={960}
+	    width="min(96%, max(1160px, 60%))"
 	    placement="left"
 	    className="horosa-commtools-drawer"
 	    destroyOnClose={true}
@@ -405,7 +406,7 @@ function leaveFacts(deeplearn, dispatch, go){
 	if(!isFateDirty(deeplearn)){ go(); return; }
 	let ref = null;
 	ref = Modal.confirm({ title: '命主实况有没保存的改动', closable: true, okText: '保存', cancelText: '继续填',
-		content: <span>要先保存吗?<XQButton size="small" type="link" onClick={()=>{ if(ref){ ref.destroy(); } go(); }}>不保存</XQButton></span>,
+		content: <span>要先保存吗？<XQButton size="small" type="link" onClick={()=>{ if(ref){ ref.destroy(); } go(); }}>不保存</XQButton></span>,
 		onOk: (close)=>{ close(); dispatch({ type: 'astro/deeplearn', payload: {} }); } });
 }
 

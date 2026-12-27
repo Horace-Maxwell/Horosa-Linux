@@ -103,7 +103,8 @@ describe('轨策 · ctx 取数源与键名(照想当然写=起卦恒失败)', ()
 
 	test('🔴 干支之字在 stem.cell / branch.cell(ganzi 是两字合文)', () => {
 		expect(body).toMatch(/\[which\]\.cell/);
-		expect(body).toContain("cell('year', 'branch')");
+		// 年支从哪天换:与六爻页的时间起卦共用一项设置
+		expect(body).toContain('castYearZhi(nl, timeCastOpts().yearBoundary)');
 		expect(body).toContain("cell('month', 'branch')");
 		expect(body).toContain("cell('day', 'stem')");
 	});
@@ -188,8 +189,8 @@ describe('轨策 · 宿主范式相符(照错=左右两栏消失)', () => {
 	test('未起卦时三栏俱在(左栏可选法,中示空,右栏子tab常驻示占位 —— 非整页一句空话)', () => {
 		const render = (src.match(/\n\trender\(\) \{[\s\S]*?\n\t\}\n\}/) || [''])[0];
 		const tail = render.slice(render.indexOf('// 无 slot'));
-		// 空态:左栏(控件)恒在 → 用户永远能择法起卦;中栏示空占位
-		expect(tail).toMatch(/renderControls\(\)[\s\S]*p \? this\.renderCenter\(p\) : empty/);
+		// 空态:左栏(控件)恒在 → 用户永远能择法起卦;中栏是开始页(起卦钮)
+		expect(tail).toMatch(/renderControls\(\)[\s\S]*p \? this\.renderCenter\(p\) : start/);
 		// 🔴 右栏改为恒渲染 renderAux —— 六目子tab常驻,未起卦各目出占位(内部 !p 守),不塌成空白(用户指示)
 		expect(tail).toMatch(/\{this\.renderAux\(p\)\}/);
 		expect(src).toMatch(/renderAux\(p\) \{[\s\S]*?!p \?/);

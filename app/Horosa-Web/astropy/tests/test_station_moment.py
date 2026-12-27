@@ -123,6 +123,31 @@ def test_station_sampling_stays_out_of_request_memo():
     assert cached == plain
 
 
+@pytest.mark.parametrize('start,days', [((2026, 1, 1), 366), ((1583, 5, 2), 400), ((-1200, 3, 1), 366), ((3400, 7, 9), 366)])
+def test_stopping_at_the_same_minute_reports_the_same_table_with_fewer_samples(start, days, monkeypatch):
+    """二分到两端同一分钟就收住:整张表一字不差,取变化率的次数少一半以上。"""
+    calls = []
+    real = E.lon_rate
+
+    def counted(*args):
+        calls.append(1)
+        return real(*args)
+    monkeypatch.setattr(E, 'lon_rate', counted)
+    lo = swe.julday(*start, 0.0)
+    tables, counts = [], []
+    for on in (True, False):
+        monkeypatch.setattr(E, '_STATION_TO_MINUTE', on)
+        del calls[:]
+        tables.append(E.calc_stations(lo, lo + days, '+08:00', PLANETS))
+        counts.append(len(calls))
+    assert tables[0] == tables[1] and len(tables[0]) >= 10
+    assert counts[0] * 2 < counts[1], counts
+    # 单独问那一刻的(不取整)照旧分到底
+    ev = tables[0][0]
+    fine, _direction = E.station_moment(ev['body'], ev['jd'] - 0.4, ev['jd'] + 0.4)
+    assert abs(real(ev['body'], fine)) < 5e-9
+
+
 def test_clock_offset_infinite_is_ignored():
     from astrostudy import clock
     assert clock._valid_offset('inf') is None

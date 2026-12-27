@@ -45,7 +45,8 @@ export function pointGlyphOf(baseId, starBases){
 		return { text: cnLot ? `${cnLot}` : b.slice(5), astroFont: false };
 	}
 	const glyph = AstroText.AstroMsg[baseId];
-	if(glyph !== undefined && glyph !== null && `${glyph}`.length <= 3){
+	// 字形表里也有汉字名(宿命点、反宿命点……):那是字不是字形,套符号字体在英文档会成一串乱码
+	if(glyph !== undefined && glyph !== null && `${glyph}`.length <= 3 && !/[\u4e00-\u9fff]/.test(`${glyph}`)){
 		return { text: `${glyph}`, astroFont: true };
 	}
 	const cn = AstroText.AstroMsgCN[baseId];

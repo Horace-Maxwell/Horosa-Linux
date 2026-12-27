@@ -139,12 +139,32 @@ NUM_TO_ELEM = {1: "水", 2: "火", 3: "木", 4: "金", 5: "土"}
 # 依赖归属与许可声明的唯一去处是仓根 THIRD_PARTY_NOTICES.md,不在技法界面内展示。
 
 
+_CN_DIGIT = "〇一二三四五六七八九"
+
+
+def _lunar_day_name(day):
+    """初一..初十 / 十一..十九 / 二十 / 廿一..廿九 / 三十。"""
+    if not 1 <= day <= 30:
+        return f"{day}日"
+    unit = _CN_DIGIT[day % 10] if day % 10 else "十"
+    if day in (20, 30):
+        return "二十" if day == 20 else "三十"
+    return ("初" if day <= 10 else "十" if day < 20 else "廿") + unit
+
+
 def _lunar_text(lunar):
+    """「一九九〇年四月廿四」：年、月、日同用汉字，闰月写闰。公元前的年照写数字。"""
     if not isinstance(lunar, dict):
         return "—"
     month = lunar.get("農曆月") or lunar.get("月") or ""
-    day = lunar.get("日") or ""
-    return f"{lunar.get('年', '')}年{month}{day}日".strip()
+    year = f"{lunar.get('年', '')}"
+    if year.isdigit():
+        year = "".join(_CN_DIGIT[int(ch)] for ch in year)
+    try:
+        day = _lunar_day_name(int(lunar.get("日")))
+    except (TypeError, ValueError):
+        day = ""
+    return f"{year}年{'闰' if lunar.get('閏') else ''}{month}{day}".strip()
 
 
 def _normalize_positions(raw):
@@ -369,6 +389,10 @@ def _classic_rows(classic):
                    for it in ls.get("yougong") or [])
     if yg:
         rows.append(_row("六神游宫", yg))
+        # 两套六神各写明依什么起:各位所列的六兽依柱,游宫的六神依日
+        if classic.get("beastPillar"):
+            rows.append(_row("六神游宫起首", "日干"))
+            rows.append(_row("各位六兽起首", "%s之干" % classic["beastPillar"]))
     if rows:
         out.append({"key": "xingshen", "title": "行神", "rows": rows})
 
@@ -419,6 +443,9 @@ def _build_classic(payload, raw, ganzhi, solar_term, lunar, extras):
             options={"zhaoNajiaBranches": zhao_najia},
         )
         classic["leizhanOrder"] = list(wz_leizhan.MEN_ORDER)
+        # 各位六兽的起首：干支起盘用下柱（分柱）之干，其余起法用上柱之干
+        low = payload.get("modeLabel") == MODE_LABELS["ganzhi"]
+        classic["beastPillar"] = "下柱" if low else "上柱"
         return _json_safe(classic)
     except Exception:
         traceback.print_exc()

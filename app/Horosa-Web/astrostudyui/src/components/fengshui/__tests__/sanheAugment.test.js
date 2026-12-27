@@ -1,5 +1,5 @@
 // WP-1 三合派全量：十二向(5.9)/黄泉(5.5)/拨砂(5.11·例5.16)/线法(5.12-14)/老三合(5.15) 锚古法。
-import { sanhe } from '../sanhe';
+import { huangquanOf, sanhe } from '../sanhe';
 import { sanheXiangFaAll, boshaWuGe, chuanshanAt, toudiAt, fenjinAt, huangquanBaYao, huangquanSiDa } from '../liqiCore';
 import { sanheChangshengTable } from '../liqiCore';
 
@@ -62,6 +62,10 @@ describe('WP-1 三合 · 黄泉八煞（正统古法）', () => {
 		const r = sanhe({ shuiKou: '戌', xiangFaType: '正旺向' });
 		expect(r.huangquan.zuoGua).toBe('坎');
 		expect(r.huangquan.baYao.jiFang).toBe('辰');
+	});
+	test('按这座宅自己的坐向说:向午不在四大黄泉之列,向丁忌坤方去水', () => {
+		expect(huangquanOf('坎', ['午'])).toMatchObject({ baYao: { jiFang: '辰' }, siDa: null });
+		expect(huangquanOf('坎', ['丁']).siDa).toMatchObject([{ xiang: '丁', jiFang: '坤' }]);
 	});
 });
 

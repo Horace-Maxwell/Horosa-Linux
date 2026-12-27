@@ -79,5 +79,5 @@ export function reviewSummaryLine(review){
 	if(review.verdict === 'ok' || !review.issues.length){ return `审阅通过${review.summary ? `:${review.summary}` : ''}`; }
 	const counts = {};
 	review.issues.forEach((it)=>{ counts[it.kind] = (counts[it.kind] || 0) + 1; });
-	return `审阅:${Object.keys(counts).map((k)=>`${REVIEW_KIND_LABELS[k] || k} ${counts[k]}`).join(' · ')}${review.summary ? ` · ${review.summary}` : ''}`;
+	return `审阅：${Object.keys(counts).map((k)=>`${REVIEW_KIND_LABELS[k] || k} ${counts[k]}`).join(' · ')}${review.summary ? ` · ${review.summary}` : ''}`;
 }

@@ -211,7 +211,7 @@ pub(crate) fn build_launcher_error_payload(
     // 远程求助时用户只要把这个目录打包发来即可定位)。
     if let Ok(dir) = app.path().app_data_dir() {
         payload.detail = format!(
-            "{}\n诊断日志目录:{}(菜单栏「在文件管理器中显示日志」可直达)",
+            "{}\n诊断日志目录：{}(菜单栏「在文件管理器中显示日志」可直达)",
             payload.detail,
             dir.join("logs").display()
         );

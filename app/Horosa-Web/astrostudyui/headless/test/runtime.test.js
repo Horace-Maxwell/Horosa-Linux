@@ -80,7 +80,7 @@ describe('① 坏数据文件改名留档,不被覆盖', ()=>{
 });
 
 describe('② 落盘失败不崩、恢复后补写', ()=>{
-	it('🔴 目录不可写:不抛、不丢,改回可写后自动补写', async ()=>{
+	it('🔴 目录不可写：不抛、不丢,改回可写后自动补写', async ()=>{
 		const home = tmpHome();
 		const dir = path.join(home, 'ro');
 		fs.mkdirSync(dir);
@@ -208,11 +208,11 @@ describe('⑤ 两个 stdio 会话共用数据', ()=>{
 		const epFile = path.join(home, 'headless', 'endpoint.json');
 		const a = mcpSession(home);
 		a.send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test-a', version: '1' } } });
-		assert.ok(await a.reply(1, 90000), `A 握手没回:${a.err().slice(-400)}`);
+		assert.ok(await a.reply(1, 90000), `A 握手没回：${a.err().slice(-400)}`);
 		assert.ok(await until(()=>{ try{ return JSON.parse(fs.readFileSync(epFile, 'utf8')).role === 'mcp'; }catch(e){ return false; } }, 30000), 'A 应挂出 role=mcp 的端点');
 		const b = mcpSession(home);
 		b.send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test-b', version: '1' } } });
-		assert.ok(await b.reply(1, 60000), `B 握手没回:${b.err().slice(-400)}`);
+		assert.ok(await b.reply(1, 60000), `B 握手没回：${b.err().slice(-400)}`);
 		// 同一个 id 在两个会话里各发一次:各自拿到自己的回包(转发时改写了 id,不串)
 		b.send({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'create_chart_record', arguments: { name: '接管测试', birth: '1991-02-03 04:05', place: '上海', gender: 'female' } } });
 		a.send({ jsonrpc: '2.0', id: 2, method: 'ping' });
@@ -235,7 +235,7 @@ describe('⑤ 两个 stdio 会话共用数据', ()=>{
 		assert.equal(a.junk() + b.junk(), 0, '标准输出混进了非协议内容');
 		b.child.stdin.end();
 		await exited(b.child);
-		assert.equal(fs.existsSync(epFile), false, '会话都关了,端点文件应已摘掉');
+		assert.equal(fs.existsSync(epFile), false, '会话都关了，端点文件应已摘掉');
 		assert.equal(fs.existsSync(path.join(home, 'headless', 'data', '.lock')), false, '数据锁应已放开');
 	});
 });
@@ -341,7 +341,7 @@ describe('⑦ 后端端口单一来源:探测 / 起服务脚本 / 运行时同�
 		assert.equal(backendPorts({}, { HOROSA_SERVER_ROOT: 'http://10.0.0.5:9999' }).chartRoot, 'http://10.0.0.5:8899');
 		['http://127.0.0.1:9999', 'http://localhost:9999', 'http://[::1]:9999'].forEach((r)=>assert.equal(backendPorts({}, { HOROSA_SERVER_ROOT: r }).remote, false, r));
 	});
-	it('🔴 localhost 不经名字解析:规范成 127.0.0.1(探测与发请求同);本机回环两个地址族都探,远端只探本机', ()=>{
+	it('🔴 localhost 不经名字解析：规范成 127.0.0.1(探测与发请求同);本机回环两个地址族都探,远端只探本机', ()=>{
 		const p = backendPorts({}, { HOROSA_SERVER_ROOT: 'http://localhost:9100' });
 		assert.equal(p.host, '127.0.0.1');
 		assert.equal(p.serverRoot, 'http://127.0.0.1:9100');
@@ -351,7 +351,7 @@ describe('⑦ 后端端口单一来源:探测 / 起服务脚本 / 运行时同�
 		assert.deepEqual(backendPorts({}, { HOROSA_SERVER_ROOT: 'http://[::1]:9100' }).probeHosts, ['::1', '127.0.0.1']);
 		assert.deepEqual(backendPorts({}, { HOROSA_SERVER_ROOT: 'http://10.0.0.5:9999' }).probeHosts, ['10.0.0.5']);
 	});
-	it('🔴 探测:只在 127.0.0.1 听的服务,根写成 localhost 也判「在跑」(不会被当成没开而回收重启)', { timeout: 20000 }, async ()=>{
+	it('🔴 探测:只在 127.0.0.1 听的服务，根写成 localhost 也判「在跑」(不会被当成没开而回收重启)', { timeout: 20000 }, async ()=>{
 		const net = require('net');
 		const a = net.createServer(()=>{}).listen(0, '127.0.0.1');
 		const b = net.createServer(()=>{}).listen(0, '127.0.0.1');
@@ -461,7 +461,7 @@ describe('⑨ 后端地址显式给定:连不上也不换到别的地址(不悄�
 		const r = JSON.parse(out.text);
 		assert.deepEqual(r.foreign, [], `向配置之外的地址发了请求:${r.foreign.join(', ')}`);
 		assert.equal(r.before, r.want); assert.equal(r.after, r.want); assert.equal(r.mode, 'manual');
-		assert.equal(r.castOk, false, '后端都关着,要 Java 的技法应如实失败');
+		assert.equal(r.castOk, false, '后端都关着，要 Java 的技法应如实失败');
 		assert.equal(r.offOnDisk, null, '旁路开关只在本进程里读作开,不写进数据目录');
 	});
 });
@@ -472,7 +472,7 @@ describe('⑥ stdio 能力位如实 + 主动通知', ()=>{
 		const a = mcpSession(home);
 		a.send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'notify', version: '1' } } });
 		const init = await a.reply(1, 90000);
-		assert.ok(init && init.result, `握手没回:${a.err().slice(-400)}`);
+		assert.ok(init && init.result, `握手没回：${a.err().slice(-400)}`);
 		const caps = init.result.capabilities;
 		assert.equal(caps.tools.listChanged, true);
 		assert.equal(caps.resources.listChanged, true);

@@ -277,7 +277,8 @@ export function buildJieQiSnapshotText(result, baseFields, jieqis, planetDisplay
 	if(baseFields && baseFields.lon && baseFields.lat){
 		lines.push(`经纬度：${baseFields.lon.value} ${baseFields.lat.value}`);
 	}
-	lines.push('说明：以下包含二分二至（春分、夏至、秋分、冬至）的星盘与宿盘专用导出。');
+	const got = (jieqis || []).filter((t)=>charts[t]);
+	if(got.length){ lines.push(`说明：以下包含${got.join('、')}的星盘与宿盘。`); }
 	// 整年快照补 [二十四节气] 段(交节时刻 + 四柱,与页面「二十四节气」页签同源):此前停在默认页签导出只有参数头。
 	const rows24 = result && Array.isArray(result.jieqi24) ? result.jieqi24 : [];
 	if(rows24.length){
@@ -290,12 +291,6 @@ export function buildJieQiSnapshotText(result, baseFields, jieqis, planetDisplay
 			const gz = (c)=>(c && c.ganzi ? c.ganzi : '');
 			lines.push(`| ${item && item.jieqi ? item.jieqi : ''} | ${item && item.time ? item.time : ''} | ${gz(fc.year)} | ${gz(fc.month)} | ${gz(fc.day)} | ${gz(fc.time)} |`);
 		});
-	}
-	// 四盘未拉取(未点开对应页签)时明示未纳入,而不是静默只剩参数头。
-	const missing = (jieqis || []).filter((t)=>!charts[t]);
-	if(missing.length){
-		lines.push('');
-		lines.push(`说明：${missing.join('、')}的星盘 / 宿盘尚未拉取（打开对应页签后再导出即纳入）。`);
 	}
 
 	(jieqis || []).forEach((title)=>{

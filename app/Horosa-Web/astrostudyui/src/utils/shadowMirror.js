@@ -14,6 +14,7 @@ import { isDesktopBridgeAvailable, invokeDesktopCommand } from './aiAnalysisDesk
 import { safeLocalStorageGet, safeLocalStorageSet, archiveCorruptStorageValue } from './safeStorage';
 import { currentWindowIsIndependent } from '../components/common/MultiInstanceNotice';
 import { pushRecordRevision } from './recordRevisions';
+import { deletionTimeOf } from './localRecordStore/deletionTime';
 
 // 🔴 只有主实例(首选端口)做影子镜像与对账:第二实例(阶梯口 38992+)是**独立数据集**
 // (localStorage 按 origin=端口分区,R3 定谳互不相通),若也写同一 shadow/ 文件会把主实例
@@ -105,7 +106,7 @@ function purgedAtByCid(store){
 	(parseList(safeLocalStorageGet(DELETED_LOG_KEY)) || []).forEach((e)=>{
 		if(!e || e.store !== store || !e.record || !e.record.cid){ return; }
 		const k = `${e.record.cid}`;
-		const t = timeOf(e, 'purgedAt');
+		const t = parseLocalDateTimeMs(deletionTimeOf(e)) || 0;
 		if(!out.has(k) || t > out.get(k)){ out.set(k, t); }
 	});
 	return out;

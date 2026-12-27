@@ -4,14 +4,12 @@ import { Layout,  BackTop, message, notification } from 'antd';
 import { reconcileShadowOnBoot } from '../utils/shadowMirror';
 import { bindAutoBackupTicks } from '../utils/autoBackup';
 import { makeLazyBoundary, importWithRetry } from '../utils/lazyBoundary';
-import { afterFirstChart } from '../utils/afterFirstChart';
 import { reportDesktopBridgeDiag, reportPageTelemetry } from '../utils/desktopBridgeDiag';
 import { markWebLedger } from '../utils/startupLedger';   // 前端启动账本
 import { subscribeServiceStatus } from '../utils/serviceStatus';
 import { snapshot as requestTelemetrySnapshot } from '../utils/requestTelemetry';
 import { remindersEnabled, upcomingBirthdays } from '../utils/upcomingReminders';
 import { listLocalCharts } from '../utils/localcharts';
-import * as AstroConst from '../constants/AstroConst';
 import PageHeader from '../components/homepage/PageHeader';
 import UpdateNotifier from '../components/update/UpdateNotifier';
 import ServiceStatusBanner from '../components/common/ServiceStatusBanner';
@@ -34,10 +32,11 @@ import {
 } from '../utils/appearance';
 import { bootScriptMode } from '../utils/scriptMode';
 import { installShellScriptSync } from '../utils/shellScriptSync';
+import { afterFirstChart } from '../utils/afterFirstChart';
 import { installTruncatedTextTitle } from '../utils/truncatedTextTitle';
 import styles from './app.less';
 
-// 任务中心铃铛懒加载:它连带任务抽屉 / 目标执行器 / 工具目录,首个命盘之后在后台拉(加载中 / 出错都不占位)
+// 任务中心铃铛懒加载:它连带任务抽屉 / 目标执行器 / 工具目录,首张盘画完后在后台拉(加载中 / 出错都不占位)
 const TaskCenterBell = makeLazyBoundary(()=>afterFirstChart().then(()=>import(/* webpackChunkName: "task-center" */ '../components/aianalysis/TaskCenterBell')), { label: '任务中心', silent: true });
 
 const App = ({children, dispatch, app, user, astro, })=>{
@@ -73,12 +72,12 @@ const App = ({children, dispatch, app, user, astro, })=>{
         }).catch(()=>{});
         // 自动备份心跳接线:壳侧每 30 分钟 emit,前端组 zip 回送写盘(内容没变自动跳过)。
         bindAutoBackupTicks();
-        // AI 助手子系统接线:首个命盘提交后才加载门面模块(它背后是工具目录 / 智能体运行时,连带十几 MB 脚本),
+        // AI 助手子系统接线:首张盘画完(最多等 1.5 秒)才加载门面模块(它背后是工具目录 / 智能体运行时,约 60 个分包,插在首帧和首盘之间会把首盘推后约半秒),
         // 接线顺序不变。壳侧对钩子晚装有兜底(定时心跳先排队、外部桥补读在途队列),见 utils/aiAgent/boot.js 头注。
         let agentDisposed = false;
         let agent = null;
         // 分包加载失败(换包中途 / 网络抖动)自己再试几次:否则一次失败,外部桥、任务中心、自动化、定时这一整场都接不上
-        const wireAgent = ()=>importWithRetry(()=>import(/* webpackChunkName: "agent-boot" */ '../utils/aiAgent/boot')).then((m)=>{
+        afterFirstChart().then(()=>importWithRetry(()=>import(/* webpackChunkName: "agent-boot" */ '../utils/aiAgent/boot'))).then((m)=>{
             if(agentDisposed){ return; }
             agent = m;
             const { bindMcpBridge, bindTaskCenter, buildDefaultAutomationDeps, bindAutomationEngine, bindCrossWindowPrefs, emitAutomationEvent, bindSchedulerTicks } = m;
@@ -95,14 +94,13 @@ const App = ({children, dispatch, app, user, astro, })=>{
             // 定时任务接线:壳侧每 60 秒 __horosaSchedulerTick(偏好 scheduler_enabled 缺省关=壳零动作);页面按子开关决定跑不跑,缺省关=零定时器零执行
             bindSchedulerTicks();
         }).catch((e)=>{ try{ console.warn('[agent-boot] AI 助手子系统接线失败', e); }catch(_e){ /* noop */ } });
-        afterFirstChart().then(()=>(agentDisposed ? null : wireAgent()));
         // 真栈审计钩:仅 localStorage['horosa.debug.mountAudit']==='1' 时惰性装载(缺省键缺席=零路径零 chunk);
         // 壳按窗口宽度封顶缩放档:⌘+ 超限时壳 eval 本钩子说明原因(布局视口宽必须 ≥ 1000 CSS px)。
         if(typeof window !== 'undefined'){
             window.__HOROSA_SHELL_ZOOM_CAPPED = (cap, width)=>{
                 const capTxt = Number.isFinite(cap) ? `${Number(cap).toFixed(1)}×` : '上限';
                 const widthTxt = Number.isFinite(width) && width > 0 ? `(当前窗口宽 ${Math.round(width)} px)` : '';
-                message.info(`此窗口宽度下缩放上限为 ${capTxt}${widthTxt}:拉宽窗口或换更大的屏幕可以继续放大`, 4);
+                message.info(`此窗口宽度下缩放上限为 ${capTxt}${widthTxt}：拉宽窗口或换更大的屏幕可以继续放大`, 4);
             };
         }
         // 暴露 window.__horosaMountAudit(无头重算/模块快照/段过滤同一份代码),供预览/自动化机读核对「无头重算=组件快照」。

@@ -49,21 +49,4 @@ public class CalendarHelper {
 		return map;
 	}
 	
-	public static void main(String[] args) {
-		String lon = "119e29";
-		String lat = "0n0";
-		String date = "2019-08-07 12:00:00";
-		String zone = "+08:00";
-		int ad = 1;
-		date = "1500-02-01 12:00:00";
-		date = "1900-02-01 12:00:00";
-		if(date.indexOf('-') == 0) {
-			ad = -1;
-		}
-		
-		Map<String, Object> res = getMonthDays(date, zone, ad, lon, lat);
-		String json = JsonUtility.encodePretty(res);
-		System.out.println(json);
-	}
-	
 }

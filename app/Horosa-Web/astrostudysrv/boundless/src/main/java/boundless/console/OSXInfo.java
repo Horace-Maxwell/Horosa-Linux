@@ -62,11 +62,4 @@ public class OSXInfo {
         return 0;
     }
 	
-	
-	
-	public static void main(String[] args){
-		int usage = cpuUsage();
-		System.out.println(usage);
-	}
-	
 }

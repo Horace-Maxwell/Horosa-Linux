@@ -22,7 +22,7 @@ export const techniqueCardMethods = {
 		const ASP = { conjunction: '合', sextile: '六分(吉)', square: '刑(凶)', trine: '拱(吉)', opposition: '冲', none: '无相位' };
 		const COMP = { simple: '全同', demi_simple: '半同(同行星)', compound: '互反', capitular: '同首(火行)', none: '—' };
 		const TONE_ZH = { good: '吉', bad: '凶', neutral: '中性' };
-		const TRI_EL = { 1: '火', 5: '火', 9: '火', 2: '地', 6: '地', 10: '地',
+		const TRI_EL = { 1: '火', 5: '火', 9: '火', 2: '土', 6: '土', 10: '土',
 			3: '风', 7: '风', 11: '风', 4: '水', 8: '水', 12: '水' };
 		const NM = this.figNameMap(r);
 		const fn = (x)=>((x && NM[x]) ? NM[x] : x);          // 拉丁标识 → 所选名表之名
@@ -42,9 +42,9 @@ export const techniqueCardMethods = {
 			push('有效性', va
 				? (hits.length
 					? hits.map((x)=>`${VALIDITY_LABELS[x.id - 1]}:${VALIDITY_RULES_ZH[x.code] || x.code}${x.book_note ? `(${x.book_note})` : ''}`).join('；')
-					: '五则皆过,卦盘可判')
+					: '五则皆过，卦盘可判')
 				: '—',
-				'传本五则:首图龙尾/红色/失去/群众各有所警,另一则看一宫群众并十一宫红色', 'chart', !va || !hits.length);
+				'传本五则：首图龙尾/红色/失去/群众各有所警，另一则看一宫群众并十一宫红色', 'chart', !va || !hits.length);
 		}
 		{
 			const cv = t.court_verdict;
@@ -57,38 +57,38 @@ export const techniqueCardMethods = {
 				if(cv.judge_special){ v = `${COURT_JUDGE_SPECIAL_ZH[cv.judge_special]};${v}`; }
 			}
 			push('法庭三角', v,
-				'法官定总方向、右证为事主、左证为条件环境;三图吉凶合断成否(传本表未载之组合如实标出)',
+				'法官定总方向、右证为事主、左证为条件环境；三图吉凶合断成否(传本表未载之组合如实标出)',
 				'chart', !cv);
 		}
 		push('完美', perfHit ? PERF[t.perfection] : (t.perfection_by_aspect ? `借相位(${ASP[t.perfection_by_aspect]})成局` : PERF.none),
-			'两指示星能否接上:同宫/邻宫/互变/借第三图转介,四者有其一即成局',
+			'两指示星能否接上：同宫/邻宫/互变/借第三图转介，四者有其一即成局',
 			'chart', !perfHit && !t.perfection_by_aspect);
 		push('阻碍', t.prohibition ? `第 ${t.prohibition} 宫强凶图阻断` : '无阻碍',
-			'成局之路上若横亘强凶之图,则事将成而中折', 'chart', !t.prohibition);
+			'成局之路上若横亘强凶之图，则事将成而中折', 'chart', !t.prohibition);
 		{
 			const pp = t.points_parity;
 			push('点数是否', pp
-				? `总 ${pp.total} 点·${pp.parity === 'even' ? '偶→是/稳' : '奇→否/动'}(取样:${PARITY_SCOPE_ZH[pp.scope] || '全盘十六图'})`
-					+ (pp.degenerate ? ' ⚠ 该取样结构恒偶,不具判别力' : '')
+				? `总 ${pp.total} 点·${pp.parity === 'even' ? '偶→是/稳' : '奇→否/动'}(取样：${PARITY_SCOPE_ZH[pp.scope] || '全盘十六图'})`
+					+ (pp.degenerate ? ' ⚠ 该取样结构恒偶，不具判别力' : '')
 				: '—',
-				'总点数奇偶断是非成否:偶主是/稳成,奇主否/变动', 'chart', !pp);
+				'总点数奇偶断是非成否：偶主是/稳成，奇主否/变动', 'chart', !pp);
 		}
 		push('应期', t.timing
 			? `${t.timing.speed === 'fast' ? '速' : '迟'}·以「${t.timing.unit}」计`
 				+ `·${{ fast: '角宫快', mid: '续宫中', slow: '果宫慢' }[t.timing.angularity] || ''}(宫角由所问宫定)`
 			: '—',
-			'快慢由图之动静定、单位由图之元素定,再以所问宫之角/续/果加权', 'chart', !t.timing);
+			'快慢由图之动静定、单位由图之元素定，再以所问宫之角/续/果加权', 'chart', !t.timing);
 		{
 			const q = t.timing && t.timing.quantity;
 			push('数量', q ? `${q.label}(总 ${q.total} 点·域 ${q.min}–${q.max})` : '—',
-				'答「几件/几人/多少」一类问法:总点数于其域中三分为多/中/少', 'chart', !q);
+				'答「几件/几人/多少」一类问法：总点数于其域中三分为多/中/少', 'chart', !q);
 		}
 		push('点之路', t.via_puncti
 			? (t.via_puncti.through ? `贯通(${(t.via_puncti.path || []).map(fn).join('→')})` : `断于${t.via_puncti.broken_at}`)
 			: '—',
-			'自判官循单点上溯至母图:贯通则事有来路,断则中途失据', 'chart', !t.via_puncti);
+			'自判官循单点上溯至母图：贯通则事有来路，断则中途失据', 'chart', !t.via_puncti);
 		push('自然共主', t.natural_cosignificator ? '月亮(判官属月亮系)' : '不涉',
-			'判官若属月亮所主之图,则月亮为本占之自然共主', 'chart', !t.natural_cosignificator);
+			'判官若属月亮所主之图，则月亮为本占之自然共主', 'chart', !t.natural_cosignificator);
 		{
 			// 位置:**图之吉凶须与所落之宫吉凶并看** —— 图吉而落凶宫,其吉减半。
 			// 宫性(吉/平/凶宫)由宫号定、同问类恒同;图则随卦而变,故两者都要显出来。
@@ -98,7 +98,7 @@ export const techniqueCardMethods = {
 				? `${fn(x.figure)}(${TONE_ZH[x.figure_tone] || '—'})落第 ${x.house} 宫·${x.label}`
 				: '—';
 			push('位置', lq ? `所问 ${one(lq)}；问者 ${one(lqq)}` : '—',
-				'图之吉凶须与所落之宫吉凶并看:图吉而落凶宫,其吉减半(宫性同问类恒同,图随卦而变)',
+				'图之吉凶须与所落之宫吉凶并看：图吉而落凶宫，其吉减半(宫性同问类恒同，图随卦而变)',
 				'chart', !lq);
 		}
 		{
@@ -106,7 +106,7 @@ export const techniqueCardMethods = {
 			push('移动', rec.length
 				? rec.slice(0, 3).map((x)=>`${fn(x.figure)}现于${x.houses.join('/')}宫(${x.count}次)`).join('；')
 				: '无重现',
-				'同一图重现愈多,其象愈贯穿全局', 'chart', !rec.length);
+				'同一图重现愈多，其象愈贯穿全局', 'chart', !rec.length);
 		}
 		{
 			const d0 = t.perfection_detail || {};
@@ -118,14 +118,14 @@ export const techniqueCardMethods = {
 			}else if(d0.mover){
 				v = `${d0.mover === 'querent' ? '问者' : '所问'}移就`;
 			}
-			push('中介', v, '传递成局时,居中之图所落之宫即揭示促成者身份(如落七宫则配偶或合伙之人)',
+			push('中介', v, '传递成局时，居中之图所落之宫即揭示促成者身份(如落七宫则配偶或合伙之人)',
 				'chart', v === '不适用');
 		}
 		{
 			const comp = (t.company || []).filter((c)=>c.type && c.type !== 'none')
 				.map((c)=>`宫${c.pair[0]}/${c.pair[1]}:${COMP[c.type]}`);
 			push('同伴', comp.length ? comp.join('；') : '无同伴',
-				'成对之宫所盛二图若同/半同/互反/同首,则二事同气相连', 'chart', !comp.length);
+				'成对之宫所盛二图若同/半同/互反/同首，则二事同气相连', 'chart', !comp.length);
 		}
 		// ── 传本补齐:成败 / 得地 / 寻源四线 / 元素法 / 希腊点 / 宣判奇偶 ──
 		{
@@ -134,7 +134,7 @@ export const techniqueCardMethods = {
 				? `${sc.has_perfection ? '有精准相位' : '无精准相位'}·事主${TONE_CLASS_ZH[sc.querent_tone]}`
 					+ `·对象${TONE_CLASS_ZH[sc.quesited_tone]} → ${SUCCESS_ZH[sc.code] || sc.code}`
 				: '—',
-				'有精准相位则事发生、无则不发生;再以两指示图吉凶分四格。只判成否,不判好坏顺逆,须与法官合参,勿滥用',
+				'有精准相位则事发生、无则不发生；再以两指示图吉凶分四格。只判成否，不判好坏顺逆，须与法官合参，勿滥用',
 				'chart', !sc);
 		}
 		{
@@ -143,7 +143,7 @@ export const techniqueCardMethods = {
 			const brief = tn.filter((x)=>x.position >= 13 && x.figure)
 				.map((x)=>`${key[x.position]}${fn(x.figure)}入${ELEMENT_ZH_BY_EN[x.position_element]}位·${(TENANCY_GRADE_ZH[x.grade] || {}).t || '—'}`);
 			push('得地', brief.length ? brief.join('；') : '—',
-				'盾十六位以火风水土按序分配;卦元素与位元素全同者最强、同温者辅助、同湿者停滞、全异者无力(盘面已标角标)',
+				'盾十六位以火风水土按序分配；卦元素与位元素全同者最强、同温者辅助、同湿者停滞、全异者无力(盘面已标角标)',
 				'chart', !brief.length);
 		}
 		{
@@ -151,14 +151,14 @@ export const techniqueCardMethods = {
 			const parts = ['fire', 'air', 'water', 'earth'].map((k)=>{
 				const b = ve[k] || {};
 				const nm = (VIA_LINE_ZH[k] || {}).n || k;
-				if(!b.traceable){ return `${nm}:法官此行阴爻,不可由此寻`; }
-				if(!b.through){ return `${nm}:断于${b.broken_at}`; }
+				if(!b.traceable){ return `${nm}：法官此行阴爻，不可由此寻`; }
+				if(!b.through){ return `${nm}：断于${b.broken_at}`; }
 				const tm = b.terminus || {};
-				return `${nm}:至盾位${tm.position}(${VIA_SIDE_ZH[tm.side] || ''})`;
+				return `${nm}：至盾位${tm.position}(${VIA_SIDE_ZH[tm.side] || ''})`;
 			});
 			push('寻源四线', parts.join('；'),
-				'由法官之阳爻上溯以探事之根源:火主目的意志、风主思想交流、水主感情灵性、土主结果物质;'
-				+ '终于盾位一至四多关事主自身之行,终于五至八多关他人环境',
+				'由法官之阳爻上溯以探事之根源：火主目的意志、风主思想交流、水主感情灵性、土主结果物质；'
+				+ '终于盾位一至四多关事主自身之行，终于五至八多关他人环境',
 				'chart', !t.via_elements);
 		}
 		{
@@ -170,8 +170,8 @@ export const techniqueCardMethods = {
 					+ (b.supply ? `·${SUPPLY_ZH[b.supply]}` : '');
 			});
 			push('元素法', Object.keys(es).length ? parts.join('；') : '—',
-				'四女各由四母同爻位构成,数其阳爻:三以上为相对充沛、二以下为匮乏。'
-				+ '法官有此元素者以寻源法追之,得于我方为自给、于对方为借贷。⚠️元素有无与充沛与否皆非吉凶之判',
+				'四女各由四母同爻位构成，数其阳爻：三以上为相对充沛、二以下为匮乏。'
+				+ '法官有此元素者以寻源法追之，得于我方为自给、于对方为借贷。⚠️元素有无与充沛与否皆非吉凶之判',
 				'chart', !Object.keys(es).length);
 		}
 		{
@@ -179,7 +179,7 @@ export const techniqueCardMethods = {
 			push('福点灵点', gp
 				? `福点第 ${gp.fortune_house} 宫(总 ${gp.fortune_total} 点)；灵点第 ${gp.spirit_house} 宫(阳爻 ${gp.spirit_total})`
 				: '—',
-				'福点取十二卦点数之和、灵点取十二卦阳爻数之和,各除十二取余入盘:福点主好运所在与身体财业,灵点主意志梦想欲求',
+				'福点取十二卦点数之和、灵点取十二卦阳爻数之和，各除十二取余入盘：福点主好运所在与身体财业，灵点主意志梦想欲求',
 				'chart', !gp);
 		}
 		{
@@ -187,18 +187,18 @@ export const techniqueCardMethods = {
 			push('宣判', rp
 				? `补卦 ${fn(rp.figure)}(${rp.points} 点)·${RECON_PARITY_ZH[rp.code] || rp.code}`
 				: '不取调和者',
-				'第十六卦=一卦与法官相加,示所问之事最终如何影响当事人;并参其奇偶以断事之真假虚实',
+				'第十六卦=一卦与法官相加，示所问之事最终如何影响当事人；并参其奇偶以断事之真假虚实',
 				'chart', !rp);
 		}
 		// ── 随问类而定:只依赖问者宫↔所问宫,与本卦无关(实测固定问类下 300 盘取值种数恒为 1)──
 		push('相位', `${ASP[t.aspect] || t.aspect || '无相位'}${ASPECT_TONE_ZH[t.aspect] && t.aspect !== 'none' ? `(${ASPECT_TONE_ZH[t.aspect]}相位)` : ''}`,
-			'由问者宫与所问宫之宫距定:合/六分/刑/拱/冲。传本以六合、拱为吉相位,刑、冲为凶相位 —— 所描述者是过程之顺逆,非成败',
+			'由问者宫与所问宫之宫距定：合/六分/刑/拱/冲。传本以六合、拱为吉相位，刑、冲为凶相位 —— 所描述者是过程之顺逆，非成败',
 			'topic');
 		{
 			const tri = t.triplicities || [];
 			const el = tri.length > 1 ? (TRI_EL[tri[0]] || '') : '';
 			push('黄道宫三方', tri.length > 1 ? `宫 ${tri.join('/')}${el ? `(${el}三方)` : ''}` : '—',
-				'所问宫与同三方之二宫同气相求,断事时并看。与「亲缘三元」非同一概念 —— 后者是盾牌生成之父·父→子',
+				'所问宫与同三方之二宫同气相求，断事时并看。与「亲缘三元」非同一概念 —— 后者是盾牌生成之父·父→子',
 				'topic', tri.length <= 1);
 		}
 		// [转宫] 以所选之宫为新命宫,按转宫式重算指示与完美 —— 问「他人之事」「事中之事」时用。
@@ -212,8 +212,7 @@ export const techniqueCardMethods = {
 				    问自身(自订/生命与命运,主宫皆一)时此重合本属正当,故不是错,只是不具判别力。 */}
 				{((r.settings || {}).indicators_coincide) ? (
 					<div className="horosa-geomancy-coincide-note">
-						{`问者宫与所问宫同为第 ${(r.settings || {}).quesited_house || 1} 宫:二指示星取自同一图, 完美恒「入主」、相位恒「合」,`}{isUiEnglish() ? ' ' : null}<strong>此二项此时不具判别力</strong>(问自身时本属正当)。
-						欲断他事,请在左栏「所问宫」另选与所问主题相应之宫。
+						{`问者宫与所问宫同为第 ${(r.settings || {}).quesited_house || 1} 宫：二指示星取自同一图，完美恒「入主」、相位恒「合」，`}{isUiEnglish() ? ' ' : null}<strong>此二项此时不具判别力</strong>(问自身时本属正当)。
 					</div>
 				) : null}
 				<div className="horosa-geomancy-summary horosa-geomancy-tech-list">
@@ -228,7 +227,7 @@ export const techniqueCardMethods = {
 					<div className="horosa-geomancy-topic-group">
 						<div className="horosa-geomancy-topic-title">
 							随问类而定
-							<em>只由问者宫↔所问宫之宫距/宫性决定,与本卦无关 —— 同一问类下恒同</em>
+							<em>只由问者宫↔所问宫之宫距/宫性决定，与本卦无关 —— 同一问类下恒同</em>
 						</div>
 						<div className="horosa-geomancy-summary horosa-geomancy-tech-list">
 							{rows.filter((x)=>x.group === 'topic').map((x, i)=>(
@@ -263,8 +262,8 @@ export const techniqueCardMethods = {
 							<div>{COURT_VERDICT_ZH[t.court_verdict.verdict_code] || t.court_verdict.verdict_code}</div>
 						</div>
 						<div className="horosa-geomancy-note-hint">
-							论一段时间之状况吉凶,则将该时间三等分:右证第一段、法官第二段、左证第三段。
-							此三角与盾位十六宫含义角度不同,勿合用。
+							论一段时间之状况吉凶，则将该时间三等分：右证第一段、法官第二段、左证第三段。
+							此三角与盾位十六宫含义角度不同，勿合用。
 						</div>
 					</div>
 				) : null}
@@ -299,7 +298,7 @@ export const techniqueCardMethods = {
 							</div>
 						))}
 						<div className="horosa-geomancy-note-hint">
-							静态以顶卦(甥)概括其果、底二卦为补充;动态则按时间流看过去现在未来。
+							静态以顶卦(甥)概括其果、底二卦为补充；动态则按时间流看过去现在未来。
 						</div>
 					</div>
 				) : null}
@@ -308,7 +307,7 @@ export const techniqueCardMethods = {
 					<details className="horosa-geomancy-shield16">
 						<summary>盾位十六宫 · 占断含义与得地</summary>
 						<div className="horosa-geomancy-odu-notice">
-							此为另一套判读角度 —— <strong>不要与法庭三角、地占三角合用,角度不同</strong>。
+							此为另一套判读角度 —— <strong>不要与法庭三角、地占三角合用，角度不同</strong>。
 							十三宫加强一宫、十四宫加强十宫、十五宫加强七宫、十六宫加强四宫。
 						</div>
 						{t.tenancy.map((x)=>(
@@ -353,13 +352,13 @@ export const techniqueCardMethods = {
 									<span>突变线索</span>
 									<strong>
 										两图所落之宫即完成之法与地之线索
-										<em className="horosa-geomancy-note-hint">偶然之意外事件使双方解决此事,非双方想象之完成方式</em>
+										<em className="horosa-geomancy-note-hint">偶然之意外事件使双方解决此事，非双方想象之完成方式</em>
 									</strong>
 								</div>
 							) : null}
 							{(t.perfection_direction.conjunctions_all || []).length > 1 ? (
 								<div className="horosa-geomancy-note-hint">
-									双方皆有联合:可由联合之多寡与卦形吉凶判何方付出多、起促进抑或反作用。
+									双方皆有联合：可由联合之多寡与卦形吉凶判何方付出多、起促进抑或反作用。
 								</div>
 							) : null}
 						</div>

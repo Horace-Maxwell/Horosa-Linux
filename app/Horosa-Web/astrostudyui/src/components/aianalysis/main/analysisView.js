@@ -17,6 +17,7 @@ import { getProviderProtocolFamily, THINKING_LEVELS, estimateUsageCost, parseMod
 import { TIMEPOINT_SOURCE_ID, NATAL_SOURCE_ID, formatTimepointNow } from './sourceContext';
 import { AssistantMarkdown } from './AssistantMarkdown';
 import { matchesUserQuery } from '../../../utils/scriptMode';
+import { dianjiTurnCites } from '../../../utils/dianjiCiteLinks';
 import { pressable } from '../../../utils/pressable';
 const { TextArea } = Input;
 const { Text } = Typography;
@@ -70,13 +71,13 @@ export function renderLandingSetup({
 			<div className={styles.landingSetupCard}>
 				<div className={styles.landingSetupStep}>2 / 3</div>
 				<div className={styles.landingSetupTitle}>选择案例</div>
-				<div className={styles.landingSetupDesc}>{activeSource ? `已选：${activeSource.title}` : '命盘、事盘，或按此刻起课'}</div>
+				<div className={styles.landingSetupDesc}>{activeSource ? `已选：${activeSource.title}` : '还没选'}</div>
 				<button type="button" className={styles.landingSetupGo} onClick={focusSourceSelect}>{activeSource ? '换一个' : '选择案例'}</button>
 			</div>
 			<div className={styles.landingSetupCard}>
 				<div className={styles.landingSetupStep}>3 / 3</div>
 				<div className={styles.landingSetupTitle}>挂载技法</div>
-				<div className={styles.landingSetupDesc}>{tCnt > 0 ? `已挂 ${tCnt} 项技法` : '想让 AI 看哪些盘面内容'}</div>
+				<div className={styles.landingSetupDesc}>{`已挂 ${tCnt} 项技法`}</div>
 				<button type="button" className={styles.landingSetupGo} onClick={()=>setMountDrawerOpen(true)}>打开挂载</button>
 			</div>
 		</div>
@@ -103,7 +104,7 @@ export function renderComposerContextRow({
 	return (
 		<div className={styles.composerContextRow} data-composer-context="1">
 			{activeSource ? (
-				<button type="button" className={styles.composerPick} data-pick="mount" title="本轮会带上的技法与资料;点击打开挂载设置" onClick={()=>setMountDrawerOpen(true)}>
+				<button type="button" className={styles.composerPick} data-pick="mount" title="本轮会带上的技法与资料；点击打开挂载设置" onClick={()=>setMountDrawerOpen(true)}>
 					<span className={styles.composerPickLabel}>挂载</span>
 					<span className={styles.composerPickValue}>{mountText}</span>
 				</button>
@@ -203,7 +204,7 @@ export function renderComposer({
 							<Tooltip title="新对话"><Button aria-label="新对话" size="small" type="text" icon={<XQIcon name="plus" />} onClick={resetConversationDraft}>新对话</Button></Tooltip>
 							<Tooltip title="重新生成"><Button aria-label="重新生成" size="small" type="text" icon={<XQIcon name="sync" />} onClick={handleRegenerateLastReply} disabled={!activeConversation || sending}>重新生成</Button></Tooltip>
 							<Tooltip title="编辑上一条并分支"><Button aria-label="编辑上一条并分支" size="small" type="text" icon={<XQIcon name="edit" />} onClick={handleEditLastUserAndBranch} disabled={!activeConversation || sending} /></Tooltip>
-							<Tooltip title={<span style={{ whiteSpace: 'pre-line' }}>{'刷新案例列表\n挂载内容取自案例存档(保存时刻的盘面)。在技法页改动信息/重新起课后,请先在技法页重新保存案例,再点此刷新。'}</span>}><Button aria-label="刷新案例列表" size="small" type="text" icon={<XQIcon name="refresh" />} onClick={()=>setSources(listAnalysisSources({ force: true }))} /></Tooltip>
+							<Tooltip title={<span style={{ whiteSpace: 'pre-line' }}>{'刷新案例列表\n挂载内容取自案例存档(保存时刻的盘面)。在技法页改动信息/重新起课后，请先在技法页重新保存案例，再点此刷新。'}</span>}><Button aria-label="刷新案例列表" size="small" type="text" icon={<XQIcon name="refresh" />} onClick={()=>setSources(listAnalysisSources({ force: true }))} /></Tooltip>
 						</React.Fragment>
 					) : null}
 					<Tooltip title="添加图片（多媒体输入，仅视觉模型有效）"><Button aria-label="添加图片" size="small" type="text" icon={<XQIcon name="import" />} onClick={()=>{ if(imageInputRef.current){ imageInputRef.current.click(); } }} disabled={sending}>图片</Button></Tooltip>
@@ -238,6 +239,7 @@ export function renderAnalysisPane({
 	sending, chatAssist, handleBranchFromMessage, setMessages, handleRegenerateMessage,
 	handleCopyMessage, renderContextBanner, dianjiCiteTitles, dianjiLink,
 }){
+	const mountedLine = landingHint({ hasModel: !!activeProviderProfile, sourceTitle: activeSource ? activeSource.title : '' });
 	return (
 		<div className={styles.paneShell}>
 			<div className={styles.paneHeader}>
@@ -301,32 +303,32 @@ export function renderAnalysisPane({
 							title="聊天高级参数"
 							content={(
 								<div style={{ width: 240 }}>
-									<div style={{ display: 'flex', justifyContent: 'space-between' }}><span>思考档</span></div>
+									<div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><span>思考档</span></div>
 									<Select size="small" style={{ width: '100%', marginBottom: 12 }} value={thinkingLevel}
 										onChange={(v)=>{ setThinkingLevel(v); saveUiPrefs({ thinkingLevel: v }); }}>
 										{/* 对当前模型无差异的档置灰并写明等同哪一档(判定由 applyThinkingLevel 自证) */}
 										{paramPopover.thinkingLevels.map((t)=>(
 											<Select.Option key={t.value} value={t.value} disabled={!!t.sameAs && t.value !== thinkingLevel}>
-												<span title={t.sameAs ? `该模型上与「${(THINKING_LEVELS.find((x)=>x.value === t.sameAs) || {}).label || t.sameAs}」无差别` : undefined}>
+												<span data-horosa-i18n="thinklv" title={t.sameAs ? `该模型上与「${(THINKING_LEVELS.find((x)=>x.value === t.sameAs) || {}).label || t.sameAs}」无差别` : undefined}>
 													{t.label}{t.sameAs ? `（同「${(THINKING_LEVELS.find((x)=>x.value === t.sameAs) || {}).label || t.sameAs}」）` : ''}
 												</span>
 											</Select.Option>
 										))}
 									</Select>
 									{paramPopover.anthropicAdaptive
-										? <div style={{ color: 'var(--horosa-text-soft)', fontSize: 12, marginBottom: 8 }}>该 Anthropic 型号不接受采样参数(温度 / top_p / top_k 由出口剥离,用官方缺省)</div>
+										? <div style={{ color: 'var(--horosa-text-soft)', fontSize: 12, marginBottom: 8 }}>该 Anthropic 型号不接受采样参数(温度 / top_p / top_k 由出口剥离，用官方缺省)</div>
 										: null}
 									{paramPopover.reasoning
 										? <div style={{ color: 'var(--horosa-text-soft)', fontSize: 12, marginBottom: 8 }}>推理模型自带思考，已隐藏 temperature</div>
 										: (<div style={{ marginBottom: 8 }}>
-											<div style={{ display: 'flex', justifyContent: 'space-between' }}><span>温度 temperature</span><span>{chatTemperature == null ? '默认' : <span>{chatTemperature} <a data-chat-temp-reset="1" {...pressable(()=>{ setChatTemperature(null); saveUiPrefs({ chatTemperature: null }); })}>恢复默认</a></span>}</span></div>
+											<div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><span>温度 temperature</span><span>{chatTemperature == null ? '默认' : <span>{chatTemperature} <a data-chat-temp-reset="1" {...pressable(()=>{ setChatTemperature(null); saveUiPrefs({ chatTemperature: null }); })}>恢复默认</a></span>}</span></div>
 											{/* 拨过后可回「默认」(置 null 并写偏好;默认=不下发,由接口家族缺省) */}
 											{/* 上限随家族:Anthropic 0..1,其余 0..2 */}
 											<XQSlider disabled={paramPopover.anthropicAdaptive} min={0} max={paramPopover.tempMax} step={0.1} value={chatTemperature == null ? Math.min(0.7, paramPopover.tempMax) : Math.min(chatTemperature, paramPopover.tempMax)}
 												onChange={(v)=>{ setChatTemperature(v); saveUiPrefs({ chatTemperature: v }); }} />
 										</div>)}
 									<div>
-										<div style={{ display: 'flex', justifyContent: 'space-between' }}><span>top_p</span><span>{chatTopP == null ? '默认' : <span>{chatTopP} <a data-chat-topp-reset="1" {...pressable(()=>{ setChatTopP(null); saveUiPrefs({ chatTopP: null }); })}>恢复默认</a></span>}</span></div>
+										<div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><span>top_p</span><span>{chatTopP == null ? '默认' : <span>{chatTopP} <a data-chat-topp-reset="1" {...pressable(()=>{ setChatTopP(null); saveUiPrefs({ chatTopP: null }); })}>恢复默认</a></span>}</span></div>
 										{/* 推理型号 / Anthropic 自适应族的 top_p 在出口被剥,拨了不进请求体 → 置灰而不是假装可拨 */}
 										<XQSlider disabled={paramPopover.samplingDead} min={0} max={1} step={0.05} value={chatTopP == null ? 1 : chatTopP}
 											onChange={(v)=>{ setChatTopP(v); saveUiPrefs({ chatTopP: v }); }} />
@@ -334,7 +336,7 @@ export function renderAnalysisPane({
 										{paramPopover.kimiNote ? <div style={{ color: 'var(--horosa-text-soft)', fontSize: 11, marginTop: 2 }}>{paramPopover.kimiNote}</div> : null}   {/* kimi-k 系前后端分治明说 */}
 									</div>
 									<div style={{ marginTop: 8 }}>
-										<div style={{ display: 'flex', justifyContent: 'space-between' }}><span>停止序列</span></div>
+										<div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><span>停止序列</span></div>
 										<Input size="small" placeholder="逗号/换行分隔，可留空" value={stopSequences} onChange={(e)=>{ setStopSequences(e.target.value); saveUiPrefs({ stopSequences: e.target.value }); }} />
 									</div>
 									<div style={{ marginTop: 8, display: 'flex', gap: 8 }}>
@@ -342,7 +344,7 @@ export function renderAnalysisPane({
 										<div style={{ flex: 1 }}><div>频率惩罚</div><XQInputNumber disabled={paramPopover.penaltyDead} size="small" min={-2} max={2} step={0.1} placeholder="默认" style={{ width: '100%' }} value={frequencyPenalty} onChange={(v)=>{ setFrequencyPenalty(v); saveUiPrefs({ frequencyPenalty: v }); }} /></div>
 										<div style={{ flex: 1 }}><div>存在惩罚</div><XQInputNumber disabled={paramPopover.penaltyDead} size="small" min={-2} max={2} step={0.1} placeholder="默认" style={{ width: '100%' }} value={presencePenalty} onChange={(v)=>{ setPresencePenalty(v); saveUiPrefs({ presencePenalty: v }); }} /></div>
 									</div>
-									<div style={{ marginTop: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span>JSON 输出模式</span><Switch size="small" checked={!!jsonMode} onChange={(v)=>{ setJsonMode(v); saveUiPrefs({ jsonMode: v }); }} /></div>
+									<div style={{ marginTop: 8, display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}><span>JSON 输出模式</span><Switch size="small" checked={!!jsonMode} onChange={(v)=>{ setJsonMode(v); saveUiPrefs({ jsonMode: v }); }} /></div>
 									{/* 文案改真话:此前称三项都只对 OpenAI 兼容生效,与代码互斥 */}
 									<div style={{ color: 'var(--horosa-text-soft)', fontSize: 11, marginTop: 6 }}>停止序列四家通用（Anthropic / Gemini / Ollama 由出口自动映射）；频率/存在惩罚仅 OpenAI 兼容接口；JSON 输出模式对 OpenAI 兼容与 Gemini 生效，Ollama 不支持（已自动忽略）。</div>
 								</div>
@@ -403,7 +405,7 @@ export function renderAnalysisPane({
 							</Select>
 						) : null}
 						{partnerSource ? (
-							<Tooltip title="合盘对方:所选技法同时挂两人的盘面。点 × 取消,或在「挂载」里换人。">
+							<Tooltip title="合盘对方：所选技法同时挂两人的盘面。点 × 取消，或在「挂载」里换人。">
 								<Tag closable color="geekblue" data-pair-chip="1" onClose={(e)=>{ e.preventDefault(); setPartnerSourceId(''); }}>合盘 · {partnerSource.title}</Tag>
 							</Tooltip>
 						) : null}
@@ -419,7 +421,7 @@ export function renderAnalysisPane({
 						<div className={styles.chatLanding}>
 							<div className={styles.chatLandingInner}>
 								<div className={styles.chatLandingTitle}>{landingTitle({ hour: new Date().getHours(), hasSource: !!activeSource })}</div>
-								<div className={styles.chatLandingHint}>{landingHint({ hasModel: !!activeProviderProfile, sourceTitle: activeSource ? activeSource.title : '' })}</div>
+								{mountedLine ? <div className={styles.chatLandingHint}>{mountedLine}</div> : null}
 								{renderLandingSetup()}
 								{renderComposer(true)}
 								{renderLandingExamples()}
@@ -445,7 +447,7 @@ export function renderAnalysisPane({
 								<div className={styles.chatThread}>
 									{activeConversation ? (
 										<div className={styles.chatThreadHead}>
-											<span className={styles.chatThreadTitle}>{activeConversation.title}</span>
+											<span className={styles.chatThreadTitle} data-horosa-own="">{activeConversation.title}</span>
 											{activeConversation.updatedAt ? <Text type="secondary">{buildTimestampLabel(activeConversation.updatedAt)}</Text> : null}
 											<XQDropdown
 												trigger={['click']}
@@ -479,8 +481,8 @@ export function renderAnalysisPane({
 												</div>
 												<Space size={4}>
 													{item.role === 'user' ? (<Tooltip title="编辑该消息并基于此分支"><Button size="small" type="link" onClick={()=>handleEditMessageAndBranch(item)} disabled={sending}>编辑</Button></Tooltip>) : null}
-													{item.role === 'user' ? (<Tooltip title="回退到此:先撤销之后 AI 做的写入,再删掉这条及之后的消息,恢复当时的挂载/技法/模型"><Button size="small" type="link" onClick={()=>chatAssist.openRewind(item)} disabled={sending} data-rewind-to={item.id}>回退</Button></Tooltip>) : null}
-													<Tooltip title={sending ? '正在生成回复,先停止或等本轮结束再分支' : '从这一轮分支'}>
+													{item.role === 'user' ? (<Tooltip title="回退到此：先撤销之后 AI 做的写入，再删掉这条及之后的消息，恢复当时的挂载/技法/模型"><Button size="small" type="link" onClick={()=>chatAssist.openRewind(item)} disabled={sending} data-rewind-to={item.id}>回退</Button></Tooltip>) : null}
+													<Tooltip title={sending ? '正在生成回复，先停止或等本轮结束再分支' : '从这一轮分支'}>
 														{/* 生成中禁用:分支会切会话,此前点了静默掐断正在写的回复 */}
 														<Button size="small" type="link" onClick={()=>handleBranchFromMessage(item)} disabled={sending}>分支</Button>
 													</Tooltip>
@@ -515,13 +517,13 @@ export function renderAnalysisPane({
 															</Tooltip>
 														)}
 													>
-														<div style={{ whiteSpace: 'pre-wrap', color: 'var(--horosa-text-soft, #8a8f99)', fontSize: 12, lineHeight: 1.7 }}>{item.reasoning}</div>
+														<div data-horosa-own="" style={{ whiteSpace: 'pre-wrap', color: 'var(--horosa-text-soft, #8a8f99)', fontSize: 12, lineHeight: 1.7 }}>{item.reasoning}</div>
 													</Collapse.Panel>
 												</Collapse>
 											) : null}
 											{item.role === 'user'
-												? <div className={styles.messageText}>{chatAssist.userTurnContent(item)}{Array.isArray(item.images) && item.images.length ? (<div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: item.content ? 6 : 0 }}>{item.images.map((u, i)=>(<img key={i} src={u} alt="" style={{ maxWidth: 160, maxHeight: 160, borderRadius: 4, border: "1px solid var(--horosa-border, #d9d9d9)" }} />))}</div>) : null}</div>
-												: <AssistantMarkdown className={styles.markdownBody} content={item.content} streaming={item.streamStatus === 'streaming'} hasTrace={!!item.agentTrace} citeTitles={dianjiCiteTitles} citeNos={dianjiLink ? dianjiLink.citeNos : null} fold={dianjiLink ? dianjiLink.fold : null} />}
+												? <div className={styles.messageText} data-horosa-own="">{chatAssist.userTurnContent(item)}{Array.isArray(item.images) && item.images.length ? (<div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: item.content ? 6 : 0 }}>{item.images.map((u, i)=>(<img key={i} src={u} alt="" style={{ maxWidth: 160, maxHeight: 160, borderRadius: 4, border: "1px solid var(--horosa-border, #d9d9d9)" }} />))}</div>) : null}</div>
+												: <AssistantMarkdown className={styles.markdownBody} content={item.content} streaming={item.streamStatus === 'streaming'} hasTrace={!!item.agentTrace} citeTitles={dianjiCiteTitles} citeNos={dianjiTurnCites(visibleMessages, item) || (dianjiLink ? dianjiLink.citeNos : null)} fold={dianjiLink ? dianjiLink.fold : null} />}
 											{chatAssist.bestOfCards(item)}
 											{chatAssist.reviewNotes(item)}
 											{chatAssist.orchestrationPanel(item)}
@@ -554,16 +556,16 @@ export function renderAnalysisPane({
 														const q = (visibleMessages.slice(0, idx).reverse().find((m)=>m.role === 'user') || {}).content || '';
 														const cites = dianjiLink.askCites;
 														return cites.length === 1 ? (
-															<Tooltip title={`存到典籍笔记:《${(cites[0].noteAnchor || {}).title || ''}》那一处`}>
+															<Tooltip title={`存到典籍笔记：《${(cites[0].noteAnchor || {}).title || ''}》那一处`}>
 																<Button size="small" type="text" className={styles.messageActionBtn} icon={<XQIcon name="bookmark" />} aria-label="存到典籍笔记" onClick={()=>dianjiLink.saveAnswer(item.content, q, cites[0])} />
 															</Tooltip>
 														) : (
-															<XQDropdown trigger={['click']} menu={{ items: cites.map((c)=>({ key: c.id, label: `存到:${c.name}` })), onClick: ({ key })=>{ const c = cites.find((x)=>x.id === key); if(c){ dianjiLink.saveAnswer(item.content, q, c); } } }}>
+															<XQDropdown trigger={['click']} menu={{ items: cites.map((c)=>({ key: c.id, label: `存到：${c.name}` })), onClick: ({ key })=>{ const c = cites.find((x)=>x.id === key); if(c){ dianjiLink.saveAnswer(item.content, q, c); } } }}>
 																<Button size="small" type="text" className={styles.messageActionBtn} icon={<XQIcon name="bookmark" />} aria-label="存到典籍笔记" />
 															</XQDropdown>
 														);
 													})() : null}
-													<Tooltip title="审阅:优先用另一家模型对照挂载的排盘数据检查这条回答,列出错误/夸大/漏项/无据;批注可一键重写">
+													<Tooltip title="审阅：优先用另一家模型对照挂载的排盘数据检查这条回答，列出错误/夸大/漏项/无据；批注可一键重写">
 														<Button aria-label="审阅这条回答" size="small" type="text" className={styles.messageActionBtn} icon={<XQIcon name="search" />} onClick={()=>chatAssist.review.run(item)} disabled={sending || !!chatAssist.review.busy}>审阅</Button>
 													</Tooltip>
 													{item.usage && (item.usage.input_tokens || item.usage.output_tokens) ? (()=>{

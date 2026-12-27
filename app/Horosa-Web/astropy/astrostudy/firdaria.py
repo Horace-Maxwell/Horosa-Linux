@@ -1,8 +1,5 @@
 
-import math
 from flatlib import const
-from flatlib.chart import Chart
-from flatlib.ephem import ephem
 from flatlib.datetime import Datetime
 from astrostudy import helper
 

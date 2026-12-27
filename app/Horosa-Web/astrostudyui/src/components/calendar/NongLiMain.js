@@ -1,25 +1,31 @@
 import { Component } from 'react';
+import { jieqiDeltaText } from '../../utils/jieqiDelta';
 import { leapPrefix } from '../../utils/lunarText';
 import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
-import { Row, Col, Divider, } from 'antd';
+import { Divider, message } from 'antd';
+import { announceSave } from '../../utils/saveNotice';
+import { saveBlobSmart } from '../../utils/fileSave';
+import { ICS_MIME } from '../../utils/icsExport';
 import { XQButton as Button } from '../xq-ui';
 import * as Constants from '../../utils/constants';
 import request from '../../utils/request';
 import DateTimeSelector from '../comp/DateTimeSelector';
 import { convertLonToStr, convertLatToStr } from '../astro/AstroHelper';
 import { dstAwareZoneAt } from '../../utils/timezone';
-import { randomStr, } from '../../utils/helper';
 import DateTime from '../comp/DateTime';
 import NongLi from './NongLi';
-import GuaChartDiv from '../gua/GuaChartDiv';
+import NongLiDayCard from './NongLiDayCard';
 import {Week} from '../../msg/types';
 import { saveModuleAISnapshot } from '../../utils/moduleAiSnapshot';
-import ExternalLink from '../common/ExternalLink';
-import { yearMonthKey, monthDayLabel } from '../../utils/dateStrSafe';
+import { yearMonthKey, monthDayLabel, datePartOf, dateKeyOfStr } from '../../utils/dateStrSafe';
+import { moonQuartersOfDays } from '../../utils/moonPhaseDays';
 
 // 日干支五行着色（与八字模块同色变量 --horosa-bazi-*）。农历网格 dayExtra 用。
 const GAN_WX = { 甲: 'wood', 乙: 'wood', 丙: 'fire', 丁: 'fire', 戊: 'earth', 己: 'earth', 庚: 'metal', 辛: 'metal', 壬: 'water', 癸: 'water' };
 const ZHI_WX = { 子: 'water', 丑: 'earth', 寅: 'wood', 卯: 'wood', 辰: 'earth', 巳: 'fire', 午: 'fire', 未: 'earth', 申: 'metal', 酉: 'metal', 戌: 'earth', 亥: 'water' };
+
+// 格子里的月相记号(● ◐ ○ ◑ 由样式画)
+const PHASE_CLASS = { 朔: 'is-new', 上弦: 'is-first', 望: 'is-full', 下弦: 'is-last' };
 
 // AI 导出/挂载快照 builder（纯函数,jest 直测）。四同步:段头须与 aiExport preset('calendar') 逐字一致。
 // 月历行只收与 days[0] 同月的项(days 可能带下月补位);字段均后端真值直引,不在前端重算。
@@ -44,9 +50,12 @@ export function buildNongliSnapshotText(state){
 	}
 	if(st.lon){ lines.push(`历算经度：${st.lon}`); }
 
+	const zone = st.date ? st.date.zone : null;
+	let phases = {};
 	if(days.length){
 		const curMonth = monthOf(days[0]);
 		const rows = days.filter((d)=>d && monthOf(d) === curMonth);
+		phases = rows.length ? moonQuartersOfDays(datePartOf(rows[0].birth), datePartOf(rows[rows.length - 1].birth), zone) : {};
 		if(rows.length){
 			lines.push('');
 			lines.push('[当月月历]');
@@ -59,10 +68,9 @@ export function buildNongliSnapshotText(state){
 				}
 				const notes = [];
 				if(d.jieqi){ notes.push(`${d.jieqi} ${d.jieqiTime || ''}`.trim()); }
-				if(d.moonTime){
-					const mt = d.dayInt === 1 ? '朔' : (d.dayInt === 15 ? '望' : '月相');
-					notes.push(`${mt} ${d.moonTime}`.trim());
-				}
+				if(d.moonTime){ notes.push(`朔 ${d.moonTime}`); }   // 历法服务只随日子给合朔(历代历书初一不在实朔当天时,落在初二 / 三十)
+				const ph = phases[datePartOf(d.birth)];
+				if(ph){ notes.push(`${ph.name} ${ph.time}`); }
 				lines.push(`| ${dayOf(d)} | ${Week[`${d.dayOfWeek}`] || ''} | ${nl} | ${d.dayGanZi || ''} | ${notes.join('；')} |`);
 			});
 		}
@@ -77,12 +85,12 @@ export function buildNongliSnapshotText(state){
 		lines.push(`农历：${sel.year || ''}年${selMonth}${sel.day || ''}`);
 		if(sel.yearNaying){ lines.push(`年纳音：${sel.yearNaying}`); }
 		lines.push(`干支：${sel.yearJieqi || ''}年 ${sel.monthGanZi || ''}月 ${sel.dayGanZi || ''}日 ${sel.time || ''}时`);
-		if(sel.jiedelta || sel.chef){ lines.push(`节候：${[sel.jiedelta, sel.chef].filter(Boolean).join('，')}`); }
+		if(sel.jiedelta || sel.chef){ lines.push(`节候：${[jieqiDeltaText(sel), sel.chef].filter(Boolean).join('，')}`); }
 		if(sel.jieqi){ lines.push(`节气：${sel.jieqi} ${sel.jieqiTime || ''}${sel.jieqiJdn ? `（jdn ${sel.jieqiJdn}）` : ''}`); }
-		if(sel.moonTime){
-			const mt = sel.dayInt === 1 ? '朔月' : (sel.dayInt === 15 ? '望月' : '月相');
-			lines.push(`${mt}：${sel.date || ''} ${sel.moonTime}${sel.moonJdn ? `（jdn ${sel.moonJdn}）` : ''}`);
-		}
+		if(sel.moonTime){ lines.push(`朔：${sel.date || ''} ${sel.moonTime}${sel.moonJdn ? `（jdn ${sel.moonJdn}）` : ''}`); }
+		const selDay = datePartOf(sel.birth);
+		const selPhase = phases[selDay] || moonQuartersOfDays(selDay, selDay, zone)[selDay];   // 选中的可能是上月补位那几天
+		if(selPhase){ lines.push(`${selPhase.name}：${selPhase.time}`); }
 		if(sel.qimengYearGua){
 			const gua = st.yearGua;
 			// 卦名↔释文配对校验:clickDate 里 requestYearGua(异步) 与 saveAISnapshot
@@ -101,7 +109,7 @@ export function buildNongliSnapshotText(state){
 	lines.push('[方法说明]');
 	lines.push('月干支：以当天正午12点是否已跨节气决定归属月。');
 	lines.push('年柱口径：干支年以节气（立春）为界；农历年月日以朔望月与置闰为准，两者并列显示。');
-	lines.push('节气/朔望时刻为该历算经度下的真时刻；jdn 为对应儒略日数。');
+	lines.push('节气/朔望时刻为该历算经度下的真时刻；jdn 为对应儒略日数。上弦、望、下弦按日月黄经差 90°、180°、270° 求得，准到分（公历 1583～9999 年）。');
 	return lines.join('\n');
 }
 
@@ -147,11 +155,11 @@ class NongLiMain extends Component{
 		this.requestNongli = this.requestNongli.bind(this);
 		this.onTimeChanged = this.onTimeChanged.bind(this);
 		this.changeGeo = this.changeGeo.bind(this);
-		this.genSelectDateDom = this.genSelectDateDom.bind(this);
+		this.stepMonth = this.stepMonth.bind(this);
 		this.dayExtra = this.dayExtra.bind(this);
 		this.clickDate = this.clickDate.bind(this);
-		this.clickYearGua = this.clickYearGua.bind(this);
 		this.requestYearGua = this.requestYearGua.bind(this);
+		this.exportYear = this.exportYear.bind(this);
 		this.saveAISnapshot = this.saveAISnapshot.bind(this);
 		this.handleSnapshotRefreshRequest = this.handleSnapshotRefreshRequest.bind(this);
 	}
@@ -199,13 +207,48 @@ class NongLiMain extends Component{
 		if(!data){ return; }   // 空载荷守卫:request() 吞错 resolve undefined(网络层失败),此次不更新、重试即恢复
 		const result = data[Constants.ResultKey];
 
-		const st = {
+		// 换了月就直接写出时间条所选那天的细目,不用再点一次;年卦没变就接着用,不重取
+		const want = dateKeyOfStr(this.state.date.format('YYYY-MM-DD'));
+		const pick = (result.days || []).find((d)=>d && d.birth && dateKeyOfStr(d.birth) === want) || null;
+		const keepGua = !!(pick && this.state.yearGua && this.state.yearGua.guaName === pick.qimengYearGua);
+		this._yearGuaReqSeq = (this._yearGuaReqSeq || 0) + 1;   // 换月前发出的年卦请求作废
+		this.setState({
 			days: result.days,
 			prevDays: result.prevDays,
-			dateSelected: null,
-		};
+			dateSelected: pick,
+			yearGua: keepGua ? this.state.yearGua : null,   // 不清会在没有年卦的月份仍画着上一年的卦
+		}, ()=>{
+			if(pick && !keepGua){ this.requestYearGua(); }
+			this.saveAISnapshot();
+		});
+	}
 
-		this.setState(st, this.saveAISnapshot);
+	// 这一年的节气与朔望存成日历文件:逐月向历法服务取(页面上已有的那个月也重取,口径同一份)
+	async exportYear(){
+		const d = this.state.date;
+		const year = (d.ad || 1) < 0 ? -d.year : d.year;
+		if(!(year >= 1583 && year <= 9999)){ message.info('日历文件只能记公历 1583 年到 9999 年'); return; }
+		const seq = (this._exportSeq = (this._exportSeq || 0) + 1);   // 连点两次只认最后一次
+		const stale = ()=>this._unmounted || seq !== this._exportSeq;
+		this.setState({ exporting: true });
+		try{
+			const base = this.genParams();
+			const months = await Promise.all(Array.from({ length: 12 }, (_, i)=>request(`${Constants.ServerRoot}/calendar/month`, {
+				body: JSON.stringify({ ...base, date: `${`${year}`.padStart(4, '0')}-${`${i + 1}`.padStart(2, '0')}-15` }), silent: true,
+			})));
+			if(stale()){ return; }
+			const days = [];
+			months.forEach((m)=>{ const r = m && m[Constants.ResultKey]; if(r && r.days){ days.push(...r.days); } });
+			if(months.some((m)=>!m || !m[Constants.ResultKey])){ message.error('没能取全这一年的历法，请稍后再试'); return; }
+			const { skyIcsOfYear } = await import('../../utils/almanacCalendar');
+			if(stale()){ return; }
+			const out = skyIcsOfYear(days, year, `${year} 年节气与朔望`);
+			await announceSave(saveBlobSmart(`${year}年节气与朔望.ics`, new Blob([out.text], { type: ICS_MIME })), `已存下 ${year} 年的节气与朔望`);
+		}catch(e){
+			message.error('没能存成日历文件，请再试一次');
+		}finally{
+			if(!stale()){ this.setState({ exporting: false }); }
+		}
 	}
 
 	async requestYearGua(){
@@ -279,6 +322,25 @@ class NongLiMain extends Component{
 		});
 	}
 
+	// 月历上这些日子(含上月补位)的上弦 / 望 / 下弦,键 = 日期串;时刻按页面的时区写,与节气一致
+	monthPhases(){
+		const { days, prevDays, date } = this.state;
+		const first = (prevDays && prevDays[prevDays.length - 1]) || days[0], last = days[days.length - 1];
+		if(!first || !first.birth || !last || !last.birth){ return {}; }
+		const from = datePartOf(first.birth), to = datePartOf(last.birth);
+		const key = `${from}|${to}|${date.zone}`;
+		if(!this._phases || this._phases.key !== key){ this._phases = { key, map: moonQuartersOfDays(from, to, date.zone) }; }
+		return this._phases.map;
+	}
+
+	// 翻月:几号不变(月末按目标月的天数收);n = 0 回到今天
+	stepMonth(n){
+		const cur = this.state.date;
+		const value = n ? cur.clone() : new DateTime();
+		if(n){ value.addCalendar(n, 'm'); }else if(cur.zone){ value.setZone(cur.zone); }
+		this.onTimeChanged({ value });
+	}
+
 	clickDate(date){
 		let lastdt = this.state.dateSelected;
 		let lastGua = lastdt ? lastdt.qimengYearGua : null;
@@ -294,17 +356,14 @@ class NongLiMain extends Component{
 		});
 	}
 
-	clickYearGua(){
-		this.requestYearGua();
-	}
-
 	// 农历网格格内附加：当日干支（五行着色）+ 有节气者附节气精确时刻（时分秒）。
 	// 纯用后端 days 已带字段（dayGanZi/jieqi/jieqiTime），零逐格重算 → 不拖慢农历渲染。
 	dayExtra(date){
 		const gz = `${date.dayGanZi || ''}`;
 		const gan = gz[0];
 		const zhi = gz[1];
-		if(!gz && !(date.jieqi && date.jieqiTime)){ return null; }
+		const moon = date.moonTime ? { name: '朔', time: `${date.moonTime}`.slice(0, 5) } : this.monthPhases()[datePartOf(date.birth)];
+		if(!gz && !moon && !(date.jieqi && date.jieqiTime)){ return null; }
 		// jieqiTime 后端为完整时刻串（"YYYY-MM-DD HH:mm:ss"）；格内日期已在，仅取时分秒。
 		const jqTime = date.jieqiTime ? (`${date.jieqiTime}`.split(' ')[1] || `${date.jieqiTime}`) : '';
 		return (
@@ -318,108 +377,14 @@ class NongLiMain extends Component{
 				{date.jieqi && jqTime ? (
 					<span className='horosa-nl-cell-jieqi'>{jqTime}</span>
 				) : null}
+				{moon ? (
+					<span className='horosa-nl-cell-moon'>
+						<i className={PHASE_CLASS[moon.name]} aria-hidden='true' />
+						<span>{moon.name}</span> <span>{moon.time}</span>
+					</span>
+				) : null}
 			</span>
 		);
-	}
-
-	genSelectDateDom(){
-		if(this.state.dateSelected === undefined || this.state.dateSelected === null){
-			return null;
-		}
-		let date = this.state.dateSelected;
-		let parts = date.birth.split(' ');
-		let month = `${leapPrefix(date)}${date.month}${date.day}`;
-
-		let mt = '';
-		if(date.dayInt === 1){
-			mt = '朔月';
-		}else if(date.dayInt === 15){
-			mt = '望月';
-		}
-
-		let row = (
-			<Row key={date.birth}>
-				<Col span={24}>
-					<span>{parts[0]}</span>&nbsp;
-					<span>{Week[date.dayOfWeek+'']}</span>
-				</Col>
-				<Col span={24}>
-					<span>年纳音：{date.yearNaying}</span>
-				</Col>
-				<Col span={24}>
-					<span>{date.year}年{month}</span>
-				</Col>
-				<Col span={24}>
-					<span>{date.yearJieqi}年</span>&nbsp;
-					<span>{date.monthGanZi}月</span>&nbsp;
-					<span>{date.dayGanZi}日</span>&nbsp;					
-					<span>{date.time}时</span>&nbsp;					
-				</Col>
-				<Col span={24}>
-					(此处月干支以当天中午12点计算是否跨节气来决定。)
-				</Col>
-				<Col span={24}>
-					<span>{date.jiedelta}，{date.chef}</span>
-				</Col>
-				{
-					date.jieqi && (
-						<Col span={24}>
-							<Divider />
-							<span>{date.jieqi}</span>&nbsp;
-							<span>{date.jieqiTime}</span>&nbsp;
-						</Col>	
-					)
-				}
-				{
-					date.jieqi && (
-						<Col span={24}>
-							<span>jdn:{date.jieqiJdn}</span>&nbsp;					
-						</Col>	
-					)
-				}
-				{
-					date.moonTime && (
-						<Col span={24}>
-							<Divider />
-							<span>{mt}</span>&nbsp;
-							<span>{date.date}&nbsp;{date.moonTime}</span>&nbsp;
-						</Col>	
-					)
-				}
-				{
-					date.moonTime && (
-						<Col span={24}>
-							<span>jdn：{date.moonJdn}</span>&nbsp;					
-						</Col>	
-					)
-				}
-				<Col span={24}><Divider /></Col>
-				{
-					date.qimengYearGua && (
-						<Col span={24}>
-							<Button type='link' onClick={this.clickYearGua}>奇门年卦：{date.qimengYearGua}</Button>
-						</Col>	
-					)
-				}
-				{
-					this.state.yearGua && (
-						<Col span={24}>
-							<Row>
-								<Col span={6}>
-									<GuaChartDiv value={this.state.yearGua} height={30} width={40} />
-								</Col>
-								<Col span={18}>
-									<ExternalLink href={this.state.yearGua.url}>{this.state.yearGua.desc}</ExternalLink>
-								</Col>
-							</Row>
-						</Col>
-					)
-				}
-			</Row>
-		);
-
-
-		return row;
 	}
 
 	componentDidMount(){
@@ -446,35 +411,37 @@ class NongLiMain extends Component{
 			height = height - 30;
 		}
 
-		let seldatedom = this.genSelectDateDom();
+		const sel = this.state.dateSelected;
 
 		return (
 			<div className='horosa-calendar-workbench'>
 				<section className='horosa-calendar-board-panel horosa-nongli-board'>
-						<NongLi
-							height={height}
-							date={this.state.date}
-							days={this.state.days}
-							prevDays={this.state.prevDays}
-							focusDate={this.state.date}
-							onDateClick={this.clickDate}
-							dayExtra={this.dayExtra}
-						/>
+					<NongLi
+						height={height}
+						date={this.state.date}
+						days={this.state.days}
+						prevDays={this.state.prevDays}
+						focusDate={sel ? datePartOf(sel.birth) : null}
+						onDateClick={this.clickDate}
+						onStep={this.stepMonth}
+						dayExtra={this.dayExtra}
+					/>
 				</section>
 				<aside className='horosa-calendar-detail-panel'>
 					<div className='horosa-calendar-control-strip'>
-								<DateTimeSelector 
-									value={this.state.date}
-									defaultTimeType='M'
-									showTime={false}
-									showAdjust={true}
-									onlyMonthAdjust={true}
-									onChange={this.onTimeChanged} 
-								/>
+						<DateTimeSelector
+							value={this.state.date}
+							defaultTimeType='M'
+							showTime={false}
+							showAdjust={true}
+							onlyMonthAdjust={true}
+							onChange={this.onTimeChanged}
+						/>
+						<Button className="horosa-calendar-export" size="small" loading={!!this.state.exporting} onClick={this.exportYear} title="存成日历文件，双击就能加进系统日历或手机日历">把这一年的节气朔望存进日历</Button>
 					</div>
 					<Divider />
 					<div className='horosa-calendar-selected'>
-						{seldatedom || <div className='horosa-empty-hint'>选择日期查看详细农历、干支与节气信息</div>}
+						<NongLiDayCard date={sel} phase={sel ? this.monthPhases()[datePartOf(sel.birth)] : null} yearGua={this.state.yearGua} />
 					</div>
 				</aside>
 			</div>

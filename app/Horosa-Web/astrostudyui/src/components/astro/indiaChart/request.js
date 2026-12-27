@@ -237,7 +237,8 @@ function hasCurrentJyotishPayload(result){
 	return !!(result && result.jyotish && result.jyotish.yogas);
 }
 
-export async function requestIndiaChartData(params){
+// ahead = 步进预取:标成后台、失败不重试,也不进在途共享(真点不搭后台那趟车);结果照样落同一份缓存。
+export async function requestIndiaChartData(params, ahead){
 	const cacheKey = buildIndiaChartCacheKey(params);
 	let result = indiaChartCache.get(cacheKey);
 	if(result && !hasCurrentJyotishPayload(result)){
@@ -245,13 +246,14 @@ export async function requestIndiaChartData(params){
 		result = null;
 	}
 	if(!result){
-		let inflight = indiaChartInflight.get(cacheKey);
+		let inflight = ahead ? null : indiaChartInflight.get(cacheKey);
 		if(!inflight){
 			inflight = request(`${Constants.ServerRoot}/india/chart`, {
 				body: JSON.stringify(params),
 				// silent:不触发全局工作区「载入中」满屏压暗遮罩。印度有 keep-stale(旧盘留存 + 「更新中…」角标)
 				// + 首屏本地 dashaLoading/「等待排盘数据」占位,自带加载反馈;否则每次真重算都全屏 loading(用户报的)。
 				silent: true,
+				...(ahead || {}),
 			}).then((data)=>{
 				if(!data || data[Constants.ResultKey] === undefined || data[Constants.ResultKey] === null){
 					return null;
@@ -268,9 +270,9 @@ export async function requestIndiaChartData(params){
 				}
 				return resolved;
 			}).finally(()=>{
-				indiaChartInflight.delete(cacheKey);
+				if(!ahead){ indiaChartInflight.delete(cacheKey); }
 			});
-			indiaChartInflight.set(cacheKey, inflight);
+			if(!ahead){ indiaChartInflight.set(cacheKey, inflight); }
 		}
 		result = await inflight;
 	}

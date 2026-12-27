@@ -5,7 +5,8 @@
  *   跨日界（晚子时）+「直接时间」→ 两者日柱差一天 → 盘面按 pan 日干起人元、右栏解读按 liureng 日干。
  * BUG-2 非默认流派时概览四柱/月将/占时只认后端字段 → 走本地引擎即整排「无」。
  */
-import { buildJinKouData, normalizeKinjinkouData } from '../JinKouCalc';
+import { buildJinKouData, normalizeKinjinkouData, sameFourPositions } from '../JinKouCalc';
+import { buildJinKouHezhan } from '../calc/layers';
 
 function mockLR(dayGanZi){
 	return {
@@ -156,5 +157,39 @@ describe('后端行空亡列（E5-8）', ()=>{
 		const local = buildJinKouData(mockLR('庚子'), { diFen: '辰', zhanShi: '子', guirengType: 0 });
 		const merged = normalizeKinjinkouData(mockPan('庚子'), local);
 		merged.rows.forEach((r)=>{ expect(typeof r.kong).toBe('string'); });
+	});
+});
+
+describe('四位两源分叉(清早 / 傍晚两边昼夜判得不同)', ()=>{
+	const lr = ()=>mockLR('乙丑');
+	const asPan = (d, change)=>({ ...mockPan('庚子'), rows: d.rows.map((r)=>({ label: r.label, gan: r.gan, content: r.content, ...(change && change[r.label] ? change[r.label] : {}) })) });
+	it('四位相同 → 认作同一课;贵神不同 → 不是同一课', ()=>{
+		// 乙日昼夜贵人落支不同,地分子上两张课的贵神不同
+		const day = buildJinKouData(lr(), { diFen: '子', zhanShi: '卯', guirengType: 0, isDiurnal: true });
+		const night = buildJinKouData(lr(), { diFen: '子', zhanShi: '卯', guirengType: 0, isDiurnal: false });
+		expect(sameFourPositions(asPan(day), day)).toBe(true);
+		expect(sameFourPositions(asPan(night), day)).toBe(false);
+		expect(sameFourPositions({ rows: [] }, day)).toBe(true);
+	});
+	it('合占「取用」只在真落空亡时才写落空亡', ()=>{
+		const has = (kong)=>buildJinKouHezhan({ rows: [{ label: '将神', content: '戌', gan: '戊', power: '土旺', kong }], yongLabel: '将神', dong: { wu: [], san: [] } }).chain.join('');
+		expect(has('—')).not.toContain('落空亡');
+		expect(has('')).not.toContain('落空亡');
+		expect(has('空')).toContain('落空亡');
+	});
+	it('计算服务与本机合并后:四位的旺衰、用神强弱、合占取用写同一套;用爻的依据写规则', ()=>{
+		const local = buildJinKouData(lr(), { diFen: '子', zhanShi: '卯', guirengType: 0, isDiurnal: true });
+		const pan = asPan(local);
+		pan.rows = pan.rows.map((r)=>{ const l = local.rows.find((x)=>x.label === r.label); return { ...r, element: l.elem, sign: l.sign, season: '死', power: `${l.elem}${l.sign}死`, isYong: l.label === local.yongYao.label }; });
+		const m = normalizeKinjinkouData({ ...pan, yongYao: { label: local.yongYao.label, sign: '+', reason: '服务自报' } }, local);
+		m.rows.forEach((r)=>expect(r.power).toBe(`${r.elem}${local.wangShuai[r.elem]}`));
+		const yong = m.rows.find((r)=>r.isYong);
+		expect(m.yongStrength.text).toContain(`（${yong.elem}）当令${yong.season}`);
+		expect(m.hezhan.useRow.power).toBe(yong.power);
+		expect(m.yongYao.reason).toBe(local.yongYao.reason);
+	});
+	it('带干的两位写纳音,人元与地分没有', ()=>{
+		const d = buildJinKouData(lr(), { diFen: '子', zhanShi: '卯', guirengType: 0, isDiurnal: true });
+		expect(d.rows.map((r)=>!!r.nayin)).toEqual([false, true, true, false]);
 	});
 });

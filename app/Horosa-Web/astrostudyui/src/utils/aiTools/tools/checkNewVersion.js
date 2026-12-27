@@ -13,7 +13,7 @@ export default {
 	origins: ['in-app', 'mcp'],
 	timeoutMs: 120000,
 	enabled: ()=>hasTauriInvoke(),
-	description: `查星阙有没有新版本:回本机版本、最新版本、要不要更新、更新说明摘要与预计下载量(与菜单「检查更新」同一条检查)。只查不装 —— 下载与安装要用户自己在「检查更新」里点。${GUIDE}:用户问「有没有新版本 / 要不要升级」时调用。`,
+	description: `查星阙有没有新版本：回本机版本、最新版本、要不要更新、更新说明摘要与预计下载量(与菜单「检查更新」同一条检查)。只查不装 —— 下载与安装要用户自己在「检查更新」里点。${GUIDE}：用户问「有没有新版本 / 要不要升级」时调用。`,
 	inputSchema: { type: 'object', additionalProperties: false, properties: {} },
 	outputSchema: { type: 'object', required: ['available', 'currentVersion', 'latestVersion'], properties: {
 		available: { type: 'boolean' }, currentVersion: { type: 'string' }, latestVersion: { type: 'string' }, runtimeNeedsUpdate: { type: 'boolean' },
@@ -23,7 +23,7 @@ export default {
 		let r;
 		try{ r = await updateCheckSilent(); }catch(e){
 			const local = await appVersionLocal().catch(()=>null);
-			return { ok: false, code: 'E_CAST_BACKEND_FAILED', retryable: true, message: `没查到最新版本(网络或发布源不可达):${`${(e && e.message) || e}`.slice(0, 160)}`,
+			return { ok: false, code: 'E_CAST_BACKEND_FAILED', retryable: true, message: `没查到最新版本(网络或发布源不可达)：${`${(e && e.message) || e}`.slice(0, 160)}`,
 				...(local ? { data: { currentVersion: `${local.appVersion || ''}`, runtimeVersion: `${local.runtimeVersion || ''}` } } : {}) };
 		}
 		if(!r || typeof r !== 'object'){ return { ok: false, code: 'E_BRIDGE_UNAVAILABLE', message: '这个环境没有更新通道(只在桌面 App 里可用)' }; }
@@ -38,6 +38,6 @@ export default {
 		};
 		return { ok: true, data,
 			summary: data.available ? `有新版本 ${data.latestVersion}(本机 ${data.currentVersion})` : `已是最新(${data.currentVersion})`,
-			assumptions: ['只查不装:要更新请用户在菜单「检查更新」里点下载与安装'] };
+			assumptions: ['只查不装：要更新请用户在菜单「检查更新」里点下载与安装'] };
 	},
 };

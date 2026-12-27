@@ -38,13 +38,13 @@ export default function DianJiNotebook({ marks, onOpenNote, onOpenMark, onDropMa
 	const hasWord = (parts)=>!word || parts.some((p)=>matchesUserQuery(`${p || ''}`, word, { anyScript: true }));
 	const shownNotes = notes.filter((n)=>inBook(n) && hasWord([n.anchor && n.anchor.exact, n.note, n.title, n.chapterTitle, n.tags.join(' '), n.ai && n.ai.excerpt]));
 	const shownMarks = (marks || []).filter((m)=>inBook(m) && hasWord([m.text, m.title, m.chapterTitle]));
-	const save = (n)=>{ const r = saveDianjiNote(n); if(!r.ok){ message.error('没能保存:本机存储写不进(多半是磁盘空间不足;打的字还在编辑框里)'); } return r; };
+	const save = (n)=>{ const r = saveDianjiNote(n); if(!r.ok){ message.error('没能保存：本机存储写不进（多半是磁盘空间不足；打的字还在编辑框里）'); } return r; };
 	const remove = (n)=>{
 		const r = removeDianjiNote(n.id);
-		if(!r.ok){ message.error('没能删除:本机存储写不进(多半是磁盘空间不足,腾出空间后再试)'); return; }
+		if(!r.ok){ message.error('没能删除：本机存储写不进（多半是磁盘空间不足，腾出空间后再试）'); return; }
 		const key = `dianji-undo-${n.id}`;
 		const undo = pushDianjiUndo({ label: '删掉的批注', undo: ()=>saveDianjiNote(n) });
-		message.open({ key, type: 'success', duration: 8, content: <span>已删掉这条批注 <XQButton size="small" type="link" onClick={()=>{ undo(); message.destroy(key); }}>撤销(Ctrl+Z)</XQButton></span> });
+		message.open({ key, type: 'success', duration: 8, content: <span>已删掉这条批注 <XQButton size="small" type="link" onClick={()=>{ undo(); message.destroy(key); }}>撤销（Ctrl+Z）</XQButton></span> });
 	};
 	const title = book ? `《${(books.find((b)=>b.key === book) || {}).title || ''}》笔记` : '典籍笔记';
 	// 导出:存成了 / 取消了 / 没存成都如实说(桌面版走系统的存储对话框)
@@ -57,28 +57,28 @@ export default function DianJiNotebook({ marks, onOpenNote, onOpenMark, onDropMa
 	const send = async (list, mk)=>{
 		try{
 			const r = await sendNotesToAiAnalysis(list, { title, marks: mk || [] });
-			message.success(`已加入 AI 分析的参考(现在共 ${r.total} 项);到「AI分析」提问时会带上`);
+			message.success(`已加入 AI 分析的参考（现在共 ${r.total} 项）；到「AI分析」提问时会带上`);
 		}catch(e){ message.error(citeErrorText(e)); }
 	};
 	return (
-		<div className="dianji-main">
+		<div className="dianji-main dianji-notebook-page">
 			<header className="dianji-head">
 				<div><h1 className="dianji-h1">笔记</h1><div className="dianji-sub">{notesCountText(notes, marks)}</div></div>
 				<XQSegmented name="dianji-notebook-tab" aria-label="笔记页" value={tab} options={[{ value: 'notes', label: '批注与收藏' }, { value: 'terms', label: `我的词表 ${terms.length}` }]} onChange={(e)=>setTab(e.target.value)} />
 			</header>
 			{tab === 'terms' ? (
-				<div className="dianji-scroll">
-					<p className="dianji-side-hint">自己加的人名 / 书名 / 术语,以及「不要标」的词;全书库读到都按这里标。加词:读书时选中几个字点「⋯ → 加进词表」,或点正文里的标注。</p>
-					<UserTermList terms={terms} />
+				<div className="dianji-scroll dianji-terms-page">
+					{terms.length ? <UserTermList terms={terms} />
+						: <div className="dianji-empty"><p>词表还是空的</p></div>}
 				</div>
 			) : null}
-			{tab === 'terms' ? null : <React.Fragment>{!notes.length && !(marks || []).length ? null : <div className="dianji-filters dianji-notebook-filters">
-				<XQInput allowClear value={q} onChange={(e)=>setQ(e.target.value)} placeholder="在笔记里找(原文、批注、标签、书名)" aria-label="在笔记里找" style={{ flex: '1 1 220px', maxWidth: 360 }} />
+			{tab === 'terms' ? null : <React.Fragment>{!notes.length && !(marks || []).length ? null : <div className="dianji-notebook-filters">
+				<XQInput allowClear value={q} onChange={(e)=>setQ(e.target.value)} placeholder="在笔记里找（原文、批注、标签、书名）" aria-label="在笔记里找" style={{ flex: '1 1 220px', maxWidth: 360 }} />
 				<XQSelect value={book} onChange={(v)=>setBook(v || '')} style={{ minWidth: 200 }} aria-label="只看哪本书" dropdownMatchSelectWidth={false}
-					options={[{ value: '', label: `全部书(${books.length})` }].concat(books.map((b)=>({ value: b.key, label: `《${b.title}》 ${b.n}` })))} />
+					options={[{ value: '', label: `全部书（${books.length}）` }].concat(books.map((b)=>({ value: b.key, label: `《${b.title}》 ${b.n}` })))} />
 			</div>}
 			<div className="dianji-scroll">
-				{!notes.length && !(marks || []).length ? <div className="dianji-empty"><p>还没有笔记</p><ul><li>读书时选中几个字,选区旁的工具条可以划线、写批注、问 AI。</li><li>整段收藏:鼠标移到段落上,点右侧的「⋯」→「整段收藏」(或按 B)。</li></ul></div> : (
+				{!notes.length && !(marks || []).length ? <div className="dianji-empty"><p>还没有笔记</p></div> : (
 					<div className="dianji-notebook">
 						<DianJiNotesPanel notes={shownNotes} marks={shownMarks} chapter={-1} lost={[]} showBook onOpen={onOpenNote} onSave={save} onRemove={remove}
 							onOpenMark={onOpenMark} onDropMark={onDropMark} onExport={exportAll} onSendToAi={send} />

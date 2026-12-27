@@ -10,7 +10,7 @@ export function figurePackError(code){
 		'pack.not_zip': '这不是图版包(读不开压缩包)',
 		'pack.no_manifest': '这不是图版包(包里没有清单 manifest.json)',
 		'pack.bad_format': '这不是典籍图版包(清单格式不对)',
-		'pack.newer': '这个图版包来自更新版本的软件,先把软件更新到最新再装',
+		'pack.newer': '这个图版包来自更新版本的软件，先把软件更新到最新再装',
 		'pack.empty': '图版包里一幅图都没有',
 	}[code] || '图版包没装上';
 }

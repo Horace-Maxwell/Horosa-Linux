@@ -18,12 +18,12 @@ describe('上级项哪一档让起卦输入键生效', ()=>{
 	it('格式目录写明须配哪一档', ()=>{
 		expect(CAST_SPECS.liureng.inputs).toContain('须配 castMethod=yanshu 或 castMethod=baoshu');
 		expect(CAST_SPECS.qimen.inputs).toContain('须配 qijuMethod=shuzi');
-		expect(CAST_SPECS.huangji.inputs).toContain('upperNum(上卦数,须配 xinyiMethod=number)');
+		expect(CAST_SPECS.huangji.inputs).toContain('upperNum(上卦数，须配 xinyiMethod=number)');
 	});
 });
 
 describe('报数起卦校验话术', ()=>{
-	it('🔴 六壬只给演数:两种起法结果不同 → 拒并列出两档,不替用户选', async ()=>{
+	it('🔴 六壬只给演数：两种起法结果不同 → 拒并列出两档，不替用户选', async ()=>{
 		const r = await buildCastCase('liureng', { yanShuNum: 27 }, record);
 		expect(r.ok).toBe(false);
 		expect(r.code).toBe('E_ARGS_INVALID');

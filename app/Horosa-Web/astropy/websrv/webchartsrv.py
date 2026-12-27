@@ -50,7 +50,7 @@ for _cand in reversed(_FLATLIB_CANDIDATES):
 
 from astrostudy.perchart import PerChart, parse_terms_variant, push_classical_request, pop_classical_request, pd_extra_settings_echo
 from astrostudy.guostarsect.guostarsect import GuoStarSect
-from astrostudy.thirteenthchart import ThirteenthChart, HarmonicChart, DodecatemoriaChart
+from astrostudy.thirteenthchart import ThirteenthChart, DodecatemoriaChart
 from astrostudy.helper import getPredictivesObj
 from websrv.helper import enable_crossdomain
 from websrv._guards import validate_geo
@@ -132,7 +132,7 @@ _CLASSICAL_ECHO_KEYS = (
 
 class WebChartSrv:
     exposed = True
-    PD_SYNC_REV = 'pd_method_sync_v30'
+    PD_SYNC_REV = 'pd_method_sync_v31'
     WARMED = False  # PD warmup 完成置 True;/healthz 据此报「真就绪」(P0 启动稳健化,纯增量)
     PD_WARMUP_SAMPLE = {
         'date': '2028/04/06',
@@ -318,6 +318,14 @@ class WebChartSrv:
             return jsonpickle.encode(obj, unpicklable=False)
         finally:
             pop_classical_request(_cls_tokens)
+
+    @cherrypy.expose
+    @cherrypy.config(**{'tools.cors.on': True})
+    @cherrypy.tools.json_in()
+    def boot_chart(self):
+        # 开机首张盘的先行取盘:与 index 是同一段排盘代码,答案逐字节相同;
+        # 差别只在启动门 —— 核心段装完即放行,不等卜类引擎的宽限(见 _startup_gate_tool)。
+        return self.index()
 
     @cherrypy.expose
     @cherrypy.config(**{'tools.cors.on': True})
@@ -614,6 +622,7 @@ STARTUP_GATE = threading.Event()
 #   · 打到卜类挂载点的请求:照旧等全门(STARTUP_GATE),语义逐字不变;
 #   · 其余业务请求:等核心门;核心门开后再给卜类段一段宽限(缺省 1.5 秒)—— 平时卜类段紧跟着就装完,
 #     请求实际仍在全门之后放行(与单门相同);只有卜类段拖过宽限才先放行。
+#   · 开机首张盘(/boot_chart):核心门一开就放行,不再等宽限。
 # 总开关 HOROSA_PY_TIERED_GATE=0 → 一律等全门(旧行为)。宽限 HOROSA_PY_CORE_GATE_GRACE_MS(毫秒)。
 CORE_GATE = threading.Event()
 _CORE_GATE_OPENED_AT = [None]
@@ -641,6 +650,10 @@ def _open_core_gate():
 
 def _request_targets_kentang(req):
     return (getattr(req, 'script_name', '') or '') in _KENTANG_MOUNTS
+
+
+def _request_is_boot_chart(req):
+    return not (getattr(req, 'script_name', '') or '') and (getattr(req, 'path_info', '') or '').rstrip('/') == '/boot_chart'
 
 
 _GATE_FIRST_WAIT_LOGGED = [False]
@@ -697,7 +710,8 @@ def _startup_gate_tool():
         # 核心门 60 秒都没开 = warmup 挂死,兜底放行(同旧);开了就再给卜类段剩余的宽限
         if CORE_GATE.wait(timeout=60):
             _opened = _CORE_GATE_OPENED_AT[0]
-            _remaining = _core_gate_grace_seconds() - (time.perf_counter() - (_opened if _opened is not None else _wait_t0))
+            _grace = 0.0 if _request_is_boot_chart(req) else _core_gate_grace_seconds()   # 首张盘不碰卜类引擎,核心门开即放行
+            _remaining = _grace - (time.perf_counter() - (_opened if _opened is not None else _wait_t0))
             if _remaining > 0:
                 STARTUP_GATE.wait(timeout=_remaining)
             if not STARTUP_GATE.is_set():

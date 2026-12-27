@@ -18,7 +18,14 @@ function mkHost(Cls){
 	h.setState = function(p, cb){ const patch = typeof p === 'function' ? p(this.state) : p; if(patch){ this.state = { ...this.state, ...patch }; } if(cb){ cb(); } };
 	h.replotAfterRestore = ()=>{};
 	h.plotWith = ()=>{};
+	// 找过的结果必有条件:一进来是空的(先给现成的问法),这里放一条
+	h.state = { ...h.state, tree: { ...h.state.tree, children: [firstLeaf(Cls.name)] } };
 	return h;
+}
+function firstLeaf(name){
+	const { SCHOOLS_FOR_TEST } = require('./helpers/zeriSchools');
+	const S = SCHOOLS_FOR_TEST.find((x)=>name.toLowerCase().startsWith(x.key)).school;
+	return S.newLeaf(Object.keys(S.types)[0]);
 }
 let seq = 0;
 function loadCase(scope, zeri){
@@ -212,6 +219,6 @@ test('紫微:过期提示写明本结果的排盘口径与现在的紫微设置(
 	// 旧存案不带页面键 = 当时的出厂口径(月马 / 生年支命主):对今天的出厂口径写明两者
 	expect(ziweiStaleCalibreNote({ timeAlg: 1, gender: 1 }, now)).toContain('月马');
 	expect(ziweiStaleCalibreNote({ timeAlg: 1, gender: 1 }, ziweiZeriScanOptions(base, { ...ZWEngineOptions, tianmaBasis: 'month', lifeMasterBy: 'year_branch' }))).toBe('');
-	const t = require('../../../utils/__tests__/helpers/zeriWorkbenchSource').readWorkbench('ZiweiZeriWorkbench.js');   // 派文件 + 共用壳(结果表过期提示在壳里)
-	expect(t).toContain('{staleCalibreNote ? <div className="horosa-zeri-stale-calibre"');
+	expect(read('ZeriWorkbenchShell.js')).toContain('staleNote: staleCalibreNote');
+	expect(read('ZeriAnswerPane.js')).toContain('{staleNote ? <p className="horosa-zeri-stale-calibre">');
 });

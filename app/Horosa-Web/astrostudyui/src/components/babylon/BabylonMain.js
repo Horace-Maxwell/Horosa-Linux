@@ -3,7 +3,9 @@
 import { Component } from 'react';
 import { responseCacheable } from '../../utils/resultEnvelope';
 import { claimTrigger, settleTrigger, identityOf } from '../../utils/singleTrigger';   // 双触发收敛
-import { XQTabs as Tabs, XQSelect } from '../xq-ui';
+import { XQSelect, XQSideNote, XQSideSection } from '../xq-ui';
+import { sideSectionIcon } from '../../constants/sideSectionIcons';
+import { Field, TimePlaceSection } from '../germany/GermanyKit';
 import request from '../../utils/request';
 import * as Constants from '../../utils/constants';
 import { saveModuleAISnapshot } from '../../utils/moduleAiSnapshot';
@@ -27,7 +29,11 @@ import { visualFloorPx } from '../../utils/zoomDomain';
 import { definePageSettings } from '../../utils/pageSettingsStore';
 import { registerProcessCache } from '../../utils/processCacheRegistry';
 
-const TabPane = Tabs.TabPane;
+const PAGES = {
+	horoscope: BabylonHoroscope, ephemeris: BabylonEphemeris, mulapin: BabylonMulApin, microzodiac: BabylonMicrozodiac,
+	melothesia: BabylonMelothesia, eae: BabylonEae, almanac: BabylonAlmanac, hemerology: BabylonHemerology,
+};
+const VIEWS = PRODUCTS.map((p)=>({ key: p.key, label: p.cn }));
 
 const CACHE_MAX = 32;
 const mem = new Map();
@@ -76,7 +82,6 @@ class BabylonMain extends Component{
 		};
 		this.unmounted = false;
 		this.reqSeq = 0;
-		this.prefetchTimer = null;
 		this.changeTab = this.changeTab.bind(this);
 		this.changeScheme = this.changeScheme.bind(this);
 		this.changeOverride = this.changeOverride.bind(this);
@@ -92,14 +97,10 @@ class BabylonMain extends Component{
 	}
 	componentWillUnmount(){
 		this.unmounted = true;
-		if(this.prefetchTimer){ clearTimeout(this.prefetchTimer); this.prefetchTimer = null; }
 	}
 	componentDidUpdate(prevProps){
 		if(prevProps.fields !== this.props.fields){
-			if(this.prefetchTimer){ clearTimeout(this.prefetchTimer); }
-			this.prefetchTimer = setTimeout(() => {
-				if(!this.unmounted){ this.refresh(); }
-			}, 240);
+			this.refresh();   // 同参的第二路由 claimTrigger 挡掉,晚到的旧回包由代次挡掉,不必先等一会儿
 		}
 	}
 
@@ -159,7 +160,14 @@ class BabylonMain extends Component{
 		}catch(e){ /* 快照失败不阻塞盘面 */ }
 	}
 
-	changeTab(key){ this.setState({ currentTab: key }); }
+	changeTab(key, byKey){
+		if(key === this.state.currentTab){ return; }
+		this.setState({ currentTab: key }, ()=>{
+			// 每页各画一份切换条:用方向键换过去后,焦点落到新的那份上接着走
+			const el = byKey && this._root && this._root.querySelector('.xq-ger-nav [aria-selected="true"]');
+			if(el){ el.focus(); }
+		});
+	}
 	// 改派系 / 改参数此前只 setState,模块快照仍停在 refresh() 那刻 →
 	// 页面显示新派系、「AI 导出当前页」却是旧派系,直到换盘才自愈。就地补拍(纯前端重算,不重排盘)。
 	resaveSnapshotAfterOpts(){
@@ -187,88 +195,58 @@ class BabylonMain extends Component{
 		};
 	}
 
-	// 派系面板(右栏顶部紧凑卡;派系=下拉单选,参数竖排)
+	// 左栏的派系一节:三档派系只在「位置源 / 分至规范」上有分歧,只有个人星盘与数理星历两页吃得到,
+	// 别的页不摆切了也不变的下拉;本页真用到哪几条、另外几条在哪页生效,写在「?」里。
 	renderSchemePanel(tab){
 		const opts = this.effectiveOpts();
 		const specVisible = BABYLON_PARAM_SPEC.filter((p) => p.appliesTo.indexOf(tab) >= 0 && p.key !== 'ephemerisSource');
-		// 三档派系只在 位置源 / 分至规范 上有分歧(其余键三档全同),所以只有个人星盘与数理星历两页
-		// 真受影响。其余六页此前照样渲染一个可切的派系下拉,切了什么都不变 —— 现在照直说明,不假装它有用。
 		const schemeLive = schemeAffectsTab(tab);
+		if(!schemeLive && !specVisible.length){ return null; }
 		const schemeHere = schemeVaryingKeysForTab(tab);             // 本页真吃哪几条
 		const schemeElsewhere = schemeVaryingKeysElsewhere(tab);     // 其余几条各在哪页生效
 		return (
-			<div className="horosa-babylon-card horosa-babylon-scheme-card">
-				<div className="horosa-babylon-card-title">派系</div>
-				<XQSelect
-					size="small"
-					style={{ width: '100%' }}
-					value={this.state.schemeId}
-					options={SCHEME_ORDER.map((id) => ({ value: id, label: BABYLON_SCHEMES[id].cn }))}
-					onChange={(v) => this.changeScheme(v)}
-				/>
-				{schemeLive ? null : (
-					<div className="horosa-babylon-scheme-note" style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginTop: 6, lineHeight: 1.5 }}>
-						本页不受派系影响(三档只在「位置源 / 分至规范」上有差异,本页两项都不读);切派系是为别的页签准备的。
-					</div>
-				)}
-				{/* 派系只部分作用于本页时说清边界:个人星盘只吃「分至规范」,
-				    位置源只在「数理星历」页生效——本页七曜位置恒取现代实位,别让「派系:System A」被读成换了位置算法。 */}
+			<XQSideSection iconName={sideSectionIcon('school')} title="口径" storageKey="babylon.scheme" className="horosa-side-input-section">
+				{schemeLive ? <XQSideNote>{schemeOf(this.state.schemeId).desc}</XQSideNote> : null}
+				{schemeLive ? (
+					<Field label="派系">
+						<XQSelect size="small" style={{ width: '100%' }} aria-label="派系" value={this.state.schemeId}
+							options={SCHEME_ORDER.map((id) => ({ value: id, label: BABYLON_SCHEMES[id].cn }))}
+							onChange={(v) => this.changeScheme(v)} dropdownMatchSelectWidth={false} />
+					</Field>
+				) : null}
+				{/* 派系只部分作用于本页时说清边界:个人星盘只吃「分至规范」,七曜位置恒取现代实位,
+				    别让「派系:System A」被读成换了位置算法。「位置源」没有自己的控件(跟着派系走),不提它。 */}
 				{schemeLive && schemeElsewhere.length ? (
-					<div className="horosa-babylon-scheme-note" style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginTop: 6, lineHeight: 1.5 }}>
-						本页只受「{schemeHere.map(schemeKeyLabel).join(' / ')}」影响;
-						{schemeElsewhere.map((x)=>`「${x.label}」只在${x.tabs.map((t)=>`「${t}」`).join('、')}页生效`).join(';')}
-						——本页行星位置恒取现代实位。
-					</div>
+					<XQSideNote>本页只受派系里的「{schemeHere.map(schemeKeyLabel).join(' / ')}」影响，行星位置恒取现代实位。</XQSideNote>
 				) : null}
 				{specVisible.map((p) => (
-					<div key={p.key} className="horosa-babylon-scheme-row">
-						<span className="lbl">{p.label}</span>
-						<XQSelect
-							size="small"
-							style={{ flex: 1, minWidth: 0 }}
-							value={opts[p.key]}
-							options={p.options}
-							onChange={(v) => this.changeOverride(p.key, v)}
-						/>
-					</div>
+					<Field key={p.key} label={p.label}>
+						<XQSelect size="small" style={{ width: '100%' }} aria-label={p.label} value={opts[p.key]} options={p.options}
+							onChange={(v) => this.changeOverride(p.key, v)} dropdownMatchSelectWidth={false} />
+					</Field>
 				))}
-				<div className="horosa-babylon-caveat" style={{ marginTop: 6 }}>{schemeOf(this.state.schemeId).desc}</div>
-			</div>
+			</XQSideSection>
 		);
 	}
 
 	render(){
-		const height = this.props.height ? this.props.height : 760;
-		const childHeight = Math.max(visualFloorPx(360), height - 44);
+		const height = Math.max(visualFloorPx(360), this.props.height ? this.props.height : 760);
 		const opts = this.effectiveOpts();
 		const lons = chartToLons(this.state.chartObj);
 		const jdn = babylonBirthJdn(this.props.fields);
 		const bab = (jdn && lons.sun !== undefined)
 			? buildHoroscope(lons, jdn, opts)
 			: (jdn ? buildHoroscope({}, jdn, opts) : null);
-		const common = { height: childHeight, bab, lons, opts, fields: this.props.fields, ephemDigest: this.state.ephemDigest, skyTables: this.state.skyTables };
-
+		const tab = this.state.currentTab;
+		const frame = {
+			views: VIEWS, view: tab, onView: this.changeTab,
+			time: this.props.onChange ? <TimePlaceSection chart={this.props.chart} fields={this.props.fields} onChange={this.props.onChange} /> : null,
+			scheme: this.renderSchemePanel(tab),
+		};
+		const Page = PAGES[tab] || BabylonHoroscope;
 		return (
-			<div className="horosa-aux-module-page xq-chart-renderer xq-chart-renderer-babylon" data-horosa-i18n="babylon auxchart">
-				<Tabs activeKey={this.state.currentTab} onChange={this.changeTab} className="horosa-content-tabs horosa-babylon-subtabs">
-					{PRODUCTS.map((p) => (
-						<TabPane tab={p.cn} key={p.key}>
-							{this.state.currentTab === p.key ? (
-								<div style={{ height: childHeight, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-									{null /* 派系面板已移入各产品右栏顶部(schemePanel) */}
-									{p.key === 'horoscope' ? <BabylonHoroscope {...common} schemePanel={this.renderSchemePanel(p.key)} /> : null}
-									{p.key === 'ephemeris' ? <BabylonEphemeris {...common} schemePanel={this.renderSchemePanel(p.key)} /> : null}
-									{p.key === 'mulapin' ? <BabylonMulApin {...common} schemePanel={this.renderSchemePanel(p.key)} /> : null}
-									{p.key === 'microzodiac' ? <BabylonMicrozodiac {...common} schemePanel={this.renderSchemePanel(p.key)} /> : null}
-									{p.key === 'melothesia' ? <BabylonMelothesia {...common} schemePanel={this.renderSchemePanel(p.key)} /> : null}
-									{p.key === 'eae' ? <BabylonEae {...common} schemePanel={this.renderSchemePanel(p.key)} /> : null}
-									{p.key === 'almanac' ? <BabylonAlmanac {...common} schemePanel={this.renderSchemePanel(p.key)} /> : null}
-									{p.key === 'hemerology' ? <BabylonHemerology {...common} schemePanel={this.renderSchemePanel(p.key)} /> : null}
-								</div>
-							) : null}
-						</TabPane>
-					))}
-				</Tabs>
+			<div className="horosa-aux-module-page xq-chart-renderer-babylon" data-horosa-i18n="babylon auxchart" style={{ height }} ref={(el)=>{ this._root = el; }}>
+				<Page frame={frame} bab={bab} lons={lons} opts={opts} fields={this.props.fields} ephemDigest={this.state.ephemDigest} skyTables={this.state.skyTables} />
 			</div>
 		);
 	}

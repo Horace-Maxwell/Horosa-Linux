@@ -1,62 +1,74 @@
-// 十个择日工作台左列的版式只有一个源头(zeriWorkbenchLayout.js):
-// 参数区内容多了自己滚,条件正文始终留得出一行类型 + 一行参数,底部动作排不被挤出框。
-// 曾真机可见的三处毛病锁在这里:① 三式 / 奇门展开全部参数后条件正文被压成 0、动作排溢出框外;
-// ② 长标签(「Tithi(1-30;16-30=下弦)」)定宽 52px,溢进右边的输入框压字;
+// 十家择日的版式只有一个源头(zeriFind.less + 共用壳),各家文件不带样式。锁住几处真机见过的毛病:
+// ① 设置全展开时条件正文被压成 0、底部动作排溢出框外(时间范围那一块与条件正文各自滚,动作排常在);② 长标签把右边的输入框压住;
 // ③ 暗色下没填值的日期框占位是一片青绿(引擎按字色的色相压暗画占位,暗色字色带青)。
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import ConditionParamsForm from '../ConditionParamsForm';
+import { INDIA_CONDITION_TYPES, newIndiaLeaf } from '../../../divination/zeri/indiaZeriConditionTypes';
 const fs = require('fs');
 const path = require('path');
-const { ZERI_WB_TOP_STYLE, ZERI_WB_COND_BODY_STYLE } = require('../zeriWorkbenchLayout');
 
 const ZERI_DIR = path.join(__dirname, '..');
-const { readWorkbench } = require('../../../utils/__tests__/helpers/zeriWorkbenchSource');
-// 九家工作台读「派文件 + 共用壳 ZeriWorkbenchShell」(左列版式在壳里);其余原样读
-const read = (name)=>(/ZeriWorkbench\.js$/.test(name) ? readWorkbench(name) : fs.readFileSync(path.join(ZERI_DIR, name), 'utf8'));
+const read = (name)=>fs.readFileSync(path.join(ZERI_DIR, name), 'utf8');
+const less = read('zeriFind.less').replace(/\/\/[^\n]*/g, '');
+const rule = (sel)=>{
+	const i = less.indexOf(`\n${sel} {`);
+	expect([sel, i >= 0]).toEqual([sel, true]);
+	return less.slice(i, less.indexOf('\n}', i));
+};
+const WORKBENCHES = fs.readdirSync(ZERI_DIR).filter((n)=>/ZeriWorkbench\.js$/.test(n)).sort();
 
-const WORKBENCHES = [
-	'BaziZeriWorkbench.js',
-	'HuangliZeriWorkbench.js',
-	'IndiaZeriWorkbench.js',
-	'LiurengZeriWorkbench.js',
-	'QimenZeriWorkbench.js',
-	'QizhengZeriWorkbench.js',
-	'SanshiZeriWorkbench.js',
-	'TaiyiZeriWorkbench.js',
-	'ZiweiZeriWorkbench.js',
-	'ConditionBuilderModal.js',
-];
-
-describe('择日工作台左列版式单一源头', ()=>{
-	test('清单覆盖目录里全部工作台', ()=>{
-		const onDisk = fs.readdirSync(ZERI_DIR).filter((n)=>/ZeriWorkbench\.js$/.test(n) && n !== 'ZeriWorkbenchShell.js').sort();
-		expect(onDisk).toEqual(WORKBENCHES.filter((n)=>/ZeriWorkbench\.js$/.test(n)).sort());
+describe('择日十家版式单一源头', ()=>{
+	test('十家齐,且各家文件不带样式、不自己排版', ()=>{
+		expect(WORKBENCHES.length).toBe(10);
+		WORKBENCHES.forEach((f)=>{
+			const src = read(f);
+			expect([f, /^import ZeriWorkbenchShell\b.* from '\.\/ZeriWorkbenchShell';/m.test(src)]).toEqual([f, true]);
+			expect([f, /className="zr-(?!dim)/.test(src)]).toEqual([f, false]);
+		});
 	});
-
-	test.each(WORKBENCHES)('%s 的参数区与条件正文都取公用版式', (name)=>{
-		const src = read(name);
-		expect(src).toMatch(/import \{[^}]*ZERI_WB_TOP_STYLE[^}]*\} from '\.\/zeriWorkbenchLayout'/);
-		expect(src).toMatch(/className="horosa-zeri-wb-top" style=\{ZERI_WB_TOP_STYLE\}/);
-		expect(src).toMatch(/className="horosa-zeri-wb-cond" style=\{ZERI_WB_COND_BODY_STYLE\}/);
+	test('左边:时间范围那一块封顶、自己滚;条件正文吃剩余高度且有底线;连接门与动作排常在', ()=>{
+		expect(rule('.zr-box')).toMatch(/flex-direction: column;[\s\S]*min-height: 0/);
+		expect(rule('.zr-top')).toMatch(/flex: 0 1 auto;[\s\S]*min-height: 0;[\s\S]*max-height: \d+%;[\s\S]*overflow-y: auto/);
+		expect(rule('.zr-build')).toMatch(/flex: 1 1 0;[\s\S]*min-height: 1[2-9]\dpx;[\s\S]*overflow-y: auto/);
+		expect(rule('.zr-gates')).toMatch(/flex: 0 0 auto/);
+		expect(rule('.zr-acts')).toMatch(/flex: 0 0 auto/);
+		// 整页:条件类型那一栏与设定那一栏各滚各的
+		expect(rule('.zr-types-scroll')).toMatch(/overflow-y: auto/);
+		expect(rule('.zr-build-body')).toMatch(/overflow-y: auto/);
 	});
-
-	test('参数区可让步、自己滚;条件正文吃剩余高度且有底线', ()=>{
-		expect(ZERI_WB_TOP_STYLE.flex).toBe('0 1 auto');
-		expect(ZERI_WB_TOP_STYLE.minHeight).toBe(0);
-		expect(ZERI_WB_TOP_STYLE.overflowY).toBe('auto');
-		expect(ZERI_WB_COND_BODY_STYLE.flex).toBe('1 1 0');
-		expect(ZERI_WB_COND_BODY_STYLE.minHeight).toBeGreaterThanOrEqual(120);
-		expect(ZERI_WB_COND_BODY_STYLE.overflowY).toBe('auto');
+	test('右边:已选条件自己滚、方案排常在;结果清单与旁边那格盘各滚各的', ()=>{
+		expect(rule('.zr-chosen')).toMatch(/min-height: 0;[\s\S]*overflow-y: auto/);
+		expect(rule('.zr-schemebar')).toMatch(/flex: 0 0 auto/);
+		expect(rule('.zr-answer-scroll')).toMatch(/overflow-y: auto/);
+		expect(rule('.zr-dock-scroll')).toMatch(/overflow-y: auto/);
 	});
-
-	test('条件参数表的标签列按内容撑开、超长省略,不回到定宽', ()=>{
-		const src = read('ConditionParamsForm.js');
-		expect(src).toContain("const LABEL_COL = 'minmax(52px, max-content)';");
-		expect(src).not.toMatch(/gridTemplateColumns:\s*'52px /);
-		expect(src).toMatch(/textOverflow: 'ellipsis'/);
-		expect(src).toMatch(/title=\{f\.hint \|\| f\.label \|\| undefined\}/);
+	test('看不见的那一块:不接点击与焦点,尺寸照旧(不用 display:none,盘面量得到自己)', ()=>{
+		// 导出取盘图的那一瞬间(data-figure-shown)放出来,当场收回
+		expect(less).toMatch(/:root \.zr-page \.zr-layer\.is-away\.is-away:not\(\[data-figure-shown\]\),\s*:root \.zr-page \.zr-layer\.is-away\.is-away:not\(\[data-figure-shown\]\) \* \{ visibility: hidden; \}/);
+		expect(less).toMatch(/\.zr-layer\.is-away \{ z-index: -1; pointer-events: none; \}/);
+		expect(less).not.toMatch(/\.is-away[^{]*\{[^}]*display:\s*none/);
 	});
-
+	test('条件参数的标签列按内容撑开、有上限;放不下就折行写全,不压住右边的输入框', ()=>{
+		const box = document.createElement('div');
+		box.innerHTML = renderToStaticMarkup(<ConditionParamsForm types={INDIA_CONDITION_TYPES} type="tithi" params={newIndiaLeaf('tithi').params} onChange={()=>{}} />);
+		const cols = box.querySelector('[style*="grid-template-columns"]').getAttribute('style');
+		expect(cols).toContain('minmax(52px, max-content) minmax(0,1fr)');
+		const label = box.querySelector('.zr-form-label');
+		expect(label.textContent.length).toBeGreaterThan(8);
+		expect(label.getAttribute('style')).toMatch(/overflow-wrap:break-word/);
+		expect(label.getAttribute('style')).not.toMatch(/ellipsis|nowrap/);
+	});
+	test('颜色只用全站令牌;没有左侧彩色竖条;不把词从中间劈开;不用会编译坏的写法', ()=>{
+		expect(less).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+		expect(less).not.toMatch(/border-left:\s*[2-9]px/);
+		// 日文那一条先保住整词(keep-all),一个长词自己就比栏宽时才断:只放行它
+		expect(less.replace(/^html\[lang='ja'\][^\n]*word-break: keep-all;[^\n]*$/m, '')).not.toMatch(/overflow-wrap:\s*anywhere|word-break:\s*break-all/);
+		expect(less).not.toMatch(/&\s*\+\s*&/);
+		expect(less).not.toMatch(/text-stroke/);
+	});
 	test('暗色下日期框字色换成暖白(占位不再发青),且压得过工作区输入框的通用规则', ()=>{
-		const less = fs.readFileSync(path.join(__dirname, '../../../layouts/app/17-divination-cards.less'), 'utf8');
-		expect(less).toMatch(/:root:not\(\[data-horosa-appearance='light'\]\) \.horosa-native-date\.horosa-native-date \{ color: #[0-9a-f]{6} !important; \}/);
+		const app = fs.readFileSync(path.join(__dirname, '../../../layouts/app/17-divination-cards.less'), 'utf8');
+		expect(app).toMatch(/:root:not\(\[data-horosa-appearance='light'\]\) \.horosa-native-date\.horosa-native-date \{ color: #[0-9a-f]{6} !important; \}/);
 	});
 });

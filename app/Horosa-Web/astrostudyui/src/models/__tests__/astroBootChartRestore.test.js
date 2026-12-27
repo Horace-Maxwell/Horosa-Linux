@@ -4,7 +4,7 @@
 //   ③ 服务异常 → 标 failed;checkUser 已落过 fields 时由恢复方回落 nowChart,否则不重复(checkUser 自己走「此刻」);
 //   ④ checkUser 已换 fields(预测设置 / 用户档)→ 用最新 fields 重建,record 键仍覆盖;
 //   ⑤ 非 bootRestore 载入指令序不变(CALL → save 原子 → doHook)。
-//   ⑥ bootChartOrNow:pending/done → 只落 fields + bootFieldsApplied;null/failed/dropped → nowChart。
+//   ⑥ bootChartOrNow:pending/done → 只落 fields + bootFieldsApplied;null/failed → nowChart;dropped = 用户已动手,不冲掉。
 import { select, call, put } from 'redux-saga/effects';
 import model from '../astro';
 import { bootChartOrNow } from '../app';
@@ -146,9 +146,15 @@ describe('checkUser · bootChartOrNow', () => {
 		const userActed = crank(bootChartOrNow(fld, select, put, call), { states: [{ bootChartRestore: 'pending' }, { bootChartRestore: 'pending', chartObj: { chartId: 'USER' } }] });
 		expect(userActed.map((p) => (p.CALL ? 'CALL' : p.type))).toEqual(['astro/save', 'CALL']);
 	});
-	test.each([[null], ['failed'], ['dropped']])('⑥ %s → 今日路径 nowChart', (flag) => {
+	test('⑥ dropped(恢复途中用户已打开别的盘)→ 不起「此刻」;等过仍没有盘才起', () => {
+		const kept = crank(bootChartOrNow(fld, select, put, call), { states: [{ bootChartRestore: 'dropped' }, { bootChartRestore: 'dropped', chartObj: { chartId: 'USER' } }] });
+		expect(kept.map((p) => (p.CALL ? `CALL:${p.fn}` : p.type))).toEqual(['CALL:bootRestoreWait']);
+		const none = crank(bootChartOrNow(fld, select, put, call), { states: [{ bootChartRestore: 'dropped' }, { bootChartRestore: 'dropped', chartObj: null, fields: fld }] });
+		expect(none.map((p) => (p.CALL ? 'CALL' : p.type))).toEqual(['CALL', 'astro/nowChart']);
+	});
+	test.each([[null], ['failed']])('⑥ %s → 今日路径 nowChart', (flag) => {
 		const puts = crank(bootChartOrNow(fld, select, put, call), { states: [{ bootChartRestore: flag }] });
-		expect(puts).toEqual([{ type: 'astro/nowChart', payload: { fields: fld, asNewChart: true } }]);   // 启动「此刻」盘按新盘处理(紫微用回你的设置)
+		expect(puts).toEqual([{ type: 'astro/nowChart', payload: { fields: fld, asNewChart: true, bootFirst: true } }]);   // 启动「此刻」盘按新盘处理(紫微用回你的设置)
 	});
 });
 

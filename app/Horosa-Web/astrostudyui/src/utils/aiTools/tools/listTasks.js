@@ -68,7 +68,7 @@ export function taskDetailText(d){
 	const lines = [
 		`【任务】${d.title}(${d.kind} · ${d.status}${Number.isFinite(d.progress) ? ` · ${d.progress}%` : ''})`,
 		`任务 id:${d.taskId}`,
-		`创建:${d.createdAt || '—'};更新:${d.updatedAt || '—'}${d.nextRunAt ? `;下次运行:${d.nextRunAt}` : ''}${d.lastRunAt ? `;上次运行:${d.lastRunAt}` : ''}`,
+		`创建：${d.createdAt || '—'}；更新：${d.updatedAt || '—'}${d.nextRunAt ? `；下次运行：${d.nextRunAt}` : ''}${d.lastRunAt ? `；上次运行：${d.lastRunAt}` : ''}`,
 	];
 	if(d.instructions && d.instructions.length){ lines.push('', '[指令]', ...d.instructions); }
 	if(d.log && d.log.length){ lines.push('', `[日志](最后 ${d.log.length} / 共 ${d.logTotal} 行)`, ...d.log); }
@@ -82,7 +82,7 @@ export const listTasksTool = {
 	category: 'tasks',
 	undoKind: 'none',
 	origins: ['in-app', 'mcp'],
-	description: `列出本机后台任务(目标任务 / 定时任务 / 扫描)的摘要:状态、进度、下次 / 上次运行时间,新的在前。status 可填具体状态,或 active(未结束)/ terminal(已结束)。total 是按条件过滤后的条数,notices:N 顺带回最近 N 条任务中心通知。翻页用 offset(回包 nextOffset 为下一页起点,null = 没有了)。要看日志与结果用 get_task。${GUIDE}:用户问「后台任务跑得怎么样 / 有哪些任务」时调用。`,
+	description: `列出本机后台任务(目标任务 / 定时任务 / 扫描)的摘要：状态、进度、下次 / 上次运行时间，新的在前。status 可填具体状态，或 active(未结束)/ terminal(已结束)。total 是按条件过滤后的条数，notices:N 顺带回最近 N 条任务中心通知。翻页用 offset(回包 nextOffset 为下一页起点，null = 没有了)。要看日志与结果用 get_task。${GUIDE}：用户问「后台任务跑得怎么样 / 有哪些任务」时调用。`,
 	inputSchema: {
 		type: 'object', additionalProperties: false,
 		properties: {
@@ -90,7 +90,7 @@ export const listTasksTool = {
 			kind: { type: 'string', enum: LIST_TASK_KINDS },
 			limit: { type: 'integer', minimum: 1, maximum: TASK_LIST_MAX, default: 20 },
 			offset: { type: 'integer', minimum: 0, default: 0 },
-			notices: { type: 'integer', minimum: 0, maximum: 50, default: 0, description: '顺带回最近 N 条任务中心通知(任务完成 / 失败 / 需要用户处理等;只读,不改已读状态)' },
+			notices: { type: 'integer', minimum: 0, maximum: 50, default: 0, description: '顺带回最近 N 条任务中心通知(任务完成 / 失败 / 需要用户处理等；只读，不改已读状态)' },
 			unreadNoticesOnly: { type: 'boolean', default: false, description: 'notices 只要未读的' },
 		},
 	},
@@ -130,14 +130,14 @@ export const getTaskTool = {
 	category: 'tasks',
 	undoKind: 'none',
 	origins: ['in-app', 'mcp'],
-	description: `读取一个后台任务的详情:状态、预算与已用、指令、最后若干行日志、结果正文(按 resultChars 截断)。taskId 用 list_tasks 取。${GUIDE}:用户要看某个任务的进度、日志或结果时调用。`,
+	description: `读取一个后台任务的详情：状态、预算与已用、指令、最后若干行日志、结果正文(按 resultChars 截断)。taskId 用 list_tasks 取。${GUIDE}：用户要看某个任务的进度、日志或结果时调用。`,
 	inputSchema: {
 		type: 'object', additionalProperties: false, required: ['taskId'],
 		properties: {
 			taskId: { type: 'string', minLength: 1, maxLength: 80 },
 			logLines: { type: 'integer', minimum: 0, maximum: TASK_LOG_LINES_MAX, default: 20 },
 			resultChars: { type: 'integer', minimum: 200, maximum: TASK_RESULT_MAX_CHARS, default: 4000 },
-			resultOffset: { type: 'integer', minimum: 0, default: 0, description: '结果正文从第几个字符起读(长结果分段读:传上一段回包里的 resultNextOffset)' },
+			resultOffset: { type: 'integer', minimum: 0, default: 0, description: '结果正文从第几个字符起读(长结果分段读：传上一段回包里的 resultNextOffset)' },
 		},
 	},
 	outputSchema: {
@@ -146,7 +146,7 @@ export const getTaskTool = {
 	},
 	async run(args){
 		const t = await getTask(`${args.taskId}`);
-		if(!t){ return { ok: false, code: 'E_TASK_NOT_FOUND', message: `没有这个任务:${`${args.taskId}`.slice(0, 80)}` }; }
+		if(!t){ return { ok: false, code: 'E_TASK_NOT_FOUND', message: `没有这个任务：${`${args.taskId}`.slice(0, 80)}` }; }
 		const d = detailOfTask(t, args);
 		return { ok: true, data: d, summary: `任务 ${d.title} · ${d.status}` };
 	},

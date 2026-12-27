@@ -32,10 +32,10 @@ describe('sarosNodeType · 交点性质(北/南按交点非地理)', () => {
 });
 
 describe('describeSarosFamily · 文档缺口自证', () => {
-	test('输出含 TODO 注(族表需权威底本,不臆造)与判读四步', () => {
+	test('输出说明没有族表、改用首食盘,并给判读四步', () => {
 		const r = describeSarosFamily({ planets: { moon: { lon: 10 }, north_node: { lon: 15 } } });
 		expect(r.tableTodo).toBe(SAROS_TABLE_TODO);
-		expect(r.tableTodo).toMatch(/权威族表/);
+		expect(r.tableTodo).toMatch(/首食盘/);
 		expect(r.steps).toHaveLength(4);
 		expect(r.orb).toBeCloseTo(2.5, 5);
 	});

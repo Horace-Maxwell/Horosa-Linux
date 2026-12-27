@@ -30,7 +30,7 @@ function IndiaYogaRuleTable({ data, variant = 'improved', scope = 'hit', onChang
 				<div className="horosa-india-data-list">
 					{rows.map((row)=>(
 						<div className="horosa-india-data-row" key={row.id}>
-							<strong>{row.zh}</strong>
+							<strong data-horosa-i18n="indiayoga indiachart">{row.zh}</strong>
 							<span>
 								{isUiEnglish() ? '' : `${row.name} · `}{row.group} · {YOGA_NATURE_LABELS[row.nature] || '中'}
 								{scope === 'all' && yogaRowHit(row, variant) ? <span className="horosa-india-flag-badge is-good" style={{ marginLeft: 6 }}>成立</span> : null}

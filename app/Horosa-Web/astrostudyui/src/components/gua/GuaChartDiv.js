@@ -1,6 +1,5 @@
 import * as d3 from 'd3';
 import { Component } from 'react';
-import { Row, Col, } from 'antd';
 import {randomStr,} from '../../utils/helper';
 import * as AstroConst from '../../constants/AstroConst';
 import GuaChart from './GuaChart';

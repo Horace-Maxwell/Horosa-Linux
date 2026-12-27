@@ -5,6 +5,8 @@ import { parseLocalDateTimeMs } from '../dateTimeParse';
 import { nowStr } from './recordShape';
 import { sortByUpdateTimeDesc } from './listSerialize';
 import { resolveSameCid, sameCidLabelOf } from './trashLog';
+import { minuteKeyOf } from '../dateStrSafe';
+import { sameName } from '../nameFold';
 
 export function exportBackup({ readRaw, envelopeFormat, envelopeListField }){
 	const items = sortByUpdateTimeDesc(readRaw().slice());
@@ -83,6 +85,7 @@ export function previewImportBackup({
 	// 与导入同口径模拟「导入到这一条时的库」:带 cid 的只对照导入前的库;不带 cid 的对照当时的库
 	// (含本批已导入的带 cid / 不带 cid 条目、同 cid 合并后的样子)—— 此前只放了本批不带 cid 的,混合批预览多算新增
 	const sim = before.slice();
+	const revived = new Map();   // 库里原本没有、这次会带回来的 cid → 那版的更新时刻(回收站里同号的旧条目据此让位)
 	const importedCids = [];   // 导入后会在库里的 cid(合并的 + 新增的;同名同时刻跳过的不算)—— 全量恢复预览据此模拟回收站 / 删除日志合并
 	payload[envelopeListField].forEach((item)=>{
 		if(!item || typeof item !== 'object'){
@@ -120,25 +123,44 @@ export function previewImportBackup({
 			if(cid){
 				seen.add(cid);
 				importedCids.push(cid);
+				revived.set(cid, parseLocalDateTimeMs(item.updateTime || '') || 0);
 			}
 			sim.push(item);
 		}
 	});
-	return { ok: true, reason: v.reason, adds, updates, merges, keptLocal, skippedDeleted, dupSkips, invalid, invalidItems, total: payload[envelopeListField].length, version: v.version, importedCids, sameCid: label };
+	return { ok: true, reason: v.reason, adds, updates, merges, keptLocal, skippedDeleted, dupSkips, invalid, invalidItems, total: payload[envelopeListField].length, version: v.version, importedCids, revived, sameCid: label };
 }
 
 // 精确重复判据:cid 不同但「主检索字段+主时间字段」完全一致 —— 导入第四闸的
 // 识别面(默认跳过防重复灌库;「不查重、全换新 ID 追加」会把同一批记录灌两遍)。
+// 名字按同一字形比:同一个人简体存过、又从繁体的文件导入,认得出是同一条(两边的字都不改)。
 export function isExactDuplicate({ searchField }, item, existing){
 	if(!item || !existing){
 		return false;
 	}
-	const nameA = `${item[searchField] || ''}`.trim();
-	const nameB = `${existing[searchField] || ''}`.trim();
-	if(!nameA || nameA !== nameB){
+	if(!sameName(item[searchField], existing[searchField])){
 		return false;
 	}
-	const timeA = `${item.birth || item.divTime || ''}`.slice(0, 16);
-	const timeB = `${existing.birth || existing.divTime || ''}`.slice(0, 16);
-	return !!timeA && timeA === timeB;
+	const rawA = `${item.birth || item.divTime || ''}`;
+	const rawB = `${existing.birth || existing.divTime || ''}`;
+	const timeA = minuteKeyOf(rawA);
+	const timeB = minuteKeyOf(rawB);
+	if(!timeA || timeA !== timeB){
+		return false;
+	}
+	// 事盘:不同技法(六爻 / 六壬 …)同题同一分钟是两次起卦,不是重复(与 AI 建档查重同口径:同类才比)
+	if(item.caseType && existing.caseType && `${item.caseType}` !== `${existing.caseType}`){
+		return false;
+	}
+	// 命盘按分钟认(同一人生辰补了秒仍是同一人);事盘两边都写到秒且秒不同 = 同一分钟里起的两卦,不是同一条换了 ID
+	if(!(item.divTime && existing.divTime)){
+		return true;
+	}
+	const secA = secondOf(rawA);
+	const secB = secondOf(rawB);
+	return secA === null || secB === null || secA === secB;
+}
+function secondOf(str){
+	const m = /\d{1,2}:\d{1,2}:(\d{1,2})/.exec(str);
+	return m ? Number(m[1]) : null;
 }

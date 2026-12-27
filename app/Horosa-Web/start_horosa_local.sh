@@ -156,9 +156,20 @@ mkdir -p "${DIAG_DIR}"
 mkdir -p "${PID_DIR}"
 mkdir -p "$(dirname "${DIAG_FILE}")"
 
+# 启动日志不拖住启动:Java 出生之前要打十几行日志 / 账本,每行都等一个 date 或 perl 进程,合计约几十毫秒。
+#   · 诊断行的时间串只到秒,同一秒内复用(bash 的 SECONDS 按整秒走,跳秒即重取);
+#   · 账本行交给后台 perl 自己取时刻、自己写(读账本的一律按段名取,不看先后)。
+# HOROSA_LEDGER_ASYNC=0 → 逐行同步取时刻(旧路径)。
+LEDGER_ASYNC="${HOROSA_LEDGER_ASYNC:-1}"
+_diag_stamp=""
+_diag_stamp_at=""
 diag_log() {
   local msg="$1"
-  printf '[%s] [start_horosa_local] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "${msg}" >>"${DIAG_FILE}" 2>/dev/null || true
+  if [ "${LEDGER_ASYNC}" = "0" ] || [ "${_diag_stamp_at}" != "${SECONDS}" ]; then
+    _diag_stamp_at="${SECONDS}"
+    _diag_stamp="$(date '+%Y-%m-%d %H:%M:%S')"
+  fi
+  printf '[%s] [start_horosa_local] %s\n' "${_diag_stamp}" "${msg}" >>"${DIAG_FILE}" 2>/dev/null || true
 }
 
 diag_tail() {
@@ -195,11 +206,22 @@ _now_ms() {
   fi
 }
 SH_T0_MS="$(_now_ms)"
+# bash5 自己就取得到毫秒(零进程),没有 perl 时也只能同步 —— 两种都走原路
+if [ -n "${EPOCHREALTIME:-}" ] || ! command -v perl >/dev/null 2>&1; then LEDGER_ASYNC=0; fi
 
 ledger_log() {
   # ledger_log <seg> [extra_json_object]
   [ "${STARTUP_LEDGER}" = "1" ] || return 0
   local seg="$1" extra="${2:-}" now t
+  if [ "${LEDGER_ASYNC}" = "1" ]; then
+    # 输入输出都不接本脚本的管道(壳在等本脚本的管道关上);一行一次写入,不会与别层的行交错
+    perl -MTime::HiRes=time -e '
+      my ($run, $seg, $pid, $t0, $extra) = @ARGV;
+      my $t = int(time() * 1000) - $t0;
+      print qq({"run":"$run","layer":"sh","seg":"$seg","pid":$pid,"t_ms":$t) . (length $extra ? qq(,"extra":$extra) : "") . "}\n";
+    ' "${RUN_TAG}" "${seg}" "$$" "${SH_T0_MS}" "${extra}" </dev/null >>"${LEDGER_FILE}" 2>/dev/null &
+    return 0
+  fi
   now="$(_now_ms)"
   t=$(( now - SH_T0_MS ))
   if [ -n "${extra}" ]; then

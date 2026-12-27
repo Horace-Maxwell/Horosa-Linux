@@ -652,7 +652,7 @@ export function emptyTrash(){
 export function duplicateClaim(id){
 	const c = listClaims().find((x)=>x.id === id);
 	if(!c){ return { ok: false, missing: true }; }
-	return saveClaim({ title: `${c.title}(副本)`.slice(0, 120), claim: JSON.parse(JSON.stringify(c.claim)), source: c.source, quote: c.quote });
+	return saveClaim({ title: `${c.title}（副本）`.slice(0, 120), claim: JSON.parse(JSON.stringify(c.claim)), source: c.source, quote: c.quote });
 }
 
 // 同一处原文(典籍里同一段同几个字)已有断语:回最近的那条(「验证这句」先打开已有的,不重复建)。
@@ -781,7 +781,6 @@ export function claimSourceMineBooks(){
 	(Array.isArray(bin) ? bin : []).forEach((x)=>add(isObj(x) ? x.entry : null));
 	return out;
 }
-export function runDetailsLoadState(){ return RD.getLoadState(); }
 
 // 整条导出前去掉人名与出生资料(样本是「我的命盘」时,那是你存的那些人;名人库的人是公开资料,也可以去掉):
 // 反例的名字、「看几例」的名字;编号留着(复核时按编号对得上)。不含地点(排盘设置里本来就不记)。

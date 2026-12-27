@@ -32,7 +32,7 @@ def test_g6_solar_time_modes():
     d = getOffsetByJd(jd, '8', 116.4)
     assert o == 0
     assert d == t                          # 默认零回归
-    assert m == int((116.4 - 120) * 240)   # 仅经度
+    assert m == -864   # 仅经度:−3.6° × 240 秒(四舍五入,不是把 −863.99… 截成 −863)
     assert t != m                          # 均时差非零
 
 

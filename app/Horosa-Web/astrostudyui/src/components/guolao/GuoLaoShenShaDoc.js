@@ -96,7 +96,7 @@ export function guolaoShenShaTip(name){
 	if(GUOLAO_STAR_NOTES[key]){
 		return `${key}：${GUOLAO_STAR_NOTES[key]}`;
 	}
-	return `${key}：神煞（释义待补）`;
+	return `${key}：神煞`;
 }
 
 export function guolaoShenShaJx(name){

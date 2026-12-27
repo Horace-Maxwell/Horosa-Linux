@@ -20,14 +20,14 @@ export function bindTaskCenter(){
 			if(ledgerLostHandler){ window.removeEventListener('horosa:agent-ledger-lost', ledgerLostHandler); }
 			ledgerLostHandler = (e)=>{
 				const d = e && e.detail ? e.detail : {};
-				pushNotice({ level: 'warn', title: '动作已执行但未进账本', body: `${d.tool || '工具'} 的这次写入不可撤销;本机存储可能已满,请清理回收站或导出备份后再试` }).catch((e)=>reportBackgroundFailure('tasks.notice', e));
+				pushNotice({ level: 'warn', title: '动作已执行但未进账本', body: `${d.tool || '工具'} 的这次写入不可撤销；本机存储可能已满，请清理回收站或导出备份后再试` }).catch((e)=>reportBackgroundFailure('tasks.notice', e));
 			};
 			window.addEventListener('horosa:agent-ledger-lost', ledgerLostHandler);
 			// 账本配额满裁掉了较早的可撤销动作(撤销承诺缩水)→ 同样留痕,不静默
 			if(ledgerTrimmedHandler){ window.removeEventListener('horosa:agent-ledger-trimmed', ledgerTrimmedHandler); }
 			ledgerTrimmedHandler = (e)=>{
 				const d = e && e.detail ? e.detail : {};
-				pushNotice({ level: 'warn', title: '较早的动作已不能撤销', body: `本机存储空间不足,动作账本只留下了较新的部分:较早的 ${d.undoable || 0} 条动作已移出账本、不能再一键撤销;请清理回收站或导出备份` }).catch((e)=>reportBackgroundFailure('tasks.notice', e));
+				pushNotice({ level: 'warn', title: '较早的动作已不能撤销', body: `本机存储空间不足，动作账本只留下了较新的部分：较早的 ${d.undoable || 0} 条动作已移出账本、不能再一键撤销；请清理回收站或导出备份` }).catch((e)=>reportBackgroundFailure('tasks.notice', e));
 			};
 			window.addEventListener('horosa:agent-ledger-trimmed', ledgerTrimmedHandler);
 		}
@@ -41,11 +41,11 @@ export function cancelTaskUndoHandler(action, undo){
 	const taskId = undo && undo.payload && undo.payload.taskId ? undo.payload.taskId : (undo && undo.taskId);
 	const t = peekTaskSync(taskId);
 	if(!t){ return { ok: false, code: 'E_TASK_NOT_FOUND' }; }
-	if(['queued', 'scheduled', 'paused'].indexOf(t.status) < 0){ return { ok: false, code: 'E_UNDO_TASK_STARTED', message: '任务已经开始,不能撤销;可在任务中心取消' }; }
+	if(['queued', 'scheduled', 'paused'].indexOf(t.status) < 0){ return { ok: false, code: 'E_UNDO_TASK_STARTED', message: '任务已经开始，不能撤销；可在任务中心取消' }; }
 	const settle = undoCreateTask(taskId).then((r)=>{
 		if(r && r.ok){ return { ok: true }; }
 		const code = (r && r.code) || 'E_UNDO_NOT_APPLICABLE';
-		const message = code === 'E_UNDO_TASK_STARTED' ? '任务已经开始,不能撤销;可在任务中心取消' : `撤销失败:${code}`;
+		const message = code === 'E_UNDO_TASK_STARTED' ? '任务已经开始，不能撤销；可在任务中心取消' : `撤销失败：${code}`;
 		pushNotice({ level: 'warn', title: '撤销未生效', body: `${t.title || taskId}:${message}`, taskId }).catch((e)=>reportBackgroundFailure('tasks.notice', e));
 		return { ok: false, code, message };
 	}).catch((e)=>({ ok: false, code: 'E_UNDO_NOT_APPLICABLE', message: e && e.message ? e.message : `${e}` }));

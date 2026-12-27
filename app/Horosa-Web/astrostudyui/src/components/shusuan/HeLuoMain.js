@@ -6,25 +6,19 @@ import { fieldVal, devFreeze } from './shusuanShared';   // 数算族共用小�
 import { sharedNativeModelEnabled } from '../../utils/perfFlags';
 
 import { Solar } from 'lunar-javascript';
-import { XQTabs as Tabs, XQEmpty } from '../xq-ui';
 import { buildLocalBaziResult } from '../../utils/baziLunarLocal';
-import calc, {
-	daYun, liuNian, liuYue, liuRi, judge, periodLiShu, guaRelations, chartExtras, duiGua, heluoSolarTermOfDate,
-	yaoText, guaInfo, yaoName, buildSnapshotText, NAME_TO_TRI, guaLines,
-	classifyErShu, zhongZong, shunFanShu, seasonFit, isXiongPair, mingGe,
-	wangShuai, jiNian, shiJi,
-} from '../../utils/heluoLocal';
+import calc, { daYun, judge, chartExtras, heluoSolarTermOfDate, buildSnapshotText, NAME_TO_TRI, guaLines } from '../../utils/heluoLocal';
 import { Gua64 } from '../gua/GuaConst';   // 复用 六爻/统摄法 的纳甲六亲世应
 import { saveModuleAISnapshot } from '../../utils/moduleAiSnapshot';
 import { parseYearFromDateStr } from '../../utils/dateStrSafe';
 import { ganzhiYearBase } from '../../utils/ganzhiYearBase';
 import { chartDayBoundary } from '../../utils/dayBoundaryResolve';
-import { pressable } from '../../utils/pressable';
+import { Stage } from './StageParts';
+import { HeLuoCenter, HeLuoDetail } from './HeLuoViews';
 
 // 纳甲天干（内卦/外卦）：仅乾坤内外异，余卦内外同
 const NAJIA_GAN = { 乾: ['甲', '壬'], 坤: ['乙', '癸'], 震: ['庚', '庚'], 巽: ['辛', '辛'], 坎: ['戊', '戊'], 離: ['己', '己'], 艮: ['丙', '丙'], 兌: ['丁', '丁'] };
-const LIUQIN_SHORT = { 父母: '父', 兄弟: '兄', 官鬼: '官', 妻财: '財', 妻財: '財', 子孙: '子', 子孫: '子' };
-const { TabPane } = Tabs;
+const LIUQIN_SHORT = { 父母: '父', 兄弟: '兄', 官鬼: '官', 妻财: '财', 妻財: '财', 子孙: '子', 子孫: '子' };
 
 // 快照 [起卦详情] 段所需模型片段(与中栏「起卦详情」卡同一 getModel 产物;无头侧由 aiAnalysisContext 同形构造)。
 function heluoSnapshotDetail(m) {
@@ -54,7 +48,6 @@ class HeLuoMain extends Component {
 
 	constructor(props) {
 		super(props);
-		this.state = { daxianKey: '', openYao: '', liunianKey: '', liuyueKey: '', yearForMonth: null, monthForDay: null, openJing: '' };
 		this.lastSnapKey = '';
 		this.handleSnapshotRefreshRequest = this.handleSnapshotRefreshRequest.bind(this);
 	}
@@ -218,7 +211,8 @@ class HeLuoMain extends Component {
 		if (!m) return;
 		// 去重键须含全部快照决定项:除先后天卦名/元堂外,还有取化工法(化工行)+opts(流年次步动爻/纪年基准/取数寄宫等)。
 		// 只键卦身份会漏「卦不变但流年/纪年/化工变」→ AI 挂载默认路径读到陈旧模块快照(实证 bug)。
-		const key = `${m.chart.xian.name}|${m.chart.xian.yuan}|${m.chart.hou.name}|${m.chart.hou.yuan}|${m.chart.tian}|${m.chart.di}|q:${this.props.quHuaGong || ''}|o:${JSON.stringify(m.opts || {})}`;
+		// 再带上模型的输入签名:两个生日可以起出同一卦同一元堂,四柱、岁数与流年却不同。
+		const key = `${this._modelKey || ''}|${m.chart.xian.name}|${m.chart.xian.yuan}|${m.chart.hou.name}|${m.chart.hou.yuan}|${m.chart.tian}|${m.chart.di}|q:${this.props.quHuaGong || ''}|o:${JSON.stringify(m.opts || {})}`;
 		if (key === this.lastSnapKey) return;
 		this.lastSnapKey = key;
 		const text = buildSnapshotText(m.chart, m.jg, m.dy, { season: m.extras && m.extras.season, opts: m.opts, detail: heluoSnapshotDetail(m) });
@@ -251,354 +245,14 @@ class HeLuoMain extends Component {
 		return out;
 	}
 
-	// 六爻卦象图（自上而下：爻6→爻1）+ 纳甲六亲，元堂高亮
-	renderGua(gua, najia) {
-		const rows = [];
-		for (let p = 6; p >= 1; p -= 1) {
-			const yang = gua.lines[p - 1] === 1;
-			const nj = (najia || []).find((x) => x.yao === p) || {};
-			rows.push(
-				<div key={p} className={`horosa-heluo-yaorow${p === gua.yuan ? ' is-yuan' : ''}`}>
-					<span className="horosa-heluo-najia">{`${nj.liuqin || ''}${nj.ganzhi || ''}`}{nj.shiYing ? <em className="horosa-heluo-shiying"> {nj.shiYing}</em> : ''}</span>
-					<span className="horosa-heluo-bar-wrap">
-						{yang ? <span className="horosa-heluo-bar yang" /> : <span className="horosa-heluo-bar yin"><i /><i /></span>}
-					</span>
-					<span className="horosa-heluo-yaolabel">{yaoName(gua.lines, p)}{p === gua.yuan ? ' ·元堂' : ''}</span>
-				</div>,
-			);
-		}
-		return <div className="horosa-heluo-gua">{rows}</div>;
-	}
-
-
-	renderGuaCard(title, gua, jg, najia, slot, season) {
-		const info = guaInfo(gua.name) || {};
-		const dui = duiGua(gua.name);
-		const ws = season ? wangShuai(gua.name, season) : null;
-		const jingKey = `jing:${slot}`;
-		const jingOpen = this.state.openJing === jingKey;
-		return (
-			<div className="horosa-huangji-info-card horosa-heluo-guacard">
-				<div className="horosa-huangji-info-heading">{title}</div>
-				<div className="horosa-heluo-guahead">
-					{this.renderGua(gua, najia)}
-					<div className="horosa-heluo-guameta">
-						<div className="horosa-heluo-guaname">{gua.name}<span className="horosa-heluo-verdict">{info.verdict}</span></div>
-						<div className="horosa-heluo-yuanyao">元堂 · {yaoName(gua.lines, gua.yuan)}</div>
-						{ws ? <div className="horosa-heluo-wangshuai">{`卦气 · 内${ws.low.wuxing}${ws.low.state}／外${ws.up.wuxing}${ws.up.state}`}</div> : null}
-						<div className="horosa-heluo-gist">{info.gist}</div>
-						<div className="horosa-heluo-dui">互卦 {dui.hu} · 覆卦 {dui.fu}</div>
-						<div className="horosa-heluo-tags">{this.renderLiShu(gua.lines, jg)}</div>
-						<button type="button" className="horosa-heluo-jing-toggle" onClick={() => this.setState({ openJing: jingOpen ? '' : jingKey })}>{jingOpen ? '▾ 收起经文' : '▸ 经文（卦义·卦辞·总诀）'}</button>
-					</div>
-				</div>
-				{jingOpen ? (
-					<div className="horosa-heluo-jing">
-						{info.meaning ? <div className="horosa-heluo-jing-item"><b>卦义</b>{info.meaning}</div> : null}
-						{info.guaci ? <div className="horosa-heluo-jing-item"><b>卦辞</b>{info.guaci}</div> : null}
-						{info.zongjue ? <div className="horosa-heluo-jing-item"><b>总诀</b>{info.zongjue}</div> : null}
-					</div>
-				) : null}
-				{this.renderYaoci(gua.name, gua.yuan, gua.lines, slot)}
-			</div>
-		);
-	}
-
-	// 理数 chips：先标命卦对体关系(正對/反對/互)，再列 本卦含/互卦藏/覆卦覆 的 元气化工(正/反)
-	liShuChips(lines, jg, chart) {
-		const rels = chart ? guaRelations(lines, chart).filter((r) => r.indexOf('即') < 0) : [];
-		const items = periodLiShu(lines, jg);
-		if (!rels.length && !items.length) return <span className="horosa-heluo-tag-none">—</span>;
-		return [
-			...rels.map((r) => { const xiong = r.indexOf('正對') >= 0 || r.indexOf('反對') >= 0; return <span key={r} className={`horosa-heluo-tag is-rel${xiong ? ' is-xiong' : ''}`}>{r}{xiong ? '·凶' : ''}</span>; }),
-			...items.map((it) => <span key={it.text} className={`horosa-heluo-tag${it.fan ? ' is-fan' : ''}`}>{it.text}</span>),
-		];
-	}
-
-	renderLiShu(lines, jg, chart) { return this.liShuChips(lines, jg, chart); }
-
-	liShuCell(lines, jg, chart) { return this.liShuChips(lines, jg, chart); }
-
-	// 爻辞：命卦对体关系 + 摘要(河洛爻辞详解) + 诗歌(卦訣) + 易经爻辞推命(按 slot 取先天/后天/流年)
-	renderYaoci(guaName2, pos, lines, slot, chart) {
-		const info = guaInfo(guaName2) || {};
-		const yt = yaoText(guaName2, pos) || {};
-		const ni = (info.mingtiao || {})[slot || 'liunian'] || '';
-		const rels = chart ? guaRelations(lines, chart).filter((r) => r.indexOf('即') < 0) : [];
-		if (!yt.shige && !yt.detail && !ni && !yt.yaoci) return <div className="horosa-heluo-yaoci-detail">（空爻·无条文）</div>;
-		return (
-			<div className="horosa-heluo-yaoci">
-				<div className="horosa-heluo-yaoci-head">{guaName2} · {yaoName(lines, pos)} <span className="horosa-heluo-verdict">{yt.verdict}</span>{rels.length ? <span className="horosa-heluo-yaoci-rel"> · {rels.join('，')}</span> : null}</div>
-				{yt.yaoci ? <div className="horosa-heluo-yaoci-yaoci"><b>易经爻辞</b>{yt.yaoci}</div> : null}
-				{yt.detail ? <div className="horosa-heluo-yaoci-detail"><b>摘要</b>{yt.detail}</div> : null}
-				{yt.shige ? <div className="horosa-heluo-yaoci-shige"><b>诗歌</b>{yt.shige}</div> : null}
-				{ni ? <div className="horosa-heluo-yaoci-simple"><b>易经爻辞推命</b>{ni}</div> : null}
-			</div>
-		);
-	}
-
-	// 下钻箭头单元格（点击=展开下级；阻止冒泡以免触发本行爻辞）
-	arrowCell(onDrill, active) {
-		return (
-			<td className="horosa-heluo-arrowcell" {...pressable((e) => { e.stopPropagation(); onDrill(); }, { role: false })}>
-				<span className={`horosa-heluo-arrow${active ? ' is-open' : ''}`}>▾</span>
-			</td>
-		);
-	}
-
-	renderDaxian(m) {
-		const segs = m.dy.all;
-		return (
-			<div className="horosa-huangji-info-card">
-				<div className="horosa-huangji-info-heading">大限（歲運）· 阳爻9年/阴爻6年 · 点行看爻辞、点▾看流年</div>
-				<table className="horosa-heluo-table horosa-heluo-daxian">
-					<thead><tr><th>年龄</th><th>卦</th><th>动爻</th><th>阴阳·吉凶</th><th /></tr></thead>
-					<tbody>
-						{segs.map((s) => {
-							const key = `${s.gua}|${s.pos}|${s.ageStart}`;
-							const yt = yaoText(s.gua, s.pos) || {};
-							const slot = m.dy.xian.indexOf(s) >= 0 ? 'xiantian' : 'houtian';
-							const open = this.state.openYao === `dx:${key}`;
-							const drilled = this.state.daxianKey === key;
-							return [
-								<tr key={key} className={`${drilled ? 'is-active' : ''}${open ? ' is-open' : ''}`} {...pressable(() => this.setState({ openYao: open ? '' : `dx:${key}` }), { role: false })}>
-									<td>{s.ageStart}-{s.ageEnd}</td>
-									<td>{s.gua}</td>
-									<td>{yaoName(s.lines, s.pos)}</td>
-									<td>{s.yang ? '阳9' : '阴6'} {yt.verdict || ''}</td>
-									{this.arrowCell(() => this.setState({ daxianKey: drilled ? '' : key, liunianKey: '', liuyueKey: '' }), drilled)}
-								</tr>,
-								open ? <tr key={`${key}_d`} className="horosa-heluo-detailrow"><td colSpan={5}>{this.renderYaoci(s.gua, s.pos, s.lines, slot, m.chart)}</td></tr> : null,
-							];
-						})}
-					</tbody>
-				</table>
-				{this.renderLiuNian(m)}
-			</div>
-		);
-	}
-
-	// 流年（点大限▾后出）：列 岁|干支|卦|动爻|理数|▾
-	renderLiuNian(m) {
-		const segs = m.dy.all;
-		const cur = segs.find((s) => `${s.gua}|${s.pos}|${s.ageStart}` === this.state.daxianKey);
-		if (!cur) return null;
-		const years = liuNian(cur, m.birthYear, { step2: (m.opts && m.opts.liunianStep2) || 'ying' });
-		return (
-			<div className="horosa-heluo-drill">
-				<div className="horosa-heluo-block-subtitle">流年（{cur.ageStart}-{cur.ageEnd}岁 · {cur.gua}）· 点行看爻辞、点▾看流月</div>
-				<table className="horosa-heluo-table">
-					<thead><tr><th>岁</th><th>干支</th><th>值年卦</th><th>动爻</th><th>理数</th><th /></tr></thead>
-					<tbody>
-						{years.map((y) => {
-							const lkey = `${cur.ageStart}:${y.age}`;
-							const open = this.state.openYao === `ln:${lkey}`;
-							const drilled = this.state.liunianKey === lkey;
-							const lichun = this.jieQiLabel(y.year, '立春');
-							return [
-								<tr key={y.age} className={`${drilled ? 'is-active' : ''}${open ? ' is-open' : ''}`} {...pressable(() => this.setState({ openYao: open ? '' : `ln:${lkey}` }), { role: false })}>
-									<td>{y.age}</td>
-									{/* 干支＝干支年;并列公历年便于对年份(该干支年自当年立春起算,故非整公历年) */}
-									<td>{y.ganzhi}{y.year ? <div style={{ fontSize: '11px', color: 'var(--horosa-text-secondary)', fontWeight: 'normal' }}>{y.year}年{lichun ? ` · 立春 ${lichun}` : ''}</div> : null}</td>
-									<td>{y.gua}</td>
-									<td>{yaoName(y.lines, y.pos)}</td>
-									<td className="horosa-heluo-tagcell">{this.liShuCell(y.lines, m.jg, m.chart)}</td>
-									{this.arrowCell(() => this.setState({ liunianKey: drilled ? '' : lkey, liuyueKey: '', yearForMonth: y }), drilled)}
-								</tr>,
-								open ? <tr key={`${y.age}_d`} className="horosa-heluo-detailrow"><td colSpan={6}>{this.renderYaoci(y.gua, y.pos, y.lines, 'liunian', m.chart)}</td></tr> : null,
-							];
-						})}
-					</tbody>
-				</table>
-				{this.renderLiuYue(m)}
-			</div>
-		);
-	}
-
-	// 流月（点流年▾后出）：列 月|卦|动爻|理数|▾
-	renderLiuYue(m) {
-		const y = this.state.yearForMonth;
-		if (!this.state.liunianKey || !y) return null;
-		const lyMode = (m.opts && m.opts.liuYueMode) || 'ying';
-		const months = liuYue(y.lines, y.pos, { mode: lyMode });
-		const lyLabel = lyMode === 'legacy' ? '现行序' : '应爻校准';
-		const YUE_JIE = { 寅: '立春', 卯: '惊蛰', 辰: '清明', 巳: '立夏', 午: '芒种', 未: '小暑', 申: '立秋', 酉: '白露', 戌: '寒露', 亥: '立冬', 子: '大雪', 丑: '小寒' };
-		const YUE_SEASON = { 寅: '春', 卯: '春', 辰: '春', 巳: '夏', 午: '夏', 未: '夏', 申: '秋', 酉: '秋', 戌: '秋', 亥: '冬', 子: '冬', 丑: '冬' };
-		return (
-			<div className="horosa-heluo-drill">
-				<div className="horosa-heluo-block-subtitle">流月（{y.age}岁 {y.ganzhi}年 · {y.gua}）· 起月{lyLabel} · 点行看爻辞、点▾看流日 · 旺衰按月令</div>
-				<table className="horosa-heluo-table">
-					<thead><tr><th>月</th><th>流月卦</th><th>动爻</th><th>理数</th><th>旺衰</th><th /></tr></thead>
-					<tbody>
-						{months.map((mo) => {
-							const mkey = `${y.age}:${mo.month}`;
-							const open = this.state.openYao === `ly:${mkey}`;
-							const drilled = this.state.liuyueKey === mkey;
-							const jieName = YUE_JIE[mo.zhi] || '';
-							const jieTs = this.jieQiLabel(mo.zhi === '丑' ? (y.year + 1) : y.year, jieName);
-							const mws = YUE_SEASON[mo.zhi] ? wangShuai(mo.gua, YUE_SEASON[mo.zhi]) : null;
-							return [
-								<tr key={mo.month} className={`${drilled ? 'is-active' : ''}${open ? ' is-open' : ''}`} {...pressable(() => this.setState({ openYao: open ? '' : `ly:${mkey}` }), { role: false })}>
-									<td>{mo.label}月{jieTs ? <div style={{ fontSize: '11px', color: 'var(--horosa-text-secondary)', fontWeight: 'normal' }}>{jieName} {jieTs}</div> : null}</td>
-									<td>{mo.gua}</td>
-									<td>{yaoName(mo.lines, mo.pos)}</td>
-									<td className="horosa-heluo-tagcell">{this.liShuCell(mo.lines, m.jg, m.chart)}</td>
-									<td className="horosa-heluo-wscell">{mws ? `${mws.low.state}/${mws.up.state}` : '—'}</td>
-									{this.arrowCell(() => this.setState({ liuyueKey: drilled ? '' : mkey, monthForDay: mo }), drilled)}
-								</tr>,
-								open ? <tr key={`${mo.month}_d`} className="horosa-heluo-detailrow"><td colSpan={6}>{this.renderYaoci(mo.gua, mo.pos, mo.lines, 'liunian', m.chart)}</td></tr> : null,
-							];
-						})}
-					</tbody>
-				</table>
-				{this.renderLiuRi(m)}
-			</div>
-		);
-	}
-
-	// 流日（点流月▾后出）：5 卦×6日=30日，动爻自初行至上；列 日|卦|动爻|理数
-	renderLiuRi(m) {
-		if (m.opts && m.opts.showLiuRi === false) return null;
-		const mo = this.state.monthForDay;
-		if (!this.state.liuyueKey || !mo) return null;
-		const days = liuRi(mo.lines, mo.pos);
-		return (
-			<div className="horosa-heluo-drill">
-				<div className="horosa-heluo-block-subtitle">流日（{mo.label}月 · {mo.gua}）· 月卦元堂不动、每卦管6日、动爻逐日初→上</div>
-				<table className="horosa-heluo-table">
-					<thead><tr><th>日</th><th>流日卦</th><th>动爻</th><th>理数</th></tr></thead>
-					<tbody>
-						{days.map((d) => {
-							const dkey = `lr:${mo.month}:${d.dayInMonth}`;
-							const open = this.state.openYao === dkey;
-							return [
-								<tr key={d.dayInMonth} className={open ? 'is-open' : ''} {...pressable(() => this.setState({ openYao: open ? '' : dkey }), { role: false })}>
-									<td>第{d.dayInMonth}日</td>
-									<td>{d.gua}</td>
-									<td>{yaoName(d.lines, d.pos)}</td>
-									<td className="horosa-heluo-tagcell">{this.liShuCell(d.lines, m.jg, m.chart)}</td>
-								</tr>,
-								open ? <tr key={`${d.dayInMonth}_d`} className="horosa-heluo-detailrow"><td colSpan={4}>{this.renderYaoci(d.gua, d.pos, d.lines, 'liunian', m.chart)}</td></tr> : null,
-							];
-						})}
-					</tbody>
-				</table>
-			</div>
-		);
-	}
-
-	renderCenter(m) {
-		const { chart, jg, extras } = m;
-		const eshu = classifyErShu(chart.tian, chart.di);
-		const mg = mingGe(chart, jg);
-		const xp = isXiongPair(chart.xian.lines, chart.hou.lines);
-		const jn = jiNian(m.birthYear, { huangdiOffset: (m.opts && m.opts.huangdiOffset) || 2697 });
-		const sj = shiJi(chart, jg);
-		const wsX = extras.season ? wangShuai(chart.xian.name, extras.season) : null;
-		const wsH = extras.season ? wangShuai(chart.hou.name, extras.season) : null;
-		// 元堂爻位高下（古籍）：五 > 二 > 三、四 > 初、上。纯 display,复用 chart.xian.yuan,零算法改动。
-		const YUAN_RANK = { 5: '上吉（五最尊）', 2: '次吉（二得中）', 3: '中平（三四）', 4: '中平（三四）', 1: '下（初上位卑）', 6: '下（初上位卑）' };
-		const rows = [
-			['紀年', jn ? `黃帝 ${jn.huangdi} 年 · ${jn.yuan}${jn.yunNo}運 · ${jn.ganzhi}` : '—'],
-			['簡斷', extras.jianDuan],
-			['數理', `天數 ${chart.tian}·${extras.shuLi.tian}　地數 ${chart.di}·${extras.shuLi.di}`],
-			['數名', `${eshu.primary || '—'}${eshu.severity.length ? `（${eshu.severity.join('·')}）` : ''}`],
-			['氣運', extras.sanhou || '—'],
-			['值月消息卦', extras.xiaoxi.gua ? `${extras.xiaoxi.monthLabel}月建${m.monthZhi}·${extras.xiaoxi.gua}` : '—'],
-			['元氣化工', `天元 ${jg.yuan.tian.gua}・地元 ${jg.yuan.di.gua}・化工 ${(jg.huagong.guas || []).join('/') || '—'}`],
-			['先後天八卦變化', extras.bianYi],
-			['五命', `${m.fourPillars.year}生人・${m.nayin || ''}${extras.benWei.length ? `（${extras.benWei.join('、')}）` : ''}`],
-			['元堂爻位', `${yaoName(chart.xian.lines, chart.xian.yuan)}·${YUAN_RANK[chart.xian.yuan] || '—'}`],
-			['命格', `吉${mg.jiCount}/12 ${mg.jiGe || '—'}　凶${mg.xiongCount}/12 ${mg.xiongGe || '—'}`],
-			['十吉', sj ? `${sj.hitCount}/10　${sj.hit.join('、') || '—'}` : '—'],
-			['卦氣旺衰', (wsX || wsH) ? `先天 内${wsX ? `${wsX.low.wuxing}${wsX.low.state}` : '—'}/外${wsX ? `${wsX.up.wuxing}${wsX.up.state}` : '—'}　后天 内${wsH ? `${wsH.low.wuxing}${wsH.low.state}` : '—'}/外${wsH ? `${wsH.up.wuxing}${wsH.up.state}` : '—'}` : '—'],
-			['命局對體', xp ? `先後天${xp}（凶·防災咎）` : '—'],
-		];
-		return (
-			<div className="horosa-heluo-center">
-				<div className="horosa-heluo-toolbar">
-					<span className="horosa-heluo-part">{chart.xian.name} → {chart.hou.name}</span>
-					<span className="horosa-heluo-sub">天数 {chart.tian}（{chart.tianGua}）· 地数 {chart.di}（{chart.diGua}）· {m.gender}命</span>
-				</div>
-				<div className="horosa-huangji-info-card">
-					<div className="horosa-huangji-info-heading">起卦详情</div>
-					{rows.map((r, i) => (
-						<div className="horosa-huangji-info-row" key={i}><span>{r[0]}</span><strong>{r[1]}</strong></div>
-					))}
-				</div>
-				{this.renderGuaCard('先天卦（本命·主前段）', chart.xian, jg, this.najia(chart.xian.name), 'xiantian', extras.season)}
-				{this.renderGuaCard('后天卦（主后段）', chart.hou, jg, this.najia(chart.hou.name), 'houtian', extras.season)}
-				{this.renderDaxian(m)}
-			</div>
-		);
-	}
-
-	renderAux(m) {
-		const { chart, jg, fourPillars, st } = m;
-		const yn = (g) => `${g.name}（${yaoName(g.lines, g.yuan)}）`;
-		const yq = (o) => `${o.gua}${o.present ? '（命卦藏·应）' : '（命卦无）'}`;
-		const card = (title, rows) => (
-			<div className="horosa-huangji-info-card" key={title}>
-				<div className="horosa-huangji-info-heading">{title}</div>
-				{rows.map((r, i) => (
-					<div className="horosa-huangji-info-row" key={i}><span>{r[0]}</span><strong>{r[1]}</strong></div>
-				))}
-			</div>
-		);
-		return (
-			<Tabs activeKey="pan" tabPosition="top" className="horosa-huangji-tabs horosa-kinastro-tabs">
-				<TabPane tab="命盘" key="pan">
-					<div className="horosa-heluo-aux horosa-huangji-section-list">
-						{card('四柱', [['年柱', fourPillars.year], ['月柱', fourPillars.month], ['日柱', fourPillars.day], ['时柱', fourPillars.hour]])}
-						{card('起卦', [
-							['天数', `${chart.tian} → ${chart.tianGua}`], ['地数', `${chart.di} → ${chart.diGua}`],
-							['先天卦', yn(chart.xian)], ['后天卦', yn(chart.hou)],
-							['节气', st && st.term ? `${st.houLabel || st.term}${st.tuyong ? ' · 土用' : ''}` : '—'],
-						])}
-						{card('卦气', [
-							['天元气', yq(jg.yuan.tian)], ['地元气', yq(jg.yuan.di)],
-							['反天元', yq(jg.fanYuan.tian)], ['反地元', yq(jg.fanYuan.di)],
-							['化工', `${jg.huagong.guas.join('/') || '—'}${jg.huagong.present.length ? `（藏${jg.huagong.present.join('')}）` : ''}`],
-							['反化工', `${jg.fanhua.guas.join('/') || '—'}${jg.fanhua.present.length ? `（藏${jg.fanhua.present.join('')}）` : ''}`],
-							['释义', '元气主根基禀赋，化工主名誉际遇（命卦藏之为应）'],
-						])}
-						{card('得失·二数·元堂', [
-							['得势', jg.deSheng ? '✓ 纳甲相逢' : '—'], ['得时', jg.deTime ? '✓ 卦月相逢' : '—'], ['得体', yq(jg.deTi)],
-							['二数', `天${jg.erShu.tian}·${jg.erShu.tianState}／地${jg.erShu.di}·${jg.erShu.diState}`],
-							['順逆', (() => { const sf = shunFanShu(chart.tian, chart.di, chart.yangLing); const sft = seasonFit(chart.tian, chart.di, m.extras && m.extras.season); return `${sf.label}${sft ? `／${sft.season}宜·天${sft.tian}地${sft.di}` : ''}`; })()],
-							['眾宗', zhongZong(chart.xian.lines, chart.xian.yuan) || '—'],
-							['元堂', `${jg.yuanTang.dangWei ? '当位' : '不当位'}·${jg.yuanTang.youYing ? '有应' : '无应'}·${jg.yuanTang.heLi ? '顺气' : '逆气'}`],
-							['判格', jg.xie ? '葉（藏元气/化工）' : '不葉'],
-						])}
-						{(() => {
-							const season = m.extras && m.extras.season;
-							const wx = season ? wangShuai(chart.xian.name, season) : null;
-							const wh = season ? wangShuai(chart.hou.name, season) : null;
-							const sj = shiJi(chart, jg);
-							const jn = jiNian(m.birthYear, { huangdiOffset: (m.opts && m.opts.huangdiOffset) || 2697 });
-							const miss = sj ? sj.items.filter((x) => !x.ok).map((x) => x.name) : [];
-							return card('断验 · 卦气旺衰 / 十吉 / 纪年', [
-								['时令', season || '—'],
-								['先天卦气', wx ? `内 ${wx.low.wuxing}${wx.low.state}／外 ${wx.up.wuxing}${wx.up.state}` : '—'],
-								['后天卦气', wh ? `内 ${wh.low.wuxing}${wh.low.state}／外 ${wh.up.wuxing}${wh.up.state}` : '—'],
-								['十吉·合', sj ? `${sj.hitCount}/10${sj.hit ? '　' + (sj.hit.join('、') || '—') : ''}` : '—'],
-								['十吉·缺', miss.length ? miss.join('、') : '（俱全）'],
-								['纪年', jn ? `黄帝 ${jn.huangdi} 年 · ${jn.yuan}${jn.yunNo}运 · ${jn.ganzhi}` : '—'],
-							]);
-						})()}
-					</div>
-				</TabPane>
-			</Tabs>
-		);
-	}
-
 	render() {
 		const m = this.getModel();
 		if (!m) {
 			if (this.props.slot === 'aux') return null;
-			return <div style={{ padding: 24 }}><XQEmpty description="请先在左侧输入出生时间" /></div>;
+			return <Stage title="河洛理数"><p className="shus-quiet">还没填出生时间</p></Stage>;
 		}
-		return this.props.slot === 'aux' ? this.renderAux(m) : this.renderCenter(m);
+		if (this.props.slot === 'aux') { return <HeLuoDetail m={m} />; }
+		return <HeLuoCenter m={m} najia={(name) => this.najia(name)} jieQi={(year, name) => this.jieQiLabel(year, name)} />;
 	}
 }
 

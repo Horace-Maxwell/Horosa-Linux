@@ -22,6 +22,23 @@ async function prepareQuery(payload) {
 	return withQueryVariants(payload);
 }
 
+// 事件 / 天象记录里的叙述栏,库中有的句子夹着半角标点(「惊坠水几死;钟瑜因相言中」):进界面前统一成中文标点。
+// 只动这几栏里夹在汉字中间的;id、检索词、术数名那几栏原样(筛选要拿原值回去查)
+const PROSE_KEYS = ['trigger', 'procedure', 'outcome', 'interpretation', 'summary', 'operators', 'targets', 'subject', 'action', 'target'];
+const HALF_MARK = /([\u3400-\u9fff」』》)）])([,;:!?])(?=[\u3400-\u9fff「『《])/g;
+const FULL_MARK = { ',': '，', ';': '；', ':': '：', '!': '！', '?': '？' };
+export function tidyRecords(data) {
+	if (Array.isArray(data)) { data.forEach(tidyRecords); return data; }
+	if (!data || typeof data !== 'object') { return data; }
+	Object.keys(data).forEach((k) => {
+		const v = data[k];
+		if (typeof v === 'string') {
+			if (PROSE_KEYS.indexOf(k) >= 0 && v.search(HALF_MARK) >= 0) { data[k] = v.replace(HALF_MARK, (m, head, mark) => head + FULL_MARK[mark]); }
+		} else if (v && typeof v === 'object') { tidyRecords(v); }
+	});
+	return data;
+}
+
 async function _post(action, payload) {
 	payload = await prepareQuery(payload);
 	const body = JSON.stringify(withQueryVariants(payload));
@@ -34,7 +51,7 @@ async function _post(action, payload) {
 	if (!rsp || rsp.err || (rsp.ResultCode !== undefined && rsp.ResultCode !== 0)) {
 		throw new Error(rsp && rsp.err ? `${rsp.err}` : 'xuanshi.fetch.failed');
 	}
-	return rsp;
+	return tidyRecords(rsp);
 }
 
 // 通用 POST(不缓存)

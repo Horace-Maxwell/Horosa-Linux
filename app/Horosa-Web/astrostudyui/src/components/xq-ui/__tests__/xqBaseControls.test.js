@@ -27,7 +27,10 @@ describe('与 antd 原件同 API', ()=>{
 		const radios = html(<XQRadio.Group value="b"><XQRadio value="a">A</XQRadio><XQRadio.Button value="b">B</XQRadio.Button></XQRadio.Group>);
 		['xq-radio-group', 'ant-radio-wrapper xq-radio', 'ant-radio-button-wrapper-checked xq-radio-button'].forEach((c)=>expect(radios).toContain(c));
 		expect(html(<XQSlider value={30} />)).toMatch(/xq-slider/);
-		expect(html(<XQSpin spinning><div>内容</div></XQSpin>)).toMatch(/xq-spin[\s\S]*内容/);
+		expect(html(<XQSpin spinning delay={0}><div>内容</div></XQSpin>)).toMatch(/xq-spin[\s\S]*内容/);
+		// 包着内容时默认先不蒙遮罩(0.3 秒内算完就不闪);单独一个转圈照常立刻出
+		expect(html(<XQSpin spinning><div>内容</div></XQSpin>)).not.toMatch(/ant-spin-blur|xq-spin/);
+		expect(html(<XQSpin />)).toMatch(/xq-spin/);
 		expect(html(<XQEmpty description="暂无" />)).toMatch(/xq-empty[\s\S]*暂无/);
 		expect(html(<XQSwitch checked />)).toMatch(/xq-switch/);
 		expect(html(<XQInputNumber value={3} />)).toMatch(/xq-input-number/);

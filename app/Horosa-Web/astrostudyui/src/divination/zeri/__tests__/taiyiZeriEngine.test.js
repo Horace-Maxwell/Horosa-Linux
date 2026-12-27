@@ -51,7 +51,9 @@ describe('注册表契约+锚盘正反双判', ()=>{
 		expect(ev('youshen_gong', { who: 'wufuNum', values: ['1'] }).pass).toBe(true);
 		expect(ev('youshen_gong', { who: 'wufuNum', values: ['9'] }).pass).toBe(false);
 		expect(ev('youshen_gong', { who: 'bigyoNum', values: ['4'] }).pass).toBe(true);
-		expect(ev('youshen_gong', { who: 'smyoNum', values: ['3'] }).pass).toBe(true);
+		expect(ev('youshen_gong', { who: 'smyoNum', values: ['2'] }).pass).toBe(true);	// 乙巳年:二宫第三年,丙午年(2026)立春才入三宫
+		expect(ev('youshen_gong', { who: 'smyoNum', values: ['2'] }).actual).toBe('五福1·大游4·小游2');
+		expect(ev('youshen_gong', { who: 'eightwindNum', values: ['1'] }).actual).toMatch(/^五福1·大游4·小游2·八风[1-9]$/);	// 问的是哪一位就写出哪一位
 		// 格局:锚1 只有客大将午冲太乙子 = 格(客方冲太乙);其余八类皆无
 		const ALLK = ['yan', 'po', 'guan', 'qiu', 'ge', 'dui', 'ti', 'xie', 'ji'];
 		expect(ev('geju_kind', { values: ['ge'], mode: 'with' }).pass).toBe(true);
@@ -96,10 +98,10 @@ describe('注册表契约+锚盘正反双判', ()=>{
 		// 纳音:时柱壬午杨柳木
 		expect(ev('nayin_taiyi', { values: ['木'] }).pass).toBe(true);
 		expect(ev('nayin_taiyi', { values: ['金'] }).pass).toBe(false);
-		// 诸神落位:定目辰/太岁午/帝符亥/飞鸟艮
+		// 诸神落位(2026-01-01 午时,阳遁;同一刻后端引擎所得):帝符酉 / 天皇坤 / 天时申 / 飞鸟卯 / 五行巽 / 飞符寅
 		expect(ev('god_gong', { who: 'se', values: ['辰'] }).pass).toBe(true);
-		expect(ev('god_gong', { who: 'kingfu', values: ['亥'] }).pass).toBe(true);
-		expect(ev('god_gong', { who: 'flybird', values: ['艮'] }).pass).toBe(true);
+		[['kingfu', '酉'], ['tianhuang', '坤'], ['tianshi', '申'], ['flybird', '卯'], ['wuxing', '巽'], ['flyfu', '寅'], ['taijun', '卯'], ['kingbase', '午'], ['officerbase', '卯'], ['pplbase', '寅']]
+			.forEach(([who, at])=>expect(`${who}:${ev('god_gong', { who, values: [at] }).pass}`).toBe(`${who}:true`));
 		expect(ev('god_gong', { who: 'se', values: ['子'] }).pass).toBe(false);
 		// 扩档:参将(主参=5宫)/风三游/branch12 盘面(丑支有直符,十六宫盘丑无)
 		expect(ev('dajiang_gong', { who: 'homeVGen', values: ['5'] }).pass).toBe(true);

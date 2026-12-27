@@ -1,10 +1,11 @@
-import { Component } from 'react';
+import { Component, Fragment } from 'react';
 import { XQPolarityMark } from '../xq-icons';
-import { XQTabs, XQSegmented, XQClamp } from '../xq-ui';
+import { XQTabs, XQSegmented } from '../xq-ui';
 import { runElection, ELECTION_TIMING_EMPTY } from '../../divination/election/electionEngine';
 import { judgeLayerOverrides } from '../../utils/judgeLayerOverrides';
 import { CLASSICAL_GLOBALS_EVENT } from '../../utils/classicalChartGlobals';
 import { DIVINATION_JUDGE_EVENT } from '../../utils/divinationJudgeGlobals';
+import { SEVERITY_CN } from '../../divination/election/hardFlags';
 import { buildElectionSnapshot } from '../../divination/election/electionSnapshot';
 import { saveModuleAISnapshot } from '../../utils/moduleAiSnapshot';
 import { lotDerivedHouses } from '../../divination/election/lotsEngine';
@@ -12,6 +13,7 @@ import { essentialMatrix, accidentalTable, receptionReport, facePositions } from
 import { agrippaFaceImage } from '../../divination/data/decanImages';
 import { PLANETS } from '../../divination/data/planets';
 import { labelCellStyle, withLabelCell } from '../../utils/labelCell';
+import { isUiEnglish, isUiLongLabels, useUiLongLabels } from '../../utils/uiEnglish';
 import { ELECTION_PARAM_BY_KEY } from '../../divination/election/electionParams';
 
 // 「合参」页的引导文字(路径 / 按钮名与左栏实际控件一一对应;左栏改名时这里同改)
@@ -40,11 +42,11 @@ function cn(k){ return (PLANETS[k] || {}).cn || k; }
 const ASPECT_CN = { 0: '合相', 60: '六合', 90: '四分(刑)', 120: '三合', 180: '对分(冲)' };
 
 const SEV = {
-	critical: { cn: '严重·红线', cls: 'sev-critical' },
-	high: { cn: '较重', cls: 'sev-high' },
-	medium: { cn: '中等', cls: 'sev-medium' },
-	low: { cn: '轻微', cls: 'sev-low' },
-	info: { cn: '注记', cls: 'sev-info' },
+	critical: { cn: SEVERITY_CN.critical, cls: 'sev-critical' },
+	high: { cn: SEVERITY_CN.high, cls: 'sev-high' },
+	medium: { cn: SEVERITY_CN.medium, cls: 'sev-medium' },
+	low: { cn: SEVERITY_CN.low, cls: 'sev-low' },
+	info: { cn: SEVERITY_CN.info, cls: 'sev-info' },
 };
 // 评级 / 吉凶色走主题语义色(亮 / 暗各一份,layouts/app/01-base.less);分数字与药丸底同色,药丸上的字 = on-solid。
 const VERD = { good: { cn: '吉', color: 'var(--horosa-grade-excellent, #2f9e6f)' }, neutral: { cn: '平', color: 'var(--horosa-grade-fair, #3b82f6)' }, caution: { cn: '留意', color: 'var(--horosa-sev-medium, #d2a01f)' }, bad: { cn: '凶', color: 'var(--horosa-grade-bad, #cf5b45)' } };
@@ -57,6 +59,65 @@ const GRADE = {
 };
 function lineCls(pol){ return 'horosa-divi-testi' + (pol === 'positive' ? ' is-pos' : (pol === 'negative' ? ' is-neg' : '')); }
 function barColor(verdict){ return (VERD[verdict] || VERD.neutral).color; }
+
+// 五重本质尊贵矩阵。英文 / 日文的「Triplicity」「エグザルテーション」一列就占五六十像素,十一列在右栏里排不下:
+// 这两档改成「得什么写什么」一列,内容相同(矩阵里的空格不写),不必横拖
+const DIGNITY_COLS = [['domicile', '庙'], ['exaltation', '旺'], ['triplicity', '三分'], ['term', '界'], ['face', '面'], ['detriment', '陷'], ['fall', '弱'], ['peregrine', '外来']];
+const DIGNITY_BAD = ['detriment', 'fall', 'peregrine'];
+const dot = (v)=>(v ? '●' : '');
+function EssentialMatrix({ rows }){
+	const long = useUiLongLabels();
+	const scoreCell = (r)=><td style={{ fontWeight: 600, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: r.score > 0 ? 'var(--horosa-jx-ji)' : (r.score < 0 ? 'var(--horosa-jx-xiong)' : 'inherit') }}>{r.score > 0 ? '+' : ''}{r.score}</td>;
+	const signText = (r)=>`${r.signCn} ${r.signlon !== undefined ? `${Math.floor(r.signlon)}°` : ''}`;
+	if(long){
+		return (
+			<table style={{ width: '100%', fontSize: 'var(--horosa-fs-small)', borderCollapse: 'collapse', textAlign: 'left' }}>
+				<thead><tr style={{ color: 'var(--horosa-text-secondary)' }}>{['星', '落座', '尊贵', '小计'].map((h)=><th key={h} style={h === '小计' ? { padding: '3px 0', textAlign: 'right', whiteSpace: 'nowrap' } : { padding: '3px 4px' }}>{h}</th>)}</tr></thead>
+				<tbody>
+					{rows.map((r)=>{
+						const held = DIGNITY_COLS.filter(([k])=>r[k] || (k === 'triplicity' && r.triplicityPart));
+						return (
+							<tr key={r.key} style={{ borderTop: '1px dashed var(--horosa-border)', verticalAlign: 'baseline' }}>
+								<td style={withLabelCell({ padding: '3px 4px', fontWeight: 600 }, r.cn)}>{r.cn}</td>
+								<td style={{ padding: '3px 4px' }}>{signText(r)}</td>
+								<td style={{ padding: '3px 4px' }}>{held.length ? held.map(([k, name])=>(
+									<span key={k} style={{ display: 'inline-block', marginRight: 8, color: DIGNITY_BAD.indexOf(k) >= 0 ? 'var(--horosa-jx-xiong)' : 'var(--horosa-jx-ji)' }}>
+										<span>{name}</span>{k === 'triplicity' && !r.triplicity ? <span style={{ marginLeft: 4 }}>共</span> : null}
+									</span>
+								)) : '—'}</td>
+								{scoreCell(r)}
+							</tr>
+						);
+					})}
+				</tbody>
+			</table>
+		);
+	}
+	return (
+		<table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse', textAlign: 'center' }}>
+			<thead><tr style={{ color: 'var(--horosa-text-secondary)' }}>
+				<th style={withLabelCell({ padding: '3px 4px', textAlign: 'left' }, '星')}>星</th><th style={labelCellStyle('落座')}>落座</th><th style={labelCellStyle('庙')}>庙</th><th style={labelCellStyle('旺')}>旺</th><th style={labelCellStyle('三分')}>三分</th><th style={labelCellStyle('界')}>界</th><th style={labelCellStyle('面')}>面</th><th style={labelCellStyle('陷')}>陷</th><th style={labelCellStyle('弱')}>弱</th><th style={labelCellStyle('外来')}>外来</th><th style={labelCellStyle('小计')}>小计</th>
+			</tr></thead>
+			<tbody>
+				{rows.map((r) => (
+					<tr key={r.key} style={{ borderTop: '1px dashed var(--horosa-border)' }}>
+						<td style={withLabelCell({ padding: '3px 4px', textAlign: 'left', fontWeight: 600 }, r.cn)}>{r.cn}</td>
+						<td>{r.signCn} {r.signlon !== undefined ? Math.floor(r.signlon) + '°' : ''}</td>
+						<td style={{ color: 'var(--horosa-jx-ji)' }}>{dot(r.domicile)}</td>
+						<td style={{ color: 'var(--horosa-jx-ji)' }}>{dot(r.exaltation)}</td>
+						<td style={{ color: 'var(--horosa-jx-ji)' }}>{r.triplicity ? '●' : (r.triplicityPart ? '共' : '')}</td>
+						<td style={{ color: 'var(--horosa-jx-ji)' }}>{dot(r.term)}</td>
+						<td style={{ color: 'var(--horosa-jx-ji)' }}>{dot(r.face)}</td>
+						<td style={{ color: 'var(--horosa-jx-xiong)' }}>{dot(r.detriment)}</td>
+						<td style={{ color: 'var(--horosa-jx-xiong)' }}>{dot(r.fall)}</td>
+						<td style={{ color: 'var(--horosa-jx-xiong)' }}>{dot(r.peregrine)}</td>
+						<td style={{ fontWeight: 600, color: r.score > 0 ? 'var(--horosa-jx-ji)' : (r.score < 0 ? 'var(--horosa-jx-xiong)' : 'inherit') }}>{r.score > 0 ? '+' : ''}{r.score}</td>
+					</tr>
+				))}
+			</tbody>
+		</table>
+	);
+}
 
 class ElectionJudgment extends Component{
 	constructor(props){
@@ -91,35 +152,15 @@ class ElectionJudgment extends Component{
 		const recs = receptionReport(facts);
 		const af = facts.almuten || null;
 		const faces = facePositions(facts);
-		const dot = (v) => (v ? '●' : '');
+		// 七列分数的列头:英文用两个字母、日文用一个字,一屏排得下
+		const afHead = (k) => (isUiEnglish() ? `${k[0].toUpperCase()}${k[1]}` : (isUiLongLabels() ? ({ sun: '日', moon: '月' }[k] || cn(k).replace('星', '')) : cn(k)));
 		const AF_SEVEN = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn'];
 		return (
 			<div className="horosa-divi-judge">
 				<div className="horosa-divi-card">
 					<div className="horosa-divi-card-head">五重本质尊贵矩阵 <span style={{ color: 'var(--horosa-text-secondary)', fontWeight: 400 }}>界/三分随流派口径；庙5 旺4 三分3 界2 面1／陷−5 弱−4 外来−5</span></div>
 					<div style={{ overflowX: 'auto' }}>
-						<table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse', textAlign: 'center' }}>
-							<thead><tr style={{ color: 'var(--horosa-text-secondary)' }}>
-								<th style={withLabelCell({ padding: '3px 4px', textAlign: 'left' }, '星')}>星</th><th style={labelCellStyle('落座')}>落座</th><th style={labelCellStyle('庙')}>庙</th><th style={labelCellStyle('旺')}>旺</th><th style={labelCellStyle('三分')}>三分</th><th style={labelCellStyle('界')}>界</th><th style={labelCellStyle('面')}>面</th><th style={labelCellStyle('陷')}>陷</th><th style={labelCellStyle('弱')}>弱</th><th style={labelCellStyle('外来')}>外来</th><th style={labelCellStyle('小计')}>小计</th>
-							</tr></thead>
-							<tbody>
-								{ess.map((r) => (
-									<tr key={r.key} style={{ borderTop: '1px dashed var(--horosa-border)' }}>
-										<td style={withLabelCell({ padding: '3px 4px', textAlign: 'left', fontWeight: 600 }, r.cn)}>{r.cn}</td>
-										<td>{r.signCn} {r.signlon !== undefined ? Math.floor(r.signlon) + '°' : ''}</td>
-										<td style={{ color: 'var(--horosa-jx-ji)' }}>{dot(r.domicile)}</td>
-										<td style={{ color: 'var(--horosa-jx-ji)' }}>{dot(r.exaltation)}</td>
-										<td style={{ color: 'var(--horosa-jx-ji)' }}>{r.triplicity ? '●' : (r.triplicityPart ? '共' : '')}</td>
-										<td style={{ color: 'var(--horosa-jx-ji)' }}>{dot(r.term)}</td>
-										<td style={{ color: 'var(--horosa-jx-ji)' }}>{dot(r.face)}</td>
-										<td style={{ color: 'var(--horosa-jx-xiong)' }}>{dot(r.detriment)}</td>
-										<td style={{ color: 'var(--horosa-jx-xiong)' }}>{dot(r.fall)}</td>
-										<td style={{ color: 'var(--horosa-jx-xiong)' }}>{dot(r.peregrine)}</td>
-										<td style={{ fontWeight: 600, color: r.score > 0 ? 'var(--horosa-jx-ji)' : (r.score < 0 ? 'var(--horosa-jx-xiong)' : 'inherit') }}>{r.score > 0 ? '+' : ''}{r.score}</td>
-									</tr>
-								))}
-							</tbody>
-						</table>
+						<EssentialMatrix rows={ess} />
 					</div>
 				</div>
 				<div className="horosa-divi-card">
@@ -145,18 +186,18 @@ class ElectionJudgment extends Component{
 							<table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse', textAlign: 'center' }}>
 								<thead><tr style={{ color: 'var(--horosa-text-secondary)' }}>
 									<th style={withLabelCell({ padding: '3px 4px', textAlign: 'left' }, '命点')}>命点</th>
-									{AF_SEVEN.map((k) => <th key={k} style={labelCellStyle(cn(k))}>{cn(k)}</th>)}
+									{AF_SEVEN.map((k) => <th key={k} style={labelCellStyle(cn(k))}>{afHead(k)}</th>)}
 								</tr></thead>
 								<tbody>
 									{af.points.map((pt) => (
 										<tr key={pt.label} style={{ borderTop: '1px dashed var(--horosa-border)' }}>
-											<td style={withLabelCell({ padding: '3px 4px', textAlign: 'left' }, pt.label)}>{pt.label}</td>
-											{AF_SEVEN.map((k) => <td key={k} style={{ opacity: pt.scores[k] ? 1 : 0.3 }}>{pt.scores[k] || ''}</td>)}
+											<td style={{ padding: '3px 4px', textAlign: 'left' }}>{pt.label}</td>{/* 命点名可折行(日文长):不折会把七列分数挤成一串 */}
+											{AF_SEVEN.map((k) => <td key={k} style={{ padding: '3px 3px', opacity: pt.scores[k] ? 1 : 0.3 }}>{pt.scores[k] || ''}</td>)}
 										</tr>
 									))}
 									<tr style={{ borderTop: '1px solid var(--horosa-border)', fontWeight: 700 }}>
 										<td style={withLabelCell({ padding: '3px 4px', textAlign: 'left' }, '合计')}>合计</td>
-										{AF_SEVEN.map((k) => <td key={k} style={{ color: af.winners.indexOf(k) >= 0 ? 'var(--horosa-accent-strong)' : 'inherit' }}>{af.totals[k] || ''}</td>)}
+										{AF_SEVEN.map((k) => <td key={k} style={{ padding: '3px 3px', color: af.winners.indexOf(k) >= 0 ? 'var(--horosa-accent-strong)' : 'inherit' }}>{af.totals[k] || ''}</td>)}
 									</tr>
 								</tbody>
 							</table>
@@ -182,7 +223,7 @@ class ElectionJudgment extends Component{
 								<div className="horosa-divi-kv"><b>{f.label}</b>：{f.signCn} 第 {f.faceIndex + 1} 面（面主 {f.rulerCn}）</div>
 								{img ? (
 									<div style={{ fontSize: 11.5, opacity: 0.8, paddingLeft: 10 }}>
-										<div>形像：{img.agrippa}{img.picatrix ? `／又作:${img.picatrix}` : ''}</div>
+										<div>形像：{img.agrippa}{img.picatrix ? `／又作：${img.picatrix}` : ''}</div>
 										<div>征义：{img.meaning}</div>
 									</div>
 								) : null}
@@ -209,7 +250,7 @@ class ElectionJudgment extends Component{
 						<span className="dot">{info ? '·' : (it.hit ? '✗' : '✓')}</span>
 						<span>{it.title}{it.detail ? <span style={{ color: 'var(--horosa-text-secondary)' }}>　{it.detail}</span> : null}</span>
 					</summary>
-					<XQClamp className="horosa-divi-note" lines={3} style={{ paddingLeft: 22 }}>{it.meaning}{miss && !info ? '（本盘未命中）' : ''}</XQClamp>
+					<div className="horosa-divi-note" style={{ paddingLeft: 22 }}>{it.meaning}{miss && !info ? '（本盘未命中）' : ''}</div>
 				</details>
 			);
 		};
@@ -223,10 +264,10 @@ class ElectionJudgment extends Component{
 					</div>
 					{c.astrologer7th.length ? (
 						<div className="horosa-divi-kv" style={{ marginTop: 4, color: 'var(--horosa-jx-xiong)' }}>
-							⚠ 第 7 宫＝占星师：{c.astrologer7th.map((x) => x.title).join('；')}——判读可靠性受扰（提示,不计入择吉分）。
+							⚠ 第 7 宫＝占星师：{c.astrologer7th.map((x) => x.title).join('；')}——判读可靠性受扰（提示，不计入择吉分）。
 						</div>
 					) : null}
-					<div className="horosa-divi-note">择前考量为「暂停反思」的格言式警示,不自动否决;逐条点开看原意。默认不计入总分。</div>
+					<div className="horosa-divi-note">不自动否决，默认不计入总分。</div>
 				</div>
 				<div className="horosa-divi-card">
 					<div className="horosa-divi-card-head">判断前的考量（1647 印本十条＋并列旗标）</div>
@@ -253,6 +294,9 @@ class ElectionJudgment extends Component{
 		const deriveRow = deriveKey !== 'none' ? lots.byId[deriveKey] : null;
 		const derived = deriveRow ? lotDerivedHouses(j.facts, deriveRow.lon) : null;
 		const topicIds = j.facts.topicLotIds || [];
+		// 英文 / 日文五列放不下:「司掌」挪到该点的第二行整行写,字一个不少
+		const useRow = isUiLongLabels();
+		const lotBg = (r) => (topicIds.indexOf(r.id) >= 0 ? 'var(--horosa-accent-soft, rgba(184,134,11,0.08))' : 'transparent');
 		return (
 			<div className="horosa-divi-judge">
 				<div className="horosa-divi-legend">
@@ -267,28 +311,29 @@ class ElectionJudgment extends Component{
 						onChange={(e) => this.setState({ lotDerive: (e && e.target) ? e.target.value : e })} />
 				</div>
 				<div className="horosa-divi-card">
-					<div className="horosa-divi-card-head">阿拉伯点位置表{topicIds.length ? <span style={{ color: 'var(--horosa-text-secondary)', fontWeight: 400 }}>　本用事关联：{topicIds.map((id) => (lots.byId[id] ? lots.byId[id].cn : id)).join('、')}</span> : null}</div>
+					<div className="horosa-divi-card-head" style={{ display: 'flex', flexWrap: 'wrap', columnGap: 12 }}><span>阿拉伯点位置表</span>{topicIds.length ? <span style={{ color: 'var(--horosa-text-secondary)', fontWeight: 400 }}>本用事关联：{topicIds.map((id) => (lots.byId[id] ? lots.byId[id].cn : id)).join('、')}</span> : null}</div>
 					<div style={{ overflowX: 'auto' }}>
 						<table className="horosa-divi-table" style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
 							<thead>
 								<tr style={{ color: 'var(--horosa-text-secondary)', textAlign: 'left' }}>
-									<th style={withLabelCell({ padding: '4px 6px' }, '点')}>点</th>
-									<th style={withLabelCell({ padding: '4px 6px' }, '位置')}>位置</th>
-									<th style={withLabelCell({ padding: '4px 6px' }, '落宫')}>落宫</th>
-									<th style={withLabelCell({ padding: '4px 6px' }, '定位星')}>定位星</th>
-									<th style={withLabelCell({ padding: '4px 6px' }, '司掌')}>司掌</th>
+									<th style={withLabelCell({ padding: '4px 4px' }, '点')}>点</th>
+									<th style={withLabelCell({ padding: '4px 4px' }, '位置')}>位置</th>
+									<th style={withLabelCell({ padding: '4px 4px' }, '落宫')}>落宫</th>
+									<th style={withLabelCell({ padding: '4px 4px' }, '定位星')}>定位星</th>
+									{useRow ? null : <th style={withLabelCell({ padding: '4px 4px' }, '司掌')}>司掌</th>}
 								</tr>
 							</thead>
 							<tbody>
-								{rows.map((r) => (
-									<tr key={r.id} style={{ borderTop: '1px dashed var(--horosa-border)', background: topicIds.indexOf(r.id) >= 0 ? 'var(--horosa-accent-soft, rgba(184,134,11,0.08))' : 'transparent' }}>
-										<td style={{ padding: '4px 6px', fontWeight: topicIds.indexOf(r.id) >= 0 ? 600 : 400 }}>{r.cn}{r.note ? <span style={{ color: 'var(--horosa-text-secondary)' }}>（{r.note}）</span> : ''}</td>
-										<td style={{ padding: '4px 6px' }}>{r.signCn} {r.signlon}°</td>
-										<td style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>{r.house ? `${r.house} 宫` : '—'}</td>
-										<td style={withLabelCell({ padding: '4px 6px' }, r.dispositorCn)}>{r.dispositorCn}</td>
-										<td style={{ padding: '4px 6px', opacity: 0.75 }}>{r.use}</td>
+								{rows.map((r) => (<Fragment key={r.id}>
+									<tr style={{ borderTop: '1px dashed var(--horosa-border)', background: lotBg(r) }}>
+										<td style={{ padding: '4px 4px', fontWeight: topicIds.indexOf(r.id) >= 0 ? 600 : 400 }}>{r.cn}{r.note ? <span style={{ color: 'var(--horosa-text-secondary)' }}>（{r.note}）</span> : ''}</td>
+										<td style={{ padding: '4px 4px' }}>{r.signCn} {r.signlon}°</td>
+										<td style={{ padding: '4px 4px', whiteSpace: 'nowrap' }}>{r.house ? `${r.house} 宫` : '—'}</td>
+										<td style={withLabelCell({ padding: '4px 4px' }, r.dispositorCn)}>{r.dispositorCn}</td>
+										{useRow ? null : <td style={{ padding: '4px 4px', opacity: 0.75 }}>{r.use}</td>}
 									</tr>
-								))}
+									{useRow ? <tr style={{ background: lotBg(r) }}><td colSpan={4} style={{ padding: '0 4px 5px', color: 'var(--horosa-text-secondary)' }}><span>司掌</span> · <span>{r.use}</span></td></tr> : null}
+								</Fragment>))}
 							</tbody>
 						</table>
 					</div>
@@ -308,7 +353,7 @@ class ElectionJudgment extends Component{
 	saveSnap(){
 		if(!this._j) return;
 		// 回归盘/主限命中为页面按需拉取物 → 随 extra 进快照(与右栏合参卡三同源)。
-		try{ const t = buildElectionSnapshot(this._j, { returnSet: this.props.returnSet, pdHits: this.props.pdHits }); if(t && t !== _lastElectionSnap){ _lastElectionSnap = t; saveModuleAISnapshot('election', t, {}); } }catch(e){ /* noop */ }
+		try{ const t = buildElectionSnapshot(this._j, { chart: this.props.chart, returnSet: this.props.returnSet, pdHits: this.props.pdHits }); if(t && t !== _lastElectionSnap){ _lastElectionSnap = t; saveModuleAISnapshot('election', t, {}); } }catch(e){ /* noop */ }
 	}
 	render(){
 		const { chart, topicId, natalFacts, mundaneSet, westSchool, surgeryPart, crisisBase, electionParams, tradeSide, talismanStar, surgeryPartOpposite } = this.props;
@@ -318,7 +363,7 @@ class ElectionJudgment extends Component{
 		try{ j = chart ? runElection(chart, topicId, natalFacts, mundaneSet, { westSchool, surgeryPart, crisisBase, ...judgeLayerOverrides(), electionParams: electionParams || null, tradeSide: tradeSide || '', talismanStar: talismanStar || null, surgeryPartOpposite: !!surgeryPartOpposite }) : null; }catch(e){ err = e; console.error('runElection failed', e); }
 		this._j = j;
 		if(!chart) return <div className="horosa-divi-judge"><div className="horosa-divi-note">排盘中…</div></div>;
-		if(err || !j) return <div className="horosa-divi-judge"><XQClamp className="horosa-divi-note" lines={3}>判断生成失败：{String((err && err.message) || err || '无结果')}</XQClamp></div>;
+		if(err || !j) return <div className="horosa-divi-judge"><div className="horosa-divi-note">判断生成失败：{String((err && err.message) || err || '无结果')}</div></div>;
 
 		const o = j.overall;
 		const g = GRADE[o.grade] || GRADE.fair;
@@ -355,7 +400,6 @@ class ElectionJudgment extends Component{
 								</div>
 							))}
 						</div>
-						<XQClamp className="horosa-divi-note" lines={3}>{o.no_perfect_chart_note}</XQClamp>
 					</div>
 				</TabPane>
 
@@ -382,7 +426,7 @@ class ElectionJudgment extends Component{
 
 				<TabPane tab="分项" key="sections">
 					<div className="horosa-divi-judge">
-						<div className="horosa-divi-legend">按择日优先级排序：月亮 ＞ 命主星 ＞ 命度 ＞ 徵象星 ＞ 角宫… 每项满分 100。</div>
+						<div className="horosa-divi-legend">按择日优先级排序：月亮 ＞ 命主星 ＞ 命度 ＞ 征象星 ＞ 角宫… 每项满分 100。</div>
 						{j.sections.map((s) => {
 							const verd = VERD[s.verdict] || VERD.neutral;
 							return (
@@ -402,7 +446,7 @@ class ElectionJudgment extends Component{
 										<span><b>{it.kind === 'avoid' ? '忌' : '宜'}</b>：{it.label}</span>
 									</div>
 								)) : <div className="horosa-divi-line">本用事暂无可量化的专属条件。</div>}
-								{tp.notes ? <XQClamp className="horosa-divi-note" lines={3}>{tp.notes}</XQClamp> : null}
+								{tp.notes ? <div className="horosa-divi-note">{tp.notes}</div> : null}
 							</div>
 						) : null}
 					</div>
@@ -462,7 +506,7 @@ class ElectionJudgment extends Component{
 											{j.natal && j.natal.available
 												? (tlNotes.length ? tlNotes.map((n, i) => row(n, i, 't')) : <div className="horosa-divi-line">本命出生数据不足，时主段未解。</div>)
 												: <div className="horosa-divi-line">{HESHEN_GUIDE.timelordEmpty}</div>}
-											<XQClamp className="horosa-divi-note" lines={3}>{HESHEN_GUIDE.timelordNote}</XQClamp>
+											<div className="horosa-divi-note">{HESHEN_GUIDE.timelordNote}</div>
 										</div>
 									</>
 								);
@@ -494,7 +538,7 @@ class ElectionJudgment extends Component{
 												</div>
 											) : <div className="horosa-divi-line" style={{ marginTop: 6 }}>±240 日内无主限命中回传。</div>
 										) : <div className="horosa-divi-line" style={{ marginTop: 6 }}>{HESHEN_GUIDE.pdEmpty}</div>}
-										<XQClamp className="horosa-divi-note" lines={3}>{pdTimeKeyNote(j.calibre && j.calibre.eff, !!natalFacts)}</XQClamp>
+										<div className="horosa-divi-note">{pdTimeKeyNote(j.calibre && j.calibre.eff, !!natalFacts)}</div>
 									</div>
 								);
 							})()}

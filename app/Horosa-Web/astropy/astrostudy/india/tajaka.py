@@ -948,7 +948,7 @@ def tripataki_nakshatra(annual_positions):
     return {'available': True,
             'baseNak': m_nak.get('name'), 'baseNakIndex': base_idx,
             'rows': rows,
-            'note': '宿距三旗:1-9 内旗/10-18 中旗/19-27 外旗;吉凶按 27 宿通用 Tārā 九循环。原典规则随书 → 本卡为可计算版并标注。'}
+            'note': '宿距三旗：1-9 内旗/10-18 中旗/19-27 外旗；吉凶按 27 宿通用 Tārā 九循环。原典规则随书 → 本卡为可计算版并标注。'}
 
 
 _PATYAYINI_YEAR_BY_KEY = {'gregorian365_2425': 365.2425, 'd365': 365.0,

@@ -10,15 +10,15 @@ export default {
 	category: 'interactive',
 	undoKind: 'none',
 	timeoutMs: ASK_USER_TIMEOUT_MS,
-	description: `向用户提一个明确的问题并等待作答(缺出生时辰/地名歧义/事盘类型不明时用;一次只问一个问题;inputType=choice 时给 options 让用户选)。返回 data.answer 为用户亲自作答,视同用户最近消息的补充。${GUIDE}或信息不全必须补料时调用。`,
+	description: `向用户提一个明确的问题并等待作答(缺出生时辰/地名歧义/事盘类型不明时用；一次只问一个问题；inputType=choice 时给 options 让用户选)。返回 data.answer 为用户亲自作答，视同用户最近消息的补充。${GUIDE}或信息不全必须补料时调用。`,
 	inputSchema: {
 		type: 'object', additionalProperties: false, required: ['question'],
 		properties: {
-			question: { type: 'string', minLength: 1, maxLength: 500, description: '要问用户的问题(一句话,说清缺什么)' },
+			question: { type: 'string', minLength: 1, maxLength: 500, description: '要问用户的问题(一句话，说清缺什么)' },
 			inputType: { type: 'string', enum: ['text', 'choice', 'confirm'], default: 'text', description: 'text=自由输入 / choice=从 options 里选 / confirm=是否确认' },
 			options: { type: 'array', maxItems: 8, items: { type: 'string', maxLength: 60 }, description: 'inputType=choice 时的候选项' },
 			placeholder: { type: 'string', maxLength: 80, description: '输入框提示(如「08:00」)' },
-			timeoutSec: { type: 'integer', minimum: 30, maximum: 900, default: 300, description: '等待用户作答的秒数,超时视为未答' },
+			timeoutSec: { type: 'integer', minimum: 30, maximum: 900, default: 300, description: '等待用户作答的秒数，超时视为未答' },
 		},
 	},
 	async run(args, ctx){
@@ -42,6 +42,6 @@ export default {
 		if(r.declined){ return { ok: false, code: 'E_ELICIT_DECLINED', message: r.aborted ? '用户已停止本轮' : '用户拒绝作答' }; }
 		const answer = `${r.answer === undefined || r.answer === null ? '' : r.answer}`.slice(0, 2000);
 		const choice = r.choice !== undefined ? `${r.choice}` : (inputType !== 'text' && shown.indexOf(answer) >= 0 ? answer : undefined);
-		return { ok: true, data: { answer, choice, answeredBy: 'user', answeredAt: new Date().toISOString() }, summary: `用户作答:${answer.slice(0, 60)}` };
+		return { ok: true, data: { answer, choice, answeredBy: 'user', answeredAt: new Date().toISOString() }, summary: `用户作答：${answer.slice(0, 60)}` };
 	},
 };

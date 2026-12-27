@@ -7,6 +7,9 @@ import { convertLatToStr, convertLonToStr } from '../AstroHelper';
 import { getChartRendererClass } from '../../../renderers/xqChartTheme';
 import { termsTableForVariant } from '../../../divination/data/hellenisticData';
 import { fitSvgTextWidth } from '../../../utils/svgDesignBox';
+import { BOARD_PROSE_ATTR } from '../../../utils/scriptModeScope';
+import { cssVar } from '../../../utils/cssVar';
+import { stackOutsideLabels } from '../../../utils/circleSpread';
 
 // 盘外圈宫头度数 / 行星字伸出盘圈的宽度(px)
 const CORNER_RING = 40;
@@ -17,7 +20,7 @@ export function fitCornerCaption(sel, { cx, cy, r, margin }){
 		const y = margin + 20 * idx + 4;
 		const dy = Math.max(0, cy - y);
 		const edge = dy >= r ? cx : cx - Math.sqrt(r * r - dy * dy);
-		fitSvgTextWidth(this, Math.max(60, edge - margin - 4), 9);
+		fitSvgTextWidth(this, Math.max(60, edge - margin - 4), 9, 'corner');   // 几行同一个字号,不各缩各的
 	});
 }
 
@@ -152,7 +155,7 @@ export const overlayMethods = {
 			const rimR = geom.houseR + (needTerm ? 20 : 0) + geom.outerBandStep;
 			const house1 = this.getHouse(chartObj, AstroConst.HOUSE1);
 			const groupRot = ((house1 ? house1.lon : 0) - 90);
-			const sg = g.append('g');
+			const sg = g.append('g').attr(BOARD_PROSE_ATTR, '');   // 星名是界面文字:日文界面照常译成通行的星名
 			const svgRoot = g.node() ? g.node().ownerSVGElement : null;
 			const svgW = svgRoot ? svgRoot.clientWidth : 0;
 			// 舞台把整张 svg 以中心等比放大一点(盘面贴满舞台),放大出去的那一圈落在舞台内衬上甚至被舞台裁掉:
@@ -164,6 +167,7 @@ export const overlayMethods = {
 				const k = mk ? parseFloat(mk[1]) : 1;
 				if(k > 1 && svgW > 0){ stageGrow = svgW * (k - 1) / (2 * k); }
 			}catch(e){ stageGrow = 0; }
+			const named = [];
 			ov.stars.forEach((st) => {
 				if(!st || st.lon === undefined || st.lon === null){ return; }
 				const color = st.royal ? OV_GOLD : (st.caution ? OV_RED : AstroConst.AstroColor.Stroke);
@@ -174,19 +178,27 @@ export const overlayMethods = {
 				// 屏幕侧向 = 局部坐标经群旋转后的 x 分量符号 → 决定文字锚在点的左/右。
 				const gr = rad(groupRot);
 				const sx = pt[0] * Math.cos(gr) - pt[1] * Math.sin(gr);
-				const label = sg.append('text')
-					.attr('transform', `translate(${pt[0]},${pt[1]}) rotate(${-groupRot})`)
+				const sy = pt[0] * Math.sin(gr) + pt[1] * Math.cos(gr);
+				// 星名从轮缘向外写,落在盘的左右两侧时会越出 svg 盒(舞台窄、盘贴边时被裁一截):按到 svg 左右边的余量收字号(放得下不动);
+				// 带星团编号的长名放不下时先把「(M6)」折到第二行,再收字号
+				const room = svgW > 0 && geom.orgx !== undefined ? (sx >= 0 ? (svgW - (geom.orgx + sx)) : (geom.orgx + sx)) - 2 - stageGrow : 0;
+				const name = `${st.name || ''}`, m = /^(.+)(\(M\d+\))$/.exec(name);
+				const lines = m && room > 0 && room < name.length * 8 ? [m[1], m[2]] : [name];
+				const labels = lines.map((text)=>sg.append('text')
 					.attr('text-anchor', sx >= 0 ? 'start' : 'end')
 					.attr('dominant-baseline', 'central')
 					.attr('font-size', 10)
 					.attr('stroke', 'none')
-					.attr('fill', color)
-					.text(st.name || '');
-				// 星名从轮缘向外写,落在盘的左右两侧时会越出 svg 盒(舞台窄、盘贴边时被裁一截):按到 svg 左右边的余量收字号(放得下不动)
-				if(svgW > 0 && geom.orgx !== undefined){
-					const room = sx >= 0 ? (svgW - (geom.orgx + sx)) : (geom.orgx + sx);
-					fitSvgTextWidth(label.node(), Math.max(1, room - 2 - stageGrow), 6);
-				}
+					.attr('fill', !st.royal && st.caution ? cssVar('--horosa-jx-xiong', OV_RED) : color)   // 字用随主题走的一档红
+					.text(text));
+				if(room){ labels.forEach((t)=>fitSvgTextWidth(t.node(), Math.max(1, room), 6)); }
+				const w = Math.max(...labels.map((t, k)=>{ try{ return t.node().getComputedTextLength() || lines[k].length * 10; }catch(e){ return lines[k].length * 10; } }));   // 量不到(测试环境)按一字 10
+				named.push({ x: sx, y: sy, w, h: lines.length * 11 + 1, right: sx >= 0, labels, pt });
+			});
+			// 挨得近的星名上下错开(点仍在原位)
+			stackOutsideLabels(named, 12).forEach((d, i)=>{
+				const { labels, pt } = named[i];
+				labels.forEach((t, k)=>{ const at = d + (k - (labels.length - 1) / 2) * 11; t.attr('transform', `translate(${pt[0]},${pt[1]}) rotate(${-groupRot})${at ? ` translate(0,${at})` : ''}`); });
 			});
 		}
 	},
@@ -208,7 +220,7 @@ export const overlayMethods = {
 		}
 
 		let rowheight = 20;
-		let txtg = svg.append('g');
+		let txtg = svg.append('g').attr(BOARD_PROSE_ATTR, '');
 		txtg.selectAll('text').data(txts).enter().append('text')
 			.attr('font-weight', 400)
 			.attr('fill', AstroConst.AstroColor.Stroke).attr('stroke', 'none')   // 盘角信息字不描边(全站规矩)
@@ -291,8 +303,8 @@ export const overlayMethods = {
 		.attr('stroke', AstroConst.AstroColor.Stroke)
 		.attr("stroke-width", 1);
 
-		// 盘位太小时按最小版面半径画再整体缩小(同单盘 drawChartWithOrgXY);角上的出生 / 推运信息字照旧画在 svg 根
-		const fit = this.fitChartRoot(svg, orgx, orgy, signsR);
+		// 盘位太小时按最小版面半径画再整体缩小:里外两圈字各有定宽,半径一小里圈就没有地方(每种语言都一样);角上的出生 / 推运信息字照旧画在 svg 根
+		const fit = this.fitChartRoot(svg, orgx, orgy, signsR, true);
 		signsR = fit.radius;
 		let topgroup = fit.root.append('g');
 
@@ -312,7 +324,7 @@ export const overlayMethods = {
 			}
 		}
 		objectsAry.sort((a,b)=>{ return a.lon - b.lon});
-		let starStep = 100;
+		let starStep = 114;   // 外圈一列字(符号 / 度 / 星座 / 分 / 逆行)连空要这么宽,里圈剩下的正好同宽
 		let txtplanet = (flags & AstroConst.CHART_TXTPLANET) === 0 ? false : true;
 		// 符号盘(隐度数):强制关掉行星旁度数文本,只留符号(掩码默认不含=零回归)。
 		if((flags & AstroConst.CHART_GLYPH_ONLY) !== 0){ txtplanet = false; }
@@ -322,10 +334,10 @@ export const overlayMethods = {
 			natalchart = chartObj.dirChart.dirChart;
 		}
 		let house1 = this.getHouse(natalchart, AstroConst.HOUSE1);
-		let stars = this.desposeStars(topgroup, chartObj, restR, starStep, housesAry, objectsAry, planetDisplay, flags, house1['lon'], false);
+		let stars = this.desposeStars(topgroup, chartObj, restR, starStep, housesAry, objectsAry, planetDisplay, flags, house1['lon'], false, true);
 
 		let houseR = restR - starStep;
-		this.drawInnerChartWithOrgXY(topgroup, natalchart, orgx, orgy, houseR, rStep, flags, planetDisplay, false);
+		this.drawInnerChartWithOrgXY(topgroup, natalchart, orgx, orgy, houseR, rStep, flags, planetDisplay, false, undefined, true);
 
 		this.drawBirthInfo(svg, this.ChartMargin, chartObj.natualChart, chartid, chartObj.inverse);
 		let lat = chartObj.dirChart.pos ? chartObj.dirChart.pos.lat : null;

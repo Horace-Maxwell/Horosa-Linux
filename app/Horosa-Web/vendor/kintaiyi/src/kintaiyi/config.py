@@ -284,13 +284,6 @@ def find_gua(year):
     yao_index = yao_list2.index(closest(yao_list2, year_diff))
     return year_gua + "之" + yao[yao_index]
 
-def divide(num, division_num):
-    if not isinstance(num, int) or num <= 0:
-        return "請輸入一個正整數"
-    while num % division_num == 0:
-        num = num // division_num
-    return num
-
 def change(g, yao):
     g = list(g)
     y = {6: 5, 5: 4, 4: 3, 3: 2, 2: 1, 1: 0}.get(yao)
@@ -837,135 +830,85 @@ def starhouse(year, month, day, hour, minute):
     num = gensulist.index(anchor[0]) + anchor[1] + distance_to_cjq
     return gensulist[num % zhoutian]
 #%% 太乙十精
-#五行
-def wuxing(taiyi_acumyear):
-    #f = self.accnum(ji_style, taiyi_acumyear) // 5
-    f = taiyi_acumyear % 5
-    if f == 0:
-       fv = divide(taiyi_acumyear, 5)
-       return dict(zip(list(range(1,17)),gong1)).get(fv % 5) 
-    else:
-       return dict(zip(range(1,6), list("乾子艮巽坤"))).get(int(f))
-#帝符
-def kingfu(taiyi_acumyear):
-    #f = self.accnum(ji_style, taiyi_acumyear) % 20
-    kingfu_num = taiyi_acumyear % 20
-    if kingfu_num == 0:
-       kingfu_num = divide(taiyi_acumyear, 20)
-       kingfu_num = kingfu_num % 20
-    if kingfu_num > 16:
-        kingfu_num = kingfu_num - 16
-    return dict(zip(range(1,17), new_list(gong1, "戌"))).get(int(kingfu_num))
-#天皇
-def tian_wang(taiyi_acumyear):
-    tw = taiyi_acumyear % 20
-    if tw == 0:
-        tw = divide(taiyi_acumyear, 20)
-        tw_v = tw % 20 
-        if tw_v > 16:
-            tw_v = tw_v - 16
-        return dict(zip(list(range(1,17)),gong1)).get(tw_v)
-    else:
-       return dict(zip(list(range(1,17)),new_list(gong1, "申"))).get(tw)
-#天時
-def tian_shi(taiyi_acumyear):
-    tw = taiyi_acumyear % 12
-    if tw == 0:
-       tw = divide(taiyi_acumyear, 12)
-       tw_v = tw % 12
-       if tw_v > 16:
-           tw_v = tw_v - 16
-       return dict(zip(list(range(1,17)),gong1)).get(tw_v)
-    else:
-       return dict(zip(list(range(1,17)),new_list(gong1, "寅"))).get(tw)
-#太尊
-def taijun(taiyi_acumyear):
-    f = taiyi_acumyear % 4
-    if f == 0:
-       f = divide(taiyi_acumyear, 4)
-       f_v = f % 4
-       if f_v > 16:
-           f_v = f_v - 16
-       return dict(zip(list(range(1,17)),gong1)).get(f_v)
-    else:
-       return dict(zip(range(1,5), list("子午卯酉"))).get(int(f))
-#飛鳥
-def flybird(taiyi_acumyear):
-    f = taiyi_acumyear % 8
-    if f == 0:
-       return "坤"
-    else:
-       return dict(zip(range(1,9), [1,8,3,4,9,2,7,6])).get(int(f))
+# 《武經總要》後集卷十八「十精太乙同候風雨災變」與《太乙金鏡式經》卷七兩書各自列出全部推法,除太尊、五行兩項外逐條相同。
+#   積數與入局同口徑(甲子為第一筭):第 1 筭在起宮,滿一周回到起宮。
+#   「重留一筭」= 走到這幾位停兩筭,故十六神二十筭一周。
+#   陰局取陽局對沖(武經「其陽局皆以陽局所命之,對沖則陰局太乙所在也」、金鏡「十精,以陽遁所衝,即各得陰遁十精所在」):
+#   九宮以十減之(中五不動),十六神取對面一位。
+# 此前各式少起一位或漏一宮、五風以二十九除、除盡時落到亂宮(八宮的五風、六宮的飛鳥永遠排不到)。
+def _double_stay(start, stays):
+    out = []
+    for g in new_list(gong1, start):
+        out.extend([g, g] if g in stays else [g])
+    return out
 
+_TIANHUANG = _double_stay("申", "乾巽坤艮")          # 起武德;四維重留
+_KINGFU = _double_stay("戌", "子卯午酉")             # 起陰主;四正重留
+_TIANSHI = new_list(list("子丑寅卯辰巳午未申酉戌亥"), "寅")   # 起呂申,行十二辰
+_TAIJUN = list("子午卯酉")                           # 起八宮,行四正(兩書次序不同,仍照原引擎 八二四六)
+_WUXING = list("乾子艮巽坤")                         # 起一宮,次八三九七(武經)
+_FLYBIRD = [1, 2, 3, 4, 5, 6, 7, 8, 9]               # 起一宮,順行九宮
+_THREEWIND = [3, 7, 2, 6, 1, 5, 9, 4, 8]             # 起三宮
+_FIVEWIND = [1, 3, 5, 7, 9, 2, 4, 6, 8]              # 起一宮
+_EIGHTWIND = [2, 3, 4, 5, 6, 7, 8, 9, 1]             # 起二宮,順行九宮
+
+def _jing(accnum, order, yin):
+    v = order[(accnum - 1) % len(order)]
+    if not yin:
+        return v
+    if isinstance(v, int):
+        return 10 - v
+    return gong1[(gong1.index(v) + 8) % 16]
+
+#五行
+def wuxing(accnum, yin=False):
+    return _jing(accnum, _WUXING, yin)
+#帝符
+def kingfu(accnum, yin=False):
+    return _jing(accnum, _KINGFU, yin)
+#天皇
+def tian_wang(accnum, yin=False):
+    return _jing(accnum, _TIANHUANG, yin)
+#天時
+def tian_shi(accnum, yin=False):
+    return _jing(accnum, _TIANSHI, yin)
+#太尊
+def taijun(accnum, yin=False):
+    return _jing(accnum, _TAIJUN, yin)
+#飛鳥
+def flybird(accnum, yin=False):
+    return _jing(accnum, _FLYBIRD, yin)
 #三風
-def threewind(taiyi_acumyear):
-    #f = self.accnum(ji_style, taiyi_acumyear) % 9
-    f = taiyi_acumyear % 9
-    if f == 0:
-       fv = divide(taiyi_acumyear, 9)
-       return fv % 9 
-    else:
-       if f % 9 == 0:
-           return dict(zip(range(1,9), [7,2,6,1,3,9,4,8])).get(int(f/9))
-       elif f % 9 != 0:
-           return dict(zip(range(1,9), [7,2,6,1,3,9,4,8])).get(int(f % 9))
-    
+def threewind(accnum, yin=False):
+    return _jing(accnum, _THREEWIND, yin)
 #五風
-def fivewind(taiyi_acumyear):
-    f = taiyi_acumyear % 29
-    if f == 0:
-       fv = divide(taiyi_acumyear, 29)
-       return fv % 29 
-    else:
-       if f % 9 == 0:
-           return dict(zip(range(1,10), [1,3,5,7,9,2,4,6,8])).get(int(f / 9 ))
-       elif f % 9 != 0:
-           return dict(zip(range(1,10), [1,3,5,7,9,2,4,6,8])).get(int(f % 9 ))
+def fivewind(accnum, yin=False):
+    return _jing(accnum, _FIVEWIND, yin)
 #八風
-def eightwind(taiyi_acumyear):
-    f = taiyi_acumyear % 9
-    if f == 0:    
-       fv = divide(taiyi_acumyear, 9)
-       return fv % 9
-    else:
-       if f % 9 == 0:
-          return dict(zip(range(1,9), [2,3,4,6,7,8,9,1])).get(int(f / 9 ))
-       elif f % 9 != 0:
-          return dict(zip(range(1,9), [2,3,4,6,7,8,9,1])).get(int(f % 9 ))
+def eightwind(accnum, yin=False):
+    return _jing(accnum, _EIGHTWIND, yin)
 # ── 年神虚星(五福/大游/小游):按「年」算,与积年法 tn 无关;区别于上方随积数刷新的当前位九神/风。
 # 返回宫数(1-9),与 num2gong/num2gong_life 配合保持调用点形状。
+# 积年以甲子为第一算,满一宫才换宫(先减一再约):《宋史》卷一百三「五福太一,雍熙元年甲申入巽,天圣七年己巳入坤」、熙宁七年
+# 甲寅入中;《太乙祕書》大游「长兴元年庚寅岁初起七」、小游万历丁亥在九宫。此前每宫最后一年提前换了宫。
 def wufu_year(year):
-    """五福:上元积年 12607+年; %225//45; 起乾(乾艮巽坤中=1,3,9,7,5),45 年/宫,225 年周。"""
+    """五福:上元积年 12607+年; (积年−1)%225//45; 起乾(乾艮巽坤中=1,3,9,7,5),45 年/宫,225 年周。"""
     a = 12607 + year + (1 if year < 0 else 0)
-    return [1, 3, 9, 7, 5][(a % 225) // 45]
+    return [1, 3, 9, 7, 5][((a - 1) % 225) // 45]
 
 
 def bigyo_year(year):
-    """大游:上元积年 12607+年; %4320%288//36; 起七宫(7,8,9,1,2,3,4,6 不入中5),36 年/宫。"""
+    """大游:上元积年 12607+年; (积年−1)%288//36; 起七宫(7,8,9,1,2,3,4,6 不入中5),36 年/宫。"""
     a = 12607 + year + (1 if year < 0 else 0)
-    return [7, 8, 9, 1, 2, 3, 4, 6][((a % 4320) % 288) // 36]
+    return [7, 8, 9, 1, 2, 3, 4, 6][((a - 1) % 288) // 36]
 
 
 def smyo_year(year):
-    """小游:演纪上元积年 2637+年; %240%24//3; 起一宫(1,2,3,4,6,7,8,9 不入中5),3 年/宫。"""
+    """小游:演纪上元积年 2637+年; (积年−1)%24//3; 起一宫(1,2,3,4,6,7,8,9 不入中5),3 年/宫。"""
     a = 2637 + year + (1 if year < 0 else 0)
-    return [1, 2, 3, 4, 6, 7, 8, 9][((a % 240) % 24) // 3]
+    return [1, 2, 3, 4, 6, 7, 8, 9][((a - 1) % 24) // 3]
 
 
-# deprecated:下方 wufu/bigyo/smyo 误把积数当年差(吃 accnum),勿用,改用上方 *_year(按年)。
-#五福
-def wufu(taiyi_acumyear):
-    f = (taiyi_acumyear + 250) % 225 % 45
-    #f = int(self.accnum(ji_style, taiyi_acumyear) + 250) % 225 / 45
-    fv =  f % 5
-    if fv == None:
-        return dict(zip(range(1,6), list("13975"))).get(int(f/5))
-    if fv != None and fv !=0:
-        return fv
-    if fv == 0:
-        return 5
-    
-    
 #陽九
 def yangjiu(year, month, day, ty_year=None):
     # ty_year:太乙盘所用的「年」(随年柱立春换年,与年计积年、五福同口径);未给才取农历年
@@ -989,53 +932,11 @@ def baliu(year, month, day, ty_year=None):
         return dict(zip(range(1,13),new_list(di_zhi, "酉"))).get(12)
     else:
         return dict(zip(range(1,13),new_list(di_zhi, "酉"))).get(getbl)
-#大游
-def bigyo(taiyi_acumyear):
-    #big_yo = int((self.accnum(ji_style, taiyi_acumyear) +34) % 388)
-    big_yo = (taiyi_acumyear + 34) % 288
-    if big_yo < 36:
-        big_yo = big_yo
-    if big_yo > 36:
-        big_yo = big_yo / 36
-    if big_yo < 6:
-        big_yo = 6
-    byv = dict(zip([7,8,9,1,2,3,4,6],range(1,9))).get(int(big_yo))
-    return byv
-#小游
-def smyo(taiyi_acumyear):
-    small_yo = taiyi_acumyear % 360
-    sm = 0  # Initialize sm here
-
-    if small_yo < 24:
-        sm = small_yo % 3
-    elif small_yo > 24:
-        sm = small_yo % 24
-        if small_yo > 10:
-            sm = small_yo - 9
-
-        if sm % 3 != 0:
-            return dict(zip([1, 2, 3, 4, 6, 7, 8, 9], range(1, 9))).get(int(sm % 3), 1)
-        elif sm % 3 == 0:
-            a = dict(zip([1, 2, 3, 4, 6, 7, 8, 9], range(1, 9))).get(int(sm / 3))
-            return a if a is not None else 1
-
-    return dict(zip([1, 2, 3, 4, 6, 7, 8, 9], range(1, 9))).get(int(sm % 3), 1)
-
-     
 #%% 三門五將
 #八門值事
 def eight_door(taiyi_acumyear):
-    acc = taiyi_acumyear % 240
-    #acc = self.accnum(ji_style, taiyi_acumyear) % 240
-    if acc == 0:
-        acc = 120
-    eightdoor_zhishi = acc // 30
-    if eightdoor_zhishi % 30 != 0:
-        eightdoor_zhishi = eightdoor_zhishi + 1
-    elif eightdoor_zhishi == 0:
-        eightdoor_zhishi = 1
-    #ty_gong = self.ty()
-    return dict(zip(list(range(1,9)),door)).get(eightdoor_zhishi)
+    """八門值事:開門起,三十筭一門,二百四十筭一周(《太乙祕書》「杜門直事 嘉靖甲子入,已二十四年」= 第 121 筭起杜門)。"""
+    return door[((taiyi_acumyear - 1) % 240) // 30]
 
 #推八門分佈
 def geteightdoors(ty, doors):
@@ -1083,8 +984,3 @@ def suenwl(homecal, awaycal, home_general, away_general ):
         return "雖客以多筭臨少，惟客人不出中門，主客俱不利，和。"
     else:
         return "主客旗鼓相當。"
-
-if __name__ == '__main__':
-    print(num2gong_life(bigyo(10155909)))
-    print(gpan(2024,8,23,10,7))
-    print(gpan1(2024,8,23,10,7))

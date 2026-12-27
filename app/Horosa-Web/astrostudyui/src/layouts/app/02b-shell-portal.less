@@ -1,5 +1,25 @@
 // 全站样式 · 外壳(续):挂到 body 的抽屉 / 弹窗 / 浮层里的页签、标签、多选与深色面板底
 // 从 02-shell.less 按区段拆出(规则原样、次序不变;读源码的检查经登记表读全集)。
+    /* 全站提示(antd message)浮在页头正中,与页头的当前模块钮重叠:提示框本身不接鼠标,点击穿到底下的页头;
+       鼠标停在提示上也不再让它停住不消失(antd 悬停暂停计时)。提示里的按钮 / 链接(撤销等)照常可点 */
+    .ant-message .ant-message-notice-content {
+        pointer-events: none;
+    }
+    .ant-message .ant-message-notice-content a,
+    .ant-message .ant-message-notice-content button,
+    .ant-message .ant-message-notice-content [role='button'],
+    .ant-message .ant-message-notice-content input,
+    .ant-message .ant-message-notice-content select,
+    .ant-message .ant-message-notice-content textarea,
+    .ant-message .ant-message-notice-content .ant-btn {
+        pointer-events: auto;
+    }
+
+    /* 确认框的两字按钮不拉字距:「取消」就写「取消」(全站按钮同一条规矩,字里的空格由 utils/dialogButtonText.js 去掉) */
+    .ant-modal-confirm .ant-btn.ant-btn-two-chinese-chars::first-letter {
+        letter-spacing: 0;
+    }
+
     /* ── Drawer/Modal 内（portal 到 body，不在 .horosa-workspace-shell 内）的 Tabs / Tag / 多选chips / Collapse 暗色补齐 ──
        各设置抽屉用到这些组件;它们不在 workspace-shell 覆盖范围内,
        不单独补 dark 规则就会在暗色下看不清(灰字暗底)。 */
@@ -258,14 +278,13 @@
     }
 
     .horosa-workspace-shell .horosa-main-tab-text {
+        min-width: 0;
+        overflow-wrap: break-word;
         display: block;
-        overflow: hidden;
         color: inherit;
         font-size: var(--horosa-fs-body-lg);
         font-weight: 500;
         line-height: 1.25;
-        text-overflow: ellipsis;
-        white-space: nowrap;
     }
 
     .horosa-workspace-shell .mainRootTabs.ant-tabs-left > .ant-tabs-nav .ant-tabs-tab-active {
@@ -342,12 +361,9 @@
     }
 
     .horosa-workspace-shell .ant-tabs-right > .ant-tabs-nav .ant-tabs-tab {
-        min-height: 38px;
-        margin: 2px 0;
+        min-height: 42px;
         padding: 0 12px;
-        // 选中态有 1px 描边:未选中项先占同宽的透明边,否则最长那一项一选中就把整条 rail 撑宽 2px、内容区跟着左移
-        border: 1px solid transparent;
-        border-radius: 7px;
+        border: 1px solid transparent;   // 左右顶到栏边、上下相接,见 22b「竖排页签」一处
     }
 
     .horosa-workspace-shell .ant-tabs-right > .ant-tabs-nav .ant-tabs-tab-active {
@@ -369,9 +385,7 @@
         color: var(--horosa-text);
     }
 
-    .horosa-workspace-shell .horosa-astro-layout,
-    .horosa-workspace-shell .horosa-bazi-layout,
-    .horosa-workspace-shell .horosa-ziwei-layout {
+    .horosa-workspace-shell .horosa-astro-layout {
         height: 100%;
     }
 
@@ -382,30 +396,10 @@
         min-width: 0;
     }
 
-    .horosa-workspace-shell .horosa-astro-workbench {
-        display: grid;
-        grid-template-rows: minmax(0, 1fr) 138px;
-        gap: 1px;
-        min-width: 0;
-        min-height: 0;
-        height: 100%;
-    }
-
-    .horosa-workspace-shell .horosa-chart-body {
-        display: grid;
-        grid-template-columns: clamp(~"min(210px, 24%)", calc(14 * var(--horosa-lvw, 1vw)), 244px) minmax(0, 1fr);
-        gap: 1px;
-        min-width: 0;
-        min-height: 0;
-        height: 100%;
-    }
-
     .horosa-workspace-shell .horosa-chart-stage,
     .horosa-workspace-shell .horosa-bazi-chart-panel,
     .horosa-workspace-shell .horosa-ziwei-chart-panel,
-    .horosa-workspace-shell .horosa-inspector-panel,
-    .horosa-workspace-shell .horosa-bazi-inspector-panel,
-    .horosa-workspace-shell .horosa-ziwei-inspector-panel {
+    .horosa-workspace-shell .horosa-inspector-panel {
         height: 100%;
         min-height: 0;
     }
@@ -451,79 +445,6 @@
         padding: 10px;
     }
 
-    .horosa-workspace-shell .horosa-context-heading {
-        min-width: 0;
-    }
-
-    .horosa-workspace-shell .horosa-context-kicker {
-        color: var(--horosa-accent-strong);
-        font-size: var(--horosa-fs-small);
-        font-weight: 600;
-        line-height: 1.1;
-    }
-
-    .horosa-workspace-shell .horosa-context-title {
-        display: flex;
-        align-items: baseline;
-        gap: 8px;
-        color: var(--horosa-text);
-        font-size: 17px;
-        font-weight: 700;
-        line-height: 1.15;
-    }
-
-    .horosa-workspace-shell .horosa-context-sect {
-        color: var(--horosa-accent-strong);
-        font-size: var(--horosa-fs-small);
-        font-weight: 600;
-        white-space: nowrap;
-    }
-
-    .horosa-workspace-shell .horosa-context-mode {
-        margin-top: 6px;
-        color: var(--horosa-text-soft);
-        font-size: var(--horosa-fs-body);
-        line-height: 1.35;
-    }
-
-    .horosa-workspace-shell .horosa-context-actions {
-        display: grid;
-        grid-template-columns: 1.25fr 0.85fr 0.85fr;
-        gap: 4px;
-    }
-
-    .horosa-workspace-shell .horosa-context-actions .ant-btn {
-        width: 100%;
-        padding: 0 6px;
-    }
-
-    .horosa-workspace-shell .horosa-context-tool-stack {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 5px;
-        padding-top: 8px;
-        border-top: 1px solid var(--horosa-border);
-    }
-
-    .horosa-workspace-shell .horosa-context-tool-stack .ant-btn {
-      justify-content: center;
-      width: 100%;
-      padding: 0 8px;
-      text-align: center;
-    }
-
-    .horosa-workspace-shell .horosa-context-tool-text {
-      display: inline-flex;
-      align-items: center;
-      gap: 0;
-      letter-spacing: 0;
-    }
-
-    .horosa-workspace-shell .horosa-chart-quick-toggles {
-        display: grid;
-        gap: 6px;
-    }
-
     .horosa-workspace-shell .horosa-chart-toggle-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -536,99 +457,9 @@
         color: var(--horosa-text-soft);
     }
 
-    .horosa-workspace-shell .horosa-chart-toggle-grid .horosa-chart-toggle-active {
-        border-color: var(--horosa-accent);
-        background:
-            linear-gradient(180deg, rgba(255, 255, 255, 0.12), transparent),
-            var(--horosa-accent-soft);
-        color: var(--horosa-accent-strong);
-        font-weight: 600;
-    }
-
-    .horosa-workspace-shell .horosa-astro-feature-links {
-        display: grid;
-        gap: 7px;
-        padding-top: 10px;
-        border-top: 1px solid var(--horosa-border);
-    }
-
-    .horosa-workspace-shell .horosa-feature-link-stack {
-        display: grid;
-        gap: 7px;
-    }
-
-    .horosa-workspace-shell .horosa-feature-link-stack .horosa-feature-link-button {
-        height: 44px;
-        justify-content: flex-start;
-        width: 100%;
-        padding: 0 10px;
-        border-color: var(--horosa-border-strong);
-        background:
-            linear-gradient(135deg, rgba(255, 255, 255, 0.18), transparent),
-            var(--horosa-panel-soft);
-        color: var(--horosa-text);
-        text-align: left;
-    }
-
-    .horosa-workspace-shell .horosa-feature-link-stack .horosa-feature-link-button:hover {
-        border-color: var(--horosa-accent);
-        background: var(--horosa-accent-soft);
-        color: var(--horosa-accent-strong);
-    }
-
-    .horosa-workspace-shell .horosa-feature-link-stack .horosa-feature-link-button .anticon {
-        color: var(--horosa-accent-strong);
-        font-size: var(--horosa-fs-title-sm);
-    }
-
-    .horosa-workspace-shell .horosa-feature-link-copy {
-        display: grid;
-        min-width: 0;
-        line-height: 1.15;
-    }
-
     .horosa-workspace-shell .horosa-feature-link-label {
         font-size: var(--horosa-fs-body-lg);
         font-weight: 700;
-    }
-
-    .horosa-workspace-shell .horosa-feature-link-desc {
-        margin-top: 3px;
-        overflow: hidden;
-        color: var(--horosa-text-soft);
-        font-size: var(--horosa-fs-caption);
-        font-weight: 500;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .horosa-workspace-shell .horosa-context-lines {
-        display: grid;
-        gap: 5px;
-        color: var(--horosa-text-soft);
-        font-size: var(--horosa-fs-body);
-        line-height: 1.35;
-    }
-
-    .horosa-workspace-shell .horosa-context-line-pair {
-        display: flex;
-        min-width: 0;
-        flex-wrap: wrap;
-        gap: 4px 10px;
-    }
-
-    .horosa-workspace-shell .horosa-context-line-pair span {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .horosa-workspace-shell .horosa-context-lines .horosa-true-solar-button {
-        height: 24px;
-        padding: 0 9px;
-        font-size: var(--horosa-fs-small);
-        line-height: 22px;
     }
 
     .horosa-workspace-shell .horosa-chart-style-block {
@@ -678,15 +509,6 @@
         z-index: 2;
     }
 
-    .horosa-workspace-shell .horosa-astro-workbench .horosa-chart-stage {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 0;
-        overflow: hidden;
-        padding: 0;
-    }
-
     :root[data-horosa-appearance='dark'] .horosa-workspace-shell .horosa-chart-stage,
     :root[data-horosa-appearance='dark'] .horosa-workspace-shell .horosa-bazi-chart-panel,
     :root[data-horosa-appearance='dark'] .horosa-workspace-shell .horosa-ziwei-chart-panel {
@@ -701,9 +523,7 @@
         border-radius: var(--horosa-radius);
     }
 
-    .horosa-workspace-shell .horosa-inspector-panel,
-    .horosa-workspace-shell .horosa-bazi-inspector-panel,
-    .horosa-workspace-shell .horosa-ziwei-inspector-panel {
+    .horosa-workspace-shell .horosa-inspector-panel {
         overflow: hidden;
         border: 1px solid var(--horosa-border);
         border-radius: var(--horosa-radius);
@@ -717,7 +537,6 @@
         min-width: 0;
     }
 
-    .horosa-workspace-shell .horosa-inspector-controls,
     .horosa-workspace-shell .horosa-bazi-input-panel,
     .horosa-workspace-shell .horosa-ziwei-input-panel {
         padding: 8px 8px 6px;
@@ -727,39 +546,12 @@
             var(--horosa-panel-soft);
     }
 
-    .horosa-workspace-shell .horosa-inspector-controls .ant-col,
     .horosa-workspace-shell .horosa-bazi-input-panel .ant-col,
     .horosa-workspace-shell .horosa-ziwei-input-panel .ant-col {
         margin-bottom: 6px;
     }
 
-    .horosa-workspace-shell .horosa-inspector-controls .ant-row {
-        align-items: center;
-    }
-
-    .horosa-workspace-shell .horosa-geo-value {
-        display: flex;
-        align-items: center;
-        justify-content: flex-end;
-        min-height: 30px;
-        padding-left: 8px;
-        color: var(--horosa-text-soft);
-        font-size: var(--horosa-fs-small);
-        line-height: 1.2;
-        word-break: break-word;
-    }
-
-    .horosa-workspace-shell .horosa-geo-value span {
-        display: inline-flex;
-        max-width: 100%;
-        padding: 5px 8px;
-        border: 1px solid var(--horosa-border);
-        border-radius: 7px;
-        background: var(--horosa-panel-bg);
-    }
-
     .horosa-workspace-shell .horosa-inspector-tabs,
-    .horosa-workspace-shell .horosa-bazi-tabs,
     .horosa-workspace-shell .horosa-ziwei-tabs {
         /* 右栏面板为 flex column，tab 应填满剩余空间（原 calc(100% - 132px) 会在底部凭空留 132px 空白挡住显示）。
            对齐已正常的 astro inspector-tabs：flex 撑满 + min-height:0，内容由各 tabpane 面板自行滚动。 */
@@ -776,13 +568,11 @@
     }
 
     .horosa-workspace-shell .horosa-inspector-tabs .ant-tabs-content-holder,
-    .horosa-workspace-shell .horosa-bazi-tabs .ant-tabs-content-holder,
     .horosa-workspace-shell .horosa-ziwei-tabs .ant-tabs-content-holder {
         overflow: hidden;
     }
 
     .horosa-workspace-shell .horosa-inspector-tabs .ant-tabs-tabpane,
-    .horosa-workspace-shell .horosa-bazi-tabs .ant-tabs-tabpane,
     .horosa-workspace-shell .horosa-ziwei-tabs .ant-tabs-tabpane {
         color: var(--horosa-text);
     }

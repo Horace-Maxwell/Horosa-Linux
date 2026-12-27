@@ -1,4 +1,4 @@
-// 桌面壳自带页面(启动器 / 偏好设置 / 诊断中心)的界面语言(简体 / 繁体 / 英文)。
+// 桌面壳自带页面(启动器 / 偏好设置 / 诊断中心)的界面语言(简体 / 繁体 / 英文 / 日文)。
 // 这三页不在主应用里,由 Horosa_Desktop_Installer/web/shell_script.js 就地转繁体,字表 web/shell_hant_table.js 是生成物:
 //   三页源码(html 正文与属性、js 字符串)+ 壳层源码字符串字面量里的每一段中文 → 主应用显示层转换器的结果。
 // 文案改了 / 新增了跑一次 UPDATE_SHELL_PAGE_STRINGS=1 重写字表(要人看一眼 diff),再提交。
@@ -8,15 +8,21 @@
 //   ④ 壳侧接线:建窗注入档位、切换时对已开的页调 setMode、页面确认档位的命令已注册
 //   ⑥ 英文表 web/shell_en_table.js = 重新生成的结果,而且每一句都有译文。译文来源:三页独有的话 scripts/shell-page-english.json、
 //      壳的文案表 shell_strings.json、其余取主应用的英文对照(同一句话在进度卡与启动窗口里一个译法)
+//   ⑦ 日文表 web/shell_ja_table.js:同 ⑥,三页独有的话在 scripts/shell-page-japanese.json
 //   ⑤ 整句一致:源码里每条中文字面量,按段转的结果与主应用整句转的结果相同(例外逐条登记)
 import fs from 'fs';
 import path from 'path';
 
-const { toHant } = require('../scriptConvert/hantConverter');
+const { toHant: toHantGlyph, toHantUi: toHant, toHantClassic } = require('../scriptConvert/hantConverter');   // 壳页与主应用同一档:字形 + 软件用语
 const { toEn } = require('../scriptConvert/enConverter');
 const { TEMPLATES } = require('../scriptConvert/enCatalog');
 const GEN_TEMPLATES = require('../scriptConvert/en/templates.json');
 const PAGE_EN = require('../../../scripts/shell-page-english.json');
+const PAGE_JA = require('../../../scripts/shell-page-japanese.json');
+const JA_PHRASES = require('../scriptConvert/ja/phrases.json');
+const JA_TEMPLATES = require('../scriptConvert/ja/templates.json');
+const ja = require('../scriptConvert/jaConverter');
+ja.setKanjiBase(toHantGlyph, toHantClassic);
 const { fromJs, fromHtml, fromRustLiteral } = require('../../../scripts/shell-source-text');
 
 const INSTALLER = path.resolve(__dirname, '../../../../../Horosa_Desktop_Installer');
@@ -24,6 +30,7 @@ const WEB = path.join(INSTALLER, 'web');
 const RUST = path.join(INSTALLER, 'src-tauri', 'src');
 const TABLE_FILE = path.join(WEB, 'shell_hant_table.js');
 const EN_TABLE_FILE = path.join(WEB, 'shell_en_table.js');
+const JA_TABLE_FILE = path.join(WEB, 'shell_ja_table.js');
 const PAGES = ['index.html', 'settings.html', 'diagnostics.html'];
 
 const shell = require(path.join(WEB, 'shell_script.js'));
@@ -101,7 +108,7 @@ function rustLiterals(src){
 let publicProjection = (text)=>text;
 const readPublic = (p)=>publicProjection(fs.readFileSync(p, 'utf8'));
 
-const GENERATED = /^shell_(hant|en)_table\.js$/;
+const GENERATED = /^shell_(hant|en|ja)_table\.js$/;
 
 function sourceTexts(){
 	const texts = [];
@@ -169,20 +176,20 @@ function englishKeys(){
 	return [...set].filter((k)=>NOT_SHOWN.indexOf(k) < 0).sort();
 }
 // 壳的文案表里的话也会进这三页(共享权限的提示):{name} 按出现次序记成 {0} {1}
-function nativeStrings(){
+function nativeStrings(lang){
 	const table = JSON.parse(fs.readFileSync(path.join(INSTALLER, 'src-tauri', 'shell_strings.json'), 'utf8'));
 	const out = {};
 	Object.keys(table).filter((k)=>!k.startsWith('_') && /^(update|notify)\./.test(k)).forEach((k)=>{
-		const { hans, en } = table[k];
+		const { hans } = table[k];
 		if(hans.indexOf('\n') >= 0){ return; }
 		const names = (hans.match(/\{[a-z]+\}/g) || []);
 		const num = (t)=>names.reduce((acc, n, i)=>acc.split(n).join(`{${i}}`), t);
-		out[num(hans)] = num(en);
+		out[num(hans)] = num(table[k][lang]);
 	});
 	return out;
 }
 function buildEnTable(){
-	const native = nativeStrings();
+	const native = nativeStrings('en');
 	const tpl = {};
 	[...GEN_TEMPLATES, ...TEMPLATES].forEach(([zh, en, only])=>{ if(!only){ tpl[bare(zh)] = [plain(zh), plain(en)]; } });
 	const exact = {};
@@ -203,18 +210,46 @@ function buildEnTable(){
 	templates.sort((a, b)=>w(b) - w(a) || (a[0] < b[0] ? -1 : 1));
 	return { exact, templates, missing };
 }
-function renderEnTable(t){
-	return '// 生成物,勿手改:壳自带三页的英文表(整句对照 + 带变量的句式)。\n'
+// ── 日文表 ──(译文来源同英文表的次序;主界面对照值 null = 按日本字形写;chars = 查不到的段逐字换字形用)
+function buildJaTable(){
+	const native = nativeStrings('ja');
+	const tpl = {};
+	JA_TEMPLATES.forEach(([zh, to, only])=>{ if(!only){ tpl[bare(zh)] = [plain(zh), plain(to)]; } });
+	const exact = {};
+	const templates = [];
+	const missing = [];
+	[...new Set([...englishKeys(), ...Object.keys(native)])].sort().forEach((k)=>{
+		const slot = /\{\d+\}/.test(k);
+		let zh = k;
+		let to = PAGE_JA[k];
+		if(to === undefined && slot && tpl[k]){ [zh, to] = tpl[k]; }
+		if(to === undefined){ to = native[k]; }
+		if(to === undefined && Object.prototype.hasOwnProperty.call(JA_PHRASES, k)){ to = JA_PHRASES[k] === null ? ja.toJaKanji(k) : JA_PHRASES[k]; }
+		if(to === undefined){ missing.push(k); return; }
+		if(slot){ templates.push([zh, to]); } else { exact[k] = to; }
+	});
+	const w = (t)=>t[0].replace(/\{[^}]*\}/g, '').length;
+	templates.sort((a, b)=>w(b) - w(a) || (a[0] < b[0] ? -1 : 1));
+	const chars = {};
+	Object.keys(buildTable().chars).forEach((c)=>{ const j = ja.toJaKanji(c); if(j !== c){ chars[c] = j; } });
+	return { exact, templates, missing, chars };
+}
+function renderLangTable(t, label, globalName){
+	return `// 生成物,勿手改:壳自带三页的${label}表(整句对照 + 带变量的句式)。\n`
 		+ '// 由前端 jest shellPageScript.test.js 生成与比对;文案改了跑一次 UPDATE_SHELL_PAGE_STRINGS=1。\n'
 		+ '(function (root) {\n\tconst table = {\n\t\texact: {\n'
 		+ Object.keys(t.exact).map((k)=>`\t\t\t${JSON.stringify(k)}: ${JSON.stringify(t.exact[k])},\n`).join('')
 		+ '\t\t},\n\t\ttemplates: [\n'
 		+ t.templates.map((x)=>`\t\t\t${JSON.stringify(x)},\n`).join('')
-		+ '\t\t],\n\t};\n'
+		+ '\t\t],\n'
+		+ (t.chars ? `\t\tchars: ${JSON.stringify(t.chars)},\n` : '')
+		+ '\t};\n'
 		+ '\tif (typeof module !== \'undefined\' && module.exports) module.exports = table;\n'
-		+ '\tif (root) root.HorosaShellEnTable = table;\n'
+		+ `\tif (root) root.${globalName} = table;\n`
 		+ '})(typeof window !== \'undefined\' ? window : null);\n';
 }
+const renderEnTable = (t)=>renderLangTable(t, '英文', 'HorosaShellEnTable');
+const renderJaTable = (t)=>renderLangTable(t, '日文', 'HorosaShellJaTable');
 
 describe('壳自带页面 · 界面语言', ()=>{
 	it('⑥ 英文表 = 现有源码重新生成的结果,每一句都有译文,手写表里没有多余的', ()=>{
@@ -228,24 +263,37 @@ describe('壳自带页面 · 界面语言', ()=>{
 		expect(Object.keys(PAGE_EN).filter((k)=>!k.startsWith('_') && !keys.has(k))).toEqual([]);
 	});
 
+	it('⑦ 日文表 = 现有源码重新生成的结果,每一句都有译文,手写表里没有多余的', ()=>{
+		const now = buildJaTable();
+		expect(now.missing).toEqual([]);
+		if(process.env.UPDATE_SHELL_PAGE_STRINGS === '1'){ fs.writeFileSync(JA_TABLE_FILE, renderJaTable(now)); }
+		expect(fs.readFileSync(JA_TABLE_FILE, 'utf8')).toBe(renderJaTable(now));
+		const en = buildEnTable();
+		expect(Object.keys(now.exact)).toEqual(Object.keys(en.exact));   // 两种语言收的是同一批句子
+		expect(now.templates.length).toBe(en.templates.length);
+		const keys = new Set(englishKeys());
+		expect(Object.keys(PAGE_JA).filter((k)=>!k.startsWith('_') && !keys.has(k))).toEqual([]);
+	});
+
 	it('① 字表 = 现有源码重新生成的结果', ()=>{
 		const now = buildTable();
 		if(process.env.UPDATE_SHELL_PAGE_STRINGS === '1'){ fs.writeFileSync(TABLE_FILE, renderTable(now)); }
 		const text = fs.readFileSync(TABLE_FILE, 'utf8');
 		expect(text).toBe(renderTable(now));
 		expect(Object.keys(now.runs).length).toBeGreaterThan(1000);   // 防取段静默失效
-		expect(now.runs['偏好设置']).toBe('偏好設置');
-		expect(now.runs['正在后台启动']).toBe('正在後臺啟動');
+		expect(now.runs['偏好设置']).toBe('偏好設定');
+		expect(now.runs['正在后台启动']).toBe('正在後台啟動');
 	});
 
-	it('② 三页都在 <head> 里先载两张表、再载 shell_script.js', ()=>{
+	it('② 三页都在 <head> 里先载三张表、再载 shell_script.js', ()=>{
 		PAGES.forEach((p)=>{
 			const html = fs.readFileSync(path.join(WEB, p), 'utf8');
 			const head = html.slice(0, html.indexOf('</head>'));
 			const a = head.indexOf('<script src="./shell_hant_table.js"></script>');
 			const e = head.indexOf('<script src="./shell_en_table.js"></script>');
+			const j = head.indexOf('<script src="./shell_ja_table.js"></script>');
 			const b = head.indexOf('<script src="./shell_script.js"></script>');
-			expect(`${p}:${a >= 0 && e > a && b > e}`).toBe(`${p}:true`);
+			expect(`${p}:${a >= 0 && e > a && j > e && b > j}`).toBe(`${p}:true`);
 		});
 	});
 
@@ -262,6 +310,7 @@ describe('壳自带页面 · 界面语言', ()=>{
 			delete window.HorosaShellScript;
 			window.eval(fs.readFileSync(TABLE_FILE, 'utf8'));
 			window.eval(fs.readFileSync(EN_TABLE_FILE, 'utf8'));
+			window.eval(fs.readFileSync(JA_TABLE_FILE, 'utf8'));
 			window.eval(fs.readFileSync(path.join(WEB, 'shell_script.js'), 'utf8'));
 			return window.HorosaShellScript;
 		}
@@ -271,7 +320,7 @@ describe('壳自带页面 · 界面语言', ()=>{
 			const api = boot('hant');
 			expect(api.getMode()).toBe('hant');
 			const h1 = document.querySelector('h1');
-			expect(h1.textContent).toBe('正在後臺啟動 星闕 Python / Java 服務…');
+			expect(h1.textContent).toBe('正在後台啟動 星闕 Python / Java 服務…');
 			expect(h1.getAttribute('title')).toBe('檢查更新');
 			expect(document.getElementById('t').value).toBe('数据目录');
 			expect(document.getElementById('t').getAttribute('placeholder')).toBe('選擇數據目錄');
@@ -300,10 +349,10 @@ describe('壳自带页面 · 界面语言', ()=>{
 			expect(document.getElementById('d').textContent).toBe('重新检查');
 			expect(document.documentElement.hasAttribute('lang')).toBe(false);
 			api.setMode('hant');
-			expect(h1.textContent).toBe('正在後臺啟動 星闕 Python / Java 服務…');
+			expect(h1.textContent).toBe('正在後台啟動 星闕 Python / Java 服務…');
 		});
 
-		it('英文档:整句换、带变量的句子换、之后写进来的字跟着换;输入框的值与 keep 区不换;切回简体放回原文', async ()=>{
+		it('英文档:整句换、带变量的句子换、之后写进来的字跟着换;输入框的值与 keep 区不换；切回简体放回原文', async ()=>{
 			const api = boot('en');
 			const h1 = document.querySelector('h1');
 			expect(h1.textContent).toBe('Starting Horosa\u0027s Python / Java services in the background…');
@@ -326,16 +375,38 @@ describe('壳自带页面 · 界面语言', ()=>{
 			api.setMode('hans');
 			expect(h1.textContent).toBe('正在后台启动 星阙 Python / Java 服务…');
 			api.setMode('hant');
-			expect(h1.textContent).toBe('正在後臺啟動 星闕 Python / Java 服務…');
+			expect(h1.textContent).toBe('正在後台啟動 星闕 Python / Java 服務…');
 			api.setMode('en');
 			expect(h1.getAttribute('title')).toBe('Check for Updates');
 			expect(api.setMode('xx')).toBe('hans');
 		});
 
+		it('日文档:整句换、带变量的句子换、之后写进来的字跟着换;没有译文的段换成日本字形;切回简体放回原文', async ()=>{
+			const api = boot('ja');
+			const h1 = document.querySelector('h1');
+			expect(h1.textContent).toMatch(/^星闕.*Python \/ Java.*…$/);
+			expect(h1.textContent).not.toMatch(/[动务阙]/);
+			expect(h1.getAttribute('title')).toBe('アップデートを確認');
+			expect(document.getElementById('t').value).toBe('数据目录');
+			expect(document.querySelector('.horosa-script-keep').textContent).toBe('原始信息：后台');
+			expect(document.documentElement.getAttribute('lang')).toBe('ja');
+			const d = document.getElementById('d');
+			const put = async (t)=>{ d.textContent = t; await flush(); return d.textContent; };
+			const dl = await put('下载桌面更新包：已下载 12/80 MB · 3.1 MB/s · 约剩 1 分 20 秒');
+			expect(dl).toMatch(/12\/80 MB.*3\.1 MB\/s.*1 分 20 秒/);
+			expect(dl).not.toMatch(/[载约]/);
+			// 没有译文的段:至少是日本写得出的字形,标点照日文
+			expect(await put('没见过的话，数据处理')).toBe('没見過的話、数拠処理');
+			api.setMode('en');
+			expect(h1.getAttribute('title')).toBe('Check for Updates');
+			api.setMode('hans');
+			expect(h1.textContent).toBe('正在后台启动 星阙 Python / Java 服务…');
+		});
+
 		it('简体档:什么都不改;表外的段按最长段拼、逐字兜底', async ()=>{
 			const api = boot('hans');
 			expect(document.querySelector('h1').textContent).toBe('正在后台启动 星阙 Python / Java 服务…');
-			expect(api.toHant('正在后台启动星阙')).toBe('正在後臺啟動星闕');
+			expect(api.toHant('正在后台启动星阙')).toBe('正在後台啟動星闕');
 			expect(api.toHant('abc 123')).toBe('abc 123');
 		});
 	});

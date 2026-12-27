@@ -3,8 +3,8 @@
 import React from 'react';
 import { hexYao } from './chartGeom';   // 八卦二进制取自 fengshuiData.GUA8_BIN(与此前本文件内那份逐值相同)
 
-function Hexagram({ x, y, w, yao, accent }) {
-	const lineH = 12; const gap = 9; const yaoW = w;
+function Hexagram({ x, y, w, yao, accent, lineH, gap }) {
+	const yaoW = w;
 	const rows = [];
 	for (let i = 0; i < 6; i++) {
 		const yy = y + (5 - i) * (lineH + gap);   // 初爻在底
@@ -22,25 +22,27 @@ function Hexagram({ x, y, w, yao, accent }) {
 // props: xiang{name,lower,upper,yun,yuan}, zuo{...}, zheng{yun,text}, ling{yun,text}, flags[], size。
 export default function SixtyFourGuaRing({ xiang, zuo, zheng, ling, flags = [], size = 620 }) {
 	if (!xiang || !zuo) { return null; }
-	const W = size; const H = Math.round(size * 0.62);
+	const W = size; const LH = 14, GAP = 11, TOP = 84;
+	const hexBottom = TOP + 6 * LH + 5 * GAP;
+	const H = hexBottom + (zheng && ling ? 104 : 68);
 	const colW = W / 2;
-	const hexW = Math.min(150, colW - 90);
+	const hexW = Math.min(176, colW - 90);
 	const col = (cx, title, g, accent, badge)=>(
 		<g>
-			<text x={cx} y={34} textAnchor="middle" fontSize={16} fontWeight={700} fill="var(--fs-text,#aaa)">{title}</text>
-			<text x={cx} y={56} textAnchor="middle" fontSize={20} fontWeight={800} fill={accent}>{g.name}</text>
-			<Hexagram x={cx - hexW / 2} y={78} w={hexW} yao={hexYao(g.lower, g.upper)} accent={accent} />
-			<text x={cx} y={H - 30} textAnchor="middle" fontSize={12.5} fill="var(--fs-muted,#9aa)">{g.upper}上 · {g.lower}下</text>
-			<text x={cx} y={H - 10} textAnchor="middle" fontSize={13} fontWeight={700} fill="var(--fs-gold,#c0883a)">{badge}</text>
+			<text x={cx} y={24} textAnchor="middle" fontSize={14} fill="var(--fs-muted)">{title}</text>
+			<text x={cx} y={56} textAnchor="middle" fontSize={24} fontWeight={600} fill={accent}>{g.name}</text>
+			<Hexagram x={cx - hexW / 2} y={TOP} w={hexW} lineH={LH} gap={GAP} yao={hexYao(g.lower, g.upper)} accent={accent} />
+			<text x={cx} y={hexBottom + 30} textAnchor="middle" fontSize={14} fill="var(--fs-muted)">{g.upper}上 · {g.lower}下</text>
+			<text x={cx} y={hexBottom + 54} textAnchor="middle" fontSize={14} fontWeight={600} fill="var(--fs-text)">{badge}</text>
 		</g>
 	);
 	return (
 		<svg role="group" aria-label="向卦与坐卦六爻图" viewBox={`0 0 ${W} ${H}`} width="100%" style={{ maxWidth: size, display: 'block' }} className="horosa-fs-dagua">
-			<line x1={W / 2} y1={20} x2={W / 2} y2={H - 40} stroke="var(--fs-grid,rgba(127,140,170,.25))" strokeWidth={1} />
-			{col(colW / 2, '向卦', xiang, 'var(--fs-gold,#c0883a)', `卦运 ${xiang.yun} · ${xiang.yuan || ''}`)}
-			{col(colW + colW / 2, '坐卦', zuo, 'var(--fs-accent,#2f7df1)', `卦运 ${zuo.yun} · ${zuo.yuan || ''}`)}
+			<line x1={W / 2} y1={12} x2={W / 2} y2={hexBottom + 58} stroke="var(--fs-grid)" strokeWidth={1} />
+			{col(colW / 2, '向卦', xiang, 'var(--fs-gold)', `卦运 ${xiang.yun} · ${xiang.yuan || ''}`)}
+			{col(colW + colW / 2, '坐卦', zuo, 'var(--fs-text)', `卦运 ${zuo.yun} · ${zuo.yuan || ''}`)}
 			{zheng && ling ? (
-				<text x={W / 2} y={H - 40} textAnchor="middle" fontSize={11.5} fill="var(--fs-muted,#9aa)">正神{zheng.yun} 宜山 · 零神{ling.yun} 宜水</text>
+				<text x={W / 2} y={hexBottom + 92} textAnchor="middle" fontSize={14} fill="var(--fs-muted)">正神{zheng.yun} 宜山 · 零神{ling.yun} 宜水</text>
 			) : null}
 		</svg>
 	);

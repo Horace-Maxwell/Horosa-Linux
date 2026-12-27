@@ -11,6 +11,7 @@
 
 """
 
+from . import angle
 from . import aspects
 
 
@@ -89,7 +90,8 @@ class HouseList(GenericList):
         for house in self:
             if house.inHouse(lon):
                 return house
-        return None
+        # 相邻两宫的宽度各自四舍五入,界上可能留一道 1e-13 度的缝:落进缝里的点归宫头最近的那一宫,不许没有宫
+        return min(self, key=lambda h: min(angle.distance(h.lon, lon), angle.distance(lon, h.lon)), default=None)
     
     def getObjectHouse(self, obj):
         """ Returns the house where an object is located. """

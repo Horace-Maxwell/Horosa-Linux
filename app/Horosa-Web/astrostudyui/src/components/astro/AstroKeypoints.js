@@ -12,6 +12,12 @@ import { DIRECTION_PAGE_SETTINGS } from '../../utils/directionPageSettings';
 
 const Option = Select.Option;
 
+// 一格里的几颗星:一星一段(连成「日·月·火」一串时,英日文会把「日·月」当成日与月来译)
+function planetNames(list){
+	if(!list.length){ return '-'; }
+	return list.map((x, i)=>(<span key={x.planet || x.planetCn}>{i ? ' · ' : ''}<span data-horosa-i18n='astropt direction'>{x.planetCn}</span></span>));
+}
+
 class AstroKeypoints extends Component{
 	constructor(props){
 		super(props);
@@ -79,7 +85,7 @@ class AstroKeypoints extends Component{
 				<div className="horosa-balbillus-head">
 				<div className="horosa-balbillus-title">数字相位推运<span className="horosa-balbillus-sub">120 年关键点 · 小年因数激活</span></div>
 				<XQSideNote>各星与「自释放点起第 k 个星座」挂钩数字 k；凡年龄为 k 或其小年之倍数即激活（过运传递：释放点 → 该星），两端星体组合于该年被引动。</XQSideNote>
-				<Row gutter={12} style={{ marginBottom: 12 }}>
+				<Row gutter={12} className="horosa-balbillus-controls">
 					<Col span={12}>
 						<div className="horosa-balbillus-label">释放点</div>
 						<Select value={opts.mode} onChange={(v) => this.changeOpt('mode', v)} style={{ width: '100%' }}>
@@ -112,8 +118,8 @@ class AstroKeypoints extends Component{
 								<div key={i} style={{ display: 'flex', gap: 6, padding: '5px 10px', fontSize: 11.5, borderTop: '1px solid rgba(128,128,128,0.06)', background: active ? 'var(--horosa-accent-soft, rgba(184,134,11,0.14))' : 'transparent' }}>
 									<span style={{ width: 34, fontWeight: active ? 700 : 400 }}>{row.age}</span>
 									<span style={{ width: 60, color: 'var(--horosa-text-secondary)' }}>{row.factors.length ? row.factors.map((f) => f.join('×')).join(' ') : '质'}</span>
-									<span style={{ flex: 1 }}>{row.posActive.map((x) => x.planetCn).join('·') || '-'}</span>
-									<span style={{ flex: 1 }}>{row.tableActive.map((x) => x.planetCn).join('·') || '-'}</span>
+									<span style={{ flex: 1 }}>{planetNames(row.posActive)}</span>
+									<span style={{ flex: 1 }}>{planetNames(row.tableActive)}</span>
 								</div>
 							);
 						})}

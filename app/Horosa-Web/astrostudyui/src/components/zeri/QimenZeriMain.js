@@ -1,6 +1,5 @@
 // [奇门择日] 择日页子技法宿主:内嵌完整 <DunJiaMain>(techniqueScope='qimenzeri',左栏选项/中栏盘/
-// 右栏五页签/法奇门/保存全数复用,显示路由与独立奇门页按构造恒等),左栏经 renderLeftExtra 插
-// 「择日」入口,弹出找局工作台(QimenZeriWorkbench);扫描走纯本地 qimenScanEngine,pick 命中时刻
+// 右栏五页签/法奇门/保存全数复用,显示路由与独立奇门页按构造恒等),是「看盘」那一层;「择日」在 QimenZeriWorkbench;扫描走纯本地 qimenScanEngine,pick 命中时刻
 // 经 ref.applyExternalPlot 回写主盘标准链重排。
 // 快照冻结纪律(天星同款):找局瞬间冻结 _scanCfg/_scanGeo/_scanOptions/_scanTree/_scanSeeds,
 // 结果行跳盘/判读/概览恒用冻结值,不受此后面板改动影响;_scanUiJson 指纹驱动 resultsStale 黄条。
@@ -8,21 +7,22 @@ import { Component } from 'react';
 import DunJiaMain, { dunjiaFactoryOptions } from '../dunjia/DunJiaMain';
 import { applyQijuMethodPatch } from '../dunjia/DunJiaCalc';
 import QimenZeriWorkbench from './QimenZeriWorkbench';
-import { zeriGeoFromPick } from './zeriHostUtils';
-import ZeriHostEntry from './ZeriHostEntry';
+import { zeriGeoFromPick, zeriBoardZoneIsAuto, zeriBoardHeight, saveBoardCase, noteBoardMoment, momentTextOfFields, rowMoment } from './zeriHostUtils';
+import { renderZeriEntry } from './ZeriEntry';
 import DateTime from '../comp/DateTime';
 import { getStore } from '../../utils/storageutil';
 import { caseRestoreKey } from '../../utils/kentangCaseSave';
-import { beginScanRun, scanRunIsCurrent, SCAN_UNCOMPILED_SENTINEL, canonicalJson } from './zeriCaseRestore';
+import { beginScanRun, scanRunIsCurrent, SCAN_UNCOMPILED_SENTINEL, canonicalJson, partialMark, brokenScanState, readPartialMark } from './zeriCaseRestore';
 import { convertLatToStr, convertLonToStr } from '../astro/AstroHelper';
-import { newQimenLeaf, newQimenGroup, compileQimenTree } from '../../divination/zeri/qimenConditionTypes';
+import { newQimenGroup, compileQimenTree } from '../../divination/zeri/qimenConditionTypes';
 import { scanQimen, explainQimenAt, buildQimenScanSeeds } from '../../divination/zeri/qimenScanEngine';
 import { buildQimenZeriSnapshotExtra } from '../../divination/zeri/qimenZeriSnapshot';
 import { qimenZeriSchemeStore } from '../../divination/zeri/schemeStore';
 import { leadingYearOf } from '../../utils/dateStrSafe';
 
+// 一条条件都没有:「择日」左栏先给现成的问法
 function initialTree(){
-	return { ...newQimenGroup('all'), children: [newQimenLeaf('pattern_ji')] };
+	return { ...newQimenGroup('all'), children: [] };
 }
 
 export default class QimenZeriMain extends Component{
@@ -31,7 +31,7 @@ export default class QimenZeriMain extends Component{
 		const now = new DateTime();
 		const today = now.format ? now.format('YYYY-MM-DD') : '';
 		this.state = {
-			searchOpen: false,
+			searchOpen: true,	// 「择日」在前;false = 看盘
 			cfg: { startDate: today, startTime: '00:00', endDate: today, endTime: '23:59' },
 			geo: null,            // {zone,lat,lon,gpsLat,gpsLon,pos,ad} 首开播种自主盘,可在工作台改
 			draftOptions: null,   // 22 参数草稿:开工作台时播种自主盘左栏,亦随左栏改动镜像(P7)
@@ -43,6 +43,8 @@ export default class QimenZeriMain extends Component{
 			scanErr: '',
 			cancelled: null,   // 中途取消的标记(取消时写 { at })
 			scanEpoch: 0,
+			pickText: '',        // 点选结果那一刻(看盘上方一条认行用)
+			boardMoved: false,   // 点选之后左栏又把时刻改到别处
 		};
 		this.unmounted = false;
 		this.dunjiaRef = null;
@@ -55,8 +57,8 @@ export default class QimenZeriMain extends Component{
 		this._scanUiJson = '';
 		this.lastRestoredCaseId = null;
 		this.captureDunjia = this.captureDunjia.bind(this);
-		this.renderLeftExtra = this.renderLeftExtra.bind(this);
 		this.openSearch = this.openSearch.bind(this);
+		this.showBoard = this.showBoard.bind(this);
 		this.runSearch = this.runSearch.bind(this);
 		this.cancelScan = this.cancelScan.bind(this);
 		this.onPickInterval = this.onPickInterval.bind(this);
@@ -71,6 +73,7 @@ export default class QimenZeriMain extends Component{
 
 	componentDidMount(){
 		this.restoreWorkbenchFromCase(true);
+		if(this.state.searchOpen){ this.seedFromBoard(false); }   // 「择日」一进来就在前:地点与口径先从左栏播种
 	}
 
 	componentDidUpdate(){
@@ -136,13 +139,16 @@ export default class QimenZeriMain extends Component{
 		if(hasResults){
 			next.results = zeri.results;
 			next.truncated = !!zeri.truncated;
-			next.cancelled = zeri.cancelled && typeof zeri.cancelled === 'object' ? { at: `${zeri.cancelled.at || ''}` } : null;   // 中途取消的部分结果仍标明
+			next.cancelled = readPartialMark(zeri.cancelled);   // 只是部分结果的仍标明
 		}else{
 			// 存案没带结果:清成「没扫过」(与其它择日宿主同,见 zeriCaseRestore);此前会话里上一次的结果照留,判读却按存案口径
 			next.results = null;
 			next.truncated = false;
 			next.cancelled = null;
 		}
+		next.pickText = typeof zeri.pickText === 'string' ? zeri.pickText : '';
+		next.boardMoved = false;
+		next.searchOpen = false;   // 重开事盘先看那张盘;结果随事盘回来,点「回到结果」就是当时那一份
 		// 按行号缓存的判读(工作台「详情」按 扫描代次:行号 取)换代,否则上一轮那一行的判读套到存案的同一行上
 		next.scanEpoch = (this.state.scanEpoch || 0) + 1;
 		// 内嵌遁甲页还原这条存案的盘面选项时会经 onBoardOptionsChange 镜像改写工作台参数(可能是同一拍,也可能等取盘回来后):
@@ -213,6 +219,7 @@ export default class QimenZeriMain extends Component{
 				gpsLat: params.gpsLat,
 				gpsLon: params.gpsLon,
 				ad: params.ad,
+				zoneAuto: zeriBoardZoneIsAuto(params),
 				pos: ctx.fields && ctx.fields.pos && ctx.fields.pos.value ? ctx.fields.pos.value : '',
 			};
 		}
@@ -266,9 +273,23 @@ export default class QimenZeriMain extends Component{
 		this._scanUiJson = this.currentUiJson({ geo: fillsGeo ? patch.geo : st.geo, options: fillsOpts ? patch.draftOptions : st.draftOptions });
 	}
 
+	// 从看盘左栏点开小窗口:地点与参数还空着的先从左栏播种(整页一进来已经播过)
+	seedWindow = ()=>{ this.seedFromBoard(false); };
+
 	openSearch(){
 		this.seedFromBoard(false);
 		this.setState({ searchOpen: true });
+	}
+
+	// 看盘:左栏那一刻还没起过局就先起一局(其余各家一进来就有盘,这里不留空盘)
+	showBoard(){
+		this.setState({ searchOpen: false }, ()=>{
+			const page = this.dunjiaRef;
+			if(this.unmounted || !page || typeof page.getScanContext !== 'function' || typeof page.clickPlot !== 'function'){ return; }
+			let ctx = null;
+			try{ ctx = page.getScanContext(); }catch(e){ ctx = null; }
+			if(ctx && ctx.fields && !ctx.hasPlotted){ page.clickPlot(); }
+		});
 	}
 
 	reloadFromBoard(){
@@ -434,7 +455,7 @@ export default class QimenZeriMain extends Component{
 				// 取消:已扫出的部分结果留着,但标明只是部分(表头 / 存案 / 快照都写「只扫到 某刻」,不冒充完整结果)
 				this.setState({ scanning: false, progress: null, results: this.state.results || [], cancelled: { at: this._scanAt || '' } });
 			}else{
-				this.setState({ scanning: false, progress: null, scanErr: (e && e.message) || '找局失败' });
+				this.setState({ scanning: false, progress: null, scanErr: (e && e.message) || '找局失败', ...brokenScanState(this) });
 			}
 		}
 	}
@@ -457,8 +478,7 @@ export default class QimenZeriMain extends Component{
 		if(dt.setZone){
 			dt.setZone(zone);
 		}
-		const raw = (which === 'end' ? (row.pickEnd || row.end) : (row.pick || row.start)) || row.start;
-		const text = raw.length === 16 ? `${raw}:00` : raw;
+		const text = rowMoment(row, which);
 		const parsed = dt.parse ? dt.parse(text, 'YYYY-MM-DD HH:mm:ss') : null;
 		if(!parsed){
 			return;
@@ -480,7 +500,7 @@ export default class QimenZeriMain extends Component{
 			}
 		}
 		this.dunjiaRef.applyExternalPlot(patch);
-		this.setState({ searchOpen: false });
+		this.setState({ searchOpen: false, pickText: text, boardMoved: false });
 	}
 
 	// 同步引擎直算(快照前 N 行判读树与工作台「详情▼」同源);explainRow 保持 Promise 形给工作台。
@@ -489,7 +509,7 @@ export default class QimenZeriMain extends Component{
 			geoParams: this.buildGeoParams(this._scanGeo || this.fallbackGeo()),
 			options: this._scanOptions || this.fallbackOptions() || {},
 			tree: this._scanTree,
-			t: row.pick || `${row.start}:00`,
+			t: rowMoment(row),
 			jieqiYearSeeds: this.frozenSeeds(),
 		});
 	}
@@ -512,6 +532,10 @@ export default class QimenZeriMain extends Component{
 	// P5 composer:奇门全文快照之后拼「择日三段」(段头与 aiExport preset 🔒逐字成对)。
 	composeAiSnapshot(baseText){
 		try{
+			const page = this.dunjiaRef;
+			if(page && typeof page.getScanContext === 'function'){ noteBoardMoment(this, momentTextOfFields(page.getScanContext().fields)); }
+		}catch(e){ /* 取不到所见时刻:不标「盘已改到别处」 */ }
+		try{
 			const extra = buildQimenZeriSnapshotExtra({
 				cfg: this._scanCfg || this.state.cfg,
 				// 段头的地点 / 参数与下面的判读树同一口径:有结果(找过 / 载入了带结果的存案)而冻结为空时回落工作台活值、再回落主盘;
@@ -521,7 +545,7 @@ export default class QimenZeriMain extends Component{
 				tree: this._scanUiTree || this.state.tree,	// 冻结树:与命中行同源(活树曾致条件描述≠结果,复审 F5)
 				results: this.state.results,
 				truncated: this.state.truncated,
-				cancelled: this.state.cancelled,
+				cancelled: partialMark(this),
 				explainAt: (row)=>this.explainRowSync(row),   // 前 N 行判读树(全局可配)
 			});
 			return extra ? `${baseText}\n\n${extra}` : baseText;
@@ -547,39 +571,46 @@ export default class QimenZeriMain extends Component{
 				// 结果全量存(与其余八家同):此前只存前 200 行却不标截断,载回显示「共 200 个」
 				results: Array.isArray(this.state.results) ? this.state.results : null,
 				truncated: !!this.state.truncated,
-				...(this.state.cancelled && Array.isArray(this.state.results) ? { cancelled: { at: `${this.state.cancelled.at || ''}` } } : {}),
+				...(partialMark(this) ? { cancelled: partialMark(this) } : {}),
+				...(this.state.pickText ? { pickText: this.state.pickText } : {}),
 			},
 		};
-	}
-
-	renderLeftExtra(){
-		// 与其余择日页签同一块入口(ZeriHostEntry):左栏顶、只留按钮不放说明文字;存盘走本页自带的「保存」(左栏动作行 + 快捷栏)。
-		return <ZeriHostEntry label="奇门择日" onOpen={this.openSearch} />;
 	}
 
 	render(){
 		const resultsStale = !!(this._scanUiJson && this.currentUiJson() !== this._scanUiJson);
 		const previewCtx = this.previewContext();
-		return (
-			// rail(xq-tabs)的 tabpane 是 flex 容器:宿主必须显式撑满,否则按内容宽收缩、右侧留大空带
-			// (真机圈报:占位/盘面被挤成 1122px 窄条;天星壳自带撑满声明故无此病)。
-			<div className="horosa-zeri-qimen-host" style={{ height: '100%', width: '100%', flex: '1 1 auto', minWidth: 0 }}>
+		const board = (
+			<div style={{ flex: 1, minHeight: 0 }}>
 				<DunJiaMain
+					renderLeftExtra={renderZeriEntry}
 					ref={this.captureDunjia}
 					fields={this.props.fields}
-					height={this.props.height}
+					height={zeriBoardHeight(this.props.height)}
 					dispatch={this.props.dispatch}
 					value={this.props.chart}
 					techniqueScope="qimenzeri"
 					caseEventPrefix="奇门择日"
 					composeAiSnapshot={this.composeAiSnapshot}
+					snapshotWithoutPan={()=>((this.state.results || []).length ? this.composeAiSnapshot('').trim() : '')}
 					casePayloadExtra={this.casePayloadExtra}
 					onOptionsChange={this.onBoardOptionsChange}
-					renderLeftExtra={this.renderLeftExtra}
 				/>
+			</div>
+		);
+		return (
+			// rail(xq-tabs)的 tabpane 是 flex 容器:宿主必须显式撑满,否则按内容宽收缩、右侧留大空带
+			<div className="horosa-zeri-qimen-host" style={{ height: '100%', width: '100%', flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
 				<QimenZeriWorkbench
+					board={board}
 					open={this.state.searchOpen}
-					onClose={()=>this.setState({ searchOpen: false })}
+					onOpenFind={this.openSearch}
+					onOpenWindow={this.seedWindow}
+					onClose={this.showBoard}
+					onSave={this.props.dispatch ? ()=>saveBoardCase(this.dunjiaRef) : undefined}
+					pickText={this.state.pickText}
+					boardMoved={!!this.state.boardMoved}
+					frozenCfg={this._scanCfg}
 					cfg={this.state.cfg}
 					onCfgChange={(cfg)=>this.setState({ cfg })}
 					geo={this.state.geo}

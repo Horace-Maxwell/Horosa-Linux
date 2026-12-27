@@ -1,5 +1,6 @@
 // 择日宿主载入存案还原工作台态(共享件):payload.zeri → state 补丁;存档负载补 geo/options/natal/pickText。
-import { zeriPayloadToStatePatch, buildZeriCasePayload } from '../zeriCaseRestore';
+import { zeriPayloadToStatePatch, buildZeriCasePayload, partialMark } from '../zeriCaseRestore';
+import { zeriCancelledText, zeriCancelledEmptyText } from '../../../divination/zeri/zeriExplainText';
 
 describe('zeriPayloadToStatePatch', ()=>{
 	test('cfg/geo/options/natal/pickText/tree/results 全还原;缺键不写', ()=>{
@@ -325,5 +326,23 @@ describe('载入存案:按行号缓存的判读换代 / 草稿不随存案 / 本
 		const p = buildZeriCasePayload({ state: st }, plotted);
 		expect(Object.keys(p.embedPatch)).toEqual(['gender']);
 		expect(Object.keys(buildZeriCasePayload({ state: st }).embedPatch).sort()).toEqual(['date', 'gender']);
+	});
+});
+
+describe('只是部分结果的标记', ()=>{
+	const host = (st, at)=>({ state: { cfg: { startDate: 'x' }, tree: { children: [] }, results: [1], cancelled: null, ...st }, _scanAt: at || '' });
+	test('还在搜就存:标明只扫到哪,载回仍在;搜完的不标', ()=>{
+		expect(buildZeriCasePayload(host({ scanning: true }, '2026-09-02 12:00:00')).cancelled).toEqual({ at: '2026-09-02 12:00:00', running: true });
+		expect(buildZeriCasePayload(host({ scanning: false }, '2026-09-02 12:00:00'))).not.toHaveProperty('cancelled');
+		expect(partialMark(host({ scanning: true, results: null }))).toBe(null);   // 还没有结果:没有可标的
+		const back = zeriPayloadToStatePatch(buildZeriCasePayload(host({ scanning: true }, 'T')), { cancelled: null });
+		expect(back.cancelled).toEqual({ at: 'T', running: true });
+	});
+	test('取消与断了分得清;正文三种说法各不相同', ()=>{
+		expect(partialMark(host({ cancelled: { at: 'T' } }))).toEqual({ at: 'T' });
+		expect(partialMark(host({ cancelled: { at: 'T', broke: true } }))).toEqual({ at: 'T', broke: true });
+		const all = [{ at: 'T' }, { at: 'T', broke: true }, { at: 'T', running: true }];
+		expect(new Set(all.map((c)=>zeriCancelledText(c))).size).toBe(3);
+		expect(new Set(all.map((c)=>zeriCancelledEmptyText(c))).size).toBe(3);
 	});
 });

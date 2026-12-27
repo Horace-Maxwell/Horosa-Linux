@@ -1,8 +1,4 @@
-import * as d3 from 'd3';
-import * as AstroConst from '../../constants/AstroConst';
-import * as AstroText from '../../constants/AstroText';
 import Yao from './Yao';
-import {randomStr,} from '../../utils/helper';
 
 class YinYao extends Yao{
 	constructor(option){

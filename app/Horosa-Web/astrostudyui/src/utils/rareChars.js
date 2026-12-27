@@ -75,7 +75,7 @@ export function rareCharFallback(ch){
 export function rareCharGloss(ch){
 	const it = RARE_CHARS[ch];
 	if(!it){ return ''; }
-	return [it.parts || '', it.same ? `同「${it.same}」` : ''].filter(Boolean).join(',');
+	return [it.parts || '', it.same ? `同「${it.same}」` : ''].filter(Boolean).join('，');
 }
 
 // —— 本机画不画得出 ——

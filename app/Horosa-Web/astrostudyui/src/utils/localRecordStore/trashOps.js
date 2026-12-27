@@ -5,6 +5,7 @@ import { getLocalStorageSafe as getLocalStorage } from '../safeStorage';
 import { mirrorShadowWrite } from '../shadowMirror';
 import { toRecordCopy } from './recordShape';
 import { DELETED_LOG_KEY, trashEntryLive } from './trashLog';
+import { deletionTimeOf } from './deletionTime';
 
 export function readTrashText({ trashKey }){
 	const storage = getLocalStorage();
@@ -26,27 +27,47 @@ export function restoreTrashText({ trashKey }, text){
 	}catch(e){ /* 退不回:最坏是这条在回收站与主库各一份(健康体检会报重影,可在回收站彻底删除) */ }
 }
 
-// 30 天惰性清理 + 上限(新删在前,超限挤掉最旧)。返回 { kept, evicted }:evicted = 没过期、只因上限被挤出的条目 ——
-// 它们等同永久删除,调用方先记进删除日志(与彻底删除同一口径),此前直接消失、哪里都找不回。
+// 30 天惰性清理 + 上限(新删在前,超限挤掉最旧)。返回 { kept, evicted }:evicted = 过期清掉的与因上限被挤出的条目 ——
+// 两者都等同永久删除,调用方先记进删除日志(与彻底删除同一口径)。此前上限挤出的直接消失、哪里都找不回;
+// 过期清掉的不留痕,恢复一份删除前的旧备份时「本机删过」认不出来,已删的记录又被导回来。
 export function pruneTrash({ TRASH_MAX }, list){
 	const now = Date.now();
 	const live = list.filter((it)=>trashEntryLive(it, now));
-	return { kept: live.slice(0, TRASH_MAX), evicted: live.slice(TRASH_MAX) };
+	const expired = list.filter((it)=>it && it.cid && !trashEntryLive(it, now));
+	return { kept: live.slice(0, TRASH_MAX), evicted: live.slice(TRASH_MAX).concat(expired) };
 }
 
-export function listTrash({ readTrashRaw, pruneTrash, appendDeletedLog, writeTrashRaw }){
+export function listTrash({ readTrashRaw, pruneTrash, appendDeletedLog, writeTrashRaw, inMemory }){
 	const raw = readTrashRaw();
 	const { kept, evicted } = pruneTrash(raw);
 	if(kept.length !== raw.length){
-		// 惰性清理:有过期才回写(零写放大);超出上限的先记进删除日志,记不进就先不清
-		const logRes = evicted.length ? appendDeletedLog(evicted) : null;
-		if(!logRes || logRes.ok){
+		// 只在本次运行有效(内存降级):写回收站总回 false,但内存里那份已换成 kept —— 照 kept 给界面看
+		// (否则已挤出、内存里没有了的条目还列着,点「恢复」什么也不发生)
+		if(inMemory && inMemory()){
 			writeTrashRaw(kept);
+			if(evicted.length){ appendDeletedLog(evicted, { auto: evicted }); }
 			return kept;
 		}
+		// 惰性清理:有过期 / 超限才回写(零写放大)。先写缩小后的回收站腾出空间,再把挤出的条目记进删除日志;
+		// 日志记不进 → 回收站退回原样(不让条目无声消失),本次只把还没过期的给界面看
+		if(!writeTrashRaw(kept)){
+			return raw.filter((it)=>trashEntryLive(it, Date.now()));
+		}
+		const logRes = evicted.length ? appendDeletedLog(evicted, { auto: evicted }) : null;
+		if(!logRes || logRes.ok){
+			return kept;
+		}
+		writeTrashRaw(raw);
 		return raw.filter((it)=>trashEntryLive(it, Date.now()));
 	}
 	return kept;
+}
+
+// 只读看一眼回收站(没过期的条目,不清理、不写回):备份清单取内存里的回收站时用 ——
+// listTrash 有过期 / 超上限条目时会写回,内存模式下写回会把库标成「内存里有改动」,影子副本恢复到磁盘后也退不出内存模式
+export function peekTrash({ readTrashRaw }){
+	const now = Date.now();
+	return readTrashRaw().filter((it)=>trashEntryLive(it, now));
 }
 
 // 回收站现有(没过期的)条数:批量删除的确认框据此写明「超出上限的几条转入删除日志」
@@ -79,11 +100,28 @@ export function restoreFromTrash({ readTrashRaw, restoreRecord, writeTrashRaw, d
 	}
 	const restored = restoreRecord(found);
 	writeTrashRaw(readTrashRaw().filter((it)=> !(it && it.cid === cid)));
-	// 动作时去重:删除日志里同 (库, cid)、删除时刻不晚于这条回收站条目的旧条目一并摘掉(这条已回到库里;
+	// 动作时去重:删除日志里同 (库, cid)、删除时刻早于这条回收站条目(同一时刻则须是同一版)的旧条目一并摘掉(这条已回到库里;
 	// 不摘则日后再从日志找回只多一张副本)。全量恢复合并删除日志因此不必再拿「回收站里有」拦条目
 	const backAsSelf = !!restored && `${restored.cid || (restored.record && restored.record.cid) || ''}` === `${cid}`;
-	if(backAsSelf){ dropDeletedLogEntries((e)=>`${e.record.cid}` === `${cid}` && `${e.purgedAt || ''}` <= `${found.deletedAt || '9999'}`); }
+	if(backAsSelf){ dropDeletedLogEntries((e)=>`${e.record.cid}` === `${cid}` && earlierOrSameVersion(deletionTimeOf(e), e.record, found.deletedAt, found)); }
 	return restored;
+}
+
+// 两份同 cid 的记录是不是同一版:比去掉删除时刻后的整条内容(不只比 updateTime —— 同一秒里改过再删的两版 updateTime 相同、内容不同)。
+// 拿不准时按不同版处理:两份都留着,最多多一张副本,不丢
+export function sameRecordVersion(a, b){
+	// 键序无关的整条比较(JSON.stringify 的键名白名单会连带筛掉嵌套对象的键,不能用来排序)
+	const canon = (v)=>(Array.isArray(v) ? `[${v.map(canon).join(',')}]`
+		: (v && typeof v === 'object' ? `{${Object.keys(v).sort().map((k)=>`${JSON.stringify(k)}:${canon(v[k])}`).join(',')}}` : JSON.stringify(v === undefined ? null : v)));
+	const strip = (r)=>{ const { deletedAt, ...rest } = r || {}; return canon(rest); };
+	return strip(a) === strip(b);
+}
+// 找回一份时,另一处(回收站 / 删除日志)同 cid 的那份该不该摘:更早删的摘;同一时刻删的须是同一版才摘
+// (moveToTrash 把回收站里的旧版顶进日志、与新删的这版同一时刻入账 —— 两版不同,各自留着,不互相抹掉)
+export function earlierOrSameVersion(otherAt, otherRec, thisAt, thisRec){
+	const a = `${otherAt || ''}`;
+	const b = `${thisAt || '9999'}`;
+	return a < b || (a === b && sameRecordVersion(otherRec, thisRec));
 }
 
 export function undoDeletedLog(res){

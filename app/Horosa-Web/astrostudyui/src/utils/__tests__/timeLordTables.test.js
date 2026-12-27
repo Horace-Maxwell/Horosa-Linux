@@ -126,9 +126,9 @@ describe('时主轮转文本', ()=>{
 		const text = buildTimeLordText(periods);
 		['[时主轮转]', '[当前时段]', '[后续]'].forEach((head)=>{ expect(text).toContain(head); });
 		expect(text).toContain('起始星：月');
-		expect(text).toContain('天顶,1.00 至 2.00 岁,2001-01-01 至 2002-01-01');
+		expect(text).toContain('天顶，1.00 至 2.00 岁，2001-01-01 至 2002-01-01');
 		expect(text).toContain('子段：上升 2001-01-01 起');
-		expect(text).toContain('上升:2002-01-01 起,2.00 岁');
+		expect(text).toContain('上升：2002-01-01 起，2.00 岁');
 	});
 
 	test('快照写明这张表的口径', ()=>{
@@ -147,7 +147,7 @@ describe('时主轮转文本', ()=>{
 		expect(after).toContain('目标时刻不在列表范围内');
 		expect(after.split('[后续]')[1].trim()).toBe('');
 		const before = buildTimeLordText({ ...periods, currentIndex: -1, pastEnd: false });
-		expect(before.split('[后续]')[1]).toContain('上升:2000-01-01 起');
+		expect(before.split('[后续]')[1]).toContain('上升：2000-01-01 起');
 	});
 
 	const events = {
@@ -158,13 +158,13 @@ describe('时主轮转文本', ()=>{
 		],
 	};
 
-	test('事件表:最近一件在目标时刻之前,后续从下一件起', ()=>{
+	test('事件表：最近一件在目标时刻之前,后续从下一件起', ()=>{
 		const text = buildTimeLordText(events);
-		expect(text).toContain('最近一件：上升 合 0.00 岁,2000-01-01');
-		expect(text).toContain('天顶 六合(右):3.00 岁,2003-01-01');
+		expect(text).toContain('最近一件：上升 合 0.00 岁，2000-01-01');
+		expect(text).toContain('天顶 六合(右)：3.00 岁，2003-01-01');
 	});
 
-	test('事件表:目标时刻在全部事件之后,取最后一件且没有后续', ()=>{
+	test('事件表：目标时刻在全部事件之后，取最后一件且没有后续', ()=>{
 		const text = buildTimeLordText({ ...events, currentIndex: -1 });
 		expect(text).toContain('最近一件：天顶 六合(右)');
 		expect(text.split('[后续]')[1].trim()).toBe('');
@@ -177,9 +177,9 @@ describe('时主轮转文本', ()=>{
 		] };
 		const text = buildTimeLordText(days);
 		// 月亮日只看出生后这几个时刻:逐行列出,不写目标时刻
-		expect(text).toContain('第 3 日:月亮到本命月加 30°');
+		expect(text).toContain('第 3 日：月亮到本命月加 30°');
 		expect(text).toContain('2000-01-03');
-		expect(text).toContain('第 7 日:月亮到本命月加 90°');
+		expect(text).toContain('第 7 日：月亮到本命月加 90°');
 		expect(text).not.toContain('目标时刻');
 		expect(buildTimeLordText({ ...days, variant: 'classic' })).toMatch(/算法/);
 		expect(text).not.toContain('-  0.01');
@@ -196,7 +196,7 @@ describe('时主轮转文本', ()=>{
 		expect(buildTimeLordText({ ...row, basis: 'house' })).toContain('算法：改进');
 	});
 
-	test('事件表:目标时刻在全部事件之前', ()=>{
+	test('事件表：目标时刻在全部事件之前', ()=>{
 		expect(buildTimeLordText({ ...events, currentIndex: 0 })).toContain('目标时刻之前没有事件');
 	});
 });

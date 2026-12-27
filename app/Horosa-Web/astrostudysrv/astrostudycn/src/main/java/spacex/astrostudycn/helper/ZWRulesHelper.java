@@ -26,9 +26,4 @@ public class ZWRulesHelper {
 		map.putAll(rules);
 		return map;
 	}
-	
-	public static void main(String[] args) {
-		System.out.println(rules);
-	}
-
 }

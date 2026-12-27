@@ -111,7 +111,7 @@ describe('命类技法日界 / 晚子时单源 chartDayBoundary', ()=>{
 		it('kinastro 页面 buildPayload 与无头 kinDayBoundary 同值(= 本盘值)', ()=>{
 			const KinAstroMain = require('../../components/kinastro/KinAstroMain').default;
 			const { kinDayBoundary } = require('../aiAnalysisContext/recordFields');
-			const fake = { state: { gender: '1' }, props: {}, config: { serviceKey: 'shaozi' } };
+			const fake = { state: { gender: '1' }, props: {}, config: { serviceKey: 'shaozi' }, ssChosenKe: ()=>-1 };
 			const page = KinAstroMain.prototype.buildPayload.call(fake, fieldsOf(0, 0));
 			const headless = kinDayBoundary({ birth: '1990-03-10 23:30:00', zone: '+08:00', after23NewDay: 0, lateZiHourUseNextDay: 0 });
 			expect({ a: page.after23NewDay, l: page.lateZiHourUseNextDay }).toEqual({ a: 0, l: 0 });

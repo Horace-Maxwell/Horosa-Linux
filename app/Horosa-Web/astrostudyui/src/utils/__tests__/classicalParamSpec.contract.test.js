@@ -20,7 +20,7 @@ const NON_DEFAULT_SAMPLE = {
 	lotReversal: 0, lotsDocReverse: 1,
 	partileDef: 'le1', antisciaOrb: 2,
 	fixedStarOrbMode: 'byMagnitude', fixedStarOrb: 2,
-	houseCuspAdvance: 0,
+	houseCuspAdvance: 5,
 	// 天文口径批
 	combustOwnChariotExempt: 1, westLilithType: 'true', topocentricMoon: 1,
 	stationMarking: 'absSpeed', eclipseTimeMode: 'syzygy',

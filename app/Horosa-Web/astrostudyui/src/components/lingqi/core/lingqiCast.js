@@ -4,7 +4,7 @@
 // 随机掷棋 = 真随机:种子是一段「真随机记录」(系统随机源取的两个字节,见 utils/trueRandom.js),十二枚棋按 上4→中4→下4
 // 各读记录里的一位;重开卦例是回放这条记录,不经伪随机数发生器。
 // 手动种子 / 时间种子是确定性起法:sha256(seed)→mulberry32→固定序恰 12 次消费,同 seed 字节幂等(旧卦例照旧)。
-import * as forge from 'node-forge';
+import forge from '../../../utils/forgeLite';
 import { isEntropySeed, newEntropySeed } from '../../../utils/trueRandom';
 import { entropyReader } from '../../../utils/entropyTape';
 

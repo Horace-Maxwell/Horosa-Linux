@@ -17,7 +17,7 @@ const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$
 const EXPECTED_EXPORTS = [
 	'whichTerm', 'splitDegree', 'convertLatToStr', 'convertLonToStr', 'formatLonDms', 'formatLatDms',
 	'convertLatStrToDegree', 'convertLonStrToDegree', 'getDignityText', 'getObjectsText', 'getStars', 'getObject',
-	'signDegMin', 'astroMsgText', 'astroMsgPlainText',
+	'signDegMin', 'suDegMin', 'sabianDegree', 'astroMsgText', 'astroMsgPlainText',
 ].sort();
 
 describe('AstroHelper 只留在用的工具', () => {
@@ -88,7 +88,7 @@ describe('座内度分 / 星体显示名 单一来源', () => {
 		expect(AstroText.AstroTxtMsg[AstroConst.SUN]).toBeTruthy();
 		expect(AstroHelper.astroMsgPlainText(AstroConst.SUN)).toBe(AstroText.AstroTxtMsg[AstroConst.SUN]);
 		expect(AstroHelper.astroMsgPlainText('A')).toBe('日');
-		expect(AstroHelper.astroMsgPlainText('$')).toBe('月亮平均近地点');
+		expect(AstroHelper.astroMsgPlainText('$')).toBe('月亮插值近地点');
 		expect(AstroHelper.astroMsgPlainText('NoSuchId')).toBe('NoSuchId');
 		// 与 astroMsgText 的差别只在「AstroMsg 给的是单字符字形码」这一支
 		Object.keys(AstroText.AstroMsg).forEach((id) => {
@@ -103,8 +103,8 @@ describe('座内度分 / 星体显示名 单一来源', () => {
 	});
 	test('各页不再自带副本,改从 AstroHelper 引', () => {
 		const sites = {
-			'components/guolao/GuoLaoChartMain.js': "import { signDegMin, astroMsgPlainText as msg } from '../../astro/AstroHelper';",   // 主页助手拆在 main/(全集读),路径多一层
-			'components/suzhan/SuZhanMain.js': "import { signDegMin, astroMsgPlainText as msg } from '../astro/AstroHelper';",
+			'components/guolao/GuoLaoChartMain.js': "import { signDegMin, suDegMin, astroMsgPlainText as msg } from '../../astro/AstroHelper';",   // 主页助手拆在 main/(全集读),路径多一层
+			'components/suzhan/SuZhanMain.js': "import { signDegMin, suDegMin, astroMsgPlainText as msg } from '../astro/AstroHelper';",
 			'components/germany/AstroMidpoint.js': "import { signDegMin, astroMsgText as msg } from '../astro/AstroHelper';",
 			'components/astro/AstroRelative.js': "import { astroMsgText as msg } from './AstroHelper';",
 		};

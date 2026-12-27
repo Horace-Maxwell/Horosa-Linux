@@ -21,6 +21,7 @@ import { recordRequestFailure } from './requestTelemetry';
 // 组件挂载即发的第一枪不再打到尚未监听的端口(此前拒连只重试两次即抛错,面板空白且不自动重取)。
 // 非 early 模式 waitForBackendBoot 立即返回,零行为变化。
 import { waitForBackendBoot } from './backendBootGate';
+import { noteRequestStart } from './requestActivity';   // 在途请求计数(隐藏页签等眼前这页的请求回来再补齐)
 
 const DEFAULT_RETRIES = 2;
 const DEFAULT_BACKOFF_MS = [300, 600];
@@ -32,6 +33,15 @@ function sleep(ms) {
 }
 
 export async function fetchChartWithRetry(url, opts, cfg) {
+  const requestDone = noteRequestStart(opts, url);
+  try {
+    return await fetchChartWithRetryCore(url, opts, cfg);
+  } finally {
+    requestDone();
+  }
+}
+
+async function fetchChartWithRetryCore(url, opts, cfg) {
   // horosa_prefetch_runtime_whitelist_v1:预取作用域内的非白名单 URL 直接拒发。
   // 抛错而非返 undefined —— 调用方一律 `resp.ok` 取用,给假 Response 反而更危险;
   // 预取路径的失败本就被调度器静默吞掉,正式请求(非预取作用域)恒放行不受影响。

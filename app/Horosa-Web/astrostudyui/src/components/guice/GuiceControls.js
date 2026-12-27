@@ -2,13 +2,13 @@
 //
 // 🔴 死控件一律隐藏、不留「勾了不生效」之惑（schoolNeeds 声明式）。
 import React, { Component } from 'react';
-import { Input, Select, Collapse } from 'antd';
+import { Input, Select } from 'antd';
 import { XQSideSection, XQButton as Button, XQCheckbox, XQInputNumber } from '../xq-ui';
 import {
 	GUICE_OPTION_META, GUICE_SCHOOL_OPTIONS, applyPreset, setOption, schoolNeeds, qiguaFaInputs,
 } from './guiceSchools';
-import { QI_GUA_FA, WEIREN_QU, JING_WU_BU_KE } from './core/guiceQiGua';
-import { SHIYING_SETS } from './core/guiceConst';
+import { QI_GUA_FA, WEIREN_QU, JING_WU_BU_KE, ziOf, ziZhanWay } from './core/guiceQiGua';
+import { strokesFor } from '../gua/meihua/strokesLazy';
 import { FANG_WEI } from './core/guiceShiFang';
 
 const { Option } = Select;
@@ -75,15 +75,25 @@ class GuiceControls extends Component {
 		if (need.indexOf('text') >= 0) {
 			out.push(this.field('所占之字',
 				<Input value={inp.text || ''} placeholder="一字至百字" onChange={(e) => this.setInput('text', e.target.value)} />,
-				'一字：太极未判（草书不可得卦，楷书取字画）；四至十字：以平仄声调；十一字以上：止用字数'));
+				'一字：取左右字画（草书不可得卦）；两三字：取笔画；四至十字：以平仄声调；十一字以上：止用字数'));
 			out.push(this.field('书体',
 				<Select value={inp.shu || 'kai'} onChange={(v) => this.setInput('shu', v)}>
 					<Option value="kai">楷书</Option><Option value="cao">草书（一字则不可得卦）</Option>
 				</Select>));
-			const n = `${inp.text || ''}`.replace(/\s/g, '').length;
+			const chars = ziOf(inp.text);
+			const n = chars.length;
 			if (n === 1 && (inp.shu || 'kai') === 'kai') {
 				out.push(this.field('左之阳画', <XQInputNumber min={1} max={99} value={(inp.tones || {}).leftStrokes} onChange={(v) => this.setInput('tones', { ...(inp.tones || {}), leftStrokes: v })} />, '彳、丿之属为左'));
 				out.push(this.field('右之阴画', <XQInputNumber min={1} max={99} value={(inp.tones || {}).rightStrokes} onChange={(v) => this.setInput('tones', { ...(inp.tones || {}), rightStrokes: v })} />, '一、乙、丶之属为右'));
+			} else if (ziZhanWay(n) === 'bihua') {
+				// 康熙笔画自动填，每个字都能改；改过的按「第几个字 + 字」记，换了字就不再沿用
+				const own = inp.strokes || {};
+				const shown = strokesFor(inp.text, own);
+				chars.forEach((c, i) => {
+					const k = `${i}${c}`;
+					out.push(this.field(`「${c}」笔画`, <XQInputNumber min={1} max={99} value={shown[i] || undefined}
+						onChange={(v) => this.setInput('strokes', { ...own, [k]: v })} />, i === 0 ? '两字、三字数笔画：自动填的是康熙笔画，可改' : ''));
+				});
 			} else if (n >= 4 && n <= 10) {
 				out.push(this.field(`平仄声调（${n} 字，逗号分）`,
 					<Input value={inp.tonesText || ''} placeholder="如 平,去,平,上"
@@ -138,7 +148,7 @@ class GuiceControls extends Component {
 			// 神煞附于时方(guicePan 只在 shiFang 开时携带 shenSha)——时方关则单开
 			// 神煞全无可视效果=「勾了没反应」。诚实呈现:禁用+说明,开「参时方」即随之生效。
 			const dis = (m.key === 'shenSha' && !s.shiFang)
-				? '神煞附于时方而行(古籍同体),先开「参时方」即随之生效'
+				? '神煞附于时方而行(古籍同体)，先开「时方」即随之生效'
 				: (need.disabled && need.disabled[m.key]);
 			if (m.type === 'switch') {
 				return { isSwitch: true, chip: (
@@ -177,38 +187,11 @@ class GuiceControls extends Component {
 		if (!s.shiFang || s.shuXi === 'meihua') return null;   // 梅花不用时方 → 并此输入亦不出
 		const inp = this.props.inputs || {};
 		return this.field('占者所坐立之方',
-			<Select value={inp.fangKey} allowClear placeholder="未录则方应标缺，不臆断"
+			<Select value={inp.fangKey} allowClear placeholder="不录则方应从缺"
 				onChange={(v) => this.setInput('fangKey', v)}>
 				{FANG_WEI.map((f) => <Option key={f.key} value={f.key}>{`${f.label}（${f.gua}）`}</Option>)}
 			</Select>,
 			'古籍：以体为主，看来占之人在何方位；生体或比和则吉，克体则凶，体生之亦不吉');
-	}
-
-	/** 十应之录（按所选之套换名目；正应/互应/变应由卦自出，不列于此） */
-	renderShiYing() {
-		const s = this.props.settings;
-		const inp = (this.props.shiyingInputs || {});
-		const S = SHIYING_SETS[s.shiyingSet] || SHIYING_SETS.xinyifawei;
-		const manual = S.items.filter((i) => !i.auto);
-		// 🔴 默认收起（不给 defaultActiveKey）：十应是选填，且多至七项输入 ——
-		//    展开则把「起卦」这个主操作顶出首屏之外（实测其时落在 1554px，而左栏可视仅 1068px）。
-		return (
-			<Collapse ghost className="horosa-guice-shiying">
-				<Collapse.Panel header={`三要十应 · ${S.label}（${manual.length} 项须录）`} key="1">
-					{S.note ? <div className="horosa-cetian-settings-hint">{S.note}</div> : null}
-					{manual.map((i) => (
-						<label className="horosa-huangji-select-field is-wide" key={i.key}>
-							<span>{i.label}</span>
-							<Input value={inp[i.key] || ''} placeholder="据所见所闻而录"
-								onChange={(e) => { if (this.props.onShiYing) this.props.onShiYing({ ...inp, [i.key]: e.target.value }); }} />
-						</label>
-					))}
-					<div className="horosa-cetian-settings-hint">
-						正应／互应／变应由卦自出，不须录。未录者显式标缺 —— 此古籍重人之审量，机不能代。
-					</div>
-				</Collapse.Panel>
-			</Collapse>
-		);
 	}
 
 	render() {
@@ -221,7 +204,7 @@ class GuiceControls extends Component {
 							{QI_GUA_FA.map((f) => <Option key={f.key} value={f.key}>{f.label}</Option>)}
 						</Select>,
 						// 加时非可选 —— 由法自定，故此处照实说，不做成开关（做了也不生效 = 死控件）
-						schoolNeeds(s).addHour ? '本法加时' : '本法不加时（丈尺占：寸数亦不用）'),
+						schoolNeeds(s).addHour ? '本法加时' : `本法不加时（${schoolNeeds(s).disabled.addHour}）`),
 					...this.renderQiGuaInputs(),
 					this.field('占事',
 						<Input.TextArea rows={2} value={(this.props.inputs || {}).askEvent || ''}
@@ -239,8 +222,7 @@ class GuiceControls extends Component {
 					...this.renderOptions(),
 					this.renderShiFangInput(),
 				])}
-				{/* [左栏精简] 三要十应手录面板移除(用户指示清理):七项选填输入把吸底「起卦」顶出/致其浮遮
-				    滚动内容。正应/互应/变应仍由卦自出、于中右栏照显;renderShiYing() 方法保留待恢复。 */}
+				{/* 三要十应在右栏「十应」页里直接填(七项选填放左栏会把「起卦」顶出去) */}
 				<Button className="horosa-guice-qigua-btn" type="primary" block size="small"
 					onClick={() => { if (this.props.onQiGua) this.props.onQiGua(); }}>起卦</Button>
 				{/* 「分歧做成可切换、未载之格显式标缺」的处置原则详见帮助文档「卜·其他 · 象数推演 · 皇极轨策」

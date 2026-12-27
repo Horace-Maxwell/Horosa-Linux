@@ -2,9 +2,9 @@
 // 当日盘 = 子时正禽置子、按地支顺排 12 宫(时禽逐位);值日禽/三传/活曜/倒将落宫高亮,我彼禽描边随 woBi,锁泊位标注。
 import React from 'react';
 import { YAO_TO_WUXING, DIZHI, mansionByIdx } from './yanqinConst';
+import { WUXING_COLOR } from '../../constants/wuxingColors';
 
 // 五行字色:与右栏同一组明暗成对的主题色(旧写死色只为一种底挑:土 #b8860b 在亮底 2.9:1、火 / 水在暗底 3.4–3.7:1)
-const WUXING_COLOR = { 木: 'var(--horosa-bazi-wood)', 火: 'var(--horosa-bazi-fire)', 土: 'var(--horosa-bazi-earth)', 金: 'var(--horosa-bazi-metal)', 水: 'var(--horosa-bazi-water)' };
 const R_OUT = 150;
 const R_IN = 96;
 const R_LABEL = 122;
@@ -23,7 +23,6 @@ export default function YanQinChart({ cast, me, they }) {
 	const ziIdx = cast.ziStart.idx;
 	// 12 地支各一宿(子时正禽起,顺数)
 	const cells = DIZHI.map((zhi, i) => ({ zhi, i, mansion: mansionByIdx(((ziIdx - 1 + i) % 28) + 1) }));
-	const dayBranch = cast.hourBranch != null ? null : null; // 日禽落点见下
 	// 各禽落哪个地支(在当日盘上):时禽=hourBranch;翻禽=其 landBranch(由引擎给);日禽 landBranch 反推。
 	const hourB = cast.hourBranch;
 	const meName = me ? me.name : null;

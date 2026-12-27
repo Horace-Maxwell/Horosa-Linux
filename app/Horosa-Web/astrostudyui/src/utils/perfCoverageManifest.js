@@ -88,7 +88,7 @@ const PAGES = {
 	} },
 	guazhan: { kind: 'A', axes: {
 		netCache: 'existing', stepPrefetch: 'na:随机摇卦冻结(仅时间卦随时间,本地即时)', stepSelect: 'na:同左',
-		optionPrefetch: 'na:本地引擎即时', dataPrewarm: 'na:起卦一次性', localMemo: 'existing', scu: 'existing',
+		optionPrefetch: 'na:本地引擎即时', dataPrewarm: 'na:起卦一次性', localMemo: 'existing(六爻 getLiuyaoAnalysis、梅花 getMeihuaAnalysis 各 4 槽)', scu: 'existing',
 		drawGuard: 'existing', keepStale: 'na:本地即时',
 	} },
 	taiyi: { kind: 'C', axes: {
@@ -121,8 +121,8 @@ const PAGES = {
 	} },
 	planetarium: { kind: 'TOOL', axes: {
 		netCache: 'na:实时状态端点(NoCache 哨兵[71])', stepPrefetch: 'na:实时漫游', stepSelect: 'na:实时漫游',
-		optionPrefetch: 'na:实时漫游', dataPrewarm: 'na:实时漫游', localMemo: 'na:babylon 场景',
-		scu: 'existing', drawGuard: 'na:babylon 自管增量', keepStale: 'na:实时渲染',
+		optionPrefetch: 'na:实时漫游', dataPrewarm: 'na:实时漫游', localMemo: 'na:星历按段取样、段内插值',
+		scu: 'existing', drawGuard: 'na:引擎只在画面有变化时画', keepStale: 'na:实时渲染',
 	} },
 	calendar: { kind: 'A', axes: {
 		netCache: 'existing', stepPrefetch: 'na:整月翻页本地缓存(localCalcCache+IDB)', stepSelect: 'na:同左',
@@ -222,6 +222,7 @@ const SUBTECHNIQUES = {
 	'cnyibu/xiaochengtu': { inherit: 'guazhan' },
 	'cnyibu/feigong':    { inherit: 'guazhan', axes: { stepPrefetch: 'na:定局本地即时', stepSelect: 'na:同左' } },
 	'cnyibu/lingqi':     { inherit: 'guazhan', axes: { stepPrefetch: 'na:掷棋随机冻结,绝不预取', stepSelect: 'na:同左' } },
+	'cnyibu/lingqian':   { inherit: 'guazhan', axes: { stepPrefetch: 'na:求签随机冻结,绝不预取', stepSelect: 'na:同左' } },
 	// 辅盘(AUX_SUBTABS)
 	'auxchart/germanytech': { inherit: 'auxchart', axes: { drawGuard: 'existing(90° 中点盘 canvas 签名守卫)' } },
 	'auxchart/hellenastro': { inherit: 'auxchart' },
@@ -245,6 +246,7 @@ const SUBTECHNIQUES = {
 	'mingother/cetian':      { inherit: 'mingother', module: 'cetian' },
 	'mingother/xianqin':     { inherit: 'mingother', module: 'xianqin' },
 	'mingother/zhufang':     { inherit: 'mingother', axes: { netCache: 'na:人类图 / 灵名每次按出生资料直算', stepPrefetch: 'na:无步进', stepSelect: 'na:无步进', localMemo: 'na:本地即时' } },
+	'mingother/xingming':    { inherit: 'mingother', axes: { netCache: 'na:纯本地姓名学引擎', stepPrefetch: 'na:无步进', stepSelect: 'na:无步进', localMemo: 'na:本地即时' } },
 	'mingother/dongya':      { inherit: 'mingother', axes: { netCache: 'na:纯本地东亚诸术', stepPrefetch: 'na:本地即时', stepSelect: 'na:本地即时', localMemo: 'na:本地即时' } },
 	'mingother/yizhangjing': { inherit: 'mingother', axes: { netCache: 'na:纯本地一掌经引擎', stepPrefetch: 'na:本地即时', stepSelect: 'na:本地即时', localMemo: 'existing' } },
 	// 数算 rail(KinAstroMain.renderTechniqueRail shusuan)

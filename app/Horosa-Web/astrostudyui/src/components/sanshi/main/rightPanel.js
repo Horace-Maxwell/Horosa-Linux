@@ -2,15 +2,17 @@
 // 从 SanShiUnitedMain.js 按职责拆出的 SanShiUnitedMain 方法:this 仍是 SanShiUnitedMain 实例,门面里 mixinMethods(SanShiUnitedMain, …) 原样挂回原型(与写在类里等价)。
 // 读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
 import { Tag } from 'antd';
-import { XQButton as Button, XQCard as Card, XQTabs as Tabs, XQClamp } from '../../xq-ui';
+import { XQButton as Button, XQCard as Card, XQTabs as Tabs } from '../../xq-ui';
 import * as LRConst from '../../liureng/LRConst';
 import SanShiZiWeiSihua from '../SanShiZiWeiSihua';
 import DateTime from '../../comp/DateTime';
 import QuickDockBar from '../../common/QuickDockBar';
+import Hint from '../../common/Hint';
 import { computeTaiyiShuli, shuliTone } from '../../taiyi/core/taiyiShuli';
 import { computeGeju } from '../../taiyi/core/taiyiGeju';
 import { computeVictory, computeFenye, computeShenSuan, computeTaisuiAlias, activeDoorJixiong, computeEhui, computeLimitYun, computeSanyuan, computeShiJing, computeWuziyuan } from '../../taiyi/core/taiyiDuanfa';
 import { computeTaiyiNayin } from '../../taiyi/core/taiyiNayin';
+import TaiyiSchoolNotes from '../../taiyi/TaiyiSchoolNotes';
 import { computeYearShenSha } from '../../liureng/LRShenShaDoc';
 import { liurengWangXiang, judgeKongWang } from '../../liureng/LRZhangSheng';
 import { matchBiFa, BIFA_LIST } from '../../liureng/LRBiFaDoc';
@@ -26,6 +28,7 @@ import { visualFloorPx } from '../../../utils/zoomDomain';
 import { QIMEN_HARM_COLOR, tint } from '../../dunjia/qimenHarmColors';
 import { getTimeAlgLabel } from './format';
 import { SANSHI_TRUE_SOLAR_FALLBACK_NOTE, computeSanshiXun } from './liureng';
+import { isUiLongLabels } from '../../../utils/uiEnglish';
 const TabPane = Tabs.TabPane;
 
 export const rightPanelMethods = {
@@ -72,8 +75,8 @@ export const rightPanelMethods = {
 			<>
 				{yearList.length ? (
 					<Card size='small' style={{ marginBottom: 10 }}>
-						<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-							<span style={{ fontWeight: 600 }}>年神</span>
+						<div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', marginBottom: 6 }}>
+							<span style={{ fontWeight: 600 }}>年神<Hint>金框：所临之支已入课传</Hint></span>
 							<Tag color='gold'>{sort === 'suigui' ? '太岁排轮' : '四利三元序'}</Tag>
 						</div>
 						<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(76px, 1fr))', gap: 6 }}>
@@ -85,16 +88,16 @@ export const rightPanelMethods = {
 								</div>
 							))}
 						</div>
-						<div style={{ color: 'var(--horosa-muted, #8c8c8c)', fontSize: 12, marginTop: 6 }}>排列起点按左栏「年神排序」;入课传者高亮。</div>
 					</Card>
 				) : null}
 				{wsList.length ? (
 					<Card size='small' style={{ marginBottom: 10 }}>
-						<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+						<div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', marginBottom: 6 }}>
 							<span style={{ fontWeight: 600 }}>三传旺衰</span>
 							<Tag color='gold'>以月令</Tag>
 						</div>
-						<div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+						{/* 三传旺衰格:每格有宽度下限,栏窄放不下三格时两格一行(英文旺衰词比单字宽,下限另放宽,见 21b-english) */}
+						<div className="horosa-lr-ws-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(var(--lr-ws-min, 64px), 1fr))', gap: 6 }}>
 							{wsList.map((w)=>(
 								<div key={w.pos} style={cellBase}>
 									<span style={{ fontSize: 11, color: 'var(--horosa-muted, #8c8c8c)' }}>{w.pos}·{w.zhi}{w.wx}</span>
@@ -102,12 +105,11 @@ export const rightPanelMethods = {
 								</div>
 							))}
 						</div>
-						<div style={{ color: 'var(--horosa-muted, #8c8c8c)', fontSize: 12, marginTop: 6 }}>旺相=得令、休囚死=失令;土旺衰按左栏「土旺衰」。</div>
 					</Card>
 				) : null}
 				{kongList.length ? (
 					<Card size='small' style={{ marginBottom: 10 }}>
-						<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+						<div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', marginBottom: 6 }}>
 							<span style={{ fontWeight: 600 }}>空亡真假</span>
 							<Tag color='gold'>旬空{kongList.map((k)=>k.zhi).join('')}</Tag>
 						</div>
@@ -143,12 +145,12 @@ export const rightPanelMethods = {
 				</div>
 			);
 			if(!pan){
-				return <Card size='small'><div style={{ color: muted }}>请先起盘后查看用神分论。</div></Card>;
+				return <Card size='small'><div style={{ color: muted }}>还没起盘</div></Card>;
 			}
 			const ys = computeYongShen(pan, { faceToFace: true });
 			const guGua = computeGuGua(pan);
 			if(!ys){
-				return <Card size='small'><div style={{ color: muted }}>当前盘暂无用神数据。</div></Card>;
+				return <Card size='small'><div style={{ color: muted }}>没有用神数据</div></Card>;
 			}
 			const yongShenCard = (
 				<Card size='small' style={{ marginBottom: 10, borderRadius: 8 }}>
@@ -182,7 +184,7 @@ export const rightPanelMethods = {
 						<tbody>
 							{QIMEN_YONGSHEN_LOOKUP.map((r, i)=>(
 								<tr key={`ssu_ysl_${i}`} style={{ borderTop: '1px solid var(--horosa-border, #f0f0f0)' }}>
-									<td style={{ padding: '2px 4px', fontWeight: 600, whiteSpace: 'nowrap' }}>{r[0]}</td>
+									<td style={{ padding: '2px 4px', fontWeight: 600, whiteSpace: isUiLongLabels() ? 'normal' : 'nowrap' }}>{r[0]}</td>
 									<td style={{ padding: '2px 4px' }}>{r[1]}</td>
 									<td style={{ padding: '2px 4px', color: muted }}>{r[2]}</td>
 								</tr>
@@ -193,7 +195,7 @@ export const rightPanelMethods = {
 					{QIMEN_YONGSHEN_SHENGKE.map((r, i)=>(
 						<div key={`ssu_yss_${i}`} style={{ lineHeight: '22px' }}><span style={{ fontWeight: 600 }}>{r[0]}</span><span style={{ color: muted }}>：{r[1]}</span></div>
 					))}
-					<div style={{ color: muted, fontSize: 12, marginTop: 6 }}>断成败核心:看用神之间(日干vs时干、日干vs用事门)生克——生我合我者成、克我冲我者败,再叠旺衰格局。</div>
+					<div style={{ color: muted, fontSize: 12, marginTop: 6 }}>断成败核心：看用神之间(日干vs时干、日干vs用事门)生克——生我合我者成、克我冲我者败，再叠旺衰格局。</div>
 				</Card>
 			);
 			return <div>{yongShenCard}{guGuaCard}{yongShenRefCard}</div>;
@@ -203,7 +205,7 @@ export const rightPanelMethods = {
 		// 与独立遁甲页同源(computeDangers / buildJieHua / computeProtect)。
 		renderSanshiJieHuaStatic(pan){
 			if(!pan){
-				return <Card size='small'><div style={{ color: 'var(--horosa-muted, #8c8c8c)' }}>请先起盘后查看化解。</div></Card>;
+				return <Card size='small'><div style={{ color: 'var(--horosa-muted, #8c8c8c)' }}>还没起盘</div></Card>;
 			}
 			const DANGER_DOT = QIMEN_HARM_COLOR;
 			const soft = 'var(--horosa-text-soft, #595959)';
@@ -218,7 +220,7 @@ export const rightPanelMethods = {
 			return (
 				<div>
 					<Card size='small' style={{ marginBottom: 10, borderRadius: 8 }}>
-						<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+						<div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', marginBottom: 6 }}>
 							<span style={{ fontWeight: 600 }}>六害总览</span>
 							<Tag color={dangers.length ? 'volcano' : 'green'} style={{ marginRight: 0 }}>{dangers.length ? `${dangers.length} 处` : '无六害'}</Tag>
 						</div>
@@ -227,7 +229,7 @@ export const rightPanelMethods = {
 							<div key={`ssu_hz_${i}`} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '6px 0', borderTop: i ? `1px solid ${border}` : 'none' }}>
 								{badge(d.oneChar, DANGER_DOT[d.type])}
 								<div style={{ flex: 1, minWidth: 0 }}>
-									<div style={{ lineHeight: '20px' }}><span style={{ color: DANGER_DOT[d.type], fontWeight: 600 }}>{d.type}</span><span style={{ color: soft }}> · {d.palaceName}{LUOSHU_NUM[d.palaceName]}宫 · {d.direction} · {d.symbol}</span></div>
+									<div style={{ lineHeight: '20px' }}><span style={{ color: DANGER_DOT[d.type], fontWeight: 600 }}>{d.type}</span><span data-horosa-i18n='qimendoor sanshiunited dunjia' style={{ color: soft }}>{` · ${d.palaceName}${LUOSHU_NUM[d.palaceName]}宫 · ${d.direction} · ${d.symbol}`}</span></div>
 									<div style={{ color: muted, fontSize: 12, lineHeight: '18px' }}>{DANGER_BRIEF[d.type] || d.note}</div>
 								</div>
 							</div>
@@ -237,7 +239,7 @@ export const rightPanelMethods = {
 						const worst = (c.dangers[0] && c.dangers[0].type) || '';
 						const col = DANGER_DOT[worst] || 'var(--horosa-border-strong, #d9d9d9)';
 						return (
-							<Card size='small' style={{ marginBottom: 10, borderRadius: 8, borderLeft: `3px solid ${col}` }} key={`ssu_jh_${i}`}>
+							<Card size='small' style={{ marginBottom: 10, borderRadius: 8 }} key={`ssu_jh_${i}`}>
 								<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
 									<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, flexWrap: 'wrap' }}>
 										{c.dangers.map((d, k)=>(<span key={`ssu_db_${k}`} style={{ display: 'inline-flex' }}>{badge(d.oneChar, DANGER_DOT[d.type])}</span>))}
@@ -269,7 +271,7 @@ export const rightPanelMethods = {
 						</div>
 					</Card>
 					<Card size='small' style={{ marginBottom: 10, borderRadius: 8 }}>
-						<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+						<div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', marginBottom: 6 }}>
 							<span style={{ fontWeight: 600 }}>八门化气大阵 · 必护天干</span>
 							<Tag color='geekblue' style={{ marginRight: 0 }}>{protect.filter((r)=>r.palaceNum && !r.ok).length} 处需护</Tag>
 						</div>
@@ -368,7 +370,7 @@ export const rightPanelMethods = {
 									['换日', opt.after23NewDay === 1 ? '23点算第二天' : '24点算第二天'],
 								])}
 								{qimenOverlayCards(pan, sanshiKvCard, KvInfoNote)}
-								{opt.showJianChu && pan ? jianChuCard(pan, sanshiKvCard, KvInfoNote) : null}
+								{opt.showJianChu && pan ? jianChuCard(pan, sanshiKvCard) : null}
 								{pan && pan.shenSha && pan.shenSha.allItems && pan.shenSha.allItems.length ? sanshiKvCard('神煞', [], (
 									<div className="horosa-sanshi-kv-grid">
 										{pan.shenSha.allItems.map((item)=>(<div key={`ss_item_${item.name}`}><span>{item.name}</span><strong>{item.value}</strong></div>))}
@@ -416,8 +418,8 @@ export const rightPanelMethods = {
 												{sanshiKvCard('起局', [
 													['盘式', tpan.options ? tpan.options.styleLabel : '—'],
 													['古法公式', tpan.options ? tpan.options.accumLabel : '—'],
-													['流派', tpan._schoolNote ? (<span style={{ color: 'var(--horosa-accent-strong, #d7ad69)' }} title="左栏「太乙流派」非默认;被覆盖神煞与主客算据古法重算">{tpan._schoolNote}</span>) : '默认(从盘)'],
-													['博弈', tpan.options ? tpan.options.gameTheoryLabel : '—'],
+													['流派', <TaiyiSchoolNotes pan={tpan} />],
+													['博弈', tpan.options ? <span data-horosa-i18n='onoff'>{tpan.options.gameTheoryLabel}</span> : '—'],
 													['局式', tpan.kook ? tpan.kook.text : '—'],
 													['积数', `${dash(tpan.accNum)}${sanyuan ? `（${sanyuan}）` : ''}${wuziyuan ? ` · ${wuziyuan}` : ''}`],
 												])}
@@ -446,6 +448,7 @@ export const rightPanelMethods = {
 													['四神/天乙/地乙', `${dash(tpan.fgd)}/${dash(tpan.skyyi)}/${dash(tpan.earthyi)}`],
 													['直符/飞符', `${dash(tpan.zhifu)}/${dash(tpan.flyfu)}`],
 													['五福/帝符/太尊', `${dash(tpan.wufuPalace)}/${dash(tpan.kingfu)}/${dash(tpan.taijun)}`],
+													['天皇/天时/五行', `${dash(tpan.tianhuang)}/${dash(tpan.tianshi)}/${dash(tpan.wuxing)}`],
 												])}
 												{sanshiKvCard('风游', [
 													['飞鸟', tpan.flybird],
@@ -518,7 +521,7 @@ export const rightPanelMethods = {
 												evidence={item.evidence}
 											/>
 										)) : (
-											<LiuRengRefEmpty>当前盘未命中已收录的大格条件。</LiuRengRefEmpty>
+											<LiuRengRefEmpty>没有命中的大格</LiuRengRefEmpty>
 										)}
 									</div>
 								</TabPane>
@@ -533,7 +536,7 @@ export const rightPanelMethods = {
 												evidence={item.evidence}
 											/>
 										)) : (
-											<LiuRengRefEmpty>当前盘暂未命中已收录的小局条件。</LiuRengRefEmpty>
+											<LiuRengRefEmpty>没有命中的小局</LiuRengRefEmpty>
 										)}
 									</div>
 								</TabPane>
@@ -548,10 +551,11 @@ export const rightPanelMethods = {
 														name={`${item.no}. ${item.name}`}
 														tag="毕法"
 														text={item.explain}
+														prose
 														evidence={item.evidence}
 													/>
-												)) : (<LiuRengRefEmpty>本盘暂未机械命中可判定之毕法（仅高置信条目自动命中）。</LiuRengRefEmpty>)}
-												<XQClamp className="horosa-divi-note" lines={3} data-sanshi-bifa-benming-note="1">本页不录问事人生年：涉及「年命 / 本命」的毕法条目只按本局行年判，不计问事人本命；要按本人本命判，请到大六壬页填卜卦人生年后起课。</XQClamp>
+												)) : (<LiuRengRefEmpty>没有命中的毕法</LiuRengRefEmpty>)}
+												<div className="horosa-divi-note" data-sanshi-bifa-benming-note="1">本页不录问事人生年：涉及「年命 / 本命」的毕法条目只按本局行年判，不计问事人本命；要按本人本命判，请到大六壬页填卜卦人生年后起课。</div>
 											</>
 										); })()}
 										<LiuRengRefGroupTitle extra={`${BIFA_LIST.length} 条`}>全部毕法</LiuRengRefGroupTitle>
@@ -575,7 +579,7 @@ export const rightPanelMethods = {
 												evidence={item.evidence}
 											/>
 										)) : (
-											<LiuRengRefEmpty>当前盘暂无可展示的参考条目。</LiuRengRefEmpty>
+											<LiuRengRefEmpty>没有参考条目</LiuRengRefEmpty>
 										)}
 									</div>
 								</TabPane>
@@ -591,7 +595,7 @@ export const rightPanelMethods = {
 												evidence={item.evidence}
 											/>
 										)) : (
-											<LiuRengRefEmpty>当前盘未命中“天将发用来意诀/天将杂主吉凶”条目。</LiuRengRefEmpty>
+											<LiuRengRefEmpty>没有命中的条目</LiuRengRefEmpty>
 										)}
 									</div>
 								</TabPane>
@@ -608,14 +612,14 @@ export const rightPanelMethods = {
 																{item.isYue ? (<span style={{ position: 'absolute', top: -7, right: -5, fontSize: 10, lineHeight: '15px', padding: '0 5px', borderRadius: 7, background: 'var(--horosa-accent, #d4a017)', color: 'var(--horosa-on-accent, #1a1206)', fontWeight: 700, whiteSpace: 'nowrap' }}>月将</span>) : null}
 																<span style={{ fontSize: 12, fontWeight: 700, color: pColor, letterSpacing: 1 }}>{item.name}{item.retro ? <span style={{ color: 'var(--horosa-jx-xiong, #e2574c)', marginInlineStart: 2, fontWeight: 800 }}>℞</span> : null}</span>
 																<span style={{ fontSize: 21, fontWeight: 800, color: wxColor, lineHeight: '26px' }}>{item.branch || '—'}</span>
-																<span style={{ fontSize: 11, color: 'var(--horosa-muted, #8c8c8c)' }}>{item.wx || ''}{item.deg != null ? ` ${item.deg.toFixed(0)}°` : ''}</span>
+																<span style={{ fontSize: 11, color: 'var(--horosa-muted, #8c8c8c)' }}>{item.wx || ''}{item.deg != null ? ` ${Math.floor(item.deg)}°` : ''}</span>
 															</div>
 														);
 													})}
 												</div>
-												<div style={{ color: 'var(--horosa-muted, #8c8c8c)', fontSize: 12, marginTop: 10, lineHeight: '18px' }}>七政所临之宫，色按五行。<span style={{ color: 'var(--horosa-jx-xiong, #e2574c)', fontWeight: 700 }}>℞</span> 为逆行；<span style={{ color: 'var(--horosa-accent, #d4a017)', fontWeight: 700 }}>月将</span>即太阳过宫之神。</div>
+												<div style={{ color: 'var(--horosa-muted, #8c8c8c)', fontSize: 12, marginTop: 10, lineHeight: '18px' }}><span style={{ color: 'var(--horosa-jx-xiong, #e2574c)', fontWeight: 700 }}>℞</span> 为逆行；<span style={{ color: 'var(--horosa-accent, #d4a017)', fontWeight: 700 }}>月将</span>即太阳过宫之神。</div>
 											</Card>
-										) : (<Card size='small'><div style={{ color: 'var(--horosa-muted, #8c8c8c)' }}>当前盘暂无七政数据（需含日月五星之星历）。</div></Card>); })()}
+										) : (<Card size='small'><div style={{ color: 'var(--horosa-muted, #8c8c8c)' }}>没有取到七政数据</div></Card>); })()}
 									</div>
 								</TabPane>
 							</Tabs>
@@ -649,7 +653,7 @@ export const rightPanelMethods = {
 								{pan ? (
 									<>
 										<Card size='small' style={{ marginBottom: 10 }}>
-											<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+											<div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', marginBottom: 6 }}>
 												<span style={{ fontWeight: 600 }}>奇门吉格</span>
 												<Tag color='green'>{bagongData.jiPatterns.length}项</Tag>
 											</div>
@@ -660,7 +664,7 @@ export const rightPanelMethods = {
 											</div>
 										</Card>
 										<Card size='small' style={{ marginBottom: 10 }}>
-											<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+											<div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', marginBottom: 6 }}>
 												<span style={{ fontWeight: 600 }}>奇门凶格</span>
 												<Tag color='volcano'>{bagongData.xiongPatterns.length}项</Tag>
 											</div>
@@ -671,7 +675,7 @@ export const rightPanelMethods = {
 											</div>
 										</Card>
 										<Card size='small' style={{ marginBottom: 10 }}>
-											<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+											<div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', marginBottom: 6 }}>
 												<span style={{ fontWeight: 600 }}>十干克应</span>
 												<Tag color='blue'>天{bagongData.tianGan || '—'} / 地{bagongData.diGan || '—'}</Tag>
 											</div>
@@ -680,7 +684,7 @@ export const rightPanelMethods = {
 											</div>
 										</Card>
 										<Card size='small' style={{ marginBottom: 10 }}>
-											<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+											<div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', marginBottom: 6 }}>
 												<span style={{ fontWeight: 600 }}>八门克应和奇仪主应</span>
 												<Tag color='purple'>人{bagongData.renDoor || '—'}</Tag>
 											</div>
@@ -690,7 +694,7 @@ export const rightPanelMethods = {
 											</div>
 										</Card>
 										<Card size='small' style={{ marginBottom: 10 }}>
-											<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+											<div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', marginBottom: 6 }}>
 												<span style={{ fontWeight: 600 }}>八神加八门</span>
 												<Tag color='geekblue'>{bagongData.godFull || '—'}</Tag>
 											</div>
@@ -699,7 +703,7 @@ export const rightPanelMethods = {
 											</div>
 										</Card>
 										<Card size='small'>
-											<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+											<div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', marginBottom: 6 }}>
 												<span style={{ fontWeight: 600 }}>奇门演卦</span>
 												<Tag color='cyan'>{bagongData.menFangYiGua || '无'}</Tag>
 											</div>
@@ -709,7 +713,7 @@ export const rightPanelMethods = {
 										</Card>
 									</>
 								) : (
-									<Card size='small'><div style={{ color: 'var(--horosa-muted, #8c8c8c)' }}>请先起盘后查看八宫信息。</div></Card>
+									<Card size='small'><div style={{ color: 'var(--horosa-muted, #8c8c8c)' }}>还没起盘</div></Card>
 								)}
 							</div>
 								</TabPane>

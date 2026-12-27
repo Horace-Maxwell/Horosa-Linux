@@ -81,7 +81,7 @@ class JaiminiKpMixin:
             THIRD = {frozenset(('movable', 'fixed')): 'madhya',
                      frozenset(('fixed', 'dual')): 'purna',
                      frozenset(('movable', 'dual')): 'alpa'}
-            BAND_CN = {'purna': '长寿 Pūrṇa(约64-100)', 'madhya': '中寿 Madhya(约32-64)', 'alpa': '短寿 Alpa(约0-32)'}
+            BAND_CN = {'purna': '长寿 Pūrṇa(约64-120)', 'madhya': '中寿 Madhya(约32-64)', 'alpa': '短寿 Alpa(约0-32)'}
 
             def _verdict(a_lon, b_lon):
                 qa, qb = _quality(a_lon), _quality(b_lon)
@@ -115,7 +115,7 @@ class JaiminiKpMixin:
             return {'available': True, 'pairs': pairs, 'votes': votes,
                     'majority': majority, 'band': majority, 'bandLabel': BAND_CN[majority],
                     'horaLagnaLon': round(hl, 4),
-                    'note': '三对法·古籍通行版本(各版配对略异);同质=本档(动长/固短/双中),混合取第三态;仅档位参考,不作寿命断言。'}
+                    'note': '三对法·古籍通行版本(各版配对略异)；同质=本档(动长/固短/双中)，混合取第三态；仅档位参考，不作寿命断言。'}
         except Exception as exc:
             return {'available': False, 'reason': str(exc)}
 
@@ -170,7 +170,7 @@ class JaiminiKpMixin:
                 })
             return {
                 'available': True, 'count': len(rows), 'table': rows,
-                'note': '问数 1-249 → 问时上升落该 KP 子段;子主链=座主→星主(宿主)→子主(Sub 主)。完整问时盘需另定问时刻重排九曜+显著星,本最小版只给上升定位。',
+                'note': '问数 1-249 → 问时上升落该 KP 子段；子主链=座主→星主(宿主)→子主(Sub 主)。这里只给上升的位置，不重排九曜。',
             }
         except Exception as exc:
             return {'available': False, 'reason': str(exc)}

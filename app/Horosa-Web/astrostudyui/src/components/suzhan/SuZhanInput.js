@@ -1,14 +1,13 @@
-import { Component } from 'react';
+import React, { Component } from 'react';
 import { safeLocalStorageSet } from '../../utils/safeStorage';
-import { Row, Col } from 'antd';
 import SpaceTimePanel from '../comp/SpaceTimePanel';
 import * as SZConst from './SZConst';
-import { randomStr } from '../../utils/helper';
 import {convertLatToStr, convertLonToStr} from '../astro/AstroHelper';
 import { resolveGeoZone } from '../../utils/timezone';
 import { geoNameFieldPatch } from '../../utils/geoName';
 import DateTime from '../comp/DateTime';
-import { XQSelect as Select } from '../xq-ui';
+import { XQSelect as Select, XQSideSection } from '../xq-ui';
+import { sideSectionIcon } from '../../constants/sideSectionIcons';
 import { SU28_MODE_GROUPS } from '../guolao/guolaoData';
 import { recordNewChartSeeds } from '../../utils/newChartSeeds';
 import { setStoredGuolaoSu28Mode } from '../guolao/GuoLaoChartStyle';
@@ -234,66 +233,75 @@ class SuZhanInput extends Component{
 			houseStartMode = SZConst.SZHouseStart_Bazi;
 		}
 
+		const field = (name, control, wide)=>(
+			<label className={`horosa-suzhan-select-field${wide ? ' is-wide' : ''}`}>
+				<span>{name}</span>
+				{control}
+			</label>
+		);
 		return (
-			<div>
-			<SpaceTimePanel
-				fields={fields}
-				value={datetm}
-				onTimeChange={this.onTimeChanged}
-				onGeoChange={this.changeGeo}
-			/>
-			<Row>
-				<Col lg={12} xl={8}>
-					<Select value={fields.gender.value} onChange={this.onGenderChange} size='small' style={{width:'100%'}}>
-						<Option value={-1}>未知</Option>
-						<Option value={0}>女</Option>
-						<Option value={1}>男</Option>
-					</Select>
-				</Col>
-				<Col lg={12} xl={8}>
-					<Select value={szchart} onChange={this.onChartTypeChange} size='small' style={{width:'100%'}}>
-						<Option value={SZConst.SZChart_NoExternChart}>无外盘</Option>
-						<Option value={SZConst.SZChart_SignChart}>星座外盘</Option>
-						<Option value={SZConst.SZChart_FengYeChart}>分野外盘</Option>
-						<Option value={SZConst.SZChart_BaGuaChart}>八卦外盘</Option>
-						<Option value={SZConst.SZChart_DunJiaChart}>遁甲外盘</Option>
-						<Option value={SZConst.SZChart_TaiYiChart}>太乙外盘</Option>
-						<Option value={SZConst.SZChart_FangWeiChart}>方位外盘</Option>
-						<Option value={SZConst.SZChart_NiXiangChart}>逆向外盘</Option>
-					</Select>				
-				</Col>
-				<Col lg={12} xl={8}>
-					<Select value={szshape} onChange={this.onChartShapeChange} size='small' style={{width:'100%'}}>
-						<Option value={SZConst.SZChart_Circle}>圆形盘</Option>
-						<Option value={SZConst.SZChart_Square}>方形盘</Option>
-					</Select>
-				</Col>
-				<Col lg={12} xl={8} className='horosa-suzhan-su28-col'>
-					{/* 宿法与七政/挂载共写全局 doubingSu28 九档键:此前只列 0/1 两档,进过七政页被写成其它档后下拉显裸值、快照标错;改用同源全档。 */}
-					<Select value={fields.doubingSu28.value} onChange={this.onDoubingSu28Change} size='small' style={{width:'100%'}}>
-						{SU28_MODE_GROUPS.map((g)=>(
-							<Select.OptGroup key={g.header} label={g.header}>
-								{g.options.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
-							</Select.OptGroup>
+			<>
+				<XQSideSection iconName={sideSectionIcon('time')} title="时间与地点" collapsible={false}>
+					<SpaceTimePanel
+						fields={fields}
+						value={datetm}
+						onlyYear={!!this.props.embeddedReadOnly}
+						onTimeChange={this.onTimeChanged}
+						onGeoChange={this.changeGeo}
+					/>
+				</XQSideSection>
+				<XQSideSection iconName={sideSectionIcon('switches')} title="盘式选项" storageKey="suzhan.s0" className="horosa-side-input-section">
+					<div className="horosa-suzhan-field-grid">
+						{field('外盘', (
+							<Select value={szchart} onChange={this.onChartTypeChange} dropdownMatchSelectWidth={false}>
+								<Option value={SZConst.SZChart_NoExternChart}>无外盘</Option>
+								<Option value={SZConst.SZChart_SignChart}>星座外盘</Option>
+								<Option value={SZConst.SZChart_FengYeChart}>分野外盘</Option>
+								<Option value={SZConst.SZChart_BaGuaChart}>八卦外盘</Option>
+								<Option value={SZConst.SZChart_DunJiaChart}>遁甲外盘</Option>
+								<Option value={SZConst.SZChart_TaiYiChart}>太乙外盘</Option>
+								<Option value={SZConst.SZChart_FangWeiChart}>方位外盘</Option>
+								<Option value={SZConst.SZChart_NiXiangChart}>逆向外盘</Option>
+							</Select>
 						))}
-					</Select>
-				</Col>
-				<Col lg={12} xl={8}>
-					<Select value={houseStartMode} onChange={this.onHouseStartModeChange} size='small' style={{width:'100%'}}>
-						<Option value={SZConst.SZHouseStart_Bazi}>八字公式起盘</Option>
-						<Option value={SZConst.SZHouseStart_ASC}>ASC起盘</Option>
-					</Select>
-				</Col>
-				{/* 上升取法只在 ASC 起盘时起作用(八字公式起盘不读上升赤经);节气页内嵌的只读宿盘跟随宿占页的设置,不显示 */}
-				{houseStartMode === SZConst.SZHouseStart_ASC && !this.props.embeddedReadOnly ? (
-					<Col lg={12} xl={8}>
-						<Select value={this.state.ascRaMode} onChange={this.onAscRaModeChange} size='small' style={{width:'100%'}} title='上升取法:改进 = 上升点真赤经;经典 = 旧版取的东点黄经'>
-							{ASC_RA_MODE_OPTIONS.map((o)=>(<Option key={o.value} value={o.value}>上升·{o.label}</Option>))}
-						</Select>
-					</Col>
-				) : null}
-			</Row>
-			</div>
+						{field('盘型', (
+							<Select value={szshape} onChange={this.onChartShapeChange} dropdownMatchSelectWidth={false}>
+								<Option value={SZConst.SZChart_Circle}>圆形盘</Option>
+								<Option value={SZConst.SZChart_Square}>方形盘</Option>
+							</Select>
+						))}
+						{/* 宿法与七政 / 挂载共写全局 doubingSu28 九档键,下拉用同源全档;档名长(「赤道回归(元明)」),占整行 */}
+						{field('宿法', (
+							<Select value={fields.doubingSu28.value} onChange={this.onDoubingSu28Change} dropdownMatchSelectWidth={false}>
+								{SU28_MODE_GROUPS.map((g)=>(
+									<Select.OptGroup key={g.header} label={g.header}>
+										{g.options.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
+									</Select.OptGroup>
+								))}
+							</Select>
+						), true)}
+						{field('人事十二宫', (
+							<Select value={houseStartMode} onChange={this.onHouseStartModeChange} dropdownMatchSelectWidth={false}>
+								<Option value={SZConst.SZHouseStart_Bazi}>八字公式起盘</Option>
+								<Option value={SZConst.SZHouseStart_ASC}>ASC起盘</Option>
+							</Select>
+						), true)}
+						{/* 上升取法只在 ASC 起盘时起作用(八字公式起盘不读上升赤经);节气页内嵌的只读宿盘跟随宿占页的设置,不显示 */}
+						{houseStartMode === SZConst.SZHouseStart_ASC && !this.props.embeddedReadOnly ? field('上升取法', (
+							<Select value={this.state.ascRaMode} onChange={this.onAscRaModeChange} dropdownMatchSelectWidth={false} title='上升取法：改进 = 上升点真赤经；经典 = 旧版取的东点黄经'>
+								{ASC_RA_MODE_OPTIONS.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
+							</Select>
+						), true) : null}
+						{field('性别', (
+							<Select value={fields.gender.value} onChange={this.onGenderChange} dropdownMatchSelectWidth={false}>
+								<Option value={-1}>未知</Option>
+								<Option value={0}><span data-horosa-i18n="gender">女</span></Option>
+								<Option value={1}><span data-horosa-i18n="gender">男</span></Option>
+							</Select>
+						))}
+					</div>
+				</XQSideSection>
+			</>
 		);
 	}
 

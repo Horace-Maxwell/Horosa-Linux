@@ -19,7 +19,10 @@ describe('快捷数字时间录入·接线', ()=>{
 	it('三张表单:快捷输入行在选择器行之后、时区栏之前', ()=>{
 		['components/user/ChartData.js', 'components/user/CaseData.js', 'components/comp/ChartFormData.js'].forEach((f)=>{
 			const s = src(f);
-			expect(/<\/Row>[\s)}]*(\{ needDate && )?<QuickTimeInput[\s\S]{0,400}<DstZoneIndicator/.test(s) ? 'ok' : `${f} 快捷输入行位置不对`).toBe('ok');
+			const quick = s.indexOf('<QuickTimeInput');
+			const before = s.lastIndexOf('<DateTimeSelector', quick);
+			const after = s.indexOf('<DstZoneIndicator', quick);
+			expect(quick > 0 && before > 0 && after > quick ? 'ok' : `${f} 快捷输入行位置不对`).toBe('ok');
 		});
 	});
 	it('起课表单标签「起课时间：」;无「起课事件：」', ()=>{
@@ -27,10 +30,9 @@ describe('快捷数字时间录入·接线', ()=>{
 		expect(s.indexOf('起课时间：')).toBeGreaterThan(0);
 		expect(s.indexOf('起课事件：')).toBe(-1);
 	});
-	it('天文馆时间行走 QuickTimeText(单击开编辑面板不变,双击键入)', ()=>{
-		const s = src('components/planetarium/PlanetariumBabylon.js');
-		expect(/<QuickTimeText[^>]*onClick=\{this\.toggleTimeEditor\}[^>]*onQuickCommit=\{this\.quickCommitObserverTime\}/.test(s) ? 'ok' : '天文馆时间行未接 QuickTimeText').toBe('ok');
-		expect(/<div ref=\{this\._timeDisplayRef\}/.test(s) ? '仍有手写时间行' : 'ok').toBe('ok');
+	it('天文馆的时刻也走 TimeFieldTrigger(单击开编辑面板,双击键入)', ()=>{
+		const nodes = jsxNodesInFile(path.join(__dirname, '../../..', 'components/planetarium/PlanetariumPage.js'), 'TimeFieldTrigger');
+		expect(nodes.length).toBeGreaterThan(0);
 	});
 	it('全站日期/时间/区间选择框都经 xq-ui 数字快输宿主:组件层不再直接引 antd DatePicker/TimePicker', ()=>{
 		const walk = (dir)=>fs.readdirSync(dir).flatMap((n)=>{ const p = path.join(dir, n); return fs.statSync(p).isDirectory() ? walk(p) : (/\.js$/.test(n) ? [p] : []); });

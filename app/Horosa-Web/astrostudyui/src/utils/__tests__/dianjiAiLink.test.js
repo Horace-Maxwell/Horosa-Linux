@@ -23,10 +23,10 @@ test('🔴 引文永久编号:新建取最大号 + 1、再引同一处号不变;
 
 test('🔴 逐字核对:去标点、繁简折回、「…」省略分截按先后找;对不上的片段列出来', ()=>{
 	const src = '羊刃者，劫財之神，在禄前一位。羊刃逢冲，主有血光之災。';
-	expect(checkQuote('羊刃逢冲,主有血光', src)).toEqual({ ok: true, missing: [] });
+	expect(checkQuote('羊刃逢冲，主有血光', src)).toEqual({ ok: true, missing: [] });
 	expect(checkQuote('羊刃者…主有血光', src)).toEqual({ ok: true, missing: [] });
 	expect(checkQuote('主有血光…羊刃者', src).ok).toBe(false);   // 先后颠倒
-	expect(checkQuote('羊刃逢冲,主有大富', src)).toEqual({ ok: false, missing: ['羊刃逢冲主有大富'] });
+	expect(checkQuote('羊刃逢冲，主有大富', src)).toEqual({ ok: false, missing: ['羊刃逢冲主有大富'] });
 	const fold = (s)=>s.replace(/財/g, '财').replace(/災/g, '灾');
 	expect(checkQuote('劫财之神', src, fold).ok).toBe(true);
 	expect(checkQuote('劫', src).ok).toBe(null);   // 太短不核
@@ -36,8 +36,8 @@ test('🔴 逐字核对:去标点、繁简折回、「…」省略分截按先�
 
 test('🔴 回答里的〔典N〕变成芯片:✓ / ⚠ / 只标出处 / 不认识的编号;代码块里的不动;能点回原文的带定位键', ()=>{
 	const nos = { 3: { key: 'dianji:sm:2:3-3', name: '《三命通會》卷三 第 4 段', text: '羊刃逢冲，主有血光之災。' }, 7: { key: 'notes:abc:2', name: '笔记', text: '' } };
-	const content = '「羊刃逢冲,主有血光」〔典3〕;「主有大富」〔典3〕;见〔典7〕;〔典9〕;`〔典3〕`';
-	const html = '<p>「羊刃逢冲,主有血光」〔典3〕;「主有大富」〔典3〕;见〔典7〕;〔典9〕;<code>〔典3〕</code></p>';
+	const content = '「羊刃逢冲，主有血光」〔典3〕;「主有大富」〔典3〕;见〔典7〕;〔典9〕;`〔典3〕`';
+	const html = '<p>「羊刃逢冲，主有血光」〔典3〕;「主有大富」〔典3〕;见〔典7〕;〔典9〕;<code>〔典3〕</code></p>';
 	const out = linkDianjiCiteChips(html, content, nos);
 	expect(out).toContain('class="dianji-cite-chip is-ok" href="#" data-dianji-cite="dianji:sm:2:3-3"');
 	expect(out).toContain('class="dianji-cite-chip is-bad"');
@@ -57,7 +57,7 @@ test('🔴 AI 解释存回书上那一处:全文进资料库(标「典籍笔记�
 	const mats = await listStoreRecords(AI_ANALYSIS_STORES.materials);
 	const ans = mats.find((m)=>m.id === s1.materialId);
 	expect(ans.tags).toEqual([DIANJI_AI_NOTE_TAG]);
-	expect(ans.extractedText.startsWith('问:这句怎么理解')).toBe(true);
+	expect(ans.extractedText.startsWith('问：这句怎么理解')).toBe(true);
 	let notes = listDianjiNotes();
 	expect(notes).toHaveLength(1);
 	expect(notes[0]).toMatchObject({ book: 'sm', chapter: 2, color: null, anchor: { para: 3, exact: '羊刃逢冲' }, ai: { materialId: s1.materialId, question: '这句怎么理解' } });
@@ -107,10 +107,10 @@ test('🔴 写资料库的当中:笔记被删了 → 报 gone、不复活、刚�
 	expect(got.ai.question).toBe('q2');
 });
 
-test('导出脚注:〔典N〕按首次出现编上标注号,同一条引文同一个号,末尾附引文出处(按所选写法)', ()=>{
+test('导出脚注：〔典N〕按首次出现编上标注号,同一条引文同一个号，末尾附引文出处(按所选写法)', ()=>{
 	expect(superscript(12)).toBe('¹²');
 	const out = footnoteCitations('甲「羊刃」〔典3〕乙〔典5〕丙〔典3〕', (n)=>(n === 3 ? { name: 'x', src: { title: '三命通會', chapterTitle: '卷三', page: '003-55b' } } : null), 'short');
-	expect(out).toBe('甲「羊刃」¹乙²丙¹\n\n——\n引文出处:\n¹ 《三命通會》卷三,叶55b\n² (这条引文已不在资料库里)');
+	expect(out).toBe('甲「羊刃」¹乙²丙¹\n\n——\n引文出处：\n¹ 《三命通會》卷三,叶55b\n² (这条引文已不在资料库里)');
 	expect(footnoteCitations('没有编号', ()=>null)).toBe('没有编号');
 });
 

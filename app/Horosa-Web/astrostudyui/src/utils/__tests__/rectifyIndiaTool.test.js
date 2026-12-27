@@ -11,14 +11,14 @@ const SRC = { kind: 'natal', birth: '1990-01-01 08:00', gpsLat: 39.9, gpsLon: 11
 
 describe('rectify_india', ()=>{
 	beforeEach(()=>request.mockReset());
-	test('参数与页面同名;正文列区段与候选;候选结构化回', async ()=>{
+	test('参数与页面同名;正文列区段与候选；候选结构化回', async ()=>{
 		request.mockResolvedValue({ [Constants.ResultKey]: RES });
 		const r = await rectifyIndia.run({ source: SRC, windowMinutes: 20, stepSeconds: 30, rpSource: 'candidate' });
 		expect(r.ok).toBe(true);
 		const [url, init] = request.mock.calls[0];
 		expect(url).toMatch(/\/india\/rectify$/);
 		expect(JSON.parse(init.body)).toMatchObject({ rectifyWindowMinutes: 20, rectifyStepSeconds: 30, rectifyRpSource: 'candidate' });
-		expect(r.data.content).toContain('月亮:07:40:00 ~ 07:44:00(5 采样)');
+		expect(r.data.content).toContain('月亮：07:40:00 ~ 07:44:00(5 采样)');
 		expect(r.data.content).toContain('| 1 | 07:46:00 | 13 | 6 | good |');
 		expect(r.data.candidates[0]).toEqual({ time: '07:46:00', total: 13, rp: 6, pranapada: 'good', offsetSeconds: -840 });
 	});

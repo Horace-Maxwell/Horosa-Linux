@@ -3,12 +3,13 @@
  *
  * 按段名分派到专属组件：运限时间带 / 童限链 / 凶限警卡 / 会照徽章 / 流年星宫网格 /
  * 十七飞星列表 / 神煞四表 / 三日宫 / 廿八宿分野表 / 十干变曜 / 杂曜徽流 / 断诀分组卡 / 星曜别名卡。
- * 数据优先吃 pan.yiyu 原始结构（保繁体星名与支索引），纯资料段解析 section.rows；
+ * 数据优先吃 pan.yiyu 原始结构（繁体星名与支索引；简体界面折成简体再画，见 utils/hansDisplay），纯资料段解析 section.rows；
  * 未识别段回落调用方传入的通用渲染（renderRows），其他技法零触碰。
  */
 import React from 'react';
 // 移语本断语 / 歌诀原文:英文档保持原文(EN_KEEP_CLASS);段名、表头照常翻译
 import { EN_KEEP_CLASS } from '../../utils/scriptMode';
+import { hansDeep, hansShown } from '../../utils/hansDisplay';
 
 const BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
 const bn = (idx)=>(idx === undefined || idx === null ? '—' : BRANCHES[((idx % 12) + 12) % 12]);
@@ -74,18 +75,18 @@ function TongxianSec({ yunxian }){
 			<div className="horosa-cetian-chip-flow">
 				{(yunxian.tongxian || []).map((t)=>(
 					<span className="horosa-cetian-tong-chip" key={t.age}>
-						<i>{t.age}</i>{`${t.palace || ''}`.replace(/宮$/, '')}·{t.branch_name}
+						<i>{t.age}</i>{`${t.palace || ''}`.replace(/[宫宮]$/, '')}·{t.branch_name}
 					</span>
 				))}
 			</div>
-			<div className="horosa-cetian-note">一命二财三疾厄，四妻五福顺行流；六岁却从官禄位，循环十五满童周。</div>
+			<div className={`horosa-cetian-note ${EN_KEEP_CLASS}`}>一命二财三疾厄，四妻五福顺行流；六岁却从官禄位，循环十五满童周。</div>
 		</SecCard>
 	);
 }
 
 // ── 凶限：警卡 ──
 function XiongxianSec({ yunxian }){
-	const hitCls = (hit)=>(hit === '坐命' ? 'is-hit' : (hit === '會照命宮' ? 'is-zhao' : 'is-ref'));
+	const hitCls = (hit)=>(hit === '坐命' ? 'is-hit' : (/^[會会]照命[宮宫]$/.test(hit) ? 'is-zhao' : 'is-ref'));
 	return (
 		<SecCard title="凶限提示" className="horosa-cetian-sec-xiongxian">
 			{(yunxian.xiongxian || []).map((x, i)=>(
@@ -134,9 +135,9 @@ function LiunianZhuxuSec({ liunian }){
 				))}
 			</div>
 			<div className="horosa-cetian-hz-row is-sub">
-				<StarToBranch name="飛哭" branch={liunian.feiku} />
+				<StarToBranch name={hansShown('飛哭')} branch={liunian.feiku} />
 				<StarToBranch name="小哭" branch={liunian.xiaoku} />
-				<StarToBranch name="紅鸞" branch={liunian.hongluan} />
+				<StarToBranch name={hansShown('紅鸞')} branch={liunian.hongluan} />
 				<StarToBranch name="天喜" branch={liunian.tianxi} />
 			</div>
 		</SecCard>
@@ -185,7 +186,7 @@ function ShenshaSec({ title, shensha }){
 						<span className={`horosa-cetian-shensha-text ${EN_KEEP_CLASS}`}>{it.text}</span>
 					</div>
 				))}
-				<div className="horosa-cetian-note">{shensha.suiqian_note}</div>
+				<div className={`horosa-cetian-note ${EN_KEEP_CLASS}`}>{shensha.suiqian_note}</div>
 			</SecCard>
 		);
 	}
@@ -249,6 +250,9 @@ function SanriSec({ xiu }){
 	);
 }
 
+// 命宫 / 身宫所在分野「申·阴阳(实沈)」:与上面那张表同一写法「申·阴阳·实沈」,整句有译文
+const fenyeMark = (v)=>{ const m = /^(.)·(.+)\((.+)\)$/.exec(`${v || ''}`); return m ? <><span>{m[1]}</span> · <span>{`${m[2]}·${m[3]}`}</span></> : v; };
+
 // ── 廿八宿分野（解析 section.rows：label=支·国 value=星座·星次·宿…·州域） ──
 function FenyeSec({ section }){
 	const rows = section.rows || [];
@@ -271,7 +275,7 @@ function FenyeSec({ section }){
 			</div>
 			{marks.length ? (
 				<div className="horosa-cetian-hz-row is-sub">
-					{marks.map((r)=><span className="horosa-cetian-fenye-mark" key={r.label}><b>{r.label}</b> {r.value}</span>)}
+					{marks.map((r)=><span className="horosa-cetian-fenye-mark" key={r.label}><b>{r.label}</b> {fenyeMark(r.value)}</span>)}
 				</div>
 			) : null}
 		</SecCard>
@@ -299,7 +303,7 @@ function BianyaoSec({ bianyao }){
 					</span>
 				))}
 			</div>
-			<div className="horosa-cetian-note">{bianyao.jieyue}</div>
+			<div className={`horosa-cetian-note ${EN_KEEP_CLASS}`}>{bianyao.jieyue}</div>
 		</SecCard>
 	);
 }
@@ -316,7 +320,6 @@ function ZayaoSec({ zayao, notes }){
 					</span>
 				))}
 			</div>
-			<div className="horosa-cetian-note">悬停各曜可见起法。</div>
 		</SecCard>
 	);
 }
@@ -324,16 +327,14 @@ function ZayaoSec({ zayao, notes }){
 // ── 断诀：分组色卡 ──
 function DuanjueSec({ duanjue }){
 	const groups = {};
-	(duanjue || []).forEach((h)=>{
-		(groups[h.group] = groups[h.group] || []).push(h);
-	});
+	(duanjue || []).forEach((h)=>{ (groups[h.group] = groups[h.group] || []).push(hansDeep(h)); });   // 组名用原字(排序、着色都认它),显示时再折
 	const ordered = DUANJUE_GROUP_ORDER.filter((g)=>groups[g]).concat(
 		Object.keys(groups).filter((g)=>DUANJUE_GROUP_ORDER.indexOf(g) < 0));
 	return (
 		<SecCard title="断诀" extra={`命中 ${(duanjue || []).length} 条`} className="horosa-cetian-sec-duanjue">
 			{ordered.map((g)=>(
 				<div className="horosa-cetian-dj-group" data-group={g} key={g}>
-					<div className="horosa-cetian-dj-group-head">{g}<em>{groups[g].length}</em></div>
+					<div className="horosa-cetian-dj-group-head">{hansShown(g)}<em>{groups[g].length}</em></div>
 					{groups[g].map((h, i)=>(
 						<div className="horosa-cetian-dj-card" key={`${g}${i}`}>
 							<div className="horosa-cetian-dj-title">{h.title}</div>
@@ -377,7 +378,8 @@ function LoreSec({ section }){
  * @param fallback  (sectionsSubset)=>JSX 通用渲染（未识别段回落）
  */
 export function renderCetianSectionList(sections, pan, fallback){
-	const yiyu = (pan && pan.yiyu) || {};
+	const raw = (pan && pan.yiyu) || {};
+	const yiyu = { ...hansDeep(raw), duanjue: raw.duanjue };
 	const out = [];
 	let plain = [];
 	const flushPlain = ()=>{
@@ -389,6 +391,7 @@ export function renderCetianSectionList(sections, pan, fallback){
 	(sections || []).forEach((section)=>{
 		const t = section.title;
 		let node = null;
+		const shown = hansDeep(section);
 		if(t === '运限' && yiyu.yunxian){ node = <YunxianSec yunxian={yiyu.yunxian} liunian={yiyu.liunian} />; }
 		else if(t === '童限' && yiyu.yunxian){ node = <TongxianSec yunxian={yiyu.yunxian} />; }
 		else if(t === '凶限提示' && yiyu.yunxian){ node = <XiongxianSec yunxian={yiyu.yunxian} />; }
@@ -398,11 +401,11 @@ export function renderCetianSectionList(sections, pan, fallback){
 		else if(t === '十七飞星' && yiyu.liunian){ node = <ShiqiSec liunian={yiyu.liunian} />; }
 		else if(/^神煞·/.test(t) && yiyu.shensha){ node = <ShenshaSec title={t} shensha={yiyu.shensha} />; }
 		else if(t === '三日宫' && yiyu.xiu){ node = <SanriSec xiu={yiyu.xiu} />; }
-		else if(t === '廿八宿分野'){ node = <FenyeSec section={section} />; }
+		else if(t === '廿八宿分野'){ node = <FenyeSec section={shown} />; }
 		else if(t === '十干变曜' && yiyu.bianyao){ node = <BianyaoSec bianyao={yiyu.bianyao} />; }
 		else if(t === '杂曜' && yiyu.zayao){ node = <ZayaoSec zayao={yiyu.zayao} notes={yiyu.zayao_notes} />; }
 		else if(t === '断诀' && yiyu.duanjue){ node = <DuanjueSec duanjue={yiyu.duanjue} />; }
-		else if(t === '星曜别名'){ node = <LoreSec section={section} />; }
+		else if(t === '星曜别名'){ node = <LoreSec section={shown} />; }
 		if(node){
 			flushPlain();
 			out.push(<React.Fragment key={t}>{node}</React.Fragment>);

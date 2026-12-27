@@ -150,3 +150,45 @@ def test_yiyu_gap_closure_yinyang_nayin_verses():
     # C7:诸星格 19 格的星解/运限歌按落宫取出
     assert len(yiyu["xingge_verses"]) == 19
     assert all(v["jie"] for v in yiyu["xingge_verses"])
+
+
+def test_calibre_rows_name_the_choice_really_used():
+    """起盘段写明庙旺 / 身宫 / 大限 / 罗网(原法写农历 / 正曜)各用哪一种取法。"""
+    def head(method, tianluo=None, **kw):
+        pan, _ = _mk_pan(method, **kw)
+        if tianluo:
+            pan["tianluoMode"] = tianluo
+        return {r["label"]: r["value"] for r in _build_sections(pan)[0]["rows"]}
+
+    d = head("book", tianluo="benshu")
+    assert (d["庙旺取法"], d["身宫取法"], d["大限取法"], d["罗网取法"]) == (
+        "移语本·诸星格", "引证图口径", "阳年从命·阴年从身", "本书·月日法")
+    d = head("book", tianluo="zhongtian", brightness_school="quanji", shen_gong_mode="literal", daxian_mode="legacy")
+    assert (d["庙旺取法"], d["身宫取法"], d["大限取法"], d["罗网取法"]) == (
+        "全集本·诗诀", "正文直读", "顺从命·逆从身(旧)", "中天太极·月时法")
+    d = head("kentang")
+    assert (d["农历取法"], d["正曜布法"]) == ("天文历算(修正)", "逆布(书)")
+    assert "庙旺取法" not in d
+
+
+def test_rules_are_written_in_words_not_field_names():
+    pan, _ = _mk_pan("kentang")
+    text = json.dumps(_build_sections(pan), ensure_ascii=False)
+    for bad in ("fly_to_offset", "nature", "meaning_en", "condition", "['"):
+        assert bad not in text
+
+
+def test_fortune_note_keeps_both_passages():
+    """福分诀:各宫所标(四正十分、三合七分、对照三分)与口诀同一套;另一说照录全句,不再出现两种三合。"""
+    hz = compute_huizhao(0, 2)
+    assert "四正拱照十分福，三合夾照七分福，對照三分福" in hz["note"]
+    assert "凡人身命三合，又有善星照臨運限，十分福，對照七分福，三合半福" in hz["note"]
+    assert "三合夾照命宮(七分福)" in hz["per_palace"][4]
+    assert "對照命宮(三分福)" in hz["per_palace"][6]
+
+
+def test_coordinates_have_at_most_four_decimals():
+    pan, _ = _mk_pan("book")
+    pan["latitude"], pan["longitude"] = 31.0 + 37 / 60.0, 118.45
+    d = {r["label"]: r["value"] for r in _build_sections(pan)[0]["rows"]}
+    assert (d["纬度"], d["经度"]) == ("31.6167", "118.45")

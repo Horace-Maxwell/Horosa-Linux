@@ -90,7 +90,7 @@ export function addProposal(p){
 	const x = p && typeof p === 'object' ? p : {};
 	if(PROPOSAL_KINDS.indexOf(x.kind) < 0 || (!isContent(x.kind) && ((x.store !== 'chart' && x.store !== 'case') || !x.recordId))){ return { ok: false, code: 'E_ARGS_INVALID', message: '提案缺类型 / 档案' }; }
 	const all = readAll();
-	if(all.filter((r)=>r.status === 'pending').length >= PROPOSALS_PENDING_MAX){ return { ok: false, code: 'E_PROPOSAL_LIMIT', message: `待确认的提案已达 ${PROPOSALS_PENDING_MAX} 条,请用户先处理一些` }; }
+	if(all.filter((r)=>r.status === 'pending').length >= PROPOSALS_PENDING_MAX){ return { ok: false, code: 'E_PROPOSAL_LIMIT', message: `待确认的提案已达 ${PROPOSALS_PENDING_MAX} 条，请用户先处理一些` }; }
 	const allowed = PROPOSAL_EDIT_FIELDS[x.store];
 	const changes = {};
 	const before = {};
@@ -170,7 +170,7 @@ async function acceptContentProposal(p){
 		if(p.kind === 'persona-text'){
 			if(`${readPersona().text || ''}` !== `${(p.before || {}).text || ''}`){
 				patch(p.id, { status: 'conflict', decidedAt: nowIso(), conflictFields: ['text'] });
-				return { ok: false, code: 'E_PROPOSAL_CONFLICT', message: '个人口径在提议后已被改过,未采纳' };
+				return { ok: false, code: 'E_PROPOSAL_CONFLICT', message: '个人口径在提议后已被改过，未采纳' };
 			}
 			writePersona({ text: p.changes.text });
 			return { ok: true, proposal: patch(p.id, { status: 'accepted', decidedAt: nowIso() }) };
@@ -180,7 +180,7 @@ async function acceptContentProposal(p){
 			if(!cur){ return { ok: false, code: 'E_RECORD_NOT_FOUND', message: '要改的模版已不在' }; }
 			if(`${cur.updatedAt || ''}` !== `${(p.before || {}).updatedAt || ''}`){
 				patch(p.id, { status: 'conflict', decidedAt: nowIso(), conflictFields: ['instructionText'] });
-				return { ok: false, code: 'E_PROPOSAL_CONFLICT', message: '模版在提议后已被改过,未采纳' };
+				return { ok: false, code: 'E_PROPOSAL_CONFLICT', message: '模版在提议后已被改过，未采纳' };
 			}
 			const c = p.changes || {};
 			const format = c.format === 'json' ? 'json' : (c.format === 'text' ? 'text' : (cur.format || 'text'));
@@ -216,7 +216,7 @@ async function acceptContentProposal(p){
 async function revertContentProposal(p){
 	try{
 		if(p.kind === 'persona-text'){
-			if(`${readPersona().text || ''}` !== `${p.changes.text || ''}`){ return { ok: false, code: 'E_UNDO_RECORD_CHANGED', message: '采纳后个人口径又被改过,不自动撤销' }; }
+			if(`${readPersona().text || ''}` !== `${p.changes.text || ''}`){ return { ok: false, code: 'E_UNDO_RECORD_CHANGED', message: '采纳后个人口径又被改过，不自动撤销' }; }
 			writePersona({ text: (p.before || {}).text || '' });
 			return { ok: true, proposal: patch(p.id, { status: 'reverted', revertedAt: nowIso() }) };
 		}
@@ -224,7 +224,7 @@ async function revertContentProposal(p){
 			// 模版还是采纳时写成的样子才换回原样(连同采纳时新留的那个版本一起撤)
 			const cur = await getStoreRecord(AI_ANALYSIS_STORES.templates, p.recordId);
 			if(!cur){ return { ok: false, code: 'E_RECORD_NOT_FOUND', message: '这个模版已不在' }; }
-			if(`${cur.updatedAt || ''}` !== `${p.createdUpdatedAt || ''}`){ return { ok: false, code: 'E_UNDO_RECORD_CHANGED', message: '采纳后模版又被改过,不自动撤销' }; }
+			if(`${cur.updatedAt || ''}` !== `${p.createdUpdatedAt || ''}`){ return { ok: false, code: 'E_UNDO_RECORD_CHANGED', message: '采纳后模版又被改过，不自动撤销' }; }
 			const back = p.prevFull || {};
 			await putStoreRecord(AI_ANALYSIS_STORES.templates, { ...cur, ...back, activeVersionId: p.prevVersionId || null, updatedAt: nowIso() }, 'template');
 			if(p.createdVersionId){ await deleteStoreRecord(AI_ANALYSIS_STORES.templateVersions, p.createdVersionId); }
@@ -233,7 +233,7 @@ async function revertContentProposal(p){
 		const store = p.kind === 'template-new' ? AI_ANALYSIS_STORES.templates : AI_ANALYSIS_STORES.bundles;
 		const cur = p.createdId ? await getStoreRecord(store, p.createdId) : null;
 		if(!cur){ return { ok: false, code: 'E_RECORD_NOT_FOUND', message: '采纳时新建的那条已不在' }; }
-		if(p.createdUpdatedAt && `${cur.updatedAt || ''}` !== `${p.createdUpdatedAt}`){ return { ok: false, code: 'E_UNDO_RECORD_CHANGED', message: '采纳后这条又被改过,不自动撤销' }; }
+		if(p.createdUpdatedAt && `${cur.updatedAt || ''}` !== `${p.createdUpdatedAt}`){ return { ok: false, code: 'E_UNDO_RECORD_CHANGED', message: '采纳后这条又被改过，不自动撤销' }; }
 		await deleteStoreRecord(store, p.createdId);
 		if(p.kind === 'template-new'){ await deleteWhere(AI_ANALYSIS_STORES.templateVersions, (it)=>it.templateId === p.createdId); }
 		return { ok: true, proposal: patch(p.id, { status: 'reverted', revertedAt: nowIso() }) };
@@ -254,7 +254,7 @@ export function acceptProposal(id){
 	if(p.kind === 'record-unlink' && !same(otherRelations(p), p.other.before)){ conflictFields.push('relations'); }
 	if(conflictFields.length){
 		patch(p.id, { status: 'conflict', decidedAt: nowIso(), conflictFields });
-		return { ok: false, code: 'E_PROPOSAL_CONFLICT', message: `档案在提案后已被改过(${conflictFields.map(labelOf).join('、')}),未采纳`, fields: conflictFields };
+		return { ok: false, code: 'E_PROPOSAL_CONFLICT', message: `档案在提案后已被改过(${conflictFields.map(labelOf).join('、')})，未采纳`, fields: conflictFields };
 	}
 	try{
 		applyProposal(p, p.changes, p.other ? p.other.after : null);
@@ -279,7 +279,7 @@ export function revertProposal(id){
 	if(!rec){ return { ok: false, code: 'E_RECORD_NOT_FOUND', message: '档案已不存在' }; }
 	const moved = Object.keys(p.changes).filter((k)=>!sameField(k, currentOf(p, rec, k), p.changes[k]));
 	if(p.kind === 'record-unlink' && !same(otherRelations(p), p.other.after)){ moved.push('relations'); }
-	if(moved.length){ return { ok: false, code: 'E_UNDO_RECORD_CHANGED', message: `采纳后档案又被改过(${moved.map(labelOf).join('、')}),不自动撤销` }; }
+	if(moved.length){ return { ok: false, code: 'E_UNDO_RECORD_CHANGED', message: `采纳后档案又被改过(${moved.map(labelOf).join('、')})，不自动撤销` }; }
 	try{
 		applyProposal(p, p.before, p.other ? p.other.before : null);
 	}catch(e){ return { ok: false, code: 'E_STORE_QUOTA', message: e && e.message ? e.message : `${e}` }; }

@@ -5,9 +5,16 @@ import { watchChartAppearance } from '../../utils/chartDrawGuard';
 import React, { Component } from 'react';
 import { Modal } from 'antd';
 import {randomStr, setupFloatingTooltip} from '../../utils/helper';
-import * as AstroConst from '../../constants/AstroConst';
 import RengChart from './RengChart';
 import { inZoomChangeFrame } from '../../utils/zoomSyncRemeasure';
+import { liurengOneDrawEnabled } from '../../utils/perfFlags';
+
+// 盘上只写行年的干支与岁数(RengChart.getRunYear);后端回来的行年还带一堆起课参数,每次都不同,不该算进「要不要重画」。
+function drawnRunYear(runyear){
+	if(!liurengOneDrawEnabled()){ return stableStringify(runyear); }
+	const r = runyear || {};
+	return JSON.stringify([r.year || '', r.age === undefined || r.age === null ? '' : `${r.age}`]);
+}
 
 class LiuRengChart extends Component{
 	constructor(props) {
@@ -165,7 +172,7 @@ class LiuRengChart extends Component{
 		const p = this.props;
 		try{
 			return [
-				JSON.stringify(p.value), JSON.stringify(p.liureng), stableStringify(p.runyear), `${p.gender}`, `${p.zhangshengElem}`,
+				JSON.stringify(p.value), JSON.stringify(p.liureng), drawnRunYear(p.runyear), `${p.gender}`, `${p.zhangshengElem}`,
 				stableStringify(p.guireng), stableStringify(p.castOverride), `${p.panStyleName || ''}`, `${p.timeAlg}`, `${p.chartType}`, p.compactPreview ? '1' : '0',
 			].join('\u0001');
 		}catch(e){
@@ -218,7 +225,7 @@ class LiuRengChart extends Component{
 				width: 'auto',
 				'max-width': '560px',
 				'min-width': '220px',
-				'max-height': 'calc(62 * var(--horosa-lvh, 1vh))',
+				'max-height': 'calc(100 * var(--horosa-lvh, 1vh) - 28px)',   // 总上限 = 视口;各类说明自己的上限写在内容根上(utils/helper genHtml)
 				'overflow-y': 'auto',
 				padding: '8px 10px',
 				font: '13px sans-serif',

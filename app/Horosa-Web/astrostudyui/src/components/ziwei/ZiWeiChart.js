@@ -3,7 +3,6 @@ import { watchChartAppearance, watchChartScript } from '../../utils/chartDrawGua
 import { currentScriptMode } from '../../utils/scriptMode';
 import React, { Component } from 'react';
 import {randomStr, setupFloatingTooltip} from '../../utils/helper';
-import * as AstroConst from '../../constants/AstroConst';
 import { chartDrawGuardEnabled } from '../../utils/perfFlags';
 import { sameJsonContent } from '../../utils/sameContent';
 import ZWChart from './ZWChart';
@@ -220,7 +219,8 @@ class ZiWeiChart extends Component{
 		}
 		// 主题(明暗)切换只改 <html data-horosa-appearance>；盘底等烘焙色不重绘则停在旧主题(切明暗紫微盘不变·很丑)。
 		// 经 watchChartAppearance(单源订阅)主动重绘(重绘签名已含 appearance，故确实重画)。仿 AstroChart 同款修法。
-		this._detachAppearance = watchChartAppearance(()=>{ this.scheduleDrawChart(); });
+		// 导出交互盘面网页时(now)要当场画完(见 chartDrawGuard.redrawChartsNowForExport),平时下一帧合并重画
+		this._detachAppearance = watchChartAppearance((o)=>{ if(o && o.now){ this.drawChart(); return; } this.scheduleDrawChart(); });
 		this._detachScript = watchChartScript(()=>{ this.scheduleDrawChart(); });
 		this.scheduleDrawChart();
 	}
@@ -258,7 +258,7 @@ class ZiWeiChart extends Component{
 		this.zwchart.rules = this.props.rules;
 
 		return (
-			<svg role="group" aria-label="紫微命盘" id={this.state.chartid} style={chartstyle}>
+			<svg role="group" aria-label={this.props.boardLabel || '紫微命盘'} id={this.state.chartid} style={chartstyle}>
 			</svg>
 		)
 	}

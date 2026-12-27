@@ -239,7 +239,7 @@ export function objectTooltip(item, kind, rules, suStars){
 	if(rulePlanet){
 		lines.push(`宫位：${[rulePlanet.moiraHouse, rulePlanet.zi, rulePlanet.area || rulePlanet.signName].filter(Boolean).join(' · ')}`);
 		if(rulePlanet.dignity){
-			lines.push(`虚实：${rulePlanet.dignity}`);
+			lines.push(`庙旺：${rulePlanet.dignity}`);
 		}
 	}
 	return lines.filter(Boolean).join('\n');

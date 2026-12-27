@@ -237,7 +237,7 @@ public class AIWebFetchServiceTest {
 			OutboundUrlGuard.validateStrict("ftp://x/", false);
 			fail("ftp 必拒");
 		} catch (ErrorCodeException e) {
-			assertEquals("网页地址不允许:只允许 http/https", e.getMessage());
+			assertEquals("网页地址不允许：只允许 http/https", e.getMessage());
 		}
 		OutboundUrlGuard.setResolverForTests(stubResolver());
 		try {

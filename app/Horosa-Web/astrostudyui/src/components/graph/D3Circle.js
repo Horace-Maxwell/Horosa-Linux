@@ -87,7 +87,6 @@ class D3Circle {
 						posx = -txtPosR * Math.sin(rad);
 						posy = -txtPosR * Math.cos(rad);
 					}
-					let rotang = -angle;
 					let trans = 'translate(' + posx + ', ' + posy + ')';
 					return trans;	
 				})

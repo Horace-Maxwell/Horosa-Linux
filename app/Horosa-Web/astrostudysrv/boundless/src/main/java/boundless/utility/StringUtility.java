@@ -1111,47 +1111,4 @@ public class StringUtility {
 		return findByRegexpr(text, pattern);
     }
     
-    public static void main(String[] args){
-//    	String qrcode = toString("abc", 8, '\0', false);
-//    	String code = toHex(244, true);
-//    	System.out.println(code);
-    	
-		String test = "/";
-		System.out.println(trimStart(test, "/"));
-		
-		System.out.println(toFileSize(2066346699));
-		
-		System.out.println(isEmail("aaa@qq.com"));
-		
-		String str = "1,2.3,delete * from aasa,";
-		str = splitAndCombine(str, ',');
-		System.out.println(str);
-		
-		long[] ary = new long[]{1,2,3,4,5,6};
-		test = "这是个测试，2015-09-23 12:00:00";
-		char[] sig = ".".toCharArray();
-		String[] parts = splitString(test, '-');
-		System.out.println(ConvertUtility.getValueAsString(parts));
-		
-		test = "slot:/gene/$u65b9$u6ce21/12";
-		String dec = dollarUnicodeToStr(test);
-		System.out.println(dec);
-		System.out.println(getUUID());
-		
-		test = "/ModbusTcpDevice$2dJYA$2eCP503/points/MCC$20A/C$20PHASE$20CURRENT$u65b9$u6ce21";
-		test = "/Drivers/ModbusTcpNetwork/ModbusTcpDevice$2dGMC$2eCP200/points/SENSOR/GMC$20PT101B";
-		dec = dollarAsciiUniToStr(test);
-		System.out.println(dec);
-		
-		test = "abc";
-		System.out.println(toUnicodeStr(test, false));
-		
-		Set<Integer> set = new HashSet<Integer>();
-		for(int i=0; i<10; i++) {
-			set.add(i);
-		}
-		test = joinWithSeperator(",", set);
-		System.out.println(test);
-    }
-    
 }

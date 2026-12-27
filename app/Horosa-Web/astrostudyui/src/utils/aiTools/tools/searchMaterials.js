@@ -11,12 +11,12 @@ export default {
 	undoKind: 'none',
 	cacheable: true,
 	timeoutMs: 60000,
-	description: `按关键词检索用户资料库(已上传的文档/笔记),返回最相关的片段(materialId/title/score/text);不给 query = 列出库里有哪些资料(翻页用 offset)。缺省关键词匹配;useVector=true 且已配置嵌入模型时做向量重排。${GUIDE}:用户问「我的资料里怎么说」「查一下上传的书」时调用。`,
+	description: `按关键词检索用户资料库(已上传的文档/笔记)，返回最相关的片段(materialId/title/score/text)；不给 query = 列出库里有哪些资料(翻页用 offset)。缺省关键词匹配；useVector=true 且已配置嵌入模型时做向量重排。${GUIDE}：用户问「我的资料里怎么说」「查一下上传的书」时调用。`,
 	inputSchema: {
 		type: 'object', additionalProperties: false,
 		properties: {
-			query: { type: 'string', minLength: 1, maxLength: 200, description: '检索词;不给 = 列出资料库里有哪些资料(名称 / 类型 / 标签 / 字数,新的在前)' },
-			limit: { type: 'integer', minimum: 1, maximum: 20, default: 6, description: '检索:片段数;列表:每页条数' },
+			query: { type: 'string', minLength: 1, maxLength: 200, description: '检索词；不给 = 列出资料库里有哪些资料(名称 / 类型 / 标签 / 字数，新的在前)' },
+			limit: { type: 'integer', minimum: 1, maximum: 20, default: 6, description: '检索：片段数；列表：每页条数' },
 			offset: { ...OFFSET_PROP, description: '列表翻页用(回包 nextOffset 即下一页)' },
 			maxChars: { type: 'integer', minimum: 500, maximum: 8000, default: 3000, description: '返回片段总字数上限' },
 			materialIds: { type: 'array', maxItems: 20, items: { type: 'string', maxLength: 80 }, description: '只在这些资料里找' },
@@ -64,6 +64,6 @@ export default {
 		const positive = scored.filter((c)=>(c.totalScore || 0) > 0);
 		const picked = mergeRetrievedChunks(positive.slice(0, args.limit || 6), args.maxChars || 3000);
 		const hits = picked.map((c)=>({ materialId: c.materialId, title: c.materialName || '', score: Math.round((c.totalScore || 0) * 1000) / 1000, text: `${c.content || ''}` }));
-		return { ok: true, data: { hits, mode, totalMaterials: materials.length, totalChunks: chunks.length }, summary: hits.length ? `命中 ${hits.length} 段(${mode})` : '无命中片段', assumptions: hits.length ? undefined : ['关键词未命中任何片段,可换更具体的词或用资料原文里的术语'] };
+		return { ok: true, data: { hits, mode, totalMaterials: materials.length, totalChunks: chunks.length }, summary: hits.length ? `命中 ${hits.length} 段(${mode})` : '无命中片段', assumptions: hits.length ? undefined : ['关键词未命中任何片段，可换更具体的词或用资料原文里的术语'] };
 	},
 };

@@ -1,6 +1,6 @@
 import { Component } from 'react';
 import { XQPolarityMark } from '../xq-icons';
-import { XQTabs, XQSelect, XQClamp } from '../xq-ui';
+import { XQTabs, XQSelect } from '../xq-ui';
 import { runHorary, ASPECT_CN } from '../../divination/horary/horaryEngine';
 import { THIRDS_SHARED_NOTE } from '../../divination/engine/perfection';
 import { groundingVerdict, CONSIDERATIONS_MODE_CN, CONSIDERATIONS_MODE_DESC } from '../../divination/engine/radicality';
@@ -8,13 +8,13 @@ import { horaryJudgeOpts, schoolOf } from '../../divination/horary/horarySchools
 import { DIVINATION_JUDGE_EVENT } from '../../utils/divinationJudgeGlobals';
 import { CLASSICAL_GLOBALS_EVENT } from '../../utils/classicalChartGlobals';
 import { judgeLayerOverrides } from '../../utils/judgeLayerOverrides';
-import { buildHorarySnapshot, moonStoryNoApplyingLines } from '../../divination/horary/horarySnapshot';
+import { buildHorarySnapshot, moonStoryNoApplyingLines, moonApplyingText, moonVocLine, moonVocUnclear } from '../../divination/horary/horarySnapshot';
 import { saveModuleAISnapshot } from '../../utils/moduleAiSnapshot';
 import { PLANETS } from '../../divination/data/planets';
 import { SIGNS } from '../../divination/data/signs';
 import { NATURAL_SIGNIFICATORS } from '../../divination/data/naturalSignificators';
 import { PLANETARY_HOURS } from '../../divination/data/planetaryHours';
-import { turnedHouseOf, significatorPointRows, querentAssignment, significatorRoles } from '../../divination/horary/significators';
+import { turnedHouseOf, pointName, significatorPointRows, querentAssignment, significatorRoles } from '../../divination/horary/significators';
 import * as AstroText from '../../constants/AstroText';
 import * as AstroConst from '../../constants/AstroConst';
 import { getQuestionGuide } from '../../divination/horary/questionGuide';
@@ -49,7 +49,7 @@ function cn(k){ return (PLANETS[k] || {}).cn || k || '—'; }
 function clsPlanetCnUI(id){ return AstroText.AstroMsgCN[id] || AstroText.AstroTxtMsg[id] || id || '—'; }
 const ANG_CN = { angular: '角宫·有力', succedent: '续宫·中等', cadent: '果宫·偏弱' };
 const LEAN = {
-	yes: { word: '倾向：成', sub: '完成法命中、吉证占优 → 多向「成」倾斜。仍须结合实际，不替您下命定结论。', cls: 'lean-yes' },
+	yes: { word: '倾向：成', sub: '完成法命中、吉证占优 → 多向「成」倾斜。', cls: 'lean-yes' },
 	no: { word: '倾向：不成 / 受阻', sub: '完成受阻或凶证占优 → 多向「不成」倾斜。建议另择时再问。', cls: 'lean-no' },
 	even: { word: '倾向：势均力敌', sub: '吉凶证词相当、未见明确完成法 → 建议换更合适的时机重新起卦。', cls: 'lean-even' },
 };
@@ -132,7 +132,7 @@ class HoraryJudgment extends Component{
 					{ha && ha.available ? (
 						ha.agree ? ha.hits.map((h, i) => (
 							<div key={i} className="horosa-divi-testi is-pos"><span className="dot">✓</span><span>{h.text}</span></div>
-						)) : <div className="horosa-divi-testi"><span className="dot">·</span><span>时主与命主不合（同星/同三分/同性质皆不中）——按传统仅失一佐证,<b>不因此弃盘</b>。</span></div>
+						)) : <div className="horosa-divi-testi"><span className="dot">·</span><span>时主与命主不合（同星/同三分/同性质皆不中）——按传统仅失一佐证，<b>不因此弃盘</b>。</span></div>
 					) : <div className="horosa-divi-line">时主/命主数据不全。</div>}
 					{ha && ha.available ? <div className="horosa-divi-muted">口径：{({ either: '两口径任一（行星统辖版 / 落座元素版）', lilly: '行星统辖版', bonatti: '落座元素版' })[ha.variant] || ha.variant}</div> : null}
 				</div>
@@ -185,7 +185,7 @@ class HoraryJudgment extends Component{
 		try{ j = chart ? runHorary(chart, category, opts) : null; }catch(e){ err = e; console.error('runHorary failed', e); }
 		this._j = j;
 		if(!chart) return <div className="horosa-divi-judge"><div className="horosa-divi-note">排盘中…</div></div>;
-		if(err || !j) return <div className="horosa-divi-judge"><XQClamp className="horosa-divi-note" lines={3}>判断生成失败：{String((err && err.message) || err || '无结果')}</XQClamp></div>;
+		if(err || !j) return <div className="horosa-divi-judge"><div className="horosa-divi-note">判断生成失败：{String((err && err.message) || err || '无结果')}</div></div>;
 
 		const sig = j.significators;
 		const rad = j.radicality;
@@ -266,7 +266,6 @@ class HoraryJudgment extends Component{
 							<div className="horosa-divi-kv">⑤ 何时应期：{j.queries.when ? j.queries.when.text : '—'}</div>
 							<div className="horosa-divi-kv">⑥ 结局如何：{j.queries.outcome ? j.queries.outcome.text : '—'}</div>
 						</div>
-						<div className="horosa-divi-note">卜卦只呈现证据与倾向，不替您下命定结论；势均力敌时建议另择时再问。</div>
 					</div>
 				</TabPane>
 
@@ -274,7 +273,6 @@ class HoraryJudgment extends Component{
 					<div className="horosa-divi-judge">
 						<div className="horosa-divi-card">
 							<div className="horosa-divi-card-head">这一盘适合判断吗？（根本性）</div>
-							<div className="horosa-divi-legend">检查此盘是否真诚自然、可信地判断。有警告不代表不能判，只是提醒慎重。</div>
 							{rad.suitable ? <div className="horosa-divi-testi is-pos"><span className="dot">✓</span><span>盘面端正，适合判断。</span></div> : null}
 							{rad.ok.map((t, i) => <div key={'ok' + i} className="horosa-divi-testi is-pos"><span className="dot">✓</span><span>{t}</span></div>)}
 							{rad.warnings.map((w, i) => <div key={'w' + i} className="horosa-divi-testi is-neg"><span className="dot">⚠</span><span>{w.text}</span></div>)}
@@ -358,10 +356,10 @@ class HoraryJudgment extends Component{
 									significatorPointRows(sig.querentKey, sig.quesitedKey).forEach(({ key: k, label }) => {
 										const p = k && facts.planets[k];
 										const hit = p && bs[p.chartId];
-										if(hit && hit.length){ rows.push(`${label}·${cn(k)}：${hit.map((s) => `${s.cn || s.star}（差${s.orb.toFixed(1)}°)`).join('、')}`); }
+										if(hit && hit.length){ rows.push(`${pointName(label, cn(k))}：${hit.map((s) => `${s.cn || s.star}（差${s.orb.toFixed(1)}°)`).join('、')}`); }
 									});
 									return rows.length ? (
-										<div className="horosa-divi-kv" style={{ opacity: 0.8, marginTop: 6 }}>后端实测（星历全表口径）：{rows.join('；')}</div>
+										<div className="horosa-divi-kv" style={{ opacity: 0.8, marginTop: 6 }}>星历实测（全表）：{rows.join('；')}</div>
 									) : null;
 								})()}
 							</div>
@@ -400,7 +398,7 @@ class HoraryJudgment extends Component{
 
 				<TabPane tab={<span data-horosa-i18n='horary'>完成</span>} key="perfection">
 					<div className="horosa-divi-judge">
-						<div className="horosa-divi-legend">「完成法」＝两颗征象星怎样接通：① <b>入相位</b>（直接成相）；② <b>光线传递</b>（第三颗星先离开 A、再去接 B，当中间人）；③ <b>光线汇集</b>（两星都去接同一颗较重星）；④ <b>落位</b>。接不上 / 被抢先 / 燃烧 / 刚出相＝难成。下面把所有线索摆出，供你自行判断。</div>
+						<div className="horosa-divi-legend">「完成法」＝两颗征象星怎样接通：① <b>入相位</b>（直接成相）；② <b>光线传递</b>（第三颗星先离开 A、再去接 B，当中间人）；③ <b>光线汇集</b>（两星都去接同一颗较重星）；④ <b>落位</b>。接不上 / 被抢先 / 燃烧 / 刚出相＝难成。</div>
 						<div className="horosa-divi-card">
 							<div className="horosa-divi-card-head">本盘命中的完成 / 破坏</div>
 							{perf ? perf.detail.map((d, i) => <div key={i} className="horosa-divi-testi"><span className="dot">·</span><span>{d}</span></div>) : <div className="horosa-divi-line">征象星不全，无法判断完成法。</div>}
@@ -408,10 +406,11 @@ class HoraryJudgment extends Component{
 						<div className="horosa-divi-card">
 							<div className="horosa-divi-card-head">月亮的故事（过去 → 未来）</div>
 							<div className="horosa-divi-legend">月亮刚离开的星＝事情来由/已过；接下来要会的星＝事情走向/将发生（卜卦最重要的线索之一）。</div>
-							{moonStory.separating.slice(0, 2).map((a, i) => <div key={'sep' + i} className="horosa-divi-testi"><span className="dot">↤</span><span>{`月 刚离开 ${cn(a.other)}（${ASPECT_CN[a.angle]}，已过 ${a.orb.toFixed(1)}°）`}</span></div>)}
-							{moonStory.applying.length ? moonStory.applying.slice(0, 3).map((a, i) => <div key={'app' + i} className={'horosa-divi-testi ' + (a.nature === 'positive' ? 'is-pos' : (a.nature === 'negative' ? 'is-neg' : ''))}><span className="dot">↦</span><span>{`月 接下来会 ${cn(a.other)}（${ASPECT_CN[a.angle]}，还差 ${a.orb.toFixed(1)}°）`}</span></div>) : moonStoryNoApplyingLines(j).map((t, i) => <div key={'noapp' + i} className="horosa-divi-line">{t}</div>)}
+							{moonStory.separating.map((a, i) => <div key={'sep' + i} className="horosa-divi-testi"><span className="dot">↤</span><span>{`月 刚离开 ${cn(a.other)}（${ASPECT_CN[a.angle]}，已过 ${a.orb.toFixed(1)}°）`}</span></div>)}
+							{moonStory.applying.length ? moonStory.applying.map((a, i) => <div key={'app' + i} className={'horosa-divi-testi ' + (a.nature === 'positive' ? 'is-pos' : (a.nature === 'negative' ? 'is-neg' : ''))}><span className="dot">↦</span><span>{`月 接下来会 ${moonApplyingText(a)}`}</span></div>) : moonStoryNoApplyingLines(j).map((t, i) => <div key={'noapp' + i} className="horosa-divi-line">{t}</div>)}
+							{moonStory.applying.length && moonVocUnclear(j) ? <div className="horosa-divi-line">{moonVocLine(j)}</div> : null}
 							{(moonStory.immediate && moonStory.immediate.length) ? (
-								<div className="horosa-divi-kv" style={{ opacity: 0.8, marginTop: 6 }}>后端实测（按紧密度序·权威）：{moonStory.immediate.slice(0, 4).map((a) => `${cn(a.other)} ${ASPECT_CN[a.angle]} 差${a.orb.toFixed(1)}°`).join('；')}</div>
+								<div className="horosa-divi-kv" style={{ opacity: 0.8, marginTop: 6 }}>星历实测紧密相位（由近到远）：{moonStory.immediate.map((a) => `${cn(a.other)} ${ASPECT_CN[a.angle]} 差${a.orb.toFixed(1)}°`).join('；')}</div>
 							) : null}
 							{j.moonFinal ? (
 								<div className={'horosa-divi-testi ' + (j.moonFinal.angle === 90 || j.moonFinal.angle === 180 ? 'is-neg' : 'is-pos')}><span className="dot">◑</span><span>{`本座终局相位：与 ${cn(j.moonFinal.other)} 成${ASPECT_CN[j.moonFinal.angle]}（约 ${j.moonFinal.tDays} 天后精确）→ 事之收尾${j.moonFinal.angle === 90 || j.moonFinal.angle === 180 ? '偏凶' : '偏吉'}。`}</span></div>
@@ -419,7 +418,7 @@ class HoraryJudgment extends Component{
 						</div>
 						<div className="horosa-divi-card">
 							<div className="horosa-divi-card-head">相位全览（七政之间）</div>
-							<div className="horosa-divi-legend">所有成相的星对，供你核对征象。<b>入相</b>＝正在靠近、主未来/将成；<b>出相</b>＝正在远离、主过去/已过。</div>
+							<div className="horosa-divi-legend"><b>入相</b>＝正在靠近、主未来/将成；<b>出相</b>＝正在远离、主过去/已过。</div>
 							{allAspects.length ? allAspects.map((a, i) => (
 								<div key={i} className={'horosa-divi-testi ' + (a.nature === 'positive' ? 'is-pos' : (a.nature === 'negative' ? 'is-neg' : ''))}>
 									<span className="dot">{a.applying ? '↦' : '↤'}</span>
@@ -439,15 +438,15 @@ class HoraryJudgment extends Component{
 								<div className="horosa-divi-legend">映点＝关于至点轴（巨蟹–摩羯 0°）的镜像 (180°−λ)，力量≈<b>合相</b>（隐藏联结）；对映点 (360°−λ)＝映点之冲，主分离对立。命中其它行星/四轴/宫头 ≤1° 者高亮并计入判读。</div>
 								<div style={{ overflowX: 'auto' }}>
 									<table className="horosa-divi-table" style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
-										<thead><tr style={{ opacity: 0.7, textAlign: 'left' }}><th style={withLabelCell({ padding: '2px 6px' }, '星')}>星</th><th style={withLabelCell({ padding: '2px 6px' }, '映点')}>映点</th><th style={withLabelCell({ padding: '2px 6px' }, '命中')}>命中</th><th style={withLabelCell({ padding: '2px 6px' }, '对映点')}>对映点</th><th style={withLabelCell({ padding: '2px 6px' }, '命中')}>命中</th></tr></thead>
+										<thead data-horosa-i18n="narrowhead auxchart"><tr style={{ opacity: 0.7, textAlign: 'left' }}><th style={withLabelCell({ padding: '2px 4px' }, '星')}>星</th><th style={withLabelCell({ padding: '2px 4px' }, '映点')}>映点</th><th style={withLabelCell({ padding: '2px 4px' }, '命中')}>命中</th><th style={withLabelCell({ padding: '2px 4px' }, '对映点')}>对映点</th><th style={withLabelCell({ padding: '2px 4px' }, '命中')}>命中</th></tr></thead>
 										<tbody>
 											{buildAntisciaTable(facts, opts.antisciaOrb).map((r) => (
 												<tr key={r.key} style={{ borderTop: '1px dashed var(--horosa-border)' }}>
-													<td style={withLabelCell({ padding: '2px 6px' }, r.cn)}>{r.cn}</td>
-													<td style={{ padding: '2px 6px' }}>{r.antiText}</td>
-													<td style={{ padding: '2px 6px', color: r.antiHits.length ? 'var(--horosa-accent, #b8860b)' : undefined, fontWeight: r.antiHits.length ? 600 : 400 }}>{r.antiHits.join('、') || '—'}</td>
-													<td style={{ padding: '2px 6px' }}>{r.contraText}</td>
-													<td style={{ padding: '2px 6px', color: r.contraHits.length ? 'var(--horosa-cinnabar, #b71c1c)' : undefined, fontWeight: r.contraHits.length ? 600 : 400 }}>{r.contraHits.join('、') || '—'}</td>
+													<td style={withLabelCell({ padding: '2px 4px' }, r.cn)}>{r.cn}</td>
+													<td style={{ padding: '2px 4px' }}>{r.antiText}</td>
+													<td style={{ padding: '2px 4px', color: r.antiHits.length ? 'var(--horosa-accent, #b8860b)' : undefined, fontWeight: r.antiHits.length ? 600 : 400 }}>{r.antiHits.join('、') || '—'}</td>
+													<td style={{ padding: '2px 4px' }}>{r.contraText}</td>
+													<td style={{ padding: '2px 4px', color: r.contraHits.length ? 'var(--horosa-cinnabar, #b71c1c)' : undefined, fontWeight: r.contraHits.length ? 600 : 400 }}>{r.contraHits.join('、') || '—'}</td>
 												</tr>
 											))}
 										</tbody>
@@ -455,13 +454,13 @@ class HoraryJudgment extends Component{
 								</div>
 							</div>
 						) : null}
-						<div className="horosa-divi-muted">抢先/截断时序判据：{opts.interferenceTiming === 'speed' ? '按速度折算到达时间' : '按度差近似（古典通行）'}{opts.orbMode === 'sequence' ? ' · 序列模式（无-orb,看最终精确）' : ''} · 严格度：{opts.perfectionStrict === 'lenient' ? '宽松（不作机械截断）' : (opts.perfectionStrict === 'strict' ? '严格（硬相位接纳仅减损不免破）' : '标准')} · 考量硬度：{CONSIDERATIONS_MODE_CN[opts.considerationsMode] || CONSIDERATIONS_MODE_CN.warn}。</div>
+						<div className="horosa-divi-muted">抢先/截断时序判据：{opts.interferenceTiming === 'speed' ? '按速度折算到达时间' : '按度差近似（古典通行）'}{opts.orbMode === 'sequence' ? ' · 序列模式（无-orb，看最终精确）' : ''} · 严格度：{opts.perfectionStrict === 'lenient' ? '宽松（不作机械截断）' : (opts.perfectionStrict === 'strict' ? '严格（硬相位接纳仅减损不免破）' : '标准')} · 考量硬度：{CONSIDERATIONS_MODE_CN[opts.considerationsMode] || CONSIDERATIONS_MODE_CN.warn}。</div>
 					</div>
 				</TabPane>
 
 				<TabPane tab="古典" key="reception">
 						<div className="horosa-divi-judge">
-							<div className="horosa-divi-legend">接纳＝一星「作客」于另一星的尊贵处（庙/旺/三分/界/面）→ 后者以礼相待、愿助其事。<b>正接纳</b>（居对方庙旺等强位）能化解凶相、助成；<b>互容</b>（彼此接纳）尤吉；供方落陷弱位时标「拒绝」。卜卦判断中，征象星间有无接纳，往往决定成败与意愿。</div>
+							<div className="horosa-divi-legend">接纳＝一星「作客」于另一星的尊贵处（庙/旺/三分/界/面）→ 后者以礼相待、愿助其事。<b>正接纳</b>（受方自身不在陷 / 弱）能化解凶相、助成；<b>互容</b>（彼此接纳）尤吉；受方所在星座正是供方的陷 / 弱之地时标「拒绝」。卜卦判断中，征象星间有无接纳，往往决定成败与意愿。</div>
 							<div className="horosa-divi-card">
 								<div className="horosa-divi-card-head">接纳关系</div>
 								{(cls.recNormal.length || cls.recAbnormal.length) ? [
@@ -472,7 +471,7 @@ class HoraryJudgment extends Component{
 											<span>{gly(it.beneficiary)}<span data-horosa-i18n="asprec"> 被 </span>{gly(it.supplier)}<span data-horosa-i18n="aspattail"> 接纳</span><span>{`（${dignCn(it.supplierRulerShip)}）`}</span>{hasRefuse(it.supplierRulerShip) ? <span data-horosa-i18n="aspnote" style={{ color: 'var(--horosa-cinnabar, #b71c1c)' }}> · 拒绝</span> : null}</span>
 										</div>
 									)),
-									(cls.recAbnormal.length ? <div key="rah" className="horosa-divi-line" style={{ fontWeight: 600, marginTop: 4 }}>邪接纳（借次尊贵 / 弱位）</div> : null),
+									(cls.recAbnormal.length ? <div key="rah" className="horosa-divi-line" style={{ fontWeight: 600, marginTop: 4 }}>邪接纳（受方自身陷 / 弱）</div> : null),
 									...cls.recAbnormal.map((it, i) => (
 										<div key={'ra' + i} className="horosa-divi-testi">
 											<span className="dot">◦</span>
@@ -540,7 +539,7 @@ class HoraryJudgment extends Component{
 									})}
 								</div>
 							) : null}
-							<div className="horosa-divi-muted">接纳/互容由排盘引擎按庙旺三分界面尊贵自动判定（与「占星·古典」同源）；正接纳＝居对方庙旺等强位，邪接纳＝借次尊贵或弱位，供方落陷则标「拒绝」。</div>
+							<div className="horosa-divi-muted">接纳/互容由排盘引擎按庙旺三分界面尊贵自动判定（与「占星·古典」同源）；正接纳＝受方自身不在陷 / 弱，邪接纳＝受方自身落陷或入弱；受方所在星座正是供方的陷 / 弱之地则标「拒绝」。</div>
 							<div className="horosa-divi-muted" style={{ marginTop: 4 }}>本档三分制口径：<b>{j.tripSystem === 'dorothean' ? '三主制（含参与主，水象日主取金星）' : '简约制（水象三分主取火星）'}</b>。三分尊贵按此判力量强弱。</div>
 						</div>
 					</TabPane>
@@ -565,29 +564,27 @@ class HoraryJudgment extends Component{
 						</div>
 						<div className="horosa-divi-card">
 							<div className="horosa-divi-card-head">行星时（不等长时全表）</div>
-							<div className="horosa-divi-legend">昼夜各 12 时,自日出起按迦勒底序（♄→♃→♂→☉→♀→☿→☽）循环;首时主星＝当日日主星。真实时长须按当地日出日落分段,此处给<b>序次表</b>与当前时主。</div>
+							<div className="horosa-divi-legend">昼夜各 12 时，自日出起按迦勒底序（♄→♃→♂→☉→♀→☿→☽）循环；首时主星＝当日日主星。真实时长须按当地日出日落分段，此处给<b>序次表</b>与当前时主。</div>
 							<div className="horosa-divi-kv">日主星 ＝ <span className="tag">{cn(facts.meta.dayRuler)}</span>；当前时主星 ＝ <span className="tag">{cn(j.hourRuler)}</span></div>
 							{j.hourRuler && PLANETARY_HOURS[j.hourRuler] ? (
 								<div className="horosa-divi-kv">本时象征（三段）：{PLANETARY_HOURS[j.hourRuler].join(' / ')}</div>
 							) : null}
 							{facts.meta.dayRuler ? (
-								<div style={{ overflowX: 'auto', marginTop: 4 }}>
+								<div style={{ marginTop: 4 }}>
+									{/* 一时一行、昼夜并列:十二时在窄栏里也一眼看全 */}
 									<table className="horosa-divi-table" style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
-										<thead><tr style={{ opacity: 0.7, textAlign: 'left' }}><th style={withLabelCell({ padding: '2px 6px' }, '时序')}>时序</th>{Array.from({ length: 12 }, (_, i) => <th key={i} style={{ padding: '2px 4px' }}>{i + 1}</th>)}</tr></thead>
+										<thead><tr style={{ textAlign: 'left' }}>{['时序', '昼(日出起)', '夜(日落起)'].map((h) => <th key={h} style={withLabelCell({ padding: '2px 6px' }, h)}>{h}</th>)}</tr></thead>
 										<tbody>
-											{[0, 12].map((base) => {
-												const d0 = CHALDEAN_SEQ.indexOf(facts.meta.dayRuler);
-												return (
-													<tr key={base} style={{ borderTop: '1px dashed var(--horosa-border)' }}>
-														<td style={withLabelCell({ padding: '2px 6px', opacity: 0.7 }, base === 0 ? '昼(日出起)' : '夜(日落起)')}>{base === 0 ? '昼(日出起)' : '夜(日落起)'}</td>
-														{Array.from({ length: 12 }, (_, i) => {
-															const ruler = CHALDEAN_SEQ[(d0 + base + i) % 7];
-															const isNow = ruler === j.hourRuler;
-															return <td key={i} style={withLabelCell({ padding: '2px 4px', fontWeight: isNow ? 700 : 400, color: isNow ? 'var(--horosa-accent, #b8860b)' : undefined }, cn(ruler).replace('星', ''))}>{cn(ruler).replace('星', '')}</td>;
-														})}
-													</tr>
-												);
-											})}
+											{Array.from({ length: 12 }, (_, i) => (
+												<tr key={i} style={{ borderTop: '1px dashed var(--horosa-border)' }}>
+													<td style={{ padding: '2px 6px', color: 'var(--horosa-muted)', fontVariantNumeric: 'tabular-nums' }}>{i + 1}</td>
+													{[0, 12].map((base) => {
+														const ruler = CHALDEAN_SEQ[(CHALDEAN_SEQ.indexOf(facts.meta.dayRuler) + base + i) % 7];
+														const isNow = ruler === j.hourRuler;
+														return <td key={base} style={withLabelCell({ padding: '2px 6px', fontWeight: isNow ? 700 : 400, color: isNow ? 'var(--horosa-gold-ink)' : undefined }, cn(ruler).replace('星', ''))}>{cn(ruler).replace('星', '')}</td>;
+													})}
+												</tr>
+											))}
 										</tbody>
 									</table>
 								</div>

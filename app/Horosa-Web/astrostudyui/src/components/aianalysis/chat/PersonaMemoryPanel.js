@@ -1,13 +1,13 @@
-// 设置卡「个人口径」+「记忆」(A6):口径文本框(≤4000,分节模板)+ 启用注入 / 记忆注入 / 自动沉淀候选 三开关(缺省全关)+ /init 生成草稿;
+// 设置分类「个人口径」+「记忆」(A6):左边是启用注入 / 记忆注入 / 自动沉淀候选等开关(缺省全关)与记忆清单,右栏是四层口径的文本(≤4000,分节模板)+ /init 生成草稿;
 // 记忆:候选区(确认/改文/丢弃)与已入库(按主体分组,停用/删除)+「从本会话提炼」(点一次调一次模型)。打开设置页不写键;只在用户改动时写。
 import React from 'react';
-import { Input, Button, message, Select, Tabs, Modal, Tag } from 'antd';
+import { Input, Button, message, Select, Tabs, Modal } from 'antd';
 import { XQSwitch } from '../../xq-ui';
 import { readPersona, writePersona, clearPersona, subscribePersona, PERSONA_TEMPLATE, PERSONA_TEXT_MAX } from '../../../utils/aiChat/persona';
 import { readPersonaLayers, writePersonaLayer, clearPersonaLayers, subscribePersonaLayers, composePersonaText, PERSONA_LAYER_TEXT_MAX, PERSONA_SESSION_TEXT_MAX } from '../../../utils/aiChat/personaLayers';
 import { listAnalysisTechniqueOptions } from '../../../utils/aiAnalysisContext';
 import { listMemories, subscribeMemory, confirmMemory, discardCandidate, toggleMemory, deleteMemory, saveMemory, MEMORY_SUBJECT_TYPES } from '../../../utils/aiChat/memory';
-import { AdvCard, AdvStatus, ADV_SECTION_IDS, advStyles as styles } from './AdvCard';
+import { AdvBlock, AdvCard, AdvEditor, AdvGroup, AdvItem, AdvRow, AdvStatus, ADV_SECTION_IDS, advStyles as styles } from './AdvCard';
 import { scriptFilterBy } from '../../../utils/scriptMode';
 
 // 清空口径时保留的开关(与面板上的开关一致)
@@ -27,12 +27,12 @@ function CandidateRow({ m, onChanged, activeSource }){
 	};
 	const chartDisabled = type !== 'chart' && !srcId && !(m.subject.type === 'chart' && m.subject.cid);
 	return (
-		<div data-memory-candidate={m.id} className={styles.listRow}>
-			<Select size="small" value={type} onChange={setType} style={{ width: 88 }} data-memory-candidate-type="1" options={MEMORY_SUBJECT_TYPES.filter((t)=>t !== 'case' || m.subject.type === 'case').map((t)=>({ value: t, label: SUBJECT_LABELS[t], disabled: t === 'chart' && chartDisabled, title: t === 'chart' && chartDisabled ? '先在对话页挂载一个命主,才能把记忆绑定到命主' : undefined }))} />
-			<Input size="small" value={text} maxLength={200} onChange={(e)=>setText(e.target.value)} style={{ flex: '1 1 auto' }} data-memory-candidate-text="1" />
+		<AdvBlock search={[m.text]} data-memory-candidate={m.id}><div className={styles.inline}>
+			<Select size="small" value={type} onChange={setType} aria-label="记忆归谁" className={styles.wTiny} data-memory-candidate-type="1" options={MEMORY_SUBJECT_TYPES.filter((t)=>t !== 'case' || m.subject.type === 'case').map((t)=>({ value: t, label: SUBJECT_LABELS[t], disabled: t === 'chart' && chartDisabled, title: t === 'chart' && chartDisabled ? '先在对话页挂载一个命主，才能把记忆绑定到命主' : undefined }))} />
+			<Input size="small" value={text} maxLength={200} onChange={(e)=>setText(e.target.value)} className={styles.grow} aria-label="记忆内容" data-memory-candidate-text="1" />
 			<Button size="small" type="primary" data-memory-confirm="1" onClick={async ()=>{ await confirmMemory(m.id, { text, subject: subjectFor(type) }); message.success('已入库'); onChanged(); }}>确认</Button>
 			<Button size="small" data-memory-discard="1" onClick={async ()=>{ await discardCandidate(m.id); onChanged(); }}>丢弃</Button>
-		</div>
+		</div></AdvBlock>
 	);
 }
 
@@ -48,12 +48,12 @@ function LayerEditor({ scope, id, title, hint, layers, max, testId }){
 		const saved = (scope === 'subject' ? r.bySubject : r.byTechnique)[id] || '';
 		const want = `${value || ''}`.trim();
 		const ok = want ? (!!saved && want.indexOf(saved) === 0) : !saved;
-		if(ok){ message.success(okText); }else{ message.error('本机存储已满,没能保存'); }
+		if(ok){ message.success(okText); }else{ message.error('本机存储已满，没能保存'); }
 	};
 	return (
 		<div data-persona-layer={scope} data-persona-layer-id={id} className={styles.stack}>
-			<div className={styles.soft}>{title}</div>
-			<Input.TextArea rows={4} maxLength={max} value={text} onChange={(e)=>setText(e.target.value)} placeholder="只对这一层生效的补充口径(空=不注入这一层)" data-persona-layer-text={scope} />
+			{title ? <div className={styles.soft}>{title}</div> : null}
+			<Input.TextArea rows={8} maxLength={max} value={text} onChange={(e)=>setText(e.target.value)} placeholder="只对这一层生效的补充口径(空=不注入这一层)" data-persona-layer-text={scope} />
 			<div className={styles.inline}>
 				<Button size="small" type="primary" disabled={text === cur} data-persona-layer-save={scope} onClick={()=>writeLayer(text, '已保存')}>保存</Button>
 				{cur ? <Button size="small" danger data-persona-layer-clear={scope} onClick={()=>writeLayer('', '已清除这一层')}>清除</Button> : null}
@@ -66,11 +66,11 @@ function SessionEditor({ conversation, onSave }){
 	const cur = conversation && conversation.persona ? `${conversation.persona}` : '';
 	const [text, setText] = React.useState(cur);
 	React.useEffect(()=>{ setText(cur); }, [cur, conversation && conversation.id]);
-	if(!conversation){ return <div className={styles.soft} data-persona-layer-empty="session">先打开一个对话,再给它写只对本会话生效的口径。</div>; }
+	if(!conversation){ return <div className={styles.soft} data-persona-layer-empty="session">先打开一个对话</div>; }
 	return (
 		<div data-persona-layer="session" data-persona-layer-id={conversation.id} className={styles.stack}>
-			<div className={styles.soft}>当前对话:{conversation.title || '(未命名)'}</div>
-			<Input.TextArea rows={4} maxLength={PERSONA_SESSION_TEXT_MAX} value={text} onChange={(e)=>setText(e.target.value)} placeholder="例:这次只看 2027 年;用白话,不引古文" data-persona-layer-text="session" />
+			<div className={styles.soft}>当前对话：{conversation.title || '(未命名)'}</div>
+			<Input.TextArea rows={8} maxLength={PERSONA_SESSION_TEXT_MAX} value={text} onChange={(e)=>setText(e.target.value)} placeholder="例：这次只看 2027 年；用白话，不引古文" data-persona-layer-text="session" />
 			<div className={styles.inline}>
 				<Button size="small" type="primary" disabled={text === cur} data-persona-layer-save="session" onClick={()=>{ if(typeof onSave === 'function'){ onSave(text); } }}>保存</Button>
 				<span className={styles.soft}>{text.length}/{PERSONA_SESSION_TEXT_MAX}</span>
@@ -82,7 +82,9 @@ function SessionEditor({ conversation, onSave }){
 export default function PersonaMemoryPanel({ onInit, initDraft, onExtract, extracting, activeSource, activeConversation, selectedTechniqueKeys, onSaveSessionPersona }){
 	const [persona, setPersona] = React.useState(()=>readPersona());
 	const [text, setText] = React.useState(()=>readPersona().text);
-	React.useEffect(()=>subscribePersona((p)=>{ setPersona(p); setText(p.text); }), []);
+	// 存储里的字变了才换掉文本框:拨旁边的开关也会广播,不能把还没保存的字冲掉
+	const storedText = React.useRef(persona.text);
+	React.useEffect(()=>subscribePersona((p)=>{ setPersona(p); if(p.text !== storedText.current){ storedText.current = p.text; setText(p.text); } }), []);
 	const [layers, setLayers] = React.useState(()=>readPersonaLayers());
 	React.useEffect(()=>subscribePersonaLayers(setLayers), []);
 	const techniqueOptions = React.useMemo(()=>{ try{ return listAnalysisTechniqueOptions(activeSource || { sourceType: 'chart' }) || []; }catch(e){ return []; } }, [activeSource && activeSource.id, activeSource && activeSource.sourceType]);
@@ -110,101 +112,108 @@ export default function PersonaMemoryPanel({ onInit, initDraft, onExtract, extra
 	const injecting = !!composed.trim();
 	// 分层页签依赖「全局」页签的「启用注入」总开关:关着时写了也不注入 → 三个分层页签各挂一条提示
 	const layersGate = persona.enabled ? null : (
-		<div className={styles.infoStrip} data-persona-layers-gated="1">分层口径同样受「全局」页签的「启用注入」总开关约束;当前总开关关闭,这里保存的内容不会注入,打开后才生效。</div>
+		<div className={styles.warnStrip} data-persona-layers-gated="1">「全局」页签的「启用注入」没开，这里写的不会生效</div>
 	);
 	async function addManual(){
 		if(!manual.trim()){ return; }
 		await saveMemory({ text: manual.trim(), subject: { type: 'user' }, status: 'confirmed', source: 'manual' });
 		setManual('');
 	}
-	return (
-		<AdvCard id={ADV_SECTION_IDS.persona} icon="user" title="个人口径与记忆" status={injecting ? <AdvStatus on>注入中</AdvStatus> : <AdvStatus>未注入</AdvStatus>}
-			desc="你的流派偏好 / 术语 / 禁忌 / 输出格式;启用后每次对话放在系统提示最前(守则之后),连续多轮字节一致不断缓存。记忆只在本机,随 AI 工作区备份;与排盘数据冲突时以排盘为准。"
-			actions={(
-				<>
-					<Button size="small" data-persona-template="1" onClick={()=>{ if(!text.trim()){ setText(PERSONA_TEMPLATE); } }} disabled={!!text.trim()}>套模板</Button>
-					<Button size="small" data-persona-init="1" loading={!!(initDraft && initDraft.busy)} onClick={()=>{ if(typeof onInit === 'function'){ onInit(); } }}>/init 生成草稿</Button>
-					{/* 清空全部口径:全局 + 命主/技法/会话分层一并清(此前 clearPersona/clearPersonaLayers 两件 API 无按钮;逐层「清除」只清一层)。取消不写键。 */}
-					<Button size="small" danger data-persona-clear-all="1" onClick={()=>{
-						Modal.confirm({
-							title: '清空全部口径?',
-							// 如实描述:会话口径存在各对话记录里,这里不清;开关与记忆保留
-							content: `将删除全局口径文本与命主 / 技法分层口径,并关闭「启用注入」;记忆与「${PERSONA_KEPT_SWITCHES}」开关不受影响。会话口径保存在各对话里,请到「会话」页签逐个清除。此操作不可撤销。`,
-							okText: '清空', okType: 'danger', cancelText: '取消',
-							onOk: ()=>{ clearPersona(); clearPersonaLayers(); setText(''); message.success('已清空全部口径'); },
-						});
-					}}>清空全部口径</Button>
-				</>
-			)}
-			data-persona-memory-panel="1">
-			<Tabs size="small" data-persona-tabs="1" tabBarExtraContent={<span className={styles.soft}>{layerCount ? `分层口径 ${layerCount} 条` : '全局→命主→技法→会话 逐层叠加'}</span>}>
+	const aside = (
+		<AdvEditor title="口径文本" extra={layerCount ? <span className={styles.soft} title="全局→命主→技法→会话 逐层叠加">{`分层口径 ${layerCount} 条`}</span> : null}>
+			<Tabs size="small" data-persona-tabs="1" className={styles.asideTabs}>
 				<Tabs.TabPane tab="全局" key="global">
-			<div className={styles.tabBody}>
-			<div className={styles.textarea}>
-				<Input.TextArea rows={6} maxLength={PERSONA_TEXT_MAX} value={text} onChange={(e)=>setText(e.target.value)} placeholder={PERSONA_TEMPLATE} data-persona-text="1" />
-			</div>
-			{initDraft && initDraft.text ? (
-				<div data-persona-draft="1" className={styles.infoStrip}>
-					<div className={styles.subhead}><b>草稿(按最近 {initDraft.conversations || 0} 个对话生成)</b><Button size="small" type="primary" data-persona-draft-apply="1" onClick={()=>{ setText(initDraft.text); if(typeof initDraft.onDismiss === 'function'){ initDraft.onDismiss(); } }}>填入文本框</Button></div>
-					<div className={styles.preText}>{initDraft.text}</div>
-				</div>
-			) : null}
-			<div className={styles.setGrid}>
-				<span className={styles.setTile}><span>启用注入</span><XQSwitch size="small" checked={persona.enabled} data-persona-enabled="1" onChange={(v)=>writePersona({ enabled: !!v })} /></span>
-				<span className={styles.setTile}><span>记忆注入</span><XQSwitch size="small" checked={persona.memoryInject} data-persona-memory-inject="1" onChange={(v)=>writePersona({ memoryInject: !!v })} /></span>
-				<span className={styles.setTile}><span>自动沉淀候选(不用 AI)</span><XQSwitch size="small" checked={persona.memoryCapture} data-persona-memory-capture="1" onChange={(v)=>writePersona({ memoryCapture: !!v })} /></span>
-			</div>
-			<div className={styles.end}>
-				<Button size="small" type="primary" disabled={!dirty} data-persona-save="1" onClick={()=>{ writePersona({ text }); message.success('口径已保存'); }}>保存口径</Button>
-			</div>
-			</div>
+					<div className={styles.stack}>
+						<div className={styles.textarea}>
+							<Input.TextArea rows={14} maxLength={PERSONA_TEXT_MAX} value={text} onChange={(e)=>setText(e.target.value)} placeholder={PERSONA_TEMPLATE} aria-label="口径文本" data-persona-text="1" />
+						</div>
+						<div className={styles.inline}>
+							<Button size="small" type="primary" disabled={!dirty} data-persona-save="1" onClick={()=>{ writePersona({ text }); message.success('口径已保存'); }}>保存口径</Button>
+							<Button size="small" data-persona-template="1" onClick={()=>{ if(!text.trim()){ setText(PERSONA_TEMPLATE); } }} disabled={!!text.trim()}>套模板</Button>
+							<Button size="small" data-persona-init="1" loading={!!(initDraft && initDraft.busy)} onClick={()=>{ if(typeof onInit === 'function'){ onInit(); } }}>/init 生成草稿</Button>
+							<span className={styles.spacer} />
+							<span className={styles.soft}>{text.length}/{PERSONA_TEXT_MAX}</span>
+						</div>
+						{initDraft && initDraft.text ? (
+							<div data-persona-draft="1" className={styles.warnStrip}>
+								<div className={styles.subhead}><b>草稿(按最近 {initDraft.conversations || 0} 个对话生成)</b><Button size="small" type="primary" data-persona-draft-apply="1" onClick={()=>{ setText(initDraft.text); if(typeof initDraft.onDismiss === 'function'){ initDraft.onDismiss(); } }}>填入文本框</Button></div>
+								<div className={styles.preText}>{initDraft.text}</div>
+							</div>
+						) : null}
+					</div>
 				</Tabs.TabPane>
 				<Tabs.TabPane tab="命主" key="subject">
-					<div className={styles.tabBody}>
-					{layersGate}
-					<LayerEditor scope="subject" id={activeSource ? activeSource.id : ''} title={activeSource ? `当前命主/案例:${activeSource.title || ''}` : ''} hint="先在对话页挂载一个命主/案例,再给它写只对这个人生效的口径(如:此人是我父亲,称呼用「令尊」)。" layers={layers} max={PERSONA_LAYER_TEXT_MAX} />
-					{Object.keys(layers.bySubject).length ? <div className={styles.soft}>已有命主口径 {Object.keys(layers.bySubject).length} 条(按命主档案 id 存,删档不自动清)</div> : null}
+					<div className={styles.stack}>
+						{layersGate}
+						<LayerEditor scope="subject" id={activeSource ? activeSource.id : ''} title={activeSource ? `当前命主/案例：${activeSource.title || ''}` : ''} hint="先在对话页挂载一个命主/案例" layers={layers} max={PERSONA_LAYER_TEXT_MAX} />
+						{Object.keys(layers.bySubject).length ? <div className={styles.soft} title="按命主档案 id 存，删档不自动清">{`已有命主口径 ${Object.keys(layers.bySubject).length} 条`}</div> : null}
 					</div>
 				</Tabs.TabPane>
 				<Tabs.TabPane tab="技法" key="technique">
-					<div className={styles.tabBody}>
-					{layersGate}
-					<div className={styles.inline}>
-						<span className={styles.soft}>技法</span>
-						<Select filterOption={scriptFilterBy('label')} size="small" style={{ minWidth: 160 }} value={techId || undefined} options={techniqueChoices} onChange={setTechKey} data-persona-technique-select="1" showSearch optionFilterProp="label" />
-					</div>
-					<LayerEditor scope="technique" id={techId} title={techId ? `${techLabel}:只在这一技法参与本轮时注入` : ''} hint="没有可选技法。" layers={layers} max={PERSONA_LAYER_TEXT_MAX} />
+					<div className={styles.stack}>
+						{layersGate}
+						<div className={styles.inline} title={techId ? `${techLabel}：只在这一技法参与本轮时注入` : undefined}>
+							<span className={styles.soft}>技法</span>
+							<Select filterOption={scriptFilterBy('label')} size="small" className={styles.grow} aria-label="技法" value={techId || undefined} options={techniqueChoices} onChange={setTechKey} data-persona-technique-select="1" showSearch optionFilterProp="label" />
+						</div>
+						<LayerEditor scope="technique" id={techId} title="" hint="没有可选技法" layers={layers} max={PERSONA_LAYER_TEXT_MAX} />
 					</div>
 				</Tabs.TabPane>
 				<Tabs.TabPane tab="会话" key="session">
-					<div className={styles.tabBody}>
-					{layersGate}
-					<SessionEditor conversation={activeConversation} onSave={onSaveSessionPersona} />
+					<div className={styles.stack}>
+						{layersGate}
+						<SessionEditor conversation={activeConversation} onSave={onSaveSessionPersona} />
 					</div>
 				</Tabs.TabPane>
 			</Tabs>
-			<div className={styles.divider} />
-			<div className={styles.subhead}>
-				<div className={styles.subtitle}>记忆 <span className={styles.soft}>候选 {candidates.length} · 已入库 {confirmed.length}</span></div>
-				<Button size="small" data-memory-extract="1" loading={!!extracting} onClick={()=>{ if(typeof onExtract === 'function'){ onExtract(); } }}>从本会话提炼</Button>
-			</div>
-			{candidates.length ? <div className={styles.stack}>{candidates.map((m)=>(<CandidateRow key={m.id} m={m} onChanged={reload} activeSource={activeSource} />))}</div> : null}
-			<div className={styles.inline}>
-				<Input size="small" placeholder="手工加一条记忆(如:我妻子叫李四,1990 年生)" value={manual} maxLength={200} onChange={(e)=>setManual(e.target.value)} data-memory-manual="1" className={styles.grow} onPressEnter={addManual} />
-				<Button size="small" data-memory-add="1" onClick={addManual}>加入</Button>
-			</div>
+		</AdvEditor>
+	);
+	const clearAll = ()=>{
+		Modal.confirm({
+			title: '清空全部口径？',
+			// 如实描述:会话口径存在各对话记录里,这里不清;开关与记忆保留
+			content: `将删除全局口径文本与命主 / 技法分层口径，并关闭「启用注入」；记忆与「${PERSONA_KEPT_SWITCHES}」开关不受影响。会话口径保存在各对话里，请到「会话」页签逐个清除。此操作不可撤销。`,
+			okText: '清空', okType: 'danger', cancelText: '取消',
+			onOk: ()=>{ clearPersona(); clearPersonaLayers(); setText(''); message.success('已清空全部口径'); },
+		});
+	};
+	return (
+		<AdvCard id={ADV_SECTION_IDS.persona} title="个人口径与记忆" status={injecting ? <AdvStatus on>注入中</AdvStatus> : <AdvStatus>未注入</AdvStatus>}
+			tip="你的流派偏好 / 术语 / 禁忌 / 输出格式；启用后每次对话放在系统提示最前(守则之后)，连续多轮字节一致不断缓存。记忆只在本机，随 AI 工作区备份；与排盘数据冲突时以排盘为准。"
+			aside={aside}
+			data-persona-memory-panel="1">
+			<AdvGroup>
+				<AdvRow k="persona.enabled" label="启用注入"><XQSwitch checked={persona.enabled} data-persona-enabled="1" onChange={(v)=>writePersona({ enabled: !!v })} checkedChildren="开" unCheckedChildren="关" /></AdvRow>
+				<AdvRow k="persona.inject" label="记忆注入"><XQSwitch checked={persona.memoryInject} data-persona-memory-inject="1" onChange={(v)=>writePersona({ memoryInject: !!v })} checkedChildren="开" unCheckedChildren="关" /></AdvRow>
+				<AdvRow k="persona.capture" label="自动沉淀候选" help="自动沉淀候选(不用 AI)"><XQSwitch checked={persona.memoryCapture} data-persona-memory-capture="1" onChange={(v)=>writePersona({ memoryCapture: !!v })} checkedChildren="开" unCheckedChildren="关" /></AdvRow>
+			</AdvGroup>
+			<AdvGroup title="记忆" hint={`候选 ${candidates.length} · 已入库 ${confirmed.length}`}
+				extra={<Button size="small" data-memory-extract="1" loading={!!extracting} onClick={()=>{ if(typeof onExtract === 'function'){ onExtract(); } }}>从本会话提炼</Button>}>
+				{candidates.map((m)=>(<CandidateRow key={m.id} m={m} onChanged={reload} activeSource={activeSource} />))}
+				<AdvBlock k="memory.add" search={['手工加一条记忆(如：我妻子叫李四，1990 年生)', '加入']}><div className={styles.inline}>
+					<Input size="small" placeholder="手工加一条记忆(如：我妻子叫李四，1990 年生)" aria-label="手工加一条记忆(如：我妻子叫李四，1990 年生)" value={manual} maxLength={200} onChange={(e)=>setManual(e.target.value)} data-memory-manual="1" className={styles.grow} onPressEnter={addManual} />
+					<Button size="small" data-memory-add="1" onClick={addManual}>加入</Button>
+				</div></AdvBlock>
+			</AdvGroup>
 			{groups.map((g)=>(
-				<div key={g.type} className={styles.memoryList}>
-					<div className={styles.groupLabel}>{SUBJECT_LABELS[g.type]}</div>
+				<AdvGroup key={g.type} title={SUBJECT_LABELS[g.type]}>
 					{g.items.map((m)=>(
-						<div key={m.id} data-memory-item={m.id} className={[styles.memoryItem, m.enabled ? '' : styles.memoryItemOff].filter(Boolean).join(' ')}>
-							<XQSwitch size="small" checked={m.enabled} data-memory-toggle={m.id} onChange={(v)=>toggleMemory(m.id, !!v)} />
-							<span className={styles.spacer}>{m.subject.title ? `[${m.subject.title}] ` : ''}{(m.subject.type === 'chart' || m.subject.type === 'case') && !m.subject.cid ? <Tag color="orange" style={{ marginRight: 4 }}>未绑定命主,不会注入</Tag> : null}{m.text}</span>
-							<Button size="small" type="link" danger data-memory-delete={m.id} onClick={()=>deleteMemory(m.id)}>删除</Button>
-						</div>
+						<AdvItem key={m.id} plain data-memory-item={m.id} className={m.enabled ? '' : styles.itemDim} search={[m.text]}
+							name={`${m.subject.title ? `[${m.subject.title}] ` : ''}${m.text}`}
+							tags={(m.subject.type === 'chart' || m.subject.type === 'case') && !m.subject.cid ? <AdvStatus tone="warn">未绑定命主，不会注入</AdvStatus> : null}
+							ops={(
+								<>
+									<Button size="small" type="text" danger data-memory-delete={m.id} onClick={()=>deleteMemory(m.id)}>删除</Button>
+									<XQSwitch checked={m.enabled} aria-label={m.text} data-memory-toggle={m.id} onChange={(v)=>toggleMemory(m.id, !!v)} checkedChildren="开" unCheckedChildren="关" />
+								</>
+							)} />
 					))}
-				</div>
+				</AdvGroup>
 			))}
+			<AdvGroup title="清空">
+				{/* 清空全部口径:全局 + 命主/技法/会话分层一并清(逐层「清除」只清一层)。取消不写键。 */}
+				<AdvRow k="persona.clear" label="全局、命主、技法口径" hint="删掉后找不回来"><Button size="small" danger data-persona-clear-all="1" onClick={clearAll}>清空全部口径</Button></AdvRow>
+			</AdvGroup>
 		</AdvCard>
 	);
 }

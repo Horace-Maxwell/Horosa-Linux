@@ -513,8 +513,8 @@ class CnTraditionInput extends Component{
 			const ancientChart = `${this.props.chartStyle || ''}` === 'ancient';
 			const relationsDead = legacyUi || ancientChart;
 			const deadHint = (what)=>(legacyUi
-				? `旧星阙 UI 不画${what};切回「新星阙UI」后生效`
-				: `古法盘不画${what};切回细盘 / 简盘后生效`);
+				? `旧星阙 UI 不画${what}；切回「新星阙UI」后生效`
+				: `古法盘不画${what}；切回细盘 / 简盘后生效`);
 			let datetm = new DateTime();
 			if(fields.date && fields.time){
 				let str = fields.date.value.format('YYYY-MM-DD') + ' ' + 
@@ -545,21 +545,21 @@ class CnTraditionInput extends Component{
 					</XQSideSection>
 					<XQSideSection iconName={sideSectionIcon('switches')} title="起盘选项" storageKey="bazi.options" className="horosa-side-input-section">
 					<div className="horosa-field-grid">
-						<div className="horosa-field-block" title="「未知」按男命排(大运顺逆/小运需性别择一,通行默认男)——与选「男」输出相同">
+						<div className="horosa-field-block" title="「未知」按男命排(大运顺逆/小运需性别择一，通行默认男)——与选「男」输出相同">
 							<div className="horosa-field-label">性别</div>
 							<Select value={fields.gender.value} onChange={this.onGenderChange} size='small' style={{width:'100%'}} dropdownMatchSelectWidth={false} dropdownClassName="horosa-bazi-field-dropdown">
 								<Option value={-1}>未知(按男排)</Option>
-								<Option value={0}>女</Option>
-								<Option value={1}>男</Option>
+								<Option value={0}><span data-horosa-i18n="gender">女</span></Option>
+								<Option value={1}><span data-horosa-i18n="gender">男</span></Option>
 							</Select>
 						</div>
 						<div className="horosa-field-block">
-							<div className="horosa-field-label" title="只作用于八字页(紫微 / 七政 / 六壬 / 金口诀不跟随);新命盘或载入命盘时复位;载入命盘自带的口径优先于全局设置">时间算法</div>
+							<div className="horosa-field-label" title="只作用于八字页(紫微 / 七政 / 六壬 / 金口诀不跟随)；新命盘或载入命盘时复位；载入命盘自带的口径优先于全局设置">时间算法</div>
 							<Select value={fields.timeAlg.value} onChange={this.onTimeAlgChange} size='small' style={{width:'100%'}} dropdownMatchSelectWidth={false} dropdownClassName="horosa-bazi-field-dropdown">
 								<Option value={0}>真太阳时</Option>
 								<Option value={3}>平太阳时</Option>
 								<Option value={1}>直接时间</Option>
-								<Option value={2} disabled title="此档尚无独立换算(等同直接时间),暂不可选">春分定卯时(暂按直接时间)</Option>
+								<Option value={2} disabled title="此档尚无独立换算(等同直接时间)，暂不可选">春分定卯时(暂按直接时间)</Option>
 							</Select>
 						</div>
 					</div>
@@ -583,14 +583,14 @@ class CnTraditionInput extends Component{
 							</Select>
 						</div>
 						<div className="horosa-field-block">
-							<div className="horosa-field-label" title="天医两家起法只取其一:协纪辨方书正月起戌顺行、地医为其对冲;子平月支退一位(正月见丑)、无地医">天医口径</div>
+							<div className="horosa-field-label" title="天医两家起法只取其一：协纪辨方书正月起戌顺行、地医为其对冲；子平月支退一位(正月见丑)、无地医">天医口径</div>
 							<Select value={(this.props.baziOpt && this.props.baziOpt.tianyiSchool) || 'xieji'} onChange={this.onTianyiSchoolChange} disabled={outOfDomain} title={outOfDomain ? OUT_OF_DOMAIN_TITLE : undefined} size='small' style={{width:'100%'}} dropdownMatchSelectWidth={false} dropdownClassName="horosa-bazi-field-dropdown">
 								<Option value="xieji">协纪辨方书(兼地医)</Option>
 								<Option value="ziping">子平(月支退一位)</Option>
 							</Select>
 						</div>
 						<div className="horosa-field-block">
-							<div className="horosa-field-label" title="只作用于八字页(紫微 / 七政 / 六壬 / 金口诀不跟随);新命盘或载入命盘时复位;载入命盘自带的口径优先于全局设置">晚子时</div>
+							<div className="horosa-field-label" title="只作用于八字页(紫微 / 七政 / 六壬 / 金口诀不跟随)；新命盘或载入命盘时复位；载入命盘自带的口径优先于全局设置">晚子时</div>
 							{/* 四态语义单选(dayBoundary 权威口径,23:30 自检锚):
 							    子初换日        =after23NewDay 1+lateZi 1(23点即换日柱,时干次日起;壬寅庚子)
 							    子初换日·时干今日=1+0(日柱进位、时干按钟面当天干起;壬寅戊子)
@@ -646,8 +646,8 @@ class CnTraditionInput extends Component{
 						<div className="horosa-field-block">
 							<div className="horosa-field-label">交节比较</div>
 							<Select value={(this.props.baziOpt && this.props.baziOpt.jieqiFrame) || 'apparent'} onChange={this.onJieqiFrameChange} size='small' style={{width:'100%'}} dropdownMatchSelectWidth={false} dropdownClassName="horosa-bazi-field-dropdown">
-								<Option value="apparent" title="时间算法选了真太阳时 / 平太阳时:年柱、月柱、起运都拿换算后的出生时刻比交节(传统排法,先校时再照排)">按真太阳时</Option>
-								<Option value="absolute" title="交节是与出生地无关的天文瞬间:年柱、月柱、起运拿出生的绝对时刻比,真太阳时只定日柱、时柱">按绝对时刻</Option>
+								<Option value="apparent" title="时间算法选了真太阳时 / 平太阳时：年柱、月柱、起运都拿换算后的出生时刻比交节(传统排法，先校时再照排)">按真太阳时</Option>
+								<Option value="absolute" title="交节是与出生地无关的天文瞬间：年柱、月柱、起运拿出生的绝对时刻比，真太阳时只定日柱、时柱">按绝对时刻</Option>
 							</Select>
 						</div>
 						<div className="horosa-field-block">
@@ -732,7 +732,7 @@ class CnTraditionInput extends Component{
 								<div className="horosa-field-block">
 									<div className="horosa-field-label">流派标记</div>
 									<Select value={this.props.baziOpt.showSchoolMarks === false ? 0 : 1} onChange={this.onShowSchoolMarksChange}
-										disabled={noMarks} title={legacyUi ? deadHint('流派喜忌徽标') : (noMarks ? '当前流派(传统综合 / 纳音古法)本身不出单派喜忌徽标;换扶抑/格局/调候等单派后此项生效' : undefined)}
+										disabled={noMarks} title={legacyUi ? deadHint('流派喜忌徽标') : (noMarks ? '当前流派(传统综合 / 纳音古法)本身不出单派喜忌徽标；换扶抑/格局/调候等单派后此项生效' : undefined)}
 										size='small' style={{width:'100%'}} dropdownMatchSelectWidth={false} dropdownClassName="horosa-bazi-field-dropdown">
 										<Option value={1}>显示</Option>
 										<Option value={0}>隐藏</Option>

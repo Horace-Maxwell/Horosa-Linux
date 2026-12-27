@@ -6,7 +6,7 @@ import { findRecord, readFlag, writeFlag, flagUndo, withPersistNote } from '../r
 const want = (args)=>args.cancel !== true;
 function unchanged(args, f){
 	if(!f || readFlag(f.store, f.rec, 'starred') !== want(args)){ return null; }
-	return { ok: true, data: { cid: args.recordId, starred: want(args), changed: false }, summary: `${f.title} ${want(args) ? '已有星标' : '本来就没有星标'}`, message: want(args) ? '该记录已有星标,无需重复' : '该记录本来就没有星标' };
+	return { ok: true, data: { cid: args.recordId, starred: want(args), changed: false }, summary: `${f.title} ${want(args) ? '已有星标' : '本来就没有星标'}`, message: want(args) ? '该记录已有星标，无需重复' : '该记录本来就没有星标' };
 }
 
 export default {
@@ -21,13 +21,13 @@ export default {
 	},
 	undoKind: 'restore-record-flag',
 	origins: ['in-app', 'mcp'],
-	description: `给一条已存命盘/事盘加星标,或 cancel:true 取消星标(档案列表里可按星标筛选;不改其它字段,可撤销)。${GUIDE}:仅当用户说「把 X 加星/收藏/标星」或「去掉星标 / 取消收藏」时调用;记录 id 先用 list_records 取。`,
+	description: `给一条已存命盘/事盘加星标，或 cancel:true 取消星标(档案列表里可按星标筛选；不改其它字段，可撤销)。${GUIDE}：仅当用户说「把 X 加星/收藏/标星」或「去掉星标 / 取消收藏」时调用；记录 id 先用 list_records 取。`,
 	inputSchema: { type: 'object', additionalProperties: false, required: ['recordId'], properties: { recordId: { type: 'string', pattern: RECORD_ID_PATTERN, description: '记录 id' }, cancel: { type: 'boolean', default: false, description: 'true = 取消星标(缺省 false = 加星标)' } } },
 	preview(args){
 		const f = findRecord(args.recordId);
 		if(!f){ return null; }
 		const cur = readFlag(f.store, f.rec, 'starred');
-		return { title: `星标:${f.title}`, before: `星标:${cur ? '是' : '无'}`, after: `星标:${want(args) ? '是' : '无'}` };
+		return { title: `星标：${f.title}`, before: `星标：${cur ? '是' : '无'}`, after: `星标：${want(args) ? '是' : '无'}` };
 	},
 	noChange(args){ return unchanged(args, findRecord(args.recordId)); },
 	async run(args){

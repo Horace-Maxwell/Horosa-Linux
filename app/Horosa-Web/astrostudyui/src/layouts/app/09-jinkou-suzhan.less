@@ -43,58 +43,6 @@
         min-height: 0;
     }
 
-    .horosa-workspace-shell .horosa-suzhan-input-section {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        min-width: 0;
-        padding: 10px 11px;
-        border: 1px solid rgba(215, 173, 105, 0.16);
-        border-radius: 6px;
-        background: rgba(255, 255, 255, 0.018);
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-suzhan-input-section {
-        border-color: var(--horosa-border);
-        background: var(--horosa-surface-solid);
-    }
-
-    .horosa-workspace-shell .horosa-suzhan-field-title {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        color: var(--horosa-astro-gold);
-        font-size: var(--horosa-fs-body);
-        font-weight: 720;
-    }
-
-    .horosa-workspace-shell .horosa-suzhan-field-title .xq-icon {
-        font-size: var(--horosa-fs-title-sm);
-    }
-
-    .horosa-workspace-shell .horosa-suzhan-input-embed > div {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-    }
-
-    .horosa-workspace-shell .horosa-suzhan-input-embed .ant-row {
-        display: grid !important;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
-        margin: 0 !important;
-    }
-
-    .horosa-workspace-shell .horosa-suzhan-input-embed .ant-row:first-child {
-        display: block !important;
-    }
-
-    .horosa-workspace-shell .horosa-suzhan-input-embed .ant-col {
-        width: auto !important;
-        max-width: none !important;
-        padding: 0 !important;
-    }
-
     .horosa-workspace-shell .horosa-suzhan-redesign .xq-select,
     .horosa-workspace-shell .horosa-suzhan-redesign .ant-btn {
         width: 100%;
@@ -102,14 +50,7 @@
 
     .horosa-workspace-shell .horosa-suzhan-redesign .xq-select .ant-select-arrow,
     .horosa-workspace-shell .horosa-suzhan-redesign .ant-picker-suffix {
-        color: var(--horosa-astro-gold);
-    }
-
-    .horosa-workspace-shell .horosa-suzhan-input-embed span {
-        color: var(--horosa-astro-muted);
-        font-size: var(--horosa-fs-small);
-        line-height: 1.4;
-        word-break: break-word;
+        color: var(--horosa-gold-ink);
     }
 
     .horosa-workspace-shell .horosa-suzhan-redesign .horosa-suzhan-chart-panel {
@@ -313,19 +254,6 @@
         background: var(--horosa-surface-solid);
     }
 
-    .horosa-workspace-shell .horosa-jinkou-field-title {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        color: var(--horosa-astro-gold);
-        font-size: var(--horosa-fs-body);
-        font-weight: 720;
-    }
-
-    .horosa-workspace-shell .horosa-jinkou-field-title .xq-icon {
-        font-size: var(--horosa-fs-title-sm);
-    }
-
     .horosa-workspace-shell .horosa-jinkou-input-embed > div {
         display: flex;
         flex-direction: column;
@@ -343,8 +271,7 @@
         padding-left: 2px !important;
     }
 
-    .horosa-workspace-shell .horosa-jinkou-input-embed .ant-col-lg-12.ant-col-xl-8,
-    .horosa-workspace-shell .horosa-suzhan-input-embed .ant-col-lg-12.ant-col-xl-8 {
+    .horosa-workspace-shell .horosa-jinkou-input-embed .ant-col-lg-12.ant-col-xl-8 {
         flex: 0 0 50%;
         max-width: 50%;
     }
@@ -360,14 +287,14 @@
 
     .horosa-workspace-shell .horosa-jinkou-redesign .xq-select .ant-select-arrow,
     .horosa-workspace-shell .horosa-jinkou-redesign .ant-picker-suffix {
-        color: var(--horosa-astro-gold);
+        color: var(--horosa-gold-ink);
     }
 
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-jinkou-redesign .ant-input-number-input {
         color: var(--horosa-text) !important;
     }
 
-    .horosa-workspace-shell .horosa-jinkou-select-field {
+    .horosa-workspace-shell :is(.horosa-jinkou-select-field, .horosa-suzhan-select-field) {
         display: flex;
         flex-direction: column;
         gap: 5px;
@@ -473,7 +400,7 @@
 
     .horosa-workspace-shell .horosa-jinkou-warn-banner.is-hint strong {
         flex: 0 0 auto;
-        color: var(--horosa-accent);
+        color: var(--horosa-gold-ink);
     }
 
     .horosa-workspace-shell .horosa-jinkou-redesign .horosa-jinkou-tabs {
@@ -509,14 +436,14 @@
         min-height: 0;
     }
 
-    .horosa-workspace-shell .horosa-jinkou-field-grid2 {
+    .horosa-workspace-shell :is(.horosa-jinkou-field-grid2, .horosa-suzhan-field-grid) {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 8px 10px;
     }
+    .horosa-workspace-shell .horosa-suzhan-field-grid > .is-wide { grid-column: ~"1 / -1"; }
 
-    .horosa-workspace-shell .horosa-jinkou-section-card__title,
-    .horosa-workspace-shell .horosa-jinkou-card-title {
+    .horosa-workspace-shell .horosa-jinkou-section-card__title {
         display: flex;
         align-items: baseline;
         gap: 8px;
@@ -529,17 +456,9 @@
         line-height: 1.3;
     }
 
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-jinkou-section-card__title,
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-jinkou-card-title {
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-jinkou-section-card__title {
         color: var(--horosa-text);
         border-bottom-color: var(--horosa-border);
-    }
-
-    .horosa-workspace-shell .horosa-jinkou-section-card__title--standalone {
-        margin: 14px 0 8px;
-        padding: 0 0 0 8px;
-        border-bottom: none;
-        border-left: 3px solid var(--horosa-jx-other);
     }
 
     .horosa-workspace-shell .horosa-jinkou-card-hint {
@@ -551,12 +470,11 @@
     }
 
     .horosa-workspace-shell .horosa-jinkou-dong-row {
-        border-left: 3px solid rgba(215, 173, 105, 0.5);
-        padding: 3px 0 3px 8px;
+        padding: 3px 0;
     }
 
-    .horosa-workspace-shell .horosa-jinkou-dong-row.is-yong {
-        border-left-color: var(--horosa-danger, #c0563a);
+    .horosa-workspace-shell .horosa-jinkou-dong-row.is-yong .horosa-jinkou-dong-name {
+        color: var(--horosa-danger, #c0563a);
     }
 
     .horosa-workspace-shell .horosa-jinkou-dong-head {
@@ -567,7 +485,7 @@
 
     .horosa-workspace-shell .horosa-jinkou-dong-name {
         font-weight: 700;
-        color: var(--horosa-accent, #d7ad69);
+        color: var(--horosa-gold-ink);
     }
 
     .horosa-workspace-shell .horosa-jinkou-dong-row.is-yong .horosa-jinkou-dong-name {
@@ -613,34 +531,9 @@
     .horosa-workspace-shell .horosa-jinkou-info-row strong.is-xiong { color: var(--horosa-jx-xiong); }
     .horosa-workspace-shell .horosa-jinkou-info-row strong.is-muted { color: var(--horosa-jx-muted); }
 
-    .horosa-workspace-shell .horosa-jinkou-four-row {
-        display: grid;
-        grid-template-columns: 54px minmax(0, 1fr);
-        gap: 8px;
-        align-items: start;
-        color: var(--horosa-astro-muted);
-        font-size: var(--horosa-fs-small);
-        line-height: 1.45;
-    }
-
     .horosa-workspace-shell .horosa-jinkou-four-label {
-        color: var(--horosa-astro-gold);
+        color: var(--horosa-gold-ink);
         font-weight: 720;
-    }
-
-    .horosa-workspace-shell .horosa-jinkou-four-row strong {
-        display: block;
-        color: var(--horosa-astro-text);
-        font-size: var(--horosa-fs-body-lg);
-        font-weight: 720;
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-jinkou-four-row strong {
-        color: var(--horosa-text);
-    }
-
-    .horosa-workspace-shell .horosa-jinkou-nested-tabs .ant-tabs-content-holder {
-        padding-top: 4px;
     }
 
     .horosa-workspace-shell .horosa-jinkou-empty {
@@ -721,26 +614,13 @@
         color: var(--horosa-text);
     }
 
-    .horosa-workspace-shell .horosa-jinkou-source {
-        margin-top: 5px;
-        color: var(--horosa-astro-muted, var(--horosa-text-soft));
-        font-size: var(--horosa-fs-caption);
-        line-height: 1.5;
-    }
-
     .horosa-workspace-shell .horosa-jinkou-note-row {
-        border-left: 3px solid var(--horosa-jx-muted);
-        padding: 3px 0 3px 9px;
+        padding: 3px 0;
         margin-bottom: 6px;
         line-height: 1.6;
     }
 
     /* ── 流派四维金滑块（与七政/印占同款 XQSegmented，纵向标签+满宽分段）── */
-    .horosa-workspace-shell .horosa-jinkou-school-seg-grid {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 10px;
-    }
 
     .horosa-workspace-shell .horosa-jinkou-school-seg-label {
         display: block;
@@ -840,7 +720,7 @@
     }
 
     .horosa-workspace-shell .horosa-jinkou-hezhan-tag.is-use {
-        color: var(--horosa-accent);
+        color: var(--horosa-gold-ink);
         border-color: color-mix(in srgb, var(--horosa-accent) 45%, transparent); @supports not (color: color-mix(in srgb, red, red)) { border-color: rgba(var(--horosa-accent-rgb), 0.45); }
         background: color-mix(in srgb, var(--horosa-accent) 10%, transparent); @supports not (color: color-mix(in srgb, red, red)) { background: rgba(var(--horosa-accent-rgb), 0.1); }
         font-weight: 700;
@@ -917,7 +797,7 @@
 
     .horosa-workspace-shell .horosa-jinkou-sixiang-row {
         display: grid;
-        grid-template-columns: 76px repeat(6, minmax(56px, 1fr));
+        grid-template-columns: 32px 26px minmax(0, 1.6fr) 26px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr);   // 六列都在一屏里:一两个字的列收窄
         gap: 6px;
         align-items: center;
         padding: 4px 2px;
@@ -938,8 +818,9 @@
 
     .horosa-workspace-shell .horosa-jinkou-sixiang-pos {
         display: inline-flex;
+        flex-wrap: wrap;   // 列窄:干支落到位名下面
         align-items: baseline;
-        gap: 4px;
+        gap: 0 4px;
         font-weight: 700;
     }
 
@@ -947,7 +828,7 @@
         font-style: normal;
         font-weight: 400;
         font-size: var(--horosa-fs-caption);
-        color: var(--horosa-accent);
+        color: var(--horosa-gold-ink);
     }
 
     .horosa-workspace-shell .horosa-jinkou-sixiang-notes {
@@ -974,7 +855,7 @@
     /* 非 6 数据列的表另设列模板。列数走容器 modifier 类，不用父级选择器 ——
        macOS 12 的 WebView 不支持它，那里会静默退回 6 列模板把表挤歪（preflight [93] 守这条）。 */
     .horosa-workspace-shell .horosa-jinkou-sixiang-table.is-cols4 .horosa-jinkou-sixiang-row {
-        grid-template-columns: 82px repeat(4, minmax(64px, 1fr));
+        grid-template-columns: 44px repeat(4, minmax(40px, 1fr));
     }
 
     .horosa-workspace-shell .horosa-jinkou-sixiang-table.is-cols3 .horosa-jinkou-sixiang-row {
@@ -1026,13 +907,13 @@
     }
 
     .horosa-workspace-shell .horosa-jinkou-fuwen-head:hover .horosa-jinkou-fuwen-title {
-        color: var(--horosa-accent);
+        color: var(--horosa-gold-ink);
     }
 
     .horosa-workspace-shell .horosa-jinkou-fuwen-caret {
         flex: 0 0 auto;
         width: 12px;
-        color: var(--horosa-accent);
+        color: var(--horosa-gold-ink);
         font-size: var(--horosa-fs-micro);
     }
 
@@ -1059,7 +940,7 @@
     .horosa-workspace-shell .horosa-jinkou-fuwen-body {
         margin: 8px 0 2px 18px;
         padding-left: 10px;
-        border-left: 2px solid var(--horosa-accent);
+        border-left: 1px solid var(--horosa-border);
     }
 
     .horosa-workspace-shell .horosa-jinkou-fuwen-body p {
@@ -1107,39 +988,12 @@
         line-height: 1.7;
     }
 
-    .horosa-workspace-shell .horosa-jinkou-note-row.is-ji { border-left-color: var(--horosa-jx-ji); }
     .horosa-workspace-shell .horosa-jinkou-note-row.is-ji > .horosa-jinkou-note-head { color: var(--horosa-jx-ji); }
-    .horosa-workspace-shell .horosa-jinkou-note-row.is-sheng { border-left-color: var(--horosa-jx-sheng); }
     .horosa-workspace-shell .horosa-jinkou-note-row.is-sheng > .horosa-jinkou-note-head { color: var(--horosa-jx-sheng); }
-    .horosa-workspace-shell .horosa-jinkou-note-row.is-he { border-left-color: var(--horosa-jx-he); }
     .horosa-workspace-shell .horosa-jinkou-note-row.is-he > .horosa-jinkou-note-head { color: var(--horosa-jx-he); }
-    .horosa-workspace-shell .horosa-jinkou-note-row.is-xiong { border-left-color: var(--horosa-jx-xiong); }
     .horosa-workspace-shell .horosa-jinkou-note-row.is-xiong > .horosa-jinkou-note-head { color: var(--horosa-jx-xiong); }
-    .horosa-workspace-shell .horosa-jinkou-note-row.is-ke { border-left-color: var(--horosa-jx-ke); }
     .horosa-workspace-shell .horosa-jinkou-note-row.is-ke > .horosa-jinkou-note-head { color: var(--horosa-jx-ke); }
-    .horosa-workspace-shell .horosa-jinkou-note-row.is-chong { border-left-color: var(--horosa-jx-chong); }
     .horosa-workspace-shell .horosa-jinkou-note-row.is-chong > .horosa-jinkou-note-head { color: var(--horosa-jx-chong); }
-    .horosa-workspace-shell .horosa-jinkou-note-row.is-xing { border-left-color: var(--horosa-jx-other); }
     .horosa-workspace-shell .horosa-jinkou-note-row.is-xing > .horosa-jinkou-note-head { color: var(--horosa-jx-other); }
     .horosa-workspace-shell .horosa-jinkou-note-row.is-muted > .horosa-jinkou-note-head { color: var(--horosa-astro-text, var(--horosa-text)); }
 
-    .horosa-workspace-shell .horosa-jinkou-snapshot {
-        min-height: 100%;
-        margin: 0;
-        padding: 10px;
-        border: 1px solid rgba(215, 173, 105, 0.14);
-        border-radius: 6px;
-        background: rgba(255, 255, 255, 0.018);
-        color: var(--horosa-astro-muted);
-        font-family: inherit;
-        font-size: var(--horosa-fs-small);
-        line-height: 1.55;
-        white-space: pre-wrap;
-        word-break: break-word;
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-jinkou-snapshot {
-        border-color: var(--horosa-border);
-        background: var(--horosa-surface-solid);
-        color: var(--horosa-text-soft);
-    }

@@ -10,15 +10,15 @@ export const DIANJI_RECENT_MAX = 12;
 export const DIANJI_MARKS_MAX = 500;
 export const DIANJI_VIEWS = ['shelf', 'reader', 'search', 'mine', 'marks', 'about'];
 export const DIANJI_LAYERS = ['reading', 'base', 'both'];
-export const DIANJI_SIDE_TABS = ['ent', 'marks', 'cite', 'find', 'about'];
-// 阅读器版式修订号:2 = 工作台(目录 | 正文 | 右栏常驻,右栏五页)
+export const DIANJI_SIDE_TABS = ['ent', 'marks', 'ai', 'cite', 'find', 'about'];
+// 阅读器版式修订号:2 = 工作台(目录 | 正文 | 右栏常驻,右栏六页)
 export const DIANJI_READER_REV = 2;
 // 字号四档(正文 px);行高随字号在样式里定
 export const DIANJI_FONT_STEPS = [15, 17, 19, 22];
 export const DIANJI_MARK_TEXT_MAX = 240;
 
 const DEFAULTS = Object.freeze({ view: 'shelf', category: '', listMode: 'spines', bookId: '', chapter: 0, layer: 'reading', fontStep: 1, query: '', searchCategory: '', panelOpen: true,
-	filterCompleteness: '', filterEra: '', filterProvider: '', showParaNo: true, showPages: true, sideTab: 'ent', zhupi: false, meipi: true, citeFormat: 'short', entities: true, sidePanel: true, paraActs: 'hover', paraHint: true });
+	filterCompleteness: '', filterEra: '', filterProvider: '', showParaNo: true, showPages: true, sideTab: 'ent', sideWidth: 340, zhupi: false, meipi: true, citeFormat: 'short', entities: true, sidePanel: true, paraActs: 'hover', paraHint: true });
 export const DIANJI_CITE_FORMAT_KEYS = ['short', 'gbt', 'note'];
 export const DIANJI_SHELF_SORTS = ['cat', 'title', 'author', 'comp', 'chars', 'vol'];
 
@@ -52,6 +52,7 @@ export function normalizeDianjiState(raw){
 		// 右栏停在哪一页、开着与否。换成工作台版式(readerRev 2)以前存下的「收起 / 停在本书」是那时的缺省、不是读者挑的:
 		// 头一回按新版式打开时右栏开着、停在「实体」(读者挑过的「笔记 / 书内检索」照旧);之后读者再收起、换页都照记
 		sideTab: Number(r.readerRev) >= DIANJI_READER_REV || (r.sideTab && r.sideTab !== 'about') ? pick(r.sideTab, DIANJI_SIDE_TABS, DEFAULTS.sideTab) : DEFAULTS.sideTab,
+		sideWidth: Number.isFinite(r.sideWidth) ? Math.round(Math.max(300, Math.min(4000, r.sideWidth))) : DEFAULTS.sideWidth,   // 右栏宽(读者拖的;放不下时阅读器再收)
 		zhupi: r.zhupi === true,   // 批注以朱笔旁批写在划线之后(否则只划线、点开看)
 		meipi: r.meipi !== false,  // 竖排时批注写成天头眉批(朱字,虚线连到被批的字);关了照横排的样子
 		citeFormat: pick(r.citeFormat, DIANJI_CITE_FORMAT_KEYS, DEFAULTS.citeFormat),

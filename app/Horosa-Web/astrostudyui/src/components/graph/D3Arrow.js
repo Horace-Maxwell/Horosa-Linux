@@ -1,4 +1,3 @@
-import * as d3 from 'd3';
 import {randomStr,} from '../../utils/helper';
 
 class D3Arrow {

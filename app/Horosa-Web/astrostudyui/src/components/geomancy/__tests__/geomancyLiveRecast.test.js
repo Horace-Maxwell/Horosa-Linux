@@ -181,25 +181,39 @@ describe('地占 · 改设置/改时地即实时重算', () => {
 		expect(global.__calls[0].lat).toBe(convertLatToStr(31.23));
 	});
 
-	test('改完时地立刻点起盘:待触发的重排作废,只走那一次真起盘', async () => {
+	test('改完时地立刻点起盘:排着的重排作废,只走那一次真起盘', async () => {
 		const i = mk(LIVE.european_classical, null, { fields: F1 });
 		i.props = { ...i.props, fields: F2 };
-		i.componentDidUpdate({ ...PROPS, fields: F1 });   // 排下一拍重排
+		i.componentDidUpdate({ ...PROPS, fields: F1 });   // 头一下当场重排
+		i.props = { ...i.props, fields: F3 };
+		i.componentDidUpdate({ ...PROPS, fields: F2 });   // 紧接着的一下排着等
 		await i.clickCast();                              // 用户抢先点了起盘
+		jest.advanceTimersByTime(400);
+		await flush();
+		expect(global.__calls).toHaveLength(2);           // 当场那次 + 真起盘;排着的那次作废
+		expect(global.__calls[1].seedMode).toBe('random');
+		expect(global.__calls[1].time).toBe('22:05:00');
+	});
+
+	test('单改一次当场就重排,不必等', async () => {
+		const i = mk(LIVE.european_classical, null, { fields: F1 });
+		i.props = { ...i.props, fields: F2 };
+		i.componentDidUpdate({ ...PROPS, fields: F1 });
+		await flush();
+		expect(global.__calls).toHaveLength(1);
 		jest.advanceTimersByTime(400);
 		await flush();
 		expect(global.__calls).toHaveLength(1);
 	});
 
-	test('连改多拍只打一次后端(防抖)', async () => {
+	test('连改多拍:头一下当场,其余并成最后一次', async () => {
 		const i = mk(LIVE.european_classical, null, { fields: F1 });
-		i.props = { ...i.props, fields: F2 };
-		i.componentDidUpdate({ ...PROPS, fields: F1 });
-		i.props = { ...i.props, fields: F3 };
-		i.componentDidUpdate({ ...PROPS, fields: F2 });
+		let prev = F1;
+		[F2, F1, F2, F3].forEach((f) => { i.props = { ...i.props, fields: f }; i.componentDidUpdate({ ...PROPS, fields: prev }); prev = f; });
 		jest.advanceTimersByTime(400);
 		await flush();
-		expect(global.__calls).toHaveLength(1);
+		expect(global.__calls).toHaveLength(2);
+		expect(global.__calls[1].time).toBe('22:05:00');   // 落在最后一次改的时刻上
 	});
 
 	test('改问类 → 重算,且请求体带的是该问类的预设主宫', async () => {
@@ -429,15 +443,18 @@ describe('地占 · 没发出去的起盘不丢待触发的时地重排', () => 
 	test('报数不足的起盘报错返回:先前排下的时地重排照样触发', async () => {
 		const i = mk(LIVE.european_classical, { seedMode: 'numbers', castNumbers: '1 2 3' }, { fields: F1 });
 		i.props = { ...i.props, fields: F2 };
-		i.componentDidUpdate({ ...PROPS, fields: F1 });   // 排下一拍重排
+		i.componentDidUpdate({ ...PROPS, fields: F1 });   // 头一下当场重排
+		i.props = { ...i.props, fields: F3 };
+		i.componentDidUpdate({ ...PROPS, fields: F2 });   // 紧接着的一下排着等
 		const { message } = require('antd');
 		const err = jest.spyOn(message, 'error').mockImplementation(() => {});
 		await i.clickCast();                              // 报数不足:不发请求
-		expect(global.__calls).toHaveLength(0);
+		expect(global.__calls).toHaveLength(1);
+		expect(global.__calls[0].lon).toBe(convertLonToStr(121.47));
 		jest.advanceTimersByTime(400);
 		await flush();
-		expect(global.__calls).toHaveLength(1);           // 时地重排照样打了
-		expect(global.__calls[0].lon).toBe(convertLonToStr(121.47));
+		expect(global.__calls).toHaveLength(2);           // 排着的那次时地重排照样打了
+		expect(global.__calls[1].time).toBe('22:05:00');
 		err.mockRestore();
 	});
 });

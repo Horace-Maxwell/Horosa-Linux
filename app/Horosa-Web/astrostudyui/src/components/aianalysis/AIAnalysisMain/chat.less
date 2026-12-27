@@ -206,7 +206,7 @@
 		color: var(--horosa-astro-text, #efe4d2) !important;
 	}
 	.contextBannerEdit {
-		color: var(--horosa-astro-gold, #e7bd75) !important;
+		color: var(--horosa-gold-ink) !important;
 	}
 }
 
@@ -344,8 +344,9 @@
 
 .markdownBody blockquote {
 	margin: 8px 0;
-	padding: 4px 12px;
-	border-left: 3px solid var(--horosa-border);
+	padding: 6px 12px;
+	border-radius: 6px;
+	background: var(--horosa-panel-soft);
 	color: var(--horosa-muted);
 }
 
@@ -752,9 +753,7 @@
 }
 
 .tableTitleText {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	overflow-wrap: break-word;
 	min-width: 0;
 	flex: 1 1 auto;
 }
@@ -889,5 +888,5 @@
 	color: var(--horosa-md-strong, var(--horosa-gold));
 }
 .markdownBody li::marker {
-	color: var(--horosa-gold);
+	color: var(--horosa-gold-ink);
 }

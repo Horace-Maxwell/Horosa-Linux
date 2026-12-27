@@ -26,9 +26,9 @@ export async function reconcileTasksOnBoot(opts){
 			const nextRun = (t.kind === 'scheduled' && t.spec && t.spec.schedule) ? computeNextRun(t.spec.schedule, new Date()) : null;
 			if(nextRun){
 				// eslint-disable-next-line no-await-in-loop
-				await patchTask(t.id, { status: 'scheduled', nextRunAt: nextRun, log: t.log.concat({ at: new Date().toISOString(), text: '应用重启时仍在运行 → 本次中断;已自动重排下一次' }) });
+				await patchTask(t.id, { status: 'scheduled', nextRunAt: nextRun, log: t.log.concat({ at: new Date().toISOString(), text: '应用重启时仍在运行 → 本次中断；已自动重排下一次' }) });
 				// eslint-disable-next-line no-await-in-loop
-				try{ await pushNotice({ level: 'warn', title: '定时任务上次运行被中断', body: `${t.title || t.id}:应用关闭 / 刷新时仍在运行,已按排期自动重排下一次`, taskId: t.id }); }catch(e){ /* noop: 通知失败不阻断 */ }
+				try{ await pushNotice({ level: 'warn', title: '定时任务上次运行被中断', body: `${t.title || t.id}：应用关闭 / 刷新时仍在运行，已按排期自动重排下一次`, taskId: t.id }); }catch(e){ /* noop: 通知失败不阻断 */ }
 			}else{
 				// eslint-disable-next-line no-await-in-loop
 				await patchTask(t.id, { status: 'interrupted', log: t.log.concat({ at: new Date().toISOString(), text: '应用重启时仍在运行 → 标记中断(可继续或取消)' }) });
@@ -39,4 +39,3 @@ export async function reconcileTasksOnBoot(opts){
 	return { interrupted: n };
 }
 
-export function __resetReconcileForTests(){ if(recheckTimer){ clearTimeout(recheckTimer); recheckTimer = null; } }

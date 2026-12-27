@@ -6,7 +6,8 @@ import { XQSelect, XQTextArea, XQRadio, XQPopconfirm } from '../xq-ui';
 import {
 	RELATION_TYPES, appendRecordJournal, linkRecords, unlinkRecords, findDuplicateGroups, mergeRecords,
 } from '../../utils/recordRelations';
-import { toastRecordWrite } from '../../utils/recordStoreNotice';
+import { toastRecordWrite, sentenceSpans } from '../../utils/recordStoreNotice';
+import { SCRIPT_KEEP_CLASS } from '../../utils/scriptMode';
 
 const Option = XQSelect.Option;
 
@@ -33,16 +34,16 @@ export function RecordJournalModal({ visible, kind, record, onClose, onChanged }
 	}
 
 	return (
-		<Modal visible={visible} title={`断事日志：${record.name || record.event || ''}`} width={520} onCancel={onClose} footer={[<Button key='c' onClick={onClose}>关闭</Button>]}>
+		<Modal visible={visible} title={<span><span>断事日志：</span><span className={SCRIPT_KEEP_CLASS}>{record.name || record.event || ''}</span></span>} width={520} onCancel={onClose} footer={[<Button key='c' onClick={onClose}>关闭</Button>]}>
 			<XQTextArea value={text} onChange={(e)=>setText(e.target.value)} placeholder='记一条：断了什么 / 应验情况 / 回访反馈…' autoSize={{ minRows: 2, maxRows: 4 }} style={{ width: '100%' }} />
 			<div style={{ textAlign: 'right', marginTop: 6 }}><Button size='small' type='primary' onClick={add}>追加</Button></div>
 			<div style={{ marginTop: 10, maxHeight: 300, overflowY: 'auto' }}>
 				{journal.length ? journal.map((j, i)=>(
 					<div key={`${j.at}-${i}`} style={{ padding: '6px 0', borderBottom: '1px solid rgba(128,128,128,0.15)' }}>
 						<div style={{ fontSize: 12, color: 'var(--horosa-text-secondary)' }}>{j.at}</div>
-						<div style={{ whiteSpace: 'pre-wrap' }}>{j.text}</div>
+						<div className={SCRIPT_KEEP_CLASS} style={{ whiteSpace: 'pre-wrap' }}>{j.text}</div>
 					</div>
-				)) : <div style={{ color: 'var(--horosa-text-secondary)' }}>暂无日志——每条自动带时间戳，随记录导出/备份全链保留</div>}
+				)) : <div style={{ color: 'var(--horosa-text-secondary)' }}>暂无日志</div>}
 			</div>
 		</Modal>
 	);
@@ -53,9 +54,10 @@ export function RecordJournalModal({ visible, kind, record, onClose, onChanged }
 export function describeExistingRelation(a, b, type){
 	const label = (RELATION_TYPES.find((t)=>t.value === type) || {}).label || `${type || ''}`;
 	const nameOf = (r)=>`${(r && (r.name || r.event)) || ''}`.trim();
-	const an = nameOf(a) || '左';
-	const bn = nameOf(b) || '右';
-	return `当前关系：右为左的「${label}」（${bn} 是 ${an} 的${label}）`;
+	const an = nameOf(a);
+	const bn = nameOf(b);
+	// 两边都有名字才补一句「谁是谁的…」(没有名字时拿「左 / 右」顶替,英文成「右 is 左's」)
+	return an && bn ? `当前关系：右为左的「${label}」（${bn} 是 ${an} 的${label}）` : `当前关系：右为左的「${label}」`;
 }
 
 // 关联关系:恰选两条时建立/解除双向关系边。
@@ -69,7 +71,7 @@ export function RecordLinkModal({ visible, kind, pair, onClose, onChanged }){
 
 	return (
 		<Modal visible={visible} title='关联两条记录' width={420} onCancel={onClose} footer={null}>
-			<div style={{ marginBottom: 10 }}>{`${a.name || a.event} ↔ ${b.name || b.event}`}</div>
+			<div className={SCRIPT_KEEP_CLASS} style={{ marginBottom: 10 }}>{`${a.name || a.event || '—'} ↔ ${b.name || b.event || '—'}`}</div>
 			{existing ? (
 				<div style={{ marginBottom: 10, fontSize: 12, opacity: 0.7 }}>
 					{describeExistingRelation(a, b, existing.type)}
@@ -142,13 +144,14 @@ export function DuplicateMergeModal({ visible, kind, records, timeField, onClose
 				// 被并的那条进了回收站:当前载入的正是它 → 由宿主脱离记录(命盘)/ 清掉(事盘)
 				if(typeof onRemoved === 'function'){ try{ onRemoved([rest[i].cid]); }catch(_e){ /* 宿主处理失败不影响合并 */ } }
 			}catch(e){
+				// 一组整句(一句一个节点,英日按整句换;此前拼成一串,英日整条或半截露中文)
 				const left = rest.length - i - 1;
-				const leftText = left ? `，其余 ${left} 条还没合并` : '';
-				const doneText = done ? `已并入 ${done} 条；` : '';
+				const doneText = done ? `已并入 ${done} 条。` : '';
+				const leftText = left ? `其余 ${left} 条还没合并。` : '';
 				if(e && e.partial){
-					message.warning(`${doneText}第 ${done + 1} 条已并进主记录，但没能移入回收站（本地存储空间不足），它还在列表里${leftText}。清理空间后先手动删掉这条，再对剩下的重新合并（重复合并会把备注与日志再拼一遍）`);
+					message.warning(sentenceSpans([doneText, `第 ${done + 1} 条已并进主记录，但没能移入回收站（本地存储空间不足），它还在列表里。`, leftText, '清理空间后先手动删掉这条，再对剩下的重新合并（重复合并会把备注再拼一遍）。']));
 				}else{
-					message.error(`${doneText}合并中断：本地存储空间不足${leftText}，请先导出清理后重试`);
+					message.error(sentenceSpans([doneText, '合并中断：本地存储空间不足。', leftText, '请先导出清理后重试。']));
 				}
 				onChanged();
 				return;
@@ -163,7 +166,8 @@ export function DuplicateMergeModal({ visible, kind, records, timeField, onClose
 		<Modal visible={visible} title='查重与合并' width={560} onCancel={onClose} footer={[<Button key='c' onClick={onClose}>关闭</Button>]}>
 			{groups.length ? groups.map((group, gi)=>(
 				<div key={group[0].cid} style={{ marginBottom: 14, padding: 10, border: '1px solid rgba(128,128,128,0.25)', borderRadius: 6 }}>
-					<div style={{ marginBottom: 6, fontWeight: 600 }}>{`疑似重复：${group[0].name || group[0].event}（${group.length} 条）`}</div>
+					{/* 用户起的名字、地点、备注原样(不换语言);前后的说明各成节点按该档换 */}
+					<div style={{ marginBottom: 6, fontWeight: 600 }}><span>疑似重复：</span><span className={SCRIPT_KEEP_CLASS}>{group[0].name || group[0].event}</span><span>{`（${group.length} 条）`}</span></div>
 					{group.map((r)=>(
 						<div key={r.cid} style={{ display: 'flex', alignItems: 'center', fontSize: 12, padding: '2px 0' }}>
 							<XQRadio
@@ -172,7 +176,7 @@ export function DuplicateMergeModal({ visible, kind, records, timeField, onClose
 								onChange={()=>setPrimaryByGroup({ ...primaryByGroup, [gi]: r.cid })}
 								style={{ marginRight: 6 }}
 							/>
-							<span style={{ flex: 1 }}>{`${r.birth || r.divTime || ''} · ${r.pos || ''}${r.memo ? ` · 备注:${`${r.memo}`.slice(0, 10)}` : ''} · 更新:${r.updateTime}`}</span>
+							<span style={{ flex: 1 }}><span className={SCRIPT_KEEP_CLASS}>{`${r.birth || r.divTime || ''} · ${r.pos || ''}`}</span>{r.memo ? <>{' · '}<span>备注：</span><span className={SCRIPT_KEEP_CLASS}>{`${r.memo}`}</span></> : null}{' · '}<span>更新时间：</span><span className={SCRIPT_KEEP_CLASS}>{`${r.updateTime || ''}`}</span></span>
 						</div>
 					))}
 					<div style={{ textAlign: 'right', marginTop: 6 }}>

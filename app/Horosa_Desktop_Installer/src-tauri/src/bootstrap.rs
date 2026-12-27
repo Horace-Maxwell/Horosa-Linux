@@ -21,7 +21,7 @@ pub(crate) fn trigger_reinstall(app: AppHandle) -> std::result::Result<(), &'sta
     };
     if bootstrap_busy() || REINSTALL_INFLIGHT.swap(true, Ordering::SeqCst) {
         ledger_mark("rust.reinstall_refused_busy", None);
-        return Err("启动/修复/更新流程正在进行,请稍候片刻再试");
+        return Err("启动/修复/更新流程正在进行，请稍候片刻再试");
     }
     let win = window.clone();
     let app_handle = app.clone();
@@ -206,7 +206,7 @@ pub(crate) fn runtime_bootstrap(
             ledger_mark("rust.app_translocated", None);
             emit_status(
                 &window,
-                "检测到 App 正从下载的临时位置运行:可在菜单选择「移入「应用程序」文件夹…」一键搬迁并重开,以获得完整的自动更新体验。",
+                "检测到 App 正从下载的临时位置运行：可在菜单选择「移入「应用程序」文件夹…」一键搬迁并重开，以获得完整的自动更新体验。",
             );
         }
     }
@@ -341,18 +341,13 @@ pub(crate) fn runtime_bootstrap(
     let skip_mongo_ping = true;
     if first_launch_after_update {
         emit_status(&window, "检测到刚完成更新，正在执行更新后的首次恢复启动…");
-        // 修复(更新后卡顿):runtime 已在安装前逐字节验签,首启走 trusted 快路径(通常 ~10 秒内,
-        // 冷启动略久)。用不确定进度动画 + 明确文案,避免冷启动的短暂停顿被当成「卡死」而被强退。
-        emit_indeterminate_progress(&window, 78, "更新已完成，正在恢复启动,通常约 10 秒,请稍候…");
-        // 修复(更新后卡在启动页 / 不进主界面 / 「进入主界面」按钮无效 —— 真因):
-        // 原先此处调 `cleanup_state(&app)`,它会 `web_shutdown.take()` 后 `store(true)`,把本次
-        // runtime_bootstrap 上方刚 `start_static_server` 起来的静态服务器(web_port)直接关掉 →
-        // 之后 `emit_ready` 让 webview 导航到的 `frontend_url`(http://127.0.0.1:web_port/index.html)
-        // 立刻连不上 → 永远停在启动页(每次更新必现;普通重启不走此分支故正常,这也是「重启就好」的原因)。
-        // 实测:此刻 curl web_port 直接 connection-refused、进程零监听端口。`cleanup_state` 在这里对
-        // session 是 no-op(`start_runtime` 还没跑、session 为 None),唯一实际效果就是误杀静态服务器。
-        // 故直接去掉,只保留 1s 缓冲。
-        thread::sleep(Duration::from_secs(1));
+        // 用不确定进度动画 + 明确文案,避免冷启动的短暂停顿被当成「卡死」而被强退。
+        emit_indeterminate_progress(
+            &window,
+            78,
+            "更新已完成，正在恢复启动，通常约 10 秒，请稍候…",
+        );
+        // ⚠️ 这里不能调 cleanup_state:它会误杀静态服务器(上面刚起来的那个),webview 随后连不上页面、永远停在启动页。
     }
     // 前后端启动重叠(仅温启快路径):静态服务器已起、三口已定 → 立即把 webview 导航到
     // 前端,umi 下载/解析/JS 启动与 Java/Python 引导并行;前端 request 层检测 URL 的 early=1
@@ -435,7 +430,7 @@ pub(crate) fn runtime_bootstrap(
             )
             .map_err(|retry_err| {
                 anyhow!(
-                    "更新后首次启动失败，已自动重试一次仍未恢复。\n首次错误:\n{:#}\n\n重试错误:\n{:#}",
+                    "更新后首次启动失败，已自动重试一次仍未恢复。\n首次错误：\n{:#}\n\n重试错误：\n{:#}",
                     first_err,
                     retry_err
                 )
@@ -451,7 +446,7 @@ pub(crate) fn runtime_bootstrap(
             emit_indeterminate_progress(
                 &window,
                 82,
-                "快速启动校验未通过 · 已自动切换完整校验(预计 30-60 秒,属正常保护)",
+                "快速启动校验未通过 · 已自动切换完整校验(预计 30-60 秒，属正常保护)",
             );
             stop_runtime(&paths, Some((backend_port, chart_port)));
             thread::sleep(Duration::from_secs(1));
@@ -469,7 +464,7 @@ pub(crate) fn runtime_bootstrap(
             )
             .map_err(|retry_err| {
                 anyhow!(
-                    "快速启动失败，已自动回退到完整校验启动一次仍未恢复。\n首次错误:\n{:#}\n\n回退错误:\n{:#}",
+                    "快速启动失败，已自动回退到完整校验启动一次仍未恢复。\n首次错误：\n{:#}\n\n回退错误：\n{:#}",
                     first_err,
                     retry_err
                 )

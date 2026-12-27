@@ -19,7 +19,6 @@ from websrv.horosa_engine_common import (
     timezone_to_float,
 )
 
-from datetime import datetime
 
 from astrostudy.cetian_ziwei import (
     CETIAN_18_FLYING_STARS,
@@ -154,7 +153,7 @@ def _build_yiyu_sections(chart, yiyu, show):
         tong_txt = "  ".join(f"{t['age']}岁{t['palace']}({t['branch_name']})" for t in tong)
         sections.append({"title": "童限", "rows": [
             row("童限十五岁", tong_txt),
-            row("起童限诀", "一命二财三疾厄,四妻五福顺行流,六岁却从官禄位,循环十五满童周"),
+            row("起童限诀", "一命二财三疾厄，四妻五福顺行流，六岁却从官禄位，循环十五满童周"),
         ]})
 
         rows = []
@@ -209,7 +208,7 @@ def _build_yiyu_sections(chart, yiyu, show):
             row("七煞", _stars_to_branch_text(liunian["qisha"])),
             row("三台八座", f"三台{_bn(liunian['santai'])} 八座{_bn(liunian['bazuo'])}"),
             row("起法", "生时法(七煞星逐年飞例/飞星赋)" if liunian["qisha_mode"] != "suishu"
-                else "岁数法(起外缠诸星例,一岁一宫)"),
+                else "岁数法(起外缠诸星例，一岁一宫)"),
         ]})
         sections.append({"title": "十七飞星", "rows": [
             row(f"{it['star']}({_bn(it['branch'])})", it["text"]) for it in liunian["shiqi"]
@@ -285,6 +284,35 @@ def _build_yiyu_sections(chart, yiyu, show):
     return sections
 
 
+def _degree(value):
+    """十进制度数至多四位小数(31.616666666666667 → 31.6167)。"""
+    return round(value, 4) if isinstance(value, float) else value
+
+
+# 各项取法的写法与左栏、挂载设置的选项同名
+_CALIBRES = {
+    "book": [
+        ("庙旺取法", "brightness_school", {"yiyu": "移语本·诸星格", "quanji": "全集本·诗诀"}),
+        ("身宫取法", "shen_gong_mode", {"yizheng": "引证图口径", "literal": "正文直读"}),
+        ("大限取法", "daxian_mode", {"yiyu": "阳年从命·阴年从身", "legacy": "顺从命·逆从身(旧)"}),
+        ("罗网取法", "tianluoMode", {"benshu": "本书·月日法", "zhongtian": "中天太极·月时法"}),
+    ],
+    "kentang": [
+        ("农历取法", "lunar_mode", {"sxtwl": "天文历算(修正)", "classic": "原(闰月旧法)"}),
+        ("正曜布法", "star_order", {"reverse": "逆布(书)", "forward": "顺布(原)"}),
+    ],
+}
+
+
+def _calibre_rows(pan, chart, is_kentang):
+    out = []
+    for label, key, names in _CALIBRES["kentang" if is_kentang else "book"]:
+        value = chart.get(key, pan.get(key))
+        if names.get(value):
+            out.append(row(label, names[value]))
+    return out
+
+
 def _build_sections(pan, show_wu_xing_ju=True, show_sihua=True, show_flying=True, show_brightness=True, show_solar_term=True, yiyu=None, palace_extra=None, show_yiyu=None):
     # show_* 显示开关仅过滤输出段/行,绝不改既有算法;默认全显=现状(字节级零回归)。
     # yiyu/palace_extra/show_yiyu: 书法(移语本)增强层,原法(kentang)恒为 None,零触碰。
@@ -312,12 +340,13 @@ def _build_sections(pan, show_wu_xing_ju=True, show_sihua=True, show_flying=True
             "rows": [
                 row("起盘时间", f"{pan.get('dateStr', '')} {pan.get('timeStr', '')}".strip()),
                 row("时区", format_timezone_label(pan.get('timezone'))),
-                row("经度", pan.get("longitude")),
-                row("纬度", pan.get("latitude")),
+                row("经度", _degree(pan.get("longitude"))),
+                row("纬度", _degree(pan.get("latitude"))),
                 *([row("地点", pan.get("location"))] if pan.get("location") else []),
                 row("性别", chart.get("gender")),
                 row("阴阳", chart.get("yin_yang")),
                 row("算法", "原法·标准紫微" if is_kentang else "书法·策天本法"),
+                *_calibre_rows(pan, chart, is_kentang),
             ],
         },
         {"title": "农历与命身", "rows": mingshen_rows},
@@ -340,7 +369,7 @@ def _build_sections(pan, show_wu_xing_ju=True, show_sihua=True, show_flying=True
             sections.append({
                 "title": "格局",
                 "rows": [
-                    row(it.get("name"), f"{it.get('stars')}；{it.get('meaning')}；{EARTHLY_BRANCHES[it.get('palace_branch', 0)]}宫")
+                    row(it.get("name"), f"{'、'.join(it.get('stars') or [])}；{it.get('meaning')}；{EARTHLY_BRANCHES[it.get('palace_branch', 0)]}宫")
                     for it in (chart.get("active_patterns") or [])
                 ],
             })
@@ -366,8 +395,10 @@ def _build_sections(pan, show_wu_xing_ju=True, show_sihua=True, show_flying=True
                 ],
             })
         if show_flying:
-            sections.append({"title": "飞化规则", "rows": [row(k, v) for k, v in CETIAN_FLYING_RULES.items()]})
-            sections.append({"title": "古法格局规则", "rows": [row(k, v) for k, v in CETIAN_PATTERNS.items()]})
+            sections.append({"title": "飞化规则", "rows": [
+                row(k, f"顺数宫位：{v['fly_to_offset']}；所主：{v['nature']}") for k, v in CETIAN_FLYING_RULES.items()]})
+            sections.append({"title": "古法格局规则", "rows": [
+                row(k, f"星曜：{'、'.join(v['stars'])}；条件：{v['condition']}；断语：{v['meaning']}") for k, v in CETIAN_PATTERNS.items()]})
     sections.append({
         "title": "三合组",
         "rows": [
@@ -458,10 +489,10 @@ class CeTianSrv:
                         "rows": [
                             row("依据", "《十八飞星策天紫微斗数（附地星会源）》卷一安星定宫法；《正命二十八宿移语》(道藏系策天古籍)流年飞星/神煞/杂曜/运限/诸星格")
                             if not is_kentang else
-                            row("依据", "原法=标准紫微嫁接(五行局/按农历日起紫微/四化飞化格局),非本书"),
+                            row("依据", "原法=标准紫微嫁接(五行局/按农历日起紫微/四化飞化格局)，非本书"),
                             row("说明", "命/身/紫微/宫序按古籍安星法；庙旺/身宫/大限口径可切两古籍流派(默认移语本)；流年飞星、神煞四表、杂曜、断诀依《正命二十八宿移语》。")
                             if not is_kentang else
-                            row("说明", "左栏可切「书法/原法」;原法另可选 农历(天文历算(修正) / 原(闰月旧法)) 与 正曜(逆布/顺布)。"),
+                            row("说明", "左栏可切「书法/原法」；原法另可选 农历(天文历算(修正) / 原(闰月旧法)) 与 正曜(逆布/顺布)。"),
                         ],
                     },
                 ],

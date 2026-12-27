@@ -138,6 +138,7 @@ describe('天星择日', ()=>{
 		expect(compiled.conditions[1].type).toBe('not');
 		expect(compileAgentTree({ type: 'aspect' }).compiled.type).toBe('aspect');
 		expect(()=>compileAgentTree({ type: 'nope' })).toThrow(/未知条件类型/);
+		expect(()=>compileAgentTree({ op: 'and', children: [] })).toThrow(/要写 type/);
 		expect(()=>compileAgentTree({ op: 'all', conditions: [] })).toThrow(/空的条件分组/);
 	});
 	it('🔴 search_election:请求口径(斜杠日期 / 时区 / 经纬 / 缺省宫制)、进度逐段回报、limit 截断、停止 = E_ABORTED', async ()=>{
@@ -157,7 +158,7 @@ describe('天星择日', ()=>{
 		expect(page2.data.intervals.map((x)=>x.start)).toEqual(['2026-11-03 10:00']);
 		expect(page2.data.nextOffset).toBeUndefined();
 		const { base } = runScan.mock.calls[0][0];
-		expect(base).toEqual(expect.objectContaining({ startDate: '2026/11/01', startTime: '00:00:00', endDate: '2026/12/31', endTime: '18:00:00', zone: '+08:00', hsys: 0, ad: 1, precision: 'minute' }));
+		expect(base).toEqual(expect.objectContaining({ startDate: '2026/11/01', startTime: '00:00:00', endDate: '2026/12/31', endTime: '18:00:00', zone: '+08:00', hsys: 0, ad: 1, precision: 'second' }));
 		expect(Number.isFinite(base.gpsLat) && Number.isFinite(base.gpsLon)).toBe(true);
 		expect(report).toHaveBeenCalledWith(2, 2, expect.stringContaining('命中 3'));
 		runScan.mockImplementation(async ()=>{ const e = new Error('scan aborted'); e.name = 'AbortError'; throw e; });
@@ -293,9 +294,17 @@ describe('当前页正文', ()=>{
 		const s = await runTool('read_current_page', { sections: ['大运'] }, ctx());
 		expect(s.data.content).toContain('乙丑');
 		expect(s.data.content).not.toContain('甲子');
+		// 排好版的一份优先(与点「复制」同一份),按「## 标题」分段
+		buildCurrentPageExportForTool.mockResolvedValue({ technique: 'BaZi', exportKey: 'bazi', content: '[四柱]\n甲子', text: '[四柱]\n甲子', markdown: '# BaZi\n\n## Four Pillars\n甲子\n\n## Luck Pillars\n乙丑' });
+		expect((await runTool('read_current_page', {}, ctx())).data.availableSections).toEqual(['Four Pillars', 'Luck Pillars']);
+		const m = await runTool('read_current_page', { sections: ['Luck'] }, ctx());
+		expect(m.data.content).toContain('乙丑');
+		expect(m.data.content).not.toContain('甲子');
 		buildCurrentPageExportForTool.mockResolvedValue({ technique: '八字', content: '', text: '', clearedByUser: true });
 		expect((await runTool('read_current_page', {}, ctx())).message).toContain('AI导出设置');
 		buildCurrentPageExportForTool.mockResolvedValue({ technique: '', content: '', text: '' });
 		expect((await runTool('read_current_page', {}, ctx())).code).toBe('E_SNAPSHOT_MISSING');
+		buildCurrentPageExportForTool.mockResolvedValue({ technique: '典籍', content: '', text: '', emptyMessage: '先打开一本书，再导出这一章。' });
+		expect((await runTool('read_current_page', {}, ctx())).message).toBe('先打开一本书，再导出这一章。');
 	});
 });

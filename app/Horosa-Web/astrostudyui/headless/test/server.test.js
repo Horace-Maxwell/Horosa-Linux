@@ -116,7 +116,7 @@ describe('① HTTP 服务', ()=>{
 		});
 		expect(evilHost).toBe(403);
 	});
-	it('🔴 客户端身份:握手报的 clientInfo.name 按会话记住,之后这个会话的调用都按它认;逐条 _meta.clientName 优先;不带会话头 = http', async ()=>{
+	it('🔴 客户端身份：握手报的 clientInfo.name 按会话记住，之后这个会话的调用都按它认;逐条 _meta.clientName 优先;不带会话头 = http', async ()=>{
 		const init = await mcp({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', clientInfo: { name: 'claude-code', version: '2' } } });
 		const sid = init.headers.get('mcp-session-id');
 		assert.ok(sid, '握手没发会话身份');
@@ -295,7 +295,7 @@ describe('① HTTP 服务 · 会话与边界', ()=>{
 		const outB = await pb;
 		expect(outB.result.content[0].text).toBe('done B');
 	});
-	it('🔴 请求体超 1 MiB → 回 413(读完再回,客户端拿得到状态码,而不是连接被重置)', async ()=>{
+	it('🔴 请求体超 1 MiB → 回 413(读完再回，客户端拿得到状态码,而不是连接被重置)', async ()=>{
 		const big = 'x'.repeat((1 << 20) + 4096);
 		const r = await fetch(`http://127.0.0.1:${srv.port}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth }, body: big });
 		expect(r.status).toBe(413);
@@ -413,7 +413,7 @@ describe('② 终端命令', ()=>{
 			expect(readAdminToken(process.pid + 1)).toBe('');
 			expect(JSON.stringify(JSON.parse(fs.readFileSync(endpointFile(), 'utf8'))).includes(srv.adminToken)).toBe(false);
 		});
-		it('🔴 tasks:列出带调度状态;放行(resume / start / run)是人工操作,收紧(pause / cancel)不拦;两个任务开关放宽同样要人工', async ()=>{
+		it('🔴 tasks:列出带调度状态;放行(resume / start / run)是人工操作，收紧(pause / cancel)不拦;两个任务开关放宽同样要人工', async ()=>{
 			delete process.env.HOROSA_ALLOW_UNATTENDED_APPROVAL;
 			cli.__resetInterruptForTests();   // 上面 Ctrl-C 用例留下的「已取消」标记
 			rt.admin.taskLog.length = 0;
@@ -429,7 +429,7 @@ describe('② 终端命令', ()=>{
 			for(const op of ['resume', 'start', 'run']){
 				errBuf = '';
 				expect(await cli.main(['tasks', op, 'task-1', '--yes'])).toBe(6);
-				expect(errBuf).toContain(`要用户本人在终端执行:./horosa tasks ${op} task-1`);
+				expect(errBuf).toContain(`要用户本人在终端执行：./horosa tasks ${op} task-1`);
 			}
 			expect(rt.admin.taskLog).toEqual([]);
 			expect(await cli.main(['tasks', 'pause', 'task-1'])).toBe(0);
@@ -457,7 +457,7 @@ describe('② 终端命令', ()=>{
 			expect(await cli.main(['config', 'approval', 'auto'])).toBe(6);   // 没得到本人确认 = 6(不再混用「用法错」2)
 			errBuf = '';
 			expect(await cli.main(['config', 'approval', 'auto', '--yes'])).toBe(6);
-			expect(errBuf).toContain('要用户本人在终端执行:./horosa config approval auto');   // 回显该跑的命令(去掉 --yes)
+			expect(errBuf).toContain('要用户本人在终端执行：./horosa config approval auto');   // 回显该跑的命令(去掉 --yes)
 			expect(errBuf.includes('HOROSA_ALLOW_UNATTENDED_APPROVAL')).toBe(false);   // 报错不递绕过配方(只在文档里)
 			expect(await cli.main(['config', 'private-read', 'on', '--yes'])).toBe(6);
 			// 限流额度:调低不拦,调高(比现值大)= 放宽,同样要人工
@@ -500,7 +500,7 @@ describe('② 终端命令', ()=>{
 			expect(outBuf).toContain('已导出');
 			outBuf = '';
 			expect(await cli.main(['import', path.join(home, 'b.zip'), '--dry-run'])).toBe(0);
-			expect(outBuf).toContain('命盘:新增 1 条');
+			expect(outBuf).toContain('命盘：新增 1 条');
 			expect(await cli.main(['import', path.join(home, 'b.zip')])).toBe(6);   // 非交互要 --yes
 			delete process.env.HOROSA_ALLOW_UNATTENDED_APPROVAL;
 			expect(await cli.main(['import', path.join(home, 'b.zip'), '--yes'])).toBe(6);   // …且要显式环境变量

@@ -43,7 +43,6 @@ class HellenAstroMain extends Component{
 
 
 	changeTab(key){
-		let hook = this.state.hook;
 		this.setState({
 			currentTab: key,
 		}, ()=>{

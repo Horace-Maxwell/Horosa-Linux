@@ -105,7 +105,7 @@ describe('并入前等本机逐例明细读完', ()=>{
 		mockRD.state = 'ok'; mockRD.gen += 1;
 		await act(async ()=>{ mockRD.listeners.forEach((fn)=>fn()); mockRD.finishLoading(true); await new Promise((r)=>setTimeout(r, 0)); });
 		await until(()=>/并入/.test(status()));
-		expect(status()).toMatch(/已并入「甲」：带来了 1 份旧版留档、1 次运行\(其中 1 次带着逐例明细\)/);
+		expect(status()).toMatch(/已并入「甲」：带来了 1 份旧版留档、1 次运行（其中 1 次带着逐例明细）/);
 		expect(putsFor(RID)).toEqual([]);                                   // 本机那一次的明细编号没被写
 		expect(mockRD.details.get(RID)).toBe(REAL);
 		const saved = JSON.parse(window.localStorage.getItem(VERIFY_CLAIMS_KEY))[0];
@@ -121,8 +121,8 @@ describe('并入前等本机逐例明细读完', ()=>{
 		const raw0 = window.localStorage.getItem(VERIFY_CLAIMS_KEY);
 		await importFile(fileEntry());
 		click(mergeBtn()); await announced();
-		expect(status()).toMatch(/没有并入：本机「甲」有 1 次运行的逐例明细\(1 次暂时读不出来\),文件里也带着这几次/);
-		expect(status()).toMatch(/等明细读出来再并入,或重新导入时选「另建一份副本」/);
+		expect(status()).toMatch(/没有并入：本机「甲」有 1 次运行的逐例明细（1 次暂时读不出来），文件里也带着这几次/);
+		expect(status()).toMatch(/等明细读出来再并入，或重新导入时选「另建一份副本」/);
 		expect(window.localStorage.getItem(VERIFY_CLAIMS_KEY)).toBe(raw0);
 		expect(mockRD.puts).toEqual([]);
 	});
@@ -134,7 +134,7 @@ describe('并入前等本机逐例明细读完', ()=>{
 		const raw0 = window.localStorage.getItem(VERIFY_CLAIMS_KEY);
 		await importFile(fileEntry());
 		click(mergeBtn()); await announced();
-		expect(status()).toMatch(/没有并入：本机「甲」有 1 次运行的逐例明细\(1 次不在这台电脑上\)/);
+		expect(status()).toMatch(/没有并入：本机「甲」有 1 次运行的逐例明细（1 次不在这台电脑上）/);
 		expect(status()).toMatch(/可以重新导入时选「另建一份副本」/);
 		expect(window.localStorage.getItem(VERIFY_CLAIMS_KEY)).toBe(raw0);
 	});
@@ -158,11 +158,11 @@ describe('并入的提示照实', ()=>{
 		await importFile({ ...a, claim: filled('正官') });
 		click(mergeBtn()); await announced();
 		expect(status()).not.toMatch(/相同/);
-		expect(status()).toMatch(/文件里的当前命题与本机不同,但在那边没锁定、也没跑过：并入只收运行记录与旧版留档,这一版命题没有收/);
+		expect(status()).toMatch(/文件里的当前命题与本机不同，但在那边没锁定、也没跑过：并入只收运行记录与旧版留档，这一版命题没有收/);
 		expect(status()).toMatch(/重新导入时选「另建一份副本」/);
 		expect(window.localStorage.getItem(VERIFY_CLAIMS_KEY)).toBe(raw0);
 	});
-	test('回收站里有同号的一条:导入的另建一条换新编号(名字加「(导入)」),不与回收站那条共用明细编号', async ()=>{
+	test('回收站里有同号的一条:导入的另建一条换新编号(名字加「（导入）」),不与回收站那条共用明细编号', async ()=>{
 		const a = saveClaim({ title: '删掉的', claim: filled('伤官') }).entry;
 		removeClaim(a.id);
 		const other = saveClaim({ title: '库里另一条', claim: filled('正官') }).entry;
@@ -172,7 +172,7 @@ describe('并入的提示照实', ()=>{
 		const made = listClaims().filter((x)=>x.id !== other.id);
 		expect(made).toHaveLength(1);
 		expect(made[0].id).not.toBe(a.id);
-		expect(made[0].title).toMatch(/文件里的\(导入\)/);
+		expect(made[0].title).toMatch(/文件里的（导入）/);
 		expect(listTrash().map((x)=>x.id)).toEqual([a.id]);
 	});
 });

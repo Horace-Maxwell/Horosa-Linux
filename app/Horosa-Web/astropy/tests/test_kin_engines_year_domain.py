@@ -77,15 +77,12 @@ def test_conversion_is_identity_after_gregorian_reform(y, m, d):
 
 def test_modern_pan_identical_to_direct_vendor_call():
     from astro.qizheng.calculator import compute_chart
-    from astro.qizheng.qizheng_electional import find_auspicious_dates
     pan = compute_qizheng_kin_pan(_req('1990/03/10', qizhengKinElectionalStartDate='1990-12-20', qizhengKinElectionalDays=20))
     raw = compute_chart(1990, 3, 10, 12, 0, 0.0, 39.9, 116.383333, location_name='x', gender='male')
     assert pan['qizheng']['chart']['julianDay'] == raw.julian_day
     assert [p['longitude'] for p in pan['qizheng']['planets']] == [p.longitude for p in raw.planets]
-    el = find_auspicious_dates(1990, 12, 20, 1991, 1, 8, timezone=0.0, criteria='general')
-    assert pan['qizheng']['electional']['startDate'] == el.start_date
-    assert pan['qizheng']['electional']['endDate'] == el.end_date
-    assert [x['date'] for x in pan['qizheng']['electional']['ratedDates']] == [x.date for x in el.rated_dates[:30]]
+    el = pan['qizheng']['electional']
+    assert (el['startDate'], el['endDate'], len(el['ratedDates'])) == ('1990-12-20', '1991-01-08', 20)
 
 
 def _day_pillar(civil_date):

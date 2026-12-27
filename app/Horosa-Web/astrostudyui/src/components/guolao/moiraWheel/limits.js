@@ -16,6 +16,12 @@ function lifeModeFromFields(fields){
 	return getStoredGuolaoLifeMode();
 }
 
+// 岁数环上一格的字号:平时 14;一格的弧长放不下这几位数字(左右各留 1.5px;数字宽约 0.66em)就按格宽收小,最小 9。
+export function ageLabelSize(age, spanDeg, radius){
+	const room = spanDeg * Math.PI / 180 * radius - 3;
+	return Math.max(9, Math.min(14, Math.round(room / (`${age}`.length * 0.66) * 10) / 10));
+}
+
 export function lifeDegree(chart, fields, forceLon){
 	const life = findObject(chart, AstroConst.LIFEMASTERDEG74);
 	const asc = findObject(chart, AstroConst.ASC);
@@ -260,6 +266,7 @@ export function limitYearForDegree(birthYear, life, degree, birthFrac, childBase
 
 // 大限表（古度限度法，与年龄环同一套 limitSegments → 二者必然一致）：
 // 自命宫起逐宫一段，每段年数取 limitSegments(life)，首段=命度入宫度推算。
+// 限度逆行(limitDegreeForAge 度数随岁增而减):命宫之后是相貌、福德、官禄……财帛殿后,LIMIT_SEQ 的年数就是照这个次序给的。
 // birthFrac(年界内已历年分数,照 Moira val=age−1−birthFrac)可选:与岁数带同口径;缺省 0 = 旧表逐字不变。
 // birthYear 由调用方按年界基准传入岁次年号(公历年 + yearShift)。
 export function buildGuolaoLimitTable(life, birthYear, childBase, birthFrac){
@@ -272,7 +279,7 @@ export function buildGuolaoLimitTable(life, birthYear, childBase, birthFrac){
 		const toAge = Math.round(age + span) - 1;
 		rows.push({
 			index: k + 1,
-			palace: HOUSE_BRANCH[k],
+			palace: HOUSE_BRANCH[(12 - k) % 12],
 			years: Math.round(span * 10) / 10,
 			fromAge,
 			toAge,

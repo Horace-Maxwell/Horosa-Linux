@@ -73,7 +73,7 @@
 		&.is-small { font-size: var(--horosa-fs-small); }
 		&.is-large { font-size: var(--horosa-fs-title-lg); }
 		&:hover:not(:disabled) { border-color: var(--horosa-accent); color: var(--horosa-accent-strong); }
-		&:disabled { opacity: .4; cursor: not-allowed; }
+		&:disabled { color: var(--horosa-text-disabled); cursor: not-allowed; }
 	}
 	.dianji-type-step:focus-visible { outline: 2px solid var(--horosa-focus-ring, var(--horosa-accent)); outline-offset: 2px; }
 	// 卡片式单选(role=radio 按钮,一组一个 Tab 停顿、方向键换项):样子画在 .dianji-type-cardbox 上,焦点环画在按钮外沿
@@ -90,18 +90,18 @@
 		color: inherit;
 		font: inherit;
 		cursor: pointer;
-		&:disabled { cursor: not-allowed; opacity: .5; }
+		&:disabled { cursor: not-allowed; color: var(--horosa-text-disabled); }
 	}
 	.dianji-type-card:focus-visible { outline: 2px solid var(--horosa-focus-ring, var(--horosa-accent)); outline-offset: 2px; }
 	.dianji-type-cardbox { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; text-align: center; }
-	.dianji-type-cardname { color: var(--horosa-text-soft); font-size: var(--horosa-fs-caption); line-height: 1.4; white-space: nowrap; }
-	.dianji-type-cardnote { color: var(--horosa-muted); font-size: var(--horosa-fs-caption); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+	.dianji-type-cardname { color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); line-height: 1.4; }
+	.dianji-type-cardnote { color: var(--horosa-muted); font-size: var(--horosa-fs-small); line-height: 1.35; max-width: 100%; }
 	// 一键档、字体:带框的卡片
 	// 卡片列数随面板宽自动定(宽 384 时预设 / 字体各四张一排、底色五个一排);面板变窄时退列换行,卡片不被挤扁
 	.dianji-type-cards.is-preset { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); }
 	.dianji-type-cards.is-font { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); }
 	.dianji-type-cards.is-preset, .dianji-type-cards.is-font {
-		.dianji-type-cardbox { min-height: 56px; padding: 7px 4px; border: 1px solid var(--horosa-border); border-radius: 10px; background: transparent; transition: border-color .15s ease, background-color .15s ease; }
+		.dianji-type-cardbox { height: 100%; min-height: 56px; padding: 7px 4px; border: 1px solid var(--horosa-border); border-radius: 10px; background: transparent; transition: border-color .15s ease, background-color .15s ease; }
 		.dianji-type-card:hover .dianji-type-cardbox { border-color: var(--horosa-border-strong, var(--horosa-accent)); }
 		.dianji-type-card.is-on .dianji-type-cardbox { border-color: var(--horosa-accent); background: var(--horosa-accent-soft); }
 		.dianji-type-card.is-on .dianji-type-cardface { color: var(--horosa-accent-strong); }
@@ -111,7 +111,7 @@
 	// 底色:色块(画成该档的底色与字色),名字写在下面;选中 = 色块外一圈强调色
 	.dianji-type-cards.is-swatch {
 		grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
-		.dianji-type-cardbox { gap: 6px; }
+		.dianji-type-cardbox { justify-content: flex-start; gap: 6px; }
 		.dianji-type-cardface {
 			display: flex;
 			align-items: center;

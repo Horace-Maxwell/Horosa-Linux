@@ -13,6 +13,7 @@ import { listPendingElicitations, resolveElicitation, declineElicitation, subscr
 import { listProposals, subscribeProposals, acceptProposal, rejectProposal, revertProposal, PROPOSAL_FIELD_LABELS } from '../../utils/aiAgent/proposals';
 import { safeLocalStorageSet, safeLocalStorageRemove } from '../../utils/safeStorage';
 import { toastRecordWrite } from '../../utils/recordStoreNotice';
+import { toolLabel } from '../../utils/aiTools/labels';
 import ActionLedgerPanel from './ActionLedgerPanel';
 import GoalTaskModal from './GoalTaskModal';
 import ScheduledTaskModal from './ScheduledTaskModal';
@@ -28,7 +29,7 @@ const soft = { fontSize: 12, color: 'var(--horosa-text-soft, #8a8f99)' };
 export function proposalContentText(p){
 	const c = (p && p.changes) || {};
 	const tplText = [c.instructionText, c.jsonSchema ? `—— 输出结构(JSON Schema)——\n${c.jsonSchema}` : ''].filter(Boolean).join('\n\n');
-	const t = (p.kind === 'template-new' || p.kind === 'template-edit') ? tplText : (p.kind === 'skill-new' ? `触发词:${((c.skill && c.skill.triggers) || []).map((x)=>`/${x}`).join(' ')}\n${(c.skill && c.skill.promptTemplate) || ''}` : c.text);
+	const t = (p.kind === 'template-new' || p.kind === 'template-edit') ? tplText : (p.kind === 'skill-new' ? `触发词：${((c.skill && c.skill.triggers) || []).map((x)=>`/${x}`).join(' ')}\n${(c.skill && c.skill.promptTemplate) || ''}` : c.text);
 	return `${t || ''}`;
 }
 // 采纳后果的一句话(个人口径是整段替换:写明新旧各多少字)
@@ -36,11 +37,11 @@ export function proposalContentNote(p){
 	const n = Array.from(proposalContentText(p)).length;
 	if(p.kind === 'template-edit'){
 		const oldN = Array.from(`${(p.before && p.before.instructionText) || ''}`).length;
-		return `共 ${n} 字;采纳后替换这个模版现有的内容(${oldN} 字),并留一个新版本`;
+		return `共 ${n} 字；采纳后替换这个模版现有的内容(${oldN} 字)，并留一个新版本`;
 	}
 	if(p.kind !== 'persona-text'){ return `共 ${n} 字`; }
 	const old = Array.from(`${(p.before && p.before.text) || ''}`).length;
-	return old ? `共 ${n} 字;采纳后整段替换现有的个人口径(${old} 字)` : `共 ${n} 字;现在没有个人口径,采纳后写入`;
+	return old ? `共 ${n} 字；采纳后整段替换现有的个人口径(${old} 字)` : `共 ${n} 字；现在没有个人口径，采纳后写入`;
 }
 // 提案类型 → 动词(改字段 / 归档与取消归档 / 解除关联 / 从回收站恢复)
 function proposalVerb(p){
@@ -62,13 +63,13 @@ function TaskRow({ t, onChanged }){
 		<div data-task-row={t.status} data-task-kind={t.kind} style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '4px 0', borderBottom: '1px solid var(--horosa-border, #e5e7eb)' }}>
 		<div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
 			<Tag style={{ margin: 0 }}>{TASK_KIND_LABELS[t.kind] || t.kind}</Tag>
-			<span style={{ flex: '1 1 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={t.title}>{t.title}</span>
+			<span style={{ flex: '1 1 auto', minWidth: 0, overflowWrap: 'break-word' }} title={t.title}>{t.title}</span>
 			<Tag color={t.status === 'running' ? 'processing' : (t.status === 'failed' ? 'error' : (t.status === 'done' ? 'success' : (t.status === 'waiting' ? 'warning' : undefined)))} style={{ margin: 0 }}>{TASK_STATUS_LABELS[t.status] || t.status}{t.status === 'running' && t.progress ? ` ${t.progress}%` : ''}</Tag>
 			<span style={soft}>{fmt(t.updatedAt)}</span>
 			{t.status === 'running' && ctl && typeof ctl.pause === 'function' ? <Button size="small" data-task-goal-pause="1" onClick={()=>{ ctl.pause(); }}>暂停</Button> : null}
 			{(t.status === 'paused' || t.status === 'interrupted') && ctl && typeof ctl.resume === 'function' ? <Button size="small" data-task-goal-resume="1" onClick={()=>{ ctl.resume(); }}>继续</Button> : null}
-			{canStart ? <Button size="small" type="primary" data-task-start="1" onClick={()=>{ startGoalTask(t.id).catch((e)=>message.error(`启动失败:${e && e.message ? e.message : e}`)); onChanged(); }}>{t.status === 'queued' ? '开始' : '继续'}</Button> : null}
-			{t.kind === 'scheduled' && t.status === 'scheduled' ? <Button size="small" data-task-run-now="1" onClick={async ()=>{ const r = await runScheduledTaskNow(t.id); if(!r.ok){ message.warning(r.code === 'E_TOOL_DISABLED' ? '请先到 进阶 →「AI 助手行动能力」打开「定时任务」开关' : (r.busy ? '另一个定时任务正在跑,稍后再试' : `未运行(${r.code})`)); } onChanged(); }}>立即运行</Button> : null}
+			{canStart ? <Button size="small" type="primary" data-task-start="1" onClick={()=>{ startGoalTask(t.id).catch((e)=>message.error(`启动失败：${e && e.message ? e.message : e}`)); onChanged(); }}>{t.status === 'queued' ? '开始' : '继续'}</Button> : null}
+			{t.kind === 'scheduled' && t.status === 'scheduled' ? <Button size="small" data-task-run-now="1" onClick={async ()=>{ const r = await runScheduledTaskNow(t.id); if(!r.ok){ message.warning(r.code === 'E_TOOL_DISABLED' ? '请先到 进阶 →「AI 助手行动能力」打开「定时任务」开关' : (r.busy ? '另一个定时任务正在跑，稍后再试' : `未运行(${r.code})`)); } onChanged(); }}>立即运行</Button> : null}
 			{t.kind === 'scheduled' && t.status === 'scheduled' ? <Button size="small" data-task-pause="1" onClick={async ()=>{ await pauseScheduledTask(t.id); onChanged(); }}>暂停</Button> : null}
 			{t.kind === 'scheduled' && (t.status === 'paused' || t.status === 'interrupted') ? <Button size="small" data-task-resume="1" onClick={async ()=>{ await resumeScheduledTask(t.id); onChanged(); }}>继续</Button> : null}
 			{active ? <Button size="small" danger data-task-cancel="1" onClick={async ()=>{ const r = await cancelTask(t.id, 'user'); if(!r.ok){ message.warning(`取消未生效(${r.code})`); } onChanged(); }}>取消</Button> : null}
@@ -79,8 +80,8 @@ function TaskRow({ t, onChanged }){
 		{t.kind === 'goal' && active ? (
 			<div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
 				<span style={soft}>{t.spent ? `轮 ${t.spent.turns}/${t.budget.maxTurns} · 调用 ${t.spent.calls}/${t.budget.maxCalls} · ${t.spent.costUnpriced ? `费用预算不可用(该模型无计价表)/$${t.budget.maxCostUsd}` : `$${(t.spent.costUsd || 0).toFixed(3)}/${t.budget.maxCostUsd}`}` : ''}{t.log && t.log.length ? ` · ${t.log[t.log.length - 1].text.slice(0, 60)}` : ''}</span>
-				<Input size="small" placeholder="纠偏:下一轮按这句话调整" value={steer} onChange={(e)=>setSteer(e.target.value)} style={{ maxWidth: 240 }} data-task-steer="1"
-					onPressEnter={async ()=>{ if(steer.trim()){ await steerGoalTask(t.id, steer.trim()); setSteer(''); message.success('已记录,下一轮生效'); onChanged(); } }} />
+				<Input size="small" placeholder="纠偏：下一轮按这句话调整" value={steer} onChange={(e)=>setSteer(e.target.value)} style={{ maxWidth: 240 }} data-task-steer="1"
+					onPressEnter={async ()=>{ if(steer.trim()){ await steerGoalTask(t.id, steer.trim()); setSteer(''); message.success('已记录，下一轮生效'); onChanged(); } }} />
 			</div>
 		) : null}
 		</div>
@@ -96,7 +97,7 @@ function TodoRows({ approvals, elicits, hasOther }){
 				<div key={a.callId} data-todo="approval" style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
 					<div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
 						<Tag style={{ margin: 0 }}>{a.messageKey && a.messageKey.indexOf('mcp:') === 0 ? `外部·${a.messageKey.slice(4)}` : (a.messageKey && a.messageKey.indexOf('task:') === 0 ? '任务' : '对话')}</Tag>
-						<span style={{ flex: '1 1 auto' }}>{a.name} {approvalVerb(a)},等待你允许</span>
+						<span style={{ flex: '1 1 auto' }}><b style={{ fontWeight: 600 }}>{toolLabel(a.name)}</b><span> · </span><span>{`${approvalVerb(a)}，等待你允许`}</span></span>
 						<Button size="small" type="primary" onClick={()=>resolveApproval(a.callId, true, a.messageKey)}>允许</Button>
 						<Button size="small" onClick={()=>resolveApproval(a.callId, false, a.messageKey)}>跳过</Button>
 					</div>
@@ -152,7 +153,7 @@ function ProposalRows({ pending, recent }){
 						</>
 					) : null}
 					{p.kind === 'record-edit' ? Object.keys(p.changes || {}).map((k)=>(<div key={k} style={{ paddingLeft: 8 }}>{PROPOSAL_FIELD_LABELS[k] || k}:{fmtProposalVal((p.before || {})[k])} → <b>{fmtProposalVal(p.changes[k])}</b></div>)) : null}
-					{p.reason ? <div style={{ ...soft, paddingLeft: 8 }}>理由:{p.reason}</div> : null}
+					{p.reason ? <div style={{ ...soft, paddingLeft: 8 }}>理由：{p.reason}</div> : null}
 					<div style={{ display: 'flex', gap: 6 }}>
 						<Button size="small" type="primary" data-proposal-accept="1" onClick={()=>act(()=>acceptProposal(p.id), '已采纳(可在下方撤销采纳)', p.store === 'case' ? 'case' : 'chart')}>采纳</Button>
 						<Button size="small" data-proposal-reject="1" onClick={()=>act(()=>rejectProposal(p.id), '已拒绝')}>拒绝</Button>
@@ -163,7 +164,7 @@ function ProposalRows({ pending, recent }){
 			{recent.map((p)=>(
 				<div key={p.id} data-proposal-row={p.status} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12 }}>
 					<Tag color={PROPOSAL_STATUS_COLORS[p.status] || 'default'} style={{ margin: 0 }}>{PROPOSAL_STATUS_LABELS[p.status] || p.status}</Tag>
-					<span style={{ flex: '1 1 auto' }}>{proposalVerb(p)}「{p.title}」{Array.isArray(p.conflictFields) && p.conflictFields.length ? `(档案已被改过:${p.conflictFields.map((k)=>PROPOSAL_FIELD_LABELS[k] || k).join('、')})` : ''}</span>
+					<span style={{ flex: '1 1 auto' }}>{proposalVerb(p)}「{p.title}」{Array.isArray(p.conflictFields) && p.conflictFields.length ? `(档案已被改过：${p.conflictFields.map((k)=>PROPOSAL_FIELD_LABELS[k] || k).join('、')})` : ''}</span>
 					{p.status === 'accepted' ? <Button size="small" type="link" data-proposal-revert="1" onClick={()=>act(()=>revertProposal(p.id), '已撤销采纳', p.store === 'case' ? 'case' : 'chart')}>撤销采纳</Button> : null}
 				</div>
 			))}
@@ -197,17 +198,17 @@ export default function TaskCenterPanel({ open, onClose }){
 		<Drawer title="任务中心" placement="right" width={520} open={open} visible={open} onClose={onClose} data-task-center-panel="1">
 			<div data-task-center-panel="1" data-tick={tick} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
 				<section>
-					<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+					<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
 						<div style={{ fontWeight: 600 }}>进行中 {active.length ? `(${active.length})` : ''}</div>
 						<div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-							<span style={soft} title="目标任务同时最多跑几条:空=现状(不限、不排队);1-3=超出的排队,前一条结束自动起下一条">并行</span>
+							<span style={soft} title="目标任务同时最多跑几条：空=现状(不限、不排队)；1-3=超出的排队，前一条结束自动起下一条">并行</span>
 							<XQInputNumber size="small" min={1} max={AGENT_GOAL_PARALLEL_MAX} placeholder="不限" value={goalParallel || undefined} style={{ width: 64 }} data-goal-parallel="1" onChange={(v)=>{ setGoalParallel(Number.isFinite(v) ? v : 0); setGoalParallelState(Number.isFinite(v) ? v : 0); }} />
 							<Button size="small" data-goal-start-all="1" onClick={async ()=>{ const r = await startAllQueuedGoals(); message.info(r.total ? `已起 ${r.started}/${r.total} 条排队目标${r.started < r.total ? '(其余按并行上限接力)' : ''}` : '没有排队中的目标'); }}>全部开始</Button>
 							<Button size="small" data-new-goal="1" onClick={()=>setGoalOpen(true)}>新建目标</Button>
 							<Button size="small" data-new-schedule="1" onClick={()=>setSchedOpen(true)}>新建定时</Button>
 						</div>
 					</div>
-					{active.length ? active.map((t)=>(<TaskRow key={t.id} t={t} onChanged={refresh} />)) : <div style={soft}>暂无进行中的任务。「新建目标」让 AI 自己一轮轮做完一件长活;「新建定时」到点自动做并通知你。</div>}
+					{active.length ? active.map((t)=>(<TaskRow key={t.id} t={t} onChanged={refresh} />)) : <div style={soft}>暂无进行中的任务。「新建目标」让 AI 自己一轮轮做完一件长活；「新建定时」到点自动做并通知你。</div>}
 					{history.length ? <div style={{ marginTop: 6 }}><div style={{ ...soft, marginBottom: 2 }}>历史</div>{history.map((t)=>(<TaskRow key={t.id} t={t} onChanged={refresh} />))}</div> : null}
 					<GoalTaskModal open={goalOpen} onClose={()=>setGoalOpen(false)} onCreated={refresh} />
 					<ScheduledTaskModal open={schedOpen} onClose={()=>setSchedOpen(false)} onCreated={refresh} />
@@ -218,16 +219,16 @@ export default function TaskCenterPanel({ open, onClose }){
 					<ProposalRows pending={pendingProposals} recent={recentProposals} />
 				</section>
 				<section>
-					<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+					<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
 						<div style={{ fontWeight: 600 }}>通知 {notices.filter((n)=>!n.read).length ? `(${notices.filter((n)=>!n.read).length} 未读)` : ''}</div>
 						<div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12 }}>
 							<span>桌面通知</span>
 							<XQSwitch size="small" checked={desktop} data-desktop-notify-switch="1" onChange={(on)=>{ if(on){ safeLocalStorageSet(DESKTOP_NOTIFY_KEY, '1'); }else{ safeLocalStorageRemove(DESKTOP_NOTIFY_KEY); } setDesktop(on); }} />
-							<Button size="small" onClick={()=>pushNotice({ level: 'info', title: '星阙测试通知', body: '桌面通知已接通(每分钟最多 6 条,10 秒内同文只发一条)' })}>测试通知</Button>
+							<Button size="small" onClick={()=>pushNotice({ level: 'info', title: '星阙测试通知', body: '桌面通知已接通(每分钟最多 6 条，10 秒内同文只发一条)' })}>测试通知</Button>
 							{notices.some((n)=>!n.read) ? <Button size="small" type="link" onClick={()=>markRead('all')}>全部已读</Button> : null}
 						</div>
 					</div>
-					{notices.length ? notices.slice(0, 50).map((n)=>(
+					{notices.length ? notices.map((n)=>(
 						<div key={n.id} data-notice-row={n.read ? 'read' : 'unread'} style={{ display: 'flex', gap: 8, fontSize: 12, padding: '3px 0', opacity: n.read ? 0.6 : 1 }}>
 							<span style={{ ...soft, flex: '0 0 74px' }}>{fmt(n.createdAt)}</span>
 							<Tag color={n.level === 'error' ? 'error' : (n.level === 'warn' || n.level === 'action' ? 'warning' : (n.level === 'success' ? 'success' : undefined))} style={{ margin: 0 }}>{n.title}</Tag>

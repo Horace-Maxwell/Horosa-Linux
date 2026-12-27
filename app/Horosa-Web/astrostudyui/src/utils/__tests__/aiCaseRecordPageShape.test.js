@@ -296,14 +296,14 @@ describe('报数类(建档当场起好正文)', ()=>{
 describe('太乙 / 三式合一:流派五轴存成页面用的对象', ()=>{
 	test('🔴 太乙:建档给的流派轴折进 options.school(扁平键去掉),页面载回与挂载基线同一组', async ()=>{
 		const TaiYiMain = require('../../components/taiyi/TaiYiMain').default;
-		const { rec, payload } = await createCase('taiyi', { school_jishen: '逆', school_sanji: '金镜' });
-		expect(payload.options.school).toMatchObject({ jishen: '逆', sanji: '金镜', wenchang: 'default' });
+		const { rec, payload } = await createCase('taiyi', { school_jishen: '逆', school_sanji: '淘金歌' });
+		expect(payload.options.school).toMatchObject({ jishen: '逆', sanji: '淘金歌', wenchang: 'default' });
 		expect(Object.keys(payload.options).filter((k)=>k.indexOf('school_') === 0)).toEqual([]);
 		loadCase(rec);
 		const page = pageOf(TaiYiMain, rec);
 		page.restoreFromCurrentCase(true);
-		expect([page.state.options.school.jishen, page.state.options.school.sanji]).toEqual(['逆', '金镜']);
-		expect(payloadSegmentOf(getTechniqueSettingsSchema('taiyi'), payload)).toMatchObject({ school_jishen: '逆', school_sanji: '金镜' });
+		expect([page.state.options.school.jishen, page.state.options.school.sanji]).toEqual(['逆', '淘金歌']);
+		expect(payloadSegmentOf(getTechniqueSettingsSchema('taiyi'), payload)).toMatchObject({ school_jishen: '逆', school_sanji: '淘金歌' });
 	});
 	test('三式合一:折进 options.taiyiSchool(options.school 是奇门盘式,不动)', async ()=>{
 		const { payload } = await createCase('sanshiunited', { taiyiSchool_youshen: '逆' });

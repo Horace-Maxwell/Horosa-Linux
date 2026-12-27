@@ -89,7 +89,6 @@ public class MailUtility {
 		senderImpl.setUsername(username);
 		senderImpl.setPassword(password);
 		Properties prop = new Properties();
-//		prop.put("mail.debug", "true");
 		prop.put("mail.smtp.auth", "true"); // 将这个参数设为true，让服务器进行认证,认证用户名和密码是否正确 
 		prop.put("mail.smtp.timeout", "" + timeout); 
 		if(ssl){
@@ -102,25 +101,6 @@ public class MailUtility {
 		senderImpl.setJavaMailProperties(prop);  
 
 		return senderImpl;
-	}
-	
-
-	public static void main(String[] args){
-		try {
-			String[] dests = new String[]{ "zjfchine@foxmail.com" };
-			
-//			send("smtp.163.com", 25, "zjfchine@163.com", "smtp123456", 25000,
-//					dests, "email token", "123456", false);
-
-			send("smtp.sendgrid.net", 587, "it@mas-x.io", "YOUR_API_KEY_HERE", 25000,
-					dests, "email token", "123456", true);
-
-			System.out.println("finish sending");
-			Thread.sleep(100000);
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
-		
 	}
 	
 }

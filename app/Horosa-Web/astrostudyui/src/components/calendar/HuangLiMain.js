@@ -49,6 +49,7 @@ class HuangLiMain extends Component {
 		this.requestMonth = this.requestMonth.bind(this);
 		this.onTimeChanged = this.onTimeChanged.bind(this);
 		this.clickDate = this.clickDate.bind(this);
+		this.stepMonth = this.stepMonth.bind(this);
 		this.dayExtra = this.dayExtra.bind(this);
 		this.selectByYmd = this.selectByYmd.bind(this);
 		this.pickAuspiciousDay = this.pickAuspiciousDay.bind(this);
@@ -127,6 +128,14 @@ class HuangLiMain extends Component {
 		// 左上年 / 月 / 日改了 → 网格跳到该月并选中所选那天(此前只换网格月份,选中日与日课卡仍停在原日:改「日」纯死控件)
 		this._pickYmd = dt.value.format('YYYY-MM-DD');
 		this.setState({ date: dt.value }, ()=>{ this.requestMonth(); });
+	}
+
+	// 翻月:几号不变(月末按目标月的天数收);n = 0 回到今天
+	stepMonth(n) {
+		const cur = this.state.date;
+		const value = n ? cur.clone() : new DateTime();
+		if (n) { value.addCalendar(n, 'm'); } else if (cur.zone) { value.setZone(cur.zone); }
+		this.onTimeChanged({ value });
 	}
 
 	clickDate(date) {
@@ -239,6 +248,7 @@ class HuangLiMain extends Component {
 						prevDays={this.state.prevDays}
 						focusDate={this.state.focus}
 						onDateClick={this.clickDate}
+						onStep={this.stepMonth}
 						dayExtra={this.dayExtra}
 					/>
 				</section>

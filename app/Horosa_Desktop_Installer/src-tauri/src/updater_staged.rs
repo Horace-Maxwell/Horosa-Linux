@@ -184,7 +184,7 @@ fn download_update_asset_once(
                     &serde_json::json!({
                         "phase": "downloading",
                         "pct": start_pct,
-                        "message": format!("{}(断点续传,从 {} MB 处继续)", label, resumed_from / 1_048_576),
+                        "message": format!("{}(断点续传，从 {} MB 处继续)", label, resumed_from / 1_048_576),
                         "resumedFrom": resumed_from,
                     })
                     .to_string(),
@@ -256,7 +256,7 @@ pub(crate) fn download_update_asset(
                 &serde_json::json!({
                     "phase": "downloading",
                     "pct": start_pct,
-                    "message": format!("{} 失败,正在重试({}/{})…", label, attempt, DOWNLOAD_MAX_ATTEMPTS),
+                    "message": format!("{} 失败，正在重试({}/{})…", label, attempt, DOWNLOAD_MAX_ATTEMPTS),
                 })
                 .to_string(),
             );
@@ -321,10 +321,10 @@ fn run_background_update_download(app: &AppHandle) -> Result<()> {
     }
     // sha 守门无条件:任何来源(含 API 回退)缺 sha 都不下载安装。notify-only 已在上游短路。
     if plan.latest_version > current && plan.app_sha256.is_none() {
-        return Err(anyhow!("更新清单缺少桌面包 sha256,已停止自动更新"));
+        return Err(anyhow!("更新清单缺少桌面包 sha256，已停止自动更新"));
     }
     if runtime_needs_update && plan.runtime_sha256.is_none() {
-        return Err(anyhow!("更新清单缺少运行环境 sha256,已停止自动更新"));
+        return Err(anyhow!("更新清单缺少运行环境 sha256，已停止自动更新"));
     }
 
     let review_payload = build_asset_review_payload(
@@ -336,7 +336,7 @@ fn run_background_update_download(app: &AppHandle) -> Result<()> {
     let decisions = review_payload.default_selections.clone();
     let issues = validate_asset_review_payload(app, &review_payload, &decisions)?;
     if !issues.is_empty() {
-        return Err(anyhow!("更新前检查发现阻断问题:\n{}", issues.join("\n")));
+        return Err(anyhow!("更新前检查发现阻断问题：\n{}", issues.join("\n")));
     }
     let app_should_update = plan.latest_version > current
         && decision_for_kind(&decisions, DetectedAssetKind::InstalledApp) == AssetDecision::Replace;
@@ -365,7 +365,7 @@ fn run_background_update_download(app: &AppHandle) -> Result<()> {
         };
         let mode_text = if estimate.mode == "incremental" {
             match estimate.reuse_pct {
-                Some(pct) => format!("增量更新,复用 {}%", pct),
+                Some(pct) => format!("增量更新，复用 {}%", pct),
                 None => "增量更新".to_string(),
             }
         } else {
@@ -413,7 +413,7 @@ fn run_background_update_download(app: &AppHandle) -> Result<()> {
                     "phase": "downloading",
                     "pct": start,
                     "message": format!(
-                        "增量更新:仅需下载 {} 个组件(约 {}MB,全量 {}MB)",
+                        "增量更新：仅需下载 {} 个组件(约 {}MB，全量 {}MB)",
                         changed.len(), need_mb, full_mb
                     ),
                 })
@@ -443,7 +443,7 @@ fn run_background_update_download(app: &AppHandle) -> Result<()> {
                             "phase": "downloading",
                             "pct": start,
                             "mode": "full",
-                            "message": "增量组件获取失败,改为下载完整本机组件…",
+                            "message": "增量组件获取失败，改为下载完整本机组件…",
                         })
                         .to_string(),
                     );
@@ -496,7 +496,7 @@ fn run_background_update_download(app: &AppHandle) -> Result<()> {
     let mut ready = serde_json::json!({
         "phase": "ready",
         "pct": 100,
-        "message": "更新已下载完成,可随时重启更新",
+        "message": "更新已下载完成，可随时重启更新",
         "version": plan.latest_version.to_string(),
     });
     if let Some((mode, downloaded)) = update_ledger_summary() {
@@ -504,7 +504,7 @@ fn run_background_update_download(app: &AppHandle) -> Result<()> {
         ready["downloadedBytes"] = serde_json::json!(downloaded);
         let mb = downloaded / 1_048_576;
         ready["message"] = serde_json::json!(format!(
-            "更新已下载完成(本次共下载 {} MB,{}),可随时重启更新",
+            "更新已下载完成(本次共下载 {} MB,{})，可随时重启更新",
             mb,
             if mode == "incremental" {
                 "增量"
@@ -552,7 +552,7 @@ fn run_staged_install(app: &AppHandle) -> Result<()> {
     // 启动 / 修复 / 重启服务(含上一次应用失败后的恢复)正在进行:此时停服按 session 里的旧端口停,
     // 新端口上刚起的进程停不掉、两边又各写一次 session → 孤儿进程。拒绝并请稍候,暂存档保留。
     if bootstrap_busy() {
-        return Err(anyhow!("本地服务正在启动或恢复,请稍候片刻再点更新"));
+        return Err(anyhow!("本地服务正在启动或恢复，请稍候片刻再点更新"));
     }
     let _install_busy = BootstrapBusyGuard::hold();
     let staged = {
@@ -561,7 +561,7 @@ fn run_staged_install(app: &AppHandle) -> Result<()> {
             .staged_update
             .lock()
             .map_err(|_| anyhow!("更新暂存锁异常"))?;
-        slot.clone().context("没有已下载完成的更新,请先下载")?
+        slot.clone().context("没有已下载完成的更新，请先下载")?
     };
     // 台账:开始应用
     append_update_history(
@@ -576,7 +576,7 @@ fn run_staged_install(app: &AppHandle) -> Result<()> {
         let zip = staged
             .zip_path
             .as_deref()
-            .context("已下载的桌面包丢失,请重新下载")?;
+            .context("已下载的桌面包丢失，请重新下载")?;
         // 增量部件:进程存活期先完成 runtime 手术(Rust 全逻辑 + 原子对换),
         // 之后 helper 脚本只负责替换 .app(runtime_archive 传 None)。
         if staged.runtime_should_update {
@@ -623,7 +623,7 @@ fn run_staged_install(app: &AppHandle) -> Result<()> {
     if staged.runtime_should_update {
         let window = app
             .get_webview_window(MAIN_WINDOW_LABEL)
-            .context("缺少主窗口,无法完成本机组件更新")?;
+            .context("缺少主窗口，无法完成本机组件更新")?;
         cleanup_state(app);
         STAGED_INSTALL_STOPPED_SERVICES.store(true, Ordering::SeqCst);
         if let Some(components) = staged.staged_components.as_ref() {
@@ -642,7 +642,7 @@ fn run_staged_install(app: &AppHandle) -> Result<()> {
             let runtime_archive = staged
                 .runtime_archive_path
                 .as_deref()
-                .context("已下载的本机组件包丢失,请重新下载")?;
+                .context("已下载的本机组件包丢失，请重新下载")?;
             let roots_total = staged.runtime_roots.len();
             for (idx, root) in staged.runtime_roots.iter().enumerate() {
                 ensure_dir(root)?;

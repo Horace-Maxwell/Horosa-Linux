@@ -121,14 +121,17 @@ describe('放大档 / 窄栏自适应 · 源码闸', () => {
 
 	test('③b 卜 · 其他各盘量盘宽挂 data-board-narrow(取代旧容器查询)', () => {
 		const boards = {
-			'components/taixuan/TaiXuanMain.js': 1, 'components/shenyishu/ShenYiShuMain.js': 1, 'components/jingjue/JingJueMain.js': 1,
-			'components/kinastro/KinAstroMain.js': 7, 'components/shusuan/ZhengChuanMain.js': 1, 'components/wuzhao/WuZhaoMain.js': 1,
+			'components/shenyishu/ShenYiShuMain.js': 1,
+			'components/kinastro/KinAstroMain.js': 1, 'components/wuzhao/WuZhaoMain.js': 1,
 			'components/xiaoliuren/XiaoLiuRenMain.js': 1, 'components/xiaochengtu/XiaoChengTuMain.js': 1, 'components/feigong/FeiGongMain.js': 1,
 			'components/lingqi/LingQiMain.js': 1,
 		};
 		for(const [f, n] of Object.entries(boards)){
 			expect([f, (read(f).match(/ref=\{ownedBoxSizeRef\(this, '[\w-]+', narrowBoardVars\)\}/g) || []).length]).toEqual([f, n]);
 		}
+		// 数算九门的中栏不套盘框,由共用骨架量自己的宽(窄了三列并两列、推算链竖过来)
+		expect(read('components/shusuan/StageParts.js')).toMatch(/useBoxWidth\(\)/);
+		expect(read('components/shusuan/shusuan.less')).toMatch(/\.shus-stage\.is-narrow \{/);
 		const less = readAppSection('10-huangji-wuzhao.less');
 		expect(less).toMatch(/\.horosa-taixuan-board\[data-board-narrow\] \.horosa-taixuan-main-grid \{\s*grid-template-columns: minmax\(0, 1fr\);/);
 		expect(less).toMatch(/\.horosa-cnx-board\[data-board-narrow\] \.horosa-cnx-grid\.is-cols-3/);
@@ -167,10 +170,10 @@ describe('放大档 / 窄栏自适应 · 源码闸', () => {
 			columns: [{ key: 'h', title: '宫' }, { key: 'd', title: '宫主落宫(整宫)' }],
 			rows: [{ h: '10宫', d: '这是一段很长的说明文字,放不下时照常折行' }],
 		}));
-		expect(html).toMatch(/<th style="[^"]*white-space:nowrap[^"]*">宫<\/th>/);
-		expect(html).toMatch(/<td style="[^"]*white-space:nowrap[^"]*">10宫<\/td>/);
-		expect(html).not.toMatch(/white-space:nowrap[^"]*">宫主落宫/);
-		expect(html).not.toMatch(/white-space:nowrap[^"]*">这是一段/);
+		expect(html).toMatch(/<th style="[^"]*white-space:var\(--horosa-label-ws, nowrap\)[^"]*">宫<\/th>/);   // 缺省不折;窄到放不下时由外层把这个变量放开
+		expect(html).toMatch(/<td style="[^"]*white-space:var\(--horosa-label-ws, nowrap\)[^"]*">10宫<\/td>/);
+		expect(html).not.toMatch(/white-space:[^"]*nowrap[^"]*">宫主落宫/);
+		expect(html).not.toMatch(/white-space:[^"]*nowrap[^"]*">这是一段/);
 	});
 
 	test('⑨ 底部快捷钮标签整条可见 / 印占方盘留白按盘区收 / 两列芯片可退一列且不折行 / 黄道星释窄组折行', () => {
@@ -180,9 +183,6 @@ describe('放大档 / 窄栏自适应 · 源码闸', () => {
 		const gl = readAppSection('06-guolao-modules.less');
 		expect((gl.match(/repeat\(auto-fill, minmax\(~"max\(84px, calc\(\(100% - 8px\) \/ 2\)\)", 1fr\)\)/g) || []).length).toBe(2);
 		expect(gl).toMatch(/\.horosa-bazi-shensha-groups \.ant-checkbox-wrapper > span:last-child,[\s\S]{0,120}white-space: nowrap;/);
-		// 黄道星释基点两列 22 项单选(三栏版式,星释期整列不被设置挤占):窄栏折行修复与锁一并恢复
-		expect(read('components/astro/AstroZR.js')).toMatch(/ref=\{ownedBoxSizeRef\(this, 'zrBase', zrBaseNarrowVars\)\}/);
-		expect(readAppSection('22-tail-fixes.less')).toMatch(/\[data-zr-narrow\] \.horosa-zr-base-radio\.ant-radio-wrapper/);
 	});
 
 	test('⑥ 工作区容器尺寸一变当帧同步工作区高(不走去抖)', () => {
@@ -195,12 +195,12 @@ describe('放大档 / 窄栏自适应 · 源码闸', () => {
 	});
 
 	test('⑦ 空态提示在位', () => {
-		expect(read('components/astro/AstroRelative.js')).toMatch(/\(!this\.state\.chartA \|\| !this\.state\.chartB\) \? \(\s*<span className="horosa-empty-line horosa-relative-empty-hint"/);
-		// 合盘空态必须在文流里(「排盘」右侧一行),不许再绝对定位盖在子盘内容上
-		const tail = readAppSection('22-tail-fixes.less');
-		const k = tail.indexOf('.horosa-workspace-shell .horosa-relative-empty-hint {');
-		expect(k).toBeGreaterThan(-1);
-		expect(tail.slice(k, tail.indexOf('}', k))).not.toMatch(/position:\s*absolute/);
-		expect(read('components/gua/GuaSymDesc.js')).toMatch(/!this\.state\.allData \? \(\s*<div className="horosa-empty-line horosa-guasym-empty-hint"/);
+		// 合盘没选齐:顶上两个搜索框常在,中栏整块是两个圆与存过的命盘(文流内),七个子页都有
+		const rel = read('components/astro/AstroRelative.js');
+		expect(rel.split('{stage ? stage() : (').length - 1).toBe(7);
+		expect(rel).toContain('<RelativePairBar ');
+		expect(read('components/relative/relativePair.less')).toMatch(/\.horosa-pair-stage \{[^}]*overflow-y: auto;/);
+		// 八卦类象一打开就有一卦(上次看的,没有就是泰卦);取不到卦辞时说明并给「再试一次」
+		expect(read('components/gua/GuaSymDesc.js')).toContain('没取到卦辞。<button');
 	});
 });

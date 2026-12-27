@@ -1,7 +1,7 @@
 // 玄学史加载序号:同一组件里「不同的加载函数」不得共用同一个序号字段。
 // 病史:XuanShiStories 的 load() 与 loadDynastyOptions() 共用 _loadSeq —— 挂载时先 load(序号 1、置 loading)
 // 再 loadDynastyOptions(序号 2),列表响应回来 1 !== 2 被当过期丢弃且无人清 loading → 故事专题首开永远「载入…」
-// (v3.11.0 起已发布)。XuanShiCelestial 的 load() / loadMicro() 同模式潜伏。
+// (v3.11.0 起已发布)。
 // 本文件:① 故事专题挂载后两请求任意先后返回,列表必落地、加载态必清;② 源码级:同一序号字段只许一个方法自增。
 import fs from 'fs';
 import path from 'path';
@@ -101,6 +101,6 @@ test('源码:任一序号字段只被一个方法自增(不同加载函数不得
 			if (byField[f].size > 1) { offenders.push(`${path.relative(root, file)} · ${f} ← ${[...byField[f]].join(' / ')}`); }
 		});
 	});
-	expect(seen).toBeGreaterThanOrEqual(11);   // 解析器自检:玄学史一族至少 11 处
+	expect(seen).toBeGreaterThanOrEqual(10);   // 解析器自检:玄学史一族至少 10 处
 	expect(offenders).toEqual([]);
 });

@@ -8,7 +8,6 @@ import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
 import { stepPrefetchEnabled } from '../../utils/perfFlags';
 // R4-B2(horosa_prefetch_registry_v1):遁甲 stage-1 登记 + 本地漏斗 settle 武装。
 import { registerStepPrefetcher, unregisterStepPrefetcher } from '../../utils/stepPrefetch';
-import XQIcon from '../xq-icons';
 import { castSourceKey } from '../../utils/derivedChartSource';
 import {
 } from '../../utils/localNongliAdapter';
@@ -16,9 +15,6 @@ import {
 	fetchPreciseNongli,
 	fetchPreciseJieqiSeed,
 } from '../../utils/preciseCalcBridge';
-import sealedImage from '../../assets/sealed.png';
-import GeoCoordModal from '../amap/GeoCoordModal';
-import PlusMinusTime from '../astro/PlusMinusTime';
 import { needJieqiYearSeed } from './DunJiaCalc';
 import { BAGONG_PALACE_ORDER } from './DunJiaBaGongRules';
 import { DUNJIA_PAGE_SETTINGS, normalizeKenQimenOptions } from './main/options';
@@ -120,6 +116,7 @@ class DunJiaMain extends Component {
 		this.onRelatedPeopleChange = this.onRelatedPeopleChange.bind(this);
 		this.onChartCategoryChange = this.onChartCategoryChange.bind(this);
 		this.captureLeftBoardHost = this.captureLeftBoardHost.bind(this);
+		this.noteBoardHeight = this.noteBoardHeight.bind(this);
 		this.handleWindowResize = this.handleWindowResize.bind(this);
 		this.handleSnapshotRefreshRequest = this.handleSnapshotRefreshRequest.bind(this);
 

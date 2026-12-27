@@ -17,7 +17,9 @@ export const WEB_LEDGER_SEGS = Object.freeze({
 	firstRender: 'web.first_render',
 	navInteractive: 'web.nav_interactive',
 	firstChartPaint: 'web.first_chart_paint',
+	firstChartProvisional: 'web.first_chart_provisional',   // 首张盘先画出排盘引擎给的那一份(正式结果随后换上)
 	bootGateOpen: 'web.boot_gate_open',
+	overlayGone: 'web.overlay_gone',   // 启动遮罩撤掉、盘面真正看得见(extra: via = service 服务应答 / chart 首盘先画出 / manual 手动重试)
 	staticCache: 'web.static_cache',   // 首屏静态资源缓存命中观测(extra: hit/total/cachedBytes/totalBytes)
 });
 

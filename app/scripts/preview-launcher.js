@@ -226,22 +226,27 @@ if (ENV.fnmNode) {
   console.error('   前端是 umi3(webpack4 世代),过新的 node 可能起不来;报错的话装一个 v24:');
   console.error('   fnm install 24 && fnm use 24');
 }
-if (!fs.existsSync(path.join(ENV.fnmNode ? ENV.fnmNode.bin : '', 'npm')) && !ENV.fnmNode) {
-  // 系统 node 路径下也要有 npm,否则 spawn 会以一个难懂的 ENOENT 失败
-}
 
 // .umirc.js 没设 port,umi 默认 8000;launch.json 曾声明 8010 → preview 面板连到无人监听的
 // 端口。这里显式钉住,与 launch.json 的声明保持一致。端口被占时 umi 自己顺延。
 env.PORT = String(ENV.port);
 env.NODE_OPTIONS = '--openssl-legacy-provider';   // umi3 在 node 17+ 上必需(OpenSSL 3 的 md4)
 env.BROWSER = 'none';                             // 别再自动开系统浏览器,preview 面板自己会开
+// 定时查文件,不等系统通知:macOS 的 fseventsd 忙不过来时会漏报改动,页面就停在新旧混杂的一份(某个函数「is not defined」)。
+// 约三千个源文件一秒查一遍,开销很小;想退回系统通知:CHOKIDAR_USEPOLLING=0。
+if (env.CHOKIDAR_USEPOLLING === undefined) { env.CHOKIDAR_USEPOLLING = '1'; }
+if (env.CHOKIDAR_INTERVAL === undefined) { env.CHOKIDAR_INTERVAL = '1000'; }
 
 console.log('▶ Horosa 预览【dev server】  port=' + env.PORT + '  node=' + nodeLabel);
 console.log('  目录 ' + UI_DIR);
 
-const child = spawn('npm', ['start'], { cwd: UI_DIR, env, stdio: 'inherit', shell: false });
-child.on('error', (e) => die('启动 npm 失败:' + e.message,
-  'node 安装可能不完整(有 node 没 npm)。'));
+// 直接起 umi,不经 npm start:那条脚本会把 NODE_OPTIONS 重设掉,预加载件就进不去
+const polling = env.CHOKIDAR_USEPOLLING !== '0' && env.CHOKIDAR_USEPOLLING !== 'false';
+if (polling) { env.NODE_OPTIONS += ' --require "' + path.join(__dirname, 'watch-by-polling.js').replace(/\\/g, '/') + '"'; }
+const nodeBin = ENV.fnmNode ? path.join(ENV.fnmNode.bin, 'node') : process.execPath;
+const child = spawn(nodeBin, [path.join(UI_DIR, 'node_modules', 'umi', 'bin', 'umi.js'), 'dev'], { cwd: UI_DIR, env, stdio: 'inherit', shell: false });
+child.on('error', (e) => die('启动 umi 失败:' + e.message,
+  '先在 Horosa-Web/astrostudyui 里 npm install。'));
 child.on('exit', (code) => process.exit(code === null ? 1 : code));
 
 // 转发终止信号,避免留下孤儿 dev server 占着端口

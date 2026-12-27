@@ -331,7 +331,7 @@ async function startServer(opts){
 			case 'MethodNotAllowed':
 				return sendJson(res, 405, { ok: false, error: { code: 'METHOD_NOT_ALLOWED', message: `只接受 ${r.allow}` } }, { Allow: r.allow });
 			default:
-				return respondRest(res, ...rest.errorBody(404, 'NOT_FOUND', `没有这个接口:${url.pathname};接口清单见 GET ${rest.REST_PREFIX}`));
+				return respondRest(res, ...rest.errorBody(404, 'NOT_FOUND', `没有这个接口：${url.pathname}；接口清单见 GET ${rest.REST_PREFIX}`));
 			}
 		}catch(e){
 			if(e && e.status === 413){ return respondRest(res, ...rest.errorBody(413, 'PAYLOAD_TOO_LARGE', 'payload too large')); }
@@ -343,7 +343,7 @@ async function startServer(opts){
 	// 管理口(终端人工命令用;管理令牌 ≠ 接口令牌):设置、模型配置、提案采纳 / 拒绝 / 撤销采纳、导入导出 —— 不是工具,MCP / REST 工具面里没有它们
 	async function handleAdmin(req, res, url){
 		const g = gate(req, adminToken, false);
-		if(g){ return sendJson(res, g[0], { ok: false, error: { code: g[0] === 401 ? 'UNAUTHORIZED' : 'FORBIDDEN', message: g[0] === 401 ? '管理口只认管理令牌(admin-token;接口令牌不行)' : g[1] } }); }
+		if(g){ return sendJson(res, g[0], { ok: false, error: { code: g[0] === 401 ? 'UNAUTHORIZED' : 'FORBIDDEN', message: g[0] === 401 ? '管理口只认管理令牌(admin-token；接口令牌不行)' : g[1] } }); }
 		let body = {};
 		if(req.method === 'POST'){
 			try{ body = JSON.parse((await readBody(req)) || '{}'); }catch(e){
@@ -404,7 +404,7 @@ async function startServer(opts){
 	}
 	// 任务调度:常驻的(serve / MCP 客户端拉起的会话)持数据锁才起;测试与嵌入方可传 scheduler:false 不起
 	if(o.scheduler !== false && rt.scheduler && typeof rt.scheduler.start === 'function'){
-		try{ await rt.scheduler.start({ role }); }catch(e){ process.stderr.write(`[horosa] 任务调度没起来:${e && e.message}\n`); }
+		try{ await rt.scheduler.start({ role }); }catch(e){ process.stderr.write(`[horosa] 任务调度没起来：${e && e.message}\n`); }
 	}
 	const close = ()=>new Promise((resolve)=>{
 		try{ if(rt.scheduler){ rt.scheduler.stop(); } }catch(e){ /* noop */ }

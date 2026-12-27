@@ -1,5 +1,4 @@
 import * as d3 from 'd3';
-import {randomStr,} from '../../utils/helper';
 import { SCRIPT_WORD_ATTR, SCRIPT_IDX_ATTR, perCharTextProps } from '../../utils/scriptMode';
 
 // 文字色 = 填色:只写了 stroke、没写 fill 的 svg 文字,缺省填色是黑 —— 暗盘上就是黑字压暗底(宿盘中宫、金口诀圆盘等)。

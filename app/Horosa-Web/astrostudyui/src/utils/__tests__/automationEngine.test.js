@@ -147,7 +147,7 @@ test('事件已不认识的旧规则:照列出来(标 orphanEvent、事件为空
 	await removeRule('old1');
 	expect((await listRules()).some((x)=>x.id === 'old1')).toBe(false);
 	const panel = fs.readFileSync(path.join(__dirname, '../../components/aianalysis/AutomationRulesPanel.js'), 'utf8');
-	expect(panel).toContain('(此版本没有的事件,不会触发,可删)');
+	expect(panel).toContain('(此版本没有的事件，不会触发，可删)');
 });
 
 test('事件为空 / 缺失的坏记录同样列出(orphanEvent =「(空)」)、可删;记触发时间只并在原始记录上(事件已不认识的规则原事件不丢)', async ()=>{

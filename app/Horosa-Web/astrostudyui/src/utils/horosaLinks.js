@@ -1,4 +1,5 @@
-// 星阙对外链接(单源):官方仓库 / 法律文档 / 发布页。页头「关于」与典籍图版包入口同读;外链一律经 openExternalUrl 交给系统浏览器。
+// 星阙对外链接(单源):官方网站(总入口:各平台下载 / 插件 / 精度报告)/ 官方仓库 / 法律文档 / 发布页。页头「关于」与典籍图版包入口同读;外链一律经 openExternalUrl 交给系统浏览器。
+export const HOROSA_WEBSITE = 'https://horosa.org';
 export const HOROSA_OFFICIAL_REPO = 'https://github.com/Horace-Maxwell/Horosa-MacOS';
 export const HOROSA_LEGAL_URL = `${HOROSA_OFFICIAL_REPO}/tree/main/docs/legal`;
 export const HOROSA_RELEASES_URL = `${HOROSA_OFFICIAL_REPO}/releases`;

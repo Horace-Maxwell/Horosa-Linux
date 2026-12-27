@@ -76,6 +76,7 @@ export const TAROT_PAGE_SETTINGS = definePageSettings('horosa.tarot.settings.v1'
 	quintMode: { def: 'standard', oneOf: ['standard', 'fool22'] },
 	timingMethod: { def: 'suit_unit', oneOf: TIMING_METHODS },
 	timingUnit: { def: '周', oneOf: ['天', '周', '月'] },
+	autoReveal: { label: '直接全部翻开', def: false },   // 只管牌桌:抽完就全部翻开,不用一张张点
 }, {
 	// 随牌组吸附的五项没单独存过时,实际按「库里那副牌组」的缺省取(与 savedTarotState 读回同一条):描述设置时报这个现值缺省
 	effectiveDefaults: (sv)=>{
@@ -97,4 +98,23 @@ export function savedTarotState(){
 	const snap = { useReversals: dd.reversals, useDignities: dd.dignities, variant: dd.variant, showCorrespondences: dd.showCorrespondences, meaningSystem: dd.meaningSystem };
 	Object.keys(snap).forEach((k)=>{ if(out[k] === undefined){ out[k] = snap[k]; } });
 	return out;
+}
+
+// 「更多设置」里的项各自的缺省(随牌组吸附的按当前牌组取);改过几项、恢复默认都照这一份。
+const MORE_KEYS = ['artStyle', 'useDignities', 'variant', 'showCorrespondences', 'meaningSystem', 'showBottomCard', 'showCutCard', 'majorsOverlay', 'includeBlank',
+	'courtElementSystem', 'courtZodiacSystem', 'edVersion', 'reversalMode', 'reversalGen', 'astroModern', 'suitElementSwap', 'crossingUpright',
+	'ookTable', 'dummettOrder', 'verdictMode', 'quintMode', 'timingMethod', 'timingUnit', 'autoReveal'];
+export function moreDefaults(deckId){
+	const dd = deckDefaults(deckId);
+	const own = { useDignities: dd.dignities, variant: dd.variant, showCorrespondences: dd.showCorrespondences, meaningSystem: dd.meaningSystem };
+	const out = {};
+	MORE_KEYS.forEach((k)=>{ out[k] = own[k] !== undefined ? own[k] : TAROT_PAGE_SETTINGS.schema[k].def; });
+	return out;
+}
+/** 「更多设置」里和缺省不一样的键(指示牌也算一项) */
+export function changedMoreKeys(state){
+	const def = moreDefaults(state.deckId);
+	const keys = Object.keys(def).filter((k)=>state[k] !== def[k]);
+	if(state.sig && state.sig.mode && state.sig.mode !== 'none'){ keys.push('sig'); }
+	return keys;
 }

@@ -15,6 +15,8 @@ import { sideSectionIcon } from '../../constants/sideSectionIcons';
 import XQIcon from '../xq-icons';
 import * as AstroConst from '../../constants/AstroConst';
 import { fetchChart } from '../../services/astro';
+import { PREFETCH_REQUEST_OPTIONS } from '../../utils/ownAxisStepPrefetch';
+import { warmOption } from '../../utils/optionIntent';
 import { buildChartParams } from '../../divination/engine/chartRequest';
 import { submitStepPrefetch } from '../../utils/stepPrefetch';
 import { stepSelectPrefetchEnabled } from '../../utils/perfFlags';
@@ -24,7 +26,7 @@ import { openDivinationCaseDrawer, getDivinationSavedCasePayload } from '../../u
 import { getClassicalChartGlobals, CLASSICAL_GLOBALS_EVENT, CLASSICAL_GLOBAL_DEFAULTS, CHART_ORB_KEYS, chartOrbOverridesFromFields, chartOrbSignature } from '../../utils/classicalChartGlobals';
 import { mergeGlobalSetupWrite, readGlobalSetupField } from '../../utils/globalSetupStore';
 import { DIVINATION_CASE_SETTING_KEYS } from '../../utils/divinationCaseSave';
-import { MODULE_SNAPSHOT_PREPARE_EVENT, settleWithin } from '../../utils/moduleSnapshotRefresh';
+import { MODULE_SNAPSHOT_PREPARE_EVENT, answerNothing, settleWithin } from '../../utils/moduleSnapshotRefresh';
 
 // 盘面美术 / 外环样式跨会话:本壳非 connect 组件,直接读写 globalSetup 里的对应键(与 app model 同一存储,口径一致)。
 // 存储不可用时读回 undefined(由各自的归一化给缺省)、写入静默:本会话内 state 仍生效。
@@ -276,7 +278,7 @@ class DivinationChartShell extends Component{
 		if(!evt || !evt.detail || !this.props.saveModule || evt.detail.module !== this.props.saveModule){ return; }
 		if(typeof this.props.buildAiSnapshot === 'function' && this.state.chart){
 			try{ evt.detail.snapshotText = this.props.buildAiSnapshot(this.state.chart, this.state.fields, this.state.extra) || ''; }catch(e){ /* keep empty */ }
-		}
+		}else if(!this.state.chart){ answerNothing(evt); }
 	}
 
 	// 壳此前只在构造时读一次全局美术:停在卜卦/择日/世俗页时改「设置→星盘设置」的
@@ -511,6 +513,15 @@ class DivinationChartShell extends Component{
 		this.patchFields(patch);
 	}
 
+	// 鼠标停在黄道 / 宫制某一项上:按改了这几项的本盘 fields 先取好(与真点同一个构参函数)
+	warmFields(patch){
+		warmOption(()=>{
+			const fields = { ...this.state.fields };
+			Object.keys(patch).forEach((k)=>{ fields[k] = { value: patch[k], name: [k] }; });
+			return fetchChart(buildChartParams(fields), { cache: true, ...PREFETCH_REQUEST_OPTIONS });
+		});
+	}
+
 	changeField(key, val){
 		this.patchFields({ [key]: val });
 	}
@@ -620,6 +631,7 @@ class DivinationChartShell extends Component{
 						<XQSelect style={{ width: '100%' }} size="small"
 							value={AstroConst.zodiacSelectValue(fields.zodiacal ? fields.zodiacal.value : 0, fields.siderealAyanamsa && fields.siderealAyanamsa.value)}
 							dropdownMatchSelectWidth={false}
+							onIntent={(val)=>{ const p = AstroConst.parseZodiacSelectValue(val); this.warmFields({ zodiacal: p.zodiacal, siderealAyanamsa: p.siderealAyanamsa }); }}
 							onChange={(val)=>{ const p = AstroConst.parseZodiacSelectValue(val); const patch = { zodiacal: p.zodiacal, siderealAyanamsa: p.siderealAyanamsa }; this.notifyUserFieldChange(patch); this.patchFields(patch); }}>
 							{AstroConst.groupOptions(AstroConst.buildZodiacOptions()).map((grp)=>(
 								<OptGroup label={grp.group} key={grp.group}>
@@ -632,6 +644,7 @@ class DivinationChartShell extends Component{
 						<div className="horosa-field-label">宫制</div>
 						<XQSelect style={{ width: '100%' }} size="small"
 							value={fields.hsys ? fields.hsys.value : 0}
+							onIntent={(hsys)=>this.warmFields({ hsys })}
 							onChange={(val)=>{ this.notifyUserFieldChange({ hsys: val }); this.changeField('hsys', val); }}>
 							{getHousesOption(true)}
 						</XQSelect>
@@ -643,7 +656,7 @@ class DivinationChartShell extends Component{
 				    占星主页左栏那张独立的「星盘样式」卡不动)。 */}
 				<div className="horosa-chart-style-block" style={{ marginTop: 7 }}>
 					<div className="horosa-field-grid">
-						<div className="horosa-field-block" title={this.state.wheelArt === AstroConst.WHEEL_ART_CLASSIC ? undefined : '方形盘不分外环样式,仅经典圆盘下生效'}>
+						<div className="horosa-field-block" title={this.state.wheelArt === AstroConst.WHEEL_ART_CLASSIC ? undefined : '方形盘不分外环样式，仅经典圆盘下生效'}>
 							<div className="horosa-field-label">外环样式</div>
 							<XQSelect
 								style={{width: '100%'}}

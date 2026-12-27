@@ -4,6 +4,7 @@ import * as AstroConst from '../../constants/AstroConst';
 import { saveModuleAISnapshot } from '../../utils/moduleAiSnapshot';
 import { buildTriplicityPeriods, buildTriplicityRulersSnapshotText, TRIPLICITY_DIVISIONS, TRIPLICITY_SYSTEMS, TRIPLICITY_SYSTEM_HINTS, TRIPLICITY_HOUSE_SIGS, TRIPLICITY_DEFAULT_OPTS, PLANETARY_PERIOD_YEARS } from '../../utils/triplicityRulers';
 import { symbolWithMeaning } from './AstroExtraCommon';
+import Hint from '../common/Hint';
 import { XQSelect as Select, XQSegmented, XQInputNumber, XQSideNote } from '../xq-ui';
 import styles from '../../css/styles.less';
 import { DIRECTION_PAGE_SETTINGS } from '../../utils/directionPageSettings';
@@ -93,18 +94,18 @@ class AstroTriplicityRulers extends Component{
 		const q = p.quality || {};
 		const col = q.angularity ? ANGULARITY_COLOR[q.angularity] : 'var(--horosa-text-soft)';
 		return (
-			<div key={i} style={{ border: '1px solid rgba(128,128,128,0.16)', borderLeft: `3px solid ${col}`, borderRadius: 8, padding: '10px 14px', marginBottom: 10 }}>
-				<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+			<div key={i} style={{ border: '1px solid rgba(128,128,128,0.16)', borderRadius: 8, padding: '10px 14px', marginBottom: 10 }}>
+				<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
 					<div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
 						<span style={{ fontFamily: AstroConst.AstroFont, fontSize: 18 }}>{symbolWithMeaning(p.ruler, this.props.showAstroMeaning)}</span>
-						<span style={{ fontSize: 14, fontWeight: 700, fontFamily: AstroConst.NormalFont }}>{p.rulerCn}</span>
+						<span data-horosa-i18n='astropt direction' style={{ fontSize: 14, fontWeight: 700, fontFamily: AstroConst.TextFont }}>{p.rulerCn}</span>
 						<span style={{ fontSize: 11.5, color: 'var(--horosa-text-secondary)' }}>{p.role}</span>
 					</div>
 					<span style={{ fontSize: 12.5, fontWeight: 600 }}>{p.fromAge.toFixed(0)}–{p.toAge.toFixed(0)} 岁</span>
 				</div>
-				<div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 6, fontSize: 11.5, opacity: 0.8 }}>
+				<div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 6, fontSize: 11.5, color: 'var(--horosa-text-secondary)' }}>
 					{p.fromDate ? <span>{p.fromDate} ~ {p.toDate}</span> : null}
-					{q.house ? <span style={{ color: col }}>第{q.house}宫 · {ANGULARITY_CN[q.angularity]}</span> : null}
+					{q.house ? <span style={{ color: col }}><span>第{q.house}宫</span> · <span data-horosa-i18n='triplicity'>{ANGULARITY_CN[q.angularity]}</span></span> : null}
 					{q.dignity ? <span>{q.dignity}</span> : null}
 					{q.retro ? <span style={{ color: 'var(--horosa-cinnabar, #b71c1c)' }}>逆行</span> : null}
 					<span style={{ color: 'var(--horosa-text-secondary)' }}>行星期 {PLANETARY_PERIOD_YEARS[p.ruler]} 年</span>
@@ -124,18 +125,17 @@ class AstroTriplicityRulers extends Component{
 				<div className="horosa-balbillus-title">三分主星推运<span className="horosa-balbillus-sub">区间光体三分主星 · 人生阶段</span></div>
 				<XQSideNote>昼生看太阳所在座、夜生看月亮所在座，取该座三颗三分主星按昼夜换序分掌人生各阶段；落角宫主鼎盛、果宫主衰减。</XQSideNote>
 				<div style={{ marginBottom: 12 }}>
-					<div className="horosa-balbillus-label">三分体系</div>
+					<div className="horosa-balbillus-label">三分体系<Hint>{TRIPLICITY_SYSTEM_HINTS[opts.system] || TRIPLICITY_SYSTEM_HINTS.Dorothean}</Hint></div>
 					<XQSegmented value={opts.system} options={TRIP_SYSTEM_OPTIONS} onChange={(e) => this.changeOpt('system', e && e.target ? e.target.value : e)} />
-					<div className="horosa-balbillus-hint">{TRIPLICITY_SYSTEM_HINTS[opts.system] || TRIPLICITY_SYSTEM_HINTS.Dorothean}</div>
 				</div>
-				<Row gutter={12} style={{ marginBottom: 12 }}>
+				<Row gutter={12} className="horosa-balbillus-controls">
 					<Col span={14}>
 						<div className="horosa-balbillus-label">划分法</div>
 						{/* 划分法只对多罗特三主有意义:托勒密体系只有二主(或单主),按上下半生分,两档算出来一样 —— 不适用时禁用并写明 */}
 						<Select value={opts.division} onChange={(v) => this.changeOpt('division', v)} style={{ width: '100%' }} disabled={opts.system !== 'Dorothean'} aria-describedby={opts.system !== 'Dorothean' ? this.divisionHintId : undefined}>
 							{Object.keys(TRIPLICITY_DIVISIONS).map((k) => <Option value={k} key={k}>{TRIPLICITY_DIVISIONS[k]}</Option>)}
 						</Select>
-						{opts.system !== 'Dorothean' ? <div id={this.divisionHintId} className="horosa-balbillus-hint">划分法只对多罗特三主起作用。托勒密体系是二主各掌上下半生（区间光体落在单主的座时一主贯穿全程）</div> : null}
+						{opts.system !== 'Dorothean' ? <div id={this.divisionHintId} className="horosa-balbillus-hint">划分法只对多罗特三主起作用</div> : null}
 					</Col>
 					<Col span={10}>
 						<div className="horosa-balbillus-label">寿命基准（岁）</div>
@@ -145,16 +145,18 @@ class AstroTriplicityRulers extends Component{
 				</div>
 				{d && d.periods && d.periods.length ? (
 					<div>
-						<div style={{ fontSize: 12, opacity: 0.7, marginBottom: 8 }}>{d.isDiurnal ? '昼' : '夜'}生盘 · 区间光体 <b>{d.sectLightCn}</b>（{d.signCn}）</div>
+						<div style={{ fontSize: 12, color: 'var(--horosa-text-secondary)', marginBottom: 8 }}>{`${d.isDiurnal ? '昼' : '夜'}生盘 · 区间光体 `}<b>{d.sectLightCn}</b>{`（${d.signCn}）`}</div>
 						{d.periods.map((p, i) => this.renderPeriod(p, i))}
-						<div style={{ fontSize: 12.5, fontWeight: 700, margin: '14px 0 8px', opacity: 0.8 }}>逐宫三分主星象征（古典应用）</div>
+						<div style={{ fontSize: 12.5, fontWeight: 700, margin: '14px 0 8px' }}>逐宫三分主星象征（古典应用）</div>
 						<div style={{ border: '1px solid rgba(128,128,128,0.12)', borderRadius: 8, overflow: 'hidden' }}>
 							{Object.keys(TRIPLICITY_HOUSE_SIGS).map((h, i) => {
 								const s = TRIPLICITY_HOUSE_SIGS[h];
 								return (
 									<div key={h} style={{ display: 'flex', gap: 8, padding: '5px 10px', fontSize: 11, borderTop: i ? '1px solid rgba(128,128,128,0.06)' : 'none' }}>
 										<span style={{ minWidth: 26, flex: '0 0 auto', whiteSpace: 'nowrap', fontWeight: 700, color: 'var(--horosa-text-secondary)' }}>{h}宫</span>
-										<span style={{ flex: 1, opacity: 0.85 }}>一主：{s.first}{s.second && s.second !== '—' ? `；二主：${s.second}` : ''}{s.third && s.third !== '—' ? `；三主：${s.third}` : ''}</span>
+										<span style={{ flex: 1 }}>{[['一主', s.first], ['二主', s.second], ['三主', s.third]].filter((it)=>it[1] && it[1] !== '—').map((it)=>(
+											<span key={it[0]} style={{ display: 'inline-block', marginRight: 14 }}><span style={{ color: 'var(--horosa-text-secondary)' }}>{it[0]}</span> <span data-horosa-i18n='triplicity'>{it[1]}</span></span>
+										))}</span>
 									</div>
 								);
 							})}

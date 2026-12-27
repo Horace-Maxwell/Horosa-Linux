@@ -1,635 +1,138 @@
-import { Component } from 'react';
-import { Row, Col, Divider, message } from 'antd';
-import { XQButton as Button, XQInput as Input, XQSelect as Select, XQPopconfirm } from '../xq-ui';
-import { isNumber } from '../../utils/helper';
-// 八字格局完全本地化(localStorage 存读),不再依赖后端 → 删除 request/Constants 引用
-import { safeLocalStorageGet, safeLocalStorageSet } from '../../utils/safeStorage';
-import {BaziMonthTime, SixtyJiaZi} from '../../constants/ZWConst';
+// 八字格局:一副四柱一份笔记。四柱选齐自动读出记过的;换四柱或离开时,没存的先存下来。
+import { useEffect, useRef, useState } from 'react';
+import { XQPopconfirm } from '../xq-ui';
+import XQIcon from '../xq-icons';
 import RichEditor from '../RichEditor';
 import { matchesUserQuery } from '../../utils/scriptMode';
+import { Choices, CopyButton, Field, GanZhi, PillarRow, ToolActions, UseChartButton } from './parts';
+import { PILLAR_KEYS, pillarsReady, samePillars } from './calc/pillars';
+import { useChartPillars } from './useChartPillars';
+import { blankRecord, isBlank, listPatterns, loadPattern, PATTERN_ATTRS, PATTERN_CODES, PATTERN_DONE, PATTERN_LEVEL, readDraft, removePattern, sameRecord, savePattern, writeDraft } from './patternStore';
 
-const { Option } = Select;
+const GENDERS = [{ value: -1, label: '不区分' }, { value: 1, label: '男' }, { value: 0, label: '女' }];
+const opts = (list)=>list.map(([value, label])=>({ value, label }));
+const labelOf = (list, v)=>(list.find((x)=>x[0] === v) || ['', ''])[1];
+const genderText = (g)=>(g === -1 ? '男女通用' : (g === 1 ? '男' : '女'));
 
-const BaziPatternKey = 'baziPattern';
-// 🆕 本地八字格局模板:6 个属性维度,在 UI 中以下拉显示;type 0=三选数量(没有/一个/多个),type 1=是否(否/是)。
-// 用户填写后存到 localStorage(按「年月日时柱+性别」作 key)→ 永久本地可用,完全脱离后端登录依赖。
-const LOCAL_BAZI_PATTERN_ATTRS = [
-    { key: '配偶数', type: 0 },
-    { key: '有孩子', type: 0 },
-    { key: '有儿子', type: 0 },
-    { key: '易受伤', type: 1 },
-    { key: '易生病', type: 1 },
-    { key: '易牢狱', type: 1 },
-];
-function localPatternStorageKey(year, month, date, time, gender){
-    return `baziPattern_local::${year}_${month}_${date}_${time}::g${gender}`;
-}
-function loadLocalPattern(year, month, date, time, gender){
-    const raw = safeLocalStorageGet(localPatternStorageKey(year, month, date, time, gender));
-    if(!raw) return null;
-    try{
-        return JSON.parse(raw);
-    }catch(e){
-        return null;
-    }
-}
-function saveLocalPattern(year, month, date, time, gender, data){
-    try{
-        return safeLocalStorageSet(localPatternStorageKey(year, month, date, time, gender), JSON.stringify(data));
-    }catch(e){
-        return false;
-    }
-}
-
-export default class BaziPattern extends Component{
-	constructor(props) {
-		super(props);
-
-        // 🛡 safeStorage(下同):WKWebView 配额满 / 私有模式不抛错让组件崩。
-        let json = safeLocalStorageGet(BaziPatternKey);
-        let st = {};
-        if(json){
-            try{
-                st = JSON.parse(json);
-            }catch(e){
-
-            }
-        }
-
-        this.state = {
-            year: st.year,
-            month: st.month,
-            date: st.date,
-            time: st.time,
-            gender: st.gender,
-
-            '描述': st['描述'],
-            '格局': st['格局'],
-            '格局码': st['格局码'],
-            '格局级别': st['格局级别'],
-            '格局成立': st['格局成立'],
-
-            readonly: false,
-            female: st.female,
-            male: st.male,
-            attrs: st.attrs ? st.attrs : [],
-        }
-        if(st.gender === undefined || st.gender === null){
-            this.state.gender = -1;
-        }
-
-        if(st.attrs){
-            st.attrs.map((item, idx)=>{
-                this.state[item.key] = st[item.key];
-            });
-        }
-
-        this.newval = false;
-
-        this.requestPattern = this.requestPattern.bind(this);
-        this.updatePattern = this.updatePattern.bind(this);
-
-        this.genDom = this.genDom.bind(this);
-        this.changeYear = this.changeYear.bind(this);
-        this.changeMonth = this.changeMonth.bind(this);
-        this.changeDate = this.changeDate.bind(this);
-        this.changeTime = this.changeTime.bind(this);
-        this.changeGender = this.changeGender.bind(this);
-
-        this.changePattern = this.changePattern.bind(this);
-        this.changePatternCode = this.changePatternCode.bind(this);
-        this.changeDesc = this.changeDesc.bind(this);
-        this.changeSuccess = this.changeSuccess.bind(this);
-        this.changeLevel = this.changeLevel.bind(this);
-        this.changeAttribute = this.changeAttribute.bind(this);
-
-        this.genMonthOptions = this.genMonthOptions.bind(this);
-        this.genTimeOptions = this.genTimeOptions.bind(this);
-
-        this.saveState = this.saveState.bind(this);
-        this.clearPatternAttrs = this.clearPatternAttrs.bind(this);
-    }
-
-    saveState(){
-        try{
-            const json = JSON.stringify(this.state);
-            safeLocalStorageSet(BaziPatternKey, json);
-        }catch(e){ /* 静默,绝不让 setState callback 抛 quota 错给 ErrorBoundary */ }
-        this.newval = false;
-    }
-
-	updatePattern(){
-        let st = this.state;
-        if(st.year === undefined || st.year === null){
-            message.error('年柱不能为空');
-            return;
-        }
-        if(st.month === undefined || st.month === null){
-            message.error('月柱不能为空');
-            return;
-        }
-        if(st.date === undefined || st.date === null){
-            message.error('日柱不能为空');
-            return;
-        }
-        if(st.time === undefined || st.time === null){
-            message.error('时柱不能为空');
-            return;
-        }
-
-        // 🆕 完全本地化:存 localStorage(按「年月日时柱+性别」作 key)。
-        // 男女各存一份,gender=-1(不区分) 时同时存男女两份。永久本地可用,完全脱离后端登录依赖。
-        const data = {
-            '格局': st['格局'],
-            '格局码': st['格局码'],
-            '格局成立': st['格局成立'],
-            '格局级别': st['格局级别'],
-            '描述': st['描述'],
-        };
-        (st.attrs || LOCAL_BAZI_PATTERN_ATTRS).forEach((item)=>{
-            data[item.key] = st[item.key];
-        });
-        const genders = (st.gender === -1) ? [0, 1] : [st.gender];
-        let okCount = 0;
-        genders.forEach((g)=>{
-            if(saveLocalPattern(st.year, st.month, st.date, st.time, g, data)){
-                okCount++;
-            }
-        });
-        // 🛡 即便 safeLocalStorageSet 返回 false(WKWebView quota 满 / 隐私模式 SecurityError),
-        //   组件 saveState 在每次输入 setState callback 里已经写过当前 state 快照(baziPattern 主 key),
-        //   本会话 React state 也仍保有用户填写的全部内容 → 不该弹「失败」让用户以为白填了。
-        //   持久化失败给 warning 友好提示告知"下次启动可能需重填"即可,不再阻塞使用。
-        if(okCount > 0){
-            message.success('八字格局已保存到本机');
-        }else{
-            message.warning('八字格局已暂存当前会话(浏览器存储空间满,下次启动可能需重填)');
-        }
+export default function BaziPattern({ fields }){
+	const first = useRef(null);
+	if(!first.current){
+		const d = readDraft();
+		const kept = pillarsReady(d.pillars) ? loadPattern(d.pillars, d.gender) : { rec: null, split: false };
+		first.current = { ...d, base: kept.rec || blankRecord(), split: kept.split, rec: isBlank(d.rec) && kept.rec ? kept.rec : d.rec };
 	}
+	const [pillars, setPillars] = useState(first.current.pillars);
+	const [gender, setGender] = useState(first.current.gender);
+	const [rec, setRec] = useState(first.current.rec);
+	const [base, setBase] = useState(first.current.base);      // 本机上存着的那份,用来判断有没有没存的改动
+	const [split, setSplit] = useState(first.current.split);
+	const [note, setNote] = useState('');
+	const [saved, setSaved] = useState(listPatterns);
+	const [q, setQ] = useState('');
+	const [hint, setHint] = useState('');
+	const chart = useChartPillars(fields);
+	const ready = pillarsReady(pillars);
+	const dirty = ready && !sameRecord(rec, base);
+	const live = useRef(null);
+	live.current = { pillars, gender, rec, dirty, split };
 
-	requestPattern(){
-        let st = this.state;
-        if(st.year === undefined || st.year === null){
-            message.error('年柱不能为空');
-            return;
-        }
-        if(st.month === undefined || st.month === null){
-            message.error('月柱不能为空');
-            return;
-        }
-        if(st.date === undefined || st.date === null){
-            message.error('日柱不能为空');
-            return;
-        }
-        if(st.time === undefined || st.time === null){
-            message.error('时柱不能为空');
-            return;
-        }
+	useEffect(()=>{ writeDraft(pillars, gender, rec); }, [pillars, gender, rec]);
+	// 离开这一件时把没存的存下来
+	useEffect(()=>()=>{ const s = live.current; if(s.dirty){ savePattern(s.pillars, s.gender, s.rec, s.split); } }, []);
 
-        // 🆕 完全本地化:用固定 attrs 模板 + 从 localStorage 读已存数据(按「年月日时柱+性别」)。
-        // 男女各读一份;未存过时给空白默认值,让用户填表后提交保存。永久本地可用,完全脱离后端。
-        const attrs = LOCAL_BAZI_PATTERN_ATTRS;
-        const male = loadLocalPattern(st.year, st.month, st.date, st.time, 1);
-        const female = loadLocalPattern(st.year, st.month, st.date, st.time, 0);
-        const resst = {
-            female: female,
-            male: male,
-            attrs: attrs,
-            readonly: false,
-        };
-        let pat = (st.gender === 0) ? female : (male || (st.gender === -1 ? female : null));   // 不区分:男档缺则读女档
-        if(pat){
-            resst['格局'] = pat['格局'];
-            resst['格局码'] = pat['格局码'];
-            resst['格局级别'] = pat['格局级别'];
-            resst['格局成立'] = pat['格局成立'];
-            resst['描述'] = pat['描述'];
-            attrs.forEach((item)=>{
-                resst[item.key] = pat[item.key];
-            });
-        }else{
-            // 没读到 → 给空白默认让用户填
-            resst['格局'] = null;
-            resst['格局码'] = -1;
-            resst['格局级别'] = -1;
-            resst['格局成立'] = -1;
-            resst['描述'] = null;
-            attrs.forEach((item)=>{
-                resst[item.key] = -1;
-            });
-        }
-
-        this.newval = true;
-        this.setState(resst, ()=>{
-            this.saveState();
-        });
-	}
-
-    clearPatternAttrs(st){
-        st.male = null;
-        st.female = null;
-        st['格局'] = null;
-        st['格局码'] = -1;
-        st['格局成立'] = -1;
-        st['格局级别'] = -1;
-        st['描述'] = null;
-
-        this.state.attrs.map((item, idx)=>{
-            st[item.key] = -1;
-        })
-
-        this.newval = true;
-    }
-
-    changeYear(val){
-        let st = {
-            year: val,
-            month: null,
-        };  
-        this.clearPatternAttrs(st); 
-
-        this.setState(st, ()=>{
-            this.saveState();
-        });
-    }
-
-    changeMonth(val){
-        let st = {
-            month: val,
-        };
-        this.clearPatternAttrs(st); 
-
-        this.setState(st, ()=>{
-            this.saveState();
-        });
-    }
-
-    changeDate(val){
-        let st = {
-            date: val,
-            time: null,
-        };
-        this.clearPatternAttrs(st); 
-
-        this.setState(st, ()=>{
-            this.saveState();
-        });
-    }
-
-    changeTime(val){
-        let st = {
-            time: val,
-        };
-        this.clearPatternAttrs(st); 
-
-        this.setState(st, ()=>{
-            this.saveState();
-        });
-    }
-
-    changeGender(val){
-        // 「不区分」读档:男档为主、缺则女档(两份同存时内容相同);切到没存过档的性别 → 表单清空,不残留上一性别的值。
-        let pat = (val === 0) ? this.state.female : (this.state.male || (val === -1 ? this.state.female : null));
-        let st = {
-            gender: val,
-        };
-
-        if(pat){
-            st['格局'] = pat['格局'];
-            st['格局码'] = pat['格局码'];
-            st['格局级别'] = pat['格局级别'];
-            st['格局成立'] = pat['格局成立'];
-            st['描述'] = pat['描述'];
-            this.state.attrs.map((item, idx)=>{
-                st[item.key] = pat[item.key];
-            });
-        }else{
-            st['格局'] = ''; st['格局码'] = ''; st['格局级别'] = ''; st['格局成立'] = ''; st['描述'] = '';
-            (this.state.attrs || []).forEach((item)=>{ st[item.key] = undefined; });
-        }
-
-        this.newval = true;
-        this.setState(st, ()=>{
-            this.saveState();
-        });
-    }
-
-    changeDesc(val){
-        this.setState({
-            '描述': val,
-        }, ()=>{
-            this.saveState();
-        });
-    }
-
-    changePattern(e){
-        let val = e.target.value;
-
-        this.setState({
-            '格局': val,
-        }, ()=>{
-            this.saveState();
-        });
-    }
-
-    changePatternCode(val){
-        this.setState({
-            '格局码': val,
-        }, ()=>{
-            this.saveState();
-        });
-    }
-
-    changeLevel(val){
-        this.setState({
-            '格局级别': val,
-        }, ()=>{
-            this.saveState();
-        });
-    }
-
-    changeSuccess(val){
-        this.setState({
-            '格局成立': val,
-        }, ()=>{
-            this.saveState();
-        });
-    }
-
-    changeAttribute(key, val){
-        let st = this.state;
-        st[key] = val;
-        this.setState(st, ()=>{
-            this.saveState();
-        });
-       
-    }
-
-    genDom(){
-        if(this.state.attrs === undefined || this.state.attrs === null){
-            return null;
-        }
-
-        let selDisabled = this.state.readonly ? 'disabled' : '';
-        let cols = [];
-        this.state.attrs.map((item, idx)=>{
-            let key = item.key;
-            let type = item.type;
-            if(type === 0){
-                let col = (
-                    <Col span={6} key={`s1-${idx}`}>
-                        {key}：
-                        <Select size='small' style={{width: '50%'}} value={this.state[key]}
-                            onChange={(val)=>{this.changeAttribute(key, val);}}
-                            disabled={selDisabled}
-                        >
-                            <Option value={-1}>未知</Option>
-                            <Option value={0}>没有</Option>
-                            <Option value={1}>一个</Option>
-                            <Option value={2}>多个</Option>
-                        </Select>
-                    </Col>
-                );
-                cols.push(col);
-            }else if(type === 1){
-                let col = (
-                    <Col span={6} key={`s2-${idx}`}>
-                        {key}：
-                        <Select size='small' style={{width: '50%'}} value={this.state[key]}
-                            onChange={(val)=>{this.changeAttribute(key, val);}}
-                            disabled={selDisabled}
-                        >
-                            <Option value={-1}>未知</Option>
-                            <Option value={0}>否</Option>
-                            <Option value={1}>是</Option>
-                        </Select>
-                    </Col>
-                );
-                cols.push(col);
-            }
-        });
-
-        let dom = (
-            <Row gutter={6} style={{marginBottom: 10}}>
-                {cols}
-            </Row>
-        )
-
-        return dom;
-    }
-
-    genMonthOptions(){
-        let year = this.state.year;
-        if(year === undefined || year === null){
-            return null;
-        }
-        let gan = year.substr(0, 1);
-        let monthes = BaziMonthTime.month[gan];
-        let opts = monthes.map((item, idx)=>{
-            return (
-                <Option key={`s3-${idx}`} value={item}>{item}</Option>
-            );
-        })
-        return opts;
-    }
-
-    genTimeOptions(){
-        let date = this.state.date;
-        if(date === undefined || date === null){
-            return null;
-        }
-        let gan = date.substr(0, 1);
-        let times = BaziMonthTime.time[gan];
-        let opts = times.map((item, idx)=>{
-            return (
-                <Option key={`s4-${idx}`} value={item}>{item}</Option>
-            );
-        })
-        return opts;
-    }
-
-    componentDidMount(){
-        let dt = new Date();
-        this.setState({
-            fromYear: dt.getFullYear(),
-        })
-    }
-
-    render(){
-        let dom = this.genDom();
-        let yopts = SixtyJiaZi.map((item, idx)=>{
-            return (
-                <Option key={`s5-${idx}`} value={item}>{item}</Option>
-            )
-        });
-        let dopts = SixtyJiaZi.map((item, idx)=>{
-            return (
-                <Option key={`s6-${idx}`} value={item}>{item}</Option>
-            )
-        });
-        let mopts = this.genMonthOptions();
-        let topts = this.genTimeOptions();
-
-        let editheight = 400;
-        let selDisabled = this.state.readonly ? 'disabled' : '';
-
-        return (
-            <div>
-                <Row gutter={12}>
-                    <Col span={6}>年柱</Col>
-                    <Col span={6}>月柱</Col>
-                    <Col span={6}>日柱</Col>
-                    <Col span={6}>时柱</Col>
-                </Row>
-                <Row gutter={12} style={{marginBottom: 10}}>
-                    <Col span={6}>
-                        <Select 
-                            style={{width: '100%'}}
-                            showSearch
-                            allowClear
-                            value={this.state.year}
-                            placeholder='年柱'
-                            onChange={this.changeYear}
-                            filterOption={(input, option) => {
-                                return matchesUserQuery(option.value, input)
-                            }}
-                        >
-                            {yopts}
-                        </Select>
-                    </Col>
-                    <Col span={6}>
-                        <Select 
-                            style={{width: '100%'}}
-                            showSearch
-                            allowClear
-                            value={this.state.month}
-                            placeholder='月柱'
-                            onChange={this.changeMonth}
-                            filterOption={(input, option) => {
-                                return matchesUserQuery(option.value, input)
-                            }}
-                        >
-                            {mopts}
-                        </Select>
-                    </Col>
-                    <Col span={6}>
-                        <Select 
-                            style={{width: '100%'}}
-                            showSearch
-                            allowClear
-                            value={this.state.date}
-                            placeholder='日柱'
-                            onChange={this.changeDate}
-                            filterOption={(input, option) => {
-                                return matchesUserQuery(option.value, input)
-                            }}
-                        >
-                            {dopts}
-                        </Select>
-                    </Col>
-                    <Col span={6}>
-                        <Select 
-                            style={{width: '100%'}}
-                            showSearch
-                            allowClear
-                            value={this.state.time}
-                            placeholder='时柱'
-                            onChange={this.changeTime}
-                            filterOption={(input, option) => {
-                                return matchesUserQuery(option.value, input)
-                            }}
-                        >
-                            {topts}
-                        </Select>
-                    </Col>
-                </Row>
-                <Row gutter={12} style={{marginBottom: 20}}>
-                     <Col span={6}>
-                        <Select value={this.state.gender} onChange={this.changeGender} style={{width: '100%'}}>
-                            <Option value={-1}>不区分</Option>
-                            <Option value={0}>女</Option>
-                            <Option value={1}>男</Option>
-                        </Select>
-                    </Col>
-                    <Col span={4}>
-                        <Button type='primary' onClick={this.requestPattern}>查找</Button>
-                    </Col>
-                    {
-                        !this.state.readonly && (
-                            <Col offset={10} span={4}>
-                                <XQPopconfirm title={`确定把这份八字格局说明保存到本机吗?`} onConfirm={this.updatePattern}>
-                                    <Button type='primary'>保存到本机</Button>{/* 本机存储,不再沿用服务端时代的「提交」 */}
-                                </XQPopconfirm>
-                            </Col>    
-                        )
-                    }
-                </Row>
-
-                <Divider orientation='left'>格局：</Divider>
-                <Row gutter={6} style={{marginBottom: 10}}>
-                    <Col span={4}>
-                        <Select value={this.state['格局码']} onChange={this.changePatternCode} 
-                            style={{width: '100%'}} disabled={selDisabled}
-                        >
-                            <Option value={-1}>未知</Option>
-                            <Option value={0}>官格</Option>
-                            <Option value={1}>煞格</Option>
-                            <Option value={2}>印格</Option>
-                            <Option value={3}>财格</Option>
-                            <Option value={4}>食神格</Option>
-                            <Option value={5}>伤官格</Option>
-                            <Option value={6}>比劫格</Option>
-                            <Option value={7}>阳刃格</Option>
-                            <Option value={8}>从旺</Option>
-                            <Option value={9}>从弱</Option>
-                            <Option value={10}>杂格</Option>
-                        </Select>
-                    </Col>
-                    <Col span={12}>
-                        <Input 
-                            value={this.state['格局']} onChange={this.changePattern}
-                            style={{width: '100%'}} 
-                            placeholder='格局简要说明'
-                            readOnly={this.state.readonly}
-                        />
-                    </Col>
-                    <Col span={4}>
-                        <Select value={this.state['格局成立']} onChange={this.changeSuccess} 
-                            style={{width: '100%'}} disabled={selDisabled}
-                        >
-                            <Option value={-1}>未知</Option>
-                            <Option value={0}>破格</Option>
-                            <Option value={1}>格局成立</Option>
-                        </Select>
-                    </Col>
-                    <Col span={4}>
-                        <Select value={this.state['格局级别']} onChange={this.changeLevel} 
-                            style={{width: '100%'}} disabled={selDisabled}
-                        >
-                            <Option value={-1}>未知</Option>
-                            <Option value={0}>贫困户</Option>
-                            <Option value={1}>低保户</Option>
-                            <Option value={2}>普通人</Option>
-                            <Option value={3}>小福贵</Option>
-                            <Option value={4}>中福贵</Option>
-                            <Option value={5}>大福贵</Option>
-                            <Option value={6}>金字塔尖</Option>
-                        </Select>
-                    </Col>
-                </Row>
-
-                {dom}
-                <Divider orientation='left'>描述：</Divider>
-                <div>
-                    <RichEditor 
-                        height={editheight} 
-                        readOnly={this.state.readonly}
-                        value={this.state['描述']}  
-                        newValue={this.newval}
-                        onChange={this.changeDesc}                    
-                    />
-                </div>
-            </div>
-        )
-    }
+	// 一律认最新的一份(取当前命盘的四柱要等一下,这段时间里写的也要存上)
+	const keep = ()=>{
+		const s = live.current;
+		if(!s.dirty){ return true; }
+		const ok = savePattern(s.pillars, s.gender, s.rec, s.split);
+		setSaved(listPatterns());
+		return ok;
+	};
+	const show = (p, g)=>{
+		const next = pillarsReady(p) ? loadPattern(p, g) : { rec: null, split: false };
+		setPillars(p); setGender(g); setRec(next.rec || blankRecord()); setBase(next.rec || blankRecord()); setSplit(next.split);
+	};
+	const move = (p, g, after = '')=>{ const was = live.current.dirty; const ok = keep(); show(p, g); setHint(after); setNote(was ? (ok ? '刚才那份已经存下来了' : '本机空间满了，刚才那份没存上') : ''); };
+	const change = (k, v)=>{ setNote(''); setRec((r)=>({ ...r, [k]: v })); };
+	const save = ()=>{
+		const ok = savePattern(pillars, gender, rec, false);
+		setBase(rec); setSplit(false); setSaved(listPatterns());
+		setNote(ok ? '已存在这台电脑上' : '本机空间满了，这份没存上');
+	};
+	const fromChart = ()=>chart.load((c)=>{ const g = c.bazi && c.bazi.gejuYongShen && c.bazi.gejuYongShen.geju; move(c.pillars, c.gender, g && g.name ? g.name : ''); });
+	const drop = (row)=>{
+		removePattern(row.pillars, row.gender); setSaved(listPatterns());
+		if(!samePillars(row.pillars, pillars)){ return; }
+		const seen = split ? 1 : gender;   // 男女记得不一样时,「不区分」看的是男的那份
+		if(row.gender === -1 || seen === -1 || row.gender === seen){ show(pillars, gender); return; }
+		setSplit(loadPattern(pillars, gender).split);   // 删的是另一性别那份:正在写的不动
+	};
+	const text = ()=>[
+		`${PILLAR_KEYS.map((k)=>pillars[k]).join(' ')}（${genderText(gender)}）`,
+		[labelOf(PATTERN_CODES, rec.格局码), labelOf(PATTERN_DONE, rec.格局成立), labelOf(PATTERN_LEVEL, rec.格局级别)].filter((x)=>x && x !== '未知').join('，'),
+		rec.格局,
+		PATTERN_ATTRS.filter(([k])=>rec[k] !== -1).map(([k, list])=>`${k}：${labelOf(list, rec[k])}`).join('，'),
+		`${rec.描述 || ''}`.replace(/<\/(p|li|h\d)>|<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\n{2,}/g, '\n').trim(),
+	].filter(Boolean).join('\n');
+	const query = q.trim();
+	const rows = query ? saved.filter((r)=>matchesUserQuery(`${r.id} ${labelOf(PATTERN_CODES, r.rec.格局码)} ${r.rec.格局}`, query)) : saved;
+	const saveButton = <button type="button" className="ctl-main" disabled={!dirty && !split} onClick={split && gender === -1 ? undefined : save}>存下来</button>;
+	return (
+		<div className="ctl-pattern">
+			<ToolActions>
+				<UseChartButton fields={fields} onUse={fromChart} />
+				<CopyButton text={text} label="复制这份" disabled={!ready} />
+			</ToolActions>
+			<div className="ctl-pattern-top">
+				<PillarRow value={pillars} onChange={(p)=>move(p, gender)} />
+				<Field label="性别"><Choices label="性别" value={gender} options={GENDERS} onChange={(g)=>move(pillars, g)} /></Field>
+			</div>
+			{chart.note ? <p className="ctl-note">{chart.note}</p> : null}
+			{!ready ? <p className="ctl-empty">四柱还没选齐</p> : (
+				<div className="ctl-pattern-body">
+					{hint ? <p className="ctl-note">八字页给这张盘定的是<b>{hint}</b></p> : null}
+					{split && gender === -1 ? <p className="ctl-note">这副四柱男女记得不一样，现在看的是男的那份。</p> : null}
+					<Field label="格局">
+						<Choices label="格局" value={rec.格局码} options={opts(PATTERN_CODES)} onChange={(v)=>change('格局码', v)} />
+						<input type="text" className="ctl-q is-full" value={rec.格局} placeholder="用一句话说清这个格局" aria-label="用一句话说清这个格局" onChange={(e)=>change('格局', e.target.value)} />
+					</Field>
+					<div className="ctl-pattern-pair">
+						<Field label="成不成"><Choices label="成不成" value={rec.格局成立} options={opts(PATTERN_DONE)} onChange={(v)=>change('格局成立', v)} /></Field>
+						<Field label="级别"><Choices label="级别" value={rec.格局级别} options={opts(PATTERN_LEVEL)} onChange={(v)=>change('格局级别', v)} /></Field>
+					</div>
+					<div className="ctl-pattern-attrs">
+						{PATTERN_ATTRS.map(([k, list])=><Field key={k} label={k}><Choices label={k} value={rec[k]} options={opts(list)} onChange={(v)=>change(k, v)} /></Field>)}
+					</div>
+					<Field label={<>细说<small>从哪里看出来的，应在什么事上</small></>}><RichEditor key={`${PILLAR_KEYS.map((k)=>pillars[k]).join('')}${gender}`} height={280} value={rec.描述} placeholder="" onChange={(v)=>{ if(`${v || ''}` !== `${live.current.rec.描述 || ''}`){ change('描述', v || ''); } }} /></Field>
+					<div className="ctl-pattern-save">
+						{split && gender === -1 ? <XQPopconfirm title="男女两份记得不一样，存下来会一起改成现在这份。" okText="一起改" cancelText="先不存" onConfirm={save}>{saveButton}</XQPopconfirm> : saveButton}
+						<span className="ctl-quiet" role="status">{note || (dirty ? '有改动还没存' : '')}</span>
+					</div>
+				</div>
+			)}
+			{saved.length ? (
+				<section className="ctl-sec">
+					<div className="ctl-sec-head"><h3>{`记过的 ${saved.length} 份`}</h3>{saved.length > 6 ? <input type="text" className="ctl-q" value={q} placeholder="搜四柱或格局" aria-label="搜四柱或格局" onChange={(e)=>setQ(e.target.value)} /> : null}</div>
+					<ul className="ctl-list">
+						{rows.map((r)=>{
+							const on = samePillars(r.pillars, pillars) && (r.gender === gender || (r.gender === -1 && gender === -1));
+							return (
+								<li key={r.id} className={on ? 'is-on' : ''}>
+									<button type="button" className="ctl-list-main" onClick={()=>move(r.pillars, r.gender)}>
+										<span className="ctl-gzs">{PILLAR_KEYS.map((k)=><GanZhi key={k} gz={r.pillars[k]} />)}</span>
+										<span className="ctl-quiet">{genderText(r.gender)}</span>
+										<span className="ctl-list-text">{[labelOf(PATTERN_CODES, r.rec.格局码), r.rec.格局].filter((x)=>x && x !== '未知').map((x, i)=><span key={i}>{x}</span>)}</span>
+									</button>
+									<XQPopconfirm title="删掉这份笔记？删了就找不回来。" okText="删掉" cancelText="留着" onConfirm={()=>drop(r)}>
+										<button type="button" className="ctl-icon" aria-label="删掉这份笔记"><XQIcon name="delete" /></button>
+									</XQPopconfirm>
+								</li>
+							);
+						})}
+					</ul>
+					{rows.length ? null : <p className="ctl-empty">没有搜到。</p>}
+				</section>
+			) : null}
+		</div>
+	);
 }

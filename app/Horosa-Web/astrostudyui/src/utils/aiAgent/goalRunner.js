@@ -185,7 +185,7 @@ export async function runHeadlessTurn({ profile, model, conversationId, userText
 export function buildJudgePrompt(spec){
 	const goal = `${spec.goal || ''}`.slice(0, 2000);
 	const criteria = `${spec.successCriteria || ''}`.slice(0, 1000);
-	return `${GOAL_JUDGE_TAG}你是目标任务的自检员。目标:${goal}${criteria ? `\n完成判据:${criteria}` : ''}\n根据到目前为止的对话(尤其最近一轮助手的回复与已执行的动作),只输出一个 JSON 对象:{"status":"done"|"continue"|"blocked","reason":"一句话","nextStep":"若 continue,下一步做什么"}。done=目标已达成;continue=还没完但能继续;blocked=缺信息/权限或反复失败需要用户介入。不要输出其它文字。`;
+	return `${GOAL_JUDGE_TAG}你是目标任务的自检员。目标：${goal}${criteria ? `\n完成判据：${criteria}` : ''}\n根据到目前为止的对话(尤其最近一轮助手的回复与已执行的动作)，只输出一个 JSON 对象:{"status":"done"|"continue"|"blocked","reason":"一句话","nextStep":"若 continue，下一步做什么"}。done=目标已达成；continue=还没完但能继续；blocked=缺信息/权限或反复失败需要用户介入。不要输出其它文字。`;
 }
 
 export function parseJudge(text){
@@ -215,8 +215,8 @@ export async function judgeGoal({ profile, model, spec, lastReply, deps, signal,
 
 export function buildGoalPrompt(spec){
 	const parts = [`目标:${`${spec.goal || ''}`.slice(0, 2000)}`];
-	if(spec.successCriteria){ parts.push(`完成判据:${`${spec.successCriteria}`.slice(0, 1000)}`); }
-	parts.push('请先列出计划,然后立即执行第一步;需要写入(建档/改设置)时直接调用工具;每步说明做了什么、下一步是什么。');
+	if(spec.successCriteria){ parts.push(`完成判据：${`${spec.successCriteria}`.slice(0, 1000)}`); }
+	parts.push('请先列出计划，然后立即执行第一步；需要写入(建档/改设置)时直接调用工具；每步说明做了什么、下一步是什么。');
 	return parts.join('\n');
 }
 
@@ -225,10 +225,10 @@ const runningLoops = new Map();   // taskId → { ac, state }
 
 function budgetExceeded(task){
 	const b = task.budget || {}; const s = task.spent || {};
-	if(b.maxTurns && s.turns >= b.maxTurns){ return `预算:轮数(${s.turns}/${b.maxTurns})`; }
-	if(b.maxCalls && s.calls >= b.maxCalls){ return `预算:调用次数(${s.calls}/${b.maxCalls})`; }
-	if(b.maxCostUsd && s.costUsd >= b.maxCostUsd){ return `预算:费用($${s.costUsd.toFixed(3)}/$${b.maxCostUsd})`; }
-	if(b.maxWallMinutes && s.wallMs >= b.maxWallMinutes * 60000){ return `预算:时长(${Math.round(s.wallMs / 60000)}/${b.maxWallMinutes} 分钟)`; }
+	if(b.maxTurns && s.turns >= b.maxTurns){ return `预算：轮数(${s.turns}/${b.maxTurns})`; }
+	if(b.maxCalls && s.calls >= b.maxCalls){ return `预算：调用次数(${s.calls}/${b.maxCalls})`; }
+	if(b.maxCostUsd && s.costUsd >= b.maxCostUsd){ return `预算：费用($${s.costUsd.toFixed(3)}/$${b.maxCostUsd})`; }
+	if(b.maxWallMinutes && s.wallMs >= b.maxWallMinutes * 60000){ return `预算：时长(${Math.round(s.wallMs / 60000)}/${b.maxWallMinutes} 分钟)`; }
 	return null;
 }
 
@@ -266,7 +266,7 @@ export async function startGoalTask(taskId, deps){
 	// 并行上限:0=现状(不限);≥1 且已有同样多的循环在跑 → 保持现状态排队(不改状态、不起循环),前一条结束时自动起下一条
 	const parallelLimit = d.parallelLimit !== undefined ? Number(d.parallelLimit) || 0 : getGoalParallel();
 	if(parallelLimit > 0 && runningLoops.size >= parallelLimit){
-		if(!(task.log || []).some((l)=>l && `${l.text || ''}`.indexOf('排队:并行上限') === 0)){ await appendLog(taskId, `排队:并行上限 ${parallelLimit} 已满,等前面的结束`); }
+		if(!(task.log || []).some((l)=>l && /^排队[:：]并行上限/.test(`${l.text || ''}`))){ await appendLog(taskId, `排队：并行上限 ${parallelLimit} 已满，等前面的结束`); }
 		return getTask(taskId);
 	}
 	// 过闸即同步占位:连发两条 start 都在 await(解析档案/建会话)期间就会越过上限;占位失败路径必须删回
@@ -315,7 +315,7 @@ export async function startGoalTask(taskId, deps){
 			const steer = (task.instructions || []).filter((i)=>i && !i.consumed);
 			const steerLine = steer.length ? `${GOAL_STEER_PREFIX} ${steer.map((i)=>i.text).join(';')}` : '';
 			// 首轮:目标 prompt(+起跑前记录的纠偏附在末尾);后续轮:有纠偏就用纠偏替代「继续」;用到的纠偏才标已消费
-			const userText = task.spent.turns === 0 ? `${buildGoalPrompt(task.spec)}${steerLine ? `\n${steerLine}` : ''}` : (steerLine || '继续:按目标推进下一步;若已达成,只回复「已达成」并总结结果。');
+			const userText = task.spent.turns === 0 ? `${buildGoalPrompt(task.spec)}${steerLine ? `\n${steerLine}` : ''}` : (steerLine || '继续：按目标推进下一步；若已达成，只回复「已达成」并总结结果。');
 			if(steer.length){ await patchTask(taskId, { instructions: (task.instructions || []).map((i)=>({ ...i, consumed: true })) }); }
 			const turnStart = Date.now();
 			// eslint-disable-next-line no-await-in-loop
@@ -334,8 +334,8 @@ export async function startGoalTask(taskId, deps){
 				break;
 			}
 			if(r.error){
-				consecutiveErrors += 1; await appendLog(taskId, `第 ${task.spent.turns} 轮出错:${r.error}`);
-				if(consecutiveErrors >= 2){ await appendLog(taskId, `停止:连续出错 ${consecutiveErrors} 次`); task = await patchTask(taskId, { status: 'failed', result: { reason: `连续出错:${r.error}` } }); await pushNotice({ level: 'error', title: '目标任务失败', body: `${task.title}:${r.error}`, taskId }); break; }
+				consecutiveErrors += 1; await appendLog(taskId, `第 ${task.spent.turns} 轮出错：${r.error}`);
+				if(consecutiveErrors >= 2){ await appendLog(taskId, `停止：连续出错 ${consecutiveErrors} 次`); task = await patchTask(taskId, { status: 'failed', result: { reason: `连续出错：${r.error}` } }); await pushNotice({ level: 'error', title: '目标任务失败', body: `${task.title}:${r.error}`, taskId }); break; }
 				continue;
 			}
 			consecutiveErrors = 0;
@@ -350,7 +350,7 @@ export async function startGoalTask(taskId, deps){
 				task = await getTask(taskId);
 				task = await patchTask(taskId, { spent: { ...task.spent, calls: task.spent.calls + 1, costUsd: task.spent.costUsd + jCost, costUnpriced: !!(task.spent.costUnpriced || jUnpriced), wallMs: (task.spent.wallMs || 0) + (judgeSpend.wallMs || 0) } });
 			}
-			if(!verdict){ judgeFails += 1; await appendLog(taskId, `自检未返回合法 JSON(${judgeFails}/${GOAL_MAX_JUDGE_FAILS})`); if(judgeFails >= GOAL_MAX_JUDGE_FAILS){ task = await patchTask(taskId, { status: 'waiting', result: { reason: '自检连续失败,需要你看一下' } }); await pushNotice({ level: 'action', title: '目标任务需要你', body: `${task.title}:自检连续失败`, taskId }); break; } continue; }
+			if(!verdict){ judgeFails += 1; await appendLog(taskId, `自检未返回合法 JSON(${judgeFails}/${GOAL_MAX_JUDGE_FAILS})`); if(judgeFails >= GOAL_MAX_JUDGE_FAILS){ task = await patchTask(taskId, { status: 'waiting', result: { reason: '自检连续失败，需要你看一下' } }); await pushNotice({ level: 'action', title: '目标任务需要你', body: `${task.title}：自检连续失败`, taskId }); break; } continue; }
 			await appendLog(taskId, `自检:${verdict.status}${verdict.reason ? ` · ${verdict.reason}` : ''}${verdict.nextStep ? ` · 下一步 ${verdict.nextStep}` : ''}`);
 			if(verdict.status === 'done'){ task = await patchTask(taskId, { status: 'done', progress: 100, result: { reason: verdict.reason, summary: `${r.content || ''}`.slice(0, 2000) } }); await pushNotice({ level: 'success', title: '目标任务完成', body: `${task.title}:${verdict.reason || '已达成'}`, taskId }); break; }
 			if(verdict.status === 'blocked'){ judgeFails += 1; if(judgeFails >= GOAL_MAX_JUDGE_FAILS){ task = await patchTask(taskId, { status: 'waiting', result: { reason: verdict.reason || '需要你介入' } }); await pushNotice({ level: 'action', title: '目标任务需要你', body: `${task.title}:${verdict.reason || '卡住了'}`, taskId }); break; } continue; }

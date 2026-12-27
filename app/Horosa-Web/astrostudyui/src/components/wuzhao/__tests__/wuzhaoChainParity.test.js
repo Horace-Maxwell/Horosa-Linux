@@ -69,7 +69,7 @@ describe('五兆四链同源', () => {
 
 	test('⑧帮助文档五兆章覆盖全部起兆法与右栏页签(加了档位忘写帮助即红)', () => {
 		const help = require('fs').readFileSync(
-			require('path').resolve(__dirname, '../../help/CnyibuHelpDoc.js'), 'utf8');
+			require('path').resolve(__dirname, '../../help/cnyibu/chaptersCast.js'), 'utf8');
 		// 手册改 HelpBook 后每章是一个顶层函数:五兆章 = 函数 chWuzhao 的函数体(fnBody 按语法截,不越界)
 		const { fnBody } = require('../../../utils/__tests__/helpers/sourceSet');
 		const chapter = fnBody(help, 'function chWuzhao(');

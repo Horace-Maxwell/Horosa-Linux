@@ -3,13 +3,14 @@
 // 已落盘 → 照常;仅本次会话 → 提示要导出;配额满时内核抛错,由各入口的 catch 报错。
 // 判据只看存储模式:配额满的那次写入已经抛错;「最近一次写失败」标志会被足迹类静默写入留下,
 // 拿它判断一次没有写入的去重命中会误报。
+import React from 'react';
 import { getLocalChartsStoreHealth } from './localcharts';
 import { getLocalCasesStoreHealth } from './localcases';
 
-export const RECORD_NOT_PERSISTED_NOTE = '(但本机存储不可用,只在本次运行有效,重启前请先导出)';
+export const RECORD_NOT_PERSISTED_NOTE = '(但本机存储不可用，只在本次运行有效，重启前请先导出)';
 // AI 建档类工具在「只在本次运行有效」时写进 assumptions 的一句(各工具同一口径)
-export const STORE_SESSION_ONLY_ASSUMPTION = '本机存储不可用,这条记录只在本次运行有效,重启前请导出';
-export const STORE_SESSION_ONLY_CHANGE_ASSUMPTION = '本机存储不可用,这次改动只在本次运行有效,重启前请导出';
+export const STORE_SESSION_ONLY_ASSUMPTION = '本机存储不可用，这条记录只在本次运行有效，重启前请导出';
+export const STORE_SESSION_ONLY_CHANGE_ASSUMPTION = '本机存储不可用，这次改动只在本次运行有效，重启前请导出';
 
 function persistedBy(health){
 	const h = health || {};
@@ -30,10 +31,10 @@ export function localCasesPersisted(){
 	try{ return persistedBy(getLocalCasesStoreHealth()); }catch(e){ return true; }
 }
 
-export const RECORD_DELETE_NOT_PERSISTED_NOTE = '(但本机存储不可用,删除只在本次运行有效,重启后这条还会在)';
+export const RECORD_DELETE_NOT_PERSISTED_NOTE = '(但本机存储不可用，删除只在本次运行有效，重启后这条还会在)';
 // 批量删除 / 彻底删除 / 清空回收站:只在本次运行有效时同一口径(重启后这些还会回来)
-export const RECORD_BATCH_DELETE_NOT_PERSISTED_NOTE = '(但本机存储不可用,删除只在本次运行有效,重启后这些记录还会在)';
-export const TRASH_PURGE_NOT_PERSISTED_NOTE = '(但本机存储不可用,只在本次运行有效,重启后这些记录还会回到回收站)';
+export const RECORD_BATCH_DELETE_NOT_PERSISTED_NOTE = '(但本机存储不可用，删除只在本次运行有效，重启后这些记录还会在)';
+export const TRASH_PURGE_NOT_PERSISTED_NOTE = '(但本机存储不可用，只在本次运行有效，重启后这些记录还会回到回收站)';
 
 // 回收站彻底删除 / 清空之后的提示:已落盘 → 成功;只在本次运行有效 → 警告
 export function toastTrashPurge(msgApi, kind, okText){
@@ -52,7 +53,8 @@ export function toastRecordWrite(msgApi, kind, okText, { note = RECORD_NOT_PERSI
 		if(persisted){
 			msgApi.success(okText);
 		}else{
-			msgApi.warning(`${okText}${note}`);
+			// 成功句与括注各一个文字节点(拼成一串时英日整句对不上、整条退回中文)
+			msgApi.warning(sentenceSpans([...(Array.isArray(okText) ? okText : [okText]), note]));
 		}
 	}
 	return persisted;
@@ -85,12 +87,16 @@ export function toastRecordBatch(msgApi, kind, result, okText, { note = RECORD_N
 		msgApi.error(`操作失败：本地存储空间不足，${failed} 条没有改成，请先导出清理后重试`);
 		return false;
 	}
-	let text = okText(ok);
-	if(failed){
-		text += `；另有 ${failed} 条因本地存储空间不足没有改成`;
-	}
-	if(!persisted){
-		text += note;
+	// okText 可回一组整句(每句各自成一个文字节点,界面语言按整句换;拼成一串时英日的句式对不上、半截露中文)
+	const head = okText(ok);
+	let text;
+	if(Array.isArray(head)){
+		text = head.filter(Boolean);
+		if(failed){ text.push(`另有 ${failed} 条因本地存储空间不足没有改成。`); }
+		if(!persisted && note){ text.push(note); }
+		text = sentenceSpans(text);
+	}else{
+		text = sentenceSpans([head, failed ? `另有 ${failed} 条因本地存储空间不足没有改成。` : '', !persisted ? note : '']);
 	}
 	if(failed || !persisted){
 		msgApi.warning(text);
@@ -100,21 +106,47 @@ export function toastRecordBatch(msgApi, kind, result, okText, { note = RECORD_N
 	return persisted && !failed;
 }
 
-// 坏条目(导入时按域层判据跳过的,如事盘没有起课时间):按理由分组,列出前几条的名字
-export function invalidItemsText(items){
+// 几句整句排成一段:每句一个文字节点(界面语言按整句换;拼成一串时英日句式对不上、半截露中文),
+// 英文 / 日文档句间的空隙由 .horosa-sentence 的样式给(21b-english.less),中文不加
+// 一段中文按句末(。！？,连同紧跟的右括号 / 右引号)切成整句;切不出句末的尾巴自成一句。数据里存整串(导出 / 测试 / AI 快照照旧),
+// 显示时切开交 sentenceSpans —— 拼接处要写成整句(每句以「。」收尾),不在句中插可选的半截
+export function splitSentences(text){
+	const s = `${text === undefined || text === null ? '' : text}`;
+	return s.match(/[^。！？]*[。！？][）」』”)]*|[^。！？]+$/g) || (s ? [s] : []);
+}
+
+export function sentenceSpans(list){
+	const arr = (Array.isArray(list) ? list : [list]).filter(Boolean);
+	if(arr.length <= 1){ return arr[0] || ''; }
+	return arr.map((t, i)=>React.createElement('span', { key: i, className: 'horosa-sentence' }, t));
+}
+
+// 坏条目(导入时按域层判据跳过的,如事盘没有起课时间):按理由分组,每组一整句,列出前几条的名字(名字是原文)
+export function invalidItemsSentences(items){
 	const list = Array.isArray(items) ? items : [];
-	if(!list.length){ return ''; }
 	const byReason = {};
-	list.forEach((x)=>{ const r = (x && x.reason) || '坏条目'; (byReason[r] = byReason[r] || []).push((x && x.name) || '(无名)'); });
+	list.forEach((x)=>{ const r = (x && x.reason) || '坏条目'; (byReason[r] = byReason[r] || []).push((x && x.name) || '—'); });
 	return Object.keys(byReason).map((r)=>{
 		const names = byReason[r];
-		const shown = names.slice(0, 5).join('、');
-		return `${r}的 ${names.length} 条跳过（${shown}${names.length > 5 ? ' 等' : ''}）`;
-	}).join('、');
+		// 名字是原文(不进对照),用「 / 」隔开(各档通用);多于 5 条的「等」写在句式里(英文 etc. / 日文 など),不拼进名字
+		const shown = names.slice(0, 5).join(' / ');
+		return names.length > 5 ? `${r}的 ${names.length} 条跳过（${shown} 等）。` : `${r}的 ${names.length} 条跳过（${shown}）。`;
+	});
+}
+
+// 没写时区的行(从别的软件导入的文件):几条、按哪个时区算、是哪几行。全都没写的不逐行列;多于 8 行只列前 8 行。
+// 行号与姓名是原文,用「 / 」隔开(各档通用)
+export function noZoneSentences(rows, total){
+	const list = Array.isArray(rows) ? rows : [];
+	if(!list.length){ return []; }
+	const { zone } = list[0];
+	if(list.length > 1 && list.length === total){ return [`文件里都没有写时区，一律按 ${zone} 算。`]; }
+	const shown = list.slice(0, 8).map((x)=>`${x.line} ${x.name}`).join(' / ');
+	return [`文件里 ${list.length} 条没有写时区，按 ${zone} 算。`, list.length > 8 ? `行号与姓名：${shown} 等。` : `行号与姓名：${shown}。`];
 }
 
 // 导入之后的提示(备份 JSON / 其它软件 / CSV 共用):imported / merged / keptLocal / skippedDeleted / failed / dupSkipped 如实写;一条没进 → 报错。
-export function toastRecordImport(msgApi, kind, result, { label = '导入' } = {}){
+export function toastRecordImport(msgApi, kind, result, { label = '导入', notes = [] } = {}){
 	const r = result || {};
 	const imported = r.imported || 0;
 	const failed = r.failed || 0;
@@ -123,26 +155,28 @@ export function toastRecordImport(msgApi, kind, result, { label = '导入' } = {
 		return persisted && !failed;
 	}
 	if(!imported && failed){
-		msgApi.error(`${label}失败：${failed} 条因本地存储空间不足没有导入，请先导出清理后重试`);
+		msgApi.error(sentenceSpans(['没有导入任何记录。', `${failed} 条因本地存储空间不足没有导入，请先导出清理后重试。`]));
 		return false;
 	}
-	// 同一 ID 较新的整条替换本机的,不是「合并」;名人库补丁按字段合并的另计
+	// 同一 ID 较新的整条替换本机的,不是「合并」;名人库补丁按字段合并的另计。一句一个文字节点(见 sentenceSpans)
 	const merged = Math.min(imported, r.merged || 0);
-	let text = `${label}完成：新增或替换 ${imported - merged} 条`;
-	if(merged){ text += `，刷新已有记录的出生数据 ${merged} 条`; }
-	if(r.keptLocal){ text += `，同一 ID 本机较新或一样新的 ${r.keptLocal} 条保留本机的`; }
-	if(r.skippedDeleted){ text += `，本机在这份备份之后删掉的 ${r.skippedDeleted} 条没有带回`; }
-	if(r.dupSkipped){ text += `，重复跳过 ${r.dupSkipped} 条`; }
+	const lines = [`${label}完成：新增或替换 ${imported - merged} 条。`];
+	if(merged){ lines.push(`刷新已有记录的出生数据 ${merged} 条。`); }
+	if(r.keptLocal){ lines.push(`同一 ID 本机较新或一样新的 ${r.keptLocal} 条保留本机的。`); }
+	if(r.skippedDeleted){ lines.push(`本机在这份备份之后删掉的 ${r.skippedDeleted} 条没有带回。`); }
+	if(r.dupSkipped){ lines.push(`重复跳过 ${r.dupSkipped} 条。`); }
 	// 坏条目(如事盘没有起课时间):跳过并列出名字(前五条)
-	const bad = invalidItemsText(r.invalidItems);
-	if(bad){ text += `，${bad}`; }
-	if(failed){ text += `，${failed} 条因本地存储空间不足没有导入`; }
-	if(r.total !== undefined && r.total !== null){ text += `，当前共 ${r.total} 条`; }
-	if(!persisted){ text += RECORD_NOT_PERSISTED_NOTE; }
+	invalidItemsSentences(r.invalidItems).forEach((t)=>lines.push(t));
+	if(failed){ lines.push(`${failed} 条因本地存储空间不足没有导入。`); }
+	if(r.total !== undefined && r.total !== null){ lines.push(`当前共 ${r.total} 条。`); }
+	if(!persisted){ lines.push(RECORD_NOT_PERSISTED_NOTE); }
+	notes.forEach((t)=>lines.push(t));
+	const text = sentenceSpans(lines);
+	const stay = notes.length ? [10] : [];   // 带着要逐行看的说明时多留一会儿
 	if(failed || !persisted){
-		msgApi.warning(text);
+		msgApi.warning(text, ...stay);
 	}else{
-		msgApi.success(text);
+		msgApi.success(text, ...stay);
 	}
 	return persisted && !failed;
 }

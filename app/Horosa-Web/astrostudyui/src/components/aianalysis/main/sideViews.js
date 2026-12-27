@@ -2,7 +2,7 @@
 // 从 AIAnalysisMain.js 按职责拆出的 AIAnalysisMain 内层函数 / Hook 回调体 / 渲染树片段:原文原样,用到的局部名字经第一个参数显式传入;
 // 门面原位置换成调用它的包装 / 箭头 / 表达式,调用那一刻取值传入(与闭包读到的是同一份)。读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
 import React from 'react';
-import { Space, Table, Tag, Tooltip, Typography, Upload } from 'antd';
+import { Space, Table, Tag, Tooltip, Typography, Upload, message } from 'antd';
 import styles from '../AIAnalysisMain.less';
 import { normalizeSkillPack } from '../../../utils/aiChat/skills';
 import XQIcon from '../../xq-icons';
@@ -12,7 +12,7 @@ import AdvancedPane from '../chat/AdvancedPane';
 import { buildTimestampLabel, saveUiPrefs } from '../../../utils/aiAnalysisStore';
 import { MATERIAL_ACCEPT_ATTR, describeExtractTruncation } from '../../../utils/aiAnalysisMaterial';
 import { getProviderDisplayName, getProviderProtocolFamily } from '../../../utils/aiAnalysisProviders';
-import { providerHealthLabel, uniqueTextList, normalizeProfileChatModels, normalizeEmbeddingModels } from './providerForm';
+import { providerHealthLabel, uniqueTextList, normalizeProfileChatModels, normalizeEmbeddingModels, talkedAt } from './providerForm';
 const { Search } = Input;
 const { Text } = Typography;
 
@@ -176,10 +176,9 @@ export function renderHistoryPane({
 							{
 								title: '标题',
 								dataIndex: 'title',
-								ellipsis: { showTitle: true },
 								render: (value, record)=>(
 									<div className={styles.tableTitleCell}>
-										<span className={styles.tableTitleText} title={value || '未命名对话'}>{value || '未命名对话'}</span>
+										<span className={styles.tableTitleText} data-horosa-own="">{value || '未命名对话'}</span>
 										{record.favorite ? <Tag color="gold">收藏</Tag> : null}
 										{record.archived ? <Tag>归档</Tag> : null}
 									</div>
@@ -188,7 +187,6 @@ export function renderHistoryPane({
 							{
 								title: '案例',
 								width: 180,
-								ellipsis: { showTitle: true },
 								render: (_, record)=>record.sourceRef && record.sourceRef.title
 									? `${record.sourceRef.title}${record.partnerRef && record.partnerRef.title ? ` × ${record.partnerRef.title}` : ''}`   // [双盘挂载]
 									: '未绑定',
@@ -196,13 +194,12 @@ export function renderHistoryPane({
 							{
 								title: '接口 / 模型',
 								width: 200,
-								ellipsis: { showTitle: true },
 								render: (_, record)=>record.providerName ? `${record.providerName} / ${record.model || ''}` : (record.model || '未设置'),
 							},
 							{
 								title: '更新时间',
 								width: 150,
-								render: (_, record)=>buildTimestampLabel(record.updatedAt),
+								render: (_, record)=>buildTimestampLabel(talkedAt(record)),   // 与排序同一口径:最后一次聊的时间
 							},
 							{
 								title: '操作',
@@ -348,10 +345,10 @@ export function renderMaterialsPane({
 							/* 同上:写死 pageSize 让「条/页」切换器变死控件 */
 							pagination={{ defaultPageSize: 20, size: 'small', showSizeChanger: true, pageSizeOptions: ['10','20','50','100'] }}
 							columns={[
-								{ title: '名称', dataIndex: 'name', ellipsis: { showTitle: true }, render: (v)=>v || '未命名' },
+								{ title: '名称', dataIndex: 'name', render: (v)=>v || '未命名' },
 								{ title: '类型', width: 90, render: (_, it)=>it.kind || 'note' },
-								{ title: '文件夹', width: 140, ellipsis: true, render: (_, it)=>(it.folderId ? (materialFolders.find((folder)=>folder.id === it.folderId)?.name || '未知') : '未分类') },
-								{ title: '标签', width: 160, ellipsis: true, render: (_, it)=>(it.tags || []).join('、') || '无' },
+								{ title: '文件夹', width: 140, render: (_, it)=>(it.folderId ? (materialFolders.find((folder)=>folder.id === it.folderId)?.name || '未知') : '未分类') },
+								{ title: '标签', width: 160, render: (_, it)=>(it.tags || []).join('、') || '无' },
 								{ title: '流派', width: 160, render: (_, it)=>(it.schools || []).length ? (it.schools || []).map((s, i)=>(<Tag key={i} color="cyan" style={{marginBottom:2}}>{s}</Tag>)) : <span style={{color:'var(--horosa-text-secondary)'}}>通用</span> },
 								{ title: '更新时间', width: 150, render: (_, it)=>buildTimestampLabel(it.updatedAt) },
 								{ title: '操作', width: 380, render: (_, it)=>(
@@ -399,7 +396,7 @@ export function renderMaterialsPane({
 									{/* 后端抽取的截断(PDF 只抽前 N 页 / 正文按字数封顶)此前只写进 extractMeta,界面零提示 —— 大部头只入库前 500 页而用户不知 */}
 									{describeExtractTruncation(item.extractMeta) ? <div><Tag color="orange">{describeExtractTruncation(item.extractMeta)}</Tag></div> : null}
 									{/* 全量备份时选了「不带正文」恢复来的:只有书目,挂进对话没有正文;在典籍页重新添加同一文件即补回 */}
-									{item.bodyOmitted ? <div><Tag color="orange">正文没随备份:在典籍页重新添加同一文件即补回,补回前挂进对话没有正文</Tag></div> : null}
+									{item.bodyOmitted ? <div><Tag color="orange">正文没随备份：在典籍页重新添加同一文件即补回，补回前挂进对话没有正文</Tag></div> : null}
 								</div>
 								<div className={styles.summaryBlock}>
 									{(item.extractedText || '').slice(0, 300)}
@@ -407,7 +404,7 @@ export function renderMaterialsPane({
 								</div>
 								<div className={styles.cardActions}>
 									<Button size="small" onClick={()=>openMaterialEditor(item)} icon={<XQIcon name="edit" />}>编辑</Button>
-									<Button size="small" onClick={()=>setReferenceIds((prev)=>uniqueTextList(prev.concat(`material:${item.id}`)))}>加入参考</Button>
+									<Button size="small" onClick={()=>{ setReferenceIds((prev)=>uniqueTextList(prev.concat(`material:${item.id}`))); message.success('已加入参考'); }}>加入参考</Button>
 									<XQDropdown trigger={['click']} menu={{
 										items: [
 											{ key: '', label: '未分类' },
@@ -508,7 +505,7 @@ export function renderTemplatesPane({
 								</div>
 								<div className={styles.versionList}>
 									{/* 标出「当前版」并显示回滚留痕;当前版没有「回滚」按钮(回滚到自己没有意义) */}
-									{templateVersions.filter((one)=>one.templateId === item.id).slice(0, 5).map((version)=>(
+									{templateVersions.filter((one)=>one.templateId === item.id).map((version)=>(
 										<div key={version.id} className={styles.versionItem}>
 											<span>V{version.versionNumber}{item.activeVersionId === version.id ? <Tag color="blue" style={{ marginLeft: 6 }}>当前版</Tag> : null}</span>
 											<Text type="secondary">{buildTimestampLabel(version.updatedAt)}{version.note ? ` · ${version.note}` : ''}</Text>
@@ -535,7 +532,7 @@ export function renderTemplatesPane({
 									<Button size="small" onClick={()=>openBundleEditor(item)} icon={<XQIcon name="edit" />}>编辑</Button>
 									<Button size="small" onClick={()=>applyBundle(item)}>一键应用</Button>
 									<Button size="small" onClick={()=>setBundlePreview(item)}>预览</Button>
-									<Button size="small" onClick={()=>setReferenceIds((prev)=>uniqueTextList(prev.concat(`bundle:${item.id}`)))}>加入参考</Button>
+									<Button size="small" onClick={()=>{ setReferenceIds((prev)=>uniqueTextList(prev.concat(`bundle:${item.id}`))); message.success('已加入参考'); }}>加入参考</Button>
 									<XQPopconfirm title="确定删除这个组合吗？" onConfirm={()=>deleteBundle(item.id)}>
 										<Button size="small" danger icon={<XQIcon name="delete" />}>删除</Button>
 									</XQPopconfirm>
@@ -598,7 +595,7 @@ export function renderSettingsPane({
 						</Select>
 						<Button icon={<XQIcon name="export" />} onClick={handleExportWorkspaceBackup}>导出备份</Button>
 						<Button icon={<XQIcon name="import" />} onClick={handleRestoreWorkspaceBackup}>恢复备份</Button>
-						<Tooltip title="清空挂载上下文的派生缓存(不影响命盘/事盘存档与对话);下次挂载按当前存档重建。">
+						<Tooltip title="清空挂载上下文的派生缓存(不影响命盘/事盘存档与对话)；下次挂载按当前存档重建。">
 							<Button icon={<XQIcon name="delete" />} onClick={handleClearContextCache}>清理上下文缓存</Button>
 						</Tooltip>
 					</Space>
@@ -620,9 +617,9 @@ export function renderSettingsPane({
 							dataSource={filteredProfiles}
 							pagination={false}
 							columns={[
-								{ title: '配置名称', dataIndex: 'name', ellipsis: true, render: (v)=>v || '未命名配置' },
+								{ title: '配置名称', dataIndex: 'name', render: (v)=>v || '未命名配置' },
 								{ title: '类型', width: 110, render: (_, it)=>getProviderDisplayName(it.providerType) },
-								{ title: 'Base URL', width: 220, ellipsis: { showTitle: true }, render: (_, it)=>it.baseUrl || '默认' },
+								{ title: 'Base URL', width: 220, render: (_, it)=>it.baseUrl || '默认' },
 								{ title: '模型数', width: 80, render: (_, it)=>normalizeProfileChatModels(it).length },
 								{ title: '状态', width: 100, render: (_, it)=><Tag color={it.healthStatus === 'healthy' ? 'green' : it.healthStatus === 'error' ? 'red' : 'default'}>{providerHealthLabel(it.healthStatus)}</Tag> },
 								{ title: '操作', width: 280, render: (_, it)=>(
@@ -644,7 +641,7 @@ export function renderSettingsPane({
 					<Card key={item.id} size="small" title={item.name || '未命名配置'} bordered={false}>
 						<div className={styles.cardMeta}>
 							{item.apiKeyDecryptFailed || item.extraHeadersDecryptFailed ? (
-								<div><Tag color="orange">{[item.apiKeyDecryptFailed ? 'API Key' : '', item.extraHeadersDecryptFailed ? '鉴权请求头令牌' : ''].filter(Boolean).join('与')}无法解密,请重填(未重填前原密文保留)</Tag></div>
+								<div><Tag color="orange">{[item.apiKeyDecryptFailed ? 'API Key' : '', item.extraHeadersDecryptFailed ? '鉴权请求头令牌' : ''].filter(Boolean).join('与')}无法解密，请重填(未重填前原密文保留)</Tag></div>
 							) : null}
 							<div>类型：{getProviderDisplayName(item.providerType)}</div>
 							<div>协议族：{item.protocolFamily || getProviderProtocolFamily(item.providerType)}</div>

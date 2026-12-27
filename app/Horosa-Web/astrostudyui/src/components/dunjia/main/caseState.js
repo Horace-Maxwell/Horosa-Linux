@@ -1,6 +1,7 @@
 // 奇门页 · 事盘 / 命盘回灌、关联人物、存案与另存命盘、AI 快照刷新
 // 从 DunJiaMain.js 按职责拆出的 DunJiaMain 方法:this 仍是 DunJiaMain 实例,门面里 mixinMethods(DunJiaMain, …) 原样挂回原型(与写在类里等价)。
 // 读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
+import { answerNothing } from '../../../utils/moduleSnapshotRefresh';
 import { message } from 'antd';
 import { saveModuleAISnapshot, loadModuleAISnapshot } from '../../../utils/moduleAiSnapshot';
 import { getStore } from '../../../utils/storageutil';
@@ -44,7 +45,14 @@ export const caseStateMethods = {
 					evt.detail.snapshotText = snapshotText;
 				}
 			}
+			return;
 		}
+		// 奇门择日:找到了时刻、还没点哪一个起盘 —— 结果照样给得出
+		const text = typeof this.props.snapshotWithoutPan === 'function' ? this.props.snapshotWithoutPan() : '';
+		if(text){
+			saveModuleAISnapshot(this.scope, text);
+			if(evt && evt.detail && typeof evt.detail === 'object'){ evt.detail.snapshotText = text; }
+		}else if(this.scope === 'qimen'){ answerNothing(evt); }
 	},
 
 	// scope 感知的 live 快照单入口:类内 5 条产快照链一律走此,禁止直调模块函数(契约测试锁)。

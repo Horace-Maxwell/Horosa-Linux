@@ -62,8 +62,20 @@ describe('轨策·断法 · 体用四诀之轻重次序（用最紧 > 互次之 
 	test('体卦取自体用之判（六爻动 → 体为下卦兑）', () => {
 		expect(r.tiGua).toBe('兑');
 	});
-	test('变卦克体则未后不吉；变生体或比和则临终吉利', () => {
-		expect(['变卦克体 —— 未后不吉', '变生体或比和 —— 临终吉利', '变卦无克无生 —— 终无大碍'])
+	test('🔴 终应取变出来的那一卦：观梅革之咸，离变艮土，「幸變為艮土，兌金得生」', () => {
+		const r = qingZhongCiXu('兑', '离', 1);
+		expect(r.rows[2].gua).toBe('艮');
+		expect(r.rows[2].key).toBe('用生体');
+		// 牡丹姤之鼎：巽体，乾变离，体生用；取没动的一半就会永远是比和
+		expect(qingZhongCiXu('乾', '巽', 5).rows[2]).toMatchObject({ gua: '离', key: '体生用' });
+		const seen = new Set();
+		['乾', '兑', '离', '震', '巽', '坎', '艮', '坤'].forEach((u) => ['乾', '兑', '离', '震', '巽', '坎', '艮', '坤'].forEach((l) => {
+			for (let d = 1; d <= 6; d += 1) seen.add(qingZhongCiXu(u, l, d).rows[2].key);
+		}));
+		expect(seen.size).toBe(5);
+	});
+	test('变卦克体则末后不吉；变生体或比和则临终吉利', () => {
+		expect(['变卦克体 —— 末后不吉', '变生体或比和 —— 临终吉利', '变卦无克无生 —— 终无大碍'])
 			.toContain(r.zhongYing);
 	});
 	test('六十四卦 × 六爻全扫：轻重三行皆出，零漏', () => {

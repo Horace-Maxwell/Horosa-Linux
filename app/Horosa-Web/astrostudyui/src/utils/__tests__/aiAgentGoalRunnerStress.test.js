@@ -88,29 +88,29 @@ describe('D1 · 预算四维', ()=>{
 	async function seeded(budget, spent){
 		return createTask({ kind: 'goal', title: 'G', spec: { goal: 'G' }, budget, spent });
 	}
-	it('G4 calls 超预算 → failed「预算:调用次数」,零请求', async ()=>{
+	it('G4 calls 超预算 → failed「预算：调用次数」，零请求', async ()=>{
 		const t = await seeded({ maxCalls: 64 }, { calls: 64 });
 		const stream = fakeStreamScript([[{ text: 'x' }]]);
 		const out = await startGoalTask(t.id, { resolved, requestAIAnalysisChatStream: stream, requestAIAnalysisChat: fakeJudgeScript([{ status: 'done' }]) });
 		expect(out.status).toBe('failed');
-		expect(out.result.reason).toContain('预算:调用次数');
+		expect(out.result.reason).toContain('预算：调用次数');
 		expect(stream).not.toHaveBeenCalled();
 		expect((await listNotices()).some((n)=>n.level === 'warn' && n.taskId === t.id)).toBe(true);
 	});
-	it('G5 costUsd 超预算 → failed「预算:费用」,零请求', async ()=>{
+	it('G5 costUsd 超预算 → failed「预算：费用」,零请求', async ()=>{
 		const t = await seeded({ maxCostUsd: 2 }, { costUsd: 2.5 });
 		const stream = fakeStreamScript([[{ text: 'x' }]]);
 		const out = await startGoalTask(t.id, { resolved, requestAIAnalysisChatStream: stream, requestAIAnalysisChat: fakeJudgeScript([{ status: 'done' }]) });
 		expect(out.status).toBe('failed');
-		expect(out.result.reason).toContain('预算:费用');
+		expect(out.result.reason).toContain('预算：费用');
 		expect(stream).not.toHaveBeenCalled();
 	});
-	it('G6 wallMs 超预算 → failed「预算:时长」,零请求', async ()=>{
+	it('G6 wallMs 超预算 → failed「预算：时长」,零请求', async ()=>{
 		const t = await seeded({ maxWallMinutes: 20 }, { wallMs: 20 * 60000 });
 		const stream = fakeStreamScript([[{ text: 'x' }]]);
 		const out = await startGoalTask(t.id, { resolved, requestAIAnalysisChatStream: stream, requestAIAnalysisChat: fakeJudgeScript([{ status: 'done' }]) });
 		expect(out.status).toBe('failed');
-		expect(out.result.reason).toContain('预算:时长');
+		expect(out.result.reason).toContain('预算：时长');
 		expect(stream).not.toHaveBeenCalled();
 	});
 });

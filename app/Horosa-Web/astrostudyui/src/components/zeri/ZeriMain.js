@@ -3,6 +3,7 @@ import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
 import { XQTabs as Tabs } from '../xq-ui';
 import { randomStr } from '../../utils/helper';
 import { ZERI_SUBTABS, rememberSubTab } from '../../constants/SubTabRegistry';
+import { switchSubTab } from '../../utils/subTabSwitch';
 import TianxingElectionMain from './TianxingElectionMain';
 import QimenZeriMain from './QimenZeriMain';
 import HuangliZeriMain from './HuangliZeriMain';
@@ -104,11 +105,7 @@ export default class ZeriMain extends Component{
 
 	changeTab(key){
 		rememberSubTab('zeri', key, ZERI_SUBTABS);
-		this.setState({ currentTab: key }, ()=>{
-			if(this.props.dispatch){
-				this.props.dispatch({ type: 'astro/save', payload: { currentSubTab: key } });
-			}
-		});
+		switchSubTab(this, key);
 	}
 
 	render(){

@@ -14,7 +14,7 @@ export default {
 	enabled: ()=>isGoalEnabled(),
 	disabledHint: ()=>switchHintText('goal'),
 	timeoutMs: 15000,
-	description: `新建一个目标任务:给定一句话目标(可带完成判据/预算/挂载命盘/技法),任务中心会一轮一轮自动推进直到达成、卡住或预算用完,每轮结束自检。适合「把名单里的人都建档并各起一份快照」这类多步长活;本轮对话内能一步做完的事不要建任务。${GUIDE}:用户明确要求「交给后台/自动完成/做完通知我」时调用。`,
+	description: `新建一个目标任务：给定一句话目标(可带完成判据/预算/挂载命盘/技法)，任务中心会一轮一轮自动推进直到达成、卡住或预算用完，每轮结束自检。适合「把名单里的人都建档并各起一份快照」这类多步长活；本轮对话内能一步做完的事不要建任务。${GUIDE}：用户明确要求「交给后台/自动完成/做完通知我」时调用。`,
 	inputSchema: {
 		type: 'object', additionalProperties: false, required: ['goal'],
 		properties: {
@@ -28,7 +28,7 @@ export default {
 			} },
 			sourceCid: { type: 'string', pattern: RECORD_ID_PATTERN, maxLength: 80, description: '挂载的命盘/事盘 cid(可选)' },
 			techniques: { type: 'array', maxItems: 6, items: { type: 'string', enum: Array.from(new Set(ANALYSIS_CHART_TECHNIQUES.concat(ANALYSIS_CASE_TECHNIQUES))) } },
-			autoStart: { type: 'boolean', default: true, description: '建好立刻开跑(缺省是);false=只排队,用户在任务中心点开始。外部客户端建的一律只排队、此项不生效' },
+			autoStart: { type: 'boolean', default: true, description: '建好立刻开跑(缺省是)；false=只排队，用户在任务中心点开始。外部客户端建的一律只排队、此项不生效' },
 		},
 	},
 	async run(args, ctx){
@@ -43,10 +43,10 @@ export default {
 			data: { taskId: task.id, status: task.status, title: task.title, budget: task.budget, autoStart, ...(external ? { awaitingUserStart: true } : {}) },
 			undo: { kind: 'cancel-task', payload: { taskId: task.id } },
 			summary: `目标任务「${task.title}」已${autoStart ? '开始' : '排队'}(预算 ${task.budget.maxTurns} 轮/${task.budget.maxCalls} 次/$${task.budget.maxCostUsd}/${task.budget.maxWallMinutes} 分钟)`,
-			...(external ? { message: `目标任务「${task.title}」已排队:外部客户端建的任务不会自动开跑,${taskReleaseHint('start', task.id)};开始前可撤销` } : {}),
+			...(external ? { message: `目标任务「${task.title}」已排队：外部客户端建的任务不会自动开跑，${taskReleaseHint('start', task.id)}；开始前可撤销` } : {}),
 			assumptions: external
-				? [`外部客户端建的任务只排队、不自动开跑,${taskReleaseHint('start', task.id)};开始前可在动作记录里撤销`]
-				: ['任务在后台逐轮推进,进度与结果在任务中心;撤销只对还没开始跑的任务有效'],
+				? [`外部客户端建的任务只排队、不自动开跑，${taskReleaseHint('start', task.id)}；开始前可在动作记录里撤销`]
+				: ['任务在后台逐轮推进，进度与结果在任务中心；撤销只对还没开始跑的任务有效'],
 		};
 	},
 };

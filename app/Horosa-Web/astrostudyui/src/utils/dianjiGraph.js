@@ -80,24 +80,29 @@ export const LABEL_TS = [0.5, 0.44, 0.56, 0.38, 0.62, 0.32, 0.68];
 // 线上字的大致宽度:汉字按一个字号、其余按半个
 export const labelWidth = (s, fs)=>arr(s).reduce((w, c)=>w + (c.charCodeAt(0) < 256 ? fs * 0.6 : fs), 0) + 8;
 
-// 节点上写几个字:同段词至多 5 个、出自的书至多 6 个、中心的检索词至多 4 个;再长截断、末字换「…」
+// 节点上一行写几个字:同段词 5 个、出自的书 6 个、中心的检索词 4 个;再长就折行,写全
 export const NODE_WORD_MAX = 5;
 export const SOURCE_WORD_MAX = 6;
 export const CENTER_WORD_MAX = 4;
-// 书名先去掉末尾括号里的附注(「管氏地理指蒙(附青烏先生葬經)」→「管氏地理指蒙」),再按 max 截
-export function shortWord(word, max, { dropNote = false } = {}){
+export const LINE_EM = 1.15;   // 折行时的行距(em)
+// 书名先去掉末尾括号里的附注(「管氏地理指蒙(附青烏先生葬經)」→「管氏地理指蒙」),再按每行 max 个字均匀折行(不留只有一个字的末行)
+export function wordLines(word, max, { dropNote = false } = {}){
 	let t = `${word || ''}`.trim();
 	if(dropNote){ const cut = t.replace(/\s*[（(][^（）()]*[）)]\s*$/, ''); if(cut){ t = cut; } }
 	const a = arr(t);
-	return a.length > max ? `${a.slice(0, Math.max(1, max - 1)).join('')}…` : t;
+	const rows = Math.max(1, Math.ceil(a.length / Math.max(1, max)));
+	const per = Math.ceil(a.length / rows);
+	return Array.from({ length: rows }, (_, i)=>a.slice(i * per, (i + 1) * per).join('')).filter(Boolean).concat(a.length ? [] : ['']);
 }
 
-// 节点名(两行:名字 + 段数)摆在哪:pos = below / above / right / left;回 { box, anchor, lx, ly, lsy }
-function labelAt(n, pos, label, fs){
+// 节点名(名字一行或几行 + 段数一行)摆在哪:pos = below / above / right / left;回 { box, anchor, lx, ly(名字首行), lineStep, lsy }
+function labelAt(n, pos, lines, fs){
 	const nameFs = fs + 1;
 	const subFs = fs - 1;
-	const lw = Math.max(labelWidth(label, nameFs), labelWidth(`${n.paras} 段`, subFs));
-	const lh = nameFs + subFs + 6;
+	const lineStep = nameFs * LINE_EM;
+	const more = lineStep * (lines.length - 1);
+	const lw = Math.max(...lines.map((s)=>labelWidth(s, nameFs)), labelWidth(`${n.paras} 段`, subFs));
+	const lh = nameFs + subFs + 6 + more;
 	let x = n.x - lw / 2;
 	let y = n.y + n.r + 2;
 	let anchor = 'middle';
@@ -106,12 +111,12 @@ function labelAt(n, pos, label, fs){
 	else if(pos === 'right'){ x = n.x + n.r + 3; y = n.y - lh / 2; anchor = 'start'; }
 	else if(pos === 'left'){ x = n.x - n.r - 3 - lw; y = n.y - lh / 2; anchor = 'end'; }
 	const lx = anchor === 'middle' ? n.x : (anchor === 'start' ? x + 4 : x + lw - 4);
-	return { box: { x, y, w: lw, h: lh }, anchor, lx, ly: y + nameFs, lsy: y + nameFs + subFs + 3 };
+	return { box: { x, y, w: lw, h: lh }, anchor, lx, ly: y + nameFs, lineStep, lsy: y + nameFs + more + subFs + 3 };
 }
 const shapeBox = (n)=>({ x: n.x - n.r, y: n.y - n.r, w: n.r * 2, h: n.r * 2 });
 
 // 摆位:w × h 的画布;返回 { center, nodes, edges }
-//   center 带要写的字 text(截过的)与字号;节点带 x / y / r 与名字的位置(label 截过的名字、lx / ly / lsy、anchor、lbox);
+//   center 带要写的字 lines(一行或几行)与字号;节点带 x / y / r 与名字的位置(lines、lx / ly / lineStep / lsy、anchor、lbox);
 //   线带端点、粗细与线上字的位置(放不下的字 label 为 '')
 // 画布高:随栏宽,至少 340(底下一排书名一高一低错开要两块字的高度),至多 460
 export const graphHeight = (w)=>Math.round(Math.min(460, Math.max(340, w * 0.95)));
@@ -124,10 +129,12 @@ export function radialLayout(entities, sources, { w = 400, h = 380, fs = 11, cen
 	const srcs = sources || [];
 	const cy = srcs.length ? h * 0.44 : h / 2;
 	const R = Math.max(60, Math.min(w * 0.38, (srcs.length ? h * 0.36 : h * 0.4)));
-	const text = shortWord(centerWord, CENTER_WORD_MAX);
-	const cLen = arr(text).length;
-	// 菱形里横排写得下:一字到三字用大一号的字,四字(含「…」)用小一号
-	const center = { x: cx, y: cy, r: Math.max(22, Math.min(34, 8 + cLen * 8)), text, fs: cLen > 3 ? fs + 1 : fs + 4 };
+	const cLines = wordLines(centerWord, CENTER_WORD_MAX);
+	const cLen = Math.max(...cLines.map((s)=>arr(s).length));
+	const cRows = cLines.length;
+	// 菱形里写得下:一字到三字一行用大一号的字,四字或折了行的用小一号;折行时菱形跟着放大(半宽 + 半高都在边内)
+	const cFs = cLen > 3 || cRows > 1 ? fs + 1 : fs + 4;
+	const center = { x: cx, y: cy, r: cRows > 1 ? Math.ceil((cLen * cFs + cRows * cFs * LINE_EM) / 2) + 4 : Math.max(22, Math.min(34, 8 + cLen * 8)), lines: cLines, fs: cFs };
 	// 上方一圈的角度(屏幕坐标,0° 朝右、顺时针):有书时 160°→380°,没有书时整圈
 	const span = srcs.length ? [160, 380] : [-90, 270];
 	const slots = ents.map((_, i)=>span[0] + ((span[1] - span[0]) * (i + 0.5)) / Math.max(1, ents.length));
@@ -152,16 +159,16 @@ export function radialLayout(entities, sources, { w = 400, h = 380, fs = 11, cen
 	const subW = labelWidth(centerSub, fs);
 	const boxes = [{ x: cx - Math.max(center.r, subW / 2), y: cy - center.r, w: Math.max(center.r * 2, subW), h: center.r * 2 + fs * 2.6 }];
 	nodes.forEach((n)=>boxes.push({ ...shapeBox(n), of: n.id }));
-	// 节点名:按先后(热度高的先)逐个找地方,不压别的节点、别的名字、中心,不出画布;都不行就截短再试,再不行照写在下面
+	// 节点名:按先后(热度高的先)逐个找地方,不压别的节点、别的名字、中心,不出画布;都不行就每行少写两个字、多折一行再试,再不行照写在下面
 	nodes.forEach((n)=>{
-		const full = shortWord(n.word, n.max, { dropNote: n.dropNote });
-		const shorter = shortWord(n.word, Math.max(2, n.max - 2), { dropNote: n.dropNote });
+		const full = wordLines(n.word, n.max, { dropNote: n.dropNote });
+		const shorter = wordLines(n.word, Math.max(2, n.max - 2), { dropNote: n.dropNote });
 		const free = (b)=>inCanvas(b, w, h) && !boxes.some((o)=>o.of !== n.id && overlap(o, b));
 		let got = null;
-		[full, shorter].some((label)=>n.tries.some((pos)=>{ const at = labelAt(n, pos, label, fs); if(free(at.box)){ got = { ...at, label }; return true; } return false; }));
-		if(!got){ got = { ...labelAt(n, 'below', shorter, fs), label: shorter }; }
+		[full, shorter].some((lines)=>n.tries.some((pos)=>{ const at = labelAt(n, pos, lines, fs); if(free(at.box)){ got = { ...at, lines }; return true; } return false; }));
+		if(!got){ got = { ...labelAt(n, 'below', shorter, fs), lines: shorter }; }
 		boxes.push(got.box);
-		Object.assign(n, { label: got.label, lx: got.lx, ly: got.ly, lsy: got.lsy, anchor: got.anchor, lbox: got.box });
+		Object.assign(n, { lines: got.lines, lx: got.lx, ly: got.ly, lineStep: got.lineStep, lsy: got.lsy, anchor: got.anchor, lbox: got.box });
 		delete n.max; delete n.dropNote; delete n.tries;
 	});
 	const edges = nodes.map((n)=>{

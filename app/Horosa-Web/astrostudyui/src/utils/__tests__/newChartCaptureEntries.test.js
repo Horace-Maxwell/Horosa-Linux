@@ -74,22 +74,10 @@ describe('各新建入口都走它', ()=>{
 		expect(v.captureCurrentGlobals).toBe(true);
 	});
 
-	test('名人库页的备注句式与宿主逐字一致;单独打开时复制出的 JSON 带名人库标志(导入时按新命盘设置补齐、已有的只刷新出生数据)', ()=>{
-		const html = require('fs').readFileSync(require('path').resolve(__dirname, '../../../public/astrodata/index.html'), 'utf8');
-		const m = /function celebrityMemo\(r\)\{[\s\S]*?\n\}/.exec(html);
-		expect(m).toBeTruthy();
-		// eslint-disable-next-line no-new-func
-		const pageMemo = new Function(`${m[0]}; return celebrityMemo;`)();
-		const { celebrityMemo } = require('../astrodata/celebrityDedupe');
-		for(const r of [{ rodden: 'AA', adb_url: 'https://e/1', has_time: 1 }, { rodden: '', adb_url: '', has_time: 0 }, { rodden: 'C', adb_url: 'https://e/2', has_time: 0 }]){
-			expect(pageMemo(r)).toBe(celebrityMemo({ rodden: r.rodden, sourceUrl: r.adb_url, hasTime: !!r.has_time }));
-		}
-		const { CELEBRITY_IMPORT_HINT_KEY } = require('../astrodata/celebrityDedupe');
-		expect(html).toContain(`chart.${CELEBRITY_IMPORT_HINT_KEY}=1;`);
-		expect(html).not.toContain('chart.fieldsCaptureGen=');
-		expect(html).not.toContain('doubingSu28:0');
-		expect(html).toContain("else if(d.status==='session'){toast(t.impSession);}");
-		expect(html.split('impSession:').length - 1).toBe(2);   // 中英两份
+	test('名人库加入时的备注:评级、来源网址、时辰未知各一句', ()=>{
+		const { celebrityMemo, CELEBRITY_NO_TIME_NOTE } = require('../astrodata/celebrityDedupe');
+		expect(celebrityMemo({ rodden: 'AA', sourceUrl: 'https://e/1', hasTime: true })).toBe('来自名人库(Astro-Databank,Rodden AA):https://e/1');
+		expect(celebrityMemo({ rodden: '', sourceUrl: '', hasTime: false })).toBe(`来自名人库(Astro-Databank,Rodden ?)\n${CELEBRITY_NO_TIME_NOTE}`);
 	});
 
 	test('AI 合成的本命源(cast_technique natal)按新命盘语义带设置', async ()=>{

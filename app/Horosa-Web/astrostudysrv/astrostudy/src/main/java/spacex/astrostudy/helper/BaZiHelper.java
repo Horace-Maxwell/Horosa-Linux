@@ -791,27 +791,15 @@ public class BaZiHelper {
 		int startidx = StemBranch.JiaZiIndex.get(startDayganzi);
 		int idx = StemBranch.JiaZiIndex.get(dayGanzi);
 		
-		int delta = idx - startidx;
-		double destjdn = startjdn + delta;
-		String date = JdnHelper.getDateFromJdn(destjdn, zone);
-		String[] parts = StringUtility.splitString(date, ' ');
-		String birth = String.format("%s %s", parts[0], timestr);
-		NongLi nongli = NongliHelper.getNongLi(1, birth, zone, lon, false);
-		
-		if(nongli.yearJieqi.equals(yearGanzi) && nongli.monthGanZi.equals(monthGanzi) && nongli.dayGanZi.equals(dayGanzi)) {
-			String res = String.format("%s  农历：%s年%s%s", birth, nongli.year, nongli.month, nongli.day);
-			return res;
-		}
-		
-		if(delta < 0) {
-			destjdn = startjdn + 60 - startidx + idx;
-			date = JdnHelper.getDateFromJdn(destjdn, zone);
-			parts = StringUtility.splitString(date, ' ');
-			birth = String.format("%s %s", parts[0], timestr);
-			nongli = NongliHelper.getNongLi(1, birth, zone, lon, false);
+		// 起点取在这个月的下半段,同名干支日可能落在起点前一轮、本轮或后一轮:三处都核(只核本轮与后一轮会漏掉起点前几天刚过去的那一天)
+		double destjdn = startjdn + idx - startidx;
+		for(int shift : new int[] { 0, -60, 60 }) {
+			String date = JdnHelper.getDateFromJdn(destjdn + shift, zone);
+			String[] parts = StringUtility.splitString(date, ' ');
+			String birth = String.format("%s %s", parts[0], timestr);
+			NongLi nongli = NongliHelper.getNongLi(1, birth, zone, lon, false);
 			if(nongli.yearJieqi.equals(yearGanzi) && nongli.monthGanZi.equals(monthGanzi) && nongli.dayGanZi.equals(dayGanzi)) {
-				String res = String.format("%s  农历：%s年%s%s", birth, nongli.year, nongli.month, nongli.day);
-				return res;
+				return String.format("%s  农历：%s年%s%s", birth, nongli.year, nongli.month, nongli.day);
 			}
 		}
 		
@@ -895,29 +883,5 @@ public class BaZiHelper {
 		}while(cnt < count);
 		
 		return dates;
-	}
-	
-	public static void main(String[] args) {
-		Calendar now = Calendar.getInstance();
-		int fromyear = now.get(Calendar.YEAR);
-		String year = "丙申";
-		String month = "丙申";
-		String date = "丙寅";
-		String time = "丙申";
-		
-		String mgz = getMonthGanZi("丙", "申");
-		System.out.println(mgz);
-		
-		String tgz = getTimeGanZi("丙", "子", false);
-		System.out.println(tgz);
-		
-		tgz = getTimeGanZi("丙", "子", true);
-		System.out.println(tgz);
-		
-//		String[] dates = getBirthes(fromyear, true, 3, year, month, date, time);
-//		System.out.println(JsonUtility.encodePretty(dates));
-//		
-//		dates = getBirthes(fromyear, false, 3, year, month, date, time);
-//		System.out.println(JsonUtility.encodePretty(dates));
 	}
 }

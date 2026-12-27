@@ -17,6 +17,7 @@ import { convertLatToStr, convertLonToStr } from '../components/astro/AstroHelpe
 import { resolveGeoZone } from './timezone';
 import { geoNameFieldPatch } from './geoName';
 import { castChartFor } from './derivedChartSource';
+import { lunarDateName } from './lunarText';
 
 const nongliMemo = new Map();
 
@@ -298,20 +299,22 @@ export function assembleNongliFromTables(target, months, jieqiList, birthJDN){
 			break;
 		}
 	}
-	if(!cur){ return null; }
+	if(!cur || cur.dayInt > 30){ return null; }   // 超过三十日 = 表不够长(下一年的月没接上),不硬数下去
 	const monthInt = NONGLI_MONTH_INT[cur.m.name] || null;
 	// 月柱:最近一个 ≤生辰时刻 的节(jie=true)
 	let jieZhi = null;
-	let lichunJdn = null;
 	for(const jq of (jieqiList || [])){
-		if(jq.jieqi === '立春'){ lichunJdn = jq.jdn; }
 		if(jq.jie && jq.jdn <= birthJDN && JIE_TO_MONTHZHI[jq.jieqi] !== undefined){
 			if(jieZhi === null || jq.jdn > jieZhi.jdn){ jieZhi = jq; }
 		}
 	}
-	// 八字年柱=立春界:生辰在该公历年立春前 → 上一天文年
+	// 八字年柱=立春界:从所在的节往回数到这一轮的立春(寅月起算,每月约 30.44 天),它落在哪个公历年就是哪一年。
+	// 不能直接找窗口里的「立春」:十二月出生时窗口里那个是下一年的,远古年份一二月出生时窗口又够不到当年的
 	let baziAy = target.ay;
-	if(lichunJdn !== null && birthJDN < lichunJdn){ baziAy = target.ay - 1; }
+	if(jieZhi){
+		const fromYin = (JIE_TO_MONTHZHI[jieZhi.jieqi] + 10) % 12;
+		baziAy = dateOfJdn(Math.round(jieZhi.jdn - fromYin * 30.44)).year;
+	}
 	const baziYearGZ = yearGanzhiByAstroYear(baziAy);
 	const monthGZ = jieZhi ? monthPillarFrom(baziYearGZ.charAt(0), JIE_TO_MONTHZHI[jieZhi.jieqi]) : '';
 	// 晚子时(23 点)与本地引擎同口径:日柱只在「23 点算第二天」(after23NewDay === 1)时进位次日;
@@ -382,13 +385,27 @@ export async function deriveNongliRemote(fields){
 		const shiftedTime = `${pad(st.hour, 2)}:${pad(st.minute, 2)}:${pad(st.second, 2)}`;
 		// 换算跨了年(12-31 → 01-01)时月表也取换算后的那一年(无 0 年显示年,口径见上)
 		const shiftedJieqiYear = civilAd < 0 ? -civilYear : civilYear;
-		const [nl, birth] = await Promise.all([
-			postJieqi('nongli', { year: st.ay === ay ? jieqiYear : shiftedJieqiYear, ...base }),
+		const tableYear = st.ay === ay ? jieqiYear : shiftedJieqiYear;
+		// 朔日表一律取东八区那份(农历按北京时间编算,与 Java 端、本地农历库同一口径),再拿出生地的日期去查
+		const monthsOf = (y)=>postJieqi('nongli', { year: y, zone: '+08:00', lat: '0n00', lon: '120e00' }).then((x)=>x.months || []);
+		const [ownMonths, birth] = await Promise.all([
+			monthsOf(tableYear),
 			postJieqi('birth', { date: `${pad(civilYear, 4)}/${pad(st.month, 2)}/${pad(st.day, 2)}`, time: shiftedTime, ad: civilAd, ...base }),
 		]);
+		// 日期落在本年表第一格之前 / 最后一格里:接上前一年 / 后一年的表(没有 0 年)
+		const startOf = (m)=>jdnOfDateStr(m.date, m.ad);
+		const tJdn = getOnlyDateNum(st.ay, st.month, st.day);
+		let months = ownMonths;
+		if(months.length && tJdn < startOf(months[0])){
+			const before = await monthsOf(tableYear - 1 === 0 ? -1 : tableYear - 1);
+			months = before.filter((m)=>startOf(m) < startOf(ownMonths[0])).concat(ownMonths);
+		}else if(months.length && tJdn >= startOf(months[months.length - 1]) + 29){
+			const after = await monthsOf(tableYear + 1 === 0 ? 1 : tableYear + 1);
+			months = ownMonths.concat(after.filter((m)=>startOf(m) > startOf(ownMonths[ownMonths.length - 1])));
+		}
 		const out = assembleNongliFromTables(
 			{ ay: st.ay, month: st.month, day: st.day, hour: st.hour, after23NewDay: params.after23NewDay, lateZiHourUseNextDay: params.lateZiHourUseNextDay },
-			nl.months, birth.jieqi, birth.birthJDN
+			months, birth.jieqi, birth.birthJDN
 		);
 		if(out){ out.date = params.date; }
 		return out;
@@ -464,23 +481,23 @@ export function deriveNongliUniversalSync(fields){
 }
 
 /** 起卦时间行(AI 导出/挂载共用,卜类快照统一口径):公历(带符号年,BC 负号原样)+
- *  农历(数字月/日)+四柱干支。时间取自生效 fields(本地草稿或主盘);农历经
+ *  农历(年月日同用汉字,与六壬、紫微等页同一写法)+四柱干支。时间取自生效 fields(本地草稿或主盘);农历经
  *  deriveNongliUniversalSync(域外首次为 null,远程回包后由订阅方重存快照补全)。 */
-export function buildQiKeTimeLines(fields){
+export function buildQiKeTimeLines(fields, nongli){
 	if(!fields || !fields.date || !fields.date.value || !fields.date.value.format){ return []; }
 	const dateStr = fields.date.value.format('YYYY-MM-DD');
 	const timeStr = (fields.time && fields.time.value && fields.time.value.format) ? fields.time.value.format('HH:mm:ss') : '';
 	const zone = (fields.zone && fields.zone.value) || '';
-	const lines = [`起卦时间:${dateStr}${timeStr ? ` ${timeStr}` : ''}${zone ? `(${zone})` : ''}`];
-	const nl = deriveNongliUniversalSync(fields);
+	const lines = [`起卦时间：${dateStr}${timeStr ? ` ${timeStr}` : ''}${zone ? `(${zone})` : ''}`];
+	const nl = nongli || deriveNongliUniversalSync(fields);   // 无头重算已先等到农历的直接给
 	if(nl){
 		const b = nl.bazi || {};
 		const gz = ['year', 'month', 'day', 'time'].map((k) => (b[k] && b[k].ganzi) || '').filter((sv) => sv && sv.length >= 2);
 		if(nl.monthInt && nl.dayInt){
-			lines.push(`农历:${nl.year ? `${nl.year}年` : ''}${nl.leap ? '闰' : ''}${nl.monthInt}月${nl.dayInt}日`);
+			lines.push(`农历：${nl.year ? `${nl.year}年` : ''}${nl.leap ? '闰' : ''}${lunarDateName(nl.monthInt, nl.dayInt)}`);
 		}
 		if(gz.length === 4){
-			lines.push(`四柱:${gz[0]}年 ${gz[1]}月 ${gz[2]}日 ${gz[3]}时`);
+			lines.push(`四柱：${gz[0]}年 ${gz[1]}月 ${gz[2]}日 ${gz[3]}时`);
 		}
 	}
 	return lines;

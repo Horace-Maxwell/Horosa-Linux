@@ -1,7 +1,4 @@
-import * as d3 from 'd3';
 import * as AstroConst from '../../constants/AstroConst';
-import * as AstroText from '../../constants/AstroText';
-import { drawPath, drawTextH, drawTextV} from '../graph/GraphHelper';
 import {randomStr,} from '../../utils/helper';
 import YangYao from './YangYao';
 import YinYao from './YinYao';
@@ -54,6 +51,7 @@ class Gua{
 		let yaoH = h / 4;
 
 		let gua = this.getGua();
+		const markCol = this.showName && this.yao.some((y)=>y && y.change && (y.value === 0 || y.value === 1));
 
 		for(let i=0; i<this.yao.length; i++){
 			let yao = this.yao[i].value;
@@ -81,6 +79,7 @@ class Gua{
 				change: change,
 				nameColor: this.yao[i].nameColor,
 				god: this.yao[i].god,
+				markCol,
 			}
 			let yaosvg = null;
 			if(yao === 0){

@@ -21,6 +21,14 @@ describe('系统提示条宿主', ()=>{
 		expect(html).toMatch(/class="horosa-notice-bar is-warn" style="order:1" role="alert"/);
 		expect(html).not.toMatch(/margin-top/);
 	});
+	it('语气用正文前一枚图标分,不用左侧彩色竖条', ()=>{
+		const mark = (tone)=>/<span class="horosa-notice-mark"[^>]*>(.*?)<\/span>/.exec(renderToStaticMarkup(<SystemNotice tone={tone}><span>x</span></SystemNotice>))[1];
+		expect(mark('info')).toContain('<svg');
+		expect(mark('warn')).toContain('<svg');
+		expect(mark('info')).not.toBe(mark('warn'));
+		const less = fs.readFileSync(path.resolve(__dirname, '..', 'SystemNotice.less'), 'utf8');
+		expect(/\.horosa-notice-mark \{[^}]*background:/.test(less)).toBe(false);
+	});
 	it('不在宿主里(单独渲染)时自带外壳,照样能显示', ()=>{
 		const html = renderToStaticMarkup(<SystemNotice tone="info"><span>x</span></SystemNotice>);
 		expect(html).toMatch(/horosa-notice-host is-standalone/);

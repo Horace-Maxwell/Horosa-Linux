@@ -249,7 +249,7 @@ export async function buildPrimaryDirChartSnapshotText(chartObj, opts){
 	const dirHouses = dirChart ? safeLines(buildHouseCuspLines, dirChart) : [];
 	if(dirStars.length){ lines.push('星与虚点'); lines.push(...dirStars); }
 	if(dirHouses.length){ lines.push('宫位宫头'); lines.push(...dirHouses); }
-	if(!dirStars.length && !dirHouses.length){ lines.push('无（推导盘获取失败或后端不可用）'); }
+	if(!dirStars.length && !dirHouses.length){ lines.push('无（推导盘没有取到）'); }
 	lines.push('');
 	lines.push('[主限法盘说明]');
 	lines.push('左侧双盘内圈为本命盘，外圈为按当前主限法设置和所选时间推导出的主限法盘位置。');

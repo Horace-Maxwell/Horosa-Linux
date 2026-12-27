@@ -22,8 +22,8 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Position, RunEvent, Runtime, Size,
-    State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
+    AppHandle, LogicalPosition, LogicalSize, Manager, Position, RunEvent, Runtime, Size, State,
+    WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 use tiny_http::{Header, Method, Response, Server, StatusCode};
 use walkdir::WalkDir;
@@ -49,6 +49,7 @@ mod edition;
 mod ledger;
 mod notify;
 mod platform;
+mod report_pdf;
 mod runtime_archive;
 mod runtime_components;
 mod runtime_health;
@@ -83,6 +84,7 @@ use edition::*;
 use ledger::*;
 use notify::*;
 use platform::*;
+use report_pdf::*;
 use runtime_archive::*;
 use runtime_components::*;
 use runtime_health::*;
@@ -212,6 +214,7 @@ fn main() {
             pick_ai_analysis_files_command,
             pick_ai_analysis_folder_command,
             save_ai_analysis_file_command,
+            render_report_pdf_command,
             open_ai_analysis_backup_command,
             update_check_silent,
             app_version_local_command,
@@ -241,8 +244,7 @@ fn main() {
             spawn_environment_checks(&app_handle);
             // 原生菜单 / 对话框随界面显示语言:读上次页面报来的档,不是简体就按那一档重建菜单(页面开机后还会再报一次)
             load_persisted_shell_script(&app_handle);
-            // Linux:全新安装的第一次启动按系统界面语言定档(老用户不动)
-            apply_first_run_language(&app_handle);
+            note_boot_language(&app_handle);
             if shell_script() != ShellScript::Hans {
                 if let Ok(menu) = build_menu(&app_handle) {
                     let _ = app_handle.set_menu(menu);
@@ -626,7 +628,7 @@ pub(crate) fn request_update_check(app: &AppHandle) {
                     &app_handle,
                     &serde_json::json!({
                         "phase": "error",
-                        "message": format!("检查更新失败:{err}"),
+                        "message": format!("检查更新失败：{err}"),
                     })
                     .to_string(),
                 );

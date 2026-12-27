@@ -57,11 +57,11 @@ describe('挂载重算:有本命盘 → 主限与日 / 月返两样都拉、都�
 describe('齿轮本命合参:空 = 随存档,「不合参」= 这次不合参', ()=>{
 	test('标签照实说:空 = 随存档,另有显式「不合参」值(不再写「空=不合参」)', ()=>{
 		const f = getTechniqueSettingsSchema('election').fields.find((x)=>x.name === 'natalRecordId');
-		expect(f.label).toBe('本命合参·命盘档案 id(空=随存档;填「不合参」=这次不用本命盘)');
+		expect(f.label).toBe('本命合参·命盘档案 id(空=随存档；填「不合参」=这次不用本命盘)');
 		expect(f.label).toContain(`「${ELECTION_NATAL_NONE}」`);
 		expect([f.default, f.blankFollowsBaseline]).toEqual(['', true]);
 	});
-	test('填「不合参」:存档存过本命盘也不合参、不拉回归与主限;繁体写法同认;空 = 照存档', async ()=>{
+	test('填「不合参」：存档存过本命盘也不合参、不拉回归与主限;繁体写法同认;空 = 照存档', async ()=>{
 		expect(['不合参', ' 不合參 '].map(isElectionNatalNone)).toEqual([true, true]);
 		expect(['', 'chart-1', '不合参了'].map(isElectionNatalNone)).toEqual([false, false, false]);
 		const lookup = require('../aiAnalysisSources').findAnalysisSourceById;

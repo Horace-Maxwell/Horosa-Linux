@@ -21,7 +21,7 @@ it('规划 system:目录摘要只含名字/读写/首句,不含 inputSchema 键;
 	expect(shortCallSystem('plan', sys).startsWith('【行动计划】\n你是行动规划者')).toBe(true);
 	expect(BUILTIN_COMMANDS.find((c)=>c.name === 'plan').aliases).toEqual(['计划']);
 	expect(findCommand('计划', []).name).toBe('plan');
-	expect(buildPlanUser('看事业', { subjectTitle: '张三', sourceType: 'chart', techniqueKeys: ['bazi', 'ziwei'] })).toBe('目标:看事业\n当前挂载:张三\n已选技法:bazi、ziwei');
+	expect(buildPlanUser('看事业', { subjectTitle: '张三', sourceType: 'chart', techniqueKeys: ['bazi', 'ziwei'] })).toBe('目标：看事业\n当前挂载：张三\n已选技法：bazi、ziwei');
 });
 
 it('parseActionPlan:围栏 JSON 可读;越界工具剔成 null 并记 dropped;args 只随合法工具保留;risks/questions 截条数', ()=>{
@@ -49,10 +49,10 @@ it('parseActionPlan:围栏 JSON 可读;越界工具剔成 null 并记 dropped;ar
 	expect(ACTION_PLAN_SCHEMA.additionalProperties).toBe(false);
 });
 
-it('渲染:用户消息带编号步骤与工具名;已批准约束以 PLAN_APPROVED_HEAD 开头且不含规划标记字样(免得被辅助请求识别吞掉)', ()=>{
+it('渲染:用户消息带编号步骤与工具名；已批准约束以 PLAN_APPROVED_HEAD 开头且不含规划标记字样(免得被辅助请求识别吞掉)', ()=>{
 	const plan = { summary: 's', steps: [{ purpose: '读工作区', tool: 'get_current_context', writes: false }, { purpose: '建档', tool: 'create_chart_record', writes: true }], risks: [], questions: ['先确认出生时间'] };
 	const txt = renderPlanText(plan, '看事业');
-	expect(txt.split('\n')).toEqual(['目标:看事业', '请按下面这份已批准的计划执行:', '1. 读工作区(工具:get_current_context)', '2. 建档(工具:create_chart_record,写入)', '执行前先确认:先确认出生时间']);
+	expect(txt.split('\n')).toEqual(['目标：看事业', '请按下面这份已批准的计划执行：', '1. 读工作区(工具：get_current_context)', '2. 建档(工具：create_chart_record，写入)', '执行前先确认：先确认出生时间']);
 	const dir = approvedPlanDirective(plan);
 	expect(dir.startsWith(PLAN_APPROVED_HEAD)).toBe(true);
 	expect(dir).toContain('2 步计划(其中 1 步写入)');

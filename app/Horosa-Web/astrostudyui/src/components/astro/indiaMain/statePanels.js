@@ -1,11 +1,18 @@
 // 印占页 · 五支历(Panchanga)、行星状态、八分力(Ashtakavarga)与瑜伽面板
 // 从 IndiaChartMain.js 按职责拆出的 IndiaChartMain 方法:this 仍是 IndiaChartMain 实例,门面里 mixinMethods(IndiaChartMain, …) 原样挂回原型(与写在类里等价)。
 // 读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
+import { Fragment } from 'react';
 import IndiaYogaRuleTable from './IndiaYogaRuleTable';
-import { isUiEnglish } from '../../../utils/uiEnglish';
+import Hint from '../../common/Hint';
+import { isUiEnglish, isUiPhraseMode } from '../../../utils/uiEnglish';
 import { YOGA_CATEGORY_LABELS, YOGA_CATEGORY_ORDER, formatDuration } from './dasha';
-import { getJyotish, dispHouseByNum, formatDegree, getJyotishPlanetStates, getJyotishDasha, resolveJyotishChartObj, indiaDignityLabel } from './jyotishData';
+import { grahaCn, getJyotish, dispHouseByNum, formatDegree, getJyotishPlanetStates, getJyotishDasha, resolveJyotishChartObj, indiaDignityLabel } from './jyotishData';
 import { DASHA_SEED_DEFAULT, DASHA_SEED_LABEL } from './optionState';
+
+// 连写的曜名(「火土」):英文按表里的两字母逐颗写(Ma Sa),中间留空好折行;其余语言照原样
+// 一个字就是一颗星(各是一个词,不是把一个词逐字拆开画),每颗各自译
+const planetList = (t)=>Array.from(t);
+const planetChars = (t)=>(isUiEnglish() && t.length > 1 ? planetList(t).map((c, i)=><Fragment key={i}>{i ? ' ' : ''}<span>{c}</span></Fragment>) : t);
 
 // Dasha 摘要第一行:起点是月亮 =「月宿」;否则 =「起点宿(所选起点)」
 export function dashaSeedRowLabel(seed){
@@ -30,7 +37,7 @@ export const statePanelMethods = {
 		// WP-L 不等宫盘(§12.2):宫 cusp 始点经度(整宫=30°整界;选 Śrīpati/Placidus 即不等 cusp,居星按 cusp 重归宫)。
 		const chartHouses = chartObj && chartObj.chart && Array.isArray(chartObj.chart.houses) ? chartObj.chart.houses : [];
 		const cuspOf = (houseNum)=>{ const h = chartHouses.find((x)=>x.id === `House${houseNum}`); return h && h.lon !== undefined && h.lon !== null ? Number(h.lon) : null; };
-		const fmtCusp = (lon)=>{ if(lon === null){ return '—'; } const norm = ((lon % 360) + 360) % 360; const d = Math.floor(norm % 30); const m = Math.round(((norm % 30) - d) * 60); return `${d}°${`${m}`.padStart(2, '0')}′`; };
+		const fmtCusp = (lon)=>{ if(lon === null){ return '—'; } const t = Math.min(1799, Math.round((((lon % 30) + 30) % 30) * 60)); return `${Math.floor(t / 60)}°${`${t % 60}`.padStart(2, '0')}′`; };
 		const cuspMode = jyotish && jyotish.bhavaBala && jyotish.bhavaBala.cuspMode ? jyotish.bhavaBala.cuspMode : null;
 		// cuspMode 含 'whole'(wholeSign / wholeSignMid)即整宫;Śrīpati/Placidus 等才是真不等宫。
 		const cuspModeLabel = cuspMode ? (/whole/i.test(cuspMode) ? '整宫 Whole-Sign' : `不等宫 ${cuspMode}`) : '整宫 Whole-Sign';
@@ -50,10 +57,10 @@ export const statePanelMethods = {
 					<div className="horosa-info-card">
 						<div className="horosa-info-card-title">宫子表（星座/cusp/宫主/居星/Karaka/分类 · {cuspModeLabel}）</div>
 						<div className="horosa-india-maitri-wrap">
-							<table className="horosa-india-maitri-table horosa-india-shad-table">
+							<table className="horosa-india-maitri-table horosa-india-shad-table" data-horosa-i18n="indiatbl indiachart">
 								<thead><tr><th>宫</th><th>星座</th><th>Cusp</th><th>宫主</th><th>居星</th><th>Karaka</th><th>分类</th></tr></thead>
 								<tbody>
-									{bhavaHouses.map((h)=>{ const dh = dispHouse(h.sign, h.house); return (<tr key={h.house}><th>{dh}</th><td>{SIGN_K[h.sign] || h.sign}</td><td>{fmtCusp(cuspOf(h.house))}</td><td>{P_K[h.lord] || h.lord || "—"}</td><td>{(h.occupants || []).map((o)=>P_K[o] || o).join("") || "—"}</td><td>{HOUSE_KARAKA[dh] || ""}</td><td data-horosa-i18n="bhava">{houseClass(dh)}</td></tr>); })}
+									{bhavaHouses.map((h)=>{ const dh = dispHouse(h.sign, h.house); return (<tr key={h.house}><th>{dh}</th><td>{SIGN_K[h.sign] || h.sign}</td><td>{fmtCusp(cuspOf(h.house))}</td><td>{P_K[h.lord] || h.lord || "—"}</td><td>{planetChars((h.occupants || []).map((o)=>P_K[o] || o).join("")) || "—"}</td><td>{planetChars(HOUSE_KARAKA[dh] || "")}</td><td data-horosa-i18n="bhava">{houseClass(dh)}</td></tr>); })}
 								</tbody>
 							</table>
 						</div>
@@ -72,9 +79,9 @@ export const statePanelMethods = {
 					<div className="horosa-info-card-title">Panchanga 五支</div>
 					{panchanga ? (
 						<>
-							<div className="horosa-info-row"><span>Vara</span><strong>{panchanga.vara.label}{isUiEnglish() ? '' : ` · ${panchanga.vara.name}`}{panchanga.vara.lord ? ` · 主${panchanga.vara.lord.label || panchanga.vara.lord.key}` : ''}{panchanga.vara.civilIndex !== undefined && panchanga.vara.civilIndex !== panchanga.vara.index ? `（日界=日出;民用日为${panchanga.vara.civilLabel}）` : ''}</strong></div>
+							<div className="horosa-info-row"><span>Vara</span><strong>{panchanga.vara.label}{isUiEnglish() ? '' : ` · ${panchanga.vara.name}`}{panchanga.vara.lord ? ` · 主${panchanga.vara.lord.label || panchanga.vara.lord.key}` : ''}{panchanga.vara.civilIndex !== undefined && panchanga.vara.civilIndex !== panchanga.vara.index ? `（日界=日出；民用日为${panchanga.vara.civilLabel}）` : ''}</strong></div>
 							<div className="horosa-info-row"><span>Tithi</span><strong>{panchanga.tithi.index}. {panchanga.tithi.name} · {panchanga.tithi.paksha}</strong></div>
-							<div className="horosa-info-row"><span>Nakshatra</span><strong>{panchanga.nakshatra.index}. {panchanga.nakshatra.name} P{panchanga.nakshatra.pada} · 主{panchanga.nakshatra.lord}{panchanga.nakshatra.isAbhijit ? <span className="horosa-india-abhijit-badge">牛宿 Abhijit</span> : null}</strong></div>
+							<div className="horosa-info-row"><span>Nakshatra</span><strong>{panchanga.nakshatra.index}. {panchanga.nakshatra.name} P{panchanga.nakshatra.pada} · 主{grahaCn(panchanga.nakshatra.lord)}{panchanga.nakshatra.isAbhijit ? <span className="horosa-india-abhijit-badge">牛宿 Abhijit</span> : null}</strong></div>
 							<div className="horosa-info-row"><span>Yoga</span><strong>{panchanga.yoga.index}. {panchanga.yoga.name}</strong></div>
 							<div className="horosa-info-row"><span>Karana</span><strong>{panchanga.karana.name}</strong></div>
 							<div className="horosa-info-row"><span>日出</span><strong>{panchanga.sunrise || '—'}</strong></div>
@@ -120,17 +127,17 @@ export const statePanelMethods = {
 				<div className="horosa-info-card">
 					<div className="horosa-info-card-title">相位系统四范式对照</div>
 					<div className="horosa-india-data-list">
-						<div className="horosa-india-data-row"><strong>Parashara</strong><span>行星→宫,全相 7 + 火 4/8、木 5/9、土 3/10(整宫、单向)</span></div>
-						<div className="horosa-india-data-row"><strong>Jaimini</strong><span>星座→星座,动看固、固看动、双看双(各除紧邻),每座看 3 座</span></div>
-						<div className="horosa-india-data-row"><strong>Tajika</strong><span>行星→行星,按角距 + deeptamsha 容许度,分 Ithasala/Ishrafa 等 16 态</span></div>
+						<div className="horosa-india-data-row"><strong>Parashara</strong><span>行星→宫，全相 7 + 火 4/8、木 5/9、土 3/10(整宫、单向)</span></div>
+						<div className="horosa-india-data-row"><strong>Jaimini</strong><span>星座→星座，动看固、固看动、双看双(各除紧邻)，每座看 3 座</span></div>
+						<div className="horosa-india-data-row"><strong>Tajika</strong><span>行星→行星，按角距 + deeptamsha 容许度，分 Ithasala/Ishrafa 等 16 态</span></div>
 						<div className="horosa-india-data-row"><strong>KP</strong><span>不谈「相位」而谈「链接」——行星通过其 star lord / sub lord 与某宫的 significator 网络相连</span></div>
 					</div>
 				</div>
 				<div className="horosa-info-card">
 					<div className="horosa-info-card-title">Dasha 系统三范式对照</div>
 					<div className="horosa-india-data-list">
-						<div className="horosa-india-data-row"><strong>行星-宿型</strong><span>Vimshottari / Ashtottari / Yogini(按月宿起,行星当运);KP 沿用 Vimshottari</span></div>
-						<div className="horosa-india-data-row"><strong>星座型</strong><span>Jaimini Chara / Sthira / Shoola(星座当运,方向+年数)</span></div>
+						<div className="horosa-india-data-row"><strong>行星-宿型</strong><span>Vimshottari / Ashtottari / Yogini(按月宿起，行星当运)；KP 沿用 Vimshottari</span></div>
+						<div className="horosa-india-data-row"><strong>星座型</strong><span>Jaimini Chara / Sthira / Shoola(星座当运，方向+年数)</span></div>
 						<div className="horosa-india-data-row"><strong>年压缩型</strong><span>Tajika Mudda / Patyayini(把全年压成 360 天)</span></div>
 					</div>
 				</div>
@@ -171,7 +178,7 @@ export const statePanelMethods = {
 					<div className="horosa-info-card">
 						<div className="horosa-info-card-title">行星表（经度/顺逆/宫/宿·pada/Karaka）</div>
 						<div className="horosa-india-maitri-wrap">
-							<table className="horosa-india-maitri-table horosa-india-shad-table">
+							<table className="horosa-india-maitri-table horosa-india-shad-table is-planets">
 								<thead><tr><th>曜</th><th>星座·度</th><th>R</th><th>宫</th><th>宿·pada</th><th>Karaka{(jyotish && jyotish.jaimini && String(jyotish.jaimini.karakaScheme) === '7') ? '·7K 古典' : ''}</th></tr></thead>
 								<tbody>
 									{states.map((st)=>{ const kk = karakas.find((k)=>k.planet === st.id); return (
@@ -185,7 +192,7 @@ export const statePanelMethods = {
 				) : null}
 				{vargaDignity.length ? (
 					<div className="horosa-info-card">
-						<div className="horosa-info-card-title">分盘吉位 Vaiśeṣikāṁśa（居本三角 / 自宫 / 旺宫的分盘数 → 吉位名,越多越吉;20 分力见六力行）</div>
+						<div className="horosa-info-card-title">分盘吉位 Vaiśeṣikāṁśa<Hint>居本三角 / 自宫 / 旺宫的分盘数 → 吉位名，越多越吉</Hint></div>
 						<div className="horosa-india-data-list">
 							{vargaDignity.map((row)=>{
 								const a = row.amsa || {};
@@ -196,10 +203,11 @@ export const statePanelMethods = {
 										<strong>{row.label}</strong>
 										<span>{indiaDignityLabel(row.d1)}</span>
 										<em>
-											{tag(isUiEnglish() ? 'D×6' : '六', 'shadvarga')}
-											{tag(isUiEnglish() ? 'D×7' : '七', 'saptavarga')}
-											{tag(isUiEnglish() ? 'D×10' : '十', 'dasavarga')}
-											{tag(isUiEnglish() ? 'D×16' : '十六', 'shodasavarga')}
+											{/* 分盘组短标:英文 / 日文用通行的 D×n(中文单字「六」日文读者看不出是六分盘组) */}
+											{tag(isUiPhraseMode() ? 'D×6' : '六', 'shadvarga')}
+											{tag(isUiPhraseMode() ? 'D×7' : '七', 'saptavarga')}
+											{tag(isUiPhraseMode() ? 'D×10' : '十', 'dasavarga')}
+											{tag(isUiPhraseMode() ? 'D×16' : '十六', 'shodasavarga')}
 											{none ? <span className="horosa-india-vimsopaka-none">无连座吉位</span> : null}
 										</em>
 									</div>
@@ -218,7 +226,7 @@ export const statePanelMethods = {
 					const GROUPS = [['shadvarga','六盘'],['saptavarga','七盘'],['dasavarga','十盘'],['shodasavarga','十六盘']];
 					return (
 						<div className="horosa-info-card">
-							<div className="horosa-info-card-title">Vimśopaka 20 分力（四组分盘加权,满分 20,越高分盘越强）</div>
+							<div className="horosa-info-card-title">Vimśopaka 20 分力<Hint>四组分盘加权，满分 20，越高分盘越强</Hint></div>
 							<div className="horosa-india-maitri-wrap">
 								<table className="horosa-india-maitri-table horosa-india-shad-table">
 									<thead><tr><th>曜</th>{GROUPS.map((g)=>(<th key={g[0]}>{g[1]}</th>))}</tr></thead>
@@ -287,7 +295,10 @@ export const statePanelMethods = {
 								<div className="horosa-india-data-row" key={h.house}>
 									<strong>第{dispHouse(h.sign, h.house)}宫</strong>
 									<span>{typeof h.rupas === 'number' ? h.rupas.toFixed(2) : h.rupas} Rupa · 名次 {h.rank}</span>
-									<em>主{planetCN(h.lord)}{Array.isArray(h.occupants) && h.occupants.length ? ` · 居 ${h.occupants.map(planetCN).join('')}` : ''}</em>
+									{/* 宫主与宫内星:中文用单字简称连写(「主土 · 居 日月」);英文界面直接写行星英文名 */}
+									<em>{isUiEnglish()
+										? `Lord ${h.lord}${Array.isArray(h.occupants) && h.occupants.length ? ` · Occupants ${h.occupants.join(', ')}` : ''}`
+										: `主${planetCN(h.lord)}${Array.isArray(h.occupants) && h.occupants.length ? ` · 居 ${h.occupants.map(planetCN).join('、')}` : ''}`}</em>
 								</div>
 							))}
 						</div>
@@ -295,7 +306,7 @@ export const statePanelMethods = {
 				) : null}
 				{grahaYuddha && grahaYuddha.available && Array.isArray(grahaYuddha.pairs) && grahaYuddha.pairs.length ? (
 					<div className="horosa-info-card">
-						<div className="horosa-info-card-title">星曜战 Graha Yuddha（行星近战 &lt;1° · 判据:{grahaYuddha.criterion === 'longitude' ? '黄经较小者胜' : '纬度更北者胜'}）</div>
+						<div className="horosa-info-card-title">星曜战 Graha Yuddha（行星近战 &lt;1° · 判据：{grahaYuddha.criterion === 'longitude' ? '黄经较小者胜' : '纬度更北者胜'}）</div>
 						<div className="horosa-india-data-list">
 							{grahaYuddha.pairs.map((pr, i)=>(
 								<div className="horosa-india-data-row" key={i}>
@@ -334,7 +345,7 @@ export const statePanelMethods = {
 				<div className="horosa-info-card">
 					<div className="horosa-info-card-title">Graha Drishti</div>
 					<div className="horosa-india-data-list">
-						{drishti.slice(0, 14).map((item, idx)=>(
+						{drishti.map((item, idx)=>(
 							<div className="horosa-india-data-row" key={`${item.giver}_${item.aspectHouse}_${idx}`}>
 								<strong>{item.giverLabel}</strong>
 								<span>{item.aspectHouse}视 · {item.targetSignLabel}</span>
@@ -441,7 +452,7 @@ export const statePanelMethods = {
 				</div>
 				{sodhyaPinda ? (
 					<div className="horosa-info-card">
-						<div className="horosa-info-card-title">Sodhya Pinda 凝量（削减后 BAV × 座/曜乘数 · 定时/寿命用）</div>
+						<div className="horosa-info-card-title">Sodhya Pinda 凝量<Hint>削减后 BAV × 座/曜乘数 · 定时/寿命用</Hint></div>
 						<div className="horosa-india-maitri-wrap">
 							<table className="horosa-india-maitri-table horosa-india-shad-table">
 								<thead><tr><th>曜</th><th>Rasi Pinda</th><th>Graha Pinda</th><th>Sodhya 合</th></tr></thead>
@@ -456,8 +467,8 @@ export const statePanelMethods = {
 				) : null}
 				{kakshya && kakshyaLords.length ? (
 					<div className="horosa-info-card">
-						<div className="horosa-info-card-title">Kakshya 分区 prastara（每座 8 段主管是否贡献 bindu · 过运落段命中=吉）</div>
-						<div className="horosa-india-card-note">段序主管:{kakshyaLords.map((l, i)=>`${i + 1}${KAK_LORD_SHORT[l] || l}`).join(' · ')}</div>
+						<div className="horosa-info-card-title">Kakshya 分区 prastara<Hint>每座 8 段主管是否贡献 bindu · 过运落段命中=吉</Hint></div>
+						<div className="horosa-india-card-note">段序主管：{kakshyaLords.map((l, i)=>`${i + 1}${KAK_LORD_SHORT[l] || l}`).join(' · ')}</div>
 						{BPHS_PLANETS.filter((p)=>Array.isArray(kakshya[p])).map((p)=>(
 							<div className="horosa-india-bav-matrix" data-horosa-i18n='bavplanet indiachart' key={`kak${p}`}>
 								<div className="horosa-india-bav-row horosa-india-bav-head" data-horosa-i18n='bavsign indiachart'>
@@ -475,7 +486,7 @@ export const statePanelMethods = {
 					</div>
 				) : null}
 				<div className="horosa-info-card">
-					<div className="horosa-info-card-title">六源六力 Shadbala{bphs && bphs.anyPending ? <span className="horosa-india-source-tag">部分子项待权威数表</span> : null}</div>
+					<div className="horosa-info-card-title">六源六力 Shadbala{bphs && bphs.anyPending ? <span className="horosa-india-source-tag">有子项未算入</span> : null}</div>
 					{bphs ? (
 						<div className="horosa-india-data-list">
 							{BPHS_PLANETS.map((p)=>{
@@ -502,7 +513,7 @@ export const statePanelMethods = {
 				{bphs ? (
 					<div className="horosa-info-card">
 						<div className="horosa-info-card-title">Sthāna 位置力分量（Virupa · 行=曜/列=分量）</div>
-						<table className="horosa-india-maitri-table horosa-india-shad-table horosa-india-shad-table-wrap">
+						<table className="horosa-india-maitri-table horosa-india-shad-table horosa-india-shad-table-wrap" data-horosa-i18n="indiabala indiachart">
 							<thead><tr><th>曜</th>{STHANA_PARTS.map((c)=>(<th key={c.k} className={c.bold ? 'is-sum' : ''}>{c.l}</th>))}</tr></thead>
 							<tbody>
 								{BPHS_PLANETS.map((p)=>(
@@ -515,7 +526,7 @@ export const statePanelMethods = {
 				{bphs ? (
 					<div className="horosa-info-card">
 						<div className="horosa-info-card-title">Kāla 时间力分量（行=曜/列=分量 · VMDH=年月+日+时）</div>
-						<table className="horosa-india-maitri-table horosa-india-shad-table horosa-india-shad-table-wrap">
+						<table className="horosa-india-maitri-table horosa-india-shad-table horosa-india-shad-table-wrap" data-horosa-i18n="indiabala indiachart">
 							<thead><tr><th>曜</th>{KALA_PARTS.map((c)=>(<th key={c.k} className={c.bold ? 'is-sum' : ''}>{c.l}</th>))}</tr></thead>
 							<tbody>
 								{BPHS_PLANETS.map((p)=>(
@@ -574,7 +585,7 @@ export const statePanelMethods = {
 							{grouped[category].map((item)=>(
 								<div className="horosa-india-data-row" key={item.id}>
 									<strong>{item.zhName || item.name}</strong>
-									<span>{isUiEnglish() ? '' : `${item.name} · `}{item.levelLabel || item.level || '—'} · {item.score || 0}</span>
+									<span>{isUiEnglish() ? '' : `${item.name} · `}<span data-horosa-i18n='yogalevel'>{item.levelLabel || item.level || '—'}</span> · {item.score || 0}</span>
 									<em>{Array.isArray(item.evidence) && item.evidence.length ? item.evidence.slice(0, 2).join('；') : item.result || '—'}</em>
 								</div>
 							))}
@@ -595,7 +606,7 @@ export const statePanelMethods = {
 								<div className="horosa-india-data-row" key={`kt${i}`}>
 									<strong>{y.targetLabel}</strong>
 									<span><span className={y.type === 'shubha' ? 'horosa-india-flag-badge is-good' : 'horosa-india-flag-badge is-warn'}>{y.typeLabel}</span></span>
-									<em>{(y.prevLabels || []).join('')} 夹 {(y.nextLabels || []).join('')}</em>
+									<em>{`夹在${(y.prevLabels || []).join('、')}与${(y.nextLabels || []).join('、')}之间`}</em>
 								</div>
 							))}
 						</div>
@@ -623,7 +634,6 @@ export const statePanelMethods = {
 							<div className="horosa-india-data-row" key={`note_${idx}`}>
 								<strong>说明{idx + 1}</strong>
 								<span>{note}</span>
-								<em>{idx === 0 ? '命盘 Yoga 与 Panchanga Yoga 已分开' : '可继续扩展规则目录'}</em>
 							</div>
 						))}
 					</div>

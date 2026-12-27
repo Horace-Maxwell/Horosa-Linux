@@ -341,9 +341,9 @@ export async function buildZhengChuanSnapshotForRecord(record, opts){
 				suijun: o.suijun || derived.suijun || pillars[0], age: Number(o.age) || derived.age || 40,
 			};
 			const year = M.dadingDeathYear(input);
-			model = year ? { school: 'dading', input, year, month: M.dadingDeathMonth(pillars[1], pillars[0][0]), derived } : null;
+			model = year ? { school: 'dading', input, year, month: M.dadingDeathMonth(pillars[1], pillars[0][0]), derived, years: M.dadingYears({ smallDirection: b.smallDirection, mainDirection: b.mainDirection }, pillars) } : null;
 		}
-		return model ? (M.buildText(model, verses) || '') : '';
+		return model ? (M.buildText({ ...model, _pillars: pillars, _birthYear: b.birthYear }, verses) || '') : '';
 	}catch(e){
 		return '';
 	}

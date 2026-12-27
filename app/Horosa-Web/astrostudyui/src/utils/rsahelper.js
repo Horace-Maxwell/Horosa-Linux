@@ -1,5 +1,5 @@
 import RSA from 'js-rsa';
-import * as forge from 'node-forge';
+import forge from './forgeLite';
 import { rsaSessionKeyEnabled, cryptoV2Enabled } from './perfFlags';
 import { randomInt } from './trueRandom';
 

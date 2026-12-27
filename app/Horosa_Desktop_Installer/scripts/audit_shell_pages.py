@@ -65,7 +65,7 @@ ERROR_SAMPLE = json.dumps({
     "title": "本机组件不完整，当前无法继续打开 星阙",
     "summary": "这台 Mac 之前通过离线安装包完成准备，但当前共享本机组件缺失、损坏或版本不完整。",
     "detail": "请优先重新运行 Horosa-3.16.0-offline.pkg。重新安装会把离线路径需要的本机组件重新接管到位。\n"
-              "诊断日志目录:/Users/someone/Library/Application Support/com.horacedong.horosa/logs(菜单栏「在 Finder 中显示日志」可直达)",
+              "诊断日志目录：/Users/someone/Library/Application Support/com.horacedong.horosa/logs(菜单栏「在 Finder 中显示日志」可直达)",
     "recommendation": "重新安装离线包是首选恢复方式；诊断中心和 Finder 入口仍然保留给你排查。",
     "installSource": "pkg_offline", "recoveryKind": "offline_reinstall_required",
     "primaryAction": "reinstall_offline_package",
@@ -95,7 +95,7 @@ SHELL_MOCK_JS = r"""
     if (warnCase()) rows.push({event: 'check_failed', error: 'error sending request for url (https://github.com/…/releases/latest/download/horosa-latest.json): connection timed out', phase: 'check-failed', message: '更新检查未完成（网络或更新源暂不可达），稍后会自动重试；也可在菜单「检查更新」手动检查。', shellVersion: '3.16.0', ts: now - 600000});
     return rows.map((r) => JSON.stringify(r));
   };
-  const SHARED = '共享运行环境 /Users/Shared/Horosa 等 3 处归你所有、但所有本机账户都能改:在偏好设置「本机组件」里点「收紧共享权限」修复(只改权限,不动内容)';
+  const SHARED = '共享运行环境 /Users/Shared/Horosa 等 3 处归你所有、但所有本机账户都能改：在偏好设置「本机组件」里点「收紧共享权限」修复(只改权限，不动内容)';
   const prefs = () => ({
     preferences: {autoCheckUpdates: true, showStatusNotifications: true, compactLauncherLayout: false, zoomLevel: 0.9,
       agentEnabled: false, mcpServerEnabled: false, notifyHookEnabled: false, notifyHookPath: '', schedulerEnabled: false, mcpCallsPerMinute: 60, mcpRestEnabled: false},
@@ -152,7 +152,7 @@ PAGES = {
         # 「替换前确认」「出错」(最长的真实文案)各体检一遍：只查默认态等于没查它们。
         "states": [
             ("默认", ""),
-            ("等待", "window.__horosaProgress(82, '正在后台启动本地服务,通常需 10~20 秒…', true)"),
+            ("等待", "window.__horosaProgress(82, '正在后台启动本地服务，通常需 10~20 秒…', true)"),
             ("就绪", "window.__horosaReady(location.href.split('#')[0] + '#ready')"),
             ("确认", "window.__horosaPresentReview(" + REVIEW_SAMPLE + ")"),
             ("出错", "window.__horosaError(" + ERROR_SAMPLE + ")"),

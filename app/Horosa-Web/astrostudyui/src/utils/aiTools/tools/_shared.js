@@ -26,6 +26,15 @@ export function ctxUi(ctx){
 }
 
 export const GUIDE = '仅当用户明确要求时调用';
+// 写前预览(审批卡)的字段表:[字段名, 值, 值是不是软件自己的词]。空值不列;字段名与自己的词随界面语言,用户写的原样显示
+export function previewCard(title, rows){
+	const fields = rows.filter((r)=>r[1] !== '' && r[1] !== undefined && r[1] !== null).map(([k, v, own])=>({ k, v: `${v}`, own: !!own }));
+	return { title, before: '', after: fields.map((f)=>`${f.k}：${f.v}`).join('\n'), fields };
+}
+export const previewCalendar = (v)=>(v === 'lunar' ? '农历' : '公历');
+export const previewGender = (v)=>({ male: '男', female: '女', unknown: '未知' }[v] || `${v || ''}`);
+export const previewTags = (args)=>['标签', Array.isArray(args.tags) ? args.tags.join('、') : ''];
+export const previewPlace = (args)=>(args.place ? `${args.place}` : (args.gpsLat != null ? `${args.gpsLat}, ${args.gpsLon}` : ''));
 // 列表类工具的翻页单源:回这一页 + 总数 + 下一页的 offset(null = 已到末尾)。各列表工具同名同义,不各写各的。
 export function pageOf(list, limit, offset){
 	const all = Array.isArray(list) ? list : [];
@@ -33,7 +42,7 @@ export function pageOf(list, limit, offset){
 	const rows = all.slice(off, off + limit);
 	return { rows, total: all.length, offset: off, nextOffset: off + rows.length < all.length ? off + rows.length : null };
 }
-export const OFFSET_PROP = { type: 'integer', minimum: 0, default: 0, description: '跳过的条数(回包 nextOffset 即下一页;null = 已到末尾)' };
+export const OFFSET_PROP = { type: 'integer', minimum: 0, default: 0, description: '跳过的条数(回包 nextOffset 即下一页；null = 已到末尾)' };
 // 单对象 + if/then 按 kind 定 required:不用 oneOf——Ajv removeAdditional 在 oneOf 首支就把
 // 其它分支的键剥掉(数据被改后余支必败),是已踩实的形状陷阱。
 // 记录 id 形态单源:本机新建 local-…;名人库页导入的那条用名人库编号作 id(adb-<数字>)。
@@ -45,7 +54,7 @@ export const SOURCE_SCHEMA = {
 	properties: {
 		kind: { type: 'string', enum: ['record', 'timepoint', 'natal'], description: 'record=已存命盘/事盘(cid) / timepoint=临时起课时间 / natal=临时出生数据' },
 		cid: { type: 'string', pattern: RECORD_ID_PATTERN, description: 'kind=record 必填' },
-		divTime: { type: 'string', maxLength: 60, description: 'kind=timepoint;缺省=现在' },
+		divTime: { type: 'string', maxLength: 60, description: 'kind=timepoint；缺省=现在' },
 		birth: { type: 'string', maxLength: 60, description: 'kind=natal 必填' },
 		calendar: { type: 'string', enum: ['solar', 'lunar'] },
 		name: { type: 'string', maxLength: 60 },

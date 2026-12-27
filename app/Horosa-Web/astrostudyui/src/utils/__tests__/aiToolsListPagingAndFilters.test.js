@@ -131,7 +131,7 @@ describe('长内容分段读', ()=>{
 });
 
 describe('续问带上原对话的挂载', ()=>{
-	test('档案还在:带本人与技法;mount:none 不挂;档案不在如实说明', async ()=>{
+	test('档案还在：带本人与技法;mount:none 不挂;档案不在如实说明', async ()=>{
 		setPrivateReadEnabled(true); setHeadlessEnabled(true);
 		await putStoreRecord(AI_ANALYSIS_STORES.providerProfiles, { id: 'p1', name: '主力', providerType: 'openai', apiKey: 'k', chatModelIds: ['gpt-a'], enabled: true }, 'provider');
 		const rec = localcharts.upsertLocalChart({ name: '张三', birth: '1990-05-01 08:00:00', zone: '+08:00' });
@@ -159,7 +159,7 @@ describe('指名查恒星', ()=>{
 		expect(got.map((x)=>(x.star ? x.star.id : null))).toEqual(['bsc5-7001', 'bsc5-2491', 'bsc5-7001', null]);
 		const text = skyStateText({ observer: {}, sky: {}, bodies: [], stars: { catalog } }, { namedStars: got });
 		expect(text).toContain('■ 指名恒星');
-		expect(text).toContain('星表里没找到:不存在的星');
+		expect(text).toContain('星表里没找到：不存在的星');
 		expect(text).toMatch(/天狼[^\n]*地平下/);
 	});
 });

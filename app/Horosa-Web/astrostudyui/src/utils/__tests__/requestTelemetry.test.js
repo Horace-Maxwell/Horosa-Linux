@@ -76,7 +76,7 @@ describe('requestTelemetry', ()=>{
 			});
 		}
 		const txt = formatForClipboard();
-		expect(txt).toContain('请求失败总数: 7');
+		expect(txt).toContain('请求失败总数：7');
 		expect(txt).toContain('timeout: 4');
 		expect(txt).toContain('unreachable: 3');
 		const recentLines = txt.split('\n').filter((l)=>/^\s+\d{2}:\d{2}:\d{2} \/p\d (timeout|unreachable) TimeoutError$/.test(l));
@@ -90,7 +90,7 @@ describe('requestTelemetry', ()=>{
 
 	it('空账 formatForClipboard 给「最近无请求失败」', ()=>{
 		const txt = formatForClipboard();
-		expect(txt).toContain('请求失败总数: 0');
+		expect(txt).toContain('请求失败总数：0');
 		expect(txt).toContain('最近无请求失败');
 	});
 

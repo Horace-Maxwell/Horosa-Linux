@@ -1,5 +1,4 @@
 import os
-from flatlib import angle
 from flatlib.datetime import Datetime
 from flatlib.geopos import GeoPos
 from flatlib.chart import Chart

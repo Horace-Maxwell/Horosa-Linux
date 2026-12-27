@@ -15,11 +15,20 @@ from . import reading as R
 from .figures import (active_elements, data, is_palindrome, name, opposite, points,
                       reverse, rotate, inverse)
 from .hakata import cast_hakata
-from .house import (PLANET_ORDER, ascendant_sign, ascendant_from_source,
-                    astro_place_planets_from_chart, astro_place_planets_bytwelves,
-                    astro_place_planets_real,
-                    derived_house, house_chart, house_chart_buyut,
-                    house_signs, HOUSE_SYSTEMS, HOUSE_PLACEMENTS, ASC_SOURCES)
+from .house import (
+    ascendant_sign,
+    ascendant_from_source,
+    astro_place_planets_from_chart,
+    astro_place_planets_bytwelves,
+    astro_place_planets_real,
+    derived_house,
+    house_chart,
+    house_chart_buyut,
+    house_signs,
+    HOUSE_SYSTEMS,
+    HOUSE_PLACEMENTS,
+    ASC_SOURCES,
+)
 from .ephem import real_erection
 from .ifa import cast_ifa, CULTURAL_NOTICE as IFA_NOTICE, odu_of
 from .numbers import all_numbers, figure_number, normalize_number_system
@@ -370,7 +379,7 @@ def compute_reading(question_type: str = "custom", profile_id: str = "european_c
                 {"role": r, "figure": _fig_obj(f, g_nums, g_names)}
                 for r, f in zip(b["overview_roles"], b["overview"])
             ],
-            "note": "前十二图入十二宫,余四图作总览;宫序自右向左读。",
+            "note": "前十二图入十二宫，余四图作总览；宫序自右向左读。",
         }
 
     if g_chart == "sikidy":

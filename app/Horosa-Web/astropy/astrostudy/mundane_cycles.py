@@ -177,10 +177,6 @@ def aries_ingress(year):
     return swisseph.solcross_ut(0.0, civil_julday_display(year, 1, 1, 0.0), swisseph.FLG_SWIEPH)
 
 
-def great_conjunctions_around(jd, span_days=8000.0):
-    return conjunction_events('Jupiter', 'Saturn', jd - span_days, jd + span_days)
-
-
 def _first_conjunctions(start_jd, end_jd):
     """大合,三重合只留第一次。"""
     events = []

@@ -19,7 +19,7 @@ def getIndiaChartJson(data, indiachart, jyotish=None):
 
 
 # 星期口径说明(问事 KP 块 / 校时扫描同一句;本命 / 问事 / 校时全引擎日界 = 日出)
-VARA_BASIS_NOTE = '日界=日出;民用日口径并列回显,二者不同时以日出为准'
+VARA_BASIS_NOTE = '日界=日出；民用日口径并列回显，二者不同时以日出为准'
 
 
 def _note_partial(block, name):
@@ -417,7 +417,7 @@ def rectify_core(data):
         'top': top,
         'samples': samples,
         'elapsedMs': round(elapsed_ms, 1),
-        'disclaimer': '半自动校时:输出证据与排序,采信与「采用」由用户决定',
+        'disclaimer': '半自动校时：输出证据与排序，采信与「采用」由用户决定',
     }
 
 
@@ -581,7 +581,7 @@ class IndiaAstroSrv:
                             'deha': deha, 'jeeva': jeeva,
                             'transitDate': tctx.get('transitDate'),
                             'hits': hits,
-                            'note': '恶星过 Deha=事故/健康险;吉星过 Jiva=振奋(吉星取木/金简化口径)',
+                            'note': '恶星过 Deha=事故/健康险；吉星过 Jiva=振奋(吉星取木/金简化口径)',
                         }
                 except Exception:
                     traceback.print_exc()
@@ -669,7 +669,7 @@ class IndiaAstroSrv:
             ad_lord = (sub.get('lord') or {}).get('id')
             link['antarLord'] = sub.get('lord')
             link['antarTransitFromMoon'] = next((r for r in from_moon if r.get('planet') == ad_lord), None)
-        link['note'] = '过运日所在 Vimshottari 大/中运主的过运状态合参(激活性判读;与大运标签所选体系无关)'
+        link['note'] = '过运日所在 Vimshottari 大/中运主的过运状态合参(激活性判读；与大运标签所选体系无关)'
         return link
 
     def _safe_build_jyotish(self, perchart, chartnum, d1_perchart, dasha_seed=None, sthira_start=None, dasha_system=None, dasha_year_days=None,
@@ -871,7 +871,7 @@ class IndiaAstroSrv:
                 res['tajakaYear'] = tajaka_year
                 res['varshaMoment'] = varsha_dt.strftime('%Y-%m-%d %H:%M:%S')
                 if ann_adjusted:
-                    res['anniversaryAdjusted'] = '2/29 生日平年:以 2/28 同时刻为种子求真返照(实际时刻见 varshaMoment,常落 3/1)'
+                    res['anniversaryAdjusted'] = '2/29 生日平年：以 2/28 同时刻为种子求真返照(实际时刻见 varshaMoment，常落 3/1)'
             return res
         except Exception:
             traceback.print_exc()
@@ -911,13 +911,6 @@ class IndiaAstroSrv:
                 break
             cur = cur - _dt.timedelta(hours=diff / rate)
         return cur, adjusted
-
-    @staticmethod
-    def _weekday_from_jd_local(jd, zone_hours):
-        """jd(UT)+ 时区 → 当地民用日星期(0=周一,与 kp_system.WEEKDAY_LORDS 同域)。
-        单一来源 primitives.local_weekday(0=周日)经 weekday_mon0 换域。"""
-        from astrostudy.india.primitives import local_weekday, weekday_mon0
-        return weekday_mon0(local_weekday(jd, float(zone_hours)))
 
     def _compute_prashna(self, data, natal_perchart, errs=None):
         """问事族(§12.7/§25.1/§25.2):prashnaTime(冻结字符串)在场才算。
@@ -1009,7 +1002,7 @@ class IndiaAstroSrv:
             cusp_mode = str(data.get('prashnaCuspMode') or 'asc_driven_placidus')
             if cusp_mode not in pr.CUSP_MODES or cusp_mode == 'equal_from_asc':
                 cusp_mode = 'asc_driven_placidus'         # equal 仅降级,不可手选
-            notes = ['KP 框架强制:KP Ayanamsa + Placidus(与页面岁差选择解耦)']
+            notes = ['KP 框架强制：KP Ayanamsa + Placidus(与页面岁差选择解耦)']
 
             def asc_fn(jd_probe):
                 try:
@@ -1046,12 +1039,12 @@ class IndiaAstroSrv:
                         cusps = c2
                         cusp_mode = 'time_placidus'
                         mismatch = round(abs((c2[0] - target + 180.0) % 360.0 - 180.0), 4)
-                        notes.append('上升反解未收敛,退化为问事时刻 Placidus(cuspAscMismatchDeg 已给)')
+                        notes.append('上升反解未收敛，退化为问事时刻 Placidus(cuspAscMismatchDeg 已给)')
             if cusps is None:
                 # 极地等 Placidus 不可算 → 等宫降级(仅降级路径,不可手选)
                 cusps = [(target + 30.0 * i) % 360.0 for i in range(12)]
                 cusp_mode = 'equal_from_asc'
-                notes.append('Placidus 极区不可算,降级等宫(自问数上升起)')
+                notes.append('Placidus 极区不可算，降级等宫(自问数上升起)')
 
             # 问事时刻九曜(KP 框架恒星经度) → KP 键
             planet_lons = {}
@@ -1202,7 +1195,7 @@ class IndiaAstroSrv:
             if lagna_lord in lons and karya_lord in lons:
                 if lagna_lord == karya_lord:
                     block['ithasala'] = None
-                    block['selfLordNote'] = 'Lagna 主即事项主(同曜),Ithasala 不适用 → 看其力量与位置'
+                    block['selfLordNote'] = 'Lagna 主即事项主(同曜)，Ithasala 不适用 → 看其力量与位置'
                 else:
                     block['ithasala'] = tj.ithasala_detail(
                         lagna_lord, lons[lagna_lord], karya_lord, lons[karya_lord],
@@ -1371,11 +1364,11 @@ class IndiaAstroSrv:
                 res['tajakaYear'] = tajaka_year
                 res['annualType'] = annual_type
                 if ann_adjusted:
-                    res['anniversaryAdjusted'] = '2/29 生日平年:以 2/28 同时刻为种子求真返照(实际时刻见 varshaMoment,常落 3/1)'
+                    res['anniversaryAdjusted'] = '2/29 生日平年：以 2/28 同时刻为种子求真返照(实际时刻见 varshaMoment，常落 3/1)'
                 if pravesh_moment:
                     res['praveshMoment'] = pravesh_moment
                 if str(data.get('annualChartType') or 'varsha') == 'tithi' and annual_type == 'varsha':
-                    res['annualTypeNote'] = '阴历返照求根失败,已回落太阳返照'
+                    res['annualTypeNote'] = '阴历返照求根失败，已回落太阳返照'
             return res
         except Exception:
             traceback.print_exc()

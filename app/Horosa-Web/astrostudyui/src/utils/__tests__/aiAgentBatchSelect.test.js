@@ -12,7 +12,7 @@ import * as localcases from '../localcases';
 import * as desktop from '../aiAnalysisDesktop';
 
 const BATCH_FLAG = 'horosa.perf.agentBatchSelect';
-const DEFER_NOTE = '批量建档:统一在本批结束后选中最后一条';
+const DEFER_NOTE = '批量建档：统一在本批结束后选中最后一条';
 const BASE = [{ role: 'system', content: 'SYS' }, { role: 'user', content: '帮我把这几个人都建档' }];
 const flush = async (n = 8)=>{ for(let i = 0; i < n; i++){ await new Promise((r)=>setTimeout(r, 0)); } };
 

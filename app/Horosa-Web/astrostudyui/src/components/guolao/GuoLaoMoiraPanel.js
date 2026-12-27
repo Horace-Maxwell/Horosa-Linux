@@ -1,19 +1,21 @@
+import { toDashDate } from '../../utils/dateStrSafe';
 import { XQTabs as Tabs } from '../xq-ui';
 import * as AstroConst from '../../constants/AstroConst';
 import * as AstroText from '../../constants/AstroText';
-import { moiraMergeStellarRelationRows as mergeStellarRelationRows, moiraBuildLimitTable as buildLimitTable, moiraBirthYearBasis as birthYearBasis, moiraCurrentLimitIndex as currentLimitIndex, MOIRA_PLANET_DEFS, moiraNormDegree as norm, moiraStemBranchForYear as stemBranchForYear, moiraFormatGodName as formatGodName, } from './GuoLaoMoiraWheel';
+import { moiraMansionDisplayName as mansionDisplayName, moiraMansionDisplayText as mansionDisplayText, moiraMergeStellarRelationRows as mergeStellarRelationRows, moiraBuildLimitTable as buildLimitTable, moiraBirthYearBasis as birthYearBasis, moiraCurrentLimitIndex as currentLimitIndex, MOIRA_PLANET_DEFS, moiraNormDegree as norm, moiraStemBranchForYear as stemBranchForYear, moiraFormatGodName as formatGodName, } from './GuoLaoMoiraWheel';
 import { calcAzimuthLocal } from '../commtools/Azimuth';
 import { convertLatStrToDegree, convertLonStrToDegree } from '../astro/AstroHelper';
 import { shanAtDeg } from '../fengshui/liqiCore';
 import { LIFE_HELPER_LABELS, lifeHelperRow, weakSolidPillars, smallLimitBranch, flyLimitBranches, limitDegreeSpan, childAgeLimitYears, childYearsSpan, childLimitBranch, monthLimitBranch, lunarMonthNumFromBranch, branchElementOf, SU_ELEMENT } from './guolaoMoiraTables';
-import { GUOLAO_STAR_NOTES } from './guolaoStarNotes';
 import { PALACE_LORD as GL_PALACE_LORD, SU28 as GL_SU28, SU28_DEGREE_LORD as GL_SU28_LORD, HUAYAO_A as GL_HUAYAO_A, EXALT_DEGREE as GL_EXALT, DIGNITY_TABLE as GL_DIGNITY, starDignityStatuses as glStarDignity, starMotionState as glStarMotion, starCombust as glStarCombust } from './guolaoData';
-import { computeDongwei as glDongwei, computeXiaoxian as glXiaoxian, computeTongxian as glTongxian, computeYuexian as glYuexian } from './guolaoTransit';
+import { guolaoSunriseMode } from './main/params';
+import { computeDongwei as glDongwei, computeXiaoxian as glXiaoxian, computeTongxian as glTongxian, computeYuexianYear as glYuexianYear } from './guolaoTransit';
 import './GuoLaoMoiraPanel.less';
 
 // 三主(命主/身主/度主)+ 命宫配干(五虎遁)+ 生年化曜:纯前端从命/身宫地支 + 命度宿 + 年干派生(古法立成)。
 const GL_GAN = '甲乙丙丁戊己庚辛壬癸';
 const GL_ZHI = '子丑寅卯辰巳午未申酉戌亥';
+const MONTH_LIMIT_NAMES = ['正月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
 function glZiChar(zi){ const s = String(zi || ''); for(let i = 0; i < s.length; i++){ if(GL_ZHI.indexOf(s[i]) >= 0){ return s[i]; } } return ''; }
 export function deriveGuolaoMasters(life, self, lifeSuName, yearStem, lifeMasterMode){
 	const lz = glZiChar(life && life.zi);
@@ -256,7 +258,7 @@ function yearFromParams(params){
 }
 
 function dateTextFromParams(params){
-	return `${params.date || ''} ${params.time || ''}`.trim();
+	return `${toDashDate(params.date)} ${params.time || ''}`.trim();
 }
 
 function pickDeep(root, keys){
@@ -553,8 +555,8 @@ function yearInfoRows(title, stemBranch){
 
 function Section({title, children}){
 	return (
-		<div className="horosa-guolao-moira-section">
-			<div className="horosa-guolao-moira-section-title">{title}</div>
+		<div className="horosa-info-card horosa-guolao-moira-section">
+			<div className="horosa-info-card-title horosa-guolao-moira-section-title">{title}</div>
 			{children}
 		</div>
 	);
@@ -564,7 +566,7 @@ function KeyValueGrid({items}){
 	return (
 		<div className="horosa-guolao-moira-kv-grid">
 			{items.filter((item)=>item && item.value !== undefined && item.value !== '').map((item)=>(
-				<div className="horosa-guolao-moira-kv" key={item.label}>
+				<div className="horosa-info-row horosa-guolao-moira-kv" key={item.label}>
 					<span>{item.label}</span>
 					<strong data-horosa-i18n={item.star ? 'astrochart guolao' : undefined}>{item.value}</strong>
 				</div>
@@ -580,7 +582,7 @@ function AzimuthTable({rootValue, chart, params}){
 	const latObs = params && params.lat ? convertLatStrToDegree(params.lat) : null;
 	const lonObs = params && params.lon ? convertLonStrToDegree(params.lon) : null;
 	if(!Number.isFinite(jdn) || latObs === null || lonObs === null){
-		return <div className="horosa-guolao-moira-empty">缺少儒略日/经纬,无法计算地平方位。</div>;
+		return <div className="horosa-guolao-moira-empty">缺少时间或经纬度，算不出地平方位。</div>;
 	}
 	const objects = safeList(chart && chart.objects);
 	const rows = MOIRA_PLANET_DEFS.map((def)=>{
@@ -610,7 +612,7 @@ function AzimuthTable({rootValue, chart, params}){
 			id: def.id,
 			name: def.label,
 			az: azCompass,
-			alt,
+			altText: Math.abs(alt) < 0.05 ? '0.0°' : `${alt > 0 ? '+' : ''}${alt.toFixed(1)}°`,
 			shan: shanAtDeg(azCompass),
 		};
 	}).filter(Boolean);
@@ -620,13 +622,13 @@ function AzimuthTable({rootValue, chart, params}){
 	return (
 		<div className="horosa-guolao-moira-table">
 			<div className="horosa-guolao-moira-table-row horosa-guolao-moira-table-head">
-				<span>星</span><span>方位角</span><span>高度</span><span>所临山</span>
+				<span>星曜</span><span>方位角</span><span>高度</span><span>所临山</span>
 			</div>
 			{rows.map((item)=>(
 				<div className="horosa-guolao-moira-table-row" key={`az-${item.id}`}>
 					<strong>{item.name}</strong>
 					<span>{item.az.toFixed(1)}°</span>
-					<span>{item.alt >= 0 ? '+' : ''}{item.alt.toFixed(1)}°</span>
+					<span>{item.altText}</span>
 					<span>{item.shan || '-'}山</span>
 				</div>
 			))}
@@ -640,12 +642,12 @@ function AzimuthTable({rootValue, chart, params}){
 function StarPointTable({rows, angleRows}){
 	const list = safeList(rows).concat(safeList(angleRows));
 	if(!list.length){
-		return <div className="horosa-guolao-moira-empty">当前响应无可判星点动态的数据。</div>;
+		return <div className="horosa-guolao-moira-empty">没有星点数据。</div>;
 	}
 	return (
 		<div className="horosa-guolao-moira-table horosa-guolao-moira-table-5col">
 			<div className="horosa-guolao-moira-table-row horosa-guolao-moira-table-head">
-				<span>星</span><span>宫/宿度</span><span>位置</span><span>所属</span><span>速度</span>
+				<span data-horosa-i18n="starhead">星</span><span>宫/宿度</span><span>位置</span><span>所属</span><span>速度</span>
 			</div>
 			{list.map((item)=>{
 				// 去前导宫号(本命) + 取别名前段(流年房号翻译含「子女宫 / 男女宫」双名,只留首名)。
@@ -659,7 +661,7 @@ function StarPointTable({rows, angleRows}){
 					<strong>{item.name}</strong>
 					<span>{[houseName, item.suDegText || (item.su28 ? `${item.su28}${item.compactDegree}` : item.compactDegree)].filter(Boolean).join(' ')}</span>
 					<span>{item.signDegreeText || '-'}</span>
-					<span>{belong || '-'}</span>
+					<span data-horosa-i18n="dignity7 guolao">{belong || '-'}</span>
 					<span>{item.motionState || '-'}</span>
 				</div>
 				);
@@ -764,10 +766,84 @@ function YearSignMergedTable({natalRows, transitRows}){
 	);
 }
 
+// 十二宫位:宫 / 所在(地支 · 次 · 星座)/ 星宫 / 宫主 / 本命与流年落在这一宫的星。
+export function PalaceTable({houses, natalRows, transitRows}){
+	const inSign = (rows, sign)=>safeList(rows).filter((item)=>item.signName === sign).map((item)=>item.name).join(' ');
+	const hasTransit = safeList(transitRows).length > 0;
+	return (
+		<div className={`horosa-guolao-moira-table horosa-guolao-moira-palace-table${hasTransit ? '' : ' is-natal-only'}`}>
+			<div className="horosa-guolao-moira-table-row horosa-guolao-moira-table-head">
+				<span>宫</span><span>所在</span><span>星宫</span><span>宫主</span><span>本命</span>{hasTransit ? <span>流年</span> : null}
+			</div>
+			{safeList(houses).map((item)=>(
+				<div className="horosa-guolao-moira-table-row" key={`${item.index}-${item.name}`}>
+					<strong>{item.name}</strong>
+					<span>{item.zi} · {item.area} · {item.signName}</span>
+					<span>{item.moiraStarHouse || '—'}</span>
+					<span>{(GL_PALACE_LORD[item.zi] || [])[1] || ''}</span>
+					<span>{inSign(natalRows, item.signName) || '—'}</span>
+					{hasTransit ? <span>{inSign(transitRows, item.signName) || '—'}</span> : null}
+				</div>
+			))}
+		</div>
+	);
+}
+
+// 神煞按宫一行:左边宫名与所在,右边诸煞;有吉 / 平 / 忌之分的逐类写一行。
+function GodList({rows}){
+	return (
+		<div className="horosa-guolao-moira-gods" data-horosa-i18n="yearspirit guolao">
+			{safeList(rows).map((item)=>{
+				const all = safeList(item.gods).length ? item.gods : (item.goodGods ? null : item.taisuiGods);
+				return (
+					<div className="horosa-guolao-moira-god" key={`${item.house}-${item.zi}`}>
+						<div><strong>{item.house}</strong><span>{item.zi} · {item.signName}</span></div>
+						<div>
+							{all ? joinNames(all) : (
+								<>
+									<p>吉：{joinNames(item.goodGods)}</p>
+									<p>平：{joinNames(item.neutralGods)}</p>
+									<p>忌：{joinNames(item.badGods)}</p>
+									<p>太岁：{joinNames(item.taisuiGods)}</p>
+								</>
+							)}
+						</div>
+					</div>
+				);
+			})}
+		</div>
+	);
+}
+
+const PATTERN_LEVELS = ['good', 'bad', 'notice', 'neutral'];
+export function PatternList({rows}){
+	const level = (item)=>(PATTERN_LEVELS.indexOf(item.level) >= 0 ? item.level : 'neutral');
+	return (
+		<div className="horosa-guolao-moira-patterns">
+			{PATTERN_LEVELS.map((key)=>{
+				const list = safeList(rows).filter((item)=>level(item) === key);
+				return list.length ? (
+					<div className={`horosa-guolao-moira-pattern-group is-${key}`} key={key}>
+						<div className="horosa-guolao-moira-pattern-head"><span>{levelText(key)}</span><em>{list.length}</em></div>
+						<div className="horosa-guolao-moira-pattern-list">
+							{list.map((item, idx)=>(
+								<div className="horosa-guolao-moira-pattern" key={`${item.name || 'pattern'}-${idx}`}>
+									<strong>{item.name}</strong>
+									{item.detail ? <span>{item.detail}</span> : null}
+								</div>
+							))}
+						</div>
+					</div>
+				) : null;
+			})}
+		</div>
+	);
+}
+
 function StellarRelationTable({rows}){
 	const list = safeList(rows).filter((item)=>safeList(item.main).length || safeList(item.same).length || safeList(item.transitMain).length || safeList(item.transitSame).length);
 	if(!list.length){
-		return <div className="horosa-guolao-moira-empty">当前星宿未形成可摘录的落宿/同经信息。</div>;
+		return <div className="horosa-guolao-moira-empty">没有星落宿或同经。</div>;
 	}
 	return (
 		<div className="horosa-guolao-moira-table horosa-guolao-moira-stellar-table">
@@ -776,7 +852,7 @@ function StellarRelationTable({rows}){
 			</div>
 			{list.map((item)=>(
 				<div className="horosa-guolao-moira-table-row" key={`stellar-${item.index}-${item.name}`}>
-					<strong>{item.label || item.name}</strong>
+					<strong>{mansionDisplayName(item.label || item.name)}</strong>
 					<span>{joinNames(item.main)}</span>
 					<span>{joinNames(item.same)}</span>
 					<span>{[joinNames(item.transitMain), safeList(item.transitSame).length ? `同经：${joinNames(item.transitSame)}` : ''].filter((val)=>val && val !== '无').join('；') || '无'}</span>
@@ -882,6 +958,7 @@ export function buildGuolaoMoiraInfoFacts(input){
 		return `${String(d).padStart(2, '0')}${SIGN_BRANCH_LOCAL[sign]}${String(m).padStart(2, '0')}`;
 	};
 	let limits = null;
+	let transitMonthNum = NaN;   // 流年那一刻的月序(节气月,寅=1)
 	if(hasLife){
 		const childLimit = childAgeLimitYears(lifeLon, limitChildBase);
 		const childSpan = childYearsSpan(lifeLon, limitChildBase);
@@ -890,9 +967,10 @@ export function buildGuolaoMoiraInfoFacts(input){
 		const childZhi = age <= childLimit ? childLimitBranch(lifeLon, age) : '';
 		// 月限(照 Moira getMonthLimit):生月支 / 流年时刻月支 → 农历月序(月建口径);数据缺则空。
 		const monthBranchCell = (col)=>{ const b = col && col.branch; return (b && (b.cell || b.text)) || ''; };
+		transitMonthNum = lunarMonthNumFromBranch(monthBranchCell(getBazi(transitRoot).month) || glZiChar((baziStemBranch(transitRoot, 'month') || '').slice(-1)));
 		const monthZhi = monthLimitBranch(lifeLon, age,
 			lunarMonthNumFromBranch(monthBranchCell(baziObj.month) || glZiChar((baziStemBranch(rootValue, 'month') || '').slice(-1))),
-			lunarMonthNumFromBranch(monthBranchCell(getBazi(transitRoot).month) || glZiChar((baziStemBranch(transitRoot, 'month') || '').slice(-1))));
+			transitMonthNum);
 		limits = {
 			age, transitYearText,
 			fly: fly && fly.branches.length ? fly.branches.join('/') + (fly.halfYear ? '（各半年）' : '') : '',
@@ -917,13 +995,16 @@ export function buildGuolaoMoiraInfoFacts(input){
 	const limitType = display.minorLimitType || '';
 	const sunLon = objectLon(findObject(birthChart, AstroConst.SUN), isEclipticDisplay(birthChart));
 	const mz = life && life.zi;
+	// 生月按月柱地支(节气月,寅=1 … 丑=12;月柱缺 = 0)
+	const monthIdx = GL_ZHI.indexOf(glZiChar((baziStemBranch(rootValue, 'month') || '').slice(-1)) || ' ');
+	const birthMonthSeq = monthIdx >= 0 ? ((monthIdx - 2) % 12 + 12) % 12 + 1 : 0;
 	if(limitType === '' && Number.isFinite(Number(life.longitude)) && Number.isFinite(birthYear)){
 		const limitBasis = birthYearBasis(birthChart, fields, display.limitYearBoundary || 'gregorian');
 		const rows = buildLimitTable(Number(life.longitude), birthYear + limitBasis.yearShift, limitChildBase, limitBasis.frac);
 		runLaw = { type: '', rows, curIdx: Number.isFinite(age) ? currentLimitIndex(rows, age) : -1 };
 	}else if(limitType !== '' && Number.isFinite(Number(sunLon)) && mz){
 		if(limitType === 'dongwei'){
-			const dw = glDongwei(Number(sunLon) % 30);
+			const dw = glDongwei(Number(sunLon) % 30, birthMonthSeq);
 			let curDiaodu = null;
 			if(Number.isFinite(age)){
 				const curRow = dw.rows.find((rr)=> age >= rr.fromAge && age < rr.toAge);
@@ -937,14 +1018,9 @@ export function buildGuolaoMoiraInfoFacts(input){
 			const baseName = { tong10: '通行十年', gu9: '古九岁', xu11: '虚十一(早不过11)' }[tx.baseVariant] || '通行十年';
 			runLaw = { type: 'tong', baseName, palaces: tx.palaces, exitAge: tx.exitAge };
 		}else if(limitType === 'month'){
-			// 生月按月柱地支(节气月,寅=正月);月柱缺则回退阳历月。
-			const monthZhi = glZiChar((baziStemBranch(rootValue, 'month') || '').slice(-1));
-			let bMonth = 1;
-			const mzi = GL_ZHI.indexOf(monthZhi);
-			if(mzi >= 0){ bMonth = ((mzi - 2) % 12 + 12) % 12 + 1; }
-			else { const bp = String((params && (params.birth || params.date)) || '').replace(/[/T-]/g, ' ').trim().split(/\s+/); bMonth = bp.length >= 2 ? (parseInt(bp[1], 10) || 1) : 1; }
-			const yx = Number.isFinite(age) ? glYuexian(mz, age, bMonth) : null;
-			runLaw = { type: 'month', bMonth, age, palaceName: yx ? yx.palaceName : '', palaceZi: yx ? yx.palaceZi : '' };
+			let bMonth = birthMonthSeq || 1;   // 月柱缺则回退阳历月
+			if(!birthMonthSeq){ const bp = String((params && (params.birth || params.date)) || '').replace(/[/T-]/g, ' ').trim().split(/\s+/); bMonth = bp.length >= 2 ? (parseInt(bp[1], 10) || 1) : 1; }
+			runLaw = { type: 'month', bMonth, age, rows: Number.isFinite(age) ? glYuexianYear(mz, age, bMonth) : [], nowMonth: transitMonthNum };
 		}else{
 			const xx = Number.isFinite(age) ? glXiaoxian(mz, age) : null;
 			runLaw = { type: 'minor', age, palaceName: xx ? xx.palaceName : '', palaceZi: xx ? xx.palaceZi : '' };
@@ -956,7 +1032,7 @@ export function buildGuolaoMoiraInfoFacts(input){
 		birthYear, transitYear, birthYearText, transitYearText, age,
 		masters, useDu, masterItems,
 		helperRows, helperLabels: LIFE_HELPER_LABELS,
-		weakSolid, limits, runLaw,
+		weakSolid, limits, runLaw, birthMonthSeq,
 	};
 }
 
@@ -982,7 +1058,7 @@ export default function GuoLaoMoiraPanel(props){
 	if(!value){
 		return (
 			<div className="horosa-guolao-moira">
-				<div className="horosa-guolao-moira-empty">Moira 规则层等待当前七政盘完成后载入。</div>
+				<div className="horosa-guolao-moira-empty">还没有七政盘</div>
 			</div>
 		);
 	}
@@ -995,7 +1071,7 @@ export default function GuoLaoMoiraPanel(props){
 	const lifeSuHost = infoFacts.lifeSuHost;
 	const selfSuHost = infoFacts.selfSuHost;
 	const unverifiedPatternSource = hasUnverifiedMoiraPatternSource(value);
-	const styleWarning = value.styleWarning || (unverifiedPatternSource ? '当前接口返回的是旧版 Horosa 近似格局，不是 Moira 本体的政余喜格/忌格；已屏蔽为正式格局输出。' : '');
+	const styleWarning = value.styleWarning || (unverifiedPatternSource ? '这份格局是旧版的近似结果，不列作政余喜格、忌格。' : '');
 	const patterns = unverifiedPatternSource ? [] : safeList(value.patterns);
 	const planets = safeList(value.planets);
 		const natalPlanetRows = buildPlanetRows(birthChart, planets);
@@ -1017,6 +1093,7 @@ export default function GuoLaoMoiraPanel(props){
 	const sunset = pickDeep(rootValue, ['sunset', 'sunSet', 'sunsetTime', 'sunSetTime', 'sun_set']);
 	const moonrise = pickDeep(rootValue, ['moonrise', 'moonRise', 'moonriseTime', 'moonRiseTime', 'moon_rise']);
 	const moonset = pickDeep(rootValue, ['moonset', 'moonSet', 'moonsetTime', 'moonSetTime', 'moon_set']);
+	const riseEdge = guolaoSunriseMode(props.fields) === 'apparent' ? '上缘' : '日心';   // 这两个时刻按「日出 / 日没口径」算
 	const hasRiseSet = sunrise || sunset || moonrise || moonset;
 
 	return (
@@ -1038,38 +1115,31 @@ export default function GuoLaoMoiraPanel(props){
 			<Section title="真太阳与出没">
 				<KeyValueGrid items={[
 					{label: '真太阳时间', value: apparentSolar || dateTextFromParams(params)},
-					{label: '日出', value: sunrise},
-					{label: '日落', value: sunset},
-					{label: '月出', value: moonrise},
-					{label: '月落', value: moonset},
+					{label: `日出（${riseEdge}）`, value: hasRiseSet ? (sunrise || '—') : ''},
+					{label: `日落（${riseEdge}）`, value: hasRiseSet ? (sunset || '—') : ''},
+					{label: '月出', value: hasRiseSet ? (moonrise || '—') : ''},
+					{label: '月落', value: hasRiseSet ? (moonset || '—') : ''},
 					{label: '报时星(时星)', value: timerStarName(birthChart && birthChart.timerStar)},
 				]} />
-				{hasRiseSet ? null : <div className="horosa-guolao-moira-note">日月出没接口未给出独立字段，当前先以起盘时间和盘面星曜为准。</div>}
+				{hasRiseSet ? null : <div className="horosa-guolao-moira-note">没有算出这一天的日月出没时刻。</div>}
 			</Section>
 
 			<Section title="命身与限度">
-				<div className="horosa-guolao-moira-anchor-grid">
-					<div className="horosa-guolao-moira-anchor">
-						<span>命主/命度</span>
-						<strong>{life.signName || '随盘面'} {life.degreeText || ''}</strong>
-						<em>{[life.zi, life.area, life.moiraHouse, anchors.lifeModeName || value.lifeModeName].filter(Boolean).join(' · ')}</em>
-					</div>
-					<div className="horosa-guolao-moira-anchor">
-						<span>身主/身度</span>
-						<strong>{self.signName || '随盘面'} {self.degreeText || ''}</strong>
-						<em>{[self.zi, self.area, self.moiraHouse].filter(Boolean).join(' · ')}</em>
-					</div>
+				<div className="horosa-guolao-moira-kv-grid">
+					{[
+						{ label: '命主/命度', point: life, tail: [life.zi, life.area, life.moiraHouse, anchors.lifeModeName || value.lifeModeName] },
+						{ label: '身主/身度', point: self, tail: [self.zi, self.area, self.moiraHouse] },
+					].map((row)=>(
+						<div className="horosa-info-row horosa-guolao-moira-kv" key={row.label}>
+							<span>{row.label}</span>
+							<strong>{row.point.signName || '随盘面'} {row.point.degreeText || ''}<em>{row.tail.filter(Boolean).join(' · ')}</em></strong>
+						</div>
+					))}
 				</div>
-				<div className="horosa-guolao-moira-anchor-grid horosa-guolao-moira-su-anchor-grid">
-					<div className="horosa-guolao-moira-anchor">
-						<span>命度宿主</span>
-						<strong>{lifeSuHost ? lifeSuHost.value : '随盘面'}</strong>
-					</div>
-					<div className="horosa-guolao-moira-anchor">
-						<span>身度宿主</span>
-						<strong>{selfSuHost ? selfSuHost.value : '随盘面'}</strong>
-					</div>
-				</div>
+				<KeyValueGrid items={[
+					{ label: '命度宿主', value: lifeSuHost ? mansionDisplayText(lifeSuHost.value) : '随盘面' },
+					{ label: '身度宿主', value: selfSuHost ? mansionDisplayText(selfSuHost.value) : '随盘面' },
+				]} />
 				{infoFacts.masterItems.length ? (<><div className="horosa-guolao-moira-subtitle">三主 · 命宫配干 · 化曜（{infoFacts.useDu ? '专度主' : '主宫主'}）</div><KeyValueGrid items={infoFacts.masterItems} /></>) : null}
 			</Section>
 				{(()=>{
@@ -1136,9 +1206,9 @@ export default function GuoLaoMoiraPanel(props){
 					if(rl.type === 'dongwei'){
 						// WP-E 飞星吊度:当前洞微限内、按岁取本年吊度(逐宫每年 30/宫年数,入度链式)。
 						return (
-							<Section title={`洞微大限（命宫顺行 · 各宫年数 · 飞星吊度 · 起限 ${rl.startAge} 岁）`}>
+							<Section title={`洞微大限（${rl.startAge} 岁出命宫）`}>
 								{rl.curDiaodu ? (
-									<div className="horosa-guolao-moira-meta-note">本年飞星吊度 ≈ {rl.curDiaodu.deg}°（{rl.age} 岁）</div>
+									<div className="horosa-guolao-moira-meta-note">{rl.age} 岁飞星吊度约 {rl.curDiaodu.deg}°</div>
 								) : null}
 								<div className="horosa-guolao-moira-house-list horosa-guolao-moira-limit-list">
 									{rl.rows.map((row)=>{
@@ -1162,9 +1232,24 @@ export default function GuoLaoMoiraPanel(props){
 						]} /></Section>);
 					}
 					if(rl.type === 'month'){
-						return (<Section title={`月限（小限宫起生月逆寻 · 生月${rl.bMonth}）`}><KeyValueGrid items={[
-							...(rl.palaceName ? [{ label: `月限(${rl.age}岁)`, value: `${rl.palaceName}（${rl.palaceZi}）` }] : [{ label: '月限', value: '需年龄/生月' }]),
-						]} /></Section>);
+						return (
+							<Section title={`月限（${rl.age} 岁这一年）`}>
+								{rl.rows.length ? (
+									<div className="horosa-guolao-moira-house-list horosa-guolao-moira-limit-list">
+										{rl.rows.map((row)=>{
+											const cur = row.month === rl.nowMonth;
+											return (
+												<div key={row.month} className={cur ? 'horosa-guolao-moira-limit-current' : undefined}>
+													<strong>{MONTH_LIMIT_NAMES[row.month - 1]}</strong>
+													<span>{row.palaceName}（{row.palaceZi}）</span>
+													<em>{cur ? '这个月' : (row.month === rl.bMonth ? '生月，换今年小限' : '')}</em>
+												</div>
+											);
+										})}
+									</div>
+								) : <div className="horosa-guolao-moira-meta-note">选了流年才有月限</div>}
+							</Section>
+						);
 					}
 					// minor 小限(默认非空时)
 					return (<Section title="小限（生年支加命宫逆数）"><KeyValueGrid items={[
@@ -1179,7 +1264,7 @@ export default function GuoLaoMoiraPanel(props){
 				</Section>
 
 				{display.showAzimuth === true ? (
-					<Section title="地平方位（方位角 · 高度 · 所临山）">
+					<Section title="方位高度（起盘那一刻在天上的位置）">
 						<AzimuthTable rootValue={rootValue} chart={birthChart} params={params} />
 					</Section>
 				) : null}
@@ -1218,7 +1303,7 @@ export default function GuoLaoMoiraPanel(props){
 							{yearInfoRows('年曜', transitYearText).map((row, idx)=>(
 								<div key={`${row.main}-${idx}`}>
 									<strong>{row.main}</strong>
-									<span>{row.items.slice(1).join('、') || '主项'}</span>
+									<span data-horosa-i18n="yearspirit guolao">{row.items.slice(1).join('、') || '主项'}</span>
 									{row.yearStar ? <em>化禄：{row.yearStar}</em> : null}
 								</div>
 							))}
@@ -1229,15 +1314,7 @@ export default function GuoLaoMoiraPanel(props){
 			</>) },
 				{ key: 'palace', label: '宫限', children: (<>
 				<Section title="十二宫位">
-				<div className="horosa-guolao-moira-house-list">
-					{houses.map((item)=>(
-						<div key={`${item.index}-${item.name}`}>
-							<strong>{item.name}</strong>
-							<span>{item.zi} · {item.area} · {item.signName}</span>
-							<em>{item.moiraStarHouse}</em>
-						</div>
-					))}
-				</div>
+				<PalaceTable houses={houses} natalRows={natalPlanetRows} transitRows={transitPlanetRows} />
 			</Section>
 
 				<Section title="星宿落入与同经">
@@ -1247,36 +1324,13 @@ export default function GuoLaoMoiraPanel(props){
 			</>) },
 				{ key: 'gods', label: '神煞', children: (<>
 				<Section title="神煞全表">
-				<div className="horosa-guolao-moira-gods">
-					{godHits.map((item)=>(
-							<div className="horosa-guolao-moira-god" key={`${item.house}-${item.zi}`}>
-								<strong>{item.house}</strong>
-								<span>{item.zi} · {item.signName}</span>
-								{safeList(item.gods).length ? <div>曜：{joinNames(item.gods)}</div> : (
-									<>
-										<div>吉：{joinNames(item.goodGods)}</div>
-										<div>平：{joinNames(item.neutralGods)}</div>
-										<div>忌：{joinNames(item.badGods)}</div>
-										<div>太岁：{joinNames(item.taisuiGods)}</div>
-									</>
-								)}
-							</div>
-						))}
-					{godHits.length === 0 ? <div className="horosa-guolao-moira-empty">当前盘未返回可摘录的七政神煞。</div> : null}
-					</div>
+					<GodList rows={godHits} />
+					{godHits.length === 0 ? <div className="horosa-guolao-moira-empty">这张盘没有查到神煞。</div> : null}
 				</Section>
 
 				{transitGodHits.length ? (
 					<Section title="流年神煞">
-						<div className="horosa-guolao-moira-gods">
-							{transitGodHits.map((item)=>(
-								<div className="horosa-guolao-moira-god" key={`now-${item.house}-${item.zi}`}>
-									<strong>{item.house}</strong>
-									<span>{item.zi} · {item.signName}</span>
-									<div>曜：{joinNames(item.gods || item.taisuiGods)}</div>
-								</div>
-							))}
-						</div>
+						<GodList rows={transitGodHits} />
 					</Section>
 				) : null}
 
@@ -1285,18 +1339,8 @@ export default function GuoLaoMoiraPanel(props){
 				<Section title="政余格局">
 				{styleWarning ? <div className="horosa-guolao-moira-warning">{styleWarning}</div> : null}
 				{patterns.length ? (
-					<div className="horosa-guolao-moira-patterns">
-						{patterns.map((item, idx)=>(
-							<div className={`horosa-guolao-moira-pattern horosa-guolao-moira-pattern-${item.level || 'neutral'}`} key={`${item.name || 'pattern'}-${idx}`}>
-								<div className="horosa-guolao-moira-pattern-head">
-									<span>{levelText(item.level)}</span>
-									<strong>{item.name}</strong>
-								</div>
-								<div className="horosa-guolao-moira-pattern-detail">{item.detail}</div>
-							</div>
-						))}
-					</div>
-				) : <div className="horosa-guolao-moira-empty">当前盘未命中已接入的 Moira 政余喜格/忌格。</div>}
+					<PatternList rows={patterns} />
+				) : <div className="horosa-guolao-moira-empty">这张盘没有合上喜格或忌格。</div>}
 			</Section>
 				) },
 				...extraTabs,

@@ -20,8 +20,6 @@
         overflow-x: hidden;
     }
 
-    .horosa-workspace-shell .horosa-bazi-inspector-panel,
-    .horosa-workspace-shell .horosa-ziwei-inspector-panel,
     .horosa-workspace-shell .horosa-guolao-page > .ant-row > .ant-col:last-child,
     .horosa-workspace-shell .horosa-liureng-page > .ant-row > .ant-col:last-child,
     .horosa-workspace-shell .horosa-guazhan-page > .ant-row > .ant-col:last-child,
@@ -35,7 +33,7 @@
         border-radius: 6px;
         background:
             linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 46%),
-            #161410 !important;
+            var(--horosa-astro-panel, #161410) !important;
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
         padding: 12px !important;
     }
@@ -56,9 +54,6 @@
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-calendar-page .ant-tabs-content-holder,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-aianalysis-page .ant-tabs-content-holder,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-3d-stage,
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-fengshui-page .ant-card,
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-bazi-inspector-panel,
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-ziwei-inspector-panel,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-guolao-page > .ant-row > .ant-col:last-child,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-liureng-page > .ant-row > .ant-col:last-child,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-guazhan-page > .ant-row > .ant-col:last-child,
@@ -85,28 +80,14 @@
     }
 
     .horosa-workspace-shell .horosa-bazi-input-panel,
-    .horosa-workspace-shell .horosa-ziwei-input-panel,
-    .horosa-workspace-shell .horosa-bazi-analysis-panel,
-    .horosa-workspace-shell .horosa-ziwei-analysis-panel {
+    .horosa-workspace-shell .horosa-ziwei-input-panel {
         padding: 0;
     }
 
-    .horosa-workspace-shell .horosa-bazi-inspector-panel > .ant-row,
-    .horosa-workspace-shell .horosa-ziwei-inspector-panel > .ant-row {
-        margin: 0 !important;
-    }
-
-    .horosa-workspace-shell .horosa-bazi-inspector-panel > .ant-row > .ant-col,
-    .horosa-workspace-shell .horosa-ziwei-inspector-panel > .ant-row > .ant-col {
-        padding: 0 !important;
-    }
-
-    .horosa-workspace-shell .horosa-bazi-tabs,
     .horosa-workspace-shell .horosa-ziwei-tabs {
         margin-top: 10px;
     }
 
-    .horosa-workspace-shell .horosa-module-page .ant-tabs-nav,
     .horosa-workspace-shell .horosa-bazi-page .ant-tabs-nav,
     .horosa-workspace-shell .horosa-ziwei-page .ant-tabs-nav,
     .horosa-workspace-shell .horosa-guolao-page .ant-tabs-nav,
@@ -134,12 +115,9 @@
     }
 
     .horosa-workspace-shell .horosa-direction-page > .ant-tabs.ant-tabs-right > .ant-tabs-nav .ant-tabs-tab {
-        min-height: 30px;
-        margin: 1px 0;
-        padding: 0 10px;
+        min-height: 32px;
     }
 
-    .horosa-workspace-shell .horosa-module-page .ant-tabs-tab,
     .horosa-workspace-shell .horosa-bazi-page .ant-tabs-tab,
     .horosa-workspace-shell .horosa-ziwei-page .ant-tabs-tab,
     .horosa-workspace-shell .horosa-guolao-page .ant-tabs-tab,
@@ -155,11 +133,10 @@
     .horosa-workspace-shell .horosa-guazhan-page .ant-tabs-tab,
     .horosa-workspace-shell .horosa-taiyi-page .ant-tabs-tab,
     .horosa-workspace-shell .horosa-aianalysis-page .ant-tabs-tab {
-        color: #928b82;
+        color: var(--horosa-astro-muted);
         font-weight: 650;
     }
 
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-module-page .ant-tabs-tab,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-bazi-page .ant-tabs-tab,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-ziwei-page .ant-tabs-tab,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-guolao-page .ant-tabs-tab,
@@ -178,7 +155,6 @@
         color: var(--horosa-text-soft);
     }
 
-    .horosa-workspace-shell .horosa-module-page .ant-tabs-tab-active .ant-tabs-tab-btn,
     .horosa-workspace-shell .horosa-bazi-page .ant-tabs-tab-active .ant-tabs-tab-btn,
     .horosa-workspace-shell .horosa-ziwei-page .ant-tabs-tab-active .ant-tabs-tab-btn,
     .horosa-workspace-shell .horosa-guolao-page .ant-tabs-tab-active .ant-tabs-tab-btn,
@@ -197,7 +173,6 @@
         color: var(--horosa-tab-active-text);
     }
 
-    .horosa-workspace-shell .horosa-module-page .ant-tabs-ink-bar,
     .horosa-workspace-shell .horosa-bazi-page .ant-tabs-ink-bar,
     .horosa-workspace-shell .horosa-ziwei-page .ant-tabs-ink-bar,
     .horosa-workspace-shell .horosa-guolao-page .ant-tabs-ink-bar,
@@ -216,7 +191,6 @@
         background: var(--horosa-tab-ink);
     }
 
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-module-page .ant-tabs-tab-active .ant-tabs-tab-btn,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-bazi-page .ant-tabs-tab-active .ant-tabs-tab-btn,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-ziwei-page .ant-tabs-tab-active .ant-tabs-tab-btn,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-guolao-page .ant-tabs-tab-active .ant-tabs-tab-btn,
@@ -235,7 +209,6 @@
         color: var(--horosa-tab-active-text);
     }
 
-    .horosa-workspace-shell .horosa-module-page .ant-card,
     .horosa-workspace-shell .horosa-bazi-page .ant-card,
     .horosa-workspace-shell .horosa-ziwei-page .ant-card,
     .horosa-workspace-shell .horosa-guolao-page .ant-card,
@@ -253,7 +226,6 @@
         box-shadow: none;
     }
 
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-module-page .ant-card,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-bazi-page .ant-card,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-ziwei-page .ant-card,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-guolao-page .ant-card,
@@ -398,7 +370,6 @@
     ) :is(.ant-input::placeholder, textarea::placeholder) {
         color: var(--horosa-placeholder);   /* 旧 rgba(239,228,210,.42) 不分明暗:亮色白底上 1.2:1 */
     }
-
 
     .horosa-workspace-shell :is(
         .horosa-bazi-page,
@@ -608,7 +579,7 @@
     :root[data-horosa-appearance='light'] .horosa-workspace-shell :is(.ant-input-disabled, .ant-input[disabled], textarea[disabled], .ant-input-affix-wrapper-disabled, .ant-input-number-disabled, .ant-picker-disabled) {
         border-color: var(--horosa-border);
         background: var(--horosa-panel-soft);
-        color: var(--horosa-muted);
+        color: var(--horosa-text-disabled);
     }
 
     :root[data-horosa-appearance='dark'] .horosa-workspace-shell .ant-select-disabled.ant-select:not(.ant-select-customize-input) .ant-select-selector,
@@ -617,9 +588,9 @@
     :root[data-horosa-appearance='dark'] .horosa-workspace-shell textarea[disabled],
     :root[data-horosa-appearance='dark'] .horosa-workspace-shell :is(.ant-input-affix-wrapper-disabled, .ant-input-number-disabled, .ant-picker-disabled) {
         border-color: rgba(215, 173, 105, 0.12) !important;
-        background: #08090b !important;
-        background-color: #08090b !important;
-        color: rgba(239, 228, 210, 0.36) !important;
+        background: rgba(255, 246, 224, 0.025) !important;
+        background-color: rgba(255, 246, 224, 0.025) !important;
+        color: var(--horosa-text-disabled) !important;
     }
 
     .horosa-workspace-shell .horosa-ziwei-redesign .horosa-ziwei-redesign-layout {
@@ -697,78 +668,13 @@
         min-height: 0;
     }
 
-    .horosa-workspace-shell .horosa-ziwei-input-section {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        min-width: 0;
-        padding: 10px 11px;
-        border: 1px solid rgba(215, 173, 105, 0.16);
-        border-radius: 6px;
-        background: rgba(255, 255, 255, 0.018);
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-ziwei-input-section {
-        border-color: var(--horosa-border);
-        background: var(--horosa-surface-solid);
-    }
-
-    .horosa-workspace-shell .horosa-ziwei-field-title {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        color: var(--horosa-astro-gold);
-        font-size: var(--horosa-fs-body);
-        font-weight: 720;
-    }
-
-    .horosa-workspace-shell .horosa-ziwei-field-title .xq-icon {
-        font-size: var(--horosa-fs-title-sm);
-    }
-
-    .horosa-workspace-shell .horosa-ziwei-time-control .ant-row {
-        margin-right: 0 !important;
-        margin-left: 0 !important;
-        row-gap: 5px;
-    }
-
-    .horosa-workspace-shell .horosa-ziwei-time-control .ant-col {
-        padding-right: 2px !important;
-        padding-left: 2px !important;
-    }
-
     .horosa-workspace-shell .horosa-ziwei-redesign .xq-select {
         width: 100%;
     }
 
     .horosa-workspace-shell .horosa-ziwei-redesign .xq-select .ant-select-arrow,
     .horosa-workspace-shell .horosa-ziwei-redesign .ant-picker-suffix {
-        color: var(--horosa-astro-gold);
-    }
-
-    .horosa-workspace-shell .horosa-ziwei-place-button.ant-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 100%;
-        font-weight: 650;
-    }
-
-    .horosa-workspace-shell .horosa-ziwei-geo-readout {
-        min-height: 32px;
-        padding: 7px 9px;
-        border: 1px solid rgba(215, 173, 105, 0.12);
-        border-radius: 6px;
-        background: rgba(255, 255, 255, 0.012);
-        color: var(--horosa-astro-muted);
-        font-size: var(--horosa-fs-small);
-        line-height: 1.35;
-        word-break: break-word;
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-ziwei-geo-readout {
-        border-color: var(--horosa-border);
-        background: rgba(255, 255, 255, 0.52);
+        color: var(--horosa-gold-ink);
     }
 
     .horosa-workspace-shell .horosa-ziwei-select-grid {
@@ -804,14 +710,7 @@
         gap: 6px 8px;
         margin-top: 10px;
     }
-    .horosa-workspace-shell .horosa-ziwei-overlay-card {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 5px;
-        margin-top: 10px;
-    }
     .horosa-workspace-shell .horosa-ziwei-option-card .ant-checkbox-wrapper:nth-child(3) { grid-column: ~"1 / -1"; }
-    .horosa-workspace-shell .horosa-ziwei-overlay-card .horosa-ziwei-select-field { margin: 0; }
 
     /* 盘面显示区重组:预设头(标题+三芯片钮)+芯片统一一行两个(用户定版:无分组小标题)。
        display-card 变体把 nth-child(3) 满宽老规则覆盖回 auto(原规则服务旧三项布局的「显示十二神」,
@@ -829,8 +728,7 @@
     .horosa-workspace-shell .horosa-bazi-shensha-groups .horosa-field-label { grid-column: ~"1 / -1"; margin-bottom: 0; }
 
     .horosa-workspace-shell .horosa-bazi-shensha-groups .ant-checkbox-wrapper,
-    .horosa-workspace-shell .horosa-ziwei-option-card .ant-checkbox-wrapper,
-    .horosa-workspace-shell .horosa-ziwei-overlay-card .ant-checkbox-wrapper {
+    .horosa-workspace-shell .horosa-ziwei-option-card .ant-checkbox-wrapper {
         display: inline-flex;
         align-items: center;
         min-height: 32px;
@@ -854,8 +752,7 @@
         background: color-mix(in srgb, var(--horosa-accent) 13%, transparent); @supports not (color: color-mix(in srgb, red, red)) { background: rgba(var(--horosa-accent-rgb), 0.13); }
     }
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-bazi-shensha-groups .ant-checkbox-wrapper,
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-ziwei-option-card .ant-checkbox-wrapper,
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-ziwei-overlay-card .ant-checkbox-wrapper {
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-ziwei-option-card .ant-checkbox-wrapper {
         border-color: var(--horosa-border);
         color: var(--horosa-text);
         background: rgba(255, 255, 255, 0.58);
@@ -896,9 +793,8 @@
         min-width: 0;
     }
     .horosa-workspace-shell .horosa-horary-option-card .ant-checkbox-wrapper > span:last-child {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;   /* 保险层:分档规则下短标签必放得下,此处只防极端窄窗 */
+        min-width: 0;
+        overflow-wrap: break-word;   /* 保险层:分档规则下短标签必放得下,此处只防极端窄窗 */
     }
     /* 判读参数网格:字段标签与上下控件留安全距(行距 14px,标签自带 5px 下距)。 */
     .horosa-workspace-shell .horosa-horary-param-grid {

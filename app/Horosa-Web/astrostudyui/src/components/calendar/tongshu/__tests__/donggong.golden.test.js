@@ -26,10 +26,15 @@ describe('董公数据表', () => {
 		expect(DONGGONG_JINSHEN_XIU.join('')).toBe('角亢奎娄鬼牛星');
 	});
 
-	test('煞贡/直星/人专三组齐全（丁卯∈四孟煞贡）', () => {
-		expect(DONGGONG_SANXING['孟']['煞贡']).toContain('丁卯');
-		expect(DONGGONG_SANXING['仲']['直星']).toContain('丁卯');
-		expect(DONGGONG_SANXING['季']['煞贡']).toContain('己丑');
+	test('煞贡 / 直星 / 人专:四孟月甲子日起妖星、四仲起惑星、四季起禾刀,九星逐日顺轮', () => {
+		const GAN = '甲乙丙丁戊己庚辛壬癸', ZHI = '子丑寅卯辰巳午未申酉戌亥';
+		const jiazi = Array.from({ length: 60 }, (_, i) => GAN[i % 10] + ZHI[i % 12]);
+		const at = { 煞贡: 3, 直星: 4, 人专: 7 };          // 妖星 惑星 禾刀 煞贡 直星 卜木 角己 人专 立早
+		['孟', '仲', '季'].forEach((group, start) => {
+			Object.keys(at).forEach((star) => {
+				expect([group, star, DONGGONG_SANXING[group][star]]).toEqual([group, star, jiazi.filter((_, i) => (i + start) % 9 === at[star])]);
+			});
+		});
 	});
 });
 

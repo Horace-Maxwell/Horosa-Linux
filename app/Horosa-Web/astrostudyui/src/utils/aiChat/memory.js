@@ -11,10 +11,10 @@ export const MEMORY_DIRECTIVE_MAX = 1500;
 export const MEMORY_SUBJECT_TYPES = ['user', 'chart', 'case', 'global'];
 export const MEMORY_STATUSES = ['candidate', 'confirmed'];
 export const MEMORY_EVENT = 'horosa:ai-memory-changed';
-export const MEMORY_DIRECTIVE_TITLE = '【已确认的记忆（本机;与排盘数据冲突时以排盘为准）】';
+export const MEMORY_DIRECTIVE_TITLE = '【已确认的记忆（本机；与排盘数据冲突时以排盘为准）】';
 export const MEMORY_EXTRACT_SYSTEM = [
-	'你是记忆提炼器。从下面的对话里提炼出**用户明确说过的、以后对话仍然有用**的事实(关于用户本人、某位命主、或全局偏好),每条 ≤ 60 字。',
-	'只输出一个 JSON:{"items":[{"subject":"user|chart|global","text":"…"}]};没有就 {"items":[]}。不要推测,不要把排盘结论当事实。',
+	'你是记忆提炼器。从下面的对话里提炼出**用户明确说过的、以后对话仍然有用**的事实(关于用户本人、某位命主、或全局偏好)，每条 ≤ 60 字。',
+	'只输出一个 JSON:{"items":[{"subject":"user|chart|global","text":"…"}]};没有就 {"items":[]}。不要推测，不要把排盘结论当事实。',
 ].join('\n');
 
 export function normalizeMemory(raw){
@@ -73,9 +73,9 @@ export async function discardCandidate(id){ return deleteMemory(id); }
 
 // 零 LLM 启发式:我是/我叫/我今年/我的…是 → user;我妻子/丈夫/儿子/女儿/父母/老板… → user(关系事实);以后都/不要再/记住/别再 → global 偏好
 const HEURISTICS = [
-	{ re: /(?:^|[,,。;;\s])(我(?:是|叫|今年|属|生于|住在|在.{1,8}工作|做.{1,8}的)[^,,。;;!!??\n]{1,60})/g, type: 'user', conf: 0.7 },
-	{ re: /(?:^|[,,。;;\s])(我(?:的)?(?:妻子|老婆|丈夫|老公|儿子|女儿|父亲|母亲|爸爸|妈妈|哥哥|姐姐|弟弟|妹妹|老板|搭档|合伙人)[^,,。;;!!??\n]{1,60})/g, type: 'user', conf: 0.65 },
-	{ re: /(?:^|[,,。;;\s])((?:以后都|以后一律|记住|请记住|别再|不要再|从今以后)[^,,。;;!!??\n]{2,60})/g, type: 'global', conf: 0.75 },
+	{ re: /(?:^|[,，。;；\s])(我(?:是|叫|今年|属|生于|住在|在.{1,8}工作|做.{1,8}的)[^,，。;；!！?？\n]{1,60})/g, type: 'user', conf: 0.7 },
+	{ re: /(?:^|[,，。;；\s])(我(?:的)?(?:妻子|老婆|丈夫|老公|儿子|女儿|父亲|母亲|爸爸|妈妈|哥哥|姐姐|弟弟|妹妹|老板|搭档|合伙人)[^,，。;；!！?？\n]{1,60})/g, type: 'user', conf: 0.65 },
+	{ re: /(?:^|[,，。;；\s])((?:以后都|以后一律|记住|请记住|别再|不要再|从今以后)[^,，。;；!！?？\n]{2,60})/g, type: 'global', conf: 0.75 },
 ];
 export function extractCandidatesHeuristic(text){
 	const s = `${text == null ? '' : text}`;

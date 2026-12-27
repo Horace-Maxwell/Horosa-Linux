@@ -51,7 +51,10 @@ export function citeCardPlacement(anchor, card, viewport){
 
 const chipOf = (target)=>(target && typeof target.closest === 'function' ? target.closest(CITE_CHIP_SELECTOR) : null);
 
+const MOUNTED = [];   // 典籍与 AI 分析两页都挂着时只由最后挂上的那张管(不然同一颗芯片弹两张)
 export default function DianJiCiteCard(){
+	const me = React.useRef({});
+	React.useEffect(()=>{ const x = me.current; MOUNTED.push(x); return ()=>{ const i = MOUNTED.indexOf(x); if(i >= 0){ MOUNTED.splice(i, 1); } }; }, []);
 	const [shown, setShown] = React.useState(null);   // { el, data }
 	const [pos, setPos] = React.useState(null);
 	const [maxW, setMaxW] = React.useState(CARD_W);   // 卡宽封顶按布局视口实量(不按整屏视口宽度的单位:壳缩放下那个单位不准)
@@ -100,7 +103,7 @@ export default function DianJiCiteCard(){
 		const st = stRef.current;
 		const onOver = (e)=>{
 			const el = chipOf(e.target);
-			if(!el){ return; }
+			if(!el || MOUNTED[MOUNTED.length - 1] !== me.current){ return; }
 			if(e.relatedTarget && el.contains(e.relatedTarget)){ return; }
 			st.overChip = true;
 			clearTimeout(st.hideT);
@@ -121,7 +124,7 @@ export default function DianJiCiteCard(){
 		};
 		const onFocusIn = (e)=>{
 			const el = chipOf(e.target);
-			if(!el){ return; }
+			if(!el || MOUNTED[MOUNTED.length - 1] !== me.current){ return; }
 			st.focusEl = el;
 			show(el);
 		};

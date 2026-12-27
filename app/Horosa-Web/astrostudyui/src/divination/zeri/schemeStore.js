@@ -6,10 +6,12 @@
 // 「同一条方案」= 同名(去首尾空白):口径单源 schemeIdentity.js,全量恢复的并集规格(storageKeyRegistry)引用同一份。
 import { safeJsonParseFromStorage, safeJsonStringifyToStorage } from '../../utils/safeStorage';
 import { SCHEME_MAX, SCHEME_HISTORY_MAX as HISTORY_MAX, schemeIdentityName, sameSchemeIdentity } from './schemeIdentity';
+import { repairAgentScheme } from './agentTree';
 
 export { SCHEME_IDENTITY_FIELDS, SCHEME_RESTORE_MERGE, sameSchemeIdentity } from './schemeIdentity';
 
-export function makeSchemeStore({ storageKey, exportFormat, mismatchMsg }){
+// flat = 方案配置平铺存(天星);其余各派是 { cfg, geo, options, … }
+export function makeSchemeStore({ storageKey, exportFormat, mismatchMsg, flat }){
 	function newId(){
 		return `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 	}
@@ -31,6 +33,8 @@ export function makeSchemeStore({ storageKey, exportFormat, mismatchMsg }){
 				if(!sc.id || seen.has(sc.id)){ sc.id = newId(); fixed = true; }
 				seen.add(sc.id);
 			});
+			// 早先外部调用存进来的方案,树与时段的写法页面读不了(载入是空的):换成页面的写法
+			data.schemes = data.schemes.map((sc)=>{ const next = repairAgentScheme(sc, flat); if(next !== sc){ fixed = true; } return next; });
 			if(fixed){ save(data); }
 			return data;
 		}
@@ -75,7 +79,7 @@ export function makeSchemeStore({ storageKey, exportFormat, mismatchMsg }){
 			data.schemes.length = SCHEME_MAX;
 		}
 		if(!save(data)){
-			return { ok: false, msg: '没能写进本机存储(空间可能已满),方案未保存' };
+			return { ok: false, msg: '没能写进本机存储(空间可能已满)，方案未保存' };
 		}
 		return { ok: true, id: rec.id, replaced: replaced ? replaced.name : null, evicted };
 	}
@@ -149,6 +153,7 @@ export function makeSchemeStore({ storageKey, exportFormat, mismatchMsg }){
 				savedAt: s.savedAt || new Date().toISOString(),
 				config: s.config || {},
 				tree: s.tree,
+				...(s.fromAgent ? { fromAgent: true } : {}),
 			});
 			if(imported.has(nm)){ return; }   // 同一文件里同名多条:后者覆盖前者,只算一条
 			imported.add(nm);
@@ -172,7 +177,7 @@ export function makeSchemeStore({ storageKey, exportFormat, mismatchMsg }){
 	function importSchemes(text){
 		const r = computeImport(text);
 		if(r.ok && !save(r.next)){
-			return { ok: false, msg: '没能写进本机存储(空间可能已满),未导入', added: 0, replaced: [], evicted: [] };
+			return { ok: false, msg: '没能写进本机存储(空间可能已满)，未导入', added: 0, replaced: [], evicted: [] };
 		}
 		return { ok: r.ok, msg: r.msg, added: r.added, replaced: r.replaced, evicted: r.evicted };
 	}
@@ -208,6 +213,7 @@ const tianxingStore = makeSchemeStore({
 	storageKey: 'horosa.zeri.schemes.v1',
 	exportFormat: 'horosa-zeri-schemes',
 	mismatchMsg: '不是天星择日方案导出文件',
+	flat: true,
 });
 export const listSchemes = tianxingStore.listSchemes;
 export const saveScheme = tianxingStore.saveScheme;

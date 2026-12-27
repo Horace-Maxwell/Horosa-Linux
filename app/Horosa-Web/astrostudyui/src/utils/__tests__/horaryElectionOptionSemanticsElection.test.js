@@ -114,7 +114,7 @@ describe('择日齿轮流派口径:空档「随流派（默认）」= 该派绑�
 	});
 });
 
-describe('择日齿轮西方流派五档:派名 = 引擎派表,有效口径与排盘宫制恰为该派', ()=>{
+describe('择日齿轮西方流派五档：派名 = 引擎派表,有效口径与排盘宫制恰为该派', ()=>{
 	const HSYS_CN = { 0: '整宫制', 1: 'Alcabitius', 2: 'Regiomontanus' };
 	test('齿轮五档 = 引擎派表顺序与派名', ()=>{
 		expect(gearField('westSchool').options.map((o)=>[o.value, o.label])).toEqual(WEST_SCHOOL_ORDER.map((id)=>[id, WEST_SCHOOLS[id].cn]));
@@ -141,7 +141,7 @@ describe('择日齿轮西方流派五档:派名 = 引擎派表,有效口径与�
 	});
 });
 
-describe('择日齿轮用事类型:档 = 择日页同一张表,引擎载入同名用事的规则包', ()=>{
+describe('择日齿轮用事类型：档 = 择日页同一张表,引擎载入同名用事的规则包', ()=>{
 	const { ELECTION_TOPICS } = require('../../components/election/ElectionMain');
 	// 原先六个「A / B」合并档(后半是另一套规则的用事)已拆开,各档各跑本用事的规则包:这里不再有豁免
 	const MERGED = [];
@@ -180,7 +180,7 @@ describe('择日齿轮用事类型:档 = 择日页同一张表,引擎载入同�
 		else{ expect([topic, items]).toEqual([topic, []]); }
 		if(codes.some((c)=>VOC_CODES.indexOf(c) >= 0)){ expect([topic, items.filter((it)=>it.label === '月不空亡').length]).toEqual([topic, 1]); }
 	});
-	test('登记了「月空」的用事(两种写法任一):月空(critical)时一票否决;没登记的用事同分同旗不否决(否决真随用事走)', ()=>{
+	test('登记了「月空」的用事(两种写法任一)：月空(critical)时一票否决;没登记的用事同分同旗不否决(否决真随用事走)', ()=>{
 		const { scoreReport, WEIGHTS } = require('../../divination/election/scoring');
 		const all = ELECTION_TOPICS.map((t)=>t.value).filter((t)=>MERGED.indexOf(t) < 0 && TOPIC_MASTER[t]);
 		const regs = (t)=>(TOPIC_MASTER[t].must_avoid || []).filter((c)=>VOC_CODES.indexOf(c) >= 0);
@@ -202,7 +202,7 @@ describe('择日齿轮用事类型:档 = 择日页同一张表,引擎载入同�
 describe('择日齿轮事类专项:买卖方向 / 护符主星 / 手术部位 / 部位延及对宫', ()=>{
 	const withChart = (fn)=>{ global.__electionOptSemChart = ()=>{ const r = buildMockResult(); fn(r); return r; }; };
 	const item = (out, code)=>out.topicPack.items.find((x)=>x.code === code);
-	test.each([['', '不指定（通用判据）'], ['sell', '售出'], ['buy', '购入']])('买卖方向 %s(%s):售 = 1 宫主须强于 7 宫主;购 = 7 宫主须强', async (side)=>{
+	test.each([['', '不指定（通用判据）'], ['sell', '售出'], ['buy', '购入']])('买卖方向 %s(%s):售 = 1 宫主须强于 7 宫主；购 = 7 宫主须强', async (side)=>{
 		// 上升白羊:1 宫主火星、7 宫主金星。盘 A 火星入庙(+5)金星落陷(−5);盘 B 反过来
 		const run = async (marsDig, venusDig)=>{
 			withChart((r)=>{ objOf(r, 'Mars').selfDignity = marsDig; objOf(r, 'Venus').selfDignity = venusDig; });
@@ -313,10 +313,10 @@ describe('择日齿轮本命合参(命盘档案 id):按该档案的生时起本�
 		const a = await viaGear({ extra: {}, topicId: 'marriage' }, { natalRecordId: 'n1' });
 		expect(a.requests.some((q)=>q.date === '1990/01/01')).toBe(true);
 		// 1990-01-01 → 2025-03-15 周岁 35 → 35 mod 12 + 1 = 第 12 宫(固定盘 12 宫双鱼,宫主木星)
-		expect(profLine(a.out)).toBe('小限（Profection）:35 岁行第 12 宫,年主星 木星。');
+		expect(profLine(a.out)).toBe('小限（Profection）：35 岁行第 12 宫，年主星 木星。');
 		const b = await viaGear({ extra: {}, topicId: 'marriage' }, { natalRecordId: 'n2' });
 		// 1991-06-01 → 2025-03-15 周岁 33 → 第 10 宫(摩羯,宫主土星)
-		expect(profLine(b.out)).toBe('小限（Profection）:33 岁行第 10 宫,年主星 土星。');
+		expect(profLine(b.out)).toBe('小限（Profection）：33 岁行第 10 宫，年主星 土星。');
 		const none = await viaGear({ extra: {}, topicId: 'marriage' }, {});
 		expect(none.out.natal).toBe(null);
 	});
@@ -350,7 +350,7 @@ describe('择日齿轮「主限时间钥匙」:有本命时挂载重算按页面
 // ── 页面「流派口径」各档金标(runElection 直接按页面同一层级调用)──────────────────
 const elect = (result, topic, electionParams, extra)=>runElection(result, topic, extra && extra.natal, null, { westSchool: 'modern_main', ...(extra && extra.globals), electionParams: electionParams || null });
 
-describe('容许度档:moiety = 两星光半径均值内;整宫 = 再要求星座本身成该相位;现代档对照 = 后端相位表原样', ()=>{
+describe('容许度档：moiety = 两星光半径均值内;整宫 = 再要求星座本身成该相位;现代档对照 = 后端相位表原样', ()=>{
 	// 光半径(al-Biruni 表):月 12 / 金 7 / 木 9 / 土 9 → 月金 9.5°、月木 10.5°、月土 10.5°
 	const mk = ()=>{
 		const r = buildMockResult();
@@ -370,7 +370,7 @@ describe('容许度档:moiety = 两星光半径均值内;整宫 = 再要求星�
 	test('容许度档 sign(整宫紧轨)', ()=>{ expect(kept('sign')).toEqual(['木星']); });
 });
 
-describe('用星集 七曜为纲:三王星红线降为注记不扣分', ()=>{
+describe('用星集 七曜为纲：三王星红线降为注记不扣分', ()=>{
 	// 天王星入 7 宫(婚姻盘「天王星在 1 或 7 宫」红线)
 	const mk = ()=>{ const r = buildMockResult(); moveTo(r, 'Uranus', 200); objOf(r, 'Uranus').house = 'House7'; return r; };
 	test('用星集 classical7 / modern10', ()=>{
@@ -420,7 +420,7 @@ describe('婚姻点传统 金日 / 火月式(Paulus):男 = 上升 + 金 − 日,
 	});
 });
 
-describe('爱欲 / 必然构造:Paulus 金 / 水式与 Valens 福—精神对式(精神点 = 2·上升 − 福点)', ()=>{
+describe('爱欲 / 必然构造：Paulus 金 / 水式与 Valens 福—精神对式(精神点 = 2·上升 − 福点)', ()=>{
 	// 固定盘:上升 15°、福点 117.1°、金 25°、水 340° → 精神点 = 30 − 117.1 = 272.9°
 	const n = (x)=>Math.round((((x % 360) + 360) % 360) * 100) / 100;
 	const lots = (isDiurnal, construction)=>{
@@ -442,7 +442,7 @@ describe('爱欲 / 必然构造:Paulus 金 / 水式与 Valens 福—精神对式
 	});
 });
 
-describe('ZR 释放点:L1 / L2 自所选点所落星座起释放', ()=>{
+describe('ZR 释放点：L1 / L2 自所选点所落星座起释放', ()=>{
 	// 本命:上升 15°、福点 117.1°(巨蟹)→ 精神点 272.9°(摩羯);生于 2024-09-15,择日盘 2025-03-15 → 半岁,
 	// 仍在 L1 首期的 L2 首段(巨蟹 25 月 / 摩羯 27 月),L2 = 释放点所落座
 	const natal = ()=>{ const r = buildMockResult(); r.params = { birth: '2024-09-15 12:00:00' }; return buildFacts(r, {}); };
@@ -450,14 +450,14 @@ describe('ZR 释放点:L1 / L2 自所选点所落星座起释放', ()=>{
 	test('ZR 释放点 fortune(福点)', ()=>{ expect(zrLine('fortune')).toMatch(/^ZR 自福点 L2:巨蟹 期/); });
 	test('ZR 释放点 spirit(精神点)', ()=>{ expect(zrLine('spirit')).toMatch(/^ZR 自精神点 L2:摩羯 期/); });
 	const zrL1Line = (zrLot)=>elect(buildMockResult(), 'marriage', { zrLot }, { natal: natal() }).natal.notes.map((x)=>x.text).find((t)=>t.startsWith('黄道释放（ZR）自'));
-	test('ZR 释放点:L1 与 L2 同一个释放点(选精神点时 L1 也自精神点起,不再一级按福点、二级按精神点)', ()=>{
+	test('ZR 释放点：L1 与 L2 同一个释放点(选精神点时 L1 也自精神点起，不再一级按福点、二级按精神点)', ()=>{
 		expect(zrL1Line('fortune')).toMatch(/^黄道释放（ZR）自福点 L1:巨蟹 期/);
 		expect(zrL1Line('spirit')).toMatch(/^黄道释放（ZR）自精神点 L1:摩羯 期/);
 		expect(zrL1Line('spirit')).not.toMatch(/不展开/);
 	});
 });
 
-describe('燃烧限同座(择日判读层;卜卦按流派)', ()=>{
+describe('燃烧限同座(择日判读层；卜卦按流派)', ()=>{
 	// 太阳双鱼 28°、金星白羊 2°:相距 4°(< 8°30′)但异座
 	const mk = ()=>{ const r = buildMockResult(); moveTo(r, 'Sun', 358); moveTo(r, 'Venus', 2); return r; };
 	test.each([[0, '关'], [1, '开']])('燃烧限同座 %s(%s)', (on)=>{

@@ -212,12 +212,6 @@ describe('界面与说法', ()=>{
 		expect(legacy).toContain("['ming12', '串宫']");
 		expect(legacy).toContain("line('星运', item.ganziPhase)");
 	});
-	test('五行金改银灰,与土棕不再同一色相(亮 / 暗两套)', ()=>{
-		const less = readSource(path.join(SRC, 'layouts/app.less'));   // 全站样式门面按全集读(区段原位展开)
-		expect(less).toContain('--horosa-bazi-metal: #5e6266;');
-		expect(less).toContain('--horosa-bazi-metal: #aab9c9;');
-		expect(less).not.toContain('--horosa-bazi-metal: #ab5500;');
-	});
 });
 
 describe('补漏', ()=>{

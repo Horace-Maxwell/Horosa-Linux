@@ -15,7 +15,7 @@ const UI_ROOT = path.resolve(__dirname, '..');
 const BUNDLE = path.join(__dirname, 'dist', 'horosa-runtime.cjs');
 // 无头下没有界面可弹 / 可载入:读当前页、载入工作区、反问用户(反问会弹到本机界面等人作答)
 const HEADLESS_UNAVAILABLE_NAMES = ['read_current_page', 'load_record_into_workspace', 'ask_user', 'set_chat_mount', 'cast_random_case', 'list_commands', 'list_page_controls', 'operate_page_control'];   // 软件代摇每次要审批,无头没有审批台   // 对话挂载归 AI 分析页管(只增级,但无头没有那一页)
-const UI_UNAVAILABLE_MESSAGE = '这件工具要操作星阙界面,无头模式下不可用(请在桌面 App 里用)';
+const UI_UNAVAILABLE_MESSAGE = '这件工具要操作星阙界面，无头模式下不可用(请在桌面 App 里用)';
 const ENV_PROFILE_ID = 'headless-env';   // 环境变量档案:只在内存,落盘钩子与导出都把它剔掉
 const PROVIDER_STORE = 'provider_profiles';
 const UI_PREF_KEY = 'horosa.ai.analysis.ui.v3';   // 当前模型选择(modelSelection)所在的界面偏好键
@@ -101,9 +101,9 @@ function listCorruptArchiveKeys(){
 function quarantineDataFile(file, why){
 	const dst = `${file}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}`;
 	try{ fs.renameSync(file, dst); }catch(e){
-		throw new Error(`数据文件 ${file} 读不了(${why}),也没法改名留档(${e.message});为免覆盖,拒绝启动 —— 先手工处理这个文件`);
+		throw new Error(`数据文件 ${file} 读不了(${why})，也没法改名留档(${e.message})；为免覆盖，拒绝启动 —— 先手工处理这个文件`);
 	}
-	process.stderr.write(`[horosa] 数据文件读不了(${why}),已原样改名留档:${dst};这次从空数据开始\n`);
+	process.stderr.write(`[horosa] 数据文件读不了(${why})，已原样改名留档：${dst}；这次从空数据开始\n`);
 	return dst;
 }
 // 读 JSON 数据文件:不存在 → null;读得到但坏了 → 改名留档后 null;别的读错误 → 抛(调用方决定)
@@ -114,7 +114,7 @@ function readDataJson(file){
 		throw e;
 	}
 	try{ return JSON.parse(text); }catch(e){
-		quarantineDataFile(file, `JSON 解析失败:${e.message}`);
+		quarantineDataFile(file, `JSON 解析失败：${e.message}`);
 		return null;
 	}
 }
@@ -126,7 +126,7 @@ function makeRetryReporter(label){
 	return {
 		ok(){ if(fails){ process.stderr.write(`[horosa] ${label} 落盘恢复正常\n`); } fails = 0; },
 		failing(){ return fails; },
-		fail(e){ fails += 1; if(fails === 1 || fails % 20 === 0){ process.stderr.write(`[horosa] ${label} 落盘失败(第 ${fails} 次,稍后重试):${e && e.message ? e.message : e}\n`); } return Math.min(5000, 250 * fails); },
+		fail(e){ fails += 1; if(fails === 1 || fails % 20 === 0){ process.stderr.write(`[horosa] ${label} 落盘失败(第 ${fails} 次，稍后重试)：${e && e.message ? e.message : e}\n`); } return Math.min(5000, 250 * fails); },
 	};
 }
 
@@ -208,7 +208,7 @@ function installStoreHook(dir){
 		if(timers.has(name)){ clearTimeout(timers.get(name)); timers.delete(name); }
 		if(!entries){ return; }
 		if(unreadable.has(name)){
-			process.stderr.write(`[horosa] stores/${name} 启动时读不了(${unreadable.get(name)}),这次的改动不落盘,以免盖掉原文件 —— 先处理这个文件的权限再重启(./horosa doctor)\n`);
+			process.stderr.write(`[horosa] stores/${name} 启动时读不了(${unreadable.get(name)})，这次的改动不落盘，以免盖掉原文件 —— 先处理这个文件的权限再重启(./horosa doctor)\n`);
 			return;
 		}
 		if(!reporters.has(name)){ reporters.set(name, makeRetryReporter(`stores/${name}`)); }
@@ -225,7 +225,7 @@ function installStoreHook(dir){
 			// 坏文件 → 改名留档后当空(下一次落盘不会盖掉它);读错误(权限等)→ 当空,并记下这个存储区:之后的落盘一律拒写
 			try{ unreadable.delete(name); return readDataJson(fileOf(name)); }catch(e){
 				unreadable.set(name, e && e.code ? e.code : (e && e.message) || `${e}`);
-				process.stderr.write(`[horosa] 读不了 stores/${name}(${e.message});本进程里它当空、改动不落盘(不盖掉原文件)\n`);
+				process.stderr.write(`[horosa] 读不了 stores/${name}(${e.message})；本进程里它当空、改动不落盘(不盖掉原文件)\n`);
 				return null;
 			}
 		},
@@ -305,7 +305,7 @@ function installMasterKey(){
 				try{ fs.unlinkSync(tmp); }catch(e){ /* noop */ }
 			}
 		}
-		if(Buffer.from(b64, 'base64').length !== 32){ throw new Error(`主密钥文件损坏:${file}`); }
+		if(Buffer.from(b64, 'base64').length !== 32){ throw new Error(`主密钥文件损坏：${file}`); }
 		cached = b64;
 		return cached;
 	};
@@ -315,13 +315,13 @@ function installMasterKey(){
 function envAiSpec(lib){
 	const provider = `${process.env.HOROSA_AI_PROVIDER || ''}`.trim().toLowerCase();
 	if(!provider){ return null; }
-	if(lib.PROVIDER_TYPES.indexOf(provider) < 0){ return { error: `HOROSA_AI_PROVIDER=${provider} 不认识(可选:${lib.PROVIDER_TYPES.join(' / ')})` }; }
+	if(lib.PROVIDER_TYPES.indexOf(provider) < 0){ return { error: `HOROSA_AI_PROVIDER=${provider} 不认识(可选：${lib.PROVIDER_TYPES.join(' / ')})` }; }
 	const names = ['HOROSA_AI_API_KEY'].concat(lib.PROVIDER_KEY_ENVS[provider] || []);
 	const keyEnv = names.find((n)=>`${process.env[n] || ''}`.trim());
 	let record;
 	try{
 		record = lib.newProviderProfile({ id: ENV_PROFILE_ID, providerType: provider, models: process.env.HOROSA_AI_MODEL || '', baseUrl: process.env.HOROSA_AI_BASE_URL || '', apiKey: keyEnv ? process.env[keyEnv] : '', name: `环境变量 · ${provider}` });
-	}catch(e){ return { error: `环境变量档案不可用:${e.message}` }; }
+	}catch(e){ return { error: `环境变量档案不可用：${e.message}` }; }
 	return { record, model: record.chatModelIds[0], provider, keyEnv: keyEnv || '', keyNames: names };
 }
 
@@ -430,7 +430,7 @@ function makeTaskScheduler(lib, flush, opts){
 			if(running){ return true; }
 			if(s2.requireLock !== false && dataLockHolder() !== process.pid){ reason = 'no-data-lock'; return false; }
 			running = true; reason = ''; role = s2.role || '';
-			try{ await lib.reconcileTasksOnBoot(); flush(); }catch(e){ process.stderr.write(`[horosa] 任务对账失败:${e && e.message}\n`); }
+			try{ await lib.reconcileTasksOnBoot(); flush(); }catch(e){ process.stderr.write(`[horosa] 任务对账失败：${e && e.message}\n`); }
 			first = setTimeout(()=>{ first = null; tick(); }, Number(s2.firstDelayMs) >= 0 ? Number(s2.firstDelayMs) : 3000);
 			timer = setInterval(tick, intervalMs);
 			if(first.unref){ first.unref(); }
@@ -509,7 +509,7 @@ async function createRuntime(opts){
 		fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
 		try{ fs.chmodSync(dir, 0o700); }catch(e){ /* noop */ }
 		const dst = path.join(dir, name);
-		if(fs.existsSync(dst)){ return { ok: false, message: '同名文件已存在,不覆盖' }; }
+		if(fs.existsSync(dst)){ return { ok: false, message: '同名文件已存在，不覆盖' }; }
 		const tmp = `${dst}.tmp`;
 		fs.writeFileSync(tmp, Buffer.from(`${b64 || ''}`, 'base64'), { mode: 0o600 });
 		fs.renameSync(tmp, dst);
@@ -528,11 +528,11 @@ async function createRuntime(opts){
 			read: (v)=>JSON.stringify({ ...parse(v), modelSelection: envSel }),
 			write: (v, prev)=>{ const o = parse(v); if(o.modelSelection === envSel){ const p0 = parse(prev); if(p0.modelSelection){ o.modelSelection = p0.modelSelection; }else{ delete o.modelSelection; } } return JSON.stringify(o); },
 		});
-		if(!envAi.keyEnv && ['ollama', 'custom'].indexOf(envAi.provider) < 0){ process.stderr.write(`[horosa] HOROSA_AI_PROVIDER=${envAi.provider} 但环境变量里没有密钥(${envAi.keyNames.join(' / ')}),调模型会被上游拒\n`); }
+		if(!envAi.keyEnv && ['ollama', 'custom'].indexOf(envAi.provider) < 0){ process.stderr.write(`[horosa] HOROSA_AI_PROVIDER=${envAi.provider} 但环境变量里没有密钥(${envAi.keyNames.join(' / ')})，调模型会被上游拒\n`); }
 	}
 	// 无头没有本机审批台:「每次确认」档在这里没人点 —— 按只读处理(写入一律拒绝并说明),不让调用干等到超时
 	const policy = lib.getExternalPolicy();
-	if(policy && policy.approval === 'on-request'){ process.stderr.write('[horosa] 外部客户端审批档为「每次确认」,无头模式没有审批台:写入按只读拒绝(horosa config approval auto 可改)\n'); }
+	if(policy && policy.approval === 'on-request'){ process.stderr.write('[horosa] 外部客户端审批档为「每次确认」，无头模式没有审批台：写入按只读拒绝(horosa config approval auto 可改)\n'); }
 
 	let seq = 1;
 	let exclusiveTail = Promise.resolve();
@@ -567,7 +567,7 @@ async function createRuntime(opts){
 			const parts = [];
 			if(files.length){ parts.push(`数据目录里有 ${files.length} 个读不了、已改名留档的数据文件(${files.slice(0, 3).map((f)=>path.basename(f)).join('、')}${files.length > 3 ? ' 等' : ''})`); }
 			if(keys.length){ parts.push(`本机存储里有 ${keys.length} 份读不出来时原样另存的内容留档(${keys.slice(0, 3).join('、')}${keys.length > 3 ? ' 等' : ''})`); }
-			content.push({ type: 'text', text: `提示:档案为空,但${parts.join(';')};原来的档案可能在里面,请用户运行 ./horosa doctor 查看` });
+			content.push({ type: 'text', text: `提示：档案为空，但${parts.join(';')}；原来的档案可能在里面，请用户运行 ./horosa doctor 查看` });
 		}catch(e){ /* 附不上提示不影响回包 */ }
 		return r;
 	}
@@ -588,7 +588,7 @@ async function createRuntime(opts){
 			const p = { ...(params || {}), clientName };
 			const live = lib.getExternalPolicy();
 			if(def && def.level === 'additive' && live && live.approval === 'on-request'){
-				return { ok: true, result: { content: [{ type: 'text', text: JSON.stringify({ ok: false, code: 'E_APPROVAL_DENIED', message: '无头模式没有审批台,「每次确认」档下写入不执行(horosa config approval auto 可改为全自动可撤销)' }) }], isError: true } };
+				return { ok: true, result: { content: [{ type: 'text', text: JSON.stringify({ ok: false, code: 'E_APPROVAL_DENIED', message: '无头模式没有审批台，「每次确认」档下写入不执行(horosa config approval auto 可改为全自动可撤销)' }) }], isError: true } };
 			}
 			const ctx = {};
 			if(x.signal){ ctx.cancelSignal = x.signal; }
@@ -618,7 +618,7 @@ async function createRuntime(opts){
 
 	// 人工操作(只给终端命令的人工子命令与本机管理口用;工具目录里永远没有这些 —— AI 只能提议,采纳要人来做)
 	const CONFIG_KEYS = {
-		approval: { get: ()=>lib.getExternalPolicy().approval, set: (v)=>{ if(['auto', 'read-only'].indexOf(v) < 0){ throw new Error('approval 只能是 auto(全自动,可撤销)或 read-only(只读)'); } lib.setExternalPolicy({ approval: v }); } },
+		approval: { get: ()=>lib.getExternalPolicy().approval, set: (v)=>{ if(['auto', 'read-only'].indexOf(v) < 0){ throw new Error('approval 只能是 auto(全自动，可撤销)或 read-only(只读)'); } lib.setExternalPolicy({ approval: v }); } },
 		'headless-analysis': { get: ()=>(lib.isHeadlessEnabled() ? 'on' : 'off'), set: (v)=>lib.setHeadlessEnabled(onOff(v)) },
 		'private-read': { get: ()=>(lib.isPrivateReadEnabled() ? 'on' : 'off'), set: (v)=>lib.setPrivateReadEnabled(onOff(v)) },
 		'web-fetch': { get: ()=>(lib.isWebFetchEnabled() ? 'on' : 'off'), set: (v)=>lib.setWebFetchEnabled(onOff(v)) },
@@ -669,7 +669,7 @@ async function createRuntime(opts){
 		try{ await lib.requireSecretEncryption(); }catch(e){ throw new Error(`${e.message}。改用环境变量 HOROSA_AI_API_KEY`); }
 	}
 	async function savedProfile(id){
-		if(`${id}` === ENV_PROFILE_ID){ throw new Error('环境变量档案只在本进程内存里,改环境变量即可(不能在这里改 / 删)'); }
+		if(`${id}` === ENV_PROFILE_ID){ throw new Error('环境变量档案只在本进程内存里，改环境变量即可(不能在这里改 / 删)'); }
 		const p = await lib.getStoreRecord(PS, `${id}`);
 		if(!p){ throw new Error(`没有这个接口档案 ${id}(./horosa ai 列出)`); }
 		return p;
@@ -694,7 +694,7 @@ async function createRuntime(opts){
 	}
 	async function aiUse(b){
 		const id = `${b.profileId || ''}`;
-		if(id === ENV_PROFILE_ID){ throw new Error('环境变量档案在设了 HOROSA_AI_PROVIDER 时本来就优先;换模型改 HOROSA_AI_MODEL'); }
+		if(id === ENV_PROFILE_ID){ throw new Error('环境变量档案在设了 HOROSA_AI_PROVIDER 时本来就优先；换模型改 HOROSA_AI_MODEL'); }
 		const profiles = (await lib.listStoreRecords(PS)) || [];
 		const p = profiles.find((x)=>x.id === id);
 		if(!p){ throw new Error(`没有这个接口档案 ${id}(./horosa ai 列出)`); }
@@ -703,7 +703,7 @@ async function createRuntime(opts){
 		if(!model){ throw new Error('这个档案没有模型:./horosa ai use <档案> <模型>'); }
 		if(models.indexOf(model) < 0){
 			const { apiKeyDecryptFailed, apiKeyCipherKept, ...rest } = p;   // eslint-disable-line no-unused-vars
-			if(apiKeyDecryptFailed){ throw new Error('这个档案的密钥解不开,先 ./horosa ai key 重填再加模型'); }
+			if(apiKeyDecryptFailed){ throw new Error('这个档案的密钥解不开，先 ./horosa ai key 重填再加模型'); }
 			await lib.putStoreRecord(PS, { ...rest, chatModelIds: models.concat([model]), manualModels: (p.manualModels || []).concat([model]), updatedAt: new Date().toISOString() }, 'provider');
 		}
 		lib.saveUiPrefs({ modelSelection: lib.encodeModelSelection(id, model) });
@@ -728,7 +728,7 @@ async function createRuntime(opts){
 		}else{
 			target = await lib.resolveHeadlessProfile({});
 		}
-		if(!target || !target.model){ throw new Error('没有可用的接口档案 / 模型:先 ./horosa ai add,或设环境变量 HOROSA_AI_PROVIDER'); }
+		if(!target || !target.model){ throw new Error('没有可用的接口档案 / 模型：先 ./horosa ai add，或设环境变量 HOROSA_AI_PROVIDER'); }
 		if(target.profile.apiKeyDecryptFailed){ return { ok: false, error: '这个档案的密钥解不开(主密钥换了?):./horosa ai key <档案> 重填', profileId: target.profile.id, model: target.model }; }
 		const r = await lib.pingProvider(target.profile, target.model, Number(b.timeoutMs) || 30000);
 		return { ...r, profileId: target.profile.id };
@@ -739,7 +739,7 @@ async function createRuntime(opts){
 	async function exportTo(b){
 		const file = path.resolve(`${b.path || ''}`);
 		if(!b.path){ throw new Error('要给导出文件路径'); }
-		if(fs.existsSync(file) && !b.overwrite){ throw new Error(`文件已存在:${file}(换个名字,或加 --overwrite)`); }
+		if(fs.existsSync(file) && !b.overwrite){ throw new Error(`文件已存在：${file}(换个名字，或加 --overwrite)`); }
 		flushAll();
 		const manifest = await lib.buildFullUnifiedManifest();
 		// 无头数据目录里几乎没有技法设置:包不打「设置面完整」—— 否则桌面恢复时把本机全部技法设置当「备份里为默认」复位
@@ -767,19 +767,19 @@ async function createRuntime(opts){
 	}
 	async function importFrom(b){
 		const file = path.resolve(`${b.path || ''}`);
-		if(!b.path || !fs.existsSync(file)){ throw new Error(`找不到备份文件:${file}`); }
+		if(!b.path || !fs.existsSync(file)){ throw new Error(`找不到备份文件：${file}`); }
 		const st = fs.statSync(file);
 		if(st.size > IMPORT_MAX_ZIP_BYTES){ throw new Error('备份文件超过 200 MB 上限'); }
 		const bytes = fs.readFileSync(file);
 		// 预览与真导入之间文件被换掉 → 拒(导入的必须是用户在预览里确认过的那一份)
 		const sha256 = require('crypto').createHash('sha256').update(bytes).digest('hex');
-		if(b.expectSha256 && `${b.expectSha256}` !== sha256){ throw new Error('备份文件在预览之后变了(内容哈希对不上):重新预览再导入'); }
+		if(b.expectSha256 && `${b.expectSha256}` !== sha256){ throw new Error('备份文件在预览之后变了(内容哈希对不上)：重新预览再导入'); }
 		// 解压后大小先看清单(防压缩炸弹;只读中央目录,不解压)
 		try{
 			const z = await jszip().loadAsync(bytes);
 			const entry = z.file(lib.UNIFIED_MANIFEST_NAME);
 			const size = entry && entry._data && Number(entry._data.uncompressedSize);
-			if(Number.isFinite(size) && size > IMPORT_MAX_MANIFEST_BYTES){ throw Object.assign(new Error(`备份内容解压后 ${Math.round(size / 1048576)} MB,超过 ${IMPORT_MAX_MANIFEST_BYTES / 1048576} MB 上限`), { tooBig: true }); }
+			if(Number.isFinite(size) && size > IMPORT_MAX_MANIFEST_BYTES){ throw Object.assign(new Error(`备份内容解压后 ${Math.round(size / 1048576)} MB，超过 ${IMPORT_MAX_MANIFEST_BYTES / 1048576} MB 上限`), { tooBig: true }); }
 		}catch(e){ if(e && e.tooBig){ throw e; } /* 不是 zip 等:交给下面的解析报错 */ }
 		const manifest = await lib.parseUnifiedBackupBlob(new Uint8Array(bytes));
 		if(!manifest){ throw new Error('不是星阙备份文件(没有 manifest.json)'); }
@@ -799,14 +799,14 @@ async function createRuntime(opts){
 				if(manifest.checksums && manifest.checksums.raw && typeof manifest.checksums.raw === 'object'){ delete manifest.checksums.raw[k]; }
 			});
 		}
-		const reasons = { 'not-object': '内容不是对象', 'format-mismatch': '不是星阙全量备份格式', 'reader-too-old': '备份来自更新的版本,先更新星阙仓库', empty: '备份里没有数据' };
-		if(!v.ok){ throw new Error(`备份不可用:${reasons[v.reason] || v.reason}`); }
+		const reasons = { 'not-object': '内容不是对象', 'format-mismatch': '不是星阙全量备份格式', 'reader-too-old': '备份来自更新的版本，先更新星阙仓库', empty: '备份里没有数据' };
+		if(!v.ok){ throw new Error(`备份不可用：${reasons[v.reason] || v.reason}`); }
 		const preview = lib.previewUnifiedRestore(manifest, restoreOpts);
 		const warnings = [];
-		if(v.reason === 'checksum-bad'){ warnings.push(`校验和不符的段会跳过:${(v.badSections || []).join(', ')}`); }
-		if(v.reason === 'newer-version'){ warnings.push('备份来自更新的版本,能认的部分照常导入'); }
+		if(v.reason === 'checksum-bad'){ warnings.push(`校验和不符的段会跳过：${(v.badSections || []).join(', ')}`); }
+		if(v.reason === 'newer-version'){ warnings.push('备份来自更新的版本，能认的部分照常导入'); }
 		const security = { keys: securityInBackup, included: !!b.includeSecurity };
-		if(securityInBackup.length && !b.includeSecurity){ warnings.push(`备份里有 ${securityInBackup.length} 项安全开关(审批档 / 私人内容 / 联网 / 无头分析 / 按名禁用等):缺省每项取本机与备份里较严的一档,不会放宽本机;要整值一并导入(可能放宽)加 --include-security`); }
+		if(securityInBackup.length && !b.includeSecurity){ warnings.push(`备份里有 ${securityInBackup.length} 项安全开关(审批档 / 私人内容 / 联网 / 无头分析 / 按名禁用等)：缺省每项取本机与备份里较严的一档，不会放宽本机；要整值一并导入(可能放宽)加 --include-security`); }
 		if(b.dryRun){ return { dryRun: true, preview, warnings, version: v.version, sha256, security }; }
 		// 导入前整份数据目录留一份快照(撤销 = 停服务后把快照目录拷回 data/)
 		flushAll();
@@ -824,20 +824,20 @@ async function createRuntime(opts){
 	const ADD_CHARTS_MAX_BYTES = 5 * 1024 * 1024;
 	async function addCharts(b){
 		const file = path.resolve(`${b.path || ''}`);
-		if(!b.path || !fs.existsSync(file)){ throw new Error(`找不到文件:${file}`); }
+		if(!b.path || !fs.existsSync(file)){ throw new Error(`找不到文件：${file}`); }
 		const st = fs.statSync(file);
 		if(!st.isFile()){ throw new Error('要给一个文件'); }
 		if(st.size > ADD_CHARTS_MAX_BYTES){ throw new Error(`文件超过 ${ADD_CHARTS_MAX_BYTES / 1048576} MB 上限`); }
 		const bytes = fs.readFileSync(file);
 		const sha256 = require('crypto').createHash('sha256').update(bytes).digest('hex');
-		if(b.expectSha256 && `${b.expectSha256}` !== sha256){ throw new Error('文件在预览之后变了(内容哈希对不上):重新预览再导入'); }
+		if(b.expectSha256 && `${b.expectSha256}` !== sha256){ throw new Error('文件在预览之后变了(内容哈希对不上)：重新预览再导入'); }
 		const text = bytes.toString('utf8');
 		const name = file.toLowerCase();
 		const format = name.endsWith('.qck') ? 'qck' : (name.endsWith('.aaf') ? 'aaf' : 'csv');
 		const parsed = format === 'qck' ? lib.parseQckCharts(text) : (format === 'aaf' ? lib.parseAafCharts(text) : lib.parseCsvCharts(text));
 		const records = (parsed && parsed.records) || [];
 		const errors = ((parsed && parsed.errors) || []).slice(0, 200);
-		if(!records.length){ throw new Error(`没有解析出可用的记录:${errors.slice(0, 5).join(';') || '文件格式认不出(CSV 模板列:姓名,性别,生辰,时区,纬度,经度,地点)'}`); }
+		if(!records.length){ throw new Error(`没有解析出可用的记录：${errors.slice(0, 5).join(';') || '文件格式认不出(CSV 模板列：姓名，性别，生辰，时区，纬度，经度，地点)'}`); }
 		const recs = records.map((r)=>lib.withNewChartDefaults(r, { forStore: true }));
 		const envelope = { format: 'horosa-local-charts', version: 1, charts: recs };
 		const pv = lib.previewLocalChartsBackup(envelope);
@@ -881,13 +881,13 @@ async function createRuntime(opts){
 		if(TASK_OPS.indexOf(op) < 0){ throw new Error(`操作只能是 ${TASK_OPS.join(' / ')}`); }
 		const t = await lib.getTask(id);
 		if(!t){ throw new Error(`没有这个任务 ${id}(./horosa tasks 列出)`); }
-		if(op === 'cancel'){ return exclusive(async ()=>{ const r = await lib.cancelTask(id, '终端'); flushAll(); return r.ok ? { ok: true, status: 'cancelled' } : { ok: false, code: r.code, message: `任务已结束(${r.status || r.code}),不用取消` }; }); }
+		if(op === 'cancel'){ return exclusive(async ()=>{ const r = await lib.cancelTask(id, '终端'); flushAll(); return r.ok ? { ok: true, status: 'cancelled' } : { ok: false, code: r.code, message: `任务已结束(${r.status || r.code})，不用取消` }; }); }
 		if(op === 'pause'){
 			return exclusive(async ()=>{
 				if(t.kind === 'scheduled' && t.status === 'scheduled'){ const r = await lib.pauseScheduledTask(id); flushAll(); return r ? { ok: true, status: 'paused' } : { ok: false, message: '此刻不能暂停' }; }
 				const ctl = lib.controllerOf(id);
 				if(t.status === 'running' && ctl && typeof ctl.pause === 'function'){ ctl.pause(); return { ok: true, status: 'pausing' }; }
-				return { ok: false, message: `任务此刻(${t.status})不能暂停;要停下可 cancel` };
+				return { ok: false, message: `任务此刻(${t.status})不能暂停；要停下可 cancel` };
 			});
 		}
 		const isGoal = t.kind === 'goal';
@@ -901,18 +901,18 @@ async function createRuntime(opts){
 			const gate = lib.unattendedModelGate(t);
 			if(gate){ throw new Error(gate); }
 			const p = lib.runScheduledTaskNow(id, { runner: lib.runUnattendedScheduledTask }).then((r)=>{ flushAll(); return r; });
-			if(scheduler.status().running){ p.catch((e)=>process.stderr.write(`[horosa] 立即运行失败:${e && e.message}\n`)); return { ok: true, started: true }; }
+			if(scheduler.status().running){ p.catch((e)=>process.stderr.write(`[horosa] 立即运行失败：${e && e.message}\n`)); return { ok: true, started: true }; }
 			const r = await p;
 			return r && r.ok ? { ok: true, status: r.task && r.task.status, result: r.task && r.task.result } : { ok: false, code: r && r.code, message: r && r.busy ? '另一处正在跑' : `没跑成(${r && (r.code || r.status)})` };
 		}
 		// start(或对目标任务 resume):目标任务一轮轮跑很久,只能交给常驻进程
-		if(!isGoal){ throw new Error('定时任务用 resume 继续排期,或 run 立即跑一次'); }
-		if(!scheduler.status().running){ throw new Error('目标任务要在常驻服务里跑:先 ./horosa start,再执行本命令'); }
+		if(!isGoal){ throw new Error('定时任务用 resume 继续排期，或 run 立即跑一次'); }
+		if(!scheduler.status().running){ throw new Error('目标任务要在常驻服务里跑：先 ./horosa start，再执行本命令'); }
 		if(!lib.isGoalEnabled()){ throw new Error('目标任务开关没开:./horosa config goal-tasks on'); }
 		const gate = lib.unattendedModelGate(t);
 		if(gate){ throw new Error(gate); }
 		const deps = await lib.unattendedGoalDeps();
-		lib.startGoalTask(id, deps).then(()=>flushAll()).catch((e)=>process.stderr.write(`[horosa] 目标任务起跑失败:${e && e.message}\n`));
+		lib.startGoalTask(id, deps).then(()=>flushAll()).catch((e)=>process.stderr.write(`[horosa] 目标任务起跑失败：${e && e.message}\n`));
 		return { ok: true, started: true };
 	}
 
@@ -923,7 +923,7 @@ async function createRuntime(opts){
 		getConfig(){ const out = { serverRoot }; Object.keys(CONFIG_KEYS).forEach((k)=>{ out[k] = CONFIG_KEYS[k].get(); }); return out; },
 		setConfig(key, value){
 			const c = CONFIG_KEYS[key];
-			if(!c){ throw new Error(`没有这个设置 ${key}(可设:${Object.keys(CONFIG_KEYS).join(' / ')})`); }
+			if(!c){ throw new Error(`没有这个设置 ${key}(可设：${Object.keys(CONFIG_KEYS).join(' / ')})`); }
 			c.set(value);
 			return admin.getConfig();
 		},
@@ -937,7 +937,7 @@ async function createRuntime(opts){
 				const m = all.find((x)=>x && x.id === `${id}`);
 				if(!m){ return { ok: false, code: 'E_RECORD_NOT_FOUND', message: `没有这条记忆 ${id}(./horosa memories 列出)` }; }
 				if(op === 'confirm'){ if(m.status !== 'candidate'){ return { ok: false, code: 'E_ARGS_INVALID', message: '这条已经确认过了' }; } await lib.confirmMemory(m.id); }
-				else if(op === 'discard'){ if(m.status !== 'candidate'){ return { ok: false, code: 'E_ARGS_INVALID', message: '只能丢弃候选;已确认的用 off 停用' }; } await lib.discardCandidate(m.id); }
+				else if(op === 'discard'){ if(m.status !== 'candidate'){ return { ok: false, code: 'E_ARGS_INVALID', message: '只能丢弃候选；已确认的用 off 停用' }; } await lib.discardCandidate(m.id); }
 				else{ if(m.status !== 'confirmed'){ return { ok: false, code: 'E_ARGS_INVALID', message: '候选要先 confirm' }; } await lib.toggleMemory(m.id, op === 'on'); }
 				flushAll();
 				return { ok: true, id: m.id, op };
@@ -962,10 +962,10 @@ async function createRuntime(opts){
 			return exclusive(async ()=>{
 				const engine = `${(b && b.engine) || ''}`.trim().toLowerCase();
 				const meta = lib.webSearchEngineMeta(engine);
-				if(!meta){ throw new Error(`没有这个检索引擎 ${engine}(可用:${lib.WEB_SEARCH_ENGINES.map((e)=>e.value).join(' / ')})`); }
+				if(!meta){ throw new Error(`没有这个检索引擎 ${engine}(可用：${lib.WEB_SEARCH_ENGINES.map((e)=>e.value).join(' / ')})`); }
 				const baseUrl = `${(b && b.baseUrl) || ''}`.trim();
 				const apiKey = `${(b && b.apiKey) || ''}`.trim();
-				if(meta.needsBaseUrl && !/^https?:\/\//i.test(baseUrl)){ throw new Error(`${engine} 要给服务地址:--base-url http(s)://…`); }
+				if(meta.needsBaseUrl && !/^https?:\/\//i.test(baseUrl)){ throw new Error(`${engine} 要给服务地址：--base-url http(s)://…`); }
 				if(meta.needsKey && !apiKey){ throw new Error(`${engine} 要给密钥(--key-env 变量名 或 --key-stdin)`); }
 				if(apiKey){ await requireEncryption(); }
 				// 只留一份在用的:其余检索档案改为不启用(与进阶页选一个引擎同)

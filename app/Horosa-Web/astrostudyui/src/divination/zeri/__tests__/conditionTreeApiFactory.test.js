@@ -66,8 +66,8 @@ describe.each(FAMILIES)('%s 条件树 API', (stem, mod, regName)=>{
 		let out;
 		try{ out = a.compile(root); }catch(e){ out = e; }
 		if(out instanceof Error){
-			// 缺省参数本身不过校验的叶:错误文案沿用「「标签」条件:…」格式
-			expect(out.message).toMatch(new RegExp(`^「${reg[k].label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}」条件:`));
+			// 缺省参数本身不过校验的叶:错误文案沿用「「标签」条件：…」格式
+			expect(out.message).toMatch(new RegExp(`^「${reg[k].label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}」条件：`));
 		}else{
 			expect(out.type).toBe('any');
 			expect(out.conditions[0].type).toBe('all');
@@ -75,7 +75,7 @@ describe.each(FAMILIES)('%s 条件树 API', (stem, mod, regName)=>{
 			expect(out.conditions[1]).toEqual({ type: 'not', conditions: [{ type: k, params: reg[k].defaults }] });
 		}
 		expect(()=>a.compile({ kind: 'group', children: [] })).toThrow('条件列表为空');
-		expect(()=>a.compile({ kind: 'leaf', type: '__nope__' })).toThrow('未知条件类型:__nope__');
+		expect(()=>a.compile({ kind: 'leaf', type: '__nope__' })).toThrow('未知条件类型：__nope__');
 	});
 });
 
@@ -84,7 +84,7 @@ describe('工厂本身', ()=>{
 		const reg = { x: { label: 'X', defaults: { v: 1 }, summary: (p)=>`v=${p.v}`, validate: (p)=>(p.v > 0 ? '' : '须为正') } };
 		const t = makeConditionTreeApi(reg);
 		expect(t.compileTree(t.newLeaf('x'))).toEqual({ type: 'x', params: { v: 1 } });
-		expect(()=>t.compileTree({ kind: 'leaf', type: 'x', params: { v: 0 } })).toThrow('「X」条件:须为正');
+		expect(()=>t.compileTree({ kind: 'leaf', type: 'x', params: { v: 0 } })).toThrow('「X」条件：须为正');
 		reg.y = { label: 'Y', defaults: {}, summary: ()=>{ throw new Error('bad'); } };
 		expect(t.leafSummary(t.newLeaf('y'))).toBe('Y·');
 	});

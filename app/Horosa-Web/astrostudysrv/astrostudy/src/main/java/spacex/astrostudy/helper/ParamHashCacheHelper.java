@@ -77,6 +77,10 @@ public class ParamHashCacheHelper {
 	// 每个链路各自手抬的 _v / _wireRev 仍然有用(同一运行时版本内改口径),但不再是「发版必抬否则陈旧」的唯一防线。
 	// 代价:每次运行时版本变更后各链路冷算一次;旧代文件由 sweepLocal 按 180 天 / 512MB 回收。
 	private static final String CacheEpoch = spacex.basecomm.constants.RuntimeWire.RUNTIME_VERSION;
+	// 引擎「缺省值」代次:请求里不带某个设置 = 用引擎的出厂默认;出厂默认一改,同一组参数的结果就变了,而参数哈希不变 ——
+	// 改任何引擎出厂默认都抬这一格;同一运行时版本内改了算法、同一组参数结果会变时也抬。
+	// d2 = 行星落宫宫头前移由 5° 改 0°;d3 = 恒星黄道的主限法 / 界推运 / 行运相位按真位置算,盘回包另带真地平昼夜。
+	static final String ENGINE_DEFAULTS_REV = "d3";
 
 	private static final ICache RedisCache = CacheHelper.getCache();
 	private static final ConcurrentHashMap<String, Object> KeyLocks = new ConcurrentHashMap<String, Object>();
@@ -341,7 +345,7 @@ public class ParamHashCacheHelper {
 		Object normalized = normalize(params);
 		String json = JsonUtility.encode(normalized);
 		if(!StringUtility.isNullOrEmpty(epoch)) {
-			json = json + "\n#runtime=" + epoch;
+			json = json + "\n#runtime=" + epoch + "\n#defaults=" + ENGINE_DEFAULTS_REV;
 		}
 		return MD5Utility.encryptAsString(json);
 	}

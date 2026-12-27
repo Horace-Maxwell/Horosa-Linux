@@ -6,13 +6,13 @@ import { GUIDE, localTimeIso, pageOf } from './_shared';
 import { DELETED_LOG_KEY } from '../../localRecordStore';
 import { safeLocalStorageGet } from '../../safeStorage';
 import { genderLabelOf } from '../normalize/gender';
+import { parseGroupTags } from '../../localRecordStore/recordShape';
 import { OUTCOME_STATUS } from '../../caseOutcomeStatus';
 import { caseVerdictOf, statsExclusionReason } from '../../caseOutcome';
 import { ensureNeutralMatcher, containsNeutral } from '../../scriptNeutralMatch';   // 工具层不直接依赖显示层:经与界面档位无关的入口
 
-function tags(group){
-	try{ const v = typeof group === 'string' ? JSON.parse(group) : group; return Array.isArray(v) ? v : []; }catch(e){ return []; }
-}
+// 标签与记录库同一出处:外来文件的单个文字标签(裸字符串)也算一个标签
+function tags(group){ return parseGroupTags(group); }
 
 // 补键:genderLabel(male/female/unknown,与入参同枚举)· updateTimeIso(UTC);认不出就不带键
 function labelsOf(gender, updateTime){
@@ -62,7 +62,7 @@ export default {
 			total: { type: 'integer' }, offset: { type: 'integer' }, limit: { type: 'integer' }, nextOffset: { type: ['integer', 'null'] }, truncated: { type: 'boolean' },
 		},
 	},
-	description: `列出/检索本地命盘与事盘的摘要(不含技法快照与备注正文),分页返回 items/total/offset/limit/nextOffset/truncated:结果超页时用 offset=nextOffset 翻页;只要 cid 用 fields:'brief'(每条仅 cid/kind/title/time);orderBy 按最近改动 / 标题 / 出生或起课时间对全库排序后再翻页,archivedOnly 只列已归档的;事盘每条带断语与结果摘要(问事类别 askCategory、结果 outcome.status / 应期 outcome.date、hasJudgment 当时写没写断语、countsInHitRate 计不计入应验率及原因),outcome 只列某一档结果的事盘。${GUIDE}:仅当用户提到已有档案、或需要按姓名/事件找 cid 时调用。`,
+	description: `列出/检索本地命盘与事盘的摘要(不含技法快照与备注正文)，分页返回 items/total/offset/limit/nextOffset/truncated:结果超页时用 offset=nextOffset 翻页；只要 cid 用 fields:'brief'(每条仅 cid/kind/title/time)；orderBy 按最近改动 / 标题 / 出生或起课时间对全库排序后再翻页，archivedOnly 只列已归档的；事盘每条带断语与结果摘要(问事类别 askCategory、结果 outcome.status / 应期 outcome.date、hasJudgment 当时写没写断语、countsInHitRate 计不计入应验率及原因)，outcome 只列某一档结果的事盘。${GUIDE}：仅当用户提到已有档案、或需要按姓名/事件找 cid 时调用。`,
 	inputSchema: {
 		type: 'object', additionalProperties: false,
 		properties: {
@@ -72,16 +72,16 @@ export default {
 			caseType: { type: 'string', enum: CASE_TYPE_OPTIONS.map((o)=>o.value) },
 			includeArchived: { type: 'boolean', default: false },
 			archivedOnly: { type: 'boolean', default: false, description: '只列已归档的' },
-			orderBy: { type: 'string', enum: ['updated', 'title', 'time'], default: 'updated', description: '全库排序后再翻页:updated 最近改动 / title 姓名或事件标题 / time 出生或起课时间' },
-			order: { type: 'string', enum: ['desc', 'asc'], description: '缺省:updated / time 新的在前(desc),title 按字顺(asc)' },
+			orderBy: { type: 'string', enum: ['updated', 'title', 'time'], default: 'updated', description: '全库排序后再翻页：updated 最近改动 / title 姓名或事件标题 / time 出生或起课时间' },
+			order: { type: 'string', enum: ['desc', 'asc'], description: '缺省：updated / time 新的在前(desc)，title 按字顺(asc)' },
 			inTrash: { type: 'boolean', default: false, description: '只列回收站里的(要恢复用 propose_record_recover)' },
-			inDeletedLog: { type: 'boolean', default: false, description: '只列删除日志里的(彻底删除 / 清空回收站 / 回收站满了挤出去的;只能由用户在档案页「回收站 → 删除日志」里找回)' },
+			inDeletedLog: { type: 'boolean', default: false, description: '只列删除日志里的(彻底删除 / 清空回收站 / 回收站满了挤出去的；只能由用户在档案页「回收站 → 删除日志」里找回)' },
 			onlyStarred: { type: 'boolean', default: false, description: '只列加了星标的' },
 			relation: { type: 'string', enum: RECORD_RELATION_VALUES.slice(), description: '只列这种关系的命盘(self 自己 / family 家人 / friend 朋友 / client 客户 / other 其他)' },
 			rodden: { type: 'string', enum: RECORD_RODDEN_VALUES.slice(), description: '只列这一档生辰可信度的命盘' },
-			outcome: { type: 'string', enum: OUTCOME_STATUS.map((o)=>o.value), description: '只列这一档结果的事盘(pending 待回访 / hit 应验 / partial 部分应验 / miss 不应验 / undecidable 无法判定;没记过结果的算 pending)' },
+			outcome: { type: 'string', enum: OUTCOME_STATUS.map((o)=>o.value), description: '只列这一档结果的事盘(pending 待回访 / hit 应验 / partial 部分应验 / miss 不应验 / undecidable 无法判定；没记过结果的算 pending)' },
 			limit: { type: 'integer', minimum: 1, maximum: 50, default: 20 },
-			offset: { type: 'integer', minimum: 0, default: 0, description: '起始序号(0 起);翻页填上一页返回的 nextOffset' },
+			offset: { type: 'integer', minimum: 0, default: 0, description: '起始序号(0 起)；翻页填上一页返回的 nextOffset' },
 			fields: { type: 'string', enum: ['full', 'brief'], default: 'full', description: 'brief=每条只回 cid/kind/title/time' },
 		},
 	},
@@ -103,7 +103,7 @@ export default {
 				.sort((a, b)=>`${b.purgedAt}`.localeCompare(`${a.purgedAt}`));
 			const pg = pageOf(rows, args.limit || 20, args.offset);
 			return { ok: true, data: { items: pg.rows, total: pg.total, offset: pg.offset, limit: args.limit || 20, nextOffset: pg.nextOffset, truncated: pg.nextOffset !== null }, summary: `删除日志 ${pg.total} 条`,
-				assumptions: pg.total ? ['删除日志里的档案只能由用户找回:档案页 → 回收站 → 底部「删除日志」'] : undefined };
+				assumptions: pg.total ? ['删除日志里的档案只能由用户找回：档案页 → 回收站 → 底部「删除日志」'] : undefined };
 		}
 		if(args.inTrash){
 			// 回收站:只回摘要(cid / 类 / 标题 / 时间 / 删除时刻),按标题子串筛
@@ -148,8 +148,8 @@ export default {
 		const brief = args.fields === 'brief';
 		const page = items.slice(offset, offset + limit).map((it)=>(brief ? { cid: it.cid, kind: it.kind, title: it.title, time: it.time } : it));
 		const nextOffset = offset + limit < items.length ? offset + limit : null;
-		const range = page.length ? `第 ${offset + 1}–${offset + page.length} 条` : `offset ${offset} 越界,本页为空`;
+		const range = page.length ? `第 ${offset + 1}–${offset + page.length} 条` : `offset ${offset} 越界，本页为空`;
 		return { ok: true, data: { items: page, total: items.length, offset, limit, nextOffset, truncated: nextOffset !== null }, summary: `记录 ${range}/共 ${items.length}`,
-			...(args.outcome && args.kind === 'chart' ? { assumptions: ['outcome 只筛事盘(命盘没有结果档位):要按结果筛请用 kind=case 或 all'] } : {}) };
+			...(args.outcome && args.kind === 'chart' ? { assumptions: ['outcome 只筛事盘(命盘没有结果档位)：要按结果筛请用 kind=case 或 all'] } : {}) };
 	},
 };

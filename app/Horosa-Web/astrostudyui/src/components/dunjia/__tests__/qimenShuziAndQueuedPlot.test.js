@@ -154,9 +154,9 @@ describe('三式紫微四化页的时间算法取本页的', ()=>{
 });
 
 describe('奇门「传本设置」弹窗底部说明', ()=>{
-	test('只说改后即时重排,不写用户无从对照的「与以往结果相同」', ()=>{
+	test('不铺说明句,也不写用户无从对照的「与以往结果相同」', ()=>{
 		const src = readSource(path.join(__dirname, '../DunJiaMain.js'));
-		expect(src).toContain("}改后中栏盘与右栏信息即时按所选重排。</div>");
+		expect(src).not.toContain('改后中栏盘与右栏信息即时按所选重排');
 		expect(src).not.toContain('与以往结果相同');
 	});
 });

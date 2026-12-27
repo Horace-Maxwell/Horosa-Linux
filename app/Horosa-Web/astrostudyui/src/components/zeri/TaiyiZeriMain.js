@@ -8,20 +8,22 @@ import { Component } from 'react';
 import TaiYiMain, { TAIYI_PAGE_SETTINGS } from '../taiyi/TaiYiMain';
 import TaiyiZeriWorkbench, { taiyiWorkbenchParamFields } from './TaiyiZeriWorkbench';
 import { buildFullDefaults } from './zeriOptionDefaults';
-import ZeriHostEntry from './ZeriHostEntry';
-import { beginScanRun, scanRunIsCurrent, canonicalJson, restoreZeriWorkbenchFromCase, buildZeriCasePayload } from './zeriCaseRestore';
-import { newTaiyiLeaf, newTaiyiGroup, compileTaiyiTree } from '../../divination/zeri/taiyiZeriConditionTypes';
+import { beginScanRun, scanRunIsCurrent, canonicalJson, partialMark, brokenScanState, restoreZeriWorkbenchFromCase, buildZeriCasePayload } from './zeriCaseRestore';
+import { newTaiyiGroup, compileTaiyiTree } from '../../divination/zeri/taiyiZeriConditionTypes';
 import { scanTaiyi, explainTaiyiAt, computeTaiyiScanPan } from '../../divination/zeri/taiyiZeriScanEngine';
 import { buildTaiyiZeriSnapshotExtra } from '../../divination/zeri/taiyiZeriSnapshot';
 import { taiyiZeriSchemeStore } from '../../divination/zeri/schemeStore';
-import { TAIYI_PAGE_SCAN_KEYS, TAIYI_ZERI_LOCKED, TAIYI_RETIRED_OPTION_KEYS, lockedValuesOf, pickKeys, splitPageKeys, withoutKeys } from '../../divination/zeri/zeriPageCalibre';
+import { TAIYI_PAGE_SCAN_KEYS, TAIYI_ZERI_LOCKED, TAIYI_RETIRED_OPTION_KEYS, pickKeys, splitPageKeys, taiyiWorkbenchToPage, withoutKeys } from '../../divination/zeri/zeriPageCalibre';
 import { mergeEmbedPatch, withEmbedPatch } from '../../utils/scopedFieldsSink';
 import { getStore } from '../../utils/storageutil';
 import { caseRestoreKey } from '../../utils/kentangCaseSave';
-import { mkField, mkDT, zeriGeoFromPick, zeriInitialGeo, zeriGeoFromFields, zeriPlotZone } from './zeriHostUtils';
+import { mkField, mkDT, zeriGeoFromPick, zeriInitialGeo, zeriGeoFromFields, zeriPlotZone, embedMomentMoved, zeriBoardHeight, saveBoardCase, rowMoment } from './zeriHostUtils';
+import { renderZeriEntry } from './ZeriEntry';
+import { pageCalibreOf, takePageCalibre, pushPageCalibre, markBoardPlotted, showBoard } from './zeriCalibreSync';
 
+// 一条条件都没有:「择日」左栏先给现成的问法
 function initialTree(){
-	return { ...newTaiyiGroup('all'), children: [newTaiyiLeaf('geju_kind')] };
+	return { ...newTaiyiGroup('all'), children: [] };
 }
 
 
@@ -39,7 +41,8 @@ export default class TaiyiZeriMain extends Component{
 		super(props);
 		const { geo: geo0, today, nowText } = zeriInitialGeo(props.fields);   // 起始地点跟主盘(没有 = 北京),此刻按该地时区(不是本机钟面)
 		this.state = {
-			searchOpen: false,
+			searchOpen: true,	// 「择日」在前;false = 看盘
+			casePick: '',	// 载入事盘带来的点选时刻(盘由内嵌页复原,宿主起盘时刻不动)
 			embedPatch: {},	// 内嵌页左栏亲手改的字段:只进本宿主,不写主盘(见 utils/scopedFieldsSink)
 			embedRev: 0,
 			pickText: nowText,	// 当前起盘时刻(左栏入口板块显示;pick 改它)
@@ -67,7 +70,11 @@ export default class TaiyiZeriMain extends Component{
 		this._scanTree = null;
 		this._scanUiJson = '';
 		this.openSearch = this.openSearch.bind(this);
-		this.renderLeftExtra = this.renderLeftExtra.bind(this);
+		this.showBoard = this.showBoard.bind(this);
+		this.readPageCalibre = this.readPageCalibre.bind(this);
+		this.boardPage = null;
+		this.captureBoard = (page)=>{ this.boardPage = page; };
+		this.saveFromBoard = ()=>saveBoardCase(this.boardPage);
 		this.runSearch = this.runSearch.bind(this);
 		this.cancelScan = this.cancelScan.bind(this);
 		this.onPickInterval = this.onPickInterval.bind(this);
@@ -84,6 +91,8 @@ export default class TaiyiZeriMain extends Component{
 	// 本页已挂着时载入事盘:内嵌太乙按 fields 引用变化才还原,而这里的 fields 走记忆化、载入时引用不变 →
 	// 显式载入一换(caseRestoreKey:载入的 cid / 载入代次)就请它还原一次(它自带去重;不是太乙择日的事盘直接返回)
 	componentDidMount(){
+		this._pageCalibre = pageCalibreOf(this.readPageCalibre(), 'taiyi');
+		markBoardPlotted(this);
 		this.restoreWorkbench();
 	}
 
@@ -93,11 +102,12 @@ export default class TaiyiZeriMain extends Component{
 		restoreZeriWorkbenchFromCase(this, 'taiyizeri', { workbenchOnly: true });
 	}
 
-	// 存为事盘时随内嵌页的存档一起写工作台(条件 / 结果 / 扫描冻结的口径);点选时刻与覆盖层随内嵌页自己的存档
+	// 存为事盘时随内嵌页的存档一起写工作台(条件 / 结果 / 扫描冻结的口径);盘与覆盖层随内嵌页自己的存档,
+	// 点选的是哪一行(pickText)照写:重开时看盘那一条靠它认行(载入只交给 casePick,不动起盘时刻)
 	casePayloadExtra(){
 		const zeri = buildZeriCasePayload(this, null);
 		delete zeri.embedPatch;
-		delete zeri.pickText;
+		if(this.state.casePick){ zeri.pickText = this.state.casePick; }
 		return { zeri };
 	}
 
@@ -129,16 +139,15 @@ export default class TaiyiZeriMain extends Component{
 	openSearch(){
 		this.setState({ searchOpen: true });
 	}
-
-	// [布局改造] 左栏入口板块(经 TaiYiMain renderLeftExtra 插槽进其左栏最顶;顶条方案废除——
-	// 用户反馈横条占整行,照天星「征象搜索」左栏形制)。
-	renderLeftExtra(){
-		return (
-			<ZeriHostEntry
-				label="太乙择日"
-				onOpen={this.openSearch}
-			/>
-		);
+	// 内嵌页自己持有的口径(当前值)
+	readPageCalibre(){
+		const h = this.taiyiHook; return h && typeof h.getOptions === 'function' ? h.getOptions() : null;
+	}
+	// 切去看盘:「择日」里改过口径 / 地点的,先把口径写进内嵌页、再按新的排一次
+	showBoard(){
+		showBoard(this, ()=>{
+			this.applyWorkbenchCalibre(this._plotFrozen ? null : this.state.options).then(()=>{ if(!this.unmounted){ this.replotEmbedded(); } });
+		});
 	}
 
 	onGeoChange(rec){
@@ -251,7 +260,7 @@ export default class TaiyiZeriMain extends Component{
 				// 取消:已扫出的部分结果留着,但标明只是部分(表头 / 存案 / 快照都写「只扫到 某刻」,不冒充完整结果)
 				this.setState({ scanning: false, progress: null, results: this.state.results || [], cancelled: { at: this._scanAt || '' } });
 			}else{
-				this.setState({ scanning: false, progress: null, scanErr: (e && e.message) || '择时失败' });
+				this.setState({ scanning: false, progress: null, scanErr: (e && e.message) || '择时失败', ...brokenScanState(this) });
 			}
 		}
 	}
@@ -264,16 +273,16 @@ export default class TaiyiZeriMain extends Component{
 
 	// 点击结果行:pick 时刻改 fields 全链重排(BaZi 标准链),关工作台看盘。
 	onPickInterval(row, which){
-		const raw = (which === 'end' ? (row.pickEnd || row.end) : (row.pick || row.start)) || row.start;
-		const text = raw.length === 16 ? `${raw}:00` : raw;
+		const text = rowMoment(row, which);
 		// 🔴 点选 = 按扫描冻结口径看盘;之后内嵌页改字段仍叠在这张冻结底板上。在 setState 之前置好冻结标记与底板键:
 		// 这一次渲染的备忘就按冻结值建、交给 TaiYiMain(此前回调里才钉 —— 那一拍 TaiYiMain 拿到活值、按引用自触发一次活值重排,
 		// 与下面按冻结值的那次竞速,扫后改过工作台再点旧结果行时显示盘可能是活值口径)
 		this._plotFrozen = true;
 		this._fieldsBaseKey = JSON.stringify([text, this.state.geo, this.state.options]);
-		this.setState({ pickText: text, searchOpen: false, embedPatch: {}, embedRev: (this.state.embedRev || 0) + 1 }, ()=>{
+		this.setState({ pickText: text, casePick: '', searchOpen: false, embedPatch: {}, embedRev: (this.state.embedRev || 0) + 1 }, ()=>{
 			// 与 render 交给 TaiYiMain 的同一份(同引用 → 内嵌页按引用的自触发与下面 hook.fun 按同一身份去重)
 			const frozen = this.buildFieldsMemo();
+			markBoardPlotted(this);
 			// 先回写工作台口径(tn)到太乙页左栏,再起盘:显示盘/母快照=扫描判定口径。
 			this.applyWorkbenchCalibre().then(()=>{
 				if(this.taiyiHook && typeof this.taiyiHook.fun === 'function'){
@@ -308,11 +317,11 @@ export default class TaiyiZeriMain extends Component{
 	}
 
 	// 按当前底板重排内嵌盘
-	replotEmbedded(){ const h = this.taiyiHook; if(h && typeof h.fun === 'function'){ h.fun(this.buildFieldsMemo()); } }
+	replotEmbedded(){ markBoardPlotted(this); const h = this.taiyiHook; if(h && typeof h.fun === 'function'){ h.fun(this.buildFieldsMemo()); } }
 
 	onPageCalibreChange(){
 		if(this.unmounted){ return; }
-		this.setState((s)=>({ pageCalibreRev: (s.pageCalibreRev || 0) + 1 }));
+		takePageCalibre(this, 'taiyi', this.readPageCalibre);
 	}
 
 	// 扫描口径 = 内嵌太乙页当前流派五轴(school) + 工作台 tn:
@@ -329,12 +338,18 @@ export default class TaiyiZeriMain extends Component{
 	}
 
 	// 扫描口径 → 母组件左栏(hook.applyOptions):工作台 tn、页面流派键按冻结值、锁定三键按锁定值;母组件未挂 hook 时静默(旧行为)。
-	applyWorkbenchCalibre(){
-		const o = this._scanOptions || this.state.options || {};
-		const partial = { ...pickKeys(o, TAIYI_PAGE_SCAN_KEYS), ...lockedValuesOf(TAIYI_ZERI_LOCKED) };
-		if(o.tn !== undefined && o.tn !== null && `${o.tn}` !== ''){ partial.tn = Number(o.tn); }
+	// live 给了 = 按这一份活值写(切去看盘);缺省 = 扫描冻结的
+	applyWorkbenchCalibre(live){
+		const o = live || this._scanOptions || this.state.options || {};
+		const partial = taiyiWorkbenchToPage(o);
+		// 日界也写回:盘面左栏改过的不能留着,否则 23 点以后的时辰会排成另一天。扫描没带这一项 = 按全局现值判,页面与它不同才写
+		if(partial.after23NewDay === undefined && typeof this.readPageCalibre === 'function'){
+			const page = this.readPageCalibre();
+			const dflt = defaultAfter23NewDay();
+			if(page && page.after23NewDay !== undefined && page.after23NewDay !== dflt){ partial.after23NewDay = dflt; }
+		}
 		const h = this.taiyiHook;
-		return (h && typeof h.applyOptions === 'function' && Object.keys(partial).length) ? h.applyOptions(partial) : Promise.resolve();
+		return (h && typeof h.applyOptions === 'function' && Object.keys(partial).length) ? pushPageCalibre(this, 'taiyi', this.readPageCalibre, ()=>h.applyOptions(partial)) : Promise.resolve();
 	}
 
 	// 同步引擎直算(快照前 N 行判读树与工作台「详情▼」同源);explainRow 保持 Promise 形给工作台。
@@ -343,7 +358,7 @@ export default class TaiyiZeriMain extends Component{
 			geoParams: this.buildGeoParams(this._scanGeo || this.state.geo, this._scanOptions || this.state.options),
 			options: this._scanOptions || this.state.options || {},
 			tree: this._scanTree,
-			t: row.pick || `${row.start}:00`,
+			t: rowMoment(row),
 		});
 	}
 
@@ -359,7 +374,7 @@ export default class TaiyiZeriMain extends Component{
 				tree: this._scanUiTree || this.state.tree,	// 冻结树:与命中行同源(活树曾致条件描述≠结果,复审 F5)
 				results: this.state.results,
 				truncated: this.state.truncated,
-				cancelled: this.state.cancelled,
+				cancelled: partialMark(this),
 				explainAt: (row)=>this.explainRowSync(row),   // 前 N 行判读树(全局可配)
 			});
 			return extra ? `${baseText ? `${baseText}\n\n` : ''}${extra}` : baseText;
@@ -425,27 +440,36 @@ export default class TaiyiZeriMain extends Component{
 
 	render(){
 		const resultsStale = !!(this._scanUiJson && this.currentUiJson() !== this._scanUiJson);
+		const board = (
+			<div style={{ flex: 1, minHeight: 0 }}>
+				<TaiYiMain
+					renderLeftExtra={renderZeriEntry}
+					ref={this.captureBoard}
+					onPageCalibreChange={this.onPageCalibreChange}   /* 内嵌页口径变了 → 重算「结果已过期」 */
+					fields={this.buildFieldsMemo()}
+					hook={this.taiyiHook}
+					height={zeriBoardHeight(this.props.height)}
+					techniqueScope="taiyizeri"
+					casePayloadExtra={this.casePayloadExtra}   /* 存为事盘带上工作台 */
+					zeriLocked={TAIYI_ZERI_LOCKED}   /* 扫描恒时计 / 钟表时 / 不用博弈:内嵌页这三项置灰 */
+					dispatch={this.props.dispatch}   /* 存档钮此前在宿主内是死钮(不传 dispatch → openKentangCaseDrawer 早退) */
+					onScopedFieldsChange={this.onEmbedFieldsChange}
+					composeAiSnapshot={this.composeAiSnapshot}
+				/>
+			</div>
+		);
 		return (
-			// rail tabpane flex 宿主显式撑满(奇门/黄历同律)。
+			// rail tabpane flex 宿主显式撑满;整页(择日 / 看盘)由共用壳画,内嵌页是它的「看盘」那一层
 			<div className="horosa-zeri-taiyi-host" style={{ height: '100%', width: '100%', flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-				<div style={{ flex: 1, minHeight: 0 }}>
-					<TaiYiMain
-						onPageCalibreChange={this.onPageCalibreChange}   /* 内嵌页口径变了 → 重算「结果已过期」 */
-						fields={this.buildFieldsMemo()}
-						hook={this.taiyiHook}
-						height={this.props.height ? this.props.height - 40 : undefined}
-						techniqueScope="taiyizeri"
-						casePayloadExtra={this.casePayloadExtra}   /* 存为事盘带上工作台 */
-						zeriLocked={TAIYI_ZERI_LOCKED}   /* 扫描恒时计 / 钟表时 / 不用博弈:内嵌页这三项置灰 */
-						dispatch={this.props.dispatch}   /* 存档钮此前在宿主内是死钮(不传 dispatch → openKentangCaseDrawer 早退) */
-						onScopedFieldsChange={this.onEmbedFieldsChange}
-						composeAiSnapshot={this.composeAiSnapshot}
-						renderLeftExtra={this.renderLeftExtra}
-					/>
-				</div>
 				<TaiyiZeriWorkbench
+					board={board}
 					open={this.state.searchOpen}
-					onClose={()=>this.setState({ searchOpen: false })}
+					onOpenFind={this.openSearch}
+					onClose={this.showBoard}
+					onSave={this.props.dispatch ? this.saveFromBoard : undefined}
+					pickText={this.state.casePick || this.state.pickText}
+					boardMoved={embedMomentMoved(this.state.embedPatch, this.state.casePick || this.state.pickText, this._scanGeo || this.state.geo)}
+					frozenCfg={this._scanCfg}
 					cfg={this.state.cfg}
 					onCfgChange={(cfg)=>this.setState({ cfg })}
 					geo={this.state.geo}
@@ -455,6 +479,7 @@ export default class TaiyiZeriMain extends Component{
 					onOptionsChange={this.onWorkbenchOptionsChange}
 					optionDefaults={taiyiZeriFullDefaultOptions}
 					getSchemeOptions={()=>this.effectiveScanOptions()}   /* 方案连内嵌页的页面口径键一起存 */
+					pageFactory={{ after23NewDay: defaultAfter23NewDay(), ...TAIYI_PAGE_SETTINGS.defaults() }}   /* 内嵌页自己那几项口径的出厂值:「口径」旁边只写改过的 */
 					tree={this.state.tree}
 					frozenTree={this._scanUiTree}
 					previewGeo={this._scanGeo || this.state.geo}   /* 冻结地点:概览口径=扫描口径 */

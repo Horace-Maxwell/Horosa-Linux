@@ -1,35 +1,42 @@
 // 七政四余 行运 golden(guolaoTransit,据古籍 §10):洞微大限/小限/月限/童限。
-import { computeDongwei, computeXiaoxian, computeYuexian, computeTongxian } from '../guolaoTransit';
+import { computeDongwei, computeXiaoxian, computeYuexianYear, computeTongxian } from '../guolaoTransit';
+import { monthLimitBranch } from '../guolaoMoiraTables';
 
-describe('洞微大限(§10.1 · WP-E 捷法重生成)', () => {
-	// WP-E:据《古今星制之别考》ch.3-4 捷法订正——出限虚岁 = 10 + 太阳宫内度/3 + 月份/12,不 floor;逐宫飞星吊度。
-	test('命宫顺行各宫年数表(命宫15相貌10…疾厄7,共12宫)', () => {
-		const d = computeDongwei(9);   // 太阳本宫 9°,无月份 → 10 + 9/3 = 13
-		expect(d.startAge).toBe(13);
-		expect(d.rows[0].palace).toBe('命宫');
-		expect(d.rows[0].years).toBe(15);
-		expect(d.rows[0].fromAge).toBe(13);
-		expect(d.rows[0].toAge).toBe(28);
-		expect(d.rows[1].palace).toBe('相貌');
-		expect(d.rows[1].years).toBe(10);
-		expect(d.rows[1].fromAge).toBe(28);
-		expect(d.rows.length).toBe(12);
-		expect(d.rows[11].palace).toBe('疾厄');
-	});
-	test('不 floor + 月份项:0°→10岁;29°→19.67岁;太阳19.5°+8月→17.17岁(PDF worked-example 17岁2月)', () => {
-		expect(computeDongwei(0).startAge).toBe(10);
-		expect(computeDongwei(29).startAge).toBe(19.67);    // 10+29/3,不 floor(旧 floor 给 19)
-		expect(computeDongwei(2.9).startAge).toBe(10.97);   // 10+2.9/3,不 floor
-		// PDF p12 worked-example:太阳巳宫 19.50°、8 月(酉月)生 → 17 岁 2 月出限 = 17.167 岁。
-		expect(computeDongwei(19.5, 8).startAge).toBe(17.17);
-	});
-	test('飞星吊度:命宫(15年)每年 30/15=2°,逐岁链式;入度=太阳宫内度', () => {
+describe('洞微大限(《星学大成》卷三起大限、卷七洞微百六限)', () => {
+	test('行限次序与年数:命、相貌、福德、官禄、迁移、疾厄、妻妾、奴仆、男女、田宅、兄弟、财帛', () => {
 		const d = computeDongwei(9);
-		expect(d.rows[0].perYearDeg).toBe(2);            // 30/15
-		expect(d.rows[0].entryDeg).toBe(9);              // 命宫入度=太阳宫内度
-		expect(d.rows[0].diaodu[0]).toEqual({ age: 13, deg: 9 });   // 第一岁:9°
-		expect(d.rows[0].diaodu[1]).toEqual({ age: 14, deg: 11 });  // 次岁:9+2
-		expect(d.rows[1].perYearDeg).toBe(3);            // 相貌 30/10=3
+		expect(d.rows.map((r)=>r.palace)).toEqual(['命宫', '相貌', '福德', '官禄', '迁移', '疾厄', '妻妾', '奴仆', '男女', '田宅', '兄弟', '财帛']);
+		expect(d.rows.slice(1).map((r)=>r.years)).toEqual([10, 11, 15, 8, 7, 11, 4.5, 4.5, 4.5, 5, 5]);
+	});
+	test('命宫走到出限那一岁为止,接着就是相貌(原书例:太阳宫内九度余 → 十三岁出童限,相貌到二十三岁)', () => {
+		const d = computeDongwei(9);   // 10 + 9/3 = 13
+		expect(d.startAge).toBe(13);
+		expect([d.rows[0].fromAge, d.rows[0].toAge]).toEqual([1, 13]);
+		expect([d.rows[1].fromAge, d.rows[1].toAge]).toEqual([13, 23]);
+		expect([d.rows[3].fromAge, d.rows[3].toAge]).toEqual([34, 49]);
+		for(let i = 1; i < 12; i++){ expect(d.rows[i].fromAge).toBe(d.rows[i - 1].toAge); }
+	});
+	test('出限虚岁 = 10 + 度/3 + 生月/12,不取整:早则十岁余、晚则二十岁', () => {
+		expect(computeDongwei(0).startAge).toBe(10);
+		expect(computeDongwei(29).startAge).toBe(19.67);
+		expect(computeDongwei(2.9).startAge).toBe(10.97);
+		// 太阳宫内 19.50°、八月(酉月)生 → 17 岁 2 月出限;命宫扣 16.5 年,每年约 1.82°
+		const d = computeDongwei(19.5, 8);
+		expect(d.startAge).toBe(17.17);
+		expect(d.rows[0].years).toBe(16.5);
+		expect(d.rows[0].perYearDeg).toBeCloseTo(1.82, 2);
+		expect(d.rows[1].fromAge).toBe(17.17);
+	});
+	test('命宫按通数十五年时,各宫入限岁数与原书逐条相同(福德二十六、官禄三十七、迁移五十二、疾厄六十、妻妾六十七、奴仆七十八)', () => {
+		const at = Object.fromEntries(computeDongwei(15).rows.map((r)=>[r.palace, r.fromAge + 1]));
+		expect(at).toMatchObject({ 福德: 26, 官禄: 37, 迁移: 52, 疾厄: 60, 妻妾: 67, 奴仆: 78 });
+	});
+	test('吊度逐岁列出,相貌每年三度', () => {
+		const d = computeDongwei(9);
+		expect(d.rows[0].entryDeg).toBe(9);
+		expect(d.rows[0].diaodu[0]).toEqual({ age: 1, deg: 9 });
+		expect(d.rows[1].perYearDeg).toBe(3);
+		expect(d.rows[1].diaodu.length).toBe(10);
 	});
 });
 
@@ -54,14 +61,16 @@ describe('小限(§10.2:生年支加命宫逆数)', () => {
 });
 
 describe('月限 + 童限(§10.2)', () => {
-	test('月限:小限宫起生月逆寻 + 宫名(防 undefined 回归)', () => {
-		// 命午、age1→小限午;正月(1)→午、二月→巳(逆)
-		expect(computeYuexian('午', 1, 1).palaceZi).toBe('午');
-		expect(computeYuexian('午', 1, 2).palaceZi).toBe('巳');
-		// palaceName 必须有(此前漏返致面板「undefined（酉）」)
-		expect(computeYuexian('午', 1, 1).palaceName).toBe('命宫');   // 午=命宫
-		expect(computeYuexian('午', 1, 2).palaceName).toBe('财帛');   // 巳=财帛(逆布)
-		expect(computeYuexian('午', 1, 8).palaceName).toBeTruthy();   // 任意月不 undefined
+	test('月限:生月起在今年小限宫、每月逆退一宫;生月以前接去年的小限宫数,与 monthLimitBranch 逐月一致', () => {
+		const rows = computeYuexianYear('午', 1, 1);
+		expect([rows[0].palaceZi, rows[0].palaceName]).toEqual(['午', '命宫']);
+		expect([rows[1].palaceZi, rows[1].palaceName]).toEqual(['巳', '财帛']);
+		const life = 125;   // 狮子 5°(午宫)
+		[1, 2, 13, 37, 60].forEach((age)=>[1, 6, 12].forEach((b)=>{
+			expect(computeYuexianYear('午', age, b).map((r)=>r.palaceZi)).toEqual(Array.from({ length: 12 }, (_, x)=>monthLimitBranch(life, age, b, x + 1)));
+			expect(computeYuexianYear('午', age, b)[b - 1].palaceZi).toBe(computeXiaoxian('午', age).palaceZi);
+		}));
+		expect(computeYuexianYear('午', 5, 0)).toEqual([]);
 	});
 	test('童限:命财疾妻福顺排;出限≈逆至中气三日一年+10', () => {
 		const t = computeTongxian(45);   // 太阳45°:距上一中气(45=15×3)0° → 出限10岁

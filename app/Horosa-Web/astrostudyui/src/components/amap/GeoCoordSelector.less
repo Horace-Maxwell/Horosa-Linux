@@ -55,15 +55,11 @@
 	white-space: nowrap;
 }
 
-.tzOffset {
-	color: var(--horosa-accent-strong);
-}
-
 .tzDst {
 	padding: 1px 7px;
 	border-radius: 999px;
 	font-size: var(--horosa-fs-small);
-	color: var(--horosa-gold, #c9912e);
+	color: var(--horosa-gold-ink);
 	border: 1px solid var(--horosa-gold, #c9912e);
 }
 
@@ -137,14 +133,24 @@
 }
 
 .cityName {
+	min-width: 0;
 	font-size: var(--horosa-fs-body-lg);
 	font-weight: 500;
+	overflow-wrap: break-word;
 }
 
 .cityRegion {
+	flex: 0 0 auto;
 	font-size: var(--horosa-fs-small);
 	color: var(--horosa-muted);
 	white-space: nowrap;
+	text-align: right;
+
+	small {
+		display: block;
+		font-size: var(--horosa-fs-caption);
+		font-variant-numeric: tabular-nums;
+	}
 }
 
 .cityEmpty {
@@ -163,6 +169,10 @@
 .manualRow :global(.xq-input) {
 	flex: 1;
 	min-width: 0;
+	padding-left: 8px;
+	padding-right: 6px;
+	font-size: var(--horosa-fs-body);
+	font-variant-numeric: tabular-nums;
 }
 
 .mapWrap {

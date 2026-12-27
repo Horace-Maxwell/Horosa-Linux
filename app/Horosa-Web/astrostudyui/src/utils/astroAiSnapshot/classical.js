@@ -107,6 +107,16 @@ function buildPatternOverviewLines(chartObj){
 	if(data.loneMoon && data.loneMoon.has){ lines.push('孤月独明：是（夜生·唯月在地平上）'); }
 	const ap = data.apriori || {};
 	if(ap.has){ lines.push(`先验权力：${ap.links.map((lk)=> `${msg(lk.a)}${lk.kind}${msg(lk.b)}(${lk.which})`).join('、')}${ap.eightKill ? '·夜生·八杀朝天大贵' : '·昼生·非八杀朝天'}`); }
+	// 互容 / 接纳是有情还是无情(与主页「格局速览」同一判据)
+	const conn = data.connections || {};
+	const pureOf = (p)=>(p ? `${p.label}${p.swap ? '·互换' : ''}` : '');
+	const pure = (conn.mutual || []).filter((c)=>c.purity).map((c)=>`${msg(c.a)}与${msg(c.b)}互容 ${pureOf(c.purity)}`)
+		.concat((conn.reception || []).filter((c)=>c.purity).map((c)=>`${msg(c.supplier)}接纳${msg(c.beneficiary)} ${pureOf(c.purity)}`));
+	if(pure.length){ lines.push(`有情无情：${pure.filter((x, i)=>pure.indexOf(x) === i).join('、')}`); }
+	const loop = data.dispositor || {};
+	const chain = ((loop.finals || []).length ? [`终极 ${loop.finals.map((x)=> msg(x)).join('')}`] : [])
+		.concat((loop.loops || []).map((lp)=>`环 ${lp.ids.map((x)=> msg(x)).join('')}${lp.purity ? ` ${pureOf(lp.purity)}` : ''}`));
+	if(chain.length){ lines.push(`主宰循环：${chain.join('；')}`); }
 	const mm = data.moonMercury || {};
 	const oneMM = (o)=> o ? `${patSignCn(o.sign)}${o.modality ? `·${o.modality}` : ''}${o.ruler ? `·主${msg(o.ruler)}${o.rulerDign || ''}` : ''}${o.flags && o.flags.length ? `·${o.flags.join('')}` : ''}` : '';
 	if(mm.moon){ lines.push(`心性(月)：${oneMM(mm.moon)}`); }
@@ -117,6 +127,12 @@ function buildPatternOverviewLines(chartObj){
 	const j = data.jupiter;
 	if(j && j.present){ lines.push(`木星：${j.strong ? '强吉' : '非强吉'}·${patSignCn(j.sign)}${j.dign ? `·${j.dign}` : ''}·照耀${j.litCount}星${j.lit && j.lit.length ? `（${j.lit.map((x)=> msg(x)).join('、')}）` : ''}`); }
 	if((data.afflictedRulers || []).length){ lines.push(`后天凶星：${data.afflictedRulers.map((x)=> msg(x)).join('、')}`); }
+	// 不成立的几项合成一行(主页「格局速览」逐项写着「无 / 否」)
+	const kinds = ((chartObj.surround && chartObj.surround.besiegement) || []).map((b)=>b.kind);
+	const none = ['围攻', '围荣', '围耀'].filter((k)=>kinds.indexOf(k) < 0)
+		.concat((conn.mutual || []).length ? [] : ['互容'], (conn.reception || []).length ? [] : ['接纳'], ap.has ? [] : ['先验权力'], d && d.has ? [] : ['龙截龙拥'],
+			data.loneMoon && data.loneMoon.has ? [] : ['孤月独明'], chain.length ? [] : ['主宰循环'], (data.afflictedRulers || []).length ? [] : ['后天凶星']);
+	if(none.length){ lines.push(`未见：${none.join('、')}`); }
 	return lines;
 }
 

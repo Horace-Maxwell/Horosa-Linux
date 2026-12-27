@@ -9,7 +9,7 @@
 import React, { Component } from 'react';
 import { XQSelect as Select } from '../xq-ui';
 import { pointerLocalRatio } from '../../utils/zoomDomain';
-import { isUiEnglish } from '../../utils/uiEnglish';
+import { isUiEnglish, isUiPhraseMode } from '../../utils/uiEnglish';
 import TermGlossary, { hasTerms } from './TermGlossary';
 
 const NAV_W = 212;
@@ -37,11 +37,11 @@ export function resolveChapterKey(book, ctx){
 	return picked || tryKey(c.currentSubTab) || tryKey(c.hostTechnique) || chapters[0].key;
 }
 
-// 英文界面专有的一章:译名 ↔ 中文原名。排在最前;不参与「当前技法」的判定,也不进给 AI 的纯文本(那份只读 book)
+// 英文 / 日文界面专有的一章:译名 ↔ 中文原名。排在最前;不参与「当前技法」的判定,也不进给 AI 的纯文本(那份只读 book)
 function glossaryGroup(ctx){
 	const tab = ctx && ctx.currentTab;
-	if(!tab || !isUiEnglish() || !hasTerms(tab)){ return null; }
-	return { key: '__terms', label: '术语', chapters: [{ key: '__terms', label: '术语中英对照', render: ()=><TermGlossary tab={tab} /> }] };
+	if(!tab || !isUiPhraseMode() || !hasTerms(tab)){ return null; }
+	return { key: '__terms', label: '术语', chapters: [{ key: '__terms', label: isUiEnglish() ? '术语中英对照' : '术语中日对照', render: ()=><TermGlossary tab={tab} /> }] };
 }
 
 class HelpBook extends Component{

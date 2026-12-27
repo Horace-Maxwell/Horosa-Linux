@@ -7,7 +7,7 @@ const baziParams = (date, time, gender)=>({ date, time, zone: '+08:00', lon: '12
 const zwOf = (date, time, gender)=>({ birth: { date, time, zone: '+08:00', lon: '121e28', lat: '31n14', gpsLon: 121.47, gpsLat: 31.23, ad: 1, gender }, opts: { timeAlg: 0, after23NewDay: 1, lateZiHourUseNextDay: 1 } });
 
 describe('关系判定', ()=>{
-	test('地支冲合刑害 / 自刑 / 三合;五行生克以前者为主语', ()=>{
+	test('地支冲合刑害 / 自刑 / 三合；五行生克以前者为主语', ()=>{
 		expect(zhiRelations('子', '午')).toEqual(['六冲']);
 		expect(zhiRelations('子', '丑')).toEqual(['六合']);
 		expect(zhiRelations('申', '子')).toEqual(['三合(水·半合)']);
@@ -27,9 +27,9 @@ describe('八字合婚', ()=>{
 	test('年命 / 日柱夫妻宫 / 喜忌互补三段齐;庚午(路旁土,属马)× 壬申(剑锋金,属猴)= 土生金;不出分数', ()=>{
 		const t = buildBaziHehunText(baziParams('1990-05-18', '10:00:00', 1), baziParams('1992-03-07', '08:30:00', 0), { selfName: '张三', otherName: '李四' });
 		['[年命]', '[日柱 · 夫妻宫]', '[喜忌互补]', '[说明]'].forEach((h)=>expect(t).toContain(h));
-		expect(t).toContain('庚午年(路旁土),属马');
-		expect(t).toContain('壬申年(剑锋金),属猴');
-		expect(t).toContain('年命纳音:土 与 金,土生金');
+		expect(t).toContain('庚午年(路旁土)，属马');
+		expect(t).toContain('壬申年(剑锋金)，属猴');
+		expect(t).toContain('年命纳音：土 与 金,土生金');
 		expect(t).toMatch(/日支\(夫妻宫\)/);
 		expect(t).toMatch(/属(本人|对方)(喜用|忌神)|不在(本人|对方)喜忌中/);
 		expect(t).not.toContain('属其');
@@ -46,7 +46,7 @@ describe('紫微合盘', ()=>{
 			['[对方生年四化入本人宫位]', '[本人生年四化入对方宫位]', '[命宫 / 夫妻宫主星对照]', '[说明]'].forEach((h)=>expect(t).toContain(h));
 			const ren = getActiveSiHuaGan()['壬'];
 			ren.forEach((star, i)=>expect(t).toContain(`${star}化${['禄', '权', '科', '忌'][i]} → `));
-			expect(t).toMatch(/本人:命宫 \S+/);
+			expect(t).toMatch(/本人：命宫 \S+/);
 			// 宫名归一:夫妻宫有主星时必须列出(此前按「夫妻」找带「宫」字的宫名,恒报无主星)
 			const a = require('../../components/ziwei/ZiweiCalc').calcZiwei(zwOf('1990-05-18', '10:00:00', 1).birth, zwOf('1990-05-18', '10:00:00', 1).opts);
 			const fq = a.houses.find((h)=>`${h.name}`.replace(/宫$/, '') === '夫妻');
@@ -54,7 +54,7 @@ describe('紫微合盘', ()=>{
 			expect(t).toContain(`夫妻宫 ${fqMain || '无主星(借对宫)'}`);
 			ZWSchool.school = 'zhongzhou'; refreshActiveSiHua();
 			const t2 = buildZiweiPairText(zwOf('1990-05-18', '10:00:00', 1), zwOf('1992-03-07', '08:30:00', 0));
-			expect(t2).toContain('四化表:中州');
+			expect(t2).toContain('四化表：中州');
 			expect(t2).toContain(`${getActiveSiHuaGan()['壬'][2]}化科`);
 		}finally{
 			ZWSchool.school = prev; refreshActiveSiHua();
@@ -72,8 +72,8 @@ describe('紫微合盘 · 两人各按自己的四化流派', ()=>{
 			const other = zwOf('1992-03-07', '08:30:00', 0);
 			expect(SiHuaTables.zhongzhou['庚'][2]).not.toBe(SiHuaTables.beipai['庚'][2]);
 			const t = buildZiweiPairText(self, other, { selfName: '张三', otherName: '李四' });
-			expect(t).toContain('[本人生年四化入对方宫位](四化表:中州派,按本人记录的流派)');
-			expect(t).toContain('[对方生年四化入本人宫位](四化表:通用·飞星,对方记录没存流派,按当前设置)');
+			expect(t).toContain('[本人生年四化入对方宫位](四化表：中州派，按本人记录的流派)');
+			expect(t).toContain('[对方生年四化入本人宫位](四化表：通用·飞星，对方记录没存流派，按当前设置)');
 			const selfLine = t.split('\n').find((l)=>l.indexOf('本人「张三」生年') === 0);
 			expect(selfLine).toContain(`${SiHuaTables.zhongzhou['庚'][2]}化科`);
 			const otherLine = t.split('\n').find((l)=>l.indexOf('对方「李四」生年') === 0);
@@ -96,10 +96,10 @@ describe('紫微合盘 · 两人各按自己的四化流派', ()=>{
 		const A = rec('张三', '1990-05-18 10:00:00', 1, { sihuaSchool: 'zhongzhou' });
 		const B = rec('李四', '1992-03-07 08:30:00', 0);
 		const z = getPairChineseTexts(A, B, ['ziwei'], { selfName: '张三', otherName: '李四' }).ziwei;
-		expect(z).toContain('(四化表:中州派,按本人记录的流派)');
+		expect(z).toContain('(四化表：中州派，按本人记录的流派)');
 		// 换成另一流派 → 不命中旧缓存
 		const z2 = getPairChineseTexts({ ...A, sihuaSchool: 'beipai' }, B, ['ziwei'], { selfName: '张三', otherName: '李四' }).ziwei;
-		expect(z2).toContain('(四化表:通用·飞星,按本人记录的流派)');
+		expect(z2).toContain('(四化表：通用·飞星，按本人记录的流派)');
 	});
 });
 
@@ -215,51 +215,51 @@ describe('干支关系 · 与八字引擎同一套规则表(全表对拍独立�
 describe('八字合婚 · 四柱逐柱对照与两人合局(人工核过的样例)', ()=>{
 	const line = (t, head)=>t.split('\n').find((l)=>l.indexOf(head) === 0);
 	const block = (t, header)=>{ const ls = t.split('\n'); const i = ls.findIndex((l)=>l.indexOf(header) === 0); const out = []; for(let k = i + 1; k < ls.length && ls[k].charAt(0) !== '['; k++){ out.push(ls[k]); } return out; };
-	test('样例一 庚午 辛巳 癸未 丁巳 × 壬申 癸卯 壬午 甲辰:日支未午六合;巳午未是本人自己齐的三会、不算两人合局', ()=>{
+	test('样例一 庚午 辛巳 癸未 丁巳 × 壬申 癸卯 壬午 甲辰:日支未午六合；巳午未是本人自己齐的三会、不算两人合局', ()=>{
 		const t = buildBaziHehunText(baziParams('1990-05-18', '10:00:00', 1), baziParams('1992-03-07', '08:30:00', 0));
 		expect(block(t, '[四柱逐柱对照]')).toEqual([
-			'年柱 庚午 × 壬申:天干 庚壬 无合冲;地支 午申 无冲合刑害',
-			'月柱 辛巳 × 癸卯:天干 辛癸 无合冲;地支 巳卯 无冲合刑害',
-			'日柱 癸未 × 壬午:天干 癸壬 无合冲;地支 未午 六合',
-			'时柱 丁巳 × 甲辰:天干 丁甲 无合冲;地支 巳辰 无冲合刑害',
+			'年柱 庚午 × 壬申：天干 庚壬 无合冲；地支 午申 无冲合刑害',
+			'月柱 辛巳 × 癸卯：天干 辛癸 无合冲；地支 巳卯 无冲合刑害',
+			'日柱 癸未 × 壬午：天干 癸壬 无合冲；地支 未午 六合',
+			'时柱 丁巳 × 甲辰：天干 丁甲 无合冲；地支 巳辰 无冲合刑害',
 		]);
 		expect(block(t, '[两人地支合局]')).toEqual(['无(两人地支合起来没有新齐的三合局 / 三会局 / 三刑)']);
-		expect(line(t, '日干 ')).toBe('日干 癸壬:无合冲;日主五行 水 与 水,比和');
-		expect(line(t, '日支(夫妻宫)')).toBe('日支(夫妻宫)未午:六合');
+		expect(line(t, '日干 ')).toBe('日干 癸壬：无合冲；日主五行 水 与 水,比和');
+		expect(line(t, '日支(夫妻宫)')).toBe('日支(夫妻宫)未午：六合');
 	});
 	test('样例二 甲子 己巳 丙寅 癸巳 × 己卯 丁丑 壬申 壬寅:甲己五合 / 子卯相刑 / 丙壬相冲 / 寅申六冲且相刑 / 巳寅刑害 / 寅巳申两人凑成三刑', ()=>{
 		const t = buildBaziHehunText(baziParams('1984-06-01', '10:00:00', 1), baziParams('2000-01-15', '04:00:00', 1));
 		expect(block(t, '[四柱逐柱对照]')).toEqual([
-			'年柱 甲子 × 己卯:天干 甲己 五合(合化土);地支 子卯 相刑',
-			'月柱 己巳 × 丁丑:天干 己丁 无合冲;地支 巳丑 三合(金·拱合)',
-			'日柱 丙寅 × 壬申:天干 丙壬 相冲;地支 寅申 六冲、相刑',
-			'时柱 癸巳 × 壬寅:天干 癸壬 无合冲;地支 巳寅 相刑、六害',
+			'年柱 甲子 × 己卯：天干 甲己 五合(合化土)；地支 子卯 相刑',
+			'月柱 己巳 × 丁丑：天干 己丁 无合冲；地支 巳丑 三合(金·拱合)',
+			'日柱 丙寅 × 壬申：天干 丙壬 相冲；地支 寅申 六冲、相刑',
+			'时柱 癸巳 × 壬寅：天干 癸壬 无合冲；地支 巳寅 相刑、六害',
 		]);
-		expect(block(t, '[两人地支合局]')).toEqual(['寅巳申三刑:本人 月支巳、日支寅、时支巳;对方 日支申、时支寅']);
-		expect(line(t, '生肖(年支')).toBe('生肖(年支 子卯):相刑');
-		expect(line(t, '日干 ')).toBe('日干 丙壬:天干相冲;日主五行 火 与 水,水克火');
-		expect(line(t, '日支(夫妻宫)')).toBe('日支(夫妻宫)寅申:六冲、相刑');
+		expect(block(t, '[两人地支合局]')).toEqual(['寅巳申三刑：本人 月支巳、日支寅、时支巳；对方 日支申、时支寅']);
+		expect(line(t, '生肖(年支')).toBe('生肖(年支 子卯)：相刑');
+		expect(line(t, '日干 ')).toBe('日干 丙壬：天干相冲；日主五行 火 与 水,水克火');
+		expect(line(t, '日支(夫妻宫)')).toBe('日支(夫妻宫)寅申：六冲、相刑');
 		// 互换两人:本人 / 对方随之互换,关系不变
 		const r = buildBaziHehunText(baziParams('2000-01-15', '04:00:00', 1), baziParams('1984-06-01', '10:00:00', 1));
-		expect(block(r, '[两人地支合局]')).toEqual(['寅巳申三刑:本人 日支申、时支寅;对方 月支巳、日支寅、时支巳']);
-		expect(line(r, '日柱 ')).toBe('日柱 壬申 × 丙寅:天干 壬丙 相冲;地支 申寅 六冲、相刑');
+		expect(block(r, '[两人地支合局]')).toEqual(['寅巳申三刑：本人 日支申、时支寅；对方 月支巳、日支寅、时支巳']);
+		expect(line(r, '日柱 ')).toBe('日柱 壬申 × 丙寅：天干 壬丙 相冲；地支 申寅 六冲、相刑');
 	});
-	test('样例三 壬申 癸卯 壬午 甲辰 × 丙子 庚子 壬午 庚子(23:30 子初换日):申子辰两人凑齐三合水局 / 子卯刑 / 午午自刑且日柱相同 / 甲庚 壬丙相冲', ()=>{
+	test('样例三 壬申 癸卯 壬午 甲辰 × 丙子 庚子 壬午 庚子(23:30 子初换日)：申子辰两人凑齐三合水局 / 子卯刑 / 午午自刑且日柱相同 / 甲庚 壬丙相冲', ()=>{
 		const t = buildBaziHehunText(baziParams('1992-03-07', '08:30:00', 0), baziParams('1996-12-10', '23:30:00', 0));
 		expect(block(t, '[四柱逐柱对照]')).toEqual([
-			'年柱 壬申 × 丙子:天干 壬丙 相冲;地支 申子 三合(水·半合)',
-			'月柱 癸卯 × 庚子:天干 癸庚 无合冲;地支 卯子 相刑',
-			'日柱 壬午 × 壬午:天干 壬壬 无合冲;地支 午午 自刑(两人此柱干支相同)',
-			'时柱 甲辰 × 庚子:天干 甲庚 相冲;地支 辰子 三合(水·半合)',
+			'年柱 壬申 × 丙子：天干 壬丙 相冲；地支 申子 三合(水·半合)',
+			'月柱 癸卯 × 庚子：天干 癸庚 无合冲；地支 卯子 相刑',
+			'日柱 壬午 × 壬午：天干 壬壬 无合冲；地支 午午 自刑(两人此柱干支相同)',
+			'时柱 甲辰 × 庚子：天干 甲庚 相冲；地支 辰子 三合(水·半合)',
 		]);
-		expect(block(t, '[两人地支合局]')).toEqual(['申子辰三合水局:本人 年支申、时支辰;对方 年支子、月支子、时支子']);
-		expect(line(t, '生肖(年支')).toBe('生肖(年支 申子):三合(水·半合)');
-		expect(line(t, '日支(夫妻宫)')).toBe('日支(夫妻宫)午午:自刑');
+		expect(block(t, '[两人地支合局]')).toEqual(['申子辰三合水局：本人 年支申、时支辰；对方 年支子、月支子、时支子']);
+		expect(line(t, '生肖(年支')).toBe('生肖(年支 申子)：三合(水·半合)');
+		expect(line(t, '日支(夫妻宫)')).toBe('日支(夫妻宫)午午：自刑');
 	});
 	test('样例四 庚午 × 丙子:年支子午六冲(生肖相冲),年命合婚口径照列;只列事实不出分数', ()=>{
 		const t = buildBaziHehunText(baziParams('1990-05-18', '10:00:00', 1), baziParams('1996-12-10', '23:30:00', 0));
-		expect(line(t, '生肖(年支')).toBe('生肖(年支 午子):六冲');
-		expect(line(t, '年柱 ')).toBe('年柱 庚午 × 丙子:天干 庚丙 无合冲;地支 午子 六冲');
+		expect(line(t, '生肖(年支')).toBe('生肖(年支 午子)：六冲');
+		expect(line(t, '年柱 ')).toBe('年柱 庚午 × 丙子：天干 庚丙 无合冲；地支 午子 六冲');
 		expect(line(t, '年命纳音')).toContain('土 与 水,土克水');
 		expect(t).not.toMatch(/\d+\s*分|大吉|大凶|不宜婚配/);
 	});
@@ -270,8 +270,8 @@ describe('紫微合盘 · 命宫 / 身宫互落与四化入宫带地支(人工�
 	const withSchool = (school, fn)=>{ const prev = ZWSchool.school; try{ ZWSchool.school = school; refreshActiveSiHua(); return fn(); }finally{ ZWSchool.school = prev; refreshActiveSiHua(); } };
 	test('样例一 庚午年 命子身戌 × 壬申年 命亥身未(通用·飞星;中州派化科随之改天府)', ()=>{
 		const t = withSchool('beipai', ()=>buildZiweiPairText(zwOf('1990-05-18', '10:00:00', 1), zwOf('1992-03-07', '08:30:00', 0), { selfName: '张三', otherName: '李四' }));
-		expect(line(t, '对方「李四」生年')).toBe('对方「李四」生年 壬:天梁化禄 → 官禄宫(辰);紫微化权 → 交友宫(巳);左辅化科 → 疾厄宫(未);武曲化忌 → 父母宫(丑)');
-		expect(line(t, '本人「张三」生年')).toBe('本人「张三」生年 庚:太阳化禄 → 命宫(亥);武曲化权 → 兄弟宫(戌);太阴化科 → 官禄宫(卯);天同化忌 → 夫妻宫(酉)');
+		expect(line(t, '对方「李四」生年')).toBe('对方「李四」生年 壬：天梁化禄 → 官禄宫(辰)；紫微化权 → 交友宫(巳)；左辅化科 → 疾厄宫(未)；武曲化忌 → 父母宫(丑)');
+		expect(line(t, '本人「张三」生年')).toBe('本人「张三」生年 庚：太阳化禄 → 命宫(亥)；武曲化权 → 兄弟宫(戌)；太阴化科 → 官禄宫(卯)；天同化忌 → 夫妻宫(酉)');
 		expect(t).toContain('[对方命宫 / 身宫落入本人宫位]\n对方命宫在亥 → 本人兄弟宫;对方身宫在未 → 本人疾厄宫');
 		expect(t).toContain('[本人命宫 / 身宫落入对方宫位]\n本人命宫在子 → 对方父母宫;本人身宫在戌 → 对方兄弟宫');
 		const z = withSchool('zhongzhou', ()=>buildZiweiPairText(zwOf('1990-05-18', '10:00:00', 1), zwOf('1992-03-07', '08:30:00', 0), { selfName: '张三', otherName: '李四' }));
@@ -280,8 +280,8 @@ describe('紫微合盘 · 命宫 / 身宫互落与四化入宫带地支(人工�
 	});
 	test('样例二 甲子年 命丑身亥 × 丙子年 午时命身同宫于午', ()=>{
 		const t = withSchool('beipai', ()=>buildZiweiPairText(zwOf('1984-06-01', '10:00:00', 1), zwOf('1996-12-20', '12:00:00', 0)));
-		expect(line(t, '对方「对方」生年')).toBe('对方「对方」生年 丙:天同化禄 → 财帛宫(酉);天机化权 → 命宫(丑);文昌化科 → 官禄宫(巳);廉贞化忌 → 交友宫(午)');
-		expect(line(t, '本人「本人」生年')).toBe('本人「本人」生年 甲:廉贞化禄 → 官禄宫(戌);破军化权 → 福德宫(申);武曲化科 → 财帛宫(寅);太阳化忌 → 子女宫(卯)');
+		expect(line(t, '对方「对方」生年')).toBe('对方「对方」生年 丙：天同化禄 → 财帛宫(酉)；天机化权 → 命宫(丑)；文昌化科 → 官禄宫(巳)；廉贞化忌 → 交友宫(午)');
+		expect(line(t, '本人「本人」生年')).toBe('本人「本人」生年 甲：廉贞化禄 → 官禄宫(戌)；破军化权 → 福德宫(申)；武曲化科 → 财帛宫(寅)；太阳化忌 → 子女宫(卯)');
 		expect(line(t, '对方命宫在')).toBe('对方命宫在午 → 本人交友宫;对方身宫在午 → 本人交友宫(命身同宫)');
 		expect(line(t, '本人命宫在')).toBe('本人命宫在丑 → 对方疾厄宫;本人身宫在亥 → 对方交友宫');
 	});

@@ -8,6 +8,7 @@ import {randomStr, detectOS, distanceInCircleAbs, creatTooltip, positionFloating
 import { fillTextFromStroke, drawTextV} from '../graph/GraphHelper';
 import {ZiSign,} from '../suzhan/SZConst';
 import { userNameClass } from '../../utils/uiEnglish';
+import { chartHorizonDiurnal } from '../../utils/derivedChartSource';
 import { formatZoneLabel } from '../../utils/zoneText';   // 时区一律 UTC±HH:MM
 
 
@@ -345,9 +346,6 @@ class Su28ChartCircle {
 	}
 
 	getEastRa(){
-		// let signsRA = this.chartObj.signsRA;
-		// let scop = signsRA[7];
-		// return scop.ra + 15;
 		let fang = this.houseMap.get('房');
 		return fang.ra;
 
@@ -600,7 +598,6 @@ class Su28ChartCircle {
 	}
 
 	drawPlanet(stars, r, pnt, housera, txtPosR, degSet, samecolorwithsign, txtforward, txtplanet){
-		let hmap = this.houseMap;
 		let sigraList = this.chartObj.signsRA;
 		let eastRa = this.getEastRa();
 		// 先捕获大图判定:下面 d3 回调是 function(){},内部 this 是 DOM 文本节点,
@@ -643,13 +640,6 @@ class Su28ChartCircle {
 				return fontfamily[idx];
 			})
 			.attr('stroke', function(d, idx){
-				// if(samecolorwithsign){
-				// 	return Su28Helper.getSu28PlanetColorCircle(pnt, hmap, sigraList);
-				// }else{
-				// 	let sn = pnt.su28;
-				// 	let su = hmap.get(sn)					
-				// 	return Su28Helper.getSu28ColorCircle(su);
-				// }				
 				return AstroConst.AstroColor[pnt.sign];
 			})
 			.attr('font-weight', 100)
@@ -748,14 +738,14 @@ class Su28ChartCircle {
 		];
 		if(params.zodiacal.value === AstroConst.SIDEREAL){
 			commtxts.push(AstroText.AstroTxtMsg[params.zodiacal.value]);
-			let txt = this.chartObj.isDiurnal ? '，日生盘' : '，夜生盘';
+			let txt = chartHorizonDiurnal(this.chartObj) ? '，日生盘' : '，夜生盘';
 			txt = AstroConst.HouseSys[params.hsys.value + ''] + txt;
 			commtxts.push(txt)
 		}else{
 			let zodtxt = AstroConst.ZODIACAL[params.zodiacal.value + ''];
 			let txt = AstroText.AstroMsg[zodtxt] + '，' + AstroConst.HouseSys[params.hsys.value + '']
 			commtxts.push(txt);
-			commtxts.push(this.chartObj.isDiurnal ? '日生盘' : '夜生盘');
+			commtxts.push(chartHorizonDiurnal(this.chartObj) ? '日生盘' : '夜生盘');
 		}
 		let txts = [];
 		if(params.name.value){

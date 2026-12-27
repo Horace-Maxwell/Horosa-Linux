@@ -10,15 +10,17 @@ const ctx = { origin: 'mcp', requestId: 'zs' };
 beforeEach(()=>{ window.localStorage.clear(); __resetToolsForTests(); setAgentEnabled(true); registerBuiltinTools(); });
 afterEach(()=>setAgentEnabled(false));
 
-test('各流派方案:名字 / 条件树 / 口径摘要原样回;最近择时同列', async ()=>{
-	const tree = { op: 'all', conditions: [{ type: 'day_ganzhi', params: { gan: '甲' } }] };
-	liurengZeriSchemeStore.saveScheme('嫁娶吉日', { cfg: { start: '2026-12-01', end: '2026-12-31', place: '北京' } }, tree);
-	liurengZeriSchemeStore.pushHistory({ cfg: { start: '2026-11-01', end: '2026-11-30' } }, tree);
+test('各流派方案:名字 / 条件树 / 口径摘要按搜索的写法回(可原样交回);最近择时同列', async ()=>{
+	const tree = { op: 'any', conditions: [{ type: 'day_ganzhi', params: { gan: '甲' } }, { type: 'day_ganzhi', params: { gan: '乙' }, negate: true }] };
+	const leaf = (gan, joiner, negate)=>({ kind: 'leaf', type: 'day_ganzhi', negate, joiner, params: { gan } });
+	const pageTree = { kind: 'group', negate: false, joiner: 'all', children: [leaf('甲', 'all', false), leaf('乙', 'any', true)] };
+	liurengZeriSchemeStore.saveScheme('嫁娶吉日', { cfg: { startDate: '2026-12-01', startTime: '06:00', endDate: '2026-12-31', endTime: '23:59' }, geo: { pos: '北京', zone: '+08:00', gpsLat: 39.9, gpsLon: 116.4, lat: '39n54', lon: '116e24' } }, pageTree);
+	liurengZeriSchemeStore.pushHistory({ cfg: { startDate: '2026-11-01', endDate: '2026-11-30' } }, pageTree);
 	const r = await runTool('list_zeri_schemes', { school: 'liureng' }, ctx);
 	expect(r.ok).toBe(true);
 	expect(r.data.schemes.map((s)=>s.name)).toEqual(['嫁娶吉日']);
 	expect(r.data.schemes[0].conditions).toEqual(tree);
-	expect(r.data.schemes[0].calibre).toEqual(expect.objectContaining({ start: '2026-12-01', place: '北京' }));
+	expect(r.data.schemes[0].calibre).toEqual({ start: '2026-12-01 06:00', end: '2026-12-31 23:59', pos: '北京', zone: '+08:00', gpsLat: 39.9, gpsLon: 116.4 });
 	expect(r.data.history.length).toBe(1);
 	const noHist = await runTool('list_zeri_schemes', { school: 'liureng', history: false }, ctx);
 	expect(noHist.data.history).toBeUndefined();

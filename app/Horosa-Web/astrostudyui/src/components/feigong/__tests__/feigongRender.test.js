@@ -21,7 +21,7 @@ const render = (slot, ju)=>{
 };
 
 describe('飞宫 · 渲染冒烟', ()=>{
-	test('中栏 SVG 同心盘:子局中宫戊癸+青龙宫+十二支环', ()=>{
+	test('中栏 SVG 同心盘：子局中宫戊癸+青龙宫+十二支环', ()=>{
 		const h = render('center');
 		expect(h).toContain('<svg');
 		expect(h).toContain('戊癸');
@@ -41,7 +41,7 @@ describe('飞宫 · 渲染冒烟', ()=>{
 		expect(render(undefined)).toContain('局面判读');
 		const inst = new FeiGongMain({ fields: FIELDS, value: VALUE });
 		inst.props = { fields: FIELDS, value: VALUE };
-		expect(renderToStaticMarkup(inst.render())).toContain('horosa-huangji-empty');
+		expect(renderToStaticMarkup(inst.render())).toContain('horosa-cast-start');
 		const c = inst.ctx();
 		expect(c.hourZhi).toBe('午');
 		expect(c.dayGan).toBe('丙');
@@ -56,9 +56,9 @@ describe('飞宫 · AI 快照段头金标', ()=>{
 		let last = -1;
 		HEADS.forEach((hd)=>{ const i = t.indexOf(hd); expect(i).toBeGreaterThan(last); last = i; });
 		expect(t).toContain('青龙(甲)落 1 宫');
-		expect(t).toContain('中宫双干:戊癸');
+		expect(t).toContain('中宫双干：戊癸');
 		expect(t).toContain('休门起 2 宫');
-		expect(t).toContain('所问:问出行');
+		expect(t).toContain('所问：问出行');
 	});
 	test('②命宫段:35 岁调整数 35(三十不动),命宫 5→值五宫看戊;主客段丙申', ()=>{
 		const t = buildFeiGongSnapshotText(JU, { mingAge: 35, mingGender: 'male' });
@@ -69,7 +69,7 @@ describe('飞宫 · AI 快照段头金标', ()=>{
 	test('③无头重算:冻结起支自 payload;缺支返空', ()=>{
 		expect(buildFeiGongSnapshotForCase({}, {})).toBe('');
 		const t = buildFeiGongSnapshotForCase({ qiZhi: '子', dayGan: '丙', dayZhi: '申', askEvent: 'x' }, {});
-		expect(t).toContain('起支:子');
-		expect(t).toContain('中宫双干:戊癸');
+		expect(t).toContain('起支：子');
+		expect(t).toContain('中宫双干：戊癸');
 	});
 });

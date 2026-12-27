@@ -888,41 +888,5 @@ public class BaZi {
 			
 		}
 	}
-
-	public static void main(String[] args) {
-		String dtstr = "1976-07-06 21:11:00";
-//		dtstr = "1-06-10 11:20:38";
-//		dtstr = "1-01-01 11:20:38";
-//		dtstr = "1500-02-28 11:20:38";
-//		dtstr = "1-06-10 11:20:38";
-//		dtstr = "1995-09-30 01:10:00";
-//		dtstr = "2019-10-09 16:00";
-//		dtstr = "2021-02-03 23:58:55";
-//		dtstr = "2021-02-07 17:03:29";
-//		dtstr = "-433-02-11 08:00:00";
-		dtstr = "-5049-07-20 08:00:00";
-		
-		String zone = "+08:00";
-		String lon = "118e32";
-		String lat = "36n37";
-		
-		lon = "108e27";
-		lat = "34s03";
-
-		lon = "119e18";
-		lat = "26n05";
-	
-		int ad = 1;
-		if(dtstr.startsWith("-")) {
-			ad = -1;
-		}
-		
-		BaZi bz = new BaZi(ad, dtstr, zone, lon, lat, TimeZiAlg.RealSun, false, GodRule.ZhuRi, false, true);
-		bz.calculate(PhaseType.HuoTu);
-		
-		
-		String json = JsonUtility.encodePretty(bz);
-		System.out.println(json);
-	}
 	
 }

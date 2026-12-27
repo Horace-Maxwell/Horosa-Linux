@@ -20,7 +20,6 @@ public class QueueLog {
 
 	
 	public static org.slf4j.Logger globalLog = LoggerFactory.getLogger(QueueLog.class);
-//	public static Logger globalLog = LogManager.getLogger(QueueLog.class);
 	
 	private static ExecutionGroup executor = new ExecutionGroup(64, "QueueLog");
 	private static ExecutionGroup sendHandlerExecutor = new ExecutionGroup(64, "SendCenterHandlerExecutor");
@@ -304,11 +303,4 @@ public class QueueLog {
     	}catch(Exception e) {
     	}
     }
-    
-    public static void main(String[] args) {
-    	String format = "test is a test, {}={}";
-    	String msg = getMsg(format);
-    	System.out.println(msg);
-    }
-
 }

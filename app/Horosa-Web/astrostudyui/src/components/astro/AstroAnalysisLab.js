@@ -9,7 +9,10 @@ import { buildPatternOverview } from '../../utils/astroPatternOverview';
 import { fixedStarOrbParamsFor } from '../../utils/classicalChartGlobals';   // 恒星轨随全局仓,与导出/挂载三方同口径
 import { SIGNS } from '../../divination/data/signs';
 import { natalSourceKey, pickKeyedDerived } from '../../utils/derivedChartSource';
+import HoldFrame, { chartPerson } from '../comp/HoldFrame';
 import { isUiEnglish, subscribeUiScript } from '../../utils/uiEnglish';
+import { keepRequestScope } from '../../utils/requestPriority';
+import GlyphLine from '../common/GlyphLine';
 
 // 阿拉伯点中文名(中性词;英文名同列小字便于对照)。
 const LOT_CN = {
@@ -83,7 +86,7 @@ class AstroAnalysisLab extends Component{
 
 	ensureLoaded(){
 		if(this.shouldReload(this.buildRequestKey())){
-			setTimeout(this.load, 0);
+			setTimeout(keepRequestScope(this.load), 0);
 		}
 	}
 
@@ -216,12 +219,13 @@ class AstroAnalysisLab extends Component{
 			<div style={cardStyle}>
 				<div className="horosa-info-card-title">阿拉伯点 Arabic Lots（{list.length}）</div>
 				<SmallTable
-					rows={list.slice(0, 120)}
+					rows={list}
 					columns={[
 						{key: 'label', title: '点', render: (v)=> (
 							<span>{LOT_CN[v] || v}<span className="horosa-en-gloss" style={{color: 'var(--horosa-text-secondary)', fontSize: 'var(--horosa-fs-caption)', marginLeft: 6}}>{`${v}`.replace('Pars ', '')}</span></span>
 						)},
-						{key: 'category', title: '题', render: (v)=> <span data-horosa-i18n="lotcat">{v || '其它'}</span>},
+						// 题名两字:不在两字之间断(放大档窄表此前「核 / 心」逐字竖排);英文多词(Friends & Enemies)照常在空格处换行,不整段撑宽表
+						{key: 'category', title: '题', render: (v)=> <span data-horosa-i18n="lotcat" style={{ wordBreak: 'keep-all' }}>{v || '其它'}</span>},
 						{key: 'sign', title: '位置', render: (_v, row)=>fmtDegree(row)},
 					]}
 				/>
@@ -235,8 +239,8 @@ class AstroAnalysisLab extends Component{
 		return (
 			<div style={cardStyle}>
 				<div className="horosa-info-card-title">恒星触发</div>
-				<SmallTable
-					rows={list.slice(0, 80)}
+				<SmallTable i18nScope="narrowhead astrochart"
+					rows={list}
 					columns={[
 						{key: 'star', title: '恒星', render: (v, row)=> (
 							isUiEnglish() ? <span>{v}</span> : <span>{row.cn || v}<span style={{color: 'var(--horosa-text-secondary)', fontSize: 'var(--horosa-fs-caption)', marginLeft: 6}}>{v}</span></span>
@@ -280,9 +284,9 @@ class AstroAnalysisLab extends Component{
 				<div className="horosa-info-card-title">古典格局</div>
 				{!has ? <div>未检出古典格局。</div> : (
 					<div>
-						{sub('护卫', dory, (d)=> <span>{g(d.planet)}{word('护卫')}{g(d.light)}{muted(`光前 ${Math.abs(d.elong)}°`)}</span>)}
-						{sub('优势相位', over, (d)=> <span>{g(d.over)}{sgn(d.overSign)}{word('凌驾')}{g(d.under)}{sgn(d.underSign)}{muted(OVR_LABEL[d.aspect] || d.aspect)}</span>)}
-						{sub('度数围攻', bes, (d)=> <span>{g(d.planet)}{word('被')}{g(d.left)}{g(d.right)}{word('度数围攻')}{muted(`±${Math.max(d.leftOrb, d.rightOrb)}°`)}</span>)}
+						{sub('护卫', dory, (d)=> <GlyphLine scope="astrochart" text="{0} 护卫 {1}，光前 {2}°" parts={[g(d.planet), g(d.light), Math.abs(d.elong)]}><span>{g(d.planet)}{word('护卫')}{g(d.light)}{muted(`光前 ${Math.abs(d.elong)}°`)}</span></GlyphLine>)}
+						{sub('优势相位', over, (d)=> <GlyphLine scope="astrochart" text={`{0} 凌驾 {1}，${OVR_LABEL[d.aspect] || d.aspect}`} parts={[<>{g(d.over)}{sgn(d.overSign)}</>, <>{g(d.under)}{sgn(d.underSign)}</>]}><span>{g(d.over)}{sgn(d.overSign)}{word('凌驾')}{g(d.under)}{sgn(d.underSign)}{muted(OVR_LABEL[d.aspect] || d.aspect)}</span></GlyphLine>)}
+						{sub('度数围攻', bes, (d)=> <GlyphLine scope="astrochart" text="{0} 被 {1} {2} 度数围攻（±{3}°）" parts={[g(d.planet), g(d.left), g(d.right), Math.max(d.leftOrb, d.rightOrb)]}><span>{g(d.planet)}{word('被')}{g(d.left)}{g(d.right)}{word('度数围攻')}{muted(`±${Math.max(d.leftOrb, d.rightOrb)}°`)}</span></GlyphLine>)}
 					</div>
 				)}
 			</div>
@@ -372,13 +376,13 @@ class AstroAnalysisLab extends Component{
 				{/* 空亡古典义(30°内)开关已移至星盘设置(显示与样式 → 经典尊贵区);此处读 props.voidClassical 自动重算。 */}
 				{!has ? <div>未检出传光/聚光/不合意/弯曲/空亡/阻止/挫败/收回。</div> : (
 					<div>
-						{sub('传光 Translation', translation, (d)=> <span>{astroSymbol(d.mover)} 自 {astroSymbol(d.from)} 传光予 {astroSymbol(d.to)}</span>)}
-						{sub('聚光 Collection', collection, (d)=> <span>{astroSymbol(d.collector)} 聚 {astroSymbol(d.p1)} {astroSymbol(d.p2)} 之光</span>)}
+						{sub('传光 Translation', translation, (d)=> <GlyphLine scope="astrochart" text="{0} 自 {1} 传光予 {2}" parts={[astroSymbol(d.mover), astroSymbol(d.from), astroSymbol(d.to)]}><span>{astroSymbol(d.mover)} 自 {astroSymbol(d.from)} 传光予 {astroSymbol(d.to)}</span></GlyphLine>)}
+						{sub('聚光 Collection', collection, (d)=> <GlyphLine scope="astrochart" text="{0} 聚 {1} {2} 之光" parts={[astroSymbol(d.collector), astroSymbol(d.p1), astroSymbol(d.p2)]}><span>{astroSymbol(d.collector)} 聚 {astroSymbol(d.p1)} {astroSymbol(d.p2)} 之光</span></GlyphLine>)}
 						{sub('空亡 Void', voidList, (d)=> <span>{astroSymbol(d.planet)} {voidLineText(d.mode)}{muted(`${d.mode === 'classical' ? '固定 30° 窗' : '按本座余度'}·窗口 ${fmtNum(d.window, 1)}°`)}</span>)}
-						{sub('阻止 Prohibition', prohibition, (d)=> <span>{astroSymbol(d.blocker)} 抢先入相 {astroSymbol(d.to)}，截断 {astroSymbol(d.between)}{muted(`剩 ${fmtNum(d.rBlocker, 1)}° < ${fmtNum(d.rOriginal, 1)}°`)}</span>)}
-						{sub('挫败 Frustration', frustration, (d)=> <span>{astroSymbol(d.frustrated)} 入相 {astroSymbol(d.via)}，然 {astroSymbol(d.via)} 先成 {astroSymbol(d.to)} 而移情{muted(`剩 ${fmtNum(d.rDefect, 1)}° < ${fmtNum(d.rOriginal, 1)}°`)}</span>)}
-						{sub('收回 Refranation', refranation, (d)=> <span>{astroSymbol(d.planet)} 入相 {astroSymbol(d.to)} 中途留停而撤离{muted(`剩 ${fmtNum(d.r, 1)}°`)}</span>)}
-						{sub('不合意 Aversion', aversion, (d)=> <span>{astroSymbol(d.a)} 与 {astroSymbol(d.b)} 不合意（无相）</span>)}
+						{sub('阻止 Prohibition', prohibition, (d)=> <span><GlyphLine scope="astrochart" text="{0} 抢先入相 {1}，截断 {2}" parts={[astroSymbol(d.blocker), astroSymbol(d.to), astroSymbol(d.between)]}><>{astroSymbol(d.blocker)} 抢先入相 {astroSymbol(d.to)}，截断 {astroSymbol(d.between)}</></GlyphLine>{muted(`剩 ${fmtNum(d.rBlocker, 1)}° < ${fmtNum(d.rOriginal, 1)}°`)}</span>)}
+						{sub('挫败 Frustration', frustration, (d)=> <span><GlyphLine scope="astrochart" text="{0} 入相 {1}，然 {2} 先成 {3} 而移情" parts={[astroSymbol(d.frustrated), astroSymbol(d.via), astroSymbol(d.via), astroSymbol(d.to)]}><>{astroSymbol(d.frustrated)} 入相 {astroSymbol(d.via)}，然 {astroSymbol(d.via)} 先成 {astroSymbol(d.to)} 而移情</></GlyphLine>{muted(`剩 ${fmtNum(d.rDefect, 1)}° < ${fmtNum(d.rOriginal, 1)}°`)}</span>)}
+						{sub('收回 Refranation', refranation, (d)=> <span><GlyphLine scope="astrochart" text="{0} 入相 {1} 中途留停而撤离" parts={[astroSymbol(d.planet), astroSymbol(d.to)]}><>{astroSymbol(d.planet)} 入相 {astroSymbol(d.to)} 中途留停而撤离</></GlyphLine>{muted(`剩 ${fmtNum(d.r, 1)}°`)}</span>)}
+						{sub('不合意 Aversion', aversion, (d)=> <GlyphLine scope="astrochart" text="{0} 与 {1} 不合意（无相）" parts={[astroSymbol(d.a), astroSymbol(d.b)]}><span>{astroSymbol(d.a)} 与 {astroSymbol(d.b)} 不合意（无相）</span></GlyphLine>)}
 						{sub('交点弯曲 Bending', bending, (d)=> <span>{astroSymbol(d.planet)} 落{d.at}</span>)}
 					</div>
 				)}
@@ -427,7 +431,7 @@ class AstroAnalysisLab extends Component{
 				<div style={{fontSize: 11, color: 'var(--horosa-text-secondary)', marginBottom: 3}}>{title}</div>
 				{arc.map((h, i)=> (
 					<div key={h.index} style={{
-						display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+						display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center',
 						padding: '1px 6px', borderRadius: 4,
 						background: h.current ? 'rgba(184,134,11,.16)' : 'transparent',
 						fontWeight: h.current ? 600 : 400,
@@ -466,7 +470,7 @@ class AstroAnalysisLab extends Component{
 		return (
 			<div style={cardStyle}>
 				<div className="horosa-info-card-title">参照星定位 Reference Stars</div>
-				<SmallTable rows={list} rowKey={(r)=>r.planet} columns={[
+				<SmallTable i18nScope="narrowhead astrochart" rows={list} rowKey={(r)=>r.planet} columns={[
 					{ key: 'planet', title: '行星', render: (v)=>astroSymbol(v) },
 					{ key: 'cn', title: '参照星', render: (v, row)=> <span>{v || row.star}<span style={{color: 'var(--horosa-text-secondary)', fontSize: 11, marginLeft: 4}}>{row.star}</span></span> },
 					{ key: 'dist', title: '黄经距', render: (v, row)=> <span>{fmtNum(v)}°{row.conj ? <span style={{color: 'var(--horosa-gold, #b8860b)', marginLeft: 4}}>{isUiEnglish() ? '☌' : '合'}</span> : null}</span> },
@@ -538,7 +542,7 @@ class AstroAnalysisLab extends Component{
 						d.kind === '龙拥' ? <span>Node embrace{muted('all seven on one side')}</span>
 						: d.pair ? <span>Node split {d.pair.map((x, i)=> <span key={i}>{g(x)}</span>)}{muted('two-planet link')}</span>
 						: <span>Node split {g(d.lone)}{muted(join([se(d.loneSign), d.loneHouse ? `H${d.loneHouse}` : '', (d.loneRules && d.loneRules.length) ? `rules H${d.loneRules.join('/')}` : '']))}</span>
-					) : <span style={{color: 'var(--horosa-text-secondary)'}}>No node-axis split / embrace{d && d.reason ? muted((/^分布 (\d+:\d+)$/.exec(d.reason) || [])[1] ? `distribution ${(/^分布 (\d+:\d+)$/.exec(d.reason))[1]}` : d.reason) : null}</span>}</div>
+					) : <span style={{color: 'var(--horosa-text-secondary)'}}>No node-axis split / embrace{d && d.reason ? muted((/^分布 (\d+[:：]\d+)$/.exec(d.reason) || [])[1] ? `distribution ${(/^分布 (\d+[:：]\d+)$/.exec(d.reason))[1]}` : d.reason) : null}</span>}</div>
 					<div>Lone Moon: {lm && lm.has ? <span>{g('Moon')}{muted('night birth · only the Moon above the horizon')}</span> : <span style={{color: 'var(--horosa-text-secondary)'}}>No{lm && lm.reason ? muted(lm.reason === '昼生盘' ? 'day chart' : lm.reason) : (lm ? muted(`${lm.aboveCount} planets above the horizon`) : null)}</span>}</div>
 					<div>A-priori power: {ap.has ? <span>{ap.links.map((lk, i)=> <span key={i} style={{marginRight: 10}}>{g(lk.a)}<span style={{opacity: 0.7, margin: '0 4px'}}>{LK[lk.kind] || lk.kind}</span>{g(lk.b)}{muted(`${lk.which} link`)}</span>)}{ap.eightKill ? <span style={{color: 'var(--horosa-gold, #b8860b)'}}>night birth · great-nobility pattern</span> : muted('day birth · not the great-nobility pattern')}</span> : <span style={{color: 'var(--horosa-text-secondary)'}}>None{muted('no 8·12 or 8·1 link')}</span>}</div>
 					</> : <>
@@ -548,7 +552,7 @@ class AstroAnalysisLab extends Component{
 						: <span>龙截 {g(d.lone)}{muted(`${sc(d.loneSign)}${d.loneHouse ? `·${d.loneHouse}宫` : ''}${(d.loneRules && d.loneRules.length) ? `·主${d.loneRules.join('/')}宫` : ''}`)}</span>
 					) : <span style={{color: 'var(--horosa-text-secondary)'}}>无龙截/龙拥{d && d.reason ? muted(d.reason) : null}</span>}</div>
 					<div>孤月独明：{lm && lm.has ? <span>{g('Moon')}{muted('夜生·唯月在地平上')}</span> : <span style={{color: 'var(--horosa-text-secondary)'}}>否{lm && lm.reason ? muted(lm.reason) : (lm ? muted(`地平上${lm.aboveCount}星`) : null)}</span>}</div>
-					<div>先验权力：{ap.has ? <span>{ap.links.map((lk, i)=> <span key={i} style={{marginRight: 10}}>{g(lk.a)}<span style={{opacity: 0.7, margin: '0 2px'}}>{lk.kind}</span>{g(lk.b)}{muted(`${lk.which}联结`)}</span>)}{ap.eightKill ? <span style={{color: 'var(--horosa-gold, #b8860b)'}}>夜生·八杀朝天大贵</span> : muted('昼生·非八杀朝天')}</span> : <span style={{color: 'var(--horosa-text-secondary)'}}>无{muted('8·12 或 8·1 之联结')}</span>}</div>
+					<div>先验权力：{ap.has ? <span>{ap.links.map((lk, i)=> <span key={i} style={{marginRight: 10}}>{g(lk.a)}<span data-horosa-i18n="linkkind astrochart" style={{opacity: 0.7, margin: '0 2px'}}>{lk.kind}</span>{g(lk.b)}{muted(`${lk.which}联结`)}</span>)}{ap.eightKill ? <span style={{color: 'var(--horosa-gold, #b8860b)'}}>夜生·八杀朝天大贵</span> : muted('昼生·非八杀朝天')}</span> : <span style={{color: 'var(--horosa-text-secondary)'}}>无{muted('8·12 或 8·1 之联结')}</span>}</div>
 					</>}
 				</div>
 			</div>
@@ -559,8 +563,8 @@ class AstroAnalysisLab extends Component{
 		const compLine = (label, comp) => comp ? (
 			<div>
 				<span style={{opacity: 0.8}}>{label}</span>
-				<span style={{marginLeft: 6}}>{en ? 'Oriental ' : '东升 '}{comp.oriental.length ? comp.oriental.map((x, i)=> <span key={i}>{g(x)}</span>) : <span style={{color: 'var(--horosa-text-secondary)'}}>无</span>}</span>
-				<span style={{marginLeft: 10}}>{en ? 'Occidental ' : '西没 '}{comp.occidental.length ? comp.occidental.map((x, i)=> <span key={i} style={{fontWeight: x === comp.firstOccidental ? 700 : 400}}>{g(x)}</span>) : <span style={{color: 'var(--horosa-text-secondary)'}}>无</span>}</span>
+				<span data-horosa-i18n="orientword astrochart" style={{marginLeft: 6}}>{en ? 'Oriental ' : '东升 '}{comp.oriental.length ? comp.oriental.map((x, i)=> <span key={i}>{g(x)}</span>) : <span style={{color: 'var(--horosa-text-secondary)'}}>无</span>}</span>
+				<span data-horosa-i18n="orientword astrochart" style={{marginLeft: 10}}>{en ? 'Occidental ' : '西没 '}{comp.occidental.length ? comp.occidental.map((x, i)=> <span key={i} style={{fontWeight: x === comp.firstOccidental ? 700 : 400}}>{g(x)}</span>) : <span style={{color: 'var(--horosa-text-secondary)'}}>无</span>}</span>
 			</div>
 		) : null;
 		cards.push(
@@ -569,10 +573,10 @@ class AstroAnalysisLab extends Component{
 				<div style={body}>
 					{compLine('月(后)', v.moon)}
 					{compLine('日(皇)', v.sun)}
-					{v.career ? <div>{en ? 'Occupation (Moon’s first occidental): ' : '职业(月第一西没)：'}{g(v.career.id)}{muted(en
+					{v.career ? <div>{en ? 'Occupation (first planet occidental to the Moon): ' : '职业(月第一西没)：'}{g(v.career.id)}{muted(en
 						? join([se(v.career.sign), v.career.house ? `H${v.career.house}` : '', ...((v.career.flags || []).map((f)=> FL[f] || f))])
 						: `${sc(v.career.sign)}${v.career.house ? `·${v.career.house}宫` : ''}${v.career.flags && v.career.flags.length ? `·${v.career.flags.join('')}` : ''}`)}</div> : null}
-					{v.style ? <div>{en ? 'Conduct (Sun’s first occidental): ' : '行事(日第一西没)：'}{g(v.style.id)}{muted(en ? join([se(v.style.sign), v.style.house ? `H${v.style.house}` : '']) : `${sc(v.style.sign)}${v.style.house ? `·${v.style.house}宫` : ''}`)}</div> : null}
+					{v.style ? <div>{en ? 'Conduct (first planet occidental to the Sun): ' : '行事(日第一西没)：'}{g(v.style.id)}{muted(en ? join([se(v.style.sign), v.style.house ? `H${v.style.house}` : '']) : `${sc(v.style.sign)}${v.style.house ? `·${v.style.house}宫` : ''}`)}</div> : null}
 				</div>
 			</div>
 		);
@@ -623,15 +627,17 @@ class AstroAnalysisLab extends Component{
 
 	render(){
 		this.ensureLoaded();
-		const result = this.shownResult() || {};
+		const shown = this.shownResult();
+		const result = shown || {};
+		const failed = !!this.state.failedKey && this.state.failedKey === this.buildRequestKey();
 		return (
-			<XQSpin spinning={this.state.loading}>
+			<HoldFrame ready={!!shown} pending={!shown && !!this.props.value && !failed} who={chartPerson(this.props.value)}><XQSpin spinning={this.state.loading && !shown}>
 				<div style={{height: this.props.height || 560, overflow: 'auto', paddingRight: 8, paddingBottom: 28}}>
-					{this.state.failedKey && this.state.failedKey === this.buildRequestKey() ? (
+					{failed ? (
 						<div style={cardStyle}>
 							<div className="horosa-info-card-title">格局分析未取到</div>
 							<div style={{fontSize: 12, opacity: 0.75, marginBottom: 8}}>
-								{this.state.failedMsg ? '本地计算服务未响应,请稍候重试。' : '本次请求未返回结果。'}
+								{this.state.failedMsg ? '本地计算服务未响应，请稍候重试。' : '本次请求未返回结果。'}
 							</div>
 							<a onClick={this.retry}>重新计算</a>
 						</div>
@@ -652,7 +658,7 @@ class AstroAnalysisLab extends Component{
 					{this.renderFixedStars(result.fixedStarHits)}
 					{this.renderBabylonian(result.babylonianStars)}
 				</div>
-			</XQSpin>
+			</XQSpin></HoldFrame>
 		);
 	}
 }

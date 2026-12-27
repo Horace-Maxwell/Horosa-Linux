@@ -42,11 +42,11 @@ describe('startupLedger', ()=>{
 		await new Promise((r)=>setTimeout(r, 0));
 	});
 
-	test('约定段名全部合法(五段启动时刻 + R5 N2 静态缓存观测段)', ()=>{
+	test('约定段名全部合法(启动时刻 + 静态缓存观测段)', ()=>{
 		isDesktopBridgeAvailable.mockReturnValue(true);
 		const segs = Object.values(WEB_LEDGER_SEGS);
-		expect(segs.length).toBe(6);
-		expect(segs).toContain('web.static_cache');
+		expect(segs.length).toBe(8);
+		expect(segs).toEqual(expect.arrayContaining(['web.static_cache', 'web.overlay_gone']));
 		segs.forEach((seg)=>{ expect(markWebLedger(seg)).toBe(true); });
 		expect(invokeDesktopCommand).toHaveBeenCalledTimes(segs.length);
 	});

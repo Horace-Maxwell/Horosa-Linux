@@ -1227,44 +1227,4 @@ public class ConvertUtility {
 		
 	}
 	
-	
-	
-	public static void main(String[] args){
-		int n = 0x0000000865;
-		System.out.println(StringUtility.toBinaryStringByLittleEdian(n, '.') + "\n");
-		byte[] num = toLittleEndianBytes(n);
-		for(int i=0; i<num.length; i++){
-			num[i] = inverseByte(num[i]);
-			System.out.println(StringUtility.toBinaryString(num[i]));
-		}
-		
-		System.out.println();
-		byte b = (byte)0xa6;
-		System.out.println(b);
-		System.out.println(0xa6);
-		
-		int result = 0;
-		for (int i = num.length - 1; i >= 0; i--)
-		{
-			System.out.println(StringUtility.toBinaryString(num[i]));
-			int tmpn = num[i] & 0x000000FF;;
-			int tmp = tmpn << (i * 8);
-			System.out.println(tmp);
-			result += tmp;
-			System.out.println(result + "\n");
-		}
-		System.out.println(Integer.toBinaryString(result));
-		System.out.println(StringUtility.toBinaryStringByLittleEdian(result, '.') + "\n");
-		
-		BigInteger gasprice = ConvertUtility.getValueAsBigInteger("0x430e23400");
-		BigInteger gasused = ConvertUtility.getValueAsBigInteger("0xd298");
-		BigInteger gas = gasprice.multiply(gasused);
-		double gasether = ConvertUtility.getEtherValue(gas);
-		System.out.println(String.format("%s, %s, %s, %s", gasprice, gasused, gas, gasether+""));
-		
-		double amt = 10.0;
-		String amtwei = ConvertUtility.getEtherWei(amt);
-		System.out.println(amtwei);
-	}
-	
 }

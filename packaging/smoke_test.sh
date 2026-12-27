@@ -8,11 +8,11 @@
 #   ① 启动账本里出现 web.first_chart_paint —— 桌面壳、网页视图、Java 与 Python 两个后端、前端全都真跑通了;
 #   ② 发 SIGTERM 后,这个用户名下不再有任何进程 —— 退出时后端跟着回收;启动到一半就退出也一样。
 #   ③ 首启语言:全新账户第一次启动,壳按系统界面语言定档(HOROSA_SMOKE_LANG,缺省 C.UTF-8 → 英文;zh_CN.UTF-8 → 简体;
-#      zh_TW.UTF-8 / zh_HK.UTF-8 → 繁体),记在配置目录的 shell_script 里;deb / rpm 还要带上本地化的桌面入口与 AppStream 元数据。
+#      zh_TW.UTF-8 / zh_HK.UTF-8 → 繁体;ja_JP.UTF-8 → 日文),记在配置目录的 shell_script 里;deb / rpm 还要带上本地化的桌面入口与 AppStream 元数据。
 # HOROSA_SMOKE_VIA_INSTALLER=1:不直接调包管理器,改用仓库根的 install.sh 装(--from 指向这次构建的产物),测完再用它卸载。
-# HOROSA_SMOKE_PICK_LANG(zh-CN / zh-TW / en,要配 VIA_INSTALLER=1):安装时选的语言(install.sh --lang,等同于在它开头的
+# HOROSA_SMOKE_PICK_LANG(zh-CN / zh-TW / en / ja,要配 VIA_INSTALLER=1):安装时选的语言(install.sh --lang,等同于在它开头的
 #   提问里选了这一项),故意与系统语言不同:首启要按选的来,不按系统语言;deb / rpm 以「sudo sh install.sh」的身份装
-#   (root + SUDO_USER),交接文件要落在那个普通用户的配置目录里并归他所有。
+#   (root + SUDO_USER),语言选择文件要落在那个普通用户的数据目录里并归他所有(不归他的话壳不认)。
 # 运行时包不走首启下载(测的是这次构建的产物,它还没发布):预先解到应用数据目录,与首启下载完的布局相同。
 #
 # 这个脚本给 CI 用(.github/workflows/build-linux.yml 的 smoke 任务,发行版矩阵见那里);
@@ -33,10 +33,15 @@ if [ -n "${PICK_LANG}" ] && [ "${VIA_INSTALLER}" != "1" ]; then echo "HOROSA_SMO
 case "${PICK_LANG:-${SMOKE_LANG}}" in
   zh_TW*|zh_HK*|zh_MO*|zh-TW*|zh-HK*|zh-MO*) WANT_SCRIPT=hant ;;
   zh*) WANT_SCRIPT=hans ;;
+  ja*) WANT_SCRIPT=ja ;;
   *) WANT_SCRIPT=en ;;
 esac
 LANG_ARGS=(); [ -z "${PICK_LANG}" ] || LANG_ARGS=(--lang "${PICK_LANG}")
 say(){ echo "[smoke] $*"; }
+CHOICE_FILE=".local/share/Horosa/installer-ui-language.txt"
+check_choice(){  # $1 = 家目录:安装时选的语言写到位了没有
+  [ "$(head -1 "$1/${CHOICE_FILE}" 2>/dev/null)" = "${WANT_SCRIPT}" ] || { echo "install.sh 没有把选的语言(${WANT_SCRIPT})写进 $1/${CHOICE_FILE}" >&2; exit 1; }
+}
 # 装桌面包:缺省直接调包管理器;VIA_INSTALLER=1 时走 install.sh(它自己认发行版、校验 sha256、调同一个包管理器)
 install_pkg(){  # $@ = 直接安装时的命令
   if [ "${VIA_INSTALLER}" = "1" ]; then
@@ -45,10 +50,11 @@ install_pkg(){  # $@ = 直接安装时的命令
       say "用 install.sh 安装(${KIND},系统语言 ${SMOKE_LANG},安装时选 ${PICK_LANG};以 sudo 的身份:root + SUDO_USER)"
       id "${SMOKE_USER}" >/dev/null 2>&1 || useradd -m -s /bin/bash "${SMOKE_USER}"
       LANG="${SMOKE_LANG}" LANGUAGE= LC_ALL= SUDO_USER="${SMOKE_USER}" sh "${INSTALL_SH}" --from "$(dirname "${PKG}")" "${LANG_ARGS[@]}"
-      local handoff; handoff="$(getent passwd "${SMOKE_USER}" | cut -d: -f6)/.config/com.horacedong.horosa/language_handoff"
-      [ "$(cat "${handoff}" 2>/dev/null)" = "${WANT_SCRIPT}" ] || { echo "install.sh 没有把选的语言(${WANT_SCRIPT})写进 ${handoff}" >&2; exit 1; }
-      [ "$(stat -c %U "${handoff}")" = "${SMOKE_USER}" ] && [ "$(stat -c %U "$(dirname "${handoff}")")" = "${SMOKE_USER}" ] \
-        || { echo "语言交接文件或它的目录不归 ${SMOKE_USER} 所有" >&2; ls -la "$(dirname "${handoff}")" >&2; exit 1; }
+      local home at; home="$(getent passwd "${SMOKE_USER}" | cut -d: -f6)"
+      check_choice "${home}"
+      for at in "${home}/.local" "${home}/.local/share" "${home}/.local/share/Horosa" "${home}/${CHOICE_FILE}"; do
+        [ "$(stat -c %U "${at}")" = "${SMOKE_USER}" ] || { echo "${at} 不归 ${SMOKE_USER} 所有" >&2; exit 1; }
+      done
     else
       say "用 install.sh 安装(${KIND},提示语言跟随 ${SMOKE_LANG})"
       LANG="${SMOKE_LANG}" LANGUAGE= LC_ALL= sh "${INSTALL_SH}" --from "$(dirname "${PKG}")"
@@ -102,7 +108,7 @@ case "${KIND}" in
      LAUNCH=(horosa-desktop-installer)
      # 桌面入口与图标装到位(deb / rpm 都该带);入口带中文各地区的名称,软件中心读的 AppStream 元数据也在
      ls /usr/share/applications/ | grep -qi horosa || { echo "没有装上 .desktop 入口" >&2; exit 1; }
-     for loc in zh_CN zh_TW zh_HK; do
+     for loc in zh_CN zh_TW zh_HK ja; do
        grep -q "^Name\[${loc}\]=" /usr/share/applications/horosa.desktop || { echo "桌面入口缺 Name[${loc}]" >&2; exit 1; }
      done
      grep -q '^Name=Horosa$' /usr/share/applications/horosa.desktop || { echo "桌面入口的英文名不对" >&2; exit 1; }
@@ -110,7 +116,7 @@ case "${KIND}" in
      for size in 32 48 64 128 256 512; do
        [ -s "/usr/share/icons/hicolor/${size}x${size}/apps/horosa-desktop-installer.png" ] || { echo "没有装上 ${size}×${size} 图标" >&2; exit 1; }
      done
-     say "桌面入口(中英名称)、图标与 AppStream 元数据已装到位"
+     say "桌面入口(中英日名称)、图标与 AppStream 元数据已装到位"
      if [ "${VIA_INSTALLER}" = "1" ]; then
        # 覆盖发布时版本号不变:再跑一次安装命令,旧程序必须真的被换掉
        BIN="$(readlink -f "$(command -v horosa-desktop-installer)")"; SUM="$(sha256sum < "${BIN}")"
@@ -141,10 +147,7 @@ if [ "${KIND}" = "appimage" ] && [ "${VIA_INSTALLER}" = "1" ]; then
   say "用 install.sh 安装(AppImage,普通用户,系统语言 ${SMOKE_LANG}${PICK_LANG:+,安装时选 ${PICK_LANG}})"
   cp "${INSTALL_SH}" "${SMOKE_HOME}/install.sh"; chown "${SMOKE_USER}:" "${SMOKE_HOME}/install.sh"
   runuser -u "${SMOKE_USER}" -- env HOME="${SMOKE_HOME}" LANG="${SMOKE_LANG}" sh "${SMOKE_HOME}/install.sh" --user --from "$(dirname "${PKG}")" "${LANG_ARGS[@]}"
-  if [ -n "${PICK_LANG}" ]; then
-    [ "$(cat "${SMOKE_HOME}/.config/com.horacedong.horosa/language_handoff" 2>/dev/null)" = "${WANT_SCRIPT}" ] \
-      || { echo "install.sh --user 没有把选的语言(${WANT_SCRIPT})写进 language_handoff" >&2; exit 1; }
-  fi
+  [ -z "${PICK_LANG}" ] || check_choice "${SMOKE_HOME}"
   [ -x "${SMOKE_HOME}/.local/bin/horosa" ] || { echo "install.sh 没有装出 ~/.local/bin/horosa" >&2; exit 1; }
   ENTRY="${SMOKE_HOME}/.local/share/applications/horosa.desktop"
   grep -q '^Name\[zh_CN\]=' "${ENTRY}" && grep -q '^X-Horosa-Installed-By=install.sh' "${ENTRY}" || { echo "install.sh 写的菜单项不对" >&2; cat "${ENTRY}" >&2; exit 1; }
@@ -229,13 +232,13 @@ say "第一张盘已画出(启动后 ${PAINT_MS:-?} ms);后端进程:$(alive '^j
 [ -n "$(alive '^python3')" ] || { say "失败:没有 Python 后端进程"; dump; exit 1; }
 
 # ── 首启语言:全新账户,壳按系统界面语言定的档;安装时选了语言的,按选的来。
-#    主界面开机会把它自己的档报回给壳,所以到这一步 shell_script 还对,说明主界面也接过去了;交接文件此时应已取走。
+#    主界面开机会把它自己的档报回给壳,所以到这一步 shell_script 还对,说明主界面也接过去了。安装时的选择要记下编号,不然每次开机都会盖掉之后在应用里换的语言。
 GOT_SCRIPT="$(cat "${SMOKE_HOME}/.config/com.horacedong.horosa/shell_script" 2>/dev/null || true)"
 if [ "${GOT_SCRIPT}" != "${WANT_SCRIPT}" ]; then
   say "失败:系统语言 ${SMOKE_LANG}${PICK_LANG:+、安装时选 ${PICK_LANG}} 下首启应定为 ${WANT_SCRIPT},实际是「${GOT_SCRIPT}」"; dump; pkill -KILL -u "${SMOKE_USER}" 2>/dev/null || true; exit 1
 fi
-if [ -e "${SMOKE_HOME}/.config/com.horacedong.horosa/language_handoff" ]; then
-  say "失败:进了主界面,语言交接文件还在(内容「$(cat "${SMOKE_HOME}/.config/com.horacedong.horosa/language_handoff")」)"; dump; pkill -KILL -u "${SMOKE_USER}" 2>/dev/null || true; exit 1
+if [ -n "${PICK_LANG}" ] && ! [ -s "${SMOKE_HOME}/.config/com.horacedong.horosa/installer_ui_language_applied" ]; then
+  say "失败:安装时选的语言没有记下编号"; dump; pkill -KILL -u "${SMOKE_USER}" 2>/dev/null || true; exit 1
 fi
 say "首启语言:系统 ${SMOKE_LANG}${PICK_LANG:+,安装时选 ${PICK_LANG}} → ${GOT_SCRIPT}"
 

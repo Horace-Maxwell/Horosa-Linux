@@ -33,7 +33,7 @@ import swisseph
 from astrostudy import guolao_const as gc
 from astrostudy.election_scan import (
     _jd_from, _norm360, norm_intervals, iv_and, iv_or, iv_not, iv_xor,
-    true_intervals, date_time_from_jd,
+    true_intervals, cut_intervals, value_change_points, date_time_from_jd, second_rows, dms_text,
 )
 from astrostudy.election_scan_kernel import GROUP_TYPES, make_validate, make_tree_evaluator, zone_days as _zone_days
 # 宿界同源(制度层1):mode2 活体距星/mode3 开禧+ayanamsha 与主页 getMoiraFixedStarSu28
@@ -87,28 +87,33 @@ class QizhengScanContext(object):
             self.eval_points += 1
         return m
 
+    def _xiu_table(self, jd):
+        """某一刻的 28 宿界环表 [(起点黄经, 宿名)] 升序——与主页 getMoiraFixedStarSu28 同源:
+        mode2=活体距星 tropical 黄经(严格 IAU 岁差,逐宿不均匀),mode3=开禧基值+活 ayanamsha(非冻结)。"""
+        if self.su28_mode == 3:
+            ayan = _moira_ayanamsha(jd)
+            pairs = [((MOIRA_KAIXI_STELLAR_DEGREES[i] + ayan) % 360.0, MOIRA_STELLAR_ORDER[i])
+                     for i in range(28)]
+        else:
+            lon_by_name = _moira_distar_lons(jd)
+            pairs = [(lon_by_name[n] % 360.0, n) for n in MOIRA_STELLAR_ORDER]
+        return sorted(pairs)
+
     def xiu_bounds(self, jd):
-        """当日 28 宿界环表 [(起点黄经, 宿名)] 升序——与主页 getMoiraFixedStarSu28
-        同源:mode2=活体距星 tropical 黄经(严格 IAU 岁差,逐宿不均匀),
-        mode3=开禧基值+活 ayanamsha(非冻结)。每日一缓存(日内漂移 <0.01°)。"""
+        """当日的宿界表(一天取一次,日内漂移不到 0.01°):只用来判离宿界还远的时刻。"""
         key = int(jd)
         v = self._xiu_cum_cache.get(key)
         if v is None:
-            if self.su28_mode == 3:
-                ayan = _moira_ayanamsha(jd)
-                pairs = [((MOIRA_KAIXI_STELLAR_DEGREES[i] + ayan) % 360.0, MOIRA_STELLAR_ORDER[i])
-                         for i in range(28)]
-            else:
-                lon_by_name = _moira_distar_lons(jd)
-                pairs = [(lon_by_name[n] % 360.0, n) for n in MOIRA_STELLAR_ORDER]
-            v = sorted(pairs)
-            self._xiu_cum_cache[key] = v
+            v = self._xiu_cum_cache[key] = self._xiu_table(jd)
         return v
 
     def xiu_of(self, jd, lon):
-        """黄经→宿名:λ 落 [界_i, 界_i+1) 归 i 宿;小于首界=跨 0° 环段,归末宿。"""
-        bounds = self.xiu_bounds(jd)
+        """黄经→宿名:λ 落 [界_i, 界_i+1) 归 i 宿;小于首界=跨 0° 环段,归末宿。
+        离宿界不到 0.01° 时按这一刻的宿界重算,过宿的时刻与主盘逐秒一致。"""
         x = _norm360(lon)
+        bounds = self.xiu_bounds(jd)
+        if any(abs((x - b + 180.0) % 360.0 - 180.0) < 0.01 for b, _n in bounds):
+            bounds = self._xiu_table(jd)
         if x < bounds[0][0]:
             return bounds[-1][1]
         name = bounds[-1][1]
@@ -345,7 +350,6 @@ def _eval_body_rel(params, ctx, domain):
     a = params['bodyA']
     b = params['bodyB']
     rel = params.get('rel') or 'same'
-    step = min(_step_for(a), _step_for(b))
 
     def pred(jd):
         m = ctx.moment(jd)
@@ -359,7 +363,9 @@ def _eval_body_rel(params, ctx, domain):
         if rel == 'trine':
             return d == 4 or d == 8
         return False
-    return true_intervals(pred, domain[0], domain[1], step)
+    # 两颗星前后脚过宫时,中间那一小段可以短过取样步长:各自的过宫时刻求出来,逐段判
+    cuts = [x for k in (a, b) for x in value_change_points(lambda jd, _k=k: int(ctx.moment(jd).lon(_k) // 30.0) % 12, domain[0], domain[1], _step_for(k))]
+    return cut_intervals(pred, domain[0], domain[1], cuts)
 
 
 _LICHUN_CACHE = {}
@@ -481,6 +487,9 @@ def scan(data):
     if truncated:
         ivs = ivs[:MAX_INTERVALS]
 
+    if data.get('precision') == 'second':
+        return {'intervals': second_rows(ivs, zone, jd1), 'truncated': truncated,
+                'stats': {'evalPoints': ctx.eval_points, 'suMode': ctx.su28_mode}}
     out = []
     for s, e in ivs:
         # 🔴 分钟向内对齐:真区间是秒级浮点,start 直剁秒=下取整——行首那一分钟实际可在
@@ -554,8 +563,8 @@ def explain_at(data):
         body = params.get('body')
         actual = ''
         if body:
-            actual = u'{0}:{1}宫·{2}宿·速{3:+.3f}'.format(
-                body, m.gong(body), m.xiu(body), m.speed(body))
+            actual = u'{0}:{1}宫·{2}宿·速{3}'.format(
+                body, m.gong(body), m.xiu(body), dms_text(m.speed(body), True))
             # 七态类 actual 追加当支状态串(详情面「实际」列可读)
             if ttype == 'dignity_seven':
                 sts = gc.qizheng_sign_statuses(body, m.gong(body))

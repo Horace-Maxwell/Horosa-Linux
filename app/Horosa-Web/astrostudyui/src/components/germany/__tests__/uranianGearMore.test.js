@@ -13,6 +13,7 @@ test('齿轮值 → 显示仓覆盖:开关 1/0 换布尔;公式 / 聚焦 / 校�
 });
 
 test('校时事件文本:事件名@日期[@类别],分号 / 换行分隔;日期不合法的丢掉', ()=>{
+	expect(parseRectifyEventsText('结婚@2015-06-01@婚姻；搬家@2018-03-02').map((x)=>x.label)).toEqual(['结婚', '搬家']);   // 中文输入法打出来的分号也认
 	expect(parseRectifyEventsText('结婚@2015-06-01@婚姻;搬家@2018-03-02\n坏@2018/03/02;@2020-01-01@career')).toEqual([
 		{ label: '结婚', date: '2015-06-01', type: 'marriage' },
 		{ label: '搬家', date: '2018-03-02', type: 'other' },

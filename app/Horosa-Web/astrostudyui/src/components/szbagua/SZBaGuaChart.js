@@ -1,9 +1,6 @@
-import * as d3 from 'd3';
 import * as AstroConst from '../../constants/AstroConst';
-import Su28Chart from '../su28/Su28Chart';
 import * as SZConst from '../suzhan/SZConst';
 import { drawPath, drawTextH, drawTextV} from '../graph/GraphHelper';
-import {randomStr,} from '../../utils/helper';
 import SZChartComm from '../suzhan/SZChartComm';
 
 class SZBaGuaChart extends SZChartComm{

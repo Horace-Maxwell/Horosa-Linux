@@ -1,63 +1,61 @@
+// 量化盘:中点盘 / 90° 盘 / 图形星历 / 六宫框四个视图,同一副三栏骨架(见 GermanyKit),切换条在盘的上面。
 import { Component } from 'react';
-import { XQTabs as Tabs } from '../xq-ui';
 import AstroMidpoint from './AstroMidpoint';
 import UranianDialMain from './UranianDialMain';
 import UranianGraphicEphemeris from './UranianGraphicEphemeris';
 import UranianHouseFrames from './UranianHouseFrames';
-import { getStoredUranianDisplay, URANIAN_DISPLAY_EVENT } from './UranianDialStyle';   // 六宫框开关要即时反映到页签栏
-// 最小尺寸是屏幕可读意图(物理 px),壳缩放 z 下按 1/z 折算成布局 px;z=1 恒等。
-import { visualFloorPx } from '../../utils/zoomDomain';
+import { getStoredUranianDisplay, URANIAN_DISPLAY_EVENT } from './UranianDialStyle';   // 六宫框开关要即时反映到切换条上
 
-const TabPane = Tabs.TabPane;
+const VIEWS = [
+	{ key: 'Midpoint', label: '中点盘' },
+	{ key: 'Dial', label: '90 度盘' },
+	{ key: 'GraphicEphem', label: '图形星历' },
+	{ key: 'HouseFrames', label: '六宫框' },
+];
+
+// 看过的视图留着(切回来不重排、不丢手上的状态);藏起来的那几个不跟着重画、也不重取,亮出来时才接上最新的盘
+class KeepView extends Component {
+	shouldComponentUpdate(next){ return next.active || next.always || next.active !== this.props.active; }
+	render(){ return <div className="xq-ger-view" hidden={!this.props.active}>{this.props.children}</div>; }
+}
 
 class AstroGermany extends Component{
 
 	constructor(props) {
 		super(props);
-		this.state = {
-			currentTab: 'Midpoint',
-			hook: {
-				Midpoint: { fun: null },
-				Dial: { fun: null },
-				GraphicEphem: { fun: null },
-				HouseFrames: { fun: null },
-			},
-		}
-
+		this.state = { currentTab: 'Midpoint', visited: { Midpoint: true } };
+		this.hooks = { Midpoint: { fun: null }, Dial: { fun: null }, GraphicEphem: { fun: null }, HouseFrames: { fun: null } };
 		this.changeTab = this.changeTab.bind(this);
 		this.onFieldsChange = this.onFieldsChange.bind(this);
-		this.callCurrentTabHook = this.callCurrentTabHook.bind(this);
-
-		if(this.props.hook){
-			this.props.hook.fun = ()=>{
-				this.callCurrentTabHook();
-			};
-		}
+		this.callHooks = this.callHooks.bind(this);
+		if(this.props.hook){ this.props.hook.fun = this.callHooks; }
 	}
 
-	callCurrentTabHook(){
-		let hook = this.state.hook;
-		if(hook[this.state.currentTab] && hook[this.state.currentTab].fun){
-			hook[this.state.currentTab].fun();
-		}
+	// 中点盘那一页同时负责给 AI 存这张盘的内容,停在哪个视图都要跟着换盘
+	callHooks(){
+		['Midpoint', this.state.currentTab].filter((k, i, a)=>a.indexOf(k) === i).forEach((k)=>{
+			if(this.hooks[k].fun){ this.hooks[k].fun(); }
+		});
 	}
 
-	changeTab(key){
-		this.setState({ currentTab: key }, ()=>{
-			this.callCurrentTabHook();
+	changeTab(key, byKey){
+		if(key === this.state.currentTab){ return; }
+		this.setState((s)=>({ currentTab: key, visited: { ...s.visited, [key]: true } }), ()=>{
+			const hook = this.hooks[key];
+			if(hook && hook.fun){ hook.fun(); }
+			// 每个视图各画一份切换条:用方向键换过去后,焦点落到新的那份上接着走
+			const tab = byKey && this._root && this._root.querySelector('.xq-ger-view:not([hidden]) .xq-ger-nav [aria-selected="true"]');
+			if(tab){ tab.focus(); }
 		});
 	}
 
 	onFieldsChange(values){
-		if(this.props.onChange){
-			this.props.onChange(values);
-		}
+		if(this.props.onChange){ this.props.onChange(values); }
 	}
 
 	componentDidMount(){
-		this.callCurrentTabHook();
-		// 「六宫框」开关住在子组件(90°中点盘的显示偏好),而决定页签出不出现的是**本组件** render 里
-		// 读的那次 getStoredUranianDisplay() —— 子组件 setState 不会让父重渲。订阅写入事件即时重渲,页签当场跟上。
+		this.callHooks();
+		// 「六宫框」开关住在子组件的显示偏好里,切换条上出不出现这一项由本组件读它决定:订阅写入事件当场重画
 		this._onUranianDisplay = ()=>{ if(this._mounted !== false){ this.forceUpdate(); } };
 		if(typeof window !== 'undefined'){ window.addEventListener(URANIAN_DISPLAY_EVENT, this._onUranianDisplay); }
 	}
@@ -67,68 +65,33 @@ class AstroGermany extends Component{
 		if(typeof window !== 'undefined' && this._onUranianDisplay){ window.removeEventListener(URANIAN_DISPLAY_EVENT, this._onUranianDisplay); }
 	}
 
-	render(){
-		let height = this.props.height ? this.props.height : 760;
-		// 子 tab nav 占约 44px，扣掉以免子页底部被挤掉。
-		let childHeight = Math.max(visualFloorPx(360), height - 44);
-		let hook = this.state.hook;
-		// 六宫框 Tab 受 WP-1「showHouseFrames」开关控制(汉堡/美国对称默认开;纯净派/宇宙生物学关)。
-		// 关时直接隐藏该 Tab,避免与流派语义冲突;开关存于 90°中点盘的持久化偏好,实时读取。
-		const showFrames = getStoredUranianDisplay().showHouseFrames !== false;
-		// 当前 Tab 落在被隐藏的「六宫框」上时回退到「行星中点」,防止白屏。
-		let activeKey = (!showFrames && this.state.currentTab === 'HouseFrames') ? 'Midpoint' : this.state.currentTab;
+	// 切换条的入参:内容没变就给同一个对象,视图的渲染守卫才拦得住无关重画
+	navFor(view, showFrames){
+		if(!this._nav || this._nav.view !== view || this._nav.showFrames !== showFrames){
+			this._nav = { view, showFrames, views: VIEWS.filter((v)=>showFrames || v.key !== 'HouseFrames'), onView: this.changeTab };
+		}
+		return this._nav;
+	}
 
+	render(){
+		const showFrames = getStoredUranianDisplay().showHouseFrames !== false;
+		// 正看着六宫框时把它关了:回到中点盘,不留白屏
+		const view = (!showFrames && this.state.currentTab === 'HouseFrames') ? 'Midpoint' : this.state.currentTab;
+		const nav = this.navFor(view, showFrames);
+		const { fields, fieldsAry, chart, wheelArt, chartStyle, chartDisplay, planetDisplay, lotsDisplay, showAstroMeaning, dispatch } = this.props;
+		const common = { nav, fields, chart, onChange: this.onFieldsChange };
+		const wheel = { chartStyle, chartDisplay, planetDisplay, lotsDisplay, showAstroMeaning, dispatch };
+		const pages = {
+			Midpoint: ()=><AstroMidpoint {...common} {...wheel} wheelArt={wheelArt} hook={this.hooks.Midpoint} />,
+			Dial: ()=><UranianDialMain {...common} fieldsAry={fieldsAry} planetDisplay={planetDisplay} hook={this.hooks.Dial} />,
+			GraphicEphem: ()=><UranianGraphicEphemeris {...common} hook={this.hooks.GraphicEphem} />,
+			HouseFrames: ()=><UranianHouseFrames {...common} {...wheel} wheelArt={wheelArt} hook={this.hooks.HouseFrames} />,
+		};
 		return (
-			<div className="horosa-aux-module-page xq-chart-renderer xq-chart-renderer-germany">
-				<Tabs activeKey={activeKey} onChange={this.changeTab} className="horosa-content-tabs horosa-germany-subtabs">
-					<TabPane tab="行星中点" key="Midpoint">
-						<AstroMidpoint
-							onChange={this.onFieldsChange}
-							height={childHeight}
-							fields={this.props.fields}
-							chart={this.props.chart}
-							wheelArt={this.props.wheelArt}
-							chartDisplay={this.props.chartDisplay}
-							planetDisplay={this.props.planetDisplay}
-							lotsDisplay={this.props.lotsDisplay}
-							showAstroMeaning={this.props.showAstroMeaning}
-							hook={hook.Midpoint}
-						/>
-					</TabPane>
-					<TabPane tab="90°中点盘" key="Dial">
-						<UranianDialMain
-							height={childHeight}
-							fields={this.props.fields}
-							fieldsAry={this.props.fieldsAry}
-							chart={this.props.chart}
-							planetDisplay={this.props.planetDisplay}
-							hook={hook.Dial}
-						/>
-					</TabPane>
-					<TabPane tab="图形星历" key="GraphicEphem">
-						<UranianGraphicEphemeris
-							height={childHeight}
-							fields={this.props.fields}
-							chart={this.props.chart}
-							hook={hook.GraphicEphem}
-						/>
-					</TabPane>
-					{showFrames ? (
-						<TabPane tab="六宫框" key="HouseFrames">
-							<UranianHouseFrames
-								height={childHeight}
-								fields={this.props.fields}
-								chart={this.props.chart}
-								wheelArt={this.props.wheelArt}
-								chartDisplay={this.props.chartDisplay}
-								planetDisplay={this.props.planetDisplay}
-								lotsDisplay={this.props.lotsDisplay}
-								showAstroMeaning={this.props.showAstroMeaning}
-								hook={hook.HouseFrames}
-							/>
-						</TabPane>
-					) : null}
-				</Tabs>
+			<div className="xq-ger-root xq-chart-renderer xq-chart-renderer-germany" data-horosa-i18n="uranian auxchart" ref={(el)=>{ this._root = el; }}>
+				{VIEWS.filter((v)=>this.state.visited[v.key] && (showFrames || v.key !== 'HouseFrames')).map((v)=>(
+					<KeepView key={v.key} active={view === v.key} always={v.key === 'Midpoint'}>{pages[v.key]()}</KeepView>
+				))}
 			</div>
 		);
 	}

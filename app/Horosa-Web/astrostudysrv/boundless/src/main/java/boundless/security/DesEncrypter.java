@@ -126,24 +126,4 @@ public class DesEncrypter {
 					"Error initializing SqlMap class. Cause: " + e);
 		}
 	}
-
-	
-
-	public static void main(String args[]) {
-
-		DesEncrypter de = new DesEncrypter(CONST_JXKH_KEY);
-		
-		// 
-		String strPassword = de.encrypt("123456");
-		System.out.println(strPassword);
-		System.out.println(de.decrypt(strPassword));
-		try {
-			strPassword = URLEncoder.encode(strPassword, "GB2312");
-		} catch (UnsupportedEncodingException e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
-		}
-
-
-	}
 }

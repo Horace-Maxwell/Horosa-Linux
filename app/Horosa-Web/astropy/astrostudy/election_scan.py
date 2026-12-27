@@ -28,6 +28,9 @@ dexter/sinister 单源定义(前端 conditionGlyph.js 注释逐字同款,勿各�
 上限防呆:单请求跨度 ≤ MAX_SPAN_DAYS 天;输出区间 ≤ MAX_INTERVALS 条(截断置 truncated)。
 """
 
+import math
+import os
+
 import swisseph
 
 import flatlib.ephem.swe  # noqa: F401  副作用:激活打包星历路径(set_ephe_path 守卫)
@@ -109,6 +112,14 @@ _MAX_SPEED = {
 }
 
 
+# 判定只读几颗星时,那一刻的盘就只排那几颗(接纳 / 互容只看两颗,月空只看七政与三王星,气质只看七政);
+# 环境变量设 0 则每一刻都排全部天体。两种排法判定结果相同。
+_LIGHT_CHART_ON = os.environ.get('HOROSA_ELECTION_LIGHT_CHART', '1').lower() not in ('0', 'false', 'no', 'off')
+# 步长不大于 _GRID_STEP 天的条件把整段时刻一次算完(election_scan_grid);环境变量设 0 则逐刻判定。区间逐位相同。
+_GRID_ON = os.environ.get('HOROSA_ELECTION_GRID', '1').lower() not in ('0', 'false', 'no', 'off')
+_GRID_STEP = 0.004
+
+
 def _norm360(x):
     v = float(x) % 360.0
     return v + 360.0 if v < 0 else v
@@ -136,6 +147,40 @@ def _jd_from(date_text, time_text, zone, ad=1):
 def _minute_text(rec):
     """date_time_from_jd 的结果 → 'YYYY-MM-DD HH:MM'(年份位数 / 负号任意,不按固定下标截断)。"""
     return '{0} {1}'.format(rec['date'], rec['time'][:5])
+
+
+SECOND = 1.0 / 86400.0
+FLIP_TOL = 1e-9   # 二分到约万分之一秒为止:儒略日双精度本身只到十万分之四秒,再分是空转
+
+
+def dms_text(x, signed=False):
+    """角度 → 度分秒,不足一秒舍去(29°59′59.9″ 仍在本座,不进成 30°)。"""
+    v = float(x)
+    n = int(abs(v) * 3600.0 + 1e-4)
+    mark = '-' if v < 0 and n else ('+' if signed else '')
+    return '{0}{1}°{2:02d}′{3:02d}″'.format(mark, n // 3600, n // 60 % 60, n % 60)
+
+
+def second_rows(ivs, zone, jd1):
+    """真区间(秒以下的浮点)→ 结果行,起止精确到秒,三家(天星 / 七政 / 印度)同一份。
+    start = 满足条件的第一个整秒,end = 不再满足的第一个整秒(半开,夹在请求窗内);pick / pickEnd = 起盘用的头一秒与最后一秒,
+    看盘、读数与写出来的起止因此是同一刻。万分之一秒的余量挡住儒略日的浮点残差。不足一秒的段丢弃。"""
+    off = zone_value(zone) / 24.0
+    grid = lambda jd: math.ceil((jd + off) * 86400.0 - 1e-4)
+    last = math.floor((jd1 + off) * 86400.0 + 1e-4)
+    text = lambda n: date_time_from_jd((n + 0.001) / 86400.0 - off, zone)['datetime']
+    out = []
+    for s, e in ivs:
+        a = grid(s)
+        b = min(grid(e), last)
+        if b <= a:
+            continue
+        out.append({
+            'start': text(a), 'end': text(b), 'pick': text(a), 'pickEnd': text(b - 1),
+            'startJd': a / 86400.0 - off, 'endJd': b / 86400.0 - off,
+            'durationSec': int(b - a), 'durationMin': round((b - a) / 60.0, 1),
+        })
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -243,6 +288,33 @@ def _find_roots_time(f, jd0, jd1, step):
     return roots
 
 
+def valley_roots(g, left, right):
+    """三个样点中间低、且仍在零上:三分法收到谷底,谷底真负才补两侧的根。"""
+    a, b = left, right
+    while b - a > 1e-4:  # 收缩到 ≈9 秒
+        m1 = a + (b - a) / 3.0
+        m2 = b - (b - a) / 3.0
+        if g(m1) <= g(m2):
+            b = m2
+        else:
+            a = m1
+    tmin = 0.5 * (a + b)
+    if not g(tmin) < 0.0:
+        return []
+    fine_l = max((tmin - left) / 8.0, 1e-5)
+    fine_r = max((right - tmin) / 8.0, 1e-5)
+    return _find_roots_time(g, left, tmin, fine_l) + _find_roots_time(g, tmin, right, fine_r)
+
+
+def edge_valley_roots(g, xs, gs):
+    """谷底落在头一格或末一格里:端点比邻点低、且一离开端点就往下走,照样收到谷底看有没有过零。"""
+    out = []
+    for x0, x1, g0, g1 in ((xs[0], xs[1], gs[0], gs[1]), (xs[-1], xs[-2], gs[-1], gs[-2])):
+        if 0.0 < g0 <= g1 and g(x0 + math.copysign(min(1e-4, abs(x1 - x0) / 8.0), x1 - x0)) < g0:
+            out += valley_roots(g, min(x0, x1), max(x0, x1))
+    return out
+
+
 def negative_intervals(g, jd0, jd1, step):
     """g(jd) < 0 的区段(半开)。根=g 的零点;逐段中点判号。
     变号根之外另做窄谷捕捉:粗扫样本局部极小(下凹)且 g>0 处三分法收缩,谷底真负才补根——
@@ -271,22 +343,9 @@ def negative_intervals(g, jd0, jd1, step):
                     a, fa = mid, fm
             roots.append(0.5 * (a + b))
     for i in range(1, len(xs) - 1):
-        if not (gs[i - 1] > gs[i] <= gs[i + 1] and gs[i] > 0.0):
-            continue
-        a, b = xs[i - 1], xs[i + 1]
-        while b - a > 1e-4:  # 收缩到 ≈9 秒
-            m1 = a + (b - a) / 3.0
-            m2 = b - (b - a) / 3.0
-            if g(m1) <= g(m2):
-                b = m2
-            else:
-                a = m1
-        tmin = 0.5 * (a + b)
-        if g(tmin) < 0.0:
-            fine_l = max((tmin - xs[i - 1]) / 8.0, 1e-5)
-            fine_r = max((xs[i + 1] - tmin) / 8.0, 1e-5)
-            roots.extend(_find_roots_time(g, xs[i - 1], tmin, fine_l))
-            roots.extend(_find_roots_time(g, tmin, xs[i + 1], fine_r))
+        if gs[i - 1] > gs[i] <= gs[i + 1] and gs[i] > 0.0:
+            roots.extend(valley_roots(g, xs[i - 1], xs[i + 1]))
+    roots.extend(edge_valley_roots(g, xs, gs))
     roots.sort()
     pts = [jd0] + [r for r in roots if jd0 < r < jd1] + [jd1]
     out = []
@@ -299,20 +358,27 @@ def negative_intervals(g, jd0, jd1, step):
     return norm_intervals(out)
 
 
-def _find_flips(pred, jd0, jd1, step, iters=40):
+def _sample_times(jd0, jd1, step, probes=()):
+    """jd0 之后依次要看的时刻:等距取样,加上 probes 点名的时刻(election_scan_pieces)。"""
+    n = max(1, int((jd1 - jd0) / step))
+    even = [min(jd0 + i * step, jd1) for i in range(1, n + 2)]
+    return sorted(set(even).union(x for x in probes if jd0 < x < jd1)) if probes else even
+
+
+def _find_flips(pred, jd0, jd1, step, iters=40, probes=()):
     """布尔谓词翻转点:粗扫相邻异值格 → 二分翻转点。返回升序翻转时刻表。"""
     flips = []
-    n = max(1, int((jd1 - jd0) / step))
     d0 = jd0
     p0 = bool(pred(d0))
-    for i in range(1, n + 2):
-        d1 = min(jd0 + i * step, jd1)
+    for d1 in _sample_times(jd0, jd1, step, probes):
         if d1 <= d0:
             break
         p1 = bool(pred(d1))
         if p1 != p0:
             a, b = d0, d1
             for _ in range(iters):
+                if b - a < FLIP_TOL:
+                    break
                 mid = 0.5 * (a + b)
                 if bool(pred(mid)) == p0:
                     a = mid
@@ -325,9 +391,9 @@ def _find_flips(pred, jd0, jd1, step, iters=40):
     return flips
 
 
-def true_intervals(pred, jd0, jd1, step, iters=40):
+def true_intervals(pred, jd0, jd1, step, iters=40, probes=()):
     """布尔谓词为真的区段(半开):翻转点切分 + 中点判真。"""
-    flips = _find_flips(pred, jd0, jd1, step, iters)
+    flips = _find_flips(pred, jd0, jd1, step, iters, probes)
     pts = [jd0] + flips + [jd1]
     out = []
     for i in range(len(pts) - 1):
@@ -337,6 +403,126 @@ def true_intervals(pred, jd0, jd1, step, iters=40):
         if pred(0.5 * (s + e)):
             out.append((s, e))
     return norm_intervals(out)
+
+
+def value_change_points(fn, jd0, jd1, step, iters=40):
+    """分段常值函数 fn(jd) 的换值点:按 step 粗扫相邻异值格 → 二分(单个分量在自身步长内至多换一次)。"""
+    out = []
+    n = max(1, int((jd1 - jd0) / step))   # segment-ok: 采样步数(时间),非段界取序
+    d0, v0 = jd0, fn(jd0)
+    for i in range(1, n + 2):
+        d1 = min(jd0 + i * step, jd1)
+        if d1 <= d0:
+            break
+        v1 = fn(d1)
+        if v1 != v0:
+            a, b = d0, d1
+            for _ in range(iters):
+                if b - a < FLIP_TOL:
+                    break
+                mid = 0.5 * (a + b)
+                if fn(mid) == v0:
+                    a = mid
+                else:
+                    b = mid
+            out.append(0.5 * (a + b))
+        d0, v0 = d1, v1
+        if d1 >= jd1:
+            break
+    return out
+
+
+def piece_intervals(ctx, pred, domain, step, keys, **rule):
+    """粗步长的布尔条件:等距取样之外,每两个可能变结果的时刻之间再看一眼,窄时段不靠碰运气
+    (rule 说明结果随什么变,见 election_scan_pieces.probes)。那些时刻找不出来的地方改用细步长。"""
+    from astrostudy import election_scan_pieces as pieces
+    at = pieces.probes(ctx, domain, keys, **rule)
+    if at is None:
+        at, step = (), min(step, 0.0015 if rule.get('houses') else 10.0 / 1440.0)
+    return true_intervals(pred, domain[0], domain[1], step, probes=at)
+
+
+def cut_intervals(pred, s, e, cuts):
+    """谓词只在已知的切点上变(切点由各自的连续量求根得来):切点之间取中点判一次,不靠取样步长碰运气。"""
+    pts = [s] + sorted(c for c in set(cuts) if s < c < e) + [e]
+    return norm_intervals([(a, b) for a, b in zip(pts, pts[1:]) if b > a and pred(0.5 * (a + b))])
+
+
+def _sign_roots(f, xs):
+    """按给定的升序取样点找 f 的变号点(相邻两点之间 f 单调才可靠,调用方负责选点)。"""
+    out = []
+    for a, b in zip(xs, xs[1:]):
+        fa, fb = f(a), f(b)
+        if fa == 0.0:
+            out.append(a)
+        elif fa * fb < 0 and abs(fb - fa) < 90:
+            lo, hi = a, b
+            for _ in range(60):
+                if hi - lo < FLIP_TOL:
+                    break
+                mid = 0.5 * (lo + hi)
+                fm = f(mid)
+                if fa * fm <= 0:
+                    hi = mid
+                else:
+                    lo, fa = mid, fm
+            out.append(0.5 * (lo + hi))
+    return out
+
+
+def _side_flips(delta, angle, xs):
+    """两星相距恰好 0° 或 180° 的时刻:左右两侧、「离哪一边的正合更近」都在这里换。
+    只有角度离 0°/180° 不超过 30° 的相位(30°、150°)配上放到最大的容许度,两边的容许度才会连成一片碰到它。"""
+    out = []
+    for at in ([0.0] if angle <= 30.0 else []) + ([180.0] if angle >= 150.0 else []):
+        out += _sign_roots(lambda jd: _wrap180(delta(jd) - at), xs)
+    return out
+
+
+def _samples(s, e, step):
+    n = max(1, int(math.ceil((e - s) / step)))
+    return [s + (e - s) * i / n for i in range(n + 1)]
+
+
+def _turning_points(ctx, speed, s, e):
+    """速度(或两星相对速度)过零的时刻:走向在这里掉头。"""
+    return _sign_roots(speed, _samples(s, e, 0.25))
+
+
+def _degree_cuts(ctx, planet, s, e):
+    """planet 的座内度数跨过整数的时刻(停留掉头处另切,切段内黄经单调)。"""
+    def lon(jd):
+        return _sid_lon(ctx.moment(jd), planet, ctx)
+
+    step = max(0.01, min(1.0, 0.5 / _MAX_SPEED.get(planet, 1.0)))
+    xs = sorted(set(_samples(s, e, step) + _turning_points(ctx, lambda jd: ctx.moment(jd).lonspeed(planet), s, e)))
+    cuts = []
+    for a, b in zip(xs, xs[1:]):
+        la = lon(a)
+        moved = _wrap180(lon(b) - la)
+        lo, hi = (la, la + moved) if moved >= 0 else (la + moved, la)
+        for k in range(int(math.ceil(lo)), int(math.floor(hi)) + 1):
+            cuts += _sign_roots(lambda jd, _k=k: _wrap180(lon(jd) - _k), [a, b])
+            cuts += [x for x in (a, b) if lon(x) == k]
+    return cuts
+
+
+def fast_true_intervals(ctx, pred, cond, jd0, jd1, step, **kw):
+    """细步长(两分钟级)的布尔条件:能成片求值就成片(cond(rules) 给出成片判定),否则逐刻。两条路的区间逐位相同。"""
+    out = None
+    if _GRID_ON:
+        from astrostudy import election_scan_grid as grid, election_scan_grid_rules as rules
+        out = grid.true_intervals(ctx, pred, cond(rules), jd0, jd1, step, **kw)
+    return true_intervals(pred, jd0, jd1, step) if out is None else out
+
+
+def fast_negative_intervals(ctx, g, residual, jd0, jd1, step):
+    """同上,连续残差版;粗步长的条件本来就快,照旧逐刻。"""
+    out = None
+    if _GRID_ON and step <= _GRID_STEP:
+        from astrostudy import election_scan_grid as grid, election_scan_grid_rules as rules
+        out = grid.negative_intervals(ctx, g, residual(rules), jd0, jd1, step)
+    return negative_intervals(g, jd0, jd1, step) if out is None else out
 
 
 # ---------------------------------------------------------------------------
@@ -395,18 +581,33 @@ class ScanContext(object):
             'houseCuspAdvance': _parse_house_advance(data.get('houseCuspAdvance')),
         }
         self._moments = {}
-        self.flatcharts = {}
-        self._ayan_cache = {}
+        self._grid = {}       # 成片求值的表与整段数组(election_scan_grid),同一棵树的条件共用
+        self._seen = set()    # 成片判过、没有逐刻建快照的时刻
+        self._charts = {}     # (日期串, 时刻串, 天体) → 盘;盘按整秒起,同一秒里的几个时刻共用一张
         self._syzygies = None
         self._syz_lo = None   # scan() 入口按域界回填;直调 ScanContext 的测试须自行设置
         self._syz_hi = None
         self.eval_points = 0
 
+    def seen(self, jds):
+        self._seen.update(jds.tolist())
+
+    def points_evaluated(self):
+        """这次扫描看过多少个不同的时刻(成片判的与逐刻判的合计,不重复计)。"""
+        return self.eval_points + len(self._seen.difference(self._moments)) if self._seen else self.eval_points
+
+    def release(self):
+        """求值完就放掉快照、盘与整段数组:它们与本对象互相引用,不放就要等下一轮垃圾回收,逐月长扫时越积越多。
+        取样数先记下。"""
+        self.eval_points = self.points_evaluated()
+        for held in (self._seen, self._moments, self._charts, self._grid):
+            held.clear()
+
     def house_advance(self):
-        """落宫前移有效值:整宫制(含自定义回退 b'W')天然豁免=0;其余按请求档(默认 5 传统)。"""
+        """落宫前移有效值:整宫制(含自定义回退 b'W')天然豁免=0;其余按请求档(默认 0 = 纯宫界)。"""
         if self.hsys_code == b'W':
             return 0.0
-        return self.eff.get('houseCuspAdvance', 5.0)
+        return self.eff.get('houseCuspAdvance', 0.0)
 
     def swe_id(self, key):
         if key == 'North Node' or key == 'South Node':
@@ -425,20 +626,14 @@ class ScanContext(object):
         return m
 
     def ayanamsa_deg(self, jd):
-        """恒星制偏移(按整日缓存;ayanamsa 日变化 ~1e-4 度,星座边界判定误差可忽略)。"""
+        """恒星制偏移,每一刻按那一刻算、含章动 —— 与排盘主引擎逐位同值。
+        按整日取一次、或用不含章动的平值,都会差到十几角秒:月亮换座差半分钟,太阳差六七分钟。"""
         if not self.zodiacal:
             return 0.0
-        key = round(jd)
-        v = self._ayan_cache.get(key)
-        if v is None:
-            if self.user_ayan is not None:
-                # user 档:deg(t0) + 岁差率 50.290966″/儒略年(与前端 customCalibreStores 同式)
-                _t0, _deg = self.user_ayan
-                v = _deg + (50.290966 / 3600.0) * ((jd - _t0) / 365.25)
-            else:
-                v = _sidereal_offset(self.ayanamsa, jd)
-            self._ayan_cache[key] = v
-        return v
+        if self.user_ayan is not None:
+            swisseph.set_sid_mode(swisseph.SIDM_USER, self.user_ayan[0], self.user_ayan[1])
+            return swisseph.get_ayanamsa_ex_ut(jd, swisseph.FLG_SWIEPH)[1]
+        return _sidereal_offset(self.ayanamsa, jd)
 
     def syzygy_before(self, jd):
         """≤jd 最近一次朔/望的 (事件jd, 月黄经)。单一真值源=flatlib ephem.tools.syzygyJD
@@ -470,12 +665,12 @@ class ScanContext(object):
 
 
 def _parse_house_advance(v):
-    """收编 0/1/3/5(perchart.parse_house_cusp_advance 同律);缺省/畸形回 5=主排盘现状。"""
+    """收编 0/1/3/5(perchart.parse_house_cusp_advance 同律);缺省/畸形回 0 = 主排盘默认。"""
     try:
         n = float(v)
     except (TypeError, ValueError):
-        return 5.0
-    return n if n in (0.0, 1.0, 3.0, 5.0) else 5.0
+        return 0.0
+    return n if n in (0.0, 1.0, 3.0, 5.0) else 0.0
 
 
 def _hsys_code(data):
@@ -498,29 +693,33 @@ def _hsys_code(data):
     return name, code
 
 
+_SID_MODES = {}
+
+
 def _sidereal_offset(ayanamsa_key, jd):
-    """取 ayanamsa 度数。set_sid_mode → get_ayanamsa_ut 相邻两行(全局态并发纪律)。
-    normalize_ayanamsa 返回 {'key','label','mode'} dict —— set_sid_mode 只吃其中 mode 整数
-    (穷举矩阵实抓:整 dict 传入 = 'dict' object cannot be interpreted as an integer)。"""
-    mode = None
-    try:
-        from astrostudy.india.india_chart_kernel import normalize_ayanamsa
-        resolved = normalize_ayanamsa(ayanamsa_key)
-        if isinstance(resolved, dict):
-            mode = resolved.get('mode')
-    except Exception:
-        mode = None
+    """某一刻要从回归黄经里减掉的岁差值(含章动,与 FLG_SIDEREAL 起盘减掉的同一个数)。
+    set_sid_mode 与取值相邻两行(全局态并发纪律)。normalize_ayanamsa 返回 {'key','label','mode'},只吃其中 mode 整数。"""
+    mode = _SID_MODES.get(ayanamsa_key)
     if mode is None:
-        mode = swisseph.SIDM_LAHIRI
+        try:
+            from astrostudy.india.india_chart_kernel import normalize_ayanamsa
+            resolved = normalize_ayanamsa(ayanamsa_key)
+            mode = resolved.get('mode') if isinstance(resolved, dict) else None
+        except Exception:
+            mode = None
+        if mode is None:
+            mode = swisseph.SIDM_LAHIRI
+        if len(_SID_MODES) < 256:   # 键来自请求:封顶,不无限长
+            _SID_MODES[ayanamsa_key] = mode
     swisseph.set_sid_mode(mode, 0, 0)
-    return swisseph.get_ayanamsa_ut(jd)
+    return swisseph.get_ayanamsa_ex_ut(jd, swisseph.FLG_SWIEPH)[1]
 
 
 class LightMoment(object):
     """单时刻惰性快照:只算被条件树问到的量,一次算好全叶子共享。"""
 
     __slots__ = ('jd', 'ctx', '_pl', '_eq', '_hor', '_cusps', '_ascmc', '_chart', '_dyn', '_eps',
-                 '_lots', '_ext')
+                 '_lots', '_ext', '_sec')
 
     def __init__(self, jd, ctx):
         self.jd = jd
@@ -532,6 +731,7 @@ class LightMoment(object):
         self._ascmc = None
         self._chart = None
         self._dyn = None
+        self._sec = None
         self._eps = None
         self._lots = {}
         self._ext = {}   # ext 模块的快照 memo 槽(单 moment 单快照全核共享)
@@ -676,32 +876,89 @@ class LightMoment(object):
         return self.ctx.syzygy_before(self.jd)[1]
 
     # -- flatlib Chart(惰性;仅 reception/mutual/voc 类判定用,时刻串秒级截断对布尔判定无碍) --
-    def flatchart(self):
-        if self._chart is None:
-            from flatlib import const as fconst
-            from flatlib.chart import Chart
-            from flatlib.datetime import Datetime
-            from flatlib.geopos import GeoPos
+    #    ids = 这一判定真正读到的天体;不给 = 全部。盘上其余天体互不影响,少排几颗不改已排那几颗的任何数值。
+    def second_key(self):
+        """盘按整秒起:同一个键的时刻落在同一张盘上。"""
+        if self._sec is None:
             rec = date_time_from_jd(self.jd, self.ctx.zone)
-            # 建盘只精确到秒:二分到最后二十几步落在同一秒里,同一张盘只建一次
-            key = (rec['date'], rec['time'])
-            self._chart = self.ctx.flatcharts.get(key)
-            if self._chart is not None:
-                return self._chart
-            date = Datetime(rec['date'], rec['time'], self.ctx.zone)
-            pos = GeoPos(self.ctx.lat, self.ctx.lon)
-            zodiacal = fconst.SIDEREAL if self.ctx.zodiacal else fconst.TROPICAL
-            self._chart = Chart(date, pos, zodiacal, hsys=self.ctx.hsys_name,
-                                IDs=fconst.LIST_OBJECTS, needpars=False,
-                                sidereal_mode=self.ctx.sid_mode)
-            self.ctx.flatcharts[key] = self._chart
-        return self._chart
+            self._sec = (rec['date'], rec['time'])
+        return self._sec
 
-    def dynamics(self):
-        if self._dyn is None:
-            from flatlib.tools.chartdynamics import ChartDynamics
-            self._dyn = ChartDynamics(self.flatchart())
-        return self._dyn
+    def flatchart(self, ids=None):
+        from flatlib import const as fconst
+        from flatlib.chart import Chart
+        if ids is None or not _LIGHT_CHART_ON:
+            ids = fconst.LIST_OBJECTS
+        key = self.second_key() + (tuple(ids),)
+        chart = self.ctx._charts.get(key)
+        if chart is None:
+            chart = self.ctx._charts[key] = self._build_chart(Chart, list(ids))
+        return chart
+
+    def _build_chart(self, factory, ids):
+        from flatlib import const as fconst
+        from flatlib.datetime import Datetime
+        from flatlib.geopos import GeoPos
+        date_text, time_text = self.second_key()
+        date = Datetime(date_text, time_text, self.ctx.zone)
+        pos = GeoPos(self.ctx.lat, self.ctx.lon)
+        zodiacal = fconst.SIDEREAL if self.ctx.zodiacal else fconst.TROPICAL
+        return factory(date, pos, zodiacal, hsys=self.ctx.hsys_name,
+                       IDs=ids, needpars=False,
+                       sidereal_mode=self.ctx.sid_mode)
+
+    def dynamics(self, ids=None):
+        """ids = 只问这几颗之间的接纳 / 入相时给;含四轴、宫头等非天体的一律排全盘。"""
+        from flatlib import const as fconst
+        from flatlib.tools.chartdynamics import ChartDynamics
+        if ids is None or not _LIGHT_CHART_ON or any(i not in fconst.LIST_OBJECTS for i in ids):
+            if self._dyn is None:
+                self._dyn = ChartDynamics(self.flatchart())
+            return self._dyn
+        key = self.second_key() + ('dyn', tuple(ids))
+        dyn = self.ctx._charts.get(key)
+        if dyn is None:
+            dyn = self.ctx._charts[key] = ChartDynamics(self._build_chart(_BodiesChart, list(ids)))
+        return dyn
+
+
+class _BodiesChart(object):
+    """只有天体、没有宫位与四轴的盘:接纳、互容、月空只读天体。逐颗走排盘的同一个出口,数值与全盘上那一颗逐位相同。"""
+
+    def __init__(self, date, pos, zodiacal, hsys=None, IDs=(), needpars=False, sidereal_mode=None):
+        from flatlib import const as fconst
+        from flatlib.chart import _SiderealContext
+        from flatlib.ephem import ephem
+        from flatlib.lists import ObjectList
+        sidereal = zodiacal == fconst.SIDEREAL
+        flags = flatlib.ephem.swe.SEDEFAULT_FLAG | (swisseph.FLG_SIDEREAL if sidereal else 0)
+        objects = []
+        with _SiderealContext(sidereal_mode if sidereal else None):
+            for oid in IDs:
+                try:
+                    objects.append(ephem.getObject(oid, date, pos, 150, flags))
+                except swisseph.Error:
+                    continue   # 星历范围之外的天体:与全盘同样跳过,读到它时一样是「没有这颗星」
+        self.objects = ObjectList(objects)
+
+    def get(self, oid):
+        return self.objects.get(oid)
+
+
+def _by_second(ctx, pred):
+    """只读「整秒盘」的判定:同一秒只算一次。二分收到一秒以内后,后面十来步都落在同两张盘上。"""
+    if not _LIGHT_CHART_ON:
+        return pred
+    memo = {}
+
+    def cached(jd):
+        key = ctx.moment(jd).second_key()
+        hit = memo.get(key)
+        if hit is None:
+            hit = memo[key] = bool(pred(jd))
+        return hit
+
+    return cached
 
 
 # ---------------------------------------------------------------------------
@@ -768,11 +1025,11 @@ def _eval_aspect(params, ctx, domain):
     elif partile == 'same_degree':
         def same_degree(jd):
             m = ctx.moment(jd)
-            return int(m.lon(pa) % 30.0) == int(m.lon(pb) % 30.0)
+            return int(_sid_lon(m, pa, ctx) % 30.0) == int(_sid_lon(m, pb, ctx) % 30.0)
 
         refined = []
         for s, e in hits:
-            sub = true_intervals(same_degree, s, e, max(0.003, (e - s) / 24.0))
+            sub = cut_intervals(same_degree, s, e, _degree_cuts(ctx, pa, s, e) + _degree_cuts(ctx, pb, s, e))
             refined = iv_or(refined, sub)
         hits = refined
 
@@ -791,20 +1048,28 @@ def _eval_aspect(params, ctx, domain):
             # |残差| 收窄 = 入相位:residual 与其导数异号
             return (best * dres) < 0
 
+        def rel_speed(jd):
+            m = ctx.moment(jd)
+            return m.lonspeed(pa) - m.lonspeed(pb)
+
         refined = []
         for s, e in hits:
-            sub_step = max(0.01, (e - s) / 6.0)
-            sub = true_intervals(lambda jd: is_applying(jd) == want_applying, s, e, sub_step)
-            refined = iv_or(refined, sub)
+            # 入相 / 出相只在两处变:正合,与相对速度过零(停留、逆行追上)。先切掉头处,段内残差单调,正合一个不漏
+            turns = _turning_points(ctx, rel_speed, s, e)
+            xs = sorted(set(_samples(s, e, 0.25) + turns))
+            exact = [r for br in branches for r in _sign_roots(lambda jd, _br=br: _wrap180(delta(jd) - _br), xs)]
+            exact += _side_flips(delta, angle, xs)
+            refined = iv_or(refined, cut_intervals(lambda jd: is_applying(jd) == want_applying, s, e, turns + exact))
         hits = refined
 
     if side in ('dexter', 'sinister') and angle not in (0.0, 180.0):
+        def on_side(jd):
+            m = ctx.moment(jd)
+            return (side == 'dexter') == (_wrap180(m.lon(pb) - m.lon(pa)) < 0)
+
         keep = []
         for s, e in hits:
-            d = _wrap180(ctx.moment(0.5 * (s + e)).lon(pb) - ctx.moment(0.5 * (s + e)).lon(pa))
-            is_dexter = d < 0
-            if (side == 'dexter') == is_dexter:
-                keep.append((s, e))
+            keep = iv_or(keep, cut_intervals(on_side, s, e, _side_flips(delta, angle, _samples(s, e, 0.25))))
         hits = keep
 
     return hits
@@ -940,6 +1205,15 @@ def _eval_numeric(params, ctx, domain):
         else:
             raise ValueError('numeric 不支持 op {0!r}'.format(op))
 
+    if kind == 'azimuth' or (kind == 'altitude' and altitude_kind != 'apparent'):
+        if op == 'eq':
+            bounds = (value, eps)
+        elif op == 'between':
+            bounds = (center, half) if kind == 'azimuth' else (lo, hi)
+        else:
+            bounds = (value,)
+        return fast_negative_intervals(ctx, g, lambda rules: rules.horizon_gap(planet, kind, op, bounds),
+                                       jd0, jd1, step)
     return negative_intervals(g, jd0, jd1, step)
 
 
@@ -1070,7 +1344,24 @@ def _eval_midpoint(params, ctx, domain):
         mid = _near_axis_midpoint(m.lon(a), m.lon(b)) if a != b else m.lon(a)
         return _dial_dist(mid - target_lon(m), modulus) - orb
 
-    return negative_intervals(g, jd0, jd1, step)
+    # 两星相距过 180° 的那一刻,近轴中点跳到对面(残差随之跳变):在这里切开,各段分别求
+    pairs = [(a, b)] if a != b else []
+    if tkind == 'midpoint' and target['pair'][0] != target['pair'][1]:
+        pairs.append(tuple(target['pair']))
+    flips = []
+    if abs(180.0 % modulus) > 1e-9:
+        for x, y in pairs:
+            far = max(0.02, min(1.0, 20.0 / (_MAX_SPEED.get(x, 1.0) + _MAX_SPEED.get(y, 1.0))))
+            flips += _find_roots_time(lambda jd, _x=x, _y=y: _wrap180(ctx.moment(jd).lon(_x) - ctx.moment(jd).lon(_y) - 180.0),
+                                      jd0, jd1, far)
+    pts = [jd0] + sorted(f for f in set(flips) if jd0 < f < jd1) + [jd1]
+    hits = []
+    for s, e in zip(pts, pts[1:]):
+        eps = min(1e-6, (e - s) / 4.0)
+        s1, e1 = (s + eps if s > jd0 else s), (e - eps if e < jd1 else e)   # 取样避开跳变那一刻本身
+        for x, y in fast_negative_intervals(ctx, g, lambda rules: rules.midpoint_gap(a, b, target, modulus, orb), s1, e1, step):
+            hits.append((s if x == s1 else x, e if y == e1 else y))
+    return norm_intervals(hits)
 
 
 _SOFT_ANGLES = (60.0, 120.0)
@@ -1107,7 +1398,9 @@ def _eval_point_relation(params, ctx, domain):
             diff = (da - dt) if relation == 'parallel' else (da + dt)
             return abs(diff) - orb
 
-        return negative_intervals(g, jd0, jd1, d_step)
+        sign = -1.0 if relation == 'parallel' else 1.0
+        return fast_negative_intervals(ctx, g, lambda rules: rules.parallel_gap(planet, point, sign, orb),
+                                       jd0, jd1, d_step)
 
     if relation == 'any':
         angles = _MAJOR_ANGLES
@@ -1130,7 +1423,8 @@ def _eval_point_relation(params, ctx, domain):
                 m = ctx.moment(jd)
                 return abs(_wrap180(_wrap180(m.lon(planet) - lon_fn(m)) - _br)) - orb
 
-            hits = iv_or(hits, negative_intervals(g, jd0, jd1, step))
+            hits = iv_or(hits, fast_negative_intervals(
+                ctx, g, lambda rules, _br=br: rules.point_gap(planet, point, _br, orb), jd0, jd1, step))
     return hits
 
 
@@ -1201,7 +1495,7 @@ def _essential_info(m, key, ctx):
 def _house_index(lon, cusps, advance=0.0):
     """行星黄经落宫(1-12):找「从 cusp[i] 顺行到 cusp[i+1]」覆盖 lon 的宫。
     advance=宫头前移量(flatlib House._OFFSET 同律:星距下一宫头 ≤advance° 入下一宫;
-    主排盘默认 5° 传统档,整宫制由调用方传 0 豁免)——「行星落宫·宫头前移」设置同源,
+    主排盘默认 0° 纯宫界,整宫制由调用方传 0 豁免)——「行星落宫·宫头前移」设置同源,
     否则宫位类判定在宫头前窗内与页面显示不一致(用户实抓;Placidus 诊断 7/42 差异)。"""
     h = 12
     for i in range(12):
@@ -1247,18 +1541,28 @@ def _eval_in_house(params, ctx, domain):
             return m.whole_sign_house(planet) in want
         return _house_index(m.lon(planet), m.houses(), ctx.house_advance()) in want
 
-    return true_intervals(pred, jd0, jd1, _b_step([planet], fast=True))
+    return fast_true_intervals(ctx, pred, lambda rules: rules.in_house(planet, want, whole_sidereal),
+                               jd0, jd1, _b_step([planet], fast=True))
 
 
 def _reception_hits(m, ctx, a, b, levels, match, require_asp):
     """A 接纳 B 的层级命中:receives=尊贵+相位(chartdynamics 单一真值源);宽松版仅论落座。"""
-    dyn = m.dynamics()
+    dyn = m.dynamics((a, b))
     digs = dyn.receives(a, b) if require_asp else dyn.inDignities(b, a)
     got = set(_norm_level(d) for d in digs if d not in ('exile', 'fall'))
     wanted = set(levels)
     if match == 'all':
         return wanted.issubset(got)
     return bool(got & wanted)
+
+
+def _reception_intervals(ctx, pred, domain, a, b):
+    """接纳 / 互容随两样变:哪颗星过了度界(座、界、旬都在整度上),两星距离进出容许度。"""
+    if a not in _SWE_BODY or b not in _SWE_BODY:   # 上升这类点四分钟走一度:照宫头的步长逐刻看
+        return true_intervals(_by_second(ctx, pred), domain[0], domain[1], _b_step([a, b], fast=True))
+    from astrostudy import election_scan_pieces as pieces
+    return piece_intervals(ctx, _by_second(ctx, pred), domain, _b_step([a, b]), (a, b), cell=1.0, pairs=[(a, b)],
+                           levels=lambda x, y: pieces.around(pieces.PTOLEMAIC, pieces.aspect_orbs(x, y)))
 
 
 def _eval_reception(params, ctx, domain):
@@ -1269,12 +1573,11 @@ def _eval_reception(params, ctx, domain):
     levels = params.get('levels') or ['ruler', 'exalt', 'trip', 'term', 'face']
     match = params.get('match') or 'any'
     require_asp = params.get('requireAspect', True)
-    jd0, jd1 = domain
 
     def pred(jd):
         return _reception_hits(ctx.moment(jd), ctx, a, b, levels, match, require_asp)
 
-    return true_intervals(pred, jd0, jd1, _b_step([a, b]))
+    return _reception_intervals(ctx, pred, domain, a, b)
 
 
 def _eval_mutual_reception(params, ctx, domain):
@@ -1285,11 +1588,9 @@ def _eval_mutual_reception(params, ctx, domain):
     levels = set(params.get('levels') or ['ruler', 'exalt', 'trip', 'term', 'face'])
     pairing = params.get('pairing') or 'any_pair'
     require_asp = params.get('requireAspect', True)
-    jd0, jd1 = domain
 
     def pred(jd):
-        m = ctx.moment(jd)
-        dyn = m.dynamics()
+        dyn = ctx.moment(jd).dynamics((a, b))
         if require_asp:
             pairs = dyn.mutualReceptions(a, b)
         else:
@@ -1303,7 +1604,7 @@ def _eval_mutual_reception(params, ctx, domain):
             return any(x == y for x, y in pairs)
         return bool(pairs)
 
-    return true_intervals(pred, jd0, jd1, _b_step([a, b]))
+    return _reception_intervals(ctx, pred, domain, a, b)
 
 
 def _eval_rulership(params, ctx, domain):
@@ -1413,6 +1714,22 @@ def _dignity_state_one(m, ctx, planet, state, sub):
     raise ValueError('dignity_state 不支持 {0!r}'.format(state))
 
 
+_NARROW_STATES = ('cazimi', 'combust', 'station')
+
+
+def _narrow_state_intervals(ctx, planet, state, sub, domain, step):
+    jd0, jd1 = domain
+
+    def within(orb):
+        return negative_intervals(lambda jd: abs(_wrap180(ctx.moment(jd).lon(planet) - ctx.moment(jd).lon('Sun'))) - orb, jd0, jd1, step)
+
+    if state == 'station':
+        thresh = float((sub or {}).get('stationOrb') or 0.05)
+        return negative_intervals(lambda jd: abs(ctx.moment(jd).lonspeed(planet)) - thresh, jd0, jd1, step)
+    core = within(ctx.eff['cazimiOrb'])
+    return core if state == 'cazimi' else iv_and(within(ctx.eff['combustOrb']), iv_not(core, domain))
+
+
 def _eval_dignity_state(params, ctx, domain):
     planet = params['planet']
     ctx.swe_id(planet)
@@ -1425,15 +1742,35 @@ def _eval_dignity_state(params, ctx, domain):
     require = params.get('require') or 'all'
     sub = params
     jd0, jd1 = domain
-    fast = any(s in ('angular', 'succedent', 'cadent') for s in states)
-
-    def pred(jd):
-        m = ctx.moment(jd)
-        checks = (_dignity_state_one(m, ctx, planet, s, sub) for s in states)
-        return all(checks) if require == 'all' else any(checks)
-
     keys = [planet] if planet == 'Sun' else [planet, 'Sun']
-    return true_intervals(pred, jd0, jd1, _b_step(keys, fast=fast))
+    # 窗口可以窄过取样步长的几个状态(日心只有 17′,月亮不到一小时就过去;停的阈值可以调得很小)按连续量求根,其余照旧成批判
+    narrow = [s for s in states if s in _NARROW_STATES and planet != 'Sun']
+    rest = [s for s in states if s not in narrow]
+    parts = [_narrow_state_intervals(ctx, planet, s, sub, domain, _b_step(keys)) for s in narrow]
+    if rest:
+        fast = any(s in ('angular', 'succedent', 'cadent') for s in rest)
+
+        def pred(jd):
+            m = ctx.moment(jd)
+            checks = (_dignity_state_one(m, ctx, planet, s, sub) for s in rest)
+            return all(checks) if require == 'all' else any(checks)
+
+        if fast:
+            parts.append(true_intervals(pred, jd0, jd1, _b_step(keys, fast=True)))
+        else:
+            others = [k for k in (_SEVEN if 'feral' in rest else ('Sun',)) if k != planet]
+
+            def levels(a, b):
+                from astrostudy import election_scan_pieces as pieces
+                sun = (ctx.eff['cazimiOrb'], ctx.eff['combustOrb'], ctx.eff['underBeamsOrb'], 180.0) if b == 'Sun' else ()
+                return sorted(set(sun) | set(pieces.around(_MAJOR_ANGLES, [(_MOIETY.get(a, 5.0) + _MOIETY.get(b, 5.0)) / 2.0])))
+
+            parts.append(piece_intervals(ctx, pred, domain, _b_step(keys), [planet], cell=1.0, pairs=[(planet, k) for k in others],
+                                         levels=levels, speeds={planet: [_MEAN_SPEED.get(planet, 1.0)]}))
+    out = parts[0]
+    for p in parts[1:]:
+        out = iv_and(out, p) if require == 'all' else iv_or(out, p)
+    return out
 
 
 _CONSIDERATION_ITEMS = (
@@ -1532,6 +1869,22 @@ def _eval_day_window(params, ctx, domain):
     return norm_intervals(out)
 
 
+def _boundary_intervals(ctx, lon, which, lo, hi, domain):
+    """上升 / 宫头离座界不远:座内度数落在 [lo, hi](lo 为负 = 上一座的末几度)。高纬一度只要一分多钟就过去,
+    比取样步长还短,所以按「离这段正中多远」求根,不靠取样碰上。which:'asc' 或宫头下标(成片求值用)。"""
+    center, half = 0.5 * (lo + hi), 0.5 * (hi - lo)
+    if half <= 0.0:
+        return []
+    if half >= 15.0:
+        return [domain]
+
+    def gap(jd):
+        return _dial_dist(lon(jd) - center, 30.0) - half
+
+    return fast_negative_intervals(ctx, gap, lambda rules: rules.boundary_gap(which, center, half),
+                                   domain[0], domain[1], _b_step(['Sun'], fast=True))
+
+
 def _eval_considerations(params, ctx, domain):
     """择日考量(item 制;sun_above/below_horizon 走 C 类生成式,零采样)。"""
     item = params['item']
@@ -1546,8 +1899,17 @@ def _eval_considerations(params, ctx, domain):
         mode = _voc_mode_key(params.get('vocMode') or ctx.eff.get('vocMode'))
         include_outer = bool(params.get('vocIncludeOuter', ctx.eff.get('vocIncludeOuter')))
 
+        # 月空只看月亮与七政(开「计外行星」再加三王星)的入相
+        ids = _SEVEN + (('Uranus', 'Neptune', 'Pluto') if include_outer else ())
+
         def pred(jd):
-            return ctx.moment(jd).dynamics().isVOC('Moon', mode, include_outer)
+            return ctx.moment(jd).dynamics(ids).isVOC('Moon', mode, include_outer)
+
+        from astrostudy import election_scan_pieces as pieces
+        return piece_intervals(
+            ctx, _by_second(ctx, pred), domain, _b_step(['Moon']), ids, cell=30.0, pairs=[('Moon', k) for k in ids if k != 'Moon'],
+            levels=lambda a, b: pieces.around(pieces.PTOLEMAIC, pieces.aspect_orbs(a, b) + [12.5]), speeds={},
+            more=(lambda track: pieces.moon_ahead(track, ids)) if mode in ('by_sign_perfect', 'by_sign_orb', 'kenodromia') else None)
     elif item in ('moon_waxing', 'moon_waning'):
         def pred(jd):
             m = ctx.moment(jd)
@@ -1559,9 +1921,11 @@ def _eval_considerations(params, ctx, domain):
         if thresh is None:
             raise ValueError('speedMode 需为 ramesey/mean/twelve')
 
-        def pred(jd):
+        def gap(jd):
             v = abs(ctx.moment(jd).lonspeed('Moon'))
-            return (v >= thresh) if item == 'moon_fast' else (v < thresh)
+            return (thresh - v) if item == 'moon_fast' else (v - thresh)
+
+        return negative_intervals(gap, jd0, jd1, _b_step(['Moon']))
     elif item == 'via_combusta':
         variant = params.get('variant') or ctx.eff.get('viaCombustaVariant') or 'standard'
         rng = _VIA_COMBUSTA.get(variant)
@@ -1575,21 +1939,26 @@ def _eval_considerations(params, ctx, domain):
         early = float(params['earlyDeg']) if params.get('earlyDeg') not in (None, '') else 3.0   # 0 是合法值(只看末度),不可 or 成 3
         late = float(params.get('lateDeg') or 27.0)
 
-        def pred(jd):
+        # 座首 / 座末那几度:窗口可以窄到不满一小时(阈值 29.5°),按「离窗口正中多远」求根
+        lo, hi = (0.0, early) if item == 'moon_early_sign' else (late, 30.0)
+        if hi <= lo:
+            return []
+
+        def gap(jd):
             _sign, signlon = _sign_pos(ctx.moment(jd), 'Moon', ctx)
-            return (signlon < early) if item == 'moon_early_sign' else (signlon >= late)
+            return _dial_dist(signlon - 0.5 * (lo + hi), 30.0) - 0.5 * (hi - lo)
+
+        return negative_intervals(gap, jd0, jd1, _b_step(['Moon']))
     else:  # asc_near_boundary
         early = float(params['earlyDeg']) if params.get('earlyDeg') not in (None, '') else 3.0   # 0 是合法值(只看末度),不可 or 成 3
         late = float(params.get('lateDeg') or 27.0)
 
-        def pred(jd):
-            m = ctx.moment(jd)
-            asc_sid = _norm360(m.asc() - ctx.ayanamsa_deg(jd)) if ctx.zodiacal else m.asc()
-            signlon = asc_sid % 30.0
-            return signlon < early or signlon >= late
+        def lon(jd):
+            return ctx.moment(jd).asc() - (ctx.ayanamsa_deg(jd) if ctx.zodiacal else 0.0)
 
-    fast = (item == 'asc_near_boundary')
-    return true_intervals(pred, jd0, jd1, _b_step(['Moon'], fast=fast))
+        return _boundary_intervals(ctx, lon, 'asc', late - 30.0, early, domain)
+
+    return true_intervals(pred, jd0, jd1, _b_step(['Moon']))
 
 
 # ---------------------------------------------------------------------------
@@ -1735,7 +2104,7 @@ def _eval_besieged(params, ctx, domain):
             return False
         if reception_breaks:
             # 缓解:被围星与任一攻星存在(宽松,不要求相位)任一方向的正尊贵接纳 → 视为解围
-            dyn = m.dynamics()
+            dyn = m.dynamics((target, ba, bb))
             for other in (ba, bb):
                 for x, y in ((target, other), (other, target)):
                     digs = [d for d in dyn.inDignities(x, y) if d not in ('exile', 'fall')]
@@ -1743,7 +2112,12 @@ def _eval_besieged(params, ctx, domain):
                         return False
         return True
 
-    return true_intervals(pred, jd0, jd1, _b_step(keys))
+    from astrostudy import election_scan_pieces as pieces
+    orbs = [float(params.get('orbLeft') or 8.0), float(params.get('orbRight') or 8.0)]
+    marks = [0.0, 180.0] + orbs if (params.get('mode') or 'body') == 'body' else \
+        pieces.around([30.0 * i for i in range(7)], orbs)
+    return piece_intervals(ctx, pred, domain, _b_step(keys), keys, cell=1.0 if reception_breaks else None,
+                           pairs=pieces.pairs_of(keys), levels=lambda a, b: marks)
 
 
 _PATTERNS = ('t_square', 'grand_trine', 'grand_cross', 'kite', 'yod', 'mystic_rectangle')
@@ -1868,7 +2242,9 @@ def _eval_pattern(params, ctx, domain):
         lons = {k: m.lon(k) for k in pool}
         return _pattern_hits(lons, pattern, apex, members, orb)
 
-    return true_intervals(pred, jd0, jd1, _b_step(list(pool)))
+    from astrostudy import election_scan_pieces as pieces
+    marks = pieces.around((60.0, 90.0, 120.0, 150.0, 180.0), [orb])
+    return piece_intervals(ctx, pred, domain, _b_step(list(pool)), list(pool), pairs=pieces.pairs_of(pool), levels=lambda a, b: marks)
 
 
 _JONES_SHAPES = ('splash', 'bundle', 'bowl', 'locomotive', 'seesaw', 'sling', 'bucket', 'splay')
@@ -1929,7 +2305,9 @@ def _eval_chart_shape(params, ctx, domain):
         m = ctx.moment(jd)
         return _jones_type([m.lon(k) for k in pool]) == shape
 
-    return true_intervals(pred, jd0, jd1, _b_step(list(pool)))
+    from astrostudy import election_scan_pieces as pieces
+    marks = (0.0, 60.0, 62.0, 90.0, 120.0, 180.0)   # 240 度的空档 = 另一侧 120 度
+    return piece_intervals(ctx, pred, domain, _b_step(list(pool)), list(pool), pairs=pieces.pairs_of(pool), levels=lambda a, b: marks)
 
 
 def _eval_cusp_state(params, ctx, domain):
@@ -1942,17 +2320,16 @@ def _eval_cusp_state(params, ctx, domain):
     orb = float(params.get('orb') or 3.0)
     idx = max(1, min(12, house)) - 1
 
-    def pred(jd):
+    def lon(jd):
         cusps = ctx.moment(jd).houses()
-        lon = cusps[idx] if idx < len(cusps) else cusps[0]
+        v = cusps[idx] if idx < len(cusps) else cusps[0]
         # 恒星黄道下宫头落座/近座界按恒星黄经判(减 ayanamsa,与 in_sign / 上升近座界考量同口径);回归制原样。
-        if ctx.zodiacal:
-            lon = _norm360(lon - ctx.ayanamsa_deg(jd))
-        if mode == 'near_boundary':
-            off = lon % 30.0
-            return off <= orb or off >= 30.0 - orb
-        return int(lon // 30.0) in signs
-    return true_intervals(pred, domain[0], domain[1], 4.0 / 1440.0)
+        return _norm360(v - ctx.ayanamsa_deg(jd)) if ctx.zodiacal else v
+
+    if mode == 'near_boundary':
+        return _boundary_intervals(ctx, lon, idx, -orb, orb, domain)
+    return fast_true_intervals(ctx, lambda jd: int(lon(jd) // 30.0) in signs, lambda rules: rules.cusp_in_sign(idx, signs),
+                               domain[0], domain[1], 4.0 / 1440.0)
 
 
 _EVALUATORS = {
@@ -2075,6 +2452,7 @@ def scan(data):
         return {'err': 'invalid_conditions', 'detail': str(exc)}
     finally:
         perchart.pop_classical_request(cls_tokens)
+        ctx.release()
 
     ivs = norm_intervals(ivs)
     truncated = len(ivs) > MAX_INTERVALS
@@ -2082,6 +2460,9 @@ def scan(data):
         ivs = ivs[:MAX_INTERVALS]
 
     precision = data.get('precision') or 'minute'
+    if precision == 'second':
+        return {'intervals': second_rows(ivs, zone, jd1), 'truncated': truncated,
+                'stats': {'evalPoints': ctx.points_evaluated(), 'spanDays': round(jd1 - jd0, 2)}}
     out = []
     for s, e in ivs:
         rec_s = date_time_from_jd(s, zone)
@@ -2110,7 +2491,7 @@ def scan(data):
     return {
         'intervals': out,
         'truncated': truncated,
-        'stats': {'evalPoints': ctx.eval_points, 'spanDays': round(jd1 - jd0, 2)},
+        'stats': {'evalPoints': ctx.points_evaluated(), 'spanDays': round(jd1 - jd0, 2)},
     }
 
 

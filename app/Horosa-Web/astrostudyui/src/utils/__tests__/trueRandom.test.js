@@ -337,9 +337,10 @@ describe('塔罗:种子来源默认是随机', ()=>{
 		const page = readSource(path.join(SRC, 'components/tarot/TarotMain.js'));   // 页面门面 + 拆出去的子模块全集
 		expect(page).toContain("seedMode: 'random', manualSeed: 0");
 		expect(page).not.toContain("seedMode: 'birth'");
-		// 下拉里「随机」排第一
-		expect(page.indexOf('<Option value="random">随机</Option>')).toBeGreaterThan(0);
-		expect(page.indexOf('<Option value="random">随机</Option>')).toBeLessThan(page.indexOf('<Option value="birth">'));
+		// 「怎么抽」里随机洗牌排第一
+		const ways = page.slice(page.indexOf('const DRAW_WAYS = ['));
+		expect(ways.indexOf("value: 'random'")).toBeGreaterThan(0);
+		['hand', 'physical', 'birth', 'manual'].forEach((k)=>{ expect([k, ways.indexOf("value: 'random'") < ways.indexOf(`value: '${k}'`)]).toEqual([k, true]); });
 	});
 	test('不改设置直接抽牌 = 真随机:每次是一段新的真随机记录,与出生信息无关', ()=>{
 		const fields = { name: { value: '甲' }, lat: { value: '30n00' }, lon: { value: '120e00' } };

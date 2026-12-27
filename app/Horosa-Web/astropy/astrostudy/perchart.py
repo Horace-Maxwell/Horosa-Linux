@@ -746,6 +746,7 @@ class PerChart(Su28Mixin, HousesMixin, PlanetsMixin, LotsMixin, AspectsMixin, Be
         self._sunRiseCache = None
         self._surroundAttacksCache = None
         self._mutualsCache = None
+        self._feralAspCache = None
         self.dynchart = ChartDynamics(self.chart)
         self.dynchart.simpleAsp = self.simpleAsp
         self.applyOrbOverrides()
@@ -777,6 +778,7 @@ class PerChart(Su28Mixin, HousesMixin, PlanetsMixin, LotsMixin, AspectsMixin, Be
 
     def setupPlanets(self):
         self.isDiurnal = self._diurnalWithSectBuffer()
+        self.isDiurnalGeo = bool(self.chart.isDiurnal())   # 真地平昼夜:占星「区分判定」换档时另带给不走这一口径的技法
         self._applyTopoMoon()      # 站心月(默认关);须在点变体前(变体公式吃新月位)
         self._applyLotVariants()   # 希腊点变体一体(收编福点反转;全默认零 relocate 零回归)
         if self.houseCust == custHouse_Fortuna_Whole:
@@ -826,6 +828,10 @@ class PerChart(Su28Mixin, HousesMixin, PlanetsMixin, LotsMixin, AspectsMixin, Be
             angle.house = house.id
             angle.mansion = ctab.mansion_of(angle.lon)   # WI-07 上升宿
             self.setupSpecial(angle)
+
+        # 希腊点落宫随盘上此刻的宫头(派生盘 / 组合盘搬过点或换过宫头之后要重判,不能留着原来那张盘的宫号)
+        for par in (getattr(self.chart, 'pars', None) or []):
+            par.house = self.chart.houses.getHouseByLon(par.lon).id
 
         for obj in const.LIST_HOUSES:
             house = self.chart.getHouse(obj)
@@ -880,7 +886,7 @@ class PerChart(Su28Mixin, HousesMixin, PlanetsMixin, LotsMixin, AspectsMixin, Be
             try:
                 _swid = _SWE_BODY.get(obj)
                 if _swid is not None:
-                    _distspeed = swisseph.calc_ut(self.dateTime.jd, _swid, swisseph.FLG_SWIEPH | swisseph.FLG_SPEED)[0][5]
+                    _distspeed = swisseph.calc_ut(self._bodyJd(), _swid, swisseph.FLG_SWIEPH | swisseph.FLG_SPEED)[0][5]
                     planet.apogeeDir = 'rising' if _distspeed > 0 else 'falling'
                     planet.numberTrend = 'decreasing' if _distspeed > 0 else 'increasing'
                     if obj == const.MOON and _sun_lon_now is not None:
@@ -966,6 +972,8 @@ class PerChart(Su28Mixin, HousesMixin, PlanetsMixin, LotsMixin, AspectsMixin, Be
             'nakshatras': ({o.id: nakshatra_from_lon(o.lon) for o in objs} if self.zodiacal == const.SIDEREAL else None),
             'siderealAyanamsa': self.siderealAyanamsa,
             'isDiurnal': self.isDiurnal,
+            **self._horizonDiurnal(),
+            **({'coordsOfNatal': True} if getattr(self, '_coordsOfNatal', False) else {}),
             'antiscias': self.getAntiscia(),
             'stars': self.getStars(),
             'orientOccident': self.orientalOccidental(),
@@ -989,6 +997,7 @@ class PerChart(Su28Mixin, HousesMixin, PlanetsMixin, LotsMixin, AspectsMixin, Be
             'dayofweek': dayofweekStr[self.dateTime.date.dayofweek()],
             'sunRiseTime': self.getSunRiseTime()['timeStr'],
             'sunSetTime': self.getSunSetTime()['timeStr'],
+            **self.getMoonRiseSetTimes(),
         }
         return res
 
@@ -1014,7 +1023,8 @@ class PerChart(Su28Mixin, HousesMixin, PlanetsMixin, LotsMixin, AspectsMixin, Be
             'objects': objs,
             'nakshatras': ({o.id: nakshatra_from_lon(o.lon) for o in objs} if self.zodiacal == const.SIDEREAL else None),
             'siderealAyanamsa': self.siderealAyanamsa,
-            'isDiurnal': self.isDiurnal
+            'isDiurnal': self.isDiurnal,
+            **self._horizonDiurnal(),
         }
         return res
 

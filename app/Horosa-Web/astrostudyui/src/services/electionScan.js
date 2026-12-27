@@ -11,7 +11,12 @@ import { cachedKentangFetch } from '../utils/kentangCache';
 // 远端扫描 / 判读的结构化错误码 → 用户话。此前只译 span_too_large,其余(invalid_range「end must be after start」、
 // 判读失败的「qizhengelectionscan.explain.failed」)英文工程串直接顶在结果区 / 详情里,违反全站中文标准。
 // 只译**结构化已知码**;未知码保留原码(排障要看得到真错误,宁生勿瞒)。detail 只在含中文时附上(引擎抛出的英文异常串不给用户看)
-const SERVICE_DOWN = '本地计算服务没有响应(服务未运行或正在启动),请稍后重试';
+const SERVICE_DOWN = '本地计算服务没有响应(服务未运行或正在启动)，请稍后重试';
+// 连不上本机服务时浏览器抛的是英文网络错误(Failed to fetch / Load failed):换成说得清的一句;取消照样往外抛
+const askLocal = (url, init)=>cachedKentangFetch(url, init).catch((e)=>{
+	if(e && e.name === 'AbortError'){ throw e; }
+	throw new Error(SERVICE_DOWN);
+});
 const hasCjk = (t)=>/[\u3400-\u9fff]/.test(`${t || ''}`);
 export function humanizeScanError(payload, fallback){
 	const code = payload && payload.err;
@@ -20,21 +25,23 @@ export function humanizeScanError(payload, fallback){
 		const m2 = /([\d.]+)d exceeds ([\d.]+)d/.exec(detail);
 		const got = m2 ? Math.round(parseFloat(m2[1])) : null;
 		const cap = m2 ? Math.round(parseFloat(m2[2])) : 93;
-		return `时间范围${got ? ` ${got} 天` : ''}超过单次扫描上限 ${cap} 天——请缩短范围,或分段搜索`;
+		return `时间范围${got ? ` ${got} 天` : ''}超过单次扫描上限 ${cap} 天——请缩短范围，或分段搜索`;
 	}
 	if(code === 'invalid_range'){
-		return /end must be after start/i.test(detail) ? '时间范围无效:结束须晚于起始' : `时间范围无效:日期或时刻的格式不对${hasCjk(detail) ? `(${detail})` : ''}`;
+		return /end must be after start/i.test(detail) ? '时间范围无效：结束须晚于起始' : `时间范围无效：日期或时刻的格式不对${hasCjk(detail) ? `(${detail})` : ''}`;
 	}
-	if(code === 'invalid_conditions'){ return `条件设置无效,请检查各条件的取值${hasCjk(detail) ? `(${detail})` : ''}`; }
+	if(code === 'invalid_conditions' && /tara_bala requires/.test(detail)){ return '用了「Tara Bala(宿力)」，先在设置里选「本命月宿」'; }
+	if(code === 'invalid_conditions' && /chandra_bala requires/.test(detail)){ return '用了「Chandra Bala(月力)」，先在设置里选「本命月座」'; }
+	if(code === 'invalid_conditions'){ return `条件设置无效，请检查各条件的取值${hasCjk(detail) ? `(${detail})` : ''}`; }
 	if(code === 'invalid_time'){ return '判读时刻无效(日期或时刻的格式不对)'; }
-	if(code === 'internal'){ return '本地计算服务出错,请重试;仍失败请到诊断中心查看日志'; }
+	if(code === 'internal'){ return '本地计算服务出错，请重试；仍失败请到诊断中心查看日志'; }
 	if(code){ return `扫描失败(${code}${detail ? `: ${detail}` : ''})`; }
 	return fallback || SERVICE_DOWN;
 }
 
 export async function fetchElectionScan(values, options){
 	const opts = options || {};
-	const response = await cachedKentangFetch(buildKentangEndpoint('electionscan', 'scan'), {
+	const response = await askLocal(buildKentangEndpoint('electionscan', 'scan'), {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json; charset=UTF-8' },
 		body: JSON.stringify(values || {}),
@@ -54,7 +61,7 @@ export async function fetchElectionScan(values, options){
 // R4 单时刻逐叶判读(详情面板):pass 复用扫描求值器(引擎侧同源),actual=实测文本。
 export async function fetchElectionExplain(values, options){
 	const opts = options || {};
-	const response = await cachedKentangFetch(buildKentangEndpoint('electionscan', 'explain'), {
+	const response = await askLocal(buildKentangEndpoint('electionscan', 'explain'), {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json; charset=UTF-8' },
 		body: JSON.stringify(values || {}),
@@ -64,7 +71,7 @@ export async function fetchElectionExplain(values, options){
 	const rsp = text ? JSON.parse(text) : null;
 	if(!rsp || rsp.ResultCode !== 0){
 		const payload = rsp && rsp[ResultKey];
-		const err = new Error(humanizeScanError(payload, `判读失败:${SERVICE_DOWN}`));
+		const err = new Error(humanizeScanError(payload, `判读失败：${SERVICE_DOWN}`));
 		err.scanError = payload || null;
 		throw err;
 	}
@@ -76,7 +83,7 @@ export async function fetchElectionExplain(values, options){
 // 判定表与前端 guolaoData 同源[guolao_const 成对],与天星 electionscan 同形薄壳)。
 export async function fetchQizhengElectionScan(values, options){
 	const opts = options || {};
-	const response = await cachedKentangFetch(buildKentangEndpoint('qizhengelectionscan', 'scan'), {
+	const response = await askLocal(buildKentangEndpoint('qizhengelectionscan', 'scan'), {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json; charset=UTF-8' },
 		body: JSON.stringify(values || {}),
@@ -95,7 +102,7 @@ export async function fetchQizhengElectionScan(values, options){
 
 export async function fetchQizhengElectionExplain(values, options){
 	const opts = options || {};
-	const response = await cachedKentangFetch(buildKentangEndpoint('qizhengelectionscan', 'explain'), {
+	const response = await askLocal(buildKentangEndpoint('qizhengelectionscan', 'explain'), {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json; charset=UTF-8' },
 		body: JSON.stringify(values || {}),
@@ -104,7 +111,7 @@ export async function fetchQizhengElectionExplain(values, options){
 	const text = await response.text();
 	const rsp = text ? JSON.parse(text) : null;
 	if(!rsp || rsp.ResultCode !== 0){
-		throw new Error(humanizeScanError(rsp && rsp[ResultKey], `判读失败:${SERVICE_DOWN}`));
+		throw new Error(humanizeScanError(rsp && rsp[ResultKey], `判读失败：${SERVICE_DOWN}`));
 	}
 	return rsp[ResultKey];
 }
@@ -113,7 +120,7 @@ export async function fetchQizhengElectionExplain(values, options){
 // 印度择日·征象扫描(端点 /indiaelectionscan;算法 astropy india_election_scan)。
 export async function fetchIndiaElectionScan(values, options){
 	const opts = options || {};
-	const response = await cachedKentangFetch(buildKentangEndpoint('indiaelectionscan', 'scan'), {
+	const response = await askLocal(buildKentangEndpoint('indiaelectionscan', 'scan'), {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json; charset=UTF-8' },
 		body: JSON.stringify(values || {}),
@@ -132,7 +139,7 @@ export async function fetchIndiaElectionScan(values, options){
 
 export async function fetchIndiaElectionExplain(values, options){
 	const opts = options || {};
-	const response = await cachedKentangFetch(buildKentangEndpoint('indiaelectionscan', 'explain'), {
+	const response = await askLocal(buildKentangEndpoint('indiaelectionscan', 'explain'), {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json; charset=UTF-8' },
 		body: JSON.stringify(values || {}),
@@ -141,7 +148,7 @@ export async function fetchIndiaElectionExplain(values, options){
 	const text = await response.text();
 	const rsp = text ? JSON.parse(text) : null;
 	if(!rsp || rsp.ResultCode !== 0){
-		throw new Error(humanizeScanError(rsp && rsp[ResultKey], `判读失败:${SERVICE_DOWN}`));
+		throw new Error(humanizeScanError(rsp && rsp[ResultKey], `判读失败：${SERVICE_DOWN}`));
 	}
 	return rsp[ResultKey];
 }

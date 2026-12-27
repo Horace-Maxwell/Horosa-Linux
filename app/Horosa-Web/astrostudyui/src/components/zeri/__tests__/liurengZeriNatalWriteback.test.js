@@ -9,6 +9,11 @@ const LiuRengMain = require('../../lrzhan/LiuRengMain').default;
 const { resolveDisplayRunYear } = require('../../lrzhan/LiuRengMain');
 const { makeLiurengZeriEvalCtx } = require('../../../divination/zeri/liurengZeriConditionTypes');
 const DateTime = require('../../comp/DateTime').default;
+const { resolveNatal: sanshiNatal } = require('../SanshiZeriMain');
+const { computeLiurengScanPan } = require('../../../divination/zeri/liurengZeriScanEngine');
+const { calcRunYearLocal, birthAfterCast } = require('../../../utils/runYear');
+const { buildLocalBaziResult } = require('../../../utils/baziLunarLocal');
+const yearGzOf = (date)=>buildLocalBaziResult({ date, time: '08:30:00', zone: '+08:00', gender: 1 }).bazi.fourColumns.year.ganZhi;
 
 const INPUT = { date: '1990-05-18', time: '08:30', zone: '+08:00', gender: 1 };
 function mkHost(){
@@ -51,6 +56,29 @@ describe('六壬择日 · 用事人本命 × 内嵌页卜卦人', ()=>{
 		const shown = resolveDisplayRunYear(null, b, gua);
 		const judged = makeLiurengZeriEvalCtx({ _natal: natal, _candY: 2026 }).xingnian();
 		expect(shown && shown.year ? shown.year.charAt(1) : '').toBe(judged);
+	});
+
+	test('择日判的行年 = 点开那一刻六壬页显示的行年:男女、一月、立春前后、出生前后都对得上', ()=>{
+		const people = ['1990-05-18', '1990-01-10', '1966-07-01', '2026-06-15', '2027-01-20'];
+		const moments = ['2026-01-03', '2026-02-03', '2026-02-05', '2026-06-20', '2026-12-31', '2027-01-10', '2027-01-25', '2027-02-03', '2027-02-05', '2027-07-01'];
+		let none = 0;
+		people.forEach((date)=>[0, 1].forEach((gender)=>{
+			const natal = resolveNatal({ date, time: '08:30:00', zone: '+08:00', gender });
+			const sanshi = sanshiNatal({ date, time: '08:30:00', zone: '+08:00', gender });
+			const b = natalBirthFieldsOf(natal, null);
+			moments.forEach((day)=>{
+				const pan = computeLiurengScanPan({ lon: '116e24', gpsLon: 116.4, lat: '39n54', gpsLat: 39.9, zone: '+08:00' }, {}, day, '10:00:00');
+				const gz = pan.fourColumns.year.ganzi || pan.fourColumns.year.ganZhi;
+				const gua = guaFields(`${day} 10:00:00`);
+				// 页面取回的那一份(两边年柱相减),再过显示收口
+				const got = birthAfterCast(b, gua) ? null : calcRunYearLocal(yearGzOf(date), gz, gender, Number(date.slice(0, 4)), Number(day.slice(0, 4)));
+				const shown = resolveDisplayRunYear(got, b, gua);
+				const page = shown && shown.year ? shown.year.charAt(1) : '';
+				[natal, sanshi].forEach((n)=>expect([date, gender, day, makeLiurengZeriEvalCtx({ ...pan, _natal: n, _candY: Number(day.slice(0, 4)), _candDay: day }).xingnian()]).toEqual([date, gender, day, page]));
+				if(!page){ none += 1; }
+			});
+		}));
+		expect(none).toBeGreaterThan(10);
 	});
 
 	test('没填本命:不回写卜卦人(维持现状)', async ()=>{

@@ -185,7 +185,6 @@ export function localServerRootCandidates(){
 }
 export const MobileServer = 'https://mobileweb.horosa.com';
 
-// export const ServerRoot = 'http://localhost:9999';
 
 export const NeedEncrypt = true;
 

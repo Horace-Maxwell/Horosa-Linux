@@ -6,6 +6,7 @@
 import { Component } from 'react';
 import { XQToggleCaret } from '../xq-icons';
 import { SmallTable, astroSymbol } from './AstroExtraCommon';
+import Hint from '../common/Hint';
 import { computeEminence, computePredominator, computeSevenRays, RAY_NAMES_CN } from '../../utils/astroClassicalDerived';
 import { classicalGlobalValue, CLASSICAL_GLOBALS_EVENT } from '../../utils/classicalChartGlobals';
 import { pressable } from '../../utils/pressable';
@@ -70,12 +71,15 @@ class AstroEminence extends Component{
 				</div>
 				{open ? (
 					!data.ok ? (
-						<div style={{ marginTop: 8, color: MUTED, fontSize: 12 }}>数据不足,暂无法评估显赫程度。</div>
+						<div style={{ marginTop: 8, color: MUTED, fontSize: 12 }}>数据不足，暂无法评估显赫程度。</div>
 					) : (
 						<div style={{ marginTop: 8 }}>
 							<div style={{ color: MUTED, fontSize: 12, marginBottom: 6 }}>
-								{data.isDay ? '昼生盘(区间光体=日)' : '夜生盘(区间光体=月)'}。五指标各 0-2 分,合计映射显赫等级。
-								<span style={{ marginLeft: 6 }}>各分值为便于横向比较之现代计分,非典籍原文权重。</span>
+								{data.isDay ? '昼生盘(区间光体=日)' : '夜生盘(区间光体=月)'}
+								<Hint>
+									<p>五指标各 0-2 分，合计映射显赫等级：总分 ≥8 显赫 / 6-7 显著 / 3-5 平凡 / &lt;3 暗晦。</p>
+									<p>各分值为便于横向比较之现代计分，非典籍原文权重。</p>
+								</Hint>
 							</div>
 							<SmallTable
 								rowKey={(r) => r.key}
@@ -90,14 +94,11 @@ class AstroEminence extends Component{
 									) },
 								]}
 							/>
-							<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, paddingTop: 6, borderTop: '1px solid var(--horosa-border, rgba(120,120,120,0.28))' }}>
+							<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 8, paddingTop: 6, borderTop: '1px solid var(--horosa-border, rgba(120,120,120,0.28))' }}>
 								<span style={{ fontWeight: 600 }}>总分 {data.total} / 10</span>
 								<span style={{ color: data.levelColor, fontWeight: 700 }}>{data.level}</span>
 							</div>
-							<div style={{ color: MUTED, fontSize: 12, marginTop: 6, lineHeight: 1.7 }}>
-								显赫由两光位置、福点、护卫、盘主、四显赫点综合判定:总分 ≥8 显赫 / 6-7 显著 / 3-5 平凡 / &lt;3 暗晦。
-								{data.note ? <div style={{ color: GOLD, marginTop: 2 }}>{data.note}</div> : null}
-							</div>
+							{data.note ? <div style={{ color: GOLD, fontSize: 12, marginTop: 6, lineHeight: 1.7 }}>{data.note}</div> : null}
 							{pred && pred.ok ? (
 								<div style={{ marginTop: 8, paddingTop: 6, borderTop: '1px solid var(--horosa-border, rgba(120,120,120,0.28))', fontSize: 12.5, lineHeight: 1.8 }}>
 									<div>

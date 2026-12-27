@@ -8,14 +8,17 @@ import { signDegMin, astroMsgText as msg } from '../astro/AstroHelper';
 import { classicalBackendOverridesFromFields, chartOrbOverridesFromFields } from '../../utils/classicalChartGlobals';
 import { buildAstroSnapshotContent, } from '../../utils/astroAiSnapshot';
 import { saveModuleAISnapshot, } from '../../utils/moduleAiSnapshot';
-import { focusedPlanetaryPictures, midpointList, spiegelContacts, extendedAxesDistinct, solarArcDirections, compositeChart, SA_RATE, planetHouse, rectificationHits, crossContacts } from '../../utils/uranianDial';
+import { focusedPlanetaryPictures, midpointList, spiegelContacts, extendedAxesDistinct, solarArcDirections, compositeChart, planetHouse, rectificationHits, crossContacts } from '../../utils/uranianDial';
+import { normalizeSaKey, saKeyLabel, solarArcOf, solarArcYears } from '../../utils/uranianSolarArc';
 import { parseDateParts, datePartOf, toSlashDate, civilJdnOfDateStr, civilDateStrOfJdn } from '../../utils/dateStrSafe';
 import { DEFAULT_PLANETS as GEPHEM_DEFAULT_PLANETS, natalLines as gephemNatalLines, storedGephemDisp, graphicEphemerisCrossings } from './UranianGraphicEphemeris';
 import moment from 'moment';
 import { momentOfCivilDateTimeStr } from '../../utils/civilMoment';
 import { tieSort } from '../../utils/stableOrder';
-// 太阳弧速率三档人话(与 90°盘工具条同名;naibod 为缺省不成行)。
-const SA_KEY_LABEL = { naibod: '均日弧(0°59′08″/年)', oneDeg: '1°/年', cardan: '59′12″(0°59′12″/年)' };   // 与左栏「太阳弧换算」同名
+import { prefetchPost } from '../../utils/ownAxisStepPrefetch';
+import { warmOption } from '../../utils/optionIntent';
+// 太阳弧速率四档人话(naibod 为缺省不成行)。
+const SA_KEY_LABEL = { naibod: '均日弧(0°59′08″/年)', true: '真太阳弧(推运太阳 − 本命太阳)', oneDeg: '1°/年', cardan: '59′12″(0°59′12″/年)' };   // 与左栏「太阳弧换算」同名
 import { getStoredUranianDisplay, URANIAN_DISPLAY_EVENT, dialBaseDegText, dialBaseLabel } from './UranianDialStyle';
 import { solveFormula, formulaHitText } from '../../utils/uranianFormula';
 import { personalSetForSchool, schoolToBackendParams, SCHOOL_OPTIONS, germanyMidpointRequestParams } from './UranianSchools';
@@ -108,7 +111,7 @@ function pickAstroSections(text, sectionNames){
 // 注:只纳入「默认 false 的用户主动开关」;showHouseFrames/showDeclination 在 classic 默认即 true,不能进门控
 // (否则 classic 默认就触发汉堡段,破坏零回归)。默认 classic 且无任一开关 → 空数组,既有快照逐字零回归
 // (硬证见 __tests__/germanyHamburgSnapshot)。
-export function buildHamburgLines(disp, dialPoints, result, snapOrb, extras){
+export function buildHamburgLines(disp, dialPoints, result, snapOrb, extras, birthJd){
 	const out = [];
 	if(!disp){
 		return out;
@@ -136,12 +139,12 @@ export function buildHamburgLines(disp, dialPoints, result, snapOrb, extras){
 	// 口径行(第3组):开启的口径开关列出,使 AI 判读有据。
 	const calibres = [];
 	if(disp.strictFactors) calibres.push('严格因子集(剔黑月/紫气)');
-	if(disp.extendedAxes) calibres.push('扩展映点轴(15°固定星座;盘基不整除 90° 时才与基本轴有别)');
+	if(disp.extendedAxes) calibres.push('扩展映点轴(15°固定星座；盘基不整除 90° 时才与基本轴有别)');
 	if(disp.showEastPoint) calibres.push('东点入点集');
 	if(disp.showVertex) calibres.push('宿命点入点集');
-	// saKey 三档(naibod 默认 / oneDeg / cardan)与 SA_RATE 单源同名;非默认、且真有消费方(差值表开着 / 有校时事件)才成行(缺省字节不变)。
+	// saKey 四档(naibod 默认 / true / oneDeg / cardan)见 utils/uranianSolarArc;非默认、且真有消费方(差值表开着 / 有校时事件)才成行(缺省字节不变)。
 	const saUsed = !!disp.showDiffList || (Array.isArray(disp.rectifyEvents) && disp.rectifyEvents.some((e)=>e && e.date));
-	if(disp.saKey && disp.saKey !== 'naibod' && saUsed) calibres.push(`太阳弧速率:${SA_KEY_LABEL[disp.saKey] || disp.saKey}`);
+	if(disp.saKey && disp.saKey !== 'naibod' && saUsed) calibres.push(`太阳弧速率：${SA_KEY_LABEL[disp.saKey] || disp.saKey}`);
 	if(calibres.length){
 		out.push(`口径：${calibres.join('；')}`);
 	}
@@ -162,12 +165,12 @@ export function buildHamburgLines(disp, dialPoints, result, snapOrb, extras){
 	// 差值表(WP-3):太阳弧到期(naibod),目标年龄命中标★。
 	if(disp.showDiffList){
 		const targetAge = Number.isFinite(Number(disp.diffTargetAge)) ? Number(disp.diffTargetAge) : 30;
-		// 差值表吃用户太阳弧速率与盘基(此前钉死 naibod/90°,与盘面差值表口径分叉);缺省档逐字同旧。
-		const saKey = SA_RATE[disp.saKey] ? disp.saKey : 'naibod';
+		// 差值表吃用户太阳弧速率(与盘面差值表同口径);接触按八度代数判,与盘基无关,标题不写盘基。
+		const saKey = normalizeSaKey(disp.saKey);
 		const dialBase = Number(disp.dialBase) > 0 ? Number(disp.dialBase) : 90;
-		const diffs = solarArcDirections(pts, dialBase, { saKey, targetAge, win: 1, maxAge: 90 });
+		const diffs = solarArcDirections(pts, dialBase, { saKey, targetAge, win: 1, maxAge: 90, ...(saKey === 'true' ? { yearsOf: (deg)=>solarArcYears('true', deg, birthJd) } : {}) });
 		if(diffs && diffs.length){
-			out.push(`差值表(太阳弧到期${saKey !== 'naibod' ? `·${SA_KEY_LABEL[saKey]}` : ''}${dialBase !== 90 ? `·${dialBaseDegText(dialBase)}盘` : ''}，目标年龄${targetAge}岁)：`);
+			out.push(`差值表(太阳弧到期${saKey !== 'naibod' ? `·${SA_KEY_LABEL[saKey]}` : ''}，目标年龄${targetAge}岁)：`);
 			// 目标年龄到期(★)的排前面,同一行文字只列一次(三档八度在 0 岁常重合成同一行;南北交恒对冲,不是到期信息)
 			const seen = new Set();
 			const rows = diffs.filter((d)=>d.due).concat(diffs.filter((d)=>!d.due))
@@ -220,11 +223,11 @@ export function buildHamburgLines(disp, dialPoints, result, snapOrb, extras){
 		out.push('（仅为体质倾向参考，不替代医疗诊断）');
 	}
 
-	// ── [组合盘](B5):开启且伙伴点集可得时附(extras.compositePts 由异步快照链拉取;页面中点 Tab 无此数据则跳)。 ──
+	// ── [组合盘](B5):开启且伙伴点集可得时附(extras.compositePts 由 compositeExtras 取)。 ──
 	const cpts = extras && Array.isArray(extras.compositePts) ? extras.compositePts : null;
 	if(disp.showComposite && cpts && cpts.length){
 		out.push('[组合盘]');
-		out.push(`与「${extras.partnerLabel || '叠盘对象'}」逐因子取近中点(关系本身之盘);点位如下：`);
+		out.push(`与「${extras.partnerLabel || '叠盘对象'}」逐因子取近中点(关系本身之盘)；点位如下：`);
 		cpts.slice(0, 24).forEach((pt)=>{
 			out.push(`  ${msg(pt.id)}：${Number(pt.lon).toFixed(2)}°`);
 		});
@@ -283,6 +286,23 @@ export function buildDeclinationSection(disp, result){
 	return out;
 }
 
+// [组合盘] 段的数据:开着「组合盘」、叠盘对象又在命盘库里时,取对方的盘点,逐因子取近中点。页面存快照与无头复算同用。
+async function compositeExtras(dispReq, partnerParams, chartObj, result){
+	if(!dispReq.showComposite || !partnerParams){ return null; }
+	try{
+		const [pcData, pmData] = await Promise.all([
+			request(`${Constants.ServerRoot}/chart`, { body: JSON.stringify({ ...partnerParams, cid: null }), silent: true }),
+			request(`${Constants.ServerRoot}/germany/midpoint`, { body: JSON.stringify({ ...partnerParams, ...schoolToBackendParams(dispReq.school) }), silent: true }),
+		]);
+		const pChart = pcData && pcData[Constants.ResultKey] ? pcData[Constants.ResultKey] : null;
+		const pMp = pmData && pmData[Constants.ResultKey] ? pmData[Constants.ResultKey] : null;
+		const pPts = chartToPoints(pChart);
+		if(pMp && Array.isArray(pMp.tnp)) pMp.tnp.forEach((t)=>pPts.push({ id: t.id, lon: t.lon }));
+		const cpts = compositeChart(uranianNatalPoints(chartObj, result, dispReq), pPts);
+		return cpts.length ? { compositePts: cpts, partnerLabel: partnerParams.name || '叠盘对象' } : null;
+	}catch(e){ return null; /* 对方的盘取不到 → 不出组合段(仅数据可得时附) */ }
+}
+
 // 供 AI 分析无头复算：取本命西洋盘 + 中点盘，生成量化盘快照（不依赖组件挂载）。
 export async function buildGermanySnapshotForFields(fields, dispOverride){
 	if(!fields){
@@ -310,23 +330,7 @@ export async function buildGermanySnapshotForFields(fields, dispOverride){
 	if(!result){
 		return '';
 	}
-	// [组合盘] 段数据:开启且伙伴可解析(命盘库来源)时拉伙伴盘点,前端近中点合成。
-	let extras = null;
-	if(dispReq.showComposite && partnerParams){
-		try{
-			const [pcData, pmData] = await Promise.all([
-				request(`${Constants.ServerRoot}/chart`, { body: JSON.stringify({ ...partnerParams, cid: null }), silent: true }),
-				request(`${Constants.ServerRoot}/germany/midpoint`, { body: JSON.stringify({ ...partnerParams, ...schoolToBackendParams(dispReq.school) }), silent: true }),
-			]);
-			const pChart = pcData && pcData[Constants.ResultKey] ? pcData[Constants.ResultKey] : null;
-			const pMp = pmData && pmData[Constants.ResultKey] ? pmData[Constants.ResultKey] : null;
-			const pPts = chartToPoints(pChart);
-			if(pMp && Array.isArray(pMp.tnp)) pMp.tnp.forEach((t)=>pPts.push({ id: t.id, lon: t.lon }));
-			const natalPts = uranianNatalPoints(chartObj, result, dispReq);
-			const cpts = compositeChart(natalPts, pPts);
-			if(cpts.length) extras = { compositePts: cpts, partnerLabel: partnerParams.name || '叠盘对象' };
-		}catch(e){ /* 伙伴盘拉取失败 → 跳过组合段(仅数据可得时附) */ }
-	}
+	const extras = await compositeExtras(dispReq, partnerParams, chartObj, result);
 	// 合并后的显示口径一并传入正文:此前正文 [行星图][映点][中点列表][汉堡学派要素] 重新读全局显示仓,
 	// 与后端段(随 dispReq)成「一份快照两套口径」;页面路径不传 = 读全局 = 现状字节不变。
 	let text = buildGermanySnapshotText(params, chartObj, result, fields, extras, dispReq);
@@ -402,7 +406,7 @@ export async function uranianGraphicEphemerisSection(params, disp, chartObj){
 	const body = {
 		date: params.date, time: params.time, zone: params.zone, lat: params.lat, lon: params.lon, gpsLat: params.gpsLat, gpsLon: params.gpsLon,
 		hsys: params.hsys, zodiacal: params.zodiacal, siderealAyanamsa: params.siderealAyanamsa,
-		startDate: toSlashDate(rg.start), endDate: toSlashDate(rg.end), startTime: '00:00:00', endTime: '00:00:00', planets, includeTransits: false,
+		startDate: toSlashDate(rg.start), endDate: toSlashDate(rg.end), startTime: '00:00:00', endTime: '00:00:00', planets, includeTransits: false, tables: ['dailyPositions'],
 	};
 	const data = await request(`${Constants.ServerRoot}/astroextra/ephemeris`, { body: JSON.stringify(body), silent: true });
 	const res = data && data[Constants.ResultKey] ? data[Constants.ResultKey] : null;
@@ -414,7 +418,7 @@ export async function uranianGraphicEphemerisSection(params, disp, chartObj){
 export function graphicEphemerisText(rows, planets, natal, base, rg){
 	const hits = graphicEphemerisCrossings(rows, planets, natal, base);
 	const pl = planets.map((p)=>factorLabel(p)).join(' ');
-	const out = ['[图形星历]', `(${rg.start} 至 ${rg.end}${rg.truncated ? '(超过 366 天,已截到起点后 366 天)' : ''};盘基 ${dialBaseDegText(base)};行运 ${pl} 对本命行星 / 交点 / 上升中天 / 白羊点;按日内插,误差约 1 日)`];
+	const out = ['[图形星历]', `(${rg.start} 至 ${rg.end}${rg.truncated ? '(超过 366 天，已截到起点后 366 天)' : ''}；盘基 ${dialBaseDegText(base)}；行运 ${pl} 对本命行星 / 交点 / 上升中天 / 白羊点；按日内插，误差约 1 日)`];
 	if(!hits.length){ out.push('区间内行运折叠线与本命参考线无交点'); return out.join('\n'); }
 	const MAX = 80;
 	hits.slice(0, MAX).forEach((h)=>{
@@ -422,7 +426,7 @@ export function graphicEphemerisText(rows, planets, natal, base, rg){
 		const day = Number.isFinite(j) ? civilDateStrOfJdn(j) : `${h.fromDate}`;
 		out.push(`  ${day} 行运 ${factorLabel(h.planet)} ${h.aspect}° 本命 ${factorLabel(h.natal)}${h.retro ? '(逆行)' : ''}`);
 	});
-	if(hits.length > MAX){ out.push(`  …另有 ${hits.length - MAX} 条(按日期截前 ${MAX};缩短区间可看全)`); }
+	if(hits.length > MAX){ out.push(`  …另有 ${hits.length - MAX} 条(按日期截前 ${MAX}；缩短区间可看全)`); }
 	return out.join('\n');
 }
 
@@ -445,7 +449,7 @@ export async function uranianTransitSection(params, disp, natalPts){
 // 纯函数(jest 直测):回段文本;无接触也出段并说明(AI 知道查过了)
 export function uranianTransitContactText(natalPts, transitPts, { base, orb, at }){
 	const hits = crossContacts(natalPts, transitPts, base, orb);
-	const out = ['[行运接触]', `(${at} 的行运因子落本命单点 / 中点轴;盘基 ${dialBaseDegText(base)}·容许 ${orb}°)`];
+	const out = ['[行运接触]', `(${at} 的行运因子落本命单点 / 中点轴；盘基 ${dialBaseDegText(base)}·容许 ${orb}°)`];
 	if(!hits.length){ out.push('容许度内无行运接触'); return out.join('\n'); }
 	hits.slice(0, 30).forEach((h)=>{
 		const target = h.a2 ? `本命 ${factorLabel(h.a1)}/${factorLabel(h.a2)} 中点` : `本命 ${factorLabel(h.a1)}`;
@@ -472,12 +476,12 @@ export async function uranianProgressedSection(params, disp, natalPts){
 }
 // 纯函数(jest 直测):回段文本;无接触也出段并说明
 export function uranianProgressedContactText(natalPts, progPts, { base, orb, at, progressedDate }){
-	return uranianCrossContactText(natalPts, progPts, { base, orb, title: '[次限推运接触]', note: `推至 ${at}${progressedDate ? ` · 推运日 ${progressedDate}` : ''};一天 = 一年;推运因子落本命单点 / 中点轴`, who: '推运', none: '容许度内无推运接触' });
+	return uranianCrossContactText(natalPts, progPts, { base, orb, title: '[次限推运接触]', note: `推至 ${at}${progressedDate ? ` · 推运日 ${progressedDate}` : ''}；一天 = 一年；推运因子落本命单点 / 中点轴`, who: '推运', none: '容许度内无推运接触' });
 }
 // 外来因子(推运 / 叠盘对方)落本命单点 / 中点轴的接触段(crossContacts 同一判据;按差距由小到大截前 30)
 export function uranianCrossContactText(natalPts, otherPts, { base, orb, title, note, who, none }){
 	const hits = crossContacts(natalPts, otherPts, base, orb);
-	const out = [title, `(${note};盘基 ${dialBaseDegText(base)}·容许 ${orb}°)`];
+	const out = [title, `(${note}；盘基 ${dialBaseDegText(base)}·容许 ${orb}°)`];
 	if(!hits.length){ out.push(none); return out.join('\n'); }
 	hits.slice(0, 30).forEach((h)=>{
 		const target = h.a2 ? `本命 ${factorLabel(h.a1)}/${factorLabel(h.a2)} 中点` : `本命 ${factorLabel(h.a1)}`;
@@ -494,7 +498,7 @@ export function uranianCrossContactText(natalPts, otherPts, { base, orb, title, 
 const URANIAN_GEAR_SWITCH_KEYS = ['showTnp', 'showVertex', 'showComposite', 'showDavison'];
 const RECTIFY_TYPE_OF = { 婚姻: 'marriage', 生育: 'children', 事业: 'career', 迁居: 'move', 丧亲: 'loss', 意外: 'accident', 其他: 'other' };
 export function parseRectifyEventsText(s){
-	return `${s || ''}`.split(/[;;\n]+/).map((x)=>x.trim()).filter(Boolean).map((seg)=>{
+	return `${s || ''}`.split(/[;；\n]+/).map((x)=>x.trim()).filter(Boolean).map((seg)=>{
 		const [label, date, kind] = seg.split('@').map((x)=>`${x || ''}`.trim());
 		const d = date && /^-?\d{1,5}-\d{1,2}-\d{1,2}$/.test(date) && parseDateParts(date) ? date : '';   // 带符号 1–5 位年(公元前 / 五位年)
 		const type = RECTIFY_TYPE_OF[kind] || (Object.values(RECTIFY_TYPE_OF).indexOf(kind) >= 0 ? kind : 'other');
@@ -554,7 +558,7 @@ export function buildCoordMidpointSection(disp, result){
 	const cm = result && result.coordMidpoints ? result.coordMidpoints : null;
 	if(!coord || !cm || cm.coord !== coord){ return []; }
 	const unit = coord === 'ra' ? '赤经' : '赤纬';
-	const out = ['[中点坐标]', `坐标：${unit}(${coord === 'ra' ? '赤经近轴中点,合 / 刑 / 冲' : '两点赤纬平均,平行 / 反平行'})`];
+	const out = ['[中点坐标]', `坐标：${unit}(${coord === 'ra' ? '赤经近轴中点，合 / 刑 / 冲' : '两点赤纬平均，平行 / 反平行'})`];
 	const asp = (a)=>(a === 'parallel' ? '平行' : (a === 'contraParallel' ? '反平行' : `${a}°`));
 	const rows = Array.isArray(cm.contacts) ? cm.contacts : [];
 	if(!rows.length){
@@ -576,13 +580,17 @@ export function buildFormulaSection(disp, dialPoints){
 	const r = solveFormula(formula, pts, base, orb, { focus });
 	const out = ['[公式求解]'];
 	if(!r.ok){
-		out.push(`公式：${formula}(无法求值:${r.error})`);
+		out.push(`公式：${formula}(无法求值：${r.error})`);
 		return out;
 	}
 	out.push(`公式：${formula} → 敏感点 ${r.lon.toFixed(2)}° · 盘基 ${dialBaseLabel(base)} · 容许 ${orb}°${focus ? ` · 聚焦 ${factorLabel(focus)}` : ''}`);
 	out.push(r.hits.length ? `落点：${r.hits.map(formulaHitText).join('；')}` : '落点：容许度内没有因子或中点落在敏感点上');
 	return out;
 }
+
+// 出生时刻 → 儒略日(真太阳弧用;钟面时间与世界时差半天以内,弧只差万分之几度)
+function jdOfMoment(m){ return m && m.isValid() ? m.valueOf() / 86400000 + 2440587.5 : null; }
+function birthJdOf(params){ return params && params.date ? jdOfMoment(momentOfCivilDateTimeStr(`${params.date} ${params.time || '00:00:00'}`)) : null; }
 
 export function buildRectifySection(disp, params, dialPoints){
 	const out = [];
@@ -599,15 +607,16 @@ export function buildRectifySection(disp, params, dialPoints){
 	if(asc != null){ angles.asc = asc; }
 	const base = Number(disp.dialBase) > 0 ? Number(disp.dialBase) : 90;
 	const orb = Number.isFinite(Number(disp.orb)) && Number(disp.orb) > 0 ? Number(disp.orb) : 1;
-	const saKey = SA_RATE[disp.saKey] ? disp.saKey : 'naibod';
+	const saKey = normalizeSaKey(disp.saKey);
+	const birthJd = jdOfMoment(birth);
 	const evInput = events.map((ev, i)=>{
 		const when = moment(ev.date);
 		const years = when.isValid() ? (when.valueOf() - birth.valueOf()) / (86400000 * 365.2422) : NaN;
 		return { label: (ev.label && `${ev.label}`.trim()) ? `${ev.label}` : `事件${i + 1}`, years, type: ev.type, dateText: when.isValid() ? when.format('YYYY-MM-DD') : '' };
 	});
-	const results = rectificationHits(evInput, angles, pts, base, orb, SA_RATE[saKey]);
+	const results = rectificationHits(evInput, angles, pts, base, orb, (y)=>solarArcOf(saKey, y, birthJd));
 	out.push('[校时预览]');
-	out.push(`（已录事件推进 MC/Asc 看是否触动本命因子，只预览不改盘；盘基 ${dialBaseDegText(base)}·容许 ${orb}°·太阳弧 ${({ oneDeg: '1°/年', cardan: '59′12″', naibod: '均日弧' })[saKey] || '均日弧'}；1°MC≈4 分钟出生时间）`);
+	out.push(`（已录事件推进 MC/Asc 看是否触动本命因子，只预览不改盘；盘基 ${dialBaseDegText(base)}·容许 ${orb}°·太阳弧 ${saKeyLabel(saKey)}；1°MC≈4 分钟出生时间）`);
 	out.push('| 事件 | 类型 | 日期 | 弧° | 命中(轴→本命因子·角距) |');
 	out.push('| --- | --- | --- | --- | --- |');
 	results.forEach((r, i)=>{
@@ -698,7 +707,7 @@ export function buildGermanySnapshotText(params, chartObj, result, fields, extra
 	lines.push('[TNP星体]');
 	const tnpList = hideTnp ? [] : (result && Array.isArray(result.tnp) ? result.tnp : []);
 	if(hideTnp){
-		lines.push('(TNP 显示已关:八颗超海王星不进盘面与读数,与 90° 盘同)');
+		lines.push('(TNP 显示已关：八颗超海王星不进盘面与读数，与 90° 盘同)');
 	}else if(tnpList.length === 0){
 		lines.push('暂无 TNP 数据');
 	}else{
@@ -849,7 +858,7 @@ export function buildGermanySnapshotText(params, chartObj, result, fields, extra
 	}
 
 	// 汉堡学派要素(WP-8):流派/六宫框/差值/医学,仅用户介入汉堡功能时附加(默认 classic 零回归)。
-	const hamburgLines = buildHamburgLines(disp, dialPoints, result, SNAP_ORB, extras);
+	const hamburgLines = buildHamburgLines(disp, dialPoints, result, SNAP_ORB, extras, birthJdOf(params));
 	if(hamburgLines.length){
 		lines.push('');
 		lines.push(hamburgLines.join('\n'));
@@ -858,11 +867,14 @@ export function buildGermanySnapshotText(params, chartObj, result, fields, extra
 	return lines.join('\n');
 }
 
+const DISPLAY_REFETCH_MS = 120;   // 连着改显示口径时,两次取数至少隔这么久
+
 class AstroMidpoint extends Component{
 	constructor(props) {
 		super(props);
 		this.state = {
 			midpoints: null,
+			loadError: '',
 		};
 
 		this.unmounted = false;
@@ -870,8 +882,10 @@ class AstroMidpoint extends Component{
 
 		this.requestChart = this.requestChart.bind(this);
 		this.genParams = this.genParams.bind(this);
+		this.warmDisplay = this.warmDisplay.bind(this);
 		this.onFieldsChange = this.onFieldsChange.bind(this);
 		this.requestChartObj = this.requestChartObj.bind(this);
+		this.retry = ()=>this.requestChartObj(this.props.fields, true);
 		this.saveGermanySnapshot = this.saveGermanySnapshot.bind(this);
 		this.handleSnapshotRefreshRequest = this.handleSnapshotRefreshRequest.bind(this);
 
@@ -896,20 +910,29 @@ class AstroMidpoint extends Component{
 		const data = await request(`${Constants.ServerRoot}/germany/midpoint`, {
 			body: JSON.stringify({ ...params, ...schoolParams }),
 		});
-		const result = data && data[Constants.ResultKey] ? data[Constants.ResultKey] : null; // 后端无响应/异常时优雅降级(与本文件 229/237 同口径),不再 data undefined 时 data[ResultKey] 崩红屏
+		const result = data && data[Constants.ResultKey] ? data[Constants.ResultKey] : null; // 后端无响应 / 异常时按空处理,不崩红屏
 
 		if(this.unmounted || seq !== this._mpSeq){ return; }
-		const st = {
-			midpoints: result,
-		};
-
-		this.setState(st);
+		this._lastRequest = result ? this._lastRequest : null;   // 没取到:同参允许再取
+		this.setState({ midpoints: result, loadError: result ? '' : '没有取到中点数据' });
 		this.lastSnapshotParams = params;
+		this._compositeExtras = null;
+		this.saveGermanySnapshot(params, result);
+		// 开着「组合盘」:对方的盘取到后带着 [组合盘] 段再存一次
+		const disp = getStoredUranianDisplay();
+		const extras = await compositeExtras(disp, disp.showComposite ? firstSynastryPartnerParams(disp) : null, this.props.chart, result || {});
+		if(!extras || this.unmounted || seq !== this._mpSeq){ return; }
+		this._compositeExtras = extras;
 		this.saveGermanySnapshot(params, result);
 	}
 
-	midpointDisplayParams(){
-		const disp = getStoredUranianDisplay();
+	// 停在一个显示口径上:按改了这几项的出参先取好(请求体与真改时逐字相同)
+	warmDisplay(patch){
+		warmOption(()=>prefetchPost('/germany/midpoint', { ...fieldsToParams(this.props.fields), ...this.midpointDisplayParams(patch) }));
+	}
+
+	midpointDisplayParams(patch){
+		const disp = { ...getStoredUranianDisplay(), ...patch };
 		return germanyMidpointRequestParams(disp, disp.showDavison ? firstSynastryPartnerParams(disp) : null);
 	}
 
@@ -920,7 +943,7 @@ class AstroMidpoint extends Component{
 				return '';
 			}
 			const result = resultOverride === undefined ? this.state.midpoints : resultOverride;
-			const snapshotText = buildGermanySnapshotText(params, this.props.chart, result || {}, this.props.fields);
+			const snapshotText = buildGermanySnapshotText(params, this.props.chart, result || {}, this.props.fields, this._compositeExtras || null);
 			if(!snapshotText){
 				return '';
 			}
@@ -947,13 +970,12 @@ class AstroMidpoint extends Component{
 		}
 	}
 
-	requestChartObj(fields){
-		let params = null;
-		if(fields){
-			params = fieldsToParams(fields);
-		}else{
-			params = this.genParams();
-		}
+	// 换盘时外层钩子与本组件的更新各来一次:出生参数与显示口径都没变就不再取
+	requestChartObj(fields, force){
+		const params = fields ? fieldsToParams(fields) : this.genParams();
+		const sig = JSON.stringify([params, this.midpointDisplayParams()]);
+		if(!force && sig === this._lastRequest){ return; }
+		this._lastRequest = sig;
 		this.requestChart(params);
 	}
 
@@ -963,16 +985,11 @@ class AstroMidpoint extends Component{
 		return params;
 	}
 
+	// 只往上报;字段更新后经 props 回来再取数(values 是零散的改动值,不是完整字段,不能直接拿去请求)
 	onFieldsChange(values){
-		let flds = {
-			...this.props.fields,
-			...values
-		};
-		this.requestChartObj(flds);
-
 		if(this.props.onChange){
 			this.props.onChange(values);
-		}		
+		}
 	}
 
 	componentDidMount(){
@@ -983,16 +1000,17 @@ class AstroMidpoint extends Component{
 			// 「校时」录事件、开关「六宫框」后快照仍是旧的(右栏已变)。会重取后端的开关走 requestChart 自存,去抖合并。
 			// 改的若是要后端重算的项(流派 / 容许度 / 赤纬 / 六宫框 / 东点 / 严格因子集 / 戴维森),只重存会让正文按新口径、
 			// 中点 / 相位 / 赤纬 / 宫框数据仍是旧请求的(一份快照两套口径;关过再开的赤纬 / 六宫框整段缺)→ 出参变了就重取。
+			// 要重取的当场就取;拖容许度这类连着来的,头一下立取、其余每隔一小会儿取最新的。只重存快照的才等停手。
 			this._onUranianDisplay = ()=>{
+				const stale = ()=>this._lastDisplaySig !== undefined && JSON.stringify(this.midpointDisplayParams()) !== this._lastDisplaySig;
+				const refetch = ()=>{ this._dispReqAt = Date.now(); this.requestChartObj(this.props.fields); };
 				clearTimeout(this._dispSnapTimer);
+				if(stale() && Date.now() - (this._dispReqAt || 0) > DISPLAY_REFETCH_MS){ refetch(); return; }
 				this._dispSnapTimer = setTimeout(()=>{
 					if(this.unmounted){ return; }
-					if(this._lastDisplaySig !== undefined && JSON.stringify(this.midpointDisplayParams()) !== this._lastDisplaySig){
-						this.requestChartObj(this.props.fields);
-						return;
-					}
+					if(stale()){ refetch(); return; }
 					this.saveGermanySnapshot();
-				}, 250);
+				}, stale() ? DISPLAY_REFETCH_MS : 250);
 			};
 			window.addEventListener(URANIAN_DISPLAY_EVENT, this._onUranianDisplay);
 		}
@@ -1000,6 +1018,9 @@ class AstroMidpoint extends Component{
 	}
 
 	componentDidUpdate(prevProps, prevState){
+		if(prevProps.fields !== this.props.fields){
+			this.requestChartObj(this.props.fields);
+		}
 		if(
 			prevState.midpoints !== this.state.midpoints
 			|| prevProps.chart !== this.props.chart
@@ -1019,27 +1040,25 @@ class AstroMidpoint extends Component{
 	}
 
 	render(){
-		let fields = this.props.fields;
-		let height = this.props.height ? this.props.height : 760;
-		let chartObj = {
-			midpoints: this.state.midpoints,
-			chartObj: this.props.chart,
-		}
-
+		const { chart, fields, nav, wheelArt, chartStyle, chartDisplay, planetDisplay, lotsDisplay, showAstroMeaning, dispatch } = this.props;
 		return (
-			<div className="horosa-midpoint-host">
-					<MidpointMain
-						value={chartObj}
-						onChange={this.onFieldsChange}
-						fields={fields}
-						height={height}
-						wheelArt={this.props.wheelArt}
-						chartDisplay={this.props.chartDisplay}
-						planetDisplay={this.props.planetDisplay}
-						lotsDisplay={this.props.lotsDisplay}
-						showAstroMeaning={this.props.showAstroMeaning}
-					/>
-			</div>
+			<MidpointMain
+				value={{ midpoints: this.state.midpoints, chartObj: chart }}
+				loadError={this.state.loadError}
+				onRetry={this.retry}
+				onChange={this.onFieldsChange}
+				onWarmDisplay={this.warmDisplay}
+				onWarmFields={(f)=>prefetchPost('/germany/midpoint', { ...fieldsToParams(f), ...this.midpointDisplayParams() })}
+				fields={fields}
+				nav={nav}
+				dispatch={dispatch}
+				wheelArt={wheelArt}
+				chartStyle={chartStyle}
+				chartDisplay={chartDisplay}
+				planetDisplay={planetDisplay}
+				lotsDisplay={lotsDisplay}
+				showAstroMeaning={showAstroMeaning}
+			/>
 		);
 	}
 }

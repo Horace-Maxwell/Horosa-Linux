@@ -84,22 +84,22 @@ describe('阴盘·时间起局 起局数与接线', () => {
 		const ju = (dt, a23)=>panOf(dt, {}, a23).juText.slice(0, 4);
 		// 2026-02-10 立春后、春节前:农历仍是乙巳年(巳 6)+ 腊月 12 + 廿三 + 午 7 = 48 → 阳三局;2007-02-10 同理丙戌(戌 11)→ 53 → 阳八局
 		// (按四柱年柱、立春换年的排法这两天得阳四局 / 阳九局)
-		expect(lab('2026-02-10 12:00')).toBe('阴盘·时间起局(年支 6 + 农历月 12 + 农历日 23 + 时支 7 = 48,除九余 3)');
+		expect(lab('2026-02-10 12:00')).toBe('阴盘·时间起局(年支 6 + 农历月 12 + 农历日 23 + 时支 7 = 48，除九余 3)');
 		expect(ju('2026-02-10 12:00')).toBe('阳遁三局');
 		expect(ju('2007-02-10 12:00')).toBe('阳遁八局');
 		// 闰月按本月数(不论初几):2025 闰六月初八 / 廿二 → 阴九局 / 阴五局;2023 闰二月初四 / 二十 → 阳八局 / 阳六局
-		expect(lab('2025-08-01 12:00')).toBe('阴盘·时间起局(年支 6 + 农历月 6 + 农历日 8 + 时支 7 = 27,除九余 0)');
+		expect(lab('2025-08-01 12:00')).toBe('阴盘·时间起局(年支 6 + 农历月 6 + 农历日 8 + 时支 7 = 27，除九余 0)');
 		expect(ju('2025-08-01 12:00')).toBe('阴遁九局');
 		expect(ju('2025-08-15 12:00')).toBe('阴遁五局');
 		expect(ju('2023-03-25 12:00')).toBe('阳遁八局');
 		expect(ju('2023-04-10 12:00')).toBe('阳遁六局');
 		// 公开教程例:2023-04-06 20:00 农历闰二月十六,算式里月取 2(闰月按本月数)
-		expect(lab('2023-04-06 20:00')).toBe('阴盘·时间起局(年支 4 + 农历月 2 + 农历日 16 + 时支 11 = 33,除九余 6)');
+		expect(lab('2023-04-06 20:00')).toBe('阴盘·时间起局(年支 4 + 农历月 2 + 农历日 16 + 时支 11 = 33，除九余 6)');
 		// 23 点:22:30 仍是当日亥时 → 阳八局;23:30「23 点算第二天」→ 次日四月廿七子时 → 阳七局
 		expect(ju('2006-05-23 22:30')).toBe('阳遁八局');
 		expect(ju('2006-05-23 23:30', 1)).toBe('阳遁七局');
 		// 春节早于立春的那几天:农历已是新年(2023-01-28 癸卯,卯 4 + 正月 1 + 初七 + 午 7 = 19 → 阳一局);按四柱年柱(壬寅)的排法得阳九局
-		expect(lab('2023-01-28 12:00')).toBe('阴盘·时间起局(年支 4 + 农历月 1 + 农历日 7 + 时支 7 = 19,除九余 1)');
+		expect(lab('2023-01-28 12:00')).toBe('阴盘·时间起局(年支 4 + 农历月 1 + 农历日 7 + 时支 7 = 19，除九余 1)');
 	});
 	it('余 0 作 9;取不到农历数时返回 null(退回原起局,不崩)', () => {
 		expect(yinpanTimeJu({ yearGZByLunar: '甲子', monthNum: 1, dayNum: 5 }, { time: '甲子' }).ju).toBe(8);
@@ -126,33 +126,33 @@ describe('阴盘·时间起局 起局数与接线', () => {
 		expect(qijuMethodOptionPatch('qijuMethod', 'chaibu', { qijuMethod: 'yinpan_time', anGanMode: 'yinpan_yingan' })).toEqual({ qijuMethod: 'chaibu', anGanMode: 'off' });
 		expect(qijuMethodOptionPatch('school', '飞盘', { anGanMode: 'off' })).toEqual({ school: '飞盘' });
 	});
-	it('定局法回显带算式;局名的元与「阴盘·报数」同例沿用节气符头元(转盘排布只看局数)', () => {
+	it('定局法回显带算式；局名的元与「阴盘·报数」同例沿用节气符头元(转盘排布只看局数)', () => {
 		const p = panOf('2006-05-23 19:45');
-		expect(p.options.dingFaLabel).toBe('阴盘·时间起局(年支 11 + 农历月 4 + 农历日 26 + 时支 11 = 52,除九余 7)');
+		expect(p.options.dingFaLabel).toBe('阴盘·时间起局(年支 11 + 农历月 4 + 农历日 26 + 时支 11 = 52，除九余 7)');
 		expect(p.juText.indexOf('阳遁七局')).toBe(0);
 		expect(p.yinYangDun).toBe('阳遁');
 	});
 	it('23 点后的农历年月日随日界:「23 点算第二天」取次日的农历(时支子 = 1),「24 点换日」仍取当日', () => {
 		// 2006-05-23 23:30 = 丙戌年四月廿六子时;次日四月廿七
-		expect(panOf('2006-05-23 23:30', {}, 0).options.dingFaLabel).toBe('阴盘·时间起局(年支 11 + 农历月 4 + 农历日 26 + 时支 1 = 42,除九余 6)');
-		expect(panOf('2006-05-23 23:30', {}, 1).options.dingFaLabel).toBe('阴盘·时间起局(年支 11 + 农历月 4 + 农历日 27 + 时支 1 = 43,除九余 7)');
+		expect(panOf('2006-05-23 23:30', {}, 0).options.dingFaLabel).toBe('阴盘·时间起局(年支 11 + 农历月 4 + 农历日 26 + 时支 1 = 42，除九余 6)');
+		expect(panOf('2006-05-23 23:30', {}, 1).options.dingFaLabel).toBe('阴盘·时间起局(年支 11 + 农历月 4 + 农历日 27 + 时支 1 = 43，除九余 7)');
 		// 除夕 2007-02-17 23:30 = 丙戌年腊月三十子时;「23 点算第二天」即入丁亥年正月初一
-		expect(panOf('2007-02-17 23:30', {}, 0).options.dingFaLabel).toBe('阴盘·时间起局(年支 11 + 农历月 12 + 农历日 30 + 时支 1 = 54,除九余 0)');
+		expect(panOf('2007-02-17 23:30', {}, 0).options.dingFaLabel).toBe('阴盘·时间起局(年支 11 + 农历月 12 + 农历日 30 + 时支 1 = 54，除九余 0)');
 		expect(panOf('2007-02-17 23:30', {}, 0).juText.indexOf('阳遁九局')).toBe(0);
-		expect(panOf('2007-02-17 23:30', {}, 1).options.dingFaLabel).toBe('阴盘·时间起局(年支 12 + 农历月 1 + 农历日 1 + 时支 1 = 15,除九余 6)');
+		expect(panOf('2007-02-17 23:30', {}, 1).options.dingFaLabel).toBe('阴盘·时间起局(年支 12 + 农历月 1 + 农历日 1 + 时支 1 = 15，除九余 6)');
 	});
 	it('后端形状的农历(无 ziwei* 键)读桥补的 dayBoundaryLunar:与本地历法(择日扫描)同一个局', () => {
 		const java = { year: '二〇〇六', month: '四月', day: '廿六', monthInt: 4, dayInt: 26, yearGZByLunar: '丙戌', dayBoundaryLunar: { monthNum: 4, dayNum: 27, leap: false, yearGZ: '丙戌' } };
 		expect(yinpanTimeJu(java, { time: '壬子' })).toEqual({ ju: 7, parts: [11, 4, 27, 1], sum: 43 });
 		const local = panOf('2006-05-23 23:30', {}, 1);
-		expect(local.options.dingFaLabel.indexOf('= 43,')).toBeGreaterThan(0);
+		expect(local.options.dingFaLabel.indexOf('= 43，')).toBeGreaterThan(0);
 		// 没补到(旧缓存 / 本地历法域外)时退回后端当日数,不崩
 		expect(yinpanTimeJu({ monthInt: 4, dayInt: 26, yearGZByLunar: '丙戌' }, { time: '壬子' }).sum).toBe(42);
 	});
 	it('取不到农历数时按拆补起局,定局法与角标照实际写', () => {
 		const fields = { date: { value: { format: () => '2006-05-23' } }, time: { value: { format: () => '19:45:00' } }, zone: { value: '+08:00' } };
 		const p = calcDunJia(fields, {}, { paiPanType: 3, qijuMethod: 'yinpan_time', school: '转盘', timeAlg: 1, after23NewDay: 1 }, {});
-		expect(p.options.dingFaLabel).toBe('阴盘·时间起局(取不到农历数,本盘按拆补起局)');
+		expect(p.options.dingFaLabel).toBe('阴盘·时间起局(取不到农历数，本盘按拆补起局)');
 		expect(p.options.boardTag).toContain('（拆补）');
 	});
 	it('整份交回的宿主(择日工作台 / 挂载齿轮)同一连带;方案载入 / 撤销还原存值不连带;别的起局下亲手选的阴盘隐干不被关掉', () => {

@@ -4,6 +4,7 @@
 //  · 段头已登记 aiExport preset。
 import { calculate, daYun, judge, chartExtras, buildSnapshotText, solarTermHuagong } from '../heluoLocal';
 import { AI_EXPORT_PRESET_SECTIONS } from '../aiExport';
+import TIAOWEN from '../data/heluoTiaowen.json';
 
 const FC = { fourPillars: { year: '甲子', month: '丙寅', day: '庚申', hour: '庚辰' }, birthYear: 1984 };
 function model(gender, monthZhi) {
@@ -50,5 +51,18 @@ describe('河洛快照 [起卦详情] / 反元反化工 / 顺逆众宗', () => {
 		const preset = AI_EXPORT_PRESET_SECTIONS.heluo;
 		expect(preset.indexOf('起卦详情')).toBe(preset.indexOf('命运篇') + 1);
 		heads.forEach((h) => { expect(preset).toContain(h.slice(1, -1)); });
+	});
+
+	test('起命段写出起数用的四柱', () => {
+		const m = model('女', '午');
+		const t = buildSnapshotText(m.chart, m.jg, m.dy, { monthZhi: '午', opts: {}, detail: { fourPillars: FC.fourPillars, monthZhi: '午', st: m.st, nayin: '海中金' } });
+		expect(t.split('\n').slice(0, 3)).toEqual(['[起命]', '四柱：甲子 丙寅 庚申 庚辰', expect.stringMatching(/^天数\d+→/)]);
+	});
+
+	test('爻辞推命的文字里没有誊录痕迹(批注人的姓、讲义分册名、卦名带编号的行首、英文)', () => {
+		const all = JSON.stringify(TIAOWEN);
+		['倪', '天機道', 'over', '䷜', '䷝', '｛', '{倪'].forEach((w) => expect(all).not.toContain(w));
+		expect(all).not.toMatch(/23\d{5}/);
+		expect(TIAOWEN['坎為水'].mingtiao.xiantian.indexOf('出入艱險')).toBe(0);
 	});
 });

@@ -82,9 +82,4 @@ describe('portal 层 astro 变量与作用域内定义等价', ()=>{
 		const lightHead = LESS.slice(Math.max(0, lightIdx - 700), lightIdx);
 		expect(lightHead).toMatch(/\n\s*:root\[data-horosa-appearance='light'\],\s*\n/);
 	});
-
-	it('🔴 塔罗单卡详情抽屉的正文色确实走这套变量(回归原案)', ()=>{
-		const drawer = fs.readFileSync(path.join(__dirname, '../../components/tarot/CardDetailDrawer.js'), 'utf8');
-		expect(drawer).toContain('var(--horosa-astro-text');
-	});
 });

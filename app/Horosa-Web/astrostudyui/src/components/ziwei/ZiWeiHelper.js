@@ -1,9 +1,8 @@
-import * as d3 from 'd3';
 import * as ZWConst from '../../constants/ZWConst';
 import * as TB from './data/ziweiTables';
 import { xiaoxianClockwiseFor, xiaoxianAgesForHouse, isYangGan as coreIsYangGan } from './ziweiCore';
 import { Solar } from 'lunar-javascript';
-import { parseYearFromDateStr, addDisplayYears, displayYearDiff } from '../../utils/dateStrSafe';
+import { parseYearFromDateStr, displayYearDiff } from '../../utils/dateStrSafe';
 import { ganzhiYearBase, ganzhiOfSolarYear } from '../../utils/ganzhiYearBase';
 
 // —— 运限年份单源(右栏运限 / 盘面宫内流年标注 / 运限对齐今天 / AI 运限概览同用) ——
@@ -83,10 +82,6 @@ export function ziweiYearLabelCells(yearText){
 	const cells = [];
 	for(let i = 0; i < ys.length; i += 2){ cells.push(ys.slice(i, i + 2)); }
 	return [...cells, '年', m[2], '岁'];
-}
-// 生年基准往后数 n 年(显示年)
-export function ziweiYearAfterBirth(chart, n){
-	return addDisplayYears(ziweiBirthYearOf(chart), n);
 }
 
 let DiZi = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];

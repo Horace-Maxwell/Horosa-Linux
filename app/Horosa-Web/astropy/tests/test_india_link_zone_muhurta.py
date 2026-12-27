@@ -238,5 +238,5 @@ def test_rectify_window_crossing_sunrise_uses_new_vedic_day():
         assert new_lord in set(rp['rpCompared']) | set(rp['rpSelfExcluded'])
     for r in before:
         assert r['varaLord'] == old_lord
-    assert res['vara']['note'] == '日界=日出;民用日口径并列回显,二者不同时以日出为准'
+    assert res['vara']['note'] == '日界=日出；民用日口径并列回显，二者不同时以日出为准'
 

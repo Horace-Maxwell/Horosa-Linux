@@ -7,13 +7,16 @@ import * as AstroConst from '../../constants/AstroConst';
 import * as AstroText from '../../constants/AstroText';
 import { astroSymbolStyle } from '../astro/AstroExtraCommon';
 import { svgFitRef } from '../../utils/svgDesignBox';
+import { BOARD_PROSE_ATTR } from '../../utils/scriptModeScope';
 
 const norm = (x)=>(((x % 360) + 360) % 360);
 const SIGN_IDS = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces'];
 // 不等分段的中文名 → 十二座 id(取同座底色);蛇夫 / 鲸鱼不在十二座里,用线色淡淡铺一层(8%,明暗两套都不成色块)
 const SIGN_OF_NAME = { 白羊: 'Aries', 金牛: 'Taurus', 双子: 'Gemini', 巨蟹: 'Cancer', 狮子: 'Leo', 处女: 'Virgo', 天秤: 'Libra', 天蝎: 'Scorpio', 射手: 'Sagittarius', 摩羯: 'Capricorn', 水瓶: 'Aquarius', 双鱼: 'Pisces' };
 const ACCENT = 'var(--horosa-accent)';
+const PROSE = { [BOARD_PROSE_ATTR]: '' };   // 环上的星座名与说明是界面文字:日文界面照常译
 const MARGIN = 16;           // 盘外留白:外圈不贴栏边
+const BAND = 0.165;           // 外圈环宽(占外半径):英文座名横排在左右两侧时正好放得下
 const NARROW_SEGMENT = 12;   // 度;十三星座的天蝎段只有六七度,字要小一号才不压邻段
 const RING_BODIES = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto', 'North Node'];
 const DARK_FILL_OPACITY = 0.18;   // 与主盘座扇区同口径
@@ -53,7 +56,7 @@ export default class ZodiacRing extends React.Component {
 		const c = palette();
 		const center = size / 2;
 		const outer = Math.max(size / 2 - MARGIN, 60);
-		const band = outer * 0.13;
+		const band = outer * BAND;
 		const inner = outer - band;
 		const tropicalOuter = outer * 0.66;
 		const tropicalInner = tropicalOuter - outer * 0.1;
@@ -68,13 +71,28 @@ export default class ZodiacRing extends React.Component {
 			const [x, y] = pt(lon, r);
 			return <text key={key} x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize={fontSize} fill={fill} style={glyph ? { fontFamily: astroSymbolStyle.fontFamily } : undefined} {...extra}>{text}</text>;
 		};
+		// 横排的字以环中线一点为中心,左右最多伸到哪里还在环带里(正上正下只受外沿管,左右两侧受两条边管)
+		// 字有高度:外沿按远离圆心的那条边量,内沿按靠近圆心的那条边量,四个角才都在环带里
+		const roomAt = (lon, fontSize)=>{
+			const [x, y] = pt(lon, (inner + outer) / 2);
+			const dx = Math.abs(x - center);
+			const dy = Math.abs(y - center);
+			const half = fontSize * 0.42;
+			const far = dy + half;
+			const near = Math.max(0, dy - half);
+			const toOuter = Math.sqrt(Math.max(0, outer * outer - far * far)) - dx;
+			const toInner = near >= inner ? Infinity : dx - Math.sqrt(inner * inner - near * near);
+			return 2 * Math.min(toOuter, toInner) - 6;
+		};
 		const segFont = (len)=>(len < NARROW_SEGMENT ? Math.min(13, Math.max(10, band * 0.2)) : Math.min(17, Math.max(12, band * 0.26)));
 		const bodies = (rows || []).filter((row)=>RING_BODIES.indexOf(row.id) >= 0 && Number.isFinite(row.lon));
 		const glyphSize = Math.min(24, Math.max(14, outer * 0.05));
 		const minGap = (glyphSize * 1.25) / glyphR * 180 / Math.PI;
-		const shownAt = spreadAngles(bodies.map((row)=>Number(row.lon)), minGap);
+		// 银心两个字也站在各星这一圈里,跟着一起避让(单独贴着刻线写会压住旁边的星)
+		const hasGc = Number.isFinite(galacticCenter);
+		const shownAt = spreadAngles(bodies.map((row)=>Number(row.lon)).concat(hasGc ? [galacticCenter] : []), minGap);
 		return (
-			<svg role="group" aria-label="黄道分段环" className="horosa-plain-text-board" width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ display: 'block', margin: '0 auto' }} data-zodiac-ring="1">
+			<svg role="group" aria-label="黄道分段环" className="horosa-plain-text-board" {...PROSE} width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ display: 'block', margin: '0 auto' }} data-zodiac-ring="1">
 				{/* 外圈:所选版本的不等分段 */}
 				{(wheel || []).map((seg, i)=>{
 					const sid = SIGN_OF_NAME[seg.sign];
@@ -85,12 +103,12 @@ export default class ZodiacRing extends React.Component {
 							</path>
 							{labelAt(seg.start + seg.length / 2, (inner + outer) / 2, seg.sign, sid ? c.signInk(sid) : 'var(--horosa-text)', segFont(seg.length), `n${i}`, false, {
 								letterSpacing: '0.08em',
-								// 段名限宽 = 段在环中线处的弦长,且横排字两头不出画布(左右两侧的段字横跨环带、贴着画布边);
+								// 段名限宽 = 段在环中线处的弦长,且横排字两头不压环带的两条边;
 								// 中文两三字按原字号本来宽放行(不因此收小),界面译成英文后(Ophiuchus / Sagittarius)放不下就按实测收字号
 								ref: svgFitRef(Math.max(
 									Math.min(
 										2 * ((inner + outer) / 2) * Math.sin(seg.length * Math.PI / 360) * 0.92,
-										2 * (Math.min(pt(seg.start + seg.length / 2, (inner + outer) / 2)[0], size - pt(seg.start + seg.length / 2, (inner + outer) / 2)[0]) - 3),
+										roomAt(seg.start + seg.length / 2, segFont(seg.length)),
 									),
 									`${seg.sign || ''}`.length * segFont(seg.length) * 1.1,
 								), 7),
@@ -143,13 +161,16 @@ export default class ZodiacRing extends React.Component {
 						</g>
 					);
 				})}
-				{Number.isFinite(galacticCenter) ? (()=>{
+				{hasGc ? (()=>{
 					const [x0, y0] = pt(galacticCenter, outer);
 					const [x1, y1] = pt(galacticCenter, inner);
-					const [lx, ly] = pt(galacticCenter, inner - outer * 0.06);
+					const at = norm(shownAt[bodies.length]);
+					const [lx, ly] = pt(at, glyphR);
+					const [sx, sy] = pt(at, glyphR + glyphSize * 0.55);
 					return (
 						<g data-zodiac-gc="1">
 							<line x1={x0} y1={y0} x2={x1} y2={y1} stroke={ACCENT} strokeWidth={2.2}><title>银心</title></line>
+							<line x1={x1} y1={y1} x2={sx} y2={sy} stroke={ACCENT} strokeWidth={0.6} strokeOpacity={0.6} />
 							<text x={lx} y={ly} textAnchor="middle" dominantBaseline="central" fontSize={Math.min(12, Math.max(10, outer * 0.022))} fill={ACCENT} data-horosa-i18n="gcshort">银心</text>
 						</g>
 					);

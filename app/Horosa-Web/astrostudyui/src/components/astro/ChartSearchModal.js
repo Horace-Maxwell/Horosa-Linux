@@ -7,6 +7,7 @@ import { listLocalCharts } from '../../utils/localcharts';
 import { XQButton as Button, XQInput as Input, XQModal as Modal, XQTable as Table } from '../xq-ui';
 import XQIcon from '../xq-icons';
 import { pressable } from '../../utils/pressable';
+import { isUiEnglish, isUiLongLabels } from '../../utils/uiEnglish';
 import { renderBirthPlaceCell } from '../common/BirthPlaceCell';
 
 
@@ -143,7 +144,7 @@ class ChartSearchModal extends Component{
 			title: '性别',
 			dataIndex: 'gender',
 			key: 'gender',
-			width: '8%',
+			width: isUiEnglish() ? 84 : '8%',   // 英文「Gender / Female」要放得下一行
 			render: (text, record)=>{
 				return AstroText.Gender[text];
 			},
@@ -156,7 +157,7 @@ class ChartSearchModal extends Component{
 			title: '时区',
 			dataIndex: 'zone',
 			key: 'zone',
-			width: '11%',
+			width: isUiLongLabels() ? 118 : '11%',   // 日文「タイムゾーン」六个字一行写得下
 		},{
 			title: '出生地',
 			dataIndex: 'pos',

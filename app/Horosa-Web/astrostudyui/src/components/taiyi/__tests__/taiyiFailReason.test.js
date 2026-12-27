@@ -4,7 +4,7 @@ import { taiyiFailReason } from '../TaiYiCalc';
 
 describe('太乙计算失败提示', ()=>{
 	it('服务给的中文原因照说', ()=>{
-		const msg = '太乙局的日计积日从公元 423 年 12 月 19 日(当年冬至前后)起算,这一天在它之前、书里没有积日';
+		const msg = '太乙局的日计积日从公元 423 年 12 月 19 日(当年冬至前后)起算，这一天在它之前、书里没有积日';
 		expect(taiyiFailReason(new Error(msg))).toBe(msg);
 	});
 	it('参数错 / 取数失败 / 网络错 / 空 → 服务不可用', ()=>{

@@ -6,13 +6,22 @@ import { easeInOutCubic } from '../morphMath';
 import { promRotationRad, playDurationMs } from '../pdSphereMath';
 import { PD_COLOR, TWO_PI } from './sceneConst';
 
+const TRAIL_MAX = 420;   // 尾迹最多记这么多点
+const trailMaterial = ()=>new THREE.LineBasicMaterial({
+	vertexColors: true,
+	transparent: true,
+	opacity: 0.9,
+	blending: THREE.AdditiveBlending,
+	depthWrite: false,
+});
+
 export const playbackMethods = {
 	// —— 播放:dirGroup.rotation.y 0 → −arc·π/180(easeInOutCubic;converse 负弧自然反向)——
 	// 运动组独转:应星/黄道/其余点全部静止,唯迫星组被周日运动引导(directio 正统)。
 	// 连播衔接:非本命姿态起播时先 300ms 缓动回 0 再进入正式播放——
 	// selectRow 起手会硬置 rotation=0(路径弧/marker 按 rotation=0 烘焙,不可从中途姿态直转),
 	// 旧行为=瞬间跳回本命再播(跳变);现=柔和回 0 → _playRowCore。
-	playRow(idx, cardText, onDone){
+	playRow(idx, onDone){
 		const curY = this.dirGroup ? this.dirGroup.rotation.y : 0;
 		if(Math.abs(curY) > 1e-6){
 			this._playToken += 1;
@@ -29,17 +38,17 @@ export const playbackMethods = {
 					window.requestAnimationFrame(back);
 				}else{
 					this._tweenActive = false;
-					this._playRowCore(idx, cardText, onDone);
+					this._playRowCore(idx, onDone);
 				}
 			};
 			this.wake(2);
 			window.requestAnimationFrame(back);
 			return;
 		}
-		this._playRowCore(idx, cardText, onDone);
+		this._playRowCore(idx, onDone);
 	},
 
-	_playRowCore(idx, cardText, onDone){
+	_playRowCore(idx, onDone){
 		const sel = this.selectRow(idx);
 		if(!sel){
 			return;
@@ -49,7 +58,6 @@ export const playbackMethods = {
 		const dur = playDurationMs(row.arc);
 		this._playToken += 1;
 		const token = this._playToken;
-		this._showLabelCard(cardText, sel.conv);
 		this._trailInit(sel.conv); // 接回渐隐尾迹(死代码复活:头注早已宣称,基建全在,只差三处接线)
 		this._setBeaconEmphasis(true); // 播放期周日方向浮标提亮
 
@@ -108,6 +116,41 @@ export const playbackMethods = {
 		};
 		this.wake(2);
 		window.requestAnimationFrame(step);
+	},
+
+	/** 停在此刻:作废在途播放,画面留在当前姿态(「复位」回到本命姿态) */
+	stopPlayback(){
+		this._playToken += 1;
+		this._tweenActive = false;
+		this._setBeaconEmphasis(false);
+		this._emitTrueMotionInfo();
+		if(this._trail){ this._trailFade(this._playToken); }
+		this.wake(2);
+	},
+
+	/** 换推运方法后重新选回同一次推运:直接摆到新弧的位置(frac = 原来停在弧的几成),不补间 */
+	poseRow(idx, frac){
+		const sel = this.selectRow(idx);
+		if(!sel){
+			return;
+		}
+		const f = Math.max(0, Math.min(1, Number(frac) || 0));
+		this._playToken += 1;
+		this._tweenActive = false;
+		this._applyDirRotation(promRotationRad(sel.row) * f);
+		const now = this._selection;
+		if(now && now.progressLine){
+			now.progressLine.geometry.setDrawRange(0, f > 0 ? Math.floor(f * now.pathSegs) + 1 : 0);
+		}
+		this._emitTrueMotionInfo();
+		this.wake(3);
+	},
+
+	/** 当前选中行停在弧的几成(0 = 本命姿态,1 = 推到位) */
+	poseFraction(){
+		const now = this._selection;
+		if(!now || !now.rotTarget || !this.dirGroup){ return 0; }
+		return Math.max(0, Math.min(1, this.dirGroup.rotation.y / now.rotTarget));
 	},
 
 	/** 时间轴拖拽落点:选行后直接补间到该行弧位(600ms,无尾迹/脉冲 —— 播放专属观感不稀释) */
@@ -211,6 +254,7 @@ export const playbackMethods = {
 	_trailInit(conv){
 		this._clearTrail();
 		this._trail = {
+			n: 0,
 			pts: [],
 			color: new THREE.Color(conv ? PD_COLOR.converse : PD_COLOR.direct),
 			line: null,
@@ -221,11 +265,12 @@ export const playbackMethods = {
 		if(!this._trail || !this._selection || !this._selection.marker){
 			return;
 		}
+		if(this._steadyPlay){ this._trailExtend(); return; }
 		const v = new THREE.Vector3();
 		this._selection.marker.getWorldPosition(v);
 		const pts = this._trail.pts;
 		pts.push(v);
-		if(pts.length > 420){
+		if(pts.length > TRAIL_MAX){
 			pts.shift();
 		}
 		if(pts.length < 2){
@@ -252,15 +297,65 @@ export const playbackMethods = {
 		const geom = new THREE.BufferGeometry();
 		geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
 		geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-		const line = new THREE.Line(geom, new THREE.LineBasicMaterial({
-			vertexColors: true,
-			transparent: true,
-			opacity: 0.9,
-			blending: THREE.AdditiveBlending,
-			depthWrite: false,
-		}));
+		const line = new THREE.Line(geom, trailMaterial());
 		this._trail.line = line;
 		this.selGroup.add(line);
+	},
+
+	// 尾迹的底子(顶点数组 + 几何 + 材质):整个引擎只有一份,每次播放接着用
+	_trailGear(){
+		if(!this._gear){
+			const pos = new Float32Array(TRAIL_MAX * 3), col = new Float32Array(TRAIL_MAX * 3);
+			const P = new THREE.BufferAttribute(pos, 3), C = new THREE.BufferAttribute(col, 3), geom = new THREE.BufferGeometry();
+			P.setUsage(THREE.DynamicDrawUsage); C.setUsage(THREE.DynamicDrawUsage);
+			geom.setAttribute('position', P);
+			geom.setAttribute('color', C);
+			this._gear = { pos, col, P, C, geom, material: trailMaterial(), v: new THREE.Vector3() };
+		}
+		return this._gear;
+	},
+
+	// 记下这一帧的位置:点往后接,满了去掉最旧的一个;颜色照旧头亮尾黑
+	_trailExtend(){
+		const trail = this._trail, { pos, col, P, C, geom, material, v } = this._trailGear();
+		this._selection.marker.getWorldPosition(v);
+		if(trail.n === TRAIL_MAX){ pos.copyWithin(0, 3); trail.n -= 1; }
+		pos[trail.n * 3] = v.x; pos[trail.n * 3 + 1] = v.y; pos[trail.n * 3 + 2] = v.z;
+		trail.n += 1;
+		const n = trail.n;
+		if(n < 2){
+			return;
+		}
+		for(let i = 0; i < n; i += 1){
+			const k = i / (n - 1);
+			col[i * 3] = trail.color.r * k;
+			col[i * 3 + 1] = trail.color.g * k;
+			col[i * 3 + 2] = trail.color.b * k;
+		}
+		P.needsUpdate = true;
+		C.needsUpdate = true;
+		geom.setDrawRange(0, n);
+		if(!trail.line){
+			material.opacity = 0.9;
+			// 线本身每次播放新建一条(不费事):同一深度的透明物按先后次序画,尾迹要画在这次选中的弧之后
+			trail.line = new THREE.Line(geom, material);
+			trail.line.frustumCulled = false;
+			this.selGroup.add(trail.line);
+		}
+	},
+
+	// 播放与选中才用到的几种材质先编好、留一份在手上:材质全丢光时着色程序会被一起删掉,下次又要当场重编
+	_warmPlayback(){
+		if(!this._steadyPlay || this._keepers || this.disposed || !this.renderer || typeof this.renderer.compile !== 'function'){ return; }
+		const keep = new THREE.Group(), tri = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0)]);
+		const ball = new THREE.SphereGeometry(1, 3, 2);
+		keep.add(new THREE.Line(this._trailGear().geom, this._trailGear().material));
+		keep.add(new THREE.Line(tri, new THREE.LineBasicMaterial({ transparent: true })));
+		keep.add(new THREE.Line(tri, new THREE.LineDashedMaterial({ transparent: true })));
+		keep.add(new THREE.Mesh(ball, new THREE.MeshBasicMaterial({ transparent: true })));
+		keep.add(new THREE.Mesh(ball, new THREE.MeshStandardMaterial({ transparent: true, color: 0x000000 })));
+		this._keepers = keep;
+		try{ this.renderer.compile(keep, this.camera, this.scene); }catch(e){ /* 先编不成就到用时再编 */ }
 	},
 
 	_trailFade(token){
@@ -297,7 +392,7 @@ export const playbackMethods = {
 	_clearTrail(){
 		if(this._trail && this._trail.line){
 			this.selGroup.remove(this._trail.line);
-			this._disposeObject(this._trail.line);
+			if(!this._steadyPlay){ this._disposeObject(this._trail.line); }
 		}
 		this._trail = null;
 	},

@@ -7,13 +7,13 @@
 	--moira-tooltip-border: var(--horosa-border-strong, #333333);
 	--moira-green: #008000;
 	--moira-blue: #000080;
-	--moira-red: #ff0000;
+	--moira-red: #d60000;   /* 逆行 / 减号小字:宣纸底 5.4:1(旧 #ff0000 3.9) */
 	--moira-magenta: #ff00ff;
 	--moira-now-mark: #804040;
 	--moira-pale: #b5d8c7;
-	--moira-muted-planet: #8a8a8a;
-	--moira-dignity-strong: #9a6a25;   /* 庙旺行星字:浅底上 ≥ 4.5:1(原 #c9912e 在宣纸底只有 2.68:1);暗色段另取 #f1c879 */
-	--moira-dignity-weak: #b06a5e;
+	--moira-muted-planet: #6d6d6d;
+	--moira-dignity-strong: #8a5e20;   /* 庙旺行星字:浅底上 ≥ 4.5:1(原 #c9912e 在宣纸底只有 2.68:1);暗色段另取 #f1c879 */
+	--moira-dignity-weak: #9d5549;
 	--moira-ele-now: #000080;
 	--moira-ele-below: #cc0000;
 	--moira-ele-mark: #804040;
@@ -101,17 +101,11 @@
 	stroke-width: 1.35;
 }
 
-.horosa-guolao-moira-wheel .moira-rings .moira-outer-circle,
 .horosa-guolao-moira-wheel .moira-rings circle:last-child {
 	stroke-width: 1.35;
 }
 
 .horosa-guolao-moira-wheel .moira-main-divider line {
-	stroke: var(--moira-line);
-	stroke-width: 1.35;
-}
-
-.horosa-guolao-moira-wheel .moira-inner-lines line {
 	stroke: var(--moira-line);
 	stroke-width: 1.35;
 }
@@ -126,7 +120,7 @@
 }
 
 :root[data-horosa-appearance='dark'] .horosa-guolao-moira-wheel {
-	--moira-bg: var(--horosa-surface-solid, #161410);
+	--moira-bg: var(--horosa-chart-ground, #081622);
 	--moira-ink: var(--horosa-text, #edf5f2);
 	--moira-line: rgba(237, 245, 242, 0.74);
 	--moira-tooltip-bg: var(--horosa-surface-raised, #11100d);

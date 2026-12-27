@@ -65,7 +65,7 @@ describe('① 输入归一(纯函数)', ()=>{
 		assert.equal(B.parseZone('东八区'), null);
 		assert.equal(B.parseZone('+25'), null);
 	});
-	it('性别:男 / 女 / M / F / 1 / 0 / 乾 / 坤;其余 unknown', ()=>{
+	it('性别：男 / 女 / M / F / 1 / 0 / 乾 / 坤;其余 unknown', ()=>{
 		['男', 'M', 'male', '1', '乾造'].forEach((v)=>assert.equal(B.parseGender(v), 'male'));
 		['女', 'f', 'Female', '0', '坤'].forEach((v)=>assert.equal(B.parseGender(v), 'female'));
 		['', '-1', '?'].forEach((v)=>assert.equal(B.parseGender(v), 'unknown'));
@@ -162,7 +162,7 @@ describe('② 端到端:一行一例 · 坏行 · 续跑 · 半行 · 补技法 
 	const out = path.join(home, 'out.jsonl');
 	before(()=>writeCsv(input, 8, [',缺时间,,,,,,', 'c3,重复编号,1980-05-05,05:05,+08:00,30,110,男']));
 
-	it('🔴 一行一例写 JSONL,坏行落 E_INPUT_INVALID 不中断;有失败行退 1;汇总按输出文件统计', async ()=>{
+	it('🔴 一行一例写 JSONL,坏行落 E_INPUT_INVALID 不中断；有失败行退 1;汇总按输出文件统计', async ()=>{
 		const r = await runBatch([input, '-t', 'bazi', '-o', out, '-j', '2', '--no-progress'], home);
 		assert.equal(r.code, 1, r.err);
 		assert.match(r.err, /只用 Python 排盘服务/, 'Java 没开应自动进入只用 Python');
@@ -196,11 +196,11 @@ describe('② 端到端:一行一例 · 坏行 · 续跑 · 半行 · 补技法 
 		assert.equal(s.thisRun.skippedByResume, 10);
 		assert.equal(fs.readFileSync(out, 'utf8'), before0, '输出原样');
 	});
-	it('🔴 续跑的参数与上次不同 → 退 2 并逐项列出,输出原样;照上次的参数才接着跑(一份输出里不混两种口径)', async ()=>{
+	it('🔴 续跑的参数与上次不同 → 退 2 并逐项列出，输出原样;照上次的参数才接着跑(一份输出里不混两种口径)', async ()=>{
 		const before0 = fs.readFileSync(out, 'utf8');
 		const r = await runBatch([input, '-t', 'bazi', '-o', out, '--resume', '--no-progress', '--now', '2026-01-01 00:00', '--tz', 'Asia/Shanghai'], home);
 		assert.equal(r.code, 2, r.err);
-		assert.match(r.err, /续跑的参数与上次不同/); assert.match(r.err, /钉住的时刻 --now:上次 \(没有\),这次 2025-12-31T16:00:00\.000Z/);
+		assert.match(r.err, /续跑的参数与上次不同/); assert.match(r.err, /钉住的时刻 --now：上次 \(没有\)，这次 2025-12-31T16:00:00\.000Z/);
 		assert.match(r.err, /--overwrite/);
 		assert.equal(fs.readFileSync(out, 'utf8'), before0, '被拦下时输出原样');
 		const r2 = await runBatch([input, '-t', 'bazi', '-o', out, '--resume', '--no-progress', '--max-chars', '9000', '--options', '{"bazi":{"x":1}}'], home);
@@ -300,11 +300,13 @@ describe('④ 单技法失败 / 超时只落这一格;--python-only 下要 Java 
 		const input = path.join(home, 'j.csv');
 		const out = path.join(home, 'j.jsonl');
 		writeCsv(input, 2);
-		const t0 = Date.now();
 		const r = await runBatch([input, '-t', 'bazi,astrochart', '-o', out, '--python-only', '--no-probe', '-j', '1', '--no-progress'], home);
 		assert.equal(r.code, 1, r.err);
-		readRows(out).forEach((x)=>{ assert.equal(x.results.bazi.ok, true); assert.equal(x.results.astrochart.ok, false); });
-		assert.ok(Date.now() - t0 < 25000, `要 Java 的请求应就地失败(用了 ${Date.now() - t0} ms)`);
+		const rows = readRows(out);
+		rows.forEach((x)=>{ assert.equal(x.results.bazi.ok, true); assert.equal(x.results.astrochart.ok, false); });
+		// 看每一例自己的计算用时,不算进程启动(机器忙时启动就要十几秒);取最快的一例:真去等连接重试,每一例都快不了
+		const least = Math.min(...rows.map((x)=>x.ms));
+		assert.ok(rows.length === 2 && least < 3000, `要 Java 的请求应就地失败(最快的一例用了 ${least} ms)`);
 		const r2 = await runBatch([input, '-t', 'bazi,astrochart', '-o', path.join(home, 'j2.jsonl'), '--python-only', '--no-progress'], home);
 		assert.equal(r2.code, 5);
 		assert.match(r2.err, /astrochart/); assert.match(r2.err, /Java/);
@@ -327,26 +329,27 @@ describe('④ 单技法失败 / 超时只落这一格;--python-only 下要 Java 
 
 describe('⑤ Ctrl-C:写完在算的就停,--resume 接着跑完', { concurrency: 1 }, ()=>{
 	it('🔴 SIGINT → 退 130、汇总 interrupted;--resume 补齐,一例一行', async ()=>{
+		const N = 400;   // 一秒能算几十例:例数给足,第一条进度出来就按,不和它抢时间
 		const home = tmp();
 		const input = path.join(home, 's.csv');
 		const out = path.join(home, 's.jsonl');
-		writeCsv(input, 150);
+		writeCsv(input, N);
 		let sent = false;
 		const r = await runBatch([input, '-t', 'bazi,heluo', '-o', out, '-j', '1', '--progress'], home, {
-			onErr: (all, c)=>{ if(!sent && /\[batch\] ([2-9]|\d\d)\//.test(all)){ sent = true; c.kill('SIGINT'); } },
+			onErr: (all, c)=>{ if(!sent && /\[batch\] \d+\//.test(all)){ sent = true; c.kill('SIGINT'); } },
 		});
 		assert.equal(sent, true, r.err);
 		assert.equal(r.code, 130, r.err);
 		const s = JSON.parse(fs.readFileSync(`${out}.summary.json`, 'utf8'));
 		assert.equal(s.interrupted, true);
 		const partial = readRows(out).length;
-		assert.ok(partial >= 2 && partial < 150, `中断时已写 ${partial} 例`);
+		assert.ok(partial >= 1 && partial < N, `中断时已写 ${partial} 例`);
 		const r2 = await runBatch([input, '-t', 'bazi,heluo', '-o', out, '--resume', '--no-progress'], home);
 		assert.equal(r2.code, 0, r2.err);
 		const rows = readRows(out);
-		assert.equal(rows.length, 150);
-		assert.equal(new Set(rows.map((x)=>x.key)).size, 150);
-		assert.equal(JSON.parse(fs.readFileSync(`${out}.summary.json`, 'utf8')).thisRun.computed, 150 - partial);
+		assert.equal(rows.length, N);
+		assert.equal(new Set(rows.map((x)=>x.key)).size, N);
+		assert.equal(JSON.parse(fs.readFileSync(`${out}.summary.json`, 'utf8')).thisRun.computed, N - partial);
 	});
 });
 
@@ -380,13 +383,14 @@ describe('⑦ 键与 --map(纯函数):重复 id 按输入位置定键 · JSONL �
 
 describe('⑧ 连按两次 Ctrl-C · 多套计算服务中途挂一套', { concurrency: 1 }, ()=>{
 	it('🔴 第二次 Ctrl-C 强杀:被杀的例不落成失败行;--resume(不加 --retry-failed)把它们算回来、全部成功', async ()=>{
+		const N = 400;
 		const home = tmp();
 		const input = path.join(home, 'k.csv');
 		const out = path.join(home, 'k.jsonl');
-		writeCsv(input, 150);
+		writeCsv(input, N);
 		let sent = 0;
 		const r = await runBatch([input, '-t', 'bazi,heluo', '-o', out, '-j', '2', '--progress'], home, {
-			onErr: (all, c)=>{ if(!sent && /\[batch\] ([2-9]|\d\d)\//.test(all)){ sent = 1; c.kill('SIGINT'); setTimeout(()=>{ sent = 2; c.kill('SIGINT'); }, 30); } },
+			onErr: (all, c)=>{ if(!sent && /\[batch\] \d+\//.test(all)){ sent = 1; c.kill('SIGINT'); setTimeout(()=>{ sent = 2; c.kill('SIGINT'); }, 30); } },
 		});
 		assert.equal(r.code, 130, r.err);
 		const partial = readRows(out);
@@ -394,10 +398,10 @@ describe('⑧ 连按两次 Ctrl-C · 多套计算服务中途挂一套', { concu
 		const r2 = await runBatch([input, '-t', 'bazi,heluo', '-o', out, '--resume', '--no-progress'], home);
 		assert.equal(r2.code, 0, r2.err);
 		const rows = readRows(out);
-		assert.equal(rows.length, 150);
+		assert.equal(rows.length, N);
 		assert.ok(rows.every((x)=>x.ok), '续跑后全部成功');
 	});
-	it('🔴 --backends 两套、第二套中途挂了:不再往它上面分活,在它上面失败的例交给第一套重算(每例都真打到了活着的服务)', async ()=>{
+	it('🔴 --backends 两套、第二套中途挂了:不再往它上面分活，在它上面失败的例交给第一套重算(每例都真打到了活着的服务)', async ()=>{
 		const home = tmp();
 		const input = path.join(home, 'f.csv');
 		const out = path.join(home, 'f.jsonl');
@@ -460,11 +464,11 @@ describe('⑥ 命令行入口退出前等输出写完(接管道时大回包不�
 		let n = 0; c.stdout.on('data', (b)=>{ n += b.length; });
 		c.on('exit', ()=>setTimeout(()=>resolve(n), 50));
 	});
-	it('🔴 exitAfterFlush:3 MB 全部到达;对照(直接 process.exit)确实会丢 —— 证明这个用例分得出两者', async ()=>{
+	it('🔴 exitAfterFlush:3 MB 全部到达；对照(直接 process.exit)确实会丢 —— 证明这个用例分得出两者', async ()=>{
 		assert.equal(await big('flush'), 3 << 20);
 		assert.ok(await big('raw') < 3 << 20, '对照组没丢数据:这个用例分不出修没修');
 	});
-	it('🔴 ./horosa 的入口(cli.js / batch.js / selftest.js)都经 exitAfterFlush 退出,不再 setImmediate(process.exit)', ()=>{
+	it('🔴 ./horosa 的入口(cli.js / batch.js / selftest.js)都经 exitAfterFlush 退出，不再 setImmediate(process.exit)', ()=>{
 		for(const f of ['cli.js', 'batch.js', 'selftest.js']){
 			const src = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 			assert.ok(src.includes("require('./exit').exitAfterFlush("), `${f} 没走 exitAfterFlush`);
@@ -625,7 +629,7 @@ describe('⑩ --kind timepoint:每一行是一个起课时间,起按时间起盘
 		const b = await run('b.jsonl', ['-j', '1']);
 		assert.deepEqual(a.rows.map((x)=>[x.key, x.results]), b.rows.map((x)=>[x.key, x.results]), '同一批起课时间重跑逐字相同(不含随机起卦)');
 		const bad = await runBatch([input, '--kind', 'timepoint', '-t', 'bazi', '-o', path.join(home, 'c.jsonl'), '--no-progress', '--python-only'], home);
-		assert.equal(bad.code, 2); assert.match(bad.err, /不认识的技法:bazi/); assert.match(bad.err, /--kind natal/);
+		assert.equal(bad.code, 2); assert.match(bad.err, /不认识的技法：bazi/); assert.match(bad.err, /--kind natal/);
 		const list = await runBatch(['--kind', 'timepoint', '--list-techniques'], home);
 		assert.equal(list.code, 0, list.err);
 		['qimen', 'liureng', 'taiyi', 'jinkou', 'huangli', 'jieqi'].forEach((k)=>assert.match(list.out, new RegExp(`^${k}\\s`, 'm'), k));
@@ -654,7 +658,7 @@ describe('⑪ 起盘途中有计算服务请求失败而工具仍回报成功:�
 		const ok = { ok: true, data: { content: 'x' } };
 		const g = B.guardPartial(ok, [{ path: '/predict/dist', why: 'HTTP 503' }, { path: '/chart', why: '连接失败' }]);
 		assert.deepEqual([g.ok, g.code, g.retryable], [false, 'E_BACKEND_PARTIAL', true]);
-		assert.match(g.message, /有 2 个计算服务请求失败\(\/predict\/dist:HTTP 503\)/); assert.match(g.message, /--retry-failed/);
+		assert.match(g.message, /有 2 个计算服务请求失败\(\/predict\/dist：HTTP 503\)/); assert.match(g.message, /--retry-failed/);
 		assert.equal(B.guardPartial(ok, []), ok);
 		const bad = { ok: false, code: 'E_TOOL_TIMEOUT' };
 		assert.equal(B.guardPartial(bad, [{ path: '/a', why: 'b' }]), bad);

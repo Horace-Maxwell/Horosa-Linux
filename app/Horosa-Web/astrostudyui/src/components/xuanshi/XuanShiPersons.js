@@ -1,9 +1,11 @@
 import React from 'react';
 import { XQEmpty, XQInputNumber, XQSpin } from '../xq-ui';
+import Hint from '../common/Hint';
 import * as d3 from 'd3';
 import { fetchPersonsGraph } from '../../services/xuanshi';
 import { getDeclaredZoom } from '../../utils/zoomDomain';
 import { pressable } from '../../utils/pressable';
+import { personsZoomFrameEnabled } from '../../utils/perfFlags';
 
 // 人物关系图 —— 照搬标准版 参考人物关系图页 的 d3 力导图:
 // 实时 forceSimulation(link/charge/center/collide)+ 节点可拖拽 + 滚轮缩放/平移
@@ -42,7 +44,10 @@ export default class XuanShiPersons extends React.Component {
 	}
 
 	componentDidMount() { this.load(); }
-	componentWillUnmount() { if (this._sim) { this._sim.stop(); } }
+	componentWillUnmount() { if (this._sim) { this._sim.stop(); } this.dropZoom(); }
+
+	// 攒着还没画的那一下缩放:重画整张图、离开页面时作废
+	dropZoom() { if (this._zoomRaf) { cancelAnimationFrame(this._zoomRaf); this._zoomRaf = 0; } }
 
 	async load() {
 		const __seq = (this._loadSeq = (this._loadSeq || 0) + 1);   // 序号守卫:旧响应不覆盖新条件
@@ -57,7 +62,7 @@ export default class XuanShiPersons extends React.Component {
 			this.setState({ count: nodes.length, edgeCount: edges.length, appliedMinWeight, loading: false }, () => {
 				// 等 DOM 落地再让 d3 接管(svg ref 此时确保存在)
 				requestAnimationFrame(() => {
-					try { this.renderGraph(nodes, edges); } catch (ge) { this.setState({ err: `图谱渲染:${ge && ge.message ? ge.message : ge}` }); }
+					try { this.renderGraph(nodes, edges); } catch (ge) { this.setState({ err: `图谱渲染：${ge && ge.message ? ge.message : ge}` }); }
 				});
 			});
 		} catch (e) { this.setState({ loading: false, err: `${e && e.message ? e.message : e}` }); }
@@ -70,6 +75,8 @@ export default class XuanShiPersons extends React.Component {
 		const el = this._svgRef.current;
 		if (!el) { return; }
 		if (this._sim) { this._sim.stop(); }
+		this.dropZoom();
+		const perFrame = personsZoomFrameEnabled();
 		const svg = d3.select(el);
 		svg.selectAll('*').remove();
 		svg.on('.zoom', null);
@@ -78,15 +85,28 @@ export default class XuanShiPersons extends React.Component {
 		let userMoved = false;
 		let labels = null;
 		const baseFs = (d) => 10 + Math.min(4, (d.weight || 1) / maxW * 6);
-		// 名字字号随视野缩放补偿(收拢视野后名字不跟着缩成看不清的小字)
+		// 名字字号随视野缩放补偿(收拢视野后名字不跟着缩成看不清的小字)。
+		// 字号只由这几样定:界面 1 档时只看 min(1, k),放大档才看画布宽窄;这几样没变(只平移、放大到 1 以上)就一个字也不用改
+		let sized = null;
 		const relabel = (k) => {
 			if (!labels) { return; }
-			const vb = Math.min((el.clientWidth || W) / W, (el.clientHeight || H) / H) || 1;
 			const z = getDeclaredZoom();
+			if (perFrame && !(z > 1.001) && sized === `1|${Math.min(1, k)}`) { return; }
+			const vb = Math.min((el.clientWidth || W) / W, (el.clientHeight || H) / H) || 1;
+			const key = z > 1.001 ? `${z}|${k}|${vb}` : `1|${Math.min(1, k)}`;
+			if (perFrame && key === sized) { return; }
+			sized = key;
 			labels.attr('font-size', (d) => personLabelSize(baseFs(d), k, vb, z))
 				.style('stroke-width', (d) => `${Math.round(3 * personLabelSize(baseFs(d), k, vb, z) / baseFs(d) * 100) / 100}px`);
 		};
-		const zoom = d3.zoom().scaleExtent([0.2, 4]).on('zoom', (e) => { if (e.sourceEvent) { userMoved = true; } root.attr('transform', e.transform); relabel(e.transform.k); });
+		const paint = (t) => { root.attr('transform', t); relabel(t.k); };
+		let last = null;
+		const zoom = d3.zoom().scaleExtent([0.2, 4]).on('zoom', (e) => {
+			if (e.sourceEvent) { userMoved = true; }
+			if (!perFrame || !e.sourceEvent) { this.dropZoom(); paint(e.transform); return; }
+			last = e.transform;                                          // 一帧里滚几下只画最后那一下
+			if (!this._zoomRaf) { this._zoomRaf = requestAnimationFrame(() => { this._zoomRaf = 0; paint(last); }); }
+		});
 		svg.call(zoom);
 
 		const nodes = rawNodes.map((n) => ({ ...n }));
@@ -156,7 +176,7 @@ export default class XuanShiPersons extends React.Component {
 		// weight 是「该人所有达门槛的共现边权之和」(加权共现度),不是全库出现次数 ——
 		// 门槛一改这个数就变,标成「全库出现 N 次」会被当成人物的出场频次。
 		relabel(1);
-		node.append('title').text((d) => `${d.id} · 加权共现度 ${d.weight || 0}(其达门槛的共现边权之和,随「最小共现」变化)`);
+		node.append('title').text((d) => `${d.id} · 加权共现度 ${d.weight || 0}(其达门槛的共现边权之和，随「最小共现」变化)`);
 
 		sim.on('tick', () => {
 			link.attr('x1', (d) => d.source.x).attr('y1', (d) => d.source.y)
@@ -179,9 +199,9 @@ export default class XuanShiPersons extends React.Component {
 				</div>
 				<div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
 					<div>
-						<h1 className="xuanshi-display is-hero" style={{ fontSize: 'clamp(24px,calc(3 * var(--horosa-lvw, 1vw)),32px)' }}>人物关系图</h1>
+						<h1 className="xuanshi-display is-hero">人物关系图<Hint>两人在同一条事件记录中一起出现 ≥ {shownMinWeight} 次就连一条线</Hint></h1>
 						<div className="xuanshi-section-sub" style={{ margin: '6px 0 0' }}>
-							<b style={{ color: 'var(--ink)' }}>{count}</b> 位人物 · <b style={{ color: 'var(--ink)' }}>{edgeCount}</b> 条共现边；当两人在同一事件记录中共同出现 ≥ {shownMinWeight} 次时连一条边;节点大小按加权共现度(其达门槛的边权之和)。
+							<b style={{ color: 'var(--ink)' }}>{count}</b> 位人物 · <b style={{ color: 'var(--ink)' }}>{edgeCount}</b> 条共现边
 						</div>
 					</div>
 					<div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -195,13 +215,12 @@ export default class XuanShiPersons extends React.Component {
 
 				<div className="xuanshi-card" style={{ padding: 8, marginTop: 16, overflow: 'hidden', position: 'relative' }}>
 					{loading ? <div className="xuanshi-center" style={{ minHeight: 460 }}><XQSpin tip="布局图谱…" /></div> : err ? (
-						<div className="xuanshi-center" style={{ minHeight: 460 }}><XQEmpty description={`载入失败:${err}`} /><span className="xuanshi-link" {...pressable(() => this.load())}>重试</span></div>
+						<div className="xuanshi-center" style={{ minHeight: 460 }}><XQEmpty description={`载入失败：${err}`} /><span className="xuanshi-link" {...pressable(() => this.load())}>重试</span></div>
 					) : null}
 					<svg role="group" aria-label="人物关系图" ref={this._svgRef} viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'calc(75 * var(--horosa-lvh, 1vh))', display: loading || err ? 'none' : 'block', cursor: 'grab', touchAction: 'none' }} />
 				</div>
-				<div className="xuanshi-stat-sub" style={{ display: 'flex', justifyContent: 'space-between', marginTop: 12, fontSize: 12 }}>
-					<span>圆圈大小 = 此人在全库出现频次；线粗 = 两人共现次数。</span>
-					<span>拖动节点 · 滚轮缩放 · 点击节点查看人物</span>
+				<div className="xuanshi-stat-sub" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginTop: 12, fontSize: 12 }}>
+					<span>圆圈大小 = 此人与别人同场的总次数；线粗 = 两人同场的次数</span>
 				</div>
 			</div>
 		);

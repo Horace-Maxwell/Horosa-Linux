@@ -17,6 +17,7 @@ import { AP_METHODS, AP_EVENTS, AP_YEARS, AP_SPANS, normalizeApSettings, apReque
 // 测试环境可能部分 mock astroAiSnapshot(只留 buildAstroSnapshotContent 等),缺函数时回 [] 保底。
 import * as astroAiSnapshot from '../../utils/astroAiSnapshot';
 import { natalSourceKey, pickKeyedDerived } from '../../utils/derivedChartSource';
+import { keepRequestScope } from '../../utils/requestPriority';
 
 const Option = Select.Option;
 const birthHeaderLines = (c) => (typeof astroAiSnapshot.buildPredictiveBirthHeaderLines === 'function' ? astroAiSnapshot.buildPredictiveBirthHeaderLines(c) : []);
@@ -171,7 +172,7 @@ class AstroAgePoint extends Component {
 
 	ensureLoaded(){
 		const k = this.requestKeyOf();
-		if(k && k !== this.state.requestKey && !this.state.loading && !loadParked(this, k)){ setTimeout(this.load, 0); }
+		if(k && k !== this.state.requestKey && !this.state.loading && !loadParked(this, k)){ setTimeout(keepRequestScope(this.load), 0); }
 	}
 
 	changeOpt(key, val){
@@ -222,11 +223,18 @@ class AstroAgePoint extends Component {
 		const height = this.props.height ? this.props.height - 20 : 700;
 		const sym = (id) => astroSymbol(id);
 		const echo = ap.settings || null;
+		const ageOf = (a) => (a.aspectAge !== undefined ? a.aspectAge : a.age);
+		const hit = (a) => (
+			<span style={{ whiteSpace: 'nowrap' }}>
+				<span data-horosa-i18n='aspect' style={{ fontFamily: AstroConst.TextFont }}>{apAspectText(a.aspect !== undefined ? a.aspect : a.aspectType, a.side)}</span>
+				<span className="horosa-agepoint-glyph" style={{ color: 'var(--horosa-danger)' }}>{sym(a.aspectTo)}</span>
+			</span>
+		);
+		// 逐岁表一格里可有好几个事件:岁数写在后面,淡一档
 		const eventNode = (a, i) => (
-			<span key={i} style={{ display: 'inline-block', marginRight: 8, whiteSpace: 'nowrap' }}>
-				<span data-horosa-i18n='aspect' style={{ fontFamily: AstroConst.NormalFont, fontSize: 11.5 }}>{apAspectText(a.aspect !== undefined ? a.aspect : a.aspectType, a.side)}</span>
-				<span style={{ fontFamily: 'AstroFont', color: 'var(--horosa-danger)', marginLeft: 2 }}>{sym(a.aspectTo)}</span>
-				{Number.isFinite(Number(a.aspectAge !== undefined ? a.aspectAge : a.age)) ? <span style={{ color: 'var(--horosa-text-secondary)', marginLeft: 2 }}>{fmtAge(a.aspectAge !== undefined ? a.aspectAge : a.age)}岁</span> : null}
+			<span key={i} style={{ display: 'inline-block', marginRight: 12, whiteSpace: 'nowrap' }}>
+				{hit(a)}
+				{Number.isFinite(Number(ageOf(a))) ? <span style={{ color: 'var(--horosa-text-secondary)', marginLeft: 4 }}>{`${fmtAge(ageOf(a))} 岁`}</span> : null}
 			</span>
 		);
 		return (
@@ -266,13 +274,21 @@ class AstroAgePoint extends Component {
 							</Col>
 						</Row>
 					</div>
-					<div style={cardStyle}>
-						{summary.length > 0 && (
-							<div style={{ marginBottom: 10, fontSize: 13, lineHeight: '22px' }}>
-								<span style={{ color: 'var(--horosa-text-secondary)', marginRight: 6 }}>{strongOnly ? '关键岁数（合 / 冲，精确穿越岁数；四分 / 三分 / 六合见下表）：' : '关键岁数（精确穿越岁数）：'}</span>
-								{summary.map(eventNode)}
+					{summary.length > 0 && (
+						<div style={cardStyle}>
+							<div className="horosa-info-card-title">关键岁数{strongOnly ? <span className="horosa-balbillus-sub">合与冲；其余相位见下表</span> : null}</div>
+							<div className="horosa-agepoint-keys">
+								{summary.map((a, i)=>(
+									<div className="horosa-agepoint-key" key={i}>
+										<b>{`${fmtAge(ageOf(a))} 岁`}</b>
+										{hit(a)}
+									</div>
+								))}
 							</div>
-						)}
+						</div>
+					)}
+					<div style={cardStyle}>
+						<div className="horosa-info-card-title">逐岁位置</div>
 						<SmallTable
 							rowKey={(row) => row.age}
 							rows={points}

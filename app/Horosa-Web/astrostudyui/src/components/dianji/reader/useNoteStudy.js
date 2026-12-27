@@ -18,7 +18,7 @@ import { blockLabel, blockPlain, blocksFromParagraphs, displayNumbers, sourceTex
 // 研读笔记本:右栏「笔记」里每张摘句卡上的「拿去验证 / 问 AI / 复制带出处」。
 // 起断语与选中工具条「验证这句」同一条路(同一处原文已有断语就打开那条,不重复建);问法三种与验证页同一份。
 // 问 AI:就地答的(这句怎么理解 / 转成可验证的命题 / 自己问)只带这一处所在的那一段原文,用 AI 分析页选中的模型;
-// 要命盘或全库的(套到当前命盘 / 各书怎么说)照旧把引文挂进 AI 分析的参考、预填问题切过去(不替用户发出)。
+// 要命盘或全库的(套到当前命盘 / 各书怎么说)在右栏「AI」页里答(见 useAskColumn);到 AI 分析接着问照旧把引文挂进参考、预填问题切过去(不替用户发出)。
 // 别的卷的笔记:按需取那一卷的正文、按原文找回那一段(找不回就说找不回,不拿别的段顶替)。
 // ready = 阅读器手里的正文就是这一卷的(换卷途中新数据还没到时为假:这时一律按别的卷走、按需取,不拿上一卷的正文解析)。
 // 不是 React 钩子(里面不调钩子):阅读器每次渲染现做一份,函数都按当时的参数算。
@@ -57,15 +57,15 @@ export default function useNoteStudy({ book, mine, idx, ready = true, chapterTit
 	const startClaim = (source, quote, kind, go = true, crit = null, texts = null)=>{
 		const had = matchClaimFromSource(verifyClaims, source, quote, texts);
 		if(had){
-			if(go || crit){ message.info(crit ? '这一句已经有断语了:刚填的没写进去,打开那一条,在那里改' : '这一句已经有断语了,打开那一条'); openClaim(had.id); }
+			if(go || crit){ message.info(crit ? '这一句已经有断语了：刚填的没写进去，打开那一条，在那里改' : '这一句已经有断语了，打开那一条'); openClaim(had.id); }
 			return { ok: true, existed: true, id: had.id };
 		}
 		const claim = crit ? withQuoteCriteria(draftFromQuote({ quote, source }), crit) : draftFromQuote({ quote, source });
 		if(kind && kind !== 'association'){ claim.statements = [statementForKind(claim.statements[0], kind)]; }
 		const r = saveClaim({ title: claim.title, claim, source, quote });
-		if(r.full){ message.warning(`断语库已满 ${VERIFY_CLAIMS_MAX} 条:先到「验证」页删掉一些`); return { ok: false }; }
-		if(!r.ok || !r.entry){ message.error('没能起断语:本机存储写不进(多半是磁盘空间不足,腾出空间后再试)'); return { ok: false }; }
-		if(go){ openClaim(r.entry.id); }else{ message.success('已存成断语:到「验证」页补条件、结果再跑'); }
+		if(r.full){ message.warning(`断语库已满 ${VERIFY_CLAIMS_MAX} 条：先到「验证」页删掉一些`); return { ok: false }; }
+		if(!r.ok || !r.entry){ message.error('没能起断语：本机存储写不进（多半是磁盘空间不足，腾出空间后再试）'); return { ok: false }; }
+		if(go){ openClaim(r.entry.id); }else{ message.success('已存成断语：到「验证」页补条件、结果再跑'); }
 		return { ok: true, existed: false, id: r.entry.id };
 	};
 	const claimNote = (n, kind, go, crit)=>(n && n.anchor && n.anchor.exact ? startClaim(sourceOfNote(n), n.anchor.exact, kind, go, crit, here(n) ? notesApi.texts : null) : { ok: false });
@@ -148,14 +148,14 @@ export default function useNoteStudy({ book, mine, idx, ready = true, chapterTit
 			if(r.duplicate){ message.info('这条笔记上已经存着这一条解释了'); return true; }
 			if(r.replaced){
 				const k = `dianji-study-replace-${r.note.id}`;
-				message.open({ key: k, type: 'success', duration: 8, content: <span>已存回书上,换掉了这条笔记原来挂着的解释(原来那条仍在资料库里) <a href="#" role="button" onClick={(e)=>{ e.preventDefault(); const u = restoreAiAnswerLink(r.note.id, r.replaced); message.destroy(k); if(u.ok){ message.success('已换回原来那条解释'); }else{ message.error('没能换回:本机存储写不进'); } }}>撤销</a></span> });
+				message.open({ key: k, type: 'success', duration: 8, content: <span>已存回书上，换掉了这条笔记原来挂着的解释（原来那条仍在资料库里） <a href="#" role="button" onClick={(e)=>{ e.preventDefault(); const u = restoreAiAnswerLink(r.note.id, r.replaced); message.destroy(k); if(u.ok){ message.success('已换回原来那条解释'); }else{ message.error('没能换回：本机存储写不进'); } }}>撤销</a></span> });
 				return true;
 			}
-			message.success('已存回书上:卡上写着「AI 解释」,正文里这几个字下面带虚线');
+			message.success('已存回书上：卡上写着「AI 解释」，正文里这几个字下面带虚线');
 			return true;
 		}catch(e){
 			const code = e && e.message;
-			message.error(code === 'dianji.note.full' ? '批注已满 3000 条:先删掉一些' : (code === 'dianji.note.gone' ? '这条笔记已经删了,回答没存(要留就重新划线再存)' : '没能存:本机存储写不进'));
+			message.error(code === 'dianji.note.full' ? '批注已满 3000 条：先删掉一些' : (code === 'dianji.note.gone' ? '这条笔记已经删了，回答没存（要留就重新划线再存）' : '没能存：本机存储写不进'));
 			return false;
 		}
 	};
@@ -163,8 +163,8 @@ export default function useNoteStudy({ book, mine, idx, ready = true, chapterTit
 	// carry = { question, answer }:就地问过的那一次连问带答写进预填,到那边是接着问、不是从头问(自己问的问题也不丢)
 	const askElsewhere = async (n, key, carry)=>{
 		let p = null;
-		try{ p = await passageOf(n); }catch(e){ message.error(e && e.message === 'gone' ? '这一卷已经不在书里了(书库更新后卷目变了)' : '没取到那一卷的正文:稍后再试'); return; }
-		if(!p){ message.error('原处找不到这段原文了:书库更新后段落变了'); return; }
+		try{ p = await passageOf(n); }catch(e){ message.error(e && e.message === 'gone' ? '这一卷已经不在书里了（书库更新后卷目变了）' : '没取到那一卷的正文：稍后再试'); return; }
+		if(!p){ message.error('原处找不到这段原文了：书库更新后段落变了'); return; }
 		const exact = n.anchor.exact;
 		const span = [p.start, p.end];
 		const t = title(n);
@@ -186,7 +186,8 @@ export default function useNoteStudy({ book, mine, idx, ready = true, chapterTit
 				return;
 			}
 			const q = DIANJI_ASK_QUESTIONS.find((x)=>x.key === key);
-			requestDianjiAsk(q ? q.text(quote) : `关于这段原文:${quote}\n`, nav);
+			// 自己打的问题没问成(没配模型、出错、停下):原样带过去,不用再打一遍
+			requestDianjiAsk(q ? q.text(quote) : `关于这段原文：${quote}\n${`${(carry && carry.question) || ''}`.trim()}`, nav);
 		}catch(e){ message.error(citeErrorText(e, '这段原文')); }
 	};
 	const copy = async (n)=>{
@@ -199,8 +200,8 @@ export default function useNoteStudy({ book, mine, idx, ready = true, chapterTit
 			src = srcOf(n, p);
 		}
 		const ok = await copyTextSmart(quoteWithCitation(n.anchor.exact, src, citeFormat));
-		if(ok){ message.success('已复制(带出处)'); }else{ message.error('没能复制'); }
+		if(ok){ message.success('已复制（带出处）'); }else{ message.error('没能复制'); }
 	};
 	// here(n) = 这条笔记在阅读器手里这一卷(换卷途中为假);category = 这本书的门类(起断语表单按它给默认技法)
-	return { startClaim, claimNote, claimFor, chapterClaims, ask, locate, saveAnswer, askElsewhere, copy, openClaim, here, category: book ? book.category || '' : '' };
+	return { startClaim, claimNote, claimFor, chapterClaims, passageOf, ask, locate, saveAnswer, askElsewhere, copy, openClaim, here, category: book ? book.category || '' : '' };
 }

@@ -95,11 +95,12 @@ function pageBackgrounds(themeName){
 // ── 分档登记(主题块里每个颜色变量都必须出现在下面某一档)──
 const TEXT_AA = [   // 信息文字:≥ 4.5:1
 	'--horosa-text', '--horosa-text-soft', '--horosa-muted', '--horosa-accent-strong',
+	'--horosa-gold-ink', '--horosa-md-strong',   // 金色的字(accent / gold 只管线、底、图标与大字)
 	'--horosa-ant-text', '--horosa-ant-heading', '--horosa-placeholder',
 	'--horosa-cinnabar', '--horosa-danger', '--horosa-jade',
 	'--horosa-jx-ji', '--horosa-jx-xiong', '--horosa-jx-he', '--horosa-jx-other', '--horosa-jx-muted',
 	'--horosa-jx-sheng', '--horosa-jx-ke', '--horosa-jx-chong',
-	'--horosa-bazi-wood', '--horosa-bazi-fire', '--horosa-bazi-earth', '--horosa-bazi-metal', '--horosa-bazi-water',
+	'--horosa-bazi-wood', '--horosa-bazi-fire', '--horosa-bazi-earth', '--horosa-bazi-water',
 	'--horosa-wx-metal-ink', '--horosa-wx-water-ink',
 	'--horosa-direction-level-1', '--horosa-direction-level-2', '--horosa-direction-level-3', '--horosa-direction-level-4',
 	'--horosa-tab-active-text', '--horosa-tab-inactive-text', '--horosa-tab-hover-text',
@@ -107,7 +108,7 @@ const TEXT_AA = [   // 信息文字:≥ 4.5:1
 	'--horosa-qimen-jixing', '--horosa-qimen-rumu', '--horosa-qimen-both', '--horosa-qimen-menpo',
 	'--horosa-qimen-kongwang', '--horosa-qimen-geng', '--horosa-qimen-baihu',
 	'--horosa-qimen-minor',   // 奇门格子附加层小字(暗干 / 寄干 / 天禽 / 推演标记;最小 9.5px,按信息字算)
-	'--horosa-planet-sun', '--horosa-planet-moon', '--horosa-planet-mercury', '--horosa-planet-venus',
+	'--horosa-planet-sun', '--horosa-planet-moon', '--horosa-planet-mercury',
 	'--horosa-planet-mars', '--horosa-planet-jupiter', '--horosa-planet-saturn',
 	'--horosa-decl-oob',
 	'--horosa-grade-excellent', '--horosa-grade-good', '--horosa-grade-fair', '--horosa-grade-poor', '--horosa-grade-bad',
@@ -122,12 +123,16 @@ const TEXT_AA = [   // 信息文字:≥ 4.5:1
 	'--horosa-element-fire', '--horosa-element-earth', '--horosa-element-air', '--horosa-element-water',
 ];
 const TEXT_LARGE = [   // 品牌强调 / 粗体 / 大字 / 交互高亮:≥ 3:1
-	'--horosa-accent', '--horosa-gold', '--horosa-md-strong', '--horosa-tab-ink', '--horosa-liureng-square-accent',
+	// 金 = 鲜亮的橙(定论,不许为对比度改深成棕);米色底上的小字用 --horosa-wx-metal-ink
+	'--horosa-bazi-metal', '--horosa-planet-venus',
+	'--horosa-accent', '--horosa-gold', '--horosa-tab-ink', '--horosa-liureng-square-accent',
 	// 六壬五行:盘面地支 + 七政页签 21px 粗体地支(大字档;暗色取值 = 此前行内兜底色,不动)
 	'--horosa-liureng-stem-wood', '--horosa-liureng-stem-fire', '--horosa-liureng-stem-earth',
 	'--horosa-liureng-stem-metal', '--horosa-liureng-stem-water',
 	// 链接悬停 / 按下(交互瞬态高亮)
 	'--horosa-link-hover', '--horosa-link-active',
+	// 禁用态的字(看得清是什么、也看得出点不了)
+	'--horosa-text-disabled',
 ];
 // 实底上的字:[字, 底…]
 const ON_SOLID = [
@@ -135,7 +140,7 @@ const ON_SOLID = [
 	['--horosa-on-solid', ['--horosa-accent', '--horosa-gold', '--horosa-jx-ji', '--horosa-jx-xiong', '--horosa-jx-he', '--horosa-jx-other', '--horosa-jade', '--horosa-danger',
 		'--horosa-grade-excellent', '--horosa-grade-good', '--horosa-grade-fair', '--horosa-grade-poor', '--horosa-grade-bad',
 		'--horosa-sev-medium', '--horosa-sev-low', '--horosa-sev-info',
-		'--horosa-bazi-wood', '--horosa-bazi-fire', '--horosa-bazi-earth', '--horosa-bazi-metal', '--horosa-bazi-water',
+		'--horosa-bazi-wood', '--horosa-bazi-fire', '--horosa-bazi-earth', '--horosa-wx-metal-ink', '--horosa-bazi-water',
 		'--horosa-sihua-lu', '--horosa-sihua-quan', '--horosa-sihua-ke', '--horosa-sihua-ji',
 		'--horosa-text-secondary', '--horosa-info', '--horosa-link']],
 	// 紫微运限选中芯片:芯片字压在芯片上下两段渐变实底上
@@ -146,7 +151,7 @@ const ON_SOLID = [
 const CHART_PAINT = /^--horosa-(ziwei-(star|period|house|duigong|kinastro)|liureng-square-(muted|jiang|line)|series-\d+$)/;
 // 非文字:底色 / 线 / 阴影 / 尺寸 / 动效 / 焦点环 / 实底上的字(上面成对算)
 // `-rgb` = 某个颜色变量的 r, g, b 三元组(旧内核没有 color-mix 时拼 rgba 用),不是颜色本身;与原色同块同值由 legacyEngineFloor 合同核
-const NON_TEXT = /^--horosa-(.*-rgb$|bg|surface|header-bg|nav-bg|panel-|border|shadow|small-shadow|edge-shadow-|radius|mono$|nav-width|toolbar-height|bottom-dock-height|scroll-safe-bottom|control-(height|radius)|.*-soft$|.*-bg$|.*-fill$|sanshi-board-|liureng-square-(center-bg|active-bg)|table-row-alt|direction-node-highlight|bazi-interaction|cyan|on-accent|on-solid|tab-(seg-|glow|focus-ring|motion|ease|hover-bg|rail-active-bg|on-thumb)|ziwei-(chart-bg|sanhe-bg|duigong-bg|selected-bg|chip-sel-))/;
+const NON_TEXT = /^--horosa-(.*-rgb$|chart-ground$|bg|surface|header-bg|nav-bg|panel-|border|shadow|scrim$|small-shadow|edge-shadow-|radius|mono$|nav-width|toolbar-height|bottom-dock-height|scroll-safe-bottom|control-(height|radius)|.*-soft$|.*-bg$|.*-fill$|sanshi-board-|liureng-square-(center-bg|active-bg)|table-row-alt|direction-node-highlight|bazi-interaction|cyan|on-accent|on-solid|tab-(seg-|glow|focus-ring|motion|ease|hover-bg|rail-active-bg|on-thumb)|ziwei-(chart-bg|sanhe-bg|duigong-bg|selected-bg|chip-sel-))/;
 
 describe('主题语义色 · 文字对比度合同', ()=>{
 	it('主题块里每个颜色变量都已登记分档(信息字 / 强调字 / 实底字 / 盘面 / 非文字)', ()=>{

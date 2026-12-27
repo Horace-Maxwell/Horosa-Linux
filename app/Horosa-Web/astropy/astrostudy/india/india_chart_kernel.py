@@ -1,9 +1,6 @@
 import math
-import traceback
 
-from flatlib import angle
 from flatlib import const
-from flatlib import utils
 from flatlib.chart import Chart
 from flatlib.datetime import Datetime
 from flatlib.geopos import GeoPos
@@ -151,7 +148,7 @@ INDIA_HOUSE_SYSTEMS = {
     4: {'key': 'koch', 'label': 'Koch', 'flatlib': const.HOUSES_KOCH, 'base': const.HOUSES_KOCH},
     10: {'key': 'campanus', 'label': 'Campanus', 'flatlib': const.HOUSES_CAMPANUS, 'base': const.HOUSES_CAMPANUS},
     2: {'key': 'regiomontanus', 'label': 'Regiomontanus', 'flatlib': const.HOUSES_REGIOMONTANUS, 'base': const.HOUSES_REGIOMONTANUS},
-    8: {'key': 'alcabitus', 'label': 'Alcabitus', 'flatlib': const.HOUSES_ALCABITUS, 'base': const.HOUSES_ALCABITUS},
+    8: {'key': 'alcabitus', 'label': 'Alcabitius', 'flatlib': const.HOUSES_ALCABITUS, 'base': const.HOUSES_ALCABITUS},
     11: {'key': 'morinus', 'label': 'Morinus', 'flatlib': const.HOUSES_MORINUS, 'base': const.HOUSES_MORINUS},
     12: {'key': 'meridian', 'label': 'Meridian / Axial', 'flatlib': const.HOUSES_MERIDIAN, 'base': const.HOUSES_MERIDIAN},
     13: {'key': 'polich_page', 'label': 'Polich-Page / Topocentric', 'flatlib': const.HOUSES_POLICH_PAGE, 'base': const.HOUSES_POLICH_PAGE},

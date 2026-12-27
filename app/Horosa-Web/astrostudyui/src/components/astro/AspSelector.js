@@ -108,7 +108,7 @@ class AspSelector extends Component{
 		// 浮层等窄宿主:同一批项排成紧凑勾选格。
 		return (
 			<div className="horosa-selector-drawer horosa-pick-panel">
-				<div className="xq-pick-grid xq-pick-grid-bare">
+				<div className="xq-pick-grid xq-pick-grid-bare xq-pick-grid-asp">
 					{AstroConst.LIST_ASP.map((item)=>(
 						<XQCheckItem key={item} checked={val.indexOf(item) >= 0} onClick={()=>this.toggleAspect(item)}>
 							<span className="xq-pick-item">

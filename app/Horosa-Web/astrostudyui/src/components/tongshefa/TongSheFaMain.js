@@ -1,3 +1,4 @@
+import { answerNothing } from '../../utils/moduleSnapshotRefresh';
 import React, { Component } from 'react';
 import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
 import { Row, Col, Divider, Tag, message } from 'antd';
@@ -18,12 +19,17 @@ import { sideSectionIcon } from '../../constants/sideSectionIcons';
 import { subscribeRemoteNongli, timePatchFromDateTime, geoPatchFromRec } from '../../utils/divinationTimeDraft';
 import styles from '../../css/styles.less';
 import { withLabelCell } from '../../utils/labelCell';
-import { isUiEnglish, subscribeUiScript } from '../../utils/uiEnglish';
+import { isUiEnglish, isUiLongLabels, subscribeUiScript } from '../../utils/uiEnglish';
+import { safeLocalStorageGet, safeLocalStorageSet } from '../../utils/safeStorage';
 import { SIXIANG_PICKS, BAGUA_LIST, DEFAULT_SELECTION, POSITION_META, POSITION_KEYS, BAGUA_SANJIE_ORDER, YAO_ORIGIN, LEFT_YAO_META, RIGHT_YAO_META, MATRIX_PANEL_META, FIVE_FRIEND_EXPLANATIONS, OBSERVE_32, SANJIE_TEXT, BAGUA_DETAIL } from './main/data';
 import { safeText, normalizeSelection, getBagua, shortGuaName, linePolarity, lineAdmit, lineVerb, relationByElem, buildTongSheFaModel } from './main/model';
 import { formatBaguaLabel, buildTongSheFaSnapshot, groupFiveFriendItems, fiveFriendDynamicText, patternExplanation } from './main/snapshot';
 export { buildTongSheFaModel } from './main/model';
 export { buildTongSheFaSnapshot, buildShiYingSection, buildWuXingRelationSection } from './main/snapshot';
+
+// 卦画按五行上色:乾兑金、震巽木、坤艮土、坎水、离火;关掉就是单色
+const ELEM_COLOR_KEY = 'tongshefaElemColor';
+const ELEM_COLOR = { 木: 'var(--horosa-bazi-wood)', 火: 'var(--horosa-bazi-fire)', 土: 'var(--horosa-bazi-earth)', 金: 'var(--horosa-bazi-metal)', 水: 'var(--horosa-bazi-water)' };
 
 const { Option } = Select;
 const { TabPane } = Tabs;
@@ -44,6 +50,7 @@ class TongSheFaMain extends Component{
 		this.state = {
 			selected: { ...DEFAULT_SELECTION },
 			showMatrixBorder: true,
+			elemColor: safeLocalStorageGet(ELEM_COLOR_KEY) !== '0',
 			detailTab: 'observe32',
 			// [自由起盘] 占问时刻·地点草稿(统摄法手选八卦不吃占时;此仅作事盘的时地上下文,不改卦象)。
 			localFields: null,
@@ -53,6 +60,7 @@ class TongSheFaMain extends Component{
 		this.lastRestoredCaseId = null;
 
 		this.onBorderToggle = this.onBorderToggle.bind(this);
+		this.onElemColor = this.onElemColor.bind(this);
 		this.changeSelect = this.changeSelect.bind(this);
 		this.changeDetailTab = this.changeDetailTab.bind(this);
 		this.clickSaveCase = this.clickSaveCase.bind(this);
@@ -112,6 +120,7 @@ class TongSheFaMain extends Component{
 		}
 		const selected = this.state ? this.state.selected : null;
 		if(!selected){
+			answerNothing(evt);
 			return;
 		}
 		let snapshotText = '';
@@ -199,6 +208,11 @@ class TongSheFaMain extends Component{
 		});
 	}
 
+	onElemColor(on){
+		safeLocalStorageSet(ELEM_COLOR_KEY, on ? '1' : '0');
+		this.setState({ elemColor: on });
+	}
+
 	changeSelect(key, val){
 		const selected = {
 			...this.state.selected,
@@ -263,30 +277,32 @@ class TongSheFaMain extends Component{
 		});
 	}
 
-	renderOneYaoLine(val, key){
+	renderOneYaoLine(val, key, color){
 		if(val === 1){
 			return (
-				<div key={key} style={{ height: 6, backgroundColor: 'var(--horosa-text, #333)', borderRadius: 3, marginBottom: 6 }} />
+				<div key={key} style={{ height: 6, backgroundColor: color, borderRadius: 3, marginBottom: 6 }} />
 			);
 		}
 		const partStyle = {
 			height: 6,
-			backgroundColor: 'var(--horosa-text, #333)',
+			backgroundColor: color,
 			borderRadius: 3,
 			width: '44%',
 		};
 		return (
-			<div key={key} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+			<div key={key} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 6 }}>
 				<div style={partStyle} />
 				<div style={partStyle} />
 			</div>
 		);
 	}
 
-	renderYaoStack(lines, prefix){
+	renderYaoStack(bagua, prefix){
+		const lines = bagua.value;
+		const color = (this.state.elemColor && ELEM_COLOR[bagua.elem]) || 'var(--horosa-text)';
 		const list = [];
 		for(let i=lines.length - 1; i>=0; i--){
-			list.push(this.renderOneYaoLine(lines[i], `${prefix}_${i}`));
+			list.push(this.renderOneYaoLine(lines[i], `${prefix}_${i}`, color));
 		}
 		return (
 			<div style={{ width: 58, margin: '6px auto 0 auto' }}>
@@ -303,13 +319,13 @@ class TongSheFaMain extends Component{
 				<div style={{ marginTop: 8 }}>
 					<div style={{ textAlign: 'center', fontSize: 13, color: 'var(--horosa-text-soft, #666)' }}>{topLabel}</div>
 					<div style={{ textAlign: 'center', fontSize: 13 }}>{hex.upper.cname}（{hex.upper.name}）</div>
-					{this.renderYaoStack(hex.upper.value, `${label}_up`)}
+					{this.renderYaoStack(hex.upper, `${label}_up`)}
 				</div>
 				<Divider style={{ margin: '8px 0' }} />
 				<div>
 					<div style={{ textAlign: 'center', fontSize: 13, color: 'var(--horosa-text-soft, #666)' }}>{bottomLabel}</div>
 					<div style={{ textAlign: 'center', fontSize: 13 }}>{hex.lower.cname}（{hex.lower.name}）</div>
-					{this.renderYaoStack(hex.lower.value, `${label}_down`)}
+					{this.renderYaoStack(hex.lower, `${label}_down`)}
 				</div>
 			</div>
 		);
@@ -340,7 +356,7 @@ class TongSheFaMain extends Component{
 		}
 		return (
 			<div style={{ textAlign: 'center' }}>
-				{this.renderYaoStack(bagua.value, `${prefix}_stack`)}
+				{this.renderYaoStack(bagua, `${prefix}_stack`)}
 				{isUiEnglish() ? <div style={{ fontSize: 'var(--horosa-fs-small)', marginTop: 3 }}>{formatBaguaLabel(bagua)}</div> : null}
 			</div>
 		);
@@ -370,14 +386,9 @@ class TongSheFaMain extends Component{
 		};
 		return (
 			<Card size='small' style={{ height: '100%' }}>
-				<div style={{ textAlign: 'center', fontWeight: 600, marginBottom: 6 }}>
+				<div style={{ textAlign: 'center', fontWeight: 600, marginBottom: 6 }} title={subtitle || undefined}>
 					{title}
 				</div>
-				{subtitle && (
-					<div style={{ textAlign: 'center', color: 'var(--horosa-text-soft, #666)', fontSize: 12, marginTop: -2, marginBottom: 5 }}>
-						{subtitle}
-					</div>
-				)}
 				<div style={{ textAlign: 'center', marginBottom: 8 }}>
 					（{shortGuaName(leftHex.gua ? leftHex.gua.name : '左卦')} · {shortGuaName(rightHex.gua ? rightHex.gua.name : '右卦')}）
 				</div>
@@ -588,20 +599,23 @@ class TongSheFaMain extends Component{
 	}
 
 	renderNaJiaTable(rows, includeShiYing){
-		const thStyle = { border: '1px solid var(--horosa-border, #e8e8e8)', padding: '4px 6px', backgroundColor: 'var(--horosa-panel-soft, #fafafa)', textAlign: 'center' };
-		const tdStyle = { border: '1px solid var(--horosa-border, #e8e8e8)', padding: '4px 6px', textAlign: 'center' };
+		const thStyle = { border: '1px solid var(--horosa-border, #e8e8e8)', padding: `4px var(--horosa-cell-px, ${isUiLongLabels() ? 3 : 6}px)`, backgroundColor: 'var(--horosa-panel-soft, #fafafa)', textAlign: 'center' };
+		const tdStyle = { border: '1px solid var(--horosa-border, #e8e8e8)', padding: `4px var(--horosa-cell-px, ${isUiLongLabels() ? 3 : 6}px)`, textAlign: 'center' };
+		// 英文一格一两个长词,七列排不下:世 / 应并进它那一侧的关系格里,字一个不少
+		const syCol = includeShiYing && !isUiEnglish();
+		const sy = (text)=>(includeShiYing && !syCol && text ? <div>{text}</div> : null);
 		return (
 			<div style={{ overflowX: 'auto', maxWidth: '100%', marginBottom: 8 }}>   {/* 窄栏放不下七列时横滚,不被卡片裁掉右侧几列 */}
-			<table style={{ width: '100%', borderCollapse: 'collapse' }}>
-				<thead>
+			<table className="horosa-najia-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+				<thead data-horosa-i18n='najiahead cnyibu'>
 					<tr>
 						<th style={withLabelCell(thStyle, '左卦')}>左卦</th>
 						<th style={withLabelCell(thStyle, '五行关系')}>五行关系</th>
-						{includeShiYing && <th style={withLabelCell(thStyle, '世/应')}>世/应</th>}
+						{syCol && <th style={withLabelCell(thStyle, '世/应')}>世/应</th>}
 						<th style={withLabelCell(thStyle, '爻位')}>爻位</th>
 						<th style={withLabelCell(thStyle, '右卦')}>右卦</th>
 						<th style={withLabelCell(thStyle, '五行关系')}>五行关系</th>
-						{includeShiYing && <th style={withLabelCell(thStyle, '世/应')}>世/应</th>}
+						{syCol && <th style={withLabelCell(thStyle, '世/应')}>世/应</th>}
 					</tr>
 				</thead>
 				<tbody>
@@ -609,12 +623,12 @@ class TongSheFaMain extends Component{
 						return (
 							<tr key={`row_${row.line}`}>
 								<td style={tdStyle}>{row.leftPattern}</td>
-								<td style={tdStyle}>{row.leftFive}</td>
-								{includeShiYing && <td style={tdStyle}>{row.leftSY || ''}</td>}
+								<td style={tdStyle}>{row.leftFive}{sy(row.leftSY)}</td>
+								{syCol && <td style={tdStyle}>{row.leftSY || ''}</td>}
 								<td style={tdStyle}>{row.line}爻</td>
 								<td style={tdStyle}>{row.rightPattern}</td>
-								<td style={tdStyle}>{row.rightFive}</td>
-								{includeShiYing && <td style={tdStyle}>{row.rightSY || ''}</td>}
+								<td style={tdStyle}>{row.rightFive}{sy(row.rightSY)}</td>
+								{syCol && <td style={tdStyle}>{row.rightSY || ''}</td>}
 							</tr>
 						);
 					})}
@@ -624,12 +638,11 @@ class TongSheFaMain extends Component{
 		);
 	}
 
-	renderFiveFriendsCard(title, subtitle, mainElem, model){
+	renderFiveFriendsCard(title, mainElem, model){
 		const groups = groupFiveFriendItems(mainElem, model.leftLines, model.rightLines);
 		return (
 			<Card size='small' title={title} style={{ marginBottom: 8 }}>
 				<div className='horosa-tongshefa-card-subtitle'>
-					{subtitle}
 					<span className='horosa-tongshefa-main-badge'>{mainElem || '—'}为主</span>
 				</div>
 				<div className='horosa-tongshefa-relation-list'>
@@ -655,7 +668,7 @@ class TongSheFaMain extends Component{
 		const explanation = patternExplanation(context, pattern ? pattern.type : '');
 		return (
 			<div className='horosa-tongshefa-soft-panel'>
-				<div className='horosa-tongshefa-mini-title'>{title}：{pattern ? pattern.type : '—'}</div>
+				<div className='horosa-tongshefa-mini-title'>{`${title}：${pattern ? pattern.type : '—'}`}</div>
 				{
 					pattern && pattern.details && pattern.details.length > 0 ? (
 						<div className='horosa-tongshefa-chip-row'>
@@ -850,13 +863,13 @@ class TongSheFaMain extends Component{
 					<div style={{ marginBottom: 6 }}>左卦属性：{model.leftElem || '—'}（思想）</div>
 					{this.renderNaJiaTable(leftAsMainRows, false)}
 				</Card>
-				{this.renderFiveFriendsCard('五友：左卦为主', '以思想为主，十二爻是客。', model.leftElem, model)}
+				{this.renderFiveFriendsCard('五友：左卦为主', model.leftElem, model)}
 
 				<Card size='small' title='右卦与十二爻（以右卦为主）' style={{ marginBottom: 8 }}>
 					<div style={{ marginBottom: 6 }}>右卦属性：{model.rightElem || '—'}（实践）</div>
 					{this.renderNaJiaTable(rightAsMainRows, false)}
 				</Card>
-				{this.renderFiveFriendsCard('五友：右卦为主', '以实践为主，十二爻是客。', model.rightElem, model)}
+				{this.renderFiveFriendsCard('五友：右卦为主', model.rightElem, model)}
 
 				{this.renderBigPatternDetailCard(model)}
 				{this.renderShiYingCard(model)}
@@ -880,7 +893,7 @@ class TongSheFaMain extends Component{
 			<div className="horosa-tongshefa-page" style={{ height, minHeight: 0, overflow: 'hidden' }}>
 				<Row gutter={6} className="horosa-tongshefa-layout" style={{ height: '100%', minHeight: 0 }}>
 					<Col span={16} className="horosa-tongshefa-left-col">
-							<div className={styles.scrollbar} style={{ height: leftHeight, overflowY: 'auto', overflowX: 'hidden', paddingRight: 3 }}>
+							<div data-horosa-export-root="tongshefa" data-figure-fluid="flow" className={styles.scrollbar} style={{ height: leftHeight, overflowY: 'auto', overflowX: 'hidden', paddingRight: 3 }}>
 								<Row gutter={8}>
 									<Col span={12}>
 									{this.renderMatrixStylePanel('本卦', model.baseLeft, model.baseRight)}
@@ -905,6 +918,10 @@ class TongSheFaMain extends Component{
 								className="horosa-tongshefa-when"
 								extra={(
 									<span className="horosa-tongshefa-head-tools">
+										<span className="horosa-tongshefa-border-switch">
+											<span>五行上色</span>
+											<XQSwitch size="small" aria-label="五行上色" checked={this.state.elemColor} onChange={this.onElemColor} />
+										</span>
 										<span className="horosa-tongshefa-border-switch">
 											<span>显示边框</span>
 											<XQSwitch

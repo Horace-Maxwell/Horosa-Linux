@@ -63,7 +63,7 @@ export function buildActionRunners(deps){
 			// 事件对象字段名是 event(events.js),此前取 detail.name → 脚本收到的 JSON 恒 "event":""
 			const payload = { event: `${(detail && (detail.event || detail.name)) || ''}`, title: `${(action && action.title) || (detail && detail.payload && detail.payload.title) || '星阙自动化'}`, at: new Date().toISOString(), payload: detail && detail.payload && typeof detail.payload === 'object' ? detail.payload : {} };
 			const r = await d.notifyScript(payload);
-			return r && r.ran ? { ok: true, summary: `已运行通知脚本(exit ${r.exit == null ? '?' : r.exit}${r.timedOut ? ',超时被停' : ''})` } : { ok: false, reason: (r && r.reason) || '通知脚本未运行' };
+			return r && r.ran ? { ok: true, summary: `已运行通知脚本(exit ${r.exit == null ? '?' : r.exit}${r.timedOut ? '，超时被停' : ''})` } : { ok: false, reason: (r && r.reason) || '通知脚本未运行' };
 		},
 		'archive-idle-conversations': async (action)=>{
 			if(typeof d.archiveIdleConversations !== 'function'){ return { ok: false, reason: '归档动作不可用' }; }

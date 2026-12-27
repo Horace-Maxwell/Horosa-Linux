@@ -149,7 +149,7 @@ export async function listTasks(opts){
 // 状态迁移只经这里;patch.status 非法迁移 → 抛 Error(code E_TASK_TRANSITION)
 export async function patchTask(id, patch){
 	const cur = await getTask(id);
-	if(!cur){ const e = new Error(`任务不存在: ${id}`); e.code = 'E_TASK_NOT_FOUND'; throw e; }
+	if(!cur){ const e = new Error(`任务不存在：${id}`); e.code = 'E_TASK_NOT_FOUND'; throw e; }
 	const p = patch && typeof patch === 'object' ? patch : {};
 	if(p.status !== undefined && !canTransition(cur.status, p.status)){
 		const e = new Error(`任务状态不能从 ${cur.status} 到 ${p.status}`); e.code = 'E_TASK_TRANSITION'; throw e;

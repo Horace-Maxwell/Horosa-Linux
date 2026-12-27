@@ -195,7 +195,7 @@ function blockToPdfNode(block){
 		return tableNode(block);
 	}
 	if(block.type === 'subhead'){
-		const sh = appendInlineMd(el('div', `font:600 13.5px/1.6 ${PDF_FONT};color:#1a2a4a;margin:10px 0 4px;padding-left:8px;border-left:3px solid #4a6fa5;`), block.text || '');
+		const sh = appendInlineMd(el('div', `font:600 13.5px/1.6 ${PDF_FONT};color:#1a2a4a;margin:10px 0 4px;`), block.text || '');
 		sh.className = 'exp-subhead';   // 打印路径:段头避免落在页脚成孤行(page-break-after:avoid)
 		return sh;
 	}
@@ -231,7 +231,7 @@ function blockToPdfNode(block){
 		return el('div', `font:12px/1.6 "SFMono-Regular",Menlo,Consolas,monospace;color:#333340;background:#f4f4f6;margin:4px 0;padding:6px 8px;white-space:pre-wrap;word-break:break-word;`, block.text || '');
 	}
 	if(block.type === 'quote'){
-		return appendInlineMd(el('div', `font:italic 13px/1.7 ${PDF_FONT};color:#666666;margin:2px 0;padding-left:12px;border-left:3px solid #dddddd;white-space:pre-wrap;word-break:break-word;`), block.text || '');
+		return appendInlineMd(el('div', `font:italic 13px/1.7 ${PDF_FONT};color:#666666;margin:2px 0;padding-left:12px;border-left:1px solid #dddddd;white-space:pre-wrap;word-break:break-word;`), block.text || '');
 	}
 	if(block.type === 'hr'){
 		return el('div', 'margin:8px 0;border-top:1px solid #dddddd;height:0;');

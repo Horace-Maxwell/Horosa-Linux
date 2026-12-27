@@ -85,7 +85,7 @@ describe('阅读页', ()=>{
 	test('没装图版:写图名并说明在详情里可装;不去取图', async ()=>{
 		fetchDianjiFigureStatus.mockResolvedValueOnce({ installed: 0, total: 2 });
 		await render(<DianJiFigure book="shuilong" block={{ k: 'f', t: '幹水散氣', img: IMG_A }} />);
-		expect(host.textContent).toContain('原书此处有图:幹水散氣');
+		expect(host.textContent).toContain('原书此处有图：幹水散氣');
 		expect(host.textContent).toContain('图版未安装');
 		expect(fetchDianjiFigure).not.toHaveBeenCalled();
 	});
@@ -96,7 +96,7 @@ describe('阅读页', ()=>{
 		expect(fetchDianjiFigure).toHaveBeenCalledWith('shuilong', IMG_A);
 		const img = host.querySelector('img');
 		expect(img.getAttribute('src')).toBe('blob:fig-1');
-		expect(img.getAttribute('alt')).toBe('原书图:幹水散氣');
+		expect(img.getAttribute('alt')).toBe('原书图：幹水散氣');
 		expect(host.querySelector('figcaption').textContent).toBe('幹水散氣');
 	});
 	test('块上没有 img(来源没给图):只写图名;不给书 id 的地方(抽屉)照旧写图名', async ()=>{
@@ -104,7 +104,7 @@ describe('阅读页', ()=>{
 		await render(<DianJiFigure book="shuilong" block={{ k: 'f', t: '原书图表' }} />);
 		expect(host.textContent).toContain('本库不带这一幅的图版');
 		await render(<BlockView block={{ k: 'f', t: '幹水散氣', img: IMG_A }} />);
-		expect(host.textContent).toContain('原书此处有图:幹水散氣');
+		expect(host.textContent).toContain('原书此处有图：幹水散氣');
 		expect(host.querySelector('img')).toBe(null);
 		await render(<BlockView block={{ k: 'f', t: '来源此处缺图', missing: true }} figureBook="shuilong" />);
 		expect(host.textContent).toBe('来源此处注明缺图');

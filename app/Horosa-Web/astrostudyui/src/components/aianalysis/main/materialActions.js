@@ -8,7 +8,7 @@ import { AI_ANALYSIS_SCHEMA_VERSION, AI_ANALYSIS_STORES, buildMaterialSearchText
 import { parseMaterialFile, isSupportedMaterialFile, MATERIAL_IMPORT_EXTENSIONS, MATERIAL_BACKEND_MAX_BYTES, oversizeForBackend, describeExtractTruncation } from '../../../utils/aiAnalysisMaterial';
 import { pickDesktopFiles, pickDesktopFolder } from '../../../utils/aiAnalysisDesktop';
 import { normalizeTags, sortByUpdatedDesc, compareByName } from './providerForm';
-import { asyncInput, asyncConfirm } from './chatHelpers';
+import { asyncInput, asyncConfirm, askDuplicate } from './chatHelpers';
 import { listDianjiNotes } from '../../../utils/dianjiNotes';
 import { listDianjiMarks } from '../../../utils/dianjiState';
 import { parseCiteKey } from '../../../utils/dianjiCiteLinks';
@@ -104,12 +104,9 @@ export async function handleImportFileLike({ materials, loadWorkspace, saveImpor
 	const batchHit = (batch && parsed.fileHash) ? (batch.seen.get(parsed.fileHash) || null) : null;
 	const duplicate = batchHit || materials.find((item)=>item.fileHash && parsed.fileHash && item.fileHash === parsed.fileHash);
 	if(duplicate){
-		const action = await asyncInput({
-			title: '发现重复资料',
-			defaultValue: 'skip',
-			placeholder: '输入 keep / overwrite / skip',
-			multiline: false,
-		});
+		const picked = batch && batch.all ? { action: batch.all } : await askDuplicate({ name: duplicate.name, keep: true });
+		if(batch && picked.all){ batch.all = picked.action; }
+		const action = picked.action;
 		if(action === 'overwrite'){
 			const overwritten = await putStoreRecord(AI_ANALYSIS_STORES.materials, withFreshBody({
 				...duplicate,
@@ -153,17 +150,6 @@ export async function importFileLikeList({ newImportBatch, handleImportFileLike 
 		message.success(options.successMessage(count));
 	}
 	return count;
-}
-
-export async function handleUploadMaterial({ handleImportFileLike }, file){
-	try{
-		await handleImportFileLike(file);
-		return false;
-	}catch(e){
-		console.error(e);
-		message.error('资料导入失败');
-		return false;
-	}
 }
 
 // 资料 folder CRUD（落 store + 局部刷状态，避免整 workspace 重载）。
@@ -221,13 +207,13 @@ export async function ingestFiles({ isMountedRef, setMaterialIngestQueue, materi
 	const files = all.filter((f)=>isSupportedMaterialFile(f));
 	const rejected = all.filter((f)=>!isSupportedMaterialFile(f));
 	if(rejected.length){
-		// 不静默丢:在队列里留「类型不支持」的痕迹,2 秒后随队列一起清
+		// 不静默丢:在队列里留「类型不支持」的痕迹,2 秒后清掉(同一批里有别的文件在导也照样清,不一直挂在页面上)
 		const skipQ = rejected.map((f)=>({ id: `${f.name}-skip-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, name: f.name, size: f.size || 0, status: 'skip', err: '类型不支持' }));
 		if(isMountedRef.current){ setMaterialIngestQueue((prev)=>prev.concat(skipQ)); }
 		message.warning(`已跳过 ${rejected.length} 个不支持的文件(只收 ${MATERIAL_IMPORT_EXTENSIONS.join(' / ')})`);
 		// 只清本批自己的行(此前整条队列清空 → 并发的另一批进度/报错行一起消失)
 		const skipIds = new Set(skipQ.map((q)=>q.id));
-		if(!files.length){ setTimeout(()=>{ if(isMountedRef.current){ setMaterialIngestQueue((prev)=>prev.filter((q)=>!skipIds.has(q.id))); } }, 2400); }
+		setTimeout(()=>{ if(isMountedRef.current){ setMaterialIngestQueue((prev)=>prev.filter((q)=>!skipIds.has(q.id))); } }, 2400);
 	}
 	if(!files.length) return;
 	// 走后端抽取的 pdf/doc/docx 直接按后端 30MB 硬上限拦截:此前只有一个 50MB「仍要上传」软提示,
@@ -235,7 +221,7 @@ export async function ingestFiles({ isMountedRef, setMaterialIngestQueue, materi
 	const overBackend = files.filter((f)=>oversizeForBackend(f));
 	if(overBackend.length){
 		const names = overBackend.map((f)=>`${f.name} (${(f.size / 1024 / 1024).toFixed(1)} MB)`).join('、');
-		message.warning(`以下文件超过 ${MATERIAL_BACKEND_MAX_BYTES / 1024 / 1024} MB 抽取上限,已跳过:${names}`);
+		message.warning(`以下文件超过 ${MATERIAL_BACKEND_MAX_BYTES / 1024 / 1024} MB 抽取上限，已跳过：${names}`);
 	}
 	const sized = files.filter((f)=>!oversizeForBackend(f));
 	if(!sized.length){ return; }
@@ -277,33 +263,10 @@ export async function ingestFiles({ isMountedRef, setMaterialIngestQueue, materi
 				|| materials.find((m)=>m.fileHash && parsed.fileHash && m.fileHash === parsed.fileHash);   // 先查批内台账
 			let action = askedAll || (duplicate ? (dupePolicy === 'ask' ? null : dupePolicy) : 'import');
 			if(duplicate && !action){
-				// 异步弹层：覆盖 / 跳过 / 全部覆盖 / 全部跳过（用 asyncConfirm 不行——需要多按钮，改用自定义 Modal）。
-				const decision = await new Promise((resolve)=>{
-					let resolved = false;
-					let modalRef = null;
-					const finish = (v)=>{ if(resolved) return; resolved = true; try{ if(modalRef) modalRef.destroy(); }catch(_){} resolve(v); };
-					modalRef = AntdModal.confirm({
-						title: `发现重复资料「${(duplicate && duplicate.name) || '未命名'}」`,
-						icon: null,
-						content: '后续操作：',
-						centered: true,
-						width: 460,
-						okText: '覆盖',
-						cancelText: '跳过',
-						onOk: ()=>finish('overwrite'),
-						onCancel: ()=>finish('skip'),
-						footer: ()=>(
-							<div style={{ display:'flex', gap:8, justifyContent:'flex-end', flexWrap:'wrap' }}>
-								<button onClick={()=>finish('skip')} className="ant-btn ant-btn-default">跳过</button>
-								<button onClick={()=>{ askedAll = 'skip'; finish('skip'); }} className="ant-btn ant-btn-default">全部跳过</button>
-								<button onClick={()=>finish('overwrite')} className="ant-btn ant-btn-primary">覆盖</button>
-								<button onClick={()=>{ askedAll = 'overwrite'; finish('overwrite'); }} className="ant-btn ant-btn-primary">全部覆盖</button>
-							</div>
-						),
-					});
-				});
+				const picked = await askDuplicate({ name: duplicate.name });
+				if(picked.all){ askedAll = picked.action; }
 				if(!isMountedRef.current){ break; }
-				action = decision;
+				action = picked.action;
 			}
 			safeSetQ((prev)=>prev.map((q)=>q.id === qid ? { ...q, status: 'importing' } : q));
 			if(action === 'overwrite' && duplicate){
@@ -531,7 +494,8 @@ export async function dedupeMaterials({ materials, deleteMaterial, setMaterials 
 	const moves = canMove ? plan.bodyMoves : [];
 	let duplicates = canMove ? plan.duplicates : plan.duplicates.filter((m)=>!donorIds.has(`${m.id}`));
 	const keptBody = plan.duplicates.length - duplicates.length;
-	const keptText = [plan.keptReferenced ? `${plan.keptReferenced} 份重复挂着典籍批注、摘句或断语出处` : '', keptBody ? `${keptBody} 份重复带着留下的那本没有的正文` : ''].filter(Boolean).join('；');
+	const kept = [plan.keptReferenced ? `${plan.keptReferenced} 份重复挂着典籍批注、摘句或断语出处` : '', keptBody ? `${keptBody} 份重复带着留下的那本没有的正文` : ''].filter(Boolean);
+	const keptText = kept.join('；');
 	if(!duplicates.length){
 		message.success(keptText ? `没有可删的重复资料（${keptText}，留着）` : '未发现重复资料');
 		return;
@@ -540,12 +504,13 @@ export async function dedupeMaterials({ materials, deleteMaterial, setMaterials 
 	const delIds = new Set(duplicates.map((m)=>`${m.id}`));
 	const movesDel = moves.filter((x)=>delIds.has(`${x.donor.id}`)).length;
 	const movesKept = moves.length - movesDel;
-	const moveText = !moves.length ? '' : `；留下的那本没带正文的 ${moves.length} 本，先把重复份里的正文搬过去${!movesKept ? '再删' : (!movesDel ? '（那几份重复挂着批注等，搬完留着不删）' : `，其中 ${movesDel} 份搬完再删、${movesKept} 份挂着批注等搬完留着`)}`;
+	// 一句一件事、都以「。」收尾:界面按句换语言
+	const moveText = !moves.length ? '' : `留下的那本没带正文的有 ${moves.length} 本，先把重复份里的正文搬过去${!movesKept ? '再删' : (!movesDel ? '；那几份重复挂着批注等，搬完留着不删' : `；其中 ${movesDel} 份搬完再删，${movesKept} 份挂着批注等，搬完留着`)}。`;
 	const mySeq = (dedupeSeq += 1);
 	const ok = await asyncConfirm({
 		title: `检测到 ${duplicates.length} 份重复资料`,
 		// 每组留一份:挂着典籍划线批注 / 摘句 / 断语出处的那本优先,其余留最新保存的;挂着这些的重复份不删;留下的那本没带正文的,先把正文搬过去
-		content: `是否删除重复项？（每组保留一份：优先留挂着典籍划线批注、摘句或断语出处的那本，其余留最新保存的${moveText}${keptText ? `；另有 ${keptText}，留着不删` : ''}）`,
+		content: `是否删除重复项？每组保留一份：优先留挂着典籍划线批注、摘句或断语出处的那本，其余留最新保存的。${moveText}${kept.map((x)=>`另有 ${x}，留着不删。`).join('')}`,
 		okText: '删除重复项',
 		cancelText: '取消',
 		danger: true,
@@ -560,7 +525,7 @@ export async function dedupeMaterials({ materials, deleteMaterial, setMaterials 
 	for(let i=0; i<moves.length; i++){
 		let r = null;
 		try{ r = await moveBookBody(moves[i].keeper, moves[i].donor); }catch(e){ r = null; }
-		if(mySeq !== dedupeSeq){ message.info('又开了一轮去重：这一轮停在这里(已搬的正文都在库里),其余交给新的那一轮'); return; }
+		if(mySeq !== dedupeSeq){ message.info('又开了一轮去重：这一轮停在这里(已搬的正文都在库里)，其余交给新的那一轮'); return; }
 		const st = r ? r.status : 'failed';
 		if(st === 'moved' || st === 'already'){
 			// 搬成了 / 库里那本早有同一文件的正文:界面上那本换成库里的(之后在界面上改它不按旧样子整份写回),来源照常删

@@ -135,16 +135,6 @@ def _cells(line: str) -> int:
     return n
 
 
-def _note_inner(s: str) -> str:
-    """「(右行/左行)」→ 小注的阅读顺序文字(先右行后左行)。"""
-    s = s.strip("　 ")
-    out = []
-    for m in re.finditer(r"\(([^)]*)\)?", s):
-        a, _, b = m.group(1).partition("/")
-        out.append(a + b)
-    return "".join(out)
-
-
 def read_raw(book_dir: str) -> list[dict[str, Any]]:
     """一部书的原始文件 → [{file, juan, lines:[(kind, text, page)]}](kind: pb / line / org / ann)。"""
     out = []

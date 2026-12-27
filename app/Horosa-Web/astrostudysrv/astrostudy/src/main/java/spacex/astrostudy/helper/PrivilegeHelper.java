@@ -99,13 +99,5 @@ public class PrivilegeHelper {
 		
 		return user;
 	}
-		
-	public static void main(String[] args) {
-		String pwd = "Admin12345";
-		
-		
-		String hash = getPwdHash(pwd);
-		System.out.println(hash);
-	}
 	
 }

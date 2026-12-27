@@ -25,7 +25,7 @@ export default function RewindConfirmModal({ plan, open, onCancel, onConfirm, on
 				<Button key="ok" type="primary" danger loading={busy} onClick={()=>onConfirm && onConfirm(chosen.map((a)=>a.actionId))} data-rewind-confirm="1">回退</Button>,
 			]}>
 			<div data-rewind-plan="1" style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 12 }}>
-				<div><b>将删除 {plan.removeCount} 条消息</b>(从这条你的消息起到最后;消息删除不可恢复,建议先「改为分支」)</div>
+				<div><b>将删除 {plan.removeCount} 条消息</b>(从这条你的消息起到最后；消息删除不可恢复，建议先「改为分支」)</div>
 				<div>
 					<b>将撤销的 AI 动作 {chosen.length}/{actions.length}</b>{actions.length ? '(取消勾选=保留该结果)' : '(无)'}
 					{actions.map((a)=>(
@@ -37,11 +37,11 @@ export default function RewindConfirmModal({ plan, open, onCancel, onConfirm, on
 					))}
 				</div>
 				<div>
-					<b>将恢复的设置</b>{plan.restore ? '' : '(这条消息没有存检查点,设置保持现状)'}
+					<b>将恢复的设置</b>{plan.restore ? '' : '(这条消息没有存检查点，设置保持现状)'}
 					{plan.restore ? restoreRows.map(([k, v])=>(<div key={k} style={{ display: 'flex', gap: 8 }}><span style={{ flex: '0 0 72px', color: 'var(--horosa-text-soft, #8a8f99)' }}>{k}</span><span>{v}</span></div>)) : null}
-					{plan.clearCompact ? <div style={{ color: 'var(--horosa-warn, #d48806)' }}>压缩点落在被删区,将一并取消压缩。</div> : null}
+					{plan.clearCompact ? <div style={{ color: 'var(--horosa-warn, #d48806)' }}>压缩点落在被删区，将一并取消压缩。</div> : null}
 				</div>
-				<div style={{ color: 'var(--horosa-text-soft, #8a8f99)' }}>顺序:先撤销动作(任一失败即停,不删消息,告诉你哪条没撤成)→ 删消息 → 恢复设置。你手工改过的档不会自动撤,请走档案管理。</div>
+				<div style={{ color: 'var(--horosa-text-soft, #8a8f99)' }}>顺序：先撤销动作(任一失败即停，不删消息，告诉你哪条没撤成)→ 删消息 → 恢复设置。你手工改过的档不会自动撤，请走档案管理。</div>
 			</div>
 		</Modal>
 	);

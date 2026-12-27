@@ -44,7 +44,7 @@ describe('小成图 · 渲染冒烟', ()=>{
 		expect(render('controls', QI, { qiguaFa: 'dayan' })).toContain('蓍草手录');
 	});
 	test('左栏闢卦口径控件:两档皆渲染,hint 随档变', ()=>{
-		expect(render('controls')).toContain('闢卦细判');
+		expect(render('controls')).toContain('辟卦细判');   // 简体界面写简体
 		expect(render('controls', QI, { piKoujing: 'zheng' })).toContain('得配害');
 		expect(render('controls', QI, { piKoujing: 'yiwen' })).toContain('得配利');
 	});
@@ -82,7 +82,7 @@ describe('小成图 · 渲染冒烟', ()=>{
 		expect(h).toContain('推演判读');
 		const inst = new XiaoChengTuMain({ fields: FIELDS, value: {} });
 		inst.props = { fields: FIELDS, value: {} };
-		expect(renderToStaticMarkup(inst.render())).toContain('horosa-huangji-empty');
+		expect(renderToStaticMarkup(inst.render())).toContain('horosa-cast-start');
 	});
 });
 
@@ -96,7 +96,7 @@ describe('小成图 · AI 快照段头金标', ()=>{
 		const sq = qiGuaByStock({ open: '1563.62', close: '1571.60' });
 		const ts = buildXiaoChengTuSnapshotText(buildPan(sq), sq, { yongGong: 1 });
 		expect(ts).toContain('[股市]');
-		expect(ts).toContain('涨跌两分:上卦艮 → 涨');
+		expect(ts).toContain('涨跌两分：上卦艮 → 涨');
 	});
 	test('②佈局段=golden 天盘(9乾 1兑 3离 7坤);推导段带用宫链', ()=>{
 		const t = buildXiaoChengTuSnapshotText(buildPan(QI), QI, { yongGong: 1 });
@@ -116,13 +116,13 @@ describe('小成图 · AI 快照段头金标', ()=>{
 		expect(zh).toContain('正传(得配害·失配利)');
 		expect(yi).toContain('异文(得配利·失配害)');
 		// 履=闢(上乾升下兑降)且乾阳兑阴得配 → 正传为害、异文为利
-		expect(zh).toContain('得配为情:害');
-		expect(yi).toContain('得配为情:利');
+		expect(zh).toContain('得配为情：害');
+		expect(yi).toContain('得配为情：利');
 		expect(zh).not.toBe(yi);
 		// 缺省(老档无此键)= 正传
 		expect(buildXiaoChengTuSnapshotText(pan, QI, { yongGong: 1 })).toBe(zh);
 		// 无头重算亦随 options 走
-		expect(buildXiaoChengTuSnapshotForCase({ qi: QI, options: { yongGong: 1, piKoujing: 'yiwen' } }, {})).toContain('得配为情:利');
+		expect(buildXiaoChengTuSnapshotForCase({ qi: QI, options: { yongGong: 1, piKoujing: 'yiwen' } }, {})).toContain('得配为情：利');
 	});
 	test('⑤应期段折入推演链(段头七段不新增)', ()=>{
 		const t = buildXiaoChengTuSnapshotText(buildPan(QI), QI, { yongGong: 1 });
@@ -135,7 +135,7 @@ describe('小成图 · AI 快照段头金标', ()=>{
 	test('⑥应期链逐字对读载例(乾之兑问来人 → 农历十月初六)', ()=>{
 		const qi = qiGuaManual({ up: '乾', lo: '乾', dongYaos: [3, 6] });
 		const t = buildXiaoChengTuSnapshotText(buildPan(qi), qi, { yongGong: 8, askEvent: '问来人' });
-		expect(t).toContain('应期推演(系载例归纳):农历十月初六');
+		expect(t).toContain('应期推演(系载例归纳)：农历十月初六');
 		expect(t).toContain('初六、十六、二十六');
 	});
 });

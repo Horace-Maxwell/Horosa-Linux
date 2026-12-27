@@ -26,8 +26,13 @@ export function markZoomChangeFrame(){
 	later(()=>later(()=>{ zoomFrame = false; try{ document.documentElement.classList.remove(SWITCHING_CLASS); }catch(e){ /* ignore */ } }));
 }
 
-function onResize(){
+// 当场把登记的量盘函数各跑一次(取盘图时临时改窄盘框,版式开关要在同一段同步代码里跟上)
+export function remeasureBoardsNow(){
 	fns.forEach((fn)=>{ try{ fn(); }catch(e){ /* 单个量盘失败不影响其余 */ } });
+}
+
+function onResize(){
+	remeasureBoardsNow();
 	let z = 1;
 	try{ z = getDeclaredZoom(); }catch(e){ z = 1; }
 	if(lastZoom !== null && Math.abs(z - lastZoom) > 0.0005){ markZoomChangeFrame(); }
@@ -58,6 +63,3 @@ export function registerZoomSyncRemeasure(fn){
 	return ()=>{ fns.delete(fn); };
 }
 
-export function __zoomSyncRemeasureCount(){
-	return fns.size;
-}

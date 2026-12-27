@@ -242,11 +242,6 @@ def test_hellenistic_predominator_order():
     assert C.hellenistic_row(view(lons={'Sun': 65.0, 'Moon': 155.0}, day=True))['predominator'] == 'Asc'
 
 
-def test_accidental_house_points_use_the_five_degree_rule():
-    assert C.accidental_rows(view(lons={'Saturn': 27.0}))[6]['house'] == 3      # 提前 5° 落第 2 宫
-    assert C.accidental_rows(view(lons={'Saturn': 24.0}))[6]['house'] == 5
-
-
 def test_accidental_points_by_hand():
     item = view(lons={'Sun': 100.0, 'Venus': 105.0, 'Mars': 300.0}, speeds={'Mars': -0.5, 'Venus': 1.3, 'Sun': 1.0})
     rows = {row['planet']: row for row in C.accidental_rows(item)}
@@ -504,8 +499,8 @@ GOLDEN_PATH = os.path.join(os.path.dirname(__file__), 'data', 'golden_chart_deta
 def test_golden_tables(name):
     with open(GOLDEN_PATH, encoding='utf-8') as handle:
         golden = json.load(handle)[name]
-    # 受孕期从目标日起算一年:钉住目标日,金标不随今天变
-    assert json.loads(json.dumps(C.build_chart_details(dict(GOLDEN_CHARTS[name], targetDate='2026/01/01')))) == golden
+    # 受孕期从目标日起算一年:钉住目标日,金标不随今天变;金标按五度律落宫
+    assert json.loads(json.dumps(C.build_chart_details(dict(GOLDEN_CHARTS[name], targetDate='2026/01/01', houseCuspAdvance=5)))) == golden
 
 
 # ---------------------------------------------------------------- 口径细节
@@ -528,8 +523,28 @@ def test_ptolemy_hyleg_improved_never_takes_a_light_below_the_horizon():
     assert C.hyleg_of(item, 'ptolemy', 200.0, True, 100.0, EQUAL_CUSPS, classic=False) not in ('Sun', 'Moon')
 
 
-def test_whole_sign_houses_take_no_five_degree_lead():
+def test_accidental_house_follows_the_cusp_setting():
     item = view(lons={'Saturn': 27.0})
-    item.ahead = 0.0
-    assert C.accidental_rows(item)[6]['house'] == C.HOUSE_POINTS[1]
-    assert C.accidental_rows(view(lons={'Saturn': 27.0}))[6]['house'] == C.HOUSE_POINTS[2]
+    assert C.accidental_rows(item)[6]['house'] == C.HOUSE_POINTS[1]       # 默认:过了宫头才算下一宫
+    item.ahead = 5.0
+    assert C.accidental_rows(item)[6]['house'] == C.HOUSE_POINTS[2]
+
+
+@pytest.mark.parametrize('extra,ahead', [({}, 0.0), ({'houseCuspAdvance': 5}, 5.0), ({'houseCuspAdvance': 3}, 3.0), ({'houseCuspAdvance': 5, 'hsys': 0}, 0.0)])
+def test_tables_use_the_same_houses_as_the_chart(extra, ahead):
+    """表里的落宫跟盘面同一设置;整宫制不提前;「经典」档固定五度律,不随设置。"""
+    from astrostudy.astroextra_parts.common import base_params
+    from astrostudy.perchart import push_classical_request, pop_classical_request
+    data = dict(CHART, **extra)
+    token = push_classical_request(base_params(data))
+    try:
+        item = C.ChartView(D._natal_from_request(data), 'chaldean')
+        assert item.ahead == ahead
+        if not item.whole_sign:
+            for name in SEVEN:
+                body = item.frame['perchart'].chart.getObject(name)
+                assert C.house_ahead(item.lons[name], item.cusps, item.ahead) == int(item.frame['perchart'].chart.houses.getObjectHouse(body).id[5:]), name
+    finally:
+        pop_classical_request(token)
+    classic = C.build_chart_details(dict(data, variant='classic'))
+    assert classic['accidental'] == C.build_chart_details(dict(CHART, variant='classic', **{'hsys': data['hsys']}))['accidental']

@@ -8,7 +8,8 @@ import { fetchKinastroQizheng, fetchMoiraQizhengRules } from '../../../services/
 import { saveModuleAISnapshot, saveModuleAISnapshotLazy } from '../../../utils/moduleAiSnapshot';
 import { guolaoElectionRows, buildGuolaoElectionSnapshotText } from '../electionRows';
 import { isIncompleteMoiraRules } from './format';
-import { clonePlain, applyGuolaoNodeMode, hasGuolaoRiseSetFields } from './aspectsNodeMode';
+import { clonePlain, applyGuolaoNodeMode, guolaoPageChart, hasGuolaoRiseSetFields } from './aspectsNodeMode';
+import { guolaoSharedChartEnabled } from '../../../utils/perfFlags';
 import { GUOLAO_SU28_CACHE_REV, guolaoMem, pushCache, buildGuolaoKey, isChartObjMatchParams, isChartObjSameNatal, fetchGuolaoChartCached, GUOLAO_COMPOSITE_EMPTY } from './chartCache';
 import { computeGuolaoSeedPatch, fieldsToParams, paramsWithMoiraTransit } from './params';
 import { buildLocalMoiraRules, buildGuolaoSnapshotTextV2, guolaoSnapshotMeta } from './snapshot';
@@ -344,6 +345,32 @@ export const requestMethods = {
 		this.requestGuolaoBundle(chartObj || this.props.value);
 	},
 
+	// 提前把本页的三段接着取好:命盘与流年盘一起发,两张都到了接着取判读规则;请求内容与 requestGuolaoBundle 逐字相同,
+	// 正式流程到那一段时接在途 / 命中缓存。背景时刻取「现在」的(秒数每次都变)只取前两段。换了更新的一次就不再往下取规则。
+	async warmGuolaoChain(fields){
+		const params = fieldsToParams(fields);
+		const transitTime = this.state.moiraTransitTime;
+		const transitParams = paramsWithMoiraTransit(fields, transitTime);
+		if(!params || !transitParams){
+			return null;
+		}
+		this._warmSeq = (this._warmSeq || 0) + 1;
+		const seq = this._warmSeq;
+		const [natalRaw, transitRaw] = await Promise.all([
+			fetchGuolaoChartCached(params, { silent: true, shared: true }),
+			fetchGuolaoChartCached(transitParams, { silent: true, shared: true }),
+		]);
+		if(!natalRaw || !transitRaw || transitTime === null || transitTime === undefined || this.unmounted || seq !== this._warmSeq){
+			return null;
+		}
+		return fetchMoiraQizhengRules({
+			params,
+			chartObj: guolaoPageChart(natalRaw, fields, true),
+			transitParams,
+			transitChartObj: guolaoPageChart(transitRaw, fields),
+		}, { silent: true, timeoutMs: 12000 });
+	},
+
 	// 一次性渲染闸门：本命盘 + 流年盘并行取齐 + Moira 规则一次性提交，期间只显示骨架/遮罩，
 	// 绝不画半成品。取代旧的 requestChartObj→applyChartObj→requestMoiraTransitChart→requestMoiraRules→commitMoiraPanel 多段提交。
 	async requestGuolaoBundle(srcChart){
@@ -369,6 +396,7 @@ export const requestMethods = {
 			return;
 		}
 		const seq = ++this.bundleSeq;
+		this._transitDue = needTransit;   // 天星择日双轮等这张流年盘(见 election.js queueElection)
 		// 换了命主:本命 / 流年 / 规则整组复位成首次加载(骨架),在途期间不再拿上一位命主的整组盘顶着画;
 		// 同一位命主只改设置 → 旧盘留存 + 遮罩「更新中」(isChartObjSameNatal)。
 		if(this.state.chartObj && !isChartObjSameNatal(this.state.chartObj, params)){
@@ -386,7 +414,7 @@ export const requestMethods = {
 		// 回落旧盘只许是同一位命主的(只改了设置);换了人 → 不画(不能拿上一位命主的盘顶着)
 		const fallbackChart = ()=>(isChartObjSameNatal(this.state.chartObj, params) ? this.state.chartObj : null);
 		try{
-			natalRaw = reuse ? srcChart : await fetchGuolaoChartCached(params, {silent: true});
+			natalRaw = reuse ? srcChart : await fetchGuolaoChartCached(params, {silent: true, shared: true});
 			if(!reuse && !natalRaw){ natalFailed = true; }
 		}catch(e){
 			natalFailed = !reuse;
@@ -396,7 +424,9 @@ export const requestMethods = {
 			return;
 		}
 		if(natalRaw && !natalFailed){ this._plottedFields = plotFields; }   // 取不到本命盘时画的是回落旧盘,不算按这份起的
-		const chartObj = natalRaw ? applyGuolaoNodeMode(natalRaw, this.props.fields) : fallbackChart();
+		// 取回的盘只换算一次、只读共用;主盘直接复用的那份(reuse)别处也在用,照旧复制一份再换
+		const shared = guolaoSharedChartEnabled();
+		const chartObj = natalRaw ? (shared && !reuse ? guolaoPageChart(natalRaw, this.props.fields, true) : applyGuolaoNodeMode(natalRaw, this.props.fields)) : fallbackChart();
 		this.setState({
 			chartObj,
 			moiraPanelChartObj: chartObj,
@@ -408,9 +438,11 @@ export const requestMethods = {
 		if(chartObj){
 			this.saveGuolaoAISnapshot(params, chartObj);
 		}
+		this._bundleTried = true;
 		if(!chartObj){
 			settleTrigger(this, 'guolaoBundle', bundleTrig, false);   // 无盘可画 = 失败,同参允许立即重试
-			this.setState({ moiraLoading: false, moiraTransitLoading: false });
+			this._transitDue = false;
+			this.setState({ moiraLoading: false, moiraTransitLoading: false }, ()=>this.settleElection());
 			return;
 		}
 		if(natalFailed){ settleTrigger(this, 'guolaoBundle', bundleTrig, false); }   // 画的是回落旧盘 → 同参允许重试
@@ -419,7 +451,7 @@ export const requestMethods = {
 		let transitRaw = null;
 		if(needTransit){
 			try{
-				transitRaw = await fetchGuolaoChartCached(transitParams, {silent: true});
+				transitRaw = await fetchGuolaoChartCached(transitParams, {silent: true, shared: true});
 			}catch(e){
 				transitRaw = null;
 			}
@@ -428,12 +460,13 @@ export const requestMethods = {
 			}
 		}
 		if(needTransit && !transitRaw){ settleTrigger(this, 'guolaoBundle', bundleTrig, false); }   // 流年盘未取到 → 同参允许重试
-		const transitObj = transitRaw ? applyGuolaoNodeMode(transitRaw, this.props.fields) : null;
+		const transitObj = transitRaw ? (shared ? guolaoPageChart(transitRaw, this.props.fields) : applyGuolaoNodeMode(transitRaw, this.props.fields)) : null;
+		this._transitDue = false;
 		this.setState({
 			moiraTransitChartObj: transitObj,
 			moiraTransitChartObjSig: natalSourceKey(params),
 			moiraTransitLoading: false,
-		});
+		}, ()=>this.settleElection());
 		let rsp = null;
 		let fallbackReason = 'empty-response';
 		try{
@@ -479,6 +512,23 @@ export const requestMethods = {
 			this._natalSig = natalSourceKey(p);
 		}
 		return this._natalSig;
+	},
+
+	// 还没算齐:有一段在途,或手上的盘还不是当前这个时刻地点的(主盘先换、本页随后才起取)
+	isRecasting(){
+		const st = this.state;
+		if(st.engineMode === 'kinastro'){
+			return !!st.qizhengKinLoading || (!!st.qizhengKinPan && !this.shownQizhengKinPan());
+		}
+		if(st.bundleLoading || st.moiraLoading || st.moiraTransitLoading){ return true; }
+		if(!st.chartObj && !this._bundleTried){ return true; }                       // 刚打开、第一次还没取回来:不先画一张空盘
+		if(this._freshOf !== st.chartObj || this._freshFields !== this.props.fields){
+			this._freshOf = st.chartObj; this._freshFields = this.props.fields;
+			let p = null;
+			try{ p = this.genParams(); }catch(e){ p = null; }
+			this._fresh = !st.chartObj || isChartObjSameNatal(st.chartObj, p);
+		}
+		return !this._fresh;
 	},
 
 	// 流年盘 / 七政四余盘只用出自当前命主的那份:换命主后新盘在途 / 取失败时不拿上一位命主的

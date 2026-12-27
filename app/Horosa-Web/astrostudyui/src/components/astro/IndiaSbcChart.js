@@ -134,7 +134,7 @@ class IndiaSbcChart extends Component {
 							</span>
 						) : null}
 						{placeholder ? (
-							<small>宿位排列为示意,尚非经典格位;冲照(Vedha)暂不判断</small>
+							<small>宿位排列为示意，尚非经典格位；冲照(Vedha)暂不判断</small>
 						) : null}
 					</span>
 				</div>

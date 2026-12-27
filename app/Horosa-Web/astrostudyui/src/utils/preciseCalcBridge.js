@@ -14,6 +14,7 @@ import { buildLocalJieqiYearSeed, getDayGanZhi } from './localNongliAdapter';
 import { registerProcessCache } from './processCacheRegistry';
 import { dateKeyOfStr, parseDateParts } from './dateStrSafe';
 import { normalizeZone } from './zoneText';
+import { pillarsWithoutLuckEnabled } from './perfFlags';
 
 const NONG_LI_KEYS = ['date', 'time', 'zone', 'lon', 'lat', 'gpsLat', 'gpsLon', 'ad', 'gender', 'after23NewDay', 'lateZiHourUseNextDay', 'timeAlg'];
 const JIE_QI_SEED_KEYS = ['year', 'ad', 'zone', 'lon', 'lat', 'gpsLat', 'gpsLon', 'timeAlg', 'jieqis', 'seedOnly'];
@@ -332,7 +333,8 @@ function ensureYearGZByLunar(result, reqParams){
 		return result;
 	}
 	try{
-		const local = buildLocalNongliFallback(reqParams);
+		// 这里只读年干支与随日界进位的农历几项,运限三表一概不用 → 不展开
+		const local = buildLocalNongliFallback(pillarsWithoutLuckEnabled() ? { ...reqParams, withoutLuck: true } : reqParams);
 		const add = {};
 		if(local && needYear && local.yearGZByLunar){ add.yearGZByLunar = local.yearGZByLunar; }
 		if(local && needRoll && local.ziweiDayNum !== undefined && local.ziweiDayNum !== null){

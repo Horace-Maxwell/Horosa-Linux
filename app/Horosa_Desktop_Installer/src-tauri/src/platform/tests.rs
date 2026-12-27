@@ -29,105 +29,66 @@ fn only_nvidia_gpus_reads_drm_cards_and_ignores_connectors() {
 }
 
 #[test]
-fn app_menu_title_follows_shell_language_off_macos() {
-    assert_eq!(app_menu_title_for(ShellScript::Hans), APP_NAME);
-    if cfg!(target_os = "macos") {
-        assert_eq!(app_menu_title_for(ShellScript::En), APP_NAME);
-        assert_eq!(app_menu_title_for(ShellScript::Hant), APP_NAME);
-    } else {
-        assert_eq!(app_menu_title_for(ShellScript::En), "Horosa");
-        assert_eq!(app_menu_title_for(ShellScript::Hant), "星闕");
-    }
-}
-
-#[test]
-fn script_for_locale_maps_posix_and_bcp47_names() {
-    use ShellScript::{En, Hans, Hant};
-    for (tag, want) in [
-        ("zh_CN.UTF-8", Some(Hans)),
-        ("zh_SG", Some(Hans)),
-        ("zh", Some(Hans)),
-        ("zh_TW.UTF-8", Some(Hant)),
-        ("zh_HK", Some(Hant)),
-        ("zh_MO.utf8", Some(Hant)),
-        ("zh-Hant-CN", Some(Hant)), // 写明字形的照写明的,不看地区
-        ("zh_Hans_HK", Some(Hans)),
-        ("zh_CN@hant", Some(Hant)),
-        ("yue_HK", Some(Hant)),
-        ("yue", Some(Hant)),
-        ("en_US.UTF-8", Some(En)),
-        ("en-GB", Some(En)),
-        ("EN", Some(En)),
-        ("hans", Some(Hans)),
-        ("hant", Some(Hant)),
-        ("de_DE.UTF-8", None),
-        ("ja_JP", None),
-        ("C", None),
-        ("C.UTF-8", None),
-        ("POSIX", None),
-        ("", None),
+fn posix_locale_names_pick_the_right_script() {
+    use ShellScript::{En, Hans, Hant, Ja};
+    for (locale, want) in [
+        ("zh_CN.UTF-8", Hans),
+        ("zh_SG", Hans),
+        ("zh", Hans),
+        ("zh_TW.UTF-8", Hant),
+        ("zh_HK", Hant),
+        ("zh_MO.utf8", Hant),
+        ("zh_Hans_HK", Hans), // 写明字形的照写明的,不看地区
+        ("zh_CN@hant", Hant),
+        ("zh_CN.UTF-8@pinyin", Hans),
+        ("yue_HK", Hant),
+        ("en_US.UTF-8", En),
+        ("ja_JP.UTF-8", Ja),
+        ("ja", Ja),
+        ("de_DE.UTF-8", En), // 没有德文界面:英文
+        ("", En),
     ] {
-        assert_eq!(script_for_locale(tag), want, "{tag}");
+        let got = script_for_languages(&[language_tag(locale)]);
+        assert_eq!(got, want, "{locale}");
     }
 }
 
 #[test]
-fn detect_system_script_follows_gettext_precedence() {
-    use ShellScript::{En, Hans, Hant};
+fn system_languages_follow_gettext_precedence() {
+    use ShellScript::{En, Hans, Hant, Ja};
     let detect = |vars: &[(&str, &str)]| {
-        detect_system_script(|name| {
+        script_for_languages(&languages_from_env(|name| {
             vars.iter()
                 .find(|(k, _)| *k == name)
                 .map(|(_, v)| v.to_string())
-        })
+        }))
     };
-    // 什么都没设 / C / POSIX:按惯例是英文
+    // 什么都没设 / C / POSIX:按惯例是英文,LANGUAGE 不作数
     assert_eq!(detect(&[]), En);
     assert_eq!(detect(&[("LANG", "C.UTF-8")]), En);
-    assert_eq!(detect(&[("LANG", "POSIX"), ("LANGUAGE", "zh_CN")]), En); // C locale 下 LANGUAGE 不作数
+    assert_eq!(detect(&[("LANG", "POSIX"), ("LANGUAGE", "zh_CN")]), En);
     assert_eq!(detect(&[("LANG", "")]), En);
-    // LANG 单独
-    assert_eq!(detect(&[("LANG", "en_US.UTF-8")]), En);
     assert_eq!(detect(&[("LANG", "zh_CN.UTF-8")]), Hans);
-    assert_eq!(detect(&[("LANG", "zh_TW.UTF-8")]), Hant);
     // LC_MESSAGES 压过 LANG,LC_ALL 压过两者;空串当没设
-    assert_eq!(
-        detect(&[("LANG", "zh_CN.UTF-8"), ("LC_MESSAGES", "en_US.UTF-8")]),
-        En
-    );
-    assert_eq!(
-        detect(&[
-            ("LANG", "en_US.UTF-8"),
-            ("LC_MESSAGES", "en_US.UTF-8"),
-            ("LC_ALL", "zh_HK.UTF-8")
-        ]),
-        Hant
-    );
+    let mixed = [("LANG", "zh_CN.UTF-8"), ("LC_MESSAGES", "en_US.UTF-8")];
+    assert_eq!(detect(&mixed), En);
+    let all = [("LC_MESSAGES", "en_US.UTF-8"), ("LC_ALL", "zh_HK.UTF-8")];
+    assert_eq!(detect(&all), Hant);
     assert_eq!(detect(&[("LANG", "zh_CN.UTF-8"), ("LC_ALL", "")]), Hans);
-    // LANGUAGE 是按优先次序排的清单,取第一个认得的;先于 LC_ALL / LANG
-    assert_eq!(
-        detect(&[("LANG", "en_US.UTF-8"), ("LANGUAGE", "zh_CN:en")]),
-        Hans
-    );
-    assert_eq!(
-        detect(&[("LANG", "zh_CN.UTF-8"), ("LANGUAGE", "de:zh_TW:en")]),
-        Hant
-    );
-    assert_eq!(
-        detect(&[("LANG", "zh_CN.UTF-8"), ("LANGUAGE", "en_GB:en")]),
-        En
-    );
-    // 只按界面语言,不看地区格式(时间、货币用中文格式不等于要中文界面)
-    assert_eq!(
-        detect(&[("LANG", "en_US.UTF-8"), ("LC_TIME", "zh_CN.UTF-8")]),
-        En
-    );
-    // 设了语言但不认得:英文
-    assert_eq!(detect(&[("LANG", "de_DE.UTF-8")]), En);
-    assert_eq!(
-        detect(&[("LANG", "ja_JP.UTF-8"), ("LANGUAGE", "ja:fr")]),
-        En
-    );
+    // LANGUAGE 是按优先次序排的清单,取第一个有的;先于 LC_ALL / LANG
+    for (language, want) in [
+        ("zh_CN:en", Hans),
+        ("de:zh_TW:en", Hant),
+        ("en_GB:en", En),
+        ("ja:en", Ja),
+        ("de:fr", Ja), // 清单里一个都没有:回到 LANG
+    ] {
+        let vars = [("LANG", "ja_JP.UTF-8"), ("LANGUAGE", language)];
+        assert_eq!(detect(&vars), want, "{language}");
+    }
+    // 不看地区格式:时间用中文写法不等于要中文界面
+    let formats = [("LANG", "en_US.UTF-8"), ("LC_TIME", "zh_CN.UTF-8")];
+    assert_eq!(detect(&formats), En);
 }
 
 #[test]
@@ -145,7 +106,7 @@ fn main_app_url_carries_shell_language_only_when_it_changed_this_launch() {
         main_app_url_extra_for(Hans, Hant as u8, false),
         "&shellScript=hans&shellScriptForce=1"
     );
-    // HOROSA_LANG 指定的、或交接文件还在的:即使与上次相同也带(主界面存的可能是另一档)
+    // HOROSA_LANG 指定的:即使与上次相同也带(主界面存的可能是另一档)
     assert_eq!(
         main_app_url_extra_for(Hant, Hant as u8, true),
         "&shellScript=hant&shellScriptForce=1"
@@ -153,52 +114,19 @@ fn main_app_url_carries_shell_language_only_when_it_changed_this_launch() {
 }
 
 #[test]
-fn first_run_plan_honours_the_language_chosen_at_install_time() {
-    use FirstRunPlan::{Adopt, Keep, Switch};
-    use ShellScript::{En, Hans, Hant};
-    let never = || -> ShellScript { panic!("不该去看系统语言") };
-    // 安装时选了语言:不论新老用户都照办(这是用户刚刚明说的),也不去看系统语言
-    assert_eq!(
-        first_run_plan(Some("en\n"), false, false, never),
-        Switch(En)
-    );
-    assert_eq!(
-        first_run_plan(Some("hant"), true, true, never),
-        Switch(Hant)
-    );
-    assert_eq!(
-        first_run_plan(Some(" hans "), true, false, never),
-        Switch(Hans)
-    );
-    assert_eq!(
-        first_run_plan(Some("zh-TW"), false, true, never),
-        Switch(Hant)
-    );
-    // 壳的档已定、主界面还没接过去(上次首启那一页没走完就关了):档不变,只是再带一次
-    assert_eq!(
-        first_run_plan(Some(LANGUAGE_HANDOFF_ADOPT), true, false, never),
-        Adopt
-    );
-    assert_eq!(first_run_plan(Some("adopt\n"), true, true, never), Adopt);
-    // 没有交接文件:全新安装按系统语言,老用户不动
-    assert_eq!(first_run_plan(None, false, false, || En), Switch(En));
-    assert_eq!(first_run_plan(None, false, false, || Hant), Switch(Hant));
-    assert_eq!(first_run_plan(None, true, false, never), Keep);
-    assert_eq!(first_run_plan(None, false, true, never), Keep);
-    // 交接文件写坏了:当它不存在
-    assert_eq!(
-        first_run_plan(Some("klingon"), false, false, || En),
-        Switch(En)
-    );
-    assert_eq!(first_run_plan(Some(""), true, true, never), Keep);
-    // 文件名与标记是安装脚本和壳之间的约定,install.sh 里写的是同一个名字
-    assert_eq!(LANGUAGE_HANDOFF_FILE, "language_handoff");
+fn installer_and_shell_agree_on_the_language_choice_file() {
     let installer = include_str!("../../../../../install.sh");
-    assert!(installer.contains("$CONFIG_DIR/language_handoff"));
+    assert!(installer.contains(&format!("$SHARED_DIR/{INSTALLER_UI_LANGUAGE_FILE}")));
+    assert!(installer.contains(r"printf '%s\n%s-%s\n'"));
+    let choice = parse_installer_ui_choice("ja\n1766860000-4242\n");
+    assert_eq!(
+        choice,
+        Some((ShellScript::Ja, "1766860000-4242".to_string()))
+    );
 }
 
 #[test]
-fn linux_strings_table_has_all_three_scripts_for_every_id() {
+fn linux_strings_table_has_every_language_for_every_id() {
     let table: serde_json::Value =
         serde_json::from_str(include_str!("../../linux_strings.json")).unwrap();
     let mut ids = 0;
@@ -207,7 +135,12 @@ fn linux_strings_table_has_all_three_scripts_for_every_id() {
             continue;
         }
         ids += 1;
-        for script in [ShellScript::Hans, ShellScript::Hant, ShellScript::En] {
+        for script in [
+            ShellScript::Hans,
+            ShellScript::Hant,
+            ShellScript::En,
+            ShellScript::Ja,
+        ] {
             let text = entry.get(script.as_str()).and_then(|v| v.as_str());
             assert!(
                 text.is_some_and(|t| !t.trim().is_empty()),
@@ -383,6 +316,19 @@ fn font_config_keeps_the_system_setup_and_trims_every_alias() {
         assert!(!xml.contains(&format!("<string>{name}</string>")), "{name}");
     }
     assert!(script.contains(r#"src:local(\"Songti SC\"),local(\"Noto Serif CJK SC\")"#));
+    // 每种界面语言先用当地字形,缺了再借
+    assert!(script.contains(r#"src:local(\"Noto Sans CJK JP\")"#));
+    assert!(script.contains(r#"src:local(\"Noto Serif CJK TC\")"#));
+    // 页面在日文 / 繁体下点名的字体文件都登记过,每次查找才不会多花 8 毫秒
+    let page =
+        include_str!("../../../../Horosa-Web/astrostudyui/src/utils/scriptConvert/scriptFonts.js");
+    let table = &page[page.find("const GOTHIC").unwrap()..page.find("const STYLE_ID").unwrap()];
+    for name in table.split('\'').skip(1).step_by(2) {
+        let known = name.starts_with(|c: char| c.is_ascii_digit())
+            || ["STFangsong", "FangSong"].contains(&name)
+            || xml.contains(&format!("<string>{name}</string>"));
+        assert!(known, "fonts.rs 没有登记 {name}");
+    }
 }
 
 /// 退出发生在启动途中:脚本要被停掉、它用的端口要交出来,之后也不许再启动。

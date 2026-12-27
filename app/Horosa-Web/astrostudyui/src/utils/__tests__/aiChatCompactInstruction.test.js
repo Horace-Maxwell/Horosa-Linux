@@ -16,9 +16,9 @@ it('buildCompactSystem:空=逐字 COMPACT_SYSTEM;有指令=追加一行并截 30
 	expect(buildCompactSystem('   ')).toBe(COMPACT_SYSTEM);
 	const s = buildCompactSystem('只保留\n事业相关的结论');
 	expect(s.startsWith(COMPACT_SYSTEM)).toBe(true);
-	expect(s.split('\n').pop()).toBe('用户对这次压缩的附加要求(优先满足,但不得违背上面的保留清单):只保留 事业相关的结论');
+	expect(s.split('\n').pop()).toBe('用户对这次压缩的附加要求(优先满足，但不得违背上面的保留清单)：只保留 事业相关的结论');
 	const long = buildCompactSystem('甲'.repeat(COMPACT_INSTRUCTION_MAX + 50));
-	expect(long.split('\n').pop().length).toBe('用户对这次压缩的附加要求(优先满足,但不得违背上面的保留清单):'.length + COMPACT_INSTRUCTION_MAX);
+	expect(long.split('\n').pop().length).toBe('用户对这次压缩的附加要求(优先满足，但不得违背上面的保留清单)：'.length + COMPACT_INSTRUCTION_MAX);
 });
 
 it('阈值偏好:缺省 null;归一夹在 [MIN,MAX];写入嵌套 uiPrefs 不碰同级键;清空删键;派发变更事件', ()=>{

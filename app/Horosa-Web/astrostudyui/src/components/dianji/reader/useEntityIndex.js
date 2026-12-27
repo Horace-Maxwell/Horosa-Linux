@@ -24,7 +24,6 @@ function loadSources(){
 	}
 	return sourcesPromise;
 }
-export function __resetEntitySourcesForTests(){ sourcesPromise = null; }
 
 const variantsOf = (w)=>{ try{ return scriptQueryVariants(w, { anyScript: true }); }catch(e){ return [w]; } };
 

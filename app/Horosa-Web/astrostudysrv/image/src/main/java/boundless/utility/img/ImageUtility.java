@@ -726,8 +726,6 @@ public class ImageUtility {
 	}
 
 	public static int getFontPixelFromSize(int sz){
-//		double n = 1.0 * sz / 72 * 96;
-//		return ConvertUtility.getValueAsInt(n);
 		return sz;
 	}
 	
@@ -1276,32 +1274,6 @@ public class ImageUtility {
     		e.printStackTrace();
     		return "";
     	}
-    }
-	
-    public static void main(String[] args){
-    	createRandomCodeImage(200, 100, "/Users/Shared/file/token");
-    	scale("/Users/Shared/file/token.jpg", "/Users/Shared/file/token0", 400, 400);
-//    	scaleByHeight("/Users/Shared/file/token.jpg", "/Users/Shared/file/token1", 50);
-//    	scaleByWidth("/Users/Shared/file/token.jpg", "/Users/Shared/file/token2", 300);
-//    	cut("/Users/Shared/file/token.jpg", "/Users/Shared/file/token3", 160, 80);
-    	
-//    	createScreenshot("/Users/Shared/file/tsc.png");
-    	
-    	String[] txt = new String[] {
-    			"WLYHXWHYSDE0591DDC-D-4-1", "WLYHXWHYSDE0591DDC-D-WD-5__^title^__现场控制器", "wlyhxwhzx0D0591DDC_D_WD_5"
-    	};
-    	
-    	int sz = 100;
-    	String[] strs = new String[sz];
-    	for(int i=0; i<sz; i++) {
-    		strs[i] = String.format("%s-%d", StringUtility.getUUID(), i);
-    	}
-    	long ms = System.currentTimeMillis();
-    	byte[] qrimg = getQRCode(strs, 600, "/Users/Shared/file/token0.jpg", 40, 2000, true);
-    	long ms1 = System.currentTimeMillis();
-    	FileUtility.save("/Users/Shared/file/qrimg.png", qrimg);
-    	System.out.println(String.format("ms: %d", ms1 - ms));    	
-    	    	
     }
     
 }

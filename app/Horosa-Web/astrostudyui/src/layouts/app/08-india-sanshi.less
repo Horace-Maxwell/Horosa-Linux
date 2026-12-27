@@ -56,78 +56,13 @@
         min-height: 0;
     }
 
-    .horosa-workspace-shell .horosa-india-input-section {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        min-width: 0;
-        padding: 10px 11px;
-        border: 1px solid rgba(215, 173, 105, 0.16);
-        border-radius: 6px;
-        background: rgba(255, 255, 255, 0.018);
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-india-input-section {
-        border-color: var(--horosa-border);
-        background: var(--horosa-surface-solid);
-    }
-
-    .horosa-workspace-shell .horosa-india-field-title {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        color: var(--horosa-astro-gold);
-        font-size: var(--horosa-fs-body);
-        font-weight: 720;
-    }
-
-    .horosa-workspace-shell .horosa-india-field-title .xq-icon {
-        font-size: var(--horosa-fs-title-sm);
-    }
-
-    .horosa-workspace-shell .horosa-india-time-control .ant-row {
-        margin-right: 0 !important;
-        margin-left: 0 !important;
-        row-gap: 5px;
-    }
-
-    .horosa-workspace-shell .horosa-india-time-control .ant-col {
-        padding-right: 2px !important;
-        padding-left: 2px !important;
-    }
-
     .horosa-workspace-shell .horosa-india-redesign .xq-select {
         width: 100%;
     }
 
     .horosa-workspace-shell .horosa-india-redesign .xq-select .ant-select-arrow,
     .horosa-workspace-shell .horosa-india-redesign .ant-picker-suffix {
-        color: var(--horosa-astro-gold);
-    }
-
-    .horosa-workspace-shell .horosa-india-place-button.ant-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 100%;
-        font-weight: 650;
-    }
-
-    .horosa-workspace-shell .horosa-india-geo-readout {
-        min-height: 32px;
-        padding: 7px 9px;
-        border: 1px solid rgba(215, 173, 105, 0.12);
-        border-radius: 6px;
-        background: rgba(255, 255, 255, 0.012);
-        color: var(--horosa-astro-muted);
-        font-size: var(--horosa-fs-small);
-        line-height: 1.35;
-        word-break: break-word;
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-india-geo-readout {
-        border-color: var(--horosa-border);
-        background: rgba(255, 255, 255, 0.52);
+        color: var(--horosa-gold-ink);
     }
 
     .horosa-workspace-shell .horosa-india-select-grid {
@@ -155,7 +90,7 @@
         grid-column-end: -1;
         display: flex;
         align-items: baseline;
-        justify-content: space-between;
+        justify-content: space-between; column-gap: 10px;
         font-size: var(--horosa-fs-caption);
         font-weight: 600;
         letter-spacing: 0.04em;
@@ -173,10 +108,9 @@
     .horosa-india-variant-field {
         min-width: 0;
         > span {
+            min-width: 0;
+            overflow-wrap: break-word;
             display: block;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
             font-size: var(--horosa-fs-caption);
             line-height: 16px;
         }
@@ -191,15 +125,17 @@
             .ant-segmented-item,
             .ant-radio-button-wrapper {
                 flex: 1;
+                display: flex;
+                align-items: center;
+                justify-content: center;
                 min-width: 0;
                 text-align: center;
                 font-size: var(--horosa-fs-caption);
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                padding: 0 6px;
-                line-height: 24px;
-                height: 26px;
+                white-space: normal;
+                padding: 2px 6px;
+                line-height: 1.3;
+                height: auto;
+                min-height: 26px;
             }
         }
         span > .horosa-india-variant-dot {
@@ -223,15 +159,6 @@
         }
         .ant-segmented-item,
         > .ant-radio-group:not(.is-wrapped) .ant-radio-button-wrapper { flex: 1; min-width: 0; text-align: center; }
-        .horosa-india-annual-row {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin-top: 8px;
-            flex-wrap: wrap;
-            .ant-segmented, .ant-radio-group { width: auto; flex: 1; min-width: 132px; display: flex; }
-            .ant-radio-button-wrapper { flex: 1; text-align: center; white-space: nowrap; }
-        }
     }
     .horosa-india-pill-toggle {
         appearance: none;
@@ -267,8 +194,6 @@
     }
     .horosa-india-data-row.is-dasha-active {
         background: linear-gradient(90deg, var(--horosa-gold-soft, rgba(184, 150, 62, 0.14)), transparent 82%);
-        border-left: 2px solid var(--horosa-accent-strong, #b8963e);
-        padding-left: 6px;
         border-radius: 4px;
         strong { color: var(--horosa-accent-strong, #b8963e); }
         em { color: var(--horosa-accent-strong, #b8963e); font-weight: 600; }
@@ -324,76 +249,6 @@
         margin-top: 10px;
     }
 
-    .horosa-workspace-shell .horosa-india-jyotish-nav {
-        gap: 9px;
-    }
-
-    .horosa-workspace-shell .horosa-india-jyotish-buttons {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 7px;
-    }
-
-    .horosa-workspace-shell .horosa-india-jyotish-button {
-        display: grid;
-        grid-template-columns: 22px minmax(0, 1fr);
-        grid-template-rows: auto auto;
-        gap: 1px 7px;
-        align-items: center;
-        min-width: 0;
-        min-height: 42px;
-        padding: 7px 8px;
-        border: 1px solid rgba(215, 173, 105, 0.14);
-        border-radius: 6px;
-        background: rgba(255, 255, 255, 0.018);
-        color: var(--horosa-astro-text);
-        cursor: pointer;
-        font: inherit;
-        text-align: left;
-        transition: border-color 0.16s ease, background 0.16s ease;
-    }
-
-    .horosa-workspace-shell .horosa-india-jyotish-button .xq-icon {
-        grid-row: 1 / span 2;
-        color: var(--horosa-astro-gold);
-        font-size: 17px;
-    }
-
-    .horosa-workspace-shell .horosa-india-jyotish-button span {
-        overflow: hidden;
-        font-size: var(--horosa-fs-small);
-        font-weight: 720;
-        line-height: 1.12;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .horosa-workspace-shell .horosa-india-jyotish-button em {
-        overflow: hidden;
-        color: var(--horosa-astro-muted);
-        font-size: var(--horosa-fs-caption);
-        font-style: normal;
-        line-height: 1.12;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .horosa-workspace-shell .horosa-india-jyotish-button:hover,
-    .horosa-workspace-shell .horosa-india-jyotish-button.is-active {
-        border-color: rgba(231, 189, 117, 0.42);
-        background: rgba(231, 189, 117, 0.08);
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-india-jyotish-button {
-        border-color: var(--horosa-border);
-        background: var(--horosa-surface-solid);
-        color: var(--horosa-text);
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-india-jyotish-button.is-active {
-        background: var(--horosa-gold-soft);
-    }
-
     .horosa-workspace-shell .horosa-india-redesign .horosa-india-chart-panel {
         display: flex;
         align-items: center;
@@ -431,21 +286,6 @@
     .horosa-workspace-shell .horosa-india-redesign .horosa-india-tabs .ant-tabs-content-holder {
         height: 100%;
         overflow: auto;
-    }
-
-    .horosa-workspace-shell .horosa-india-quick-actions {
-        grid-template-columns: repeat(8, minmax(76px, 1fr));
-    }
-
-    .horosa-workspace-shell .horosa-india-quick-button.is-active {
-        border-color: rgba(231, 189, 117, 0.52);
-        background: rgba(231, 189, 117, 0.14);
-        color: var(--horosa-astro-gold);
-    }
-
-    .horosa-workspace-shell .horosa-india-quick-button.is-active .horosa-bottom-quick-icon {
-        background: rgba(231, 189, 117, 0.18);
-        color: var(--horosa-astro-gold);
     }
 
     .horosa-workspace-shell .horosa-liureng-redesign .horosa-liureng-redesign-layout {
@@ -513,19 +353,6 @@
         background: var(--horosa-surface-solid);
     }
 
-    .horosa-workspace-shell .horosa-liureng-field-title {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        color: var(--horosa-astro-gold);
-        font-size: var(--horosa-fs-body);
-        font-weight: 720;
-    }
-
-    .horosa-workspace-shell .horosa-liureng-field-title .xq-icon {
-        font-size: var(--horosa-fs-title-sm);
-    }
-
     .horosa-workspace-shell .horosa-liureng-redesign .horosa-liureng-input-section .ant-row {
         margin-right: 0 !important;
         margin-left: 0 !important;
@@ -546,7 +373,7 @@
 
     .horosa-workspace-shell .horosa-liureng-redesign .xq-select .ant-select-arrow,
     .horosa-workspace-shell .horosa-liureng-redesign .ant-picker-suffix {
-        color: var(--horosa-astro-gold);
+        color: var(--horosa-gold-ink);
     }
 
     .horosa-workspace-shell .horosa-liureng-select-grid {
@@ -587,36 +414,6 @@
     .horosa-workspace-shell .horosa-liureng-action-row .ant-btn {
         width: 100%;
         font-weight: 720;
-    }
-
-    .horosa-workspace-shell .horosa-liureng-quick-actions {
-        grid-template-columns: repeat(9, minmax(72px, 1fr));
-    }
-
-    .horosa-workspace-shell .horosa-liureng-meta-quick-button {
-        border-color: rgba(215, 173, 105, 0.34);
-        background: rgba(255, 255, 255, 0.016);
-    }
-
-    .horosa-workspace-shell .horosa-liureng-meta-quick-button strong {
-        overflow: hidden;
-        width: 100%;
-        color: var(--horosa-astro-gold);
-        font-size: var(--horosa-fs-body);
-        font-weight: 760;
-        text-align: center;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .horosa-workspace-shell .horosa-liureng-meta-quick-button span {
-        color: var(--horosa-astro-muted);
-        font-size: var(--horosa-fs-caption);
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-liureng-meta-quick-button {
-        border-color: rgba(184, 137, 63, 0.28);
-        background: var(--horosa-surface-solid);
     }
 
     .horosa-workspace-shell .horosa-liureng-redesign .horosa-liureng-chart-panel {

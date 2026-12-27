@@ -2,7 +2,11 @@
 // 各宿主原先各抄一份,逐字相同,收成单一来源。
 import DateTime from '../comp/DateTime';
 import { resolveGeoZone } from '../../utils/timezone';
+import { datePartOf, toDashDate } from '../../utils/dateStrSafe';
 import { convertLatToStr, convertLonToStr } from '../astro/AstroHelper';
+import { MODULE_SNAPSHOT_PREPARE_EVENT, loadFreshModuleAISnapshot } from '../../utils/moduleSnapshotRefresh';
+import { waitForCastRequests } from '../../utils/requestActivity';
+import { zeriFullWanted, ZERI_FULL_EXPLAIN_ROWS } from '../../utils/zeriSnapshotPrefs';
 
 export function pad2(n){
 	return n < 10 ? `0${n}` : `${n}`;
@@ -73,7 +77,7 @@ export function zeriPlotZone(geo, pickText, frozen){
 	const g = geo || {};
 	const fallback = g.zone !== undefined && g.zone !== null ? g.zone : '+08:00';
 	if(frozen || !g.zoneAuto){ return fallback; }
-	return zeriAutoZoneAt(g, `${pickText || ''}`.slice(0, 10)) || fallback;
+	return zeriAutoZoneAt(g, datePartOf(pickText)) || fallback;
 }
 
 // 选地点弹窗回传 → 工作台地点(九家宿主与天星同一口径):
@@ -105,9 +109,121 @@ export function zeriGeoFromPick(prev, rec, refDate){
 	};
 }
 
+// 盘上的时区是不是「按地点自动」:与该地当天该有的时区一致就是(换了起始日要跟着夏令时走);亲手改成别的不算
+export function zeriBoardZoneIsAuto(params){
+	const p = params || {};
+	const day = datePartOf(toDashDate(`${p.date || ''}`));
+	return !!p.zone && !!day && zeriAutoZoneAt({ gpsLat: p.gpsLat, gpsLon: p.gpsLon, zoneAuto: true }, day) === p.zone;
+}
+
 // 按地点自动的时区在某天的值(时间范围改了起始日 / 跨夏令时提示用);不是自动时区或求不出 → null
 export function zeriAutoZoneAt(geo, dateStr){
 	const g = geo || {};
 	if(!g.zoneAuto || !Number.isFinite(Number(g.gpsLat)) || !Number.isFinite(Number(g.gpsLon)) || !dateStr){ return null; }
 	return resolveGeoZone({ gpsLat: Number(g.gpsLat), gpsLng: Number(g.gpsLon) }, dateStr) || null;
+}
+
+// 点选之后内嵌页左栏又亲手改了时刻 / 地点:看盘那一条据此写明「盘已改到别的时刻」
+// (载入事盘时内嵌页会把存下的时刻、地点照原样送回来:跟点选的那一刻、那个地方一样的不算改)
+const PLACE_KEYS = ['zone', 'lat', 'lon', 'gpsLat', 'gpsLon'];
+const patchValue = (f)=>(f && typeof f === 'object' && 'value' in f ? f.value : f);
+const samePlaceValue = (a, b)=>`${a}` === `${b}` || (a !== '' && b !== '' && Math.abs(Number(a) - Number(b)) < 0.001);
+export function embedMomentMoved(patch, picked, geo){
+	if(!patch){ return false; }
+	const has = (k)=>Object.prototype.hasOwnProperty.call(patch, k);
+	if(['date', 'time', 'ad'].some(has) && (!picked || momentTextOfFields({ date: patch.date || patch.time, time: patch.time || patch.date }) !== picked)){ return true; }
+	return PLACE_KEYS.some((k)=>has(k) && !samePlaceValue(patchValue(patch[k]), (geo || {})[k]));
+}
+
+// 结果行 → 起盘那一刻「YYYY-MM-DD HH:mm:ss」:which = 'end' 取这一段的末尾。引擎给到秒,一秒不舍;只写到分的老结果补成整分
+export function rowMoment(row, which){
+	const r = row || {};
+	const raw = `${(which === 'end' ? (r.pickEnd || r.end) : (r.pick || r.start)) || r.start || ''}`.trim();
+	return /[ T]\d{2}:\d{2}$/.test(raw) ? `${raw}:00` : raw;
+}
+// 同上,拆成 { date, time };认不出(没有时刻 / 坏形)= null
+export function rowMomentParts(row, which){
+	const m = /^(-?\d{1,5}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})$/.exec(rowMoment(row, which));   // 年带符号 1–5 位
+	return m ? { date: m[1], time: m[2] } : null;
+}
+
+// 看盘那一层比页签盒矮一条(页顶「择日 / 看盘」)
+export const ZERI_BAR_H = 54;
+export function zeriBoardHeight(h){
+	return h ? h - ZERI_BAR_H : undefined;
+}
+
+// 内嵌技法页自己的「保存」(六壬 / 三式 / 太乙 / 奇门 / 天星:存的是那一页的课 / 局 / 盘,附带「择日」那一份)
+export function saveBoardCase(page){
+	const fn = page && (page.clickSaveCase || page.clickSave || page.saveCase);
+	if(typeof fn === 'function'){ fn.call(page); }
+}
+
+// 内嵌页自己持有时刻的几家(奇门 / 黄历 / 天星):每次重存快照时拿所见那张盘的时刻与点选的那一刻比,不同 = 盘已改到别处。
+// 快照在内嵌页的提交阶段里存,不在当场 setState
+export function noteBoardMoment(host, shownText){
+	const picked = (host.state && host.state.pickText) || '';
+	const moved = !!picked && !!shownText && shownText !== picked;
+	if(moved === !!(host.state && host.state.boardMoved)){ return; }
+	setTimeout(()=>{
+		if(!host.unmounted && host.state && picked === host.state.pickText){ host.setState({ boardMoved: moved }); }
+	}, 0);
+}
+
+// 起盘字段(date / time 各一格 DateTime)→「YYYY-MM-DD HH:mm:ss」;取不到 = 空串
+export function momentTextOfFields(fields){
+	const d = fields && fields.date && fields.date.value;
+	const t = fields && fields.time && fields.time.value;
+	if(!d || typeof d.format !== 'function' || !t || typeof t.format !== 'function'){ return ''; }
+	return `${d.format('YYYY-MM-DD')} ${t.format('HH:mm:ss')}`;
+}
+
+// 等内嵌页真的排到 moment 那一刻:看它自己写的「起盘信息」一段(后面的命中清单也列着这些时刻,不能拿全文比)。
+// 三式要接连算四盘,「取数都回来了」不等于盘已换好。公元前的写法各页不一,认不出就等到上限,照已有的导出
+const BOARD_STEP_MS = 120;
+const BOARD_WAIT_MS = 8000;
+export function boardShows(text, moment, dayGrain){
+	const head = `${text || ''}`.split(/\n(?=[[【])/)[0];
+	const want = dayGrain ? datePartOf(moment) : `${moment}`.slice(0, -3);
+	return !!want && toDashDate(head).includes(want);
+}
+export async function boardReached(slot, moment, dayGrain){
+	const until = Date.now() + BOARD_WAIT_MS;
+	for(;;){
+		// eslint-disable-next-line no-await-in-loop
+		await new Promise((r)=>setTimeout(r, BOARD_STEP_MS));
+		// eslint-disable-next-line no-await-in-loop
+		await waitForCastRequests();
+		const snap = loadFreshModuleAISnapshot(slot);
+		if(boardShows(snap && snap.content, moment, dayGrain)){ return true; }
+		if(Date.now() >= until){ return false; }
+	}
+}
+
+// 判读要问后端的三家(天星、七政、印度):存完整文件之前把每一段的逐条核对取齐(同步引擎的几家当场就能算,不用这一步)。
+// explain(row) → Promise<{ tree }>;取到几条算几条,超时也能用。返回卸载函数
+const FULL_EXPLAIN_LANES = 6;
+export function prepareFullExplains(host, scope, explain){
+	const onPrepare = (evt)=>{
+		const detail = evt && evt.detail;
+		const rows = host.state && host.state.results;
+		if(!detail || detail.module !== scope || !Array.isArray(detail.pending) || !zeriFullWanted() || !Array.isArray(rows) || !rows.length){ return; }
+		if(!host._fullExplains || host._fullExplains.rows !== rows){ host._fullExplains = { rows, list: [] }; }
+		const { list } = host._fullExplains;
+		const todo = rows.slice(0, ZERI_FULL_EXPLAIN_ROWS).map((r, i)=>i).filter((i)=>!list[i]);
+		const lane = async ()=>{
+			while(todo.length){
+				const i = todo.shift();
+				// eslint-disable-next-line no-await-in-loop
+				list[i] = await Promise.resolve().then(()=>explain(rows[i])).catch(()=>null);
+			}
+		};
+		detail.pending.push(Promise.all(Array.from({ length: FULL_EXPLAIN_LANES }, lane)));
+	};
+	window.addEventListener(MODULE_SNAPSHOT_PREPARE_EVENT, onPrepare);
+	return ()=>window.removeEventListener(MODULE_SNAPSHOT_PREPARE_EVENT, onPrepare);
+}
+export function fullExplainAt(host, i){
+	const f = host._fullExplains;
+	return f && f.rows === (host.state && host.state.results) ? f.list[i] || null : null;
 }

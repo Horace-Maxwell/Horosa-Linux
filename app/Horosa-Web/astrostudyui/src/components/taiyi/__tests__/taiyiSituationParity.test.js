@@ -56,11 +56,11 @@ describe('五将发不发(《太乙局·门发将具》)', ()=>{
 	it('无囚迫挟 / 无掩击格挟 → 五将发', ()=>{
 		expect(generalsFa(pan({ taiyiPalace: '子', skyeyes: '巳', sf: '申', homeGeneral: 9, awayGeneral: 6 })).text).toBe('五将发。');
 	});
-	it('客将不发写出缘由;大将落中五 = 杜塞', ()=>{
+	it('客将不发写出缘由；大将落中五 = 杜塞', ()=>{
 		const r = generalsFa(pan({ taiyiPalace: '子', sf: '艮', skyeyes: '巳', homeGeneral: 9, awayGeneral: 6 }));
 		expect(r.zhu).toBe(true);
 		expect(r.ke).toBe(false);
-		expect(r.text).toBe('主将发;客将不发(始击外宫击)。');
-		expect(generalsFa({ taiyiPalace: '子', homeGeneral: 5, awayGeneral: 4, awayGeneralPalace: '酉' }).text).toBe('主将主参不出中门,杜塞无门;客将发。');
+		expect(r.text).toBe('主将发；客将不发(始击外宫击)。');
+		expect(generalsFa({ taiyiPalace: '子', homeGeneral: 5, awayGeneral: 4, awayGeneralPalace: '酉' }).text).toBe('主将主参不出中门，杜塞无门；客将发。');
 	});
 });

@@ -6,6 +6,7 @@ import chinaGeo from '../../assets/china.geo.json';
 import { fetchMap } from '../../services/xuanshi';
 import { createDeferredResizeObserver } from '../../utils/deferredResizeObserver';
 import { pressable } from '../../utils/pressable';
+import { pointerLocalRatio } from '../../utils/zoomDomain';
 
 // 玄学地图 —— 对齐参考地理地图页:echarts 中国底图(宣纸×墨,始终渲染)+ 古都钉点(朱砂 effectScatter,
 // 半径 ∝ 活动量)+ 朝代游历 chips + 右栏「城市榜」。底图常驻:某朝代 0 钉点时也显示地图、仅无散点(非空白)。
@@ -27,12 +28,15 @@ function isDarkAppearance() {
 	try { return document.documentElement.getAttribute('data-horosa-appearance') === 'dark'; } catch (e) { return false; }
 }
 
+const TIP_NAMES = 12;   // 浮在圆点上的小框写几个古名;全部在右边城市榜那一行
+
 export default class XuanShiMap extends React.Component {
 	constructor(props) {
 		super(props);
 		const f = (props.ui && props.ui.map) || {};
 		this.state = { period: f.period || '', points: [], total: 0, loading: false, err: '', selected: null };
 		this._mapEl = React.createRef();
+		this._listEl = React.createRef();
 		this._chart = null;
 		this._geoOk = ensureChinaRegistered();
 		this._onResize = () => { if (this._chart) { this._chart.resize(); } };
@@ -75,6 +79,25 @@ export default class XuanShiMap extends React.Component {
 		this.persist();
 	}
 
+	// 点城市榜的一行:那一行变色,地图上那个点亮起来、浮出它的古名与事件数
+	pick(p) {
+		this.setState({ selected: p });
+		const dataIndex = (this.state.points || []).findIndex((x) => x.modern === p.modern);
+		if (!this._chart || dataIndex < 0) { return; }
+		this._chart.dispatchAction({ type: 'downplay', seriesIndex: 0 });
+		this._chart.dispatchAction({ type: 'highlight', seriesIndex: 0, dataIndex });
+		this._chart.dispatchAction({ type: 'showTip', seriesIndex: 0, dataIndex });
+	}
+
+	// 点了地图上的圆点:右边城市榜滚到那一行
+	revealRow() {
+		const list = this._listEl.current, row = list && list.querySelector('.xuanshi-cityrow.is-active');
+		if (!row) { return; }
+		// 矩形是整页缩放后的尺寸,scrollTop 是缩放前的:先折回同一单位
+		const box = list.getBoundingClientRect();
+		list.scrollTop += (row.getBoundingClientRect().top - box.top) * pointerLocalRatio(list, box).ky - 40;
+	}
+
 	setPeriod(period) { this.setState({ period, selected: null }, () => this.load()); }
 
 	// 始终渲染中国底图(geo) + 钉点散点(effectScatter);0 钉点时 series.data 为空、底图照常。
@@ -87,7 +110,7 @@ export default class XuanShiMap extends React.Component {
 				this._chart = echarts.init(el, null, { renderer: 'canvas' });
 				this._chart.on('click', (params) => {
 					const d = params && params.data;
-					if (d && d.modern) { this.setState({ selected: (this.state.points || []).find((p) => p.modern === d.modern) || null }); }
+					if (d && d.modern) { this.setState({ selected: (this.state.points || []).find((p) => p.modern === d.modern) || null }, () => this.revealRow()); }
 				});
 			}
 			const isDark = isDarkAppearance();
@@ -97,12 +120,15 @@ export default class XuanShiMap extends React.Component {
 			this._chart.setOption({
 				backgroundColor: 'transparent',
 				tooltip: {
-					trigger: 'item',
+					trigger: 'item', confine: true, extraCssText: 'max-width:320px;white-space:normal;',
+					backgroundColor: isDark ? '#1f1a13' : '#fffdf6', borderColor: isDark ? '#3a3225' : '#cfc4a8', textStyle: { color: isDark ? '#efe6d2' : '#1c1611' },
 					formatter: (params) => {
 						const d = params.data;
 						if (!d) { return params.name; }
+						const old = d.ancient || [];
 						return `<div style="font-weight:600">${d.name}</div>`
-							+ `<div style="opacity:.7">古名：${(d.ancient || []).join('、')}</div>`
+							+ `<div style="opacity:.8"><span>古名：</span><span>${old.slice(0, TIP_NAMES).join('、')}</span></div>`
+							+ (old.length > TIP_NAMES ? `<div style="opacity:.8">共 ${old.length} 个，点一下看全部</div>` : '')
 							+ `<div>${d.value[2]} 个事件</div>`;
 					},
 				},
@@ -128,6 +154,7 @@ export default class XuanShiMap extends React.Component {
 						show: true, position: 'right', formatter: '{b}',
 						color: isDark ? '#efe6d2' : '#1c1611', fontFamily: '"Noto Serif SC", serif', fontSize: 11,
 					},
+					labelLayout: { hideOverlap: true },   // 挤在一起时圆点大的先写名字,放大地图其余的就出来
 				}],
 			}, true);
 			setTimeout(() => { if (this._chart) { this._chart.resize(); } }, 100);
@@ -145,10 +172,10 @@ export default class XuanShiMap extends React.Component {
 					<span className="xuanshi-crumb" {...pressable(() => this.props.onHome && this.props.onHome())}>首页</span>
 					<span className="xuanshi-crumb-sep">/</span><span>地理地图</span>
 				</div>
-				<h1 className="xuanshi-display is-hero" style={{ fontSize: 'clamp(26px,calc(3.4 * var(--horosa-lvw, 1vw)),38px)' }}>地理地图</h1>
+				<h1 className="xuanshi-display is-hero">地理地图</h1>
 				<div className="xuanshi-section-sub" style={{ margin: '8px 0 14px' }}>
 					{/* 选了朝代后 count 已由后端改按该期计数(此前恒全时期),页头随之标明所属期。 */}
-					把记录里的地区 / 地点钉到中国地图。<b style={{ color: 'var(--ink)' }}>{points.length}</b> 个城市 · <b style={{ color: 'var(--ink)' }}>{pinCount.toLocaleString()}</b> 个事件钉点{period ? `（${period}）` : '（全时期）'}。
+					<b style={{ color: 'var(--ink)' }}>{points.length}</b> 个城市 · <b style={{ color: 'var(--ink)' }}>{pinCount.toLocaleString()}</b> 个事件钉点{period ? `（${period}）` : '（全时期）'}
 				</div>
 
 				{/* 朝代游历 chips */}
@@ -160,7 +187,7 @@ export default class XuanShiMap extends React.Component {
 				</div>
 
 				{err ? (
-					<div className="xuanshi-center"><XQEmpty description={`载入失败:${err}`} /><span className="xuanshi-link" {...pressable(() => this.load())}>重试</span></div>
+					<div className="xuanshi-center"><XQEmpty description={`载入失败：${err}`} /><span className="xuanshi-link" {...pressable(() => this.load())}>重试</span></div>
 				) : (
 					<div className="xuanshi-map-grid">
 						<div className="xuanshi-card" style={{ padding: 10, minWidth: 0, position: 'relative' }}>
@@ -178,22 +205,22 @@ export default class XuanShiMap extends React.Component {
 							) : null}
 						</div>
 						{/* 城市榜 */}
-						<aside className="xuanshi-card xuanshi-citylist">
+						<aside ref={this._listEl} className="xuanshi-card xuanshi-citylist">
 							<div className="xuanshi-stat-label" style={{ textAlign: 'left', marginBottom: 12 }}>城市榜（{points.length}）</div>
 							{!points.length ? (
 								<div className="xuanshi-stat-sub" style={{ fontSize: 12 }}>{period ? `「${period}」无定位城市` : '无数据'}</div>
-							) : ranked.slice(0, 50).map((p, i) => {
+							) : ranked.map((p, i) => {
 								const sel = selected && selected.modern === p.modern;
 								const byHist = p.by_history || {};
 								return (
-									<div key={i} className={`xuanshi-cityrow${sel ? ' is-active' : ''}`} {...pressable(() => this.setState({ selected: p }))}>
+									<div key={i} className={`xuanshi-cityrow${sel ? ' is-active' : ''}`} {...pressable(() => this.pick(p))}>
 										<div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
 											<span className="xuanshi-display" style={{ fontSize: 15, color: 'var(--ink)' }}>{p.modern}</span>
 											<span className="xuanshi-stat-sub" style={{ fontVariantNumeric: 'tabular-nums' }}>{p.count}</span>
 										</div>
-										{(p.ancient_names || []).length ? <div className="xuanshi-stat-sub" style={{ fontSize: 11, marginTop: 2, lineHeight: 1.5 }}>{(p.ancient_names || []).join('、')}</div> : null}
+										{(p.ancient_names || []).length ? <div className="xuanshi-stat-sub xuanshi-cityold" style={{ fontSize: 11, marginTop: 2, lineHeight: 1.5 }}>{(p.ancient_names || []).join('、')}</div> : null}
 										{Object.keys(byHist).length ? (
-											<div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
+											<div className="xuanshi-citysrc">
 												{Object.entries(byHist).map(([h, n]) => <span key={h} className="xuanshi-chip" style={{ fontSize: 10 }}>{h} {n}</span>)}
 											</div>
 										) : null}

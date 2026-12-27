@@ -1,6 +1,7 @@
 const buildForFile = process.env.BUILD_FOR_FILE === '1';
 // 共享源码(多个技法 / 页面都在用的组件、工具、数据、常量)—— 两个共享 cacheGroup 共用这一条判据
 const SHARED_SRC_RE = /[\\/]src[\\/](components[\\/](kinastro|comp|xq-ui)|utils|data|constants)[\\/]/;
+const SCRIPT_CONVERT_RE = /[\\/]src[\\/]utils[\\/]scriptConvert[\\/]/;
 // 首屏路由块:根路由 "/" 的布局层与首页(umi 路由块的固定名)
 const FIRST_SCREEN_ROUTE_CHUNKS = new Set(['layouts__index', 'p__index']);
 
@@ -9,6 +10,9 @@ export default {
 	outputPath: buildForFile ? 'dist-file' : 'dist',
 	history: buildForFile ? { type: 'hash' } : undefined,
 	hash: true,
+	// 产物里的汉字 / 假名直接写 UTF-8(默认会写成 \uXXXX,一个字 6 字节):全部脚本小三成,日文对照表小近一半、解析也快。
+	// 页面声明了 <meta charset="utf-8">,脚本随页面编码读。
+	terserOptions: { output: { ascii_only: false } },
 	dva: {
 		immer: false,
 	},
@@ -130,9 +134,23 @@ export default {
 							minSize: 0,
 							reuseExistingChunk: true,
 						},
+						// 各语言转换器互相共用的小件(繁简对照、干支拼音等)自成一块:落进 shared-technique 的话,
+						// 英文 / 日文开机为了几十 KB 要先读完整块技法共享源码(5 MB 多),首帧之前全在解析它。
+						scriptCommon: {
+							name: 'script-common',
+							test: SCRIPT_CONVERT_RE,
+							chunks: 'async',
+							priority: 20,
+							minChunks: 2,
+							minSize: 0,
+							reuseExistingChunk: true,
+						},
 						sharedTechnique: {
 							name: 'shared-technique',
-							test: SHARED_SRC_RE,
+							test: (module) => {
+								const file = (module.nameForCondition && module.nameForCondition()) || '';
+								return SHARED_SRC_RE.test(file) && !SCRIPT_CONVERT_RE.test(file);
+							},
 							chunks: 'async',
 							priority: 20,
 							minChunks: 2,
@@ -147,6 +165,16 @@ export default {
 		// 实测破坏中文日期 → 改用 ContextReplacement 精确白名单)
 		config.plugin('moment-locale-trim')
 			.use(webpack.ContextReplacementPlugin, [/moment[\\/]locale$/, /zh-cn/]);
+		// 弹窗 / 抽屉锁整页滚动:原件往 <head> 插拔全页样式,每开每关都让整页重算样式 → 换成写在 body 自己身上的同效件。
+		config.plugin('quiet-scroll-lock')
+			.use(webpack.NormalModuleReplacementPlugin, [/[\\/]useScrollLocker(\.js)?$/, require('path').join(__dirname, 'src/utils/quietScrollLock.js')]);
+		// 星历库的级数求和循环:打包时 for…of / 解构会被编译成逐项走迭代器,一次要求上千个位置时慢一倍多 → 先换成按下标取。
+		// 求和次序不变,结果逐位相同(src/utils/__tests__/astronomyPlainLoops.test.js)。
+		config.module.rule('astronomy-plain-loops')
+			.test(/[\\/]node_modules[\\/]astronomy-engine[\\/]esm[\\/]astronomy\.js$/)
+			.enforce('pre')
+			.use('plain-loops')
+			.loader(require('path').join(__dirname, 'scripts/plain-loops-loader.js'));
 	},
 	title: '星阙 - 玄学与星座云平台',
 }

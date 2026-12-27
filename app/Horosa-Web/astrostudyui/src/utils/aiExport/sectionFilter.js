@@ -1,9 +1,8 @@
-// AI 导出 · 段文本过滤管线:切段、按勾选过滤、旧段名映射、禁段剥离、节气段、行星信息裁剪、空白与字体编码记号清理、美化。
+// AI 导出 · 段文本过滤管线:切段、按勾选过滤、旧段名映射、禁段剥离、节气段、行星信息裁剪、空白清理、美化。
 // 由 utils/aiExport.js 门面统一对外导出。
 import { isDocxTableSep, isTableBodyLine } from '../mdTableParse';
 import {
-	JIEQI_SPLIT_SETTING_KEYS, AI_EXPORT_PRESET_SECTIONS, AI_EXPORT_FORBIDDEN_SECTIONS, STANDALONE_TOKEN_MAP,
-	ZODIAC_CODE_MAP, ZODIAC_STANDALONE_MAP,
+	JIEQI_SPLIT_SETTING_KEYS, AI_EXPORT_PRESET_SECTIONS, AI_EXPORT_FORBIDDEN_SECTIONS,
 } from './presets';
 import {
 	uniqueArray, normalizePlanetInfoSetting, isPlanetInfoTechnique, getPlanetInfoSettingByTechnique,
@@ -245,6 +244,9 @@ export function mapLegacySectionTitle(key, title){
 		// 段名繁体改简体(界面 / 快照一并);老用户自定义里勾过旧名的迁到新名,不被当陌生段丢掉。
 		return '成员卦象';
 	}
+	if(key === 'xianqin' && normalized === '神煞·待校'){
+		return '神煞';   // 段名改过:勾过旧名的迁到新名
+	}
 	return normalized;
 }
 
@@ -300,8 +302,7 @@ export function isUserSectionsExplicitlyCleared(key, settings){
 	return Array.isArray(selected) && selected.length === 0;
 }
 
-export function applyUserSectionFilter(content, key){
-	const settings = loadAIExportSettings();
+export function applyUserSectionFilter(content, key, settings = loadAIExportSettings()){
 	const selected = settings.sections[key];
 	if(!Array.isArray(selected)){
 		// [YC] 默认关段豁免(导出主链):未自定义 → preset−默认关 过滤。与挂载封装
@@ -379,11 +380,10 @@ export function getJieQiWantedSections(settings, activeKey = 'jieqi'){
 	return wanted;
 }
 
-export function applyUserSectionFilterByContext(content, key){
+export function applyUserSectionFilterByContext(content, key, settings = loadAIExportSettings()){
 	if(key !== 'jieqi' && !isJieQiSplitSettingKey(key)){
-		return applyUserSectionFilter(content, key);
+		return applyUserSectionFilter(content, key, settings);
 	}
-	const settings = loadAIExportSettings();
 	const wanted = getJieQiWantedSections(settings, key);
 	if(wanted === null){
 		return content;
@@ -521,68 +521,6 @@ export function normalizeWhitespace(text){
 		.trim();
 }
 
-function replaceStandaloneToken(text, token, replacement){
-	const esc = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-	const pattern = new RegExp(`(^|[\\s,，;；:：()\\[\\]{}\\/\\\\|])${esc}(?=$|[\\s,，;；:：()\\[\\]{}\\/\\\\|])`, 'g');
-	return text.replace(pattern, `$1${replacement}`);
-}
-
-export function likelyHasFontEncodedTokens(text){
-	const src = `${text || ''}`;
-	if(!src){
-		return false;
-	}
-	if(/[☉☽☿♀♂♃♄♅♆♇⚷☊☋⊗♈♉♊♋♌♍♎♏♐♑♒♓☌⚹✶□△☍]/.test(src)){
-		return true;
-	}
-	if(/(^|[\s,，;；:：()\[\]{}\\/|])([A-Za-z${}])(?=$|[\s,，;；:：()\[\]{}\\/|])/m.test(src)){
-		return true;
-	}
-	if(/[a-l](?=\d{1,2}分)/.test(src)){
-		return true;
-	}
-	return false;
-}
-
-export function replaceFontEncodedTokens(text){
-	let out = text || '';
-
-	// 27˚k52分 / 27°k52分 -> 27˚水瓶52分
-	out = out.replace(/(^|[^A-Za-z0-9\u4E00-\u9FFF])(\d{1,2})\s*[˚°º]\s*([a-l])\s*([0-5]?\d)\s*分/gi, (m, p1, deg, code, min)=>{
-		const zodiac = ZODIAC_CODE_MAP[code.toLowerCase()] || code;
-		return `${p1}${deg}˚${zodiac}${min}分`;
-	});
-	// 16k16分 -> 16˚水瓶16分
-	out = out.replace(/(^|[^A-Za-z0-9\u4E00-\u9FFF])(\d{1,2})\s*([a-l])\s*([0-5]?\d)\s*分/gi, (m, p1, deg, code, min)=>{
-		const zodiac = ZODIAC_CODE_MAP[code.toLowerCase()] || code;
-		return `${p1}${deg}˚${zodiac}${min}分`;
-	});
-
-	// A（日）/ 8（人龙星）/ {（信心点） 这类前缀编码，保留括号中的中文名。
-	out = out.replace(/(^|[\s\-•*])([A-Za-z0-9${}])\s*[（(]\s*([^）)]+)\s*[）)]/gm, (m, p1, token, label)=>{
-		const name = (label || '').trim();
-		if(!name){
-			const mapped = STANDALONE_TOKEN_MAP[token];
-			return `${p1}${mapped || ''}`;
-		}
-		return `${p1}${name}`;
-	});
-
-	Object.keys(STANDALONE_TOKEN_MAP).forEach((token)=>{
-		out = replaceStandaloneToken(out, token, STANDALONE_TOKEN_MAP[token]);
-	});
-
-	// 星座单字母残留（如: a , 土 , 海王）转中文星座名。
-	Object.keys(ZODIAC_STANDALONE_MAP).forEach((token)=>{
-		out = replaceStandaloneToken(out, token, ZODIAC_STANDALONE_MAP[token]);
-	});
-
-	// 去掉孤立的编码符号残留。
-	out = out.replace(/(^|[\s,，;；:：\-•*])([{]+)(?=$|[\s,，;；:：\-•*])/g, '$1');
-
-	return out;
-}
-
 function canonicalLine(text){
 	return (text || '')
 		.replace(/\s+/g, '')
@@ -675,18 +613,19 @@ export function beautifyForAI(text){
 	return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-// 温和归一器:保留 v1 的 去噪/段头整形/段内去重/空行压缩,去掉 逐行 `- ` 项目符+逐行插空行+长句强拆
+// 温和归一器:保留 v1 的 去噪/段头整形/紧邻重复行合一/空行压缩,去掉 逐行 `- ` 项目符+逐行插空行+长句强拆
 // (v1 这三样使导出文本约 2 倍膨胀,纯耗 token;人读排版交给 docx/PDF 派生视图)。
 // GFM 表块整块直通(表头行+分隔行前瞻):表行合法"重复",严禁进去重/改写。v1 路径原样保留(经典格式回退阀)。
 export function beautifyForAIGentle(text){
 	const srcLines = (text || '').split('\n');
 	const out = [];
-	let sectionSeen = new Set();
+	let prev = '';
 	for(let i = 0; i < srcLines.length; i++){
 		const raw = srcLines[i] == null ? '' : `${srcLines[i]}`;
 		const val = raw.trim();
 		if(!val){
 			if(out.length && out[out.length - 1] !== ''){ out.push(''); }
+			prev = '';
 			continue;
 		}
 		if(isTableBodyLine(raw) && isDocxTableSep(srcLines[i + 1])){
@@ -696,18 +635,20 @@ export function beautifyForAIGentle(text){
 				j++;
 			}
 			i = j - 1;
+			prev = '';
 			continue;
 		}
 		if(isNoiseLine(val)){ continue; }
 		if(/^\[.+\]$/.test(val)){
 			if(out.length && out[out.length - 1] !== ''){ out.push(''); }
 			out.push(val);
-			sectionSeen = new Set();
+			prev = '';
 			continue;
 		}
+		// 只并紧挨着的重复行(页面文字抽取偶尔把同一行取两遍);隔开的同样文字是内容本身(两宫同值、两柱同神煞),一行不许少
 		const key = canonicalLine(val);
-		if(key && sectionSeen.has(key)){ continue; }
-		if(key){ sectionSeen.add(key); }
+		if(key && key === prev){ continue; }
+		prev = key;
 		out.push(val);
 	}
 	while(out.length && !out[out.length - 1]){ out.pop(); }

@@ -15,7 +15,7 @@ function noChangeOf(args, v, placeResult){
 	if(!keys.length){ return null; }
 	const plan = planSettingsWrite(args.facet, args.technique, v.values, placeResult ? { placeResult } : undefined);
 	if(!plan.known || plan.changedKeys.length){ return null; }
-	return { ok: false, code: 'E_SETTING_NO_CHANGE', message: `「${settingFacetTitle(args.facet, args.technique)}」设置没有变化(写的就是现值 / 删的项本来就没有),未写入` };
+	return { ok: false, code: 'E_SETTING_NO_CHANGE', message: `「${settingFacetTitle(args.facet, args.technique)}」设置没有变化(写的就是现值 / 删的项本来就没有)，未写入` };
 }
 
 // facet=chart 的 schoolPreset:展开成八维再校验;容许度表随后挂回(它不是单独可写的键)。回 { v } 或 { v: 校验失败 }
@@ -41,7 +41,7 @@ export default {
 	level: 'additive',
 	category: 'settings',
 	undoKind: 'restore-settings',
-	description: `修改排盘口径或显示偏好(chart=当前盘口径 / mount=某技法的 AI 挂载默认 / app=全局显示偏好 / classical=古典占星全局参数 / technique=技法本地设置 / page=技法页保存的排盘设置,technique 填页键如 liureng / dunjia / taiyi)。${GUIDE}:仅当用户明确要求改设置时调用,先用 describe_settings 取合法键值;一次调用要么全部生效要么全部拒绝;不会删除档案;chart 面改地点(place 或 gpsLat+gpsLon)与页面换地点一致:时区随之换成该地在盘上日期的时区(钟面时刻不变),撤销一并还原;mount 面某个值传 null = 只把同类默认里的这一项删掉(回到不设;删完为空时拒绝,整个恢复默认请用户在挂载设置里点),「随流派」项的空串另有含义(见 describe_settings 的提示);起卦输入(种子 / 报数 / 起例模式 / 牌阵等;mount 与 page 面同一张表)不能写具体值,只能删掉(mount 面传 null)或写回「自动」那一档(见 describe_settings 的提示);密钥、模型接口、备份不在此面。撤销只还原本次改的键,且这些键之后被改过就不自动恢复;mount 面删键的撤销要求同类默认整张之后没再变过(之后同一技法又改过,请倒序撤)。。chart 面另认 schoolPreset(流派预设键或档名,如 ptolemy / Valens):一次把当前盘的黄道 / 宫制 / 界 / 三分 / 点反转 / 区分缓冲 / 点公式 / 相位容许度切成那一档(与星盘页「流派预设」下拉同一张表),一次撤销;不能与这几项同一次给`,
+	description: `修改排盘口径或显示偏好(chart=当前盘口径 / mount=某技法的 AI 挂载默认 / app=全局显示偏好 / classical=古典占星全局参数 / technique=技法本地设置 / page=技法页保存的排盘设置，technique 填页键如 liureng / dunjia / taiyi)。${GUIDE}：仅当用户明确要求改设置时调用，先用 describe_settings 取合法键值；一次调用要么全部生效要么全部拒绝；不会删除档案；chart 面改地点(place 或 gpsLat+gpsLon)与页面换地点一致：时区随之换成该地在盘上日期的时区(钟面时刻不变)，撤销一并还原；mount 面某个值传 null = 只把同类默认里的这一项删掉(回到不设；删完为空时拒绝，整个恢复默认请用户在挂载设置里点)，「随流派」项的空串另有含义(见 describe_settings 的提示)；起卦输入(种子 / 报数 / 起例模式 / 牌阵等；mount 与 page 面同一张表)不能写具体值，只能删掉(mount 面传 null)或写回「自动」那一档(见 describe_settings 的提示)；密钥、模型接口、备份不在此面。撤销只还原本次改的键，且这些键之后被改过就不自动恢复；mount 面删键的撤销要求同类默认整张之后没再变过(之后同一技法又改过，请倒序撤)。。chart 面另认 schoolPreset(流派预设键或档名，如 ptolemy / Valens)：一次把当前盘的黄道 / 宫制 / 界 / 三分 / 点反转 / 区分缓冲 / 点公式 / 相位容许度切成那一档(与星盘页「流派预设」下拉同一张表)，一次撤销；不能与这几项同一次给`,
 	inputSchema: {
 		type: 'object', additionalProperties: false, required: ['facet', 'values'],
 		properties: {
@@ -86,17 +86,17 @@ export default {
 		const val = (k, x)=>(geoKey(k) ? num(x) : namer.valueOf(k, x));
 		// 只展示本次要改的键:当前值缺席写「(未设)」,改后值就是本次给的值
 		const shown = (o, k)=>(Object.prototype.hasOwnProperty.call(o, k) && o[k] !== undefined && o[k] !== null ? val(k, o[k]) : '(未设)');
-		const fmt = (o)=>keys.filter((k)=>!(args.facet === 'chart' && k === 'place')).map((k)=>`${nameOf(k)}: ${shown(o, k)}`).join('\n');
+		const fmt = (o)=>keys.filter((k)=>!(args.facet === 'chart' && k === 'place')).map((k)=>`${nameOf(k)}：${shown(o, k)}`).join('\n');
 		const after = { ...cur, ...v.values };
 		const absent = (k)=>!Object.prototype.hasOwnProperty.call(cur, k);   // 与执行(apply)同一判据:有这个键就会删
-		const fmtAfter = ()=>keys.filter((k)=>!(args.facet === 'chart' && k === 'place')).map((k)=>(v.values[k] === null ? `${nameOf(k)}: ${absent(k) ? '(本来就没有,不改动)' : '(删除,回到不设)'}` : `${nameOf(k)}: ${Object.prototype.hasOwnProperty.call(after, k) && after[k] !== undefined ? val(k, after[k]) : '(未设)'}`)).join('\n');
+		const fmtAfter = ()=>keys.filter((k)=>!(args.facet === 'chart' && k === 'place')).map((k)=>(v.values[k] === null ? `${nameOf(k)}：${absent(k) ? '(本来就没有，不改动)' : '(删除，回到不设)'}` : `${nameOf(k)}：${Object.prototype.hasOwnProperty.call(after, k) && after[k] !== undefined ? val(k, after[k]) : '(未设)'}`)).join('\n');
 		// chart 面写地点:地名随之改(按经纬度写 = 清空,按地名写 = 解析出的地名);预览补这一行,执行结果不再出乎预览
 		const join = (a, b)=>[a, b].filter((x)=>x).join('\n');
 		let placeBefore = '';
 		let placeAfter = '';
 		if(args.facet === 'chart' && (v.values.place !== undefined || v.values.gpsLat !== undefined)){
 			const name = (x)=>(x === undefined || x === null || x === '' ? '(无)' : JSON.stringify(x));
-			placeBefore = `地名: ${name(cur.pos)}`;
+			placeBefore = `地名：${name(cur.pos)}`;
 			// 时区随地点(与页面换地点、与执行同一份计划 planChartZoneForGeo):要换时前后各写一行「时区」,不换时写明为什么不换
 			let chartDay = '';
 			try{
@@ -106,9 +106,9 @@ export default {
 			}catch(e){ chartDay = ''; }
 			const zoneText = (plan)=>{
 				if(plan.change){
-					return { before: `时区: ${plan.before === undefined || plan.before === null || plan.before === '' ? '(未设)' : plan.before}`, after: `\n时区: ${plan.zone}(该地在盘上日期 ${plan.day} 的时区,夏令时按那一天;钟面时刻不变)` };
+					return { before: `时区：${plan.before === undefined || plan.before === null || plan.before === '' ? '(未设)' : plan.before}`, after: `\n时区：${plan.zone}(该地在盘上日期 ${plan.day} 的时区，夏令时按那一天；钟面时刻不变)` };
 				}
-				const why = plan.reason === 'same' ? '(时区不变:该地在盘上日期的时区与盘上相同)' : (plan.reason === 'no-date' ? '(盘上没有日期,时区不改)' : '(推不出该地时区,时区不改)');
+				const why = plan.reason === 'same' ? '(时区不变：该地在盘上日期的时区与盘上相同)' : (plan.reason === 'no-date' ? '(盘上没有日期，时区不改)' : '(推不出该地时区，时区不改)');
 				return { before: '', after: why };
 			};
 			const zoneOf = (lat, lon)=>{
@@ -128,17 +128,17 @@ export default {
 				if(r && r.resolved && r.place){
 					placeResult = r;
 					const z = zoneOf(r.place.gpsLat, r.place.gpsLon);
-					placeBefore = join(`${placeBefore}\n经纬: ${num(cur.gpsLat)}, ${num(cur.gpsLon)}`, z.before);
-					placeAfter = `地名: ${JSON.stringify(r.place.name)}\n经纬: ${num(r.place.gpsLat)}, ${num(r.place.gpsLon)}${z.after}`;
+					placeBefore = join(`${placeBefore}\n经纬：${num(cur.gpsLat)}, ${num(cur.gpsLon)}`, z.before);
+					placeAfter = `地名：${JSON.stringify(r.place.name)}\n经纬：${num(r.place.gpsLat)}, ${num(r.place.gpsLon)}${z.after}`;
 				}else if(timedOut){
-					placeAfter = `地名: ${JSON.stringify(v.values.place)}(地名库还在载入,预览没解析出:执行时再解析,找不到 / 有歧义照拒;时区按该地在盘上日期的时区换,钟面时刻不变)`;
+					placeAfter = `地名：${JSON.stringify(v.values.place)}(地名库还在载入，预览没解析出：执行时再解析，找不到 / 有歧义照拒；时区按该地在盘上日期的时区换，钟面时刻不变)`;
 				}else{
-					placeAfter = `地名: ${JSON.stringify(v.values.place)} ${r && r.candidates && r.candidates.length ? '有歧义,执行会被拒' : '找不到,执行会被拒'}`;
+					placeAfter = `地名：${JSON.stringify(v.values.place)} ${r && r.candidates && r.candidates.length ? '有歧义，执行会被拒' : '找不到，执行会被拒'}`;
 				}
 			}else{
 				const z = zoneOf(v.values.gpsLat, v.values.gpsLon);
 				placeBefore = join(placeBefore, z.before);
-				placeAfter = `地名: (无)(按经纬度写,地名清空)${z.after}`;
+				placeAfter = `地名：(无)(按经纬度写，地名清空)${z.after}`;
 			}
 		}
 		// technique 面:改后附上作用范围句,审批时就看得到(审批卡给用户看:用面向用户的那句)
@@ -148,7 +148,7 @@ export default {
 		let reject = null;
 		if(args.facet === 'mount'){
 			const plan = planMountWrite(args.technique, v.values);
-			if(!plan.ok){ mountReject = `执行会被拒:${plan.message}`; reject = { code: plan.code || 'E_SETTING_VALUE_INVALID', message: plan.message }; }
+			if(!plan.ok){ mountReject = `执行会被拒：${plan.message}`; reject = { code: plan.code || 'E_SETTING_VALUE_INVALID', message: plan.message }; }
 		}
 		// 无变化:与执行同一份写入计划、同一条按存储键的判据(planSettingsWrite);审批前就拒,不弹审批卡、不记账本。
 		// 卡上的「当前值」含缺省(给人看),判不判无变化不看它:从没存过的项写进缺省值也是一次落盘
@@ -180,7 +180,7 @@ export default {
 			}
 			// 只读项的拒绝回包带上它在 describe 里的提示(该怎么改),不用再 describe 一次才知道
 			if(v.message && v.badKey === 'schoolPreset' || (v.message && args.facet === 'chart' && args.values && Object.prototype.hasOwnProperty.call(args.values, 'schoolPreset'))){ return { ok: false, code: v.code || 'E_SETTING_VALUE_INVALID', message: `${v.message}(整体未写入)` }; }
-			return { ok: false, code: v.code || 'E_SETTING_VALUE_INVALID', message: v.badKey ? `键「${v.badKey}」${v.code === 'E_SETTING_KEY_NOT_ALLOWED' ? '不在可改白名单' : '取值不在允许范围'}(整体未写入,请先 describe_settings)${v.hint ? `:${v.hint}` : ''}` : (v.message || '设置校验失败') };
+			return { ok: false, code: v.code || 'E_SETTING_VALUE_INVALID', message: v.badKey ? `键「${v.badKey}」${v.code === 'E_SETTING_KEY_NOT_ALLOWED' ? '不在可改白名单' : '取值不在允许范围'}(整体未写入，请先 describe_settings)${v.hint ? `:${v.hint}` : ''}` : (v.message || '设置校验失败') };
 		}
 		const before = snapshotFacet(args.facet, args.technique, Object.keys(v.values));
 		const r = await applyFacetValues(args.facet, args.technique, v.values);
@@ -193,12 +193,12 @@ export default {
 		const where = settingFacetTitle(args.facet, args.technique);
 		const namer = settingItemNamer(args.facet, args.technique, v.values);
 		// 「写同值」与「删不存在」统一为无变化 → 拒(注册表收回账本占位,不记一笔「已修改」)
-		if(!changed.length){ return { ok: false, code: 'E_SETTING_NO_CHANGE', message: `「${where}」设置没有变化(写的就是现值 / 删的项本来就没有),未写入` }; }
+		if(!changed.length){ return { ok: false, code: 'E_SETTING_NO_CHANGE', message: `「${where}」设置没有变化(写的就是现值 / 删的项本来就没有)，未写入` }; }
 		return {
 			ok: true,
 			data: { facet: args.facet, technique: args.technique, applied: r.applied, before: before.snapshot },
-			message: `已修改「${where}」设置:${changed.map(namer.nameWithKey).join('、')}${r.note ? `(${r.note})` : ''}${args.facet === 'technique' ? `(${techniqueScopeNote(args.technique, changed, { forUser: true })})` : ''}`,
-			summary: `改设置 ${where}:${changed.map(namer.nameOf).join('、') || '无变化'}`,
+			message: `已修改「${where}」设置：${changed.map(namer.nameWithKey).join('、')}${r.note ? `(${r.note})` : ''}${args.facet === 'technique' ? `(${techniqueScopeNote(args.technique, changed, { forUser: true })})` : ''}`,
+			summary: `改设置 ${where}：${changed.map(namer.nameOf).join('、') || '无变化'}`,
 			undo: { kind: 'restore-settings', payload: undoPayload },
 		};
 	},

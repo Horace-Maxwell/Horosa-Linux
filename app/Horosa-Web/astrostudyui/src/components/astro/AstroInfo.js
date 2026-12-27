@@ -18,6 +18,7 @@ import { XQSegmented } from '../xq-ui';
 import { monomoiriaTriplicity } from '../../divination/data/monomoiriaTriplicity';
 import { CLASSICAL_GLOBALS_EVENT } from '../../utils/classicalChartGlobals';
 import { isUiEnglish, subscribeUiScript, enOrdinal, userNameClass } from '../../utils/uiEnglish';
+import RelativeTitle from './RelativeTitle';
 import { parseZoneHour, formatZoneHour } from '../../utils/zoneText';
 import styles from '../../css/styles.less';
 
@@ -37,7 +38,7 @@ const MONOMOIRIA_SYSTEM_OPTIONS = [
 ];
 
 // WI-02 偕日相 / WI-04 宗派 中文口径(中性词)。
-const PHASE_LABEL = { cazimi: '核心', combust: '焦伤', underBeams: '日光束下', free: '自由光' };
+const PHASE_LABEL = { cazimi: '日核', combust: '焦伤', underBeams: '日光束下', free: '自由光' };
 const PHASIS_EVENT_LABEL = { morningRising: '晨星初现', eveningSetting: '昏星初没' };
 const STATUS_PLANET_IDS = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'];
 
@@ -125,7 +126,7 @@ class AstroInfo extends Component{
 		const labelNode = (
 			<span>
 				<span style={{fontFamily: AstroConst.AstroFont}}>{one.label}</span>
-				{one.info ? <span style={{fontFamily: AstroConst.NormalFont}}>{`(${one.info})`}</span> : null}
+				{one.info ? <span style={{fontFamily: AstroConst.TextFont}}>{`(${one.info})`}</span> : null}
 			</span>
 		);
 		return wrapWithMeaning(labelNode, this.showMeaning(), buildMeaningTipByCategory('planet', id));
@@ -259,7 +260,7 @@ class AstroInfo extends Component{
 				return span;
 			});
 			let row = (
-				<Row gutter={6} key={`s2-${idx}`}>
+				<Row gutter={6} className="horosa-parallel-row" key={`s2-${idx}`}>
 					<Col span={8}>平行星体{idx+1}</Col>
 					<Col span={16}>
 						{objs}
@@ -288,7 +289,7 @@ class AstroInfo extends Component{
 			}
 			let decl = chart.planets[id].decl;
 			let row = (
-				<Row gutter={6} key={`s4-${id}`}>
+				<Row gutter={6} className="horosa-parallel-row" key={`s4-${id}`}>
 					<Col span={8}>
 						相对
 						<span style={{fontFamily: AstroConst.AstroFont}}>
@@ -336,7 +337,7 @@ class AstroInfo extends Component{
 				<div key={idx} style={{fontFamily: AstroConst.AstroFont}}>
 					<span>{this.planetLabel(obj[0], chart)}</span><span data-horosa-i18n="aspinfo">&nbsp;与&nbsp;</span>
 					<span>{this.planetLabel(obj[1], chart)}</span><span data-horosa-i18n="aspattail">&nbsp;成映点&nbsp;</span>
-					<span style={{fontFamily: AstroConst.NormalFont}}>误差{Math.round(obj[2] * 1000) / 1000}</span>
+					<span style={{fontFamily: AstroConst.TextFont}}>误差{Math.round(obj[2] * 1000) / 1000}</span>
 				</div>
 			);
 			divs.push(dom);
@@ -351,7 +352,7 @@ class AstroInfo extends Component{
 				<div key={idx+sz} style={{fontFamily: AstroConst.AstroFont}}>
 					<span>{this.planetLabel(obj[0], chart)}</span><span data-horosa-i18n="aspinfo">&nbsp;与&nbsp;</span>
 					<span>{this.planetLabel(obj[1], chart)}</span><span data-horosa-i18n="aspattail">&nbsp;成反映点&nbsp;</span>
-					<span style={{fontFamily: AstroConst.NormalFont}}>误差{Math.round(obj[2] * 1000) / 1000}</span>
+					<span style={{fontFamily: AstroConst.TextFont}}>误差{Math.round(obj[2] * 1000) / 1000}</span>
 				</div>
 			);
 			divs.push(dom);
@@ -375,7 +376,7 @@ class AstroInfo extends Component{
 		const p = connectionPurityById(idA, idB, objs);
 		if(!p){ return null; }
 		const col = p.pure ? 'var(--horosa-jade, #3a9a6a)' : 'var(--horosa-danger, #cf1322)';
-		return <span data-horosa-i18n="aspnote" style={{ fontFamily: AstroConst.NormalFont, color: col }}>&nbsp;{p.label}{p.swap ? '·互换' : ''}</span>;
+		return <span data-horosa-i18n="aspnote" style={{ fontFamily: AstroConst.TextFont, color: col }}>&nbsp;{p.label}{p.swap ? '·互换' : ''}</span>;
 	}
 
 	genReceptionsDom(receptions){
@@ -405,7 +406,7 @@ class AstroInfo extends Component{
 				<div key={idx} style={{fontFamily: AstroConst.AstroFont}}>
 					<span>{this.planetLabel(item.beneficiary, this.props.value)}</span><span data-horosa-i18n="asprec">&nbsp;被&nbsp;</span>
 					<span>{this.planetLabel(item.supplier, this.props.value)}</span><span data-horosa-i18n="aspattail">&nbsp;接纳&nbsp;</span>
-					<span style={{fontFamily: AstroConst.NormalFont}}>({ruleship})</span>{this.purityTag(item.beneficiary, item.supplier)}
+					<span style={{fontFamily: AstroConst.TextFont}}>({ruleship})</span>{this.purityTag(item.beneficiary, item.supplier)}
 					{
 						refuse && (<span data-horosa-i18n="aspnote">&nbsp;拒绝</span>)
 					}
@@ -431,9 +432,9 @@ class AstroInfo extends Component{
 			let dom = (
 				<div key={idx} style={{fontFamily: AstroConst.AstroFont}}>
 					<span>{this.planetLabel(item.beneficiary, this.props.value)}</span>&nbsp;
-					<span style={{fontFamily: AstroConst.NormalFont}}>({diginty})</span><span data-horosa-i18n="asprec">&nbsp;被&nbsp;</span>
+					<span style={{fontFamily: AstroConst.TextFont}}>({diginty})</span><span data-horosa-i18n="asprec">&nbsp;被&nbsp;</span>
 					<span>{this.planetLabel(item.supplier, this.props.value)}</span><span data-horosa-i18n="aspattail">&nbsp;接纳&nbsp;</span>
-					<span style={{fontFamily: AstroConst.NormalFont}}>({ruleship})</span>{this.purityTag(item.beneficiary, item.supplier)}
+					<span style={{fontFamily: AstroConst.TextFont}}>({ruleship})</span>{this.purityTag(item.beneficiary, item.supplier)}
 					{
 						refuse && (<span data-horosa-i18n="aspnote">&nbsp;拒绝</span>)
 					}				
@@ -476,8 +477,8 @@ class AstroInfo extends Component{
 			let rsB = this.getRuleShipText(objB.rulerShip);
 			let dom = (
 				<div key={idx} style={{fontFamily: AstroConst.AstroFont}}>
-					<span>{this.planetLabel(objA.id, this.props.value)}</span>&nbsp;<span style={{fontFamily: AstroConst.NormalFont}}>({rsA})</span><span data-horosa-i18n="aspmut">&nbsp;与&nbsp;</span>
-					<span>{this.planetLabel(objB.id, this.props.value)}</span>&nbsp;<span style={{fontFamily: AstroConst.NormalFont}}>({rsB})</span><span data-horosa-i18n="aspattail">&nbsp;互容</span>{this.purityTag(objA.id, objB.id)}
+					<span>{this.planetLabel(objA.id, this.props.value)}</span>&nbsp;<span style={{fontFamily: AstroConst.TextFont}}>({rsA})</span><span data-horosa-i18n="aspmut">&nbsp;与&nbsp;</span>
+					<span>{this.planetLabel(objB.id, this.props.value)}</span>&nbsp;<span style={{fontFamily: AstroConst.TextFont}}>({rsB})</span><span data-horosa-i18n="aspattail">&nbsp;互容</span>{this.purityTag(objA.id, objB.id)}
 				</div>
 			);
 			return dom;
@@ -493,8 +494,8 @@ class AstroInfo extends Component{
 			let rsB = this.getRuleShipText(objB.rulerShip);
 			let dom = (
 				<div key={idx} style={{fontFamily: AstroConst.AstroFont}}>
-					<span>{this.planetLabel(objA.id, this.props.value)}</span>&nbsp;<span style={{fontFamily: AstroConst.NormalFont}}>({rsA})</span><span data-horosa-i18n="aspmut">&nbsp;与&nbsp;</span>
-					<span>{this.planetLabel(objB.id, this.props.value)}</span>&nbsp;<span style={{fontFamily: AstroConst.NormalFont}}>({rsB})</span><span data-horosa-i18n="aspattail">&nbsp;互容</span>{this.purityTag(objA.id, objB.id)}
+					<span>{this.planetLabel(objA.id, this.props.value)}</span>&nbsp;<span style={{fontFamily: AstroConst.TextFont}}>({rsA})</span><span data-horosa-i18n="aspmut">&nbsp;与&nbsp;</span>
+					<span>{this.planetLabel(objB.id, this.props.value)}</span>&nbsp;<span style={{fontFamily: AstroConst.TextFont}}>({rsB})</span><span data-horosa-i18n="aspattail">&nbsp;互容</span>{this.purityTag(objA.id, objB.id)}
 				</div>
 			);
 			return dom;
@@ -533,7 +534,7 @@ class AstroInfo extends Component{
 			// 四季只标围攻者:春/夏(主宰侧,用本围类型色;夏=峰极加粗)、秋/冬(受制侧,玉/灰)。被围星之冬夏由组间关系自明,不另标。
 			const seasonStyle = (s)=> (s === '夏' ? { color: col, fontWeight: 700 } : (s === '春' ? { color: col } : (s === '秋' ? { color: JADE } : { color: MUTED })));
 			return (
-				<div key={`bsg-${i}`} style={{ borderLeft: `3px solid ${col}`, paddingLeft: 9, marginBottom: 9, lineHeight: 1.95 }}>
+				<div key={`bsg-${i}`} style={{ marginBottom: 9, lineHeight: 1.95 }}>
 					<div>
 						<strong style={{ color: col }}>{b.kind}</strong><span style={{ color: MUTED, fontSize: 11 }}>（{b.nature}）</span>
 						&emsp;{this.planetLabel(b.target, this.props.value)}
@@ -564,7 +565,6 @@ class AstroInfo extends Component{
 
 	genSurroundAttacksDom(attacks){
 		let divs = [];
-		let idx = 0;
 		for(let key in attacks){
 			let planet = attacks[key];
 			let MarsSaturn = planet.MarsSaturn;
@@ -580,7 +580,7 @@ class AstroInfo extends Component{
 						<span>{this.planetLabel(key, this.props.value)}</span><span data-horosa-i18n="aspbes">&nbsp;被&nbsp;</span>
 						<span>
 							{this.planetLabel(MinDelta[0].id, this.props.value)}&nbsp;
-							<span style={{fontFamily: AstroConst.NormalFont}}>
+							<span style={{fontFamily: AstroConst.TextFont}}>
 								<Popover content={'误差' + MinDelta[0].delta} >
 								(通过{MinDelta[0].aspect}相位)
 								</Popover>
@@ -588,7 +588,7 @@ class AstroInfo extends Component{
 						</span><span data-horosa-i18n="aspinfo">&nbsp;与&nbsp;</span>
 						<span>
 							{this.planetLabel(MinDelta[1].id, this.props.value)}&nbsp;
-							<span style={{fontFamily: AstroConst.NormalFont}}>
+							<span style={{fontFamily: AstroConst.TextFont}}>
 								<Popover content={'误差' + MinDelta[1].delta} >
 								(通过{MinDelta[1].aspect}相位)
 								</Popover>
@@ -605,7 +605,7 @@ class AstroInfo extends Component{
 						<span>{this.planetLabel(key, this.props.value)}</span><span data-horosa-i18n="aspbes">&nbsp;被&nbsp;</span>
 						<span>
 							{this.planetLabel(MarsSaturn[0].id, this.props.value)}&nbsp;
-							<span style={{fontFamily: AstroConst.NormalFont}}>
+							<span style={{fontFamily: AstroConst.TextFont}}>
 								<Popover content={'误差' + MarsSaturn[0].delta} >
 								(通过{MarsSaturn[0].aspect}相位)
 								</Popover>
@@ -613,7 +613,7 @@ class AstroInfo extends Component{
 						</span><span data-horosa-i18n="aspinfo">&nbsp;与&nbsp;</span>
 						<span>
 							{this.planetLabel(MarsSaturn[1].id, this.props.value)}&nbsp;
-							<span style={{fontFamily: AstroConst.NormalFont}}>
+							<span style={{fontFamily: AstroConst.TextFont}}>
 								<Popover content={'误差' + MarsSaturn[1].delta} >
 								(通过{MarsSaturn[1].aspect}相位)
 								</Popover>
@@ -629,7 +629,7 @@ class AstroInfo extends Component{
 						<span>{this.planetLabel(key, this.props.value)}</span><span data-horosa-i18n="aspbes">&nbsp;被&nbsp;</span>
 						<span>
 							{this.planetLabel(SunMoon[0].id, this.props.value)}&nbsp;
-							<span style={{fontFamily: AstroConst.NormalFont}}>							
+							<span style={{fontFamily: AstroConst.TextFont}}>							
 								<Popover content={'误差' + SunMoon[0].delta} >
 								(通过{SunMoon[0].aspect}相位)
 								</Popover>
@@ -637,7 +637,7 @@ class AstroInfo extends Component{
 						</span><span data-horosa-i18n="aspinfo">&nbsp;与&nbsp;</span>
 						<span>
 							{this.planetLabel(SunMoon[1].id, this.props.value)}&nbsp;
-							<span style={{fontFamily: AstroConst.NormalFont}}>
+							<span style={{fontFamily: AstroConst.TextFont}}>
 								<Popover content={'误差' + SunMoon[1].delta} >
 								(通过{SunMoon[1].aspect}相位)
 								</Popover>
@@ -653,7 +653,7 @@ class AstroInfo extends Component{
 						<span>{this.planetLabel(key, this.props.value)}</span><span data-horosa-i18n="aspbes">&nbsp;被&nbsp;</span>
 						<span>
 							{this.planetLabel(VenusJupiter[0].id, this.props.value)}&nbsp;
-							<span style={{fontFamily: AstroConst.NormalFont}}>
+							<span style={{fontFamily: AstroConst.TextFont}}>
 								<Popover content={'误差' + VenusJupiter[0].delta} >
 								(通过{VenusJupiter[0].aspect}相位)
 								</Popover>
@@ -661,7 +661,7 @@ class AstroInfo extends Component{
 						</span><span data-horosa-i18n="aspinfo">&nbsp;与&nbsp;</span>
 						<span>
 							{this.planetLabel(VenusJupiter[1].id, this.props.value)}&nbsp;
-							<span style={{fontFamily: AstroConst.NormalFont}}>
+							<span style={{fontFamily: AstroConst.TextFont}}>
 								<Popover content={'误差' + VenusJupiter[1].delta} >
 								(通过{VenusJupiter[1].aspect}相位)
 								</Popover>
@@ -1104,15 +1104,14 @@ class AstroInfo extends Component{
 			</div>
 		);
 		if(mode === 'summary'){
-			// 合盘子页:名称写这张合盘(组合盘 · A × B),不写成「本命盘」;中点组合类(组合盘 / 马克斯盘)没有真实的出生时刻,
-			// 不列出生时间、日主星 / 时主星(组合盘是两盘中点,不对应任何真实时刻);时空中点盘有真实时刻,写「中点时刻」
+			// 合盘子页:名称写这张合盘(组合盘 · A × B),不写成「本命盘」;组合盘是两盘中点,没有真实的出生时刻,
+			// 不列出生时间、地点、时区、日主星 / 时主星;时空中点盘、马克斯盘是按中点时刻与中点地点实起的盘,写「中点时刻」
 			const rel = this.props.relativeContext || null;
-			const noMoment = !!(rel && (rel.kind === 'Composite' || rel.kind === 'Marks'));
+			const noMoment = !!(rel && rel.kind === 'Composite');
 			const rows = [
-				['名称', rel && rel.title ? rel.title : (chart.params && chart.params.name ? <span key="nm" className={userNameClass(chart.params.name)}>{chart.params.name}</span> : '本命盘')],
-				...(noMoment ? [['出生时间', '无(两盘中点组合,不对应真实时刻)']] : [[rel && rel.kind === 'TimeSpace' ? '中点时刻' : '出生时间', chart.params ? chart.params.birth : '']]),
-				['地点', chart.params && chart.params.pos ? chart.params.pos : '未命名地点'],
-				['时区', zoneLabel(chart.params ? chart.params.zone : fields.zone)],
+				['名称', rel && rel.title ? <RelativeTitle key="rel" ctx={rel} /> : (chart.params && chart.params.name ? <span key="nm" className={userNameClass(chart.params.name)}>{chart.params.name}</span> : '本命盘')],
+				...(noMoment ? [['出生时间', '无(两盘中点组合，不对应真实时刻)']] : [[rel && (rel.kind === 'TimeSpace' || rel.kind === 'Marks') ? '中点时刻' : '出生时间', chart.params ? chart.params.birth : '']]),
+				...(noMoment ? [] : [['地点', chart.params && chart.params.pos ? chart.params.pos : '未命名地点'], ['时区', zoneLabel(chart.params ? chart.params.zone : fields.zone)]]),
 				['黄道', zodiacal],
 				['宫位制', hsys],
 			];
@@ -1120,11 +1119,11 @@ class AstroInfo extends Component{
 			// houses 元素带 hsysFallback(此前静默回退,响应仍标请求宫制,高纬用户看不出宫顶已非所选制)。
 			const hFallback = (perchart.houses && perchart.houses[0] && perchart.houses[0].hsysFallback) || null;
 			if(hFallback){
-				rows.push(['宫制回退', <span key="hfb" style={{ color: 'var(--horosa-warn, #b8860b)', fontFamily: AstroConst.NormalFont }}>⚠ 极区该制无解 · 已回退 {hFallback}</span>]);
+				rows.push(['宫制回退', <span key="hfb" style={{ color: 'var(--horosa-warn, #b8860b)', fontFamily: AstroConst.TextFont }}>⚠ 极区该制无解 · 已回退 {hFallback}</span>]);
 			}
 			// 极区天顶徽记:极圈内上中天交点落地平下时,MC 一律按上中天取(各分宫制同值),宫头仍按所选制。
 			if(polarMcOf(perchart)){
-				rows.push(['极区天顶', <span key="pmc" style={{ color: 'var(--horosa-warn, #b8860b)', fontFamily: AstroConst.NormalFont }}>⚠ 天顶在地平下 · MC 按上中天取(各分宫制同值)</span>]);
+				rows.push(['极区天顶', <span key="pmc" style={{ color: 'var(--horosa-warn, #b8860b)', fontFamily: AstroConst.TextFont }}>⚠ 天顶在地平下 · MC 按上中天取(各分宫制同值)</span>]);
 			}
 			// B3 格局速览(纯本盘数据,无需分析请求):命主星(1R) + 三围(围攻/围荣/围耀) + 互容 + 接纳。
 			// 庙主查表走 utils/wholeSignRulers.rulerOfSign 单源(与 AI 快照命主星/宫主两表同函数;禁再写本地表,preflight [240])。
@@ -1149,12 +1148,12 @@ class AstroInfo extends Component{
 			// 一条目=glyph 簇(不折)+ note(长可折):整体 maxWidth 100% + 内部 flex-wrap,长接纳串(如「庙·拒绝·有情·
 			// 玄谋世俗·互换」)超出值列时 note 折到下一行,绝不溢出卡片遮挡相邻内容。
 			const renderOvItem = (it, i)=> (
-				<span key={`ovi-${i}`} style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'baseline', maxWidth: '100%' }}>
-					<span style={{ whiteSpace: 'nowrap' }}>{(it.parts || []).map((p, j)=> p.g ? <span key={j}>{astroSymbol(p.g)}</span> : <span key={j} data-horosa-i18n={p.sc || undefined} style={{ fontFamily: AstroConst.NormalFont, margin: p.en ? '0 0.3em' : '0 1px' }}>{p.t}</span>)}</span>
-					{it.note ? <span className="horosa-legacy-wrap-anywhere" style={{ fontFamily: AstroConst.NormalFont, color: TONE_COL[it.tone] || 'var(--horosa-muted, #999)', marginLeft: 3, fontSize: 11, overflowWrap: 'anywhere', whiteSpace: 'normal' }}>{it.note}</span> : null}
+				<span key={`ovi-${i}`} style={{ display: 'inline-flex', flexWrap: 'wrap', columnGap: 3, alignItems: 'baseline', maxWidth: '100%' }}>
+					<span className="horosa-ov-chain">{(it.parts || []).map((p, j)=> p.g ? <span key={j}>{astroSymbol(p.g)}</span> : <span key={j} data-horosa-i18n={p.sc || undefined} style={{ fontFamily: AstroConst.TextFont, margin: p.en ? '0 0.3em' : '0 1px' }}>{p.t}</span>)}</span>
+					{it.note ? <span className="horosa-legacy-wrap-anywhere" style={{ fontFamily: AstroConst.TextFont, color: TONE_COL[it.tone] || 'var(--horosa-muted, #999)', fontSize: 11, overflowWrap: 'anywhere', whiteSpace: 'normal' }}>{it.note}</span> : null}
 				</span>
 			);
-			const ovEmpty = (txt)=> <span style={{ fontFamily: AstroConst.NormalFont, color: 'var(--horosa-text-secondary)' }}>{txt}</span>;
+			const ovEmpty = (txt)=> <span style={{ fontFamily: AstroConst.TextFont, color: 'var(--horosa-text-secondary)' }}>{txt}</span>;
 			return (
 				<div className={`horosa-astro-info-scroll horosa-astro-content-scroll ${styles.scrollbar}`} style={astyle}>
 					<div className="horosa-info-card">
@@ -1181,7 +1180,7 @@ class AstroInfo extends Component{
 						<div className="horosa-info-card-title">格局速览</div>
 						<div className="horosa-info-row">
 							<span>命主星 1R</span>
-							<strong>{ruler1Obj ? <span>{astroSymbol(ruler1)}<span style={{ fontFamily: AstroConst.NormalFont }}>{en
+							<strong>{ruler1Obj ? <span>{astroSymbol(ruler1)}<span style={{ fontFamily: AstroConst.TextFont }}>{en
 								? ` · ${(/(\d+)/.exec(String(ruler1Obj.house || '')) || [])[1] ? `${enOrdinal((/(\d+)/.exec(String(ruler1Obj.house)))[1])} House` : '?'} · ${String(ruler1Obj.sign || '').charAt(0).toUpperCase()}${String(ruler1Obj.sign || '').slice(1).toLowerCase()}`
 								: <> · 落{ruler1Obj.house ? (AstroText.AstroMsgCN[ruler1Obj.house] || AstroText.AstroMsg[ruler1Obj.house] || ruler1Obj.house) : '?'} · {cn(ruler1Obj.sign)}座</>}</span></span> : (ruler1 ? astroSymbol(ruler1) : '--')}</strong>
 						</div>
@@ -1289,10 +1288,10 @@ class AstroInfo extends Component{
 		];
 		const fullFallback = (perchart.houses && perchart.houses[0] && perchart.houses[0].hsysFallback) || null;
 		if(fullFallback){
-			fullRows.push(['宫制回退', <span key="hfb" style={{ color: 'var(--horosa-warn, #b8860b)', fontFamily: AstroConst.NormalFont }}>⚠ 极区该制无解 · 已回退 {fullFallback}</span>]);
+			fullRows.push(['宫制回退', <span key="hfb" style={{ color: 'var(--horosa-warn, #b8860b)', fontFamily: AstroConst.TextFont }}>⚠ 极区该制无解 · 已回退 {fullFallback}</span>]);
 		}
 		if(polarMcOf(perchart)){
-			fullRows.push(['极区天顶', <span key="pmc" style={{ color: 'var(--horosa-warn, #b8860b)', fontFamily: AstroConst.NormalFont }}>⚠ 天顶在地平下 · MC 按上中天取(各分宫制同值)</span>]);
+			fullRows.push(['极区天顶', <span key="pmc" style={{ color: 'var(--horosa-warn, #b8860b)', fontFamily: AstroConst.TextFont }}>⚠ 天顶在地平下 · MC 按上中天取(各分宫制同值)</span>]);
 		}
 		const starName = (id)=> (id ? (AstroText.AstroMsgCN[id] || id) : '--');
 		return (

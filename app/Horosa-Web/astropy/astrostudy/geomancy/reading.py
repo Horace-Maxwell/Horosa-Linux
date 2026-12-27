@@ -133,8 +133,8 @@ def points_parity(hc: Dict[int, int], shield=None, scope: str = "shield16") -> d
             "scope": sc, "sampled": len(figs),
             # 十二宫之和被结构锁死为偶 —— 如实交代,不装作是本卦算得
             "degenerate": sc == "houses12",
-            "degenerate_note": ("十二宫之和受四女转置与四甥成对异或所限,结构上恒为偶数,"
-                                "此项在该取样下恒答「是」,不具判别力") if sc == "houses12" else None}
+            "degenerate_note": ("十二宫之和受四女转置与四甥成对异或所限，结构上恒为偶数，"
+                                "此项在该取样下恒答「是」，不具判别力") if sc == "houses12" else None}
 
 
 # 应期:动静(quality) × 元素单位 × 宫角速度。
@@ -465,9 +465,9 @@ def time_flow(shield) -> dict:
 
 # ── 占卜有效性五则(与「首母中止」各自独立:中止只一档,此为传本五则全谱)──
 _VALIDITY_BY_FIRST = {
-    "Cauda Draconis": ("not_asked_or_decided", "传本自注:不认同此则"),
+    "Cauda Draconis": ("not_asked_or_decided", "传本自注：不认同此则"),
     "Rubeus": ("deceit", None),
-    "Amissio": ("insufficient_info", "传本自注:未必"),
+    "Amissio": ("insufficient_info", "传本自注：未必"),
     "Populus": ("question_not_real", None),
 }
 
@@ -546,8 +546,8 @@ def tenancy(shield, reconciler_fig: Optional[int] = None) -> List[dict]:
 
 # ── 寻源法四线:自法官之阳爻上溯(传本四线俱可寻,不限火线)──
 _VIA_LINES = {"fire": FIRE, "air": AIR, "water": WATER, "earth": EARTH}
-_VIA_LINE_ZH = {"fire": "火:目的、目标、渴望、指引、意志", "air": "风:交流、创造、思想、主意、逻辑、理论",
-                "water": "水:感情、情绪、灵性层面", "earth": "土:结果、物质层面、隐藏、财富"}
+_VIA_LINE_ZH = {"fire": "火：目的、目标、渴望、指引、意志", "air": "风：交流、创造、思想、主意、逻辑、理论",
+                "water": "水：感情、情绪、灵性层面", "earth": "土：结果、物质层面、隐藏、财富"}
 
 
 def _shield_tree_with_positions(shield):
@@ -586,7 +586,7 @@ def via_elements(shield) -> dict:
     for key, bit in _VIA_LINES.items():
         if row(shield.judge, bit) != 1:
             out[key] = {"traceable": False, "line_zh": _VIA_LINE_ZH[key],
-                        "reason": "法官此行为双点(阴爻),传本不由此寻源",
+                        "reason": "法官此行为双点(阴爻)，传本不由此寻源",
                         "path": [], "broken_at": None, "through": False, "terminus": None}
             continue
         node, path, broken_at, depth = tree, [name(tree["figure"])], None, 0
@@ -621,7 +621,7 @@ def element_supply(shield, via: Optional[dict] = None) -> dict:
     法官有此元素者,可用寻源法追之:寻得在我方为元素自给,在对方为元素借贷。
 
     ⚠️ 元素有无与充沛与否**皆非吉凶之判**,当结合盾图综合考虑(此注恒随回传,不得省)。"""
-    out: Dict[str, object] = {"note": "元素之有无、充沛与否皆非吉凶判断,须结合盾图综合考虑"}
+    out: Dict[str, object] = {"note": "元素之有无、充沛与否皆非吉凶判断，须结合盾图综合考虑"}
     per: Dict[str, object] = {}
     for key, bit in _VIA_LINES.items():
         d_idx = _ELEMENT_DAUGHTER_INDEX[key]
@@ -665,7 +665,7 @@ def success(hc: Dict[int, int], q: int, t: int, wrap: bool = False) -> dict:
         "querent_tone": cq, "quesited_tone": ct,
         "code": f"{stem}_{key}" if key else "not_covered",
         "covered": key is not None,
-        "caveat": "只判成否,不判好坏顺逆;须与法官合参,勿滥用",
+        "caveat": "只判成否，不判好坏顺逆；须与法官合参，勿滥用",
     }
 
 
@@ -697,7 +697,7 @@ def shield_triangles(shield) -> List[dict]:
             "base": [{"position": a, "figure": name(fa), "tone_class": tone_class(fa)},
                      {"position": b, "figure": name(fb), "tone_class": tone_class(fb)}],
             "apex": {"position": c, "figure": name(fc), "tone_class": tone_class(fc)},
-            "time_flow_note": "静态以顶卦概括、底卦补充;动态可按时间流三分",
+            "time_flow_note": "静态以顶卦概括、底卦补充；动态可按时间流三分",
         })
     return out
 

@@ -3,6 +3,7 @@ import { watchChartAppearance, watchChartScript } from '../../utils/chartDrawGua
 import { repaintTextSprites } from './labelSprite';
 import {randomStr} from '../../utils/helper';
 import Astro3D from './Astro3D';
+import { offerSky } from '../projection';
 import * as AstroConst from '../../constants/AstroConst';
 import {launchFullScreen, exitFullScreen, checkFullScreen} from '../../utils/helper';
 import { getEffectiveScale } from '../../utils/zoomDomain';
@@ -159,6 +160,8 @@ class AstroChart3D extends Component{
 			svgdom.innerHTML = '';
 			this.astro3d = new Astro3D(opt);
 			this.astro3d.init();	
+			if(this._withdrawSky){ this._withdrawSky(); }
+			this._withdrawSky = this.props.skyPort ? offerSky(this.props.skyPort, this.astro3d) : null;   // 平面盘立成 3D 时,动画从这里取镜头
 		}
 	}
 
@@ -184,7 +187,7 @@ class AstroChart3D extends Component{
 		});
 		// 主题重画(单源订阅):宿主底色取自调色板内联样式,forceUpdate 刷新后再 drawChart
 		this._detachAppearance = watchChartAppearance(()=>{ this.forceUpdate(()=>this.drawChart()); });
-		this._detachScript = watchChartScript(()=>{ repaintTextSprites(); });   // 界面简繁:3D 标签字画在纹理上(场景逐帧渲染)
+		this._detachScript = watchChartScript(()=>{ repaintTextSprites(); if(this.astro3d){ this.astro3d.wake(2); } });   // 界面语言:3D 标签字画在纹理上;场景停着时不逐帧画,要叫醒它
 		this.drawChart();
 
 		let svgdom = document.getElementById(this.state.chartid);
@@ -216,6 +219,7 @@ class AstroChart3D extends Component{
 	}
 
 	componentWillUnmount() {
+		if(this._withdrawSky){ this._withdrawSky(); this._withdrawSky = null; }
 		window.removeEventListener('resize', this.handleResize);
 		if(this._hostRO){ this._hostRO.disconnect(); this._hostRO = null; }
 		if(this._hostRaf){ cancelAnimationFrame(this._hostRaf); this._hostRaf = null; }

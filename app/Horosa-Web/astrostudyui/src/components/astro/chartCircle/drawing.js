@@ -7,12 +7,27 @@ import * as AstroText from '../../../constants/AstroText';
 import { getObject } from '../AstroHelper';
 import { getChartRendererClass } from '../../../renderers/xqChartTheme';
 import { termsTableForVariant } from '../../../divination/data/hellenisticData';
+import { EN_KEEP_CLASS } from '../../../utils/scriptMode';
+import { BOARD_PROSE_ATTR } from '../../../utils/scriptModeScope';
 import { isUiEnglish, userNameClass } from '../../../utils/uiEnglish';
 import { KEY_HOUSE_FILL_OPACITY, NON_KEY_HOUSE_MASK_OPACITY, buildChartCircleDisplayModeText } from './displayStyle';
 
 
 // 星盘最小版面半径(px):外圈宫头度数与星座符号在 ≥340 不互压(1.8 倍缩放实测:300 有 8 处叠、340 为 0),留余量取 360;再小就整盘等比缩小而不是挤
 export const CHART_MIN_LAYOUT_R = 360;
+// 中文 / 日文单盘的字短,半径到 280 仍各归其位(默认窗口约 295,照原样画);再小各圈的字就叠到一起
+export const CHART_MIN_LAYOUT_R_CJK = 280;
+
+// 双盘的「内圈：某人」:圈名照界面语言换,人名原样;合在一个字串里时名字查不到译文,整行就都不换了
+function splitRingName(d){
+	const m = /^((?:内圈|外圈)：)(.+)$/.exec(`${d || ''}`);
+	if(!m){ return; }
+	const line = d3.select(this).text(null);
+	const base = line.attr('dominant-baseline');   // 系统网页视图不把 text 上的上下对齐传给里面的 tspan,各写一遍
+	line.append('tspan').attr('dominant-baseline', base).text(m[1]);
+	line.append('tspan').attr('dominant-baseline', base).attr('class', EN_KEEP_CLASS).attr('dx', isUiEnglish() ? '0.25em' : null).text(m[2]);   // 英文冒号窄,补一格
+}
+
 export const drawingMethods = {
 	drawBirthInfo(svg, margin, chartObj, chartid, inverse){
 		let params = chartObj.params;
@@ -42,7 +57,7 @@ export const drawingMethods = {
 		}
 
 		let rowheight = 20;
-		let txtg = svg.append('g').attr('class', 'horosa-chart-corner-info');
+		let txtg = svg.append('g').attr('class', 'horosa-chart-corner-info').attr(BOARD_PROSE_ATTR, '');   // 盘角是说明文字,不是盘面上的星名:日文界面照常译
 		txtg.selectAll('text').data(txts).enter().append('text')
 			.attr('class', (d, i)=>(i === 0 && params.name ? userNameClass(params.name) : null))
 			.attr('font-weight', 400)
@@ -53,7 +68,8 @@ export const drawingMethods = {
 				let trans = 'translate(' + x + ', ' + y + ')';
 				return trans;
 			})
-			.text(function(d){return d});
+			.text(function(d){return d})
+			.each(splitRingName);
 
 		},
 
@@ -99,7 +115,7 @@ export const drawingMethods = {
 		let x = firstX - deltaW;
 		let y = fy;
 
-		let txtg = svg.append('g');
+		let txtg = svg.append('g').attr(BOARD_PROSE_ATTR, '');
 		txtg.selectAll('text').data(txts).enter().append('text')
 			.attr('class', (d, i)=>(i === 0 && params.name ? userNameClass(params.name) : null))
 			.attr('font-weight', 400)
@@ -109,7 +125,8 @@ export const drawingMethods = {
 				let trans = 'translate(' + x + ', ' + y + ')';
 				return trans;
 			})
-			.text(function(d){return d});
+			.text(function(d){return d})
+			.each(splitRingName);
 
 		},
 
@@ -192,7 +209,7 @@ export const drawingMethods = {
 			.attr("stroke-width", 1);
 
 		// 盘位太小(高倍缩放 / 窄窗)时按最小版面半径画、整体等比缩回:各圈字号与间距是按正常尺寸定的,
-		// 半径一小外圈宫头度数 / 星座符号 / 行星字就互相压。只在英文档这样做(英文字更长);中文档与正常尺寸不包这一层
+		// 半径一小外圈宫头度数 / 星座符号 / 行星字就互相压。英文字更长,下限也更大;正常尺寸不包这一层
 		const fit = this.fitChartRoot(svg, orgx, orgy, radius);
 		radius = fit.radius;
 		let topgroup = fit.root.append('g');
@@ -214,13 +231,10 @@ export const drawingMethods = {
 	},
 
 	// 最小版面半径:低于它就按它画再整体缩小(见 drawChartWithOrgXY)。返回 { root: 画盘的容器, radius: 画盘用的半径 }
-	fitChartRoot(svg, orgx, orgy, radius){
-		const minR = CHART_MIN_LAYOUT_R;
+	// always:里外两圈的盘,每种语言用同一个下限;单盘按语言分两档
+	fitChartRoot(svg, orgx, orgy, radius, always){
+		const minR = always || isUiEnglish() ? CHART_MIN_LAYOUT_R : CHART_MIN_LAYOUT_R_CJK;
 		const node = svg.node && svg.node();
-		if(!isUiEnglish()){
-			if(node && node.removeAttribute){ node.removeAttribute('data-horosa-fit-radius'); }
-			return { root: svg, radius };
-		}
 		if(node && node.setAttribute && radius > 0){
 			// 盘半径以外的余量(半边 − 半径):最小字号机制(utils/chartTextFloor)按它反推盘位至少要多大
 			const half = Math.min(node.clientWidth || 0, node.clientHeight || 0) / 2;
@@ -392,7 +406,7 @@ export const drawingMethods = {
 		return radius - outerBandStep;
 	},
 
-	drawInnerChartWithOrgXY(topgroup, chartObj, orgx, orgy, houseR, rStep, flags, planetDisplay, txtsu28, keyplanets){
+	drawInnerChartWithOrgXY(topgroup, chartObj, orgx, orgy, houseR, rStep, flags, planetDisplay, txtsu28, keyplanets, fitBand){
 		const profile = this.getChartStyleProfile();
 		let housesObj = chartObj.chart.houses;
 		let housesAry = chartObj.chart.houses;
@@ -435,7 +449,7 @@ export const drawingMethods = {
 
 		let needPlanets = (flags & AstroConst.CHART_PLANETS) === AstroConst.CHART_PLANETS ? true : false;
 		if(needPlanets){
-			let stars = this.desposeStars(topgroup, chartObj, starsR, starStep, housesAry, objectsAry, planetDisplay, flags, house1['lon'], txtsu28);
+			let stars = this.desposeStars(topgroup, chartObj, starsR, starStep, housesAry, objectsAry, planetDisplay, flags, house1['lon'], txtsu28, fitBand);
 			houses = this.desposeHouses(topgroup, houseBandR, innerHouseStep, housesObj, house1['lon']);
 			if(needInnerDeg){
 				this.degreeInnerLines(topgroup, houseBandR);
@@ -521,7 +535,7 @@ export const drawingMethods = {
 			let hasKey = false;
 			for(let i = 0; i<keyplanets.length; i++){
 				let obj = this.getObject(chartObj, keyplanets[i]);
-				// 落宫单源化(2026-07):优先用后端 obj.house(含 5° 宫头前移律,随 houseCuspAdvance
+				// 落宫单源化(2026-07):优先用后端 obj.house(宫头前移度随 houseCuspAdvance
 				// 全局参数与当前分宫制)——聚光宫与右栏/判读的落宫恒一致;缺 house 字段的点才
 				// 回退宫首相对弧几何(跨 0° 白羊点用相对弧,线性比较永不命中)。
 				if(obj.house){

@@ -34,7 +34,7 @@ function normAnchor(a){
 
 export function normalizeTags(tags){
 	const out = [];
-	(Array.isArray(tags) ? tags : `${tags || ''}`.split(/[\s,,、;;#]+/)).forEach((t)=>{
+	(Array.isArray(tags) ? tags : `${tags || ''}`.split(/[\s,，、;；#]+/)).forEach((t)=>{
 		const x = str(`${t || ''}`.replace(/^#+/, '').trim(), DIANJI_NOTE_TAG_MAX);
 		if(x && out.indexOf(x) < 0 && out.length < DIANJI_NOTE_TAGS_MAX){ out.push(x); }
 	});
@@ -195,11 +195,6 @@ export function resolveAnchor(anchor, texts){
 	return sure ? { para: best.para, start: best.start, end: best.end, status: 'moved' } : { para: a.para, start: a.start, end: a.end, status: 'lost' };
 }
 
-// 出处一行(与引用格式同一口径的简短写法):《书名》卷名 · 叶码
-export function noteSourceLine(n){
-	return [`《${n.title || n.book}》`, n.chapterTitle || '', n.page ? `叶${n.page.replace(/^\d+-/, '')}` : ''].filter(Boolean).join(' ');
-}
-
 // 导出 Markdown:按书、卷分组;原文作引用块,批注、标签、AI 解释开头随后
 export function notesToMarkdown(list, { title = '典籍笔记', marks = [] } = {}){
 	const lines = [`# ${title}`, ''];
@@ -214,7 +209,7 @@ export function notesToMarkdown(list, { title = '典籍笔记', marks = [] } = {
 		g.notes.slice().sort((a, b)=>((a.anchor ? a.anchor.para : 0) - (b.anchor ? b.anchor.para : 0))).forEach((n)=>{
 			if(n.anchor && n.anchor.exact){ lines.push(`> ${n.anchor.exact.replace(/\n/g, ' ')}`); }
 			if(n.note){ lines.push('', n.note); }
-			if(n.ai && n.ai.excerpt){ lines.push('', `AI 解释${n.ai.question ? `(问:${n.ai.question})` : ''}:${n.ai.excerpt}${n.ai.excerpt.length >= DIANJI_NOTE_AI_EXCERPT_MAX ? '…' : ''}`); }
+			if(n.ai && n.ai.excerpt){ lines.push('', `AI 解释${n.ai.question ? `(问：${n.ai.question})` : ''}：${n.ai.excerpt}${n.ai.excerpt.length >= DIANJI_NOTE_AI_EXCERPT_MAX ? '…' : ''}`); }
 			const meta = [n.tags.length ? n.tags.map((t)=>`#${t}`).join(' ') : '', n.page ? `叶${n.page.replace(/^\d+-/, '')}` : '', n.paraNo ? `第 ${n.paraNo} 段` : ''].filter(Boolean).join(' · ');
 			if(meta){ lines.push('', `<sub>${meta}</sub>`); }
 			lines.push('');

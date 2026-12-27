@@ -21,13 +21,17 @@ it('🔴 每个来源:运行时目录 = exportToolManifest({origin});in-app 含�
 });
 
 it('🔴 宣告即可调:每来源目录里的每件工具,以该来源直呼都不回 E_TOOL_DISABLED', async ()=>{
-	for(const origin of TOOL_CALL_ORIGINS){
+	// 各来源同时跑(来源判定在每次调用最前面、只看这次的 origin);逐个来源排队时大半时间在等工具自己的退避
+	const refused = await Promise.all(TOOL_CALL_ORIGINS.map(async (origin)=>{
 		const names = exportToolManifest({ origin }).map((t)=>t.name);
 		expect(names.length).toBeGreaterThan(5);
+		const bad = [];
 		for(const n of names){
 			// 空参调用:能跑的跑,不能跑的回参数类码;唯独不许「宣告了却拒来源」
 			const r = await runTool(n, {}, { origin, requestId: `t-${origin}-${n}` });
-			expect(`${n}@${origin}=${r && r.code}`).not.toContain('E_TOOL_DISABLED');
+			if(`${r && r.code}`.includes('E_TOOL_DISABLED')){ bad.push(`${n}@${origin}`); }
 		}
-	}
+		return bad;
+	}));
+	expect(refused.flat()).toEqual([]);
 });

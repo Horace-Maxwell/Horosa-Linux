@@ -39,11 +39,11 @@ describe('界表', ()=>{
 		expect([u.ok, u.code]).toEqual([false, 'E_UNDO_RECORD_CHANGED']);
 		expect(loadCustomTerms().night).toEqual(variant());
 	});
-	test('不合规:指出第几行哪里不对;写同一张表 = 没有变化', async ()=>{
+	test('不合规:指出第几行哪里不对；写同一张表 = 没有变化', async ()=>{
 		const bad = clone(EGYPT_TEMPLATE); bad[2][0] = ['mercury', 7];
 		const r = await runTool('save_custom_calibre', { kind: 'terms', day: bad }, ctx());
 		expect([r.ok, r.code]).toEqual([false, 'E_ARGS_INVALID']);
-		expect(r.message).toBe('昼表第 3 行(双子)度数相加是 31,要恰好 30');
+		expect(r.message).toBe('昼表第 3 行(双子)度数相加是 31，要恰好 30');
 		const dup = clone(EGYPT_TEMPLATE); dup[0][1] = ['jupiter', 6];
 		expect(termsTableProblem(dup, '夜表')).toBe('夜表第 1 行(白羊)五星要各占一段');
 		expect(termsTableProblem([], '昼表')).toContain('12 行');
@@ -54,7 +54,7 @@ describe('界表', ()=>{
 });
 
 describe('恒星黄道槽', ()=>{
-	test('🔴 新增一个槽(按公历年给历元)并选为当前;撤销删掉它、当前槽回到写前', async ()=>{
+	test('🔴 新增一个槽(按公历年给历元)并选为当前；撤销删掉它、当前槽回到写前', async ()=>{
 		saveCustomAyanamsa({ slots: [{ name: '旧槽', t0: 2451545, deg: 23.8 }], current: 0 });
 		const r = await runTool('save_custom_calibre', { kind: 'ayanamsa', name: '公元 285 零点', epochYear: 285, deg: 0, select: true }, ctx());
 		expect(r.ok).toBe(true);

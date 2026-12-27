@@ -1,7 +1,7 @@
 diff --git a/Horosa-Web/astropy/astrostudy/perchart_parts/planets.py b/Horosa-Web/astropy/astrostudy/perchart_parts/planets.py
 --- a/Horosa-Web/astropy/astrostudy/perchart_parts/planets.py
 +++ b/Horosa-Web/astropy/astrostudy/perchart_parts/planets.py
-@@ -91,7 +91,7 @@
+@@ -92,7 +92,7 @@
  
      def _feralPtolTargets(self, obj):
          """obj 向七政发出的托勒密相位(0/60/90/120/180)目标集,复用本盘 dynchart(moiety 容许度,
@@ -10,12 +10,12 @@ diff --git a/Horosa-Web/astropy/astrostudy/perchart_parts/planets.py b/Horosa-We
          cache = getattr(self, '_feralAspCache', None)
          if cache is None:
              cache = self._feralAspCache = {}
-@@ -99,7 +99,7 @@
+@@ -100,7 +100,7 @@
              return cache[obj]
          targets = set()
          try:
 -            asp = self.dynchart.aspectsByCat(obj, list(self._FERAL_PTOL), False)
 +            asp = self.dynchart.aspectsByCat(obj, list(self._FERAL_PTOL), False, others=const.LIST_SEVEN_PLANETS)
-             for cat in ('Exact', 'Applicative', 'Separative'):
+             # 'None' = 容许度内但说不出入相 / 离相(停在留点上的星、没有速度的组合盘):一样是有相位
+             for cat in ('Exact', 'Applicative', 'Separative', 'None'):
                  for a in (asp.get(cat) or []):
-                     if a.get('asp') in self._FERAL_PTOL and a.get('id') is not None:

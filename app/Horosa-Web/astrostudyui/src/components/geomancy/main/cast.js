@@ -4,6 +4,7 @@
 import { message } from 'antd';
 import { saveModuleAISnapshotLazy, clearModuleAISnapshot } from '../../../utils/moduleAiSnapshot';
 import { castSourceKey, castFailureKeeps } from '../../../utils/derivedChartSource';
+import { rememberCast } from '../../../utils/castPair';
 import { paramsFromFields, timePatchFromDateTime, geoPatchFromRec } from '../../../utils/divinationTimeDraft';
 import { RECAST_DEBOUNCE_MS, QUESTION_TYPE_HOUSE, CAST_SKIN_MODES, computeTimeSeed, TRADITION_OPTIONS, TRADITION_SHORT_EXTRA, TRADITION_EXTRA_LABELS, GEOMANCY_PAGE_SETTINGS } from './tables';
 import { postGeomancy, buildGeomancySnapshotText } from './snapshot';
@@ -70,7 +71,7 @@ export const castMethods = {
 		if(pinned === null && seedMode === 'numbers'){
 			const nums = this.parsedCastNumbers();
 			if(!nums){
-				message.error('报数起卦须自报十六个正整数(奇数为单点、偶数为双点;序为母一至母四之火风水土)');
+				message.error('报数起卦须自报十六个正整数(奇数为单点、偶数为双点；序为母一至母四之火风水土)');
 				return;
 			}
 			payload.castMethod = 'numbers';
@@ -135,6 +136,7 @@ export const castMethods = {
 			const result = await postGeomancy('reading', payload);
 			if(this.unmounted || seq !== this.requestSeq){ return; }
 			const usedSeed = result && result.reading && result.reading.seed !== undefined && result.reading.seed !== null ? result.reading.seed : payload.seed;
+			rememberCast(result, this.castMeta());
 			this.setState({ loading: false, result, resultSig: `${castBase}#${usedSeed}` }, ()=>{
 				saveModuleAISnapshotLazy('geomancy', ()=>buildGeomancySnapshotText(result), this.snapshotMeta());
 				this.pushHistory(result);
@@ -181,14 +183,17 @@ export const castMethods = {
 		this.clickCast(Number(seed));
 	},
 
-	// 时地面板逐段吐值(选年→选月→选日各一拍),逐拍打后端既慢又白费 → 并到静默期后一次算。
+	// 单改一次(步进 / 确定 / 选地点)当场重排;时地面板逐段吐值(选年→选月→选日各一拍)的后几拍并到静默期后一次算。
 	scheduleRecastPinned(){
-		if(this._recastTimer){ clearTimeout(this._recastTimer); }
-		this._recastTimer = setTimeout(()=>{
+		const go = ()=>{
 			this._recastTimer = null;
-			if(this.unmounted){ return; }
-			this.recastPinned();
-		}, RECAST_DEBOUNCE_MS);
+			this._recastAt = Date.now();
+			if(!this.unmounted){ this.recastPinned(); }
+		};
+		const calm = !this._recastTimer && Date.now() - (this._recastAt || 0) > RECAST_DEBOUNCE_MS;
+		if(this._recastTimer){ clearTimeout(this._recastTimer); }
+		if(calm){ go(); }
+		else{ this._recastTimer = setTimeout(go, RECAST_DEBOUNCE_MS); }
 	},
 
 	// 时地判据:取**真正送进请求体的那几个值**,而非 fields 引用 —— 全局 fields 会因无关 dispatch

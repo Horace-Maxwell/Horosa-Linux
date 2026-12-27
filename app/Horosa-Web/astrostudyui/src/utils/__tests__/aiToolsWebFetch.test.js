@@ -33,7 +33,7 @@ it('开:进目录(read/external/cacheable);回体归一 + 未经核实标记;sig
 	expect(r.data.title).toBe('假页面标题');
 	expect(r.data.text).toBe('正文一\n第一段');
 	expect(r.data.truncated).toBe(true);
-	expect(r.summary).toContain('已截,全文 9999 字');
+	expect(r.summary).toContain('已截，全文 9999 字');
 	expect(r.assumptions[0]).toContain('未经核实');
 	expect(requestWebFetch).toHaveBeenCalledTimes(1);
 	expect(requestWebFetch.mock.calls[0][0]).toEqual({ url: 'https://example.com/', maxChars: 500 });
@@ -43,9 +43,9 @@ it('开:进目录(read/external/cacheable);回体归一 + 未经核实标记;sig
 	expect(big.ok).toBe(true);
 });
 
-it('错误分类:守卫拒绝 → E_WEB_FETCH_BLOCKED;上游失败 → E_WEB_FETCH_FAILED;非 http(s) 前端先拒不出站;空地址 E_ARGS_INVALID', async ()=>{
+it('错误分类：守卫拒绝 → E_WEB_FETCH_BLOCKED;上游失败 → E_WEB_FETCH_FAILED;非 http(s) 前端先拒不出站；空地址 E_ARGS_INVALID', async ()=>{
 	setWebFetchEnabled(true);
-	requestWebFetch.mockRejectedValueOnce(new Error('网页地址不允许:不允许读取本机或内网地址'));
+	requestWebFetch.mockRejectedValueOnce(new Error('网页地址不允许：不允许读取本机或内网地址'));
 	const b = await runWebFetch({ url: 'http://192.168.1.1/' });
 	expect(b.ok).toBe(false); expect(b.code).toBe('E_WEB_FETCH_BLOCKED');
 	requestWebFetch.mockRejectedValueOnce(new Error('网页返回 HTTP 503'));

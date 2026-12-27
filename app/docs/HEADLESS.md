@@ -256,12 +256,12 @@ bash scripts/linux/backends.sh stop --pairs 2
   - 正文超过 60000 字被截断的格:看得见的部分里找到了算「是」,没找到(或那一段不在)记「不知道」—— 可能就在被裁掉的部分里;报告列出各技法被截断的格数。用 `sections` 只取要用的段可避免。
 - `statements`:要验的命题,三种:
   - `implication`:凡满足 `if` 的例都满足 `then`。有一个反例就不成立,反例逐个列出;可加 `minSupport`(没有反例时,满足 `if` 的例少于它记「样本不足」;一个满足 `if` 的例都没有时一律「样本不足」,哪怕写了 `minSupport: 0`)。
-  - `association`:有 `feature` 的例里 `label` 的比例更高(`alternative`:`greater` 缺省 / `less` / `two-sided`)。四格表 + 费希尔精确检验;可加 `alpha`(缺省 `"0.01"`)· `minCases` · `minSupport` · `minLift`。`greater` 时 `minSupport` 看「有 `feature` 且是 `label`」的例数,但有 `feature` 的一组比例反而更低时不按它记「样本不足」(那正是反方向的证据,照常检验、记看不出关系)。
+  - `association`:有 `feature` 的例里 `label` 的比例更高(`alternative`:`greater` 缺省 / `less` / `two-sided`)。四格表 + 费希尔精确检验;可加 `alpha`(缺省 `"0.01"`)· `minCases` · `minSupport` · `minLift`。`greater` 时 `minSupport` 看「有 `feature` 且是 `label`」的例数,但有 `feature` 的一组比例反而更低时不按它记「样本不足」(那正是反方向的证据,照常检验、记没有看出差别)。
   - `rate`:满足 `feature` 的比例与 `p0` 不同(如 `"p0": "1/12"`)。二项精确检验;一个判得出的例都没有时一律「样本不足」(哪怕写了 `minCases: 0`)。
   - 每条可加 `id` · `title` · `where`(只在这部分人里验)。`alpha` / `p0` / `minLift` 用字符串写小数或分数(`"0.01"` · `"1/12"`),按精确分数算。
 - `correction`:几条带检验的命题一起判时的多重比较校正:`bonferroni`(缺省)/ `holm` / `none`。条数按命题文件里带检验的命题(`association` / `rate`)总数算,样本不足的那几条也算在内 —— 条数在看数据之前就定了。
 
-**裁决**四种(与软件「验证」页同一套说法):`holds` 显著支持(「是否全都」为未见反例)· `refuted` 有反例 · `not_supported` 看不出关系 · `insufficient` 还判不了。整份命题的裁决照同一套说法写:全部是「是否全都」的写「全部命题未见反例」,没有「是否全都」的写「全部命题显著支持」,混着的写「全部命题通过」;没通过的写出各是什么(如「有命题没通过(有反例 1 条)」)。退出码:0 全部命题通过 · 1 有命题没通过 · 2 命题文件写错 · 3 计算服务没开。
+**裁决**四种(与软件「验证」页同一套说法):`holds` 支持(「是否全都」为没碰到反例)· `refuted` 有反例 · `not_supported` 没有看出差别 · `insufficient` 还判不了。整份命题的裁决照同一套说法写:全部是「是否全都」的写「全部命题没碰到反例」,没有「是否全都」的写「全部命题支持」,混着的写「全部命题通过」;没通过的写出各是什么(如「有命题没通过(有反例 1 条)」)。退出码:0 全部命题通过 · 1 有命题没通过 · 2 命题文件写错 · 3 计算服务没开。
 
 **报告**先列每个命名判据在全部命例上的计数(是 / 否 / 不知道)—— 判据写错(正则不对、段名不对)最常见的样子就是「没有一例满足」,报告会点出来;再逐条给计数、比例、检验值与门槛。用 holm 校正时,p 更小的命题里有一条没过它那一档的门槛,之后各条就不再判显著 —— 报告在这样的条目上写明「按顺序已停」(它的 p 可以不大于自己那一档的门槛);p 与门槛按报告的位数写出来一样而实际不等时,多给几位。
 
@@ -321,7 +321,7 @@ bash scripts/linux/backends.sh stop --pairs 2
   几个 AI 客户端会话同时开:第一个持有数据,其余转发;持有数据的那个关掉后,其余会话自动改连或自己接管,不用重启客户端。
 - **HTTP**:`./horosa start` 后 `POST http://127.0.0.1:<端口>/mcp`,`Authorization: Bearer <令牌>`(端点文件里)。握手回 `Mcp-Session-Id`,之后每条带上它:取消只作用于本会话的请求。只认本服务发过、24 小时内的会话:不认的会话头回 404(按规范重新握手);`DELETE /mcp` 带会话头即注销;不带会话头照常服务。带 `_meta.progressToken` 且 `Accept: text/event-stream` 时回事件流(进度 → 结果);`notifications/cancelled` 按请求 id 取消。请求体上限 1 MiB(超了回 413)。
   接口令牌每次启动重新生成、端点文件随服务退出删除:把令牌写死进 MCP 客户端配置的 HTTP 接法,服务一重启就失效 —— **AI 客户端一律用 stdio(`./horosa mcp`)**;HTTP / REST 留给读端点文件取令牌的脚本。客户端在回包写完之前断开(普通请求与事件流都一样)= 取消这次调用,写入类在开始执行前看到取消即零写入。
-- 协议版本 2024-11-05 / 2025-03-26 / 2025-06-18 / 2025-11-25;方法:`initialize` · `ping` · `tools/list` · `tools/call` · `resources/list` · `resources/templates/list` · `resources/read` · `prompts/list` · `prompts/get` · `completion/complete` · `logging/setLevel`。握手 `serverInfo` 带显示名 `title`。
+- 协议版本 2024-11-05 / 2025-03-26 / 2025-06-18 / 2025-11-25;方法:`initialize` · `ping` · `tools/list` · `tools/call` · `resources/list` · `resources/templates/list` · `resources/read` · `prompts/list` · `prompts/get` · `completion/complete` · `logging/setLevel`。握手 `serverInfo` 带显示名 `title` 与官网 `websiteUrl`(https://horosa.org)。
 - 能力位按传输如实报:**stdio**(`./horosa mcp`)报 `listChanged: true` 与 `logging`——档案增删 / 撤销、功能开关翻转、模版库写入后推 `notifications/resources|tools|prompts/list_changed`(去抖 0.5 秒);客户端用 `logging/setLevel` 选了级别后,运行时的提示按级别推 `notifications/message`(没选级别就不推,只进标准错误)。**HTTP** 没有服务器主动推送的流,`listChanged` 全报 `false`、不报 `logging`(`logging/setLevel` 仍收下),要新清单就重新 `tools/list`。
 - 协议层错误码(JSON-RPC `error.code`;工具自己的失败不走这里,而是 `isError: true` + 正文里的 `E_*` 码):-32700 解析失败 · -32600 请求不合规(含**批量请求:一律不收**,即使协商到 2025-03-26 也请逐条发)· -32601 方法不存在(含无头没有的界面类工具)· -32602 参数不对(含读不到的资源 / 不存在的提示)· -32603 内部错误 · -32001 页面未就绪 · **-32002 调用超时**(本服务的自定义码;规范示例里 -32002 指「资源不存在」,本服务的「资源不存在」回 -32602)· -32003 服务重启中 · -32004 超出调用上限 · -32800 已取消。
 

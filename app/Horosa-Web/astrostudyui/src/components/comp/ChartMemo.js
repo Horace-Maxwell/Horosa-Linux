@@ -1,4 +1,4 @@
-import * as forge from 'node-forge';
+import forge from '../../utils/forgeLite';
 import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
 import { Component } from 'react';
 import { Row, Col } from 'antd';
@@ -134,7 +134,7 @@ class ChartMemo extends Component{
 		);
 		if(readonly){
 			typesel = (
-				<span>请先保存星盘到本地，再进行批注。</span>
+				<span>星盘还没存，存下才能批注</span>
 			);
 		}
 

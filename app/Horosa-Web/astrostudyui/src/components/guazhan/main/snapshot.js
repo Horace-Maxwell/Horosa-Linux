@@ -9,9 +9,10 @@ import { readGuaDescCache, writeGuaDescCache } from '../../../utils/guaDescCache
 import { pureGuaOf } from '../../gua/LiuYaoEngine';   // 伏神卦(本宫首卦)——快照补完整装卦用
 import { CHISHI_JUE, FADONG_JUE, LIUSHEN_FADONG, YAOWEI_XIANG, ZHANLEI_GANGYAO } from '../../gua/liuyaoReference';
 import { buildSnapshotAnalysis, duanJueLines, zhanleiLines } from '../liuyaoSnapshotEx';
-import { definePageSettings } from '../../../utils/pageSettingsStore';
 import { lineText, guaFromYaoValues, guaText } from './gua';
 import { liuyaoStatusTags } from '../../gua/liuyaoStatusTags';
+import { meihuaLines } from '../meihua/meihuaSnapshot';
+export { GUAZHAN_PAGE_SETTINGS, timeCastOpts } from './pageSettings';
 
 // GFM 表化同构数据行(空 cell → —),供 AI 导出/挂载可读化;数据层零变化——表行可逆变换逐字复原旧格式行。
 const MD_DASH = '—';
@@ -163,6 +164,9 @@ export async function withGuaDesc(st){
 		return st;
 	}
 }
+
+// 有没有卦:定了本卦,或六爻都有了阴阳
+export const guaIsCast = (st)=>!!st && ((st.currentGua !== null && !!Gua64[st.currentGua]) || (!!st.yao && st.yao.length === 6 && st.yao.every((y)=>y && (y.value === 0 || y.value === 1))));
 
 export function buildGuaSnapshotText(fields, st){
 	const lines = [];
@@ -353,13 +357,8 @@ export function buildGuaSnapshotText(fields, st){
 		zhanleiLines(_snapA, _snapA.gua && _snapA.gua.name).forEach((l)=>lines.push(l));
 	}
 
+	// [梅花体用] / [梅花断语] / [梅花应期]:同一卦的另一种看法,两种盘式都出;追加在最后,前面各段一字不动
+	meihuaLines(st).forEach((l)=>lines.push(l));
+
 	return lines.join('\n');
 }
-
-// 排盘设置跨会话保留:自定义起卦 / 数字起卦的「动爻取法」。这两个下拉把**取法**(先天卦数 / 随机数 / 时辰,负值)
-// 与**直接点某一爻**(0–5,是这一卦的输入)混在一起 —— 只保留取法:候选只列负值,点了具体某一爻时落盘自动被拒、
-// 库里仍是上一次选的取法。(铜钱字面 / 缺省爻态等另由六爻设置 liuyaoSettings 保留。)
-export const GUAZHAN_PAGE_SETTINGS = definePageSettings('horosa.guazhan.settings.v1', {
-	custGuaDongYao: { label: '自定义起卦·动爻取法', def: -1, oneOf: [-3, -2, -1] },
-	numGuaDongYao: { label: '数字起卦·动爻取法', def: -1, oneOf: [-3, -2, -1] },
-});

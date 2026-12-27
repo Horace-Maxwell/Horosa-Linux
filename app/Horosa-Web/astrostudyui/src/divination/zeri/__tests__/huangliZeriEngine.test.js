@@ -252,3 +252,80 @@ describe('扫描引擎(区间覆盖≡逐日真值恒等,Stress 范式)', ()=>{
 	});
 
 });
+
+describe('二十八宿值禽用字照古籍', ()=>{
+	// 历法库把胃宿写「彘」、壁宿写「獝」;古籍作胃土雉 / 壁水貐,演禽页同此。撤 fixXiuAnimal 必红。
+	const findDay = (xiu)=>{
+		for(let i = 0; i < 40; i += 1){
+			const dt = new Date(Date.UTC(2026, 0, 1 + i));
+			const day = buildHuangliDay(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+			if(day.xiu.name === xiu){ return day; }
+		}
+		return null;
+	};
+	it('胃宿值禽 = 雉、壁宿值禽 = 貐;值域里不再有彘 / 獝', ()=>{
+		expect(findDay('胃').xiu.animal).toBe('雉');
+		expect(findDay('壁').xiu.animal).toBe('貐');
+		const opts = HUANGLI_CONDITION_TYPES.xiu_detail.fields.find((f)=>f.key === 'values').options.map((o)=>o.value);
+		expect(opts).toEqual(expect.arrayContaining(['雉', '貐']));
+		expect(opts).not.toContain('彘');
+		expect(opts).not.toContain('獝');
+	});
+	it('旧存方案里的旧字照样判中(彘 → 雉、獝 → 貐)', ()=>{
+		const wei = findDay('胃');
+		const bi = findDay('壁');
+		expect(ev('xiu_detail', { dim: 'animal', values: ['彘'] }, wei).pass).toBe(true);
+		expect(ev('xiu_detail', { dim: 'animal', values: ['雉'] }, wei).pass).toBe(true);
+		expect(ev('xiu_detail', { dim: 'animal', values: ['獝'] }, bi).pass).toBe(true);
+		expect(ev('xiu_detail', { dim: 'animal', values: ['貐'] }, bi).pass).toBe(true);
+		expect(ev('xiu_detail', { dim: 'animal', values: ['彘'] }, bi).pass).toBe(false);
+	});
+});
+
+describe('忌栏写「诸事不宜」、与同义词', ()=>{
+	const evOn = (type, params, day)=>HUANGLI_CONDITION_TYPES[type].evaluate(day, params, makeHuangliZeriEvalCtx(day));
+	it('🔴 忌栏只写「诸事不宜」的日子,没被宜栏点名的事都算忌;点了名的不算', ()=>{
+		const { JI_EVERYTHING, yongshiVerdict } = require('../../../components/calendar/tongshuData');
+		const d = buildHuangliDay(2026, 2, 5);
+		expect(d.ji).toEqual([JI_EVERYTHING]);
+		expect(evOn('ji_not', { mode: 'not', values: ['嫁娶'] }, d).pass).toBe(false);
+		expect(evOn('ji_not', { mode: 'with', values: ['嫁娶'] }, d).pass).toBe(true);
+		expect(yongshiVerdict(d, '嫁娶')).toEqual({ level: 'ji', hits: [JI_EVERYTHING] });
+		d.yi.filter((x)=>['馀事勿取', '余事勿取', '诸事不宜'].indexOf(x) < 0).forEach((named)=>{
+			expect(evOn('ji_not', { mode: 'not', values: [named] }, d).pass).toBe(true);
+			expect(yongshiVerdict(d, named).level).toBe('yi');
+		});
+	});
+	it('🔴 历法库把「诸事不宜」放在宜栏的日子(2026-03-07 宜塞穴、诸事不宜)同样算', ()=>{
+		const { yongshiVerdict } = require('../../../components/calendar/tongshuData');
+		const d = buildHuangliDay(2026, 3, 7);
+		expect(d.yi).toContain('诸事不宜');
+		expect(yongshiVerdict(d, '开市').level).toBe('ji');
+		expect(evOn('ji_not', { mode: 'not', values: ['开市'] }, d).pass).toBe(false);
+		expect(yongshiVerdict(d, '塞穴').level).toBe('yi');
+		expect(evOn('ji_not', { mode: 'not', values: ['塞穴'] }, d).pass).toBe(true);
+	});
+	it('一整年逐日:「忌不含」与「用事」裁决对同一件事给同一个答案', ()=>{
+		const { yongshiVerdict } = require('../../../components/calendar/tongshuData');
+		let everything = 0;
+		for(let i = 0; i < 365; i += 1){
+			const at = new Date(Date.UTC(2026, 0, 1 + i));
+			const d = buildHuangliDay(at.getUTCFullYear(), at.getUTCMonth() + 1, at.getUTCDate());
+			everything += d.ji.indexOf('诸事不宜') >= 0 ? 1 : 0;
+			['嫁娶', '安葬', '开市', '出行'].forEach((w)=>{
+				const level = yongshiVerdict(d, w).level;
+				expect({ i, w, ji: !evOn('ji_not', { mode: 'not', values: [w] }, d).pass }).toEqual({ i, w, ji: level === 'ji' || level === 'conflict' });
+			});
+		}
+		expect(everything).toBeGreaterThan(10);
+	});
+	it('时辰宜忌认同义词,也认「诸事不宜」', ()=>{
+		const hour = (yi, ji)=>({ yi: [], ji: [], times: [{ ganzhi: '甲子', yi, ji }] });
+		expect(evOn('hour_yiji', { mode: 'yi', terms: ['迁徙'], hours: [] }, hour(['移徙'], [])).pass).toBe(true);
+		expect(evOn('hour_yiji', { mode: 'yi', terms: ['设醮'], hours: [] }, hour(['斋醮'], [])).pass).toBe(true);
+		expect(evOn('hour_yiji', { mode: 'ji', terms: ['造舟船'], hours: [] }, hour([], ['造船'])).pass).toBe(true);
+		expect(evOn('hour_yiji', { mode: 'ji', terms: ['嫁娶'], hours: [] }, hour([], ['诸事不宜'])).pass).toBe(true);
+		expect(evOn('hour_yiji', { mode: 'ji', terms: ['祭祀'], hours: [] }, hour(['祭祀'], ['诸事不宜'])).pass).toBe(false);
+		expect(evOn('hour_yiji', { mode: 'yi', terms: ['嫁娶'], hours: [] }, hour([], ['诸事不宜'])).pass).toBe(false);
+	});
+});

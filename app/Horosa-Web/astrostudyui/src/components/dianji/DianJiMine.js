@@ -11,6 +11,7 @@ import { citeHeadOf } from '../../utils/dianjiReanchor';
 import { splitUserBook, charCountText } from '../../utils/dianjiText';
 import { DIANJI_CITE_TAG } from '../../utils/dianjiCite';
 import { datePartOf } from '../../utils/dateStrSafe';
+import { CoverFace } from './shelf/DianJiShelf';
 
 // 我的藏书:与 AI 分析「资料库」是同一份数据的两个入口 —— 在这里加的书,在 AI 分析里就是资料(可挂进对话);
 // 在资料库里上传的文档,在这里就是藏书(可分卷阅读、划线批注)。改名就在这里改;删除、标签、文件夹到资料库里做
@@ -70,7 +71,7 @@ export async function refillBookBody(id, parsed, name, opts){
 	if(!rec && getAiStoreHealth().degraded){ return { rec: null, textDrift, unavailable: true }; }
 	return { rec: rec || null, textDrift };
 }
-export const BOOK_STORE_UNAVAILABLE_TEXT = '藏书所在的数据库暂时打不开,稍后再试 —— 这本书没有改动,也没有另加一本';
+export const BOOK_STORE_UNAVAILABLE_TEXT = '藏书所在的数据库暂时打不开，稍后再试 —— 这本书没有改动，也没有另加一本';
 // 到 AI 分析的「资料」页签(删除 / 标签 / 文件夹在那里管)
 export async function openMaterialLibrary(){
 	if(typeof window === 'undefined'){ return false; }
@@ -81,7 +82,8 @@ export async function openMaterialLibrary(){
 	return true;
 }
 
-export default function DianJiMine({ onOpen, onOpenCite }){
+// 点书 = 直接进书(onOpen);书下的「卷目」= 右栏给它的详情(onPick;sideId = 右栏里正开着的那本;onSide 在藏书重读后把最新的那条交回去)
+export default function DianJiMine({ onOpen, onOpenCite, onPick, onSide, sideId = '' }){
 	const [list, setList] = React.useState(null);
 	const [err, setErr] = React.useState('');
 	const [draft, setDraft] = React.useState(null);   // { parsed, name, chapters, chars, duplicate }
@@ -105,17 +107,20 @@ export default function DianJiMine({ onOpen, onOpenCite }){
 		const mySeq = (loadSeq.current += 1);
 		setErr('');
 		listStoreRecords(AI_ANALYSIS_STORES.materials).then((rows)=>{ if(mySeq !== loadSeq.current){ return; } setList((rows || []).filter((m)=>m && m.id).sort((a, b)=>`${b.createdAt || b.updatedAt || ''}`.localeCompare(`${a.createdAt || a.updatedAt || ''}`))); })   // 按加进来的先后(改名不让它跳到最前)
-			.catch(()=>{ if(mySeq !== loadSeq.current){ return; } setErr('资料库读不到(本机存储不可用)'); });
+			.catch(()=>{ if(mySeq !== loadSeq.current){ return; } setErr('资料库读不到（本机存储不可用）'); });
 	}, []);
-	React.useEffect(()=>{ load(); }, [load]);
+	// 离开这一页(收进一本书后直接打开它)时,还在路上的那次读库不再写屏
+	React.useEffect(()=>{ load(); return ()=>{ loadSeq.current += 1; }; }, [load]);
+	// 右栏开着的那本改了名、或在别处删了:右栏跟着
+	React.useEffect(()=>{ if(list && sideId && onSide){ onSide(list.find((m)=>m.id === sideId) || null); } }, [list]);   // eslint-disable-line react-hooks/exhaustive-deps
 
 	const pick = async (e)=>{
 		const file = e.target.files && e.target.files[0];
 		e.target.value = '';
 		if(!file){ return; }
 		const epub = isEpubFile(file);
-		if(!epub && !isSupportedMaterialFile(file)){ message.error('这种文件加不了:支持 EPUB、PDF、Word(.doc / .docx)、Markdown、纯文本'); return; }
-		if(epub ? file.size > MATERIAL_BACKEND_MAX_BYTES : oversizeForBackend(file)){ message.error(`这个文件超过 ${MATERIAL_BACKEND_MAX_BYTES / 1024 / 1024} MB,加不了:可先拆成几册`); return; }
+		if(!epub && !isSupportedMaterialFile(file)){ message.error('这种文件加不了：支持 EPUB、PDF、Word(.doc / .docx)、Markdown、纯文本'); return; }
+		if(epub ? file.size > MATERIAL_BACKEND_MAX_BYTES : oversizeForBackend(file)){ message.error(`这个文件超过 ${MATERIAL_BACKEND_MAX_BYTES / 1024 / 1024} MB，加不了：可先拆成几册`); return; }
 		const mySeq = (workSeq.current += 1);
 		if(readCtl.current){ readCtl.current.abort(); }
 		const ctl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -128,7 +133,7 @@ export default function DianJiMine({ onOpen, onOpenCite }){
 			if(readCtl.current === ctl){ readCtl.current = null; }
 			setReading(false);
 			const text = `${parsed.extractedText || ''}`.trim();
-			if(!text){ setBusy(''); message.error('这个文件里没有可读的文字(多半是扫描图片):可先用别的软件识别出文字再加'); return; }
+			if(!text){ setBusy(''); message.error('这个文件里没有可读的文字（多半是扫描图片）：可先用别的软件识别出文字再加'); return; }
 			const chapters = splitUserBook(text);
 			const duplicate = pickSameFileBook(list, parsed.fileHash);
 			setDraft({ parsed, name: duplicate && duplicate.bodyOmitted && duplicate.name ? duplicate.name : `${parsed.name || file.name}`.replace(/\.(pdf|docx?|md|markdown|txt|epub)$/i, ''), chapters: chapters.length, chars: text.replace(/\s+/g, '').length, duplicate, truncated: describeExtractTruncation(parsed.extractMeta) });
@@ -136,7 +141,7 @@ export default function DianJiMine({ onOpen, onOpenCite }){
 			// 只有用户点了「取消读取」才算取消;服务端抽取超时同样抛 AbortError,那要照常报错、复原界面
 			if(mySeq !== workSeq.current || (ex && ex.name === 'AbortError' && ctl && ctl.signal.aborted)){ return; }
 			setReading(false);
-			message.error(epubErrorText(ex) || (epub ? '这本 EPUB 没读出来:文件可能已损坏' : '这个文件没读出来:确认本机计算服务在运行,或换一种格式再试'));
+			message.error(epubErrorText(ex) || (epub ? '这本 EPUB 没读出来：文件可能已损坏' : '这个文件没读出来：确认本机计算服务在运行，或换一种格式再试'));
 		}
 		setBusy('');
 	};
@@ -173,14 +178,14 @@ export default function DianJiMine({ onOpen, onOpenCite }){
 			}
 			if(mySeq !== workSeq.current){ return; }
 			setDraft(null); setBusy('');
-			message.success(refill ? `已补回正文:《${name}》` : `已收进藏书:《${name}》`);
-			if(textDrift){ message.warning('这回读出的正文与备份时的略有不同(文件解析规则更新过):个别划线、批注的位置可能对不准', 8); }
+			message.success(refill ? `已补回正文：《${name}》` : `已收进藏书：《${name}》`);
+			if(textDrift){ message.warning('这回读出的正文与备份时的略有不同（文件解析规则更新过）：个别划线、批注的位置可能对不准', 8); }
 			load();
 			if(saved && saved.id){ onOpen(saved.id); }
 		}catch(ex){
 			if(mySeq !== workSeq.current){ return; }
 			setBusy('');
-			message.error('没收进去:本机存储空间不足或不可用');
+			message.error('没收进去：本机存储空间不足或不可用');
 		}finally{
 			confirming.current = false;
 		}
@@ -197,13 +202,13 @@ export default function DianJiMine({ onOpen, onOpenCite }){
 			const now = new Date().toISOString();
 			const saved = await mergeStoreRecord(AI_ANALYSIS_STORES.materials, r.id, (cur)=>(cur ? { ...cur, name, searchText: buildMaterialSearchText({ ...cur, name }), updatedAt: now } : null));
 			if(mySeq !== renameSeq.current){ return; }
-			if(!saved){ message.error('这本书已经不在藏书里了(可能刚在资料库里删掉)'); setRenaming(null); load(); return; }
+			if(!saved){ message.error('这本书已经不在藏书里了（可能刚在资料库里删掉）'); setRenaming(null); load(); return; }
 			setRenaming(null);
 			message.success(`已改名为《${name}》`);
 			load();
-		}catch(e){ if(mySeq === renameSeq.current){ message.error('没改成:本机存储写不进(书名照旧;稍后再试一次)'); } }
+		}catch(e){ if(mySeq === renameSeq.current){ message.error('没改成：本机存储写不进（书名照旧；稍后再试一次）'); } }
 	};
-	const toLibrary = ()=>{ openMaterialLibrary().then((ok)=>{ if(!ok){ message.info('AI 分析页还没就绪:稍后到「AI分析」→「资料」里管理'); } }); };
+	const toLibrary = ()=>{ openMaterialLibrary().then((ok)=>{ if(!ok){ message.info('AI 分析页还没就绪：稍后到「AI分析」→「资料」里管理'); } }); };
 
 	const books = (list || []).filter(isBookBodyMaterial);   // 与全量备份「带不带正文」同一条判据:文件读进来的 / 带「藏书」标签的
 	const cites = (list || []).filter(isCite);
@@ -211,23 +216,21 @@ export default function DianJiMine({ onOpen, onOpenCite }){
 	return (
 		<div className="dianji-main">
 			<header className="dianji-head">
-				<div><h1 className="dianji-h1">我的藏书</h1><div className="dianji-sub" role="status">{busy || (list ? `${books.length} 本 · 只存在这台电脑上 · 与 AI 分析的「资料库」是同一份` : '')}</div></div>
+				<div><h1 className="dianji-h1">我的藏书</h1><div className="dianji-sub" role="status">{busy || (list ? `${books.length} 本 · 与 AI 分析的「资料库」是同一份` : '')}</div></div>
 				<div>
 					<input ref={fileRef} type="file" accept={`${MATERIAL_ACCEPT_ATTR},.epub`} onChange={pick} className="dianji-file" aria-hidden="true" tabIndex={-1} />
 					{reading ? <XQButton onClick={cancelRead}>取消读取</XQButton> : null}
-					{/* 一本都没有时「添加书籍」放在空状态正中(这里不再重复一个) */}
-					{list && !books.length && !err ? null : <XQButton type="primary" disabled={!!busy} onClick={()=>fileRef.current && fileRef.current.click()}>添加书籍</XQButton>}
+					<XQButton type="primary" title="EPUB、PDF、Word、Markdown 或纯文本" disabled={!!busy} onClick={()=>fileRef.current && fileRef.current.click()}>添加书籍</XQButton>
 				</div>
 			</header>
 			<div className="dianji-scroll">
 				{err ? <XQState status="error" title="藏书没读到" error={err} onRetry={load} /> : null}
 				{!list && !err ? <XQState status="loading" title="正在读藏书…" /> : null}
 				{list && !books.length ? (
-					<div className="dianji-empty">
-						<p>还没有自己的书</p>
-						<ul><li>选一个 EPUB、PDF、Word、Markdown 或纯文本文件加进来。</li><li>加进来的书可以分卷阅读、划线批注,也能在 AI 分析里作为资料引用。</li></ul>
-						<div className="dianji-empty-act"><XQButton type="primary" disabled={!!busy} onClick={()=>fileRef.current && fileRef.current.click()}>添加书籍</XQButton></div>
-					</div>
+					// 一本都没有:书架的格子照样摆出来
+					<ul className="dianji-mine is-blank" aria-hidden="true">
+						{[0, 1, 2, 3, 4].map((k)=><li key={k} className="dianji-mine-li"><span className="dianji-bk-blank" /></li>)}
+					</ul>
 				) : null}
 				{books.length ? (
 					<ul className="dianji-mine">
@@ -235,13 +238,14 @@ export default function DianJiMine({ onOpen, onOpenCite }){
 							const n = textChars(m);
 							return (
 								<li key={m.id} className="dianji-mine-li">
-									<button type="button" data-dianji-book={m.id} className="dianji-mine-item" disabled={!n} onClick={()=>onOpen(m.id)} title={n ? '打开阅读' : (m.bodyOmitted ? '正文没随备份带来:点右上角「添加书籍」重新选这本书的文件即可补回' : '这一条没有可读的文字')}>
-										<span className="dianji-mine-slip" aria-hidden="true" />
-										<span className="dianji-mine-body"><b className="horosa-script-keep">{m.name || m.fileName || '未命名'}</b><i>{(m.kind || '').toUpperCase() || '笔记'} · {n ? charCountText(n) : (m.bodyOmitted ? '正文没随备份带来(重新添加同一文件即补回)' : '没有可读的文字')}{m.updatedAt ? ` · ${datePartOf(m.updatedAt)}` : ''}</i></span>
+									<button type="button" data-dianji-book={m.id} className={`dianji-mine-item${m.id === sideId ? ' is-on' : ''}`} aria-current={m.id === sideId ? 'true' : undefined} disabled={!n} onClick={()=>onOpen(m.id)} title={n ? '打开阅读' : (m.bodyOmitted ? '正文没随备份带来：点右上角「添加书籍」重新选这本书的文件即可补回' : '这一条没有可读的文字')}>
+										<CoverFace title={m.name || m.fileName || '未命名'} own decor />
+										<span className="dianji-mine-body"><b className="horosa-script-keep">{m.name || m.fileName || '未命名'}</b><i>{(m.kind || '').toUpperCase() || '笔记'} · {n ? charCountText(n) : (m.bodyOmitted ? '正文没随备份带来（重新添加同一文件即补回）' : '没有可读的文字')}{m.updatedAt ? ` · ${datePartOf(m.updatedAt)}` : ''}</i></span>
 									</button>
 									<span className="dianji-mine-acts">
-										<XQButton size="small" type="text" onClick={()=>setRenaming({ id: m.id, name: m.name || m.fileName || '', was: m.name || '' })} aria-label={`改名:${m.name || m.fileName || '未命名'}`}>改名</XQButton>
-										<XQButton size="small" type="text" onClick={toLibrary} aria-label={`在资料库里管理:${m.name || m.fileName || '未命名'}(删除、打标签、放进文件夹)`} title="删除、打标签、放进文件夹:到 AI 分析的「资料」里做(那里会一并清掉对话里的引用)">在资料库里管理 ↗</XQButton>
+										{n ? <button type="button" className="dianji-quiet" aria-pressed={m.id === sideId} onClick={()=>onPick(m, 0)} aria-label={`卷目：${m.name || m.fileName || '未命名'}`}>卷目</button> : null}
+										<button type="button" className="dianji-quiet" onClick={()=>setRenaming({ id: m.id, name: m.name || m.fileName || '', was: m.name || '' })} aria-label={`改名：${m.name || m.fileName || '未命名'}`}>改名</button>
+										<button type="button" className="dianji-quiet" onClick={toLibrary} aria-label={`在资料库里管理：${m.name || m.fileName || '未命名'}（删除、打标签、放进文件夹）`} title="删除、打标签、放进文件夹：到 AI 分析的「资料」里做（那里会一并清掉对话里的引用）">在资料库里管理 ↗</button>
 									</span>
 								</li>
 							);
@@ -250,23 +254,21 @@ export default function DianJiMine({ onOpen, onOpenCite }){
 				) : null}
 				{cites.length ? (
 					<section className="dianji-cites">
-						<h2 className="dianji-row-title"><span>引用记录</span><i>{cites.length} 条 · 已存进资料库,可在 AI 分析里取用</i></h2>
-						<ul className="dianji-mine">
+						<h2><span>引用记录</span><i>{cites.length} 条</i></h2>
+						<ul className="dianji-citelist">
 							{shownCites.map((m)=>(
-								<li key={m.id}><button type="button" className="dianji-mine-item is-cite" title="打开原书,落到引的那一段" onClick={()=>{ const at = parseCiteKey(m.citeKey); if(at && onOpenCite){ onOpenCite({ ...at, text: citeHeadOf(m.extractedText) }); }else{ onOpen(m.id); } }}><span className="dianji-mine-body"><b className="horosa-script-keep">{m.name}</b><i>{charCountText(textChars(m))}{m.updatedAt ? ` · ${datePartOf(m.updatedAt)}` : ''}</i></span></button></li>
+								<li key={m.id}><button type="button" title="打开原书，落到引的那一段" onClick={()=>{ const at = parseCiteKey(m.citeKey); if(at && onOpenCite){ onOpenCite({ ...at, text: citeHeadOf(m.extractedText) }); }else{ onOpen(m.id); } }}><b className="horosa-script-keep">{m.name}</b><i>{charCountText(textChars(m))}{m.updatedAt ? ` · ${datePartOf(m.updatedAt)}` : ''}</i></button></li>
 							))}
 						</ul>
 						{cites.length > MINE_CITES_PAGE ? <XQButton size="small" onClick={()=>setAllCites((v)=>!v)}>{allCites ? `只看最近 ${MINE_CITES_PAGE} 条` : `显示全部 ${cites.length} 条`}</XQButton> : null}
 					</section>
 				) : null}
-				{books.length ? <p className="dianji-side-hint">删除、打标签、放进文件夹:点书下的「在资料库里管理 ↗」,到 AI 分析的「资料」里做(删一本书会一并清掉对话里引它的地方)。</p> : null}
 			</div>
 			<XQModal open={!!renaming} title="改书名" okText="改名" cancelText="取消" onOk={rename} onCancel={()=>setRenaming(null)} destroyOnClose>
 				{renaming ? (
 					<div className="dianji-draft">
 						<label htmlFor="dianji-rename">书名</label>
 						<XQInput id="dianji-rename" autoFocus value={renaming.name} maxLength={120} onChange={(e)=>setRenaming({ ...renaming, name: e.target.value })} onPressEnter={rename} />
-						<p className="dianji-draft-hint">只改名字;这本书上的划线、批注与引用都照旧。</p>
 					</div>
 				) : null}
 			</XQModal>
@@ -276,15 +278,15 @@ export default function DianJiMine({ onOpen, onOpenCite }){
 						<label htmlFor="dianji-draft-name">书名</label>
 						<XQInput id="dianji-draft-name" value={draft.name} maxLength={120} onChange={(e)=>setDraft({ ...draft, name: e.target.value })} onPressEnter={confirm} />
 						<dl className="dianji-facts">
-							<dt>读出</dt><dd>{charCountText(draft.chars)},分成 {draft.chapters} 卷{draft.chapters > 1 ? '' : '(没认出卷名,按篇幅分)'}</dd>
-							<dt>格式</dt><dd>{draft.parsed.fromEpub ? 'EPUB(转成文字版保存:只留文字与卷名,不留图片与版式)' : `${draft.parsed.kind || ''}`.toUpperCase()}</dd>
+							<dt>读出</dt><dd>{charCountText(draft.chars)}，分成 {draft.chapters} 卷{draft.chapters > 1 ? '' : '（没认出卷名，按篇幅分）'}</dd>
+							<dt>格式</dt><dd>{draft.parsed.fromEpub ? 'EPUB（转成文字版保存：只留文字与卷名，不留图片与版式）' : `${draft.parsed.kind || ''}`.toUpperCase()}</dd>
 							{draft.truncated ? <React.Fragment><dt>注意</dt><dd>{draft.truncated}</dd></React.Fragment> : null}
 						</dl>
 						{draft.duplicate ? (draft.duplicate.bodyOmitted
-							? <p className="dianji-warn" role="status">藏书里的《{draft.duplicate.name}》是备份时没带正文的那一本:收进去会补回它的正文。{draft.duplicate.textHash && draft.parsed && draft.parsed.textHash && draft.duplicate.textHash !== draft.parsed.textHash
-								? '注意:这回读出的正文与备份时的略有不同(文件解析规则更新过),补回后个别划线、批注的位置可能对不准。'
-								: '读出的正文与备份时一致,划线与批注照旧对得上。'}</p>
-							: <p className="dianji-warn" role="alert">这份文件已经在藏书里了(《{draft.duplicate.name}》)。一般不用再加。</p>) : null}
+							? <p className="dianji-warn" role="status">藏书里的《{draft.duplicate.name}》是备份时没带正文的那一本：收进去会补回它的正文。{draft.duplicate.textHash && draft.parsed && draft.parsed.textHash && draft.duplicate.textHash !== draft.parsed.textHash
+								? '注意：这回读出的正文与备份时的略有不同（文件解析规则更新过），补回后个别划线、批注的位置可能对不准。'
+								: '读出的正文与备份时一致，划线与批注照旧对得上。'}</p>
+							: <p className="dianji-warn" role="alert">这份文件已经在藏书里了（《{draft.duplicate.name}》）。一般不用再加。</p>) : null}
 					</div>
 				) : null}
 			</XQModal>

@@ -64,7 +64,7 @@ class OtherBuMain extends Component{
 		let height = this.props.height ? this.props.height : 760;
 
 		return (
-			<div id={this.state.divId} className="horosa-aux-module-page xq-chart-renderer xq-chart-renderer-dice">
+			<div id={this.state.divId} className="horosa-aux-module-page xq-dice-page">
 				<DiceMain
 					wheelArt={this.props.wheelArt}
 					height={height}

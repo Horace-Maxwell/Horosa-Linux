@@ -176,7 +176,7 @@ describe('AI 四同步补齐 16 项 GAP — 用户名条目逐一覆盖', ()=>{
 		const out = buildAstroSnapshotContent(fullChart, null);
 		const sec = sliceSec(out, '分宫制宫神星表');
 		expect(sec).toBeTruthy();
-		expect(sec[0]).toMatch(/^◆ 当前分宫制(\(.+\))?宫神星表\(houseRows\)$/);
+		expect(sec[0]).toMatch(/^◆ 当前分宫制(\(.+\))?宫神星表$/);
 		expect(sec[1]).toBe('| 宫 | 宫头座 | 宫主 | 宫主落宫 | 宫主落座 |');
 		// v1 行「1宫(座)：宫主 X 落 …」→ GFM 表行「| 1宫 | 座 | 宫主 | 落宫 | 落座 |」。
 		expect(sec.join('\n')).toMatch(/\| 1宫 \| [^|\n]+ \| [^|\n]+ \| [^|\n]+ \| [^|\n]+ \|/);
@@ -192,7 +192,7 @@ describe('AI 四同步补齐 16 项 GAP — 用户名条目逐一覆盖', ()=>{
 		expect(sec[calibre]).toContain('整宫制');
 		expect(sec[calibre]).toContain('nR');
 		expect(sec[calibre]).toContain('[分宫制宫神星表]');
-		expect(sec[calibre + 1]).toBe('◆ 整宫制宫主表(wholeSignRulers)');
+		expect(sec[calibre + 1]).toBe('◆ 整宫制宫主表');
 		expect(sec[calibre + 2]).toBe('| 宫 | 整宫星座 | 宫主 | 宫主落宫(整宫) | 宫主落座 |');
 		const rows = sec.slice(calibre + 4);
 		expect(rows).toHaveLength(12);
@@ -205,11 +205,11 @@ describe('AI 四同步补齐 16 项 GAP — 用户名条目逐一覆盖', ()=>{
 	it('#79 上升整宫制盘(params.hsys=0):分宫制段折叠成一行说明、零表格;福点整宫制(24)不折叠', ()=>{
 		const whole = { ...fullChart, params: { ...fullChart.params, hsys: '0' } };
 		const out = buildAstroSnapshotContent(whole, null);
-		expect(sliceSec(out, '分宫制宫神星表')).toEqual(['当前分宫制即整宫制：宫神星表与[主宰星链]段「◆ 整宫制宫主表(wholeSignRulers)」逐行相同，不再重复列出。']);
-		expect(sliceSec(out, '主宰星链').join('\n')).toContain('◆ 整宫制宫主表(wholeSignRulers)');
+		expect(sliceSec(out, '分宫制宫神星表')).toEqual(['当前分宫制即整宫制：宫神星表与[主宰星链]段「◆ 整宫制宫主表」逐行相同，不再重复列出。']);
+		expect(sliceSec(out, '主宰星链').join('\n')).toContain('◆ 整宫制宫主表');
 		const fortuna = { ...fullChart, params: { ...fullChart.params, hsys: 24 } };
 		const secF = sliceSec(buildAstroSnapshotContent(fortuna, null), '分宫制宫神星表');
-		expect(secF[0]).toBe('◆ 当前分宫制(福点整宫制)宫神星表(houseRows)');
+		expect(secF[0]).toBe('◆ 当前分宫制(福点整宫制)宫神星表');
 		expect(secF.length).toBeGreaterThan(3);
 	});
 

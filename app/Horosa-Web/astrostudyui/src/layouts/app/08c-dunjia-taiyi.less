@@ -187,62 +187,13 @@
         background: var(--horosa-surface-solid);
     }
 
-    .horosa-workspace-shell .horosa-taiyi-field-title {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        color: var(--horosa-astro-gold);
-        font-size: var(--horosa-fs-body);
-        font-weight: 720;
-    }
-
-    .horosa-workspace-shell .horosa-taiyi-field-title .xq-icon {
-        font-size: var(--horosa-fs-title-sm);
-    }
-
-    .horosa-workspace-shell .horosa-taiyi-time-control .ant-row {
-        margin-right: 0 !important;
-        margin-left: 0 !important;
-        row-gap: 5px;
-    }
-
-    .horosa-workspace-shell .horosa-taiyi-time-control .ant-col {
-        padding-right: 2px !important;
-        padding-left: 2px !important;
-    }
-
     .horosa-workspace-shell .horosa-taiyi-redesign .xq-select {
         width: 100%;
     }
 
     .horosa-workspace-shell .horosa-taiyi-redesign .xq-select .ant-select-arrow,
     .horosa-workspace-shell .horosa-taiyi-redesign .ant-picker-suffix {
-        color: var(--horosa-astro-gold);
-    }
-
-    .horosa-workspace-shell .horosa-taiyi-place-button.ant-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 100%;
-        font-weight: 650;
-    }
-
-    .horosa-workspace-shell .horosa-taiyi-geo-readout {
-        min-height: 32px;
-        padding: 7px 9px;
-        border: 1px solid rgba(215, 173, 105, 0.12);
-        border-radius: 6px;
-        background: rgba(255, 255, 255, 0.012);
-        color: var(--horosa-astro-muted);
-        font-size: var(--horosa-fs-small);
-        line-height: 1.35;
-        word-break: break-word;
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-taiyi-geo-readout {
-        border-color: var(--horosa-border);
-        background: rgba(255, 255, 255, 0.52);
+        color: var(--horosa-gold-ink);
     }
 
     /* 限运三条各占一行 */
@@ -457,27 +408,6 @@
         text-align: center;
     }
 
-    .horosa-workspace-shell .horosa-taiyi-snapshot {
-        min-height: 100%;
-        margin: 0;
-        padding: 10px;
-        border: 1px solid rgba(215, 173, 105, 0.14);
-        border-radius: 6px;
-        background: rgba(255, 255, 255, 0.018);
-        color: var(--horosa-astro-muted);
-        font-family: inherit;
-        font-size: var(--horosa-fs-small);
-        line-height: 1.55;
-        white-space: pre-wrap;
-        word-break: break-word;
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-taiyi-snapshot {
-        border-color: var(--horosa-border);
-        background: var(--horosa-surface-solid);
-        color: var(--horosa-text-soft);
-    }
-
     .horosa-workspace-shell .horosa-suzhan-page {
         height: 100%;
         min-height: 0;
@@ -527,10 +457,17 @@
     }
 
     /* 分节标题右侧:显示边框开关 + 保存钮(不占正文高度) */
+    .horosa-workspace-shell .horosa-tongshefa-when .xq-side-section-extra {
+        flex: 0 1 auto;
+        min-width: 0;
+    }
+
     .horosa-workspace-shell .horosa-tongshefa-head-tools {
         display: inline-flex;
+        flex-wrap: wrap;           /* 窄窗里英文放不下一行:保存钮换到下一行,不伸出栏外 */
         align-items: center;
-        gap: 8px;
+        justify-content: flex-end;
+        gap: 4px 8px;
     }
 
     .horosa-workspace-shell .horosa-tongshefa-border-switch {
@@ -622,7 +559,7 @@
     .horosa-workspace-shell .horosa-tongshefa-main-badge {
         flex: 0 0 auto;
         padding: 1px 8px;
-        color: var(--horosa-gold, #d9b76f);
+        color: var(--horosa-gold-ink);
         font-size: var(--horosa-fs-small);
         font-weight: 600;
     }
@@ -751,7 +688,7 @@
     }
 
     .horosa-workspace-shell .horosa-tongshefa-change-item strong {
-        color: var(--horosa-gold, #d9b76f);
+        color: var(--horosa-gold-ink);
         font-weight: 700;
     }
 

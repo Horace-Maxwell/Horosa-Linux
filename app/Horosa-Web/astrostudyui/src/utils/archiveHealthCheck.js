@@ -1,7 +1,7 @@
 // 档案库体检:全库跑完整性检查出分项报告,
 // 坏档给恢复指引。检查逻辑与各哨兵测试同判据 —— 这里是「用户可见的一键入口」。
 // 全部检查只读,绝不修改数据;每项独立 try,单项炸不拖垮整个体检。
-import { parseDateTimeMs } from './dateTimeParse';
+import { localDateTimeText } from './dateTimeParse';
 import { listLocalCharts, listLocalChartsTrash } from './localcharts';
 import { listLocalCases, listLocalCasesTrash } from './localcases';
 import { collectBackupKeys } from './storageKeyRegistry';
@@ -24,7 +24,7 @@ function checkRecords(records, label){
 	const seen = new Set();
 	records.forEach((r)=>{
 		if(!r || !r.cid){
-			issues.push(`${label}:存在缺 cid 的记录`);
+			issues.push(`${label}：存在缺 cid 的记录`);
 			return;
 		}
 		if(seen.has(r.cid)){
@@ -38,7 +38,9 @@ function checkRecords(records, label){
 				payloadBad += 1;
 			}
 		}
-		if(r.group){
+		// 标签与各处读取同口径(parseGroupTags):外来文件的单个文字标签(裸字符串)是合法的,
+		// 只有像 JSON(以 [ / { 起头)却解析不了、或解析出来不是数组的才算坏
+		if(r.group && typeof r.group === 'string' && /^\s*[[{]/.test(r.group)){
 			try{
 				const g = JSON.parse(r.group);
 				if(!(g instanceof Array)){
@@ -50,10 +52,10 @@ function checkRecords(records, label){
 		}
 	});
 	if(payloadBad){
-		issues.push(`${label}:${payloadBad} 条记录的技法数据(payload)无法解析`);
+		issues.push(`${label}：${payloadBad} 条记录的技法数据(payload)无法解析`);
 	}
 	if(groupBad){
-		issues.push(`${label}:${groupBad} 条记录的标签数据无法解析`);
+		issues.push(`${label}：${groupBad} 条记录的标签数据无法解析`);
 	}
 	return issues;
 }
@@ -69,7 +71,7 @@ export function runArchiveHealthCheck(){
 		rows.push({
 			name: '记录完整性',
 			ok: !issues.length,
-			detail: issues.length ? issues.join('；') : `命盘 ${charts.length} 条、事盘 ${cases.length} 条全部结构合法`,
+			detail: issues.length ? issues.join('；') : `命盘 ${charts.length} 条、事盘 ${cases.length} 条，结构都完好`,
 		});
 	}catch(e){
 		rows.push({ name: '记录完整性', ok: false, detail: '检查本身失败（库可能损坏），建议立即从最近备份恢复' });
@@ -117,8 +119,8 @@ export function runArchiveHealthCheck(){
 			rows.push({
 				name: '自动备份',
 				ok: okRow,
-				detail: okRow ? `最近备份成功（${new Date(parseDateTimeMs(ab.last.at)).toLocaleString()}）`
-					: (!ab.last.ok ? `最近一次备份${describeAutoBackupFailure(ab.last.reason)}；建议先手动导出一份全量备份` : '最老一份备份抽验没通过，建议立即手动导出一份全量备份'),
+				detail: okRow ? `最近备份成功（${localDateTimeText(ab.last.at)}）`
+					: (!ab.last.ok ? `最近一次自动备份失败。${describeAutoBackupFailure(ab.last.reason)}。建议先手动导出一份全量备份。` : '最老一份备份抽验没通过，建议立即手动导出一份全量备份'),
 			});
 		}
 	}catch(e){

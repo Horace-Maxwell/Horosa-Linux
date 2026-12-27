@@ -30,6 +30,6 @@ describe('起运整数档 = 精确档就近取整', ()=>{
 	});
 	test('帮助文案写明不足半年的写法', ()=>{
 		const src = fs.readFileSync(path.join(__dirname, '../../components/help/BaziHelpDoc.js'), 'utf8');
-		expect(src).toMatch(/就近取整；不足半年时写「出生后不足 1 年起运」/);
+		expect(src).toMatch(/就近取整；不足半年时写「出生后不足1年起运」/);
 	});
 });

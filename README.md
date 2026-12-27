@@ -1,6 +1,6 @@
 <div align="center">
 
-简体中文 · [English](README_EN.md)
+**简体中文** · [繁體中文](README_ZH_HANT.md) · [English](README_EN.md) · [日本語](README_JA.md)
 
 # 星阙 Horosa · Linux 版
 
@@ -15,7 +15,7 @@
 [![Build](https://img.shields.io/github/actions/workflow/status/Horace-Maxwell/Horosa-Linux/build-linux.yml?branch=main&style=for-the-badge&label=build)](https://github.com/Horace-Maxwell/Horosa-Linux/actions/workflows/build-linux.yml)
 
 [![AppImage · deb · rpm](https://img.shields.io/badge/package-AppImage%20%C2%B7%20deb%20%C2%B7%20rpm-1f6feb?style=flat-square)](https://github.com/Horace-Maxwell/Horosa-Linux/releases/latest)
-[![Upstream](https://img.shields.io/badge/upstream-macOS%20v3.17.0-8a8270?style=flat-square)](UPSTREAM.json)
+[![Upstream](https://img.shields.io/badge/upstream-macOS%20v3.18.0-8a8270?style=flat-square)](UPSTREAM.json)
 [![MCP](https://img.shields.io/badge/AI-MCP%20%C2%B7%20CLI%20%C2%B7%20REST-8a8270?style=flat-square)](#mcp)
 [![Stars](https://img.shields.io/github/stars/Horace-Maxwell/Horosa-Linux?style=flat-square)](https://github.com/Horace-Maxwell/Horosa-Linux/stargazers)
 
@@ -50,11 +50,21 @@
 
 **本仓是星阙的 Linux 发行版。** 功能与 [macOS 版](https://github.com/Horace-Maxwell/Horosa-MacOS) 同一套源码、同一版本号，本仓在其上加一层 Linux 适配（系统路径、端口探测、通知、文件管理器、菜单栏与快捷键、界面里的系统说法、运行时布局等），并负责打出 AppImage / deb / rpm 与 Linux 运行时包。
 
-- **当前版本**：3.17.0（运行时 `3.17.0-runtime2`），跟随 macOS 版发版
+- **当前版本**：3.18.0（运行时 `3.18.0-runtime1`），跟随 macOS 版发版
 - **平台**：Linux x86_64 与 arm64（aarch64），glibc 2.35+（Ubuntu 22.04 / Debian 12 / Fedora 37 及更新），需要 WebKitGTK 4.1
 - **安装包**：AppImage（任意发行版）· deb（Ubuntu / Debian / Mint）· rpm（Fedora / openSUSE）
-- **界面语言**：简体中文 · 繁體中文 · English（安装时自己选；没选过就跟随系统语言，安装页与「设置」里都能切换）
+- **界面语言**：简体中文 · 繁體中文 · English · 日本語
 - **许可**：AGPL-3.0-only
+
+### 界面语言
+
+星阙有简体中文、繁体中文、English、日本語四种界面，在页头「设置」里切换，立刻生效、重开沿用。
+
+- **安装时就能选**：一行命令安装时第一步就问用哪种语言；直接双击安装包的，第一次打开跟随系统语言，那一页右上角也能随时换。
+- **整套都换**：按钮、说明、盘面标注、右栏各页、帮助手册，连同窗口菜单栏、系统对话框、启动窗口、偏好设置和诊断中心。
+- **字形跟着语言走**：同一个汉字在大陆、台湾、日本写法不同，每种界面用当地的字形（本机装了相应字体时）。
+- **术语照英文文献**：各门术数用本行英文专著与学术译法里通行的名称（如奇门、太乙的八门作 Gate，六壬四课作 Four Prognostications），同一个词在同一门术数里只有一个译名；帮助手册附中英术语对照。
+- **原文不译**：古籍引文、历史条目与人名照原文显示，名家印章保留汉字。
 
 ### 截图
 
@@ -62,34 +72,34 @@
 
 <table>
 <tr>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-astrology-workspace.png" alt="占星工作区" /><br/><sub><b>占星（西方本命盘）</b>—— 左栏起盘参数与流派预设，中栏图盘画布，右栏信息 / 相位 / 行星 / 古典 / 格局页签。</sub></td>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-bazi-workspace.png" alt="八字工作区" /><br/><sub><b>八字</b>—— 简 / 细 / 古法三盘，五行力量、格局用神、月令司令，大运 / 流年 / 流月 / 流日联动。</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/hans/astrology-dark.webp"><img src="app/docs/assets/screenshots/hans/astrology-light.webp" alt="占星（西方本命盘）" /></picture><br/><sub><b>占星（西方本命盘）</b>——左栏时间地点与流派预设，中栏星盘，右栏信息 / 相位 / 行星 / 古典 / 可能性 / 格局页签；格局速览列出命主星、三围、互容与接纳。</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/hans/bazi-dark.webp"><img src="app/docs/assets/screenshots/hans/bazi-light.webp" alt="八字" /></picture><br/><sub><b>八字</b>——简 / 细 / 古法三盘，十神、藏干与神煞，五行力量、格局用神；大运、流年、流月、流日逐层联动。</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-vedic-vargas.png" alt="印度占星分盘" /><br/><sub><b>印度占星（吠陀）</b>—— D1–D60 分盘网格并列，南 / 北 / 东印盘式，Chitrapaksha 岁差、六十分盘吉凶。</sub></td>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-primary-directions-sphere.png" alt="主限天球" /><br/><sub><b>主限法 · 天球</b>—— 黄道 / 赤道 / 地平 / 子午 / 卯酉圈三维呈现，事件时间轴按年龄检索表行。</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/hans/ziwei-dark.webp"><img src="app/docs/assets/screenshots/hans/ziwei-light.webp" alt="紫微斗数" /></picture><br/><sub><b>紫微斗数</b>——十二宫命盘与四化飞线；右栏基本信息、四柱与行运大限，另有运限、格局、资料参考页签。</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/hans/vedic-dark.webp"><img src="app/docs/assets/screenshots/hans/vedic-light.webp" alt="印度占星（吠陀）" /></picture><br/><sub><b>印度占星（吠陀）</b>——南印 / 北印 / 东印盘式，D1–D60 分盘，Vimshottari 等大运逐层展开，分盘、大运、八分、KP 等页签。</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-astrocartography.png" alt="占星地图" /><br/><sub><b>占星地图（ACG）</b>—— 行星 ASC / MC / DSC / IC 线投影于世界地图，等距投影与多种宫制切换。</sub></td>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-planetarium.png" alt="天文馆" /><br/><sub><b>天文馆</b>—— 地表观测 / 天球外观双模，实时恒星、黄赤交角、恒星时，Babylon 三维天穹。</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/hans/directions-dark.webp"><img src="app/docs/assets/screenshots/hans/directions-light.webp" alt="星运 · 主限法" /></picture><br/><sub><b>星运 · 主限法</b>——方法、弧法、宫制、时间键、顺逆一排设定，逐条列出推运的年龄与日期；右侧一列直达其余三十多种推运法。</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/hans/planetarium-dark.webp"><img src="app/docs/assets/screenshots/hans/planetarium-light.webp" alt="天文馆" /></picture><br/><sub><b>天文馆</b>——地表观测 / 天球外观双模，实时星空、黄赤交角与恒星时；点选天体读坐标与出没、中天时刻。</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-sanshi-workspace.png" alt="三式合一" /><br/><sub><b>三式合一</b>—— 太乙 / 六壬 / 遁甲同屏，九宫盘面与概览 / 太乙 / 六壬 / 遁甲 / 紫微四化页签。</sub></td>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-qimen-workspace.png" alt="奇门遁甲" /><br/><sub><b>奇门遁甲</b>—— 时家转盘置闰，九宫星 / 门 / 神 / 干，概览 / 神煞 / 八宫 / 化解 / 用神页签。</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/hans/sanshi-dark.webp"><img src="app/docs/assets/screenshots/hans/sanshi-light.webp" alt="三式合一" /></picture><br/><sub><b>三式合一</b>——太乙、六壬、遁甲同屏：四课三传嵌在九宫盘中宫，概览 / 太乙 / 六壬 / 遁甲 / 紫微四化页签。</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/hans/qimen-dark.webp"><img src="app/docs/assets/screenshots/hans/qimen-light.webp" alt="奇门遁甲" /></picture><br/><sub><b>奇门遁甲</b>——时家转盘置闰，九宫星 / 门 / 神 / 干，击刑、入墓、门迫、空亡、驿马标在盘上；概览 / 神煞 / 八宫 / 化解 / 用神页签。</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-liuren-workspace.png" alt="大六壬" /><br/><sub><b>大六壬</b>—— 三传四课与十二天将，格局 / 毕法 / 占断 / 取象 / 七政多流派判读。</sub></td>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-liuyao-workspace.png" alt="六爻纳甲" /><br/><sub><b>六爻纳甲</b>—— 本卦 / 之卦 / 伏神 / 互卦，世应卦变动态间爻，装卦 / 断诀 / 占类 / 卦辞。</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/hans/liuren-dark.webp"><img src="app/docs/assets/screenshots/hans/liuren-light.webp" alt="大六壬" /></picture><br/><sub><b>大六壬</b>——天地盘、四课三传与十二天将；右栏格局、毕法、参考、占断等页签。</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/hans/liuyao-dark.webp"><img src="app/docs/assets/screenshots/hans/liuyao-light.webp" alt="六爻纳甲" /></picture><br/><sub><b>六爻纳甲</b>——时间、数字、铜钱、手动起卦，本卦 / 之卦 / 伏神，世应、六亲、六兽逐爻排列；装卦、断诀、占类、卦辞页签。</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-geomancy-workspace.png" alt="天文地占" /><br/><sub><b>天文地占</b>—— 护盾方盘十六图形，四母 / 四女 / 四甥 / 判官 / 调和者，行星入宫断语。</sub></td>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-almanac-workspace.png" alt="黄历通书" /><br/><sub><b>黄历通书</b>—— 老黄历宜忌、值神值宿、彭祖百忌、吉神凶煞、冲煞胎神方位与通书择日。</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/hans/classics-dark.webp"><img src="app/docs/assets/screenshots/hans/classics-light.webp" alt="典籍" /></picture><br/><sub><b>典籍</b>——186 种术数古籍的离线书库，按门类浏览，每部标朝代、作者、完整度与底本；可按书名或正文全库检索。</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/hans/almanac-dark.webp"><img src="app/docs/assets/screenshots/hans/almanac-light.webp" alt="黄历" /></picture><br/><sub><b>黄历</b>——月历网格标农历、节气与日干支，另有老黄历、通书择日、日子馆页签。</sub></td>
 </tr>
 </table>
 
 <div align="center">
-<img src="app/docs/assets/screenshots/horosa-navigation-overlay.png" alt="导航弹层" width="900" />
-<p><em>导航弹层 — 命盘推运、易与三式、工具工作台分组，支持搜索与最近使用。</em></p>
+<picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/hans/navigation-dark.webp"><img src="app/docs/assets/screenshots/hans/navigation-light.webp" alt="导航弹层" width="900" /></picture>
+<p><em>导航弹层——命盘与推运、易与三式、工具工作台三组归类，支持搜索与最近使用。</em></p>
 </div>
 
 <sub>截图摄于 macOS 版；Linux 版是同一套界面，窗口边框随你的桌面环境（GNOME / KDE 等）。</sub>
@@ -101,7 +111,7 @@
 | 层 | 技术 | 说明 |
 | --- | --- | --- |
 | 桌面壳 | **Tauri 2（Rust）+ WebKitGTK 4.1** | 原生外壳：生命周期 / 窗口 / 运行时引导 / 更新检查 / 缩放持久化；Linux 上界面跑在 WebKitGTK 里 |
-| 前端 | **React 17 + UMI 3 + TypeScript / JS**，Ant Design | D3 绘盘、Babylon.js / Three.js 三维、Plotly 星体地图、Monaco 编辑 AI 导出模板 |
+| 前端 | **React 17 + UMI 3 + TypeScript / JS**，Ant Design | D3 绘盘、Three.js 三维、ECharts 地图 |
 | 后端（业务） | **Java 17 / Spring Boot 2.7**（多模块 Maven） | 承载占星与中国术数核心服务；运行时内置 jlink 精简 JRE 17（含 CDS 归档） |
 | 后端（计算） | **Python 3.12**（python-build-standalone） | 封装 Swiss Ephemeris（`pyswisseph`）+ flatlib（改写版）+ vendored 传统术数计算引擎；CherryPy REST |
 
@@ -127,7 +137,7 @@
 - **界系（Bounds）**：Egyptian（默认）/ Ptolemaic / Lilly。**三分（Triplicity）**：Dorothean（默认）/ Ptolemaic / Ptolemaic Water Variant。
 - **古典参数**（右栏「古典」页签）：日夜生盘（sect）、出界（out-of-bounds）、喜乐宫（joy）、宗派、野逸、月站、Thema Mundi、衍生宫、显赫度（eminence）、klimata。
 - **右栏页签**：信息 / 相位 / 行星（+希腊点 Lots）/ 古典 / 可能性 / 格局 / 埃及。
-- **3D 盘**（Babylon.js，与 2D 同数据源）、**星体地图 / 占星地理定位 ACG**（含地图选点）。
+- **3D 盘**（Three.js，与 2D 同数据源）、**星体地图 / 占星地理定位 ACG**（含地图选点）。
 - **AI / 储存**：底部快捷坞导航各推运法；多类快照；存为命盘、批注。
 
 #### 星运（推运总台）
@@ -157,7 +167,7 @@
 #### 七政（七政四余 / 果老星宗）
 - 28 宿度系 + 七政（日月水金火木土）+ 四余（罗睺 / 计都 / 紫炁 / 月孛）。
 - **双引擎**：Horosa 自研 / Kinastro（Qizheng）。**宿度制**：正恒星 / 古法立成 / 赤道回归。
-- 庙旺陷落、化曜、虚实强弱、罗计真平交点 / 月孛真平远地点、七政擢升度数、报时星真 / 平 / 关太阳时。
+- 庙旺陷落、化曜、虚实强弱、罗计真平交点 / 月孛真平远地点、七政擢升度数、报时星按真太阳时 / 平太阳时 / 钟表时。
 - **大限**：洞微大限（共转法）/ 羽毛大限（古法渐进）。出生神煞 / 流年神煞。三盘面（环形大限盘 / 精选盘 / Qizheng 图）。
 
 #### 印占（印度吠陀占星）
@@ -229,7 +239,7 @@
 - **结构化导出**：按技法 / 页签过滤段；md / html / json / csv / pdf / docx。
 
 #### 天文馆
-- Babylon.js 实时三维天象。**纯天文**：只借宫位，无岁差。
+- Three.js 实时三维天象。**纯天文**：只借宫位，无岁差。
 - 日月行星 + 南北交点 + 行星轨迹；中国星官（28 宿四象 / 三垣 / 北斗 / 星官 / 银河，恒真实距星）；西方 88 星座 + IAU 边界 + 星名；四套坐标网格（地平 / 赤道 / 黄道 / 宿度）；刻度叠加；极点与岁差圈 / 日行迹；星等过滤（1.0~6.5，默认 4.0）；点击读坐标 / 角距测量 / 升落中天时刻（大气折射 Bennett）。
 
 #### 黄历
@@ -260,7 +270,7 @@
 
 - **本地储存**：命盘与事盘本地保存（标签、快照、后端原始结构化数据），JSON 导入导出，重开恢复现场。
 - **命盘批注**（memo）、起盘配置抽屉（相位选择 / 容许度 / 显示星体 / 星盘组件 / 星盘分布）、小工具抽屉。
-- **命令面板与快捷键**：⌘K 打开命令面板，每个页面、子页和主要功能都能搜到、回车就去；⌘/ 看快捷键一览。系统菜单与命令面板用同一张命令表。
+- **命令面板与快捷键**：Ctrl+K 打开命令面板，每个页面、子页和主要功能都能搜到、回车就去；Ctrl+/ 看快捷键一览。窗口菜单与命令面板用同一张命令表。
 - **AI 照你的话操作当前页**（在 AI 分析里开着行动能力时）：翻页、换选项、起一课；会换掉当前内容的按你定的审批档先问。删除、恢复、密钥、授权、导入导出、装更新只有你本人能点。
 - **看得清、点得准**：只显图标的按钮都有名字，盘面与画布有文字说明，天文馆有「天体清单」；页面可以只用键盘操作。
 
@@ -276,22 +286,23 @@ curl -fsSL https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/in
 
 脚本会认出这台电脑的处理器架构与发行版，从 [Releases](https://github.com/Horace-Maxwell/Horosa-Linux/releases/latest) 下载对应的包（Debian / Ubuntu 系用 deb，Fedora / openSUSE 用 rpm，其余发行版用 AppImage），核对 SHA-256 后安装。
 
-**开头先选语言。** 脚本第一步会问用哪种语言（English / 简体中文 / 繁體中文，默认项是系统语言，直接回车即可）。选定之后，安装过程的全部提示都用这种语言，星阙第一次打开时——下载本机组件的那一页和主界面——也是这种语言。
+**开头先选语言。** 脚本第一步会问用哪种语言（English / 简体中文 / 繁體中文 / 日本語，默认项是系统语言，直接回车即可）。选定之后，安装过程的全部提示都用这种语言，星阙第一次打开时——下载本机组件的那一页和主界面——也是这种语言。
 
 ```text
-Language · 语言 · 語言
+Language · 语言 · 語言 · 言語
   1) English
   2) 简体中文
   3) 繁體中文
-Enter 1, 2 or 3 · 输入 1、2 或 3 · 輸入 1、2 或 3 [2]:
+  4) 日本語
+Enter 1-4 · 输入 1-4 · 輸入 1-4 · 1-4 を入力 [2]:
 ```
 
 | 想要 | 命令 |
 | --- | --- |
 | 只装给当前用户，不要管理员密码（AppImage） | `curl -fsSL https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/install.sh \| sh -s -- --user` |
 | 先看它会做什么，不改动任何东西 | `… \| sh -s -- --dry-run` |
-| 装指定版本 | `… \| sh -s -- --version 3.17.0` |
-| 直接指定语言，不提问 | `… \| sh -s -- --lang zh-CN`（或 `zh-TW`、`en`） |
+| 装指定版本 | `… \| sh -s -- --version 3.18.0` |
+| 直接指定语言，不提问 | `… \| sh -s -- --lang zh-CN`（或 `zh-TW`、`en`、`ja`） |
 | 什么都不问，跟随系统语言（脚本、CI 里用） | `… \| sh -s -- -y` |
 | 卸载（命盘和设置保留） | `… \| sh -s -- --uninstall` |
 | 全部选项 | `… \| sh -s -- --help` |
@@ -301,11 +312,11 @@ Enter 1, 2 or 3 · 输入 1、2 或 3 · 輸入 1、2 或 3 [2]:
 ### 安装过程的语言
 
 - **用一行命令安装**：开头选的语言管到底——安装提示、第一次启动的那一页、主界面都是它。已经在用星阙的账户重装时，默认项是星阙当前的语言；选了别的就换成新选的。
-- **双击 deb / rpm / AppImage 安装**（没有经过安装脚本）：**第一次启动**（下载并安装本机组件的那一页）跟随系统界面语言：系统是简体中文就显示简体，台湾 / 香港 / 澳门的繁体中文显示繁体，其余语言显示英文。判定次序与大多数 Linux 程序相同：`LANGUAGE` → `LC_ALL` → `LC_MESSAGES` → `LANG`。
-- 那一页右上角有 **简体中文 / 繁體中文 / English** 三个按钮，安装中途随时可换；选的语言会带进主界面。之后在「设置」里也能换。
+- **双击 deb / rpm / AppImage 安装**（没有经过安装脚本）：**第一次启动**（下载并安装本机组件的那一页）跟随系统界面语言：系统是简体中文就显示简体，台湾 / 香港 / 澳门的繁体中文显示繁体，日文显示日文，其余语言显示英文。判定次序与大多数 Linux 程序相同：`LANGUAGE` → `LC_ALL` → `LC_MESSAGES` → `LANG`。
+- 那一页右上角有 **简体中文 / 繁體中文 / English / 日本語** 四个按钮，安装中途随时可换；选的语言会带进主界面。之后在「设置」里也能换。
 - 已经在用的老用户升级后语言不变。
-- 应用菜单里的名称同样跟随系统语言：中文系统显示「星阙」（繁体「星闕」），其余显示 Horosa；GNOME「软件」、KDE Discover 里的简介也有中英两种。
-- 想强制某种语言启动（比如打包测试）：`HOROSA_LANG=zh_CN`（或 `zh_TW`、`en`）。
+- 应用菜单里的名称同样跟随系统语言：中文系统显示「星阙」（繁体与日文「星闕」），其余显示 Horosa；GNOME「软件」、KDE Discover 里的简介也有这四种语言。
+- 想强制某种语言启动（比如打包测试）：`HOROSA_LANG=zh_CN`（或 `zh_TW`、`en`、`ja`）。
 
 <table>
 <tr>
@@ -346,7 +357,7 @@ sudo zypper install --allow-unsigned-rpm ./Horosa-Desktop-linux-x64.rpm     # op
 
 依赖按库名声明（`libwebkit2gtk-4.1.so.0`、`libgtk-3.so.0`），两家的包管理器都会自动补齐。卸载：`sudo dnf remove horosa` / `sudo zypper remove horosa`。
 
-装好后在应用菜单里找「星阙」（系统语言不是中文时显示为 Horosa）。卸载不会删你的数据，见下节「数据位置」。
+装好后在应用菜单里找「星阙」（系统语言不是中文或日文时显示为 Horosa）。卸载不会删你的数据，见下节「数据位置」。
 
 ### 系统要求
 
@@ -390,9 +401,10 @@ sudo zypper install --allow-unsigned-rpm ./Horosa-Desktop-linux-x64.rpm     # op
 | API 密钥存放 | 系统钥匙串 | 系统密钥环（GNOME Keyring / KWallet）；没有密钥环服务时不加密，存在应用数据目录 |
 | 快捷键 | ⌘ 系 | Ctrl 系：命令面板 Ctrl+K、新建 Ctrl+N、保存 Ctrl+S、快捷键一览 Ctrl+/；界面与帮助里的提示同步改成 Ctrl 写法 |
 | 菜单栏 | 屏幕顶部的系统菜单 | 窗口内的菜单栏；退出 Ctrl+Q、关闭窗口 Ctrl+W、全屏 F11；标题跟随界面语言 |
-| 界面里的系统说法 | Finder、这台 Mac、系统设置 | 文件管理器、这台电脑；权限、路径类提示按 Linux 的实际情况写（简 / 繁 / 英三种语言） |
+| 界面里的系统说法 | Finder、这台 Mac、系统设置 | 文件管理器、这台电脑；权限、路径类提示按 Linux 的实际情况写（四种语言都是） |
 | 典籍图版 / 影印缓存 | `~/Library/Application Support/Horosa`、`~/Library/Caches/Horosa` | `~/.local/share/HorosaData`、`~/.cache/Horosa`（早先版本写在 `~/Library` 下的会自动挪过来） |
-| 中文字体 | 苹方 / 宋体等系统字体 | 自动映射到本机已装的简体中文字体（Noto CJK SC → 思源 → 文泉驿） |
+| 汉字字体 | 苹方 / 宋体等系统字体 | 自动映射到本机已装的字体（Noto CJK → 思源 → 文泉驿等），简、繁、日各用当地字形 |
+| 报告导出 PDF | 系统网页引擎排版 | WebKitGTK 排版，同样是矢量文字，可选中、可搜索 |
 | 退出 / 注销 | 随应用退出回收后台服务 | 同左；注销、关机、`kill` 发来的 SIGTERM 也按正常退出回收 |
 
 功能、排盘结果、导入导出格式与 macOS 版一致，两边的数据可以互相导入。
@@ -452,7 +464,7 @@ bash packaging/build_linux.sh
 app/                   macOS 版某个发版的完整源码 + 已施加的 Linux 适配（可直接构建）
 linux-adaptations/
   files/               Linux 新增的文件（platform/、tauri.linux.conf.json、release_config.linux.json）
-  wording.py           文案层：把界面里只对 Mac 成立的说法按规则改成 Linux 的（简 / 繁 / 英与对照表一起改）
+  wording.py           文案层：把界面里只对 Mac 成立的说法按规则改成 Linux 的（简 / 繁 / 英 / 日与对照表一起改）
   patches/             对已有文件的 Linux 改动（一个补丁管一个文件）
   apply.sh             施加 / 复核适配层（幂等；--check 只复核）
   sync_from_mac.sh     跟 macOS 新版本：整份替换 app/ → 施回适配层 → 写 UPSTREAM.json
@@ -461,7 +473,7 @@ packaging/             构建与打包脚本，以及发行版冒烟测试 smoke
 UPSTREAM.json          当前 app/ 对应的 macOS tag 与 commit
 ```
 
-- **跟 macOS 发版**：`bash linux-adaptations/sync_from_mac.sh v3.17.0`。补丁施不上（上游改了同一处）会停下并指出是哪个补丁，处理办法见 [linux-adaptations/README.md](linux-adaptations/README.md)。
+- **跟 macOS 发版**：`bash linux-adaptations/sync_from_mac.sh v3.18.0`。补丁施不上（上游改了同一处）会停下并指出是哪个补丁，处理办法见 [linux-adaptations/README.md](linux-adaptations/README.md)。
 - **改 Linux 行为**：改 `app/` 后必须用 `regen_patch.py` 把改动落进适配层，`apply.sh --check` 通过才算完成；否则下次同步会被冲掉。
 - **判定方式**：补丁「在不在」靠能否干净地反向施加来判断，不靠标记字符串 —— 上游收编一半、只施上一半都会当场报错，不会被静默跳过。
 - 给人和 AI 代理的维护规则：[AGENTS.md](AGENTS.md)。
@@ -498,14 +510,14 @@ WEBKIT_DISABLE_DMABUF_RENDERER=1 ./Horosa-Desktop-linux-x64.AppImage
 
 仍不行再试 `WEBKIT_DISABLE_COMPOSITING_MODE=1`（关闭硬件合成，3D 天球等会变慢）。这两个开关只用来绕开驱动问题：在渲染正常的机器上（实测 Intel + NVIDIA 混合显卡、GNOME Wayland）它们不会更快，拖动改窗口大小反而更卡，所以不是所有机器的默认。自动开关不合适时用 `HOROSA_GPU_WORKAROUND=0` 关掉。欢迎把显卡、发行版、桌面环境和效果[反馈到 Issues](https://github.com/Horace-Maxwell/Horosa-Linux/issues)。
 
-**怎么切换成英文或繁体界面？**
-右上角「设置」里切换显示语言：简体、繁體、English 三档，菜单栏和系统对话框跟着一起换。
+**怎么切换界面语言？**
+右上角「设置」里切换显示语言：简体、繁體、English、日本語 四档，菜单栏和系统对话框跟着一起换。
 
 **盘面上的汉字都是方框？**
 系统里没有中文字体（星阙会提醒一次）。装上 Noto CJK 后重新打开即可，命令见下一条。
 
 **中文字形像日文、或者切换页签很慢？**
-星阙会把界面里的苹方、宋体等字体自动对应到本机的简体中文字体。如果系统里一款简体中文字体都没有，WebKit 只能逐字兜底，既慢又可能挑中日文字形。装上 Noto CJK 即可（Ubuntu / Debian：`sudo apt install fonts-noto-cjk`；Fedora：`sudo dnf install google-noto-sans-cjk-fonts google-noto-serif-cjk-fonts`；Arch：`sudo pacman -S noto-fonts-cjk`；openSUSE：`sudo zypper install google-noto-sans-sc-fonts`）。
+星阙会把界面里的苹方、宋体等字体自动对应到本机的中文字体，简体界面用大陆字形。如果系统里一款简体中文字体都没有，WebKit 只能逐字兜底，既慢又可能挑中日文字形。装上 Noto CJK 即可（Ubuntu / Debian：`sudo apt install fonts-noto-cjk`；Fedora：`sudo dnf install google-noto-sans-cjk-fonts google-noto-serif-cjk-fonts`；Arch：`sudo pacman -S noto-fonts-cjk`；openSUSE：`sudo zypper install google-noto-sans-sc-fonts`）。
 
 **升级会删掉我的数据吗？**
 不会。更新只替换程序和运行时，命盘、事盘与设置都在应用数据目录里。
@@ -555,6 +567,7 @@ WEBKIT_DISABLE_DMABUF_RENDERER=1 ./Horosa-Desktop-linux-x64.AppImage
 - **[星阙 Horosa · Windows 版](https://github.com/Horace-Maxwell/Horosa-Windows)**：同一套功能的 Windows 桌面版
 - **[Horosa Skill](https://github.com/Horace-Maxwell/horosa-skill)**：星阙术数 Skill，让 AI 直接调用星阙的排盘引擎（支持 Linux）
 - **[星阙 Horosa · Apple Watch 版](https://apps.apple.com/app/id6812405168)**：黄历、八字、六壬、奇门、六爻，全部在手表上离线计算，不需要 iPhone；App Store 免费下载（中国大陆区暂未上架）
+- **[星阙 3D · Meta Quest 版](https://github.com/Horace-Maxwell/Horosa-3D)**：把天文馆、3D 星盘与主限法天球带进 Meta Quest 头显，全部在头显本机计算、断网可用；已上架 Meta Horizon Store
 - **[星阙 Horosa 手机版 · Mac 适配](https://github.com/Horace-Maxwell/Horosa-PhoneAPP-Mac)**：参考荀爽所发的星阙手机 App 做的 Mac 适配，请不要忘记爽哥和所有开发团队人员的贡献
 - **[FactPack](https://github.com/Horace-Maxwell/factpack)**：个人每日新闻简报助手
 - **[UI-Studio](https://github.com/Horace-Maxwell/UI-Studio)**：从调研到交付的完整界面设计流程

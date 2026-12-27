@@ -45,10 +45,10 @@ function checkClaimFile(raw, opts){
 	['offset', 'limit'].forEach((k)=>{ if(c[k] !== undefined && (!Number.isInteger(c[k]) || c[k] < (k === 'limit' ? 1 : 0))){ no(`cases.${k} 要${k === 'limit' ? '正' : '非负'}整数`); } });
 	// 钉住的时刻:必填(不钉,结果随跑的那一刻变,凭据就没法复核)
 	const ck = raw.clock;
-	if(!ck || typeof ck !== 'object' || typeof ck.now !== 'string' || !ck.now.trim()){ no('clock.now 必填(如 { "now": "2030-06-01 12:00", "tz": "Asia/Shanghai" }):不钉住「此刻」,结果随跑的那一刻变,没法复核'); }
+	if(!ck || typeof ck !== 'object' || typeof ck.now !== 'string' || !ck.now.trim()){ no('clock.now 必填(如 { "now": "2030-06-01 12:00", "tz": "Asia/Shanghai" })：不钉住「此刻」，结果随跑的那一刻变，没法复核'); }
 	Object.keys(ck).forEach((k)=>{ if(['now', 'tz'].indexOf(k) < 0){ no(`clock 里不认识的键「${k}」`); } });
 	const zone = (ck.tz === undefined ? '' : `${ck.tz}`.trim()) || 'Asia/Shanghai';
-	if(!W.validTimeZone(zone)){ no(`clock:${zone} 不是认得的时区名(写 IANA 名,如 Asia/Shanghai、America/New_York、UTC)`); }
+	if(!W.validTimeZone(zone)){ no(`clock:${zone} 不是认得的时区名(写 IANA 名，如 Asia/Shanghai、America/New_York、UTC)`); }
 	const pw = W.parseWallClock(ck.now.trim());
 	if(pw.error === 'format'){ no(`clock:${ck.now.trim()} 看不懂(写 2030-06-01 12:00 或 2030-06-01T12:00:00+08:00)`); }
 	if(pw.error){ no(`clock:${ck.now.trim()} 不是一个存在的时刻`); }
@@ -61,7 +61,7 @@ function checkClaimFile(raw, opts){
 	if(!Array.isArray(extra) || extra.some((x)=>typeof x !== 'string' || !x)){ no('techniques 要技法键数组'); }
 	const techniques = Array.from(new Set([...compiled.techniques, ...extra])).sort();
 	const unknownOpt = Object.keys(options).filter((t)=>techniques.indexOf(t) < 0);
-	if(unknownOpt.length){ no(`options 里的技法没有被任何判据用到:${unknownOpt.join(', ')}`); }
+	if(unknownOpt.length){ no(`options 里的技法没有被任何判据用到：${unknownOpt.join(', ')}`); }
 	// 各技法只取哪几段(形状同批量的 --sections)
 	const sections = raw.sections;
 	if(sections !== undefined){
@@ -69,7 +69,7 @@ function checkClaimFile(raw, opts){
 			&& Object.values(sections).every((x)=>Array.isArray(x) && x.length >= 1 && x.length <= 12 && x.every((s)=>typeof s === 'string' && s.trim()));
 		if(!okShape){ no('sections 要写成 {"技法": ["段名", …]}(每技法 1–12 个段名)'); }
 		const unknownSec = Object.keys(sections).filter((t)=>techniques.indexOf(t) < 0);
-		if(unknownSec.length){ no(`sections 里的技法没有被任何判据用到:${unknownSec.join(', ')}`); }
+		if(unknownSec.length){ no(`sections 里的技法没有被任何判据用到：${unknownSec.join(', ')}`); }
 	}
 	return { compiled, techniques, options, sections };
 }

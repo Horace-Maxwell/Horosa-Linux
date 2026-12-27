@@ -1,16 +1,14 @@
 // astrodataIntegration.test.js —— 名人星盘数据库「工具·数据库」页集成哨兵。
 // 覆盖两条集成关键路径:
-//   ① 「加入命盘」数据路径:iframe 送来的 chart(birth 为字符串)经 buildLocalChartRecord/upsertLocalChart
-//      必须落库不抛(修 addChart 假定 birth 为 moment 的隐藏 bug);
-//   ② AstrodataPage.onMsg 接线:仅对本页 iframe 的 astrodata:importChart 消息 dispatch(user/addLocalChartQuiet),
-//      忽略无关类型与伪造来源。
+//   ① 「存进我的命盘」数据路径:名人的 chart(birth 为字符串)经 buildLocalChartRecord/upsertLocalChart 必须落库不抛;
+//   ② AstrodataPage 与软件其他部分相接的两件事:存进我的命盘(去重、刷新、回执)、用某技法打开。
 import AstrodataPage from '../AstrodataPage';
 import { buildLocalChartRecord, upsertLocalChart } from '../../../utils/localcharts';
 import { openExternalUrl } from '../../../utils/aiAnalysisDesktop';
 import { ZIWEI_SETTINGS_GEN } from '../../../utils/ziweiRecordSettings';   // 新记录打当前紫微设置代次
 
 describe('数据库导入命盘 · 字符串 birth 数据路径', () => {
-	// 名人库详情 postMessage 的 chart:birth 是 "YYYY-MM-DD HH:mm:ss" 字符串、group 为数组。
+	// 名人的 chart:birth 是 "YYYY-MM-DD HH:mm:ss" 字符串、group 为数组。
 	const adbChart = {
 		cid: 'adb-12345', name: 'Albert Einstein', birth: '1879-03-14 11:30:00',
 		zone: '+00:39', lat: '48n24', lon: '9e59', gpsLat: 48.4, gpsLon: 9.983,
@@ -46,42 +44,73 @@ describe('数据库导入命盘 · 字符串 birth 数据路径', () => {
 	});
 });
 
-describe('AstrodataPage.onMsg 接线', () => {
-	function makeInst() {
+describe('存进我的命盘 / 用某技法打开', () => {
+	function makeInst(answer) {
 		const calls = [];
-		const inst = new AstrodataPage({ dispatch: (a) => calls.push(a) });
+		const inst = new AstrodataPage({ dispatch: (a) => { calls.push(a); return answer; } });
 		return { inst, calls };
 	}
 	const chart = { cid: 'adb-1', name: 'X', birth: '1990-01-01 12:00:00', group: ['Astrodatabank', 'A'] };
+	beforeEach(() => { window.localStorage.clear(); });
 
-	test('合法 astrodata:importChart 消息 → dispatch(user/addLocalChartQuiet)', () => {
-		const { inst, calls } = makeInst();
-		inst.onMsg({ data: { type: 'astrodata:importChart', chart }, source: null });
+	test('库里没有的人 → 静默入库,回「已存」', async () => {
+		const { inst, calls } = makeInst(true);
+		expect(await inst.importCelebrity({ chart })).toEqual({ status: 'imported', name: 'X' });
 		expect(calls.length).toBe(1);
 		expect(calls[0].type).toBe('user/addLocalChartQuiet');
-		// 经名人建档单源构造:原字段不动,补来源备注(评级没随消息来时取分组里的评级)、新盘缺省设置与代次标记
+		// 经名人建档单源构造:原字段不动,补来源备注(没带评级时取分组里的)、新盘缺省设置与代次标记
 		const { buildCelebrityChartValues } = require('../../../utils/astrodata/celebrityDedupe');
 		expect(calls[0].payload).toEqual(buildCelebrityChartValues(chart, { rodden: 'A' }));
 		expect(calls[0].payload).toEqual(expect.objectContaining({ cid: 'adb-1', name: 'X', memo: '来自名人库(Astro-Databank,Rodden A)', fieldsCaptureGen: 1, ziweiSettingsGen: ZIWEI_SETTINGS_GEN }));
 		expect(chart.memo).toBeUndefined();   // 不改调用方的对象
 	});
 
-	test('无关类型 / 空数据 → 不 dispatch', () => {
-		const { inst, calls } = makeInst();
-		inst.onMsg({ data: { type: 'something-else', chart }, source: null });
-		inst.onMsg({ data: null, source: null });
-		inst.onMsg({ data: { type: 'astrodata:importChart' }, source: null });   // 缺 chart
+	test('空数据 → 不入库,回「没有存成」', async () => {
+		const { inst, calls } = makeInst(true);
+		expect((await inst.importCelebrity(null)).status).toBe('failed');
+		expect((await inst.importCelebrity({})).status).toBe('failed');
 		expect(calls.length).toBe(0);
 	});
 
-	test('伪造来源窗口 → 拒收;本页 iframe 来源 → 接收', () => {
-		const { inst, calls } = makeInst();
-		const frameWin = {};
-		inst.iframeRef = { current: { contentWindow: frameWin } };
-		inst.onMsg({ data: { type: 'astrodata:importChart', chart }, source: {} });   // 别的窗口
-		expect(calls.length).toBe(0);
-		inst.onMsg({ data: { type: 'astrodata:importChart', chart }, source: frameWin }); // 本页 iframe
+	test('回执照实说:写入失败 / 只在本次运行有效 / 落盘;入库过程出错也算没存成', async () => {
+		const { importStatusOf } = require('../AstrodataPage');
+		expect(importStatusOf(false, 'imported')).toBe('failed');
+		expect(importStatusOf('session', 'imported')).toBe('session');
+		expect(importStatusOf(true, 'refreshed')).toBe('refreshed');
+		expect(importStatusOf(undefined, 'imported')).toBe('imported');
+		expect(await makeInst('session').inst.importCelebrity({ chart })).toEqual({ status: 'session', name: 'X' });
+		expect((await makeInst(false).inst.importCelebrity({ chart })).status).toBe('failed');
+		expect((await makeInst(Promise.reject(new Error('x'))).inst.importCelebrity({ chart })).status).toBe('failed');
+	});
+
+	test('同编号已在命盘列表里 → 只刷新出生数据;归档里的、同名同生辰的都不动', async () => {
+		upsertLocalChart({ cid: 'adb-1', name: '我改过的名', birth: '1990-01-01 11:00:00', zone: '+00:00', group: ['我的组'] });
+		upsertLocalChart({ cid: 'adb-2', name: '归档的', birth: '1951-01-01 10:00:00', zone: '+00:00', archived: true });
+		upsertLocalChart({ cid: 'mine', name: 'Z', birth: '1960-01-01 10:00:00', zone: '+00:00' });
+		const { inst, calls } = makeInst(true);
+		expect(await inst.importCelebrity({ chart: { ...chart, zone: '+01:00' } })).toEqual({ status: 'refreshed', name: '我改过的名' });
+		expect(calls.map((c) => c.type)).toEqual(['user/refreshLocalChartQuiet']);
+		expect(calls[0].payload).toEqual({ cid: 'adb-1', celebrityId: 'adb-1', birth: '1990-01-01 12:00:00', zone: '+01:00' });
+		expect((await inst.importCelebrity({ chart: { ...chart, cid: 'adb-2', name: '归档的', birth: '1951-01-01 10:00:00' } })).status).toBe('archived');
+		expect((await inst.importCelebrity({ chart: { ...chart, cid: 'adb-3', name: 'Z', birth: '1960-01-01 10:00:00' } })).status).toBe('exists');
 		expect(calls.length).toBe(1);
+	});
+
+	test('用某技法打开:没存过的人以未保存的盘打开并跳到那一页,不往命盘列表里加;存过的打开你存的那张', () => {
+		const { inst, calls } = makeInst();
+		const went = [];
+		const on = (e) => went.push(e.detail.key);
+		window.addEventListener('horosa:navigate', on);
+		['astro', 'bazi', 'ziwei', 'qizheng'].forEach((t) => inst.openIn(t, { chart, meta: { rodden: 'A' } }));
+		expect(went).toEqual(['astrochart', 'bazi', 'ziwei', 'guolao']);
+		expect(calls.every((c) => c.type === 'user/setCurrentChart' && c.opened === true && c.payload.cid === null && c.payload.name === 'X')).toBe(true);
+		upsertLocalChart({ cid: 'adb-1', name: '我改过的名', birth: '1990-01-01 12:00:00', zone: '+00:00' });
+		inst.openIn('bazi', { chart, meta: { rodden: 'A' } });
+		expect(calls[4].payload).toMatchObject({ cid: 'adb-1', name: '我改过的名' });
+		inst.openIn('没有这种技法', { chart });
+		inst.openIn('bazi', null);
+		expect(calls.length).toBe(5);
+		window.removeEventListener('horosa:navigate', on);
 	});
 });
 
@@ -99,48 +128,6 @@ describe('数据库外链 · 系统浏览器打开(桌面 target=_blank 无反�
 		expect(await openExternalUrl('')).toBe(false);
 		expect(await openExternalUrl(null)).toBe(false);
 		expect(opened).toEqual(['https://www.astro.com/astro-databank', 'http://en.wikipedia.org/']);
-	});
-
-	test('onMsg 收 astrodata:openExternal → 走系统浏览器(不误入命盘 dispatch)', async () => {
-		const calls = [];
-		const inst = new AstrodataPage({ dispatch: (a) => calls.push(a) });
-		const opened = [];
-		window.open = (u) => { opened.push(u); return {}; };
-		inst.onMsg({ data: { type: 'astrodata:openExternal', url: 'https://en.wikipedia.org/wiki/Einstein' }, source: null });
-		await new Promise((r) => setTimeout(r, 0));
-		expect(calls.length).toBe(0);
-		expect(opened).toEqual(['https://en.wikipedia.org/wiki/Einstein']);
-	});
-});
-
-describe('名人库页导入结果提示(宿主回报 → 页内如实提示)', () => {
-	const fs = require('fs');
-	const path = require('path');
-	const html = fs.readFileSync(path.join(__dirname, '..', '..', '..', '..', 'public', 'astrodata', 'index.html'), 'utf8');
-	test('宿主回报:写入失败 → failed;只进了本次运行的列表 → session;其余按调用方给的成功档', async () => {
-		const { importStatusOf } = require('../AstrodataPage');
-		expect(importStatusOf(false, 'imported')).toBe('failed');
-		expect(importStatusOf('session', 'imported')).toBe('session');
-		expect(importStatusOf(true, 'refreshed')).toBe('refreshed');
-		expect(importStatusOf(undefined, 'imported')).toBe('imported');
-		const posted = [];
-		const frameWin = { postMessage: (m)=>posted.push(m) };
-		const inst = new AstrodataPage({ dispatch: () => 'session' });
-		inst.iframeRef = { current: { contentWindow: frameWin } };
-		inst.onMsg({ data: { type: 'astrodata:importChart', chart: { cid: 'adb-session-1', name: 'Y', birth: '1991-01-01 12:00:00', group: ['Astrodatabank', 'A'] } }, source: frameWin });
-		await new Promise((r)=>setTimeout(r, 0));
-		expect(posted).toEqual([{ type: 'astrodata:importResult', status: 'session', name: 'Y' }]);
-	});
-	test('页内:「只在本次运行」有专门提示(中英两套);等回报期间再点不重复发送;不再写死宿度制', () => {
-		expect((html.match(/impSession:/g) || []).length).toBe(2);
-		expect(html).toContain("else if(d.status==='session'){toast(t.impSession);}");
-		expect(html).toContain('if(IMP.timer)return;');
-		const importFn = html.slice(html.indexOf('function importChart(r){'), html.indexOf('const IMP={timer:null'));
-		expect(importFn).not.toContain('doubingSu28');
-		expect(importFn).toContain("meta:{rodden:r.rodden||''");
-		// 单独打开时复制的 JSON 带名人库标志、不再写死代次标记(由软件导入时按新命盘设置补齐)
-		expect(importFn).toContain('chart.importAsNewChart=1;');
-		expect(importFn).not.toContain('fieldsCaptureGen');
 	});
 });
 
@@ -164,6 +151,8 @@ describe('命盘列表导入名人库 JSON(名人库页单独打开时复制出�
 		expect(payload.charts[1].group).toEqual(['Astrodatabank', 'AA']);
 		expect(payload.charts[1]).toMatchObject({ fieldsCaptureGen: 1, ziweiSettingsGen: ZIWEI_SETTINGS_GEN });
 		expect(payload.charts[1].importAsNewChart).toBeUndefined();
+		// 新人同样记成此刻(同软件内「加入命盘」):本机删过的名人从名人页复制回来不会被删除闸挡掉
+		expect(payload.charts[1].updateTime).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
 		expect(payload.charts[2]).toBe(json.charts[3]);
 		// 与命盘列表同一口径:名人库 JSON 按字段合并(刷新出生数据,保留你改过的名字与备注),不按「较新者整条胜出」
 		importLocalChartsBackup(payload, { sameCid: 'merge' });
@@ -174,7 +163,7 @@ describe('命盘列表导入名人库 JSON(名人库页单独打开时复制出�
 		expect(getLocalChart('adb-7')).toMatchObject({ name: 'New', fieldsCaptureGen: 1 });
 		// 命盘列表导入名人库 JSON 时确实按字段合并
 		const chartListSrc = require('fs').readFileSync(require('path').join(__dirname, '../../user/ChartList.js'), 'utf8');
-		expect(chartListSrc).toContain("const importOpts = toImport !== json ? { sameCid: 'merge' } : undefined;");
+		expect(chartListSrc).toContain("const importOpts = toImport !== json ? { sameCid: 'merge', respectLocalDeletions: true } : undefined;");
 		// 没有名人库标志的普通备份:原样
 		const plain = { format: 'horosa-local-charts', version: 1, charts: [{ cid: 'a' }] };
 		expect(prepareCelebrityChartsImport(plain)).toEqual({ payload: plain, skipped: 0 });

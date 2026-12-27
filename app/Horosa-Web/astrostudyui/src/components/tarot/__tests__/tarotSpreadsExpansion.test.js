@@ -19,7 +19,7 @@ describe('注册与分组覆盖', () => {
 			expect(`${k}:${grouped.has(k)}`).toBe(`${k}:true`);
 		});
 	});
-	test('matrix 阵结构:张数与 row/col 完备', () => {
+	test('matrix 阵结构：张数与 row/col 完备', () => {
 		const expects = { world15: 15, hero22: 22, choice22: 22, latent26: 26, calendar31: 31, problem_solving9: 9 };
 		Object.keys(expects).forEach((k) => {
 			const sp = SPREADS[k];
@@ -56,8 +56,8 @@ describe('大牌子集阵(因果七杯)', () => {
 describe('位义细节', () => {
 	test('悬吊之局六位皆「外:…内:…」双读;七张V核心位带 anchor;四元素位带 slotElement', () => {
 		SPREADS.hanged6.positions.forEach((p) => {
-			expect(p.meaning).toContain('外:');
-			expect(p.meaning).toContain('内:');
+			expect(p.meaning).toContain('外：');
+			expect(p.meaning).toContain('内：');
 		});
 		expect(SPREADS.seven_v.positions[3].anchor).toBe(true);
 		expect(SPREADS.elements4.positions.map((p) => p.slotElement)).toEqual(['fire', 'water', 'air', 'earth']);
@@ -66,5 +66,12 @@ describe('位义细节', () => {
 		const r = buildReading('rws', 'seven_v', 'tp5-anchor', {});
 		const v = yesNo(r.draws, 'anchor');
 		expect(v.note).toContain(r.draws[3].card.name_cn);
+	});
+});
+
+describe('月相牌阵八相次序', () => {
+	test('与全站月相同序:新月 → 娥眉月 → 上弦 → 盈凸 → 满月 → 亏凸 → 下弦 → 残月(曾把 2 位写成盈凸、4 位写成「盈」)', () => {
+		expect(SPREADS.moon8.positions.map((p) => p.label)).toEqual(['新月', '娥眉月', '上弦', '盈凸', '满月', '亏凸', '下弦', '残月']);
+		SPREADS.moon8.positions.forEach((p) => expect(p.meaning).toBe(p.label));
 	});
 });

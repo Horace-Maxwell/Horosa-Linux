@@ -3,6 +3,7 @@
 // 行的内容与 AI 快照同一份(DunJiaCalc.tuiYanRows / jiGanRows、utils/jianChu),这里只管怎么摆。
 import React from 'react';
 import { XQSelect as Select } from '../xq-ui';
+import Hint from '../common/Hint';
 import { TUIYAN_VIEW_OPTIONS, TUIYAN_GONG_OPTIONS, tuiYanRows, jiGanRows } from './DunJiaCalc';
 import { jianChuOfChart, jianChuText } from '../../utils/jianChu';
 import { tuiYanLegend } from './qimenCellLayout';
@@ -80,10 +81,10 @@ export function qimenOverlayCards(pan, kvCard, Note){
 }
 
 // 十二建星卡:日值 = 月建(节气月的月支)起建顺数日支(逢节重复);时值 = 以日支为建顺数时支 —— 与盘面外环、快照同一份(utils/jianChu)
-export function jianChuCard(pan, kvCard, Note){
+export function jianChuCard(pan, kvCard){
 	const r = (pan && pan.jianChu) || jianChuOfChart(pan && pan.ganzhi, pan && pan.dateStr, pan && pan.zone);
 	return kvCard('十二建星', [
 		['日值', jianChuText(r.day)],
 		['时值', jianChuText(r.hour)],
-	], (<Note soft>日值以节气月建起「建」顺数日支，交节当日按新月建（逢节重复，与黄历同）；时值以日支为建顺数时支。建除满平定执破危成收开闭，吉凶归类与黄历同一份。</Note>));
+	], null, <Hint>日值以节气月建起「建」顺数日支，交节当日按新月建（逢节重复，与黄历同）；时值以日支为建顺数时支。建除满平定执破危成收开闭，吉凶归类与黄历同一份。</Hint>);
 }

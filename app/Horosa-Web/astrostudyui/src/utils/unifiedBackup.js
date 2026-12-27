@@ -27,15 +27,13 @@
 import { parseDateTimeMs } from './dateTimeParse';
 import JSZip from 'jszip';
 import { isSecretStore, redactSecretRecord } from './aiSecretStores';
-import { exportLocalChartsBackup, importLocalChartsBackup, previewLocalChartsBackup, validateLocalChartsBackup, backfillLocalChartsMissingField, countLocalChartsMissingField, getLocalChart, getLocalChartsStoreHealth } from './localcharts';
-import { exportLocalCasesBackup, importLocalCasesBackup, previewLocalCasesBackup, validateLocalCasesBackup, getLocalCase, getLocalCasesStoreHealth } from './localcases';
-import { safeLocalStorageGet, safeLocalStorageSet, safeLocalStorageRemove, archiveCorruptStorageValue } from './safeStorage';
+import { exportLocalChartsBackup, importLocalChartsBackup, previewLocalChartsBackup, validateLocalChartsBackup, backfillLocalChartsMissingField, countLocalChartsMissingField, getLocalChart, getLocalChartsStoreHealth, peekLocalChartsTrash } from './localcharts';
+import { exportLocalCasesBackup, importLocalCasesBackup, previewLocalCasesBackup, validateLocalCasesBackup, getLocalCasesStoreHealth, peekLocalCasesTrash } from './localcases';
+import { safeLocalStorageGet, safeLocalStorageSet, safeLocalStorageRemove } from './safeStorage';
 import { planNewChartSeedsRestore, applyNewChartSeedsRestorePlan, NEW_CHART_SEEDS_RECORD_MISSING_KEY } from './newChartSeeds';
 import { recordStorePersisted } from './recordStoreNotice';
 import { backfillRevisionsMissingField } from './recordRevisions';
-import { trashEntryLive, TRASH_CAP } from './localRecordStore';
 import { mirrorZiweiCustomTable } from './ziweiCustomTablesPersist';
-import { mirrorShadowWrite } from './shadowMirror';
 import { classifyStorageKey, collectBackupKeys } from './storageKeyRegistry';
 import { AI_ANALYSIS_STORES, AI_BACKUP_EXCLUDED_STORES, listStoreRecords, getStoreRecord, putStoreRecord, mergeStoreRecord, getAiStoreHealth, probeAiStoreHealth } from './aiAnalysisStore';
 import { DIANJI_BOOK_TAG, isBookBodyMaterial, DIANJI_CITE_SEQ_KEY, BOOK_BODY_FIELDS, bookHasBody, bodyDonorMatches, withBookBodyFrom } from './dianjiBookTag';
@@ -44,8 +42,15 @@ import { flushStorageWrites, dropPendingStorageWrite } from './deferredStorage';
 import { settleBootChartSnapshotAfterRestore } from './bootChartRestore';
 import { observeBackupHealth, storeHealthKind, settleBackupIncidentAfterRestore } from './backupIncident';
 import { buildManifestChecksums, verifyManifestChecksums, sha256Hex } from './backupChecksum';
-import { mergeArrayLists, capLocalFirst } from './unifiedBackup/listMerge';
-export { RESTORE_COMBINER_NAMES, RESTORE_ACCEPT_NAMES, RESTORE_NORMALIZER_NAMES, reidDuplicateIds, restoreMergeIdentities } from './unifiedBackup/listMerge';
+import { mergeArrayLists, localIsBlank } from './unifiedBackup/listMerge';
+import { collectIdbSections, idbSectionsIn, idbPreviewDetail, idbResultDetail, idbRowKey } from './unifiedBackup/idbSections';
+import {
+	TRASH_KEYS, LIFE_EVENTS_KEY, DELETED_LOG_KEY, LIFE_EVENTS_TOMBSTONE_KEY, mergeStatus, MERGE_SHAPE,
+	readLocalForMerge, isPlainObj, MERGE_LOCAL_UNARCHIVED, withLocalNote, MERGE_OK, MERGE_QUOTA,
+	mergeResultDetail, mergeDeletedLogRaw, mergeTrashRaw, expiredLogEntry, mergeLifeEventsRaw, mergeLifeEventTombstonesRaw,
+	WRITE_FAILED_DETAIL,
+} from './unifiedBackup/recordMerge';
+export { RESTORE_COMBINER_NAMES, RESTORE_ACCEPT_NAMES, RESTORE_NORMALIZER_NAMES, reidDuplicateIds, restoreMergeIdentities, RESTORE_BLANK_NAMES } from './unifiedBackup/listMerge';
 
 export const UNIFIED_BACKUP_FORMAT = 'horosa-unified-backup';
 export const UNIFIED_BACKUP_VERSION = 2;
@@ -54,16 +59,6 @@ export const UNIFIED_BACKUP_VERSION = 2;
 // 并指引升级,绝不静默丢段。
 export const UNIFIED_BACKUP_MIN_READER = 1;
 export const UNIFIED_MANIFEST_NAME = 'manifest.json';
-
-const LIFE_EVENTS_KEY = 'horosa.lc.lifeEvents.v1';
-// 人生事件删除记录 { 事件 id: 删除时刻毫秒 }:恢复备份时你删过的事件不再从备份带回;本键按条目并集合并
-const LIFE_EVENTS_TOMBSTONE_KEY = 'horosa.lc.lifeEvents.deleted.v1';
-const DELETED_LOG_KEY = 'horosa.deleted.log.v1';   // 删除日志:按条目并集合并(与回收站同为可找回的已删记录,不整值替换)
-const DELETED_LOG_MAX = 500;
-const TRASH_KEYS = {
-	charts: 'horosa.localCharts.trash.v1',
-	cases: 'horosa.localCases.trash.v1',
-};
 
 // 安全开关(AI 助手行动能力 / 审批档 / 外部客户端档 / 按名禁用 / 联网 / 私人内容可读 …):全量恢复缺省**每项取本机与备份里较严的一档** ——
 // 备份里较宽的值不放宽本机(来源机开着的,恢复后本机不会直接全开);本机是最宽的缺省时(换新机 / 存储被清后从自动备份找回),
@@ -258,11 +253,12 @@ function securityRow(plan, done, failed){
 	const changedKeys = plan.changes.map((c)=>c.key);
 	const tightened = changedKeys.filter((k)=>!(failed || []).includes(k));
 	const keptKeys = plan.considered.filter((k)=>changedKeys.indexOf(k) < 0);
-	const parts = [];
-	if(tightened.length){ parts.push(`${tightened.map(name).join('、')}${done ? '已' : ''}按备份收紧`); }
-	if(keptKeys.length){ parts.push(`${keptKeys.map(name).join('、')}保留本机的`); }
-	if(failed && failed.length){ parts.push(`${failed.map(name).join('、')}没能保存（可能是存储空间不足），仍是本机原来的`); }
-	return { key: 'security', label: SECURITY_ROW_LABEL, detail: `${SECURITY_STRICTER_DETAIL}：${parts.join('；')}`, keys: plan.considered.slice(), ok: !(failed && failed.length) };
+	// 整句:「已」不作前缀插在名单后(英日句式里那半个字会被卷进名单);名单在冒号后,各名按「、」分开逐个换
+	const parts = [`${SECURITY_STRICTER_DETAIL}。`];
+	if(tightened.length){ parts.push(`${done ? '已按备份收紧' : '按备份收紧'}：${tightened.map(name).join('、')}。`); }
+	if(keptKeys.length){ parts.push(`保留本机的：${keptKeys.map(name).join('、')}。`); }
+	if(failed && failed.length){ parts.push(`没能保存（可能是存储空间不足），仍是本机原来的：${failed.map(name).join('、')}。`); }
+	return { key: 'security', label: SECURITY_ROW_LABEL, detail: parts.join(''), keys: plan.considered.slice(), ok: !(failed && failed.length) };
 }
 
 // 已发布的旧版本导出的包:紫微晚子时的「已升级」记号当时不随备份走(包里没有「设置面完整」这一字段的都是那时的包)。
@@ -287,7 +283,7 @@ export function restoreRowLabel(key){
 	const fixed = { charts: '命盘', cases: '事盘', 'trash.charts': '命盘回收站', 'trash.cases': '事盘回收站', trash: '回收站', aiWorkspace: 'AI 分析工作区', security: '安全开关', 'newChartSeeds.remerge': '新命盘默认设置' };
 	if(fixed[k]){ return fixed[k]; }
 	if(k.indexOf('newChartSeeds.backfill.') === 0){ return '本机旧命盘'; }
-	if(k.indexOf('raw.') === 0){ return rawLabel(k.slice(4)); }
+	if(k.indexOf('raw.') === 0 || k.indexOf('idb.') === 0){ return rawLabel(k.slice(4)); }
 	return rawLabel(k);
 }
 
@@ -315,7 +311,20 @@ export function buildUnifiedBackupManifest(){
 		}
 	});
 	const trash = {};
+	// 记录库只在内存时(存储不可用 / 写满降级),回收站的现值在内存里:与主库段(取自内存)同一来源,
+	// 本次运行里删进回收站的记录才进包 —— 横幅叫用户「立即导出」的正是这种时候;此前读磁盘上的旧值,这几条两段都不在
+	const memTrash = {
+		// 只读取(不清理不写回):写回会把内存库标成有改动,影子副本恢复到磁盘后也退不出内存模式
+		charts: ()=>(getLocalChartsStoreHealth().mode === 'memory' ? peekLocalChartsTrash() : null),
+		cases: ()=>(getLocalCasesStoreHealth().mode === 'memory' ? peekLocalCasesTrash() : null),
+	};
 	Object.keys(TRASH_KEYS).forEach((slot)=>{
+		let mem = null;
+		try{ mem = memTrash[slot] ? memTrash[slot]() : null; }catch(e){ mem = null; }
+		if(Array.isArray(mem)){
+			trash[slot] = JSON.stringify(mem);
+			return;
+		}
 		const v = safeLocalStorageGet(TRASH_KEYS[slot]);
 		if(v !== null && v !== undefined){
 			trash[slot] = v;
@@ -418,6 +427,10 @@ export async function buildFullUnifiedManifest(opts){
 	if(aiHealth && aiHealth.degraded){
 		manifest.aiWorkspaceUnavailable = { reason: aiHealth.reason || 'open-failed' };
 	}
+	// 单独住在 IndexedDB 里的用户资产;这一次读不出来的如实标出,不当成「没有」
+	const own = await collectIdbSections();
+	if(own.idb){ manifest.idb = own.idb; }
+	if(own.missed.length){ manifest.idbUnavailable = own.missed; }
 	const degraded = backupDegradedSections(manifest, { aiObserved: aiRead && !!aiHealth });
 	if(degraded.length){ manifest.degraded = degraded; }
 	manifest.checksums = buildManifestChecksums(manifest);
@@ -464,8 +477,18 @@ export function aiWorkspaceUnavailableText(reason){
 
 // 内容指纹:同上次备份内容全等则跳过写盘(去重)。基于 checksums 段整体哈希
 // (exportedAt 不参与 —— 只看数据本体是否变化)。
+// 内容指纹(自动备份判「没变就不写」):命盘 / 事盘两段的信封各带一个导出时刻(exportBackup 的 exportedAt,每秒都变),
+// 按分段校验和直接算会让指纹每次都不同 —— 这两段去掉信封的导出时刻再算,其余段沿用分段校验和
 export function manifestContentFingerprint(manifest){
-	return sha256Hex(JSON.stringify(manifest.checksums || {}));
+	const sums = { ...(manifest.checksums || {}) };
+	['charts', 'cases'].forEach((k)=>{
+		const env = manifest[k];
+		if(env && typeof env === 'object' && !Array.isArray(env)){
+			const { exportedAt, ...rest } = env;   // eslint-disable-line no-unused-vars
+			sums[k] = sha256Hex(JSON.stringify(rest));
+		}
+	});
+	return sha256Hex(JSON.stringify(sums));
 }
 
 // input: Blob | ArrayBuffer | Uint8Array(JSZip.loadAsync 均支持)。解析失败/缺 manifest → null。
@@ -505,7 +528,8 @@ export function validateUnifiedBackup(manifest){
 	const hasAny = !!(manifest.charts || manifest.cases
 		|| (manifest.raw && typeof manifest.raw === 'object' && Object.keys(manifest.raw).length)
 		|| (manifest.trash && typeof manifest.trash === 'object' && Object.keys(manifest.trash).length)
-		|| (manifest.aiWorkspace && typeof manifest.aiWorkspace === 'object'));
+		|| (manifest.aiWorkspace && typeof manifest.aiWorkspace === 'object')
+		|| (manifest.idb && typeof manifest.idb === 'object' && Object.keys(manifest.idb).length));
 	if(!hasAny){
 		return { ok: false, reason: 'empty', version };
 	}
@@ -545,6 +569,9 @@ function rawImportMode(k){
 // 有上限的本机先占容量、剩余按时间取包里较新的;最后按声明的顺序排。坏形状跳过不写(本机不动)。
 // 预览与执行同一个函数(opts.dryRun)。此前整值替换:恢复较早的包把之后新增的择日方案 / 塔罗日志 / 书签整批冲掉
 const LIST_MERGE_DETAIL = '与本机合并：本机已有的保留，备份里本机没有的补进来';
+const SINGLE_DETAIL = '本机有就保留本机的，本机空着才取备份里的';
+const REST_DETAIL = '自己写的条目两边都留，其余设置照备份';
+const mergeDetailOf = (k)=>{ const m = (classifyStorageKey(k) || {}).restoreMerge || {}; return m.shape === 'single' ? SINGLE_DETAIL : (m.rest === 'incoming' ? REST_DETAIL : LIST_MERGE_DETAIL); };
 export function mergeListRaw(key, incomingRaw, opts){
 	const e = classifyStorageKey(key);
 	const spec = e && e.restoreMerge;
@@ -552,6 +579,7 @@ export function mergeListRaw(key, incomingRaw, opts){
 	let incoming;
 	try{ incoming = JSON.parse(`${incomingRaw}`); }catch(err){ return mergeStatus(MERGE_SHAPE); }
 	const dry = !!(opts && opts.dryRun);
+	if(!dry){ try{ flushStorageWrites(); }catch(err){ /* 刷盘失败:按存储现值并 */ } }   // 刚改过、还没落盘的那一份也算本机的
 	const lr = readLocalForMerge(key, spec.shape === 'array' ? Array.isArray : isPlainObj, dry);
 	if(lr.unarchived){ return mergeStatus(MERGE_LOCAL_UNARCHIVED); }
 	const local = lr.value;
@@ -566,6 +594,29 @@ export function mergeListRaw(key, incomingRaw, opts){
 		if(!incoming || typeof incoming !== 'object' || Array.isArray(incoming)){ return mergeStatus(MERGE_SHAPE); }
 		const base = local && typeof local === 'object' && !Array.isArray(local) ? local : {};
 		out = { ...incoming, ...base };
+		// 每个键下是一张列表的(values 声明了条目身份):两边都有的键逐条并,不整张保本机
+		if(spec.values){
+			Object.keys(incoming).forEach((k)=>{
+				if(!Array.isArray(base[k]) || !Array.isArray(incoming[k])){ return; }
+				const r = mergeArrayLists(base[k], incoming[k], spec.values);
+				out[k] = r.list;
+				dropped += r.dropped;
+			});
+		}
+	}else if(spec.shape === 'single'){
+		if(!incoming || typeof incoming !== 'object' || Array.isArray(incoming)){ return mergeStatus(MERGE_SHAPE); }
+		// 一件东西,不按格并:本机有就留本机。with = 与另一把键是一套(房子 + 户型图):那一把本机也空着、或刚从同一个包里取来,才取
+		const mate = spec.with ? classifyStorageKey(spec.with) : null;
+		const mateRaw = mate ? safeLocalStorageGet(spec.with) : null;
+		const same = (a, b)=>{ try{ return JSON.stringify(JSON.parse(a)) === JSON.stringify(JSON.parse(b)); }catch(e){ return false; } };
+		let mateFree = true;
+		if(mate && mateRaw){
+			let v = null; try{ v = JSON.parse(mateRaw); }catch(e){ v = null; }
+			const packed = opts && opts.raw ? opts.raw[spec.with] : null;
+			mateFree = localIsBlank(mate.restoreMerge && mate.restoreMerge.blank, v) || (typeof packed === 'string' && same(mateRaw, packed));
+		}
+		out = localIsBlank(spec.blank, local, incoming) && mateFree ? incoming : local;
+		if(!out || out === local){ return withLocalNote(mergeStatus(MERGE_OK, 0), lr); }
 	}else if(spec.shape === 'max'){
 		// 单个计数(只增不减):逐个字段取本机与备份的较大者,其余字段保本机
 		if(!incoming || typeof incoming !== 'object' || Array.isArray(incoming)){ return mergeStatus(MERGE_SHAPE); }
@@ -579,7 +630,8 @@ export function mergeListRaw(key, incomingRaw, opts){
 	}else if(spec.shape === 'fields'){
 		if(!incoming || typeof incoming !== 'object' || Array.isArray(incoming)){ return mergeStatus(MERGE_SHAPE); }
 		const base = local && typeof local === 'object' && !Array.isArray(local) ? local : null;
-		out = base ? { ...incoming, ...base } : { ...incoming };
+		// 列表之外的项:缺省留本机的;rest:'incoming' = 照备份(整份是设置、里面夹着几张自己写的清单)
+		out = spec.rest === 'incoming' ? { ...(base || {}), ...incoming } : { ...incoming, ...(base || {}) };
 		Object.keys(spec.fields || {}).forEach((f)=>{
 			const inList = Array.isArray(incoming[f]) ? incoming[f] : [];
 			const locList = base && Array.isArray(base[f]) ? base[f] : [];
@@ -648,17 +700,18 @@ export function localSettingsKeysToReset(manifest){
 const SETTINGS_RESET_PREVIEW = '备份里没有这项（来源为默认），恢复后本机复位默认';
 const SEED_REMERGE_PREVIEW = '备份来自旧版本：恢复后把备份里的七政宿度制、宿占人事十二宫起宫、主限设置合并进新命盘默认设置（已有的不动）';
 // 命盘 / 事盘导入预览行:同一 ID 两版谁胜写清楚(较新的整条胜出,本机较新或一样新保留本机;或一律用备份里的)
+// 各句都是以「。」收尾的整句(显示时按句切开,各成一个文字节点,界面语言按整句换)
 function recordImportPreviewDetail(p){
-	const parts = [`新增 ${p.adds} 条`];
+	const parts = [`新增 ${p.adds} 条。`];
 	if(p.updates){
 		parts.push(p.sameCid === 'backup'
-			? `同一 ID 的 ${p.updates} 条一律用备份里的（整条替换本机的）`
-			: `同一 ID 备份里较新的 ${p.updates} 条整条替换本机的（置顶、星标、归档等列表状态留本机的）`);
+			? `同一 ID 的 ${p.updates} 条一律用备份里的（整条替换本机的）。`
+			: `同一 ID 备份里较新的 ${p.updates} 条整条替换本机的（置顶、星标、归档等列表状态留本机的）。`);
 	}
-	if(p.keptLocal){ parts.push(`同一 ID 本机较新或一样新的 ${p.keptLocal} 条保留本机的`); }
-	if(p.skippedDeleted){ parts.push(`本机在这份备份之后删掉的 ${p.skippedDeleted} 条不带回（仍在回收站或删除日志里）`); }
-	if(p.dupSkips){ parts.push(`与本机已有记录同名同生辰跳过 ${p.dupSkips} 条`); }
-	return parts.join('、');
+	if(p.keptLocal){ parts.push(`同一 ID 本机较新或一样新的 ${p.keptLocal} 条保留本机的。`); }
+	if(p.skippedDeleted){ parts.push(`本机在这份备份之后删掉的 ${p.skippedDeleted} 条不带回（仍在回收站或删除日志里）。`); }
+	if(p.dupSkips){ parts.push(`与本机已有记录同名同生辰跳过 ${p.dupSkips} 条。`); }
+	return parts.join('');
 }
 // 恢复时命盘 / 事盘导入的选项:本机之后删掉的不带回;opts.sameCid === 'backup'(确认框里勾了「同一 ID 一律用备份里的」)整条用备份里的
 function recordRestoreOpts(opts){
@@ -726,8 +779,8 @@ export function previewUnifiedRestore(pkgManifest, opts){
 		}
 		if(mode === 'merge-list'){
 			let r = null;
-			try{ r = mergeListRaw(k, raw[k], { dryRun: true }); }catch(e){ r = null; }
-			rows.push({ key: k, title: k, label: rawLabel(k), detail: r && r.status !== MERGE_OK ? '数据格式不对，将跳过' : mergeResultDetail(r || mergeStatus(MERGE_OK), LIST_MERGE_DETAIL) });
+			try{ r = mergeListRaw(k, raw[k], { dryRun: true, raw }); }catch(e){ r = null; }
+			rows.push({ key: k, title: k, label: rawLabel(k), detail: r && r.status !== MERGE_OK ? '数据格式不对，将跳过' : mergeResultDetail(r || mergeStatus(MERGE_OK), mergeDetailOf(k)) });
 			return;
 		}
 		if(!rawValueShapeOk(k, raw[k])){
@@ -760,7 +813,7 @@ export function previewUnifiedRestore(pkgManifest, opts){
 		let n = 0;
 		try{ n = countLocalChartsMissingField(k); }catch(e){ n = 0; }
 		if(!(n > 0)){ return; }
-		rows.push({ key: `newChartSeeds.backfill.${k}`, label: '本机旧命盘', detail: `先补记「${SEED_BACKFILL_LABELS[k] || k}」(按本机原来的设置),恢复后这些旧盘不变` });
+		rows.push({ key: `newChartSeeds.backfill.${k}`, label: '本机旧命盘', detail: `先补记「${SEED_BACKFILL_LABELS[k] || k}」(按本机原来的设置)，恢复后这些旧盘不变` });
 	});
 	if(seedPlan.clearFlag){
 		rows.push({ key: 'newChartSeeds.remerge', label: '新命盘默认设置', detail: SEED_REMERGE_PREVIEW });
@@ -770,11 +823,13 @@ export function previewUnifiedRestore(pkgManifest, opts){
 			.reduce((acc, s)=>acc + (Array.isArray(manifest.aiWorkspace.stores[s]) ? manifest.aiWorkspace.stores[s].length : 0), 0);
 		const aiHealth = getAiStoreHealth();
 		const mats = manifest.aiWorkspace.stores[AI_ANALYSIS_STORES.materials];
-		const bodyNote = `${Array.isArray(mats) && mats.some((r)=>isBookMaterial(r) && bookHasBody(r)) ? '；本机正文没随备份的书，这份备份里带着同一文件正文的会补回（按文件认，不论编号）' : ''}${Array.isArray(mats) && mats.some((r)=>r && r.bodyOmitted === true) ? '；备份里没带正文的书，本机已有同一文件正文的会用那份正文补上' : ''}`;
+		// 整句、各以「。」收尾(显示时一句一个节点,英日按整句换;此前拼成一串,英日两档整行中文)
+		const bodyNote = `${Array.isArray(mats) && mats.some((r)=>isBookMaterial(r) && bookHasBody(r)) ? '本机正文没随备份的书，这份备份里带着同一文件正文的会补回（按文件认，不论编号）。' : ''}${Array.isArray(mats) && mats.some((r)=>r && r.bodyOmitted === true) ? '备份里没带正文的书，本机已有同一文件正文的会用那份正文补上。' : ''}`;
 		rows.push({ key: 'aiWorkspace', label: 'AI 分析工作区（对话/消息/配置）', detail: aiHealth && aiHealth.degraded
-			? `${total} 条记录；${aiWorkspaceUnavailableText(aiHealth.reason)}，这一部分不会写入（写进去刷新就没了）`
-			: `${total} 条记录，同 ID 保本机${bodyNote}；密钥不随备份，恢复后需重填` });
+			? `共 ${total} 条记录。${aiWorkspaceUnavailableText(aiHealth.reason)}，这一部分不会写入（写进去刷新就没了）。`
+			: `共 ${total} 条记录。同一 ID 的保留本机的。${bodyNote}密钥不随备份，恢复后需重填。` });
 	}
+	idbSectionsIn(manifest).forEach((s)=>{ rows.push({ key: idbRowKey(s.key), label: rawLabel(s.key), detail: idbPreviewDetail(s.list) }); });
 	return rows;
 }
 
@@ -804,7 +859,6 @@ function fillPackageChartsMissing(env, caliber, backfill){
 export function relabelFrozenSeedRow(rows, plan, preview, applied){
 	const keys = plan && plan.freeze ? Object.keys(plan.freeze) : [];
 	if(!keys.length){ return; }
-	const done = preview ? '' : '已';
 	const failed = !preview && applied && Array.isArray(applied.freezeFailed) ? applied.freezeFailed.filter((k)=>keys.indexOf(k) >= 0) : [];
 	const keptLegal = applied && Array.isArray(applied.freezeKeptLegal) ? applied.freezeKeptLegal : [];
 	const keepKeys = keys.filter((k)=>plan.keepLocal && plan.keepLocal[k]);
@@ -813,18 +867,24 @@ export function relabelFrozenSeedRow(rows, plan, preview, applied){
 	const who = keys.length > 1 ? name(failed) : '这一项';
 	const failTail = failed.length && failed.every((k)=>keptLegal.indexOf(k) >= 0)
 		? `缺${who}的旧命盘仍按本机原来的取值显示` : `本机缺${who}的旧命盘可能改按新盘缺省显示`;
+	// 预览 / 结果两种都写成整句(「已」不作可选前缀插进句中);各句以「。」收尾
 	let detail;
-	if(failed.length){ detail = `没能保存（可能是存储空间不足），${failTail}`; }
-	else if(keepKeys.length === keys.length){ detail = `备份里这项不可用，${done}保留本机原来的取值`; }
-	else if(!keepKeys.length){ detail = `${done}按备份里的设置定下来`; }
-	else{ detail = `${name(keepKeys)}备份里不可用，${done}保留本机原来的取值；${name(keys.filter((k)=>keepKeys.indexOf(k) < 0))}${done}按备份里的设置定下来`; }
+	if(failed.length){ detail = `没能保存（可能是存储空间不足），${failTail}。`; }
+	else if(keepKeys.length === keys.length){ detail = preview ? '备份里这项不可用，保留本机原来的取值。' : '备份里这项不可用，已保留本机原来的取值。'; }
+	else if(!keepKeys.length){ detail = preview ? '按备份里的设置定下来。' : '已按备份里的设置定下来。'; }
+	else{
+		const backed = name(keys.filter((k)=>keepKeys.indexOf(k) < 0));
+		detail = preview
+			? `备份里不可用、保留本机原来取值的：${name(keepKeys)}。按备份里的设置定下来的：${backed}。`
+			: `备份里不可用、已保留本机原来取值的：${name(keepKeys)}。已按备份里的设置定下来的：${backed}。`;
+	}
 	// 这一键的行只改一条:整值写回已失败的行(ok 为否)不另起一行,写定也失败时在原句后补半句
 	let hit = false;
 	rows.forEach((r)=>{
 		if(!r || r.key !== NEW_CHART_SEEDS_RECORD_MISSING_KEY){ return; }
 		hit = true;
 		if(r.ok !== false){ r.detail = detail; if(failed.length){ r.ok = false; } }
-		else if(failed.length){ r.detail = `${r.detail}；这一项也没能保存，${failTail}`; }
+		else if(failed.length){ r.detail = `${r.detail}${/[。！？]$/.test(`${r.detail || ''}`) ? '' : '。'}这一项也没能保存，${failTail}。`; }
 	});
 	// 结果里没有冻结值这一行(如本机原本没有冻结值、按旧版包推出口径)而写定没写进:补一行失败,不静默
 	if(failed.length && !hit){ rows.push({ key: NEW_CHART_SEEDS_RECORD_MISSING_KEY, ok: false, detail }); }
@@ -846,238 +906,35 @@ function seedPlanOpts(manifest, integrity){
 function previewMergeSim(manifest, pre){
 	const integrity = pre && pre.integrity ? pre.integrity : verifyManifestChecksums(manifest);
 	const bad = new Set((integrity && integrity.badSections) || []);
-	const imported = (env, given, preview)=>{
-		if(!env){ return new Set(); }
+	const previewOf = (env, given, preview)=>{
 		let p = given || null;
-		if(!p){ try{ p = preview(env); }catch(e){ p = null; } }
-		return new Set(p && p.ok && Array.isArray(p.importedCids) ? p.importedCids.map((c)=>`${c}`) : []);
+		if(env && !p){ try{ p = preview(env); }catch(e){ p = null; } }
+		return env && p && p.ok ? p : null;
 	};
+	const cidsOf = (p)=>new Set(p && Array.isArray(p.importedCids) ? p.importedCids.map((c)=>`${c}`) : []);
+	const revivedOf = (p)=>(p && p.revived instanceof Map ? p.revived : new Map());
 	const recOpts = pre && pre.recOpts ? pre.recOpts : recordRestoreOpts();
-	const library = {
-		chart: bad.has('charts') ? new Set() : imported(manifest && manifest.charts, pre && pre.chartsPreview, (env)=>previewLocalChartsBackup(env, recOpts)),
-		case: bad.has('cases') ? new Set() : imported(manifest && manifest.cases, pre && pre.casesPreview, (env)=>previewLocalCasesBackup(env, recOpts)),
-	};
+	const chartsP = bad.has('charts') ? null : previewOf(manifest && manifest.charts, pre && pre.chartsPreview, (env)=>previewLocalChartsBackup(env, recOpts));
+	const casesP = bad.has('cases') ? null : previewOf(manifest && manifest.cases, pre && pre.casesPreview, (env)=>previewLocalCasesBackup(env, recOpts));
+	const library = { chart: cidsOf(chartsP), case: cidsOf(casesP) };
+	const revived = { chart: revivedOf(chartsP), case: revivedOf(casesP) };   // 这几条回到库里后,回收站里同号的旧条目让位
 	const trashObj = manifest && manifest.trash && typeof manifest.trash === 'object' ? manifest.trash : {};
 	const trashDry = {};
 	Object.keys(TRASH_KEYS).forEach((slot)=>{
 		if(trashObj[slot] === undefined){ return; }
 		let r = null;
-		try{ r = mergeTrashRaw(TRASH_KEYS[slot], trashObj[slot], { dryRun: true, sim: { library } }); }catch(e){ r = null; }
+		try{ r = mergeTrashRaw(TRASH_KEYS[slot], trashObj[slot], { dryRun: true, sim: { library, revived } }); }catch(e){ r = null; }
 		trashDry[slot] = r;
 	});
 	// 校验和不符的回收站段恢复时整段跳过:不算并进来
 	const kept = (slot)=>(!bad.has('trash') && trashDry[slot] && Array.isArray(trashDry[slot].kept) ? trashDry[slot].kept : []);
-	return { library, trash: { chart: kept('charts'), case: kept('cases') }, trashDry };
+	// 合并回收站时本机到期的条目先记进删除日志(占日志名额):预览删除日志那一行时同样先算进去,超限条数才与结果一致
+	const expired = (slot, store)=>(!bad.has('trash') && trashDry[slot] && Array.isArray(trashDry[slot].expired) ? trashDry[slot].expired.map((r)=>expiredLogEntry(store, r)) : []);
+	return { library, trash: { chart: kept('charts'), case: kept('cases') }, trashDry, expiredLog: [...expired('cases', 'case'), ...expired('charts', 'chart')] };
 }
 
 const DELETED_LOG_MERGE_DETAIL = '与本机合并，本机已有的保留；已在库里或本机之后又删过的记录不再带回';
 const TRASH_MERGE_DETAIL = '与本机合并，本机已有的保留；已在库里或本机之后彻底删过的不再带回，已过期的不计';
-
-// 并集合并的结果 { status, dropped }:status 'ok' = 已写;MERGE_SHAPE = 包里这一项形状不对(跳过,本机不动);
-// MERGE_QUOTA = 合并好了却写不进(空间不足)。dropped = 备份里被容量上限挡下、没并进来的条数(结果行如实写出)
-const MERGE_OK = 'ok';
-const MERGE_SHAPE = 'shape';
-const MERGE_QUOTA = 'quota';
-// 本机这一项现在读不出来(坏了)、又没能原样另存一份留档(空间不足):不合并,本机原串不动
-const MERGE_LOCAL_UNARCHIVED = 'local-unarchived';
-const mergeStatus = (status, dropped)=>({ status, dropped: dropped || 0 });
-const WRITE_FAILED_DETAIL = '没能保存（可能是存储空间不足）';
-const LOCAL_UNARCHIVED_DETAIL = '本机这一项现在读不出来，又没能原样另存一份留档（可能是存储空间不足），没有合并，本机原样留着；腾出空间后再恢复一次';
-const LOCAL_ARCHIVED_NOTE = '；本机原来那份读不出来，已原样另存一份留档（「存储健康」里可导出）再按备份写入';
-const LOCAL_CORRUPT_PREVIEW_NOTE = '；本机现在这份读不出来，恢复时先原样另存一份留档再写入';
-function mergeResultDetail(r, okDetail){
-	if(r && r.status === MERGE_OK){ return `${r.dropped ? `${okDetail}；备份里 ${r.dropped} 条超出上限未并入` : okDetail}${r.localArchived ? LOCAL_ARCHIVED_NOTE : (r.localCorrupt ? LOCAL_CORRUPT_PREVIEW_NOTE : '')}`; }
-	if(r && r.status === MERGE_LOCAL_UNARCHIVED){ return LOCAL_UNARCHIVED_DETAIL; }
-	return r && r.status === MERGE_QUOTA ? WRITE_FAILED_DETAIL : '数据格式不对，已跳过';
-}
-const isPlainObj = (v)=>!!v && typeof v === 'object' && !Array.isArray(v);
-// 合并前读本机现值:读不出 / 形状不对 = 坏值。照读端单源的「坏值留档」做法(safeStorage.archiveCorruptStorageValue,留档键 horosa.corrupt.<原键>.<时刻>,
-// 注册表已登记):执行时先把坏原串原样另存一份再当空合并;留不成档(空间不足)就不合并 —— 这一项跳过、本机原串不动,结果行写明。
-// 预览只读、不留档(只在结果里注明)。此前读不出就当空、合并结果直接写回,本机那份坏原串一份留档都没有
-function readLocalForMerge(key, shapeOk, dryRun){
-	const text = safeLocalStorageGet(key);
-	if(typeof text !== 'string' || text === ''){ return { value: null }; }
-	let v;
-	let bad = false;
-	try{ v = JSON.parse(text); }catch(e){ bad = true; }
-	if(!bad && (v === null || shapeOk(v))){ return { value: v }; }
-	if(dryRun){ return { value: null, corrupt: true }; }
-	return archiveCorruptStorageValue(key, text) ? { value: null, corrupt: true, archived: true } : { value: null, corrupt: true, unarchived: true };
-}
-const withLocalNote = (st, lr)=>(lr && lr.corrupt ? { ...st, ...(lr.archived ? { localArchived: true } : { localCorrupt: true }) } : st);
-
-// 本机库 / 回收站 / 删除日志里「这条记录的去向」(合并回收站与删除日志共用)。sim:预览时模拟随本包导入的记录与回收站
-// (预览发生在导入之前,不模拟则预览与结果的条数对不上)
-function recordWhereabouts(sim){
-	const extraLib = (sim && sim.library) || { chart: new Set(), case: new Set() };
-	const inLibrary = (store, cid)=>{
-		if((store === 'case' ? extraLib.case : extraLib.chart).has(`${cid}`)){ return true; }
-		try{ return store === 'case' ? !!getLocalCase(cid) : !!getLocalChart(cid); }catch(err){ return false; }
-	};
-	const now = Date.now();
-	const liveTrashCids = (key, extra)=>{
-		let t = [];
-		try{ const cur = JSON.parse(safeLocalStorageGet(key) || '[]'); t = cur instanceof Array ? cur : []; }catch(err){ t = []; }
-		return new Set([...t, ...(extra || [])].filter((r)=>r && r.cid && trashEntryLive(r, now)).map((r)=>`${r.cid}`));
-	};
-	const simTrash = (sim && sim.trash) || {};
-	const inTrash = { chart: liveTrashCids(TRASH_KEYS.charts, simTrash.chart), case: liveTrashCids(TRASH_KEYS.cases, simTrash.case) };
-	let log = [];
-	try{ const cur = JSON.parse(safeLocalStorageGet(DELETED_LOG_KEY) || '[]'); log = cur instanceof Array ? cur : []; }catch(err){ log = []; }
-	const latestPurge = {};
-	log.forEach((e)=>{
-		if(!e || !e.record || !e.record.cid){ return; }
-		const k = `${e.store}|${e.record.cid}`;
-		const t = `${e.purgedAt || ''}`;
-		if(latestPurge[k] === undefined || t > latestPurge[k]){ latestPurge[k] = t; }
-	});
-	return {
-		inLibrary,
-		// 回收站只认没过期的(与回收站清理同一判据 trashEntryLive):已过期的下次打开回收站就被清掉,不算「还在」
-		inLiveTrash: (store, cid)=>(store === 'case' ? inTrash.case : inTrash.chart).has(`${cid}`),
-		purgedAfter: (store, cid, when)=>{ const t = latestPurge[`${store}|${cid}`]; return t !== undefined && t > `${when || ''}`; },
-	};
-}
-
-// 删除日志并集:本机条目全留、优先;包里的条目按 (库, 删除时刻, cid) 去重,且本机对这个 cid 已有更权威去向的不带回 ——
-// 已在对应库里(已找回 / 随本包导入)、正躺在本机回收站里、本机日志里同 (库, cid) 有更晚的删除(找回过又删了)。
-// 此前整值替换:本机彻底删除过的记录从此找不回,包里已找回过的条目又回来、再点只多一条副本。上限 500 条,本机条目先占。
-function mergeDeletedLogRaw(incomingRaw, opts){
-	let incoming;
-	try{ incoming = JSON.parse(`${incomingRaw}`); }catch(e){ return mergeStatus(MERGE_SHAPE); }
-	if(!(incoming instanceof Array)){ return mergeStatus(MERGE_SHAPE); }
-	const dry = !!(opts && opts.dryRun);
-	const lr = readLocalForMerge(DELETED_LOG_KEY, Array.isArray, dry);
-	if(lr.unarchived){ return mergeStatus(MERGE_LOCAL_UNARCHIVED); }
-	const local = Array.isArray(lr.value) ? lr.value : [];
-	const valid = (e)=>e && typeof e === 'object' && e.record && typeof e.record === 'object' && e.record.cid;
-	const idOf = (e)=>`${e.store}|${e.purgedAt}|${e.record.cid}`;
-	const where = recordWhereabouts(opts && opts.sim);
-	const seen = new Set(local.filter(valid).map(idOf));
-	// 判过就记进 seen:包里自带的重复条目也只进一条
-	const added = incoming.filter((e)=>{
-		if(!valid(e) || seen.has(idOf(e))){ return false; }
-		const cid = e.record.cid;
-		// 回收站里有同一条不再拦(否则日志条目的寿命被回收站 30 天截短);两边同一条的去重在找回动作时做(回收站恢复摘日志、日志找回摘回收站)
-		if(where.inLibrary(e.store, cid) || where.purgedAfter(e.store, cid, e.purgedAt)){ return false; }
-		seen.add(idOf(e));
-		return true;
-	});
-	const merged = [...local, ...added]
-		.map((e, i)=>({ e, i }))
-		.sort((a, b)=>{
-			const ta = `${(a.e && a.e.purgedAt) || ''}`; const tb = `${(b.e && b.e.purgedAt) || ''}`;
-			return ta === tb ? a.i - b.i : (ta < tb ? 1 : -1);
-		})
-		.map((x)=>x.e);
-	const capped = capLocalFirst(merged, local, DELETED_LOG_MAX);
-	if(dry){ return withLocalNote(mergeStatus(MERGE_OK, capped.dropped), lr); }
-	return safeLocalStorageSet(DELETED_LOG_KEY, JSON.stringify(capped.list)) ? withLocalNote(mergeStatus(MERGE_OK, capped.dropped), lr) : mergeStatus(MERGE_QUOTA);
-}
-
-// 人生事件删除记录 { id: 删除时刻 }(本机的 + 包里的):包里这些 id 的事件不带回
-function lifeEventTombstones(extraRaw){
-	const out = {};
-	const add = (txt)=>{
-		try{
-			const o = JSON.parse(txt || '{}');
-			if(o && typeof o === 'object' && !Array.isArray(o)){
-				Object.keys(o).forEach((id)=>{ const t = Number(o[id]) || 0; if(!(id in out) || t > out[id]){ out[id] = t; } });
-			}
-		}catch(e){ /* 坏了当没有 */ }
-	};
-	add(safeLocalStorageGet(LIFE_EVENTS_TOMBSTONE_KEY));
-	if(extraRaw !== undefined){ add(extraRaw); }
-	return out;
-}
-
-// 删除记录并集(同 id 取较晚的删除时刻);坏形状跳过不写
-function mergeLifeEventTombstonesRaw(incomingRaw){
-	let incoming = null;
-	try{ incoming = JSON.parse(incomingRaw); }catch(e){ return mergeStatus(MERGE_SHAPE); }
-	if(!incoming || typeof incoming !== 'object' || Array.isArray(incoming)){ return mergeStatus(MERGE_SHAPE); }
-	const lr = readLocalForMerge(LIFE_EVENTS_TOMBSTONE_KEY, isPlainObj, false);
-	if(lr.unarchived){ return mergeStatus(MERGE_LOCAL_UNARCHIVED); }
-	const merged = lifeEventTombstones(incomingRaw);
-	return safeLocalStorageSet(LIFE_EVENTS_TOMBSTONE_KEY, JSON.stringify(merged)) ? withLocalNote(mergeStatus(MERGE_OK), lr) : mergeStatus(MERGE_QUOTA);
-}
-
-// 人生事件 per-出生签名 id-并集(同 id 保本机);本机删过的事件(删除记录里有)不再从备份带回;坏形状跳过不写(诚实上报)。
-// tombRaw:包里的删除记录原串(与本机的合并后一起判)
-function mergeLifeEventsRaw(incomingRaw, tombRaw){
-	let incoming = null;
-	try{
-		incoming = JSON.parse(incomingRaw);
-	}catch(e){
-		return mergeStatus(MERGE_SHAPE);
-	}
-	if(!incoming || typeof incoming !== 'object' || Array.isArray(incoming)){
-		return mergeStatus(MERGE_SHAPE);
-	}
-	const lr = readLocalForMerge(LIFE_EVENTS_KEY, isPlainObj, false);
-	if(lr.unarchived){ return mergeStatus(MERGE_LOCAL_UNARCHIVED); }
-	const local = isPlainObj(lr.value) ? lr.value : {};
-	const tomb = lifeEventTombstones(tombRaw);
-	Object.keys(incoming).forEach((sig)=>{
-		const inList = Array.isArray(incoming[sig]) ? incoming[sig] : [];
-		const curList = Array.isArray(local[sig]) ? local[sig] : [];
-		const seen = new Set(curList.map((e)=>(e && e.id) || null).filter(Boolean));
-		const merged = curList.slice();
-		inList.forEach((e)=>{
-			if(e && e.id && !seen.has(e.id) && !Object.prototype.hasOwnProperty.call(tomb, e.id)){
-				merged.push(e);
-				seen.add(e.id);
-			}
-		});
-		local[sig] = merged;
-	});
-	return safeLocalStorageSet(LIFE_EVENTS_KEY, JSON.stringify(local)) ? withLocalNote(mergeStatus(MERGE_OK), lr) : mergeStatus(MERGE_QUOTA);
-}
-
-// 回收站并集:按 cid 保本机;两边都只算没过期的(与回收站清理同一判据);备份里的条目,这条记录已在对应库里(已找回 / 随本包导入)、
-// 或本机删除日志里之后又彻底删过的不带回(此前带回 → 点「恢复」只多一张副本);合并后按 deletedAt 降序,本机条目先占容量
-function mergeTrashRaw(trashKey, incomingRaw, opts){
-	let incoming = null;
-	try{
-		incoming = JSON.parse(incomingRaw);
-	}catch(e){
-		return mergeStatus(MERGE_SHAPE);
-	}
-	if(!Array.isArray(incoming)){
-		return mergeStatus(MERGE_SHAPE);
-	}
-	const dry = !!(opts && opts.dryRun);
-	const lr = readLocalForMerge(trashKey, Array.isArray, dry);
-	if(lr.unarchived){ return mergeStatus(MERGE_LOCAL_UNARCHIVED); }
-	const local = Array.isArray(lr.value) ? lr.value : [];
-	const store = trashKey === TRASH_KEYS.cases ? 'case' : 'chart';
-	const now = Date.now();
-	const where = recordWhereabouts(opts && opts.sim);
-	// 本机条目与回收站清理(pruneTrash)同一判据:按保留期判,缺删除时刻 / 坏时刻 / null 一律算过期 —— 不占容量、不挡包里同 cid 的条目
-	// (打开回收站时它们本来就被清掉;没 cid 但删除时刻还在期内的条目清理也留着,这里同样留着、同样占位)
-	const localLive = local.filter((r)=>trashEntryLive(r, now));
-	// cid 一律按字符串比(与 recordWhereabouts 的 inLibrary / inLiveTrash 同一个键;手改包里 12 与 '12' 是同一条)
-	const cidKey = (r)=>(r && r.cid !== undefined && r.cid !== null && `${r.cid}` !== '' ? `${r.cid}` : null);
-	const seen = new Set(localLive.map(cidKey).filter(Boolean));
-	const merged = localLive.slice();
-	incoming.forEach((r)=>{
-		const ck = cidKey(r);
-		if(!ck || seen.has(ck) || !trashEntryLive(r, now)){ return; }
-		if(where.inLibrary(store, r.cid) || where.purgedAfter(store, r.cid, r.deletedAt)){ return; }
-		merged.push(r);
-		seen.add(ck);
-	});
-	merged.sort((a, b)=>`${(b && b.deletedAt) || ''}`.localeCompare(`${(a && a.deletedAt) || ''}`));
-	const capped = capLocalFirst(merged, localLive, TRASH_CAP);
-	if(dry){
-		const localSet = new Set(localLive);
-		return { ...withLocalNote(mergeStatus(MERGE_OK, capped.dropped), lr), kept: capped.list.filter((r)=>!localSet.has(r)) };
-	}
-	const text = JSON.stringify(capped.list);
-	if(!safeLocalStorageSet(trashKey, text)){ return mergeStatus(MERGE_QUOTA); }
-	try{ mirrorShadowWrite(trashKey, text); }catch(e){ /* 影子副本写不进:主键已写成,下次回收站写入再补 */ }
-	return withLocalNote(mergeStatus(MERGE_OK, capped.dropped), lr);
-}
 
 // AI 工作区恢复:逐 store 逐条,同 id 保本机(先查有则跳);单条失败不拖垮其余。
 // 典籍引文(〔典N〕)一台机器上一号一条:资料先并(与本机撞号的换新号、同一处同原文的不重复并),
@@ -1200,7 +1057,7 @@ async function restoreAiWorkspace(section){
 
 // 逐 store 独立 try:一项失败不拖垮其余;返回分项成败清单(与预览行同 key)。async(AI 工作区段)。
 // 恢复计划(预览与执行共用的同一个函数 —— 两边对「哪些段 / 键会被跳过、哪些设置会复位、新盘种子怎么并」的判断从根上一致):
-//   integrity / badSet:校验和不符的段(charts / cases / trash / aiWorkspace / raw.<键>),恢复时整段跳过;
+//   integrity / badSet:校验和不符的段(charts / cases / trash / aiWorkspace / raw.<键> / idb.<库名>),恢复时整段跳过;
 //   effective:去掉坏段之后真正会用的那份包(预览按它出行,执行按它写);
 //   resetKeys:按**原始**包算的要复位的本机设置键(坏段过滤会改写 raw,不能拿过滤后的判「包里有没有」;保留本机的键不复位);
 //   seedPlan:新盘种子的再并入 / 旧记录缺键取值的重冻,同样按原始包键集定。
@@ -1223,6 +1080,11 @@ export function planUnifiedRestore(manifest, opts){
 		});
 		effective = { ...effective, raw: cleanRaw };
 	}
+	if(effective && effective.idb && typeof effective.idb === 'object'){
+		const cleanIdb = {};
+		Object.keys(effective.idb).forEach((k)=>{ if(!badSet.has(idbRowKey(k))){ cleanIdb[k] = effective.idb[k]; } });
+		effective = { ...effective, idb: cleanIdb };
+	}
 	return { kept, resetCandidates, resetKeys, integrity, seedPlan, badSet, effective, recOpts: recordRestoreOpts(opts) };
 }
 const BAD_SECTION_PREVIEW = '这一部分在备份文件里已损坏（校验和不符），将跳过，本机数据不动';
@@ -1244,7 +1106,15 @@ export async function restoreUnifiedBackup(manifest, opts){
 		try{
 			const r = fn(payload, recOpts);
 			const persisted = recordStorePersisted(kind);
-			const detail = `导入 ${r.imported} 条${r.keptLocal ? `，同一 ID 本机较新或一样新的 ${r.keptLocal} 条保留本机的` : ''}${r.skippedDeleted ? `，本机在这份备份之后删掉的 ${r.skippedDeleted} 条没有带回` : ''}${r.dupSkipped ? `，${r.dupSkipped} 条与本机已有记录同名同生辰，已跳过` : ''}${r.failed ? `，${r.failed} 条因存储空间不足没有导入` : ''}${persisted ? '' : '（本机存储不可用，只在本次运行有效，请先导出）'}`;
+			// 各句是以「。」收尾的整句(显示时按句切开、各成一个文字节点)
+			const detail = [
+				`导入 ${r.imported} 条。`,
+				r.keptLocal ? `同一 ID 本机较新或一样新的 ${r.keptLocal} 条保留本机的。` : '',
+				r.skippedDeleted ? `本机在这份备份之后删掉的 ${r.skippedDeleted} 条没有带回。` : '',
+				r.dupSkipped ? `${r.dupSkipped} 条与本机已有记录同名同生辰，已跳过。` : '',
+				r.failed ? `${r.failed} 条因存储空间不足没有导入。` : '',
+				persisted ? '' : '本机存储不可用，只在本次运行有效，请先导出。',
+			].join('');
 			// changedCids:本机原有、被这次恢复整条替换 / 按字段合并的记录号(温启快照与「当前载入的那条」据此按库里新版重设)
 			const changedCids = Array.isArray(r.changedCids) ? r.changedCids.map((c)=>`${c}`) : [];
 			results.push({ key, ok: persisted && !r.failed, detail, changedCids, ...(persisted ? {} : { sessionOnly: true }) });
@@ -1269,9 +1139,9 @@ export async function restoreUnifiedBackup(manifest, opts){
 			// pre 为 0 时主库 / 日志 / 没过期的回收站条目都不缺键,不会写出失败行;结果行只在 pre > 0 时列
 			const n = backfillLocalChartsMissingField(k, seedPlan.backfill[k]);
 			if(!pre){ return; }
-			if(n === -2){ results.push({ key: `newChartSeeds.backfill.${k}`, ok: false, detail: `本机旧命盘补记「${SEED_BACKFILL_LABELS[k] || k}」:主库已补,回收站或删除日志里的没写进(空间不足?),从那里找回的旧盘可能改按备份的口径显示` }); }
-			else if(n < 0){ results.push({ key: `newChartSeeds.backfill.${k}`, ok: false, detail: `本机旧命盘补记「${SEED_BACKFILL_LABELS[k] || k}」没写进(空间不足),恢复后这些旧盘可能改按备份的口径显示` }); }
-			else{ results.push({ key: `newChartSeeds.backfill.${k}`, ok: true, detail: `本机 ${pre} 张旧命盘(含回收站、删除日志里的)补记「${SEED_BACKFILL_LABELS[k] || k}」(按本机原来的口径,恢复后不变)` }); }
+			if(n === -2){ results.push({ key: `newChartSeeds.backfill.${k}`, ok: false, detail: `本机旧命盘补记「${SEED_BACKFILL_LABELS[k] || k}」：主库已补，回收站或删除日志里的没写进(空间不足?)，从那里找回的旧盘可能改按备份的口径显示` }); }
+			else if(n < 0){ results.push({ key: `newChartSeeds.backfill.${k}`, ok: false, detail: `本机旧命盘补记「${SEED_BACKFILL_LABELS[k] || k}」没写进(空间不足)，恢复后这些旧盘可能改按备份的口径显示` }); }
+			else{ results.push({ key: `newChartSeeds.backfill.${k}`, ok: true, detail: `本机 ${pre} 张旧命盘(含回收站、删除日志里的)补记「${SEED_BACKFILL_LABELS[k] || k}」(按本机原来的口径，恢复后不变)` }); }
 		}catch(e){ /* 补记失败不阻断恢复 */ }
 	});
 	// 信封与预览同一判据(validateBackupEnvelope):预览写了「信封无效，将跳过」的段这里同样跳过(此前内核只看清单是不是数组照导)
@@ -1323,8 +1193,8 @@ export async function restoreUnifiedBackup(manifest, opts){
 				return;
 			}
 			if(mode === 'merge-list'){
-				const r = mergeListRaw(k, raw[k]);
-				results.push({ key: k, ok: r.status === MERGE_OK, detail: mergeResultDetail(r, LIST_MERGE_DETAIL) });
+				const r = mergeListRaw(k, raw[k], { raw });
+				results.push({ key: k, ok: r.status === MERGE_OK, detail: mergeResultDetail(r, mergeDetailOf(k)) });
 				return;
 			}
 			if(!rawValueShapeOk(k, raw[k])){
@@ -1385,11 +1255,24 @@ export async function restoreUnifiedBackup(manifest, opts){
 		}else{
 			try{
 				const r = await restoreAiWorkspace(manifest.aiWorkspace);
-				results.push({ key: 'aiWorkspace', ok: true, detail: `写入 ${r.put} 条、本机已有保留 ${r.kept} 条${r.refilled ? `、补回正文 ${r.refilled} 本（本机那本正文没随备份，这份备份里带着同一文件的正文）` : ''}${r.filledOnWrite ? `、备份里没带正文的 ${r.filledOnWrite} 本用同一文件的正文补上（本机已有的，或这份备份里另一条带着的）` : ''}${r.failed ? `，失败 ${r.failed} 条` : ''}`, ...(r.refilled ? { refilledBooks: r.refilled } : {}), ...(r.filledOnWrite ? { filledOnWriteBooks: r.filledOnWrite } : {}) });
+				// 有条目没写进 → 该项记失败(与命盘 / 事盘同;「出过事」标记也不因此清掉)。各句以「。」收尾,显示时按句切开
+				const detail = [
+					`写入 ${r.put} 条。`,
+					r.kept ? `本机已有保留 ${r.kept} 条。` : '',
+					r.refilled ? `补回正文 ${r.refilled} 本（本机那本正文没随备份，这份备份里带着同一文件的正文）。` : '',
+					r.filledOnWrite ? `备份里没带正文的 ${r.filledOnWrite} 本用同一文件的正文补上（本机已有的，或这份备份里另一条带着的）。` : '',
+					r.failed ? `${r.failed} 条没有写进（可能是存储空间不足）。` : '',
+				].join('');
+				results.push({ key: 'aiWorkspace', ok: !r.failed, detail, ...(r.refilled ? { refilledBooks: r.refilled } : {}), ...(r.filledOnWrite ? { filledOnWriteBooks: r.filledOnWrite } : {}) });
 			}catch(e){
 				results.push({ key: 'aiWorkspace', ok: false, detail: '工作区恢复异常' });
 			}
 		}
+	}
+	for(const s of idbSectionsIn(manifest)){
+		let r = null;
+		try{ r = await s.merge(s.list); }catch(e){ r = { ok: false }; }
+		results.push({ key: idbRowKey(s.key), ok: r.ok === true, detail: idbResultDetail(r) });
 	}
 	// 温启快照:丢掉恢复前内存态的待落盘写,已落盘的快照留着交给指纹判定(库里那条换过就按库重放);
 	// 快照那张盘正是被这次恢复换掉的 → 强制按库里那条重放、连记录号的紫微临时表一并作废。

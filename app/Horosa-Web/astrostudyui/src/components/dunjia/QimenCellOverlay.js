@@ -1,7 +1,7 @@
 // 奇门盘格子里的附加字(暗干 / 寄干 / 天禽 / 推演标记)与十二建星 —— 奇门页大盘与三式合一盘只调这里的展示件(三式合一同步)。
 // 落位与字号全在 qimenCellLayout(纯函数):这里只把算好的字框画出来;写法、色令牌、换行规则只在这两处定义。
 import React from 'react';
-import { layoutQimenCell, tuiYanLegend, dunjiaJianChuRingSlots, dunjiaRingFit, DUNJIA_RING } from './qimenCellLayout';
+import { layoutQimenCell, dunjiaJianChuRingSlots, dunjiaRingFit, DUNJIA_RING } from './qimenCellLayout';
 
 const r2 = (v)=>Math.round(v * 100) / 100;
 
@@ -39,13 +39,6 @@ export function QimenCellOverlay({ cell, geometry }){
 			{it.lines.map((ln, i)=>renderLine(it, ln, i))}
 		</div>
 	));
-}
-
-// 盘下图例(推演显示开着才有):上N / 下N / 用 / 转X / 先天 各是什么意思
-export function QimenTuiYanLegend({ view, className = '' }){
-	const text = tuiYanLegend(view);
-	if(!text){ return null; }
-	return <div className={`horosa-qimen-legend ${className}`.trim()}>{text}</div>;
 }
 
 // 奇门页大盘的十二建星外环(ring = utils/jianChu.jianChuRing):画在外环设计空间里(边长 = 九宫 + 2 × margin),

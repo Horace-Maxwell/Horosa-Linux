@@ -41,16 +41,29 @@ describe('英文档:换字与复原', ()=>{
 		await applyScriptMode(SCRIPT_HANS);
 		expect(document.getElementById('s').textContent).toBe('设置');
 		expect(document.getElementById('a').getAttribute('title')).toBe('帮助');
-		expect(document.documentElement.hasAttribute('lang')).toBe(false);
+		expect(document.documentElement.getAttribute('lang')).toBe('zh-Hans');
 	});
 
-	it('上一段以标点收尾、下一段接着说:英文标点后空一格;后面只是数字 / 时刻的不补', async ()=>{
+	it('上一段以标点收尾、下一段接着说:英文标点后空一格(后面只是时刻也一样)', async ()=>{
 		__setEnConverterForTest((s)=>({ '写成一句话:': 'Put in one sentence:', '如果': 'if', '成立吗?': 'does it hold?', '时刻:': 'Time:' }[s] || s));
 		document.body.innerHTML = '<p id="a">写成一句话:<b>如果</b></p><p id="b">成立吗?<b>如果</b></p><p id="c">时刻:<b>08:30</b></p>';
 		await applyScriptMode(UI_EN);
 		expect(document.getElementById('a').textContent).toBe('Put in one sentence: if');
 		expect(document.getElementById('b').textContent).toBe('does it hold? if');
-		expect(document.getElementById('c').textContent).toBe('Time:08:30');
+		expect(document.getElementById('c').textContent).toBe('Time: 08:30');
+	});
+
+	it('标签与括注各在一个 span 里、又被切成几个文字节点:冒号后、括注前照样空一格', async ()=>{
+		__setEnConverterForTest((x)=>({ '同派：': 'Same sect:', '月站：': 'Mansion:', '全食': 'Total', '（食分 12.2 指）': '(magnitude 12.2 digits)', '真空': 'True Void', '（死）': '(Dead)' }[x] || x));
+		const split = (el, ...parts)=>{ el.textContent = ''; parts.forEach((t)=>el.appendChild(document.createTextNode(t))); };
+		document.body.innerHTML = '<p id="a"><span></span><span>C</span></p><p id="b"><span>全食</span><span></span></p><p id="c"><span></span><span></span></p>';
+		const at = (id, i)=>document.getElementById(id).children[i];
+		split(at('a', 0), '同派', '：'); split(at('b', 1), '（食分 ', '12.2', ' 指）'); split(at('c', 0), '真', '空'); split(at('c', 1), '（', '死', '）');
+		await applyScriptMode(UI_EN);
+		const text = (id)=>document.getElementById(id).textContent.replace(/\u2060/g, '');
+		expect(text('a')).toBe('Same sect: C');
+		expect(text('b')).toBe('Total (magnitude 12.2 digits)');
+		expect(text('c')).toBe('True Void (Dead)');
 	});
 
 	it('一句被加粗切成几个节点:英文接缝补空格;原文带空白 / 邻居是标点或图标的不补', async ()=>{
@@ -241,6 +254,14 @@ describe('对照器 toEn', ()=>{
 		expect(enMisses().map((m)=>m.text)).not.toContain('设置 / 某某未收录');
 		expect(toEn('是，我们先看命盘：太阳')).toBe('是，我们先看命盘：太阳');   // 长句不半中半英
 	});
+	it('后一道兜底译全了的,前面试过的碎片不记漏译(只记最后仍是中文的)', ()=>{
+		expect(toEn('强、正宫 · 戌 · 白羊', 'bazi glyphtext')).toBe('Strong, Angular Palace · Xu · Aries');
+		expect(enMisses().map((m)=>m.text)).toEqual([]);
+		expect(toEn('设置 / 某某未收录二', 'astrochart')).toBe('设置 / 某某未收录二');
+		expect(enMisses().find((m)=>m.text === '某某未收录二')).toMatchObject({ scope: 'astrochart' });   // 暂存后并入清单,页面分区照记
+		toEn('䷫', 'huangji');
+		expect(enMisses().map((m)=>m.text)).not.toContain('䷫');   // 卦符不算缺译
+	});
 	it('半角标点原样:时刻 / 时区 / 千分位 / 日期不被拆开加空格', ()=>{
 		expect(toEn('时区：+8:00')).toBe('Time Zone: +8:00');
 		expect(toEn('时间 12:30:00')).toBe('Time 12:30:00');
@@ -356,7 +377,7 @@ describe('对照器 toEn', ()=>{
 		expect(toEn('火2', 'tarot')).toBe('Fire 2');
 		expect(toEn('火2', 'bazi')).toBe('火2');
 		expect(toEn('金20.025×2', 'indiachart')).toBe('Venus 20.025 ×2');
-		expect(toEn('7视', 'indiachart')).toBe('7th aspect');
+		expect(toEn('7视', 'indiachart')).toBe('7th Aspect');
 		expect(toEn('变动1→偏固定', 'tarot')).toBe('Mutable 1 → leans Fixed');
 		expect(toEn('日支亥时支丑虚拱禄位子', 'bazi')).toBe('Day Branch Hai and Hour Branch Chou enclose the empty Lu position Zi');
 		expect(toEn('主算重阴厄', 'taiyi')).toBe('Host Count Double Yin Peril');
@@ -369,7 +390,7 @@ describe('对照器 toEn', ()=>{
 		expect(toEn('荀注：\n贼摄，只有一摄。\n元首，即权威，对下行使权力。\n上克下为摄。父教子、君控臣、男对女，皆是上摄下，先辈认为这理所当然，因此元首格备受尊崇。\n我们不必在意陈旧伦理。', 'liureng')).toMatch(/^Xun's Note:\nZei\/She, with a single She\./);
 		expect(toEn('我的备注第一行\n结论')).toBe('我的备注第一行\n结论');
 		// 「标签： 一整段」:标签、取值各按整段对照
-		expect(toEn('局义： 埋伏、收网、捕获。', 'liureng')).toBe('Ju Meaning: Ambush, closing the net, capture.');
+		expect(toEn('局义： 埋伏、收网、捕获。', 'liureng')).toBe('Meaning: Ambush, closing the net, capture.');
 		// 写法不合的中文数字不出「undefined°」;花色记号连串不递归
 		expect(toEn('一二度')).toBe('一二度');
 		expect(toEn('宝剑侍从♠♠', 'tarot')).toBe('宝剑侍从♠♠');
@@ -378,7 +399,7 @@ describe('对照器 toEn', ()=>{
 		expect(toEn('三传丑→寅→卯尽入四课上神', 'liureng')).toBe("Three Transmissions Chou→Yin→Mao all among the Four Prognostications' upper spirits");
 		expect(toEn('丑克癸', 'astrochart')).toBe('丑克癸');
 		expect(toEn('始擊內宮擊', 'taiyi')).toBe('Shi Ji strikes Tai Yi from the inner palace');
-		expect(toEn('客大將與客參將提太乙', 'taiyi')).toBe('Guest Great General and Guest Lieutenant flank Tai Yi');
+		expect(toEn('客大將與客參將提太乙', 'taiyi')).toBe('Guest Great General and Guest Lieutenant flank Tai Yi (Ti)');
 		expect(toEn('陰遁六十二局', 'taiyi')).toBe('Yin Dun Ju 62');
 		expect(toEn('7驚', 'taiyi')).toBe('7驚');
 		expect(toEn('逆位0', 'tarot')).toBe('Reversed 0');
@@ -428,8 +449,8 @@ describe('对照器 toEn', ()=>{
 		expect(toEn('金', 'bavplanet indiachart')).toBe('Ve');
 		expect(toEn('金', 'bavsign indiachart')).toBe('Ta');
 		// 窄位专属分区:黄历日格宜忌标记 / 黄黑道圆点 / 乌兔星,经纬度单位,推运相位表单字星名与相位
-		expect(toEn('宜', 'hlmark')).toBe('Do');
-		expect(toEn('忌', 'hlmark')).toBe('Avoid');
+		expect(toEn('宜', 'hlmark')).toBe('Good:');
+		expect(toEn('忌', 'hlmark')).toBe('Avoid:');
 		expect(toEn('黄', 'hldao calendar')).toBe('Y');
 		expect(toEn('黄道', 'hldao calendar')).toBe('Yellow Path');
 		expect(toEn('太阴', 'hlwutu calendar')).toBe('Moon');
@@ -454,7 +475,7 @@ describe('对照器 toEn', ()=>{
 		expect(toEn('某某某 Dominion')).toBe('Dominion');          // 中文一侧没有译文
 		expect(toEn('宫制 Placidus')).toBe('House System Placidus');   // 中文是标签、英文是值:照常逐段
 		expect(toEn('-2度56分')).toBe('-2°56′');
-		expect(toEn('4.4岁-14.4岁')).toBe('age 4.4–14.4');
+		expect(toEn('4.4岁-14.4岁')).toBe('Ages 4.4–14.4');
 		expect(toEn('双子1')).toBe('Gemini 1');
 		expect(toEn('权杖2')).toBe('Two of Wands');
 		expect(toEn('下午9')).toBe('9 PM');
@@ -855,6 +876,79 @@ describe('英文档:一行字夹着行内元素,整行再对一次', ()=>{
 		expect(document.getElementById('r').textContent).toBe('Lunar Calendar: 2026');
 	});
 
+	// 「第 {n} 爻 <b>飞来生伏</b> …」:整行没有对照,挨着的三个文字节点要连起来查,不能只译出「爻」成了「第3 Line」
+	describe('整行没有对照:挨在一起的几段文字连起来再查', ()=>{
+		const T = { '第3爻 ': 'Line 3 ', '第3爻': 'Line 3', '第4爻 ': 'Line 4 ', '第4爻': 'Line 4', '爻 ': 'Line ', '生': 'generates', '第5爻 兄弟': 'Line 5 Siblings', '第6爻 兄弟': 'Line 6 Siblings', '兄弟': 'Siblings', '财': 'Wealth' };
+		const en = (s)=>(Object.prototype.hasOwnProperty.call(T, s) ? T[s] : s);
+		const make = ()=>{
+			document.body.innerHTML = '<div id="r"></div>';
+			const r = document.getElementById('r');
+			const txt = (t)=>r.appendChild(document.createTextNode(t));
+			txt('第'); txt('3'); txt('爻 ');
+			const b = document.createElement('b'); b.textContent = '生'; r.appendChild(b);
+			txt('第'); txt('5'); txt('爻 '); txt('兄弟');
+			return r;
+		};
+		const zh = ['第', '3', '爻 ', '生', '第', '5', '爻 ', '兄弟'];
+		it('两截各自译出;改数字后跟着变、不留旧的;切回逐字复原', async ()=>{
+			__setEnConverterForTest(en);
+			const r = make();
+			await applyScriptMode(UI_EN);
+			expect(shown(r)).toBe('Line 3 generates Line 5 Siblings');
+			r.childNodes[1].nodeValue = '4';
+			await flush();
+			expect(shown(r)).toBe('Line 4 generates Line 5 Siblings');
+			r.childNodes[5].nodeValue = '6';
+			await flush();
+			expect(shown(r)).toBe('Line 4 generates Line 6 Siblings');
+			expect(readOriginalText(r, (x)=>x.textContent)).toBe('第4爻 生第6爻 兄弟');
+			await applyScriptMode(SCRIPT_HANS);
+			expect(Array.from(r.childNodes).map((n)=>n.textContent)).toEqual(zh.map((x)=>({ 3: '4', 5: '6' }[x] || x)));
+		});
+		it('一截里删掉 / 换掉一段:不留先前连着译出的字', async ()=>{
+			__setEnConverterForTest((s)=>(s === '第5爻 ' ? 'Line 5 ' : s === '第5爻 财' ? 'Line 5 Wealth' : en(s)));
+			const r = make();
+			await applyScriptMode(UI_EN);
+			r.lastChild.nodeValue = '财';
+			await flush();
+			expect(shown(r)).toBe('Line 3 generates Line 5 Wealth');
+			r.removeChild(r.lastChild);
+			await flush();
+			expect(shown(r)).toBe('Line 3 generates Line 5');
+			await applyScriptMode(SCRIPT_HANS);
+			expect(r.textContent).toBe('第3爻 生第5爻 ');
+		});
+		it('同一层还夹着整块:只连自己挨着的几段', async ()=>{
+			__setEnConverterForTest(en);
+			const r = make();
+			r.appendChild(document.createElement('div')).textContent = '财';
+			await applyScriptMode(UI_EN);
+			expect(shown(r)).toBe('Line 3 generates Line 5 SiblingsWealth');
+			r.childNodes[1].nodeValue = '4';
+			await flush();
+			expect(shown(r)).toBe('Line 4 generates Line 5 SiblingsWealth');
+			await applyScriptMode(SCRIPT_HANS);
+			expect(r.textContent).toBe('第4爻 生第5爻 兄弟财');
+		});
+		it('连起来也没有对照:照旧逐段,原文不动', async ()=>{
+			__setEnConverterForTest((s)=>(s === '生' ? 'generates' : s));
+			const r = make();
+			await applyScriptMode(UI_EN);
+			expect(shown(r)).toBe('第3爻 generates 第5爻 兄弟');
+			await applyScriptMode(SCRIPT_HANS);
+			expect(Array.from(r.childNodes).map((n)=>n.textContent)).toEqual(zh);
+		});
+	});
+
+	it('名字后面跟着单独包一层的括注(「木星<span>（问卜者）</span>」):中间空一格,空括号不补', async ()=>{
+		__setEnConverterForTest((s)=>({ 木星: 'Jupiter', '（问卜者）': '(Querent)' }[s] || s));
+		document.body.innerHTML = '<div id="r"><div id="a">木星<span>（问卜者）</span></div><div id="b">木星<span>（）</span></div></div>';
+		await applyScriptMode(UI_EN);
+		expect(shown(document.getElementById('a'))).toBe('Jupiter (Querent)');
+		expect(shown(document.getElementById('b'))).toMatch(/^Jupiter[（(]/);
+		await applyScriptMode(SCRIPT_HANS);
+		expect(document.getElementById('a').textContent).toBe('木星（问卜者）');
+	});
 	it('英文把行内元素换了位置:放不回原来的节点,不采用', async ()=>{
 		__setEnConverterForTest((s)=>{ const m = `${s}`.match(/^把(.)放到(.)里$/); return m ? `into ${m[2]} put ${m[1]}` : line(s); });
 		document.body.innerHTML = '<p id="p">把<b>白羊</b>放到<b>巨蟹</b>里</p>';

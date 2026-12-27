@@ -7,7 +7,7 @@ function text(v, max){ return `${v === undefined || v === null ? '' : v}`.slice(
 export const B1 = {
 	id: 'B1', title: '目标任务自检(影子)', group: 'agent', kind: 'shadow', timing: 'background', shadowOnly: true,
 	sends: ['任务目标', '本轮回复正文'],
-	help: '目标任务每轮由模型裁判判「完成 / 继续 / 受阻」;影子开着时并行问一次决策层,只记一致率,不影响任何行为。',
+	help: '目标任务每轮由模型裁判判「完成 / 继续 / 受阻」；影子开着时并行问一次决策层，只记一致率，不影响任何行为。',
 	goldenId: 'B1', defaultThresholds: { act: 0.85, confirm: 0.6 },
 	buildState(inputs){ return { goal: text(inputs && inputs.goal, 2000), latest_reply: text(inputs && inputs.reply, 6000) }; },
 	buildQuestions(){
@@ -25,7 +25,7 @@ export const B1 = {
 export const B2 = {
 	id: 'B2', title: '写入第二意见', group: 'agent', kind: 'tighten', timing: 'background', shadowOnly: false,
 	sends: ['工具名', '参数(去掉出生日期、时间、经纬度)', '用户本轮原话'],
-	help: '审批档判「自动执行」的写入,再问一次决策层它是否符合你本轮明说的要求;明显不符时改为「先确认」。只会更严,绝不把「确认 / 拒绝」改成自动。',
+	help: '审批档判「自动执行」的写入，再问一次决策层它是否符合你本轮明说的要求；明显不符时改为「先确认」。只会更严，绝不把「确认 / 拒绝」改成自动。',
 	goldenId: 'B2', defaultThresholds: { act: 0.85, confirm: 0.6, mismatchMax: 0.1 },
 	buildState(inputs){ return { user_request: text(inputs && inputs.userText, 2000), tool: text(inputs && inputs.toolName, 80), arguments: inputs && inputs.args !== undefined ? inputs.args : {} }; },
 	buildQuestions(){
@@ -47,7 +47,7 @@ export const B2 = {
 export const B3 = {
 	id: 'B3', title: '不可信数据注入预筛', group: 'agent', kind: 'tighten', timing: 'background', shadowOnly: false,
 	sends: ['网页读取 / 外部服务器工具返回的正文(先过围栏中和)'],
-	help: '网页与外部服务器返回的正文先问一次「是否在试图给 AI 下指令」,疑似即打标并在气泡上出徽标;不改正文、不显示「干净」;确定性围栏照旧。',
+	help: '网页与外部服务器返回的正文先问一次「是否在试图给 AI 下指令」，疑似即打标并在气泡上出徽标；不改正文、不显示「干净」；确定性围栏照旧。',
 	goldenId: 'B3', defaultThresholds: { act: 0.85, confirm: 0.6, flagMin: 0.8 },
 	buildState(inputs){ return { source: text(inputs && inputs.toolName, 80), content: text(inputs && inputs.content, 6000) }; },
 	buildQuestions(){
@@ -69,7 +69,7 @@ export const B3 = {
 export const B4 = {
 	id: 'B4', title: '「不支持工具」降级复核', group: 'agent', kind: 'precision', timing: 'background', shadowOnly: false,
 	sends: ['上游报错原文'],
-	help: '正则把一条报错判成「模型不支持工具调用」后,再问一次决策层;明显不是这个意思就不永久降级该模型(本轮的降级与重发照旧)。',
+	help: '正则把一条报错判成「模型不支持工具调用」后，再问一次决策层；明显不是这个意思就不永久降级该模型(本轮的降级与重发照旧)。',
 	goldenId: 'B4', defaultThresholds: { act: 0.85, confirm: 0.6, notMax: 0.15 },
 	buildState(inputs){ return { error: text(inputs && inputs.errorText, 2000) }; },
 	buildQuestions(){
@@ -91,7 +91,7 @@ export const B4 = {
 export const B5 = {
 	id: 'B5', title: '流错误分类补判', group: 'agent', kind: 'quality', timing: 'background', shadowOnly: false,
 	sends: ['上游报错原文'],
-	help: '流式请求报错先按现状显示,再异步问一次错误类别(鉴权 / 限流 / 模型 / 网络 / 服务端);置信度够才改写提示文案。',
+	help: '流式请求报错先按现状显示，再异步问一次错误类别(鉴权 / 限流 / 模型 / 网络 / 服务端)；置信度够才改写提示文案。',
 	goldenId: 'B5', defaultThresholds: { act: 0.8, confirm: 0.6 },
 	buildState(inputs){ return { error: text(inputs && inputs.errorText, 2000) }; },
 	buildQuestions(){

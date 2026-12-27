@@ -24,8 +24,6 @@ public class MD5Utility {
                     buf.append("0");  
                 buf.append(Integer.toHexString(i));  
             }  
-//            String res = ByteUtility.toHexString(byteDigest).toLowerCase();
-//            System.out.println(res);
             return buf.toString();  
         } catch (Exception e) {  
             e.printStackTrace();  
@@ -71,12 +69,4 @@ public class MD5Utility {
     public static String encryptWithSalt(String str, String salt){
     	return encryptAsString(salt + str);
     }
-    
-    public static void main(String[] args){
-    	String plain = "sendaWeixin6868#!";
-    	String test = "Zjd2022";
-    	System.out.println(encryptAsString(test));
-    	System.out.println(encryptWithSalt(test, "zjd2022"));
-    }
-
 }

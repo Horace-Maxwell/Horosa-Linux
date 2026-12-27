@@ -1,28 +1,32 @@
-//! 壳层原生文案(菜单栏 / rfd 原生对话框 / 系统通知横幅 / 原生窗口标题)随界面语言(简体 / 繁体 / 英文)。
+//! 壳层原生文案(菜单栏 / rfd 原生对话框 / 系统通知横幅 / 原生窗口标题)随界面语言(简体 / 繁体 / 英文 / 日文)。
 //!
-//! 文案单源 = `shell_strings.json`(id → 简体 / 繁体 / 英文,都由表给出,壳里不做转换;繁体一栏由前端 jest 与页面显示层转换器逐字比对)。
+//! 文案单源 = `shell_strings.json`(id → 简体 / 繁体 / 英文 / 日文,都由表给出,壳里不做转换;繁体一栏由前端 jest 与页面显示层转换器逐字比对)。
 //! 页面开机与切换显示语言时调 `set_shell_script_command` 告诉壳当前档;壳记下(下次开机首帧前就按这一档建菜单)并重建菜单。
 //! 对话框在弹出那一刻按当前档取文案。壳自带三页(启动器 / 偏好 / 诊断)的网页文字由 `web/shell_script.js` 按档就地转(建窗注入档位 + 切换时推送)。壳自己拼进去的动态细节(错误原文、更新说明)不在表里,照原样显示。
 
 use super::*;
 
 const SHELL_STRINGS_JSON: &str = include_str!("../shell_strings.json");
-const SHELL_SCRIPT_FILE: &str = "shell_script";
+pub(crate) const SHELL_SCRIPT_FILE: &str = "shell_script";
 
 #[derive(Debug, Clone, Deserialize)]
 struct ShellString {
     hans: String,
     hant: String,
     en: String,
+    /// 日文一栏手写(按 macOS 日文界面的叫法);空时回英文
+    #[serde(default)]
+    ja: String,
 }
 
-/// 界面显示语言档(与页面的三档同名:hans / hant / en)
+/// 界面显示语言档(与页面的档同名:hans / hant / en / ja)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub(crate) enum ShellScript {
     Hans = 0,
     Hant = 1,
     En = 2,
+    Ja = 3,
 }
 
 impl ShellScript {
@@ -31,6 +35,7 @@ impl ShellScript {
             "hans" => Some(Self::Hans),
             "hant" => Some(Self::Hant),
             "en" => Some(Self::En),
+            "ja" => Some(Self::Ja),
             _ => None,
         }
     }
@@ -40,6 +45,7 @@ impl ShellScript {
             Self::Hans => "hans",
             Self::Hant => "hant",
             Self::En => "en",
+            Self::Ja => "ja",
         }
     }
 }
@@ -67,6 +73,7 @@ pub(crate) fn shell_script() -> ShellScript {
     match SHELL_SCRIPT.load(Ordering::Relaxed) {
         1 => ShellScript::Hant,
         2 => ShellScript::En,
+        3 => ShellScript::Ja,
         _ => ShellScript::Hans,
     }
 }
@@ -87,6 +94,8 @@ pub(crate) fn shell_text_in(id: &str, script: ShellScript) -> String {
             ShellScript::Hans => s.hans.clone(),
             ShellScript::Hant => s.hant.clone(),
             ShellScript::En => s.en.clone(),
+            ShellScript::Ja if s.ja.is_empty() => s.en.clone(),
+            ShellScript::Ja => s.ja.clone(),
         },
         None => id.to_string(),
     }
@@ -171,12 +180,10 @@ pub(crate) fn fill_placeholders(template: &str, args: &[(&str, &str)]) -> String
     out
 }
 
-/// 主窗口标题:英文档写英文名;其余照应用名
+/// 主窗口标题:按当前档取表里那一行(简「星阙」/ 繁与日「星闕」/ 英「Horosa」)——
+/// 繁体、日文档不能退回简体应用名,窗口标题与页面上那一档的写法要一致
 pub(crate) fn main_window_title() -> String {
-    match shell_script() {
-        ShellScript::En => shell_text("win.main"),
-        _ => APP_NAME.to_string(),
-    }
+    shell_text("win.main")
 }
 
 fn shell_script_path(app: &AppHandle) -> Option<PathBuf> {
@@ -186,13 +193,194 @@ fn shell_script_path(app: &AppHandle) -> Option<PathBuf> {
         .map(|d| d.join(SHELL_SCRIPT_FILE))
 }
 
-/// 开机时读上次记下的档(菜单在首帧前就按这一档建);读不到 = 简体
+/// 安装器「安装类型」一步选的应用界面语言:在图形安装器里选了某种语言时,安装器的小包在共享目录写下
+/// 「档(hans / hant / en)+ 换行 + 一次性编号」,文件交给当时坐在屏幕前装的那个账户;
+/// 选「保持现在的设置」、命令行安装、没人登录时都不写。只有这个文件的主人采用它 —— 别的账户各照各的。
+pub(crate) const INSTALLER_UI_LANGUAGE_FILE: &str = "installer-ui-language.txt";
+/// 本机已采用过的那次安装器选择的编号(在应用配置目录;同一编号只采用一次)
+const INSTALLER_UI_LANGUAGE_APPLIED_FILE: &str = "installer_ui_language_applied";
+
+/// 此次开机看到的安装器选择编号(交给页面:页面没采用过这个编号就采用一次壳当前的档)
+static INSTALLER_UI_CHOICE_ID: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+pub(crate) fn installer_ui_choice_id() -> Option<String> {
+    INSTALLER_UI_CHOICE_ID.lock().ok().and_then(|g| g.clone())
+}
+
+pub(crate) fn set_installer_ui_choice_id(id: Option<String>) {
+    if let Ok(mut g) = INSTALLER_UI_CHOICE_ID.lock() {
+        *g = id;
+    }
+}
+
+/// 解析安装器写下的选择:第一行档、第二行编号(只收字母数字与连字符,1..=64 字,原样交给页面脚本)
+pub(crate) fn parse_installer_ui_choice(text: &str) -> Option<(ShellScript, String)> {
+    let mut lines = text.lines().map(str::trim);
+    let script = ShellScript::parse(lines.next()?)?;
+    let id = lines.next()?;
+    let ok = !id.is_empty()
+        && id.len() <= 64
+        && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    ok.then(|| (script, id.to_string()))
+}
+
+/// 采用安装器选的界面语言(每次安装的选择只采用一次):共享目录里有选择、文件的主人是本账户(`uid`)、
+/// 且编号与本账户已采用过的不同 → 把档写进界面语言记录、记下编号。之后在应用里切换语言照常保留,直到下一次安装另选。
+/// 返回选择编号(新采用或早已采用过都回);没有选择、不是本账户装的、读不懂 → None,一切照旧。
+pub(crate) fn apply_installer_ui_choice(
+    config_dir: &Path,
+    shared_root: &Path,
+    uid: u32,
+) -> Option<String> {
+    use std::os::unix::fs::MetadataExt;
+    let marker = shared_root.join(INSTALLER_UI_LANGUAGE_FILE);
+    if fs::metadata(&marker).ok()?.uid() != uid {
+        return None;
+    }
+    let text = fs::read_to_string(&marker).ok()?;
+    let (script, id) = parse_installer_ui_choice(&text)?;
+    let applied_path = config_dir.join(INSTALLER_UI_LANGUAGE_APPLIED_FILE);
+    let applied = fs::read_to_string(&applied_path).unwrap_or_default();
+    if applied.trim() != id {
+        let _ = fs::create_dir_all(config_dir);
+        if fs::write(config_dir.join(SHELL_SCRIPT_FILE), script.as_str()).is_err() {
+            return None;
+        }
+        let _ = fs::write(&applied_path, &id);
+    }
+    Some(id)
+}
+
+/// 开机时读上次记下的档(菜单在首帧前就按这一档建)。先看安装器这次有没有选界面语言(见
+/// `apply_installer_ui_choice`;选了就以它为准,只采用一次)。没有记录时:
+/// - 这台电脑上用过本应用(有旧数据)→ 简体:老用户照旧,不因更新换了语言;
+/// - 全新安装 → 跟系统首选语言(见 `script_for_languages`),并记下这一档。
+///   页面开机时本地没存过显示语言,就用壳经初始化脚本交过去的这一档(`window.__HOROSA_SHELL_SCRIPT`);
+///   安装器选过语言时还交选择编号(`window.__HOROSA_INSTALLER_SCRIPT_CHOICE`),页面没采用过这个编号就采用一次壳的档。
 pub(crate) fn load_persisted_shell_script(app: &AppHandle) {
-    let script = shell_script_path(app)
+    if let Ok(config_dir) = app.path().app_config_dir() {
+        let uid = unsafe { libc::getuid() };
+        set_installer_ui_choice_id(apply_installer_ui_choice(
+            &config_dir,
+            &shared_assets_root(),
+            uid,
+        ));
+    }
+    let path = shell_script_path(app);
+    if let Some(script) = path
+        .as_ref()
         .and_then(|p| fs::read_to_string(p).ok())
         .and_then(|s| ShellScript::parse(s.trim()))
-        .unwrap_or(ShellScript::Hans);
+    {
+        set_shell_script(script);
+        return;
+    }
+    let script = if has_prior_app_state(app) {
+        ShellScript::Hans
+    } else {
+        script_for_languages(&system_preferred_languages())
+    };
     set_shell_script(script);
+    if let Some(path) = path {
+        if let Some(dir) = path.parent() {
+            let _ = fs::create_dir_all(dir);
+        }
+        let _ = fs::write(path, script.as_str());
+    }
+}
+
+/// 这台电脑上是否用过本应用:应用数据目录里有东西,或系统网页视图已为本应用存过数据
+/// (页面的本地设置在那里)。判不准时宁可当「用过」—— 结果只是维持简体(改动前的行为)。
+#[cfg(not(target_os = "linux"))]
+fn has_prior_app_state(app: &AppHandle) -> bool {
+    let non_empty = |d: PathBuf| {
+        fs::read_dir(d)
+            .map(|mut it| it.next().is_some())
+            .unwrap_or(false)
+    };
+    let paths = app.path();
+    if paths.app_config_dir().map(non_empty).unwrap_or(true) {
+        return true;
+    }
+    if paths.app_data_dir().map(non_empty).unwrap_or(true) {
+        return true;
+    }
+    match paths.home_dir() {
+        Ok(home) => home
+            .join("Library/WebKit")
+            .join(&app.config().identifier)
+            .exists(),
+        Err(_) => true,
+    }
+}
+
+/// 系统首选日文的全新安装跟到日文(与页面 `UI_JA_OFFERED` 同值,前端 jest 比对;要收回日文界面时两处一起改)
+pub(crate) const JA_FOLLOWS_SYSTEM: bool = true;
+
+/// 按系统首选语言(从前往后)取第一种本应用有的:中文看书写体子标签(Hant → 繁体、Hans → 简体);
+/// 没写书写体时看地区(港澳台 → 繁体,其余 → 简体;粤语不写书写体按繁体);英文 → 英文。
+/// 一种都没有 → 英文(国际通用的退路)。与安装器同口径:「简体中文 + 地区香港」(zh-Hans-HK)仍是简体。
+pub(crate) fn script_for_languages(langs: &[String]) -> ShellScript {
+    for raw in langs {
+        let tag = raw.trim().replace('_', "-").to_ascii_lowercase();
+        let parts: Vec<&str> = tag.split('-').collect();
+        let primary = parts.first().copied().unwrap_or("");
+        let script = parts[1..]
+            .iter()
+            .find(|p| matches!(**p, "hans" | "hant"))
+            .copied();
+        let traditional_region = parts[1..].iter().any(|p| matches!(*p, "tw" | "hk" | "mo"));
+        match (primary, script) {
+            ("zh" | "yue", Some("hant")) => return ShellScript::Hant,
+            ("zh" | "yue", Some(_)) => return ShellScript::Hans,
+            ("zh", None) if traditional_region => return ShellScript::Hant,
+            ("zh", None) => return ShellScript::Hans,
+            ("yue", None) => return ShellScript::Hant,
+            ("en", _) => return ShellScript::En,
+            ("ja", _) if JA_FOLLOWS_SYSTEM => return ShellScript::Ja,
+            _ => {}
+        }
+    }
+    ShellScript::En
+}
+
+/// 系统首选语言列表(系统设置 › 通用 › 语言与地区 的顺序,如 `zh-Hans-CN`、`en-US`)
+#[cfg(target_os = "macos")]
+pub(crate) fn system_preferred_languages() -> Vec<String> {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyClass, AnyObject};
+    let mut out = Vec::new();
+    let Some(cls) = AnyClass::get(c"NSLocale") else {
+        return out;
+    };
+    unsafe {
+        let arr: *mut AnyObject = msg_send![cls, preferredLanguages];
+        if arr.is_null() {
+            return out;
+        }
+        let n: usize = msg_send![arr, count];
+        for i in 0..n.min(16) {
+            let s: *mut AnyObject = msg_send![arr, objectAtIndex: i];
+            if s.is_null() {
+                continue;
+            }
+            let p: *const std::os::raw::c_char = msg_send![s, UTF8String];
+            if !p.is_null() {
+                out.push(std::ffi::CStr::from_ptr(p).to_string_lossy().into_owned());
+            }
+        }
+    }
+    out
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn system_preferred_languages() -> Vec<String> {
+    crate::platform::system_languages()
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+pub(crate) fn system_preferred_languages() -> Vec<String> {
+    Vec::new()
 }
 
 fn shell_script_mode_str() -> &'static str {
@@ -202,10 +390,17 @@ fn shell_script_mode_str() -> &'static str {
 /// 壳自带三页(启动器 / 偏好设置 / 诊断中心)不在主应用里,由 `web/shell_script.js` 就地换成当前档:
 /// 建窗时经初始化脚本把当前档交给页面(首帧前就知道,免得先闪简体)
 pub(crate) fn shell_script_init_script() -> String {
-    format!(
+    let mut js = format!(
         "window.__HOROSA_SHELL_SCRIPT = {:?};",
         shell_script_mode_str()
-    )
+    );
+    // 安装器选过界面语言:交选择编号,主应用页面没采用过这个编号就采用一次上面的档(编号只含字母数字与连字符)
+    if let Some(id) = installer_ui_choice_id() {
+        js.push_str(&format!(
+            " window.__HOROSA_INSTALLER_SCRIPT_CHOICE = {id:?};"
+        ));
+    }
+    js
 }
 
 /// 页面载入后再确认一次档位(建窗注入的档在页面重新载入时可能已过时)
@@ -231,7 +426,7 @@ fn push_shell_script_to_pages(app: &AppHandle) {
     }
 }
 
-/// 页面告诉壳当前显示语言(hans / hant / en):记下、重建菜单。档没变时什么都不做
+/// 页面告诉壳当前显示语言(hans / hant / en / ja):记下、重建菜单。档没变时什么都不做
 #[tauri::command]
 pub(crate) fn set_shell_script_command(
     app: AppHandle,

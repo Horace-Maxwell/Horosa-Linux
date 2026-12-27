@@ -132,7 +132,7 @@ export function buildPlanetSection(chartObj){
 			obj.house ? msg(obj.house) : EMPTY_CELL,
 			nakCell,
 			obj.meanSpeed !== undefined ? round3(obj.meanSpeed) : EMPTY_CELL,
-			obj.lonspeed !== undefined ? formatSpeed(obj) : EMPTY_CELL,
+			Number.isFinite(obj.lonspeed) ? formatSpeed(obj) : EMPTY_CELL,
 		]);
 
 		// ◆ 坐标(cell 含 ˚,与 v1 行值逐字一致)
@@ -199,12 +199,15 @@ export function buildPlanetSection(chartObj){
 		}
 	});
 
+	// 组合盘:中点没有速度与坐标,只列位置
+	const still = !!(chart && chart.positionsOnly);
 	if(posRows.length){
-		lines.push('◆ 位置与速度');
-		lines.push(...gfmTableLines(['星曜', '落座', '落宫', '月宿', '平均速度', '当前速度'], posRows));
+		lines.push(still ? '◆ 位置' : '◆ 位置与速度');
+		lines.push(...gfmTableLines(['星曜', '落座', '落宫', '月宿', '平均速度', '当前速度'].slice(0, still ? 4 : 6), still ? posRows.map((r)=>r.slice(0, 4)) : posRows));
 	}
-	if(coordRows.length){
+	if(coordRows.length && !still){
 		lines.push('◆ 坐标');
+		if(chart && chart.coordsOfNatal){ lines.push('说明：黄经是这张盘的，黄纬、赤经、赤纬与地平坐标是本命盘的。'); }
 		lines.push(...gfmTableLines(['星曜', '黄经', '黄纬', '赤经', '赤纬', '真地平纬度', '视地平纬度', '地坪经度'], coordRows));
 	}
 	if(dignityRows.length){
@@ -383,7 +386,7 @@ export function buildHouseSystemRulerSection(chartObj, fields){
 	}
 	const label = hs.label ? msg(hs.label) : '';
 	return [
-		`◆ 当前分宫制${label ? `(${label})` : ''}宫神星表(houseRows)`,
+		`◆ 当前分宫制${label ? `(${label})` : ''}宫神星表`,
 		...gfmTableLines(HOUSE_SYSTEM_RULERS_HEADERS, rows.map(rulerRowCells)),
 	];
 }
@@ -427,6 +430,8 @@ function lifespanName(key){
 	const m = msg(cap);
 	return (m && m !== cap) ? m : `${key}`;
 }
+
+const LIFESPAN_METHOD_CN = { ptolemy: '托勒密', alcabitius: '阿尔卡比修斯', dorotheus: '多罗修斯' };   // 与页面的取主法选项同名
 
 // 寿命格局(Hyleg/Alcocoden):生命主 + 寿主星 + 预测寿数 + 盘主体系。默认 Ptolemy 取主法(与组件同)。
 // 位置统一用 lonToSignDegree(lon)(引擎 sign 是小写、term 取不到;用绝对黄经重算座度+界,得中文)。
@@ -482,7 +487,7 @@ export function buildLifespanSection(chartObj){
 		}
 	}
 	// FIX-8 取主法 + 朔/望月 显式标识。
-	if(res.method){ lines.push(`取主法：${res.method}`); }
+	if(res.method){ lines.push(`取主法：${LIFESPAN_METHOD_CN[res.method] || res.method}`); }
 	if(res.birthType){ lines.push(`朔/望月：${res.birthType === 'conjunctional' ? '朔月(合)' : '望月(冲)'}`); }
 	// FIX-8 Hyleg 候选列表(key/house/aphetic/rank/reason)。
 	if(Array.isArray(res.candidates) && res.candidates.length){
@@ -490,14 +495,14 @@ export function buildLifespanSection(chartObj){
 		res.candidates.forEach((c)=>{
 			if(!c || !c.key) return;
 			const ah = c.aphetic ? '投射' : '非投射';
-			const rk = (c.rank !== undefined && c.rank !== null) ? `rank=${c.rank}` : '';
+			const rk = (c.rank !== undefined && c.rank !== null) ? `权重${c.rank}` : '';
 			const rsn = c.reason ? `·${c.reason}` : '';
 			const hs = c.house ? `第${c.house}宫` : '';
 			lines.push(`${lifespanName(c.key)} ${hs}·${ah}${rk ? '·' + rk : ''}${rsn}`);
 		});
 	}
 	// FIX-8 Alcocoden 全字段(viaDignity/angularity/band/modifiers);英文 token 中文化。
-	const VIA_DIG = { ruler: '本垣', exalt: '擢升', triplicity: '三分', term: '界', face: '面 / 十度' };
+	const VIA_DIG = { domicile: '本垣', exaltation: '擢升', ruler: '本垣', exalt: '擢升', triplicity: '三分', term: '界', face: '面 / 十度' };
 	const ANGLR = { angular: '角宫', succedent: '续宫', cadent: '果宫' };
 	const BAND_CN = { greatest: '大限', mean: '中限', least: '小限', max: '大限', min: '小限' };
 	if(res.alcocoden){
@@ -514,7 +519,7 @@ export function buildLifespanSection(chartObj){
 				const p = m.planet ? lifespanName(m.planet) : '';
 				const asp = m.aspect ? `·${m.aspect}` : '';
 				const dlt = (m.delta !== undefined && m.delta !== null) ? `(Δ${m.delta})` : '';
-				const k = m.kind ? `·${m.kind}` : '';
+				const k = m.kind ? `·${{ benefic: '吉星', malefic: '凶星', combust: '焦伤' }[m.kind] || m.kind}` : '';
 				lines.push(`修正：${p}${asp}${dlt}${k}`);
 			});
 		}

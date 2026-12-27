@@ -92,7 +92,7 @@ export default class XuanShiEncyclopedia extends React.Component {
 					<span className="xuanshi-stat-sub" style={{ marginLeft: 'auto' }}>{list.length} 条</span>
 				</div>
 				{loading ? <div className="xuanshi-center"><XQSpin tip="载入词条…" /></div> : err ? (
-					<div className="xuanshi-center"><XQEmpty description={`载入失败:${err}`} /><span className="xuanshi-link" {...pressable(() => this.load(cat))}>重试</span></div>
+					<div className="xuanshi-center"><XQEmpty description={`载入失败：${err}`} /><span className="xuanshi-link" {...pressable(() => this.load(cat))}>重试</span></div>
 				) : !list.length ? <div className="xuanshi-center"><XQEmpty description="无词条" /></div> : (
 					<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 14 }}>
 						{list.map((m) => (
@@ -104,7 +104,7 @@ export default class XuanShiEncyclopedia extends React.Component {
 											<span className="xuanshi-display is-h2" style={{ fontSize: 17 }}>{m.name}</span>
 											{def.sub(m) && def.sub(m) !== 'None' ? <span className="xuanshi-chip is-ink">{def.sub(m)}</span> : null}
 										</div>
-										<div className="xuanshi-stat-sub" style={{ marginTop: 5, fontSize: 12.5, lineHeight: 1.6, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{m.one_liner || ''}</div>
+										<div className="xuanshi-stat-sub xuanshi-preview" style={{ marginTop: 5, fontSize: 12.5, lineHeight: 1.6 }}>{m.one_liner || ''}</div>
 									</div>
 								</div>
 							</div>

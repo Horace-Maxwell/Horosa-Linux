@@ -54,7 +54,7 @@ let lastTab = 'look';
 let panelSeq = 0;   // 每个面板一组不撞名的 id(分页条与分页互指、单选组同名)
 
 // 一组带名字的设置:组名给看得见的人,控件自己带读屏名(分段 = radiogroup 的名、滑块 = 柄的名),不再套一层同名的 group(读屏会念两遍)
-function Field({ label, extra, children }){
+export function Field({ label, extra, children }){
 	return (
 		<div className="dianji-type-field">
 			<div className="dianji-type-fieldhead"><span className="dianji-type-label" aria-hidden="true">{label}</span>{extra ? <span className="dianji-type-extra">{extra}</span> : null}</div>
@@ -63,7 +63,7 @@ function Field({ label, extra, children }){
 	);
 }
 // 开关一行:左字右钮,整行可点
-function SwitchRow({ label, checked, onChange, ariaLabel }){
+export function SwitchRow({ label, checked, onChange, ariaLabel }){
 	return <label className="dianji-type-switch"><span>{label}</span><XQSwitch size="small" checked={checked} onChange={(v)=>onChange(!!v)} aria-label={ariaLabel || label} /></label>;
 }
 // 卡片式单选(WAI-ARIA APG Radio Group:role=radio 的按钮,一组一个 Tab 停顿 —— 停在选中的那张;方向键换项并即时生效,Home / End 到头尾)
@@ -154,8 +154,8 @@ export default function DianJiTypePanel({ typo, onPrefs, getRoot, mine, showPara
 			</Field>
 			<Field label="字形">
 				<XQSegmented className="dianji-type-seg" name={`${id}-script`} aria-label="字形" value={typo.scriptView || 'orig'} disabled={!readingLayer} options={DIANJI_SCRIPT_VIEWS.map((v)=>({ value: v.value, label: v.label }))} onChange={(e)=>onPrefs({ scriptView: e.target.value })} />
-				{readingLayer && typo.scriptView && typo.scriptView !== 'orig' ? <p className="dianji-type-hint">只换屏上显示的字形;检索、划线批注、引用与出处、发给 AI 一律用原文</p> : null}
-				{!readingLayer ? <p className="dianji-type-hint">字形只对阅读层生效:底本层照原书版式与字形,影印本是原书页图</p> : null}
+				{readingLayer && typo.scriptView && typo.scriptView !== 'orig' ? <p className="dianji-type-hint">只换屏上的字形；检索、批注、引用、发给 AI 一律用原文</p> : null}
+				{!readingLayer ? <p className="dianji-type-hint">字形只对阅读层生效</p> : null}
 			</Field>
 		</>
 	);
@@ -163,14 +163,14 @@ export default function DianJiTypePanel({ typo, onPrefs, getRoot, mine, showPara
 	const layout = (
 		<>
 			{sliderField('lineHeight', '行距', `${typo.lineHeight.toFixed(2)} 倍`, (v)=>`${v} 倍`)}
-			{sliderField('letterSpacing', '字距', `${typo.letterSpacing.toFixed(2)} 字`, (v)=>`${v} 字`)}
+			{sliderField('letterSpacing', '字距', `${Math.round(typo.letterSpacing * 100)}%`, (v)=>`${Math.round(v * 100)}%`)}
 			{sliderField('measure', vertical ? '列高' : '版心', `${typo.measure} 字宽`, (v)=>`${v} 字宽`)}
 			<div className="dianji-type-switches">
 				<SwitchRow label="两端对齐" checked={typo.justify} onChange={(v)=>onPrefs({ justify: v })} />
-				<SwitchRow label="夹注加深(与正文同色)" ariaLabel="夹注加深" checked={typo.noteBoost} onChange={(v)=>onPrefs({ noteBoost: v })} />
+				<SwitchRow label="夹注加深（与正文同色）" ariaLabel="夹注加深" checked={typo.noteBoost} onChange={(v)=>onPrefs({ noteBoost: v })} />
 			</div>
 			<div className="dianji-type-check" role="status" aria-live="polite">
-				<div className="dianji-type-checkhead" title="依据:WCAG 2.2 无障碍规范 SC 1.4.3(正文对比 ≥ 4.5 : 1,AA 级)与 SC 1.4.8(每行不超过 40 个中日韩字、行距至少 1.5 倍,AAA 级,建议性)">看清度</div>
+				<div className="dianji-type-checkhead" title="依据：WCAG 2.2 无障碍规范 SC 1.4.3（正文对比 ≥ 4.5 : 1，AA 级）与 SC 1.4.8（每行不超过 40 个中日韩字、行距至少 1.5 倍，AAA 级，建议性）">看清度</div>
 				{m && m.body && m.body.ratio ? <div className="dianji-type-checkrow"><span>正文对比</span><b className={ok(m.body.ratio) ? 'is-ok' : 'is-bad'}>{m.body.ratio} : 1 {ok(m.body.ratio) ? '✓' : '✗'}</b></div> : <div className="dianji-type-hint">打开一卷正文后显示</div>}
 				{m && m.note && m.note.ratio ? (
 					<div className="dianji-type-checkrow"><span>夹注对比</span><b className={ok(m.note.ratio) ? 'is-ok' : 'is-bad'}>{m.note.ratio} : 1 {ok(m.note.ratio) ? '✓' : '✗'}</b>
@@ -181,7 +181,6 @@ export default function DianJiTypePanel({ typo, onPrefs, getRoot, mine, showPara
 					<div className="dianji-type-checkrow"><span>夹注字号</span><b className={m.note.px >= 12 ? 'is-ok' : 'is-warn'}>{m.note.px} px {m.note.px >= 12 ? '✓' : '✗'}</b>{m.note.px < 12 ? <XQButton size="small" type="link" onClick={()=>onPrefs({ fontPx: Math.min(fMax, typo.fontPx + 2) })}>字大一点</XQButton> : null}</div>
 				) : null}
 				<div className="dianji-type-checkrow"><span>{vertical ? '实际每列' : '实际每行'}</span><b className={cpl <= 40 ? 'is-ok' : 'is-warn'}>{cpl} 字 {cpl <= 40 ? '✓' : '✗'}</b>{cpl > 40 ? <XQButton size="small" type="link" onClick={()=>onPrefs({ measure: 36 })}>{vertical ? '缩短列高' : '收窄版心'}</XQButton> : null}</div>
-				<p className="dianji-type-hint">字与底色反差够大、一行不超过 40 字、行距至少 1.5 倍就看得清;没达到的一项旁边有一键修正。</p>
 			</div>
 		</>
 	);
@@ -192,7 +191,7 @@ export default function DianJiTypePanel({ typo, onPrefs, getRoot, mine, showPara
 				<SwitchRow label="页边段号" checked={showParaNo} onChange={(v)=>onPrefs({ showParaNo: v })} />
 				{!mine ? <SwitchRow label="原书页码" checked={showPages} onChange={(v)=>onPrefs({ showPages: v })} /> : null}
 				<SwitchRow label="批注以朱批写在旁边" checked={zhupi} onChange={(v)=>onPrefs({ zhupi: v })} />
-				<SwitchRow label="竖排时批注写成眉批(天头朱字)" ariaLabel="竖排时批注写成眉批" checked={meipi} onChange={(v)=>onPrefs({ meipi: v })} />
+				<SwitchRow label="竖排时批注写成眉批（天头朱字）" ariaLabel="竖排时批注写成眉批" checked={meipi} onChange={(v)=>onPrefs({ meipi: v })} />
 				<SwitchRow label="标出人名 / 书名 / 术语" ariaLabel="标出人名、书名、术语" checked={entities} onChange={(v)=>onPrefs({ entities: v })} />
 			</div>
 			<Field label="段旁「⋯」按钮">
@@ -202,7 +201,7 @@ export default function DianJiTypePanel({ typo, onPrefs, getRoot, mine, showPara
 				<XQSegmented className="dianji-type-seg" name={`${id}-cite-format`} aria-label="复制出处写法" value={citeFormat} options={DIANJI_CITE_FORMATS.map((k)=>({ value: k, label: DIANJI_CITE_FORMAT_LABELS[k] }))} onChange={(e)=>onPrefs({ citeFormat: e.target.value })} />
 			</Field>
 			{onManageTerms ? (
-				<div className="dianji-type-switches"><div className="dianji-type-switch is-action"><span>我的词表 <b className="dianji-type-value">{userTerms.length}</b> 条</span><XQButton size="small" onClick={onManageTerms}>管理…</XQButton></div></div>
+				<div className="dianji-type-switches"><div className="dianji-type-switch is-action"><span>我的词表 {userTerms.length} 条</span><XQButton size="small" onClick={onManageTerms}>管理…</XQButton></div></div>
 			) : <details className="dianji-termlist-box"><summary>我的词表 {userTerms.length} 条</summary><UserTermList terms={userTerms} /></details>}
 		</>
 	);

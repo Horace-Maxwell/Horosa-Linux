@@ -947,7 +947,7 @@ mod tests {
         assert_eq!(
             lines.len(),
             4,
-            "两条请求各一行 + 两条本地错误;通知与空行零输出:{lines:?}"
+            "两条请求各一行 + 两条本地错误；通知与空行零输出：{lines:?}"
         );
         // 请求并发转发、回包按完成先后写出(客户端按 id 配对)⇒ 按内容找,不按位置
         let has = |pred: &dyn Fn(&str) -> bool| lines.iter().filter(|l| pred(l)).count();
@@ -968,7 +968,7 @@ mod tests {
         assert_eq!(
             seen.len(),
             3,
-            "服务端收到:ping、通知、tools/list;坏行不转发"
+            "服务端收到：ping、通知、tools/list；坏行不转发"
         );
         assert!(seen
             .iter()
@@ -1063,18 +1063,18 @@ mod tests {
         let cjk = find("\"id\":3,");
         assert!(
             cjk.contains("m=tools/call n==?base64?"),
-            "非 ASCII 名字须哨兵编码:{cjk}"
+            "非 ASCII 名字须哨兵编码：{cjk}"
         );
         let init = find("\"method\":\"initialize\"");
         assert!(
             init.contains("v=2025-06-18 m= n= s="),
-            "旧 initialize 行不带现代头、此前无会话:{init}"
+            "旧 initialize 行不带现代头、此前无会话：{init}"
         );
         assert!(init.ends_with("s="), "{init}");
         let legacy = find("\"method\":\"tools/list\"");
         assert!(
             legacy.contains("v=2025-06-18 m= n= s=sess-1"),
-            "握手同步做完 ⇒ 之后的旧行必带回会话头:{legacy}"
+            "握手同步做完 ⇒ 之后的旧行必带回会话头：{legacy}"
         );
         assert_eq!(out.lines().count(), 5);
         assert!(!out.contains(token), "令牌零输出");
@@ -1109,11 +1109,15 @@ mod tests {
         // 只量代理本身(假服务器线程 recv_timeout 3 s 才退出,不算进去)
         let proxied_in = t0.elapsed();
         let seen = h.join().unwrap();
-        assert_eq!(seen.len(), 1, "listen 不转发,只有 tools/list 到达:{seen:?}");
+        assert_eq!(
+            seen.len(),
+            1,
+            "listen 不转发，只有 tools/list 到达：{seen:?}"
+        );
         assert!(out.contains("-32601") && out.contains("\"id\":9"), "{out}");
         assert!(
             proxied_in < Duration::from_secs(3),
-            "listen 本地应答不得阻塞串行环:{proxied_in:?}"
+            "listen 本地应答不得阻塞串行环：{proxied_in:?}"
         );
         // 纯函数向量
         let disc: Value =
@@ -1240,11 +1244,11 @@ mod tests {
         let pos = |needle: &str| ls.iter().position(|l| l.contains(needle)).unwrap();
         assert!(
             pos("\"id\":3") < pos("\"id\":2"),
-            "快请求先回,不在慢请求后面排队:{out}"
+            "快请求先回，不在慢请求后面排队：{out}"
         );
         assert!(
             took < Duration::from_millis(2900),
-            "两条并发,总耗时 ≈ 慢的那条:{took:?}"
+            "两条并发，总耗时 ≈ 慢的那条：{took:?}"
         );
     }
 
@@ -1267,7 +1271,7 @@ mod tests {
             .iter()
             .filter(|m| m["params"]["progressToken"] == "p4" || m["id"] == 4)
             .collect();
-        assert_eq!(streamed.len(), 3, "两条进度 + 回包逐行写出:{out}");
+        assert_eq!(streamed.len(), 3, "两条进度 + 回包逐行写出：{out}");
         assert_eq!(streamed[0]["method"], "notifications/progress");
         assert_eq!(streamed[1]["params"]["progress"], 2);
         assert_eq!(streamed[2]["result"]["streamed"], true, "回包在进度之后");
@@ -1280,7 +1284,7 @@ mod tests {
             with_tok.contains("a=application/json, text/event-stream"),
             "{with_tok}"
         );
-        assert!(with_tok.contains("s=sess-9"), "握手后带会话头:{with_tok}");
+        assert!(with_tok.contains("s=sess-9"), "握手后带会话头：{with_tok}");
         let plain = seen.iter().find(|s| s.contains("\"plain\"")).unwrap();
         assert!(
             plain.ends_with("a=application/json"),
@@ -1304,33 +1308,33 @@ mod tests {
         stop.store(true, Ordering::SeqCst);
         assert!(
             !out.contains("\"id\":6") && !out.contains("\"id\":7"),
-            "被取消的请求一个字也不写:{out}"
+            "被取消的请求一个字也不写：{out}"
         );
-        assert_eq!(out.lines().count(), 1, "只有握手回包:{out}");
+        assert_eq!(out.lines().count(), 1, "只有握手回包：{out}");
         let seen = seen.lock().unwrap();
         let legacy_cancel = seen
             .iter()
             .find(|s| s.contains("notifications/cancelled") && s.contains("\"requestId\":6"))
-            .unwrap_or_else(|| panic!("旧纪元取消未转发:{seen:?}"));
+            .unwrap_or_else(|| panic!("旧纪元取消未转发：{seen:?}"));
         assert!(
             legacy_cancel.contains("s=sess-9"),
-            "旧纪元取消带原请求的会话头:{legacy_cancel}"
+            "旧纪元取消带原请求的会话头：{legacy_cancel}"
         );
         let modern_cancel = seen
             .iter()
             .find(|s| s.contains("notifications/cancelled") && s.contains("\"requestId\":7"))
-            .unwrap_or_else(|| panic!("现代取消未转发:{seen:?}"));
+            .unwrap_or_else(|| panic!("现代取消未转发：{seen:?}"));
         assert!(
             modern_cancel.contains("v=2026-07-28"),
-            "现代取消走现代头:{modern_cancel}"
+            "现代取消走现代头：{modern_cancel}"
         );
         assert!(
             modern_cancel.contains("claude-desktop"),
-            "补上原请求的客户端身份:{modern_cancel}"
+            "补上原请求的客户端身份：{modern_cancel}"
         );
         assert!(
             !modern_cancel.contains("s=sess"),
-            "现代行永不带会话头:{modern_cancel}"
+            "现代行永不带会话头：{modern_cancel}"
         );
     }
 
@@ -1340,7 +1344,7 @@ mod tests {
         assert_eq!(
             request_timeout_for(&call(json!({}))),
             Duration::from_secs(1810),
-            "没给预算:壳按工具声明的等,代理按硬顶等"
+            "没给预算：壳按工具声明的等，代理按硬顶等"
         );
         assert_eq!(
             request_timeout_for(&call(json!({ "timeoutMs": 180000 }))),
@@ -1428,7 +1432,7 @@ mod tests {
         let seen = h.join().unwrap();
         assert!(
             seen.iter().all(|l| l == "/healthz auth=false"),
-            "核对只打不带令牌的健康探针:{:?}",
+            "核对只打不带令牌的健康探针：{:?}",
             seen
         );
         // 进程号对不上(端口被别的程序占了):探针回的是另一个进程

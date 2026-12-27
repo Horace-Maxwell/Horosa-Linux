@@ -8,6 +8,8 @@ mod launch;
 mod menu;
 mod process;
 #[cfg(target_os = "linux")]
+mod report_pdf;
+#[cfg(target_os = "linux")]
 mod secret_service;
 mod session;
 #[cfg(test)]
@@ -19,6 +21,8 @@ pub(crate) use language::*;
 pub(crate) use launch::*;
 pub(crate) use menu::*;
 pub(crate) use process::*;
+#[cfg(target_os = "linux")]
+pub(crate) use report_pdf::render_report_pdf;
 #[cfg(target_os = "linux")]
 pub(crate) use secret_service::ai_master_key;
 pub(crate) use session::*;

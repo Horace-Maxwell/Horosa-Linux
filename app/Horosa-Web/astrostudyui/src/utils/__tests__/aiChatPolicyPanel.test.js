@@ -3,7 +3,7 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
 import { CHAT_CONTEXT_POLICY_KEY, CONTEXT_POLICY_PRESETS, DEFAULT_CONTEXT_POLICY, readContextPolicy, writeContextPolicy, historyTokenBudgetForModel } from '../aiChatHistory';
-import { PRESET_OPTIONS, FIELD_SPECS, fieldValue, patchForField, presetPatch, budgetText, modelOfSelection } from '../aiChat/policyPanel';
+import { PRESET_OPTIONS, FIELD_SPECS, fieldValue, patchForField, presetPatch, budgetText, budgetShort, mountBudgetText, mountBudgetShort, mountBudgetIsFallback, modelOfSelection } from '../aiChat/policyPanel';
 import ChatContextPolicyPanel from '../../components/aianalysis/chat/ChatContextPolicyPanel';
 
 beforeEach(()=>{ window.localStorage.clear(); });
@@ -30,10 +30,22 @@ describe('纯函数层', ()=>{
 		const p = writeContextPolicy(patchForField(DEFAULT_CONTEXT_POLICY, 'historyMaxKeep', 99999));
 		expect(p.historyMaxKeep).toBe(400);
 	});
-	it('budgetText:不裁模式一句话;缺省(窗口)给自动预算;固定预算优先;modelOfSelection 取 :: 之后', ()=>{
+	it('budgetText / 行右侧的短数:不裁模式一句话;缺省(窗口)给自动预算;固定预算优先;modelOfSelection 取 :: 之后', ()=>{
 		expect(budgetText({ ...DEFAULT_CONTEXT_POLICY, historyMode: 'legacy' }, 'deepseek-chat')).toContain('不裁');
 		expect(budgetText(DEFAULT_CONTEXT_POLICY, 'deepseek-chat')).toContain('≈');
 		expect(budgetText({ ...DEFAULT_CONTEXT_POLICY, historyMode: 'window', historyTokenBudget: 5000 }, 'x')).toContain('5000');
+		// 短数与整句报的是同一个数
+		expect(budgetShort({ ...DEFAULT_CONTEXT_POLICY, historyMode: 'legacy' }, 'deepseek-chat')).toBe('不裁');
+		expect(budgetShort({ ...DEFAULT_CONTEXT_POLICY, historyMode: 'window', historyTokenBudget: 5000 }, 'x')).toBe('固定 5000 token');
+		expect(budgetText(DEFAULT_CONTEXT_POLICY, 'deepseek-chat')).toContain(budgetShort(DEFAULT_CONTEXT_POLICY, 'deepseek-chat'));
+		expect(mountBudgetShort({ ...DEFAULT_CONTEXT_POLICY, mountCharBudget: 9000 }, 'deepseek-chat')).toBe('固定 9000 字');
+		expect(mountBudgetText(DEFAULT_CONTEXT_POLICY, 'deepseek-chat')).toContain(mountBudgetShort(DEFAULT_CONTEXT_POLICY, 'deepseek-chat'));
+		// 窗口大小没收录才提醒;没选模型、收录了、自己填了数都不提醒
+		expect(mountBudgetIsFallback(DEFAULT_CONTEXT_POLICY, 'no-such-model-xyz')).toBe(true);
+		expect(mountBudgetIsFallback(DEFAULT_CONTEXT_POLICY, '')).toBe(false);
+		expect(mountBudgetIsFallback(DEFAULT_CONTEXT_POLICY, 'deepseek-chat')).toBe(false);
+		expect(mountBudgetIsFallback(DEFAULT_CONTEXT_POLICY, 'no-such-model-xyz', 32000)).toBe(false);
+		expect(mountBudgetIsFallback({ ...DEFAULT_CONTEXT_POLICY, mountCharBudget: 9000 }, 'no-such-model-xyz')).toBe(false);
 		const auto = budgetText({ ...DEFAULT_CONTEXT_POLICY, historyMode: 'window' }, 'deepseek-chat');
 		expect(auto).toContain(`≈${historyTokenBudgetForModel('deepseek-chat')} token`);
 		expect(modelOfSelection('l5-openai::mock-model')).toBe('mock-model');
@@ -84,14 +96,19 @@ describe('渲染判别向量', ()=>{
 
 // ---- 细项档数由 FIELD_SPECS.length 派生:注释/手册写死「八档」曾与十档面板漂移 ----
 describe('细项档数单源', ()=>{
-	it('🔴 FIELD_SPECS 现为十一档;面板标题按长度计数为「十一档」;纯函数层源码不再写死「八档」', ()=>{
+	it('🔴 FIELD_SPECS 现为十一档;逐档一行、说明只在悬停提示里;纯函数层源码不再写死「八档」', ()=>{
 		const fs = require('fs'); const path = require('path');
 		expect(FIELD_SPECS.length).toBe(11);   // [Windows #80] +挂载字数预算
 		const src = fs.readFileSync(path.join(__dirname, '../aiChat/policyPanel.js'), 'utf8');
 		expect(src.indexOf('八档')).toBe(-1);
 		const host = document.createElement('div'); document.body.appendChild(host);
 		act(()=>{ ReactDOM.render(<ChatContextPolicyPanel model="deepseek-chat" />, host); });
-		expect(host.textContent).toContain('细项(十一档');
+		expect(host.querySelector('[data-policy-fields-header]').textContent).toBe('逐项调整');
+		const label = (r)=>r.querySelector('.xq-setting-row-label').textContent;
+		const rows = Array.from(host.querySelectorAll('.xq-setting-row')).filter((r)=>FIELD_SPECS.some((f)=>f.label === label(r)));
+		expect(rows.map(label)).toEqual(FIELD_SPECS.map((f)=>f.label));
+		expect(rows.map((r)=>r.getAttribute('title'))).toEqual(FIELD_SPECS.map((f)=>f.help));
+		rows.forEach((r)=>expect(r.querySelector('.xq-setting-row-hint')).toBe(null));
 		act(()=>{ ReactDOM.unmountComponentAtNode(host); }); host.remove();
 	});
 });

@@ -1,14 +1,25 @@
-import * as d3 from 'd3';
 import * as AstroConst from '../../constants/AstroConst';
 import * as ZWCont from '../../constants/ZWConst';
 import * as ZiWeiHelper from './ZiWeiHelper';
 import * as GraphHelper from '../graph/GraphHelper';
 import D3Arrow from '../graph/D3Arrow';
-import { enFitBadgeText } from './zwEnFit';
+import { fitSvgTextWidth } from '../../utils/svgDesignBox';
+import { enFitBadgeText, enBadgeInset } from './zwEnFit';
 import {randomStr, genHtml, positionFloatingTooltip} from '../../utils/helper';
+import { markChartTipSelection } from '../../utils/chartTipRegistry';
 import { ZWEngineOptions } from './ziweiOptions';           // 亮度源(显示层庙旺覆盖)
 import { starLightOf, HOUSES as HOUSE_NAMES } from './data/ziweiTables';    // 亮度单一取值口 + 活盘重排名表
 import { borrowedStars } from './ziweiOverlays';           // 中州借宫(空宫借对宫十四正曜)
+
+// 大限起讫「56 ~ 65」一行:「~」在格子正中,两头的数各以靠「~」的一侧对齐,三位数往外长,不压「~」也不顶出格;
+// 格子窄得放不下时整行一起收字号。返回 { size, gap }:字号,与数到正中的距离
+const DIGIT_EM = 0.64;   // 盘上数字一位的宽(半粗)
+export function ageRangeFit(from, to, w, h, margin){
+	const digits = Math.max(2, `${from}`.length, `${to}`.length);
+	const roomy = Math.min(w / 3 - margin, h - 2 * margin);
+	const size = Math.min(roomy, (w / 2 - margin - 2) / (0.36 + digits * DIGIT_EM));
+	return { size, gap: size * 0.36 + margin };
+}
 
 export default class ZWCommHouse {
 	constructor(option){
@@ -83,22 +94,9 @@ export default class ZWCommHouse {
 		const rowY = this.y + this.height * 3 / 4 - rowH - 4;
 		const rowX = this.x + 4;
 		const maxW = this.width - 8;
-		const group = this.svg.append('g').attr('class', 'horosa-ziwei-kinastro-liunian-row');
+		// 盘上的星名英文档一律留汉字,流年星徽同此
+		const group = this.svg.append('g').attr('class', 'horosa-ziwei-kinastro-liunian-row horosa-en-keep');
 		const fontSize = 11;
-		let text = items.join(' ');
-		// 护栏:超宽截断(约每字 fontSize px),尾附「…」——盘面绝不横向溢出。
-		const maxChars = Math.max(3, Math.floor((maxW - 18) / (fontSize * 1.05)));
-		const plain = text.replace(/ /g, '');
-		if(plain.length > maxChars){
-			const kept = [];
-			let count = 0;
-			for(let i = 0; i < items.length; i += 1){
-				if(count + items[i].length > maxChars - 1){ break; }
-				kept.push(items[i]);
-				count += items[i].length;
-			}
-			text = `${kept.join(' ')}…`;
-		}
 		group.append('rect')
 			.attr('x', rowX)
 			.attr('y', rowY)
@@ -119,7 +117,7 @@ export default class ZWCommHouse {
 			.attr('font-weight', 760)
 			.attr('font-family', AstroConst.NormalFont)
 			.text('流');
-		group.append('text')
+		const line = group.append('text')
 			.attr('class', 'horosa-ziwei-kinastro-liunian-text')
 			.attr('x', rowX + 18)
 			.attr('y', rowY + rowH / 2)
@@ -130,7 +128,8 @@ export default class ZWCommHouse {
 			.attr('font-size', `${fontSize}px`)
 			.attr('font-weight', 700)
 			.attr('font-family', AstroConst.NormalFont)
-			.text(text);
+			.text(items.join(' '));
+		fitSvgTextWidth(line.node(), maxW - 18, 6);   // 星多时收字号写全,不省略
 	}
 
 	// ===== 流派叠层角标 + 活盘重排(四化盘/三合盘共用;基类统一实现防两盘漂移) =====
@@ -199,6 +198,12 @@ export default class ZWCommHouse {
 		}
 
 		let lbl = genHtml(tipobj);
+		// 登记同一份说明(导出交互盘面网页用);「显示说明」关着时导出也不带(与下面悬停的判法相同:没存过或存 '1' = 开)
+		markChartTipSelection(titleSvg, ()=>{
+			let v = null;
+			try{ v = localStorage.getItem('ziweiTips'); }catch(_){ v = null; }
+			return (v === undefined || v === null || `${v}` === '1') ? lbl : '';
+		});
 		titleSvg.on('mouseover', (evt)=>{
 			const pointerY = evt.clientY !== undefined ? evt.clientY : evt.pageY;
 			let y = pointerY - 48;
@@ -262,7 +267,7 @@ export default class ZWCommHouse {
 		const hint = ZWEngineOptions.huoPan ? '回车看飞化并立太极点' : '回车看飞化';
 		container.attr('tabindex', idx === cur ? 0 : -1)
 			.attr('role', 'button')
-			.attr('aria-label', `${name} ${gz},${hint},方向键往上下左右换宫`)
+			.attr('aria-label', `${name} ${gz}，${hint}，方向键往上下左右换宫`)
 			.attr('class', 'horosa-ziwei-house-key')
 			.on('keydown', (evt)=>{
 				const k = evt && evt.key;
@@ -291,25 +296,20 @@ export default class ZWCommHouse {
 			return baseOffset;
 		}
 		const m = mgn || 1;
-		const huaw = w - m*2;
+		const inset = enBadgeInset(m);
+		const huaw = w - inset*2;
 		const huah = Math.max(8, Math.min(w, slotH - m));
 		const drawBadge = (hua, bg, color, withArrow, slotIdx)=>{
 			if(!hua){
 				return;
 			}
-			const huax = x + m;
+			const huax = x + inset;
 			const huay = y + baseOffset + slotIdx * slotH;
 			if(maxBottom !== undefined && maxBottom !== null && (huay + huah) > maxBottom){
 				return; // 越界保护：不画会超出宫格上半矩形的徽标（需求4）
 			}
 			const fill = color || '#ffffff';
-			const huasvg = GraphHelper.drawTextV(this.svg.append('g'), [hua], huax, huay, huaw, huah, m,
-				fill, 850, bg);
-			huasvg.selectAll('text')
-				.attr('fill', fill)
-				.attr('stroke', 'none')
-				.attr('font-weight', 850);
-			enFitBadgeText(huasvg, hua, huaw, huaw - 2);   // 英文:Quan 等按译文收字号落回徽框(中文原样)
+			// 自化箭头先画、徽框后画:箭杆与徽底同色,画在字上面会把字从中间划开
 			if(withArrow){
 				const opt = {
 					owner: this.svg.append('g'),
@@ -319,6 +319,13 @@ export default class ZWCommHouse {
 				};
 				new D3Arrow(opt).draw();
 			}
+			const huasvg = GraphHelper.drawTextV(this.svg.append('g'), [hua], huax, huay, huaw, huah, m,
+				fill, 850, bg);
+			huasvg.selectAll('text')
+				.attr('fill', fill)
+				.attr('stroke', 'none')
+				.attr('font-weight', 850);
+			enFitBadgeText(huasvg, hua, huaw, huaw - 2);   // 英文:Quan 等按译文收字号落回徽框(中文原样)
 			// 四化释义 tooltip（与原本命四化同源）。
 			const ruleSihuaArr = this.ZWRules && this.ZWRules.RuleSihua ? this.ZWRules.RuleSihua[hua] : null;
 			if(ruleSihuaArr){
@@ -417,6 +424,25 @@ export default class ZWCommHouse {
 				.attr('font-family', AstroConst.NormalFont)
 				.text(label);
 		});
+	}
+
+	drawAgeRange(group, x, y, w, h){
+		const [from, to] = this.houseObj.direction;
+		if(from === '' && to === ''){ return group; }   // 借用本盘的技法没有这一宫的岁数时留空
+		const { size, gap } = ageRangeFit(from, to, w, h, this.margin);
+		const cx = x + w / 2;
+		[[from, cx - gap, 'end'], ['~', cx, 'middle'], [to, cx + gap, 'start']].forEach(([text, tx, anchor])=>{
+			group.append('text')
+				.attr('dominant-baseline', 'middle')
+				.attr('text-anchor', anchor)
+				.attr('font-weight', 500)
+				.attr('fill', ZWCont.ZWColor.HouseAgeStroke)
+				.attr('stroke', 'none')
+				.attr('font-size', `${size}px`)
+				.attr('transform', `translate(${tx}, ${y + h / 2})`)
+				.text(`${text}`);
+		});
+		return group;
 	}
 
 	// 宫底岁数条(流年岁列/小限岁列,靠左小字;两开关默认关=零绘制):

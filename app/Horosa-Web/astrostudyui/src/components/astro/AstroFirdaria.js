@@ -3,7 +3,6 @@ import { Row, Col, Divider, } from 'antd';
 import {randomStr} from '../../utils/helper';
 import * as AstroConst from '../../constants/AstroConst';
 import * as AstroText from '../../constants/AstroText';
-import * as AstroHelper from './AstroHelper';
 import { appendPlanetHouseInfoById, splitPlanetHouseInfoText, } from '../../utils/planetHouseInfo';
 import { buildMeaningTipByCategory, } from './AstroMeaningData';
 import { isMeaningEnabled, wrapWithMeaning, } from './AstroMeaningPopover';
@@ -68,7 +67,7 @@ class AstroFirdaria extends Component{
 		const labelNode = (
 			<span>
 				<span style={{fontFamily: AstroConst.AstroFont}}>{one.label}</span>
-				{one.info ? <span style={{fontFamily: AstroConst.NormalFont}}>{`(${one.info})`}</span> : null}
+				{one.info ? <span style={{fontFamily: AstroConst.TextFont}}>{`(${one.info})`}</span> : null}
 			</span>
 		);
 		return wrapWithMeaning(labelNode, this.showMeaning(), buildMeaningTipByCategory('planet', id));
@@ -174,10 +173,10 @@ class AstroFirdaria extends Component{
 			<div className={`${styles.scrollbar} horosa-balbillus-shell`} style={{ ...style, paddingRight: 8 }} >
 				<div className="horosa-balbillus-head">
 					<div className="horosa-balbillus-title">
-						法达星限<span className="horosa-balbillus-sub"><span className="horosa-en-gloss">Firdaria · </span>主限 · 子限{firdaria.length ? ` · 共 ${firdaria.length} 段主限` : ''}</span>
+						法达星限<span className="horosa-balbillus-sub"><span className="horosa-en-gloss">Firdaria · </span>{`主限 · 子限${firdaria.length ? ` · 共 ${firdaria.length} 段主限` : ''}`}</span>
 					</div>
 					<XQSideNote>
-						按昼夜生定起始星:昼生自太阳、夜生自月亮,依迦勒底序轮掌人生各期(另含南北交两段);每段主限再按同序七分为子限;每张表是一段主限。
+						按昼夜生定起始星：昼生自太阳、夜生自月亮，依迦勒底序轮掌人生各期(另含南北交两段)；每段主限再按同序七分为子限；每张表是一段主限。
 					</XQSideNote>
 				</div>
 				{doms}

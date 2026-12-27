@@ -15,17 +15,19 @@ export function taiyiWorkbenchParamFields(){
 	];
 }
 
-const TAIYI_SCHOOL = {
+export const TAIYI_SCHOOL = {
+	key: 'taiyi',
 	name: '太乙择日', tech: 'taiyi',
+	title: '太乙择日·择时工作台', disclaimer: '⚠ 结果为太乙盘面的机械筛选，仅供术数研习参考；不构成任何现实决策依据，勿迷信滥用——据此行事，后果自负。',
+	defaultDraftType: 'geju_kind',
 	types: TAIYI_CONDITION_TYPES, newLeaf: newTaiyiLeaf, newGroup: newTaiyiGroup, leafSummary: taiyiLeafSummary,
 	categorySeed: ['局式', '落宫', '格局', '算数', '大将', '十六宫', '门户'],
-	defaultDraftType: 'geju_kind',
 	store: taiyiZeriSchemeStore,
-	reloadFromBoard: '用当前命盘的地点覆盖本面板的地点(时区按时间范围起始日求)',	// 「从主盘重载」只换地点(本家参数与命盘无关)
-	disclaimerSubject: '太乙盘面',
-	params: { layout: 'inline', fields: taiyiWorkbenchParamFields },
+	reloadFromBoard: '用当前命盘的地点覆盖本面板的地点(时区按时间范围起始日求)',	// 只换地点(本家参数与命盘无关)
+	params: { fields: taiyiWorkbenchParamFields },
+	pageCalibre: { technique: 'taiyi', keys: ['yearBound', 'after23NewDay'], table: { key: 'school', prefix: 'school_' } },
 	natal: null,	// 太乙候选时刻盘无本命关系语义
-	badge: { header: '局·太乙', width: 170, text: (row) => (row.juText ? `${row.juText}·${row.taiyiText || ''}` : '') },
+	badge: { header: '局·太乙', together: '按局排', text: (row) => (row.juText ? `${row.juText}·${row.taiyiText || ''}` : '') },
 };
 
 export default function TaiyiZeriWorkbench(props){

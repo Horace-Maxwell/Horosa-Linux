@@ -25,7 +25,8 @@
         --horosa-panel-soft: rgba(245, 240, 231, 0.80);
         --horosa-text: #2b2620;
         --horosa-text-soft: #5f584c;
-        --horosa-muted: #6f695f;
+        --horosa-muted: #69635a;   /* 金淡底 / 表头底(最深 #ebe2d1)上也 ≥ 4.6:1;旧 #6f695f 在这些底上 4.2 */
+        --horosa-text-disabled: #877f70;   /* 禁用态的字与图标,全站一种:不叠透明度,各档底上 ≥ 3:1(见 xq-ui/styles/controls.less「禁用态」) */
         /* 奇门盘格里的附加字(暗干 / 寄干 / 天禽):两盘格底上都 ≥ 4.5:1(宣纸 4.98 / 经典白 5.23 / 暗 10.8) */
         --horosa-qimen-minor: var(--horosa-text-soft);
         /* 钉边浮条(竖排页签条钉住时)的单侧边影:只投向内容那一侧 */
@@ -43,32 +44,34 @@
         --horosa-gold: #9a6a25;
         --horosa-gold-rgb: 154, 106, 37;
         --horosa-gold-soft: rgba(154, 106, 37, 0.16);
-        /* markdown 正文强调色(strong/b):默认随金;亮暗两个外观块各定义一份,勿只定义单侧 */
-        --horosa-md-strong: var(--horosa-gold);
+        /* 金色的字一律取它(accent / gold 只管线、底、图标与大字):#9a6a25 作小字在宣纸底 4.2:1、金淡底 3.9:1,深一档后都 ≥ 4.5:1;暗色与 accent 同值 */
+        --horosa-gold-ink: #7a541c; --horosa-gold-ink-rgb: 122, 84, 28;
+        /* markdown 正文强调色(strong/b):亮暗两个外观块各定义一份,勿只定义单侧 */
+        --horosa-md-strong: var(--horosa-gold-ink);
         /* 光环/焦点用亮金(暗色块早已映射为金 #d8ad63,此处亮色跟进,青色退役) */
         --horosa-cyan: #b8893f;
         --horosa-cyan-soft: rgba(184, 137, 63, 0.12);
-        --horosa-cinnabar: #bf3c36;
+        --horosa-cinnabar: #b0352f;
         --horosa-danger: #cf1322;
         --horosa-danger-rgb: 207, 19, 34;
         /* 信息字语义色:在宣纸底 / 面板底上 ≥ 4.5:1(合同 utils/__tests__/themeContrastContract.test.js 按 WCAG 公式逐条算;
            旧值 jade/jx-he #3d8f74 = 3.4、jx-ji #1f8a4c = 3.9、jx-other #c98a2f = 2.6 只在暗底挑过) */
         --horosa-jade: #2b7560;
         --horosa-jade-rgb: 43, 117, 96;
-        --horosa-jx-ji: #18773f;
-        --horosa-jx-ji-rgb: 24, 119, 63;
+        --horosa-jx-ji: #156b39;
+        --horosa-jx-ji-rgb: 21, 107, 57;
         --horosa-jx-xiong: #c0392b;
         --horosa-jx-xiong-rgb: 192, 57, 43;
         --horosa-jx-he: #2b7560;
-        --horosa-jx-other: #935f14;
+        --horosa-jx-other: #8a5810;
         --horosa-jx-muted: var(--horosa-text-soft);
         --horosa-jx-sheng: var(--horosa-jx-ji);
         --horosa-jx-ke: var(--horosa-jx-xiong);
         --horosa-jx-chong: var(--horosa-jx-xiong);
         --horosa-ziwei-star-main: #9b6a2d;
-        --horosa-ziwei-star-assist: #327f8d;
+        --horosa-ziwei-star-assist: #2a7180;
         --horosa-ziwei-star-evil: #a9473f;
-        --horosa-ziwei-star-others-good: #327f8d;
+        --horosa-ziwei-star-others-good: #2a7180;
         --horosa-ziwei-star-others-bad: #a9473f;
         --horosa-ziwei-star-sixevil: #2b2b2b;
         --horosa-ziwei-period-xiaoxian: #6c45d6;   /* 盘面字:宣纸底 5.39 / 三合底 5.15 / 对宫底 4.90 / 选中底 4.81(旧 #9775fa 2.97、#906bfa 3.29) */
@@ -86,13 +89,14 @@
         --horosa-ziwei-chip-sel-shadow: rgba(125, 86, 26, 0.35);
         --horosa-ziwei-duigong-line: rgba(90, 120, 190, 0.55);
         --horosa-ziwei-house-name: #9b6a2d;
-        --horosa-ziwei-house-branch: #9a6a25;
-        --horosa-ziwei-house-meta: #6d7b8c;
-        --horosa-ziwei-house-muted: #68758a;
-        --horosa-ziwei-house-age: #6f7d8d;
+        --horosa-ziwei-house-branch: #865b1f;
+        --horosa-ziwei-house-meta: #5f6c7c;   /* 宣纸盘底 4.8:1(旧 #6d7b8c 3.7) */
+        --horosa-ziwei-house-muted: #5c697d;
+        --horosa-ziwei-house-age: #5f6c7c;
         --horosa-ziwei-house-line: rgba(76, 98, 134, 0.36);
         --horosa-ziwei-chart-bg: #f6f1e7;
-        --horosa-ziwei-kinastro-liunian: #4a6cae;
+        --horosa-chart-ground: var(--horosa-surface-raised);   // 盘底:亮色与页面表面同色,暗色藏青(用法见 22c-chart-ground)
+        --horosa-ziwei-kinastro-liunian: #40619f;
         --horosa-ziwei-sanhe-bg: #fcebc4;
         --horosa-ziwei-duigong-bg: #dbe8fb;
         --horosa-ziwei-selected-bg: #cdeaf3;
@@ -102,29 +106,27 @@
         --horosa-bazi-year-bg: #c8f7f5;
         --horosa-bazi-wood: #237a45;
         --horosa-bazi-fire: #c72d22;
-        /* 五行色全站单一色源:木绿 / 火红 / 土棕 / 金银灰 / 水蓝,三套主题同一色相(暗色取值是基准)。
-           金取五方正色「金白」之意作银灰(中性灰、几乎无彩度):此前金是深橙,与土棕同在色相 30° 附近、只差深浅(亮度比 1.35),
-           单个字只靠颜色分五行时分不开;银灰与土棕、水蓝靠彩度分开。宣纸底 5.4:1、经典白 5.7:1 */
-        --horosa-bazi-earth: #7a4f2a;
-        --horosa-bazi-metal: #5e6266;
-        --horosa-wx-metal-ink: #4b4f54;   /* 米色底上的金行字(黄历月历):比 bazi-metal 深一档,≥ 4.5:1 */
+        /* 五行色全站单一色源:木绿 / 火红 / 土棕 / 金橙 / 水蓝(手机八字软件的通行配色),亮暗同一色相。
+           金与土都在暖色里:靠鲜亮的橙对沉的棕分开,不换色相;米色底上的小字用 -ink 深一档。画布与 svg 属性里要实值的走 constants/wuxingColors.js */
+        --horosa-bazi-earth: #6b4423;
+        --horosa-bazi-metal: #c96200;
+        --horosa-wx-metal-ink: #a04c00;   /* 米色底上的金行字(黄历月历):比 bazi-metal 深一档,≥ 4.5:1 */
         --horosa-wx-water-ink: #1f4fae;   /* 同上,水行 */
         --horosa-bazi-water: #275fc7;
         --horosa-bazi-interaction: #b3b8bf;
         // 星运树层级色(L1–L4):第一层用主题金(此前蓝,与全站金色体系不一),第四层改石板灰以免与第一层撞色
         --horosa-direction-level-1: #7a5214;
         --horosa-direction-level-2: #c72d22;
-        --horosa-direction-level-3: #237a45;
+        --horosa-direction-level-3: #20713f;
         --horosa-direction-level-4: #5b6b7f;
         --horosa-direction-node-highlight: rgba(154, 106, 37, 0.14);
-        --horosa-calendar-heading-bg: #fff9e6;
         --horosa-sanshi-board-outer: rgb(246, 245, 241);
         --horosa-sanshi-board-qimen: rgb(238, 234, 232);
         --horosa-sanshi-board-liureng: rgb(218, 217, 213);
         --horosa-sanshi-board-center: rgb(197, 195, 194);
         --horosa-liureng-square-main: #1c1c1c;
         --horosa-liureng-square-muted: #858585;   /* 盘面字:旧 #8e8e8e 在宣纸底 2.9:1 */
-        --horosa-liureng-square-jiang: #b07926;   /* 盘面字(天将):旧 #d9a24f 在宣纸底 2.0:1 */
+        --horosa-liureng-square-jiang: #94641c;   /* 盘面字(天将):旧 #d9a24f 在宣纸底 2.0:1、#b07926 3.6:1 */
         --horosa-liureng-square-accent: #9a6a25;
         --horosa-liureng-square-line: rgba(154, 106, 37, 0.16);
         --horosa-liureng-square-center-bg: rgba(154, 106, 37, 0.045);
@@ -138,10 +140,10 @@
         --horosa-placeholder: #766b59;
         --horosa-on-solid: #ffffff;
         /* 奇门六害 / 门迫 / 空亡(文字与图例同色) */
-        --horosa-qimen-jixing: #cf1322;
-        --horosa-qimen-jixing-rgb: 207, 19, 34;
-        --horosa-qimen-rumu: #8b5e3c;
-        --horosa-qimen-rumu-rgb: 139, 94, 60;
+        --horosa-qimen-jixing: #c81120;
+        --horosa-qimen-jixing-rgb: 200, 17, 32;
+        --horosa-qimen-rumu: #825737;
+        --horosa-qimen-rumu-rgb: 130, 87, 55;
         --horosa-qimen-both: #722ed1;
         --horosa-qimen-both-rgb: 114, 46, 209;
         --horosa-qimen-menpo: #9a4f00;
@@ -155,6 +157,7 @@
         /* 七政星曜(六壬 / 三式「七政」页签的星名) */
         --horosa-planet-sun: #8f6400;
         --horosa-planet-moon: #5d6b7a;
+        /* 行星各用自己的颜色,只给西方盘用;中式盘(六壬 / 三式 / 七政)的五星走五行色 constants/wuxingColors.js */
         --horosa-planet-mercury: #0e7383;
         --horosa-planet-venus: #a8436f;
         --horosa-planet-mars: #b23a30;
@@ -228,6 +231,7 @@
         --horosa-success-soft: rgba(24, 119, 63, 0.12);
         --horosa-mono: 'SF Mono', Menlo, Consolas, monospace;
         --horosa-shadow: 0 18px 46px rgba(39, 59, 91, 0.12);
+        --horosa-scrim: rgba(5, 7, 18, 0.62);   /* 抽屉 / 弹窗后面压暗的那一层,亮暗同一份 */
         --horosa-small-shadow: 0 8px 24px rgba(39, 59, 91, 0.08);
         --horosa-radius: 8px;
         --horosa-nav-width: 206px;
@@ -287,6 +291,9 @@
         --horosa-z-startup: 4000;          /* 启动门(整屏) */
         --horosa-z-pinned-panel: 5000;     /* 钉住的浮动子面板 */
         --horosa-z-cursor-tip: 9999;       /* 跟随光标的曲线提示(最顶) */
+        /* 字体:界面字与标题宋体各一份,全站样式都引这两个。HorosaRareCJK 只管罕见字(见 global.css) */
+        --horosa-font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "HorosaRareCJK", sans-serif;
+        --horosa-font-serif: var(--horosa-font-ui);
         /* 字号:按用途命名的档位。只把恰等于某档的写法换成变量(零视觉变化);12.5 / 11.5 这类逐处调过的半像素保持原样 */
         --horosa-fs-micro: 10px;           /* 角标 / 刻度 */
         --horosa-fs-caption: 11px;         /* 说明 / 次要标签 */
@@ -297,7 +304,11 @@
         --horosa-fs-title-sm: 16px;        /* 卡片标题 */
         --horosa-fs-title: 18px;           /* 面板标题 */
         --horosa-fs-title-lg: 20px;        /* 页标题 */
+        --horosa-fs-heading: 22px;         /* 衬线小标题(面板 / 卡片的名字) */
         --horosa-fs-display: 24px;         /* 大号数字 / 展示 */
+        --horosa-fs-hero: 28px;            /* 衬线大标题 */
+        --horosa-fs-hero-lg: 36px;         /* 整页大标题 */
+        --horosa-fs-hero-xl: 44px;         /* 整页唯一的主角(签题 / 人名 / 大数) */
         /* 间距与圆角:新代码按档取;存量不批量改(简写里连写四个变量反而难读,改到哪段顺手换) */
         --horosa-space-1: 2px;
         --horosa-space-2: 4px;
@@ -328,7 +339,8 @@
         --horosa-panel-soft: rgba(242, 247, 254, 0.78);
         --horosa-text: #162033;
         --horosa-text-soft: #52627a;
-        --horosa-muted: #5f6c80;   /* 旧 #68758a 在经典白底 4.3:1,压到 ≥ 4.5 */
+        --horosa-muted: #5b687b;   /* 旧 #68758a 在经典白底 4.3:1,压到 ≥ 4.5;金淡底上同样 ≥ 4.5 */
+        --horosa-text-disabled: #748093;
         --horosa-qimen-minor: #485670;   /* 经典白的 text-soft 在三式外圈格底只有 4.39:1 */
         --horosa-border: rgba(76, 98, 134, 0.17);
         --horosa-border-soft: rgba(76, 98, 134, 0.12);
@@ -336,8 +348,18 @@
         --horosa-tab-seg-track: rgba(22, 32, 51, 0.07);
     }
 
+    /* 恒暗区域:画布永远是夜空的那几块(主限天球及它的浮层…),亮色主题下整块仍是暗底。
+       给根节点挂上 .horosa-dark-surface(或把它的根类名列进这里),就与暗色主题吃同一组令牌 —— 里面的按钮、分段钮、
+       下拉、输入框、勾选、禁用字自动取暗底那一档;不要在区域里逐个控件改色,也不要另抄一份暗色值。
+       别处声明在 :root 上、取值引用了这组令牌的别名(占星 astro-* · 焦点环 · antd 主色)同样列着这几个选择器:
+       别名在哪个元素上声明就在哪里算定,不重新声明就还是亮色的值。合同:utils/__tests__/darkSurfaceScope.test.js */
+    .horosa-dark-surface,
+    .horosa-pdsphere-chrome,
+    .pdm-pop-dark,
+    .horosa-pdsphere-dark-pop,
+    .horosa-pdsphere-ext-pop,
     :root[data-horosa-appearance='dark'] {
-        /* 暗色中性色一族用暖灰(底 #0f0e0c、表面 #161410、字 #ede6d8 / #cfc6b6 / #9b917f):原冷青灰配金色发「脏」,
+        /* 暗色中性色一族用暖灰(底 #0f0e0c、表面 #161410、字 #ede6d8 / #cfc6b6 / #aaa08d):原冷青灰配金色发「脏」,
            近纯黑底上浅字易起光晕。对比度:次要字 11.4:1、最淡字 6.2:1(在表面色上),都高于 WCAG 4.5:1 */
         --horosa-bg: #0f0e0c;
         --horosa-surface: rgba(22, 20, 16, 0.88);
@@ -349,7 +371,8 @@
         --horosa-panel-soft: rgba(255, 255, 255, 0.025);
         --horosa-text: #ede6d8;
         --horosa-text-soft: #cfc6b6;
-        --horosa-muted: #9b917f;
+        --horosa-muted: #aaa08d;   /* 选中 / 金淡底(≈ #3d3628)上 4.6:1;旧 #9b917f 3.8 */
+        --horosa-text-disabled: #8a8271;
         --horosa-qimen-minor: var(--horosa-text-soft);
         --horosa-edge-shadow-left: -12px 0 18px -14px rgba(0, 0, 0, 0.62);
         --horosa-edge-shadow-right: 12px 0 18px -14px rgba(0, 0, 0, 0.62);
@@ -364,10 +387,11 @@
         --horosa-gold: #d8ad63;
         --horosa-gold-rgb: 216, 173, 99;
         --horosa-gold-soft: rgba(216, 173, 99, 0.18);
-        --horosa-md-strong: var(--horosa-gold);
+        --horosa-gold-ink: #e7bd75; --horosa-gold-ink-rgb: 231, 189, 117;
+        --horosa-md-strong: var(--horosa-gold-ink);
         --horosa-cyan: #d8ad63;
         --horosa-cyan-soft: rgba(216, 173, 99, 0.12);
-        --horosa-cinnabar: #ec644e;
+        --horosa-cinnabar: #f5836e;
         --horosa-danger: #ff756c;
         --horosa-danger-rgb: 255, 117, 108;
         --horosa-jade: #73c59a;
@@ -406,6 +430,7 @@
         --horosa-ziwei-house-age: #9aa6a6;
         --horosa-ziwei-house-line: rgba(216, 173, 99, 0.42);
         --horosa-ziwei-chart-bg: #0f141b;
+        --horosa-chart-ground: #081622;   // 与盘自己画的底(AstroColor8.ChartBackgroud)同一个藏青
         --horosa-ziwei-kinastro-liunian: #8aa7dc;
         --horosa-ziwei-sanhe-bg: #2c2616;
         --horosa-ziwei-duigong-bg: #16202e;
@@ -416,10 +441,10 @@
         --horosa-bazi-year-bg: rgba(216, 173, 99, 0.14);
         --horosa-bazi-wood: #66c486;
         --horosa-bazi-fire: #ff5f50;
-        --horosa-bazi-earth: #c08a4c;
-        --horosa-bazi-metal: #aab9c9;   /* 暗色:带一点冷调的钢银(暖白正文旁看得出是着了色;远不及水色饱和)。暗底 9.6:1 */
+        --horosa-bazi-earth: #b07a4b;
+        --horosa-bazi-metal: #ff9a2b;
         --horosa-bazi-water: #5f8fff;
-        --horosa-wx-metal-ink: #aab9c9;   /* 暗色下与五行色同值(暗底上本来就够亮) */
+        --horosa-wx-metal-ink: #ff9a2b;   /* 暗色下与五行色同值(暗底上本来就够亮) */
         --horosa-wx-water-ink: #5f8fff;
         --horosa-bazi-interaction: #545b64;
         --horosa-direction-level-1: #e7bd75;
@@ -427,7 +452,6 @@
         --horosa-direction-level-3: #66c486;
         --horosa-direction-level-4: #a7b3c2;
         --horosa-direction-node-highlight: rgba(216, 173, 99, 0.16);
-        --horosa-calendar-heading-bg: rgba(231, 189, 117, 0.10);
         --horosa-sanshi-board-outer: #0b0d10;
         --horosa-sanshi-board-qimen: #11100d;
         --horosa-sanshi-board-liureng: #13110d;
@@ -565,27 +589,26 @@
         color: var(--horosa-text);
         line-height: 1.75;
         h1, h2, h3, h4, h5, h6 { color: var(--horosa-text); }
-        h3 { font-size: 1.14em; margin: 18px 0 8px; padding-left: 8px; border-left: 3px solid var(--horosa-gold); }
+        h3 { font-size: 1.14em; margin: 18px 0 8px; font-weight: 700; }
         h4 { font-size: 1.04em; margin: 14px 0 6px; font-weight: 600; }
         strong, b { font-weight: 600; color: var(--horosa-md-strong, var(--horosa-gold)); }
         code, kbd, pre, samp { color: var(--horosa-text); }
         ul, ol { margin: 8px 0; padding-left: 1.6em; }
         li { margin: 4px 0; }
-        li::marker { color: var(--horosa-gold); }
+        li::marker { color: var(--horosa-gold-ink); }
         blockquote {
             color: var(--horosa-text-soft);
             margin: 8px 0;
-            padding: 4px 12px;
-            border-left: 3px solid var(--horosa-gold);
+            padding: 6px 12px;
             background: var(--horosa-panel-soft);
-            border-radius: 0 6px 6px 0;
+            border-radius: 6px;
         }
         table { border-collapse: collapse; margin: 10px 0; display: block; max-width: 100%; width: max-content; overflow: auto; }
         table, th, td { color: var(--horosa-text); border-color: var(--horosa-border); }
         th, td { padding: 5px 10px; border: 1px solid var(--horosa-border); }
         th { background: var(--horosa-panel-soft); font-weight: 600; }
         tbody tr:nth-child(even) { background: var(--horosa-panel-soft); }
-        a { color: var(--horosa-accent); }
+        a { color: var(--horosa-gold-ink); }
         hr { border: none; border-top: 1px solid var(--horosa-border); margin: 14px 0; }
     }
 
@@ -611,7 +634,7 @@
         }
         h1 { font-size: 1.34em; margin: 22px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--horosa-gold); }
         h2 { font-size: 1.22em; margin: 20px 0 10px; padding-bottom: 4px; border-bottom: 1px solid var(--horosa-border); }
-        h3 { font-size: 1.12em; margin: 18px 0 8px; padding-left: 9px; border-left: 3px solid var(--horosa-gold); border-bottom: 0; }
+        h3 { font-size: 1.12em; margin: 18px 0 8px; border-bottom: 0; }
         h4 {
             font-size: 1.04em; margin: 16px 0 7px; color: var(--horosa-md-strong, var(--horosa-gold));
             display: flex; align-items: baseline; gap: 7px;
@@ -650,20 +673,20 @@
         ul ul ul { list-style-type: square; }
         ol { counter-reset: none; }
         li { margin: 5px 0; }
-        li::marker { color: var(--horosa-gold); font-variant-numeric: tabular-nums; }
+        li::marker { color: var(--horosa-gold-ink); font-variant-numeric: tabular-nums; }
         li > p { margin: 4px 0; }
 
         /* 引用块 → callout:首字符是 ✅ / ⚠️ / ⊘ 时各自换色(导出与一致性审计已在用这三个前缀) */
         blockquote {
             padding: 8px 14px;
-            border-left-width: 4px;
+            border: 1px solid transparent;
             background: var(--horosa-panel-soft);
-            border-radius: 0 8px 8px 0;
+            border-radius: 8px;
         }
         blockquote p { margin: 4px 0; }
-        blockquote.xq-md-note-ok { border-left-color: #3f9d68; }
-        blockquote.xq-md-note-warn { border-left-color: #d08a2c; }
-        blockquote.xq-md-note-stop { border-left-color: var(--horosa-muted); }
+        blockquote.xq-md-note-ok { border-color: #3f9d68; }
+        blockquote.xq-md-note-warn { border-color: #d08a2c; }
+        blockquote.xq-md-note-stop { border-color: var(--horosa-muted); }
 
         /* 表格:逐年吉凶/度数这类数字列要对齐 → tabular-nums;首列当行头加重 */
         table {
@@ -717,6 +740,30 @@
         .ant-descriptions-item-label { color: var(--horosa-text); }
     }
 
+    /* 没走统一输入件的原生输入框:浏览器缺省占位灰 #757575 不分主题,暗底上 3.9:1 */
+    input::placeholder,
+    textarea::placeholder { color: var(--horosa-placeholder); opacity: 1; }
+    /* 盘面 svg 里的金字:画盘代码的线、底、字写的是同一个 accent / gold;亮色下只把字换成墨金,线与填充不动。
+       变量落在 text 自己身上,它的 fill="var(--horosa-accent)" 就按这一份算 */
+    :root:not([data-horosa-appearance='dark']) svg text {
+        --horosa-accent: var(--horosa-gold-ink);
+        --horosa-accent-rgb: var(--horosa-gold-ink-rgb);
+        --horosa-gold: var(--horosa-gold-ink);
+        --horosa-gold-rgb: var(--horosa-gold-ink-rgb);
+        --horosa-astro-gold: var(--horosa-gold-ink);
+        --horosa-astro-gold-rgb: var(--horosa-gold-ink-rgb);
+    }
+    /* antd 编译死的两种浅灰:表头排序 / 筛选钮 #bfbfbf、下拉箭头与清除钮 rgba(0,0,0,.25) —— 亮底 1.7:1,暗底看不见 */
+    :root .ant-table-column-sorter,
+    :root .ant-table-filter-trigger,
+    :root .ant-select-arrow,
+    :root .ant-dropdown-menu-submenu-expand-icon .ant-dropdown-menu-submenu-arrow-icon,
+    :root .ant-picker-suffix,
+    :root .ant-picker-separator { color: var(--horosa-text-secondary); }
+    :root .ant-table-column-sorter-up.active,
+    :root .ant-table-column-sorter-down.active,
+    :root .ant-table-filter-trigger.active { color: var(--horosa-gold-ink); }
+
     /* 分页跳页省略号:antd 缺省 @disabled-color(rgba(0,0,0,.25)),宣纸底 1.8:1、暗底不可见 → 两态都走次级文字色。
        antd 那条是 .ant-pagination-jump-* .ant-pagination-item-container .ant-pagination-item-ellipsis(3 个类);
        此处 :root + 3 个类 = 严格高一级(打平 = 随分包序抛硬币)。 */
@@ -733,16 +780,23 @@
     :root .ant-switch.ant-switch-checked { background-color: var(--horosa-accent); }
     :root .ant-switch.ant-switch-checked .ant-switch-inner { color: var(--horosa-on-solid); }
     :root .ant-switch.ant-switch-checked:focus { box-shadow: 0 0 0 2px var(--horosa-accent-soft); }
-    :root .ant-switch.ant-switch-checked .ant-switch-loading-icon { color: var(--horosa-accent); }
+    :root .ant-switch.ant-switch-checked .ant-switch-loading-icon { color: var(--horosa-gold-ink); }
     :root[data-horosa-appearance='dark'] .ant-switch.ant-switch-checked .ant-switch-handle::before { background-color: var(--horosa-on-solid); }
 
     /* 键盘焦点环 —— 全站单一口径:主题金 2px,画在元素内侧 2px(outline-offset 负值)。内收的环贴着元素自己的边,
        不会被滚动容器 / overflow:hidden 的祖先裁掉、不随行内文字断成几截;鼠标点击不出环(:focus-visible)。
        输入框 / 下拉 / 文本区的聚焦由统一件自己画(边框 + 光晕),这里不叠第二道环。
        :focus-visible 单独成条:不认它的旧内核(Safari 15.4 以前)遇到同一列表里的它会把整条规则丢掉。 */
+    .horosa-dark-surface,
+    .horosa-pdsphere-chrome,
+    .pdm-pop-dark,
+    .horosa-pdsphere-dark-pop,
+    .horosa-pdsphere-ext-pop,
     :root {
         --horosa-focus-ring: var(--horosa-accent);
         --horosa-focus-outline: 2px solid var(--horosa-focus-ring);
+        --horosa-label-ws: nowrap;   // 小表里的短标签整段不折;英文一档放开(21b-english.less)
+        --horosa-label-px: 4px;
         --horosa-focus-offset: -2px;
     }
     :root :focus-visible {
@@ -822,8 +876,15 @@
         --horosa-scroll-safe-bottom: var(--horosa-scroll-safe-bottom-docked);
     }
 
+    /* 挂到 body 的弹窗 / 抽屉 / 下拉 / 提示也要用同一份:组件库自带的那份里没有中文字体,会随系统语言画成别处的字形 */
+    html body,
     .horosa-workspace-shell {
-        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "HorosaRareCJK", sans-serif;   /* HorosaRareCJK:只管罕见字,见 global.css */
+        font-family: var(--horosa-font-ui);
+    }
+
+    /* 日文界面:汉字按日本字形画 —— 冬青黑体排在苹方前面 */
+    html[data-horosa-script='ja'] {
+        --horosa-font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "HorosaRareCJK", sans-serif;
     }
 
     .horosa-workspace-shell::before {

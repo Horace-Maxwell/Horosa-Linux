@@ -205,7 +205,7 @@ class JinKouMain extends Component{
 		const chartFields = this.state.calcFields ? this.state.calcFields : this.props.fields;
 		const appliedBirth = getAppliedBirth(this.state);
 		const displayRunYear = resolveDisplayRunYear(this.state.runyear, appliedBirth, chartFields);
-		const jinkouData = this.assembleJinKouData(this.state.liureng, this.state.jinkouPan);
+		const jinkouData = this.assembleJinKouData(this.state.liureng, this.state.jinkouPan, displayRunYear);
 		const wxdoms = this.genWuXingDoms();
 
 		const godsZiRows = this.state.liureng ? mapObjToRows(this.state.liureng.godsZi) : [];

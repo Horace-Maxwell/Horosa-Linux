@@ -76,7 +76,7 @@ async function startServe(home, deadPort){
 	const end = Date.now() + 300000;   // 首跑可能要先打包工具层
 	let ep = null;
 	while(Date.now() < end){
-		if(child.exitCode !== null){ throw new Error(`无头服务没起来:${log.slice(-800)}`); }
+		if(child.exitCode !== null){ throw new Error(`无头服务没起来：${log.slice(-800)}`); }
 		try{ const j = JSON.parse(fs.readFileSync(epFile, 'utf8')); if(j && j.url && j.pid === child.pid){ ep = j; break; } }catch(e){ /* 还没写出来 */ }
 		await sleep(150);   // eslint-disable-line no-await-in-loop
 	}
@@ -290,10 +290,10 @@ const FIXTURES = {
 	},
 	// 撤销豁免类(UNDO_EXEMPT 登记了理由):写入照常记账、幂等照常,只是没有「一键撤销」;landed = 怎么确认真写了
 	propose_memory: { exempt: true, landed: 'disk', args: (c, v)=>({ text: v ? `矩阵记忆乙${c.n}` : `矩阵记忆甲${c.n}` }) },
-	save_zeri_scheme: { exempt: true, landed: 'disk', args: (c, v)=>({ school: 'tianxing', name: `矩阵方案${c.n}`, conditions: { op: v ? 'or' : 'and', children: [] } }) },
+	save_zeri_scheme: { exempt: true, landed: 'disk', args: (c, v)=>({ school: 'tianxing', name: `矩阵方案${c.n}`, conditions: { op: v ? 'any' : 'all', conditions: [{ type: 'in_sign', params: { planet: 'Venus', signs: [1] } }] } }) },
 	save_document: {
 		exempt: true,
-		landed: (srv, r1)=>{ assert.ok(r1.data && r1.data.path && fs.existsSync(r1.data.path), `导出文件不在:${r1.data && r1.data.path}`); },
+		landed: (srv, r1)=>{ assert.ok(r1.data && r1.data.path && fs.existsSync(r1.data.path), `导出文件不在：${r1.data && r1.data.path}`); },
 		prep: async (s)=>({ a: await freshChart(s, '存') }),
 		args: (c, v)=>({ kind: 'technique', format: v ? 'docx' : 'md', technique: 'bazi', source: { kind: 'record', recordId: c.a } }),
 	},
@@ -509,7 +509,7 @@ describe('无头写入面三入口矩阵', ()=>{
 			const f0 = await diskPrint(srv.home);   // eslint-disable-line no-await-in-loop
 			const w = await ENTRIES[entry].call(srv, 'set_settings', { facet: 'app', values: { dayBoundary: 'after24' } }, `app-direct-${entry}`);   // eslint-disable-line no-await-in-loop
 			if(!w.ok){ fails.push(`app 直写 × ${entry}:${w.code} ${w.message}`); continue; }
-			if(await diskPrintUntil(srv.home, (x)=>x !== f0) === f0){ fails.push(`app 直写 × ${entry}:回了成功,盘上没变`); }   // eslint-disable-line no-await-in-loop
+			if(await diskPrintUntil(srv.home, (x)=>x !== f0) === f0){ fails.push(`app 直写 × ${entry}:回了成功，盘上没变`); }   // eslint-disable-line no-await-in-loop
 			const u = await undoVia(srv, entry, w.actionId);   // eslint-disable-line no-await-in-loop
 			if(!u || !u.ok){ fails.push(`app 直写撤销 × ${entry}:${u && u.code}`); continue; }
 			if(await diskPrintUntil(srv.home, (x)=>x === f0) !== f0){ fails.push(`app 直写撤销 × ${entry}:没回到写前`); }   // eslint-disable-line no-await-in-loop
@@ -698,7 +698,7 @@ describe('stdio 代理:原服务退出、本会话接管前后同一个客户端
 				if(proxy.exitCode !== null){ throw new Error(`代理退出了:${errLog.slice(-600)}`); }
 				await sleep(100);   // eslint-disable-line no-await-in-loop
 			}
-			throw new Error(`等回包 ${id} 超时:${errLog.slice(-600)}`);
+			throw new Error(`等回包 ${id} 超时：${errLog.slice(-600)}`);
 		};
 		const toolBody = (m)=>{ assert.ok(m.result, `调用出错:${JSON.stringify(m.error || m).slice(0, 300)}`); return normBody((m.result.content || []).map((c)=>c.text || '').join('')); };
 		send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'claude-code', version: '9' } } });

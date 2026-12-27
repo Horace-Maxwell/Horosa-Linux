@@ -10,7 +10,7 @@ from itertools import combinations
 
 import swisseph
 from flatlib import const
-from flatlib.dignities import essential, tables as dignity_tables
+from flatlib.dignities import essential
 
 from astrostudy.astroextra_parts.cycles import MAX_SPEED
 from astrostudy.directed_figures import norm360

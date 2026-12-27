@@ -11,25 +11,25 @@ const html = (props)=>renderToStaticMarkup(<AstroDispositor {...props} />);
 describe('AstroDispositor 两表', ()=>{
 	it('分宫制盘(Regiomontanus):两表都渲染,分宫表头带当前制名', ()=>{
 		const out = html({ value: REAL, fields: { hsys: { value: 2 } } });
-		expect(out).toContain('整宫制宫主表(wholeSignRulers)');
-		expect(out).toContain('当前分宫制(Regiomontanus)宫神星表(houseRows)');
+		expect(out).toContain('整宫制宫主表');
+		expect(out).toContain('当前分宫制(Regiomontanus)宫神星表');
 		expect(out).not.toContain('当前分宫制即整宫制');
 		expect((out.match(/宫主落宫\(整宫\)/g) || []).length).toBe(1);
 	});
 	it('上升整宫制盘(fields hsys 0):分宫表折叠成一行说明', ()=>{
 		const out = html({ value: REAL, fields: { hsys: { value: 0 } } });
-		expect(out).toContain('当前分宫制即整宫制：与上表逐行相同，不再重复列出。');
-		expect(out).toContain('当前分宫制(整宫制)宫神星表(houseRows)');
+		expect(out).toContain('当前分宫制即整宫制，与上表相同');
+		expect(out).toContain('当前分宫制(整宫制)宫神星表');
 	});
 	it('福点整宫制(fields hsys 24):不折叠,表头标 福点整宫制', ()=>{
 		const out = html({ value: REAL, fields: { hsys: { value: 24 } } });
-		expect(out).toContain('当前分宫制(福点整宫制)宫神星表(houseRows)');
+		expect(out).toContain('当前分宫制(福点整宫制)宫神星表');
 		expect(out).not.toContain('当前分宫制即整宫制');
 	});
 	it('极区回退:表头说真话「Placidus→回退Porphyry」', ()=>{
 		const co = { ...REAL, chart: { ...REAL.chart, houses: REAL.chart.houses.map((h)=>({ ...h, hsysFallback: 'Porphyry' })) } };
 		const out = html({ value: co, fields: { hsys: { value: 3 } } });
-		expect(out).toContain('当前分宫制(Placidus→回退Porphyry)宫神星表(houseRows)');
+		expect(out).toContain('当前分宫制(Placidus→回退Porphyry)宫神星表');
 	});
 	it('后端回显 Whole Sign 走 AstroMsg 译名;缺 chart 渲染空', ()=>{
 		const co = { ...REAL, params: {}, chart: { ...REAL.chart, hsys: 'Whole Sign' } };

@@ -71,7 +71,7 @@ describe('requestDedupe L3 持久层', ()=>{
 		const runner1 = jest.fn(()=>Promise.resolve({ pan: 'v340' }));
 		await dedupedRequest(URL_A, { body: BODY }, runner1);
 		const key = __l3KeyForTest(URL_A, BODY);
-		expect(JSON.parse(mockStore.get(key)).rev).toBe('net-v1|3.4.0-runtime1');
+		expect(JSON.parse(mockStore.get(key)).rev).toBe('net-v2|3.4.0-runtime1');
 		// 同 rv 跨会话:命中
 		__clearDedupe();
 		__resetL3RevForTest();
@@ -87,14 +87,14 @@ describe('requestDedupe L3 持久层', ()=>{
 		expect(runner3).toHaveBeenCalledTimes(1);
 	});
 
-	test('无 rv 参(dev 直跑):rev 保持 net-v1 旧行为', async ()=>{
+	test('无 rv 参(dev 直跑):rev 只有基础代次', async ()=>{
 		await dedupedRequest(URL_A, { body: BODY }, ()=>Promise.resolve({ pan: 'dev' }));
-		expect(JSON.parse(mockStore.get(__l3KeyForTest(URL_A, BODY))).rev).toBe('net-v1');
+		expect(JSON.parse(mockStore.get(__l3KeyForTest(URL_A, BODY))).rev).toBe('net-v2');
 	});
 
 	test('TTL 过期档 → miss 重取', async ()=>{
 		const key = __l3KeyForTest(URL_A, BODY);
-		mockStore.set(key, JSON.stringify({ rev: 'net-v1', at: Date.now() - 25 * 60 * 60 * 1000, value: { pan: 'old' } }));
+		mockStore.set(key, JSON.stringify({ rev: 'net-v2', at: Date.now() - 25 * 60 * 60 * 1000, value: { pan: 'old' } }));
 		const runner = jest.fn(()=>Promise.resolve({ pan: 'fresh' }));
 		const v = await dedupedRequest(URL_A, { body: BODY }, runner);
 		expect(v).toEqual({ pan: 'fresh' });

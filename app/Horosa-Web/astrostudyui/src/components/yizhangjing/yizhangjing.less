@@ -46,8 +46,8 @@
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	justify-content: center;
-	padding: 8px 6px;
+	// 支 / 星 / 人事宫 / 道品四行都在正常排版里,星居中、道品贴底:盘矮时格子自己长高,字不叠在一起
+	padding: 6px;
 	border-radius: 12px;
 	border: 1px solid var(--horosa-border, rgba(120, 120, 120, 0.24));
 	background: var(--horosa-surface, rgba(255, 255, 255, 0.03));
@@ -61,16 +61,16 @@
 		box-shadow: inset 0 0 0 1.5px var(--horosa-gold, #9a6a25);
 	}
 	.cell-head {
-		position: absolute;
-		top: 6px; left: 8px; right: 8px;
-		display: flex; align-items: center; justify-content: space-between;
+		align-self: stretch;
+		min-height: 15px; padding: 0 2px;
+		display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; row-gap: 2px;
 	}
 	.cell-br { font-size: 10.5px; color: var(--horosa-muted, #8894a6); }
-	.cell-tags { display: flex; align-items: center; gap: 4px; }
+	.cell-tags { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 	// 四柱落宫（年/月/日/时）：淡金描边药丸，作次级标记。
 	.cell-role {
 		font-size: var(--horosa-fs-micro); font-weight: 700;
-		color: var(--horosa-gold, #9a6a25);
+		color: var(--horosa-gold-ink);
 		background: var(--horosa-gold-soft, rgba(154, 106, 37, 0.16));
 		border-radius: 999px; padding: 0 6px; line-height: 15px; min-width: 15px; text-align: center;
 	}
@@ -81,13 +81,14 @@
 		border-radius: 999px; padding: 0 6px; line-height: 15px; min-width: 15px; text-align: center;
 	}
 	.cell-star {
-		font-size: 30px; font-weight: 800; letter-spacing: 0.02em;
+		font-size: 30px; font-weight: 800; letter-spacing: 0.02em; line-height: 1.15;
+		margin-top: auto;
 		color: var(--horosa-gold, #9a6a25);
 	}
-	&.is-ming .cell-star { color: var(--horosa-gold, #9a6a25); text-shadow: 0 1px 0 rgba(154, 106, 37, 0.14); }
+	&.is-ming .cell-star { text-shadow: 0 1px 0 rgba(154, 106, 37, 0.14); }
 	.cell-foot {
-		position: absolute;
-		bottom: 6px; left: 0; right: 0;
+		margin-top: auto; padding-top: 3px;
+		line-height: 1.3;
 		text-align: center;
 		font-size: 9.5px; color: var(--horosa-text-soft, #5c6a80);
 	}
@@ -99,6 +100,8 @@
 	align-items: center;
 	justify-content: center;
 	gap: 2px;
+	padding: 0 10px;
+	text-align: center;
 	border-radius: 14px;
 	border: 1px solid var(--horosa-border, rgba(120, 120, 120, 0.24));
 	background: var(--horosa-panel-soft, rgba(154, 106, 37, 0.05));
@@ -110,7 +113,7 @@
 		display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 8px;
 		span {
 			font-size: var(--horosa-fs-caption); padding: 2px 10px; border-radius: 999px;
-			color: var(--horosa-gold, #9a6a25);
+			color: var(--horosa-gold-ink);
 			background: var(--horosa-gold-soft, rgba(154, 106, 37, 0.14));
 		}
 	}
@@ -149,7 +152,7 @@
 		color: var(--horosa-text-soft, #52627a);
 		background: var(--horosa-panel-soft, rgba(120, 120, 120, 0.1));
 	}
-	&.is-up .pgrade { color: var(--horosa-gold, #9a6a25); background: var(--horosa-gold-soft, rgba(154, 106, 37, 0.16)); }
+	&.is-up .pgrade { color: var(--horosa-gold-ink); background: var(--horosa-gold-soft, rgba(154, 106, 37, 0.16)); }
 	&.is-down .pgrade { color: var(--horosa-accent-strong, #a8433a); background: var(--horosa-danger-soft, rgba(176, 72, 60, 0.14)); }
 }
 
@@ -169,19 +172,10 @@
 		&:last-child { margin-bottom: 2px; }
 	}
 	.horosa-huangji-info-heading {
-		position: relative;
-		padding-left: 11px;
 		margin-bottom: 8px;
 		font-size: 13.5px;
 		line-height: 1.5;
 		color: var(--horosa-text, #1b2333);
-		&::before {
-			content: '';
-			position: absolute;
-			left: 0; top: 3px; bottom: 3px;
-			width: 3px; border-radius: 2px;
-			background: var(--horosa-gold, #9a6a25);
-		}
 	}
 	.ant-tabs {
 		flex: 1 1 0;
@@ -212,8 +206,8 @@
 		overflow: visible;
 	}
 	// tab 头统一金色调（激活字色/墨条/悬停），与全盘同色，去蓝色系。
-	.ant-tabs-tab:hover { color: var(--horosa-gold, #9a6a25); }
-	.ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn { color: var(--horosa-gold, #9a6a25); }
+	.ant-tabs-tab:hover { color: var(--horosa-gold-ink); }
+	.ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn { color: var(--horosa-gold-ink); }
 	.ant-tabs-ink-bar { background: var(--horosa-tab-ink, var(--horosa-gold, #9a6a25)); }
 }
 
@@ -234,7 +228,7 @@
 	border-top: 1px solid var(--horosa-border, rgba(120, 120, 120, 0.2));
 	font-size: var(--horosa-fs-body);
 	font-weight: 700;
-	color: var(--horosa-gold, #9a6a25);
+	color: var(--horosa-gold-ink);
 }
 
 .horosa-yizhangjing-text {
@@ -243,12 +237,12 @@
 	color: var(--horosa-text, #1b2333);
 	p { margin: 0 0 6px; &:last-child { margin-bottom: 0; } }
 	// 行内标签（该柱/象义/星性）金色，便于扫读。
-	p b { color: var(--horosa-gold, #9a6a25); font-weight: 700; }
+	p b { color: var(--horosa-gold-ink); font-weight: 700; }
 	.dim { color: var(--horosa-text-soft, #52627a); }
 	.poem {
 		font-style: normal;
 		letter-spacing: 0.04em;
-		color: var(--horosa-gold, #9a6a25);
+		color: var(--horosa-gold-ink);
 	}
 }
 
@@ -262,7 +256,7 @@
 	span { color: var(--horosa-muted, #7a8699); flex: 0 0 auto; }
 	strong { color: var(--horosa-text, #1b2333); text-align: right; }
 	// 当前所宗口诀组：金色加粗（以字重＋金色区分，不用蓝色系）。
-	strong.hot { color: var(--horosa-gold, #9a6a25); font-weight: 800; }
+	strong.hot { color: var(--horosa-gold-ink); font-weight: 800; }
 }
 
 .horosa-yizhangjing-note {
@@ -271,9 +265,8 @@
 	line-height: 1.6;
 	margin: 6px 0 0;
 	padding: 6px 9px;
-	border-left: 3px solid var(--horosa-gold-soft, rgba(154, 106, 37, 0.4));
 	background: var(--horosa-panel-soft, rgba(154, 106, 37, 0.05));
-	border-radius: 0 6px 6px 0;
+	border-radius: 6px;
 }
 
 .horosa-yizhangjing-tablewrap {
@@ -292,7 +285,7 @@
 	}
 	th {
 		background: var(--horosa-panel-soft, rgba(120, 120, 120, 0.08));
-		color: var(--horosa-gold, #9a6a25);
+		color: var(--horosa-gold-ink);
 		font-weight: 600;
 		white-space: nowrap;
 	}
@@ -358,7 +351,7 @@
 	.horosa-yizhangjing-shensha-pal {
 		font-size: var(--horosa-fs-body-lg);
 		font-weight: 800;
-		color: var(--horosa-gold, #9a6a25);
+		color: var(--horosa-gold-ink);
 		letter-spacing: 0.02em;
 	}
 	.horosa-yizhangjing-shensha-loc {
@@ -378,7 +371,7 @@
 		grid-area: name;
 		font-size: 12.5px;
 		font-weight: 700;
-		color: var(--horosa-gold, #9a6a25);
+		color: var(--horosa-gold-ink);
 		white-space: nowrap;
 	}
 	.horosa-yizhangjing-shensha-src {
@@ -403,7 +396,7 @@
 /* ── WP-D/E 新增：人事宫角标 / 色带 / 四世权重带 / 六道徽章 / 掌诀图 / 流派徽 ── */
 .horosa-yizhangjing-cell .cell-palace {
 	font-size: var(--horosa-fs-micro); font-weight: 700; line-height: 1.2; margin-top: 2px;
-	color: var(--horosa-gold, #9a6a25);
+	color: var(--horosa-gold-ink);
 	background: var(--horosa-gold-soft, rgba(154, 106, 37, 0.14));
 	border-radius: 999px; padding: 0 7px;
 }
@@ -420,7 +413,7 @@
 		&.is-up { background: var(--horosa-gold-soft, rgba(154, 106, 37, 0.14)); border-color: var(--horosa-gold, #9a6a25); }
 		&.is-down { background: var(--horosa-danger-soft, rgba(176, 72, 60, 0.08)); border-color: var(--horosa-danger-soft, rgba(176, 72, 60, 0.3)); }
 		.ss-shi { font-size: var(--horosa-fs-micro); color: var(--horosa-text-soft, #5c6a80); }
-		.ss-star { font-size: var(--horosa-fs-subtitle); font-weight: 800; color: var(--horosa-gold, #9a6a25); }
+		.ss-star { font-size: var(--horosa-fs-subtitle); font-weight: 800; color: var(--horosa-gold-ink); }
 		.ss-w { font-size: 9.5px; color: var(--horosa-muted, #8894a6); }
 	}
 }
@@ -436,7 +429,7 @@
 		font-size: var(--horosa-fs-small); color: var(--horosa-muted, #8894a6);
 		border: 1px dashed var(--horosa-border, rgba(120, 120, 120, 0.3));
 		background: transparent;
-		&.is-on { color: var(--horosa-gold, #9a6a25); border-style: solid; border-color: var(--horosa-gold, #9a6a25); background: var(--horosa-gold-soft, rgba(154, 106, 37, 0.1)); }
+		&.is-on { color: var(--horosa-gold-ink); border-style: solid; border-color: var(--horosa-gold, #9a6a25); background: var(--horosa-gold-soft, rgba(154, 106, 37, 0.1)); }
 		&.is-upper.is-on { font-weight: 700; }
 		.dao-cnt { font-size: var(--horosa-fs-micro); font-weight: 800; background: var(--horosa-gold, #9a6a25); color: var(--horosa-on-accent, #fff); border-radius: 999px; padding: 0 5px; }
 	}
@@ -445,7 +438,7 @@
 /* 流派预设徽 */
 .horosa-yizhangjing-presetbadge {
 	display: inline-block; margin-left: 8px; padding: 1px 9px; border-radius: 999px; font-size: var(--horosa-fs-caption); font-weight: 700;
-	color: var(--horosa-gold, #9a6a25);
+	color: var(--horosa-gold-ink);
 	background: var(--horosa-gold-soft, rgba(154, 106, 37, 0.16));
 	border: 1px solid var(--horosa-gold-soft, rgba(154, 106, 37, 0.34));
 }
@@ -458,7 +451,7 @@
 }
 .horosa-yizhangjing-devbadge {
 	font-size: var(--horosa-fs-caption); font-weight: 700; padding: 1px 9px; border-radius: 999px; white-space: nowrap;
-	color: var(--horosa-gold, #9a6a25);
+	color: var(--horosa-gold-ink);
 	background: var(--horosa-gold-soft, rgba(154, 106, 37, 0.18));
 	border: 1px solid var(--horosa-gold-soft, rgba(154, 106, 37, 0.4));
 }
@@ -467,8 +460,4 @@
 	color: var(--horosa-on-accent, #fff); background: var(--horosa-gold, #9a6a25);
 	border: 1px solid var(--horosa-gold, #9a6a25);
 	&:hover { filter: brightness(1.08); }
-}
-.horosa-yizhangjing-opthelp {
-	grid-column-start: 1; grid-column-end: -1;
-	margin-top: 6px; font-size: 10.5px; color: var(--horosa-muted, #8894a6); text-align: center;
 }

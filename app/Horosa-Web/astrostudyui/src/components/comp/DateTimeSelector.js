@@ -1,7 +1,14 @@
 import React, { Component } from 'react';
 import { Row, Col } from 'antd';
 import { isUiEnglish, subscribeUiScript } from '../../utils/uiEnglish';
+import { zoneOffsetsWith, zoneOptionLabel } from '../../utils/zoneOptions';
 import { XQButton as Button, XQInputNumber as InputNumber, XQSelect as Select } from '../xq-ui';
+import DateTime from './DateTime';
+import { fireStepSelectPrefetch } from '../../utils/stepPrefetch';
+import { pacedTimeDispatchCount } from '../../utils/timeDispatchScheduler';
+import { matchesUserQuery } from '../../utils/scriptMode';
+import { createDeferredResizeObserver } from '../../utils/deferredResizeObserver';
+import { addMonthsKeepDay } from '../../utils/stepDateTime';
 
 // 年月日四列各需 ≈67px("2026"+内衬+箭头),小于 270px 的行折成两列;zoom=1 的 276px 侧栏仍四列、零改动。
 const NARROW_ROW_WIDTH = 270;
@@ -10,10 +17,6 @@ const NARROW_ROW_WIDTH_EN = 400;
 // 时区 / 时 / 分 / 秒与步进行比年月日更挤(「41分」「四分钟」),中文不足 320px 就先折这两行
 const NARROW_TIME_ROW_WIDTH = 320;
 
-import DateTime from './DateTime';
-import { fireStepSelectPrefetch } from '../../utils/stepPrefetch';
-import { matchesUserQuery } from '../../utils/scriptMode';
-import { createDeferredResizeObserver } from '../../utils/deferredResizeObserver';
 
 const Option = Select.Option;
 
@@ -27,6 +30,10 @@ const SCRUB_PITCH = { y: 6, M: 18, d: 12, h: 12, m: 6, s: 6 };
 const SCRUB_ACCEL = { y: true, M: false, d: false, h: false, m: true, s: true };
 const SCRUB_START_PX = 3;
 const SCRUB_EMIT_MS = 150;
+// 宿主自己会排节奏(主盘:上一张落定才取下一张)时报数可以勤一些,盘面跟手;其余宿主每收一次就重算整盘,仍按上面那档
+const SCRUB_EMIT_PACED_MS = 24;
+// 本控件发出去、父级可能还没追上的时刻最多记这么多步(拖动按最密那档报数时约 12 秒)
+const EMITTED_MAX = 512;
 const SCRUB_TITLE = '按住上下 / 左右拖动可连续调整';
 function scrubGain(dist){
 	// 单次移动的像素距离 → 倍率:正常速度逐档,快划才加速
@@ -35,17 +42,6 @@ function scrubGain(dist){
 	return 1;
 }
 const SCRUB_UNIT_LABEL = { y: (dt)=>`${dt.ad < 0 ? '前' : ''}${dt.year} 年`, M: (dt)=>`${dt.month} 月`, d: (dt)=>`${dt.date} 日`, h: (dt)=>`${dt.hour} 时`, m: (dt)=>`${dt.minute} 分`, s: (dt)=>`${dt.second} 秒` };
-// 年 / 月加减保持「几号」不溢出:先落到 1 号再加,再把日夹到目标月的天数(10-31 加一月 = 11-30,不是 12-01;
-// 闰日加一年 = 2-28)。DateTime.addMonth 会让 31 号溢出到下下月,逐档拖 / 步进时 11 月就永远到不了。
-function addMonthsKeepDay(dt, n, years){
-	const d0 = dt.date;
-	dt.date = 1;
-	if(years){ dt.addYear(n); }else{ dt.addMonth(n); }
-	const max = dt.getMonthDays(dt.year * dt.ad, dt.month);
-	dt.date = Math.min(d0, max);
-	dt.calcJdn();
-	return dt;
-}
 function addUnit(dt, unit, n){
 	if(unit === 'y'){ addMonthsKeepDay(dt, n, true); }else if(unit === 'M'){ addMonthsKeepDay(dt, n, false); }else if(unit === 'd'){ dt.addDate(n); }
 	else if(unit === 'h'){ dt.addHour(n); }else if(unit === 'm'){ dt.addMinute(n); }else if(unit === 's'){ dt.addSecond(n); }
@@ -140,7 +136,7 @@ class DateTimeSelector extends Component{
 
 	noteEmitted(){
 		this.emitted.push(this.keyOf(this.datetime));
-		if(this.emitted.length > 32){ this.emitted.shift(); }
+		if(this.emitted.length > EMITTED_MAX){ this.emitted.shift(); }
 	}
 
 	componentDidUpdate(prevProps){
@@ -615,35 +611,7 @@ class DateTimeSelector extends Component{
 				onChange={this.changeZone}
 				filterOption={this.filterOption}				
 			>
-				<Option value="+00:00" key="+00:00">东0区</Option>
-				<Option value="+01:00" key="+01:00">东1区</Option>
-				<Option value="+02:00" key="+02:00">东2区</Option>
-				<Option value="+03:00" key="+03:00">东3区</Option>
-				<Option value="+04:00" key="+04:00">东4区</Option>
-				<Option value="+04:30" key="+04:30">东4.5</Option>
-				<Option value="+05:00" key="+05:00">东5区</Option>
-				<Option value="+05:30" key="+05:30">东5.5</Option>
-				<Option value="+06:00" key="+06:00">东6区</Option>
-				<Option value="+07:00" key="+07:00">东7区</Option>
-				<Option value="+08:00" key="+08:00">东8区</Option>
-				<Option value="+09:00" key="+09:00">东9区</Option>
-				<Option value="+10:00" key="+10:00">东10</Option>
-				<Option value="+11:00" key="+11:00">东11</Option>
-				<Option value="+12:00" key="+12:00">东12</Option>
-				<Option value="-01:00" key="-01:00">西1区</Option>
-				<Option value="-02:00" key="-02:00">西2区</Option>
-				<Option value="-03:00" key="-03:00">西3区</Option>
-				<Option value="-04:00" key="-04:00">西4区</Option>
-				<Option value="-04:30" key="-04:30">西4.5</Option>
-				<Option value="-05:00" key="-05:00">西5区</Option>
-				<Option value="-05:30" key="-05:30">西5.5</Option>
-				<Option value="-06:00" key="-06:00">西6区</Option>
-				<Option value="-07:00" key="-07:00">西7区</Option>
-				<Option value="-07:30" key="-07:30">西7.5</Option>
-				<Option value="-08:00" key="-08:00">西8区</Option>
-				<Option value="-09:00" key="-09:00">西9区</Option>
-				<Option value="-10:00" key="-10:00">西10</Option>
-				<Option value="-11:00" key="-11:00">西11</Option>
+				{zoneOffsetsWith(this.datetime.zone).map((z)=><Option value={z} key={z}>{zoneOptionLabel(z)}</Option>)}
 			</Select>
 
 		);
@@ -677,7 +645,7 @@ class DateTimeSelector extends Component{
 			<div className={`xq-dt-scrub${this.state.scrubUnit === unit ? ' xq-dt-scrubbing' : ''}`} data-scrub-unit={unit} title={SCRUB_TITLE}
 				onPointerDownCapture={(e)=>this.scrubDown(e, unit)} onClickCapture={this.scrubClickGuard}>
 				{child}
-				{this.state.scrubUnit === unit ? <span className="xq-dt-scrub-bubble" aria-hidden="true">{SCRUB_UNIT_LABEL[unit](this.datetime)}</span> : null}
+				{this.state.scrubUnit === unit ? <span className="xq-dt-scrub-bubble" data-horosa-i18n="scrubtime" aria-hidden="true">{SCRUB_UNIT_LABEL[unit](this.datetime)}</span> : null}
 			</div>
 		);
 	}
@@ -725,7 +693,7 @@ class DateTimeSelector extends Component{
 		this.changing = true;
 		this.setState({ scrubUnit: s.unit, yearDraft: null, tik: this.state.tik + 1 });
 		if(!this._scrubTimer){
-			this._scrubTimer = setTimeout(()=>{ this._scrubTimer = null; this.scrubEmit(); }, SCRUB_EMIT_MS);
+			this._scrubTimer = setTimeout(()=>{ this._scrubTimer = null; this.scrubEmit(); }, this._hostPaced ? SCRUB_EMIT_PACED_MS : SCRUB_EMIT_MS);
 		}
 	}
 
@@ -734,7 +702,9 @@ class DateTimeSelector extends Component{
 		const key = this.keyOf(this.datetime);
 		if(!s || key === s.emittedKey){ return; }
 		s.emittedKey = key;
+		const paced = pacedTimeDispatchCount();
 		this.onChanged(this.datetime.clone(), { unit: s.unit, dir: s.steps > 0 ? 1 : -1 });
+		this._hostPaced = pacedTimeDispatchCount() !== paced;
 	}
 
 	scrubUp(){
@@ -939,18 +909,18 @@ class DateTimeSelector extends Component{
 	}
 
 	genAdjustDom(){
-		// 行宽 <270 时 ⊖/选择/⊕ 一行、此刻/确定 折第二行(span 总和 >24 antd 自动换行),选择框才放得下「四分钟」。
+		// 行宽 <270 时 ⊖/选择/⊕ 排满一行、此刻/确定 折第二行(span 总和 >24 antd 自动换行),选择框才放得下「四分钟」。
 		const narrow = !!(this.state && this.state.narrowTime);
 		let timetypedom = this.genTimeTypeDom();
 		let row = (
 			<Row>
-				<Col span={narrow ? 4 : 4}>
+				<Col span={narrow ? 6 : 4}>
 					<Button iconName='minus' title="时间往前拨一步" onClick={this.clickMinus} style={{width: '100%'}} />
 				</Col>
-				<Col span={narrow ? 10 : 6}>
+				<Col span={narrow ? 12 : 6}>
 					{timetypedom}
 				</Col>
-				<Col span={narrow ? 4 : 4}>
+				<Col span={narrow ? 6 : 4}>
 					<Button iconName='plus' title="时间往后拨一步" onClick={this.clickPlus} style={{width: '100%'}} />
 				</Col>
 				<Col span={narrow ? 12 : 5}>

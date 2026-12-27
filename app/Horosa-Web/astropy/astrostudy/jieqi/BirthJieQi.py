@@ -1,6 +1,5 @@
 import os
 
-import flatlib
 from flatlib.datetime import Datetime
 from flatlib.geopos import GeoPos
 from flatlib.chart import Chart
@@ -276,6 +275,9 @@ class BirthJieQi:
             date = '{0}/{1}'.format(str(y), jieqi['start'])
             dateTime = Datetime(date, '00:00', self.zone)
             newtm = self.approach(dateTime, jieqi['lon'])
+            if jieqi24 and abs(newtm.jd - jieqi24[-1]['jdn'] - 15.2) > 20:
+                # 远古历日漂移:本该在十二月的节气落到次年一月,按「历年 + 月份」起算会差出一整年;改从上一个节气往后推
+                newtm = self.approach(Datetime.fromJD(jieqi24[-1]['jdn'] + 15.2, self.zone), jieqi['lon'])
 
             timestr = jieqiconst.cnTimeRounded(newtm)
             tparts = timestr.split('-')

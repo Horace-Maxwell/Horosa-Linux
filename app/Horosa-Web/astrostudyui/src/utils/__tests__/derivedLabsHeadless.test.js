@@ -109,8 +109,8 @@ describe('派生盘参数:此刻要的 vs 页面快照记的', ()=>{
 describe('派生盘专属段:页面与无头同一份', ()=>{
 	test('三张页面都从 derivedAstroLabs 取专属段,并在出盘即存时记下出图参数', ()=>{
 		const lab = (f)=>fs.readFileSync(path.resolve(__dirname, '../../components/auxchart', f), 'utf8');
-		expect(lab('AstroHarmonicLab.js')).toContain("()=>harmonicSnapshotLines(res, this.state.harmonic), { derivedParams: { harmonic } }");
-		expect(lab('AstroDraconicLab.js')).toContain("()=>draconicSnapshotLines(res, houseMode, this.props.value), { derivedParams: { draconicHouses: houseMode } }");
+		expect(lab('AstroHarmonicLab.js')).toContain("res.chart, fields, ()=>harmonicSnapshotLines(res, harmonic), { derivedParams: { harmonic } }");   // 字段与盘都取发请求那一刻的,取数途中换了盘不串名
+		expect(lab('AstroDraconicLab.js')).toContain("res.chart, fields, ()=>draconicSnapshotLines(res, houseMode, value), { derivedParams: { draconicHouses: houseMode } }");
 		expect(lab('AstroRelocationLab.js')).toContain('()=>relocationSnapshotSpecialty(this.props.value, res.chart, relocLat, relocLon, extras)');
 		expect(lab('AstroRelocationLab.js')).toContain('{ derivedParams: { relocLat: Number(relocLat), relocLon: Number(relocLon) } }');
 	});

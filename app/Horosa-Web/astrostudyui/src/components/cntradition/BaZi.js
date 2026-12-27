@@ -1,4 +1,5 @@
 import React, { Component } from 'react';
+import { jieqiDeltaText } from '../../utils/jieqiDelta';
 import { responseCacheable } from '../../utils/resultEnvelope';
 import { leapPrefix } from '../../utils/lunarText';
 import { splitBaziCalibrePatch, applyBaziCalibreOverride } from '../../utils/baziCalibreScope';
@@ -7,16 +8,11 @@ import { sendScopedFields } from '../../utils/scopedFieldsSink';
 import { buildTimeBasisLine } from '../../utils/timeBasisLine';
 import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
 import { safeLocalStorageSet } from '../../utils/safeStorage';
-import { XQTabs as Tabs, XQState } from '../xq-ui';
+import { XQState } from '../xq-ui';
 import CnTraditionInput from './CnTraditionInput';
 import * as Constants from '../../utils/constants';
 import request from '../../utils/request';
 import PaiBaZi, { BAZI_CHART_STYLE_KEY } from './PaiBaZi';
-import Gods from './Gods';
-import GanHeCong from './GanHeCong';
-import ZiHeCong from './ZiHeCong';
-import BaZiZhangSheng from './BaZiZhangSheng';
-import FourZhuGuaDesc from './FourZhuGuaDesc';
 import { Gua64 } from '../gua/GuaConst';
 import BaZiLuckFlowPanel from './BaZiLuckFlowPanel';
 import QuickDockBar from '../common/QuickDockBar';
@@ -24,6 +20,7 @@ import BaZiAppInfoPanel from './BaZiAppInfoPanel';
 import { BaZiLegacyMain, BaZiLegacyInfoPanel } from './BaZiLegacyView';
 import { baziAgeText, baziAgeValue } from './baziAgeText';
 import { saveModuleAISnapshotLazy, saveModuleAISnapshot } from '../../utils/moduleAiSnapshot';
+import { castOf, rememberCast } from '../../utils/castPair';
 import { buildLocalBaziResult, isSouthLatitude, baziAdjustJieqiValue, latitudeJieqiShiftDays } from '../../utils/baziLunarLocal';
 import { filterShenShaByGroups, sanqiArrangement } from '../../utils/baziShenShaLocal';
 import { parseYearFromDateStr, addDisplayYears, displayYearDiff } from '../../utils/dateStrSafe';
@@ -33,9 +30,10 @@ import { visualFloorPx } from '../../utils/zoomDomain';
 import { chartDayBoundary } from '../../utils/dayBoundaryResolve';
 import { BAZI_OPT_STORAGE_KEY } from '../../utils/baziStoredOpt';
 import { registerProcessCache } from '../../utils/processCacheRegistry';
+import { baziLocalFastEnabled } from '../../utils/perfFlags';
+import { copyPlainData } from '../../utils/plainCopy';
 import { gzText, gzCells, buildBaziPeriodLines } from './baziSnapshotLines';
 
-const TabPane = Tabs.TabPane;
 
 const BaZiOptKey = BAZI_OPT_STORAGE_KEY;   // 键名单源(挂载重算回落页面保存值读同一把键)
 // 本页「年龄」档(虚岁 nominal / 周岁 real),供其他模块换算岁数时同口径;读不到按虚岁(缺省)。
@@ -199,7 +197,7 @@ function buildBaziSnapshotText(params, result){
 		lines.push(`生肖：${shengXiao}（岁首=${zodiacByLunar ? '正月初一' : '立春'}）`);
 	}
 	lines.push(`钟表时间：${clockTm || '未知'}　真太阳时：${solarTm || '未知'}`);
-	const jiedelta = nongli.jiedelta || '';
+	const jiedelta = jieqiDeltaText(nongli);
 	const chef = nongli.chef || '';
 	const tiaohou = Array.isArray(bazi.tiaohou) ? bazi.tiaohou.join('，') : '';
 	const fixedLine = [jiedelta, chef].filter(Boolean).join('，');
@@ -382,7 +380,7 @@ function buildBaziSnapshotText(params, result){
 	};
 	const guaLines = [['胎元', four.tai], ['年柱', four.year], ['月柱', four.month], ['日柱', four.day], ['时柱', four.time]]
 		.filter(([, zhu])=>zhu && zhu.gua64)
-		.map(([label, zhu])=>`${label} ${zhu.ganzi || ''}:本卦 ${guaFull(zhu.gua64)} · 互卦 ${guaFull(zhu.huGua)} · 旁通 ${guaFull(zhu.tongGua)}`);
+		.map(([label, zhu])=>`${label} ${zhu.ganzi || ''}：本卦 ${guaFull(zhu.gua64)} · 互卦 ${guaFull(zhu.huGua)} · 旁通 ${guaFull(zhu.tongGua)}`);
 	if(guaLines.length){
 		lines.push('');
 		lines.push('[卦释]');
@@ -483,7 +481,7 @@ export async function buildBaziSnapshotForParams(params){
 	if(!params){
 		return '';
 	}
-	const rawResult = await fetchBaziDirectCached(params, { silent: true });
+	const rawResult = localBaziReadOnly(params) || await fetchBaziDirectCached(params, { silent: true });
 	const result = normalizeBaziResult(rawResult, params);
 	if(!result){
 		return '';
@@ -496,7 +494,8 @@ const baziMem = new Map();
 const baziInflight = new Map();
 const baziDirectMem = new Map();
 const baziDirectInflight = new Map();
-registerProcessCache('bazi.chart', ()=>{ baziMem.clear(); baziInflight.clear(); baziDirectMem.clear(); baziDirectInflight.clear(); });   // 同参复用上次结果:登记清空函数(只供审计仪器取样前清空)
+const baziLocalMem = new Map();   // 本地引擎的结果,「命盘」与「行运」两个取数入口共一份;原件不外传,交出去的都是拷贝
+registerProcessCache('bazi.chart', ()=>{ baziMem.clear(); baziInflight.clear(); baziDirectMem.clear(); baziDirectInflight.clear(); baziLocalMem.clear(); });   // 同参复用上次结果:登记清空函数(只供审计仪器取样前清空)
 
 function clonePlain(obj){
 	if(obj === undefined || obj === null){
@@ -523,6 +522,40 @@ function pushCache(map, key, val, max = BAZI_CACHE_MAX){
 			map.delete(first);
 		}
 	}
+}
+
+// 本地引擎的结果(原件,只读):同参只算一次。域外年份引擎抛错,由调用方回退后端
+function localBaziOriginal(params, key){
+	let hit = key ? baziLocalMem.get(key) : null;
+	if(!hit){
+		hit = buildLocalBaziResult(params);
+		if(key){ pushCache(baziLocalMem, key, hit); }
+	}
+	return hit;
+}
+
+// 只读取用(快照成文):直接读原件,不复制;本地引擎算不了的年份返回 null,走取数入口
+export function localBaziReadOnly(params){
+	if(!baziLocalFastEnabled()){ return null; }
+	const key = buildBaziKey(params);
+	if(key && (baziDirectMem.has(key) || baziDirectInflight.has(key))){ return null; }
+	try{
+		return localBaziOriginal(params, key);
+	}catch(e){
+		return null;
+	}
+}
+
+// 本地引擎结果交给取数方:快路只在交出去时复制一次;关开关 = 存一份、再复制一份
+function takeLocalBazi(params, key, mem){
+	if(baziLocalFastEnabled()){
+		return copyPlainData(localBaziOriginal(params, key));
+	}
+	const localResult = buildLocalBaziResult(params);
+	if(key && localResult){
+		pushCache(mem, key, clonePlain(localResult));
+	}
+	return clonePlain(localResult);
 }
 
 function normalizeBaziGender(gender){
@@ -638,11 +671,7 @@ async function fetchBaziCached(params, options){
 		return clonePlain(inflight);
 	}
 	try{
-		const localResult = buildLocalBaziResult(params);
-		if(key && localResult){
-			pushCache(baziMem, key, clonePlain(localResult));
-		}
-		return clonePlain(localResult);
+		return takeLocalBazi(params, key, baziMem);
 	}catch(e){
 		// Fall through to the legacy service when the local Lunar calculator cannot parse old edge cases.
 	}
@@ -680,11 +709,7 @@ export async function fetchBaziDirectCached(params, options){
 		return clonePlain(inflight);
 	}
 	try{
-		const localResult = buildLocalBaziResult(params);
-		if(key && localResult){
-			pushCache(baziDirectMem, key, clonePlain(localResult));
-		}
-		return clonePlain(localResult);
+		return takeLocalBazi(params, key, baziDirectMem);
 	}catch(e){
 		// Fall through to the legacy service when the local Lunar calculator cannot parse old edge cases.
 	}
@@ -980,6 +1005,7 @@ class BaZi extends Component{
 			return;
 		}
 		this._plottedFields = fields;
+		rememberCast(result, params);
 
 		const st = {
 			result: result,
@@ -1061,7 +1087,7 @@ class BaZi extends Component{
 			}
 			this.setState({
 				directLoading: false,
-				directError: '行运数据加载失败,请确认本机计算服务在运行',
+				directError: '行运数据加载失败，请确认本机计算服务在运行',
 			});
 		}
 	}
@@ -1074,7 +1100,7 @@ class BaZi extends Component{
 
 	// 实时刷新:AI 导出/分析前广播 horosa:refresh-module-snapshot 时,用「当前显示盘」同步重建快照,
 	// 修复 reload/rehydrate 后惰性缓存为空、导出报「当前页面没有可导出文本」。入参与 requestBazi 落快照处(同口径):
-	// params=this.genParams(this.props.fields)(当前左栏参数)、result=this.state.result(当前渲染的盘)。只补监听,不动显示/计算。
+	// params=起这张盘的参数、result=this.state.result(当前渲染的盘),两者成对(utils/castPair)。只补监听,不动显示/计算。
 	handleSnapshotRefreshRequest(evt){
 		const moduleName = evt && evt.detail ? evt.detail.module : '';
 		if(moduleName !== (this.props.techniqueScope || 'bazi')){
@@ -1084,7 +1110,7 @@ class BaZi extends Component{
 		let params = null;
 		try{
 			if(this.props.fields && this.state.result){
-				params = this.genParams(this.effFields());
+				params = castOf(this.state.result, ()=>this.genParams(this.effFields()));   // 起这张盘的参数:换人后新盘没回来时仍是屏上那一位的
 				text = `${buildBaziSnapshotText(this.snapshotParamsOf(params), this.state.result) || ''}`.trim();
 			}
 		}catch(e){

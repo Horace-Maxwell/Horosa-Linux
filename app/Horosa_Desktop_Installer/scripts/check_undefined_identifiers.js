@@ -41,7 +41,7 @@ const GLOBALS = new Set((
   'HTMLCanvasElement HTMLImageElement HTMLAnchorElement HTMLButtonElement HTMLDivElement SVGElement SVGSVGElement Document DocumentFragment ' +
   'Range Selection MutationObserver ResizeObserver IntersectionObserver PerformanceObserver performance screen devicePixelRatio innerWidth innerHeight ' +
   'outerWidth outerHeight scrollX scrollY pageXOffset pageYOffset getComputedStyle matchMedia scrollTo scrollBy alert confirm prompt atob btoa crypto ' +
-  'structuredClone queueMicrotask WebSocket EventSource XMLHttpRequest Worker SharedWorker Notification ImageData OffscreenCanvas createImageBitmap ' +
+  'structuredClone queueMicrotask MessageChannel MessagePort WebSocket EventSource XMLHttpRequest Worker SharedWorker Notification ImageData OffscreenCanvas createImageBitmap ' +
   'DOMParser XMLSerializer XPathResult CSS CanvasRenderingContext2D Path2D DOMRect DOMRectReadOnly DOMMatrix DOMPoint MediaQueryList ' +
   'IDBKeyRange IDBRequest IDBDatabase IDBTransaction IDBObjectStore IDBCursor IDBIndex visualViewport self globalThis top parent frames open close print ' +
   'getSelection speechSynthesis SpeechSynthesisUtterance DataTransfer ClipboardItem Intl WebAssembly SharedArrayBuffer Atomics BigInt BigInt64Array ' +
@@ -56,7 +56,6 @@ const GLOBALS = new Set((
 // 既往存量(棘轮:只许减不许增;键 = 相对 src 的路径 + ':' + 标识符,解析失败记 ':parse')。
 // 新增任何一条 = 红;这里的都是历史遗留,逐条清掉后从此表删除。
 const LEGACY = new Set([
-  'components/astro3d/vendor/DRACOLoader.js:DracoDecoderModule',   // 第三方解码器运行时全局
 ]);
 
 const PLUGINS = ['jsx', 'classProperties', 'classPrivateProperties', 'classPrivateMethods', 'objectRestSpread', 'optionalChaining',

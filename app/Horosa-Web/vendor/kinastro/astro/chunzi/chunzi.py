@@ -72,6 +72,16 @@ _MONTH_CN: Dict[int, str] = {
 }
 
 # 模組預設 CSV 路徑（使用絕對路徑，避免受 CWD 影響）
+# 資料檔把昴宿印成「昂」、觜宿印成「嘴」（詩詞正文寫的是昴）
+MANSION_MISPRINTS: Dict[str, str] = {"昂": "昴", "嘴": "觜"}
+
+
+def fix_mansion_code(code: str) -> str:
+    """代碼首字為宿名：誤字換回本字，新舊兩種寫法都查得到。"""
+    text = str(code or "")
+    return MANSION_MISPRINTS.get(text[:1], text[:1]) + text[1:]
+
+
 _DEFAULT_CSV: Path = Path(__file__).parent / "data" / "chunzi_verse.csv"
 
 
@@ -222,7 +232,10 @@ class ChunZiShu:
             raise FileNotFoundError(f"找不到蠢子數資料檔：{path}")
         self.df: pd.DataFrame = pd.read_csv(str(path), encoding="utf-8-sig")
         # 去除代碼欄兩端空白，確保查詢一致性
-        self.df["code"] = self.df["code"].astype(str).str.strip()
+        self.df["code"] = self.df["code"].astype(str).str.strip().map(fix_mansion_code)
+        # 宿名欄的誤字（昂 → 昴、嘴 → 觜）一併更正，否則按昴宿、觜宿檢索一條也找不到
+        for col in ("category", "mansion28"):
+            self.df[col] = self.df[col].map(lambda v: MANSION_MISPRINTS.get(v, v))
         # 去除重複代碼（保留首筆），確保索引唯一
         self.df = self.df.drop_duplicates(subset="code", keep="first")
         self.code_index: Dict[str, dict] = self.df.set_index("code").to_dict("index")
@@ -239,7 +252,7 @@ class ChunZiShu:
             包含 code、category、star、degree、branch、verse、mansion28、
             seven_governors 欄位的字典；若代碼不存在則回傳 None。
         """
-        code = code.strip()
+        code = fix_mansion_code(code.strip())
         if code not in self.code_index:
             return None
         row = self.code_index[code]
@@ -660,7 +673,7 @@ class ChunZiShu:
 
     def _get_verse_obj(self, code: str) -> Optional[ChunZiVerse]:
         """內部：依代碼取得已解析的 ChunZiVerse 物件。"""
-        code = code.strip()
+        code = fix_mansion_code(code.strip())
         if code not in self.code_index:
             return None
         row = self.code_index[code]

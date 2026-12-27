@@ -29,17 +29,17 @@ describe('buildBackendDiagText', ()=>{
 			build: { appVersion: '3.10.0', runtimeVersion: '3.10.0-r2', clientVer: '1.0' },
 		});
 		[
-			'== Horosa 后端状态 ==', '状态: 在线', '后端地址: http://127.0.0.1:9999', '地址模式: verified', '延迟: 12 ms',
-			'== 请求失败 ==', '失败总数: 3', '首次: 10:20:30', '最近: 10:20:35', 'unreachable: 2', 'http5xx: 1',
+			'== Horosa 后端状态 ==', '状态：在线', '后端地址：http://127.0.0.1:9999', '地址模式：verified', '延迟：12 ms',
+			'== 请求失败 ==', '失败总数：3', '首次：10:20:30', '最近：10:20:35', 'unreachable: 2', 'http5xx: 1',
 			'/chart: 2', '/predict/pd: 1',
-			'最近 5 条:', '10:20:35 /chart unreachable TypeError', '10:20:32 /predict/pd http5xx Error',
+			'最近 5 条：', '10:20:35 /chart unreachable TypeError', '10:20:32 /predict/pd http5xx Error',
 			'== 桥诊断 ==', 'tauriGlobal: undefined', 'tauriInternals: object', 'eventListenAcl: denied:x', 'userAgent: UA',
 			'== 构建指纹 ==', 'appVersion: 3.10.0', 'runtimeVersion: 3.10.0-r2', 'clientVer: 1.0',
 		].forEach((s)=>{
 			expect(txt).toContain(s);
 		});
 		const lines = txt.split('\n');
-		const idx = lines.findIndex((l)=>l === '最近 5 条:');
+		const idx = lines.findIndex((l)=>l === '最近 5 条：');
 		expect(lines[idx + 1]).toBe('  10:20:35 /chart unreachable TypeError');
 		expect(lines[idx + 2]).toBe('  10:20:32 /predict/pd http5xx Error');
 		expect(lines[idx + 3]).toBe('  10:20:30 /chart unreachable TypeError');
@@ -49,10 +49,10 @@ describe('buildBackendDiagText', ()=>{
 		[null, undefined, {}, { total: 0, counts: { byKind: {} }, recent: [] }].forEach((t)=>{
 			const txt = buildBackendDiagText({ online: false, latencyMs: null, serverRoot: '', serverRootMode: '', telemetry: t, bridge: null, build: null });
 			expect(txt).toContain('最近无请求失败');
-			expect(txt).toContain('状态: 离线');
-			expect(txt).toContain('后端地址: 未配置');
-			expect(txt).toContain('地址模式: 未知');
-			expect(txt).toContain('延迟: N/A');
+			expect(txt).toContain('状态：离线');
+			expect(txt).toContain('后端地址：未配置');
+			expect(txt).toContain('地址模式：未知');
+			expect(txt).toContain('延迟：N/A');
 			expect(txt).toContain('不可用(非桌面环境或未采集)');
 			expect(txt).toContain('== 构建指纹 ==\n  未知');
 			expect(txt).not.toContain('失败总数');

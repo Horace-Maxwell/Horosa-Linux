@@ -17,19 +17,6 @@ public class AESUtility extends SecurityUtility {
 		if (null == key || key.length == 0) {
             throw new NullPointerException("key not is null");
         }
-//        SecretKeySpec key2 = null;
-//        SecureRandom random = SecureRandom.getInstance("SHA1PRNG");
-//        try {
-//            random.setSeed(key);
-//            KeyGenerator kgen = KeyGenerator.getInstance("AES");
-//            kgen.init(key.length*8, random);
-//            SecretKey secretKey = kgen.generateKey();
-//            byte[] enCodeFormat = secretKey.getEncoded();
-//            key2 = new SecretKeySpec(enCodeFormat, "AES");
-//        } catch (Exception ex) {
-//            throw ex;
-//        }
-//        return key2;
 		
 		return new SecretKeySpec(key, "AES");
 	}

@@ -76,7 +76,7 @@ class AstroAspect extends Component{
 		const labelNode = (
 			<span>
 				<span style={{fontFamily: AstroConst.AstroFont}}>{one.label}</span>
-				{one.info ? <span style={{fontFamily: AstroConst.NormalFont}}>{`(${one.info})`}</span> : null}
+				{one.info ? <span style={{fontFamily: AstroConst.TextFont}}>{`(${one.info})`}</span> : null}
 			</span>
 		);
 		return wrapWithMeaning(labelNode, this.showMeaning(), buildMeaningTipByCategory('planet', id));
@@ -101,12 +101,12 @@ class AstroAspect extends Component{
 				<span className="horosa-aspect-glyph">{this.aspectNode(asp.asp, srcId, asp.id)}</span>
 				<span className="horosa-aspect-target">{this.planetLabel(asp.id)}</span>
 				{this.isRowPartile(srcId, asp) ? (
-					<span className="horosa-aspect-partile" style={{fontFamily: AstroConst.NormalFont}} title="正相位（partile）：按 设置→星盘设置 的判据">正</span>
+					<span className="horosa-aspect-partile" style={{fontFamily: AstroConst.TextFont}} title="正相位（partile）：按 设置→星盘设置 的判据">正</span>
 				) : null}
 				{phaseLabel ? (
-					<span className={`horosa-aspect-phase horosa-aspect-phase--${phaseKind}`} style={{fontFamily: AstroConst.NormalFont}}>{phaseLabel}</span>
+					<span className={`horosa-aspect-phase horosa-aspect-phase--${phaseKind}`} style={{fontFamily: AstroConst.TextFont}}>{phaseLabel}</span>
 				) : null}
-				<span className="horosa-aspect-orb" style={{fontFamily: AstroConst.NormalFont}}>误差{Math.round(asp.orb * 1000)/1000}</span>
+				<span className="horosa-aspect-orb" style={{fontFamily: AstroConst.TextFont}}>误差{Math.round(asp.orb * 1000)/1000}</span>
 			</div>
 		);
 	}
@@ -223,12 +223,12 @@ class AstroAspect extends Component{
 					<span className="horosa-aspect-target">{this.planetLabel(key)}</span>
 					<span className="horosa-aspect-glyph">{this.aspectNode(obj[0].asp, key, obj[0].id)}</span>
 					<span className="horosa-aspect-target">{this.planetLabel(obj[0].id)}</span>
-					<span className="horosa-aspect-phase horosa-aspect-phase--separating" style={{fontFamily: AstroConst.NormalFont}}>
+					<span className="horosa-aspect-phase horosa-aspect-phase--separating" style={{fontFamily: AstroConst.TextFont}}>
 						<Popover content={'误差' + Math.round(obj[0].orb * 1000)/1000} >离相</Popover>
 					</span>
 					<span className="horosa-aspect-glyph">{this.aspectNode(obj[1].asp, key, obj[1].id)}</span>
 					<span className="horosa-aspect-target">{this.planetLabel(obj[1].id)}</span>
-					<span className="horosa-aspect-phase horosa-aspect-phase--applying" style={{fontFamily: AstroConst.NormalFont}}>
+					<span className="horosa-aspect-phase horosa-aspect-phase--applying" style={{fontFamily: AstroConst.TextFont}}>
 						<Popover content={'误差' + Math.round(obj[1].orb * 1000)/1000} >入相</Popover>
 					</span>
 				</div>
@@ -314,9 +314,9 @@ class AstroAspect extends Component{
 			antiRows.push(
 				<div key={'anti' + idx} className="horosa-aspect-row" style={{fontFamily: AstroConst.AstroFont}}>
 					<span className="horosa-aspect-target">{this.planetLabel(obj[0])}</span>
-					<span className="horosa-aspect-phase horosa-aspect-phase--anti" style={{fontFamily: AstroConst.NormalFont}}>映</span>
+					<span className="horosa-aspect-phase horosa-aspect-phase--anti" style={{fontFamily: AstroConst.TextFont}}>映</span>
 					<span className="horosa-aspect-target">{this.planetLabel(obj[1])}</span>
-					<span className="horosa-aspect-orb" style={{fontFamily: AstroConst.NormalFont}}>误差{Math.round(obj[2] * 1000) / 1000}</span>
+					<span className="horosa-aspect-orb" style={{fontFamily: AstroConst.TextFont}}>误差{Math.round(obj[2] * 1000) / 1000}</span>
 				</div>
 			);
 		}
@@ -330,9 +330,9 @@ class AstroAspect extends Component{
 			cantiRows.push(
 				<div key={'canti' + idx} className="horosa-aspect-row" style={{fontFamily: AstroConst.AstroFont}}>
 					<span className="horosa-aspect-target">{this.planetLabel(obj[0])}</span>
-					<span className="horosa-aspect-phase horosa-aspect-phase--canti" style={{fontFamily: AstroConst.NormalFont}}>反映</span>
+					<span className="horosa-aspect-phase horosa-aspect-phase--canti" style={{fontFamily: AstroConst.TextFont}}>反映</span>
 					<span className="horosa-aspect-target">{this.planetLabel(obj[1])}</span>
-					<span className="horosa-aspect-orb" style={{fontFamily: AstroConst.NormalFont}}>误差{Math.round(obj[2] * 1000) / 1000}</span>
+					<span className="horosa-aspect-orb" style={{fontFamily: AstroConst.TextFont}}>误差{Math.round(obj[2] * 1000) / 1000}</span>
 				</div>
 			);
 		}
@@ -393,7 +393,7 @@ class AstroAspect extends Component{
 						<div className="horosa-aspect-section-title">{GROUP_CN[g]}</div>
 						<div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
 							{rows.map((r, i) => (
-								<span key={`${g}-${i}`} className="horosa-aspect-pill" style={{ fontFamily: AstroConst.NormalFont, fontSize: 12 }}>
+								<span key={`${g}-${i}`} className="horosa-aspect-pill" style={{ fontFamily: AstroConst.TextFont, fontSize: 12 }}>
 									{cn(r.planet)}
 									<span style={{ margin: '0 3px', opacity: 0.85 }}>{ASP_CN[r.asp] || `${r.asp}°`}</span>
 									<span>{cn(r.target)}</span>

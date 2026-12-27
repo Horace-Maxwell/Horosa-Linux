@@ -37,7 +37,7 @@ function fmtSpeed(bps){
 }
 function fmtEta(secs){
 	if(secs == null || !isFinite(secs) || secs <= 0){ return ''; }
-	if(secs >= 60){ return `约剩 ${Math.floor(secs / 60)} 分 ${Math.round(secs % 60)} 秒`; }
+	if(secs >= 59.5){ const t = Math.round(secs); return `约剩 ${Math.floor(t / 60)} 分 ${t % 60} 秒`; }
 	return `约剩 ${Math.round(secs)} 秒`;
 }
 function modeBadgeText(mode){
@@ -242,7 +242,7 @@ class UpdateNotifier extends React.Component {
 				this.showToast('已是最新版本');
 			}
 		}catch(e){
-			this.showToast('检查更新失败,请稍后再试');
+			this.showToast('检查更新失败，请稍后再试');
 		}
 	}
 
@@ -251,7 +251,7 @@ class UpdateNotifier extends React.Component {
 		try{
 			await updateStartBackground();
 		}catch(e){
-			this.setState({ phase: PHASE_ERROR, message: '无法开始下载,请稍后再试' });
+			this.setState({ phase: PHASE_ERROR, message: '无法开始下载，请稍后再试' });
 		}
 	}
 
@@ -273,7 +273,7 @@ class UpdateNotifier extends React.Component {
 		try{
 			await updateInstallAndRestart();
 		}catch(e){
-			this.setState({ phase: PHASE_ERROR, message: '重启更新失败,请稍后再试' });
+			this.setState({ phase: PHASE_ERROR, message: '重启更新失败，请稍后再试' });
 		}
 	}
 
@@ -332,10 +332,10 @@ class UpdateNotifier extends React.Component {
 				const mb = fmtMB(estimateBytes);
 				if(mode === 'incremental'){
 					sizeLine = mb
-						? `本次需下载约 ${mb} MB(增量更新${reusePct != null ? `,复用 ${reusePct}%` : ''})`
-						: `增量更新,大小待定`;
+						? `本次需下载约 ${mb} MB(增量更新${reusePct != null ? `，复用 ${reusePct}%` : ''})`
+						: `增量更新，大小待定`;
 				}else if(mode === 'full'){
-					sizeLine = mb ? `完整更新,约 ${mb} MB` : '完整更新,大小待定';
+					sizeLine = mb ? `完整更新，约 ${mb} MB` : '完整更新，大小待定';
 				}
 			}
 			body = (
@@ -372,13 +372,13 @@ class UpdateNotifier extends React.Component {
 				byteLine = parts.join(' · ');
 			}
 			if(v2 && componentTotal > 0 && component){
-				componentLine = `部件 ${componentIndex}/${componentTotal}:${component}`;
+				componentLine = `部件 ${componentIndex}/${componentTotal}：${component}`;
 			}
 			body = (
 				<React.Fragment>
 					<div className={styles.titleRow}>
 						<div className={styles.title}>正在下载更新 v{latestVersion}{badge}</div>
-						<button type="button" className={styles.iconBtn} onClick={()=>this.setState({ minimized: true })} title="最小化,继续使用" aria-label="最小化,继续使用">—</button>
+						<button type="button" className={styles.iconBtn} onClick={()=>this.setState({ minimized: true })} title="最小化，继续使用" aria-label="最小化，继续使用">—</button>
 					</div>
 					<div className={styles.progressTrack}>
 						<div className={styles.progressFill} style={{ width: `${Math.max(2, Math.min(100, pct))}%` }} />
@@ -386,7 +386,6 @@ class UpdateNotifier extends React.Component {
 					{byteLine ? <div className={styles.byteLine}>{byteLine}</div> : null}
 					{componentLine ? <div className={styles.componentLine}>{componentLine}</div> : null}
 					<div className={styles.sub}>{message || '下载中…'} · {Math.round(pct)}%</div>
-					<div className={styles.hint}>可最小化继续使用,下载完成后再重启更新。</div>
 				</React.Fragment>
 			);
 		}else if(phase === PHASE_READY){
@@ -396,8 +395,8 @@ class UpdateNotifier extends React.Component {
 					<div className={styles.title}>更新已就绪 v{latestVersion}{badge}</div>
 					<div className={styles.sub}>
 						{readyMb
-							? `已下载并校验完成(本次共下载 ${readyMb} MB${modeBadgeText(mode) ? `,${modeBadgeText(mode)}` : ''}),准备好后即可重启完成更新。`
-							: '已下载并校验完成,准备好后即可重启完成更新。'}
+							? `已下载并校验完成(本次共下载 ${readyMb} MB${modeBadgeText(mode) ? `,${modeBadgeText(mode)}` : ''})`
+							: '已下载并校验完成'}
 					</div>
 					<div className={styles.actions}>
 						<button type="button" className={styles.btnPrimary} onClick={this.onRestart}>重启更新</button>
@@ -413,7 +412,7 @@ class UpdateNotifier extends React.Component {
 						<span className={styles.pillSpinner} />
 						<span className={styles.sub}>{message || '正在安装更新…'}</span>
 					</div>
-					<div className={styles.hint}>正在切换本机组件,请勿关闭应用,完成后将自动重启。</div>
+					<div className={styles.hint}>正在切换本机组件，请勿关闭应用，完成后将自动重启。</div>
 				</React.Fragment>
 			);
 		}else if(phase === PHASE_ERROR){

@@ -122,6 +122,9 @@ describe('刻制 / 考刻刻位 语义(§4.7 八刻天干正交于 §11.4 刻制
 		// 快照标(考刻)
 		const snap = buildTiebanFrameworkSnapshot(buildTiebanFramework(fc.fourPillars, { ke: 5, birthYear: fc.birthYear }));
 		expect(snap).toMatch(/五刻戊\(考刻\)/);
+		// 刻位从哪来写明:选项自选的,还是考刻定下的
+		expect(snap).toContain('考刻刻位：五刻（自选）');
+		expect(buildTiebanFrameworkSnapshot(buildTiebanFramework(fc.fourPillars, { ke: 5, keChosen: true, birthYear: fc.birthYear }))).toContain('考刻刻位：五刻（考刻所定）');
 	});
 });
 

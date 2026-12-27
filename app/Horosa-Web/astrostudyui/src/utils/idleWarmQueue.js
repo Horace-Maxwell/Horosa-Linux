@@ -16,6 +16,7 @@
 import { idleWarmQueueEnabled, dataWarmTasksEnabled } from './perfFlags';
 import { runInBackgroundScope } from './requestPriority';
 import { orderByUsage } from './techUsage';
+import { afterFirstChart } from './afterFirstChart';
 
 // 引擎层注册表:动态 import 高频技法的本地纯计算模块(与导航概率序同基准)。
 // 只列「用户首点该技法必然要初始化」的模块;新技法引擎按同格式追加。
@@ -39,6 +40,7 @@ const ENGINE_WARM_IMPORTS = [
 	{ navKey: 'cnyibu', load: () => import('../components/xiaoliuren/XiaoLiuRenMain') }, // 小六壬(两派掌诀/三传)
 	{ navKey: 'auxchart', load: () => import('../divination/horary/horaryEngine') },  // 卜卦盘引擎
 	{ navKey: 'auxchart', load: () => import('../divination/election/electionEngine') }, // 择日引擎
+	{ navKey: 'direction', load: () => afterFirstChart().then(() => import(/* webpackChunkName: "pd-sphere" */ '../components/astro3d/AstroPDSphere')) }, // 主限天球(三维引擎):首张盘画完后才取,点「主限天球」不用等
 ];
 
 // 数据层任务注册(各技法自行登记「按当前命盘的真实取数」,如填 L1/L2/后端 paramhash 的
@@ -62,7 +64,7 @@ const DATA_WARM_REGISTRY = new Map();
 
 /**
  * @param {string} taskKey 诊断名(同名重登记=覆盖,顺序保持首次登记位)
- * @param {function} fn (fields, chartObj) => Promise<any>
+ * @param {function} fn (fields, chartObj, stale) => Promise<any>;stale() 为真 = 用户在操作或已换盘,算得久的要停下并交回 'later'
  */
 export function registerDataWarmTask(taskKey, fn){
 	if(taskKey && typeof fn === 'function'){
@@ -74,7 +76,7 @@ export function registerDataWarmTask(taskKey, fn){
 export function buildRegisteredDataWarmTasks(fields, chartObj){
 	const tasks = [];
 	DATA_WARM_REGISTRY.forEach((fn, name)=>{
-		tasks.push({ name, task: ()=> fn(fields, chartObj) });
+		tasks.push({ name, task: (stale)=> fn(fields, chartObj, stale) });
 	});
 	return orderByUsage(tasks, (t)=>String(t.name).split(':')[0]);
 }
@@ -140,7 +142,9 @@ export function scheduleDataWarmGroup(generationKey, tasks){
 			return;
 		}
 		Promise.resolve()
-			.then(()=>runInBackgroundScope(entry.task))   // 任务同步起调的请求带后台优先级头
+			// 算得久的任务边算边问 stale():用户动手了、换了盘就停;交回 'later' = 停在半路,等人歇下来再接着算
+			.then(()=>runInBackgroundScope(()=>entry.task(()=>paused || entry.generation !== dataGroupGeneration)))   // 任务同步起调的请求带后台优先级头
+			.then((r)=>{ if(r === 'later' && entry.generation === dataGroupGeneration){ dataGroupTasks.unshift(entry); } })
 			.catch(()=>{ /* 预热失败静默:首点回到冷即付的现状 */ })
 			.finally(()=>{ scheduleIdle(pump); });
 	};

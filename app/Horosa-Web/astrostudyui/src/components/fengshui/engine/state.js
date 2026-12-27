@@ -39,8 +39,13 @@ export const stateMethods = {
 			: '';
 		return {
 			status: this.status,
+			mode: this.mode,
 			imgLoaded: this.imgLoaded,
-			rectActive: this.rect.active,
+			planName: this.planName || '',
+			planBlank: !!this.planBlank,
+			imgW: this.imgLoaded ? this.img.width : 0,
+			imgH: this.imgLoaded ? this.img.height : 0,
+			rectActive: this.rect.active || (this.mode === 'drawRect' && !!this.rectBefore),
 			rectRotation: this.rect.rotation || 0,
 			unitAzimuth: this.unitAzimuth,
 			doorImageAngle: this.doorImageAngle,
@@ -53,7 +58,7 @@ export const stateMethods = {
 			periodMode: this.periodMode,
 			snapEnabled: this.snapEnabled,
 			panMode: this.panMode,
-			zoomPct: Math.round(this.viewScale * 100),
+			zoomPct: this.glideRaf ? 100 : Math.round(this.viewScale * 100),   // 正滑回「适合窗口」的途中也报落定后的数
 			markerType: this.markerType,
 			currentFilter: this.currentFilter,
 			selectedMarkerId: this.selectedMarkerId,
@@ -64,7 +69,7 @@ export const stateMethods = {
 			bagua: this.techMode === 'bagua' ? this.buildBaguaAnalysis() : null,
 			markers,
 			summary,
-			canUndo: this.historyStack.length >= 2,
+			canUndo: this.historyStack.length >= 2 || !!this.historyTimer,
 			canRedo: this.redoStack.length > 0,
 			snapshotText: this.buildAiSnapshotText(),
 		};
@@ -111,11 +116,15 @@ export const stateMethods = {
 		this.techMode = s.techMode || 'naqi';
 		this.baguaOrient = s.baguaOrient ?? null;
 		this.diskSkin = s.diskSkin || 'draw';
-		this.drawAll();
+		this.mode = 'none';
+		this.draft = null;
+		this.rectBefore = null;
+		this.refit(false);
 		this.historyLocked = false;
 	},
 
 	initHistory() {
+		if (this.historyTimer) { clearTimeout(this.historyTimer); this.historyTimer = null; }
 		this.historyStack = [this.captureState()];
 		this.redoStack = [];
 	},
@@ -130,15 +139,24 @@ export const stateMethods = {
 	scheduleHistoryPush() {
 		if (this.historyLocked) return;
 		clearTimeout(this.historyTimer);
-		this.historyTimer = setTimeout(() => this.pushHistory(), 350);
+		this.historyTimer = setTimeout(() => { this.historyTimer = null; this.pushHistory(); this.emit(); }, 350);
+	},
+
+	// 滑块、数字框那几步是过一会儿才记的:先记下,撤销才退得准
+	flushHistory() {
+		if (!this.historyTimer) return;
+		clearTimeout(this.historyTimer);
+		this.historyTimer = null;
+		this.pushHistory();
 	},
 
 	undo() {
+		this.flushHistory();
 		if (this.historyStack.length < 2) return;
 		const cur = this.historyStack.pop();
 		this.redoStack.push(cur);
-		this.applySnapshot(this.historyStack[this.historyStack.length - 1]);
-		this.setStatus('已撤销上一步。');
+		this.applySnapshot({ ...this.historyStack[this.historyStack.length - 1], diskSkin: this.diskSkin });   // 盘面样式是看法,不跟着退
+		this.setStatus('退回了一步。');
 		this.emit();
 	},
 
@@ -146,8 +164,8 @@ export const stateMethods = {
 		if (this.redoStack.length === 0) return;
 		const next = this.redoStack.pop();
 		this.historyStack.push(next);
-		this.applySnapshot(next);
-		this.setStatus('已重做一步。');
+		this.applySnapshot({ ...next, diskSkin: this.diskSkin });
+		this.setStatus('重新做了一步。');
 		this.emit();
 	},
 };

@@ -89,3 +89,20 @@ describe('占星地图快照 · 本地空间线 / 地理等价线(Q-440)', () =>
 		expect(buildAcgSectionText()).toContain('0°♈ 子午线 12.50°E(自定义)');
 	});
 });
+
+describe('占星地图快照 · 星下点与离落点最近的线', () => {
+	const chart = require('./fixtures/acgLondon1990.json');
+	const text = (ui) => { clearAcgSnapshot(); setAcgSnapshot(chart, ui); return buildAcgSectionText(); };
+	it('每颗星一行带上星下点;后端没给星下点就不写', () => {
+		expect(text({ showLS: false })).toMatch(/- ?太阳.*· 星下点 23\.44°N 0\.48°E/);
+		clearAcgSnapshot(); setAcgSnapshot({ meta: {}, planets: { Sun: { lines: { mc: { lon: 1 }, ic: { lon: -179 } } } } }, {});
+		expect(buildAcgSectionText()).not.toContain('星下点');
+	});
+	it('有落点才写最近的线;只计选中的线', () => {
+		const pointReport = { lat: 35, lon: 135, orb: 2, hits: [] };
+		expect(text({})).not.toContain('离这里最近的线');
+		expect(text({ pointReport })).toMatch(/离这里最近的线\(地面距离\):(.+线 \d+ 公里、){4}.+线 \d+ 公里/);
+		expect(text({ pointReport, lines: ['Sun:MC'] })).toMatch(/离这里最近的线\(地面距离\):太阳中天线 \d+ 公里$/m);
+		expect(text({ pointReport, lines: [] })).not.toContain('离这里最近的线');
+	});
+});

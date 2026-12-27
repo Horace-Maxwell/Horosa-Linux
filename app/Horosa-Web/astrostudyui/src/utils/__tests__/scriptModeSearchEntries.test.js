@@ -14,7 +14,7 @@ import { filterDeletedLogEntries } from '../../components/user/DeletedLogPanel';
 import { pageMatchesQuery, matchedKeyword } from '../../components/HomePageSetup';
 import { filterBiFaListByQuery } from '../../components/lrzhan/main/referenceOverview';
 import { BIFA_LIST } from '../../components/liureng/LRBiFaDoc';
-import { buildStarIndex, findStarByName, suggestStars } from '../../components/planetarium/planetariumStarSearch';
+import { buildStarIndex, findStarByName } from '../../components/planetarium/planetariumStarSearch';
 import { withQueryVariants } from '../../services/xuanshi';
 
 const SRC = path.resolve(__dirname, '../..');
@@ -255,7 +255,6 @@ describe('天文馆星名搜索', () => {
 		expect(findStarByName(idx, '織女一').name).toBe('Vega');
 		expect(findStarByName(idx, '織女').name).toBe('Vega');
 		expect(findStarByName(idx, '织女一').name).toBe('Vega');
-		expect(suggestStars(idx, '織').map((e)=>e.star.name)).toEqual(['Vega']);
 	});
 });
 
@@ -274,24 +273,11 @@ describe('玄学史检索(后端)', () => {
 	});
 });
 
-describe('名人库页内检索(iframe 里的 SQL)', () => {
-	const html = fs.readFileSync(path.join(SRC, '..', 'public', 'astrodata', 'index.html'), 'utf8');
-	it('姓名检索与分类检索都按「任一写法」拼 SQL', () => {
-		const where = html.slice(html.indexOf('function buildWhere'), html.indexOf('function orderBy'));
-		const facet = html.slice(html.indexOf('function renderFacet'), html.indexOf('function toggleCat'));
-		expect(where).toMatch(/kwAlts\(kw\)/);
-		expect(facet).toMatch(/kwAlts\(kw\)/);
-	});
-	it('kwAlts:宿主给的写法并进来;独立打开时只有原词', async () => {
-		const src = html.slice(html.indexOf('function kwAlts'), html.indexOf('/* ---------- facet'));
-		// eslint-disable-next-line no-new-func
-		const make = (win)=>new Function('window', `${src}; return kwAlts;`)(win);
-		expect(make({})('张三')).toEqual(['张三']);
-		await hant();
-		expect(make({ __horosaScriptQueryVariants: scriptQueryVariants })('張三')).toEqual(['張三', '张三']);
-	});
-	it('宿主页在 iframe 加载时挂上 scriptQueryVariants', () => {
-		const page = fs.readFileSync(path.join(SRC, 'components/astrodata/AstrodataPage.js'), 'utf8');
-		expect(page).toMatch(/__horosaScriptQueryVariants\s*=\s*scriptQueryVariants/);
+describe('名人录的检索', () => {
+	it('姓名 / 职业 / 出生地与简介都按「任一写法」找', () => {
+		const page = fs.readFileSync(path.join(SRC, 'components/astrodata/CelebrityRoll.js'), 'utf8');
+		const directory = fs.readFileSync(path.join(SRC, 'utils/astrodata/celebrityDirectory.js'), 'utf8');
+		expect(directory).toMatch(/scriptQueryVariants\(/);
+		expect(page).toMatch(/queryVariants\(q\)\.then\(/);
 	});
 });

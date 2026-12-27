@@ -44,7 +44,7 @@ export function zeriPayloadToStatePatch(zeri, state, opts){
 		next.results = zeri.results;
 		next.truncated = !!zeri.truncated;
 		// 中途取消的部分结果:载回仍标明只是部分(没记 = 完整结果;有 cancelled 这一项的宿主才收)
-		if(Object.prototype.hasOwnProperty.call(st, 'cancelled')){ next.cancelled = zeri.cancelled && typeof zeri.cancelled === 'object' ? { at: `${zeri.cancelled.at || ''}` } : null; }
+		if(Object.prototype.hasOwnProperty.call(st, 'cancelled')){ next.cancelled = readPartialMark(zeri.cancelled); }
 	}
 	return Object.keys(next).length ? next : null;
 }
@@ -193,7 +193,13 @@ export function restoreZeriWorkbenchFromCase(host, scope, opts){
 	// 缺省改过向的键(zeriOptionDefaults.withFullDefaults 的 legacySaved):宿主登记的旧存案补值随打底函数带过去
 	if(fullDefaultOptions && host.zeriLegacySavedOptions && typeof host.zeriLegacySavedOptions === 'object'){ fullDefaultOptions.legacySaved = host.zeriLegacySavedOptions; }
 	const next = zeriPayloadToStatePatch(zeri, host.state, { fullDefaultOptions }) || {};
-	if(workbenchOnly){ delete next.pickText; }
+	// 盘由内嵌页自己复原的几家:存案的点选时刻只交给看盘那一条认行(casePick),不进宿主的起盘时刻
+	if(workbenchOnly){
+		if(Object.prototype.hasOwnProperty.call(host.state || {}, 'casePick')){ next.casePick = next.pickText || ''; }
+		delete next.pickText;
+	}
+	// 重开事盘先看那张盘;结果随事盘回来,点「回到结果」就是当时那一份
+	if(host.state && Object.prototype.hasOwnProperty.call(host.state, 'searchOpen')){ next.searchOpen = false; }
 	// 存案没带扫描结果:结果列表跟着清空(否则留着本会话上一次扫描的结果,判读却按存案口径)。清成「没扫过」(null),
 	// 不是「扫过、0 命中」([]):工作台据此显示「尚未择时」,再存一次也不会固化成扫过
 	if(!Array.isArray(zeri.results)){
@@ -286,6 +292,24 @@ function sameFieldValue(a, b){
 	return `${fa === undefined || fa === null ? '' : fa}` === `${fb === undefined || fb === null ? '' : fb}`;
 }
 
+// 这份结果只扫了一部分的标记:取消了 { at };服务中途断了再带 broke;还在搜 = running(搜着就存、搜着就交给 AI,都得写明)。完整 = null
+export function partialMark(host){
+	const st = (host && host.state) || {};
+	if(!Array.isArray(st.results)){ return null; }
+	if(st.cancelled && typeof st.cancelled === 'object'){ return readPartialMark(st.cancelled); }
+	return st.scanning ? { at: `${(host && host._scanAt) || ''}`, running: true } : null;
+}
+// 搜到一半服务断了(十门同一条路):已扫出的留着,标明「中途断了 · 只扫到 某刻」,不冒充完整结果;一步都没扫成的只报原因
+export function brokenScanState(host){
+	const st = (host && host.state) || {};
+	const some = Array.isArray(st.results) && st.results.length > 0;
+	const at = `${(host && host._scanAt) || ''}`;
+	return some || at ? { results: st.results || [], cancelled: { at, broke: true } } : null;
+}
+export function readPartialMark(c){
+	return c && typeof c === 'object' ? { at: `${c.at || ''}`, ...(c.broke ? { broke: true } : null), ...(c.running ? { running: true } : null) } : null;
+}
+
 // 存档负载(与还原同形):cfg/tree/results/truncated 之外补 geo/options/natal/pickText(缺者不写键)。
 // plotted(可选):内嵌页实际起盘所用的 fields(所见那张盘)—— 覆盖层里与它不同的键是没确定、没上盘的草稿,不随存案
 export function buildZeriCasePayload(host, plotted){
@@ -296,8 +320,9 @@ export function buildZeriCasePayload(host, plotted){
 		results: st.results,
 		truncated: !!st.truncated,
 	};
-	// 中途取消的部分结果:存案标明(载回 / 快照照样写「只扫到 某刻」)
-	if(st.cancelled && typeof st.cancelled === 'object' && Array.isArray(st.results)){ out.cancelled = { at: `${st.cancelled.at || ''}` }; }
+	// 只是部分结果:存案标明(载回 / 快照照样写「只扫到 某刻」)
+	const mark = partialMark(host);
+	if(mark){ out.cancelled = mark; }
 	const geo = (host && host._scanGeo) || st.geo;
 	const options = (host && host._scanOptions) || st.options;
 	if(geo && typeof geo === 'object'){ out.geo = { ...geo }; }

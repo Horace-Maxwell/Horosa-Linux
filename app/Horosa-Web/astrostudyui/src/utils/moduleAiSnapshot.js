@@ -83,10 +83,6 @@ function noteCastMeta(moduleName, meta){
 	}
 	try{ if(typeof window !== 'undefined'){ window.dispatchEvent(new CustomEvent(MODULE_SNAPSHOT_META_EVENT, { detail: { module: moduleName } })); } }catch(e){ /* 无窗口不广播 */ }
 }
-// 这一法的快照写过几次(本次会话;0 = 还没写过)
-export function moduleSnapshotVersion(moduleName){
-	return SNAPSHOT_VERSION.get(moduleName) || 0;
-}
 // 这一法盘面最近一次写下的起课时刻(本次会话里没起过 = null)
 export function moduleCastMeta(moduleName){
 	return LAST_CAST_META.get(moduleName) || null;

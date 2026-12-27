@@ -1,6 +1,7 @@
 // 六壬页 · AI 快照保存与刷新、事盘回灌、存案
 // 从 LiuRengMain.js 按职责拆出的 LiuRengMain 方法:this 仍是 LiuRengMain 实例,门面里 mixinMethods(LiuRengMain, …) 原样挂回原型(与写在类里等价)。
 // 读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
+import { answerNothing } from '../../../utils/moduleSnapshotRefresh';
 import { message } from 'antd';
 import DateTime from '../../comp/DateTime';
 import { saveModuleAISnapshot } from '../../../utils/moduleAiSnapshot';
@@ -135,8 +136,8 @@ export const caseStateMethods = {
 			next.liureng = p.liureng;
 			this._godsReqSeq = (this._godsReqSeq || 0) + 1;   // 在途的起课作废:课由存档复原
 		}
-		if(p.runyear !== undefined && p.runyear !== null){
-			next.runyear = p.runyear;
+		if(p.liureng || p.runyear){
+			next.runyear = p.runyear || null;   // 这一课没有行年就是没有,不留上一课的
 			this._runYearReqSeq = (this._runYearReqSeq || 0) + 1;   // 在途的行年作废:行年由存档复原
 		}
 		// 出生档回灌(birth=草稿、calcBirth=已应用),行年/本命按存档出生档校正,不再被当前档覆盖。
@@ -249,6 +250,7 @@ export const caseStateMethods = {
 		if(moduleName !== (this.props.techniqueScope || 'liureng')){
 			return;
 		}
+		if(!this.state.liureng && !this.props.techniqueScope){ answerNothing(evt); return; }
 		const snapshotText = this.saveLiuRengAISnapshot(null, this.state.liureng, this.state.runyear, this.state.wuxing, this.state.guireng);
 		if(snapshotText && evt && evt.detail && typeof evt.detail === 'object'){
 			evt.detail.snapshotText = snapshotText;

@@ -5,7 +5,7 @@ import { randomStr, } from './helper';
 // v13 — P0 解耦补齐:投影(pdProjection)×定局(pdFrame)正交两维 + 平行/框架/自定义钥匙/
 // S·P 清单/界系变体。升 SYNC_REV 强制旧持久化 chart 回收重算。
 // v28 — 南半球读法的盘换回真黄经来算(天体对天体的弧与不开时相同,界按标签星座取);恒星盘各点赤经赤纬统一取本日真春分点。
-export const PD_SYNC_REV = 'pd_method_sync_v30';
+export const PD_SYNC_REV = 'pd_method_sync_v31';
 export const DEFAULT_PD_METHOD = 'core_alchabitius';
 export const DEFAULT_PD_PROJECTION = 'ptolemy';       // = core_alchabitius 的投影分量(锁死组合)
 export const DEFAULT_PD_FRAME = 'alcabitius';         // = core_alchabitius 的定局分量(锁死组合)
@@ -72,27 +72,27 @@ export const PD_EXTRA_SETTING_SPECS = [
 	// 自陈行也并进弧算法那一行;哪些组合受影响见 PD_GEOMETRY_APPLIES
 	{ key: 'pdGeometry', type: 'select', default: 'improved', label: '几何口径', group: '方向', inProjection: true,
 		options: [{ value: 'improved', label: '改进' }, { value: 'classic', label: '经典' }],
-		help: '改进 = 严格按球面几何(与赤经起点无关);经典 = 传统程序写法。只在「弧算法」下拉里列了两项的方法上有差别' },
+		help: '改进 = 严格按球面几何(与赤经起点无关)；经典 = 传统程序写法。只在「弧算法」下拉里列了两项的方法上有差别' },
 	{ key: 'pdAspectSide', type: 'select', default: 0, label: '相位侧', group: '方向',
 		options: [{ value: 0, label: '两侧都出' }, { value: 1, label: '只出右旋' }, { value: 2, label: '只出左旋' }],
-		help: '右旋 = 相位点在迫星黄经减相位处,左旋 = 加相位处;只出右旋时本体应星不出合相;冲两侧都出' },
+		help: '右旋 = 相位点在迫星黄经减相位处，左旋 = 加相位处；只出右旋时本体应星不出合相；冲两侧都出' },
 	{ key: 'pdTradConverse', type: 'switch', default: 1, label: '传统逆向', group: '方向',
-		help: '开 = 应星被周日运动带到迫星相位点(传统);关 = 迫星相位点被带到应星本命位置' },
+		help: '开 = 应星被周日运动带到迫星相位点(传统)；关 = 迫星相位点被带到应星本命位置' },
 	{ key: 'pdIgnoreSigLat', type: 'switch', default: 0, label: '忽略应星黄纬', group: '取点' },
 	{ key: 'pdIgnorePromLat', type: 'switch', default: 0, label: '忽略迫星黄纬', group: '取点',
-		help: '把迫星黄纬当 0。黄道制下「相位点黄纬」为「在黄道上」时迫星本就不带黄纬,开不开一样;选了其余黄纬档时开它 = 退回在黄道上;世俗照常起作用;Field Plane 下「改进」照常起作用、「经典」不起作用' },
+		help: '把迫星黄纬当 0。黄道制下「相位点黄纬」为「在黄道上」时迫星本就不带黄纬，开不开一样；选了其余黄纬档时开它 = 退回在黄道上；世俗照常起作用；Field Plane 下「改进」照常起作用、「经典」不起作用' },
 	{ key: 'pdLunarParallax', type: 'switch', default: 0, label: '月亮视差', group: '取点',
-		help: '月亮作迫星时用出生地看到的位置(站心);作应星不变' },
+		help: '月亮作迫星时用出生地看到的位置(站心)；作应星不变' },
 	{ key: 'pdTruePosition', type: 'switch', default: 0, label: '真位置', group: '取点',
-		help: '本体取几何位置(不计光行时、光行差),福点随日月同步' },
+		help: '本体取几何位置(不计光行时、光行差)，福点随日月同步' },
 	{ key: 'pdSolarArcRegressive', type: 'switch', default: 0, label: '逆向弧用出生前太阳', group: '方向',
-		help: '只对度数Key「真太阳弧(含经典平黄赤交角档)/ Van Dam」:关 = 正负弧都看出生后太阳走过的度数;开 = 负弧改看出生前倒行的太阳。只改日期,弧不变' },
+		help: '只对度数Key「真太阳弧(含经典平黄赤交角档)/ Van Dam」：关 = 正负弧都看出生后太阳走过的度数；开 = 负弧改看出生前倒行的太阳。只改日期，弧不变' },
 	{ key: 'pdYearDays', type: 'select', default: 0, label: '日期年长', group: '日期', selectWidth: 108,
 		options: [{ value: 0, label: '实际天数' }, { value: 1, label: '365 / 366' }],
-		help: '弧换成年数后,整年取第 N 个周年,年内零头 × 年长折成天数。实际天数 = 到下一周年日的实际天数(有 2 月 29 日即 366);365 / 366 = 定长年(按日历写法取 365 或 366,规则见帮助手册)。两档同一时刻最多差 1 天,只改日期,弧不变' },
+		help: '弧换成年数后，整年取第 N 个周年，年内零头 × 年长折成天数。实际天数 = 到下一周年日的实际天数(有 2 月 29 日即 366)；365 / 366 = 定长年(按日历写法取 365 或 366，规则见帮助手册)。两档同一时刻最多差 1 天，只改日期，弧不变' },
 	{ key: 'pdPromAspectLat', type: 'select', default: 0, label: '相位点黄纬', group: '取点', selectWidth: 108,
 		options: [{ value: 0, label: '在黄道上' }, { value: 1, label: '合冲带黄纬' }, { value: 2, label: '余弦递减' }, { value: 3, label: '线性递减' }, { value: 4, label: '按宫位' }],
-		help: '只对黄道制:迫星相位点带不带黄纬。在黄道上 = 黄纬 0;合冲带黄纬 = 合点取迫星黄纬、冲点取相反数,其余相位仍在黄道上;余弦递减 = 相位点在以迫星为顶点的大圆上,tan 黄纬 = tan 迫星黄纬 × 相位角余弦(合满、四分 0、冲取反);线性递减 = 黄纬 × (1 − 相位角 / 90);按宫位 = 相位点取一个黄纬,让它在所选方位法的宫位里离自己黄道垂足的偏移与迫星本体相同(Placidus / Regiomontanus / Campanus / Topocentric / Horizontal / Koch / Alcabitius / Meridian,其余方位法仍在黄道上)。应星照用自己的黄纬;世俗制不受影响' },
+		help: '只对黄道制：迫星相位点带不带黄纬。在黄道上 = 黄纬 0；合冲带黄纬 = 合点取迫星黄纬、冲点取相反数，其余相位仍在黄道上；余弦递减 = 相位点在以迫星为顶点的大圆上，tan 黄纬 = tan 迫星黄纬 × 相位角余弦(合满、四分 0、冲取反)；线性递减 = 黄纬 × (1 − 相位角 / 90)；按宫位 = 相位点取一个黄纬，让它在所选方位法的宫位里离自己黄道垂足的偏移与迫星本体相同(Placidus / Regiomontanus / Campanus / Topocentric / Horizontal / Koch / Alcabitius / Meridian，其余方位法仍在黄道上)。应星照用自己的黄纬；世俗制不受影响' },
 ];
 export const PD_EXTRA_SETTING_KEYS = PD_EXTRA_SETTING_SPECS.map((s)=>s.key);
 
@@ -412,7 +412,7 @@ const PD_FIELD_PLANE_DEDICATED_PROJECTIONS = ['ptolemy', 'placidus', 'regiomonta
 // 矩阵里不起作用的组合这里必须给出原因,起作用的必须返回空串。
 const PD_LEGACY_INERT_KEYS = ['pdTradConverse', 'pdIgnoreSigLat', 'pdIgnorePromLat', 'pdLunarParallax', 'pdTruePosition',
 	'pdPromAspectLat', 'pdSolarArcRegressive', 'pdAntiscia', 'pdTerms', 'pdParallel', 'pdDirect', 'pdConverse'];
-const PD_LEGACY_REASON = 'Horosa原方法是本程序沿革保留的旧内核,黄道制下不读这一项;换其余弧算法才起作用';
+const PD_LEGACY_REASON = 'Horosa原方法是本程序沿革保留的旧内核，黄道制下不读这一项；换其余弧算法才起作用';
 // 表里本就列四轴应星(上升 / 天顶 / 下降 / 天底)的世俗核:应星扩展再勾下降 / 天底只是重复
 const PD_MUNDO_AXIS_KERNELS = ['ptolemy', 'placidus', 'regiomontanus', 'campanus', 'morinus', 'horizontal', 'koch'];
 const PD_SOLAR_RA_TIME_KEYS = ['TrueSolarArc', 'TrueSolarArcMean', 'VanDam'];
@@ -433,37 +433,37 @@ export function pdSettingInertReason(key, ctx){
 	}
 	switch(key){
 		case 'pdTradConverse':
-			if(t === 4){ return 'Field Plane 的相位点本就是迫星在动,传统 / 新式逆向是同一条弧'; }
-			if(t === 0 && proj === 'in_zodiaco_abs'){ return 'Edmund Jones 的弧不分方向,逆向写法不影响结果'; }
+			if(t === 4){ return 'Field Plane 的相位点本就是迫星在动，传统 / 新式逆向是同一条弧'; }
+			if(t === 0 && proj === 'in_zodiaco_abs'){ return 'Edmund Jones 的弧不分方向，逆向写法不影响结果'; }
 			return '';
 		case 'pdDirect':
 		case 'pdConverse':
-			if(t === 0 && proj === 'in_zodiaco_abs'){ return 'Edmund Jones 的弧不分方向,顺 / 逆勾选对它不起作用'; }
+			if(t === 0 && proj === 'in_zodiaco_abs'){ return 'Edmund Jones 的弧不分方向，顺 / 逆勾选对它不起作用'; }
 			return '';
 		case 'pdIgnoreSigLat':
 			// 世俗制的 Along Ecliptic 走世俗核(用应星真位置),不在此列
 			if(proj === 'morinus' || (proj === 'in_zodiaco_lon' && t !== 1) || (t === 0 && PD_ECLIPTIC_POINT_PROJECTIONS.indexOf(proj) >= 0)){
-				return '该弧算法按应星的黄道度数取点(黄纬恒为 0),忽略与否结果相同';
+				return '该弧算法按应星的黄道度数取点(黄纬恒为 0)，忽略与否结果相同';
 			}
 			return '';
 		case 'pdIgnorePromLat':
 			if(t === 0 && (PD_ECLIPTIC_POINT_PROJECTIONS.indexOf(proj) >= 0 || proj === 'in_zodiaco_lon')){
-				return '该弧算法把迫星点投到黄道上(黄纬恒为 0),忽略与否结果相同';
+				return '该弧算法把迫星点投到黄道上(黄纬恒为 0)，忽略与否结果相同';
 			}
-			if(t === 0 && !v.pdPromAspectLat){ return '黄道制下「相位点黄纬」为「在黄道上」时迫星相位点本就不带黄纬;改选其余黄纬档后此项才起作用'; }
-			if(t === 4 && proj === 'in_zodiaco_lon'){ return 'Along Ecliptic 只用黄经,不带黄纬'; }
+			if(t === 0 && !v.pdPromAspectLat){ return '黄道制下「相位点黄纬」为「在黄道上」时迫星相位点本就不带黄纬；改选其余黄纬档后此项才起作用'; }
+			if(t === 4 && proj === 'in_zodiaco_lon'){ return 'Along Ecliptic 只用黄经，不带黄纬'; }
 			if(t === 4 && `${c.geometry || ''}` === 'classic'){ return 'Field Plane「（经典）」口径下此项不起作用(相位点照借黄纬)'; }
 			return '';
 		case 'pdPromAspectLat':
 			// Field Plane 选 Along Ecliptic 时走的是黄道制的沿黄道核,此项照常起作用
-			if(t !== 0 && !(t === 4 && proj === 'in_zodiaco_lon')){ return '世俗制与 Field Plane 用天体真位置,不受此项影响'; }
-			if(PD_ECLIPTIC_POINT_PROJECTIONS.indexOf(proj) >= 0){ return '该弧算法把所有点投到黄道上(黄纬恒为 0),此项不起作用'; }
+			if(t !== 0 && !(t === 4 && proj === 'in_zodiaco_lon')){ return '世俗制与 Field Plane 用天体真位置，不受此项影响'; }
+			if(PD_ECLIPTIC_POINT_PROJECTIONS.indexOf(proj) >= 0){ return '该弧算法把所有点投到黄道上(黄纬恒为 0)，此项不起作用'; }
 			return '';
 		case 'pdSolarArcRegressive':
 			if(PD_SOLAR_RA_TIME_KEYS.indexOf(`${c.timeKey || ''}`) < 0){ return '只对度数Key「真太阳弧 / Van Dam」起作用'; }
 			return '';
 		case 'pdRaptParallel':
-			if(t !== 1){ return '急动平行是严格世界主限技法:先把「方向」切到 In Mundo'; }
+			if(t !== 1){ return '急动平行是严格世界主限技法：先把「方向」切到 In Mundo'; }
 			return '';
 		default:
 			return '';
@@ -480,8 +480,8 @@ export function pdExtensionOptionInertReason(group, value, ctx){
 	const proj = c.projection || DEFAULT_PD_PROJECTION;
 	if(t === 0 && proj === 'horosa_legacy'){ return PD_LEGACY_REASON; }
 	if(group === 'pdSignificators' && (value === 'Desc' || value === 'IC')){
-		if(t === 1 && PD_MUNDO_AXIS_KERNELS.indexOf(proj) >= 0){ return '这一世俗核的表里本就列四轴应星(上升 / 天顶 / 下降 / 天底),再勾只是重复'; }
-		if(t === 4 && proj !== 'in_zodiaco_lon'){ return 'Field Plane 的表里本就列四轴应星(上升 / 天顶 / 下降 / 天底),再勾只是重复'; }
+		if(t === 1 && PD_MUNDO_AXIS_KERNELS.indexOf(proj) >= 0){ return '这一世俗核的表里本就列四轴应星(上升 / 天顶 / 下降 / 天底)，再勾只是重复'; }
+		if(t === 4 && proj !== 'in_zodiaco_lon'){ return 'Field Plane 的表里本就列四轴应星(上升 / 天顶 / 下降 / 天底)，再勾只是重复'; }
 	}
 	return '';
 }

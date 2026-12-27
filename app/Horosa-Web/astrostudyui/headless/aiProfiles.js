@@ -33,13 +33,13 @@ function presetProviderOptions(providerType){
 export function newProviderProfile(spec){
 	const s = spec || {};
 	const providerType = `${s.providerType || ''}`.trim().toLowerCase();
-	if(!PROVIDER_PRESETS[providerType]){ throw new Error(`不认识的接口类型 ${s.providerType}(可选:${PROVIDER_TYPES.join(' / ')})`); }
+	if(!PROVIDER_PRESETS[providerType]){ throw new Error(`不认识的接口类型 ${s.providerType}(可选：${PROVIDER_TYPES.join(' / ')})`); }
 	const preset = getProviderPreset(providerType);
 	const models = (Array.isArray(s.models) ? s.models : `${s.models || s.model || ''}`.split(/[\s,，]+/)).map((m)=>`${m}`.trim()).filter(Boolean);
 	const chat = models.length ? models : (preset.defaultChatModels || []).slice();
-	if(!chat.length){ throw new Error(`${preset.label} 没有预设模型:用 --model 指定(如 --model llama3.1)`); }
+	if(!chat.length){ throw new Error(`${preset.label} 没有预设模型：用 --model 指定(如 --model llama3.1)`); }
 	const baseUrl = cleanProviderBaseUrl(s.baseUrl) || preset.baseUrl;
-	if(!baseUrl){ throw new Error('自定义兼容接口要给地址:--base-url https://…/v1'); }
+	if(!baseUrl){ throw new Error('自定义兼容接口要给地址：--base-url https://…/v1'); }
 	const now = new Date().toISOString();
 	return {
 		id: s.id || `headless-${providerType}-${Date.now().toString(36)}`,
@@ -77,7 +77,7 @@ export async function pingProvider(profile, model, timeoutMs){
 		const rsp = await requestAIAnalysisChat({
 			providerType: profile.providerType, apiKey: profile.apiKey, baseUrl: profile.baseUrl, model,
 			providerOptions: { ...(profile.providerOptions || {}), requestTimeoutMs: Number(timeoutMs) > 0 ? Number(timeoutMs) : 30000 },
-			messages: [{ role: 'system', content: '连通测试:只回复 OK 两个字母,不要别的。' }, { role: 'user', content: 'ping' }],
+			messages: [{ role: 'system', content: '连通测试：只回复 OK 两个字母，不要别的。' }, { role: 'user', content: 'ping' }],
 		});
 		const result = rsp && rsp.Result ? rsp.Result : null;
 		const content = result && result.content ? `${result.content}`.trim() : '';

@@ -43,7 +43,7 @@ describe('可维护性棘轮:只许减少', ()=>{
 });
 
 describe('检测器一红一绿', ()=>{
-	test('样式四项:变量定义 / var 兜底 / 局部层级(< 100)不计,写死的计', ()=>{
+	test('样式四项:变量定义 / var 兜底 / 局部层级(< 100)不计，写死的计', ()=>{
 		const red = R.measureLess(`
 			.a { color: #fff; background: rgba(0,0,0,.2) !important; z-index: 1200; font-size: 12.5px; }
 			.z { z-index: 30; }
@@ -57,7 +57,7 @@ describe('检测器一红一绿', ()=>{
 			/* .d { z-index: 9999; } */`);
 		expect(green).toEqual({ important: 0, zIndexLiteral: 0, fontLiteral: 0, colorLiteral: 0 });
 	});
-	test('原生基础控件:antd 直引计,xq-ui 自身不计,别的 antd 组件不计', ()=>{
+	test('原生基础控件:antd 直引计,xq-ui 自身不计，别的 antd 组件不计', ()=>{
 		expect(R.measureJs("import { Switch, Button, Spin as S } from 'antd';\nimport Empty from 'antd/lib/empty';", 'components/x/A.js').rawAntd).toBe(3);
 		expect(R.measureJs("import { Switch } from 'antd';", 'components/xq-ui/index.js').rawAntd).toBe(0);
 		expect(R.measureJs("import { Button, Modal } from 'antd';", 'components/x/A.js').rawAntd).toBe(0);

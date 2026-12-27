@@ -540,7 +540,7 @@ pub(crate) fn tar_extract_strip1_with(
             Err(err) => {
                 // dest 此时可能有 native 半成品:外部 tar 重解同一批条目全量覆盖,无残留风险。
                 eprintln!(
-                    "[extract] native 解压失败,自动回退外部 tar 重解 {}: {err:#}",
+                    "[extract] native 解压失败，自动回退外部 tar 重解 {}: {err:#}",
                     archive.display()
                 );
             }

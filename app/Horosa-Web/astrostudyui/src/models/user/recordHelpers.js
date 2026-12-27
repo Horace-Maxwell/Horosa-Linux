@@ -1,13 +1,13 @@
 // 用户模型 · 存取提示与当前档案联动:只在本次运行有效 / 删除没写进的提示、清掉 / 从存储重载当前事盘、摘掉当前命盘
 // 从 user.js 按职责拆出(门面保留原导入路径与对外导出;读源码的检查读「子模块 + 门面」全集,见 scripts/source-sets.json)。
-import { RECORD_NOT_PERSISTED_NOTE, recordStorePersisted, RECORD_DELETE_NOT_PERSISTED_NOTE } from '../../utils/recordStoreNotice';
+import { RECORD_NOT_PERSISTED_NOTE, recordStorePersisted, RECORD_DELETE_NOT_PERSISTED_NOTE, sentenceSpans } from '../../utils/recordStoreNotice';
 import { message } from 'antd';
 import { DAY_BOUNDARY_LOCKS_RELEASED } from '../../utils/dayBoundaryLock';
 
 // 写入后只在本次运行有效(本机存储不可用)→ 提示;已落盘不打扰(这些入口落盘成功时本来就不弹成功提示)
 export function warnIfSessionOnly(kind, text, note = RECORD_NOT_PERSISTED_NOTE){
 	if(!recordStorePersisted(kind)){
-		message.warning(`${text}${note}`);
+		message.warning(sentenceSpans([text, note]));   // 成功句与括注各一个节点,界面语言按整句换
 	}
 }
 

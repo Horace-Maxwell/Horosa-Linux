@@ -17,6 +17,15 @@ export const SVG_EXPORT_STYLE_PROPS = [
 	'text-anchor', 'dominant-baseline', 'alignment-baseline', 'baseline-shift', 'paint-order',
 ];
 
+// 写在样式里的变换(style={{ transform: 'rotate(45deg)' }}、类里的 transform):几何的一部分,不带上就全叠在原位。
+// 写在 transform 属性里的不取 —— 属性自己会带走,再写一份等于转两次
+export function cssTransformDecls(el, cs){
+	const v = `${cs.getPropertyValue('transform') || ''}`.trim();
+	if(!v || v === 'none'){ return []; }
+	if(el.getAttribute('transform') && !(el.style && el.style.transform)){ return []; }
+	return [['transform', v]].concat(['transform-origin', 'transform-box'].map((p)=>[p, `${cs.getPropertyValue(p) || ''}`.trim()]).filter((d)=>d[1]));
+}
+
 function getComputed(el){
 	try{
 		const view = (el.ownerDocument && el.ownerDocument.defaultView) || (typeof window !== 'undefined' ? window : null);
@@ -47,6 +56,7 @@ export function inlineSvgComputedStyles(original, clone){
 					dst.style.setProperty(prop, String(v).trim());
 				}
 			}
+			if(src !== original){ cssTransformDecls(src, cs).forEach(([p, v])=>dst.style.setProperty(p, v)); }
 		}
 		if(dst.attributes){
 			for(const attr of Array.from(dst.attributes)){

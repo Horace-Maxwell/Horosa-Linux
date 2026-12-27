@@ -6,9 +6,10 @@ jest.mock('../../../utils/kentangCaseSave', () => ({
 	openKentangCaseDrawer: jest.fn((arg) => { global.__tarotSaved = arg; }),
 	getKentangSavedCasePayload: jest.fn(() => mockSaved),
 }));
-jest.mock('../../../utils/moduleAiSnapshot', () => ({ saveModuleAISnapshot: jest.fn(), saveModuleAISnapshotLazy: jest.fn() }));
+jest.mock('../../../utils/moduleAiSnapshot', () => ({ saveModuleAISnapshot: jest.fn(), saveModuleAISnapshotLazy: jest.fn(), clearModuleAISnapshot: jest.fn() }));
 import { message } from 'antd';
 import TarotMain from '../TarotMain';
+import { clearModuleAISnapshot } from '../../../utils/moduleAiSnapshot';
 
 const mk = (extra) => {
 	const i = new TarotMain({ fields: null, dispatch: () => {} });
@@ -57,13 +58,17 @@ test('换牌阵放不下 → 清掉牌面并提示重录;换到托特同一张�
 	a.changeDeck('thoth');
 	expect(a.state.reading.draws[1].card.sid).toBe('wands_king');
 	expect(a.cardLabel(a.state.reading.draws[1].card)).toBe('权杖骑士');   // 托特的叫法
+	clearModuleAISnapshot.mockClear();
 	a.changeSpread('celtic');
 	expect(a.state.reading).toBeNull();
+	expect(clearModuleAISnapshot).toHaveBeenCalledWith('tarot');   // 页面上没有了,导出里也不许还有
 	expect(message.info).toHaveBeenCalledWith(expect.stringContaining('要 10 张'));
 	const b = mk({ deckId: 'rws', spreadType: 'three', useReversals: true, seedMode: 'physical', drawnInput: [{ sid: 'the_fool' }, { sid: 'wands_king' }, { sid: 'cups_queen' }] });
 	b.drawCards();
+	clearModuleAISnapshot.mockClear();
 	b.changeDeck('lenormand');
 	expect(b.state.drawn).toBeNull();
+	expect(clearModuleAISnapshot).toHaveBeenCalledWith('tarot');
 	expect(b.state.drawnInput.every((v) => !v.sid)).toBe(true);
 });
 

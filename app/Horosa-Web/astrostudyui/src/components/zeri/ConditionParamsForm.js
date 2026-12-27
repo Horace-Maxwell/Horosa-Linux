@@ -3,11 +3,13 @@ import { XQSelect, XQCheckItem, XQInputNumber } from '../xq-ui';
 import { AstroMsgCN } from '../../constants/AstroText';
 import { CONDITION_TYPES, SCAN_BODIES } from '../../divination/zeri/conditionTypes';
 import { zeriOptionEn } from '../../divination/zeri/optionEnglish';
-import { useUiEnglish } from '../../utils/uiEnglish';
+import { useUiEnglish, useUiScriptMode } from '../../utils/uiEnglish';
+import { fieldHint, fieldLabel, optionLabel } from './zeriFieldWords';
 
 const Option = XQSelect.Option;
-// 十个择日工作台都用这份表单、都在弹窗里:下拉挂进弹窗正文,不挂 body(body 门户浮层垂出弹窗底边、悬在遮罩上,点空处会误关工作台)
-const popupInModal = (t) => t.closest('.ant-modal-body') || t.parentElement;
+// 十家择日共用这份表单:在小窗口里下拉挂进弹窗正文(挂 body 会悬在遮罩上,点空处误关弹窗);
+// 在「择日」整页里挂到整页根(表单这一格自己会滚,挂在控件旁边会被裁掉;整页根仍在本页分区里,译文认得)
+const popupHost = (t) => t.closest('.ant-modal-body') || t.closest('.zr-page') || t.parentElement;
 
 // 元数据驱动的条件参数表单。整齐网格排版:两列字段对(label 定宽右对齐+控件满格),
 // 多选/时间等长控件独占整行——参差 flex-wrap 已废(用户圈报)。
@@ -15,6 +17,7 @@ const popupInModal = (t) => t.closest('.ant-modal-body') || t.parentElement;
 // 缺省仍走天星 CONDITION_TYPES,既有调用零变化。
 export default function ConditionParamsForm({ type, params, onChange, types }){
 	const uiEn = useUiEnglish();
+	useUiScriptMode();   // 标签 / 选项按界面语言取:切语言要重画
 	const spec = (types || CONDITION_TYPES)[type];
 	if(!spec){
 		return null;
@@ -27,7 +30,7 @@ export default function ConditionParamsForm({ type, params, onChange, types }){
 		onChange({ ...params, [key]: value, ...(extra || {}) });
 	};
 	// 英文界面:选项按所在的那一组认意思(单字选项离开这一组说不清);认不出的照原文,由显示层换
-	const optionText = (f, o)=>(uiEn && zeriOptionEn(o.label, f.options.map((x)=>x.label), f.label)) || o.label;
+	const optionText = (f, o)=>(uiEn && zeriOptionEn(o.label, f.options.map((x)=>x.label), f.label)) || optionLabel(o.label, f.label);
 	const cells = [];
 	spec.fields.forEach((f, idx) => {
 		if(typeof f.showIf === 'function' && !f.showIf(params)){
@@ -36,25 +39,26 @@ export default function ConditionParamsForm({ type, params, onChange, types }){
 		const key = `${f.key}_${idx}`;
 		const wide = f.kind === 'multiselect' || f.kind === 'toggle';
 		// 读屏名:标签只是旁边的一段字,与控件没有关联 —— 每个控件自带读屏名(同标签文字)
-		const a11yName = f.label || f.key;
+		const text = fieldLabel(f.label);
+		const a11yName = text || f.key;
 		const label = (
-			<span key={`${key}_l`} title={f.hint || f.label || undefined}
-				style={{ fontSize: 12, opacity: 0.7, textAlign: 'right', whiteSpace: 'nowrap', display: 'inline-block', maxWidth: wide ? '16em' : '9em', overflow: 'hidden', textOverflow: 'ellipsis', verticalAlign: 'middle' }}>
-				{f.kind === 'toggle' ? '' : f.label}
+			<span key={`${key}_l`} title={fieldHint(f.hint) || text || undefined}
+				className="zr-form-label" style={{ textAlign: 'right', display: 'inline-block', maxWidth: wide ? '16em' : (uiEn ? '12em' : '9em'), verticalAlign: 'middle', minWidth: 0, overflowWrap: 'break-word' }}>
+				{f.kind === 'toggle' ? '' : text}
 			</span>
 		);
 		let control = null;
 		if(f.kind === 'body'){
 			control = (
 				<XQSelect size="small" style={{ width: '100%' }} value={params[f.key]} aria-label={a11yName}
-					onChange={(v) => patch(f.key, v)} dropdownMatchSelectWidth={false} getPopupContainer={popupInModal}>
+					onChange={(v) => patch(f.key, v)} dropdownMatchSelectWidth={false} getPopupContainer={popupHost}>
 					{SCAN_BODIES.map((b) => (<Option key={b} value={b}>{AstroMsgCN[b] || b}</Option>))}
 				</XQSelect>
 			);
 		}else if(f.kind === 'select'){
 			control = (
 				<XQSelect size="small" style={{ width: '100%' }} value={params[f.key]} aria-label={a11yName}
-					onChange={(v) => patch(f.key, v)} dropdownMatchSelectWidth={false} getPopupContainer={popupInModal}>
+					onChange={(v) => patch(f.key, v)} dropdownMatchSelectWidth={false} getPopupContainer={popupHost}>
 					{f.options.map((o) => (<Option key={`${o.value}`} value={o.value}>{optionText(f, o)}</Option>))}
 				</XQSelect>
 			);
@@ -65,10 +69,10 @@ export default function ConditionParamsForm({ type, params, onChange, types }){
 					onChange={(v) => patch(f.key, v)}
 					maxTagCount={5}
 					dropdownMatchSelectWidth={false}
-					getPopupContainer={popupInModal}>
+					getPopupContainer={popupHost}>
 					{/* 注册表可把「选了也不判别」的档标 disabled:选项仍在(旧方案里的值照常显示),
 					    但不能再被选中 —— 比直接删档不破坏既有方案。 */}
-					{f.options.map((o) => (<Option key={`${o.value}`} value={o.value} disabled={!!o.disabled} title={o.hint || undefined}>{optionText(f, o)}</Option>))}
+					{f.options.map((o) => (<Option key={`${o.value}`} value={o.value} disabled={!!o.disabled} title={fieldHint(o.hint) || undefined}>{optionText(f, o)}</Option>))}
 				</XQSelect>
 			);
 		}else if(f.kind === 'number'){
@@ -84,7 +88,7 @@ export default function ConditionParamsForm({ type, params, onChange, types }){
 						aria-invalid={emptyNum ? 'true' : undefined}
 						style={{ width: '100%' }}
 						onChange={(v) => patch(f.key, v === null || v === undefined ? '' : Number(v))} />
-					{emptyNum ? <div style={{ fontSize: 11, color: 'var(--horosa-danger)', marginTop: 2, lineHeight: 1.4 }}>不能留空(留空会按 0 / 内置默认求值)</div> : null}
+					{emptyNum ? <div style={{ fontSize: 'var(--horosa-fs-small)', color: 'var(--horosa-danger)', marginTop: 2, lineHeight: 1.4 }}>不能留空(留空会按 0 / 内置默认求值)</div> : null}
 				</div>
 			);
 		}else if(f.kind === 'toggle'){
@@ -93,7 +97,7 @@ export default function ConditionParamsForm({ type, params, onChange, types }){
 			control = (
 				<XQCheckItem compact checked={!!params[f.key]} onClick={() => patch(f.key, !params[f.key])}
 					style={{ width: 'auto', display: 'inline-grid', minHeight: 26 }}>
-					{f.label}
+					{text}
 				</XQCheckItem>
 			);
 		}else if(f.kind === 'time'){
@@ -153,7 +157,7 @@ export default function ConditionParamsForm({ type, params, onChange, types }){
 	}
 	flushHalf();
 	flushToggles();
-	// 标签列:最窄 52px(两三个字的标签对齐成一列),长标签(「Tithi(1-30)」之类)按内容撑开(半行项封顶 9em、整行项 16em,超了省略、悬停看全),
+	// 标签列:最窄 52px(两三个字的标签对齐成一列),长标签(「Tithi(1-30)」之类)按内容撑开(半行项封顶 9em、整行项 16em,超了折行),
 	// 不再溢进右边的输入框。子网格(整行项)沿用同一档:标签都短时两种行的标签右缘对齐
 	const LABEL_COL = 'minmax(52px, max-content)';
 	const gridCell = (c, side) => (c ? [

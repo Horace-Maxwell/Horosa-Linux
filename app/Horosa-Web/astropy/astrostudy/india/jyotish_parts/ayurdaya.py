@@ -87,13 +87,13 @@ class AyurdayaMixin:
                     'method': 'Piṇḍāyu (Grahadatta)',
                     'contributions': contribs,
                     'baseYears': round(base, 2),
-                    'note': '7 曜度式基础贡献和(未施 haraṇa 减);满寿表 Sun19/Moon25/Mars15/Mer12/Jup15/Ven21/Sat20。',
+                    'note': '7 曜度式基础贡献和(未施 haraṇa 减)；满寿表 Sun19/Moon25/Mars15/Mer12/Jup15/Ven21/Sat20。',
                 },
                 'nisargayu': {
                     'method': 'Nisargāyu (自然寿)',
                     'naturalYears': nis,
                     'totalYears': 120,
-                    'note': '自然寿表(Sun20/Moon1/Mars2/Mer9/Jup18/Ven20/Sat50=120);全期派原样不施 haraṇa。',
+                    'note': '自然寿表(Sun20/Moon1/Mars2/Mer9/Jup18/Ven20/Sat50=120)；全期派原样不施 haraṇa。',
                 },
                 'amsayu': {
                     'method': 'Aṁśāyu (Satyacharya ÷200)',
@@ -104,10 +104,10 @@ class AyurdayaMixin:
                         {'key': 'bphs', 'label': 'BPHS-literal(svakṣetra×3·略逆/vargottama)', 'baseYears': round(ams_total_bphs, 2)},
                         {'key': 'multiply', 'label': 'Sārāvalī 相乘(×3·×2 合并→×6)', 'baseYears': round(ams_total_mul, 2)},
                     ],
-                    'note': '每曜 base=(自白羊角分/200)%12(≤12);Bharaṇa 分组/合并门派分歧→三选项:多数派(默认)/BPHS-literal/Sārāvalī相乘;未施 haraṇa。',
+                    'note': '每曜 base=(自白羊角分/200)%12(≤12)；Bharaṇa 分组/合并门派分歧→三选项：多数派(默认)/BPHS-literal/Sārāvalī相乘；未施 haraṇa。',
                 },
-                'methodSelection': '强者定法:Lagna 强→Aṁśāyu、Sun 强→Piṇḍāyu、Moon 强→Nisargāyu(以 bala 比强;本视图列候选不自动选)。',
-                'haranaNote': 'haraṇa 减(敌座⅓/合日½/Chakrapata/Krurodaya)门派分歧大;基础值未施,见下 harana 块的流派选项。',
+                'methodSelection': '强者定法：Lagna 强→Aṁśāyu、Sun 强→Piṇḍāyu、Moon 强→Nisargāyu(以 bala 比强；本视图列候选不自动选)。',
+                'haranaNote': 'haraṇa 减(敌座⅓/合日½/Chakrapata/Krurodaya)门派分歧大；基础值未施，见下 harana 块的流派选项。',
                 # 敌座豁免开关此前只进判读卡(ayurdaya_final),基础视图这两处 haraṇa 恒按缺省
                 # 'retrograde' 算 → 同页两卡口径不一、快照「寿命基础」不跟开关。与判读卡同源读 dasha_variants。
                 'harana': self._ayurdaya_harana(satruksetra_exemption=(self.dasha_variants or {}).get('satruksetraExemption', 'retrograde')),
@@ -221,18 +221,15 @@ class AyurdayaMixin:
                     return {'key': 'purna', 'label': '长寿 Purna(%d-120)' % int(mid_hi)}
                 return {'key': 'divya', 'label': '神寿 Divya(>120)'}
             final_years = sel_final['solarYears'] if sel_final else None
-            # ── 三对法离散寿数(读票映射:长3/2/1→120/108/91;中3/2/1→80/72/64;短3/2/1→32/36/40)。
+            # ── 三对法离散寿数(先由多数票定长 / 中 / 短,再按那一档的票数查:长3/2/1→120/108/91;中3/2/1→80/72/64;短3/2/1→32/36/40)。
             tri = self._jaimini_ayur_tri_pair()
             tri_years = None
             if tri and tri.get('available') is not False and tri.get('votes'):
                 v = tri['votes']
-                L, M, S = int(v.get('purna', 0)), int(v.get('madhya', 0)), int(v.get('alpa', 0))
-                if L > 0:
-                    tri_years = {3: 120, 2: 108, 1: 91}[L]
-                elif M > 0:
-                    tri_years = {3: 80, 2: 72, 1: 64}[M]
-                elif S > 0:
-                    tri_years = {3: 32, 2: 36, 1: 40}[S]
+                # 按多数票定的那一档查表(与 _jaimini_ayur_tri_pair 的 majority 同一个判定,三票各异时那边取中档)
+                TRI_YEARS = {'purna': {3: 120, 2: 108, 1: 91}, 'madhya': {3: 80, 2: 72, 1: 64}, 'alpa': {3: 32, 2: 36, 1: 40}}
+                band = tri.get('majority')
+                tri_years = TRI_YEARS.get(band, {}).get(int(v.get(band, 0)))
             # ── maraka 因子清单。
             SIGN_IDX = {sg: i for i, sg in enumerate(const.LIST_SIGNS)}
             lag_i = SIGN_IDX[asc.sign]
@@ -307,7 +304,7 @@ class AyurdayaMixin:
                     'override': method_override,
                     'selected': selected,
                     'scores': {k: round(v, 2) for k, v in scores.items()},
-                    'note': '强度判据按尊位级+座内推进度简化口径(Lagna 以其主代比);可手动指定法覆盖',
+                    'note': '强度判据按尊位级+座内推进度简化口径(Lagna 以其主代比)；可手动指定法覆盖',
                 },
                 'finals': finals,
                 'selectedFinal': sel_final,
@@ -315,8 +312,8 @@ class AyurdayaMixin:
                 'classBoundaries': bounds_mode,
                 'triPairYears': tri_years,
                 'triPairVotes': (tri or {}).get('votes'),
-                'triPairNote': '离散寿数按三票读表(长3/2/1→120/108/91;中→80/72/64;短→32/36/40);'
-                               '木星升档/土星降档修正之触发条件权威未详,未施',
+                'triPairNote': '离散寿数按三票读表(长3/2/1→120/108/91；中→80/72/64；短→32/36/40)；'
+                               '木星升档/土星降档修正之触发条件权威未详，未施',
                 'maraka': {
                     'sthana': {'second': second_sign, 'seventh': seventh_sign},
                     'lords': maraka_lords,
@@ -328,7 +325,7 @@ class AyurdayaMixin:
                 'navamsa64': nav64,
                 'chhidraNote': 'Chhidra 脆弱窗定义权威未详 → 不输出(不臆造)',
                 'projection': projection,
-                'disclaimer': '仅信息·非处方:风险窗口与因子清单,不构成对任何个人的生死断言',
+                'disclaimer': '仅信息·非处方：风险窗口与因子清单，不构成对任何个人的生死断言',
             }
         except Exception as exc:
             return {'available': False, 'reason': str(exc)}
@@ -475,7 +472,7 @@ class AyurdayaMixin:
                               'formulaA': round(kruro_a, 3), 'formulaB': round(kruro_b, 3)},
                 'lagnaAyu': round(lagna_ayu, 3),
                 'profiles': profiles,
-                'note': 'Piṇḍāyu haraṇa:敌座⅓/合日½取大者(逆免敌·金土免合)·Chakrapata可见半球(12→1·11→½·10→⅓·9→¼·8→1/5·7→1/6,吉星半)独立·Krurodaya总和一次(吉星望Lagna减半);未施「一宫只取最强」与Krurodaya「吉在Lagna远近」细分(标注)。',
+                'note': 'Piṇḍāyu haraṇa:敌座⅓/合日½取大者(逆免敌·金土免合)·Chakrapata可见半球(12→1·11→½·10→⅓·9→¼·8→1/5·7→1/6，吉星半)独立·Krurodaya总和一次(吉星望Lagna减半)；未施「一宫只取最强」与Krurodaya「吉在Lagna远近」细分(标注)。',
             }
         except Exception as exc:
             return {'available': False, 'reason': str(exc)}

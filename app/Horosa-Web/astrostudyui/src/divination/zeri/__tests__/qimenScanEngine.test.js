@@ -56,11 +56,11 @@ describe('T2① 冻结基线锚 + 晚子时两档', ()=>{
 		const row = rowCovering(res, '2026-05-15 00:12');
 		expect(row).toBeTruthy();
 		expect(row.juText).toBe('阳遁七局下元');
-		expect(row.start).toBe('2026-05-15 00:00');
-		expect(row.end).toBe('2026-05-15 01:00');
+		expect(row.start).toBe('2026-05-15 00:00:00');
+		expect(row.end).toBe('2026-05-15 01:00:00');
 		expect(row.durationMin).toBe(60);
-		// pick=起点+3 分钟内缩(60s→180s:跨链口径实现差兜底,EoT 简式 vs swiss 曾差 89s 穿透 60s)
-		expect(row.pick).toBe('2026-05-15 00:03:00');
+		// 起盘就在段首那一秒:均时差三处同式、逐秒定界,不再靠内缩几分钟兜底
+		expect(row.pick).toBe('2026-05-15 00:00:00');
 	}, 30000);
 	test('after23=1(23点换日):子时跨 midnight 并为一行,起于前日 23:00', async ()=>{
 		const res = await run(
@@ -71,8 +71,8 @@ describe('T2① 冻结基线锚 + 晚子时两档', ()=>{
 		const row = rowCovering(res, '2026-05-15 00:12');
 		expect(row).toBeTruthy();
 		expect(row.juText).toBe('阳遁七局下元');
-		expect(row.start).toBe('2026-05-14 23:00');
-		expect(row.end).toBe('2026-05-15 01:00');
+		expect(row.start).toBe('2026-05-14 23:00:00');
+		expect(row.end).toBe('2026-05-15 01:00:00');
 		expect(row.durationMin).toBe(120);
 	}, 30000);
 	test('负控:天盘丙@乾6宫 同窗零命中', async ()=>{

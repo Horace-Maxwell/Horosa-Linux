@@ -6,13 +6,9 @@ from flatlib.datetime import Datetime
 from flatlib.geopos import GeoPos
 from flatlib.chart import Chart
 from flatlib import const
-from flatlib import utils
 from flatlib import angle
-from astrostudy.helper import distance
 from astrostudy.civil_calendar import civil_parts_from_jd, format_civil_date
 from astrostudy.acg.eclipse_path import eclipse_path, WHICH as ECLIPSE_WHICH, FILTERS as ECLIPSE_FILTERS
-from astrostudy.helper import convertLonToStr
-from astrostudy.helper import convertLatToStr
 
 # Sidereal readout reuses the India module's 47-ayanamsa registry (single source of
 # truth), incl. its alias table so keys like 'kp' resolve.
@@ -400,12 +396,12 @@ class ACGraph:
             except Exception:
                 self.topo = False
 
-        # 恒星黄道 ayanamsa 度数(set_sid_mode→get_ayanamsa_ut 相邻两行;swisseph 全局态,
+        # 恒星黄道 ayanamsa 度数(set 与 get 相邻两行;swisseph 全局态,
         # flatlib 走 tropical 不受影响,故先算本盘再取此值不污染)。失败=退回 tropical。
         if self.ayanamsa:
             try:
                 swisseph.set_sid_mode(_AYAN_MODES[self.ayanamsa]['mode'], 0, 0)
-                self.ayanVal = float(swisseph.get_ayanamsa_ut(jd))
+                self.ayanVal = float(swisseph.get_ayanamsa_ex_ut(jd, swisseph.FLG_SWIEPH)[1])   # 含章动:与起恒星盘减掉的同一个数
             except Exception:
                 self.ayanVal = None
                 self.ayanamsa = ''
@@ -621,12 +617,6 @@ class ACGraph:
         obj = self.chart.getObject(oid)
         return obj.lon, obj.lat
 
-    def createChart(self, lat, lon, planetid):
-        """ Relocated chart at (lat, lon) for a single object. Kept for point reports. """
-        pos = GeoPos(lat, lon)
-        ids = [planetid]
-        return Chart(self.dateTime, pos, self.zodiacal, hsys=self.house, IDs=ids, needpars=False)
-
     # ----- planet/angle lines ------------------------------------------------------
 
     def _mcLon(self, ra):
@@ -658,14 +648,21 @@ class ACGraph:
         decR = math.radians(dec)
         sinDec = math.sin(decR)
         cosDec = math.cos(decR)
+        # 折射地平的两端与几何地平不同:恰好擦到 h0 的纬度是 φ−δ = ±(90−h0) 与 φ+δ = ±(90+h0) 里先到的那个
+        # (一头多伸 34′、另一头少 34′)。此前两档共用 ±(90−|δ|),折射档一头截短、另一头多出一小段压在子午圈上的假线。
+        lo, hi = -band, band
+        if refract:
+            h0 = -34.0 / 60.0
+            hi = min(89.5, 90.0 + h0 - dec, 90.0 - h0 + dec)
+            lo = -min(89.5, 90.0 - h0 - dec, 90.0 + h0 + dec)
         # Fine sampling + EXACT band endpoints so the curve is smooth and closes onto
         # the MC/IC meridians (at |phi|=band, H=0 or 180 -> asc/desc reach MC/IC longitude).
         lats = []
-        la = -band
-        while la < band:
+        la = lo
+        while la < hi:
             lats.append(la)
             la += ACG_LAT_STEP
-        lats.append(band)
+        lats.append(hi)
         for la in lats:
             if refract:
                 phi = math.radians(la)
@@ -687,9 +684,8 @@ class ACGraph:
     def _hLine(self, lat):
         # Multi-point parallel of latitude. A 2-point [-180..180] line is degenerate on
         # the antimeridian (d3.geoPath clips it to nothing) — sample across the span.
-        pts = [{'lat': lat, 'lon': float(l)} for l in range(-179, 180, 20)]
-        pts.append({'lat': lat, 'lon': 179.0})
-        return pts
+        # 每 2° 一点:画图端两点之间走大圆,点太疏(原来 20°)纬线会朝极点方向一段段鼓起来。
+        return [{'lat': lat, 'lon': float(l)} for l in range(-180, 181, 2)]
 
     def _geoLines(self):
         equator = self._hLine(0.0)

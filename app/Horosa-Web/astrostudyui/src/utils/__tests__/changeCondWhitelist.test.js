@@ -26,7 +26,9 @@ function bodyOf(code, marker){
 // 🔴 先在原文定位切体、再对体剥注释:整文件先剥会被字符串里的 `//` 剥断行殃及后文 marker
 //    (八字侧 genParams 实测踩过)。体内配对大括号以原文为准。
 const pageRaw = require('./helpers/sourceSet').readSource(SRC);   // 门面 + 子模块全集
-const changeCondBody = strip(bodyOf(pageRaw, 'function changeCond(values)'));
+// 写进 fields 的那一段在 utils/chartCondFields(停在选项上预取时也用它):两段合起来才是 changeCond 的全部
+const condFieldsRaw = fs.readFileSync(path.join(__dirname, '..', 'chartCondFields.js'), 'utf8');
+const changeCondBody = strip(bodyOf(pageRaw, 'function changeCond(values)')) + strip(bodyOf(condFieldsRaw, 'function applyCondToFields(flds, values)'));
 
 // ① 登记面:changeCond 体内读到的 values.X 顶层键
 const whitelistKeys = Array.from(new Set(
@@ -36,7 +38,8 @@ const whitelistKeys = Array.from(new Set(
 // ② 高危产生面:AstroChartMain 古典预设束(五批三层断链事故的正是这条通道)。
 //    两种真实产生形态:对象字面量键 + 后置属性赋值(change.tm = tm; change.ad = …; change.zone = …)。
 const mainCode = strip(fs.readFileSync(MAIN, 'utf8'));
-const changeObjBody = bodyOf(mainCode, 'const change = {');
+const presetFn = bodyOf(mainCode, 'function schoolPresetChange(val)');
+const changeObjBody = bodyOf(presetFn.slice(presetFn.indexOf('return {')), 'return {');
 const presetKeys = Array.from(new Set(
 	Array.from(changeObjBody.matchAll(/^\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*:/gm)).map((m) => m[1])
 		.concat(Array.from(mainCode.matchAll(/\bchange\.([a-zA-Z_][a-zA-Z0-9_]*)\s*=/g)).map((m) => m[1]))

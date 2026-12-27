@@ -98,7 +98,7 @@ describe('ComposerAssist @引用', ()=>{
 		expect(host.querySelector('[data-mention-item="sixyao"]').getAttribute('data-available')).toBe('0');
 		expect(host.querySelector('[data-mention-item="sixyao"]').textContent).toContain('需事盘案例');
 		expect(host.querySelector('[data-mention-item="local-1"]').getAttribute('data-available')).toBe('1');
-		expect(host.querySelector('[data-mention-foot]').textContent).toContain('还有 5 条未显示,再多打几个字筛选');   // 带关键字:未显示的是命中总数超上限的部分,不再说「命盘 / 资料等」
+		expect(host.querySelector('[data-mention-foot]').textContent).toContain('还有 5 条未显示，再多打几个字筛选');   // 带关键字:未显示的是命中总数超上限的部分,不再说「命盘 / 资料等」
 		expect(host.querySelector('[data-mention-foot]').textContent).toContain('技法可搜中文');   // 带关键字:列表是筛过的,不说「已全部列出」
 		expect(host.querySelector('[data-mention-foot]').textContent).toContain('灰色 = 当前案例不适用');
 		key(ta, 'ArrowDown');
@@ -170,7 +170,7 @@ describe('useChatAssist 命令执行', ()=>{
 		expect(createGoalTask).toHaveBeenCalledWith(expect.objectContaining({ goal: '把三个人建档', sourceCid: 'local-1', autoStart: true }));
 		expect(deps.handleSend).toHaveBeenCalledTimes(1);
 	});
-	it('用户技能:触发词命中 → applyBundle + 技法 + 模板渲染;/编排 开关未开只提示(不发送);未知命令只提示;/择日 派发 horosa:navigate(带子页签)', async ()=>{
+	it('用户技能：触发词命中 → applyBundle + 技法 + 模板渲染;/编排 开关未开只提示(不发送);未知命令只提示;/择日 派发 horosa:navigate(带子页签)', async ()=>{
 		const deps = baseDeps();
 		deps.bundles = [{ id: 'b1', name: '事业', skill: { triggers: ['事业'], requires: 'chart', techniqueKeys: ['ziwei'], promptTemplate: '看{{source}}{{year}}年事业', argsSpec: [{ name: 'year', default: '今年' }] } }];
 		const a = mount(deps);

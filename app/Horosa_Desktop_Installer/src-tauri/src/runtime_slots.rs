@@ -156,7 +156,7 @@ pub(crate) fn acquire_surgery_lock_required(root: &Path) -> Result<RuntimeSurger
                 })),
             );
             Err(anyhow!(
-                "另一份星阙实例(可能是本机其他用户)正在更新或修复本机组件,请稍后重试。"
+                "另一份星阙实例(可能是本机其他用户)正在更新或修复本机组件，请稍后重试。"
             ))
         }
     }
@@ -322,7 +322,7 @@ impl SharedTreeFinding {
         match self.mine_open.first() {
             Some(p) => (
                 Some(format!(
-                    "共享运行环境 {} 等 {} 处归你所有、但所有本机账户都能改:在偏好设置「本机组件」里点「收紧共享权限」修复(只改权限,不动内容)",
+                    "共享运行环境 {} 等 {} 处归你所有、但所有本机账户都能改：在偏好设置「本机组件」里点「收紧共享权限」修复(只改权限，不动内容)",
                     p.display(),
                     self.mine_open.len()
                 )),
@@ -450,7 +450,7 @@ pub(crate) fn cached_archive_trust_at(
         let m = fs::symlink_metadata(&p).map_err(|e| format!("读不到 {}:{e}", p.display()))?;
         if writable_by_other_accounts(&m) {
             return Err(format!(
-                "{} 所有本机账户都能写,里面的归档可能被换过",
+                "{} 所有本机账户都能写，里面的归档可能被换过",
                 p.display()
             ));
         }
@@ -471,7 +471,7 @@ pub(crate) fn cached_archive_trust_at(
                     .map_err(|e| format!("算不出 {} 的 sha256:{e:#}", archive.display()))?;
                 if !got.eq_ignore_ascii_case(want) {
                     return Err(format!(
-                        "{} 的 sha256 与安装记录不符(记录 {}…,实得 {}…)",
+                        "{} 的 sha256 与安装记录不符(记录 {}…，实得 {}…)",
                         archive.display(),
                         &want[..want.len().min(12)],
                         &got[..got.len().min(12)]
@@ -624,7 +624,7 @@ pub(crate) fn repair_torn_runtime_slots(root: &Path) -> Result<bool> {
     for candidate in candidates {
         if candidate.exists() && runtime_dir_has_required_files(&candidate) {
             fs::rename(&candidate, &current)
-                .with_context(|| format!("撕裂修复:收养 {} → current", candidate.display()))?;
+                .with_context(|| format!("撕裂修复：收养 {} → current", candidate.display()))?;
             ledger_mark(
                 "rust.torn_slot_repaired",
                 Some(serde_json::json!({
@@ -694,7 +694,7 @@ pub(crate) fn extract_runtime_archive_with(
         if let Some(avail) = available_disk_bytes(dest_root) {
             if avail < need {
                 return Err(anyhow!(
-                    "磁盘空间不足:解压本机组件约需 {:.1} GB 可用空间,当前仅 {:.1} GB。请清理磁盘后重试。",
+                    "磁盘空间不足：解压本机组件约需 {:.1} GB 可用空间，当前仅 {:.1} GB。请清理磁盘后重试。",
                     need as f64 / 1e9,
                     avail as f64 / 1e9
                 ));
@@ -717,7 +717,7 @@ pub(crate) fn extract_runtime_archive_with(
             Err(err) => {
                 // native 半成品整目录重建后走外部 tar(_extract 是全新目录,可安全清)。
                 eprintln!(
-                    "[extract] native 解压失败,自动回退外部 tar 重解 {}: {err:#}",
+                    "[extract] native 解压失败，自动回退外部 tar 重解 {}: {err:#}",
                     archive_path.display()
                 );
                 let _ = remove_dir_if_exists(&extract_root);
@@ -749,7 +749,7 @@ pub(crate) fn extract_runtime_archive_with(
         if actual != expected {
             let _ = remove_dir_if_exists(&extract_root);
             return Err(anyhow!(
-                "runtime version mismatch: {actual} != {expected}(归档与期望不符,current 未动)"
+                "runtime version mismatch: {actual} != {expected}(归档与期望不符，current 未动)"
             ));
         }
     }
@@ -865,7 +865,7 @@ pub(crate) fn stage_dir_by_hardlink(src: &Path, dst: &Path) -> Result<()> {
                 // 已签名应用包(Python.app)里的文件系统不许硬链接(EPERM):退单文件克隆(新 inode,
                 // 更新后要重评估的只多这几个);其它错误同样退克隆,克隆也失败才整体失败。
                 fs::copy(entry.path(), &target).with_context(|| {
-                    format!("hardlink {} 失败({err}),克隆也失败", rel.display())
+                    format!("hardlink {} 失败({err})，克隆也失败", rel.display())
                 })?;
             }
         }
@@ -876,7 +876,7 @@ pub(crate) fn stage_dir_by_hardlink(src: &Path, dst: &Path) -> Result<()> {
 /// 搭暂存槽:硬链接优先;HOROSA_STAGE_HARDLINK=0 或链接失败(卷不支持等)→ 清掉半成品回 APFS 克隆旧路。
 pub(crate) fn stage_runtime_copy(current: &Path, stage: &Path, say: &dyn Fn(&str)) -> Result<()> {
     if stage_hardlink_enabled() {
-        say("复用当前运行时(硬链接,秒级)…");
+        say("复用当前运行时(硬链接，秒级)…");
         match stage_dir_by_hardlink(current, stage) {
             Ok(()) => return Ok(()),
             Err(err) => {

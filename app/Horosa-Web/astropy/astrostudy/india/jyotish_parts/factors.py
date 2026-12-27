@@ -1,9 +1,9 @@
 """JyotishEngine 的盘面因子方法(由 jyotish_engine.py 整段搬出;JyotishEngine 类仍在 astrostudy.india.jyotish_engine,经继承取得)。"""
 from flatlib import const
 from astrostudy.india.yoga_engine import build_yogas, house_number, safe_get
-from astrostudy.india.primitives import MOOLATRIKONA, PLANET_CN, SIGN_CN
+from astrostudy.india.primitives import PLANET_CN, SIGN_CN
 from astrostudy.nakshatra import nakshatra_from_lon
-from astrostudy.india.jyotish_parts.tables import JYOTISH_PLANETS, OWN_SIGNS, EXALTATION
+from astrostudy.india.jyotish_parts.tables import JYOTISH_PLANETS
 from astrostudy.india.jyotish_parts.helpers import sign_index_from_lon
 
 

@@ -10,6 +10,8 @@ import IndiaExtraTables from './indiaMain/IndiaExtraTables';
 import { safeLocalStorageGet } from '../../utils/safeStorage';
 import DateTime from '../comp/DateTime';
 import SpaceTimePanel from '../comp/SpaceTimePanel';
+import { createSteadyFrame } from '../../utils/steadyFrame';
+import UpdatingBadge from '../common/UpdatingBadge';
 import * as AstroConst from '../../constants/AstroConst';
 import { XQSegmented as Segmented, XQSelect as Select, XQTabs as Tabs, XQSideSection } from '../xq-ui';
 // 组件外的模块级助手(纯函数 / 常量 / 表 / 小组件)与组件方法(optionChanges · dashaPanels · chartPanels · tajakaPanels · statePanels · prashnaPanels;类后 mixinMethods 挂回原型)按职责拆在 ./indiaMain/ 下;
@@ -26,6 +28,7 @@ import { statePanelMethods } from './indiaMain/statePanels';
 import { prashnaPanelMethods } from './indiaMain/prashnaPanels';
 import { shortOptionLabel } from '../../utils/shortOptionLabel';
 import { subscribeUiScript } from '../../utils/uiEnglish';
+import { registerStepPrefetcher, unregisterStepPrefetcher } from '../../utils/stepPrefetch';
 // 对外导出面不变:搬进子模块的导出原样重导出
 export { DASHA_SEED_OPTIONS, INDIA_OPTION_FIELD_STATE_MAP, seedIndiaOptionState } from './indiaMain/optionState';
 
@@ -253,6 +256,11 @@ class IndiaChartMain extends Component{
 		};
 
 		this.changeTab = this.changeTab.bind(this);
+		this.waitingNewChart = this.waitingNewChart.bind(this);
+		// 盘面与右栏各留一份「上一张」;等得太久就重画一次,露出真实状态
+		const redraw = ()=>{ if(this._mounted){ this.forceUpdate(); } };
+		this.stageFrame = createSteadyFrame(redraw);
+		this.panelFrame = createSteadyFrame(redraw);
 		this.changeIndiaDashaVariant = this.changeIndiaDashaVariant.bind(this);
 		this.onFieldsChange = this.onFieldsChange.bind(this);
 		this.changeTime = this.changeTime.bind(this);
@@ -363,6 +371,8 @@ class IndiaChartMain extends Component{
 
 	componentDidMount(){
 		this._mounted = true;
+		// 择日宿主内嵌的那份有自己的时间,不登记
+		if(!this.props.techniqueScope){ this._stepPrefetcher = (f)=>this.indiaStepTasks(f); registerStepPrefetcher('indiachart', this._stepPrefetcher); }
 		this._offUiScript = subscribeUiScript(()=>{ if(this._mounted){ this.forceUpdate(); } });   // 大运 / 占问 / 状态各栏的英文整句随语言重出
 		let hook = this.state.hook;
 		if(hook[this.state.currentTab].fun){
@@ -375,6 +385,9 @@ class IndiaChartMain extends Component{
 
 	componentWillUnmount(){
 		this._mounted = false;
+		if(this._stepPrefetcher){ unregisterStepPrefetcher('indiachart', this._stepPrefetcher); }
+		this.stageFrame.dispose();
+		this.panelFrame.dispose();
 		if(this._offUiScript){ this._offUiScript(); this._offUiScript = null; }
 	}
 
@@ -473,14 +486,14 @@ class IndiaChartMain extends Component{
 													size="small"
 													style={{width: '100%'}}
 													value={this.state.indiaSchool}
-													onChange={this.changeIndiaSchool}
+													onChange={this.changeIndiaSchool} onIntent={(v)=>this.warmIndiaOption('changeIndiaSchool', v)}
 													dropdownMatchSelectWidth={false}
 												>
 													{AstroConst.INDIA_SCHOOL_OPTIONS.map((item)=>{
 														const d = AstroConst.getIndiaSchoolDefaults(item.value) || {};
 														return (
 															<Option value={item.value} key={item.value} title={d.positioning || ''}>
-																{item.label}{d.positioning ? <span style={{ color: 'var(--horosa-text-secondary)', fontSize: '0.85em' }}> · {d.positioning}</span> : null}
+																{item.label}{d.positioning ? <span className="horosa-india-school-gloss" style={{ color: 'var(--horosa-text-secondary)', fontSize: '0.85em' }}> · {d.positioning}</span> : null}
 															</Option>
 														);
 													})}
@@ -492,7 +505,7 @@ class IndiaChartMain extends Component{
 													size="small"
 													style={{width: '100%'}}
 													value={indiaAyanamsa}
-													onChange={this.changeIndiaAyanamsa}
+													onChange={this.changeIndiaAyanamsa} onIntent={(v)=>this.warmIndiaOption('changeIndiaAyanamsa', v)}
 													dropdownMatchSelectWidth={false}
 												>
 													{AstroConst.groupOptions(AstroConst.INDIA_AYANAMSA_OPTIONS).map((grp)=>(
@@ -510,7 +523,7 @@ class IndiaChartMain extends Component{
 													size="small"
 													style={{width: '100%'}}
 													value={indiaHsys}
-													onChange={this.changeHsys}
+													onChange={this.changeHsys} onIntent={(v)=>this.warmIndiaOption('changeHsys', v)}
 													dropdownMatchSelectWidth={false}
 													disabled={!!zeriLockProps(this.props.zeriLocked, 'indiaHsys', indiaHsys, this.props.zeriRestoredLocks).disabled}
 													title={zeriLockProps(this.props.zeriLocked, 'indiaHsys', indiaHsys, this.props.zeriRestoredLocks).title}
@@ -530,7 +543,7 @@ class IndiaChartMain extends Component{
 													size="small"
 													style={{width: '100%'}}
 													value={indiaNodeType}
-													onChange={this.changeIndiaNodeType}
+													onChange={this.changeIndiaNodeType} onIntent={(v)=>this.warmIndiaOption('changeIndiaNodeType', v)}
 													dropdownMatchSelectWidth={false}
 												>
 													{AstroConst.INDIA_NODE_TYPE_OPTIONS.map((item)=>(
@@ -680,7 +693,6 @@ class IndiaChartMain extends Component{
 								<XQSideSection iconName={sideSectionIcon('switches')} title="流派与算法" storageKey="india.dashaVariants" defaultOpen={false} className="horosa-side-input-section">
 									{(()=>{
 										const curVariants = AstroConst.normalizeIndiaDashaVariants(this.state.indiaDashaVariants);
-										const nCustom = Object.keys(curVariants).length;
 										// 流派预设按 tabs 过滤右栏,而本节 29 项开关此前无条件渲染:KP 派下「宿数口径」
 										// 「Hadda 界法」「Patyāyinī」拨了页面无任何可见面。开关 → 其可见面所在页签;该页签被本派隐藏
 										// 即置灰 + title 说明(照本站「条件依赖即置灰」先例;不改产物,切回含该页签的流派即恢复)。
@@ -689,7 +701,7 @@ class IndiaChartMain extends Component{
 										const _TAB_OF_SPEC = { vedhaBlockers: ['10'], deeptadiKhala: ['4'], haddaScheme: ['11'], patyayiniYearConstant: ['11'], patyayiniLagnaPoint: ['11'], annualNakYearBasis: ['11'] };
 										const hiddenNote = (tabKeys)=>{
 											if(!tabKeys || !tabKeys.length || tabKeys.some((k)=>_vis.indexOf(k) >= 0)){ return ''; }
-											return `本派未显示「${tabKeys.map((k)=>_TAB_NAME[k] || k).join(' / ')}」页,本项无可见面,故置灰;切到含该页签的流派即恢复`;
+											return `本派未显示「${tabKeys.map((k)=>_TAB_NAME[k] || k).join(' / ')}」页，本项无可见面，故置灰；切到含该页签的流派即恢复`;
 										};
 										const _deadNak = hiddenNote(['2']);
 										const _deadKaraka = hiddenNote(['9', '3']);   // 卡拉卡方案也作用于大运页(AK 定起运、座运 AK 优先、Chara 双主取强):映象页与大运页都不显示才置灰
@@ -703,8 +715,8 @@ class IndiaChartMain extends Component{
 												{select}
 											</div>
 										);
-										const sel = (props, options)=>(
-											<Select size="small" style={{ width: '100%' }} dropdownMatchSelectWidth={false} optionLabelProp="label" {...props}>
+										const sel = (props, options, warm)=>(
+											<Select size="small" style={{ width: '100%' }} dropdownMatchSelectWidth={false} optionLabelProp="label" onIntent={warm} {...props}>
 												{options.map(opt)}
 											</Select>
 										);
@@ -713,13 +725,13 @@ class IndiaChartMain extends Component{
 										const specField = (spec)=>{ const _dead = hiddenNote(_TAB_OF_SPEC[spec.key]); return (
 											<div key={spec.key} className="horosa-india-select-field horosa-india-variant-field" title={_dead || spec.tip}>
 												<span>{spec.label}{curVariants[spec.key] ? <em className="horosa-india-variant-dot">·改</em> : null}</span>
-												{sel({ value: curVariants[spec.key] || spec.default, onChange: (v)=>this.changeIndiaDashaVariant(spec.key, v), disabled: !!_dead }, spec.options)}
+												{sel({ value: curVariants[spec.key] || spec.default, onChange: (v)=>this.changeIndiaDashaVariant(spec.key, v), disabled: !!_dead }, spec.options, (v)=>this.warmIndiaOption('changeIndiaDashaVariant', spec.key, v))}
 											</div>
 										); };
 										const karakaField = field('karaka', 'Chara Kāraka', _deadKaraka,
-											sel({ value: this.state.indiaKarakaScheme, onChange: this.changeKarakaScheme, disabled: !!_deadKaraka }, AstroConst.INDIA_KARAKA_SCHEME_OPTIONS));
+											sel({ value: this.state.indiaKarakaScheme, onChange: this.changeKarakaScheme, disabled: !!_deadKaraka }, AstroConst.INDIA_KARAKA_SCHEME_OPTIONS, (v)=>this.warmIndiaOption('changeKarakaScheme', v)));
 										const yuddhaField = field('yuddha', '星曜战判据', _deadYuddha,
-											sel({ value: this.state.indiaYuddhaCriterion, onChange: this.changeYuddhaCriterion, disabled: !!_deadYuddha }, AstroConst.INDIA_YUDDHA_CRITERION_OPTIONS));
+											sel({ value: this.state.indiaYuddhaCriterion, onChange: this.changeYuddhaCriterion, disabled: !!_deadYuddha }, AstroConst.INDIA_YUDDHA_CRITERION_OPTIONS, (v)=>this.warmIndiaOption('changeYuddhaCriterion', v)));
 										// 各组附带的非流派开关项:卡拉卡方案归 Jaimini、星曜战判据归行星状态;宿数口径只改五支页显示、不进计算,单独成「显示口径」组
 										const EXTRA_BEFORE = {};
 										const EXTRA_AFTER = { jaimini: [karakaField], avastha: [yuddhaField] };
@@ -730,10 +742,10 @@ class IndiaChartMain extends Component{
 											</div>
 										);
 										// 右栏取盘:切到分盘时右栏各项跟显示盘(默认)还是取本命 D1;D1 视图三档相同
-										const panelBasisField = field('panelBasis', '右栏取盘', '切到分盘(D9 等)时,右栏各项跟着所显示的分盘算(默认),还是取本命 D1;看 D1 时三档结果相同',
+										const panelBasisField = field('panelBasis', '右栏取盘', '切到分盘(D9 等)时，右栏各项跟着所显示的分盘算(默认)，还是取本命 D1；看 D1 时三档结果相同',
 											sel({ value: this.state.indiaPanelBasis, onChange: this.changePanelBasis }, AstroConst.INDIA_PANEL_BASIS_OPTIONS));
 										const vargaItems = AstroConst.INDIA_VARGA_VARIANT_CHARTS.map((c)=>field(`varga-${c.key}`, `${c.label.split(' ')[0]} ${c.label.split(' ')[1]}`, _deadVarga,
-											sel({ value: (this.state.indiaVargaVariantMap || {})[String(c.chartnum)] || 'standard', onChange: (v)=>this.changeVargaVariant(c.chartnum, v), disabled: !!_deadVarga }, c.options)));
+											sel({ value: (this.state.indiaVargaVariantMap || {})[String(c.chartnum)] || 'standard', onChange: (v)=>this.changeVargaVariant(c.chartnum, v), disabled: !!_deadVarga }, c.options, (v)=>this.warmIndiaOption('changeVargaVariant', c.chartnum, v))));
 										return (
 											<div className="horosa-india-variant-panel">
 												{AstroConst.INDIA_DASHA_VARIANT_GROUPS.map((grp)=>groupBox(grp.key, grp.label, [
@@ -750,12 +762,10 @@ class IndiaChartMain extends Component{
 							</div>
 						</div>
 						<div className={`horosa-chart-stage horosa-chart-stage-redesign horosa-india-chart-panel${this.state.vargaSetOpen ? ' horosa-india-varga-grid-stage' : ''}`} style={{ position: 'relative' }}>
-							{/* keep-stale 轻量角标:后台重取中且有旧盘可显时,角落提示「更新中…」(非阻塞、不盖盘、不挡操作);
-							    替代原满屏「等待排盘数据/载入中/大运计算中」大框。首次加载(无 lastChartObj)走盘自身占位/dashaLoading。 */}
-							{this.state.dashaUpdating && this.shownLastChartObj() ? (
-								<div style={{ position: 'absolute', top: 10, right: 14, zIndex: 6, fontSize: 11.5, lineHeight: '18px', color: 'var(--horosa-text-secondary, rgba(180,184,196,0.92))', background: 'var(--horosa-panel-soft, rgba(20,22,28,0.72))', border: '1px solid var(--horosa-border, rgba(255,255,255,0.12))', padding: '2px 10px', borderRadius: 11, pointerEvents: 'none', WebkitBackdropFilter: 'blur(2px)', backdropFilter: 'blur(2px)' }}>更新中…</div>
-							) : null}
-							{this.state.indiaStageMode === 'sbc' && !this.state.vargaSetOpen ? (
+							{/* 等新盘的那一小段画面停在上一张(utils/steadyFrame);等得久了角上才出「更新中…」 */}
+							{this.waitingNewChart() ? <UpdatingBadge /> : null}
+							{this.stageFrame.pick(this.waitingNewChart(), ()=>(
+							this.state.indiaStageMode === 'sbc' && !this.state.vargaSetOpen ? (
 								<IndiaSbcChart
 									value={((this.state.mainChartObj || this.shownLastChartObj() || {}).jyotish || {}).sarvatobhadra}
 									focusRef={this.state.indiaSbcFocus}
@@ -780,6 +790,7 @@ class IndiaChartMain extends Component{
 									composeAiSnapshot={this.props.composeAiSnapshot}
 									suppressFetch={!this.state.vargaSetOpen}
 									chartObj={this.state.mainChartObj || this.shownLastChartObj()}
+									isStale={this.waitingNewChart}
 									aspectSourceId={this.state.indiaAspectSource}
 									aspectParadigm={this.state.indiaAspectParadigm}
 									onPlanetClick={this.toggleIndiaAspect}
@@ -806,9 +817,11 @@ class IndiaChartMain extends Component{
 								dispatch={this.props.dispatch}
 								onChartLoad={this.handleMainChartLoad}
 							/>
-								)}
+								)
+							), { key: `${this.state.currentTab}|${this.state.indiaStageMode}|${this.state.vargaSetOpen}`, token: this.state.dashaFieldsKey })}
 						</div>
 						<div className="horosa-inspector-panel horosa-astro-content-panel horosa-india-info-panel">
+							{this.panelFrame.pick(this.waitingNewChart(), ()=>(
 							<Tabs activeKey={this.state.jyotishTab} onChange={this.changeJyotishTab} tabPosition="top" className="horosa-content-tabs horosa-india-tabs">
 								{[
 									{ key: '1', tab: '分盘', content: ()=>(
@@ -863,6 +876,7 @@ class IndiaChartMain extends Component{
 									<TabPane tab={t.tab} key={t.key}>{t.key === this.state.jyotishTab ? t.content() : null}</TabPane>
 								))}
 							</Tabs>
+							), { key: this.state.jyotishTab, token: this.state.dashaFieldsKey })}
 						</div>
 					</div>
 					{this.renderQuickDock()}

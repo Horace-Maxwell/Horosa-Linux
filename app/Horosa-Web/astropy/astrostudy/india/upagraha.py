@@ -79,7 +79,7 @@ def special_lagnas(sun_lon_at_sunrise, elapsed_minutes, lagna_lon, moon_lon, sun
         'key': 'PP', 'label': 'Praṇapada',
         'lon': pp_sunrise,                       # 默认 = BPHS 日出太阳
         'variantSunrise': pp_sunrise,
-        'note': 'BPHS/Jātaka Pārijāta 用日出太阳;现代变体用出生太阳(差<1°,近座界可跳座)。',
+        'note': 'BPHS/Jātaka Pārijāta 用日出太阳；现代变体用出生太阳(差<1°，近座界可跳座)。',
     }
     if sun_lon_at_birth is not None:
         pp['variantBirth'] = pranapada(float(sun_lon_at_birth), elapsed_minutes)

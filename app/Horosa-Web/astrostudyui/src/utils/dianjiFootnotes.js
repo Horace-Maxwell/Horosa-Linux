@@ -21,5 +21,5 @@ export function footnoteCitations(text, citeOf, format = 'short'){
 		const where = c ? (c.src ? formatDianjiCitation(c.src, format) : c.name) : '(这条引文已不在资料库里)';
 		return `${superscript(i + 1)} ${where}`;
 	});
-	return `${body}\n\n——\n引文出处:\n${lines.join('\n')}`;
+	return `${body}\n\n——\n引文出处：\n${lines.join('\n')}`;
 }

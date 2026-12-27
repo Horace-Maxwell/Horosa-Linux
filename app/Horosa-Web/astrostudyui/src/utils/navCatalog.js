@@ -4,7 +4,7 @@
 let PAGES = [];
 
 export function registerNavPages(list){
-	PAGES = Array.isArray(list) ? list.filter((p)=>p && p.key && p.label).map((p)=>({ key: `${p.key}`, label: `${p.label}`, icon: p.icon || 'other', group: p.group || '' })) : [];
+	PAGES = Array.isArray(list) ? list.filter((p)=>p && p.key && p.label).map((p)=>({ key: `${p.key}`, label: `${p.label}`, icon: p.icon || 'other', group: p.group || '', keywords: `${p.keywords || ''}` })) : [];
 }
 
 export function listNavPages(){

@@ -1,7 +1,6 @@
 // 六壬页 · 取数:神煞 / 行年参数与请求、本命年干支、步进预取
 // 从 LiuRengMain.js 按职责拆出的 LiuRengMain 方法:this 仍是 LiuRengMain 实例,门面里 mixinMethods(LiuRengMain, …) 原样挂回原型(与写在类里等价)。
 // 读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
-import { Modal } from 'antd';
 import * as Constants from '../../../utils/constants';
 import request from '../../../utils/request';
 import { resolveZhangShengKey } from '../../liureng/LRZhangSheng';
@@ -13,7 +12,7 @@ import { defaultLateZiHourUseNextDay } from '../../../utils/dayBoundary';
 import { resolveAfter23NewDay } from '../../../utils/dayBoundaryResolve';
 import { stepPrefetchEnabled, stepSelectPrefetchEnabled } from '../../../utils/perfFlags';
 import { armStepPrefetch } from '../../../utils/stepPrefetchArm';
-import { buildBirthFields, extractGanZi, resolveGuaYearGanZi, MaleRunYearList, FemaleRunYearList, calcRunYearLocal, getSolarYearFromField } from './birthRunYear';
+import { buildBirthFields, extractGanZi, resolveGuaYearGanZi, runYearOfAge, runYearByDates, calcRunYearLocal, getSolarYearFromField, birthAfterCast } from './birthRunYear';
 import { getAppliedBirth, clonePlain, buildCacheKey, pushCache } from './panData';
 
 export const requestMethods = {
@@ -249,31 +248,14 @@ export const requestMethods = {
 		}
 		const birthSolarYear = getSolarYearFromField(birthFields.date);
 		const guaSolarYear = getSolarYearFromField(fields.date);
-		// 带符号天文年比较(公元前 3044 早于公元前 3040):绝不能用 abs 年,BC 侧会反向误判
-		if(Number.isFinite(birthSolarYear) && Number.isFinite(guaSolarYear) && birthSolarYear > guaSolarYear){
-			Modal.error({
-				title: '出生年份必须小于卜卦年份'
-			});
-			return;
-		}
+		// 排不出行年:不弹窗,清掉上一课的值、按没有行年重存快照;那一格写明缘由,其余照排
+		const noRunYear = ()=>this.setState({ runyear: null }, ()=>{
+			this.saveLiuRengAISnapshot(null, this.state.liureng, null, this.state.wuxing, this.state.guireng);
+		});
+		if(birthAfterCast(birthFields, fields)){ noRunYear(); return; }
 		const genderVal = birthFields && birthFields.gender ? birthFields.gender.value : 1;
-		let fallbackRunYear = null;
-		if(Number.isFinite(birthSolarYear) && Number.isFinite(guaSolarYear) && guaSolarYear >= birthSolarYear){
-			const age = guaSolarYear - birthSolarYear;
-			const ageCycle = ((age % 60) + 60) % 60;
-			const yearList = `${genderVal}` === '0' ? FemaleRunYearList : MaleRunYearList;
-			fallbackRunYear = {
-				age: age,
-				ageCycle: ageCycle,
-				year: yearList[ageCycle] || '',
-			};
-		}
-		if(!params.guaYearGanZi && !fallbackRunYear){
-			Modal.error({
-				title: '无法识别卜卦年份干支，请先起课后再试',
-			});
-			return;
-		}
+		const fallbackRunYear = runYearByDates(birthFields, fields);   // 后端没回来 / 不可用时按两边日期推
+		if(!params.guaYearGanZi && !fallbackRunYear){ noRunYear(); return; }
 
 		let result = fallbackRunYear ? { ...fallbackRunYear } : {};
 		const runyearKey = buildCacheKey(params);
@@ -329,13 +311,7 @@ export const requestMethods = {
 			if(!localRunYear && serverRes.age !== undefined && serverRes.age !== null){
 				const age = Number(serverRes.age);
 				if(Number.isFinite(age)){
-					const ageCycle = ((age % 60) + 60) % 60;
-					const yearList = `${genderVal}` === '0' ? FemaleRunYearList : MaleRunYearList;
-					localRunYear = {
-						age: age,
-						ageCycle: ageCycle,
-						year: yearList[ageCycle] || serverRes.year || '',
-					};
+					localRunYear = runYearOfAge(age, genderVal);
 				}
 			}
 			if(localRunYear){

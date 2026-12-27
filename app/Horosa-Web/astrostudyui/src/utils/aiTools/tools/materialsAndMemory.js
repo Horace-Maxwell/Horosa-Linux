@@ -19,7 +19,7 @@ export const MATERIAL_NOTE_UNDO_KIND = 'discard-material-note';
 async function settleMaterialNoteUndo(p){
 	const cur = await getStoreRecord(AI_ANALYSIS_STORES.materials, p.id);
 	if(!cur){ return { ok: false, code: 'E_UNDO_NOT_APPLICABLE', message: '笔记已不在资料库' }; }
-	if(`${cur.updatedAt || ''}` !== `${p.updatedAt || ''}`){ return { ok: false, code: 'E_UNDO_RECORD_CHANGED', message: '笔记建好后被改过,不自动撤销' }; }
+	if(`${cur.updatedAt || ''}` !== `${p.updatedAt || ''}`){ return { ok: false, code: 'E_UNDO_RECORD_CHANGED', message: '笔记建好后被改过，不自动撤销' }; }
 	await deleteStoreRecord(AI_ANALYSIS_STORES.materials, p.id);
 	await deleteWhere(AI_ANALYSIS_STORES.materialChunks, (it)=>it.materialId === p.id, { index: 'materialId', value: p.id });
 	await deleteWhere(AI_ANALYSIS_STORES.materialEmbeddings, (it)=>it.materialId === p.id, { index: 'materialId', value: p.id });
@@ -38,14 +38,14 @@ export const addMaterialNoteTool = {
 	undoKind: MATERIAL_NOTE_UNDO_KIND,
 	origins: ['in-app', 'mcp'],
 	outputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string' }, name: { type: 'string' }, chars: { type: 'integer' } } },
-	description: `往资料库新建一条文字笔记(标题 + 正文,可带标签 / 流派);笔记带「AI 助手建」来源标记,之后可被对话检索引用。可撤销。${GUIDE}:用户说「把这段记到资料库 / 存成笔记」时调用。`,
+	description: `往资料库新建一条文字笔记(标题 + 正文，可带标签 / 流派)；笔记带「AI 助手建」来源标记，之后可被对话检索引用。可撤销。${GUIDE}：用户说「把这段记到资料库 / 存成笔记」时调用。`,
 	inputSchema: { type: 'object', additionalProperties: false, required: ['title', 'text'], properties: {
 		title: { type: 'string', minLength: 1, maxLength: 120 },
 		text: { type: 'string', minLength: 1, maxLength: MATERIAL_NOTE_TEXT_MAX },
 		tags: { type: 'array', maxItems: 10, items: { type: 'string', maxLength: 20 } },
 		schools: { type: 'array', maxItems: 10, items: { type: 'string', maxLength: 30 }, description: '流派标注(可选)' },
 	} },
-	preview(args){ return { title: `新建资料笔记:${args.title}`, before: '', after: `${`${args.text || ''}`.slice(0, 200)}${`${args.text || ''}`.length > 200 ? '…' : ''}` }; },
+	preview(args){ return { title: `新建资料笔记：${args.title}`, before: '', after: `${`${args.text || ''}`.slice(0, 200)}${`${args.text || ''}`.length > 200 ? '…' : ''}` }; },
 	async run(args, ctx){
 		const text = `${args.text || ''}`.trim();
 		if(!text){ return { ok: false, code: 'E_ARGS_INVALID', message: '正文不能为空' }; }
@@ -56,13 +56,13 @@ export const addMaterialNoteTool = {
 			createdBy: 'ai-assistant', aiOrigin: aiOriginOf(ctx, 'add_material_note', {}), createdAt: now, updatedAt: now };
 		rec.searchText = buildMaterialSearchText(rec);
 		let saved;
-		try{ saved = await putStoreRecord(AI_ANALYSIS_STORES.materials, rec, 'material'); }catch(e){ return { ok: false, code: 'E_STORE_QUOTA', message: '本地存储写不进,笔记没建成' }; }
+		try{ saved = await putStoreRecord(AI_ANALYSIS_STORES.materials, rec, 'material'); }catch(e){ return { ok: false, code: 'E_STORE_QUOTA', message: '本地存储写不进，笔记没建成' }; }
 		return { ok: true, data: { id: saved.id, name: saved.name, chars: text.length }, summary: `资料笔记 ${saved.name}`, message: `已新建资料笔记「${saved.name}」(可撤销)`,
 			undo: { kind: MATERIAL_NOTE_UNDO_KIND, payload: { id: saved.id, updatedAt: saved.updatedAt } } };
 	},
 };
 
-function memoryUnchanged(){ return { ok: true, data: { status: 'unchanged', id: null, changed: false }, summary: '记忆候选已有同文', message: '同一条记忆已在候选或已确认里,没有重复投' }; }
+function memoryUnchanged(){ return { ok: true, data: { status: 'unchanged', id: null, changed: false }, summary: '记忆候选已有同文', message: '同一条记忆已在候选或已确认里，没有重复投' }; }
 
 export const proposeMemoryTool = {
 	name: 'propose_memory',
@@ -71,7 +71,7 @@ export const proposeMemoryTool = {
 	undoKind: 'none',
 	origins: ['in-app', 'mcp'],
 	outputSchema: { type: 'object', required: ['status'], properties: { status: { type: 'string' }, id: { type: ['string', 'null'] } } },
-	description: `提议一条记忆(用户的偏好、命主的事实等,每条不超过 ${MEMORY_TEXT_MAX} 字):只进记忆候选队列,用户在进阶页「记忆」里确认后才会进入之后的对话;同文同主体不重复。${GUIDE}:用户说「记住 X」时调用。`,
+	description: `提议一条记忆(用户的偏好、命主的事实等，每条不超过 ${MEMORY_TEXT_MAX} 字)：只进记忆候选队列，用户在进阶页「记忆」里确认后才会进入之后的对话；同文同主体不重复。${GUIDE}：用户说「记住 X」时调用。`,
 	inputSchema: { type: 'object', additionalProperties: false, required: ['text'], properties: {
 		text: { type: 'string', minLength: 1, maxLength: MEMORY_TEXT_MAX },
 		subjectType: { type: 'string', enum: MEMORY_SUBJECT_TYPES, default: 'global', description: 'user 用户本人 / chart 某张命盘 / case 某张事盘 / global 通用' },
@@ -90,7 +90,7 @@ export const proposeMemoryTool = {
 		if((type === 'chart' || type === 'case') && !args.subjectRecordId){ return { ok: false, code: 'E_ARGS_INVALID', message: '主体是命盘 / 事盘时要给 subjectRecordId' }; }
 		const out = await addCandidates([{ text: args.text, subject: { type, cid: args.subjectRecordId || '' } }], `ai-tool:${(ctx && ctx.origin) || 'in-app'}`);
 		if(!out.length){ return memoryUnchanged(); }
-		return { ok: true, data: { status: 'candidate', id: out[0].id }, summary: '记忆候选 +1', message: isHeadlessRuntime() ? `已投入记忆候选,等用户本人在终端确认(./horosa memories confirm ${out[0].id})` : '已投入记忆候选,等用户在进阶页「记忆」里确认' };
+		return { ok: true, data: { status: 'candidate', id: out[0].id }, summary: '记忆候选 +1', message: isHeadlessRuntime() ? `已投入记忆候选，等用户本人在终端确认(./horosa memories confirm ${out[0].id})` : '已投入记忆候选，等用户在进阶页「记忆」里确认' };
 	},
 };
 
@@ -103,7 +103,7 @@ export const listMemoriesTool = {
 	enabled: ()=>isPrivateReadEnabled(),
 	disabledHint: ()=>switchHintText('privateRead'),
 	outputSchema: { type: 'object', required: ['items'], properties: { items: { type: 'array', items: { type: 'object' } }, confirmed: { type: 'integer' }, candidates: { type: 'integer' }, total: { type: 'integer' }, nextOffset: { type: ['integer', 'null'] } } },
-	description: `读星阙的记忆(已确认的与待确认的候选;私人内容,只在用户开了「私人内容可读」时可用);可按状态、主体(用户本人 / 某张档案 / 通用)、关键词筛,只看在用的,limit / offset 翻页。${GUIDE}:要知道用户让星阙记住了什么时调用。`,
+	description: `读星阙的记忆(已确认的与待确认的候选；私人内容，只在用户开了「私人内容可读」时可用)；可按状态、主体(用户本人 / 某张档案 / 通用)、关键词筛，只看在用的，limit / offset 翻页。${GUIDE}：要知道用户让星阙记住了什么时调用。`,
 	inputSchema: { type: 'object', additionalProperties: false, properties: {
 		status: { type: 'string', enum: ['confirmed', 'candidate'] },
 		subjectType: { type: 'string', enum: MEMORY_SUBJECT_TYPES, description: 'user 用户本人 / chart 某张命盘 / case 某张事盘 / global 通用' },

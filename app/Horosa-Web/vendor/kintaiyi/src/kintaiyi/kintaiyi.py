@@ -390,8 +390,8 @@ class Taiyi:
                 # 太乙局的积日以书中例(天启三年十一月初八 积日 438301)为锚,第 1 日是公元 423 年 12 月 19 日(儒略历,
                 # 当年冬至前后);更早的日子书里没有积日 —— 此前负数积日照取余数排出一盘(无依据的倒推),
                 # 落到 divide() 的日子还抛 TypeError、整盘只报「参数错误」。改成说清原因与可换的流派
-                raise AccumBeforeEpoch('太乙局的日计积日从公元 423 年 12 月 19 日(当年冬至前后)起算,这一天在它之前、书里没有积日;'
-                                       '可改用金镜 / 统宗 / 淘金歌的日计,或换年计 / 月计 / 时计')
+                raise AccumBeforeEpoch('太乙局的日计积日从公元 423 年 12 月 19 日(当年冬至前后)起算，这一天在它之前、书里没有积日；'
+                                       '可改用金镜 / 统宗 / 淘金歌的日计，或换年计 / 月计 / 时计')
         elif ji_style == 3:  # 時計
             diff_val_two = self._civil_day_diff("1900/12/21 00:00:00.00")
             config_num = 708011105 - {0: 0, 1: 10153917, 2: 10153917, 3: 0}.get(taiyi_acumyear, 0)
@@ -514,20 +514,15 @@ class Taiyi:
         """求太乙的紀"""
         acc_num = self.accnum(ji_style, taiyi_acumyear)
         if ji_style in (0, 1, 2):
-            find_ji_num = 1 if acc_num % 360 == 1 else int((acc_num % 360) // 60 + 1)
-            find_ji_num2 = int(acc_num % 360 % 72 % 24 / 3) or 1
-            if find_ji_num2 > 6:
-                find_ji_num2 -= 6
-            if find_ji_num > 6:
-                find_ji_num -= 6
-            return {"元": dict(zip(range(1, 7), config.cnum[:6])).get(find_ji_num2), "紀": dict(zip(range(1, 7), config.cnum[:6])).get(find_ji_num)}
+            # 六十筭一紀、七十二筭一元,三百六十筭六紀五元一周(《太乙局》「天啟四年甲子,餘三百零一筭,入第五壬子元十三局」)
+            nth = (acc_num - 1) % 360
+            return {"元": config.cnum[nth // 72], "紀": config.cnum[nth // 60]}
         return f"第{config.multi_key_dict_get(config.epochdict, self._get_gangzhi()[2 if ji_style == 3 else 3])}紀"
 
     def getyuan(self, ji_style, taiyi_acumyear):
         """求太乙的元"""
         acc_num = self.accnum(ji_style, taiyi_acumyear)
-        find_ji_num = 1 if round(acc_num % 360) == 1 else int(round((acc_num % 360) / 72, 0))
-        return dict(zip(range(1, 6), self.jiazi_list[0::12])).get(find_ji_num or 1)
+        return self.jiazi_list[0::12][(acc_num - 1) % 360 // 72]
 
     def jiyuan(self, ji_style, taiyi_acumyear):
         """太乙紀元"""
@@ -697,21 +692,21 @@ class Taiyi:
                      {self.earthyi(ji_style, taiyi_acumyear):"地乙"},
                      {self.zhifu(ji_style, taiyi_acumyear):"直符"},
                      {self.flyfu(ji_style, taiyi_acumyear):"飛符"},
-                     {config.tian_wang(self.accnum(ji_style,taiyi_acumyear)):"天皇"},
-                     {config.tian_shi(self.accnum(ji_style,taiyi_acumyear)):"天時"},
-                     {config.wuxing(self.accnum(ji_style,taiyi_acumyear)):"五行"},
-                     {config.kingfu(self.accnum(ji_style,taiyi_acumyear)):"帝符"},
-                     {config.taijun(self.accnum(ji_style,taiyi_acumyear)):"太尊"},
+                     {self.jing('tian_wang', ji_style, taiyi_acumyear):"天皇"},
+                     {self.jing('tian_shi', ji_style, taiyi_acumyear):"天時"},
+                     {self.jing('wuxing', ji_style, taiyi_acumyear):"五行"},
+                     {self.jing('kingfu', ji_style, taiyi_acumyear):"帝符"},
+                     {self.jing('taijun', ji_style, taiyi_acumyear):"太尊"},
                      {config.num2gong(config.wufu_year(self._taiyi_year())):"五福"},
                      #{self.ty_gong(ji_style, taiyi_acumyear):"太乙"},
                      {config.num2gong(self.home_general(ji_style, taiyi_acumyear)):"主大"},  
                      {config.num2gong(self.home_vgen(ji_style, taiyi_acumyear)):"主參"},
                      {config.num2gong(self.away_general(ji_style, taiyi_acumyear)):"客大"},  
                      {config.num2gong(self.away_vgen(ji_style, taiyi_acumyear)):"客參"},
-                     {config.num2gong(config.threewind(self.accnum(ji_style,taiyi_acumyear))):"三風"},  
-                     {config.num2gong(config.fivewind(self.accnum(ji_style,taiyi_acumyear))):"五風"},
-                     {config.num2gong(config.eightwind(self.accnum(ji_style,taiyi_acumyear))):"八風"},  
-                     {config.num2gong(config.flybird(self.accnum(ji_style,taiyi_acumyear))):"飛鳥"},
+                     {config.num2gong(self.jing('threewind', ji_style, taiyi_acumyear)):"三風"},  
+                     {config.num2gong(self.jing('fivewind', ji_style, taiyi_acumyear)):"五風"},
+                     {config.num2gong(self.jing('eightwind', ji_style, taiyi_acumyear)):"八風"},  
+                     {config.num2gong(self.jing('flybird', ji_style, taiyi_acumyear)):"飛鳥"},
                      {config.num2gong(config.bigyo_year(self._taiyi_year())):"大游"},
                      {config.num2gong(config.smyo_year(self._taiyi_year())):"小游"},  
                      #{config.leigong(self.ty(ji_style, taiyi_acumyear)):"雷公"},  
@@ -737,19 +732,19 @@ class Taiyi:
                      {self.earthyi(ji_style, taiyi_acumyear):"地乙"},
                      {self.zhifu(ji_style, taiyi_acumyear):"直符"},
                      {self.flyfu(ji_style, taiyi_acumyear):"飛符"},
-                     {config.tian_wang(self.accnum(ji_style,taiyi_acumyear)):"天皇"},
-                     {config.wuxing(self.accnum(ji_style,taiyi_acumyear)):"五行"},
-                     {config.kingfu(self.accnum(ji_style,taiyi_acumyear)):"帝符"},
-                     {config.taijun(self.accnum(ji_style,taiyi_acumyear)):"太尊"},
+                     {self.jing('tian_wang', ji_style, taiyi_acumyear):"天皇"},
+                     {self.jing('wuxing', ji_style, taiyi_acumyear):"五行"},
+                     {self.jing('kingfu', ji_style, taiyi_acumyear):"帝符"},
+                     {self.jing('taijun', ji_style, taiyi_acumyear):"太尊"},
                      {config.num2gong(config.wufu_year(self._taiyi_year())):"五福"},
                      {config.num2gong(self.home_general(ji_style, taiyi_acumyear)):"主大"},  
                      {config.num2gong(self.home_vgen(ji_style, taiyi_acumyear)):"主參"},
                      {config.num2gong(self.away_general(ji_style, taiyi_acumyear)):"客大"},  
                      {config.num2gong(self.away_vgen(ji_style, taiyi_acumyear)):"客參"},
-                     {config.num2gong(config.threewind(self.accnum(ji_style,taiyi_acumyear))):"三風"},  
-                     {config.num2gong(config.fivewind(self.accnum(ji_style,taiyi_acumyear))):"五風"},
-                     {config.num2gong(config.eightwind(self.accnum(ji_style,taiyi_acumyear))):"八風"},  
-                     {config.num2gong(config.flybird(self.accnum(ji_style,taiyi_acumyear))):"飛鳥"},
+                     {config.num2gong(self.jing('threewind', ji_style, taiyi_acumyear)):"三風"},  
+                     {config.num2gong(self.jing('fivewind', ji_style, taiyi_acumyear)):"五風"},
+                     {config.num2gong(self.jing('eightwind', ji_style, taiyi_acumyear)):"八風"},  
+                     {config.num2gong(self.jing('flybird', ji_style, taiyi_acumyear)):"飛鳥"},
                      {config.num2gong(self.ty(ji_style, taiyi_acumyear)):"太乙"}, 
                      ]
         res = {"巳":"", "午":"", "未":"", "坤":"", "申":"", "酉":"", "戌":"", "乾":"", "亥":"", "子":"", "丑":"", "艮":"","寅":"", "卯":"", "辰":"", "巽":"","中":""}
@@ -781,7 +776,7 @@ class Taiyi:
                  {self.fgd(ji_style, taiyi_acumyear).replace("巽","辰").replace("坤","申").replace("艮","丑").replace("乾","亥").replace("中", "辰"):"四神"},
                  {self.skyyi(ji_style, taiyi_acumyear).replace("巽","辰").replace("坤","申").replace("艮","丑").replace("乾","亥").replace("中", "辰"):"天乙"},
                  {self.earthyi(ji_style, taiyi_acumyear).replace("巽","辰").replace("坤","申").replace("艮","丑").replace("乾","亥").replace("中", "辰"):"地乙"},
-                 {self.flyfu1(ji_style, taiyi_acumyear).replace("巽","辰").replace("坤","申").replace("艮","丑").replace("乾","亥").replace("中", "辰"):"飛符"},
+                 {self.flyfu(ji_style, taiyi_acumyear).replace("巽","辰").replace("坤","申").replace("艮","丑").replace("乾","亥").replace("中", "辰"):"飛符"},
                  {self.zhifu(ji_style, taiyi_acumyear).replace("巽","辰").replace("坤","申").replace("艮","丑").replace("乾","亥").replace("中", "辰"):"直符"},
                  {config.num2gong_life(config.wufu_year(self._taiyi_year())).replace("巽","辰").replace("坤","申").replace("艮","丑").replace("乾","亥"):"五福"},
                  {config.num2gong_life(self.home_general(ji_style, taiyi_acumyear)).replace("巽","辰").replace("坤","申").replace("艮","丑").replace("乾","亥"):"主大"},  
@@ -819,7 +814,7 @@ class Taiyi:
                  {self.fgd(ji_style, taiyi_acumyear).replace("巽","辰").replace("坤","申").replace("艮","丑").replace("乾","亥").replace("中", "辰"):"四神"},
                  {self.skyyi(ji_style, taiyi_acumyear).replace("巽","辰").replace("坤","申").replace("艮","丑").replace("乾","亥").replace("中", "辰"):"天乙"},
                  {self.earthyi(ji_style, taiyi_acumyear).replace("巽","辰").replace("坤","申").replace("艮","丑").replace("乾","亥").replace("中", "辰"):"地乙"},
-                 {self.flyfu1(ji_style, taiyi_acumyear).replace("巽","辰").replace("坤","申").replace("艮","丑").replace("乾","亥").replace("中", "辰"):"飛符"},
+                 {self.flyfu(ji_style, taiyi_acumyear).replace("巽","辰").replace("坤","申").replace("艮","丑").replace("乾","亥").replace("中", "辰"):"飛符"},
                  {config.num2gong_life(config.wufu_year(self._taiyi_year())).replace("巽","辰").replace("坤","申").replace("艮","丑").replace("乾","亥"):"五福"},
                  {config.num2gong_life(self.home_general(ji_style, taiyi_acumyear)).replace("巽","辰").replace("坤","申").replace("艮","丑").replace("乾","亥"):"主大"},  
                  {config.num2gong_life(self.home_vgen(ji_style, taiyi_acumyear)).replace("巽","辰").replace("坤","申").replace("艮","丑").replace("乾","亥"):"主參"},
@@ -919,9 +914,9 @@ class Taiyi:
         return "\n\n".join(f"【{key}】\n{', '.join(value) if value else '無'}" for key, value in alld.items())
 
     def kingbase(self, ji_style, taiyi_acumyear):
-        """君基"""
-        king_base = (self.accnum(ji_style, taiyi_acumyear) + 250) % 360 // 30 or 1
-        return dict(zip(range(1, 13), config.new_list(self.di_zhi, "午"))).get(int(king_base))
+        """君基:積數加盈差二百五十,起午,三十筭一宮(《太乙祕書》「嘉靖甲申入酉,甲寅入戌,萬曆甲申入亥」)。
+        此前滿三十筭才算第一宮,恆差一宮、巳宮永遠排不到。"""
+        return config.new_list(self.di_zhi, "午")[(self.accnum(ji_style, taiyi_acumyear) + 249) % 360 // 30]
 
     def officerbase(self, ji_style, taiyi_acumyear):
         """臣基"""
@@ -948,16 +943,14 @@ class Taiyi:
         return dict(zip(range(1, 73), itertools.cycle(config.zhi_fu))).get(self.kook(ji_style, taiyi_acumyear).get("數"))
 
     def flyfu(self, ji_style, taiyi_acumyear):
-        """飛符"""
-        fly = self.accnum(ji_style, taiyi_acumyear) % 360 % 36 / 3
-        fly_fu = dict(zip(range(1, 13), config.new_list(self.di_zhi, "辰"))).get(int(fly)) or "中"
-        return fly_fu
+        """飛符:命起辰,順行十二支,三筭一宮(《太乙人道命法》「命起辰宮,每宮舍三筭,筭盡處即得飛符」)。
+        此前滿三筭才算第一宮:頭兩筭落「中」、卯宮永遠排不到。"""
+        return config.new_list(self.di_zhi, "辰")[(self.accnum(ji_style, taiyi_acumyear) - 1) % 36 // 3]
 
-    def flyfu1(self, ji_style, taiyi_acumyear):
-        """飛符 (for sixteen_gong1)"""
-        fly = self.accnum(ji_style, taiyi_acumyear) % 360 % 36 / 3
-        fly_fu = dict(zip(range(1, 13), config.new_list(self.di_zhi, "辰"))).get(int(fly)) or "辰"
-        return fly_fu
+    def jing(self, name, ji_style, taiyi_acumyear):
+        """太乙十精之一(天皇、帝符、天時、太尊、飛鳥、五行、八風、五風、三風);陰遁取對沖"""
+        yin = str(self.kook(ji_style, taiyi_acumyear).get("文")).startswith("陰")
+        return getattr(config, name)(self.accnum(ji_style, taiyi_acumyear), yin)
 
     def tianzi_go(self, ji_style, taiyi_acumyear):
         """明天子巡狩之期術"""
@@ -1208,29 +1201,16 @@ class Taiyi:
             result.append("值符與小游同宮，其分火炎、兵革，人民不安。")
         return "".join(result)
 
-    def flybird_wl(self,ji_style, taiyi_acumyear):
-        """推太乙風雲飛鳥助戰法"""
-        fb = config.flybird(taiyi_acumyear)
-        hg = self.home_general(ji_style, taiyi_acumyear)
-        ag = self.away_general(ji_style, taiyi_acumyear)
-        hvg = self.home_vgen(ji_style, taiyi_acumyear)
-        avg = self.away_vgen(ji_style, taiyi_acumyear)
-        ty = self.ty(ji_style, taiyi_acumyear)
-        wc = config.gong2.get(self.skyeyes(ji_style, taiyi_acumyear))
-        sj = config.gong2.get(self.sf(ji_style, taiyi_acumyear))
-        if fb == ty:
-            return "太乙所在宮有風雲飛鳥等來衝格迫擊太乙者，大敗之兆。"
-        elif fb == wc:
-            return "從主目上去擊客，主勝"
-        elif fb == sj:
-            return "從客目上去擊主，客勝"
-        elif fb == hg or fb == hvg:
-            return "飛鳥扶主人陣者，主人勝"
-        elif fb == ag or fb == avg:
-            return "飛鳥扶客人陣者，客人勝"
-        else:
-            return "飛鳥方向不明確，和"
-    
+    def flybird_wl(self, ji_style, taiyi_acumyear):
+        """推太乙風雲飛鳥助戰法:臨陣看真的風雲、飛鳥從哪一方來(《太乙金鏡式經》卷四),盤上只定「哪一方」。
+        此前拿「飛鳥太乙」(十精之一,另一件事)的宮位去比,且取的是流派序號而不是積數,斷語恆不隨盤變。"""
+        ty = config.num2gong(self.ty(ji_style, taiyi_acumyear))
+        wc = self.skyeyes(ji_style, taiyi_acumyear)
+        sj = self.sf(ji_style, taiyi_acumyear)
+        return (f"看風雲飛鳥從哪一方來：衝擊太乙所在的{ty}方，大敗之兆；"
+                f"從主目{wc}方來擊客，客敗；從客目{sj}方來擊主，主敗；"
+                "擁向主人陣，主人勝；擁向客人陣，客人勝。")
+
     def tui_danger(self, ji_style, taiyi_acumyear):
         """推陰陽以占厄會"""
         tai_yi = self.ty(ji_style, taiyi_acumyear)
@@ -1713,6 +1693,7 @@ class Taiyi:
                 "地乙":self.earthyi(0,0),
                 "四神":self.fgd(0,0),
                 "直符":self.zhifu(0,0),
+                "飛符":self.flyfu(0,0),
                 "文昌":self.skyeyes(0,0),
                 "始擊":self.sf(0,0),
                 "處境":self.skyeyes_des(0,0),
@@ -1730,12 +1711,15 @@ class Taiyi:
                 "臣基":self.officerbase(0,0),
                 "民基":self.pplbase(0,0),
                 "五福":config.wufu_year(self._taiyi_year()),
-                "帝符":config.kingfu(self.accnum(0,0)),
-                "太尊":config.taijun(self.accnum(0,0)),
-                "飛鳥":config.flybird(self.accnum(0,0)),
-                "三風":config.threewind(self.accnum(0,0)),
-                "五風":config.fivewind(self.accnum(0,0)),
-                "八風":config.eightwind(self.accnum(0,0)),
+                "天皇":self.jing('tian_wang', 0, 0),
+                "帝符":self.jing('kingfu', 0, 0),
+                "天時":self.jing('tian_shi', 0, 0),
+                "太尊":self.jing('taijun', 0, 0),
+                "飛鳥":self.jing('flybird', 0, 0),
+                "五行":self.jing('wuxing', 0, 0),
+                "三風":self.jing('threewind', 0, 0),
+                "五風":self.jing('fivewind', 0, 0),
+                "八風":self.jing('eightwind', 0, 0),
                 "大游":config.bigyo_year(self._taiyi_year()),
                 "小游":config.smyo_year(self._taiyi_year())}
         return pan
@@ -1773,6 +1757,7 @@ class Taiyi:
                 "地乙":self.earthyi(ji_style, taiyi_acumyear),
                 "四神":self.fgd(ji_style, taiyi_acumyear),
                 "直符":self.zhifu(ji_style, taiyi_acumyear),
+                "飛符":self.flyfu(ji_style, taiyi_acumyear),
                 "文昌":self.skyeyes(ji_style, taiyi_acumyear),
                 "始擊":self.sf(ji_style, taiyi_acumyear),
                 "處境":self.skyeyes_des(ji_style, taiyi_acumyear),
@@ -1790,12 +1775,15 @@ class Taiyi:
                 "臣基":self.officerbase(ji_style, taiyi_acumyear),
                 "民基":self.pplbase(ji_style, taiyi_acumyear),
                 "五福":config.wufu_year(self._taiyi_year()),
-                "帝符":config.kingfu(self.accnum(ji_style, taiyi_acumyear)),
-                "太尊":config.taijun(self.accnum(ji_style, taiyi_acumyear)),
-                "飛鳥":config.flybird(self.accnum(ji_style, taiyi_acumyear)),
-                "三風":config.threewind(self.accnum(ji_style, taiyi_acumyear)),
-                "五風":config.fivewind(self.accnum(ji_style, taiyi_acumyear)),
-                "八風":config.eightwind(self.accnum(ji_style, taiyi_acumyear)),
+                "天皇":self.jing('tian_wang', ji_style, taiyi_acumyear),
+                "帝符":self.jing('kingfu', ji_style, taiyi_acumyear),
+                "天時":self.jing('tian_shi', ji_style, taiyi_acumyear),
+                "太尊":self.jing('taijun', ji_style, taiyi_acumyear),
+                "飛鳥":self.jing('flybird', ji_style, taiyi_acumyear),
+                "五行":self.jing('wuxing', ji_style, taiyi_acumyear),
+                "三風":self.jing('threewind', ji_style, taiyi_acumyear),
+                "五風":self.jing('fivewind', ji_style, taiyi_acumyear),
+                "八風":self.jing('eightwind', ji_style, taiyi_acumyear),
                 "大游":config.bigyo_year(self._taiyi_year()),
                 "小游":config.smyo_year(self._taiyi_year()),
                 "金函玉鏡":config.gpan(self.year, self.month, self.day, self.hour, self.minute),

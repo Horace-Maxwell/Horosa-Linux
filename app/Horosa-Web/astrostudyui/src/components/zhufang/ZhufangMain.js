@@ -1,31 +1,28 @@
 // 命 · 其他 · 诸方:玛雅历 / 十三月亮历(前端算)+ 人类图 / 灵名字母(后端 /astroextra/zhufang)。
-// 与「其他」页其余技法同一版式:左栏时间与选项,中栏图,右栏表,最右是技法切换。
+// 左栏时间与这一法用得到的选项,中栏顶上换法、下面一幅主画面,右栏讲你的是什么、怎么读,最右是技法切换。
 import { Component } from 'react';
 import SpaceTimePanel, { buildDateTimeFromFields, formatSpaceTime } from '../comp/SpaceTimePanel';
-import { XQSelect as Select, XQTabs as Tabs, XQSideSection } from '../xq-ui';
+import { XQSegmented, XQSideSection } from '../xq-ui';
 import { sideSectionIcon } from '../../constants/sideSectionIcons';
-import { SmallTable, cardStyle } from '../astro/AstroExtraCommon';
 import { saveModuleAISnapshot } from '../../utils/moduleAiSnapshot';
 import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
 import { fetchZhufangRemote } from '../../utils/zhufangRemote';
 import { geoChangeFieldsPatch } from '../../utils/eastAsiaSnapshot';
-import {
-	ZHUFANG_TABS, ZHUFANG_PAGE_SETTINGS, MAYAN_CORRELATIONS, zhufangParamsFromFields, localZhufangModel, zhufangSnapshotLines, mayanDate, gregorianToJdn,
-	HD_CENTER_CN, HD_TYPE_CN, HD_AUTHORITY_CN, HD_PROFILE_CN, HD_DEFINITION_CN, HD_POINT_CN, SPIRIT_POINT_CN,
-} from '../../utils/zhufangArts';
+import { ZHUFANG_PAGE_SETTINGS, MAYAN_CORRELATIONS, zhufangParamsFromFields, localZhufangModel, zhufangSnapshotLines, gregorianToJdn } from '../../utils/zhufangArts';
 import ZhufangBoard from './ZhufangBoard';
+import { MayanReading, DreamReading, HumanDesignReading, SpiritReading } from './ZhufangReading';
 import QuickDockBar from '../common/QuickDockBar';
+import './zhufang.less';
 
-const { TabPane } = Tabs;
-const { Option } = Select;
-const FILL = { flex: '1 1 auto', minWidth: 0, width: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 };
-const PLANET_CN = { Sun: '太阳', Moon: '月亮', Mercury: '水星', Venus: '金星', Mars: '火星', Jupiter: '木星', Saturn: '土星' };
 const LOAD_RETRY_MS = 8000;
 
 export default class ZhufangMain extends Component{
 	constructor(props){
 		super(props);
-		this.state = { ...ZHUFANG_PAGE_SETTINGS.load(), remote: null, remoteKey: '', loading: false, loadError: '' };
+		// dayJdn 只在 dayOf(盘上的日期)没变时算数:换了盘自动回到盘上那天。pick 是图上点中的那一项
+		this.state = { ...ZHUFANG_PAGE_SETTINGS.load(), remote: null, remoteKey: '', loading: false, loadError: '', dayJdn: 0, dayOf: '', hdPick: null, letterPick: 0 };
+		this.goDay = this.goDay.bind(this);
+		this.reload = this.reload.bind(this);
 		this.onTimeChanged = this.onTimeChanged.bind(this);
 		this.changeGeo = this.changeGeo.bind(this);
 	}
@@ -91,7 +88,7 @@ export default class ZhufangMain extends Component{
 			if(!this._mounted || seq !== this._seq){ return; }
 			// 失败键记下:同一组入参不立刻重试,停一会儿再放开
 			this._failedKey = key;
-			this.setState({ loading: false, remoteKey: '', loadError: (e && e.message) || '诸方计算失败' });
+			this.setState({ loading: false, remote: null, remoteKey: '', loadError: (e && e.message) || '诸方计算失败' });
 			this.saveSnapshot(null);   // 与无头挂载同口径:玛雅历 / 十三月亮历照出,人类图 / 灵名写「未算出」
 			clearTimeout(this._retryTimer);
 			this._retryTimer = setTimeout(()=>{ if(this._mounted){ this._failedKey = ''; this.forceUpdate(); } }, LOAD_RETRY_MS);
@@ -145,90 +142,67 @@ export default class ZhufangMain extends Component{
 					<SpaceTimePanel fields={fields} value={buildDateTimeFromFields(fields)} timeText={formatSpaceTime(fields, '---- -- -- --:--:--')}
 						onTimeChange={this.onTimeChanged} onGeoChange={this.changeGeo} />
 				</XQSideSection>
-				<XQSideSection iconName={sideSectionIcon('switches')} title="选项" storageKey="zhufang.options" className="horosa-side-input-section">
-					<div className="horosa-side-fields-inner">
-						<div className="horosa-side-field">
-							<div className="horosa-side-field-label">玛雅历关联常数</div>
-							<Select value={this.state.mayanCorrelation} onChange={(v)=>this.setOpt({ mayanCorrelation: Number(v) })}>
-								{MAYAN_CORRELATIONS.map((c)=><Option key={c} value={c}>{c}{c === 584283 ? '(默认)' : ''}</Option>)}
-							</Select>
-						</div>
-						<div className="horosa-side-field">
-							<div className="horosa-side-field-label">人类图交点</div>
-							<Select value={this.state.hdTrueNode ? 'true' : 'mean'} onChange={(v)=>this.setOpt({ hdTrueNode: v === 'true' })}>
-								<Option value="true">真交点(默认)</Option>
-								<Option value="mean">平交点</Option>
-							</Select>
-						</div>
-						<div className="horosa-side-field">
-							<div className="horosa-side-field-label">灵名象限</div>
-							<Select value={this.state.spiritQuadrant} onChange={(v)=>this.setOpt({ spiritQuadrant: Number(v) })}>
-								<Option value={1}>1 · 4 · 7 · 10 宫</Option>
-								<Option value={2}>2 · 5 · 8 · 11 宫</Option>
-								<Option value={3}>3 · 6 · 9 · 12 宫</Option>
-							</Select>
-						</div>
-					</div>
-				</XQSideSection>
+				{this.renderOptions()}
 			</div>
 		);
 	}
 
-	renderTables(local, remote){
-		const kv = (rows)=><SmallTable columns={[{ key: 'k', title: '项' }, { key: 'v', title: '值' }]} rows={rows.map(([k, v])=>({ k, v }))} />;
-		const m = local && local.mayan;
-		const ds = local && local.dreamspell;
+	// 左栏只放眼下这一法用得到的那一项
+	renderOptions(){
+		const { tab } = this.state;
+		return (
+			<XQSideSection iconName={sideSectionIcon('switches')} title="选项" storageKey="zhufang.options" className="horosa-side-input-section">
+				<div className="horosa-side-fields-inner">
+					{tab === 'mayan' ? (
+						<div className="horosa-side-field">
+							<div className="horosa-side-field-label">玛雅历关联常数</div>
+							<XQSegmented aria-label="玛雅历关联常数" value={this.state.mayanCorrelation} onChange={(e)=>this.setOpt({ mayanCorrelation: Number(e.target.value) })} options={MAYAN_CORRELATIONS.map((c)=>({ value: c, label: `${c}` }))} />
+						</div>
+					) : null}
+					{tab === 'dreamspell' ? (
+						<div className="horosa-side-field">
+							<div className="horosa-side-field-label">盘式</div>
+							<XQSegmented aria-label="盘式" value={this.state.dreamView} onChange={(e)=>this.setOpt({ dreamView: e.target.value })} options={[{ value: 'grid', label: '方阵' }, { value: 'wheel', label: '圆盘' }]} />
+						</div>
+					) : null}
+					{tab === 'hd' ? (
+						<div className="horosa-side-field">
+							<div className="horosa-side-field-label">人类图交点</div>
+							<XQSegmented aria-label="人类图交点" value={this.state.hdTrueNode ? 'true' : 'mean'} onChange={(e)=>this.setOpt({ hdTrueNode: e.target.value === 'true' })} options={[{ value: 'true', label: '真交点' }, { value: 'mean', label: '平交点' }]} />
+						</div>
+					) : null}
+					{tab === 'spirit' ? (
+						<div className="horosa-side-field">
+							<div className="horosa-side-field-label">取哪四宫的宫头主星</div>
+							<XQSegmented aria-label="取哪四宫的宫头主星" value={this.state.spiritQuadrant} onChange={(e)=>this.setOpt({ spiritQuadrant: Number(e.target.value) })} options={[{ value: 1, label: '1·4·7·10' }, { value: 2, label: '2·5·8·11' }, { value: 3, label: '3·6·9·12' }]} />
+						</div>
+					) : null}
+				</div>
+			</XQSideSection>
+		);
+	}
+
+	// 盘上那天与眼下看着的那天(儒略日数);公元前不排,两个都是 0
+	days(local){
+		if(!local || !local.mayan){ return { birth: 0, jdn: 0 }; }
+		const birth = gregorianToJdn(local.y, local.mo, local.d);
+		return { birth, jdn: this.state.dayJdn && this.state.dayOf === this.params().date ? this.state.dayJdn : birth };
+	}
+
+	goDay(jdn){ this.setState({ dayJdn: jdn, dayOf: this.params().date }); }
+
+	renderReading(local, remote, days){
+		const { tab } = this.state;
+		if(tab === 'mayan' || tab === 'dreamspell'){
+			if(!local || !local.mayan){ return null; }
+			return tab === 'mayan'
+				? <MayanReading jdn={days.jdn} correlation={this.state.mayanCorrelation} onGo={this.goDay} onCorrelation={(c)=>this.setOpt({ mayanCorrelation: c })} />
+				: <DreamReading jdn={days.jdn} onGo={this.goDay} />;
+		}
 		const hd = remote && remote.humanDesign;
 		const sn = remote && remote.spiritNames;
-		const wait = <div style={cardStyle}>{this.state.loading ? '计算中…' : (this.state.loadError || '没有结果')}</div>;
-		const panes = {
-			mayan: m ? (
-				<div style={FILL}>
-					{kv([
-						['长历', m.longCountText], ['卓尔金', `${m.tzolkin.number} ${m.tzolkin.name}`], ['哈布', `${m.haab.day} ${m.haab.name}`],
-						['历轮', `${m.tzolkin.number} ${m.tzolkin.name.split(' ')[0]} ${m.haab.day} ${m.haab.name}`], ['十三日组', `${m.trecena.name} 组第 ${m.trecena.day} 日`],
-						['九夜神', `G${m.lordOfNight}`], ['长历日数', m.days], ['儒略日数', gregorianToJdn(local.y, local.mo, local.d)], ['关联常数', this.state.mayanCorrelation],
-					])}
-					{/* 三个关联常数并排对照:常数每差一日,卓尔金 / 哈布 / 夜神整体退一日 */}
-					<div style={{ ...cardStyle, marginTop: 8 }}>三个关联常数对照(左栏所选为当前)</div>
-					<SmallTable fill columns={[{ key: 'c', title: '常数' }, { key: 'lc', title: '长历' }, { key: 'tz', title: '卓尔金' }, { key: 'hb', title: '哈布' }, { key: 'g', title: '夜神' }]}
-						rows={MAYAN_CORRELATIONS.map((c)=>{
-							const x = mayanDate(gregorianToJdn(local.y, local.mo, local.d), c);
-							return { c: `${c}${c === Number(this.state.mayanCorrelation) ? ' ★' : ''}`, lc: x.longCountText, tz: `${x.tzolkin.number} ${x.tzolkin.name.split(' ')[0]}`, hb: `${x.haab.day} ${x.haab.name}`, g: `G${x.lordOfNight}` };
-						})} />
-				</div>
-			) : <div style={cardStyle}>公元前日期不排玛雅历。</div>,
-			dreamspell: ds ? kv([
-				['Kin', ds.kin], ['调性', `${ds.tone} ${ds.toneName}`], ['图腾', `${ds.seal} ${ds.sealName}`], ['波符', `Kin ${ds.wavespell.kin} ${ds.wavespell.sealName}`],
-				['十三月亮历日期', ds.moonDate.special || `${ds.year} 年第 ${ds.moonDate.moon} 月第 ${ds.moonDate.day} 日`],
-			]) : <div style={cardStyle}>公元前日期不排十三月亮历。</div>,
-			hd: hd ? (
-				<div style={FILL}>
-					{kv([
-						['类型', HD_TYPE_CN[hd.type] || hd.type], ['内在权威', HD_AUTHORITY_CN[hd.authority] || hd.authority],
-						['人生角色', `${hd.profile.join('/')} ${hd.profile.map((x)=>HD_PROFILE_CN[x]).join(' / ')}`], ['定义', HD_DEFINITION_CN[hd.definition] || ''],
-						['轮回交叉', `${hd.cross[0]}/${hd.cross[1]} | ${hd.cross[2]}/${hd.cross[3]}`],
-						['有定义中心', hd.defined.map((c)=>HD_CENTER_CN[c]).join('、') || '无'], ['通道', hd.channels.map((c)=>c.gates.join('-')).join('、') || '无'],
-					])}
-					<SmallTable columns={[{ key: 'p', title: '点' }, { key: 'per', title: '个人', align: 'right' }, { key: 'des', title: '设计', align: 'right' }]}
-						rows={hd.personality.map((r, i)=>({ p: HD_POINT_CN[r.id] || r.id, per: `${r.gate}.${r.line}`, des: `${hd.design[i].gate}.${hd.design[i].line}` }))} />
-				</div>
-			) : wait,
-			spirit: sn ? (
-				<div style={FILL}>
-					<SmallTable columns={[{ key: 'p', title: '要点' }, { key: 'l', title: '字母' }]}
-						rows={sn.ibnEzra.map((r)=>({ p: SPIRIT_POINT_CN[r.id] || r.id, l: r.letter ? `${r.letter.glyph} ${r.letter.name}(${r.letter.index})` : '—' }))} />
-					<SmallTable columns={[{ key: 'h', title: '宫' }, { key: 'a', title: '度数主星' }, { key: 's', title: '分', align: 'right' }, { key: 'l', title: '字母' }]}
-						rows={[{ h: '11', a: PLANET_CN[sn.eleventh.almuten], s: sn.eleventh.score, l: `${sn.eleventh.letter.glyph} ${sn.eleventh.letter.name}` },
-							...sn.quadrantRows.map((r)=>({ h: String(r.house), a: PLANET_CN[r.almuten], s: r.score, l: `${r.letter.glyph} ${r.letter.name}` }))]} />
-				</div>
-			) : wait,
-		};
-		return (
-			<Tabs activeKey={this.state.tab} onChange={(key)=>this.setOpt({ tab: key })} tabPosition="top" className="horosa-huangji-tabs horosa-kinastro-tabs">
-				{ZHUFANG_TABS.map((item)=>(<TabPane tab={item.label} key={item.key}><div style={{ ...FILL, height: '100%' }}>{panes[item.key]}</div></TabPane>))}
-			</Tabs>
-		);
+		if(tab === 'hd'){ return hd ? <HumanDesignReading hd={hd} pick={this.state.hdPick} onPick={(hdPick)=>this.setState({ hdPick })} /> : null; }
+		return sn ? <SpiritReading sn={sn} pick={this.state.letterPick} onPick={(letterPick)=>this.setState({ letterPick })} /> : null;
 	}
 
 	// 手动重算:人类图 / 灵名字母走后端,失败后有一段不重试的静默期,这里立刻放开再取一次
@@ -266,26 +240,28 @@ export default class ZhufangMain extends Component{
 
 	render(){
 		const local = localZhufangModel(this.params(), this.settings());
-		const remote = this.state.remoteKey === this.requestKey() ? this.state.remote : null;
+		// 重算途中先留着上一张,新结果到了再换,不闪空
+		const remote = this.state.loading || this.state.remoteKey === this.requestKey() ? this.state.remote : null;
+		const days = this.days(local);
 		const hasRail = Array.isArray(this.props.techniqueTabs) && this.props.techniqueTabs.length > 1;
 		return (
-			<div className="horosa-huangji-page horosa-astro-redesign horosa-huangji-redesign horosa-kinastro-redesign horosa-kinastro-module-mingother horosa-zhufang-redesign" style={{ height: '100%', minHeight: 0, overflow: 'hidden' }}>
+			<div className="horosa-huangji-page horosa-astro-redesign horosa-huangji-redesign horosa-kinastro-redesign horosa-kinastro-module-mingother horosa-zhufang-redesign" data-horosa-i18n="zhufang mingother" style={{ height: '100%', minHeight: 0, overflow: 'hidden' }}>
 				<div className="horosa-astro-layout horosa-astro-redesign-layout horosa-huangji-redesign-layout">
 					<div className={`horosa-astro-redesign-grid horosa-huangji-redesign-grid horosa-kinastro-grid${hasRail ? ' has-technique-rail' : ''}`} style={{ position: 'relative' }}>
 						<div className="horosa-astro-context-panel horosa-astro-input-panel horosa-huangji-input-panel">{this.renderInputPanel()}</div>
 						<div className="horosa-chart-stage horosa-chart-stage-redesign horosa-huangji-chart-panel xq-chart-renderer" style={{ position: 'relative' }}>
 							<div className="horosa-huangji-board-host horosa-kinastro-board-host" style={{ width: '100%', height: '100%' }}>
-								<ZhufangBoard tab={this.state.tab} local={local} remote={remote} />
+								<ZhufangBoard
+									tab={this.state.tab} onTab={(tab)=>this.setOpt({ tab })} local={local} remote={remote}
+									loading={this.state.loading} error={this.state.loadError} onReload={this.reload}
+									correlation={this.state.mayanCorrelation} jdn={days.jdn} birth={days.birth} onGo={this.goDay}
+									hdPick={this.state.hdPick} onHdPick={(hdPick)=>this.setState({ hdPick })}
+									letterPick={this.state.letterPick} onLetterPick={(letterPick)=>this.setState({ letterPick })} dreamView={this.state.dreamView}
+								/>
 							</div>
 						</div>
 						<div className="horosa-inspector-panel horosa-astro-content-panel horosa-huangji-info-panel">
-							<div className="horosa-side-panel-heading horosa-huangji-info-heading-main">
-								<div>
-									<div className="horosa-side-panel-title">诸方杂术</div>
-									<div className="horosa-side-panel-subtitle">玛雅历 · 十三月亮历 · 人类图 · 灵名字母</div>
-								</div>
-							</div>
-							{this.renderTables(local, remote)}
+							<div className="zfx-read" key={this.state.tab} data-horosa-i18n={this.state.tab === 'mayan' ? 'mayanday zhufang mingother' : undefined}>{this.renderReading(local, remote, days)}</div>
 						</div>
 						{this.renderTechniqueRail()}
 					</div>

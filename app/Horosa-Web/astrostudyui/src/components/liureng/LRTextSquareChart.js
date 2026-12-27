@@ -1,5 +1,4 @@
 import * as AstroConst from '../../constants/AstroConst';
-import * as LRConst from './LRConst';
 import LRCommChart from './LRCommChart';
 import {randomStr} from '../../utils/helper';
 

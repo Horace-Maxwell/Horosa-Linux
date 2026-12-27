@@ -1,6 +1,5 @@
 import { Component } from 'react';
 import { Row, Col } from 'antd';
-import DateTime from './DateTime';
 
 class DateTimeInfo extends Component{
 	constructor(props) {

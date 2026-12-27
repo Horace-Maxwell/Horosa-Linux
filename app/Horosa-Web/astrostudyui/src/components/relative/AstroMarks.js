@@ -90,7 +90,7 @@ class AstroMarks extends Component{
 										aspects={this.props.aspects}
 									/>
 							) : (
-								<RelativeStageEmpty height={height - 40}>选好星盘 A 与星盘 B 并排盘后显示马克斯盘</RelativeStageEmpty>
+								<RelativeStageEmpty height={height - 40}>还没排盘</RelativeStageEmpty>
 							)
 						}
 					</TabPane>
@@ -119,7 +119,7 @@ class AstroMarks extends Component{
 										aspects={this.props.aspects}
 									/>
 							) : (
-								<RelativeStageEmpty height={height - 40}>选好星盘 A 与星盘 B 并排盘后显示马克斯盘</RelativeStageEmpty>
+								<RelativeStageEmpty height={height - 40}>还没排盘</RelativeStageEmpty>
 							)
 						}
 					</TabPane>						

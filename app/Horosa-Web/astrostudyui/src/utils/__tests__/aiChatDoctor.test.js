@@ -58,7 +58,7 @@ it('全缺不抛;定级规则;文本每行 [级别] 标签:值', ()=>{
 	expect(bk.caps.level).toBe('warn');
 	expect(bk.heartbeat.level).toBe('warn');
 	expect(bk.bgFailures.level).toBe('warn');
-	expect(bk.bgFailures.value).toBe('1 条;最近:goal boom ***');
+	expect(bk.bgFailures.value).toBe('1 条；最近：goal boom ***');
 	expect(bad.worst).toBe('bad');
 	expect(BUILTIN_COMMANDS.find((c)=>c.name === 'doctor').aliases).toEqual(['诊断']);
 });

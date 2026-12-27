@@ -6,6 +6,7 @@ import {
 	BAZI_CONDITION_TYPES, newBaziLeaf, newBaziGroup, baziLeafSummary,
 } from '../../divination/zeri/baziZeriConditionTypes';
 import { baziZeriSchemeStore } from '../../divination/zeri/schemeStore';
+import { BAZI_PAGE_SCAN_KEYS } from '../../divination/zeri/zeriPageCalibre';
 
 // 工作台五参数(与主八字页同枚举同默认;扫描与 pick 起盘口径严格一致)。出厂值住在宿主缺省对象(baziZeriDefaultOptions)。
 // 渲染与宿主完整缺省(zeriOptionDefaults)同读这一份。
@@ -21,17 +22,19 @@ export function baziWorkbenchParamFields(){
 	];
 }
 
-const BAZI_SCHOOL = {
+export const BAZI_SCHOOL = {
+	key: 'bazi',
 	name: '八字择日', tech: 'bazi',
+	title: '八字择日·择时工作台', disclaimer: '⚠ 结果为四柱盘面的机械筛选，仅供术数研习参考；不构成任何现实决策依据，勿迷信滥用——据此行事，后果自负。',
+	defaultDraftType: 'shensha_has',
 	types: BAZI_CONDITION_TYPES, newLeaf: newBaziLeaf, newGroup: newBaziGroup, leafSummary: baziLeafSummary,
 	categorySeed: ['四柱', '神煞', '纳音长生', '五行', '历法', '本命'],
-	defaultDraftType: 'shensha_has',
 	store: baziZeriSchemeStore,
-	reloadFromBoard: '用当前命盘的地点覆盖本面板的地点(时区按时间范围起始日求)',	// 「从主盘重载」只换地点(本家参数与命盘无关)
-	disclaimerSubject: '四柱盘面',
-	params: { layout: 'inline', fields: baziWorkbenchParamFields },
+	reloadFromBoard: '用当前命盘的地点覆盖本面板的地点(时区按时间范围起始日求)',	// 只换地点(本家参数与命盘无关)
+	params: { fields: baziWorkbenchParamFields },
+	pageCalibre: { technique: 'bazi', keys: BAZI_PAGE_SCAN_KEYS },
 	natal: { label: '用事人本命' },
-	badge: { header: '四柱', width: 150, text: (row) => row.pillarText },	// 日柱X日X时
+	badge: { header: '四柱', together: '按四柱排', text: (row) => row.pillarText },	// 日柱X日X时
 };
 
 export default function BaziZeriWorkbench(props){

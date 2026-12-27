@@ -17,7 +17,6 @@ const headerBoxStyle = { padding: '8px 10px', background: '#fff7e6', border: '1p
 const codeChipStyle = { background: 'rgba(0,0,0,0.06)', padding: '1px 5px', borderRadius: 3 };
 // 弹窗体走主题变量:Modal 容器在暗色下是深底(app.less 已暗化),硬编码浅色会让正文隐形/按钮刺眼。
 const ulStyle = { margin: '0 0 8px 18px', padding: 0, fontSize: 12.5, color: 'var(--horosa-text-soft, #555)' };
-const hintStyle = { fontSize: 12, color: 'var(--horosa-muted, #888)' };
 const footerWrap = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' };
 const footerLeft = { display: 'flex', gap: 6, flexWrap: 'wrap' };
 const footerRight = { display: 'flex', gap: 6 };
@@ -27,7 +26,7 @@ const btn = { padding: '4px 12px', fontSize: 13, borderRadius: 6, border: '1px s
 // 现在 await + try/catch + message 反馈。
 async function tauriInvoke(cmd, successMsg, errorMsg) {
   if (!isDesktopBridgeAvailable()) {
-    message.warning('当前不在桌面应用中,无法执行此操作');
+    message.warning('当前不在桌面应用中，无法执行此操作');
     return false;
   }
   try {
@@ -47,13 +46,13 @@ async function tauriInvoke(cmd, successMsg, errorMsg) {
 // 「重启后端」统一走轻量命令(与横幅/状态灯同源;此前错线到全量修复,过重且慢)。
 async function handleLightRestart() {
   if (!isDesktopBridgeAvailable()) {
-    message.warning('当前不在桌面应用中,无法执行此操作');
+    message.warning('当前不在桌面应用中，无法执行此操作');
     return;
   }
   try {
     const api = getDesktopInvokeApi();
     const mode = await invokeLightServiceRestart(api);
-    message.info(mode === 'light' ? '已请求重启后端,约 10 秒内恢复' : '已请求完整修复,请等待 10-60 秒');
+    message.info(mode === 'light' ? '已请求重启后端，约 10 秒内恢复' : '已请求完整修复，请等待 10-60 秒');
   } catch (e) {
     message.error(`重启后端失败：${(e && e.message) || e}`);
   }
@@ -85,10 +84,10 @@ function buildDiagText(root, extraDetail) {
   const ts = new Date().toLocaleString();
   return [
     '[Horosa 排盘失败诊断]',
-    `时间: ${ts}`,
-    `后端地址: ${root || '未配置'}`,
+    `时间：${ts}`,
+    `后端地址：${root || '未配置'}`,
     extraDetail || '',
-    `用户代理: ${typeof navigator !== 'undefined' ? navigator.userAgent : ''}`,
+    `用户代理：${typeof navigator !== 'undefined' ? navigator.userAgent : ''}`,
   ].join('\n');
 }
 
@@ -101,8 +100,8 @@ export function showChartServiceError(extraDetail) {
   // copyTextSmart:先试桌面桥(APP 内 navigator.clipboard 被拦),再标准剪贴板/execCommand。
   const handleCopyDiag = async () => {
     const ok = await copyTextSmart(diagText);
-    if (ok) { message.success('诊断信息已复制,可粘贴到 issue'); }
-    else { message.error('复制失败：权限不足或非 HTTPS 上下文,请手动复制'); }
+    if (ok) { message.success('诊断信息已复制，可粘贴到 issue'); }
+    else { message.error('复制失败：权限不足或非 HTTPS 上下文，请手动复制'); }
   };
 
   const content = (
@@ -113,11 +112,10 @@ export function showChartServiceError(extraDetail) {
       <div style={{ marginBottom: 6, fontWeight: 600 }}>常见原因：</div>
       <ul style={ulStyle}>
         <li>首次启动需解压运行时 (≈ 10–60s)，请稍候再试</li>
-        <li>系统代理可能拦截了本地回环（v2.5.1+ 已修，请确认是最新版）</li>
+        <li>系统代理可能拦截了本地回环</li>
         <li>端口被其它程序占用 → 可点「重启后端」让 app 换口重启</li>
         <li>杀毒软件 / 防火墙拦截 Java 进程 → 加入白名单</li>
       </ul>
-      <div style={hintStyle}>下方可任选一个操作；多数情况「立即重试」即可恢复。</div>
     </div>
   );
 
@@ -159,7 +157,7 @@ export function showChartServiceError(extraDetail) {
       const effectiveRoot = ServerRoot || root;
       const ok = await probeBackend(effectiveRoot);
       if (ok && healedTo) {
-        Modal.success({ title: '已重新定位本地服务', content: `服务地址已自动修正为 ${healedTo},重新执行您的排盘操作即可。` });
+        Modal.success({ title: '已重新定位本地服务', content: `服务地址已自动修正为 ${healedTo}，重新执行您的排盘操作即可。` });
       } else if (ok) {
         Modal.success({ title: '后端已在线', content: '重新执行您的排盘操作即可。' });
       } else {

@@ -12,6 +12,8 @@ import { REVERSAL_TEMPLATES } from '../../components/tarot/engine/reversalModes'
 
 const REC = { cid: 'tarot-sem', name: 'QA', divTime: '2026-11-29 20:00:00', zone: '+08:00', lat: '39n54', lon: '116e23', gpsLat: 39.9, gpsLon: 116.4 };
 const QUESTION = '这件事能成吗';
+// 起卦那一刻(与 REC 同一刻),写在正文的「所问」下面
+const TIME_LINES = ['起卦时间：2026-11-29 20:00:00(+08:00)', '农历：二〇二六年十月廿一', '四柱：丙午年 己亥月 丁未日 庚戌时'];
 // 黄金黎明牌组:有变体 / 进阶对应 / 尊位 / 开钥能力;凯尔特十字有交叉位。种子选的这一局抽到愚人与审判(三元素大牌,
 // 现代行星注只加在这三张上)、十张里四张逆位(逆位读法 / 定局法各档才分得开)
 const BASE = { deckId: 'golden_dawn', spreadType: 'celtic', seed: '20261129-17', question: QUESTION };
@@ -33,7 +35,7 @@ function direct(settings){
 	const base = settings && settings.__base ? settings.__base : {};
 	const s = { ...BASE_SETTINGS, ...(settings || {}) }; delete s.__base;
 	const o = { ...BASE, ...base };
-	return buildReadingText(buildReading(o.deckId, o.spreadType, `${o.seed}`, { ...s, question: o.question }), o.question);
+	return buildReadingText(buildReading(o.deckId, o.spreadType, `${o.seed}`, { ...s, question: o.question }), o.question, { timeLines: TIME_LINES });
 }
 
 // 每项生效所需的上下文(其余照 BASE_SETTINGS)

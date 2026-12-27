@@ -26,7 +26,7 @@ export default {
 	enabled: ()=>isSchedulerEnabled(),
 	disabledHint: ()=>switchHintText('scheduler'),
 	timeoutMs: 15000,
-	description: `新建一个定时任务:到点自动做并通知用户。kind=daily-brief 每日简报(建议挂载命盘;不挂则出通用天象简报)/ monthly-fortune 每月流年·月运(建议挂载命盘;不挂则出通用天象月运)/ custom-prompt 自定义提示词(需 prompt)/ zeri-reminder 择日方案到期提醒(不用 AI,提前 daysAhead 天)。schedule:daily{time} / weekly{weekday 0-6,time} / monthly{day 1-28,time} / once{at ISO 时刻}。应用没开时错过的运行按 missedPolicy 跳过或补跑一次;无头模式下只在常驻服务(./horosa start / serve)开着时到点,无人值守运行只能读取与提议。${GUIDE}:用户明确要求「每天/每周/每月/到时候提醒我/定时」时调用;一次性的事直接做不要排期。`,
+	description: `新建一个定时任务：到点自动做并通知用户。kind=daily-brief 每日简报(建议挂载命盘；不挂则出通用天象简报)/ monthly-fortune 每月流年·月运(建议挂载命盘；不挂则出通用天象月运)/ custom-prompt 自定义提示词(需 prompt)/ zeri-reminder 择日方案到期提醒(不用 AI，提前 daysAhead 天)。schedule:daily{time} / weekly{weekday 0-6,time} / monthly{day 1-28,time} / once{at ISO 时刻}。应用没开时错过的运行按 missedPolicy 跳过或补跑一次；无头模式下只在常驻服务(./horosa start / serve)开着时到点，无人值守运行只能读取与提议。${GUIDE}：用户明确要求「每天/每周/每月/到时候提醒我/定时」时调用；一次性的事直接做不要排期。`,
 	inputSchema: {
 		type: 'object', additionalProperties: false, required: ['kind', 'schedule'],
 		properties: {
@@ -42,7 +42,7 @@ export default {
 			sourceCid: { type: 'string', pattern: RECORD_ID_PATTERN, maxLength: 80, description: '挂载的命盘/事盘 cid(简报/月运建议给)' },
 			techniques: { type: 'array', maxItems: 6, items: { type: 'string', enum: Array.from(new Set(ANALYSIS_CHART_TECHNIQUES.concat(ANALYSIS_CASE_TECHNIQUES))) } },
 			prompt: { type: 'string', maxLength: 2000, description: '自定义提示词(custom-prompt 必填)' },
-			missedPolicy: { type: 'string', enum: MISSED_POLICIES, default: 'skip', description: '应用没开错过时:skip 跳过 / catch-up 下次打开补跑一次' },
+			missedPolicy: { type: 'string', enum: MISSED_POLICIES, default: 'skip', description: '应用没开错过时：skip 跳过 / catch-up 下次打开补跑一次' },
 			notify: { type: 'boolean', default: true, description: '完成/失败时通知' },
 			daysAhead: { type: 'integer', minimum: 1, maximum: 30, default: DAYS_AHEAD_DEFAULT, description: '择日提醒提前天数(zeri-reminder)' },
 		},
@@ -50,7 +50,7 @@ export default {
 	async run(args, ctx){
 		const schedule = normalizeSchedule(args.schedule);
 		const nextRunAt = schedule ? computeNextRun(schedule, new Date()) : null;
-		if(!nextRunAt){ return { ok: false, code: 'E_SCHEDULE_INVALID', message: '排期不合法或已过期:daily/weekly/monthly 需 time=HH:mm(weekly 另需 weekday 0-6,monthly 另需 day 1-28);once 需未来时刻' }; }
+		if(!nextRunAt){ return { ok: false, code: 'E_SCHEDULE_INVALID', message: '排期不合法或已过期：daily/weekly/monthly 需 time=HH:mm(weekly 另需 weekday 0-6,monthly 另需 day 1-28)；once 需未来时刻' }; }
 		if(args.kind === 'custom-prompt' && !`${args.prompt || ''}`.trim()){ return { ok: false, code: 'E_ARGS_INVALID', message: 'custom-prompt 需要 prompt' }; }
 		let extraSpec = {};
 		const title = `${args.title || ''}`.trim().slice(0, 80) || SCHEDULED_KIND_LABELS[args.kind] || '定时任务';
@@ -66,12 +66,12 @@ export default {
 			data: { taskId: task.id, status: task.status, title: task.title, kind: args.kind, schedule: describeSchedule(schedule), nextRunAt: task.nextRunAt, missedPolicy: task.missedPolicy, ...(external ? { awaitingUserStart: true } : {}) },
 			undo: { kind: 'cancel-task', payload: { taskId: task.id } },
 			summary: external
-				? `定时任务「${task.title}」已建好但暂停:${describeSchedule(schedule)},${taskReleaseHint('resume', task.id)}才会到点运行`
-				: `定时任务「${task.title}」已排期:${describeSchedule(schedule)},下次 ${fmt(task.nextRunAt)}(错过则${task.missedPolicy === 'catch-up' ? '补跑一次' : '跳过'})`,
-			...(external ? { message: `定时任务「${task.title}」已建好、暂停待确认:外部客户端排的任务不会自动运行,${taskReleaseHint('resume', task.id)};生效前可撤销` } : {}),
+				? `定时任务「${task.title}」已建好但暂停：${describeSchedule(schedule)}，${taskReleaseHint('resume', task.id)}才会到点运行`
+				: `定时任务「${task.title}」已排期：${describeSchedule(schedule)}，下次 ${fmt(task.nextRunAt)}(错过则${task.missedPolicy === 'catch-up' ? '补跑一次' : '跳过'})`,
+			...(external ? { message: `定时任务「${task.title}」已建好、暂停待确认：外部客户端排的任务不会自动运行，${taskReleaseHint('resume', task.id)}；生效前可撤销` } : {}),
 			assumptions: external
-				? [`外部客户端排的定时任务先暂停,${taskReleaseHint('resume', task.id)}才进入排期;生效前可在动作记录里撤销`]
-				: ['到点由应用心跳触发:应用没开的时段不会运行,下次打开按错过策略处理;撤销只对还没跑过的任务有效'],
+				? [`外部客户端排的定时任务先暂停，${taskReleaseHint('resume', task.id)}才进入排期；生效前可在动作记录里撤销`]
+				: ['到点由应用心跳触发：应用没开的时段不会运行，下次打开按错过策略处理；撤销只对还没跑过的任务有效'],
 		};
 	},
 };

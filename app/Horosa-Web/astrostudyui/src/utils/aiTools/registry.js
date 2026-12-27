@@ -37,7 +37,7 @@ export function registerTool(def){
 	if(!def || typeof def !== 'object'){ throw new Error('[aiTools] registerTool: def 缺失'); }
 	const name = `${def.name || ''}`;
 	if(!TOOL_NAME_PATTERN.test(name)){ throw new Error(`[aiTools] 工具名不合规: ${name}`); }
-	if(DENIED_TOOL_NAME_RE.test(name)){ throw new Error(`[aiTools] 工具名含删除/覆盖类词,只增不删目录拒绝注册: ${name}`); }
+	if(DENIED_TOOL_NAME_RE.test(name)){ throw new Error(`[aiTools] 工具名含删除/覆盖类词，只增不删目录拒绝注册: ${name}`); }
 	if(AGENT_TOOL_LEVELS.indexOf(def.level) < 0){ throw new Error(`[aiTools] level 只允许 ${AGENT_TOOL_LEVELS.join('|')}: ${name}`); }
 	const undoKind = def.undoKind || 'none';
 	if(AGENT_UNDO_KINDS.indexOf(undoKind) < 0){ throw new Error(`[aiTools] undoKind 不合规: ${name}`); }
@@ -203,7 +203,7 @@ function readableAjvError(def, e, data){
 		try{ sugg = (typeof def.suggestEnum === 'function' ? def.suggestEnum(e.instancePath, value) : null) || []; }catch(err){ sugg = []; }
 		if(!sugg.length){ sugg = enumSuggestions(value, p.allowedValues); }
 		const allowed = Array.isArray(p.allowedValues) ? p.allowedValues : [];
-		return `${path} 取值「${`${value}`.slice(0, 40)}」不在可选范围${sugg.length ? `;是不是要 ${sugg.join(' / ')}?` : ''}${allowed.length <= 12 ? `(可选:${allowed.join(' / ')})` : `(共 ${allowed.length} 个可选值)`}`;
+		return `${path} 取值「${`${value}`.slice(0, 40)}」不在可选范围${sugg.length ? `；是不是要 ${sugg.join(' / ')}?` : ''}${allowed.length <= 12 ? `(可选:${allowed.join(' / ')})` : `(共 ${allowed.length} 个可选值)`}`;
 	}
 	case 'required': return `${path === '/' ? '' : `${path} `}缺少必填参数 ${p.missingProperty}`.trim();
 	case 'type': return `${path} 类型应为 ${p.type}`;
@@ -251,8 +251,8 @@ export async function peekIdempotent(name, args, ctx){
 	pruneIdempotent(now);
 	const slot = idempotencySlotOf(name, ctx, idemKey);
 	const argsKey = stableArgsKey(args && typeof args === 'object' ? args : {});
-	const conflict = { state: 'conflict', result: { ok: false, code: 'E_IDEMPOTENCY_CONFLICT', message: `幂等键 ${idemKey.slice(0, 40)} 已用于 ${name} 的另一组参数,未执行` } };
-	const undone = { state: 'undone', result: { ok: false, code: 'E_IDEMPOTENCY_UNDONE', message: `幂等键 ${idemKey.slice(0, 40)} 的第一次写入已被用户撤销:没有重放成功,也没有再写;确要重新写入请换一个新键` } };
+	const conflict = { state: 'conflict', result: { ok: false, code: 'E_IDEMPOTENCY_CONFLICT', message: `幂等键 ${idemKey.slice(0, 40)} 已用于 ${name} 的另一组参数，未执行` } };
+	const undone = { state: 'undone', result: { ok: false, code: 'E_IDEMPOTENCY_UNDONE', message: `幂等键 ${idemKey.slice(0, 40)} 的第一次写入已被用户撤销：没有重放成功，也没有再写；确要重新写入请换一个新键` } };
 	const hit = idempotent.get(slot);
 	if(hit){
 		if(hit.argsKey !== argsKey){ return conflict; }
@@ -362,7 +362,7 @@ async function runToolOnce(name, args, ctx = {}){
 	// 读类照做,但在回包里点名(ignoredArgs + assumptions),调用方才知道那个参数没生效
 	const unknownArgs = unknownArgPaths(def.inputSchema, args);
 	if(unknownArgs.length && def.level === 'additive'){
-		return { ok: false, code: 'E_ARGS_INVALID', message: `参数里有 ${def.name} 不认的键: ${unknownArgs.join(', ')}(未执行;可用的键: ${allowedArgKeys(def.inputSchema).join(', ')})`, data: { errors: unknownArgs.map((k)=>`/${k} 不是这件工具的参数`), unknownArgs, allowedArgs: allowedArgKeys(def.inputSchema) } };
+		return { ok: false, code: 'E_ARGS_INVALID', message: `参数里有 ${def.name} 不认的键: ${unknownArgs.join(', ')}(未执行；可用的键: ${allowedArgKeys(def.inputSchema).join(', ')})`, data: { errors: unknownArgs.map((k)=>`/${k} 不是这件工具的参数`), unknownArgs, allowedArgs: allowedArgKeys(def.inputSchema) } };
 	}
 	const validated = validateArgs(def, args);
 	if(!validated.ok){
@@ -370,7 +370,7 @@ async function runToolOnce(name, args, ctx = {}){
 	}
 	// 调用方已取消 / 已超时(桥的中止信号):写入类一律不开始执行(零写入)—— 客户端早已收到超时,再写就是重试时的重复
 	if(def.level === 'additive' && ctx.signal && ctx.signal.aborted){
-		return { ok: false, code: 'E_CANCELLED', message: `调用已取消或超时,${def.name} 未执行` };
+		return { ok: false, code: 'E_CANCELLED', message: `调用已取消或超时，${def.name} 未执行` };
 	}
 	// 无变化预检(与审批前的 peekNoChange 同一个函数):什么也不会改 → 直接回,不预留账本、不快照、不执行
 	if(def.level === 'additive' && typeof def.noChange === 'function'){
@@ -383,20 +383,20 @@ async function runToolOnce(name, args, ctx = {}){
 	let snapshot = null;
 	if(def.level === 'additive' && def.undoKind === 'restore-settings'){
 		// 快照阶段失败是工具层的事,不是调用方给错了值——借用取值类码会让模型去反复改参数(改不动)。
-		try{ snapshot = await def.snapshot(validated.data, runCtx); }catch(e){ return { ok: false, code: 'E_SETTING_SNAPSHOT_FAILED', message: `写前快照失败,已放弃写入: ${e && e.message}` }; }
+		try{ snapshot = await def.snapshot(validated.data, runCtx); }catch(e){ return { ok: false, code: 'E_SETTING_SNAPSHOT_FAILED', message: `写前快照失败，已放弃写入: ${e && e.message}` }; }
 	}
 	// 写前预留账本位:写不进账本就拒绝执行(零写入)——「可一键撤销」不能因本机存储配额满而悄悄降级
 	let reserved = null;
 	if(def.level === 'additive'){
 		reserved = reserveAction({ id: actionId, origin: ctx.origin || 'in-app', tool: def.name, level: def.level });
 		if(!reserved){
-			return { ok: false, code: 'E_LEDGER_UNAVAILABLE', message: `账本写不进去(本机存储配额已满),${def.name} 未执行;先清理本地存储(回收站/备份导出)再重试` };
+			return { ok: false, code: 'E_LEDGER_UNAVAILABLE', message: `账本写不进去(本机存储配额已满)，${def.name} 未执行；先清理本地存储(回收站/备份导出)再重试` };
 		}
 	}
 	// 写前快照这类异步准备做完时调用方可能已中止:落库之前再看一次
 	if(reserved && ctx.signal && ctx.signal.aborted){
 		discardReserved(actionId);
-		return { ok: false, code: 'E_CANCELLED', message: `调用已取消或超时,${def.name} 未执行` };
+		return { ok: false, code: 'E_CANCELLED', message: `调用已取消或超时，${def.name} 未执行` };
 	}
 	let result;
 	try{
@@ -433,7 +433,7 @@ async function runToolOnce(name, args, ctx = {}){
 		});
 		if(!committed){
 			// 预留成功而提交失败(极端:占位与正式条目之间配额恰好耗尽):记录已落库、收不回;如实回「不可撤销」并留痕
-			console.warn(`[aiTools] 账本提交失败,动作 ${actionId}(${def.name})不可撤销`);
+			console.warn(`[aiTools] 账本提交失败，动作 ${actionId}(${def.name})不可撤销`);
 			// 此前 ledgerLost 全仓无人消费(用户不知这条不可撤销):派 DOM 事件让动作条徽标 + 通知中心留痕(零 import)
 			try{ if(typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function'){ window.dispatchEvent(new CustomEvent(LEDGER_LOST_EVENT, { detail: { actionId, tool: def.name, origin: ctx.origin || 'in-app' } })); } }catch(e){ /* noop */ }
 			return { ...result, undo: { actionId, kind: 'none', label: '' }, ledgerLost: true };
@@ -444,7 +444,7 @@ async function runToolOnce(name, args, ctx = {}){
 	}
 	// 读类带了不认的键:结果照给,同时点名(调用方据此知道那个参数没生效)
 	if(unknownArgs.length){
-		return { ...result, ignoredArgs: unknownArgs, assumptions: [...(Array.isArray(result.assumptions) ? result.assumptions : []), `这些不是 ${def.name} 的参数,已忽略: ${unknownArgs.join(', ')}(可用的键: ${allowedArgKeys(def.inputSchema).join(', ')})`] };
+		return { ...result, ignoredArgs: unknownArgs, assumptions: [...(Array.isArray(result.assumptions) ? result.assumptions : []), `这些不是 ${def.name} 的参数，已忽略: ${unknownArgs.join(', ')}(可用的键: ${allowedArgKeys(def.inputSchema).join(', ')})`] };
 	}
 	return result;
 }

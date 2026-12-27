@@ -22,6 +22,7 @@ import { QIMEN_JI_PATTERN_NAMES, QIMEN_XIONG_PATTERN_NAMES } from '../../../comp
 jest.setTimeout(300000);
 
 const MIN = 60e3;
+const SEC = 1e3;
 const HOUR = 3600e3;
 const ZONE = '+08:00';
 const OFFSET = qimenZoneOffsetMinutes(ZONE);
@@ -47,7 +48,7 @@ function msWall(ms){
 	const d = new Date(ms + OFFSET * MIN);
 	return {
 		date: `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`,
-		time: `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:00`,
+		time: `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}`,
 	};
 }
 
@@ -96,16 +97,16 @@ async function scanAndSweep(id, uiRoot, optionsOverride, cfgOverride){
 	const compiled = compileQimenTree(uiRoot);
 	const res = await scanQimen({ cfg, geoParams: GEO, options, tree: compiled });
 	const t0 = wallMs(cfg.startDate, cfg.startTime);
-	const t1 = wallMs(cfg.endDate, cfg.endTime);
-	// 良构:排序/不重叠/界内/分钟对齐/时长自洽
+	const t1 = wallMs(cfg.endDate, cfg.endTime) + (cfg.endTime === '23:59' ? MIN : 0);	// 「23:59」= 到这一天完
+	// 良构:排序/不重叠/界内/整秒对齐/时长自洽
 	let prevEnd = -Infinity;
 	res.intervals.forEach((r)=>{
 		expect(r.endMs).toBeGreaterThan(r.startMs);
 		expect(r.startMs).toBeGreaterThanOrEqual(prevEnd);
 		expect(r.startMs).toBeGreaterThanOrEqual(t0);
 		expect(r.endMs).toBeLessThanOrEqual(t1);
-		expect((r.startMs - t0) % MIN).toBe(0);
-		expect((r.endMs - t0) % MIN).toBe(0);
+		expect((r.startMs - t0) % SEC).toBe(0);
+		expect((r.endMs - t0) % SEC).toBe(0);
 		expect(r.durationMin).toBe(Math.round((r.endMs - r.startMs) / MIN));
 		prevEnd = r.endMs;
 	});
@@ -124,16 +125,16 @@ async function scanAndSweep(id, uiRoot, optionsOverride, cfgOverride){
 		if(!passAt(r.startMs, compiled, options, cfg)){
 			mismatches.push(`行起点非真 ${r.start}`);
 		}
-		if(!passAt(Math.max(r.startMs, r.endMs - MIN), compiled, options, cfg)){
-			mismatches.push(`行终点前一分钟非真 ${r.end}`);
+		if(!passAt(Math.max(r.startMs, r.endMs - SEC), compiled, options, cfg)){
+			mismatches.push(`行终点前一秒非真 ${r.end}`);
 		}
-		const before = r.startMs - MIN;
+		const before = r.startMs - SEC;
 		if(before >= t0 && !covered(res.intervals, before) && passAt(before, compiled, options, cfg)){
-			mismatches.push(`行起点外一分钟漏收 ${r.start}`);
+			mismatches.push(`行起点外一秒漏收 ${r.start}`);
 		}
 		const after = r.endMs;
 		if(after < t1 && !covered(res.intervals, after) && passAt(after, compiled, options, cfg)){
-			mismatches.push(`行终点外一分钟漏收 ${r.end}`);
+			mismatches.push(`行终点外一秒漏收 ${r.end}`);
 		}
 	});
 	MATRIX.push({ id, hits: res.intervals.length, truncated: res.truncated });
@@ -368,8 +369,8 @@ describe('S2c 边界与非法输入', ()=>{
 		const cfg = { startDate: '2026-05-14', startTime: '00:00', endDate: '2026-05-14', endTime: '00:59' };
 		const res = await scanAndSweep('边界·1小时窗', rootOf([leafOf('tian_gan', { values: ['乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'], palaces: [] })]), null, cfg);
 		expect(res.intervals.length).toBe(1);
-		expect(res.intervals[0].start).toBe('2026-05-14 00:00');
-		expect(res.intervals[0].end).toBe('2026-05-14 00:59');
+		expect(res.intervals[0].start).toBe('2026-05-14 00:00:00');
+		expect(res.intervals[0].end).toBe('2026-05-14 00:59:00');
 	});
 	test('跨午夜窗恒等(20:00→次日04:00)', async ()=>{
 		const cfg = { startDate: '2026-05-14', startTime: '20:00', endDate: '2026-05-15', endTime: '04:00' };

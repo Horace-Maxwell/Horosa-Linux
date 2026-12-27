@@ -54,7 +54,7 @@ export const YI_PATTERNS = [
 
 	// ── 皇极轨策 ──
 	[new RegExp(`^体 (${GUA})／用 (${GUA})$`), (m)=>`Ti ${GUA8_PY[m[1]]} / Yong ${GUA8_PY[m[2]]}`, YI],
-	[new RegExp(`^(${GUA}) (\\d+) \\+ (${GUA}) (\\d+)（单卦之策 = 120 \\+ 先天数×6）$`), (m)=>`${GUA8_PY[m[1]]} ${m[2]} + ${GUA8_PY[m[3]]} ${m[4]} (count of one trigram = 120 + Earlier Heaven number × 6)`, YI],
+	[new RegExp(`^(${GUA}) (\\d+) \\+ (${GUA}) (\\d+)（单卦之策 = 120 \\+ 先天数×6）$`), (m)=>`${GUA8_PY[m[1]]} ${m[2]} + ${GUA8_PY[m[3]]} ${m[4]} (count of one trigram = 120 + Early Heaven number × 6)`, YI],
 	[new RegExp(`^(${ZHI}[老少][阴阳](?:·${ZHI}[老少][阴阳]){3}) → 老(\\d) 少(\\d) → (老胜|少胜|相等)(（老少相等，从阳）)?$`), (m)=>`${m[1].split('·').map((x)=>`${BRANCH_PY[x[0]]} ${SHAO[x.slice(1)]}`).join(', ')} → Old ${m[2]}, Young ${m[3]} → ${SHENG[m[4]]}${m[5] ? ' (Old and Young are equal, so Yang is followed)' : ''}`, YI],
 	[new RegExp(`^年干 (${GAN}) → 除 (${GUA}{1,2}) (\\d+)$`), (m)=>`Year Stem ${STEM_PY[m[1]]} → subtract ${[...m[2]].map((c)=>GUA8_PY[c]).join('-')} ${m[3]}`, YI],
 	[new RegExp(`^(${GUA})(${GUA})(${GUA})(${GUA})$`), (m)=>m.slice(1, 5).map((c)=>GUA8_PY[c]).join('-'), YI],
@@ -65,8 +65,8 @@ export const YI_PATTERNS = [
 	[/^坐则应迟、行则应速、立则半迟半速$/, ()=>'seated: slow response; walking: quick response; standing: half slow, half quick', YI],
 
 	// ── 小成图 ──
-	[new RegExp(`^(用宫伏位不动 → 旁推:)?旁宫(${GUA})\\((\\d)\\)得天盘(${GUA})卦$`), (m)=>`${m[1] ? 'The use palace is in its own seat and does not move → side derivation: ' : ''}side palace ${GUA8_PY[m[2]]} (${m[3]}) holds Heaven-plate ${GUA8_PY[m[4]]}`, YI],
-	[new RegExp(`^(${GUA})宫(${GUA})卦,天地盘相同,伏位不动$`), (m)=>`${GUA8_PY[m[1]]} Palace: ${GUA8_PY[m[2]]}; Heaven and Earth plates are the same, so it stays in its own seat`, YI],
+	[new RegExp(`^(用宫伏位不动 → 旁推:|用宫伏位不动 → 旁推：)?旁宫(${GUA})\\((\\d)\\)得天盘(${GUA})卦$`), (m)=>`${m[1] ? 'The use palace is in its own seat and does not move → side derivation: side' : 'Side'} palace ${GUA8_PY[m[2]]} (${m[3]}) holds Heaven-plate ${GUA8_PY[m[4]]}`, YI],
+	[new RegExp(`^(${GUA})宫(${GUA})卦[,，]天地盘相同[,，]伏位不动$`), (m)=>`${GUA8_PY[m[1]]} Palace: ${GUA8_PY[m[2]]}; Heaven and Earth plates are the same, so it stays in its own seat`, YI],
 	// 神易数主客结论「兵强勇捍 - 阴数主凶」(原文两段以「 - 」相连):英文两段之间用破折号,前后两段句式一致
 	[/^(主[将將]威明|兵[强強]勇捍|和) - ([阳陽阴陰])[数數](吉利|主凶)$/, (m)=>{
 		const head = { 主将威明: 'The Commander is mighty and wise', 主將威明: 'The Commander is mighty and wise', 兵强勇捍: 'Strong and valiant troops', 兵強勇捍: 'Strong and valiant troops', 和: 'Evenly matched' }[m[1]];
@@ -125,8 +125,8 @@ export const YI_PATTERNS = [
 	[new RegExp(`^二限：大游(\\d)宫·(${GUA}) / 小游(\\d)宫·(${GUA})$`), (m)=>`Two limits: Da You at Palace ${m[1]} (${GUA8_PY[m[2]]}) / Xiao You at Palace ${m[3]} (${GUA8_PY[m[4]]})`],
 
 	// ── 小成图:起宫(宫写作「2坤」) ──
-	[new RegExp(`^用宫 (\\d)(${GUA})宫天地盘同卦\\(伏位\\),依旁推自 (\\d)(${GUA})宫起,天盘得(${GUA})$`), (m)=>`Use palace: ${GUA8_PY[m[2]]} ${m[1]}. Its heaven and earth plates hold the same trigram, so it stays in its own seat; the side step starts from ${GUA8_PY[m[4]]} ${m[3]}, whose heaven plate holds ${GUA8_PY[m[5]]}`],
-	[new RegExp(`^用宫 (\\d)(${GUA})宫,天盘得(${GUA})$`), (m)=>`Use palace: ${GUA8_PY[m[2]]} ${m[1]}; its heaven plate holds ${GUA8_PY[m[3]]}`],
+	[new RegExp(`^用宫 (\\d)(${GUA})宫天地盘同卦\\(伏位\\)[,，]依旁推自 (\\d)(${GUA})宫起[,，]天盘得(${GUA})$`), (m)=>`Palace used: ${GUA8_PY[m[2]]} ${m[1]}. Its heaven and earth plates hold the same trigram, so it stays in its own seat; the side step starts from ${GUA8_PY[m[4]]} ${m[3]}, whose heaven plate holds ${GUA8_PY[m[5]]}`],
+	[new RegExp(`^用宫 (\\d)(${GUA})宫[,，]天盘得(${GUA})$`), (m)=>`Palace used: ${GUA8_PY[m[2]]} ${m[1]}; its heaven plate holds ${GUA8_PY[m[3]]}`],
 
 	// ── 参评:流年「23岁甲子」 ──
 	[new RegExp(`^(\\d+)岁(${GAN}${ZHI})$`), (m)=>`Age ${m[1]}: ${gz(m[2])}`],

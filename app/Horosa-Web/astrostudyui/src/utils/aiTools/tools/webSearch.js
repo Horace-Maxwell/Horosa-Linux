@@ -14,13 +14,13 @@ export default {
 	enabled: ()=>isWebSearchEnabled(),
 	disabledHint: ()=>switchHintText('webSearch'),
 	timeoutMs: 20000,
-	description: `联网检索:按关键词查外部搜索引擎,返回 results[{title,url,snippet,publishedAt}]。用于时事、外部资料、地名核对等**排盘数据之外**的信息;命理判断本身不要依赖检索。${GUIDE}:用户明确要求查资料/查新闻,或缺少排盘之外的事实时。`,
+	description: `联网检索：按关键词查外部搜索引擎，返回 results[{title,url,snippet,publishedAt}]。用于时事、外部资料、地名核对等**排盘数据之外**的信息；命理判断本身不要依赖检索。${GUIDE}：用户明确要求查资料/查新闻，或缺少排盘之外的事实时。`,
 	inputSchema: {
 		type: 'object', additionalProperties: false, required: ['query'],
 		properties: {
 			query: { type: 'string', minLength: 1, maxLength: 300, description: '检索词' },
 			maxResults: { type: 'integer', minimum: 1, maximum: WEB_SEARCH_MAX_RESULTS, default: 5 },
-			freshness: { type: 'string', maxLength: 10, description: '时效:day/week/month/year 或天数(可选;只有 Tavily 引擎消费,其它引擎忽略此参数)' },   // 如实标明生效范围
+			freshness: { type: 'string', maxLength: 10, description: '时效：day/week/month/year 或天数(可选；只有 Tavily 引擎消费，其它引擎忽略此参数)' },   // 如实标明生效范围
 			site: { type: 'string', maxLength: 100, description: '限定站点域名(可选)' },
 		},
 	},
@@ -31,7 +31,7 @@ export default {
 		return {
 			ok: true,
 			data: r.data,
-			summary: `联网检索「${args.query}」:${(r.data.results || []).length} 条(${r.data.engine})`,
+			summary: `联网检索「${args.query}」：${(r.data.results || []).length} 条(${r.data.engine})`,
 			assumptions: [WEB_SEARCH_UNVERIFIED],
 		};
 	},

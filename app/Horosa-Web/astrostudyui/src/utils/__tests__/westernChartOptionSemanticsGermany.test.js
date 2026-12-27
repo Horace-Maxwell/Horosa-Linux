@@ -101,12 +101,13 @@ const rectifyArc = (text)=>{
 	return Number(row.split('|')[4]);
 };
 
-describe('太阳弧换算 4 档:校时弧 = 年数 × 速率', ()=>{
+describe('太阳弧换算 5 档:校时弧 = 年数 × 速率', ()=>{
 	test('档位标签里的速率就是定义值(均日弧 0°59′08″、1°、0°59′12″)', ()=>{
 		const opts = fieldOf('saKey').options;
-		expect(opts.map((o)=>o.value)).toEqual(['', 'naibod', 'oneDeg', 'cardan']);
-		opts.filter((o)=>o.value).forEach((o)=>expect([o.value, dmsRate(o.label)]).toEqual([o.value, expect.any(Number)]));
-		opts.filter((o)=>o.value).forEach((o)=>expect(Math.abs(dmsRate(o.label) - RATE_OF[o.value])).toBeLessThan(1e-9));
+		expect(opts.map((o)=>o.value)).toEqual(['', 'naibod', 'true', 'oneDeg', 'cardan']);
+		const fixed = opts.filter((o)=>RATE_OF[o.value]);
+		fixed.forEach((o)=>expect([o.value, dmsRate(o.label)]).toEqual([o.value, expect.any(Number)]));
+		fixed.forEach((o)=>expect(Math.abs(dmsRate(o.label) - RATE_OF[o.value])).toBeLessThan(1e-9));
 	});
 	['naibod', 'oneDeg', 'cardan'].forEach((key)=>{
 		test(`太阳弧换算档 ${key}:校时弧 = ${YEARS.toFixed(3)} 年 × 该档速率`, async ()=>{
@@ -115,6 +116,11 @@ describe('太阳弧换算 4 档:校时弧 = 年数 × 速率', ()=>{
 			// 与另两档分得开(50 年里均日弧与 59′12″ 差约 0.05°)
 			Object.keys(RATE_OF).filter((k)=>k !== key).forEach((k)=>expect(Math.abs(arc - YEARS * RATE_OF[k])).toBeGreaterThan(0.03));
 		});
+	});
+	test('太阳弧换算档 true:校时弧 = 出生后第 49.9997 天的太阳黄经 − 出生时的太阳黄经(星历库 50.776°),比均日弧多一度半', async ()=>{
+		const arc = rectifyArc(await snap({ rectifyEvents: EVENT, showDiffList: 1, saKey: 'true' }));
+		expect(Math.abs(arc - 50.776)).toBeLessThan(0.02);
+		expect(arc - YEARS * RATE_OF.naibod).toBeGreaterThan(1.4);
 	});
 	test('太阳弧换算档 随全局:全局仓空 = 均日弧;全局仓存 1°/年 时随之', async ()=>{
 		expect(Math.abs(rectifyArc(await snap({ rectifyEvents: EVENT, showDiffList: 1, saKey: '' })) - YEARS * RATE_OF.naibod)).toBeLessThan(0.011);
@@ -159,7 +165,7 @@ describe('齿轮显隐随「实际会不会出」:空档跟着页面存的显示
 		expect(sec(t1)).not.toBe('');                       // 汉堡段在(由非缺省流派带出),口径行不写一个没人用的速率
 		expect(/太阳弧速率/.test(sec(t1))).toBe(false);
 		const t2 = await regenerateChartTechniqueSnapshot(mergeOptionsIntoRecord({ ...RECORD, cid: 'g-sa-2' }, 'germany', { showDiffList: 1 }), 'germany');
-		expect(/口径:.*太阳弧速率:1°\/年|口径：.*太阳弧速率:1°\/年/.test(sec(t2))).toBe(true);
+		expect(/口径:.*太阳弧速率：1°\/年|口径：.*太阳弧速率：1°\/年/.test(sec(t2))).toBe(true);
 	});
 	test('校时事件标签写明「空 = 随本页」', ()=>{
 		expect(fieldOf('rectifyEvents').label).toMatch(/空=随本页/);

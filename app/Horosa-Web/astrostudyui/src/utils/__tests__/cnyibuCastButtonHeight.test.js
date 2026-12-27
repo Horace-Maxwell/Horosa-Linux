@@ -21,8 +21,8 @@ describe('卜·其他一组左栏主按钮高度', ()=>{
 
 	test('卜卦 / 择日 / 世俗的 40px 原规则不动(只在本组内收回)', ()=>{
 		const cards = read('layouts/app/17-divination-cards.less');
-		// 40 = 控件尺寸档 lg(01-base 令牌)
-		expect(cards).toMatch(/\.horosa-astro-input-panel \.ant-btn\.ant-btn-sm \{\s*\n\s*height: var\(--horosa-control-height-lg\) !important;/);
+		// 40 = 控件尺寸档 lg(01-base 令牌);--horosa-side-btn-h 只在英文 / 日文里由名目折成几行的按钮改写,中文没有哪处写它
+		expect(cards).toMatch(/\.horosa-astro-input-panel \.ant-btn\.ant-btn-sm \{\s*\n\s*height: var\(--horosa-side-btn-h, var\(--horosa-control-height-lg\)\) !important;/);
 		expect(read('layouts/app/01-base.less')).toContain('--horosa-control-height-lg: 40px;');
 	});
 

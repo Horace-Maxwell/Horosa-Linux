@@ -131,13 +131,12 @@ maybe('真离线库', ()=>{
 		const AstrodataPage = require('../../components/astrodata/AstrodataPage').default;
 		const dispatched = [];
 		const page = new AstrodataPage({ dispatch: (a)=>dispatched.push(a) });
-		page.iframeRef = { current: null };
-		page.onMsg({ data: { type: 'astrodata:importChart', chart: { cid: 'adb-2939', name: 'Albert Einstein', birth: '1879-03-14 11:30:00' } } });
+		expect((await page.importCelebrity({ chart: { cid: 'adb-2939', name: 'Albert Einstein', birth: '1879-03-14 11:30:00' } })).status).toBe('exists');
 		expect(dispatched).toEqual([]);
 		// ③ 同编号已存在 → 原地刷新(派发刷新);全新的人 → 派发新建
 		upsertLocalChart({ cid: 'adb-1', name: 'X', birth: '1900-01-01 12:00:00' });
-		page.onMsg({ data: { type: 'astrodata:importChart', chart: { cid: 'adb-1', name: 'X', birth: '1900-01-01 12:00:00' } } });
-		page.onMsg({ data: { type: 'astrodata:importChart', chart: { cid: 'adb-2', name: 'Y', birth: '1901-01-01 12:00:00' } } });
+		await page.importCelebrity({ chart: { cid: 'adb-1', name: 'X', birth: '1900-01-01 12:00:00' } });
+		await page.importCelebrity({ chart: { cid: 'adb-2', name: 'Y', birth: '1901-01-01 12:00:00' } });
 		expect(dispatched.map((a)=>[a.type, a.payload.cid])).toEqual([['user/refreshLocalChartQuiet', 'adb-1'], ['user/addLocalChartQuiet', 'adb-2']]);
 	});
 	it('🔴 AI 建档另记名人库编号:改了名字再让 AI 建 → 认得出;页面导入如实回报(已有 / 在归档 / 已更新 / 新加),同编号刷新保留你的名字与分组', async ()=>{
@@ -152,32 +151,25 @@ maybe('真离线库', ()=>{
 		expect(r2.data).toEqual(expect.objectContaining({ created: false, duplicate: true, cid: r1.data.cid }));
 		expect(listLocalCharts({ includeArchived: true }).length).toBe(1);
 		const AstrodataPage = require('../../components/astrodata/AstrodataPage').default;
-		const replies = [];
-		const frameWin = { postMessage: (m)=>replies.push(m) };
 		const dispatched = [];
 		const page = new AstrodataPage({ dispatch: (a)=>{ dispatched.push(a); return Promise.resolve(true); } });
-		page.iframeRef = { current: { contentWindow: frameWin } };
-		const flush = ()=>new Promise((r)=>setTimeout(r, 0));
 		// ① 页面导入同一人(cid = 编号)→ 已有(AI 建的那条)→ 不派发,回报 exists + 已有的名字
-		page.onMsg({ source: frameWin, data: { type: 'astrodata:importChart', chart: { cid: 'adb-2939', celebrityId: 'adb-2939', name: 'Albert Einstein', birth: '1879-03-14 11:30:00' } } });
-		await flush();
+		let reply = await page.importCelebrity({ chart: { cid: 'adb-2939', celebrityId: 'adb-2939', name: 'Albert Einstein', birth: '1879-03-14 11:30:00' } });
 		expect(dispatched).toEqual([]);
-		expect(replies.pop()).toEqual({ type: 'astrodata:importResult', status: 'exists', name: '爱因斯坦(改名)' });
+		expect(reply).toEqual({ status: 'exists', name: '爱因斯坦(改名)' });
 		// ② 在归档里 → 不动,回报 archived
 		flagLocalChart(r1.data.cid, 'archived', true);
-		page.onMsg({ source: frameWin, data: { type: 'astrodata:importChart', chart: { cid: 'adb-2939', name: 'Albert Einstein', birth: '1879-03-14 11:30:00' } } });
-		await flush();
+		reply = await page.importCelebrity({ chart: { cid: 'adb-2939', name: 'Albert Einstein', birth: '1879-03-14 11:30:00' } });
 		expect(dispatched).toEqual([]);
-		expect(replies.pop()).toEqual(expect.objectContaining({ status: 'archived' }));
+		expect(reply).toEqual(expect.objectContaining({ status: 'archived' }));
 		// ③ 同编号已存在(页面导入过、用户改了名字 / 分组 / 性别 / 备注 / 宿度制)→ 只刷新出生时刻与地点,其余一律保留;
 		//    走「刷新」effect(不经新建路径、不给旧档补代次标记)
 		upsertLocalChart({ cid: 'adb-7', name: '我起的名', birth: '1900-01-01 12:00:00', group: ['我的分组'], gender: 0, memo: '我的备注', doubingSu28: 3 });
-		page.onMsg({ source: frameWin, data: { type: 'astrodata:importChart', chart: { cid: 'adb-7', celebrityId: 'adb-7', name: 'Seven', birth: '1900-01-01 13:00:00', zone: '+01:00', pos: 'X', gender: 1, doubingSu28: 0, memo: '出生时辰未知', isPub: 0, creator: 'local', group: ['Astrodatabank', 'AA'] } } });
-		await flush();
+		reply = await page.importCelebrity({ chart: { cid: 'adb-7', celebrityId: 'adb-7', name: 'Seven', birth: '1900-01-01 13:00:00', zone: '+01:00', pos: 'X', gender: 1, doubingSu28: 0, memo: '出生时辰未知', isPub: 0, creator: 'local', group: ['Astrodatabank', 'AA'] } });
 		expect(dispatched.length).toBe(1);
 		expect(dispatched[0].type).toBe('user/refreshLocalChartQuiet');
 		expect(dispatched[0].payload).toEqual({ cid: 'adb-7', celebrityId: 'adb-7', birth: '1900-01-01 13:00:00', zone: '+01:00', pos: 'X' });
-		expect(replies.pop()).toEqual(expect.objectContaining({ status: 'refreshed', name: '我起的名' }));
+		expect(reply).toEqual(expect.objectContaining({ status: 'refreshed', name: '我起的名' }));
 		// 刷新 effect 真落库:出生数据换新,其余字段与代次标记原样
 		const userModel = require('../../models/user').default;
 		const gen = userModel.effects.refreshLocalChartQuiet.call(userModel, { payload: dispatched[0].payload }, { put: (a)=>a });
@@ -189,24 +181,13 @@ maybe('真离线库', ()=>{
 		expect(after.fieldsCaptureGen).toBeUndefined();
 		expect(after.ziweiSettingsGen).toBeUndefined();
 		// ④ 全新的人 → 派发新建,回报 imported;存储失败(effect 回 false)→ 回报 failed
-		page.onMsg({ source: frameWin, data: { type: 'astrodata:importChart', chart: { cid: 'adb-8', name: 'Eight', birth: '1901-01-01 12:00:00' } } });
-		await flush();
-		expect(replies.pop()).toEqual(expect.objectContaining({ status: 'imported', name: 'Eight' }));
+		reply = await page.importCelebrity({ chart: { cid: 'adb-8', name: 'Eight', birth: '1901-01-01 12:00:00' } });
+		expect(reply).toEqual(expect.objectContaining({ status: 'imported', name: 'Eight' }));
 		const failing = new AstrodataPage({ dispatch: ()=>Promise.resolve(false) });
-		failing.iframeRef = { current: { contentWindow: frameWin } };
-		failing.onMsg({ source: frameWin, data: { type: 'astrodata:importChart', chart: { cid: 'adb-9', name: 'Nine', birth: '1902-01-01 12:00:00' } } });
-		await flush();
-		expect(replies.pop()).toEqual(expect.objectContaining({ status: 'failed' }));
+		reply = await failing.importCelebrity({ chart: { cid: 'adb-9', name: 'Nine', birth: '1902-01-01 12:00:00' } });
+		expect(reply).toEqual(expect.objectContaining({ status: 'failed' }));
 	});
-	it('名人库页:导入带 celebrityId,按宿主回报提示(宿主不回话时按原样提示「已加入」)', ()=>{
-		const html = require('fs').readFileSync(require('path').resolve(__dirname, '../../../public/astrodata/index.html'), 'utf8');
-		expect(html).toContain('const chart={cid:r.cid,celebrityId:r.cid,');
-		expect(html).toContain("d.type!=='astrodata:importResult'");
-		expect(html).not.toContain("window.parent.postMessage({type:'astrodata:importChart',chart},'*');toast(T().imported);");
-		for (const k of ['impExists', 'impArchived', 'impRefreshed', 'impFailed']) {
-			expect(html.split(`${k}:`).length - 1).toBe(2);   // 中英两份
-		}
-	});
+
 });
 
 it('🔴 检索回包带署名(与详情同一份常量),且合自己声明的 outputSchema(attribution 必带)', async ()=>{

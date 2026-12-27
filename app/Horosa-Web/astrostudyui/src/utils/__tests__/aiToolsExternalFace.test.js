@@ -15,7 +15,7 @@ const READ = { name: 't_read', level: 'read', undoKind: 'none', description: 'x 
 beforeEach(()=>{ __resetToolsForTests(); window.localStorage.clear(); });
 
 describe('① 不认的参数键', ()=>{
-	test('逐层查:顶层 / 嵌套对象 / 数组元素;开放对象(options)不查;最多 20 条', ()=>{
+	test('逐层查:顶层 / 嵌套对象 / 数组元素;开放对象(options)不查；最多 20 条', ()=>{
 		expect(unknownArgPaths(READ.inputSchema, { q: 'a', maxchars: 5 })).toEqual(['maxchars']);
 		expect(unknownArgPaths(READ.inputSchema, { source: { kind: 'natal', brith: 'x' } })).toEqual(['source.brith']);
 		expect(unknownArgPaths(READ.inputSchema, { 'source.kind': 'natal' })).toEqual(['source.kind']);
@@ -55,7 +55,7 @@ describe('① 不认的参数键', ()=>{
 });
 
 describe('② 结果信封', ()=>{
-	test('失败:retryable 查表(工具显式给了照工具的)+ hint = 表里的下一步;成功两样都不带;恒标 untrusted', ()=>{
+	test('失败:retryable 查表(工具显式给了照工具的)+ hint = 表里的下一步；成功两样都不带;恒标 untrusted', ()=>{
 		const bad = externalEnvelope({ ok: false, code: 'E_RECORD_NOT_FOUND', message: '未找到' });
 		expect(bad.retryable).toBe(false);
 		expect(bad.hint).toBe(TOOL_ERROR_CODES.E_RECORD_NOT_FOUND.act);
@@ -113,7 +113,7 @@ describe('③ tools/list 投影', ()=>{
 		expect(face.inputSchema.properties.source.allOf).toBeUndefined();
 		expect(face.inputSchema.properties.values.items).toEqual({});
 		expect(face.inputSchema.additionalProperties).toBe(false);
-		expect(face.description).toBe('新建。参数里以下几组至少给一组:place;或 gpsLat + gpsLon。');
+		expect(face.description).toBe('新建。参数里以下几组至少给一组：place;或 gpsLat + gpsLon。');
 		expect(JSON.stringify(schema)).toBe(frozen);
 	});
 	test('🔴 整份内置目录过投影:无一处组合子 / if-then / 缺 items 的数组;每件工具仍有名字、说明、object 型参数结构', ()=>{

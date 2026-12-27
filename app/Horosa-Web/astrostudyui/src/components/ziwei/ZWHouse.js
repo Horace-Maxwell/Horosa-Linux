@@ -1,14 +1,17 @@
-import * as d3 from 'd3';
 import * as AstroConst from '../../constants/AstroConst';
 import * as ZWCont from '../../constants/ZWConst';
 import * as ZiWeiHelper from './ZiWeiHelper';
 import * as GraphHelper from '../graph/GraphHelper';
 import ZWCommHouse from './ZWCommHouse';
 import { isLaiyinPalace } from './ziweiSchools';
-import {randomStr,} from '../../utils/helper';
-import { enFitFontSize, enFitBadgeText } from './zwEnFit';
+import { enFitFontSize, enFitBadgeText, palaceCellName, palaceNameSize, drawPalaceMark } from './zwEnFit';
 import { fitSvgTextWidth } from '../../utils/svgDesignBox';
+// 星曜悬停:白话一句在前、判语在后(白话表按需加载;星名全集的覆盖率由 plainGloss 测试钉住)
+import { ziweiStarTipsLazy } from '../../utils/plainGlossLazy';
 // 流派叠层角标/借宫/活盘重排 + 亮度显示层:实现全在基类 ZWCommHouse(四化盘/三合盘共用),本类只调用不再直接依赖开关/名表。
+
+// 星多的宫把杂曜的列压窄:列越窄,字两边留得越少,字才不至于小得看不清;列够宽时照旧各留 2
+export const starMargin = (w)=>(w >= 18 ? 2 : Math.max(0.8, 2 - (18 - w) * 0.2));
 
 class ZWHouse extends ZWCommHouse {
 	constructor(option){
@@ -84,7 +87,6 @@ class ZWHouse extends ZWCommHouse {
 				.attr('x', x).attr('y', y)
 				.attr('width', w).attr('height', h);
 		this.drawKinastroCornerMark(container, x, y, w, h);
-		let data = [];
 		let gzsvg = container.append('g');
 		let gztip = ZWCont.NaYin[this.houseObj.ganzi];
 		if(gztip){
@@ -151,11 +153,7 @@ class ZWHouse extends ZWCommHouse {
 				.attr('y2', dirSubY2)
 				.attr('stroke', ZWCont.ZWColor.HouseLineStroke);
 
-		let dirData = [];
-		dirData[0] = this.houseObj.direction[0] + '';
-		dirData[1] = '~';
-		dirData[2] = this.houseObj.direction[1] + '';
-		GraphHelper.drawTextH(container.append('g'), dirData, dirSubX1, dirSubY2, dirW, dirH / 2, this.margin, ZWCont.ZWColor.HouseAgeStroke, 140);
+		this.drawAgeRange(container.append('g'), dirSubX1, dirSubY2, dirW, dirH / 2);
 
 		let titleX = dirX + dirW;
 		let titleY = y;
@@ -205,9 +203,9 @@ class ZWHouse extends ZWCommHouse {
 	}
 
 	drawHouseTitleText(group, ord){
-		const name = `${this.effectiveHouseName()}`.replace(/[宫宮]$/, '');
+		const name = palaceCellName(this.effectiveHouseName());
 		const ganzi = this.houseObj.ganzi || '';
-		const nameSize = enFitFontSize(name, ord.w, Math.max(14, Math.min(ord.w * 0.46, ord.h * 0.54)));
+		const nameSize = palaceNameSize(name, ord.w, Math.max(14, Math.min(ord.w * 0.46, ord.h * 0.54)));
 		const ganziSize = Math.max(9, Math.min(ord.w * 0.30, ord.h * 0.28));
 		const cx = ord.x + ord.w / 2;
 		const nameY = ord.y + ord.h * 0.36;
@@ -226,7 +224,7 @@ class ZWHouse extends ZWCommHouse {
 			.text(name);
 		// 上面按紫微页的译名估字号;宫名在别的页里(命 · 其他的策天盘「相貌」→ Appearance)按那一页的分区译,估不到 ——
 		// 译文落地后按实测宽再收一次(放得下就不动,中文两字永远放得下)
-		fitSvgTextWidth(nameText.node(), ord.w * 0.96, 8);
+		fitSvgTextWidth(nameText.node(), ord.w * 0.96, 8, 'zw-name');
 		const ganziText = group.append('text')
 			.attr('class', 'horosa-ziwei-house-ganzi-hit')
 			.attr('x', cx)
@@ -240,7 +238,7 @@ class ZWHouse extends ZWCommHouse {
 			.attr('font-family', AstroConst.NormalFont)
 			.text(ganzi);
 		// 英文干支(Bing Shen)比两个汉字宽:按格宽收字号,不压格线;中文两字放得下,不动
-		fitSvgTextWidth(ganziText.node(), ord.w * 0.94, 8);
+		fitSvgTextWidth(ganziText.node(), ord.w * 0.94, 8, 'zw-ganzi');   // 十二宫同一个字号
 		return group;
 	}
 
@@ -321,9 +319,9 @@ class ZWHouse extends ZWCommHouse {
 			const smColor = star.flow ? ZWCont.ZWPeriodColor.liunian : ZWCont.ZWColor.StarSmallStroke;
 			let g = GraphHelper.drawTextH(this.svg.append('g'), data, cx, sy, cw, rowH, 1.5, smColor, 400);
 			if(star.flow && star.natal && g){
-				this.genTooltip(g, { title: star.name, tips: [`流年神煞(随所选流年);本命此位为「${star.natal}」`] }, star.name);
+				this.genTooltip(g, { title: star.name, tips: [`流年神煞(随所选流年)；本命此位为「${star.natal}」`] }, star.name);
 			}
-			let tip = this.ZWRules && this.ZWRules.RuleStars ? this.ZWRules.RuleStars[star.name] : null;
+			let tip = ziweiStarTipsLazy(this.ZWRules && this.ZWRules.RuleStars, star.name);
 			if(g && tip){
 				this.genTooltip(g, { title: star.name, tips: tip }, star.name);
 			}
@@ -380,14 +378,14 @@ class ZWHouse extends ZWCommHouse {
 		let starsvg = null;
 		if(flyhua){
 			let coloropt = ZWCont.ZWColor[flyhua];
-			starsvg = GraphHelper.drawTextV(this.svg.append('g'), txt, textX, textY, textW, textH, 2, 
+			starsvg = GraphHelper.drawTextV(this.svg.append('g'), txt, textX, textY, textW, textH, starMargin(textW), 
 				coloropt.color, nameWeight, coloropt.bg);
 			starsvg.selectAll('text').attr('fill', coloropt.color).attr('stroke', 'none');
 		}else{
-			starsvg = GraphHelper.drawTextV(this.svg.append('g'), txt, textX, textY, textW, textH, 2, color, nameWeight);
+			starsvg = GraphHelper.drawTextV(this.svg.append('g'), txt, textX, textY, textW, textH, starMargin(textW), color, nameWeight);
 			starsvg.selectAll('text').attr('fill', color).attr('stroke', 'none');
 		}
-		let tip = this.ZWRules.RuleStars[star.name];
+		let tip = ziweiStarTipsLazy(this.ZWRules && this.ZWRules.RuleStars, star.name);
 		if(tip){
 			let tipobj = {
 				title: star.name,
@@ -445,7 +443,7 @@ class ZWHouse extends ZWCommHouse {
 
 		if(this.shouldShowStarLight() && sl){
 			group.append('text')
-				.attr('class', 'horosa-ziwei-kinastro-star-light')
+				.attr('class', 'horosa-ziwei-kinastro-star-light horosa-en-keep')
 				.attr('x', x + w / 2)
 				.attr('y', cursorY + 6)
 				.attr('dominant-baseline', 'middle')
@@ -524,7 +522,7 @@ class ZWHouse extends ZWCommHouse {
 			cursorY += flyH + tipH + 3;
 		}
 
-		let tip = this.ZWRules && this.ZWRules.RuleStars ? this.ZWRules.RuleStars[star.name] : null;
+		let tip = ziweiStarTipsLazy(this.ZWRules && this.ZWRules.RuleStars, star.name);
 		if(tip){
 			this.genTooltip(group, {
 				title: star.name,
@@ -545,19 +543,17 @@ class ZWHouse extends ZWCommHouse {
 		let hx = this.x + this.width - 25;
 		let hy = this.y + this.height - this.height/4 - hh - 10;
 		let color = AstroConst.AstroColor.Stroke;
+		const mark = (word, x)=>drawPalaceMark(this.svg, word, { x, y: hy, w: hw, h: hh, color }, (chars)=>{
+			GraphHelper.drawTextV(this.svg.append('g'), chars, x, hy, hw, hh, 2, color, null, null, color);
+		});
 		// 来因判据走 isLaiyinPalace 单源(宫干==年干且非子丑借干宫;两盘/快照/报告四处同谓词)
 		// 套显示开关(默认开=现状);标记块连排递移 hx(与三合盘同布局语法)。
 		if(ZiWeiHelper.zwShowLaiyin() && isLaiyinPalace(this.houseObj.ganzi, this.chartObj.yearGan)){
-			let txt = ['来', '因'];
-			GraphHelper.drawTextV(this.svg.append('g'), txt, hx, hy, hw, hh, 2, 
-				color, null, null, color);
-			hx = hx - hw - this.margin;
+			hx = hx - mark('来因', hx) - this.margin;
 		}
 		// 四化盘补画身宫标记(两盘统一;此前仅三合盘有,四化盘身宫无任何盘面标识)。
 		if(ZiWeiHelper.zwShowBodyPalace() && this.houseObj.isBody && !this.kinastroBorrowed){
-			let txt = ['身', '宫'];
-			GraphHelper.drawTextV(this.svg.append('g'), txt, hx, hy, hw, hh, 2, 
-				color, null, null, color);
+			mark('身宫', hx);
 		}
 	}
 	

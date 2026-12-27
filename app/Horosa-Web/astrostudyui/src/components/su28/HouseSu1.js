@@ -1,9 +1,6 @@
-import * as d3 from 'd3';
-import * as AstroConst from '../../constants/AstroConst';
 import * as Su28Helper from './Su28Helper';
 import HouseSu from './HouseSu';
 import { drawPath, drawTextH,} from '../graph/GraphHelper';
-import {randomStr,} from '../../utils/helper';
 
 class HouseSu1 extends HouseSu{
 	constructor(option){

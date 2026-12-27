@@ -1,5 +1,4 @@
 import { Component } from 'react';
-import { Row, Col, } from 'antd';
 import ChartFormData from '../comp/ChartFormData';
 
 export default class ChangeParamsFormComp extends Component{

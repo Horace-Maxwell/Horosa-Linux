@@ -1,10 +1,10 @@
 import { Component } from 'react';
 import { Row, Col } from 'antd';
+import YesNo from '../common/YesNo';
 import LatInput from '../astro/LatInput';
 import LonInput from '../astro/LonInput';
 import DateTimeSelector from './DateTimeSelector';
 import { QuickTimeInput } from './QuickTimeField';
-import EditableTags from './EditableTags';
 import * as AstroHelper from '../astro/AstroHelper';
 import GeoCoordModal from '../amap/GeoCoordModal';
 import { applyDstToFields } from '../../utils/timezone';
@@ -259,7 +259,6 @@ export default class ChartFormData extends Component{
 		let flds = this.state.fields;
 		let margintop = 20;
 		let okTitle = this.props.okTitle ? this.props.okTitle : '提交';
-		let returnTitle = this.props.returnTitle ? this.props.returnTitle : '返回';
 
 		if(this.state.orgFields !== this.props.fields || this.submitted){
 			this.submitted = false;
@@ -314,8 +313,8 @@ export default class ChartFormData extends Component{
 									<Col span={24}>
 										<XQSelect value={flds.gender.value} onChange={this.changeGender} style={{width: '100%'}}>
 											<Option value={-1}>未知</Option>
-											<Option value={0}>女</Option>
-											<Option value={1}>男</Option>
+											<Option value={0}><span data-horosa-i18n="gender">女</span></Option>
+											<Option value={1}><span data-horosa-i18n="gender">男</span></Option>
 										</XQSelect>
 									</Col>
 								</Row>
@@ -403,8 +402,8 @@ export default class ChartFormData extends Component{
 							<Col span={24}>强接纳：</Col>
 							<Col span={24}>
 								<XQSelect value={flds.strongRecption.value} onChange={this.changeStrongRecption} style={{width: '100%'}}>
-									<Option value={1}>是</Option>
-									<Option value={0}>否</Option>
+									<Option value={1}><YesNo on /></Option>
+									<Option value={0}><YesNo /></Option>
 								</XQSelect>
 							</Col>
 						</Row>
@@ -416,8 +415,8 @@ export default class ChartFormData extends Component{
 							<Col span={24}>简单相位计算：</Col>
 							<Col span={24}>
 								<XQSelect value={flds.simpleAsp.value} onChange={this.changeSimpleAsp} style={{width: '100%'}}>
-									<Option value={1}>是</Option>
-									<Option value={0}>否</Option>
+									<Option value={1}><YesNo on /></Option>
+									<Option value={0}><YesNo /></Option>
 								</XQSelect>
 							</Col>
 						</Row>
@@ -427,8 +426,8 @@ export default class ChartFormData extends Component{
 							<Col span={24}>虚拟点能否接收相位：</Col>
 							<Col span={24}>
 								<XQSelect value={flds.virtualPointReceiveAsp.value} onChange={this.changeVirtPntRecvAsp} style={{width: '100%'}}>
-									<Option value={1}>是</Option>
-									<Option value={0}>否</Option>
+									<Option value={1}><YesNo on /></Option>
+									<Option value={0}><YesNo /></Option>
 								</XQSelect>
 							</Col>
 						</Row>
@@ -438,8 +437,8 @@ export default class ChartFormData extends Component{
 							<Col span={24}>需要推运：</Col>
 							<Col span={24}>
 								<XQSelect value={flds.predictive.value} onChange={this.changePredictive} style={{width: '100%'}}>
-									<Option value={1}>是</Option>
-									<Option value={0}>否</Option>
+									<Option value={1}><YesNo on /></Option>
+									<Option value={0}><YesNo /></Option>
 								</XQSelect>
 							</Col>
 						</Row>
@@ -464,8 +463,8 @@ export default class ChartFormData extends Component{
 								<Col span={24}>主限法显示界限法：</Col>
 								<Col span={24}>
 									<XQSelect value={(flds.showPdBounds && flds.showPdBounds.value !== undefined) ? flds.showPdBounds.value : 1} onChange={this.changeShowPdBounds} style={{width: '100%'}}>
-										<Option value={1}>是</Option>
-										<Option value={0}>否</Option>
+										<Option value={1}><YesNo on /></Option>
+										<Option value={0}><YesNo /></Option>
 									</XQSelect>
 								</Col>
 							</Row>

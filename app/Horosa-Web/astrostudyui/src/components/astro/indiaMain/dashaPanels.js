@@ -9,20 +9,50 @@ import { fieldsToParams, requestIndiaChartData } from '../IndiaChart';
 import * as AstroConst from '../../../constants/AstroConst';
 import { XQSelect as Select, XQCheckbox } from '../../xq-ui';
 import { XQCurrentMark } from '../../xq-icons';
+import Hint from '../../common/Hint';
 import { natalSourceKey, pickKeyedDerived } from '../../../utils/derivedChartSource';
 import { DASHA_SYSTEM_OPTIONS, DASHA_CONDITIONAL_KEYS, DASHA_JAIMINI_KEYS, DASHA_SYSTEM_LABEL, DASHA_SEED_DEFAULT, DASHA_SEED_OPTIONS, DASHA_SEED_LABEL } from './optionState';
 import { DASHA_YEAR_DAYS, currentDashaYearDays, syncDashaYearDays, buildBirthMoment, addDashaYears, formatDuration, formatAge, deriveDashaSequence, buildDashaSubPeriods, normalizeDashaLord, DASHA_LEVEL_LABELS, DASHA_MAX_LEVEL, dashaContainsNow, buildVimshottariDasha, dashaMoment } from './dasha';
-import { getJyotish, hasJyotishPayload, formatJyotishDate, formatJyotishDateTime, formatDurationFine, cloneIndiaFieldsForJyotish, resolveJyotishChartObj, hasUsableJyotishChart, buildDashaFieldsKey, canBuildIndiaChartParams, jyotishPartialNotice, isDashaPartialName } from './jyotishData';
+import { getJyotish, grahaCn, hasJyotishPayload, formatJyotishDate, formatJyotishDateTime, formatDurationFine, cloneIndiaFieldsForJyotish, resolveJyotishChartObj, hasUsableJyotishChart, buildDashaFieldsKey, canBuildIndiaChartParams, jyotishPartialNotice, isDashaPartialName } from './jyotishData';
 import { isUiEnglish } from '../../../utils/uiEnglish';
+import { pageStepPrefetchEnabled } from '../../../utils/perfFlags';
+import { PREFETCH_REQUEST_OPTIONS, whenStill } from '../../../utils/ownAxisStepPrefetch';
+import { warmOption, dryRun } from '../../../utils/optionIntent';
 
 // 运主的副名:缺省是英文名,英文界面里与主名同词,不再写;座运(Chara 等)的副名是「主 火星」——该座宫主,不是译名,两种界面都写
 const lordGloss = (lord)=>(isUiEnglish() && !/^主 /.test(`${lord.en || ''}`) ? '' : lord.en);
 const lordBothNames = (lord)=>(lordGloss(lord) ? `${lord.label} · ${lordGloss(lord)}` : lord.label);
 
-const KC_GATI_EN = { manduka: ['Frog', 'Maṇḍūka gati (frog jump)'], markata: ['Monkey', 'Markaṭa gati (monkey jump)'], simhavalokana: ['Lion', 'Siṃhāvalokana gati (lion’s backward glance)'] };
+const KC_GATI_EN = { manduka: ['Frog jump', 'Maṇḍūka gati (frog jump)'], markata: ['Monkey jump', 'Markaṭa gati (monkey jump)'], simhavalokana: ['Lion’s glance', 'Siṃhāvalokana gati (lion’s backward glance)'] };
 const {Option, OptGroup} = Select;
 
+// 主盘(默认视图 + 右栏技法)的请求参数:真点与步进预取同一个函数出。
+// 右边栏技法按「当前显示盘」算:分盘集取第一个分盘,否则取当前分盘;不再恒 D1。
+function mainChartParams(jyotishFields){
+	const params = fieldsToParams(jyotishFields);
+	params.chartnum = (jyotishFields.indiaActiveFractal && jyotishFields.indiaActiveFractal.value) || 1;
+	return params;
+}
+
 export const dashaPanelMethods = {
+	// 步进预取:那一刻的主盘按本页当前设置先取好,落印占自己的缓存
+	indiaStepTasks(steppedFields){
+		const fields = this.withIndiaOptionFields(steppedFields);
+		if(!pageStepPrefetchEnabled() || !canBuildIndiaChartParams(fields)){ return []; }
+		const params = mainChartParams(cloneIndiaFieldsForJyotish(fields));
+		return [{ name: 'india:main', path: '/india/chart', run: whenStill(()=>requestIndiaChartData(params, PREFETCH_REQUEST_OPTIONS)) }];
+	},
+
+	// 鼠标停在一个选项上:按真点那条路算出要取的盘,先取好
+	warmIndiaOption(method, ...args){
+		warmOption(()=>{
+			let fields = null;
+			dryRun(this, method, args, { persistIndiaOption(){}, requestDashaChart(f){ fields = f; } });
+			return canBuildIndiaChartParams(fields)
+				? requestIndiaChartData(mainChartParams(cloneIndiaFieldsForJyotish(fields)), PREFETCH_REQUEST_OPTIONS) : null;
+		});
+	},
+
 	async requestDashaChart(fields){
 		const sourceFields = fields || this.props.fields;
 		if(!canBuildIndiaChartParams(sourceFields)){
@@ -44,9 +74,7 @@ export const dashaPanelMethods = {
 		this.lastDashaRequestKey = dashaFieldsKey;
 		let params = null;
 		try{
-			params = fieldsToParams(jyotishFields);
-			// 右边栏技法按「当前显示盘」算:分盘集取第一个分盘,否则取当前分盘;不再恒 D1。
-			params.chartnum = (jyotishFields.indiaActiveFractal && jyotishFields.indiaActiveFractal.value) || 1;
+			params = mainChartParams(jyotishFields);
 		}catch(e){
 			this.lastDashaRequestKey = '';
 			return;
@@ -72,7 +100,7 @@ export const dashaPanelMethods = {
 			if(!this._mounted) return;
 			if(this.state.dashaFieldsKey === dashaFieldsKey){
 				// 默认视图上屏的就是这份主盘:记下实际所用的 fields(择日宿主存案取所见那张盘;分盘组网格打开时取当前分盘格)
-				if(dashaChartObj){ this._plottedMainFields = sourceFields; }
+				if(dashaChartObj){ this._plottedMainFields = sourceFields; this._drewOnce = true; }
 				this.setState({
 					dashaChartObj,
 					dashaChartKey: dashaFieldsKey,
@@ -200,7 +228,7 @@ export const dashaPanelMethods = {
 								<div className="horosa-india-card-note">{/* 适用条件显示 */}适用性：{d.applicability.applicable === true ? '主用' : (d.applicability.applicable === false ? '备览(月亮 navamsa 座不强于 rasi 座)' : '判据不足')}</div>
 							) : null}
 							{def.key === 'kalachakra' && (d.paramayush || d.cycleMethod) ? (
-								<div className="horosa-india-card-note">paramāyus {d.paramayush} 年{d.startRasi ? ` · 起 ${sc(d.startRasi)}(余 ${trimDecimals(d.startBalanceYears)} 年)` : ''}{d.nextCycle ? ` · 轮终换接:${d.nextCycle.nakshatra} 第${d.nextCycle.pada}pada` : ''}</div>
+								<div className="horosa-india-card-note">paramāyus {d.paramayush} 年{d.startRasi ? ` · 起 ${sc(d.startRasi)}(余 ${trimDecimals(d.startBalanceYears)} 年)` : ''}{d.nextCycle ? ` · 轮终换接：${d.nextCycle.nakshatra} 第${d.nextCycle.pada}pada` : ''}</div>
 							) : null}
 							<div className="horosa-india-data-list horosa-india-rasi-scroll">
 								{renderRows(d.mahadashas, def.key, { showLord: !!def.showLord,
@@ -330,7 +358,7 @@ export const dashaPanelMethods = {
 		const fineTime = level >= 3;
 		return (
 			<div className="horosa-india-dasha-drill">
-				<div className="horosa-india-dasha-crumbs">
+				{level > 0 ? <div className="horosa-india-dasha-crumbs">
 					<button
 						type="button"
 						className={`horosa-india-dasha-crumb${level === 0 ? ' is-current' : ''}`}
@@ -349,7 +377,7 @@ export const dashaPanelMethods = {
 							</button>
 						</span>
 					))}
-				</div>
+				</div> : null}
 				<div className="horosa-india-dasha-drill-head">
 					<span>{isUiEnglish() ? levelInfo.en : <>{levelInfo.cn} · {levelInfo.en}</>}</span>
 					<em>{list.length} 段{canDrill ? ' · 点击钻入下一级' : ' · 已到最细级'}</em>
@@ -424,7 +452,7 @@ export const dashaPanelMethods = {
 							</div>
 							{di.navamsa64FromMoon ? (
 								<div className="horosa-india-data-row">
-									<strong>64th Navamsa(自 Moon · Khareśa)</strong>
+									<strong>64th Navamsa(自 Moon · Khareśa)<Hint>自 Moon 与自 Lagna 两种口径并列</Hint></strong>
 									<span>{di.navamsa64FromMoon.navamsaSignLabel} · 主 {di.navamsa64FromMoon.lordLabel}</span>
 								</div>
 							) : null}
@@ -435,7 +463,6 @@ export const dashaPanelMethods = {
 								</div>
 							) : null}
 						</div>
-						<div className="horosa-india-card-note">权威给「自 Moon 或 Lagna」两口径 → 两个并列,不擅自二选一;Maraka 因子见星曜页徽标</div>
 						<div className="horosa-india-card-note">{di.disclaimer}</div>
 					</div>
 				) : null}
@@ -476,7 +503,7 @@ export const dashaPanelMethods = {
 						<Select
 							size="small"
 							value={system}
-							onChange={(v)=>this.changeDashaSystem(v)}
+							onChange={(v)=>this.changeDashaSystem(v)} onIntent={(v)=>this.warmIndiaOption('changeDashaSystem', v)}
 							dropdownMatchSelectWidth={false}
 							className="horosa-india-dasha-syssel-select"
 						>
@@ -496,7 +523,7 @@ export const dashaPanelMethods = {
 						<Select
 							size="small"
 							value={seed}
-							onChange={(v)=>this.changeDashaSeed(v)}
+							onChange={(v)=>this.changeDashaSeed(v)} onIntent={(v)=>this.warmIndiaOption('changeDashaSeed', v)}
 							dropdownMatchSelectWidth={false}
 							className="horosa-india-dasha-syssel-select"
 						>
@@ -520,8 +547,8 @@ export const dashaPanelMethods = {
 						</Select>
 					</label>
 				</div>
-				<div className="horosa-india-card-note">年长:{this.dashaYearDaysOf(dashaChartObj)} 日/年(全大运族统一取用)</div>
-				{seedIdle ? <div className="horosa-india-card-note">星座大运从上升(或强座)起运,不取这里的「起点」;起点仍作用于「五支」页的 Dasha 摘要与条件宿系大运</div> : null}
+				<div className="horosa-india-card-note">年长：{this.dashaYearDaysOf(dashaChartObj)} 日/年(全大运族统一取用)</div>
+				{seedIdle ? <div className="horosa-india-card-note">星座大运从上升(或强座)起运，不取这里的「起点」；起点仍作用于「五支」页的 Dasha 摘要与条件宿系大运</div> : null}
 			</div>
 		);
 		if(this.state.dashaLoading && !dasha){
@@ -634,9 +661,7 @@ export const dashaPanelMethods = {
 						</div>
 						{ayurdaya.haranaNisarga && Array.isArray(ayurdaya.haranaNisarga.profiles) ? (
 							<div className="horosa-india-data-list">
-								<div className="horosa-india-data-subhead"><strong>Nisargāyu 自然寿（全期 vs 技术派）</strong></div>
-								{/* 「全期不减」与行星位置无关,只作参考;缺省档=同 Piṇḍāyu 施减 */}
-								<div className="horosa-india-card-note">「全期」档只按自然寿表原样合计,与行星位置无关,仅作参考;缺省按「同 Piṇḍāyu 施减」。</div>
+								<div className="horosa-india-data-subhead"><strong>Nisargāyu 自然寿（全期 vs 技术派）<Hint>「全期」档只按自然寿表原样合计，与行星位置无关，仅作参考；缺省按「同 Piṇḍāyu 施减」。</Hint></strong></div>
 								{ayurdaya.haranaNisarga.profiles.map((p)=>(
 									<div className="horosa-india-data-row" key={`nis${p.key}`}>
 										<strong>{p.label}</strong>
@@ -647,7 +672,7 @@ export const dashaPanelMethods = {
 							</div>
 						) : null}
 						<div className="horosa-india-maitri-wrap">
-							<table className="horosa-india-maitri-table horosa-india-shad-table">
+							<table className="horosa-india-maitri-table horosa-india-shad-table" data-horosa-i18n="indiatbl indiachart">
 								<thead><tr><th>曜</th><th>基础</th><th>敌/合</th><th>宫</th><th>Chakra</th><th>减后</th></tr></thead>
 								<tbody>
 									{ayurdaya.harana.planets.map((r)=>(
@@ -683,7 +708,7 @@ export const dashaPanelMethods = {
 					return (
 						<div className="horosa-info-card">
 							<div className="horosa-info-card-title">Āyurdāya 判读（方法选定 · 档位 · 因子清单）</div>
-							<div className="horosa-info-row"><span>选定方法</span><strong>{M_CN[sel.selected] || sel.selected}{sel.override === 'auto' ? `（自动:${M_CN[sel.auto] || sel.auto}）` : '（手动指定）'}</strong></div>
+							<div className="horosa-info-row"><span>选定方法</span><strong>{M_CN[sel.selected] || sel.selected}{sel.override === 'auto' ? `（自动：${M_CN[sel.auto] || sel.auto}）` : '（手动指定）'}</strong></div>
 							<div className="horosa-info-row"><span>并入减算总值</span><strong className="horosa-india-emph">{fin.solarYears != null ? `${fin.solarYears} 太阳年` : '—'}{fin.savanaYears != null ? `（${fin.savanaYears} Savana）` : ''}</strong></div>
 							{af.finals ? (
 								<div className="horosa-info-row"><span>三法总值</span><strong>{['pindayu', 'nisargayu', 'amsayu'].filter((k)=>af.finals[k] && af.finals[k].solarYears != null).map((k)=>`${M_CN[k]} ${af.finals[k].solarYears}`).join(' / ') || '—'}（太阳年）</strong></div>
@@ -691,11 +716,11 @@ export const dashaPanelMethods = {
 							{af.ayuClass ? <div className="horosa-info-row"><span>寿命档</span><strong>{af.ayuClass.label}</strong></div> : null}
 							{af.triPairYears != null ? <div className="horosa-info-row"><span>三对法寿数</span><strong>{af.triPairYears} 年{af.triPairVotes ? `（长${af.triPairVotes.purna || 0}/中${af.triPairVotes.madhya || 0}/短${af.triPairVotes.alpa || 0}）` : ''}</strong></div> : null}
 							{af.maraka ? (
-								<div className="horosa-info-row"><span>Maraka 因子</span><strong>{(af.maraka.lords || []).join('/') || '—'}{(af.maraka.occupants || []).length ? ` · 落宫 ${(af.maraka.occupants || []).join('/')}` : ''}（2宫 {sc2((af.maraka.sthana || {}).second)} · 7宫 {sc2((af.maraka.sthana || {}).seventh)}）</strong></div>
+								<div className="horosa-info-row"><span>Maraka 因子</span><strong>{(af.maraka.lords || []).map(grahaCn).join('/') || '—'}{(af.maraka.occupants || []).length ? ` · 落宫 ${(af.maraka.occupants || []).map(grahaCn).join('/')}` : ''}（2宫 {sc2((af.maraka.sthana || {}).second)} · 7宫 {sc2((af.maraka.sthana || {}).seventh)}）</strong></div>
 							) : null}
 							{af.trishula ? <div className="horosa-info-row"><span>Trishula 座</span><strong>{(af.trishula.signs || []).map(sc2).join('/')}（Rudra {sc2(af.trishula.rudraSign)}）</strong></div> : null}
-							{af.drekkana22 ? <div className="horosa-info-row"><span>22 Drekkāṇa</span><strong>{sc2(af.drekkana22.sign)} · 主 {af.drekkana22.lord || '—'}</strong></div> : null}
-							{af.navamsa64 ? <div className="horosa-info-row"><span>64 Navāṁśa</span><strong>{sc2(af.navamsa64.sign)} · 主 {af.navamsa64.lord || '—'}（{af.navamsa64.basis === 'moon' ? '月基' : '命基'}）</strong></div> : null}
+							{af.drekkana22 ? <div className="horosa-info-row"><span>22 Drekkāṇa</span><strong>{sc2(af.drekkana22.sign)} · 主 {grahaCn(af.drekkana22.lord)}</strong></div> : null}
+							{af.navamsa64 ? <div className="horosa-info-row"><span>64 Navāṁśa</span><strong>{sc2(af.navamsa64.sign)} · 主 {grahaCn(af.navamsa64.lord)}（{af.navamsa64.basis === 'moon' ? '月基' : '命基'}）</strong></div> : null}
 							{proj && proj.mahaLord ? (
 								<div className="horosa-info-row"><span>寿龄投影</span><strong>{(proj.mahaLord || {}).label || '—'} 大运{proj.mahaIsMaraka ? '（maraka 命中）' : ''}{proj.antarLord ? ` / ${(proj.antarLord || {}).label} 中运${proj.antarIsMaraka ? '（maraka）' : ''}` : ''}（Vimshottari）</strong></div>
 							) : null}

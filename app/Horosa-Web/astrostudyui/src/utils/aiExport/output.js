@@ -444,8 +444,20 @@ export async function exportPdf(payload, opts = {}){
 	return exportPdfPlain(payload);
 }
 
+// 没有桌面壳时的 PDF:同一份内容交给内嵌字体的矢量引擎
+export async function exportPdfSections(payload){
+	const { buildExportPdfVectorBlob } = await import('../aiExportPdfVector');
+	const blob = await buildExportPdfVectorBlob(payload);
+	return blob && blob.size > 1200 ? saveBlobSmart(`${payload.filenameBase}.pdf`, blob) : { ok: false };
+}
+
 export function exportTxt(payload){
 	return downloadBlob(`${payload.filenameBase}.txt`, payload.text, 'text/plain;charset=utf-8');
+}
+
+// 经典格式下的 Markdown:同一份正文存成 .md
+export function exportMd(payload){
+	return downloadBlob(`${payload.filenameBase}.md`, payload.text, 'text/markdown;charset=utf-8');
 }
 
 // 经典 .doc(HTML 壳):v2 下降级兜底(docx 构建失败时),v1 下仍是「Word」主路径。

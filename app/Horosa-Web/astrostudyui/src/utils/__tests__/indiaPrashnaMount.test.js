@@ -96,7 +96,7 @@ describe('印占 · KP 补齐前端契约', ()=>{
 		expect(out['敏感点 Sphuta'].join('\n')).toContain('不构成任何寿命预测');
 		// 🔴 降级态只输出一句免责,绝不把占位格位当权威喂给 AI
 		expect(out['全吉盘 SBC']).toEqual(
-			['SBC 经典环锚待录入,当前为占位布局,Vedha 判定未启用(不作任何克应结论)']);
+			['二十八宿各在哪一格没有可核的典籍图式，这里不判 Vedha，也不作克应结论']);
 		expect(out['问事 Praśna'].join('\n')).toContain('KP 问数 123');
 		// payload 缺席 → 段不出(零噪音)
 		const empty = buildJyotishSnapshotLines({ jyotish: {} });

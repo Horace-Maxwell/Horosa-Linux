@@ -2,6 +2,7 @@
 //   constants(尺寸 / 环位 / 配色 / 星体与相位定义)→ geometry(角度与坐标、扇环与连线、相位配对;活动布局 setActiveLayout 唯一写入口)
 //   → text(盘面文字排布与度数 / 宿度文字)→ gods(神煞环与恒星环取数)→ stellar(宫头、恒星关系、强弱提示、落点聚合与标签避让)
 //   → limits(命度、限度与流年年龄换算)。读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
+import { toDashDate } from '../../utils/dateStrSafe';
 import React, { Component } from 'react';
 import { createPortal } from 'react-dom';
 import * as AstroConst from '../../constants/AstroConst';
@@ -15,15 +16,17 @@ import { createDeferredResizeObserver } from '../../utils/deferredResizeObserver
 import { propsOrStateChanged } from '../../utils/sameContent';
 import { R, VIEW, RING_DRAW_TYPE, MOIRA_BG, BLACK, GREEN, BLUE, RED, NOW_MARK, PALE, MUTED_PLANET, GOD_RING_INNER, GOD_RING_OUTER, TWELVE_SIGNS, TWELVE_SIGNS_ALT, RING1, HOUSE_BRANCH, cnDegree, BIRTH_GOD_ORDER, TRANSIT_GOD_ORDER, PLANET_DEFS, DIGNITY_STRONG, DIGNITY_WEAK, dignityBadgeChar, MOIRA_DEFAULT_ASPECTS } from './moiraWheel/constants';
 import { ACTIVE_RING_POS, ACTIVE_SLOTS, setActiveLayout, rs, computeMoiraAspectPairs, r, norm, point, annularSectorPath, moiraThetaFromDegree, moiraObliquityDeg, eclEquConvertDeg, sectorTheta, radialLine, connectorLine, aspectsPlanetLeads, objectRa, isEclipticDisplayChart } from './moiraWheel/geometry';
-import { arcUprightTextMoira, verticalText, horizontalRingText, pairedRadialText, radialStackText, godTextSize, godColumnStep, dmsText, suOffsetText } from './moiraWheel/text';
+import { arcUprightTextMoira, verticalText, horizontalRingText, pairedRadialText, radialStackText, godRingFit, dmsText, suOffsetText, latinMansionLayout, mansionEdgeLine, latinTextEm } from './moiraWheel/text';
 import { mapCuspsToDisplay, listText, fullStellarByName, stellarIndexForDegree, buildStellarRelations, weakSolidRowForZi, zhiDegText, objectTooltip, signTooltip, weakSolidMarkers, planetColor, planetPlacements } from './moiraWheel/stellar';
-import { lifeDegree, lifeLonDegree, houseIndexForSector, limitAnchor, birthYearFraction, birthYearBasis, limitAgeOffset, limitDegreeForAge, limitOffsetFromLife, limitYearForDegree, birthYearFrom } from './moiraWheel/limits';
+import { ageLabelSize, lifeDegree, lifeLonDegree, houseIndexForSector, limitAnchor, birthYearFraction, birthYearBasis, limitAgeOffset, limitDegreeForAge, limitOffsetFromLife, limitYearForDegree, birthYearFrom } from './moiraWheel/limits';
 import { stemBranchForYear, getZiGods, collectGods, godsFromRuleHits, longLifeCharFor, orderedGods, buildFixedStars } from './moiraWheel/gods';
 import { isUiEnglish, subscribeUiScript } from '../../utils/uiEnglish';
 import { toDisplayScript } from '../../utils/scriptMode';
+import { markChartTip, plainTipHtml } from '../../utils/chartTipRegistry';
+import { markChartBody, markChartRing } from '../../utils/chartBodyMarks';
 export { R as MOIRA_WHEEL_R, VIEW as MOIRA_WHEEL_VIEW, MOIRA_BG as MOIRA_BACKGROUND, BLACK as MOIRA_BLACK, GREEN as MOIRA_GREEN, BLUE as MOIRA_BLUE, RED as MOIRA_RED, MAGENTA as MOIRA_MAGENTA, PALE as MOIRA_PALE, HALF_STELLAR as MOIRA_HALF_STELLAR, FULL_STELLAR as MOIRA_FULL_STELLAR, BIRTH_GOD_ORDER as MOIRA_BIRTH_GOD_ORDER, TRANSIT_GOD_ORDER as MOIRA_TRANSIT_GOD_ORDER, PLANET_DEFS as MOIRA_PLANET_DEFS, MOIRA_ASPECTS as MOIRA_ASPECT_DEFS } from './moiraWheel/constants';
 export { computeMoiraAspectPairs, norm as moiraNormDegree, point as moiraPoint, annularSectorPath as moiraAnnularSectorPath, moiraObliquityDeg, eclEquConvertDeg as moiraEclEquConvertDeg, radialLine as moiraRadialLine, connectorLine as moiraConnectorLine, objectRa as moiraObjectRa, isEclipticDisplayChart as moiraIsEclipticDisplayChart } from './moiraWheel/geometry';
-export { formatGodName as moiraFormatGodName, verticalText as moiraVerticalText, horizontalRingText as moiraHorizontalRingText, pairedRadialText as moiraPairedRadialText, radialStackText as moiraRadialStackText, radialColumns as moiraRadialColumns, godTextSize as moiraGodTextSize, godColumnStep as moiraGodColumnStep, dmsText as moiraDmsText, suOffsetText as moiraSuOffsetText } from './moiraWheel/text';
+export { formatGodName as moiraFormatGodName, verticalText as moiraVerticalText, horizontalRingText as moiraHorizontalRingText, pairedRadialText as moiraPairedRadialText, radialStackText as moiraRadialStackText, radialColumns as moiraRadialColumns, latinMansionLayout as moiraLatinMansionLayout, mansionEdgeLine as moiraMansionEdgeLine, mansionDisplayName as moiraMansionDisplayName, mansionDisplayText as moiraMansionDisplayText, godRingFit as moiraGodRingFit, dmsText as moiraDmsText, suOffsetText as moiraSuOffsetText } from './moiraWheel/text';
 export { mapCuspsToDisplay as moiraMapCuspsToDisplay, fullStellarByName as moiraFullStellarByName, starHostByName as moiraStarHostByName, buildStellarRelations as moiraBuildStellarRelations, mergeStellarRelationRows as moiraMergeStellarRelationRows, weakSolidRowForZi as moiraWeakSolidRowForZi, zhiDegText as moiraZhiDegText, objectTooltip as moiraObjectTooltip, weakSolidMarkers as moiraWeakSolidMarkers, planetColor as moiraPlanetColor, circularGap as moiraCircularGap, planetPlacements as moiraPlanetPlacements } from './moiraWheel/stellar';
 export { lifeDegree as moiraLifeDegree, limitAnchor as moiraLimitAnchor, birthYearFraction as moiraBirthYearFraction, birthYearBasis as moiraBirthYearBasis, limitAgeOffset as moiraLimitAgeOffset, limitDegreeForAge as moiraLimitDegreeForAge, buildGuolaoLimitTable as moiraBuildLimitTable, currentLimitIndex as moiraCurrentLimitIndex } from './moiraWheel/limits';
 export { stemBranchForYear as moiraStemBranchForYear, getZiGods as moiraGetZiGods, collectGods as moiraCollectGods, godsFromRuleHits as moiraGodsFromRuleHits, longLifeCharFor as moiraLongLifeCharFor, orderedGods as moiraOrderedGods, buildFixedStars as moiraBuildFixedStars } from './moiraWheel/gods';
@@ -154,6 +157,7 @@ class GuoLaoMoiraWheel extends Component{
 
 	tooltipHandlers(text){
 		return {
+			ref: (el)=>markChartTip(el, ()=>plainTipHtml(text)),   // 导出交互盘面网页取同一份说明(utils/chartTipRegistry)
 			onMouseEnter: (evt)=>this.showTooltip(text, evt),
 			onMouseOver: (evt)=>this.showTooltip(text, evt),
 			onMouseMove: this.moveTooltip,
@@ -192,6 +196,7 @@ class GuoLaoMoiraWheel extends Component{
 					return (
 						<circle
 							key={`ring-${idx}`}
+							ref={idx === outermostDrawn ? markChartRing : undefined}
 							r={pos * R}
 							className={major ? 'moira-ring-major' : 'moira-ring-minor'}
 						/>
@@ -424,8 +429,8 @@ class GuoLaoMoiraWheel extends Component{
 						{/* 点击该岁格 → 流年跳该岁对应年 7/1 12:00(用户钦定);hover-zone 兼作点击热区。 */}
 						<circle className="moira-hover-zone" cx={p.x} cy={p.y} r={9} />
 						{/* 岁数数字放到最大(用户钦定「看清楚」):字号 14 —— 数字径向朝心,占满岁数带高(r10→r11)
-						    又不压到内外圆环线条。cap height≈0.7·14≈9.8px < 带宽 ~17px。 */}
-						<text x={p.x} y={p.y} fill={GREEN} fontSize="14" fontWeight="600" textAnchor="middle" dominantBaseline="central" transform={`rotate(${theta + 90} ${p.x} ${p.y})`}>
+						    又不压到内外圆环线条。cap height≈0.7·14≈9.8px < 带宽 ~17px;年数多的宫一格窄于两个字时按格宽收小,不压分割线。 */}
+						<text x={p.x} y={p.y} fill={GREEN} fontSize={ageLabelSize(age, endOff - startOff, r(11) - 6.5)} fontWeight="600" textAnchor="middle" dominantBaseline="central" transform={`rotate(${theta + 90} ${p.x} ${p.y})`}>
 							{age}
 						</text>
 					</g>
@@ -468,6 +473,10 @@ class GuoLaoMoiraWheel extends Component{
 			const houseIndex = houseIndexForSector(i, life);
 			const houseName = HOUSE_BRANCH[houseIndex];
 			const houseNumber = `${houseIndex + 1}`;
+			// 英文宫名(Appearance)比一格 30° 的弧还长:按格宽收字号,两头不压分宫线
+			const houseNameSize = isUiEnglish()
+				? Math.min(20, (houseNameRadius * Math.PI / 6 - 8) / latinTextEm(toDisplayScript(houseName, 'ringpalace guolao')))
+				: 20;
 			const gods = orderedGods(collectGods(ziGods, TWELVE_SIGNS[i]), BIRTH_GOD_ORDER);
 			const weakSolid = weakSolidRowForZi(this.props.moiraRules, TWELVE_SIGNS[i]);
 			const tip = signTooltip(TWELVE_SIGNS[i], houseName, RING1[i], this.props.moiraRules, gods);
@@ -483,7 +492,7 @@ class GuoLaoMoiraWheel extends Component{
 						? arcUprightTextMoira(TWELVE_SIGNS_ALT[i], (rs('branchStars', 0) + rs('branchStars', 1)) / 2, theta, {size: 20, color: BLACK, weight: 600})
 						: pairedRadialText(RING1[i], theta, rs('branchStars', 0), rs('branchStars', 1), {size: 22, primaryColor: MUTED_PLANET, secondaryColor: BLACK, weight: 600})}
 					{aspectsMode ? null : weakSolidMarkers(weakSolid, theta, rs('branchStars', 0), rs('branchStars', 1))}
-					{horizontalRingText(houseName, houseNameRadius, theta, {size: 20, color: GREEN, weight: 700, i18n: 'ringpalace guolao'})}
+					{horizontalRingText(houseName, houseNameRadius, theta, {size: houseNameSize, color: GREEN, weight: 700, i18n: 'ringpalace guolao'})}
 					{(this.westernCusps() || aspectsMode) ? null : (
 						<text
 							x={pNumber.x}
@@ -549,6 +558,15 @@ class GuoLaoMoiraWheel extends Component{
 		const transitChart = transitRoot.chart ? (transitRoot.params ? {...transitRoot.chart, params: transitRoot.params} : transitRoot.chart) : null;
 		const transitRelations = transitChart ? buildStellarRelations(transitChart) : [];
 		const nodes = [];
+		const nameR = (rs('stellarNames', 0) + rs('stellarNames', 1)) / 2;
+		const latin = isUiEnglish() ? latinMansionLayout(stars.map((cur, idx)=>({
+			name: cur.name || cur.label,
+			start: moiraThetaFromDegree(cur.ra),
+			span: norm(Number(stars[(idx + 1) % stars.length].ra) - Number(cur.ra)) || 360,
+		})), nameR) : null;
+		const edgeFrom = this.props.showAspectsMode === true
+			? rs('stellarNames', 1) - (rs('stellarNames', 1) - rs('stellarTickUp', 0)) * 3 / 5
+			: rs('stellarNames', 0) + 1;
 		stars.forEach((cur, idx)=>{
 			const nxt = stars[(idx + 1) % stars.length];
 			let span = Number(nxt.ra) - Number(cur.ra);
@@ -588,10 +606,8 @@ class GuoLaoMoiraWheel extends Component{
 						{...this.tooltipHandlers(tip)}
 					>
 					</path>
-					{this.props.showAspectsMode === true
-						? radialLine(edgeTheta, rs('stellarNames', 1) - (rs('stellarNames', 1) - rs('stellarTickUp', 0)) * 3 / 5, rs('stellarNames', 1) - 1, {color: RED, width: 1})
-						: radialLine(edgeTheta, rs('stellarNames', 0) + 1, rs('stellarNames', 1) - 1, {color: RED, width: 1})}
-					{verticalText(cur.name || cur.label, p.x, p.y, {
+					{mansionEdgeLine(edgeTheta, edgeFrom, rs('stellarNames', 1) - 1, !!latin && latin.cut(edgeTheta), nameR, 9, {color: RED, width: 1})}
+					{latin ? horizontalRingText(latin.labels[idx].text, nameR, latin.labels[idx].theta, {size: latin.labels[idx].size, color: BLACK, weight: 600}) : verticalText(cur.name || cur.label, p.x, p.y, {
 						size: 23,
 						maxPerCol: 1,
 						color: BLACK,
@@ -638,12 +654,14 @@ class GuoLaoMoiraWheel extends Component{
 						{aspectsBirth
 							? aspectsPlanetLeads(markTheta, labelTheta, rs('birthPlanets', 0), rs('birthPlanets', 1), item.radius, (opt.size || 28) / 2, {color: opt.markColor})
 							: connectorLine(markTheta, labelTheta, opt.markInner, opt.markOuter, opt.lineDir || 1, {color: opt.markColor, width: 1.05})}
-					{verticalText(item.label, p.x, p.y, {
-						size: opt.size,
-						maxPerCol: 1,
-						color,
-						weight: 600,
-					})}
+					<g ref={opt.kind === 'birth' ? (el)=>markChartBody(el, item.id) : undefined}>
+						{verticalText(item.label, p.x, p.y, {
+							size: opt.size,
+							maxPerCol: 1,
+							color,
+							weight: 600,
+						})}
+					</g>
 					{showBadge ? (
 						<text x={p.x + opt.size * 0.6} y={p.y - opt.size * 0.5} fill={color} fontSize={opt.size * 0.44} fontWeight="700" textAnchor="middle" dominantBaseline="central">{dignityBadgeChar(dignity)}</text>
 					) : null}
@@ -760,22 +778,19 @@ class GuoLaoMoiraWheel extends Component{
 			const gods = (longLife ? [longLife] : []).concat(
 				orderedGods(base, opt.order).filter((god)=>!(hiddenGods && hiddenGods.has(god)))
 			);
-			const godSize = opt.size || godTextSize(gods.length);
-			const godSteps = godColumnStep(gods.length);
 			const startTheta = -30 * i;
 			const endTheta = -30 * (i + 1);
 			const palaceTip = `${TWELVE_SIGNS[i]} · ${kindLabel}神煞\n${gods.length ? gods.join('，') : '无'}`;
-			// 复刻 radialColumns 的列定位，给每个神煞单独的悬浮热区 + 判语。
-			const rawStep = gods.length <= 1 ? 0 : godSteps.arc / (gods.length - 1);
-			const step = gods.length <= 1 ? 0 : Math.min(godSteps.maxStep, rawStep);
-			const start = theta + step * (gods.length - 1) / 2;
-			const half = step > 0 ? step / 2 : 3;
 			// half(单盘)双带:照 Moira use_lower——神煞分上下两层(层分界=带中点,half 表的 0.77),
 			// 奇偶交替上/下层;非双带模式恒用整带(零变化)。
 			const bandMid = (opt.inner + opt.outer) / 2;
 			// 双层条件:仅 half 单盘显式双带(Moira use_lower)。字多不再自动分层——
 			// 神煞恒落同一同心圆沿弧排(用户钦定),密度由字号/步长表自适应收紧。
 			const dual = opt.singleBand ? false : !!opt.dualBand;
+			const { size: godSize, step } = godRingFit(gods, opt.inner, dual ? bandMid - 4 : opt.outer, dual, opt.size);
+			// 复刻 radialColumns 的列定位，给每个神煞单独的悬浮热区 + 判语。
+			const start = theta + step * (gods.length - 1) / 2;
+			const half = step > 0 ? step / 2 : 3;
 			const bandFor = (idx)=>{
 				if(!dual){ return [opt.inner, opt.outer]; }
 				return idx % 2 === 0 ? [bandMid + 4, opt.outer] : [opt.inner, bandMid - 4];
@@ -989,8 +1004,8 @@ const curAge = (this.props.transitParams && this.props.transitParams.date ? birt
 		// 公历行:params 缺失时退回左栏 fields(DateTime),与盘面输入恒一致
 		const fmtField = (key, fmt)=>(fields && fields[key] && fields[key].value && fields[key].value.format ? fields[key].value.format(fmt) : '');
 		const dateLine = (params.date || params.time)
-			? `${params.date || ''} ${params.time || ''}`.trim()
-			: `${fmtField('date', 'YYYY/MM/DD')} ${fmtField('time', 'HH:mm:ss')}`.trim();
+			? `${toDashDate(params.date)} ${params.time || ''}`.trim()
+			: `${fmtField('date', 'YYYY-MM-DD')} ${fmtField('time', 'HH:mm:ss')}`.trim();
 		const leftLines = [
 			dateLine,
 			apparent ? `真太阳时：${apparent}` : '',
@@ -998,7 +1013,7 @@ const curAge = (this.props.transitParams && this.props.transitParams.date ? birt
 			geoCaption(params),
 			`四柱：${[y, m, d, h].filter(Boolean).join(' ')}`,
 			`流年：${transitYear} ${stemBranchForYear(transitYear)}`,
-			transitParams.date ? `流年时间：${transitParams.date} ${transitParams.time || ''}` : '',
+			transitParams.date ? `流年时间：${toDashDate(transitParams.date)} ${transitParams.time || ''}` : '',
 		];
 		const rightLines = [
 			su28Label ? `静盘：${su28Label}` : '',
@@ -1006,12 +1021,17 @@ const curAge = (this.props.transitParams && this.props.transitParams.date ? birt
 			...riseSetLines(root),
 			'七政四余 · Moira 风',
 		];
-		// 英文的宿度制式名很长,放在最上一行会伸进圆盘:挪到最下一行(离盘最远)
-		if(isUiEnglish() && rightLines[0]){ rightLines.push(rightLines.shift()); }
+		// 英文的宿度制式名、四柱都很长,放在上面几行会伸进圆盘:各挪到最下一行(离盘最远),两块都贴着底边排
+		const en = isUiEnglish();
+		if(en){
+			if(rightLines[0]){ rightLines.push(rightLines.shift()); }
+			leftLines.push(leftLines.splice(4, 1)[0]);
+		}
+		const topOf = (lines, top)=>(en ? VIEW / 2 - 20 - 22 * (lines.filter(Boolean).length - 1) : top);
 		return (
 			<g className="moira-side-text" opacity="0.96">
-				{cornerTextBlock({ x: -(VIEW / 2 - 20), y: VIEW / 2 - 152, anchor: 'start', lines: leftLines, size: 17, gap: 22, color: BLACK })}
-				{cornerTextBlock({ x: VIEW / 2 - 20, y: VIEW / 2 - 130, anchor: 'end', lines: rightLines, size: 17, gap: 22, color: BLACK })}
+				{cornerTextBlock({ x: -(VIEW / 2 - 20), y: topOf(leftLines, VIEW / 2 - 152), anchor: 'start', lines: leftLines, size: 17, gap: 22, color: BLACK })}
+				{cornerTextBlock({ x: VIEW / 2 - 20, y: topOf(rightLines, VIEW / 2 - 130), anchor: 'end', lines: rightLines, size: 17, gap: 22, color: BLACK })}
 			</g>
 		);
 	}

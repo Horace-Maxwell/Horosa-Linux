@@ -12,7 +12,7 @@
 		border-radius: 4px;
 		background: var(--horosa-accent-soft);
 		color: var(--horosa-accent-strong);
-		font-size: var(--horosa-fs-caption);
+		font-size: var(--horosa-fs-small);
 		line-height: 1.5;
 		vertical-align: .15em;
 		text-decoration: none;
@@ -54,7 +54,7 @@
 			line-height: 1.8;
 			user-select: text;
 		}
-		.dianji-cite-card-foot { color: var(--horosa-muted); font-size: var(--horosa-fs-caption); }
+		.dianji-cite-card-foot { color: var(--horosa-muted); font-size: var(--horosa-fs-small); }
 	}
 	// 浮层一律实底(背后的字不许透上来):「Aa」面板与「典籍」抽屉
 	.dianji-display-pop .ant-popover-inner, .dianji-display-pop .ant-popover-arrow-content { background: var(--horosa-surface-solid, var(--horosa-surface)); }
@@ -67,6 +67,7 @@
 		.dianji-peek-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 		.dianji-peek-cite { margin: 0; padding: 6px 8px; border-radius: var(--horosa-radius-xs); background: var(--horosa-panel-soft); color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); }
 		.dianji-peek-text {
+			position: relative;   /* 段落的 offsetTop 以这里为准 */
 			--fs: 15px;
 			max-height: ~"calc(100 * var(--horosa-lvh, 1vh) - 330px)";
 			overflow-y: auto;
@@ -98,7 +99,7 @@
 			b { font-weight: 500; font-size: var(--horosa-fs-small); }
 			span { color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); }
 		}
-		.dianji-side-hint { margin: 0; color: var(--horosa-muted); font-size: var(--horosa-fs-caption); }
+		.dianji-side-hint { margin: 0; color: var(--horosa-muted); font-size: var(--horosa-fs-small); }
 	}
 	// AI 分析回答里引过的典籍书名(在典籍页之外,只用根上的令牌):链接色 + 虚下划线,与回答里普通链接区分
 	.dianji-cite-link { color: var(--horosa-link, var(--horosa-accent-strong)); text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }

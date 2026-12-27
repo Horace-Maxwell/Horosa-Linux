@@ -115,7 +115,7 @@ export function useChatBestOf(depsRef, { mainline, confirmCost } = {}){
 		const mergeBudget = mountCharBudgetFor(route.model, { policy: readContextPolicy() });
 		const over = candidateOverflow(ok, mergeBudget);
 		if(over.length){
-			message.info(`有 ${over.length} 份候选超过本次单份上限(${over[0].cap} 字),合并时按节选投喂并已注明`);
+			message.info(`有 ${over.length} 份候选超过本次单份上限(${over[0].cap} 字)，合并时按节选投喂并已注明`);
 		}
 		const mp = buildMergePrompt({ question: cur.bestOf && cur.bestOf.question, candidates: ok, ranking: cur.bestOf && cur.bestOf.ranking, charBudget: mergeBudget });
 		setBusy('merge');
@@ -129,7 +129,7 @@ export function useChatBestOf(depsRef, { mainline, confirmCost } = {}){
 			patchMessage(assistantId, ()=>next);
 			try{ await saveConversationMessage(next); }catch(e){ /* noop */ }
 			message.success('已合并为一稿并采用');
-		}catch(e){ message.error(`合并失败:${e && e.message ? e.message : e}`); }
+		}catch(e){ message.error(`合并失败：${e && e.message ? e.message : e}`); }
 		finally{ setBusy(''); }
 	}, [depsRef, patchMessage]);
 
@@ -155,15 +155,15 @@ export function useChatBestOf(depsRef, { mainline, confirmCost } = {}){
 	const run = React.useCallback(async (question)=>{
 		const d = depsRef.current;
 		const q = `${question || ''}`.trim();
-		if(!q){ message.warning('写上要对比的问题,例:/多模型 今年事业如何'); return true; }
-		if(d.sending){ message.warning('正在生成,稍后再试'); return true; }
+		if(!q){ message.warning('写上要对比的问题，例:/多模型 今年事业如何'); return true; }
+		if(d.sending){ message.warning('正在生成，稍后再试'); return true; }
 		const { profileId, model } = parseModelSelection(d.modelSelection);
 		const profile = (d.providerProfiles || []).find((p)=>p && p.id === profileId) || d.activeProviderProfile;
 		if(!profile || !model){ message.warning('请先选择可用模型'); return true; }
 		const prefs = readBestOfPrefs();
 		let candidates = planCandidates({ mode: prefs.mode, selections: prefs.selections, providerProfiles: d.providerProfiles, profile, model, angles: prefs.angles });
 		if(!candidates.length){ candidates = planCandidates({ mode: 'angles', selections: [], providerProfiles: d.providerProfiles, profile, model, angles: ['classic', 'cautious'] }); }
-		if(!candidates.length){ message.warning('候选不足两份:到进阶页「多模型对比」选模型'); return true; }
+		if(!candidates.length){ message.warning('候选不足两份：到进阶页「多模型对比」选模型'); return true; }
 		// 多模型对比是旁路:借同一份 system(前缀同构吃缓存)但不写页面态
 		const _buildPrompt = typeof d.buildResolvedPromptQuiet === 'function' ? d.buildResolvedPromptQuiet : d.buildResolvedPrompt;
 		if(typeof d.ensureConversationRecord !== 'function' || typeof _buildPrompt !== 'function'){ message.warning('多模型对比暂不可用'); return true; }

@@ -2,7 +2,7 @@
 import CITIES from '../../../data/cities.json';
 import CITIES_FULL from '../../../data/citiesFull.json';
 import FOLD from '../../../data/cityTradSimpMap.json';
-import { searchCities, foldTrad } from '../cityMatch';
+import { searchCities, searchCitiesForPicker, foldTrad } from '../cityMatch';
 
 const lists = [CITIES, CITIES_FULL];
 const search = (q) => searchCities(q, lists, FOLD, 80);
@@ -90,5 +90,20 @@ describe('城市检索 · 拉丁重音折叠 + 外国城市中文别名(大库)'
 	});
 	test('别名条目的拼音同样可查(leikeyaweike)', () => {
 		expect(search('leikeyaweike').some((c) => c.name === '雷克雅未克')).toBe(true);
+	});
+});
+
+describe('地点弹窗的列表 searchCitiesForPicker', () => {
+	const pick = (q) => searchCitiesForPicker(q, lists, FOLD, 80);
+	test('大城市排在同样开头的小地方前面', () => {
+		expect(pick('new').map((c) => c.en).slice(0, 3).join(' ')).toMatch(/New York/);
+		expect(pick('lon')[0].en).toBe('London');
+	});
+	test('两份库里的同一座城只列一次', () => {
+		['纽约', '东京', '伦敦', '首尔'].forEach((n) => expect(pick(n).filter((c) => c.name === n)).toHaveLength(1));
+	});
+	test('同名的不同地方都留着', () => {
+		const n = (q, f) => f(q).filter((c) => c.name === q).length;
+		expect(n('太平镇', pick)).toBe(n('太平镇', search));
 	});
 });

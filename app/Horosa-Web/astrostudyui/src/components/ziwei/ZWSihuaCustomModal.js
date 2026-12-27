@@ -100,7 +100,7 @@ class ZWSihuaCustomModal extends Component {
 						</div>
 					))}
 				</div>
-				<div className="horosa-ziwei-sihua-editor-tip">提示：默认以当前流派表预填，通常只需改 戊/庚/壬 的化科。每干四化不可重复。</div>
+				<div className="horosa-ziwei-sihua-editor-tip">每干四化不可重复</div>
 			</Modal>
 		);
 	}

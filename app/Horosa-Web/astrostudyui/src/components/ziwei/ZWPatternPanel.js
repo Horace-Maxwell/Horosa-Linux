@@ -61,7 +61,7 @@ class ZWPatternPanel extends Component {
 	render() {
 		const patterns = this.props.patterns || [];
 		if (!patterns.length) {
-			return <div className="horosa-empty-hint">起盘后显示命中格局；本盘暂未命中所收录格局。</div>;
+			return <div className="horosa-empty-hint">没有命中的格局</div>;
 		}
 		const sorted = patterns.slice().sort((a, b) => {
 			const ca = CAT_ORDER.indexOf(a.category);

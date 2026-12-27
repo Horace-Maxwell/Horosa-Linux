@@ -14,10 +14,15 @@ const ROOTS = [path.join(UI, 'src'), path.join(UI, 'headless'), path.join(WEB, '
 const TEXT_EXT = /\.(js|jsx|json|py|txt|csv|tsv|md|java|properties|xml|yml|yaml|html)$/i;
 const SKIP_DIR = new Set(['node_modules', '__tests__', '__pycache__', 'dist', 'dist-file', '.umi', '.umi-production', 'target', 'tests', 'test', '.git', 'swefiles', 'fonts', 'build', '.horosa-cache']);
 const MAX_FILE_BYTES = 60 * 1024 * 1024;
-// 英文对照表与查表用的繁 → 简逐字表:中文只作查表的键,印出来的是英文;原文自己的出处另在语料里查
-const EN_TABLES = /scriptConvert[\\/](?:en[\\/][^\\/]+\.json|enT2s\.js)$/;
+// 英文 / 日文对照表与查表用的繁 → 简逐字表:只管界面显示,不进导出;原文自己的出处另在语料里查,日文报告用字另有一条
+// 拼音对照表(字 → 读音)只供按拼音搜,同样不印
+const EN_TABLES = /(?:scriptConvert[\\/](?:(?:en|ja)[\\/][^\\/]+\.json|enT2s\.js)|data[\\/]pinyinChars\.json)$/;
 // 只作正则区间端点出现的码位(不是正文用字;源字体里也没有)
 const RANGE_SENTINELS = new Set([0x4dbf, 0x9fff]);
+// 姓名学的康熙笔画表按用户输入的字查,印出来的是用户自己的姓名(与档案里的人名同类,不归本闸);
+// 拆字说明会写出部首字(「華 = 艸 6 + 8」),所以这个文件只查部首字那一行
+const STROKE_TABLE = /components[\\/]xingming[\\/]data[\\/]kangxiStrokes\.js$/;
+const strokeTableView = (text)=>((text.match(/^export const RADICAL_CHARS = .*$/m) || [''])[0]);
 
 const isBmpHan = (cp)=>(cp >= 0x3400 && cp <= 0x4dbf) || (cp >= 0x4e00 && cp <= 0x9fff);
 
@@ -58,7 +63,8 @@ describe('矢量 PDF 内嵌字体接得住全库语料里的汉字', ()=>{
 			let st;
 			try{ st = fs.statSync(f); }catch(e){ return; }
 			if(st.size > MAX_FILE_BYTES){ return; }
-			const text = fs.readFileSync(f, 'utf8');
+			const raw = fs.readFileSync(f, 'utf8');
+			const text = STROKE_TABLE.test(f) ? strokeTableView(raw) : raw;
 			const seen = new Set();
 			for(let i = 0; i < text.length; i += 1){
 				const cp = text.charCodeAt(i);
@@ -73,6 +79,20 @@ describe('矢量 PDF 内嵌字体接得住全库语料里的汉字', ()=>{
 		});
 		const list = [...missing.entries()].map(([ch, f])=>`U+${ch.codePointAt(0).toString(16).toUpperCase()} ${ch}  ${f}`);
 		expect(list).toEqual([]);
+	});
+
+	test('日文 PDF:假名与 JIS X 0208 两级汉字都在两份字体里(导出能选日文,缺了就印成方框)', ()=>{
+		// eslint-disable-next-line global-require
+		const eucjp = new (require('util').TextDecoder)('euc-jp');
+		const need = [...'々〆〇「」『』、。〜・ー'];
+		for(let cp = 0x3041; cp <= 0x3096; cp += 1){ need.push(String.fromCodePoint(cp)); }
+		for(let cp = 0x30a1; cp <= 0x30fe; cp += 1){ need.push(String.fromCodePoint(cp)); }
+		// EUC-JP 第 16 ~ 47 区 = 第一水准(47 区到第 51 点,2965 字),48 ~ 84 区 = 第二水准(84 区到第 6 点,3390 字)
+		for(let row = 16; row <= 84; row += 1){
+			for(let cell = 1; cell <= (row === 47 ? 51 : (row === 84 ? 6 : 94)); cell += 1){ need.push(eucjp.decode(Uint8Array.from([0xa0 + row, 0xa0 + cell]))); }
+		}
+		expect(need.length).toBe(12 + 86 + 94 + 2965 + 3390);
+		expect(need.filter((c)=>!(regular.has(c.codePointAt(0)) && bold.has(c.codePointAt(0)))).join('')).toBe('');
 	});
 
 	test('对照表的目标字都在两份字体里;实测见过的方框字(兆辞、梵语音译)现在字体里直接有', ()=>{

@@ -105,8 +105,7 @@ describe('矩形差值 → scrollTop 的换算走同一出口', ()=>{
 	const SITES = [
 		'components/xq-ui/index.js',
 		'components/astro/ChartDisplaySelector.js',
-		'components/astro/AstroDirectedFigures.js',
-		'components/astro/AstroPersianDirected.js',
+		'components/astro/progPageLayout.js',
 		'components/help/HelpBook.js',
 	];
 	test.each(SITES)('%s', (rel)=>{
@@ -152,7 +151,7 @@ describe('「还有 N 项」随页签名的高矮重数', ()=>{
 		const fire = ()=>act(()=>{ watched.filter(([el])=>el.classList && el.classList.contains('ant-tabs-nav-list')).forEach(([, cb])=>cb([])); });
 		const down = ()=>{ const b = m.host.querySelector('.xq-tab-rail-more.is-down'); return b ? b.textContent : ''; };
 		try{
-			expect(down()).toBe('还有 11 项');
+			expect(down()).toBe('还有 12 项');   // 被小条压住的那一颗也藏起、算进去
 			fire();   // 挂上时的首次回调
 			PITCH = 20;
 			fire();

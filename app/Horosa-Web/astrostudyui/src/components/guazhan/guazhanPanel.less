@@ -1,0 +1,150 @@
+// 六爻页 · 左栏(盘式切换、起卦、这一卦、问什么)与「六爻与梅花设置」弹窗。只用全站令牌,亮 / 暗随主题。
+// 全站与本页旧规则按「.horosa-workspace-shell .horosa-guazhan-redesign 标签」写,左栏这里都从 .gzp-stack 起头压过它们。
+
+// ── 左栏 ──
+.horosa-workspace-shell .horosa-guazhan-redesign .gzp-stack {
+	gap: 14px;
+	// 看哪种盘:与下面的输入框同一种描金细线框;选中的一侧极淡的金底、金字(分段钮只读 --horosa-tab-seg-* 一族,在这一处换值)
+	.gzp-board {
+		--horosa-tab-seg-track: transparent;
+		--horosa-tab-seg-thumb: var(--horosa-accent-soft);
+		--horosa-tab-seg-ring: var(--horosa-border-strong);
+		--horosa-tab-on-thumb: var(--horosa-accent-strong);
+		--horosa-tab-glow: transparent;
+		width: 100%;
+		border-color: var(--horosa-border);
+		border-radius: 8px;
+		.ant-radio-button-wrapper { height: 32px; font-size: var(--horosa-fs-body-lg); line-height: 32px; }
+	}
+	.xq-side-section-body-inner { display: flex; flex-direction: column; gap: 8px; }
+	.xq-side-note-btn { width: auto; }
+	.ant-select-single .ant-select-selector .ant-select-selection-placeholder { color: var(--horosa-placeholder); }
+}
+.gzp-form { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.horosa-workspace-shell .horosa-guazhan-redesign .gzp-stack .gzp-act.ant-btn { height: 38px; font-size: var(--horosa-fs-body-lg); font-weight: 600; }
+// 英文、日文左栏的按钮一律按字高收(下限 28px);主按钮要跟中文一样高
+:root:is([data-horosa-script='en'], [data-horosa-script='ja']) .horosa-workspace-shell .horosa-guazhan-redesign .gzp-stack .gzp-act.ant-btn:not(.ant-btn-icon-only) { min-height: 38px; }
+.gzp-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.gzp-sha { align-self: flex-start; padding: 0; border: 0; background: transparent; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); text-align: start; cursor: pointer; em { margin: 0 6px; font-style: normal; } &:hover { color: var(--horosa-accent-strong); } &:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 2px; } }
+.horosa-workspace-shell .horosa-guazhan-redesign .gzp-stack .gzp-foot .ant-btn { height: 34px; }
+.gzp-pair {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	align-items: end;   // 名字一个折行一个不折时,输入框仍在一条线上
+	gap: 8px;
+	&.is-three { grid-template-columns: ~"repeat(auto-fill, minmax(min(72px, 100%), 1fr))"; }   // 左栏常宽摆三格,再窄就换行
+}
+// 数字框 + 量词
+.gzp-num {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	margin: 0;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+	> span { flex: 0 0 auto; }
+	> b { flex: 0 0 auto; color: var(--horosa-text); font-size: var(--horosa-fs-title-sm); font-weight: 600; }
+	.ant-input-number, .xq-select { flex: 1 1 0; min-width: 0; }
+}
+// 名字在上、数字框在下
+.gzp-field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+	margin: 0;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+	.ant-input-number { width: 100%; }
+}
+// 名字在左、控件在右的一行
+.gzp-line {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin: 0;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+	> span:first-child { flex: 0 0 auto; }
+	.xq-select { flex: 1 1 0; min-width: 0; }
+}
+.gzp-hint { margin: 0; color: var(--horosa-muted); font-size: var(--horosa-fs-body); line-height: 1.6; }
+// 一个字一个钮:选中加底线
+.gzp-tab {
+	min-width: 28px;
+	height: 30px;
+	padding: 0 4px;
+	border: 0;
+	border-bottom: 2px solid transparent;
+	border-radius: 0;
+	background: transparent;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body-lg);
+	cursor: pointer;
+	&:hover:not(:disabled) { color: var(--horosa-text); background: var(--horosa-accent-soft); }
+	&[aria-pressed='true'] { border-bottom-color: var(--horosa-accent); color: var(--horosa-accent-strong); font-weight: 600; }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 1px; }
+	&:disabled { color: var(--horosa-text-disabled); cursor: default; }
+}
+.gzp-yao-row {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+	> span { flex: 0 0 auto; margin-inline-end: 6px; }
+	.gzp-tab { flex: 1 1 0; }
+}
+// 英文「Moving Line」「1st … 6th」都长:名称自占一行,六个爻位平分下一行
+html[lang='en'] .gzp-yao-row { flex-wrap: wrap; > span { flex: 0 0 100%; margin-inline-end: 0; } }
+.gzp-tones {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	> div { display: flex; align-items: center; gap: 4px; }
+	> div + div { border-top: 1px solid var(--horosa-border); }
+	b { flex: 0 0 26px; color: var(--horosa-text); font-size: var(--horosa-fs-title-sm); font-weight: 600; }
+	.gzp-tab { flex: 1 0 auto; font-size: var(--horosa-fs-body); }   // 四个声调名长短不一,按字宽分
+}
+.gzp-toss {
+	display: flex;
+	flex-direction: column;
+	.gzp-tab { flex: 1 1 0; font-variant-numeric: tabular-nums; }
+	> div + div { border-top: 1px solid var(--horosa-border); }
+}
+.horosa-workspace-shell .gzp-toss .horosa-castpad-toss-row { gap: 6px; margin: 0; }
+.horosa-workspace-shell .gzp-toss .horosa-castpad-toss-yao { width: auto; min-width: 30px; font-size: var(--horosa-fs-body); font-weight: 400; }
+.gzp-toss-name { flex: 0 0 auto; min-width: 58px; color: var(--horosa-muted); font-size: var(--horosa-fs-body); text-align: end; white-space: nowrap; i { display: inline-block; min-width: 16px; margin-inline-start: 4px; font-style: normal; text-align: center; } &.is-dong { color: var(--horosa-accent-strong); } }
+.gzp-four { display: flex; flex-direction: column; gap: 6px; .gzp-num > span { min-width: 34px; } }
+.gzp-opt-gua { display: inline-block; margin-inline-end: 8px; font-weight: 600; }
+.gzp-how { align-self: flex-start; }
+
+// 右栏八个页签:一行放得下就不出折叠菜单
+.horosa-workspace-shell .gzp-right.xq-tabs > .ant-tabs-nav .ant-tabs-tab { margin-inline-end: 0; padding-inline: 0; }
+.horosa-workspace-shell .gzp-right.xq-tabs > .ant-tabs-nav .ant-tabs-nav-list { gap: 0 14px; }
+
+// ── 设置弹窗 ──
+.gzp-modal {
+	.ant-modal-body { padding-top: 8px; }
+	.gzp-page {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		height: ~"min(620px, calc(64 * var(--horosa-lvh, 1vh)))";   // 五页一样高,换页时窗口不跳
+		overflow-y: auto;
+		padding: 2px 6px 6px 0;
+	}
+	.xq-setting-row-hint { max-width: 420px; font-size: var(--horosa-fs-body); line-height: 1.6; }
+	.xq-setting-row-control .xq-select { min-width: 176px; max-width: 280px; }
+	.xq-setting-block { padding: 2px 14px 10px; }
+	.xq-setting-row-stacked .xq-setting-row-hint { max-width: none; }
+	.gzp-radios { display: flex; flex-direction: column; margin-inline-end: auto; .ant-radio-wrapper { margin: 0; padding: 4px 0; line-height: 1.5; white-space: normal; } }
+	.ant-checkbox-wrapper { margin: 0; padding: 5px 0; line-height: 1.5; }
+	.gzp-shensha { display: grid; grid-template-columns: ~"repeat(auto-fill, minmax(116px, 1fr))"; gap: 0 10px; width: 100%; }
+	.xq-setting-group-action:disabled { color: var(--horosa-text-disabled); cursor: default; }
+}
+.gzp-modal-foot { display: flex; justify-content: flex-end; margin-top: 12px; }
+// 装卦表每爻的下层小字:一项 = 小标签 + 内容,整项折行
+.gzb-notes { display: flex; flex-wrap: wrap; gap: 1px 12px; font-size: var(--horosa-fs-caption); }
+.gzb-note { display: inline-flex; flex-wrap: wrap; gap: 0 4px; color: var(--horosa-text-soft); }
+.gzb-note-k { color: var(--horosa-muted); }

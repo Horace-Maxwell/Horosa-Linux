@@ -1,0 +1,15 @@
+// 暗色主题的盘底:一律藏青(--horosa-chart-ground),面板与页面照旧暖灰。亮色主题不受影响。
+// 盘自己(.xq-chart-renderer)的底在 04-calendar 里铺;这里让放盘的那一块把面板色也换成藏青,里面凡是用面板色铺底的(格、条、空盘)一起跟着。
+:global {
+    :root[data-horosa-appearance='dark'] .horosa-workspace-shell .horosa-chart-stage {
+        --horosa-astro-panel: var(--horosa-chart-ground);
+        --horosa-panel-bg: var(--horosa-chart-ground);
+    }
+
+    /* 印占方盘的格子、风水圆盘的盘心用的是表面色 */
+    :root[data-horosa-appearance='dark'] .horosa-workspace-shell .xq-india-board,
+    :root[data-horosa-appearance='dark'] .horosa-workspace-shell .fsd-disc {
+        --horosa-surface-solid: var(--horosa-chart-ground);
+    }
+    :root[data-horosa-appearance='dark'] .horosa-workspace-shell .fsd-panel.fsd-center { background: var(--horosa-chart-ground); }
+}

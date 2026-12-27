@@ -5,7 +5,7 @@
 //   ② HelpBook 只构建当前那一章:整篇 render() 不等于构造了全部章节 —— 故本文件逐章各调一次 render,
 //      把冒烟覆盖面显式补回来(否则十五章里十四章失守)。
 //   ③ 内容锚点仍查源文而非渲染串:确定性高,且能同时守住「文案里不得混进 HTML 标签」。
-//      地占章 = 源文里 `function chGeomancy(` 到下一个顶层 `function` 之间。
+//      地占章 = 源文里 `function chGeomancy(` 到它收尾的那个顶格花括号。
 import React from 'react';
 import fs from 'fs';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -13,10 +13,12 @@ import CnyibuHelpDoc, { HELP_BOOK } from '../CnyibuHelpDoc';
 import { bookChapters } from '../HelpBook';
 import { CNYIBU_SUBTABS } from '../../../constants/SubTabRegistry';
 
-const SRC = fs.readFileSync(require.resolve('../CnyibuHelpDoc'), 'utf8');
+// 正文按类分在 cnyibu/ 五个文件里:读「这份手册的源码」= 组装文件 + 五个章节文件
+const SRC = ['../CnyibuHelpDoc', '../cnyibu/chaptersStars', '../cnyibu/chaptersShi', '../cnyibu/chaptersNumber', '../cnyibu/chaptersCast', '../cnyibu/chaptersGeomancy']
+	.map((f) => fs.readFileSync(require.resolve(f), 'utf8')).join('\n');
 const GEO = (() => {
 	const i = SRC.indexOf('\nfunction chGeomancy(');
-	const j = SRC.indexOf('\nfunction ', i + 1);
+	const j = SRC.indexOf('\n}\n', i + 1);
 	return SRC.slice(i, j);
 })();
 
@@ -39,11 +41,11 @@ describe('卜·其他 帮助文档 · 结构与地占章', () => {
 		expect(thin).toEqual([]);
 	});
 
-	test('章节齐备:总览 + 十四子技法,键唯一且与运行时子页签键一一对应(塔罗已升一级)', () => {
+	test('章节齐备:总览 + 十五子技法,键唯一且与运行时子页签键一一对应(塔罗已升一级)', () => {
 		const chapters = bookChapters(HELP_BOOK);
-		expect(chapters.length).toBe(15);
+		expect(chapters.length).toBe(16);
 		const keys = chapters.map((c) => c.key);
-		expect(new Set(keys).size).toBe(15);
+		expect(new Set(keys).size).toBe(16);
 		expect(keys[0]).toBe('overview');
 		expect(keys.filter((k) => k !== 'overview').sort()).toEqual([...CNYIBU_SUBTABS].sort());
 		chapters.forEach((c) => {

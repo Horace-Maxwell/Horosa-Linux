@@ -233,6 +233,27 @@ pub(crate) fn helper_runtime_swap_enabled() -> bool {
         .unwrap_or(true)
 }
 
+/// 助手以 root 身份递归改属主 / 权限之前的几行:去掉外来的硬链(普通账户能把 root 的文件硬链进自己写得了的目录,
+/// 递归 chown 会把那个文件本身交出去)。
+/// 🔴 树里自己就有硬链接:增量更新用硬链接搭新槽(runtime_slots::stage_dir_by_hardlink),current 与 previous 共用文件。
+/// 所以只认「有名字在这棵树外面」的:按文件编号数树里有几个名字,少于它的链接数才删;删的只是这里的名字,原文件不动。
+/// 清单里只有文件编号与链接数、没有文件名(文件名里可以有换行);一次最多 500 个,免得有人塞几万个链接把命令行撑爆、
+/// 一个也没删成。删不干净就到此为止(return 0),不改属主也不改权限。与 postinstall 同一判据。
+pub(crate) fn drop_foreign_hard_links_line(root_var: &str) -> String {
+    format!(
+        r#"  OUTSIDE_LINKS=""
+  LAST_LINKS=""
+  while [ -n "${{USER_UID:-}}" ]; do
+    OUTSIDE_LINKS="$( {{ /usr/bin/find -x "${{{root_var}}}" -type f -links +1 ! -uid "${{USER_UID}}" -exec /usr/bin/stat -f '%i %l' {{}} + 2>/dev/null || true; }} | /usr/bin/awk '{{ seen[$1]++; links[$1] = $2 }} END {{ for (i in seen) if (seen[i] < links[i] && n < 500) {{ printf "%s-inum %s", (n++ ? " -o " : ""), i }} }}' )"
+    if [ -z "${{OUTSIDE_LINKS}}" ] || [ "${{OUTSIDE_LINKS}}" = "${{LAST_LINKS}}" ]; then break; fi
+    LAST_LINKS="${{OUTSIDE_LINKS}}"
+    /usr/bin/find -x "${{{root_var}}}" -type f \( ${{OUTSIDE_LINKS}} \) -delete >/dev/null 2>&1 || true
+  done
+  [ -z "${{OUTSIDE_LINKS}}" ] || return 0
+"#
+    )
+}
+
 // 新协议:只生成**函数定义**(不立即执行),由模板底部 run_runtime_installs 在
 // wait_for_old_app_exit 与 install_app 之后统一调用。手术本体 = TARGET 新二进制的
 // --horosa-runtime-swap → extract_runtime_archive_with 同一协议(renamex 原子互换 +
@@ -247,11 +268,12 @@ pub(crate) fn build_single_runtime_update_command(
     index: usize,
 ) -> String {
     format!(
-        "install_runtime_{index}() {{\n  RUNTIME_ROOT={runtime_root}\n  if ! \"${{TARGET}}/Contents/MacOS/${{EXEC_NAME}}\" --horosa-runtime-swap \"${{RUNTIME_ROOT}}\" {archive} {runtime_version}; then\n    echo \"[runtime] swap failed for ${{RUNTIME_ROOT}}\"\n    return 1\n  fi\n  if [ -n \"${{USER_UID:-}}\" ]; then /usr/sbin/chown -R \"${{USER_UID}}\" \"${{RUNTIME_ROOT}}\" >/dev/null 2>&1 || true; fi\n  return 0\n}}\n",
+        "install_runtime_{index}() {{\n  RUNTIME_ROOT={runtime_root}\n  if ! \"${{TARGET}}/Contents/MacOS/${{EXEC_NAME}}\" --horosa-runtime-swap \"${{RUNTIME_ROOT}}\" {archive} {runtime_version}; then\n    echo \"[runtime] swap failed for ${{RUNTIME_ROOT}}\"\n    return 1\n  fi\n{drop_links}  if [ -n \"${{USER_UID:-}}\" ]; then /usr/sbin/chown -R \"${{USER_UID}}\" \"${{RUNTIME_ROOT}}\" >/dev/null 2>&1 || true; fi\n  return 0\n}}\n",
         index = index,
         runtime_root = shell_quote(runtime_root),
         archive = shell_quote(archive_path),
-        runtime_version = shell_quote_text(runtime_version.unwrap_or(""))
+        runtime_version = shell_quote_text(runtime_version.unwrap_or("")),
+        drop_links = drop_foreign_hard_links_line("RUNTIME_ROOT"),
     )
 }
 
@@ -265,11 +287,12 @@ pub(crate) fn build_single_runtime_update_command_legacy(
     index: usize,
 ) -> String {
     format!(
-        "install_runtime_{index}() {{\nRUNTIME_ROOT={runtime_root}\nWORK_ROOT=\"${{RUNTIME_ROOT}}/_update\"\nPREVIOUS_ROOT=\"${{RUNTIME_ROOT}}/previous\"\nEXPECTED_RUNTIME_VERSION={runtime_version}\nmkdir -p \"${{RUNTIME_ROOT}}\"\nrm -rf \"${{WORK_ROOT}}\"\nmkdir -p \"${{WORK_ROOT}}\"\nCOPYFILE_DISABLE=1 COPY_EXTENDED_ATTRIBUTES_DISABLE=1 /usr/bin/tar -xzf {archive} -C \"${{WORK_ROOT}}\"\nif [ ! -f \"${{WORK_ROOT}}/runtime-payload/runtime-manifest.json\" ]; then\n  echo \"runtime manifest missing after extract\" >&2\n  exit 1\nfi\nACTUAL_RUNTIME_VERSION=\"$(/usr/bin/plutil -extract version raw -o - \"${{WORK_ROOT}}/runtime-payload/runtime-manifest.json\" 2>/dev/null || true)\"\nif [ -n \"${{EXPECTED_RUNTIME_VERSION}}\" ] && [ \"${{ACTUAL_RUNTIME_VERSION}}\" != \"${{EXPECTED_RUNTIME_VERSION}}\" ]; then\n  echo \"runtime version mismatch: ${{ACTUAL_RUNTIME_VERSION}} != ${{EXPECTED_RUNTIME_VERSION}}\" >&2\n  exit 1\nfi\nrm -rf \"${{PREVIOUS_ROOT}}\"\nHAD_RUNTIME=0\nif [ -d \"${{RUNTIME_ROOT}}/current\" ]; then\n  mv \"${{RUNTIME_ROOT}}/current\" \"${{PREVIOUS_ROOT}}\"\n  HAD_RUNTIME=1\nfi\nif mv \"${{WORK_ROOT}}/runtime-payload\" \"${{RUNTIME_ROOT}}/current\"; then\n  rm -rf \"${{WORK_ROOT}}\" \"${{PREVIOUS_ROOT}}\"\n  /usr/bin/xattr -dr com.apple.quarantine \"${{RUNTIME_ROOT}}/current\" >/dev/null 2>&1 || true\n  if [ -n \"${{USER_UID:-}}\" ]; then /usr/sbin/chown -R \"${{USER_UID}}\" \"${{RUNTIME_ROOT}}\" >/dev/null 2>&1 || true; fi\n  case \"${{RUNTIME_ROOT}}\" in /Users/Shared/*) /bin/chmod -R u+rwX,go+rX,go-w \"${{RUNTIME_ROOT}}/current\" >/dev/null 2>&1 || true ;; esac\nelse\n  rm -rf \"${{RUNTIME_ROOT}}/current\"\n  if [ \"${{HAD_RUNTIME}}\" = \"1\" ] && [ -d \"${{PREVIOUS_ROOT}}\" ]; then\n    mv \"${{PREVIOUS_ROOT}}\" \"${{RUNTIME_ROOT}}/current\"\n  fi\n  exit 1\nfi\n}}\ninstall_runtime_{index}\n",
+        "install_runtime_{index}() {{\nRUNTIME_ROOT={runtime_root}\nWORK_ROOT=\"${{RUNTIME_ROOT}}/_update\"\nPREVIOUS_ROOT=\"${{RUNTIME_ROOT}}/previous\"\nEXPECTED_RUNTIME_VERSION={runtime_version}\nmkdir -p \"${{RUNTIME_ROOT}}\"\nrm -rf \"${{WORK_ROOT}}\"\nmkdir -p \"${{WORK_ROOT}}\"\nCOPYFILE_DISABLE=1 COPY_EXTENDED_ATTRIBUTES_DISABLE=1 /usr/bin/tar -xzf {archive} -C \"${{WORK_ROOT}}\"\nif [ ! -f \"${{WORK_ROOT}}/runtime-payload/runtime-manifest.json\" ]; then\n  echo \"runtime manifest missing after extract\" >&2\n  exit 1\nfi\nACTUAL_RUNTIME_VERSION=\"$(/usr/bin/plutil -extract version raw -o - \"${{WORK_ROOT}}/runtime-payload/runtime-manifest.json\" 2>/dev/null || true)\"\nif [ -n \"${{EXPECTED_RUNTIME_VERSION}}\" ] && [ \"${{ACTUAL_RUNTIME_VERSION}}\" != \"${{EXPECTED_RUNTIME_VERSION}}\" ]; then\n  echo \"runtime version mismatch: ${{ACTUAL_RUNTIME_VERSION}} != ${{EXPECTED_RUNTIME_VERSION}}\" >&2\n  exit 1\nfi\nrm -rf \"${{PREVIOUS_ROOT}}\"\nHAD_RUNTIME=0\nif [ -d \"${{RUNTIME_ROOT}}/current\" ]; then\n  mv \"${{RUNTIME_ROOT}}/current\" \"${{PREVIOUS_ROOT}}\"\n  HAD_RUNTIME=1\nfi\nif mv \"${{WORK_ROOT}}/runtime-payload\" \"${{RUNTIME_ROOT}}/current\"; then\n  rm -rf \"${{WORK_ROOT}}\" \"${{PREVIOUS_ROOT}}\"\n  /usr/bin/xattr -dr com.apple.quarantine \"${{RUNTIME_ROOT}}/current\" >/dev/null 2>&1 || true\n{drop_links}  if [ -n \"${{USER_UID:-}}\" ]; then /usr/sbin/chown -R \"${{USER_UID}}\" \"${{RUNTIME_ROOT}}\" >/dev/null 2>&1 || true; fi\n  case \"${{RUNTIME_ROOT}}\" in /Users/Shared/*) /bin/chmod -R u+rwX,go+rX,go-w \"${{RUNTIME_ROOT}}/current\" >/dev/null 2>&1 || true ;; esac\nelse\n  rm -rf \"${{RUNTIME_ROOT}}/current\"\n  if [ \"${{HAD_RUNTIME}}\" = \"1\" ] && [ -d \"${{PREVIOUS_ROOT}}\" ]; then\n    mv \"${{PREVIOUS_ROOT}}\" \"${{RUNTIME_ROOT}}/current\"\n  fi\n  exit 1\nfi\n}}\ninstall_runtime_{index}\n",
         index = index,
         runtime_root = shell_quote(runtime_root),
         archive = shell_quote(archive_path),
-        runtime_version = shell_quote_text(runtime_version.unwrap_or(""))
+        runtime_version = shell_quote_text(runtime_version.unwrap_or("")),
+        drop_links = drop_foreign_hard_links_line("RUNTIME_ROOT"),
     )
 }
 
@@ -278,9 +301,10 @@ pub(crate) fn build_single_runtime_update_command_legacy(
 /// 这时把仍归 root 的共享树交给发起更新的账户(已经归某个账户的不改属主);非 root 身份只能收自己名下的文件。
 pub(crate) fn build_shared_runtime_seal_command(shared_root: &Path) -> String {
     format!(
-        "seal_shared_runtime() {{\n  SHARED_SEAL_ROOT={root}\n  [ -d \"${{SHARED_SEAL_ROOT}}/runtime\" ] || return 0\n  if [ \"$(/usr/bin/id -u)\" = \"0\" ] && [ -n \"${{USER_UID:-}}\" ] && [ \"$(/usr/bin/stat -f%u \"${{SHARED_SEAL_ROOT}}/runtime\" 2>/dev/null || echo 0)\" = \"0\" ]; then\n    /usr/sbin/chown -R \"${{USER_UID}}\" \"${{SHARED_SEAL_ROOT}}\" >/dev/null 2>&1 || true\n  fi\n  /bin/chmod -R {mode} \"${{SHARED_SEAL_ROOT}}\" >/dev/null 2>&1 || true\n  return 0\n}}\n",
+        "seal_shared_runtime() {{\n  SHARED_SEAL_ROOT={root}\n  [ -d \"${{SHARED_SEAL_ROOT}}/runtime\" ] || return 0\n{drop_links}  if [ \"$(/usr/bin/id -u)\" = \"0\" ] && [ -n \"${{USER_UID:-}}\" ] && [ \"$(/usr/bin/stat -f%u \"${{SHARED_SEAL_ROOT}}/runtime\" 2>/dev/null || echo 0)\" = \"0\" ]; then\n    /usr/sbin/chown -R \"${{USER_UID}}\" \"${{SHARED_SEAL_ROOT}}\" >/dev/null 2>&1 || true\n  fi\n  /bin/chmod -R {mode} \"${{SHARED_SEAL_ROOT}}\" >/dev/null 2>&1 || true\n  return 0\n}}\n",
         root = shell_quote(shared_root),
         mode = SHARED_TREE_CHMOD,
+        drop_links = drop_foreign_hard_links_line("SHARED_SEAL_ROOT"),
     )
 }
 

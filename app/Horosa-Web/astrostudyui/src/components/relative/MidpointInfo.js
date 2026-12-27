@@ -1,8 +1,6 @@
 import { Component } from 'react';
-import { Row, Col, Divider, Popover, } from 'antd';
 import * as AstroConst from '../../constants/AstroConst';
 import * as AstroText from '../../constants/AstroText';
-import * as AstroHelper from '../astro/AstroHelper';
 
 import { appendPlanetHouseInfoById, splitPlanetHouseInfoText, } from '../../utils/planetHouseInfo';
 import { buildMeaningTipByCategory, buildAspectMeaningTip, } from '../astro/AstroMeaningData';
@@ -43,7 +41,7 @@ class MidpointInfo extends Component{
 			const labelNode = (
 				<span>
 					<span style={{fontFamily: AstroConst.AstroFont}}>{one.label}</span>
-					{one.info ? <span style={{fontFamily: AstroConst.NormalFont}}>{`(${one.info})`}</span> : null}
+					{one.info ? <span style={{fontFamily: AstroConst.TextFont}}>{`(${one.info})`}</span> : null}
 				</span>
 			);
 			return wrapWithMeaning(labelNode, this.showMeaning(), buildMeaningTipByCategory('planet', id));
@@ -63,7 +61,7 @@ class MidpointInfo extends Component{
 			}
 			let domtitle = (
 				<div key={`s1-${i}`}>
-						<span style={{fontFamily: AstroConst.NormalFont}}>{title}&nbsp;</span>
+						<span style={{fontFamily: AstroConst.TextFont}}>{title}&nbsp;</span>
 						{this.renderLabel(
 							appendPlanetHouseInfoById(
 							AstroText.AstroMsg[key],
@@ -89,7 +87,7 @@ class MidpointInfo extends Component{
 									buildAspectMeaningTip(asp.aspect, {id: key}, {id: asp.midpoint ? asp.midpoint.idA : null})
 								)
 							}</span>
-							<span style={{fontFamily: AstroConst.NormalFont}}>(</span>
+							<span style={{fontFamily: AstroConst.TextFont}}>(</span>
 							{this.renderLabel(
 								appendPlanetHouseInfoById(
 								AstroText.AstroMsg[asp.midpoint.idA],
@@ -99,7 +97,7 @@ class MidpointInfo extends Component{
 								),
 								asp.midpoint.idA
 							)}
-							<span style={{fontFamily: AstroConst.NormalFont}}>&nbsp;|&nbsp;</span>
+							<span style={{fontFamily: AstroConst.TextFont}}>&nbsp;|&nbsp;</span>
 							{this.renderLabel(
 							appendPlanetHouseInfoById(
 								AstroText.AstroMsg[asp.midpoint.idB],
@@ -109,8 +107,8 @@ class MidpointInfo extends Component{
 								),
 								asp.midpoint.idB
 							)}
-						<span style={{fontFamily: AstroConst.NormalFont}}>)&nbsp;</span>
-						<span style={{fontFamily: AstroConst.NormalFont}}>
+						<span style={{fontFamily: AstroConst.TextFont}}>)&nbsp;</span>
+						<span style={{fontFamily: AstroConst.TextFont}}>
 							误差{Math.round(asp.delta * 1000)/1000}
 						</span>
 					</div>
@@ -145,7 +143,7 @@ class MidpointInfo extends Component{
 
 		let height = this.props.height ? this.props.height : '100%';
 		let style = {
-			height: (height-130) + 'px',
+			height: (height-40) + 'px',   // 页签栏以下整段都给它,底边与同组其他页的右栏平齐
 			overflowY:'auto', 
 			overflowX:'hidden',
 		};

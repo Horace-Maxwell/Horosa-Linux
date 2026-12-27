@@ -2,7 +2,7 @@ from flatlib import const
 
 from astrostudy.guostarsect.guostarsect import GuoStarSect
 
-PD_SYNC_REV = 'pd_method_sync_v30'
+PD_SYNC_REV = 'pd_method_sync_v31'
 
 
 def includePrimaryDirection(data):

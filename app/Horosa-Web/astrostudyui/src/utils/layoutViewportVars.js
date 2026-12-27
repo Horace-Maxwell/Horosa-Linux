@@ -21,6 +21,16 @@ export const LAYOUT_VH_VAR = '--horosa-lvh';
 export const LAYOUT_VW_RAW_VAR = '--horosa-lvw-raw';
 export const LAYOUT_VH_RAW_VAR = '--horosa-lvh-raw';
 
+// 窄窗档位(按量到的布局宽,跟着壳缩放走;媒体查询只认物理窗宽,放大之后不变):
+//   data-horosa-room='le1700' / 'le1700 le1400',更宽时不带。样式写 :root[data-horosa-room~='le1400'] …
+export const ROOM_ATTR = 'data-horosa-room';
+const ROOM_STEPS = [1700, 1400];
+function publishRoom(root, width){
+	const val = width > 0 ? ROOM_STEPS.filter((w)=>width <= w).map((w)=>`le${w}`).join(' ') : '';
+	if((root.getAttribute(ROOM_ATTR) || '') === val){ return; }
+	if(val){ root.setAttribute(ROOM_ATTR, val); }else{ root.removeAttribute(ROOM_ATTR); }
+}
+
 let _installed = false;
 let _lastZoom = null;
 let _scheduled = false;
@@ -46,6 +56,7 @@ export function publishLayoutViewportVars(){
 			root.style.removeProperty(LAYOUT_VW_RAW_VAR);
 			root.style.removeProperty(LAYOUT_VH_RAW_VAR);
 		}
+		publishRoom(root, vp ? vp.width : 0);
 	}catch(e){ /* style 不可写(极旧引擎):保持回落 */ }
 	_lastZoom = getDeclaredZoom();
 	return vp;

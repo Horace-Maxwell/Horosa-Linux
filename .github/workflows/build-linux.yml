@@ -85,7 +85,7 @@ jobs:
             dist/*.sha256
           retention-days: 14
 
-  # 安装环节的静态检查:install.sh(POSIX sh、shellcheck、三种语言文案键名一致)、桌面入口、AppStream 元数据。几秒钟,不依赖构建。
+  # 安装环节的静态检查:install.sh(POSIX sh、shellcheck、四种语言文案键名一致)、桌面入口、AppStream 元数据。几秒钟,不依赖构建。
   install-metadata:
     name: install metadata
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.reuse_run_id == '' }}
@@ -99,9 +99,9 @@ jobs:
           sudo apt-get install -y -qq appstream desktop-file-utils shellcheck dash
       - name: 检查
         run: bash packaging/check_install_metadata.sh
-      - name: install.sh 演练(三种语言)
+      - name: install.sh 演练(四种语言)
         run: |
-          for lang in en_US.UTF-8 zh_CN.UTF-8 zh_TW.UTF-8; do
+          for lang in en_US.UTF-8 zh_CN.UTF-8 zh_TW.UTF-8 ja_JP.UTF-8; do
             LANG="${lang}" LANGUAGE= sh install.sh --dry-run
             LANG="${lang}" LANGUAGE= sh install.sh --dry-run --user --version 3.17.0
           done
@@ -116,11 +116,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # lang:这个环境的系统界面语言(缺省 C.UTF-8);首启要按它定档(英文 / 简体 / 繁体)。
+          # lang:这个环境的系统界面语言(缺省 C.UTF-8);首启要按它定档(英文 / 简体 / 繁体 / 日文)。
           # installer: true:不直接调包管理器,用仓库根的 install.sh 装、测完再用它卸载。
           # pick:安装时选的语言(install.sh --lang),故意与系统语言不同;首启要按选的来。
           - { image: "ubuntu:22.04", kind: deb, arch: x64, lang: "zh_CN.UTF-8" }
-          - { image: "ubuntu:22.04", kind: appimage, arch: x64 }
+          - { image: "ubuntu:22.04", kind: appimage, arch: x64, lang: "ja_JP.UTF-8" }
           - { image: "ubuntu:24.04", kind: deb, arch: x64, installer: true, lang: "en_US.UTF-8", pick: "zh-TW" }
           - { image: "debian:12", kind: deb, arch: x64, lang: "zh_TW.UTF-8" }
           - { image: "debian:13", kind: deb, arch: x64, installer: true, lang: "zh_CN.UTF-8", pick: "en" }
@@ -128,7 +128,7 @@ jobs:
           - { image: "opensuse/tumbleweed:latest", kind: rpm, arch: x64, installer: true, pick: "zh-CN" }
           - { image: "archlinux:latest", kind: appimage, arch: x64, installer: true, lang: "zh_CN.UTF-8", pick: "en" }
           - { image: "ubuntu:24.04", kind: appimage, arch: x64, lang: "zh_HK.UTF-8" }
-          - { image: "fedora:latest", kind: appimage, arch: x64, installer: true }
+          - { image: "fedora:latest", kind: appimage, arch: x64, installer: true, pick: "ja" }
           - { image: "ubuntu:24.04", kind: deb, arch: arm64, installer: true, lang: "zh_CN.UTF-8", pick: "zh-TW" }
           - { image: "debian:12", kind: appimage, arch: arm64, installer: true, pick: "zh-CN" }
           - { image: "fedora:latest", kind: rpm, arch: arm64, lang: "zh_TW.UTF-8" }

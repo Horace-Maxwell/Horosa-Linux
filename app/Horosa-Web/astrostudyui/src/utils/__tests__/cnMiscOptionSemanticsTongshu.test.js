@@ -39,6 +39,7 @@ const keysOf = (ev)=>TRUE_ALIAS[ev] || [ev];
 const PROXY = ['开山', '平整', '立向', '开池'];
 // 稀有档:测试两年恰好无日,换有日的两年证(同一套判定 + 挂载真路径)
 const SPARSE = { 酬神: [2019, 2020] };
+const ALL_BAD = '诸事不宜';
 function rawLevel(y, m, d, ev){
 	const L = Solar.fromYmd(y, m, d).getLunar();
 	const yi = L.getDayYi(); const ji = L.getDayJi();
@@ -47,6 +48,8 @@ function rawLevel(y, m, d, ev){
 	if(yh.length && jh.length){ return { level: 'conflict', hits: yh.concat(jh) }; }
 	if(yh.length){ return { level: 'yi', hits: yh }; }
 	if(jh.length){ return { level: 'ji', hits: jh }; }
+	// 写了「诸事不宜」(在忌栏或宜栏):宜栏没点名的事都忌
+	if(ji.indexOf(ALL_BAD) >= 0 || yi.indexOf(ALL_BAD) >= 0){ return { level: 'ji', hits: [ALL_BAD] }; }
 	return { level: 'neutral', hits: [] };
 }
 // 日历库逐日宜忌从不出现、也无真同义词的用事(下方另测逐日核过):不进用事下拉
@@ -75,7 +78,7 @@ describe('通书用事逐档:引擎判定 = 按日历库原始宜忌独立重算
 			days.forEach(({ y, m, d, day })=>{
 				const a = yongshiVerdict(day, ev); const b = rawLevel(y, m, d, ev);
 				if(a.level !== b.level || a.hits.join() !== b.hits.join()){ bad.push(`${ev} ${y}-${m}-${d}: 引擎 ${a.level}/${a.hits} ≠ 重算 ${b.level}/${b.hits}`); }
-				if(b.level !== 'neutral'){ judged += 1; }
+				if(b.level !== 'neutral' && b.hits[0] !== ALL_BAD){ judged += 1; }
 			});
 			if(!judged){ bad.push(`${ev}: 两年无一日有宜忌(档名声称的判定从不发生)`); }
 		});

@@ -1,4 +1,4 @@
-import { parseDateTimeMs } from '../../utils/dateTimeParse';
+import { localDateTimeText } from '../../utils/dateTimeParse';
 import { Component } from 'react';
 import { message, Modal } from 'antd';
 import * as AstroText from '../../constants/AstroText';
@@ -8,27 +8,29 @@ import { exportLocalChartsBackup, importLocalChartsBackup, listLocalChartTags, v
 import { prepareCelebrityChartsImport } from '../../utils/astrodata/celebrityDedupe';
 import { toRecordCopy, parseGroupTags, countDeletedLogEntries, DELETED_LOG_CAP } from '../../utils/localRecordStore';
 import { withNewChartDefaults } from '../../utils/newChartCapture';
-import { toastRecordWrite, runRecordBatch, toastRecordBatch, toastRecordImport, toastTrashPurge, RECORD_BATCH_DELETE_NOT_PERSISTED_NOTE, emitRecordsChanged } from '../../utils/recordStoreNotice';
+import { toastRecordWrite, runRecordBatch, toastRecordBatch, toastRecordImport, noZoneSentences, toastTrashPurge, RECORD_BATCH_DELETE_NOT_PERSISTED_NOTE, emitRecordsChanged, sentenceSpans } from '../../utils/recordStoreNotice';
 import { XQButton, XQPagination, XQSearch, XQSelect, XQTable, XQCheckbox, XQModal, XQPopconfirm, XQDropdown } from '../xq-ui';
 import { shouldSkipDeleteConfirm, setSkipDeleteConfirm, clearSkipDeleteConfirm } from '../../utils/uiPrefs';
 import StorageHealthModal from '../common/StorageHealthModal';
 import { RecordLinkModal, DuplicateMergeModal } from '../common/RecordToolsModals';
 import { runAutoBackupOnce, getAutoBackupStatus } from '../../utils/autoBackup';
 import { runUnifiedRestoreFlow } from './unifiedRestoreFlow';
-import { batchRemoveConfirmTitle, trashPurgeFailedText, recordImportConfirmText, batchRemoveUnkeptNote } from './recordListText';
+import { batchRemoveConfirmTitle, trashPurgeFailedText, recordImportConfirmText, batchRemoveDoneSentences, importConfirmParagraphs } from './recordListText';
 import DeletedLogPanel from './DeletedLogPanel';
 import { recordsToCsv } from '../../utils/recordExportLite';
-import { parseCsvCharts, parseQckCharts, parseAafCharts, recordsToNdjson, recordsToMarkdown } from '../../utils/interchangeFormats';
+import { parseCsvCharts, parseNdjsonCharts, parseQckCharts, parseAafCharts, recordsToNdjson, recordsToMarkdown } from '../../utils/interchangeFormats';
 import { saveBlobToBrowser, describeSaveResult } from '../../utils/fileSave';
-import { copyDesktopClipboard } from '../../utils/aiAnalysisDesktop';
-import { safeLocalStorageSet } from '../../utils/safeStorage';
+import { announceSave } from '../../utils/saveNotice';
+import { ICS_MIME } from '../../utils/icsExport';
 
 import { getLayoutViewportHeight } from '../../utils/shellZoom';   // 版面尺寸一律读布局域(壳缩放下 documentElement.client* 恒为物理域)
-import { matchesUserQuery } from '../../utils/scriptMode';
-import { isUiEnglish } from '../../utils/uiEnglish';
+import { matchesOptionQuery } from '../../utils/scriptMode';
+import { isUiEnglish, isUiLongLabels } from '../../utils/uiEnglish';
 import XQRowAction, { XQTextAction } from '../xq-ui/XQRowAction';
 import { renderBirthPlaceCell } from '../common/BirthPlaceCell';
+import { renderBirthCell } from '../common/BirthTimeCell';
 import { renderRecordNameCell, renderTrashNameCell } from '../common/RecordNameCell';
+import { readTextFile } from '../../utils/decodeText';
 const Option = XQSelect.Option;
 
 const actionCellStyle = {
@@ -49,12 +51,6 @@ const listToolbarStyle = {
 const toolbarSpacerStyle = {
 	flex: 1,
 	minWidth: 8,
-};
-const backupActionsStyle = {
-	display: 'flex',
-	alignItems: 'center',
-	gap: 8,
-	flexWrap: 'wrap',
 };
 
 export function isEditableChartRecord(record, userInfo){
@@ -183,13 +179,31 @@ class ChartList extends Component{
 			this.setState({ mergeOpen: true });
 		}else if(key === 'importOther'){
 			this.clickImportInterchange();
-		}else if(key === 'exportNdjson'){
+		}else if(key === 'birthdaySolar' || key === 'birthdayLunar'){
+			// 按当前筛选的命盘;历法库随用随取,不进首屏
+			const lunar = key === 'birthdayLunar';
 			const rows = listLocalCharts(this.queryPayload({}));
-			// 保存结果如实报(桌面壳保存桥;取消 / 失败不报已导出)
-			saveBlobToBrowser(`horosa-charts-${Date.now()}.ndjson`, new Blob([recordsToNdjson(rows)], { type: 'application/x-ndjson' })).then((r)=>{ const d = describeSaveResult(r, `已导出 ${rows.length} 条 NDJSON`); (message[d.type] || message.info)(d.text); });
-		}else if(key === 'exportMarkdown'){
-			const rows = listLocalCharts(this.queryPayload({}));
-			saveBlobToBrowser(`horosa-charts-${Date.now()}.md`, new Blob([recordsToMarkdown(rows, 'chart')], { type: 'text/markdown' })).then((r)=>{ const d = describeSaveResult(r, `已导出 ${rows.length} 条 Markdown 档案(不可回导,备份请用 zip)`); (message[d.type] || message.info)(d.text); });
+			import('../../utils/birthdayCalendar').then(({ birthdayIcs })=>{
+				const r = birthdayIcs(rows, { lunar });
+				if(!r.count){ message.info('没有能写进日历的生日'); return; }
+				announceSave(saveBlobToBrowser(lunar ? '农历生日.ics' : '生日.ics', new Blob([r.text], { type: ICS_MIME })), `已存下 ${r.people} 个人的生日`);
+			}).catch(()=>message.error('没能存成日历文件，请再试一次'));
+		}else if(key === 'exportNdjson' || key === 'exportMarkdown'){
+			// 按当前的标签 / 姓名筛选导出;默认视图只是把已归档的收起来,导出时照样带上(NDJSON 是可回导的迁移格式)。
+			const q = this.queryPayload({});
+			if(!q.archivedOnly){
+				q.includeArchived = true;
+			}
+			const rows = listLocalCharts(q);
+			const total = listLocalCharts({ includeArchived: true }).length;
+			// 导出的比全库少(按标签 / 姓名筛过)时另提示一句全库条数:单独一句,四种界面都能整句换
+			const noteScope = (r)=>{ if(r && r.ok && rows.length < total){ message.info(`本次按当前筛选导出；全库共 ${total} 条，整库迁移请用全量备份`); } };
+			if(key === 'exportNdjson'){
+				// 保存结果如实报(桌面壳保存桥;取消 / 失败不报已导出)
+				saveBlobToBrowser(`horosa-charts-${Date.now()}.ndjson`, new Blob([recordsToNdjson(rows)], { type: 'application/x-ndjson' })).then((r)=>{ const d = describeSaveResult(r, `已导出 ${rows.length} 条 NDJSON`); (message[d.type] || message.info)(d.text); noteScope(r); });
+			}else{
+				saveBlobToBrowser(`horosa-charts-${Date.now()}.md`, new Blob([recordsToMarkdown(rows, 'chart')], { type: 'text/markdown' })).then((r)=>{ const d = describeSaveResult(r, `已导出 ${rows.length} 条 Markdown 档案(不可回导，备份请用 zip)`); (message[d.type] || message.info)(d.text); noteScope(r); });
+			}
 		}
 	}
 
@@ -211,35 +225,42 @@ class ChartList extends Component{
 		});
 	}
 
-	// 从其他软件导入:文件选择(.csv/.qck/.aaf/.txt) → 按扩展名解析 → 预览条数与
+	// 从其他软件导入:文件选择(.csv/.qck/.aaf/.txt;本应用导出的 .ndjson 也从这里导回) → 按扩展名解析 → 预览条数与
 	// 坏行 → 确认后经既有信封入库(三闸+去重四闸全复用;风险操作前自动备份)。
 	clickImportInterchange(){
 		const input = document.createElement('input');
 		input.type = 'file';
-		input.accept = '.csv,.qck,.aaf,.txt';
+		input.accept = '.csv,.qck,.aaf,.txt,.ndjson,.jsonl';
 		input.onchange = (e)=>{
 			const file = e.target.files && e.target.files[0];
 			if(!file){
 				return;
 			}
-			const reader = new FileReader();
-			reader.onload = ()=>{
-				const text = `${reader.result || ''}`;
+			readTextFile(file, (text)=>{
 				const name = `${file.name}`.toLowerCase();
-				const parsed = name.endsWith('.qck')
-					? parseQckCharts(text)
-					: (name.endsWith('.aaf') ? parseAafCharts(text) : parseCsvCharts(text));
+				const ndjson = name.endsWith('.ndjson') || name.endsWith('.jsonl');
+				const parsed = ndjson ? parseNdjsonCharts(text)
+					: (name.endsWith('.qck')
+						? parseQckCharts(text)
+						: (name.endsWith('.aaf') ? parseAafCharts(text) : parseCsvCharts(text)));
 				if(!parsed.records.length){
-					Modal.warning({ title: '没有解析出可导入的记录', content: (parsed.errors || []).slice(0, 8).join('；') || '文件格式无法识别' });
+					Modal.warning({ title: '没有解析出可导入的记录', content: (parsed.errors || []).length ? <div>{parsed.errors.slice(0, 8).map((e, i)=><div key={i}>{e}</div>)}</div> : '文件格式无法识别' });   // 每条一行:各自按整条 / 句式换语言
 					return;
 				}
+				// NDJSON 是本应用导出的完整记录(带记录号与更新时间):与「导入本地命盘备份」同一口径 —— 同号较新的整条胜出、
+				// 本机在导出之后删掉的不带回、确认框写明新增 / 替换 / 保留本机各几条、被替换的正载入的盘按新版重设
+				const backupEnvelope = (charts)=>({ format: 'horosa-local-charts', version: 1, charts });
+				const ndjsonOpts = { respectLocalDeletions: true };
+				const noZone = noZoneSentences(parsed.noZone, parsed.records.length);
+				const ndjsonPreview = ndjson ? previewLocalChartsBackup(backupEnvelope(parsed.records), ndjsonOpts) : null;
 				Modal.confirm({
-					title: '从其他软件导入',
+					title: ndjson ? '导回 NDJSON' : '从其他软件导入',
 					content: (
 						<div>
-							<p>{`解析出 ${parsed.records.length} 条记录${parsed.errors.length ? `，另有 ${parsed.errors.length} 行无法解析（已跳过）` : ''}。`}</p>
-							{parsed.errors.length ? <p style={{ fontSize: 12, color: 'var(--horosa-text-secondary)' }}>{parsed.errors.slice(0, 5).join('；')}</p> : null}
-							<p>同名同生辰的记录将自动跳过（防重复灌库）。</p>
+							<p>{sentenceSpans([`解析出 ${parsed.records.length} 条记录。`, parsed.errors.length ? `另有 ${parsed.errors.length} 行无法解析，已跳过。` : ''])}</p>
+							{parsed.errors.length ? <div style={{ fontSize: 12, color: 'var(--horosa-text-secondary)', marginBottom: 8 }}>{parsed.errors.slice(0, 5).map((e, i)=><div key={i}>{e}</div>)}</div> : null}
+							{noZone.length ? <p>{sentenceSpans(noZone)}</p> : null}
+							<p>{ndjsonPreview ? sentenceSpans(recordImportConfirmText(ndjsonPreview)) : '同名同生辰的记录将自动跳过'}</p>
 						</div>
 					),
 					okText: '导入',
@@ -248,14 +269,15 @@ class ChartList extends Component{
 						await runAutoBackupOnce({ trigger: 'pre-risk' }).catch(()=>{});
 						// 外部软件导入的是全新记录、不带任何排盘设置:按「此刻点新命盘会用的设置」记下并打代次标记
 						// (与在页面上新建同一个人一致;不沿用当时载入的那张盘的设置)
-						const recs = (parsed.records || []).map((r)=>withNewChartDefaults(r, { forStore: true }));
-						const r = importLocalChartsBackup({ format: 'horosa-local-charts', version: 1, charts: recs });
-						toastRecordImport(message, 'chart', r, { label: '从其他软件导入' });
+						// NDJSON 是本应用导出的完整记录(带着各自的排盘设置):照备份原样导回,不套新盘设置
+						const recs = ndjson ? (parsed.records || []) : (parsed.records || []).map((r)=>withNewChartDefaults(r, { forStore: true }));
+						const r = importLocalChartsBackup(backupEnvelope(recs), ndjson ? ndjsonOpts : undefined);
+						toastRecordImport(message, 'chart', r, { label: ndjson ? '导回 NDJSON' : '从其他软件导入', notes: noZone });
+						if(r && Array.isArray(r.changedCids) && r.changedCids.length){ emitRecordsChanged({ store: 'chart', cids: r.changedCids, source: 'import' }); }
 						this.searchByName(this.state.name || '');
 					},
 				});
-			};
-			reader.readAsText(file);
+			}, ()=>message.error('读取文件失败'));
 		};
 		input.click();
 	}
@@ -333,7 +355,7 @@ class ChartList extends Component{
 		}
 		const api = unkept ? { ...message, success: message.warning } : message;
 		toastRecordBatch(api, 'chart', res, (n)=>((unkept || logged)
-			? `已删除 ${n} 条${logged ? `（其中 ${logged} 条回收站写不进，已直接记进删除日志）` : ''}${batchRemoveUnkeptNote(unkept)}`
+			? batchRemoveDoneSentences(n, logged, unkept)
 			: `已移入回收站 ${n} 条`), { note: RECORD_BATCH_DELETE_NOT_PERSISTED_NOTE });
 		this.setState({ selectedKeys: [] });
 		this.searchByName(this.state.name || '');
@@ -342,7 +364,7 @@ class ChartList extends Component{
 	clickBatchExport(){
 		try{
 			const set = new Set(this.state.selectedKeys);
-			const items = listLocalCharts().filter((r)=>set.has(r.cid));
+			const items = listLocalCharts({ includeArchived: true }).filter((r)=>set.has(r.cid));   // 归档视图里勾选的同样导出
 			const now = new Date();
 			const pad = (n)=>String(n).padStart(2, '0');
 			const fname = `horosa-local-charts-selected-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.json`;
@@ -432,6 +454,9 @@ class ChartList extends Component{
 			if(manifest && manifest.aiWorkspaceUnavailable && d.type === 'success'){
 				message.warning(`这份备份不含 AI 分析对话、资料与模板：${ub.aiWorkspaceUnavailableText(manifest.aiWorkspaceUnavailable.reason)}。`, 8);
 			}
+			if(manifest && manifest.idbUnavailable && d.type === 'success'){
+				message.warning(`这份备份不含「${manifest.idbUnavailable.map(ub.restoreRowLabel).join('、')}」：本机的数据库这一次读不出来，可以稍后再导出一次。`, 8);
+			}
 			if(manifest && manifest.bookBodiesOmitted && d.type === 'success'){
 				message.info('这份备份里的藏书只有书目与划线批注、没带正文：恢复后在典籍页重新添加同一文件即可补回正文。', 8);
 			}
@@ -487,8 +512,8 @@ class ChartList extends Component{
 		try{
 			const restored = restoreLocalChartFromTrash(rec.cid);
 			toastRecordWrite(message, 'chart', restored && restored.cid !== rec.cid
-				? `库里已有同一张,已按副本恢复：${restored.name || ''}`
-				: `已恢复：${rec.name || '(未命名命盘)'}${rec.name ? '' : (rec.birth ? ` ${rec.birth}` : '')}`);
+				? `库里已有同一张，已按副本恢复：${restored.name || ''}`
+				: (rec.name ? `已恢复：${rec.name}` : `已恢复一张未命名命盘${rec.birth ? `（${rec.birth}）` : ''}。`));   // 没有名字时是另一句整句(占位名不进原样槽)
 			this.setState({ trashList: listLocalChartsTrash() });
 			this.searchByName(this.state.name || '');
 			// 恢复的正是删除时脱开的当前命盘:工作区重新接上它
@@ -542,14 +567,13 @@ class ChartList extends Component{
 		if(!file){
 			return;
 		}
-		const reader = new FileReader();
-		reader.onload = ()=>{
+		readTextFile(file, (text)=>{
 			// 校验→预览条数确认→执行(此前零校验零确认:任何含 charts 数组的 JSON
 			// 直接灌库、同 cid 静默覆盖;交叉选错事盘备份是静默 imported:0)。结构照 AI 工作区
 			// 备份恢复的闸序纪律(校验先行→告知条数→再动库)。
 			let json = null;
 			try{
-				json = JSON.parse(reader.result ? `${reader.result}` : '');
+				json = JSON.parse(text);
 			}catch(e){
 				message.error('本地命盘文件解析失败');
 				return;
@@ -567,7 +591,8 @@ class ChartList extends Component{
 			const celeb = prepareCelebrityChartsImport(json);
 			const toImport = celeb.payload;
 			// 名人库 JSON 里已有这位的条目是「只刷新出生数据」的补丁:同一 ID 按字段合并;普通备份同一 ID 较新的整条胜出
-			const importOpts = toImport !== json ? { sameCid: 'merge' } : undefined;
+			// 本机在这份文件之后删掉的(还在回收站 / 删除日志里)一律不带回:拼进名人库条目的混合文件同样(此前混合文件漏了这一闸)
+			const importOpts = toImport !== json ? { sameCid: 'merge', respectLocalDeletions: true } : undefined;
 			if(importOpts){
 				// 只有补丁条目(名人库整理出来的新对象)按字段合并:同一文件里拼进来的普通备份条目照旧较新的整条胜出
 				// (此前整份按字段合并,较旧的包把本机较新的改回旧值、更新时间倒退)
@@ -579,7 +604,11 @@ class ChartList extends Component{
 			const preview = previewLocalChartsBackup(toImport, recordOpts);
 			Modal.confirm({
 				title: '导入本地命盘备份',
-				content: `${recordImportConfirmText(preview, { extra: celeb.skipped ? `、名人库里这位已有档案(在归档里或另建过)跳过 ${celeb.skipped} 条` : '', total: preview.total + celeb.skipped })}${check.reason === 'newer-version' ? '注意：该备份来自更新版本，可能含无法完整导入的数据。' : ''}`,
+				content: importConfirmParagraphs([
+					recordImportConfirmText(preview, { total: preview.total + celeb.skipped }),
+					celeb.skipped ? `名人库里这位已有档案（在归档里或另建过），跳过 ${celeb.skipped} 条。` : '',
+					check.reason === 'newer-version' ? '注意：该备份来自更新版本，可能含无法完整导入的数据。' : '',
+				]),
 				okText: '导入',
 				cancelText: '取消',
 				onOk: async ()=>{
@@ -593,11 +622,7 @@ class ChartList extends Component{
 					this.searchByName(this.state.name || '');
 				},
 			});
-		};
-		reader.onerror = ()=>{
-			message.error('读取本地命盘文件失败');
-		};
-		reader.readAsText(file);
+		}, ()=>message.error('读取本地命盘文件失败'));
 	}
 
 	changeShowSize(current, pSize){
@@ -725,8 +750,8 @@ class ChartList extends Component{
 			>
 				{ask ? (
 					<div>
-						<p>藏书里的原文件和正文合计约 {ask.mb} MB,带上的话备份文件会大不少。</p>
-						<p style={{ color: 'var(--horosa-text-secondary)', fontSize: 'var(--horosa-fs-caption)', margin: 0 }}>不带正文:书目、划线、批注照常备份;恢复后这些书标「正文没随备份」,在典籍页重新添加同一文件即补回(读出的正文与备份时一致时划线批注照旧对得上);补回之前 AI 分析的资料库里这些书也只有书目,挂进对话没有正文。自动备份不受这个选择影响,照旧全带。</p>
+						<p>藏书里的原文件和正文合计约 {ask.mb} MB，带上的话备份文件会大不少。</p>
+						<p style={{ color: 'var(--horosa-text-secondary)', fontSize: 'var(--horosa-fs-caption)', margin: 0 }}>不带正文：书目、划线、批注照常备份；恢复后这些书标「正文没随备份」，在典籍页重新添加同一文件即补回(读出的正文与备份时一致时划线批注照旧对得上)；补回之前 AI 分析的资料库里这些书也只有书目，挂进对话没有正文。自动备份不受这个选择影响，照旧全带。</p>
 					</div>
 				) : null}
 			</XQModal>
@@ -766,18 +791,24 @@ class ChartList extends Component{
 			opened: true,
 		});
 	}
+	// 载入这张命盘并到天文馆看那时的天
+	clickSky(rec){
+		this.clickInfo(rec);
+		this.props.dispatch({ type: 'astro/closeDrawer', payload: {} });
+		window.dispatchEvent(new CustomEvent('horosa:navigate', { detail: { key: 'planetarium' } }));
+	}
 	genTagsOption(){
 		// 标签选项 = 本地命盘库全量聚合去重(与筛选判据同源)。
 		// 🔴 原读全局 store 的 userInfo.group(登录用户档案)——纯本地桌面态 userInfo 恒 null,
 		// 下拉永远为空、筛选形同虚设;与「选中不查询」双重断线,一并修。
 		return listLocalChartTags().map((item)=>(
-			<Option key={item} value={item}>{item}</Option>
+			<Option key={item} value={item} data-horosa-own="">{item}</Option>
 		));
 	}
 
 	filterTagsOption(input, option){
 		if(option.props.children){
-			return matchesUserQuery(option.props.children + '', input);
+			return matchesOptionQuery(option.props.children + '', input);
 		}
 		return false;
 	}
@@ -863,12 +894,13 @@ class ChartList extends Component{
 			dataIndex: 'birth',
 			key: 'birth',
 			sorter: true,
-			width: '14%',
+			width: isUiLongLabels() ? 118 : '14%',
+			render: renderBirthCell,
 		},{
 			title: '时区',
 			dataIndex: 'zone',
 			key: 'zone',
-			width: '10%',
+			width: isUiLongLabels() ? 104 : '10%',   // 日文「タイムゾーン」六个字一行写得下
 		},{
 			title: '出生地',
 			dataIndex: 'pos',
@@ -876,17 +908,13 @@ class ChartList extends Component{
 			width: '15%',
 			render: renderBirthPlaceCell,   // 经纬度两段各自不折行(与星盘搜索表同一份)
 		},{
-			// [V] 通用备注列(截断+悬停全文;未填省显)
+			// [V] 通用备注列(写全,长了就换行;未填省显)
 			title: '备注',
 			key: 'memo',
 			width: '10%',
 			render: (text, record)=>{
 				const m = record && record.memo ? `${record.memo}` : '';
-				if(!m){
-					return '';
-				}
-				const shown = m.length > 12 ? `${m.slice(0, 12)}…` : m;
-				return <span title={m}>{shown}</span>;
+				return m ? <span style={{ overflowWrap: 'break-word' }}>{m}</span> : '';
 			},
 		},{
 			title: '标签',
@@ -898,10 +926,10 @@ class ChartList extends Component{
 			},
 		},{
 			// 「公开」列已隐藏:纯本地桌面版无发布语义(isPub 数据字段保留,旧档兼容)。
-			// 列宽:五个纯图标动作(副本改图标后由 176 回收)。曾因塞不下第五动作裁切点不到(L3 实抓)。
+			// 列宽:六个纯图标动作(副本改图标后由 176 回收)。曾因塞不下第五动作裁切点不到(L3 实抓)。
 			title: '操作',
 			key: 'Action',
-			width: 186,
+			width: isUiEnglish() ? 226 : 214,
 			render: (text, record, index)=>{
 				let dom = (
 					<span style={actionCellStyle}>
@@ -916,6 +944,7 @@ class ChartList extends Component{
 							{this.renderDeleteAction(record, `星盘：${record.name} `)}
 							<XQRowAction label="命主实况" iconName="list" onClick={(evt)=>{this.handleOpClick(evt, ()=>{this.clickDLFeature(record);});}} />
 							<XQRowAction label="另存副本" iconName="copy" onClick={(evt)=>{this.handleOpClick(evt, ()=>{this.clickDuplicate(record);});}} />
+							<XQRowAction label="看那时的星空" iconName="globe" onClick={(evt)=>{this.handleOpClick(evt, ()=>{this.clickSky(record);});}} />
 						</span>
 					);
 				}
@@ -950,9 +979,12 @@ class ChartList extends Component{
 								{ key: 'health', label: '存储健康' },
 								{ key: 'dedupe', label: '查重与合并' },
 								{ type: 'divider' },
-								{ key: 'importOther', label: '从其他软件导入(CSV/QCK/AAF)' },
+								{ key: 'importOther', label: '从其他软件导入(CSV/QCK/AAF/NDJSON)' },
 								{ key: 'exportNdjson', label: '导出 NDJSON(机器格式)' },
 								{ key: 'exportMarkdown', label: '导出 Markdown 档案' },
+								{ type: 'divider' },
+								{ key: 'birthdaySolar', label: '生日存进日历(公历，每年提醒)' },
+								{ key: 'birthdayLunar', label: '农历生日存进日历(往后十年)' },
 							],
 							onClick: this.onDataMenuClick,
 						}}
@@ -963,7 +995,7 @@ class ChartList extends Component{
 					<XQSelect
 						value={this.state.viewMode}
 						onChange={this.onViewModeChange}
-						style={{width: 96}}
+						style={{width: isUiLongLabels() ? 136 : 96}}
 					>
 						<Option value='flat'>平铺</Option>
 						<Option value='grouped'>分组</Option>
@@ -1006,8 +1038,8 @@ class ChartList extends Component{
 						<XQButton size='small' disabled={(this.state.selectedKeys || []).length !== 1 || !!this.state.orderBy} title='仅单选且默认序时可用' onClick={()=>{this.clickMove(-1);}}>上移</XQButton>
 						<XQButton size='small' disabled={(this.state.selectedKeys || []).length !== 1 || !!this.state.orderBy} title='仅单选且默认序时可用' onClick={()=>{this.clickMove(1);}}>下移</XQButton>
 						<XQButton size='small' title='取消选中记录的置顶/置底/手动排序' onClick={()=>{this.clickBatchPin(0);}}>恢复默认序</XQButton>
-						<XQButton size='small' title='归档:移出默认列表(可在「已归档」视图查看,区别于删除)' onClick={()=>{this.clickBatchFlag('archived');}}>归档</XQButton>
-						<XQButton size='small' disabled={(this.state.selectedRows || []).length !== 2} title='恰选两条:建立/解除双向关系(配偶/父母/子女…)' onClick={()=>{this.setState({ linkPair: (this.state.selectedRows || []).slice(0, 2) });}}>关联</XQButton>
+						<XQButton size='small' title='归档：移出默认列表(可在「已归档」视图查看，区别于删除)' onClick={()=>{this.clickBatchFlag('archived');}}>归档</XQButton>
+						<XQButton size='small' disabled={(this.state.selectedRows || []).length !== 2} title='恰选两条：建立/解除双向关系(配偶/父母/子女…)' onClick={()=>{this.setState({ linkPair: (this.state.selectedRows || []).slice(0, 2) });}}>关联</XQButton>
 						<XQPopconfirm title={batchRemoveConfirmTitle(this.state.selectedKeys.length, this.state.batchRemoveTrashLive, LOCAL_CHARTS_TRASH_CAP, this.state.batchRemoveLogCount, DELETED_LOG_CAP)} onOpenChange={(v)=>{ if(v){ let n = 0; let m = 0; try{ n = countLocalChartsLiveTrash(); m = countDeletedLogEntries(); }catch(e){ n = 0; } this.setState({ batchRemoveTrashLive: n, batchRemoveLogCount: m }); } }} onConfirm={this.clickBatchRemove}>
 							<XQButton size='small'>批量删除</XQButton>
 						</XQPopconfirm>
@@ -1030,8 +1062,8 @@ class ChartList extends Component{
 				{this.state.viewMode === 'grouped' ? (
 					<div style={{ marginBottom: 8, color: 'var(--horosa-text-secondary)', fontSize: 12 }}>
 						{this.state.tag
-							? `当前分组：${this.state.tag} · 用右侧「标签」下拉切换分组，组内可检索 / 排序 / 分页；「移动分组」=编辑或批量修改标签`
-							: '暂无可用分组：先为记录添加标签，再用右侧「标签」下拉选择分组'}
+							? `当前分组：${this.state.tag}`
+							: '还没有分组：分组按标签分'}
 					</div>
 				) : null}
 				<XQTable
@@ -1070,7 +1102,7 @@ class ChartList extends Component{
 						try{
 							const ab = getAutoBackupStatus();
 							if(ab.last && ab.last.ok){
-								return ` · 上次备份 ${new Date(parseDateTimeMs(ab.last.at)).toLocaleString()}`;
+								return ` · 上次备份 ${localDateTimeText(ab.last.at)}`;
 							}
 						}catch(_e){ /* 状态读取失败不影响列表 */ }
 						return '';
@@ -1113,11 +1145,11 @@ class ChartList extends Component{
 								scroll={{ y: 320 }}
 								columns={[
 									{ title: '姓名', dataIndex: 'name', key: 'name', render: renderTrashNameCell },
-									{ title: '出生时间', dataIndex: 'birth', key: 'birth', width: 165 },
+									{ title: '出生时间', dataIndex: 'birth', key: 'birth', width: 165, render: renderBirthCell },
 									{ title: '删除时间', dataIndex: 'deletedAt', key: 'deletedAt', width: 165 },
 									{ title: '操作', key: 'op', width: 140, render: (text, rec)=>(
 										<span style={actionCellStyle}>
-											<XQTextAction onClick={(evt)=>{this.handleOpClick(evt, ()=>{this.clickRestoreTrash(rec);});}}>恢复</XQTextAction>
+											<XQTextAction data-horosa-i18n='recaction' onClick={(evt)=>{this.handleOpClick(evt, ()=>{this.clickRestoreTrash(rec);});}}>恢复</XQTextAction>
 											<XQPopconfirm title={`彻底删除后回收站里不再有这一条，之后可从下方「删除日志」找回（删除日志命盘、事盘合计最多留 ${DELETED_LOG_CAP} 条，满了最早的会被挤掉），确定？`} onConfirm={()=>{this.clickPurgeTrash(rec);}}>
 												<XQTextAction className="is-danger">彻底删除</XQTextAction>
 											</XQPopconfirm>
@@ -1141,11 +1173,12 @@ class ChartList extends Component{
 					<DeletedLogPanel
 						store='chart'
 						describe={(e)=>`${e.record.name || '(未命名命盘)'} · ${e.record.birth || ''} · 删于 ${e.purgedAt}`}
+						parts={(e)=>({ name: e.record.name, placeholder: '(未命名命盘)', time: e.record.birth })}
 						onRestore={(e)=>{
 							try{
 								const restored = restoreLocalChartFromDeletedLog(e);
 								toastRecordWrite(message, 'chart', restored && restored.cid !== e.record.cid
-									? `库里已有同一张,已按副本找回：${restored.name || ''}`
+									? `库里已有同一张，已按副本找回：${restored.name || ''}`
 									: '已从删除日志找回');
 							}catch(_err){
 								message.error('找回失败：本地存储空间不足，请先导出清理后重试');

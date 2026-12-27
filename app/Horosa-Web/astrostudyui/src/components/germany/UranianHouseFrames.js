@@ -1,30 +1,27 @@
-// 量化盘 六大宫框(定局法 WP-2)主面板。
-// 顶部 XQSelect 六框下拉(子午/上升/太阳/月亮/交点/地球)看一框盘 + XQTable 落宫表 + 「缩略全览」看六小轮。
-// 主框盘复用标准星盘设置 AstroChart(同主占星盘):用所选框的 12 宫 cusps 重写本命盘 houses,各点用本命盘原始
-//   objects(全保真:字形/逆行/落座度),画成与主盘一致的 12 宫盘。缩略全览仍用轻量 UranianFrameWheel(六小轮)。
-// 数据:/germany/midpoint(含 houseFrames)+ /chart(取各点黄经/字形)。后端缺 houseFrames 时前端等宫降级合成。
-// showHouseFrames(WP-1 持久化开关)关时本 Tab 在 AstroGermany 里隐藏;此处再兜一层提示。
+// 量化盘 · 六宫框:同一张本命盘用六种定宫法各看一遍(子午 / 上升 / 太阳 / 月亮 / 交点 / 地球)。
+// 看一框 = 标准星盘(只换十二宫头,星位与字形照本命盘);六框并看 = 六张小轮,点一张就看它。
+// 数据:/germany/midpoint(含 houseFrames)+ /chart。后端没给宫框时前端按等宫合成,子午局只是近似。
 import React, { Component } from 'react';
 import { claimTrigger, settleTrigger } from '../../utils/singleTrigger';   // 双触发收敛
-import { watchChartAppearance } from '../../utils/chartDrawGuard';
 import { signElementInk } from '../../utils/signElementInk';
-import { Row, Col } from 'antd';
 import request from '../../utils/request';
 import * as Constants from '../../utils/constants';
 import * as AstroConst from '../../constants/AstroConst';
 import * as AstroText from '../../constants/AstroText';
-import { XQSelect, XQTable, XQEmpty, XQSpin, XQSwitch } from '../xq-ui';
+import { sideSectionIcon } from '../../constants/sideSectionIcons';
+import { XQIconButton, XQSegmented, XQSideSection, XQState, XQTable } from '../xq-ui';
 import AstroChart from '../astro/AstroChart';
 import UranianFrameWheel from './UranianFrameWheel';
+import MidpointOverlay from './MidpointOverlay';
 import { equalHouseFramework, planetHouse } from '../../utils/uranianDial';
-import { getStoredUranianDisplay } from './UranianDialStyle';
+import { getStoredUranianDisplay, saveUranianDisplay, FRAME_OPTIONS } from './UranianDialStyle';
 import { schoolToBackendParams } from './UranianSchools';
-import { tnpGlyph } from './UranianGlyphs';
 import { classicalBackendOverridesFromFields, chartOrbOverridesFromFields } from '../../utils/classicalChartGlobals';
-import { getPageLayoutHeight } from '../../utils/shellZoom';   // 页面排版视口(地板到工作区包络 960 × 560)
-// 最小尺寸是屏幕可读意图(物理 px),壳缩放 z 下按 1/z 折算成布局 px;z=1 恒等。
-import { visualFloorPx } from '../../utils/zoomDomain';
+import { visualFloorPx } from '../../utils/zoomDomain';   // 最小尺寸是屏幕可读意图(物理 px),壳缩放 z 下按 1/z 折算;z=1 恒等
 import { createDeferredResizeObserver } from '../../utils/deferredResizeObserver';
+import { Card, Field, GermanyShell, Pane, SystemSection, Tiles, TimePlaceSection, glyphOf, factorName } from './GermanyKit';
+import { degMinText } from './uranianDialShared';
+import { prefetchPost } from '../../utils/ownAxisStepPrefetch';
 
 // 标准盘所需的「宫头对象」结构:{id:'House1'..'House12', lon, size, sign, signlon}。
 // AstroChartCircle.desposeHouses/getHouse 消费 lon/size/sign/signlon/id;此处从框的 cusps[12] 派生。
@@ -62,23 +59,15 @@ export function frameChartObjFromNatal(natalRoot, cusps){
 	};
 }
 
-// 六框 id ↔ 中文标签 ↔ 锚点说明(纯中性命名:定局法,无创始人/软件/书名)。
-const FRAME_OPTIONS = [
-	{ value: 'meridian', label: '子午局' },
-	{ value: 'ascendant', label: '上升局' },
-	{ value: 'sun', label: '太阳局' },
-	{ value: 'moon', label: '月亮局' },
-	{ value: 'node', label: '交点局' },
-	{ value: 'earth', label: '地球局' },
-];
+// 六框的名字见 UranianDialStyle(与 90° 盘的宫头线同一份);这里是各框怎么定宫
 const FRAME_LABEL = FRAME_OPTIONS.reduce((m, o) => { m[o.value] = o.label; return m; }, {});
 const FRAME_DESC = {
-	meridian: '东点为 1 宫头、天顶为 10 宫头(赤道分宫,各宫不等距)',
-	ascendant: '上升为 1 宫头(等宫)',
-	sun: '太阳落 4 宫(1 宫头 = ☉−90°,等宫)',
-	moon: '太阴落 10 宫(1 宫头 = ☽+90°,等宫)',
-	node: '北交为 1 宫头(等宫)',
-	earth: '0°巨蟹(天顶)固定,1 宫头恒 180°、与生时无关(等宫)',
+	meridian: '东点作 1 宫头、天顶作 10 宫头，按赤道分宫，各宫不等大。',
+	ascendant: '上升作 1 宫头，十二宫等大。',
+	sun: '太阳作 4 宫头，十二宫等大。',
+	moon: '月亮作 10 宫头，十二宫等大。',
+	node: '北交点作 1 宫头，十二宫等大。',
+	earth: '0° 天秤作 1 宫头、0° 巨蟹作 10 宫头，人人都一样。',
 };
 
 // 落宫表/轮盘的参与点:行星+三王+南北交+Asc/MC+8 TNP+白羊点(与后端 pts 口径一致)。
@@ -142,67 +131,79 @@ function degradeFrames(points){
 export default class UranianHouseFrames extends Component {
 	constructor(props){
 		super(props);
-		const disp = getStoredUranianDisplay();
 		this.state = {
-			frame: 'meridian',
-			overview: false,            // 缩略全览(六小轮)
+			frame: getStoredUranianDisplay().houseFrame,
+			overview: false,            // 六框并看
 			points: [],                 // [{id,lon}]
 			houseFrames: null,          // { frames:{...}, eastPoint, mc, asc }
-			degraded: false,            // 后端缺字段 → 前端等宫合成
-			loading: false,
-			note: null,
-			school: disp.school || 'classic',
-			vh: typeof window !== 'undefined' ? getPageLayoutHeight() : 900,   // 布局域实测
-			colW: 0, colH: 0,
+			degraded: false,            // 后端没给宫框 → 前端等宫合成
+			loading: false, note: null, failed: false,
+			active: null, mark: null,
+			w: 0, h: 0,
 		};
 		this.unmounted = false;
 		this.load = this.load.bind(this);
-		this._onResize = this._onResize.bind(this);
 		this._measure = this._measure.bind(this);
-		if (this.props.hook) this.props.hook.fun = () => { if (!this.unmounted) { this.load(); this._measure(); } };
+		this.lonOf = this.lonOf.bind(this);
+		this.setHost = (el) => { this._host = el; };
+		if (this.props.hook) this.props.hook.fun = () => {
+			if (this.unmounted) return;
+			const { houseFrame } = getStoredUranianDisplay();   // 90° 盘那边换过框,回来时跟上
+			if (houseFrame !== this.state.frame) this.setState({ frame: houseFrame });
+			this.load(); this._measure();
+		};
 	}
 	componentDidMount(){
 		this.unmounted = false;
 		this.load();
-		this._detachAppearance = watchChartAppearance(() => { if (!this.unmounted) { this.load(); } });   // 宫框轮的星座填色取自调色板(烘焙),切主题重算重画
-		if (typeof window !== 'undefined') window.addEventListener('resize', this._onResize);
-		if (typeof ResizeObserver !== 'undefined' && this._host){ this._ro = createDeferredResizeObserver(() => this._measure()); this._ro.observe(this._host); }
+		if (this._host){ this._ro = createDeferredResizeObserver(this._measure); if (this._ro) this._ro.observe(this._host); }
 		this._measure();
 	}
 	componentWillUnmount(){
 		this.unmounted = true;
-		if(this._detachAppearance){ this._detachAppearance(); this._detachAppearance = null; }
-		if (typeof window !== 'undefined') window.removeEventListener('resize', this._onResize);
 		if (this._ro){ this._ro.disconnect(); this._ro = null; }
 	}
-	componentDidUpdate(prev){ if (prev.fields !== this.props.fields) this.load(); }
-	_onResize(){ if (!this.unmounted){ this.setState({ vh: getPageLayoutHeight() }); this._measure(); } }
+	componentDidUpdate(prev){
+		if (prev.fields !== this.props.fields) this.load();
+		if (prev.chart !== this.props.chart && this.state.active) this.setState({ active: null, mark: null });
+	}
 	_measure(){
 		if (this.unmounted || !this._host) return;
-		const col = this._host.querySelector('.horosa-frames-chart-col');
-		if (!col) return;
-		const w = col.clientWidth, h = col.clientHeight;
-		if (w > 0 && h > 0 && (Math.abs(w - this.state.colW) > 2 || Math.abs(h - this.state.colH) > 2)) this.setState({ colW: w, colH: h });
+		const w = this._host.clientWidth, h = this._host.clientHeight;
+		if (w > 0 && h > 0 && (Math.abs(w - this.state.w) > 2 || Math.abs(h - this.state.h) > 2)) this.setState({ w, h });
+	}
+
+	// 停在黄道 / 宫制上:要画的盘与宫框先取好(请求体与 load 逐字相同)
+	warm(fields){
+		const params = fieldsToParams(fields);
+		if (!paramsReady(params)) return null;
+		return Promise.all([
+			prefetchPost('/chart', { ...params, cid: null }),
+			prefetchPost('/germany/midpoint', { ...params, ...schoolToBackendParams(getStoredUranianDisplay().school), frames: true }),
+		]);
 	}
 
 	async load(){
 		const params = fieldsToParams(this.props.fields);
-		if (!paramsReady(params)){ this.setState({ note: '请先设置出生日期/时间与经纬度', points: [], houseFrames: null }); return; }
-		const sp = schoolToBackendParams(this.state.school); // {school, includeTnp, ..., frames}
+		if (!paramsReady(params)){ this.setState({ note: '先在左边填好出生时间与地点', points: [], houseFrames: null }); return; }
+		const sp = schoolToBackendParams(getStoredUranianDisplay().school);   // 取数时现读:流派在 90° 盘那边随时会换
 		// 双触发收敛:挂钩与 componentDidUpdate 同一次改动各进一次 → 参数与流派全同的第二路跳过
 		const framesTrig = claimTrigger(this, 'load', JSON.stringify([params, sp]));
 		if (!framesTrig){ return; }
-		this.setState({ loading: true, note: null });
+		const seq = this._seq = (this._seq || 0) + 1;
+		const stale = () => this.unmounted || seq !== this._seq;
+		this.setState({ loading: true, note: null, failed: false });
 		try {
 			const [chartData, mid] = await Promise.all([
 				request(`${Constants.ServerRoot}/chart`, { body: JSON.stringify({ ...params, cid: null }), silent: true }),
 				request(`${Constants.ServerRoot}/germany/midpoint`, { body: JSON.stringify({ ...params, ...sp, frames: true }), silent: true }),
 			]);
-			if (this.unmounted) return;
 			// 后端响应走 {ResultCode, Result} 信封,真值在 .Result(与 UranianDialMain 同口径);兜底取原对象。
 			const chartObj = (chartData && chartData[Constants.ResultKey]) ? chartData[Constants.ResultKey] : chartData;
 			const m = (mid && mid[Constants.ResultKey]) ? mid[Constants.ResultKey] : mid;
 			if (!chartObj || !m) { settleTrigger(this, 'load', framesTrig, false); }   // request 吞错 resolve 空 → 同参允许重试
+			if (stale()) return;
+			if (!chartObj || !m) { this.setState({ loading: false, failed: true }); return; }
 			const tnp = (m && m.tnp) || [];
 			const points = collectPoints(chartObj, tnp);
 			if (m && m.houseFrames && m.houseFrames.frames){
@@ -213,163 +214,121 @@ export default class UranianHouseFrames extends Component {
 			}
 		} catch (e){
 			settleTrigger(this, 'load', framesTrig, false);
-			if (!this.unmounted) this.setState({ loading: false, note: '排盘失败,请稍后重试' });
+			if (!stale()) this.setState({ loading: false, failed: true });
 		}
 	}
 
-	// 当前框 cusps + 落宫表行。
 	frameData(key){
 		const hf = this.state.houseFrames;
-		const f = hf && hf.frames ? hf.frames[key] : null;
-		if (!f) return null;
-		return f;
+		return hf && hf.frames && hf.frames[key] ? hf.frames[key] : null;
 	}
-
+	// 「八颗虚星」关了就都不列(与 90° 盘同一个开关)
+	points(){
+		const all = this.state.points || [];
+		if (getStoredUranianDisplay().showTnp !== false) return all;
+		if (this._shown && this._shown.all === all) return this._shown.list;
+		this._shown = { all, list: all.filter((p) => !AstroText.isUranian(p.id) || p.id === AstroConst.ARIES_POINT) };
+		return this._shown.list;
+	}
+	lonOf(id){ const p = (this.state.points || []).find((x) => x.id === id); return p ? Number(p.lon) : NaN; }
 	tableRows(key){
 		const f = this.frameData(key);
-		const place = f ? f.placements : null;
-		return (this.state.points || []).map((p) => ({
-			key: p.id,
-			id: p.id,
-			lon: p.lon,
-			house: place ? (place[p.id] || (f ? planetHouse(p.lon, f.cusps) : '-')) : '-',
-		})).sort((a, b) => (a.house - b.house) || (a.lon - b.lon));
+		return this.points().map((p) => ({ id: p.id, lon: p.lon, house: f ? (f.placements && f.placements[p.id]) || planetHouse(p.lon, f.cusps) : 0 }))
+			.sort((a, b) => (a.house - b.house) || (a.lon - b.lon));
 	}
-
-	glyphCell(id){
-		const cn = AstroText.AstroMsgCN[id] || id;
-		// B1 手绘 SVG 字形优先(8 虚星+可选点);缺字形的虚星回退粗体缩写;真实体走全站字形字体。
-		const svg = tnpGlyph(id, 14);
-		if (svg) return <span title={cn} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>{svg}<span>{cn}</span></span>;
-		const tnp = AstroText.isUranian(id) && id !== AstroConst.ARIES_POINT;
-		if (tnp) return <span style={{ fontWeight: 600, letterSpacing: '0.3px' }} title={cn}>{AstroText.uranianGlyph(id)}</span>;
-		const ch = id === AstroConst.ARIES_POINT ? AstroText.AstroMsg[AstroConst.ARIES] : AstroText.AstroMsg[id];
-		return <span><span style={{ fontFamily: AstroConst.AstroChartFont, marginRight: 4 }}>{ch || ''}</span>{cn}</span>;
+	chooseFrame(frame){
+		this.setState({ frame, overview: false, active: null, mark: null });
+		saveUranianDisplay({ houseFrame: frame });
 	}
+	pick(id){
+		if (this.state.active === id) this.setState({ active: null, mark: null });
+		else this.setState({ active: id, mark: { ids: [id], lon: NaN } });
+	}
+	openDrawer(key){ if (this.props.dispatch) this.props.dispatch({ type: 'astro/openDrawer', payload: { key } }); }
 
-	dms(lon){
-		const L = ((lon % 360) + 360) % 360;
-		const si = Math.floor(L / 30);
-		const within = L - si * 30;
-		const d = Math.floor(within);
-		const m = Math.round((within - d) * 60);
-		const sigName = AstroConst.LIST_SIGNS[si];
-		const sigCh = AstroText.AstroMsg[sigName] || '';
-		const sigColor = signElementInk(sigName);   // 界面表格:四元素主题字色(盘面配色是为盘面底挑的,不当界面字色)
+	renderLeft(){
+		const { frame, overview } = this.state;
 		return (
-			<span style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-				{/* 星座字形固定等宽槽:与中点列表同口径,窄字形不贴数字、整列对齐。 */}
-				<span style={{ fontFamily: AstroConst.AstroChartFont, display: 'inline-block', minWidth: '1.35em', textAlign: 'center', marginRight: 2, color: sigColor }} title={AstroText.AstroMsgCN[sigName] || ''}>{sigCh}</span>
-				{d}°{m < 10 ? '0' + m : m}′
-			</span>
+			<>
+				<TimePlaceSection chart={this.props.chart} fields={this.props.fields} onChange={this.props.onChange} />
+				<XQSideSection iconName={sideSectionIcon('houses')} title="六宫框" storageKey="germany.frames" className="horosa-side-input-section">
+					<Field label="怎么看"><XQSegmented aria-label="怎么看" value={overview ? 'six' : 'one'} options={[{ value: 'one', label: '看一框' }, { value: 'six', label: '六框并看' }]} onChange={(e) => this.setState({ overview: e.target.value === 'six', active: null, mark: null })} /></Field>
+					<Field label="哪一框"><Tiles label="哪一框" value={frame} options={FRAME_OPTIONS} onChange={(v) => this.chooseFrame(v)} /></Field>
+				</XQSideSection>
+				<SystemSection fields={this.props.fields} onChange={this.props.onChange} onWarm={(f) => this.warm(f)} />
+			</>
 		);
+	}
+	renderTable(){
+		const { frame, active, degraded } = this.state;
+		const rows = this.tableRows(frame);
+		const f = this.frameData(frame);
+		const columns = [
+			{ title: '宫', dataIndex: 'house', key: 'house', width: 52, render: (n) => <span className={`xq-ger-house${n % 3 === 1 ? ' is-corner' : ''}`} title={n % 3 === 1 ? '角宫' : undefined}>{n || '—'}</span> },
+			{ title: '星', dataIndex: 'id', key: 'id', render: (id) => <span className="xq-ger-cell">{glyphOf(id)}<span>{factorName(id)}</span></span> },
+			{ title: '黄经', dataIndex: 'lon', key: 'lon', align: 'right', width: 104, render: (lon) => {
+				const at = ((lon % 360) + 360) % 360, sign = AstroConst.LIST_SIGNS[Math.floor(at / 30) % 12];
+				return <span className="xq-ger-cell"><span>{degMinText(at % 30)}</span><span className="xq-ger-glyph" style={{ color: signElementInk(sign) }} title={AstroText.AstroMsgCN[sign]}>{AstroText.AstroMsg[sign]}</span></span>;
+			} },
+		];
+		const note = f && f.degraded ? '这次没有取到赤道分宫，子午局先按上升等宫近似。' : (degraded ? '这次没有取到宫框，先按等宫合成。' : null);
+		return (
+			<Pane>
+				<Card title={`${FRAME_LABEL[frame]}落宫`} note={note} hint={FRAME_DESC[frame]}>
+					<XQTable className="xq-ger-table" size="small" rowKey="id" columns={columns} dataSource={rows} pagination={false} locale={{ emptyText: this.state.note || '还没有数据' }}
+						rowClassName={(r) => (active === r.id ? 'is-active' : '')} onRow={(r) => ({ onClick: () => this.pick(r.id) })} />
+				</Card>
+			</Pane>
+		);
+	}
+	renderBoard(){
+		const { overview, frame, note, failed, loading, w, h } = this.state;
+		const current = this.frameData(frame);
+		if (failed) return <XQState status="error" subject="六宫框" error="没有取到宫框" onRetry={this.load} />;
+		if (!current) return <XQState status={loading ? 'loading' : 'empty'} title={note || undefined} />;
+		if (overview){
+			const size = Math.round(Math.max(visualFloorPx(180), Math.min((w - 60) / 3, (h - 90) / 2)));
+			return (
+				<div className="xq-ger-six">
+					{FRAME_OPTIONS.map((o) => {
+						const f = this.frameData(o.value);
+						return (
+							<button key={o.value} type="button" className={o.value === frame ? 'is-active' : ''} aria-label={o.label} onClick={() => this.chooseFrame(o.value)}>
+								<span>{o.label}</span>
+								{f ? <UranianFrameWheel cusps={f.cusps} points={this.points()} size={size} frameKey={o.value} label={o.label} /> : null}
+							</button>
+						);
+					})}
+				</div>
+			);
+		}
+		const chart = this.frameChart(current);
+		if (!chart) return <UranianFrameWheel cusps={current.cusps} points={this.points()} size={Math.round(Math.max(visualFloorPx(300), Math.min(w, h) - 24))} frameKey={frame} label={FRAME_LABEL[frame]} />;
+		return (
+			<>
+				{/* 换框 = 换一套宫头:重建盘面,不沿用上一框的画法记忆 */}
+				<AstroChart key={`frame-${frame}`} value={chart} wheelArt={this.props.wheelArt} chartStyle={this.props.chartStyle} chartDisplay={this.props.chartDisplay || AstroConst.CHART_DEFAULTOPTS}
+					planetDisplay={this.props.planetDisplay} lotsDisplay={this.props.lotsDisplay} showAstroMeaning={this.props.showAstroMeaning} height="100%" />
+				<MidpointOverlay mark={this.state.mark} lonOf={this.lonOf} asc={this.lonOf(AstroConst.ASC)} />
+				<div className="horosa-chart-floating-tools">
+					<XQIconButton size="small" iconName="chartPanel" tooltip="星盘设置" onClick={() => this.openDrawer('selectchartdisplay')} />
+					<XQIconButton size="small" iconName="aspectGeo" tooltip="相位设置" onClick={() => this.openDrawer('selectasp')} />
+				</div>
+			</>
+		);
+	}
+	// 把这一框的宫头嫁接到本命盘上;输入没变就给同一个对象,盘面不重画
+	frameChart(f){
+		const { chart } = this.props;
+		if (!this._chart || this._chart.chart !== chart || this._chart.cusps !== f.cusps) this._chart = { chart, cusps: f.cusps, value: frameChartObjFromNatal(chart, f.cusps) };
+		return this._chart.value;
 	}
 
 	render(){
-		const { loading, note, frame, overview, houseFrames, degraded } = this.state;
-		const height = this.props.height || 700;
-		// 中间盘 size:取列宽/高较小者最大化(留边)。缩略全览的小轮上限 560;主框标准盘填满列(下方单算)。
-		const colMin = Math.max(visualFloorPx(220), Math.min(this.state.colW || 0, this.state.colH || 0) - 16);
-		const wheelSize = Math.min(560, colMin || 360);
-		// 主框标准盘尺寸:取列宽/高较小者撑满(不设 560 上限,标准盘越大越清晰);未测得时按列高兜底。
-		const chartSize = Math.max(visualFloorPx(360), (Math.min(this.state.colW || 0, this.state.colH || 0) - 12) || (height - 24));
-
-		const columns = [
-			{ title: '点', dataIndex: 'id', key: 'id', render: (id) => this.glyphCell(id) },
-			{ title: '黄经', dataIndex: 'lon', key: 'lon', render: (lon) => this.dms(lon) },
-			{ title: '落宫', dataIndex: 'house', key: 'house', width: 64, align: 'center', render: (h) => {
-				const n = Number(h);
-				const angular = n === 1 || n === 4 || n === 7 || n === 10;
-				return (
-					<span title={angular ? '角宫(1/4/7/10):最有力位置' : ''}
-						style={{ display: 'inline-block', minWidth: 24, padding: '0 6px', lineHeight: '20px', borderRadius: 10,
-							fontSize: 12, fontWeight: 600, textAlign: 'center', fontVariantNumeric: 'tabular-nums',
-							background: angular ? 'var(--horosa-accent, #b8860b)' : 'var(--horosa-table-row-alt, rgba(120,120,120,0.12))',
-							color: angular ? 'var(--horosa-on-accent)' : 'inherit' }}>{h}</span>
-				);
-			} },
-		];
-
-		const curFrame = this.frameData(frame);
-		const curDeg = curFrame && curFrame.degraded;
-
-		const left = (
-			<div className="horosa-frames-side" style={{ padding: '8px 6px 8px 12px' }}>
-				<div className="horosa-frames-seg">
-					{/* 框选择器:下拉栏(XQSelect=antd Select)更紧凑;onChange 直接给 value(非 e.target.value)。 */}
-					<XQSelect value={frame} options={FRAME_OPTIONS} onChange={(v) => this.setState({ frame: v })} className="horosa-frames-frame-seg" size="small" style={{ width: '100%' }} />
-				</div>
-				<div className="horosa-frames-desc" style={{ marginTop: 8, opacity: 0.75, fontSize: 12, lineHeight: 1.5 }}>{FRAME_DESC[frame]}</div>
-				<div className="horosa-frames-overview-row" style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
-					<XQSwitch size="small" checked={overview} onChange={(v) => this.setState({ overview: v })} />
-					<span style={{ fontSize: 13 }}>缩略全览(六框小轮)</span>
-				</div>
-				{degraded ? <div style={{ marginTop: 10, fontSize: 12, color: 'var(--horosa-text-secondary, #999)' }}>当前服务未返回宫框数据,已用等宫在前端合成;子午局为近似。</div> : null}
-				{curDeg ? <div style={{ marginTop: 6, fontSize: 12, color: 'var(--horosa-text-secondary, #999)' }}>子午局降级为上升等宫近似(需后端赤道分宫)。</div> : null}
-			</div>
-		);
-
-		// 主框标准盘:把所选框 cusps 嫁接到本命盘,复用 AstroChart(同主占星盘)。本命盘缺失则回退轻量小轮。
-		const frameChart = (!overview && curFrame && curFrame.cusps) ? frameChartObjFromNatal(this.props.chart, curFrame.cusps) : null;
-		const chart = overview ? (
-			<div className="horosa-frames-overview-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10, width: '100%' }}>
-				{FRAME_OPTIONS.map((o) => {
-					const f = this.frameData(o.value);
-					// 一行两轮(2×3 竖排):单轮显著放大;宽按半列、高按三行摊,420 封顶防超列。
-					const small = Math.max(200, Math.min((this.state.colW || 480) / 2 - 16, ((this.state.colH || 900) - 84) / 3, 420));
-					return (
-						<div key={o.value} style={{ textAlign: 'center' }}>
-							<div style={{ fontSize: 12, opacity: 0.8, marginBottom: 2 }}>{o.label}{f && f.degraded ? '(近似)' : ''}</div>
-							{f ? <UranianFrameWheel cusps={f.cusps} points={this.state.points} size={small} frameKey={o.value} label="" /> : <XQEmpty image={XQEmpty.PRESENTED_IMAGE_SIMPLE} description={false} />}
-						</div>
-					);
-				})}
-			</div>
-		) : (
-			frameChart ? (
-				// key=frame:换框时强制重建标准盘(确保按新 houses 重绘,不吃旧 d3 签名)。
-				<div style={{ width: chartSize, height: chartSize, maxWidth: '100%' }}>
-					<AstroChart key={`frame-${frame}`} value={frameChart} wheelArt={this.props.wheelArt} chartDisplay={this.props.chartDisplay || AstroConst.CHART_DEFAULTOPTS} planetDisplay={this.props.planetDisplay} lotsDisplay={this.props.lotsDisplay} showAstroMeaning={this.props.showAstroMeaning} width="100%" height="100%" />
-				</div>
-			) : (
-				curFrame ? <UranianFrameWheel cusps={curFrame.cusps} points={this.state.points} size={wheelSize} frameKey={frame} label={FRAME_LABEL[frame]} />
-					: <XQEmpty image={XQEmpty.PRESENTED_IMAGE_SIMPLE} description={note || '无数据'} />
-			)
-		);
-
-		const right = (
-			<div className="horosa-frames-table-wrap" style={{ padding: '8px 12px 8px 6px' }}>
-				<div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-					<span style={{ fontSize: 13, fontWeight: 600 }}>{FRAME_LABEL[frame]} · 落宫表</span>
-					<span className="horosa-panel-count">{this.tableRows(frame).length}</span>
-					<span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--horosa-text-soft, rgba(120,120,120,0.85))' }}>
-						<span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 5, background: 'var(--horosa-accent, #b8860b)', marginRight: 3, verticalAlign: '-1px' }} />角宫
-					</span>
-				</div>
-				<XQTable
-					columns={columns}
-					dataSource={this.tableRows(frame)}
-					size="small"
-					pagination={false}
-					locale={{ emptyText: note || '无数据' }}
-				/>
-			</div>
-		);
-
-		// 同一个槽的高度只有一个来源:宿主 height(props)→ 纵向 flex 链一路 100% 传到三列,两侧滚动盒 / 中列都按自己的格高排
-		//(此前两侧滚动盒写 maxHeight =「height − 24」、中列 minHeight 同一常数,加上 Row / Spin 包装的偏移,比页签框高出 16px、底部被裁)
-		const fill = { height: '100%', minHeight: 0 };
-		const sideScroll = { ...fill, overflowY: 'auto' };
 		return (
-			<div className="horosa-frames-host" ref={(el) => { this._host = el; }} style={{ height, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-				<XQSpin spinning={loading} wrapperClassName="horosa-frames-spin">
-					<Row className="horosa-frames-layout" gutter={10} wrap={false} style={fill}>
-						<Col span={5} className="horosa-frames-side-col" style={fill}><div style={sideScroll}>{left}</div></Col>
-						<Col span={13} className="horosa-frames-chart-col" style={{ ...fill, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>{chart}</Col>
-						<Col span={6} className="horosa-frames-side-col" style={fill}><div style={sideScroll}>{right}</div></Col>
-					</Row>
-				</XQSpin>
-			</div>
+			<GermanyShell {...this.props.nav} left={this.renderLeft()} right={this.renderTable()} boardRef={this.setHost} className={this.state.overview ? 'is-six' : 'is-wheel'}>
+				{this.renderBoard()}
+			</GermanyShell>
 		);
 	}
 }

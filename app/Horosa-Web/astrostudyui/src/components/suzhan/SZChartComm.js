@@ -1,4 +1,3 @@
-import * as d3 from 'd3';
 import * as AstroConst from '../../constants/AstroConst';
 import Su28Chart from '../su28/Su28Chart';
 import * as SZConst from '../suzhan/SZConst';

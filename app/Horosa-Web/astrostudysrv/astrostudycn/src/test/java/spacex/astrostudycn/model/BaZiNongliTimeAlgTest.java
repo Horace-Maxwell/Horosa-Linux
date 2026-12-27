@@ -24,7 +24,7 @@ public class BaZiNongliTimeAlgTest {
 
 	@Test
 	public void lunarDateFollowsTheSelectedTimeAlgorithm() {
-		// 真太阳时 = 1976-07-05 23:59:14 → 六月初九;钟表时刻 / 平太阳时(00:03:48)都在 7 月 6 日 → 六月初十
+		// 真太阳时 = 1976-07-05 23:59:13(平太阳时 00:03:48,时差 −274.6 秒)→ 六月初九;钟表时刻 / 平太阳时(00:03:48)都在 7 月 6 日 → 六月初十
 		Map<String, Object> real = nongli(TimeZiAlg.RealSun);
 		Map<String, Object> direct = nongli(TimeZiAlg.DirectTime);
 		Map<String, Object> mean = nongli(TimeZiAlg.LocalMao);
@@ -39,8 +39,8 @@ public class BaZiNongliTimeAlgTest {
 	public void trueSolarRowKeepsTrueSolarTime() {
 		for (TimeZiAlg alg : new TimeZiAlg[] {TimeZiAlg.RealSun, TimeZiAlg.DirectTime, TimeZiAlg.LocalMao}) {
 			Map<String, Object> n = nongli(alg);
-			Assert.assertEquals(alg.toString(), "1976-07-05 23:59:14", n.get("birth"));
-			Assert.assertEquals(alg.toString(), "1976-07-05 23:59:14", n.get("solarTime"));
+			Assert.assertEquals(alg.toString(), "1976-07-05 23:59:13", n.get("birth"));
+			Assert.assertEquals(alg.toString(), "1976-07-05 23:59:13", n.get("solarTime"));
 			Assert.assertEquals(alg.toString(), "1976-07-06 00:10:00", n.get("clockTime"));
 		}
 	}

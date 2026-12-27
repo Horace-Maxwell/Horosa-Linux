@@ -11,8 +11,7 @@
   "components/mundane/main/cycleCards.js": 9,
   "components/mundane/main/vedicCards.js": 20,
   "components/mundane/main/westernCards.js": 11,
-  "components/xuanshi/XuanShiMain.js": 1,
-  "components/zeri/ConditionBuilderModal.js": 14
+  "components/xuanshi/XuanShiMain.js": 1
  },
  "shortCell": {
   "components/astro/TermsEditor.js": 2,

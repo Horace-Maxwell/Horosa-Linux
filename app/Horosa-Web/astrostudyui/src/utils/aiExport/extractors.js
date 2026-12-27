@@ -1,12 +1,12 @@
 // AI 导出 · 各技法的页面内容抽取(星盘 / 六爻 / 六壬 / 金口 / 奇门 / 三式 / 推运各页 / 历法 / 通用)。
 // 由 utils/aiExport.js 门面统一对外导出。
 import { isAstroLikeExportKey, DERIVED_ASTRO_MODULE_KEYS, DERIVED_ASTRO_NO_NATAL_FALLBACK_KEYS } from './presets';
-import { snapshotModuleKeyByContextKey, requestModuleSnapshotRefresh } from './settingsModel';
+import { snapshotModuleKeyByContextKey, requestModuleSnapshotRefresh, pageHasNothing } from './settingsModel';
 import { findIndiaActivePane } from './contextResolve';
 import { getAIExportEffectiveSectionsForTechnique } from './settingsGroups';
 import { getStore } from '../storageutil';
 import {
-	getAstroCachedContent, getModuleCachedContent, getModuleSnapshotPayload, getSanshiDisplayFieldSignature,
+	getAstroCachedContent, getModuleCachedContent as storedModuleContent, getModuleSnapshotPayload, getSanshiDisplayFieldSignature,
 	isSanshiSnapshotMatchedCurrent, getIndiaCachedContent,
 } from './snapshotLookup';
 import { escapeRegExp } from './meaning';
@@ -14,10 +14,22 @@ import { normalizeExportKey } from './exportKeys';
 import { prepareModuleSnapshot } from '../moduleSnapshotRefresh';
 import { isUserSectionsExplicitlyCleared } from './sectionFilter';
 
+// 页面在场却还没起课:不拿以前存的那一份顶替(导出的一定是眼前这一页)
+const getModuleCachedContent = (name)=>(pageHasNothing(name) ? '' : storedModuleContent(name));
+
 // 五个派生键的模块快照(各页出盘即存)优先——此前恒读 astro 单例=
 // 本命盘冒充分盘(用户看十三分/调波/龙盘/重置盘,AI 读到的却是本命)。无模块快照(老会话/未出盘)
 // 回落单例(旧行为,不硬断)。astrochart_like 聚合键与 locastro(ACG 自有链)不在此列。
 // (键表在 presets.js:DERIVED_ASTRO_MODULE_KEYS / DERIVED_ASTRO_NO_NATAL_FALLBACK_KEYS)
+
+// 开机先画的那张在屏上时,正文要等正式结果(差农历与「可能性」文字):等到为止,最多 15 秒
+async function formalChartArrived(){
+	const showingEarly = ()=>{ const s = getStore(); return !!(s && s.astro && !s.astro.chartObj && s.astro.bootEarly); };
+	for(let i = 0; i < 300 && showingEarly(); i += 1){
+		// eslint-disable-next-line no-await-in-loop
+		await new Promise((r)=>setTimeout(r, 50));
+	}
+}
 
 export async function extractAstroContent(context){
 	const isAstroLike = !!(context && isAstroLikeExportKey(context.key));
@@ -37,6 +49,7 @@ export async function extractAstroContent(context){
 			}
 		}
 		// 星盘系导出固定走计算快照，不读取右侧栏目DOM。
+		await formalChartArrived();
 		const cached = getAstroCachedContent();
 		return cached || '';
 	}
@@ -77,6 +90,7 @@ export async function extractSixYaoContent(context){
 	if(refreshedGuazhan){
 		return refreshedGuazhan;
 	}
+	if(pageHasNothing('guazhan')){ return ''; }
 	const refreshedSixyao = await requestModuleSnapshotRefresh('sixyao');
 	if(refreshedSixyao){
 		return refreshedSixyao;
@@ -108,6 +122,7 @@ function hasAnySectionTitle(content, titles){
 export async function extractLiuRengContent(context){
 	void context;
 	const refreshedSnapshot = await requestModuleSnapshotRefresh('liureng');
+	if(pageHasNothing('liureng')){ return ''; }
 	if(refreshedSnapshot){
 		const hasGeJuRef = hasAnySectionTitle(refreshedSnapshot, ['大格', '小局', '参考', '概览']);
 		if(hasGeJuRef){
@@ -157,6 +172,7 @@ export async function extractJinKouContent(context){
 export async function extractQiMenContent(context){
 	void context;
 	const refreshedSnapshot = await requestModuleSnapshotRefresh('qimen');
+	if(pageHasNothing('qimen')){ return ''; }   // 换了时刻而取盘失败:页上没有盘,不拿上一局顶替
 	if(refreshedSnapshot){
 		const hasYiGua = hasSectionTitle(refreshedSnapshot, '奇门演卦');
 		const hasBaGong = hasSectionTitle(refreshedSnapshot, '八宫详解');
@@ -530,13 +546,14 @@ export async function extractFengShuiContent(context){
 export const CALENDAR_SUB_SOURCE_LABELS = ['农历', '老黄历', '通书择日', '日子馆'];
 
 export async function extractCalendarContent(context){
-	void context;
-	const subs = [
+	const all = [
 		{ mod: 'calendar', label: CALENDAR_SUB_SOURCE_LABELS[0] },
 		{ mod: 'calendar-huangli', label: CALENDAR_SUB_SOURCE_LABELS[1] },
 		{ mod: 'calendar-tongshu', label: CALENDAR_SUB_SOURCE_LABELS[2] },
 		{ mod: 'calendar-rizi', label: CALENDAR_SUB_SOURCE_LABELS[3] },
 	];
+	const page = context && context.page;
+	const subs = page ? all.filter((x)=>x.mod === `calendar-${page}`) : all;
 	const parts = [];
 	for(let i = 0; i < subs.length; i++){
 		// eslint-disable-next-line no-await-in-loop

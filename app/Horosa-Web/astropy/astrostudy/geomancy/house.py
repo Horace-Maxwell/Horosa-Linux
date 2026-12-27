@@ -163,7 +163,7 @@ def ascendant_from_source(house_chart: Dict[int, int], zodiac_system: str = "cla
         return {"asc_source": "h1_figure", "figure": name(fig), "sign": sign,
                 "sign_zh": SIGN_ZH.get(sign, sign),
                 "real_chart_requested": True,
-                "real_chart_unavailable": "缺所问之时地或星历不可用,已回落「取第一宫之图」"}
+                "real_chart_unavailable": "缺所问之时地或星历不可用，已回落「取第一宫之图」"}
     if src == "fresh_points":
         r = rng or system_random()
         f = 0
@@ -212,7 +212,7 @@ def house_signs(asc_sign: str, house_system: str = "whole_sign",
     return {
         "house_system": hs,
         "degenerate_to_whole_sign": degenerate,
-        "note": ("地占定局只出上升星座而无度数,象限分宫须有宫头度数,故此处退化为整宫制"
+        "note": ("地占定局只出上升星座而无度数，象限分宫须有宫头度数，故此处退化为整宫制"
                  if degenerate else None),
         "signs": [{"house": k + 1, "sign": s, "sign_zh": SIGN_ZH.get(s, s)}
                   for k, s in enumerate(signs)],

@@ -73,7 +73,7 @@ async function build(opts){
 	const quiet = !!(opts && opts.quiet) || process.argv.includes('--quiet');
 	let esbuild;
 	try{ esbuild = require(path.join(UI, 'node_modules/esbuild')); }catch(e){
-		console.error('[horosa] 找不到 esbuild:先在 Horosa-Web/astrostudyui 里装依赖(npm ci),或运行 ./horosa setup');
+		console.error('[horosa] 找不到 esbuild:先在 Horosa-Web/astrostudyui 里装依赖(npm ci)，或运行 ./horosa setup');
 		process.exit(2);
 	}
 	const t0 = Date.now();
@@ -98,7 +98,7 @@ async function build(opts){
 	}finally{
 		[tmpOut, tmpInfo].forEach((f)=>{ try{ fs.unlinkSync(f); }catch(e){ /* 已改名 / 没产生 */ } });
 	}
-	if(!quiet){ console.error(`[horosa] 无头运行时已打包:${path.relative(process.cwd(), OUT)}(${Date.now() - t0} ms)`); }
+	if(!quiet){ console.error(`[horosa] 无头运行时已打包：${path.relative(process.cwd(), OUT)}(${Date.now() - t0} ms)`); }
 }
 
 // 重打的互斥锁(目录锁,mkdir 原子):两个进程同时发现产物陈旧时只让一个打,另一个等它打完直接用。
@@ -125,5 +125,5 @@ async function withBuildLock(fn){
 
 module.exports = { build, withBuildLock, newestMtime, sourceNewest, HEADLESS_BUNDLED, OUT, OUT_DIR };
 if(require.main === module){
-	build().catch((e)=>{ console.error('[horosa] 打包失败:', (e && e.errors ? e.errors.slice(0, 10).map((x)=>`${x.text} @ ${x.location && x.location.file}:${x.location && x.location.line}`).join('\n') : e)); process.exit(1); });
+	build().catch((e)=>{ console.error('[horosa] 打包失败：', (e && e.errors ? e.errors.slice(0, 10).map((x)=>`${x.text} @ ${x.location && x.location.file}:${x.location && x.location.line}`).join('\n') : e)); process.exit(1); });
 }

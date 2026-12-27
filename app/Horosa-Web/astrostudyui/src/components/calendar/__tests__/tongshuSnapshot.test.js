@@ -14,6 +14,11 @@ describe('通书择日 AI 快照 · 董公', () => {
 		expect(text).toContain('三煞方：西');
 	});
 
+	test('三元玄空大卦:年、月、日三柱都写卦、卦数与卦运', () => {
+		const t = buildTongshuSnapshotText({ ...DEFAULT_TONGSHU_SETTINGS, school: 'sanyuan' }, '2026-05-04');
+		expect(t).toMatch(/^日课四柱：年丙午\(泽风大过·4·3运\) 月壬辰\(山天大畜·\d·\d运\) 日戊寅\(雷火丰·8·6运\)$/m);
+	});
+
 	test('未实现流派回落占位不抛', () => {
 		const t = buildTongshuSnapshotText({ ...DEFAULT_TONGSHU_SETTINGS, school: 'wutu' }, '2026-07-13');
 		expect(t).toContain('流派：天元乌兔');

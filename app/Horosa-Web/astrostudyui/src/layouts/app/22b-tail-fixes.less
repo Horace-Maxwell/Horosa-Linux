@@ -78,23 +78,6 @@
    并有 ResizeObserver 重画,所以只需把 svg 钉在所在列之内(max-height:100%):任何缩放档 / 引擎 / 窗高都自适应,1:1 时既不裁也不留白。
    居中列是 grid,先把唯一行定成 minmax(0,1fr),百分比才有可解的包含块;骰子页盘面在底部 Tabs 里,内容链定高(与星运返照同一手法)。 */
 :global {
-	.horosa-workspace-shell .xq-chart-renderer-germany .horosa-midpoint-chart-col {
-		grid-template-rows: minmax(0, 1fr);
-	}
-	.horosa-workspace-shell .xq-chart-renderer-germany .horosa-midpoint-chart-col > svg {
-		max-height: 100%;
-		display: block;
-	}
-	.horosa-workspace-shell .horosa-dice-chart-panel > .ant-tabs > .ant-tabs-content-holder,
-	.horosa-workspace-shell .horosa-dice-chart-panel > .ant-tabs > .ant-tabs-content-holder > .ant-tabs-content,
-	.horosa-workspace-shell .horosa-dice-chart-panel > .ant-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane {
-		height: 100%;
-		min-height: 0;
-	}
-	.horosa-workspace-shell .horosa-dice-chart-panel > .ant-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane:not(.ant-tabs-tabpane-hidden) > svg {
-		max-height: 100%;
-		display: block;
-	}
 }
 
 /* 空的 textarea(只显示占位符)在 z>1 时占位符内盒按「内容宽×z」布局:
@@ -129,8 +112,8 @@
 		display: flex;
 		pointer-events: none;
 	}
+	.horosa-workspace-shell .horosa-liureng-stage-empty > .xq-hall { pointer-events: auto; }
 }
-
 
 /* 各技法页主栅格此前写死「中列 ≥480~720px、侧栏 ≥245~400px」,
    壳放大到 1.8 时布局视口只有 960px,总和超宽 → grid overflow:hidden 从右侧裁掉右栏(数算/策天/择日/辅盘子盘/主限法盘… 真机实报同族)。
@@ -259,29 +242,12 @@
 /* 塔罗牌面原是定尺(卡最小高 152 / 牌图 ≤96px / 符号 30px / 牌名 15px),
    缩小档留一大片空白。各尺寸改 max(原值, N·lvw):zoom=1(lvw≈17.3)与原值持平,0.7 档按比例放大约 1.4 倍(图与字同比例,不变形),放大档不变。 */
 :global {
-	.horosa-workspace-shell .horosa-tarot-card { min-height: ~"max(152px, calc(8.8 * var(--horosa-lvw, 1vw)))"; }
-	.horosa-workspace-shell .horosa-tarot-card-img { max-width: ~"max(96px, calc(5.5 * var(--horosa-lvw, 1vw)))"; }
-	.horosa-workspace-shell .horosa-tarot-card-symbol { font-size: ~"max(30px, calc(1.75 * var(--horosa-lvw, 1vw)))"; }
-	.horosa-workspace-shell .horosa-tarot-card-name { font-size: ~"max(15px, calc(0.87 * var(--horosa-lvw, 1vw)))"; }
 }
 
 /* 行星中点右栏:列表高原写死「工作区高−180」,1.8 档失真 10px 把右栏(overflow-y:auto)撑出第二条滚动条。
    右栏本是 flex 列:控制区定高、中点/相位 Tabs 吃余高并走定高链(holder/content/tabpane 100%),列表 100% 跟随,零常数。 */
 :global {
-	.horosa-workspace-shell .horosa-midpoint-side-col > .horosa-midpoint-side-tabs {
-		flex: 1 1 auto;
-		/* 1.8 档右栏只有 ~372px、控制区就占 316px:列表区至少留 200px(页签 44 + 列表 156),放不下时由右栏滚动(兜底),绝不把列表压成 0 高 */
-		min-height: 200px;
-		width: 100%;
-	}
-	.horosa-workspace-shell .horosa-midpoint-side-tabs > .ant-tabs-content-holder {
-		min-height: 0;
-	}
-	.horosa-workspace-shell .horosa-midpoint-side-tabs > .ant-tabs-content-holder > .ant-tabs-content,
-	.horosa-workspace-shell .horosa-midpoint-side-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane {
-		height: 100%;
-		min-height: 0;
-	}
+
 }
 
 /* 下拉选项放不下时折行显示全文(antd 缺省单行省略:黄道「Galactic Center …」两条截成一模一样、宫制 / 纳气盘法 / 牌组同病)。
@@ -304,23 +270,8 @@
 	}
 }
 
-/* 空态提示:合盘两张盘未选齐(跟在「排盘」右侧、文流内一行;早先绝对定位在盘区正中,会压在子盘的表格 / 盘与相位栏的分界上)、八卦类象首启未选卦(顶部一行) */
+/* 空态提示:八卦类象首启未选卦(顶部一行) */
 :global {
-	.horosa-workspace-shell .horosa-relative-action-col {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		min-width: 0;
-	}
-	.horosa-workspace-shell .horosa-relative-action-col > .ant-btn { flex: 0 0 auto; }
-	.horosa-workspace-shell .horosa-relative-empty-hint {
-		flex: 1 1 auto;
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		color: var(--horosa-text-secondary);
-	}
 	.horosa-workspace-shell .horosa-guasym-empty-hint {
 		padding: 4px 2px 8px;
 		color: var(--horosa-text-secondary);
@@ -351,6 +302,8 @@
    这里的覆盖必须同样 !important 且选择器严格更具体,否则内层内容区被压回 visible、内容整段落在卡身裁切框外够不着。
    三张带内层页签的卡(太乙 / 六壬 / 遁甲)同一套:内层页签条固定在卡顶,只有它下面的内容滚。 */
 :global {
+	// 外层页签页是横排 flex:卡片不设 min-width 0 就按内层页签条的全长撑开(英文页签名长,正文右边一截落到屏幕外)
+	.horosa-workspace-shell .horosa-sanshi-redesign .horosa-sanshi-info-panel .horosa-sanshi-right-tabs .ant-card.horosa-sanshi-subtabs-card { min-width: 0; }
 	.horosa-workspace-shell .horosa-sanshi-redesign .horosa-sanshi-info-panel .horosa-sanshi-right-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane > .ant-card.horosa-sanshi-subtabs-card > .ant-card-body {
 		overflow-y: hidden !important;
 		display: flex;
@@ -384,17 +337,6 @@
 	}
 }
 
-/* 黄道星释基点单选(两列):组宽 < 160px(放大档右栏)时符号与名称折行、行高随内容;常规宽度不挂属性,一字不变。行内 style 定高,故用 !important 覆盖。 */
-:global {
-	[data-zr-narrow] .horosa-zr-base-radio.ant-radio-wrapper {
-		height: auto !important;
-		min-height: 28px;
-		line-height: 18px !important;
-		white-space: normal !important;
-		padding: 5px 0;
-	}
-}
-
 /* 窄栏 / 放大档「固定 N 列网格」与「两字标签」同族(真内核 1.8 档逐页签巡检实抓):
    ① 固定 repeat(N, 1fr) 的选项 / 卡片网格 → repeat(auto-fill, minmax(max(下限, 1/N 栏宽), 1fr)):栏宽够时仍是 N 等分(列下限 = 1/N 栏宽,逐像素同宽),
       栏被压窄时列下限取「放得下整条标签」的定值、自动退列 —— 不再把两字标签挤成逐字竖排、把长标签裁掉;
@@ -404,10 +346,7 @@
 	.horosa-workspace-shell .horosa-guazhan-toggle-grid {
 		grid-template-columns: repeat(auto-fill, minmax(~"max(76px, calc((100% - 16px) / 3 - 1px))", 1fr));
 	}
-	.horosa-workspace-shell .horosa-guazhan-toggle-grid.horosa-guazhan-toggle-grid-2,
-	.horosa-workspace-shell .horosa-guazhan-toggle-grid.horosa-tarot-toggle-grid {
-		grid-template-columns: repeat(auto-fill, minmax(~"max(76px, calc((100% - 8px) / 2 - 1px))", 1fr));
-	}
+
 	.horosa-workspace-shell .horosa-horary-option-card {
 		grid-template-columns: repeat(auto-fill, minmax(~"max(128px, calc((100% - 8px) / 2 - 1px))", 1fr));
 	}
@@ -426,8 +365,7 @@
 	.horosa-workspace-shell .horosa-huangji-gua-grid.is-xinyi {
 		grid-template-columns: repeat(auto-fill, minmax(~"max(64px, calc((100% - 16px) / 3 - 1px))", 1fr));
 	}
-	.horosa-workspace-shell .horosa-shenyishu-pillar-grid,
-	.horosa-workspace-shell .horosa-kinastro-pillar-grid {
+	.horosa-workspace-shell .horosa-shenyishu-pillar-grid {
 		grid-template-columns: repeat(auto-fill, minmax(~"max(76px, calc((100% - 30px) / 4 - 1px))", 1fr));
 	}
 	/* 弹性行里标签不收缩后,整行放不下时让行折到下一行(运限行「今」徽、起卦摇钱行的爻名),不再把行尾裁掉 */
@@ -540,60 +478,6 @@
 /* 辅盘实验页(变换盘 / 黄道制)右栏表格:行高放宽、表头小字淡色、悬停整行微亮;单元格内容见 auxchart/auxTableCells。
    紧凑档(.horosa-prog-dense)的行距规则选择器更具体,照常压过这里。 */
 :global {
-	.horosa-workspace-shell .horosa-aux-table table {
-		font-size: 12.5px;
-	}
-	.horosa-workspace-shell .horosa-aux-table th {
-		padding: 8px 8px !important;
-		color: var(--horosa-text-soft, rgba(148, 163, 184, 0.9));
-		font-weight: 500;
-		font-size: 11.5px;
-		letter-spacing: 0.06em;
-	}
-	.horosa-workspace-shell .horosa-aux-table td {
-		padding: 7px 8px !important;
-		vertical-align: middle !important;
-		border-bottom-color: rgba(148, 163, 184, 0.1) !important;
-	}
-	.horosa-workspace-shell .horosa-aux-table tbody tr:hover td {
-		background: rgba(214, 167, 85, 0.07);
-	}
-	.horosa-workspace-shell .horosa-aux-table .horosa-aux-muted {
-		color: var(--horosa-text-soft, rgba(148, 163, 184, 0.9));
-	}
-	.horosa-workspace-shell .horosa-aux-table .horosa-aux-house {
-		color: var(--horosa-accent);
-		font-weight: 600;
-	}
-	/* 开关做成和下拉框同高同框的一格:左边一句当前状态,右边开关,整格可点 */
-	.horosa-workspace-shell .horosa-aux-switch-field {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
-		box-sizing: border-box;
-		min-height: var(--horosa-control-height, 32px);
-		padding: 0 10px 0 11px;
-		border: 1px solid var(--horosa-border);
-		border-radius: 8px;
-		background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), transparent), var(--horosa-panel-soft);
-		color: var(--horosa-text-soft, var(--horosa-text));
-		cursor: pointer;
-		user-select: none;
-		transition: border-color 0.2s;
-	}
-	.horosa-workspace-shell .horosa-aux-switch-field:hover {
-		border-color: var(--horosa-accent);
-	}
-	.horosa-workspace-shell .horosa-aux-switch-field.is-on {
-		color: var(--horosa-text);
-	}
-	.horosa-workspace-shell .horosa-aux-switch-field .horosa-aux-switch-text {
-		font-size: var(--horosa-fs-body);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
 }
 
 /* 操作手册外壳(components/help/HelpBook):左栏父级菜单 + 右栏单技法手册。弹窗挂在 portal 里,规则不加工作区壳前缀,颜色只用 :root 上的变量。 */
@@ -663,18 +547,16 @@
 		color: var(--horosa-accent-strong, var(--horosa-accent));
 		font-weight: 700;
 	}
-	.horosa-help-book-item-label {
+	.horosa-help-book-item-label {   /* 章名写全:放不下就折到第二行(英文章名常比栏宽) */
 		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		overflow-wrap: break-word;
 	}
 	.horosa-help-book-here {
 		flex: 0 0 auto;
 		padding: 0 6px;
 		border: 1px solid var(--horosa-accent);
 		border-radius: 9px;
-		color: var(--horosa-accent);
+		color: var(--horosa-gold-ink);
 		font-size: 10.5px;
 		font-weight: 600;
 		line-height: 16px;
@@ -716,7 +598,44 @@
 	.horosa-help-book-body > section:first-child > div:first-child {
 		margin-top: 4px;
 	}
-	/* 术语中英对照(英文界面):一词一行,英文在左、中文原名在右 */
+	/* 依据与算法:缺省收起的一栏,整行可点;展开后内容落在凹陷底上 */
+	.horosa-help-basis {
+		margin: 4px 0 14px;
+		border: 1px solid var(--horosa-border);
+		border-radius: 10px;
+		overflow: hidden;
+	}
+	.horosa-help-basis > summary {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 9px 14px;
+		color: var(--horosa-text-soft);
+		font-size: var(--horosa-fs-body);
+		font-weight: 600;
+		line-height: 1.5;
+		list-style: none;
+		cursor: pointer;
+		transition: color 0.15s, background 0.15s;
+	}
+	.horosa-help-basis > summary::-webkit-details-marker { display: none; }
+	.horosa-help-basis > summary::before {
+		content: '';
+		flex: none;
+		width: 6px;
+		height: 6px;
+		margin: 0 3px 0 1px;
+		border-right: 1.5px solid currentColor;
+		border-bottom: 1.5px solid currentColor;
+		transform: rotate(-45deg);
+		transition: transform 0.15s;
+	}
+	.horosa-help-basis[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
+	.horosa-help-basis > summary:hover { background: var(--horosa-accent-soft); color: var(--horosa-accent-strong, var(--horosa-accent)); }
+	.horosa-help-basis > summary:focus-visible { outline: var(--horosa-focus-outline); outline-offset: -2px; }
+	.horosa-help-basis[open] > summary { border-bottom: 1px solid var(--horosa-border); color: var(--horosa-text); }
+	.horosa-help-basis-body { padding: 12px 16px 6px; background: var(--horosa-panel-soft); }
+	/* 术语对照(英文 / 日文界面):一词一行,译名在左、中文原名在右 */
 	.horosa-term-glossary h3 {
 		margin: 18px 0 6px;
 		font-size: var(--horosa-fs-body-lg);
@@ -770,7 +689,7 @@
 	}
 	.horosa-help-book-pager button:hover {
 		border-color: var(--horosa-accent);
-		color: var(--horosa-accent);
+		color: var(--horosa-gold-ink);
 	}
 }
 :global {
@@ -790,6 +709,11 @@
    只做别名与「主色底上的前景色」两件事;各组件的版式不在这里改。
    ============================================================================ */
 :global {
+	.horosa-dark-surface,
+	.horosa-pdsphere-chrome,
+	.pdm-pop-dark,
+	.horosa-pdsphere-dark-pop,
+	.horosa-pdsphere-ext-pop,
 	:root {
 		--ant-primary-color: var(--horosa-accent);
 		--ant-primary-color-hover: var(--horosa-accent-strong);
@@ -1249,10 +1173,12 @@
         min-height: var(--horosa-bottom-dock-height);
         max-height: var(--horosa-bottom-dock-height);
         margin: 0;
-        padding: 0 30px 0 10px;   /* 右端让出右下角后端状态灯(固定在右 12px、下 12px,12px 见方),AI助手不被压着 */
-        border-right-width: 0;
-        border-bottom-width: 0;
-        border-radius: 6px 0 0 0;
+        padding: 0 34px 0 8px;   /* 右端让出右下角后端状态灯(固定在右 12px、下 12px,12px 见方),AI助手不被压着 */
+        border: solid var(--horosa-border);
+        border-width: 1px 0 0;   /* 只有上沿一道细线:整条是一块安静的底,不再框在盒子里 */
+        border-radius: 0;
+        background: var(--horosa-bg);   /* 与页面同一个底色,不透明:钉在内容上面时不透字 */
+        box-shadow: none;
         overflow: hidden;
     }
     // 钉在可见范围时(utils/dockKeepInView:外层滚动、底栏被提到可见下沿)盖在内容上:抬一层、上沿加一道与面板同色系的阴影分开内容
@@ -1280,22 +1206,47 @@
         display: flex;
         flex: none;
         align-items: center;
-        gap: 6px;
+        gap: 2px;
     }
+    // 组与组之间:一道 28px 高的细线
     :root .horosa-workspace-shell .horosa-quick-group + .horosa-quick-group {
         margin-left: 10px;
         padding-left: 10px;
-        border-left: 1px solid var(--horosa-border);
+        background: linear-gradient(var(--horosa-border), var(--horosa-border)) ~"left center / 1px 28px no-repeat";
     }
     :root .horosa-workspace-shell .horosa-quick-group.is-end {
         margin-left: auto;
     }
-    // 常规宽度下定宽 88px(位置每页一致);窗口窄或放大档放不下时一起收窄(下限 60px),最右的 AI助手不被裁到看不见
+    // 常规宽度下定宽 80px(位置每页一致);平时不画框不铺底,只有图标和名字,指到才亮一块底;窗口窄或放大档放不下时一起收窄(下限 60px),最右的 AI助手不被裁到看不见
     :root .horosa-workspace-shell .horosa-bottom-quick-dock .horosa-bottom-quick-button {
-        flex: 0 1 88px;
-        width: 88px;
+        flex: 0 1 80px;
+        width: 80px;
         min-width: 60px;
         height: 52px;
+        border-color: transparent;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--horosa-text-soft);
+    }
+    :root .horosa-workspace-shell .horosa-bottom-quick-dock .horosa-bottom-quick-button .horosa-bottom-quick-icon {
+        color: var(--horosa-accent);
+        font-size: var(--horosa-fs-heading);
+    }
+    :root .horosa-workspace-shell .horosa-bottom-quick-dock .horosa-bottom-quick-button:hover {
+        border-color: transparent;
+        background: var(--horosa-accent-soft);
+        color: var(--horosa-text);
+    }
+    :root .horosa-workspace-shell .horosa-bottom-quick-dock .horosa-bottom-quick-button:focus-visible {
+        outline: var(--horosa-focus-outline);
+        outline-offset: -2px;
+    }
+    // 当前页 / 当前选中:浅金底、金字
+    :root .horosa-workspace-shell .horosa-bottom-quick-dock .horosa-bottom-quick-button.is-active {
+        border-color: transparent;
+        background: var(--horosa-accent-soft);
+        color: var(--horosa-accent-strong);
+        font-weight: 600;
     }
     :root .horosa-workspace-shell .horosa-quick-group {
         flex-shrink: 1;
@@ -1303,22 +1254,37 @@
     }
     // ① 组的主动作(同盘看 / 此刻起课):金淡底金边,与全站主按钮同一种强调
     :root .horosa-workspace-shell .horosa-bottom-quick-dock .horosa-bottom-quick-button.is-primary {
-        border-color: var(--horosa-accent);
-        background: var(--horosa-accent-soft);
+        border-color: var(--horosa-border-strong);
+        background: transparent;
         color: var(--horosa-accent-strong);
+        font-weight: 600;
+    }
+    :root .horosa-workspace-shell .horosa-bottom-quick-dock .horosa-bottom-quick-button.is-primary:hover:not(:disabled) {
+        border-color: var(--horosa-accent);
     }
 
     // 竖排页签(各技法右栏的技法 / 子页签条)全站一套。依据导航抽屉的通行做法(选中 = 整项浅色底块 + 圆角,文字从起始边排):
-    //   · 文字一律居左、左右各 12px —— 以前有的居中、有的居左,长短不一的名字左缘对不齐;
-    //   · 选中只用浅金底 + 描边 + 金字,不画贴边的竖条(以前右缘一道 3px 金条,用户嫌丑)。
+    //   · 文字一律居左 —— 以前有的居中、有的居左,长短不一的名字左缘对不齐;
+    //   · 选中只用浅金底 + 金字,不画贴边的竖条(以前右缘一道 3px 金条,用户嫌丑);
+    //   · 每一项左右顶到栏边、上下相接、不留圆角:右边这一条贴着窗口边,鼠标推到最右就点得到,不用再往回挪(Fitts 定律);
+    //     行高 = 各页自己的 min-height(原来上下各 1~2px 的外边距并进了行高,整条总高不变)。
     //   权重 :root + 5 类,高过各页按页面名单写的 5 类规则;选中态的阴影在各来源处已删,这里再兜一层。
     :root .horosa-workspace-shell .ant-tabs:is(.ant-tabs-right, .ant-tabs-left):not(.mainRootTabs) > .ant-tabs-nav .ant-tabs-tab,
     :root .horosa-workspace-shell .horosa-kinastro-technique-rail > button {
         justify-content: flex-start;
-        padding-right: 12px;
-        padding-left: 12px;
+        margin: 0;
+        padding-right: 10px;
+        padding-left: 14px;
+        border-width: 1px 0;
+        border-radius: 0;
         text-align: left;
     }
+    :root .horosa-workspace-shell .ant-tabs:is(.ant-tabs-right, .ant-tabs-left):not(.mainRootTabs) > .ant-tabs-nav,
+    :root .horosa-workspace-shell .horosa-kinastro-technique-rail {
+        padding-right: 0;
+        padding-left: 0;
+    }
+    // 焦点圈画在里面:项已经顶到边,往外画会被滚动盒裁掉
     :root .horosa-workspace-shell .ant-tabs:is(.ant-tabs-right, .ant-tabs-left):not(.mainRootTabs) > .ant-tabs-nav .ant-tabs-tab .ant-tabs-tab-btn {
         text-align: left;
     }
@@ -1337,14 +1303,14 @@
 
     // 贴着窗口右边的右栏(各技法的信息栏 / 塔罗右列):右侧两角取直、不画右边线 —— 与底栏、竖排页签条同一种「抵死窗口边」;
     //   嵌在别的页里(卜 · 其他、辅盘等右边还有竖排页签条)的那份不贴边,保留四角圆角与边线。
-    :root .horosa-workspace-shell .horosa-astro-redesign-grid > .horosa-inspector-panel:last-child,
-    :root .horosa-workspace-shell .horosa-tarot-col-right {
+    // 贴着窗口右边的右栏(各技法的信息栏 / 塔罗右列):右侧两角取直、不画右边线 —— 与底栏、竖排页签条同一种「抵死窗口边」;
+    //   嵌在别的页里(卜 · 其他、辅盘等右边还有竖排页签条)的那份不贴边,保留四角圆角与边线。
+    :root .horosa-workspace-shell .horosa-astro-redesign-grid > .horosa-inspector-panel:last-child {
         border-right-width: 0;
         border-top-right-radius: 0;
         border-bottom-right-radius: 0;
     }
-    :root .horosa-workspace-shell .ant-tabs-right .horosa-astro-redesign-grid > .horosa-inspector-panel:last-child,
-    :root .horosa-workspace-shell .ant-tabs-right .horosa-tarot-col-right {
+    :root .horosa-workspace-shell .ant-tabs-right .horosa-astro-redesign-grid > .horosa-inspector-panel:last-child {
         border-right-width: 1px;
         border-top-right-radius: 6px;
         border-bottom-right-radius: 6px;
@@ -1369,8 +1335,6 @@
         .horosa-cetian-xian-range,
         .horosa-cetian-xian-name,
         .horosa-tarot-stage-title,
-        .horosa-xfd-tier-name,
-        .horosa-xfd-chip.is-school,
         .horosa-recalculate-button.ant-btn
     ) {
         color: var(--horosa-accent-strong);
@@ -1387,47 +1351,7 @@
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-calendar-page .horosa-wx-water { color: var(--horosa-wx-water-ink); }
 }
 
-// 富文本笔记框(命盘批注等):一圈主题边线,工具条与正文上下排,正文占满剩下的高度;亮 / 暗都跟主题
 :global {
-    .horosa-rich-editor {
-        display: flex;
-        flex-direction: column;
-        box-sizing: border-box;
-        border: 1px solid var(--horosa-border);
-        border-radius: var(--horosa-control-radius, 6px);
-        background: var(--horosa-surface-solid);
-        overflow: hidden;
-    }
-    .horosa-rich-editor > .quill {
-        display: flex;
-        flex: 1 1 auto;
-        flex-direction: column;
-        min-height: 0;
-    }
-    .horosa-rich-editor .ql-toolbar.ql-snow {
-        border: 0;
-        border-bottom: 1px solid var(--horosa-border);
-    }
-    .horosa-rich-editor .ql-container.ql-snow {
-        flex: 1 1 auto;
-        min-height: 0;
-        overflow-y: auto;
-        border: 0;
-        color: var(--horosa-text);
-    }
-    .horosa-rich-editor .ql-editor.ql-blank::before {
-        color: var(--horosa-muted);
-    }
-    .horosa-rich-editor .ql-snow .ql-stroke {
-        stroke: var(--horosa-text-soft);
-    }
-    .horosa-rich-editor .ql-snow .ql-fill {
-        fill: var(--horosa-text-soft);
-    }
-    .horosa-rich-editor .ql-snow .ql-picker {
-        color: var(--horosa-text-soft);
-    }
-
     /* 左栏一行两格的设置(八字 / 紫微 / 印占 / 皇极轨策):半行只放得下四个汉字,「长生火…」「协纪辨…」看不出选的是哪项。
        两格都放得下照旧两列;标签或选中项放不下半行的那一格独占一行(与英文界面同一做法,见 21b-english ⑫) */
     .horosa-workspace-shell .xq-side-section-body-inner > :is(.horosa-field-grid, .horosa-ziwei-select-grid, .horosa-india-select-grid, .horosa-guice-pair-grid) {
@@ -1443,5 +1367,11 @@
         & > :is(.horosa-india-variant-group, .horosa-india-variant-group-title) { flex-basis: 100%; }
         .ant-select { width: 100%; min-width: 0; }
     }
-}
 
+    /* 日文短名目(行运星名、星体字段名、帮助目录、五重盘的圈名):片假名一个词不从中间拆开,只在空格 / 中点 / 斜线处换行;
+       整个词比格子还宽才断。长句不在此列(日文正文照常逐字换行) */
+    :root[data-horosa-script='ja'] :is(.xq-pick-name, .trt-spread-tile > span, .trt-sheet td:first-child span, .trt-sheet td button, .horosa-help-book-item-label, .horosa-setting-nav-item, .fin-table td.fin-text, .horosa-prog-side .horosa-small-table-scroll td:first-child, .xq-card > .ant-card-body > .ant-row > .ant-col-8) {
+        word-break: keep-all;
+        overflow-wrap: break-word;
+    }
+}

@@ -48,33 +48,30 @@ describe('界面文字白话化', () => {
 		expect(desk).toContain("{...pressable(() => this.nav('figures'))}>人物列传</span>");   // 可点文字走 pressable(键盘可达)
 		expect(desk).toContain("{...pressable(() => this.nav('stories'))}>故事专题</span>");
 	});
-	test('名人库:卡片计数中文 / 人数取库内计数 / 表单控件上方向键不翻页', () => {
-		const html = R('../public/astrodata/index.html');
-		expect(html).not.toContain(' rel · ');
-		expect(html).not.toContain('59199');
-		expect(html).not.toContain('59,199');
-		expect(html).toContain("cnt:(a,b)=>`亲属 ${a} · 事件 ${b}`");
-		expect(html).toContain("PERSONS=g('persons')||0;");
-		expect(html).toContain('/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)||a.isContentEditable');
-		expect(html).toContain("!$('drawer').classList.contains('on')&&!inFormControl()");
+	test('名人库:人数取库内计数,不写死', () => {
+		['CelebrityRoll', 'RollIndex', 'RollList', 'RollSearch', 'PersonSheet'].forEach((f) => {
+			const src = R(`components/astrodata/${f}.js`);
+			expect(src).not.toMatch(/['"`>][^'"`<]*59,?199/);
+			expect(src).not.toContain(' rel · ');
+		});
 	});
-	test('量化盘:太阳弧速率两处同名同序;中点页下拉有标签', () => {
-		const dial = R('components/germany/UranianDialMain.js');
-		expect(dial).toContain("options={[{ value: 'naibod', label: '均日弧' }, { value: 'cardan', label: '59′12″' }, { value: 'oneDeg', label: '1°/年' }]}");
-		const ge = R('components/germany/UranianGraphicEphemeris.js');
-		// 图形星历的速率分段钮与刻度盘页同一份选项字面(同名同序)
-		expect(ge).toContain("options={[{ value: 'naibod', label: '均日弧' }, { value: 'cardan', label: '59′12″' }, { value: 'oneDeg', label: '1°/年' }]}");
-		expect(dial).toContain("(this.state.saKey === 'cardan' ? '59′12″' : '均日弧')");
-		expect(R('components/germany/UranianRectify.js')).toContain("({ oneDeg: '1°/年', cardan: '59′12″', naibod: '均日弧' })");
+	test('量化盘:太阳弧换算各处同名同序;左栏下拉有标签', () => {
+		// 90° 盘 / 图形星历 / 校时 / 快照同取一份(utils/uranianSolarArc)
+		const { SA_KEY_OPTIONS, saKeyLabel } = require('../uranianSolarArc');
+		expect(SA_KEY_OPTIONS.map((o) => o.label)).toEqual(['均日弧', '真太阳弧', '59′12″', '1°/年']);
+		expect(saKeyLabel('cardan')).toBe('59′12″');
+		['UranianDialMain', 'UranianGraphicEphemeris', 'UranianRectify'].forEach((f) => {
+			expect(R(`components/germany/${f}.js`)).toMatch(/SA_KEY_OPTIONS|saKeyLabel/);
+			expect(R(`components/germany/${f}.js`)).not.toMatch(/label: '均日弧'/);
+		});
 		const snap = R('components/germany/AstroMidpoint.js');   // AI 快照里的速率名与界面同名
 		expect(snap).not.toMatch(/'Naibod|'Cardan|cardan: 'Cardan'/);
-		expect(snap).toContain("cardan: '59′12″', naibod: '均日弧'");
 		const mount = R('utils/techniqueMountSettings.js');      // 挂载齿轮与页面同名
 		expect(mount).not.toContain('isVOC');
 		expect(mount).not.toContain("label: 'sxtwl（修正）'");
 		expect(mount).toContain("{ value: 'sxtwl', label: '天文历算(修正)' }");
-		const mp = R('components/germany/MidpointMain.js');
-		['黄道', '南天星座', '分宫制'].forEach((t) => { expect(mp).toContain(`<div style={MP_FIELD_LABEL}>${t}</div>`); });
+		const kit = R('components/germany/GermanyKit.js');
+		['黄道', '南天星座', '宫制'].forEach((t) => { expect(kit).toContain(`<div className="horosa-field-label">${t}</div>`); });
 	});
 	test('太乙:盘式 / 古法公式下拉显示简体,值不变;三式同一项同名', () => {
 		const { TAIYI_STYLE_OPTIONS, TAIYI_ACCUM_OPTIONS } = require('../../components/taiyi/core/TaiYiCore');

@@ -74,7 +74,7 @@ fn web_port_ladder_steps_instead_of_random_drift() {
     assert_eq!(idle, preferred, "空闲时必须拿到偏好口");
     let _hold = TcpListener::bind(("127.0.0.1", preferred)).expect("hold preferred");
     let stepped = choose_port_with_preference(preferred).expect("choose stepped");
-    assert_eq!(stepped, preferred + 1, "偏好口被占应顺位 +1,不得随机漂移");
+    assert_eq!(stepped, preferred + 1, "偏好口被占应顺位 +1，不得随机漂移");
 }
 
 fn static_test_dir(tag: &str) -> PathBuf {
@@ -136,7 +136,7 @@ fn rebootstrap_keeps_web_port_when_own_static_server_still_listening() {
     // 第三次引导
     let third = pick_web_port_for_bootstrap(&slot, Some(again)).expect("third pick");
     assert!(second.load(Ordering::SeqCst), "第二台的旗标同样要置位");
-    assert_eq!(third, port, "连续两次再引导,前端口都不变");
+    assert_eq!(third, port, "连续两次再引导，前端口都不变");
     let _ = fs::remove_dir_all(&d);
 }
 
@@ -168,7 +168,7 @@ fn bind_race_retry_stays_on_port_ladder() {
     let retried = retry_web_port_after_bind_race(preferred).expect("retry");
     assert!(
         retried > preferred && retried <= preferred + 8,
-        "重试应落在阶梯上,得到 {retried}(首选 {preferred})"
+        "重试应落在阶梯上，得到 {retried}(首选 {preferred})"
     );
 }
 
@@ -369,7 +369,7 @@ fn zoom_cap_follows_window_width() {
 fn zoom_snap_normalizes_float_drift() {
     // ⌘± 累加路径:0.7 + 0.1*3 在 f64 上 ≠ 1.0,snap 后必须精确等于 1.0
     let accumulated = 0.7_f64 + 0.1 + 0.1 + 0.1;
-    assert!(accumulated != 1.0, "前提:f64 累加确实产生漂移");
+    assert!(accumulated != 1.0, "前提：f64 累加确实产生漂移");
     assert_eq!(clamp_zoom_level(accumulated), 1.0);
     // 历史 prefs 实锤脏值
     assert_eq!(clamp_zoom_level(0.899_999_999_999_999_9), 0.9);
@@ -1004,7 +1004,7 @@ fn update_history_append_and_rotation_keeps_tail() {
     append_update_history_at(&path, serde_json::json!({ "event": "install_confirmed" }));
     let text = fs::read_to_string(&path).unwrap();
     let lines: Vec<&str> = text.lines().collect();
-    assert!(lines.len() <= 201, "保尾 200+新 1 行,实际 {}", lines.len());
+    assert!(lines.len() <= 201, "保尾 200+新 1 行，实际 {}", lines.len());
     assert!(text.contains("install_confirmed"));
     assert!(!text.contains("\"n\":0}"), "头行必须被轮转掉");
     assert!(text.contains("\"n\":39999"), "尾行必须保留");
@@ -1693,7 +1693,7 @@ fn diagnostics_redacts_secrets() {
     assert!(joined.contains("Bearer ***"));
     assert!(
         joined.contains("sk-short"),
-        "短于 8 位的 sk- 不算密钥,保留:{}",
+        "短于 8 位的 sk- 不算密钥，保留：{}",
         joined
     );
     assert_eq!(redact_secrets("nothing here"), "nothing here");
@@ -1972,7 +1972,7 @@ fn update_helper_exec_happy_path_orders_wait_app_runtime_then_marks() {
     assert_eq!(code, 0, "log:\n{log}\ncalls:\n{calls}");
     assert!(
         log.contains("[app] old process exited"),
-        "必须真等旧进程退出:\n{log}"
+        "必须真等旧进程退出：\n{log}"
     );
     let i_install = log.find("[app] install succeeded").expect("app 安装日志");
     assert!(log.contains("update helper success"));
@@ -3580,7 +3580,7 @@ fn legacy_open_shared_tree_detected_and_forces_full_pkg() {
     );
     // 同一发现,两个档的话都从表里取(原生对话框随界面简繁)
     assert!(
-        found.message_in(ShellScript::Hant).contains("完整安裝包"),
+        found.message_in(ShellScript::Hant).contains("完整安裝檔"),
         "{found:?}"
     );
     assert!(found
@@ -3656,7 +3656,7 @@ fn legacy_open_shared_tree_detected_and_forces_full_pkg() {
     );
     assert!(plan
         .notify_only_message_in(ShellScript::Hant)
-        .contains("完整安裝包"));
+        .contains("完整安裝檔"));
     let mut clean = mk();
     apply_shared_tree_policy(&mut clean, None);
     assert!(!clean.notify_only && clean.full_pkg_reason.is_none());
@@ -3706,7 +3706,7 @@ fn legacy_open_shared_root_downloads_and_marker_detected() {
         .unwrap();
         assert!(
             legacy_open_shared_tree_at(&shared, &root, other).is_none(),
-            "{label}:收紧的树不报"
+            "{label}：收紧的树不报"
         );
         let target = if rel.is_empty() {
             shared.clone()
@@ -3722,7 +3722,7 @@ fn legacy_open_shared_root_downloads_and_marker_detected() {
                 .map(|f| f.message_in(ShellScript::Hans))
                 .unwrap_or_default()
                 .contains(&target.display().to_string()),
-            "{label} 必须报出:{found:?}"
+            "{label} 必须报出：{found:?}"
         );
         let _ = fs::remove_dir_all(&shared);
     }
@@ -3878,6 +3878,11 @@ fn postinstall_seals_shared_root_for_installing_user_only() {
     let shared = root.join("shared");
     fs::create_dir_all(&shared).unwrap();
     let all = make_open_tree(&shared);
+    // 有人把 root 的文件硬链进来(同一卷上普通账户就能这么做):收权限前去掉这个名字,原文件不动
+    let planted = shared.join("planted");
+    let foreign = Path::new("/private/etc/hosts");
+    let linked = fs::hard_link(foreign, &planted).is_ok();
+    let before = fs::read(foreign).ok();
     let script = format!(
         "set -euo pipefail\nSHARED_ROOT={}\n{}\nSHARED_OWNER_UID=\"$(/usr/bin/id -u)\"\nseal_shared_root\n",
         shell_quote(&shared),
@@ -3890,6 +3895,172 @@ fn postinstall_seals_shared_root_for_installing_user_only() {
         .expect("run seal snippet");
     assert!(status.success());
     assert_owner_only_writable(&all);
+    if linked {
+        assert!(!planted.exists(), "外来的硬链还在共享树里");
+        assert_eq!(fs::read(foreign).ok(), before);
+    }
+    let drop_at = snippet
+        .find("    drop_outside_links || return 0")
+        .expect("缺去硬链一步");
+    assert!(drop_at < snippet.find("/usr/sbin/chown -R").unwrap());
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// 安装器里选的界面语言只归当时选它的账户:换一个账户来装(整棵树改属主之前)先删掉上一个账户留下的那份,
+/// 自己上次选的留着;那个名字若是条链接,删的是链接、指向的文件不动。
+#[cfg(target_os = "macos")]
+#[test]
+fn postinstall_drops_language_choice_of_another_account() {
+    let template = fs::read_to_string(repo_postinstall_template_path()).expect("read template");
+    let start = template
+        .find("drop_other_account_language() {")
+        .expect("缺函数");
+    let end = start + template[start..].find("\n}\n").expect("函数没收尾") + 3;
+    let body = &template[start..end];
+    let me = unsafe { libc::getuid() };
+    let root = temp_test_dir("postinstall-language");
+    let shared = root.join("shared dir");
+    fs::create_dir_all(&shared).unwrap();
+    let marker = shared.join(INSTALLER_UI_LANGUAGE_FILE);
+    let run = |owner: u32| {
+        let script = format!(
+            "set -euo pipefail\nSHARED_ROOT={}\nSHARED_OWNER_UID={owner}\n{body}\ndrop_other_account_language\n",
+            shell_quote(&shared)
+        );
+        assert!(Command::new("/bin/bash")
+            .arg("-c")
+            .arg(&script)
+            .status()
+            .unwrap()
+            .success());
+    };
+    run(me); // 没有这个文件:什么也不做
+    fs::write(&marker, "en\n1-2\n").unwrap();
+    run(me);
+    assert!(marker.exists(), "自己上次选的语言被删了");
+    run(me + 1);
+    assert!(!marker.exists(), "上一个账户选的语言还在");
+    let victim = root.join("victim");
+    fs::write(&victim, "原样").unwrap();
+    std::os::unix::fs::symlink(&victim, &marker).unwrap();
+    run(me + 1);
+    assert!(fs::symlink_metadata(&marker).is_err());
+    assert_eq!(fs::read_to_string(&victim).unwrap(), "原样");
+    // 排在改属主之前,也排在去外来硬链之后(那一步没做干净时不改属主,也就不必删)
+    let seal = &template[template.find("seal_shared_root() {").unwrap()..];
+    let at = seal
+        .find("    drop_other_account_language\n")
+        .expect("收权限时没先删");
+    assert!(seal.find("drop_outside_links || return 0").unwrap() < at);
+    assert!(at < seal.find("/usr/sbin/chown -R").unwrap());
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// 🔴 增量更新用硬链接搭新槽,current 与 previous 共用文件:去外来硬链时这些不许碰(删了就没有回退的运行环境);
+/// 有名字在树外面的才删,一次塞进上千个也删得净。安装脚本与更新助手两份各跑一遍(属主取 1 = 树里的文件都「不归该账户」)
+#[cfg(target_os = "macos")]
+#[test]
+fn outside_hard_links_are_dropped_but_shared_slots_stay() {
+    let template = fs::read_to_string(repo_postinstall_template_path()).expect("read template");
+    let start = template.find("drop_outside_links() {").expect("缺函数");
+    let end = start + template[start..].find("\n}\n").expect("函数没收尾") + 3;
+    let postinstall = format!(
+        "SHARED_OWNER_UID=1\n{}\ndrop_outside_links",
+        &template[start..end]
+    );
+    let helper = format!(
+        "USER_UID=1\ndrop_links() {{\n{}  return 0\n}}\ndrop_links",
+        drop_foreign_hard_links_line("SHARED_ROOT")
+    );
+    for (name, body) in [("postinstall", postinstall), ("helper", helper)] {
+        let root = temp_test_dir("outside-links");
+        let shared = root.join("shared dir");
+        let (current, previous) = (shared.join("current"), shared.join("previous"));
+        fs::create_dir_all(&current).unwrap();
+        fs::create_dir_all(&previous).unwrap();
+        fs::write(previous.join("lib.so"), "共用").unwrap();
+        fs::hard_link(previous.join("lib.so"), current.join("lib.so")).unwrap();
+        fs::write(current.join("only.txt"), "一个名字").unwrap();
+        // 外面的文件:一个在树里占两个名字(名字里带换行),另有一千二百个各占一个
+        let victim = root.join("victim");
+        fs::write(&victim, "原样").unwrap();
+        fs::hard_link(&victim, current.join("planted\n1")).unwrap();
+        fs::hard_link(&victim, previous.join("planted2")).unwrap();
+        let outside = root.join("outside");
+        fs::create_dir_all(&outside).unwrap();
+        for i in 0..1200 {
+            let f = outside.join(i.to_string());
+            fs::write(&f, "x").unwrap();
+            fs::hard_link(&f, current.join(format!("many-{i}"))).unwrap();
+        }
+        let status = Command::new("/bin/bash")
+            .arg("-c")
+            .arg(format!(
+                "set -euo pipefail\nSHARED_ROOT={}\n{body}\n",
+                shell_quote(&shared)
+            ))
+            .status()
+            .expect("run drop links");
+        assert!(status.success(), "{name}");
+        let names = |d: &Path| {
+            let mut v: Vec<String> = fs::read_dir(d)
+                .unwrap()
+                .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+                .collect();
+            v.sort();
+            v
+        };
+        assert_eq!(names(&current), ["lib.so", "only.txt"], "{name}");
+        assert_eq!(names(&previous), ["lib.so"], "{name}");
+        assert_eq!(fs::read_to_string(&victim).unwrap(), "原样");
+        assert_eq!(names(&outside).len(), 1200);
+        let _ = fs::remove_dir_all(&root);
+    }
+}
+
+/// 固定文件名若被换成链接:动笔前先去掉链接,指向的文件不动
+#[cfg(target_os = "macos")]
+#[test]
+fn postinstall_drops_planted_links_before_writing() {
+    let template = fs::read_to_string(repo_postinstall_template_path()).expect("read template");
+    let start = template
+        .find("drop_planted_link() {")
+        .expect("缺 drop_planted_link");
+    let end = start + template[start..].find("\ndone\n").expect("循环没收尾") + 6;
+    assert!(
+        end < template.find(">> \"${LOG_PATH}\"").unwrap(),
+        "去链接要排在第一次写日志之前"
+    );
+    let root = temp_test_dir("postinstall-planted");
+    let shared = root.join("shared");
+    fs::create_dir_all(shared.join("logs")).unwrap();
+    let victim = root.join("victim");
+    fs::write(&victim, "原样").unwrap();
+    let (log, pending, source) = (
+        shared.join("installer.log"),
+        shared.join("pending.txt"),
+        shared.join("source.json"),
+    );
+    std::os::unix::fs::symlink(&victim, &log).unwrap();
+    fs::hard_link(&victim, &pending).unwrap();
+    fs::write(&source, "自己的").unwrap();
+    let script = format!(
+        "set -euo pipefail\nSHARED_ROOT={}\nLOG_PATH={}\nPENDING_PATH={}\nINSTALL_SOURCE_PATH={}\n{}printf x >> \"$LOG_PATH\"\nprintf x > \"$PENDING_PATH\"\n",
+        shell_quote(&shared),
+        shell_quote(&log),
+        shell_quote(&pending),
+        shell_quote(&source),
+        &template[start..end]
+    );
+    let status = Command::new("/bin/bash")
+        .arg("-c")
+        .arg(&script)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    assert_eq!(fs::read_to_string(&victim).unwrap(), "原样");
+    assert_eq!(fs::read_to_string(&log).unwrap(), "x");
+    assert_eq!(fs::read_to_string(&source).unwrap(), "自己的");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -4022,7 +4193,7 @@ fn pid_dir_rule_matches_start_and_stop_scripts() {
     assert_eq!(
         PathBuf::from(&got_ro),
         runtime_pid_dir_for(&ro, &home_s, None, false),
-        "只读运行环境:脚本与壳层算出的 pid 目录不一致"
+        "只读运行环境：脚本与壳层算出的 pid 目录不一致"
     );
     let cache_tail = if cfg!(target_os = "macos") { "Library/Caches/horosa-run/" } else { ".cache/horosa-run/" };
     assert!(got_ro.starts_with(&home_s) && got_ro.contains(cache_tail));
@@ -4077,6 +4248,12 @@ fn update_helper_runtime_commands_hand_root_to_updater_without_opening_it() {
             !command.contains("/Users/Shared/*) : ;;"),
             "共享根被排除在归还之外"
         );
+        assert!(
+            command
+                .find("-links +1 ! -uid \"${USER_UID}\"")
+                .expect("缺去硬链一步")
+                < command.find("/usr/sbin/chown -R").unwrap()
+        );
     }
     let legacy = build_single_runtime_update_command_legacy(shared_root, archive, None, 0);
     assert!(legacy.contains("chmod -R u+rwX,go+rX,go-w"));
@@ -4090,6 +4267,11 @@ fn update_helper_seals_shared_runtime_even_without_runtime_update() {
     let seal = build_shared_runtime_seal_command(Path::new("/Users/Shared/Horosa"));
     assert!(seal.contains("seal_shared_runtime() {"));
     assert!(seal.contains(&format!("/bin/chmod -R {SHARED_TREE_CHMOD}")));
+    assert!(
+        seal.find("/usr/bin/find -x \"${SHARED_SEAL_ROOT}\" -type f -links +1")
+            .expect("缺去硬链一步")
+            < seal.find("/usr/sbin/chown -R").unwrap()
+    );
     assert!(seal.contains("/usr/sbin/chown -R \"${USER_UID}\" \"${SHARED_SEAL_ROOT}\""));
     let script = build_update_helper_script(
         Path::new("/tmp/log.txt"),
@@ -4554,7 +4736,7 @@ fn split_out_data_subtree_case(data_first: bool) {
     assert_eq!(
         fs::read_to_string(cur.join("web/dj/data/dj.sqlite")).unwrap(),
         "dj-v2",
-        "{}:单列出来的数据子树必须是新部件的内容",
+        "{}：单列出来的数据子树必须是新部件的内容",
         tag
     );
     assert_eq!(
@@ -4568,7 +4750,7 @@ fn split_out_data_subtree_case(data_first: bool) {
     assert_eq!(
         fs::read_to_string(cur.join("web/xs/x.db")).unwrap(),
         "xs-data",
-        "{}:没变的兄弟数据部件照旧 preserve 幸存",
+        "{}：没变的兄弟数据部件照旧 preserve 幸存",
         tag
     );
     let lock: serde_json::Value =
@@ -4954,7 +5136,11 @@ mod download_resume {
         download_resumable_once(&url, &dest, true, |off, _| resumed_from = off, |_| {})
             .expect("etag 变化后全新重下应成功");
         assert_eq!(resumed_from, 0, "etag 冲突必须放弃续传");
-        assert_eq!(fs::read(&dest).unwrap(), fresh, "必须拿到新版内容,绝不混拼");
+        assert_eq!(
+            fs::read(&dest).unwrap(),
+            fresh,
+            "必须拿到新版内容，绝不混拼"
+        );
         let seen = ranges.lock().unwrap();
         assert_eq!(seen.len(), 3);
         assert!(seen[2].is_none(), "第三个请求必须是全新(无 Range)");
@@ -4991,7 +5177,7 @@ mod download_resume {
         let seen = ranges.lock().unwrap();
         assert!(
             seen[1].is_none(),
-            "HOROSA_DOWNLOAD_NO_RESUME 语义:第二次不得带 Range"
+            "HOROSA_DOWNLOAD_NO_RESUME 语义：第二次不得带 Range"
         );
         assert!(!part.exists() && !meta.exists());
         drop(seen);

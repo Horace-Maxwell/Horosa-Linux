@@ -5,9 +5,12 @@ import { NOTE_OPEN, NOTE_CLOSE } from './blocks';
 
 // 阅读器左栏目录:卷 → 篇 两级(篇名来自原书行款 / 来源章节,卷内最多三级缩进)。
 // 当前卷默认展开,读到哪一篇就高亮哪一篇(curPara = 正文里当前所在篇名的段序号);别的卷点小三角展开。
+// 每一行从栏的左边到右边都是同一个按钮(底色、点击区一样宽),级别只靠文字缩进;有篇目的卷,展开三角浮在行首、单独可点。
+// 指针在哪一卷上停一下就先把那一卷取好(onWarm),点下去当场换;一路扫过去的不取(卷多的书一扫就是几十卷,反倒把点的那一卷堵在后面)。
 // 篇目多时顶上有「在目录里找」:输入后只留名字里含这几个字的卷与篇(都展开),清空回原样。
 
 const stripNotes = (t)=>`${t || ''}`.replace(new RegExp(`${NOTE_OPEN}[^${NOTE_CLOSE}]*${NOTE_CLOSE}`, 'g'), '');
+const WARM_MS = 60;
 export const TOC_FILTER_MIN = 12;   // 全书篇目超过这么多才给「在目录里找」
 
 // 过滤后的目录:[{ idx, title, charCount, heads:[…], hitTitle }];空词 = 原样
@@ -24,10 +27,13 @@ export function filterToc(chapters, word){
 	return out;
 }
 
-export default function DianJiToc({ chapters, current, curPara, onGo, float }){
+function DianJiToc({ chapters, current, curPara, onGo, onWarm, float }){
 	const [open, setOpen] = React.useState(()=>({ [current]: true }));
 	const [word, setWord] = React.useState('');
 	const listRef = React.useRef(null);
+	const warmT = React.useRef(0);
+	const warm = (n)=>{ clearTimeout(warmT.current); warmT.current = setTimeout(()=>onWarm(n), WARM_MS); };
+	React.useEffect(()=>()=>clearTimeout(warmT.current), []);
 	React.useEffect(()=>{ setOpen((m)=>(m[current] ? m : { ...m, [current]: true })); }, [current]);
 	const totalHeads = (chapters || []).reduce((n, c)=>n + ((c.heads || []).length), 0);
 	const filtering = !!word.trim();
@@ -44,12 +50,12 @@ export default function DianJiToc({ chapters, current, curPara, onGo, float }){
 		<nav className={`dianji-reader-toc${float ? ' is-float' : ''}`} aria-label="目录">
 			{totalHeads > TOC_FILTER_MIN ? (
 				<div className="dianji-toc-find">
-					<XQInput size="small" allowClear value={word} onChange={(e)=>setWord(e.target.value)} placeholder={`在目录里找(${totalHeads} 篇)`} aria-label="在目录里找篇名" />
+					<XQInput size="small" allowClear value={word} onChange={(e)=>setWord(e.target.value)} placeholder={`在目录里找（${totalHeads} 篇）`} aria-label="在目录里找篇名" />
 				</div>
 			) : null}
 			<div className="dianji-toc-scroll" ref={listRef}>
 				{filtering && !shown.length ? <p className="dianji-side-hint">目录里没有含「{word.trim()}」的卷或篇。</p> : null}
-				<ol className="dianji-toc">
+				<ol className={`dianji-toc${totalHeads && !filtering ? ' has-tw' : ''}`}>
 					{shown.map((c)=>{
 						const heads = c.heads || [];
 						const expanded = filtering || !!open[c.idx];
@@ -58,12 +64,12 @@ export default function DianJiToc({ chapters, current, curPara, onGo, float }){
 						const deeper = isCur && expanded && heads.some((h)=>h.para === curPara);
 						return (
 							<li key={c.idx} className={isCur ? 'is-cur' : ''}>
-								<div className="dianji-toc-ch">
+								<div className="dianji-toc-ch" onPointerEnter={onWarm && !isCur ? ()=>warm(c.idx) : undefined} onPointerLeave={()=>clearTimeout(warmT.current)}>
 									{heads.length && !filtering ? (
 										<button type="button" className="dianji-toc-tw" aria-expanded={expanded} aria-label={`${expanded ? '收起' : '展开'}${c.title}的篇目`} onClick={()=>setOpen((m)=>({ ...m, [c.idx]: !expanded }))}>
 											<span aria-hidden="true">{expanded ? '▾' : '▸'}</span>
 										</button>
-									) : <span className="dianji-toc-tw is-blank" aria-hidden="true" />}
+									) : null}
 									<button type="button" className={`dianji-toc-go${isCur ? ' is-on' : ''}${deeper ? ' is-parent' : ''}`} aria-current={isCur ? 'true' : undefined} onClick={()=>onGo(c.idx, null)} title={`${c.title} · ${charCountText(c.charCount)}`}>
 										<span className="dianji-toc-title horosa-script-keep">{c.title}</span>
 										{heads.length ? <span className="dianji-toc-n">{heads.length} 篇</span> : null}
@@ -89,3 +95,6 @@ export default function DianJiToc({ chapters, current, curPara, onGo, float }){
 		</nav>
 	);
 }
+
+// 读的位置每变一段阅读器就重画一次:目录只在自己的东西变了时才画
+export default React.memo(DianJiToc);

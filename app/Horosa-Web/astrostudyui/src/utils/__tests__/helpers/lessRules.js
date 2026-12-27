@@ -6,10 +6,24 @@ const path = require('path');
 const stripComments = (t)=>t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:\\'"])\/\/[^\n]*/g, '$1');
 
 function addDecl(rule, d){
-	const m = d.match(/^([a-z-]+)\s*:\s*([\s\S]+)$/);
+	const m = d.match(/^(--[\w-]+|[a-z-]+)\s*:\s*([\s\S]+)$/);   // 自定义属性名可以带数字(--ant-primary-1)
 	if(!m){ return; }
 	const imp = /!important\s*$/.test(m[2]);
 	rule.decls[m[1]] = { v: m[2].replace(/!important\s*$/, '').trim(), imp };
+}
+
+// 选择器列表按顶层逗号切(:is(a, b) / :not(a, b) 括号里的逗号不切)
+function splitTop(head){
+	const out = [];
+	let depth = 0;
+	let cur = '';
+	for(const ch of head){
+		if(ch === '('){ depth += 1; }
+		if(ch === ')'){ depth -= 1; }
+		if(ch === ',' && depth === 0){ out.push(cur); cur = ''; }else{ cur += ch; }
+	}
+	out.push(cur);
+	return out.map((x)=>x.trim()).filter(Boolean);
 }
 
 function parseLess(text, base = 0){
@@ -26,7 +40,7 @@ function parseLess(text, base = 0){
 				stack.push({ container: true, media: /^@media/.test(head) });
 			}else{
 				const parent = [...stack].reverse().find((x)=>!x.container);
-				let sel = head.split(',').map((x)=>x.trim()).filter(Boolean);
+				let sel = splitTop(head);
 				if(parent){ sel = parent.sel.flatMap((p)=>sel.map((c)=>(c.indexOf('&') >= 0 ? c.replace(/&/g, p) : `${p} ${c}`))); }
 				stack.push({ sel, decls: {}, media: stack.some((x)=>x.media) });
 			}

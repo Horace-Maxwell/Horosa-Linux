@@ -25,17 +25,19 @@ import {
 	XQSettingGroup,
 	XQSettingRow,
 	XQToolbar, XQInputNumber, XQDropdown } from '../xq-ui';
+import Hint from '../common/Hint';
 import XQIcon from '../xq-icons';
-import { SCRIPT_HANT, UI_EN, SCRIPT_KEEP_CLASS, SCRIPT_APPLIED_EVENT, currentScriptMode, setScriptMode } from '../../utils/scriptMode';
+import { SCRIPT_HANT, UI_EN, UI_JA, UI_JA_OFFERED, SCRIPT_KEEP_CLASS, SCRIPT_APPLIED_EVENT, currentScriptMode, setScriptMode, toDisplayScript } from '../../utils/scriptMode';
 import { normalizeDayBoundary, DAY_BOUNDARY_AFTER23, DAY_BOUNDARY_AFTER24, normalizeLateZiHourMode, LATE_ZI_HOUR_NEXT_DAY, LATE_ZI_HOUR_TODAY, announceDayBoundaryChange, announceLateZiHourChange } from '../../utils/dayBoundary';
 import { normalizeZeriSnapshotMaxRows, normalizeZeriSnapshotExplainRows, ZERI_SNAPSHOT_MAX_ROWS_MIN, ZERI_SNAPSHOT_MAX_ROWS_MAX, ZERI_SNAPSHOT_EXPLAIN_ROWS_MIN, ZERI_SNAPSHOT_EXPLAIN_ROWS_MAX } from '../../utils/zeriSnapshotPrefs';
 import { openExternalUrl, hasTauriInvoke, invokeDesktopCommand } from '../../utils/aiAnalysisDesktop';
 import styles from './PageHeader.less';
 import { attachHeaderDensity } from '../../utils/headerDensity';
-import { HOROSA_OFFICIAL_REPO, HOROSA_LEGAL_URL, HOROSA_RELEASES_URL } from '../../utils/horosaLinks';   // 外链单源
+import { HOROSA_WEBSITE, HOROSA_OFFICIAL_REPO, HOROSA_LEGAL_URL, HOROSA_RELEASES_URL } from '../../utils/horosaLinks';   // 外链单源
 import { createDeferredResizeObserver } from '../../utils/deferredResizeObserver';
 import { focusIsLost, focusSoft } from '../../utils/focusReturn';
 import { registerCommands, runCommand } from '../../utils/commands/registry';
+import { oneExport } from '../../utils/exportBusy';
 import { formatKeys, ariaKeys } from '../../utils/commands/shortcuts';
 import { getLayoutViewportWidth } from '../../utils/shellZoom';
 
@@ -70,10 +72,11 @@ function helpModalWidth(){
 }
 
 function openHorosaLink(url){
-	// 「关于」里的链接只开官方渠道(官方仓库下的法律文档 / 发布页),与对话框里「请仅从官方渠道下载」同一口径
-	// 只开官方仓库本身或其下的页面(单纯前缀判断会放过同前缀的别的仓库名)
+	// 「关于」里的链接只开官方渠道(官方网站 / 官方仓库下的法律文档 / 发布页),与对话框里「请仅从官方渠道下载」同一口径
+	// 只开官网或官方仓库本身及其下的页面(单纯前缀判断会放过同前缀的别的仓库名 / 域名)
 	const u = String(url || '');
-	if(!u || !(u === HOROSA_OFFICIAL_REPO || u.indexOf(`${HOROSA_OFFICIAL_REPO}/`) === 0 || u.indexOf(`${HOROSA_OFFICIAL_REPO}#`) === 0)){ return; }
+	const under = (root)=>u === root || u.indexOf(`${root}/`) === 0 || u.indexOf(`${root}#`) === 0;
+	if(!u || !(under(HOROSA_WEBSITE) || under(HOROSA_OFFICIAL_REPO))){ return; }
 	// 桌面 webview 无新窗口处理,window.open 被吞 → 点了无反应;走壳 open_external_url_command(数据库页同款)。
 	// 壳命令失败 / 网页端的 window.open 回落都在 openExternalUrl 里,它从不 reject。
 	openExternalUrl(url);
@@ -167,8 +170,8 @@ function PageHeader(props){
 		setScriptMode(want).then(({ mode: actual, persisted })=>{
 			if(seq !== uiScriptSeq){ return; }   // 加载期间又换了档:以后一次为准,这次的结果不报
 			setScriptModeState(actual);
-			if(actual !== want){ message.error(want === UI_EN ? '英文对照加载失败,界面保持中文' : '繁体字库加载失败,界面保持简体'); }
-			else if(!persisted){ message.warning('设置没能保存(本机存储写不进去),重启后会恢复原样'); }
+			if(actual !== want){ message.error(want === UI_EN ? '英文对照加载失败，界面保持原来的语言。' : (want === UI_JA ? '日文对照加载失败，界面保持原来的语言。' : '繁体字库加载失败，界面保持原来的语言。')); }   // 失败时留在切换前那一档(不一定是中文 / 简体)
+			else if(!persisted){ message.warning('设置没能保存(本机存储写不进去)，重启后会恢复原样'); }
 		});
 	}
 	function toggleScript(){
@@ -253,10 +256,34 @@ function PageHeader(props){
 		setTimeout(()=>{ if(focusIsLost('.ant-dropdown-hidden')){ focusTrigger(aiExportBtnRef.current); } }, 0);
 		onAIExportClick(info);
 	}
+	// 交互盘面网页:不经 AI 导出抽取器,直接取此刻看到的盘(utils/chartHtmlExport)
+	async function exportChartHtml(){
+		try{
+			const [{ buildInteractiveChartHtml, chartHtmlFileName }, { saveBlobSmart }, { announceSave }] = await Promise.all([
+				import(/* webpackChunkName: "chart-html-export" */ '../../utils/chartHtmlExport'),
+				import('../../utils/fileSave'),
+				import('../../utils/saveNotice'),
+			]);
+			const title = toDisplayScript(PAGE_LABELS[props.currentTab] || '盘面');   // 存「此刻看到的」:标题与文件名随界面语言
+			const html = await buildInteractiveChartHtml({ title });
+			if(!html){
+				message.info('这一页没有能导出的盘面。');
+				return;
+			}
+			await announceSave(saveBlobSmart(chartHtmlFileName(title), new Blob([html], { type: 'text/html;charset=utf-8' })), '已导出交互盘面');
+		}catch(e){
+			message.error(`导出交互盘面没有成功：${(e && e.message) || e}`);
+		}
+	}
 	async function onAIExportClick({key}){
+		if(key === 'chartHtml'){
+			exportChartHtml();
+			return;
+		}
 		try{
 			const { runAIExport } = await import('../../utils/aiExport');
-			const ret = await runAIExport(key);
+			const ret = await oneExport(()=>runAIExport(key));
+			if(ret === null){ return; }   // 上一份还没导完
 			if(ret && ret.ok){
 				message.success(ret.message);
 			}else{
@@ -321,7 +348,7 @@ function PageHeader(props){
 		if(p && p.catch){
 			p.catch(()=>{
 				setAiSettingVisible(false);
-				message.error('「AI导出设置」没能载入,请稍后再点一次;一直打不开就重启星阙');
+				message.error('「AI导出设置」没能载入，请稍后再点一次；一直打不开就重启星阙');
 			});
 		}
 	}
@@ -436,11 +463,19 @@ function PageHeader(props){
 		key: 'txt',
 		label: (<div>导出TXT</div>),
 	},{
+		key: 'md',
+		label: (<div>导出Markdown</div>),
+	},{
 		key: 'word',
 		label: (<div>导出Word</div>),
 	},{
 		key: 'pdf',
 		label: (<div>导出PDF</div>),
+	},{
+		type: 'divider',
+	},{
+		key: 'chartHtml',
+		label: (<div title="把此刻看到的盘存成一个网页文件：离线能开、亮暗两套、手机可看，盘上的字悬停或点按看说明">导出交互盘面(网页)</div>),
 	}];
 	const currentPageLabel = PAGE_LABELS[props.currentTab] || '导航';
 	// 设置下拉:按使用习惯三组(占星盘面 / AI 导出 / 应用),divider 分隔;
@@ -470,16 +505,19 @@ function PageHeader(props){
 	},{
 		key: 'globalsettings',
 		label: menuLabel('settings', '全局设置')
-	}].concat(scriptMode === UI_EN ? [{
-		// 语言名按惯例用它自己的文字写(英文界面下也显示「中文」):整项不进英文对照
+	}].concat(scriptMode === UI_EN || scriptMode === UI_JA ? [{
+		// 语言名按惯例用它自己的文字写(英文 / 日文界面下也显示「中文」):整项不进对照
 		key: 'uiChinese',
 		label: menuLabel('script', <span className={SCRIPT_KEEP_CLASS}>中文</span>)
 	}] : [{
 		key: 'toggleScript',
 		label: menuLabel('script', scriptMode === SCRIPT_HANT ? '切换简体' : '切换繁体')
-	},{
+	}]).concat(scriptMode === UI_EN ? [] : [{
 		key: 'uiEnglish',
-		label: menuLabel('script', 'English')
+		label: menuLabel('script', <span className={SCRIPT_KEEP_CLASS}>English</span>)
+	}]).concat(scriptMode === UI_JA || !UI_JA_OFFERED ? [] : [{
+		key: 'uiJapanese',
+		label: menuLabel('script', <span className={SCRIPT_KEEP_CLASS} lang="ja">日本語</span>)
 	}]).concat(hasUpdateBridge() ? [{
 		key: 'checkUpdate',
 		label: menuLabel('sync', '检查更新')
@@ -501,14 +539,14 @@ function PageHeader(props){
 			toggleScript();
 			return;
 		}
-		if(key === 'uiEnglish'){
+		if(key === 'uiEnglish' || key === 'uiJapanese'){
 			const cur = currentScriptMode();
-			if(cur !== UI_EN){ lastChineseScript = cur; }
-			applyUiScript(UI_EN);
+			if(cur !== UI_EN && cur !== UI_JA){ lastChineseScript = cur; }
+			applyUiScript(key === 'uiEnglish' ? UI_EN : UI_JA);
 			return;
 		}
 		if(key === 'uiChinese'){
-			applyUiScript(lastChineseScript || 'hans');   // 回到切英文之前的简 / 繁(本次运行内记得;重开后回简体)
+			applyUiScript(lastChineseScript || 'hans');   // 回到切外文之前的简 / 繁(本次运行内记得;重开后回简体)
 			return;
 		}
 		if(key === 'globalsettings'){
@@ -579,6 +617,7 @@ function PageHeader(props){
 		const set = (id, title, key, icon, keywords, more)=>({ id, group: '设置', title, icon, keywords, agent: 'ui', run: ()=>handleAstroSettingsKey({ key }), ...more });
 		const out = (id, title, key, keywords, more)=>({ id, group: '导出', title, icon: 'aiExport', keywords, agent: 'user', run: ()=>{ onAIExportClick({ key }); }, ...more });
 		const english = scriptMode === UI_EN;
+		const japanese = scriptMode === UI_JA;
 		return [
 			{ id: 'chart.new', group: '命盘与事盘', title: '新命盘', icon: 'newChart', keywords: '此刻 新建 起盘 new chart', keys: 'mod+n', agent: 'write', run: newChart },
 			{ id: 'chart.recalc', group: '命盘与事盘', title: '重算当前', icon: 'newChart', keywords: '重排 刷新 recalculate', agent: 'ui', run: recalcChart },
@@ -591,8 +630,10 @@ function PageHeader(props){
 			out('export.copy', '复制AI纯文字', 'copy', '剪贴板 copy', { keys: 'mod+shift+c' }),
 			out('export.all', '一键复制+导出全部', 'all', '全部 all'),
 			out('export.txt', '导出TXT', 'txt', '文本 text'),
+			out('export.md', '导出Markdown', 'md', 'markdown md 文本'),
 			out('export.word', '导出Word', 'word', 'docx 文档'),
 			out('export.pdf', '导出PDF', 'pdf', '文档'),
+			out('export.chartHtml', '导出交互盘面(网页)', 'chartHtml', 'html 网页 分享 离线 盘面 interactive chart share'),
 			set('settings.chart', '星盘设置', 'selectchartdisplay', 'chartPanel', '显示 chart settings'),
 			set('settings.planets', '显示星体', 'selectplanet', 'sidePlanets', '行星 虚点 planets'),
 			set('settings.aspects', '相位设置', 'selectasp', 'aspectGeo', 'aspects'),
@@ -601,10 +642,11 @@ function PageHeader(props){
 			set('settings.global', '全局设置', 'globalsettings', 'settings', '日界点 时间算法 晚子时 preferences'),
 			{ id: 'view.theme', group: '界面', title: '切换昼夜模式', icon: 'theme', keywords: '主题 深色 浅色 暗色 亮色 dark light theme', keys: 'mod+shift+l', agent: 'ui', run: cycleAppearanceMode },
 			...((props.resolvedAppearance || props.appearanceMode) !== 'dark' ? [{ id: 'view.flavor', group: '界面', title: '切换配色', icon: 'sideStyle', keywords: '宣纸 白色 paper', agent: 'ui', run: cycleLightFlavor }] : []),
-			...(english ? [set('view.chinese', '中文', 'uiChinese', 'script', '语言 chinese language', { group: '界面', agent: 'ui' })] : [
+			...(english || japanese ? [set('view.chinese', '中文', 'uiChinese', 'script', '语言 chinese language', { group: '界面', agent: 'ui', scriptKeep: true })] : [
 				set('view.hant', scriptMode === SCRIPT_HANT ? '切换简体' : '切换繁体', 'toggleScript', 'script', '简繁 简体 繁体', { group: '界面' }),
-				set('view.english', 'English', 'uiEnglish', 'script', '英文 语言 language', { group: '界面' }),
 			]),
+			...(english ? [] : [set('view.english', 'English', 'uiEnglish', 'script', '英文 语言 language', { group: '界面', scriptKeep: true })]),
+			...(japanese || !UI_JA_OFFERED ? [] : [set('view.japanese', '日本語', 'uiJapanese', 'script', '日文 日语 语言 japanese language', { group: '界面', scriptKeep: true, lang: 'ja' })]),
 			{ id: 'help.page', group: '帮助', title: '操作手册', icon: 'help', keywords: '帮助 说明 教程 help manual', keys: 'mod+shift+/', agent: 'ui', run: ()=>setAstroHelpVisible(true) },
 			set('help.about', '关于星阙', 'about', 'help', '版本 about version', { group: '帮助' }),
 			...(hasUpdateBridge() ? [set('help.update', '检查更新', 'checkUpdate', 'sync', '新版本 update', { group: '帮助', agent: 'user' })] : []),
@@ -643,7 +685,12 @@ function PageHeader(props){
 				    当前模块落在正中且永远不与两侧相压(两侧内容比半宽长时那一列按内容宽撑开、模块随之偏一点,而不是盖上去) */}
 				<div className={styles.astroRightGroup}>
 				<div className={styles.astroCommandCenter}>
-					<XQButton className={styles.astroHeaderCommand} size="small" iconName="search" aria-label="搜索" aria-haspopup="dialog" aria-keyshortcuts={ariaKeys('mod+k')} title={`搜索技法、动作、设置与档案（${formatKeys('mod+k')}）`} onClick={()=>runCommand('palette.open')}>搜索</XQButton>
+					{/* 搜索:做成一眼认得出的搜索框(点开 = Ctrl+K 那一个);放不下时收成一枚图标 */}
+					<button type="button" className={styles.astroSearchField} aria-label="搜索" aria-haspopup="dialog" aria-keyshortcuts={ariaKeys('mod+k')} title={`搜索技法、命盘、动作与典籍（${formatKeys('mod+k')}）`} onClick={()=>runCommand('palette.open')}>
+						<XQIcon name="search" />
+						<span className={styles.astroSearchText}>搜索</span>
+						<kbd>{formatKeys('mod+k')}</kbd>
+					</button>
 					<XQDropdown menu={{items: aiExportMenu, onClick: onAIExportMenuClick}} placement="bottom" trigger={['click']} autoFocus>
 						<XQButton ref={aiExportBtnRef} className={styles.astroHeaderCommand} size="small" iconName="aiExport" aria-haspopup="menu" aria-label="AI导出" title={headerDensity >= 1 ? 'AI导出' : undefined}>AI导出</XQButton>
 					</XQDropdown>
@@ -726,8 +773,7 @@ function PageHeader(props){
 						<XQSettingGroup title="排盘口径" hint="跨技法通用">
 							<XQSettingRow
 								stacked
-								label="日界点（日柱换日规则）"
-								hint="所有技法的默认换日规则"
+								label={<React.Fragment>日界点（日柱换日规则）<Hint>「23点算第二天」= 23 点起日柱进位次日；「24点算第二天」= 23 点仍守今、24 点才换日柱。个别技法仍可在其「排盘设置」中单独调整（左栏改过后全局不会覆盖）；八字左栏的改动只作用于八字页（其它技法不跟随），新建或载入命盘时复位；载入命盘自带的口径优先于这里的全局值。</Hint></React.Fragment>}
 								control={(
 									<XQSegmented
 										value={normalizeDayBoundary(props.dayBoundary)}
@@ -739,11 +785,9 @@ function PageHeader(props){
 									/>
 								)}
 							/>
-							<div className="xq-setting-note">「23点算第二天」= 23 点起日柱进位次日；「24点算第二天」= 23 点仍守今、24 点才换日柱。个别技法仍可在其「排盘设置」中单独调整（左栏改过后全局不会覆盖）；八字左栏的改动只作用于八字页（其它技法不跟随），新建或载入命盘时复位；载入命盘自带的口径优先于这里的全局值。</div>
 							<XQSettingRow
 								stacked
-								label="时间算法（新命盘的缺省）"
-								hint="新命盘与重开软件时的时间算法由此起始"
+								label={<React.Fragment>时间算法（新命盘的缺省）<Hint>紫微页亲手改「时间算法」也会更新它。八字左栏的时间算法只作用于八字页，新命盘 / 载入命盘时复位到这里的缺省；载入命盘一律按记录里存的算法。</Hint></React.Fragment>}
 								control={(
 									<XQSegmented
 										value={defaultTimeAlg}
@@ -756,11 +800,9 @@ function PageHeader(props){
 									/>
 								)}
 							/>
-							<div className="xq-setting-note">紫微页亲手改「时间算法」也会更新它。八字左栏的时间算法只作用于八字页，新命盘 / 载入命盘时复位到这里的缺省；载入命盘一律按记录里存的算法。</div>
 							<XQSettingRow
 								stacked
-								label="晚子时·时柱起干（独立于日柱）"
-								hint="只在 23:00–23:59 时段影响时干，与日界点互相独立"
+								label={<React.Fragment>晚子时·时柱起干（独立于日柱）<Hint>晚子时 = 23:00–24:00。「按次日日柱计算」（默认）= 时干用次日日干起子时；「按当日柱计算」= 时干用今日日干起子时。</Hint></React.Fragment>}
 								control={(
 									<XQSegmented
 										value={normalizeLateZiHourMode(props.lateZiHourMode)}
@@ -772,13 +814,12 @@ function PageHeader(props){
 									/>
 								)}
 							/>
-							<div className="xq-setting-note">晚子时 = 23:00–24:00。「按次日日柱计算」（默认）= 时干用次日日干起子时；「按当日柱计算」= 时干用今日日干起子时。</div>
 						</XQSettingGroup>
 						{/* 择日九宿主 + 天星快照「命中清单」上限与判读树行数全局可配 */}
 						<XQSettingGroup title="择日 AI 快照 · 命中清单">
 							<XQSettingRow
 								label="最多列出"
-								hint="AI 快照「命中时段」清单的段数上限；页面表格仍逐行全列"
+								hint="越多，发给 AI 的内容越长"
 								control={(
 									<React.Fragment>
 										<XQInputNumber size="small" aria-label="AI 快照命中清单最多列出几段" min={ZERI_SNAPSHOT_MAX_ROWS_MIN} max={ZERI_SNAPSHOT_MAX_ROWS_MAX} precision={0} style={{ width: 84 }} value={normalizeZeriSnapshotMaxRows(props.zeriSnapshotMaxRows)} onChange={(v)=>changeZeriSnapshotPref('zeriSnapshotMaxRows', v)} />
@@ -788,7 +829,7 @@ function PageHeader(props){
 							/>
 							<XQSettingRow
 								label="附判读树"
-								hint="清单前几段下附与「详情」同源的判读树（设定 vs 实际）"
+								hint="设定 vs 实际"
 								control={(
 									<React.Fragment>
 										<span className={styles.settingUnit}>前</span>
@@ -797,7 +838,6 @@ function PageHeader(props){
 									</React.Fragment>
 								)}
 							/>
-							<div className="xq-setting-note">缺省列前 60 段、前 3 段附判读树，便于 AI 看到条件是怎么命中的；择日各宿主与天星择日共用。改大上限会加长快照。</div>
 						</XQSettingGroup>
 					</div>
 				</XQModal>
@@ -822,12 +862,14 @@ function PageHeader(props){
 								<div className={styles.aboutVersion}>{aboutVersion ? `版本 v${aboutVersion}` : '玄学与星座云平台'}</div>
 							</div>
 						</div>
-						<div className={styles.aboutDesc}>本地优先的玄学与星座桌面应用，涵盖占星、八字、紫微、七政四余、三式与数算等技法，并内置 AI 分析与挂载上下文。</div>
+						<div className={styles.aboutDesc}>本地优先的玄学与星座桌面应用</div>
 						<div className={styles.aboutLegal}>
 							<div className={styles.aboutLegalText}>
 								<strong>开源 · 永久免费。</strong>星阙 Horosa 以 AGPL-3.0 开源许可发布。未来如有收费，仅限创始人 / 官方渠道；请仅从官方渠道下载，勿轻信其他来源。玄学内容仅供文化研究与娱乐，不构成任何专业建议。
 							</div>
 							<div className={styles.aboutLegalLinks}>
+								<button type="button" className={styles.aboutLegalLink} onClick={()=>openHorosaLink(HOROSA_WEBSITE)} title="官方网站">horosa.org</button>
+								<span className={styles.aboutLegalSep}>·</span>
 								<button type="button" className={styles.aboutLegalLink} onClick={()=>openHorosaLink(HOROSA_LEGAL_URL)}>用户协议与隐私政策</button>
 								<span className={styles.aboutLegalSep}>·</span>
 								<button type="button" className={styles.aboutLegalLink} onClick={()=>openHorosaLink(HOROSA_RELEASES_URL)}>官方下载渠道</button>
@@ -836,7 +878,6 @@ function PageHeader(props){
 						{hasUpdateBridge() ? (
 							<div className={styles.aboutActions}>
 								<XQButton size="small" variant="primary" onClick={()=>{ if(typeof window !== 'undefined' && typeof window.__horosaTriggerUpdateCheck === 'function'){ window.__horosaTriggerUpdateCheck(); } }}>检查更新</XQButton>
-								<span className={styles.aboutCheckState}>进入软件会自动检测，有新版会在右下角提示，可后台下载、随时重启更新。</span>
 							</div>
 						) : null}
 					</div>

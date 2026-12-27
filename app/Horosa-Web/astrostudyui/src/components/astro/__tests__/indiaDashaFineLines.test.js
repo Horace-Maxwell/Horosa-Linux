@@ -1,7 +1,7 @@
 // 印占大运快照往下细分到第 3–5 级(子运 / 微运 / 息运):与印占页「大运钻取」同一个细分函数;只展开「当下」那一支。
 import moment from 'moment';
 import { buildDashaFineLines } from '../indiaChart/dashaLines';
-import { buildDashaSubPeriods, DASHA_LEVEL_LABELS } from '../indiaMain/dasha';
+import { buildDashaSubPeriods, buildVimshottariDasha, DASHA_LEVEL_LABELS } from '../indiaMain/dasha';
 
 // 造一条以「此刻」为中心的金星大运(20 年),小运按 Vimshottari 比例排,当下落在其中一支里
 const iso = (m)=>m.format('YYYY-MM-DDTHH:mm:ss');
@@ -20,9 +20,9 @@ describe('印占大运细分到第 3–5 级', ()=>{
 	test('🔴 当下那一支:子运全列(9 段)、当前子运里的微运全列(9 段)、当下息运一行;▶ 各级恰一处', ()=>{
 		const lines = buildDashaFineLines([{ lord: { key: 'Sun', label: '太阳' }, years: 6, active: false }, mahaAroundNow()], 'vimshottari');
 		const text = lines.join('\n');
-		expect(text).toContain(`${DASHA_LEVEL_LABELS[2].cn}序列(Pratyantar;当前小运 `);
-		expect(text).toContain(`${DASHA_LEVEL_LABELS[3].cn}序列(Sūkṣma;当前子运 `);
-		expect(text).toMatch(/当下息运\(Prāṇa\):.+(\d{2}:\d{2}) → .+\d{2}:\d{2},/);
+		expect(text).toContain(`${DASHA_LEVEL_LABELS[2].cn}序列(Pratyantar；当前小运 `);
+		expect(text).toContain(`${DASHA_LEVEL_LABELS[3].cn}序列(Sūkṣma；当前子运 `);
+		expect(text).toMatch(/当下息运\(Prāṇa\)[:：].+(\d{2}:\d{2}) → .+\d{2}:\d{2}，/);
 		const rows = lines.filter((l)=>/^\| (▶)? \|/.test(l));
 		expect(rows).toHaveLength(18);
 		expect(rows.filter((l)=>l.startsWith('| ▶ |'))).toHaveLength(2);
@@ -46,5 +46,17 @@ describe('印占大运细分到第 3–5 级', ()=>{
 		expect(buildDashaFineLines([past], 'vimshottari')).toEqual([]);
 		const noSub = { ...mahaAroundNow(), antardashas: [] };
 		expect(buildDashaFineLines([noSub], 'vimshottari')).toEqual([]);
+	});
+});
+
+describe('月亮位置还没有时不排大运', ()=>{
+	const fields = { date: { value: moment('1990-06-15') }, time: { value: moment('1990-06-15 14:30') }, zone: { value: '+08:00' }, ad: { value: 1 } };
+	test('🔴 没有月亮 / 经度为空 → null,不拿 0° 顶着排出一套 Ashwini · 计都', ()=>{
+		expect(buildVimshottariDasha(null, fields, 'vimshottari')).toBeNull();
+		expect(buildVimshottariDasha({ chart: { objects: [{ id: 'Moon', lon: null }] } }, fields, 'vimshottari')).toBeNull();
+	});
+	test('月亮真在 0° 时照排', ()=>{
+		const d = buildVimshottariDasha({ chart: { objects: [{ id: 'Moon', lon: 0 }] } }, fields, 'vimshottari');
+		expect(d && d.nakshatra.index).toBe(1);
 	});
 });

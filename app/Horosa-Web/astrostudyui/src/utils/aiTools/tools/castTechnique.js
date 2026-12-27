@@ -20,6 +20,7 @@ import { pageOnlyTechniqueNote } from './listTechniques';
 import { applyIndiaObjectOptions } from '../indiaObjectOptions';
 import DateTime from '../../../components/comp/DateTime';
 import { isEntropySeed } from '../../trueRandom';
+import { birthTimeUnknownNote, isBirthTimeUnknown } from '../../birthTimeKnown';
 
 // 逐星容许度可给的星体键与缺省度数(与星盘页「容许度」面板同一张表;测试锁两边一致)
 export const CAST_ORB_BODIES = { Sun: 15, Moon: 12, Mercury: 7, Venus: 8, Mars: 8, Jupiter: 9, Saturn: 9, Uranus: 5, Neptune: 5, Pluto: 5, 'North Node': 12 };
@@ -34,20 +35,20 @@ function techniqueEnum(){
 async function geoFrom(src, dateStr, assumptions){
 	if(src.place){
 		const r = await resolvePlaceOffline(src.place, { dateStr });
-		if(!r.resolved){ return { error: { ok: false, code: 'E_PLACE_NOT_FOUND', message: r.candidates && r.candidates.length ? `地名有歧义: ${r.candidates.map((c)=>c.name + '/' + c.region).join('、')}` : `未找到地名「${src.place}」` } }; }
+		if(!r.resolved){ return { error: { ok: false, code: 'E_PLACE_NOT_FOUND', message: r.candidates && r.candidates.length ? `地名有歧义：${r.candidates.map((c)=>c.name + '/' + c.region).join('、')}` : `未找到地名「${src.place}」` } }; }
 		return { geo: geoPairToRecordFields(r.place.gpsLat, r.place.gpsLon), pos: r.place.name };
 	}
 	if(Number.isFinite(Number(src.gpsLat)) && Number.isFinite(Number(src.gpsLon))){
 		return { geo: geoPairToRecordFields(src.gpsLat, src.gpsLon), pos: '' };
 	}
-	assumptions.push(`未给地点,按默认坐标 ${DefLat}/${DefLon} 起盘`);
+	assumptions.push(`未给地点，按默认坐标 ${DefLat}/${DefLon} 起盘`);
 	return { geo: { lat: DefLat, lon: DefLon, gpsLat: DefGpsLat, gpsLon: DefGpsLon }, pos: '' };
 }
 
 // 性别缺省与 AI 分析页「起课时间/命盘时间」临时源同形(两处 draft 默认 gender:1),并记 assumption。
 function genderOrPageDefault(raw, forCase, assumptions){
 	if(raw === undefined || raw === null || raw === ''){
-		assumptions.push('性别未给,按男起盘(与 AI 分析页临时源默认一致)');
+		assumptions.push('性别未给，按男起盘(与 AI 分析页临时源默认一致)');
 		return 1;
 	}
 	const g = normalizeGender(raw, { forCase });
@@ -61,6 +62,7 @@ export async function buildSourceFromArgs(src){
 		// 单条 O(1) 查找(命盘先/排除归档,与列表 find 语义一致),免整表构建
 		const found = findAnalysisSourceById(src.cid);
 		if(!found){ return { error: { ok: false, code: 'E_RECORD_NOT_FOUND', message: `未找到记录 ${src.cid}` } }; }
+		if(isBirthTimeUnknown(found.record)){ assumptions.push(birthTimeUnknownNote(found.record.birth)); }
 		return { source: found, assumptions };
 	}
 	if(src.kind === 'natal'){
@@ -112,7 +114,7 @@ function optionValueKnown(field, v, ctx){
 	const normOf = (x)=>{ if(typeof field.normalize !== 'function'){ return x; } try{ return field.normalize(x); }catch(_e){ return x; } };
 	return sets.some((o)=>o && (`${o.value}` === `${v}` || `${o.value}` === `${nv}` || `${normOf(o.value)}` === `${nv}`));
 }
-const IGNORED_REASON_TEXT = { unknown: '该技法的挂载设置里没有这一项', invalid: '取值不在这一项的可选档内,没有下发', hidden: '这一项此刻不显示,不参与起盘' };
+const IGNORED_REASON_TEXT = { unknown: '该技法的挂载设置里没有这一项', invalid: '取值不在这一项的可选档内，没有下发', hidden: '这一项此刻不显示，不参与起盘' };
 // 回 { options: 去掉不下发项后的显式覆盖, ignored: [{ key, reason, controlledBy?, message }] }
 export function classifyCastOptions(technique, explicit, record){
 	const opts = explicit && typeof explicit === 'object' && !Array.isArray(explicit) ? explicit : {};
@@ -138,8 +140,8 @@ export function classifyCastOptions(technique, explicit, record){
 			const n = typeof nv === 'number' ? nv : (/^\s*-?\d+(\.\d+)?\s*$/.test(`${nv}`) ? Number(nv) : NaN);
 			const lo = typeof f.min === 'number' ? f.min : -Infinity;
 			const hi = typeof f.max === 'number' ? f.max : Infinity;
-			if(!Number.isFinite(n)){ ignored.push({ key: k, reason: 'invalid', message: `这一项要数字,给的是 ${JSON.stringify(opts[k]).slice(0, 40)},没有下发` }); return; }
-			if(n < lo || n > hi){ ignored.push({ key: k, reason: 'invalid', message: `超出这一项的范围 ${Number.isFinite(lo) ? lo : '…'}–${Number.isFinite(hi) ? hi : '…'}(给的是 ${n}),没有下发` }); return; }
+			if(!Number.isFinite(n)){ ignored.push({ key: k, reason: 'invalid', message: `这一项要数字，给的是 ${JSON.stringify(opts[k]).slice(0, 40)}，没有下发` }); return; }
+			if(n < lo || n > hi){ ignored.push({ key: k, reason: 'invalid', message: `超出这一项的范围 ${Number.isFinite(lo) ? lo : '…'}–${Number.isFinite(hi) ? hi : '…'}(给的是 ${n})，没有下发` }); return; }
 		}
 		kept[k] = opts[k];
 	});
@@ -168,7 +170,7 @@ export function hiddenCastOptions(technique, explicitKeys, merged, record){
 	return out;
 }
 function ignoredOptionsNote(list){
-	return `options 里有 ${list.length} 项没有生效(起盘照常,未用这几项):${list.map((x)=>`${x.key} —— ${x.message}`).join(';')}`;
+	return `options 里有 ${list.length} 项没有生效(起盘照常，未用这几项)：${list.map((x)=>`${x.key} —— ${x.message}`).join(';')}`;
 }
 
 export const CAST_MAX_CHARS_EXTERNAL = 20000;
@@ -195,22 +197,22 @@ export default {
 			content: { type: 'string' }, truncated: { type: 'boolean' }, totalChars: { type: 'integer' },
 			sections: { type: 'array', items: { type: 'string' } }, pickedChars: { type: 'integer' }, sectionAligned: { type: 'boolean' }, omittedSections: { type: 'array', items: { type: 'string' } },
 			// options 里没有生效的键(如实列出,起盘照常):unknown 齿轮里没有 / invalid 取值不在档内(未下发)/ hidden 此刻不显示(controlledBy = 决定它显隐的项)
-			appliedObjectOptions: { type: 'object', description: '这一次起盘实际用上的对象型设置(印占分盘算法 / 大运流派开关,合并后的全量)' },
+			appliedObjectOptions: { type: 'object', description: '这一次起盘实际用上的对象型设置(印占分盘算法 / 大运流派开关，合并后的全量)' },
 			ignoredOptions: { type: 'array', items: { type: 'object', required: ['key', 'reason', 'message'], properties: { key: { type: 'string' }, reason: { type: 'string', enum: ['unknown', 'invalid', 'hidden'] }, controlledBy: { type: 'array', items: { type: 'string' } }, message: { type: 'string' } } } },
 		},
 	},
 	undoKind: 'none',
 	timeoutMs: 120000,
-	description: `对某条已存命盘/事盘、或一个临时时间点/临时出生数据,无头起盘并返回该技法的结构化快照文本供你分析,不写入任何记录。${GUIDE}:仅当用户要求分析某技法、且上下文里没有该技法内容时调用。六爻/塔罗/灵棋等随机起卦法不能凭时间起(会伪造卦象):对已存事盘只读其存盘结果;对临时时间点仅允许时间卦。。内容很长时先用 sections 只取需要的段(段名见返回的 omittedSections 或报错里的 availableSections),比调大 maxChars 省得多`,
+	description: `对某条已存命盘/事盘、或一个临时时间点/临时出生数据，无头起盘并返回该技法的结构化快照文本供你分析，不写入任何记录。${GUIDE}：仅当用户要求分析某技法、且上下文里没有该技法内容时调用。六爻/塔罗/灵棋等随机起卦法不能凭时间起(会伪造卦象)：对已存事盘只读其存盘结果；对临时时间点仅允许时间卦。。内容很长时先用 sections 只取需要的段(段名见返回的 omittedSections 或报错里的 availableSections)，比调大 maxChars 省得多`,
 	inputSchema: {
 		type: 'object', additionalProperties: false, required: ['technique', 'source'],
 		properties: {
-			technique: { type: 'string', enum: techniqueEnum(), description: '技法键(technique key)。每个键的中文名、适用哪种来源、现算或读已存结果,用 list_techniques 查;如 astrochart=西洋星盘 / bazi=八字 / ziwei=紫微斗数 / liureng=大六壬 / qimen=奇门遁甲' },
+			technique: { type: 'string', enum: techniqueEnum(), description: '技法键(technique key)。每个键的中文名、适用哪种来源、现算或读已存结果，用 list_techniques 查；如 astrochart=西洋星盘 / bazi=八字 / ziwei=紫微斗数 / liureng=大六壬 / qimen=奇门遁甲' },
 			source: SOURCE_SCHEMA,
-			options: { type: 'object', additionalProperties: true, description: '该技法挂载设置覆盖,键/值域以 describe_settings(facet=mount) 为准;没生效的键(齿轮里没有 / 取值不在档内 / 此刻不显示)回包 ignoredOptions 逐项列出;起卦输入(种子 / 报数 / 起例模式 / 卦象等)写具体值一律拒;写回「自动」那一档(如金口诀地分 auto)= 不覆盖,照常放行。印占(indiachart)另认两项对象:indiaVargaVariant 分盘算法(如 d2 → parivritti、d30 → equal)与 indiaDashaVariants 大运流派开关(如 charaDirection → ninth_foot)(档位见 describe_settings facet=mount technique=indiachart 的 castObjectOptions),只对这一次起盘生效、不改存档' },
-			orbs: { type: 'object', additionalProperties: false, properties: ORB_PROPS, description: '逐星容许度(度),只对这一次、不保存;只给要改的星,其余用缺省。只有西洋星盘一族(设置里有「沿用本盘自定义容许度」的技法)读它,别的技法给了会列进 ignoredOptions' },
-			maxChars: { type: 'integer', minimum: 500, maximum: 60000, description: '缺省:外部客户端 20000、应用内 7000(< 运行时回喂预算 8000,避免二次截断)' },
-			sections: { type: 'array', items: { type: 'string' }, maxItems: 12, description: '只取这些段(按段名子串匹配,如「行星」「宫位总览」);缺省不纳入的大段(如六壬「取象」、奇门「八宫克应」、太玄「太玄经全文」)点名即可取;不传=全文按 maxChars 段对齐截断。分析只需要某几段时先按段取,省一大截上下文' },
+			options: { type: 'object', additionalProperties: true, description: '该技法挂载设置覆盖，键/值域以 describe_settings(facet=mount) 为准；没生效的键(齿轮里没有 / 取值不在档内 / 此刻不显示)回包 ignoredOptions 逐项列出；起卦输入(种子 / 报数 / 起例模式 / 卦象等)写具体值一律拒；写回「自动」那一档(如金口诀地分 auto)= 不覆盖，照常放行。印占(indiachart)另认两项对象：indiaVargaVariant 分盘算法(如 d2 → parivritti、d30 → equal)与 indiaDashaVariants 大运流派开关(如 charaDirection → ninth_foot)(档位见 describe_settings facet=mount technique=indiachart 的 castObjectOptions)，只对这一次起盘生效、不改存档' },
+			orbs: { type: 'object', additionalProperties: false, properties: ORB_PROPS, description: '逐星容许度(度)，只对这一次、不保存；只给要改的星，其余用缺省。只有西洋星盘一族(设置里有「沿用本盘自定义容许度」的技法)读它，别的技法给了会列进 ignoredOptions' },
+			maxChars: { type: 'integer', minimum: 500, maximum: 60000, description: '缺省：外部客户端 20000、应用内 7000(< 运行时回喂预算 8000，避免二次截断)' },
+			sections: { type: 'array', items: { type: 'string' }, maxItems: 12, description: '只取这些段(按段名子串匹配，如「行星」「宫位总览」)；缺省不纳入的大段(如六壬「取象」、奇门「八宫克应」、太玄「太玄经全文」)点名即可取；不传=全文按 maxChars 段对齐截断。分析只需要某几段时先按段取，省一大截上下文' },
 		},
 	},
 	// 起盘串行化:部分技法(如七政)的挂载覆盖是「快照全局→改写→重算→还原」,并行两次会把用户全局设置留在中间态。
@@ -219,7 +221,7 @@ export default {
 		const signal = ctx && ctx.signal;
 		// 外部客户端要了进度(本次调用有自己的响应流)才有 ctx.progress;四步:排队 → 解析时间地点 → 起盘计算 → 整理快照
 		const report = ctx && typeof ctx.progress === 'function' ? ctx.progress : null;
-		if(signal && signal.aborted){ return { ok: false, code: 'E_ABORTED', message: '本轮已被停止,起盘未执行' }; }
+		if(signal && signal.aborted){ return { ok: false, code: 'E_ABORTED', message: '本轮已被停止，起盘未执行' }; }
 		// 覆盖里带起卦输入键的具体值(种子 / 报数 / 起例模式 / 卦象…)= 凭参数伪造卦象,或把已存事盘按另一组输入重起:整次拒,不排队不起盘
 		// (写回「自动」那一档 = 不覆盖,不算;拒绝话术按技法给对出路)
 		const castKeys = castInputKeysIn(args.technique, args.options);
@@ -239,10 +241,10 @@ export default {
 			const waits = [prev.catch(()=>{})];
 			if(signal){ waits.push(castAbortPromise(signal).then(()=>{ throw Object.assign(new Error('本轮已被停止'), { code: 'E_ABORTED' }); })); }
 			try{ await Promise.race(waits); }
-			catch(e){ return { ok: false, code: 'E_ABORTED', message: '本轮已被停止,起盘未执行' }; }
+			catch(e){ return { ok: false, code: 'E_ABORTED', message: '本轮已被停止，起盘未执行' }; }
 			const runP = runCast(args, report, ctx && ctx.origin);
 			if(!signal){ return await runP; }
-			return await Promise.race([runP, castAbortPromise(signal).then(()=>({ ok: false, code: 'E_ABORTED', message: '本轮已被停止,起盘结果已丢弃' }))]);
+			return await Promise.race([runP, castAbortPromise(signal).then(()=>({ ok: false, code: 'E_ABORTED', message: '本轮已被停止，起盘结果已丢弃' }))]);
 		}finally{ release(); }
 	},
 };
@@ -296,12 +298,12 @@ async function runCast(args, report, origin){
 		const allowed = listAnalysisTechniqueOptions(source).map((o)=>o.value);
 		const tName = techniqueNameText(args.technique);
 		if(allowed.indexOf(args.technique) < 0){
-			return { ok: false, code: 'E_TECHNIQUE_NOT_ALLOWED', message: `该源不可起${tName};可用: ${allowed.join(', ')}`, data: { allowed } };
+			return { ok: false, code: 'E_TECHNIQUE_NOT_ALLOWED', message: `该源不可起${tName}；可用：${allowed.join(', ')}`, data: { allowed } };
 		}
 		// 只读已存结果的技法(合盘等):临时出生资料没有可读的那一份,直说该用哪件工具,不空跑一趟再报「没内容」
 		const pageOnly = pageOnlyTechniqueNote(args.technique);
 		if(pageOnly && args.source && args.source.kind === 'natal'){
-			return { ok: false, code: 'E_TECHNIQUE_NOT_ALLOWED', message: `${tName}不能用临时出生资料起:${pageOnly}`, hint: pageOnly, data: { allowedSources: ['record'] } };
+			return { ok: false, code: 'E_TECHNIQUE_NOT_ALLOWED', message: `${tName}不能用临时出生资料起：${pageOnly}`, hint: pageOnly, data: { allowedSources: ['record'] } };
 		}
 		// 先取「同类默认」(与对话页挂载卡、无头入口同一解析),显式 options 覆盖其上。
 		// 此前工具只认显式 options:用户在挂载卡里设过同类默认,AI 用 cast_technique 起出来的快照口径与页面不同。
@@ -341,7 +343,7 @@ async function runCast(args, report, origin){
 		if(Array.isArray(args.sections) && args.sections.some((x)=>`${x || ''}`.trim())){ opts.skipSectionFilter = true; }
 		const chartFailureBefore = chartFailureFingerprint(lastFor(CHART_FAIL_PATH));
 		let contexts;
-		if(report){ report(2, 4, `起盘计算:${args.technique}`); }
+		if(report){ report(2, 4, `起盘计算：${args.technique}`); }
 		try{
 			contexts = await getAnalysisTechniqueContexts(source, [args.technique], opts);
 		}catch(e){
@@ -361,7 +363,7 @@ async function runCast(args, report, origin){
 				return castFailure('E_CAST_BACKEND_FAILED', args.technique, { retryable: true, ...(cause ? { cause } : {}), data: { status } });
 			}
 			if(pageOnly){
-				return { ...castFailure('E_SNAPSHOT_MISSING', args.technique, { data: { status } }), message: `${tName}这张档案上还没有做过:${pageOnly}`, hint: pageOnly };
+				return { ...castFailure('E_SNAPSHOT_MISSING', args.technique, { data: { status } }), message: `${tName}这张档案上还没有做过：${pageOnly}`, hint: pageOnly };
 			}
 			return castFailure('E_SNAPSHOT_MISSING', args.technique, { data: { status } });
 		}

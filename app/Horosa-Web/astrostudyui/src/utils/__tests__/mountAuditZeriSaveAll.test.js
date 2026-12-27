@@ -23,7 +23,7 @@ it('🔴 ZeriMain 把 dispatch 传给全部八宿主(此前五宿主不传=存�
 	});
 });
 
-it('🔴 五宿主各有 saveCase:module/caseType=本 scope,快照取本 scope 槽;入口条 onSave 只在有 dispatch 时挂', ()=>{
+it('🔴 五宿主各有 saveCase:module/caseType=本 scope,快照取本 scope 槽;看盘那一条的 onSave 只在有 dispatch 时挂', ()=>{
 	Object.keys(FIVE).forEach((h)=>{
 		const src = read(`components/zeri/${h}.js`);
 		expect(src).toContain('saveCase(){');
@@ -31,16 +31,15 @@ it('🔴 五宿主各有 saveCase:module/caseType=本 scope,快照取本 scope �
 		if(h === 'HuangliZeriMain'){
 			expect(src).toContain("module: 'huanglizeri',");
 			expect(src).toContain("zeriCaseSnapshotText(this, 'huanglizeri')");
-			expect(src).toContain('{this.props.dispatch ? <XQButton onClick={this.saveCase} data-zeri-save="1">存为事盘</XQButton> : null}');
 		}else{
 			expect(src).toContain(`const ZERI_SCOPE = '${FIVE[h]}';`);
 			expect(src).toContain('zeriCaseSnapshotText(this, ZERI_SCOPE)');
-			expect(src).toContain('onSave={this.props.dispatch ? this.saveCase : undefined}');
 		}
+		expect(src).toContain('onSave={this.props.dispatch ? this.saveCase : undefined}');
 	});
-	const entry = read('components/zeri/ZeriHostEntry.js');
-	expect(entry).toContain("{typeof onSave === 'function' ? (");
-	expect(entry).toContain("{saveLabel || '存为事盘'}");
+	// 钮画在盘面上方那一条里(十家共用):没给 onSave 就不画
+	const strip = read('components/zeri/ZeriBoardStrip.js');
+	expect(strip).toContain('{onSave ? <XQButton size="small" data-zeri-save="1" onClick={onSave}>存为事盘</XQButton> : null}');
 });
 
 it('🔴 saveCase 实跑(八字宿主原型):dispatch 收到 caseadd 抽屉,record.caseType=bazizeri,payload.module/snapshot=宿主槽内容', ()=>{

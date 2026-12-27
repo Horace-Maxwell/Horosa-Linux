@@ -29,10 +29,20 @@
 from flatlib import const
 
 from astrostudy.india.primitives import (
-    SIGNS, SIGN_INDEX, MOVABLE, FIXED, DUAL,
-    ODD_SIGNS, EVEN_SIGNS, ODD_FOOTED, EVEN_FOOTED,
-    quality, offset_sign, house_distance, index_of, sign_at,
-    rasi_drishti, rudra_candidate_signs, trishoola, SIGN_LORDS, segment_index,
+    SIGNS,
+    SIGN_INDEX,
+    ODD_SIGNS,
+    ODD_FOOTED,
+    quality,
+    offset_sign,
+    house_distance,
+    index_of,
+    sign_at,
+    rasi_drishti,
+    rudra_candidate_signs,
+    trishoola,
+    SIGN_LORDS,
+    segment_index,
 )
 # 旺/落/own 表在 jyotish_engine(primitives.friend_signs 亦如此 import，沿用既有约定)。
 from astrostudy.india.jyotish_engine import OWN_SIGNS, EXALTATION
@@ -446,15 +456,6 @@ def _narayana_table_order(seed_sign, column):
     return [_NARAYANA_TOKEN[t] for t in row[column].split()]
 
 
-def _brahma_order(seed_sign, direction):
-    """动(chara)：从种子起逐宫(consecutive)，按 direction。
-
-    权威序表里动宫种子(Ar/Cn/Li/Cp)的 normal 列与此几何序一致；保留几何实现供
-    Saturn-强制顺(direction=1)等通用场景复用。
-    """
-    return [sign_at(index_of(seed_sign) + direction * i) for i in range(12)]
-
-
 def _validate_narayana_table():
     """权威序表逐列自检：每列为 12 rasi 排列、首元 = 种子、sat 列 = 顺数 12 宫。
 
@@ -661,7 +662,7 @@ def sthira_dasha(lagna_sign, brahma=None):
         'order': list(order),
         'totalYears': cum,
         'mahadashas': maha,
-        'note': '起座默认 Lagna(通行简法);Brahma 起座为变体(BPHS:Lagna/7强者之6/8/12宫主,排除土罗计,取最强偏奇象)。',
+        'note': '起座默认 Lagna(通行简法)；Brahma 起座为变体(BPHS:Lagna/7强者之6/8/12宫主，排除土罗计，取最强偏奇象)。',
     }
     if start_mode == 'brahma':
         res['brahma'] = brahma
@@ -688,7 +689,7 @@ def yogardha_dasha(lagna_sign, planet_signs, strength_proxy=None, planet_lons=No
         'order': list(order),
         'totalYears': cum,
         'mahadashas': maha,
-        'note': '每座年 =(Sthira+Narayana)/2;序随 Narayana 变动运。',
+        'note': '每座年 =(Sthira+Narayana)/2；序随 Narayana 变动运。',
     }
 
 
@@ -713,7 +714,7 @@ def manduka_dasha(lagna_sign):
         'order': list(order),
         'totalYears': cum,
         'mahadashas': maha,
-        'note': '蛙跳序(kendra/+3);年长 7/8/9 按类型;奇足起 Lagna、偶足起第7逆。',
+        'note': '蛙跳序(kendra/+3)；年长 7/8/9 按类型；奇足起 Lagna、偶足起第7逆。',
     }
 
 
@@ -1223,7 +1224,7 @@ def kalachakra_dasha(moon_lon, nak_name, pada, nak_progress=None, cycle_method='
         result['applicability'] = {
             'mode': 'navamsa_stronger',
             'applicable': appl,
-            'note': '月亮 navamsa 座强于 rasi 座才主用(判据不足时为 null;不禁算,仅标注)',
+            'note': '月亮 navamsa 座强于 rasi 座才主用(判据不足时为 null；不禁算，仅标注)',
         }
 
     # 起运 rasi + 余年。pada 内进度优先用显式 nak_progress，否则由 moon_lon 求。
@@ -1306,7 +1307,7 @@ def chakra_dasha_parashara(lagna_sign, lagna_lord_sign, second_sign, moon_lord_s
         start_note = 'reversed(昼=月座主所在座/夜=Lagna主所在座)'
     else:
         start = (lagna_lord_sign if is_day else lagna_sign) or lagna_sign
-        start_note = 'bphs(夜=Lagna座/昼=Lagna主座;黄昏窗未判,二分近似)'
+        start_note = 'bphs(夜=Lagna座/昼=Lagna主座；黄昏窗未判，二分近似)'
     if start is None:
         return {'available': False, 'reason': 'missing_start_sign', 'system': 'Chakra'}
     seed_idx = index_of(start)
@@ -1327,7 +1328,7 @@ def chakra_dasha_parashara(lagna_sign, lagna_lord_sign, second_sign, moon_lord_s
             deg = int(rem)
             mins = (rem - deg) * 60.0
             out['startBalance'] = {'months': deg * 4, 'days': round(mins * 2.0, 2),
-                                   'note': '上升座内未行弧:整度×4=月/余分×2=日(次源)'}
+                                   'note': '上升座内未行弧：整度×4=月/余分×2=日(次源)'}
         except (TypeError, ValueError):
             pass
     return out
@@ -1400,7 +1401,7 @@ def varnada_dasha(vl_sign, planet_signs, strength_proxy=None, planet_lons=None,
            'direction': 'forward' if direction == 1 else 'reverse',
            'order': order, 'periodRule': rule, 'mahadashas': maha}
     if rule == 'equal_nine':
-        out['note'] = '等长变体:每座首轮恒 9 年(总 108),二轮 12−9=3'
+        out['note'] = '等长变体：每座首轮恒 9 年(总 108)，二轮 12−9=3'
     return out
 
 
@@ -1435,7 +1436,7 @@ def chara_sthira_paryaya(chara_result, sthira_result, lagna_sign, planet_signs,
     elif chara_result and chara_result.get('mahadashas'):
         out['charaParyaya'] = {'available': True, 'system': 'CharaParyaya',
                                'mahadashas': paryaya_extension(chara_result['mahadashas']),
-                               'note': '二轮=12−首轮;常规座双轮和 12,自座 12 之特例座仍 12(双轮 24)'}
+                               'note': '二轮=12−首轮；常规座双轮和 12，自座 12 之特例座仍 12(双轮 24)'}
     else:
         out['charaParyaya'] = {'available': False, 'reason': 'missing_chara'}
     # Sthira Paryaya:起座 = Lagna/7 强者;7/8/9 定值二轮同值
@@ -1445,7 +1446,7 @@ def chara_sthira_paryaya(chara_result, sthira_result, lagna_sign, planet_signs,
     if st and st.get('mahadashas'):
         out['sthiraParyaya'] = {'available': True, 'system': 'SthiraParyaya', 'seed': seed,
                                 'mahadashas': [dict(m, cycle=2) for m in st['mahadashas']],
-                                'note': '自 Lagna/7 强者起;定值(动7/固8/变9)二轮同值'}
+                                'note': '自 Lagna/7 强者起；定值(动7/固8/变9)二轮同值'}
     else:
         out['sthiraParyaya'] = {'available': False, 'reason': 'sthira_unavailable'}
     return out

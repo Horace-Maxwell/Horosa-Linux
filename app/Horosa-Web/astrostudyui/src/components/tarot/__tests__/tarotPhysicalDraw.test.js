@@ -50,7 +50,7 @@ test('成阵:牌面与朝向照报;种子留空;余牌没报 = 牌底牌 / 切�
 	expect(reading.restIds).toEqual([]);
 	expect(reading.draws.some((d)=>d.overlay)).toBe(false);
 	const txt = buildReadingText(reading, '');
-	expect(txt).toContain('实体牌:按报出的牌面成阵');
+	expect(txt).toContain('实体牌：按报出的牌面成阵');
 	expect(txt).not.toContain('种子:');
 	// 逆位关(本牌组不读逆位)→ 报的逆位一律正读
 	expect(buildReading('rws', 'three', '', { reversals: false, drawn: r.drawn }).draws[1].isReversed).toBe(false);

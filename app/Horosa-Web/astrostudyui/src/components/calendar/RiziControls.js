@@ -6,7 +6,8 @@ import DateTimeSelector from '../comp/DateTimeSelector';
 import { EVENT_CATEGORIES } from './tongshuData';
 
 const EVENT_OPTIONS = EVENT_CATEGORIES.map((c)=> ({ value: c.key, label: c.label }));
-const GENDER_OPTIONS = [{ value: 1, label: '男' }, { value: 0, label: '女' }];
+// 单字「女」在黄历页也是二十八宿之一,性别另挂一个分区译
+const GENDER_OPTIONS = [{ value: 1, label: <span data-horosa-i18n='gender'>男</span> }, { value: 0, label: <span data-horosa-i18n='gender'>女</span> }];
 const ROLE_LABEL = { self: '本人', spouse: '配偶', family: '家人' };
 
 export default class RiziControls extends Component {

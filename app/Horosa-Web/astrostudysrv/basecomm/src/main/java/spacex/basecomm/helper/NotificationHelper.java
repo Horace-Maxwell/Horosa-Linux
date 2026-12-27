@@ -35,7 +35,6 @@ public class NotificationHelper {
 	
 	
 	private static SMS sms;
-//	private static SmsAt smsat;
 	
 	static{
 		sms = new SMS();
@@ -101,15 +100,6 @@ public class NotificationHelper {
 
 	public static void sendEmail(String subject, String msg, String dest){
 		MailUtility.send(SmtpHost, SmtpPort, SmtpUsername, SmtpPassword, 25000, dest, subject, msg, SmtpSsl);
-	}
-	
-	public static void main(String[] args) {
-		long tm = System.currentTimeMillis() / 1000;
-		String sigtxt = String.format("%d%s%d%s", 10005, "12345678", tm, "");
-		System.out.println(sigtxt);
-		String sig = MD5Utility.encryptAsString(sigtxt).toLowerCase();
-		System.out.println(sig);
-		
 	}
 	
 }

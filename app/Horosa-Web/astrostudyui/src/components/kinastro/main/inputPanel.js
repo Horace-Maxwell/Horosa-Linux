@@ -15,6 +15,7 @@ import { BEIJI_KE_OPTIONS, NANJI_SECTION_OPTIONS, NANJI_JIANCHU_OPTIONS, NANJI_X
 import { CETIAN_LIUNIAN_YEARS, BRANCH_NAMES, NANJI_PALACE_OPTIONS, STEM_NAMES, KIN_CENTER_CONTENT_KEY } from './config';
 import { readKinCenterContent } from './ziweiChart';
 import { YZJ_PRESET_LABELS, YZJ_PRESET_ORDER, cetianDisplayToggles } from './settings';
+import { KE_LABELS, keClock } from '../../shusuan/kaoke';
 const { Option } = Select;
 
 export const inputPanelMethods = {
@@ -62,6 +63,21 @@ export const inputPanelMethods = {
 		));
 	},
 
+	// 考刻定下的刻压过本栏的刻参数:定了才显示,在这里改刻或改回按出生时间(与中栏「考刻」是同一处选择)
+	renderChosenKe(){
+		const school = this.config.serviceKey;
+		if(!this.isShuSuan() || this.ssChosenKe() < 0){ return null; }
+		return (
+			<label className="horosa-huangji-select-field is-wide">
+				<span>考刻定的刻</span>
+				<Select value={this.ssChosenKe()} dropdownMatchSelectWidth={false} onChange={(v)=>this.ssChooseKe(v)}>
+					<Option value={-1}>不用，按出生时间</Option>
+					{KE_LABELS[school].map((label, i)=><Option value={i} key={label}><span>{label}</span> <span className="shus-num">{keClock(this.ssBranch(), i)}</span></Option>)}
+				</Select>
+			</label>
+		);
+	},
+
 	renderInputPanel(){
 		const fields = this.props.fields || {};
 		const datetm = buildDateTimeFromFields(fields);
@@ -88,15 +104,16 @@ export const inputPanelMethods = {
 				<div className="horosa-side-fields-inner">
 					<div className={`horosa-huangji-select-grid horosa-kinastro-select-grid horosa-kinastro-select-grid-${this.config.serviceKey}`}>
 						{this.config.serviceKey !== 'xianqin' ? (
-							<label className="horosa-huangji-select-field" title={this.config.serviceKey === 'fendjing' ? '鬼谷分定经的起卦与条文不分男女,性别只写进起盘信息一行' : undefined}>
+							<label className="horosa-huangji-select-field" title={this.config.serviceKey === 'fendjing' ? '鬼谷分定经的起卦与条文不分男女，性别只写进起盘信息一行' : undefined}>
 								<span>性别{this.config.serviceKey === 'fendjing' ? '（仅标注）' : ''}</span>
 								{/* 鬼谷 compute 无性别参数(只回显起盘行):标签注明,不误导为断法输入 */}
 								<Select value={normBinaryGender(this.state.gender)} onChange={(value)=>this.setUserOpt({ gender: value })}>
-									<Option value="1">男</Option>
-									<Option value="0">女</Option>
+									<Option value="1"><span data-horosa-i18n="gender">男</span></Option>
+									<Option value="0"><span data-horosa-i18n="gender">女</span></Option>
 								</Select>
 							</label>
 						) : null}
+						{this.renderChosenKe()}
 						{this.config.serviceKey === 'cetian' ? (
 							<>
 								<label className="horosa-huangji-select-field">
@@ -193,15 +210,15 @@ export const inputPanelMethods = {
 							<>
 								<label className="horosa-huangji-select-field">
 									<span>刻数</span>
-									<Select value={this.state.ke} onChange={(value)=>this.setUserOpt({ ke: value })}>
+									<Select value={this.state.ke} disabled={this.ssChosenKe() >= 0} onChange={(value)=>this.setUserOpt({ ke: value })}>
 										{SHAOZI_KE_OPTIONS.map((item)=><Option value={item.value} key={item.value}>{item.label}</Option>)}
 									</Select>
 								</label>
 								<label className="horosa-huangji-select-field is-wide">
 									<span>64钥匙细调</span>
 									<Select value={this.state.useKey} onChange={(value)=>this.setUserOpt({ useKey: value })}>
-										<Option value="1">启用</Option>
-										<Option value="0">关闭</Option>
+										<Option value="1"><span data-horosa-i18n='onoff'>启用</span></Option>
+										<Option value="0"><span data-horosa-i18n='onoff'>关闭</span></Option>
 									</Select>
 								</label>
 								<label className="horosa-huangji-select-field is-wide">
@@ -351,7 +368,7 @@ export const inputPanelMethods = {
 													onChange={(value)=>this.setUserOpt({ zhengchuanEnv: value })}>
 													<Option value="">（按时辰取首项）</Option>
 													{zcEnvOptionsFor(this.zcEffectiveAskHourZhi())
-														.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
+														.map((o)=>(<Option key={o.value} value={o.value}><span data-horosa-i18n="zcsky shusuan">{o.label}</span></Option>))}
 												</Select>
 											</label>
 											</>
@@ -533,7 +550,6 @@ export const inputPanelMethods = {
 										<span>神煞合参</span>
 										<Switch checked={this.state.yizhangjingShensha} onChange={(v)=>this.setUserOpt({ yizhangjingShensha: v })} />
 									</label>
-									<div className="horosa-yizhangjing-opthelp">各开关取值与差别详见右上「帮助」。</div>
 								</>
 							) : null}
 							{this.config.serviceKey === 'tieban' ? (
@@ -553,7 +569,7 @@ export const inputPanelMethods = {
 									<span>大运步数</span>
 									<XQInputNumber min={1} max={12} precision={0} value={this.state.tiebanDayunSteps} onChange={(value)=>this.setUserOpt({ tiebanDayunSteps: value || 8 })} />
 								</label>
-								<label className="horosa-huangji-select-field" title="流派只作口径说明(主算柱/卦数偏好/取数/条文存量四项写进框架卡与 AI 分析内容),不改框架推演本身">
+								<label className="horosa-huangji-select-field" title="流派只作口径说明(主算柱/卦数偏好/取数/条文存量四项写进框架卡与 AI 分析内容)，不改框架推演本身">
 									<span>流派（口径说明）</span>
 									{/* 基本卦恒取太玄数、框架数序与流派无关;文案如实,不暗示改算 */}
 									<Select value={this.state.tiebanSchool} dropdownMatchSelectWidth={false} onChange={(value)=>this.setUserOpt({ tiebanSchool: value })}>
@@ -575,7 +591,7 @@ export const inputPanelMethods = {
 								</label>
 								<label className="horosa-huangji-select-field">
 									<span>考刻刻位</span>
-									<Select value={clampTiebanKe(this.state.tiebanKe, this.state.tiebanKeSystem)} dropdownMatchSelectWidth={false} onChange={(value)=>this.setUserOpt({ tiebanKe: value })}>
+									<Select value={clampTiebanKe(this.state.tiebanKe, this.state.tiebanKeSystem)} disabled={this.ssChosenKe() >= 0} dropdownMatchSelectWidth={false} onChange={(value)=>this.setUserOpt({ tiebanKe: value })}>
 										{/* 刻位上限随刻制(十二刻·斗宫 1–12;清八刻 / 明百刻按八刻框架 1–8),与引擎 / 挂载齿轮同一份 */}
 										{tiebanKeOptions(this.state.tiebanKeSystem).map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
 									</Select>
@@ -602,19 +618,19 @@ export const inputPanelMethods = {
 								</label>
 								{this.renderPillarOverrideFields()}
 								{/* 父母生卒四格只在扣入法参与考刻(算盘打数分支只收四柱与性别):算盘打数下置灰并 title 注明,不再「可填但不生效」。 */}
-								<label className="horosa-huangji-select-field" title={this.state.tiebanMethod === 'suanpan' ? '算盘打数不读父母生卒年;切「扣入法」才参与考刻' : '扣入法据父年天干调整「刻」'}>
+								<label className="horosa-huangji-select-field" title={this.state.tiebanMethod === 'suanpan' ? '算盘打数不读父母生卒年；切「扣入法」才参与考刻' : '扣入法据父年天干调整「刻」'}>
 									<span>父亲生年</span>
 									<XQInputNumber min={1} max={16799} value={this.state.fatherBirthYear} disabled={this.state.tiebanMethod === 'suanpan'} onChange={(value)=>this.setUserOpt({ fatherBirthYear: value })} />
 								</label>
-								<label className="horosa-huangji-select-field" title={this.state.tiebanMethod === 'suanpan' ? '算盘打数不读父母生卒年;卒年在扣入法下也只记入考刻资料、不参与计算' : '记入考刻资料一并列出;扣入法目前只按父母生年天干调「刻 / 分」,不读卒年'}>
+								<label className="horosa-huangji-select-field" title={this.state.tiebanMethod === 'suanpan' ? '算盘打数不读父母生卒年；卒年在扣入法下也只记入考刻资料、不参与计算' : '记入考刻资料一并列出；扣入法目前只按父母生年天干调「刻 / 分」，不读卒年'}>
 									<span>父亲卒年</span>
 									<XQInputNumber min={1} max={16799} value={this.state.fatherDeathYear} disabled={this.state.tiebanMethod === 'suanpan'} onChange={(value)=>this.setUserOpt({ fatherDeathYear: value })} />
 								</label>
-								<label className="horosa-huangji-select-field" title={this.state.tiebanMethod === 'suanpan' ? '算盘打数不读父母生卒年;切「扣入法」才参与考刻' : '扣入法据母年天干调整「分」'}>
+								<label className="horosa-huangji-select-field" title={this.state.tiebanMethod === 'suanpan' ? '算盘打数不读父母生卒年；切「扣入法」才参与考刻' : '扣入法据母年天干调整「分」'}>
 									<span>母亲生年</span>
 									<XQInputNumber min={1} max={16799} value={this.state.motherBirthYear} disabled={this.state.tiebanMethod === 'suanpan'} onChange={(value)=>this.setUserOpt({ motherBirthYear: value })} />
 								</label>
-								<label className="horosa-huangji-select-field" title={this.state.tiebanMethod === 'suanpan' ? '算盘打数不读父母生卒年;卒年在扣入法下也只记入考刻资料、不参与计算' : '记入考刻资料一并列出;扣入法目前只按父母生年天干调「刻 / 分」,不读卒年'}>
+								<label className="horosa-huangji-select-field" title={this.state.tiebanMethod === 'suanpan' ? '算盘打数不读父母生卒年；卒年在扣入法下也只记入考刻资料、不参与计算' : '记入考刻资料一并列出；扣入法目前只按父母生年天干调「刻 / 分」，不读卒年'}>
 									<span>母亲卒年</span>
 									<XQInputNumber min={1} max={16799} value={this.state.motherDeathYear} disabled={this.state.tiebanMethod === 'suanpan'} onChange={(value)=>this.setUserOpt({ motherDeathYear: value })} />
 								</label>
@@ -663,7 +679,7 @@ export const inputPanelMethods = {
 								<>
 									<label className="horosa-huangji-select-field">
 										<span>刻法</span>
-										<Select value={this.state.beijiKeMode} onChange={(value)=>this.setUserOpt({ beijiKeMode: value })}>
+										<Select value={this.state.beijiKeMode} disabled={this.ssChosenKe() >= 0} onChange={(value)=>this.setUserOpt({ beijiKeMode: value })}>
 											<Option value="auto">自动换算</Option>
 											<Option value="manual">手动指定</Option>
 										</Select>
@@ -671,7 +687,7 @@ export const inputPanelMethods = {
 									{this.state.beijiKeMode === 'manual' ? (
 										<label className="horosa-huangji-select-field">
 											<span>刻</span>
-											<Select value={this.state.beijiKe} onChange={(value)=>this.setUserOpt({ beijiKe: value })}>
+											<Select value={this.state.beijiKe} disabled={this.ssChosenKe() >= 0} onChange={(value)=>this.setUserOpt({ beijiKe: value })}>
 												{BEIJI_KE_OPTIONS.map((item)=><Option value={item.value} key={item.value}>{item.label}</Option>)}
 											</Select>
 										</label>
@@ -685,7 +701,7 @@ export const inputPanelMethods = {
 											onChange={(event)=>this.setUserOpt({ beijiLookupCode: event.target.value.replace(/\D/g, '').slice(0, 4) })}
 										/>
 									</label>
-									<label className="horosa-huangji-select-field is-wide" title="至少两字才检索;单字不检索">
+									<label className="horosa-huangji-select-field is-wide" title="至少两字才检索；单字不检索">
 										<span>关键词{`${this.state.beijiKeyword || ''}`.trim().length === 1 ? '（须 ≥2 字）' : ''}</span>
 										{/* 单字曾静默不检索、左栏无提示 */}
 										<Input
@@ -716,14 +732,14 @@ export const inputPanelMethods = {
 										<span>建除</span>
 										<Select value={this.state.nanjiJianchu} onChange={(value)=>this.setUserOpt({ nanjiJianchu: value })}>
 											<Option value="" key="_auto">缺省（建）</Option>
-											{NANJI_JIANCHU_OPTIONS.map((item)=><Option value={item.value} key={item.value}>{item.label}</Option>)}
+											{NANJI_JIANCHU_OPTIONS.map((item)=><Option value={item.value} key={item.value}><span data-horosa-i18n="jianchu shusuan">{item.label}</span></Option>)}
 										</Select>
 									</label>
 									<label className="horosa-huangji-select-field">
 										<span>二十八宿</span>
 										<Select value={this.state.nanjiXiu} onChange={(value)=>this.setUserOpt({ nanjiXiu: value })}>
 											<Option value="" key="_auto">缺省（角）</Option>
-											{NANJI_XIU_OPTIONS.map((item)=><Option value={item.value} key={item.value}>{item.label}</Option>)}
+											{NANJI_XIU_OPTIONS.map((item)=><Option value={item.value} key={item.value}><span data-horosa-i18n="xiu shusuan">{item.label}</span></Option>)}
 										</Select>
 									</label>
 									<label className="horosa-huangji-select-field is-wide">
@@ -779,7 +795,7 @@ export const inputPanelMethods = {
 													{STEM_NAMES.map((item)=><Option value={item} key={item}>{item}</Option>)}
 												</Select>
 											</label>
-											<label className="horosa-huangji-select-field" title="自出 = 取本命日支(与日干阴阳不合时不取,会在四柱一栏注明);单独指定日支亦生效(日干留空时取本命日干;与本命日干阴阳不合时不取,按本命日支)">
+											<label className="horosa-huangji-select-field" title="自出 = 取本命日支(与日干阴阳不合时不取，会在四柱一栏注明)；单独指定日支亦生效(日干留空时取本命日干；与本命日干阴阳不合时不取，按本命日支)">
 												<span>日支</span>
 												<Select value={this.state.nanjiDayZhi} onChange={(value)=>this.setUserOpt({ nanjiDayZhi: value })}>
 													<Option value="">自出(本命日支)</Option>
@@ -792,9 +808,9 @@ export const inputPanelMethods = {
 							) : null}
 							{this.config.serviceKey === 'chunzi' ? (
 								<>
-									<label className="horosa-huangji-select-field" title="刻数只显示在起盘信息的「刻法 / 刻」两行和栏位里;原书没有按刻区分的诗句,所以候选条文不随刻变化">
+									<label className="horosa-huangji-select-field" title="刻数只显示在起盘信息的「刻法 / 刻」两行和栏位里，候选条文不随刻变化；按刻区分的诗句在「考刻」页">
 										<span>刻法（仅标注）</span>
-										<Select value={this.state.chunziKeMode} onChange={(value)=>this.setUserOpt({ chunziKeMode: value })}>
+										<Select value={this.state.chunziKeMode} disabled={this.ssChosenKe() >= 0} onChange={(value)=>this.setUserOpt({ chunziKeMode: value })}>
 											<Option value="auto">自动换算</Option>
 											<Option value="manual">手动指定</Option>
 											<Option value="none">不取刻数</Option>
@@ -803,7 +819,7 @@ export const inputPanelMethods = {
 									{this.state.chunziKeMode === 'manual' ? (
 										<label className="horosa-huangji-select-field">
 											<span>刻数（仅标注）</span>
-											<Select value={this.state.chunziKe} onChange={(value)=>this.setUserOpt({ chunziKe: value })}>
+											<Select value={this.state.chunziKe} disabled={this.ssChosenKe() >= 0} onChange={(value)=>this.setUserOpt({ chunziKe: value })}>
 												{CHUNZI_KE_OPTIONS.map((item)=><Option value={item.value} key={item.value}>{item.label}</Option>)}
 											</Select>
 										</label>
@@ -813,7 +829,7 @@ export const inputPanelMethods = {
 										<Select value={this.state.chunziLunarMode} onChange={(value)=>this.setUserOpt({ chunziLunarMode: value })}>
 											<Option value="auto">随当前日期</Option>
 											<Option value="manual">手动月日</Option>
-											<Option value="none">关闭</Option>
+											<Option value="none"><span data-horosa-i18n='onoff'>关闭</span></Option>
 										</Select>
 									</label>
 									{this.state.chunziLunarMode === 'manual' ? (
@@ -832,7 +848,7 @@ export const inputPanelMethods = {
 										<span>宿名</span>
 										<Select value={this.state.chunziMansion} onChange={(value)=>this.setUserOpt({ chunziMansion: value })}>
 											<Option value="" key="_auto">缺省（室）</Option>
-											{CHUNZI_MANSION_OPTIONS.map((item)=><Option value={item.value} key={item.value}>{item.label}</Option>)}
+											{CHUNZI_MANSION_OPTIONS.map((item)=><Option value={item.value} key={item.value}><span data-horosa-i18n="xiu shusuan">{item.label}</span></Option>)}
 										</Select>
 									</label>
 									<label className="horosa-huangji-select-field">
@@ -858,7 +874,7 @@ export const inputPanelMethods = {
 									</label>
 									<label className="horosa-huangji-select-field is-wide">
 										<span>多标签</span>
-										<Input value={this.state.chunziTags} placeholder="逗号分隔，如：先去父,石皮" onChange={(event)=>this.setUserOpt({ chunziTags: event.target.value })} />
+										<Input value={this.state.chunziTags} placeholder="逗号分隔，如：先去父，石皮" onChange={(event)=>this.setUserOpt({ chunziTags: event.target.value })} />
 									</label>
 								</>
 							) : null}
@@ -868,8 +884,8 @@ export const inputPanelMethods = {
 									<label className="horosa-huangji-select-field">
 										<span>性别</span>
 										<Select value={normBinaryGender(this.state.gender)} dropdownMatchSelectWidth={false} onChange={(value)=>this.setUserOpt({ gender: value })}>
-											<Option value="1">男</Option>
-											<Option value="0">女</Option>
+											<Option value="1"><span data-horosa-i18n="gender">男</span></Option>
+											<Option value="0"><span data-horosa-i18n="gender">女</span></Option>
 										</Select>
 									</label>
 									<label className="horosa-huangji-select-field">

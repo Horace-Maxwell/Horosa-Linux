@@ -3,11 +3,9 @@ import { Component } from 'react';
 import { timeGeoFieldsChanged } from '../../utils/pendingTimeDraft';
 import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
 import '../../utils/pageSettingsStore';
-import { XQStageEmpty } from '../xq-ui';
-import XQIcon from '../xq-icons';
+import CastStart from '../common/CastStart';
 import * as Constants from '../../utils/constants';
 import request from '../../utils/request';
-import {randomStr, randomNum, littleEndian,} from '../../utils/helper';
 import '../liureng/LRPanStyle';
 import '../liureng/LRShenJiangDoc';
 import '../liureng/ChuangChart';
@@ -395,7 +393,7 @@ class LiuRengMain extends Component{
 								{/* 未起课:盘面是空 svg,提示落在舞台正中(与遁甲 / 三式 / 六爻同款);盘组件照常挂着,起课后原地画 */}
 								{!chart && !this.state.liureng ? (
 									<div className="horosa-liureng-stage-empty">
-										<XQStageEmpty>点击左侧“起课”后显示六壬盘</XQStageEmpty>
+										<CastStart title="大六壬" board="zhi12" action="起课" onStart={this.clickStartPaiPan} alt="此刻起课" onAlt={()=>this.clickStartNowPaiPan()} />
 									</div>
 								) : null}
 							</div>

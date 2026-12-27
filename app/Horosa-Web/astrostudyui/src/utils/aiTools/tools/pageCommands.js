@@ -14,7 +14,7 @@ const hasPage = (ctx)=>typeof document !== 'undefined' && typeof ctxUi(ctx).curr
 const NO_PAGE = { ok: false, code: 'E_BRIDGE_UNAVAILABLE', message: '页面尚未就绪(没有打开的界面)' };
 const routeOf = (ctx)=>{ const r = ctxUi(ctx).currentRoute() || {}; return { tab: r.tab || null, subTab: r.subTab || null }; };
 // 有窗口开着时不换底下的页(与快捷键同一条规矩)
-const behindDialog = (c)=>{ const t = c.overDialog ? '' : openDialogTitle(); return t ? { ok: false, code: 'E_ARGS_INVALID', message: `「${t}」还开着,底下的页先不动:请用户关掉它(或先用 operate_page_control 点它的关闭)再试` } : null; };
+const behindDialog = (c)=>{ const t = c.overDialog ? '' : openDialogTitle(); return t ? { ok: false, code: 'E_ARGS_INVALID', message: `「${t}」还开着，底下的页先不动：请用户关掉它(或先用 operate_page_control 点它的关闭)再试` } : null; };
 const settle = ()=>new Promise((r)=>setTimeout(r, 350));
 
 export const listCommandsTool = {
@@ -23,7 +23,7 @@ export const listCommandsTool = {
 	category: 'workspace',
 	undoKind: 'none',
 	origins: ['in-app', 'mcp'],
-	description: `列出软件现在能执行的全部命令(与用户按 Ctrl+K 看到的命令面板同一份:去哪一页、当前页的动作、命盘与事盘列表、设置、主题、帮助),每条带命令号与「谁能执行」。${GUIDE}:要替用户操作界面、又不知道有什么命令时先列。`,
+	description: `列出软件现在能执行的全部命令(与用户按 Ctrl+K 看到的命令面板同一份：去哪一页、当前页的动作、命盘与事盘列表、设置、主题、帮助)，每条带命令号与「谁能执行」。${GUIDE}：要替用户操作界面、又不知道有什么命令时先列。`,
 	inputSchema: {
 		type: 'object', additionalProperties: false,
 		properties: {
@@ -48,18 +48,18 @@ export const runCommandTool = {
 	category: 'ui',
 	undoKind: 'none',
 	origins: ['in-app', 'mcp'],
-	description: `执行一条界面命令(命令号取自 list_commands,by 为 ui 的才行):切页、上一页 / 下一页、打开列表或设置窗口、切换昼夜、打开操作手册等;不改任何数据。${GUIDE}:用户说「打开 / 切到 / 换成…」时用。`,
-	inputSchema: { type: 'object', additionalProperties: false, required: ['command'], properties: { command: { type: 'string', minLength: 2, maxLength: 80, pattern: '^[a-zA-Z][a-zA-Z0-9._-]*$', description: '命令号,如 nav.bazi / view.theme / help.page' } } },
+	description: `执行一条界面命令(命令号取自 list_commands,by 为 ui 的才行)：切页、上一页 / 下一页、打开列表或设置窗口、切换昼夜、打开操作手册等；不改任何数据。${GUIDE}：用户说「打开 / 切到 / 换成…」时用。`,
+	inputSchema: { type: 'object', additionalProperties: false, required: ['command'], properties: { command: { type: 'string', minLength: 2, maxLength: 80, pattern: '^[a-zA-Z][a-zA-Z0-9._-]*$', description: '命令号，如 nav.bazi / view.theme / help.page' } } },
 	async run(args, ctx){
 		if(!hasPage(ctx)){ return NO_PAGE; }
 		const c = findCommand(args.command);
-		if(!c){ return { ok: false, code: 'E_ARGS_INVALID', message: `没有这条命令:${args.command}(先用 list_commands 列;当前页的动作换页后会变)` }; }
+		if(!c){ return { ok: false, code: 'E_ARGS_INVALID', message: `没有这条命令：${args.command}(先用 list_commands 列；当前页的动作换页后会变)` }; }
 		if(c.agent === 'user'){ return { ok: false, code: 'E_USER_ONLY', message: `「${c.title}」只能用户本人点` }; }
-		if(c.agent === 'write'){ return { ok: false, code: 'E_ARGS_INVALID', message: `「${c.title}」会换掉当前内容或要存东西:改用 operate_page_control,参数 command 填 ${c.id}` }; }
+		if(c.agent === 'write'){ return { ok: false, code: 'E_ARGS_INVALID', message: `「${c.title}」会换掉当前内容或要存东西：改用 operate_page_control，参数 command 填 ${c.id}` }; }
 		const held = behindDialog(c);
 		if(held){ return held; }
 		const r = runCommand(c.id);
-		if(!r.ok){ return { ok: false, code: r.reason === 'disabled' ? 'E_ARGS_INVALID' : 'E_TOOL_FAILED', message: r.reason === 'disabled' ? `「${c.title}」现在用不了:${c.disabledReason || '灰着'}` : `「${c.title}」没能执行:${r.message || ''}` }; }
+		if(!r.ok){ return { ok: false, code: r.reason === 'disabled' ? 'E_ARGS_INVALID' : 'E_TOOL_FAILED', message: r.reason === 'disabled' ? `「${c.title}」现在用不了：${c.disabledReason || '灰着'}` : `「${c.title}」没能执行：${r.message || ''}` }; }
 		await settle();
 		spotlight({ selector: '#mainContent', label: `AI 执行了「${c.title}」` });
 		return { ok: true, data: { command: c.id, title: c.title, route: routeOf(ctx), messages: currentToasts() }, summary: `执行「${c.title}」`, message: `已执行「${c.title}」` };
@@ -72,7 +72,7 @@ export const listPageControlsTool = {
 	category: 'workspace',
 	undoKind: 'none',
 	origins: ['in-app', 'mcp'],
-	description: `列出用户眼前这一页(或最上面那个窗口)里能操作的控件:按钮、页签、单选、勾选、开关、下拉、输入框,带名字、现值与编号;标了 blocked 的只能用户本人点。${GUIDE}:专用工具做不到、要直接操作页面时先列,再用 operate_page_control。编号只在下次列出之前有效。`,
+	description: `列出用户眼前这一页(或最上面那个窗口)里能操作的控件：按钮、页签、单选、勾选、开关、下拉、输入框，带名字、现值与编号；标了 blocked 的只能用户本人点。${GUIDE}：专用工具做不到、要直接操作页面时先列，再用 operate_page_control。编号只在下次列出之前有效。`,
 	inputSchema: {
 		type: 'object', additionalProperties: false,
 		properties: {
@@ -84,11 +84,11 @@ export const listPageControlsTool = {
 	async run(args, ctx){
 		if(!hasPage(ctx)){ return NO_PAGE; }
 		const route = routeOf(ctx);
-		if(route.tab === AI_PAGE_KEY){ return { ok: false, code: 'E_USER_ONLY', message: 'AI 分析页有自己的工具,不开放逐个点控件;换到别的页再列' }; }
+		if(route.tab === AI_PAGE_KEY){ return { ok: false, code: 'E_USER_ONLY', message: 'AI 分析页有自己的工具，不开放逐个点控件；换到别的页再列' }; }
 		if(args.query){ await ensureNeutralMatcher(); }
 		const r = scanControls({ query: args.query, kind: args.kind });
-		if(r.userOnly){ return { ok: true, data: { route, ...r }, summary: `「${r.title || '眼前的窗口'}」要用户本人操作`, message: `「${r.title || '眼前的窗口'}」这个窗口只能由用户本人操作(确认、恢复、授权、密钥一类);请用户处理完再继续` }; }
-		return { ok: true, data: { route, ...r }, summary: `${r.controls.length} 个控件${r.total > r.controls.length ? `(共 ${r.total},只列前 ${r.controls.length};用 query 缩小)` : ''}` };
+		if(r.userOnly){ return { ok: true, data: { route, ...r }, summary: `「${r.title || '眼前的窗口'}」要用户本人操作`, message: `「${r.title || '眼前的窗口'}」这个窗口只能由用户本人操作(确认、恢复、授权、密钥一类)；请用户处理完再继续` }; }
+		return { ok: true, data: { route, ...r }, summary: `${r.controls.length} 个控件${r.total > r.controls.length ? `(共 ${r.total}，只列前 ${r.controls.length}；用 query 缩小)` : ''}` };
 	},
 };
 
@@ -98,12 +98,12 @@ export const operatePageControlTool = {
 	category: 'workspace',
 	undoKind: 'none',
 	origins: ['in-app', 'mcp'],
-	description: `操作用户眼前这一页的一个控件(ref 取自 list_page_controls):点按钮、切页签、选单选、勾选、选下拉、填输入框;或执行一条会换掉当前内容的命令(command 取自 list_commands 里 by 为 write 的)。删除、清空、恢复、密钥、授权、导入导出、装更新与确认框一律点不了。${GUIDE}。回执带操作前后的值、打开的窗口与页面提示。`,
+	description: `操作用户眼前这一页的一个控件(ref 取自 list_page_controls)：点按钮、切页签、选单选、勾选、选下拉、填输入框；或执行一条会换掉当前内容的命令(command 取自 list_commands 里 by 为 write 的)。删除、清空、恢复、密钥、授权、导入导出、装更新与确认框一律点不了。${GUIDE}。回执带操作前后的值、打开的窗口与页面提示。`,
 	inputSchema: {
 		type: 'object', additionalProperties: false,
 		properties: {
 			ref: { type: 'string', maxLength: 24, pattern: '^s[0-9]+c[0-9]+$', description: '控件编号' },
-			value: { type: 'string', maxLength: 2000, description: '下拉 = 选项上的字;输入框 = 要填的字;勾选与开关 = true / false;按钮、页签、单选不用给' },
+			value: { type: 'string', maxLength: 2000, description: '下拉 = 选项上的字；输入框 = 要填的字；勾选与开关 = true / false；按钮、页签、单选不用给' },
 			command: { type: 'string', maxLength: 80, pattern: '^[a-zA-Z][a-zA-Z0-9._-]*$', description: '命令号(与 ref 二选一)' },
 		},
 	},
@@ -121,18 +121,18 @@ export const operatePageControlTool = {
 		if(!!args.ref === !!args.command){ return { ok: false, code: 'E_ARGS_INVALID', message: 'ref 与 command 给且只给一个' }; }
 		if(args.command){
 			const c = findCommand(args.command);
-			if(!c){ return { ok: false, code: 'E_ARGS_INVALID', message: `没有这条命令:${args.command}(先用 list_commands 列)` }; }
+			if(!c){ return { ok: false, code: 'E_ARGS_INVALID', message: `没有这条命令：${args.command}(先用 list_commands 列)` }; }
 			if(c.agent === 'user'){ return { ok: false, code: 'E_USER_ONLY', message: `「${c.title}」只能用户本人点` }; }
 			const held = behindDialog(c);
 			if(held){ return held; }
 			const r = runCommand(c.id);
-			if(!r.ok){ return { ok: false, code: r.reason === 'disabled' ? 'E_ARGS_INVALID' : 'E_TOOL_FAILED', message: r.reason === 'disabled' ? `「${c.title}」现在用不了:${c.disabledReason || '灰着'}` : `「${c.title}」没能执行:${r.message || ''}` }; }
+			if(!r.ok){ return { ok: false, code: r.reason === 'disabled' ? 'E_ARGS_INVALID' : 'E_TOOL_FAILED', message: r.reason === 'disabled' ? `「${c.title}」现在用不了：${c.disabledReason || '灰着'}` : `「${c.title}」没能执行：${r.message || ''}` }; }
 			await settle();
 			const dialog = openDialogTitle() || null;
 			spotlight({ selector: '#mainContent', label: `AI 执行了「${c.title}」` });
 			return { ok: true, data: { name: c.title, kind: 'command', dialog, messages: currentToasts(), route: routeOf(ctx) }, summary: `执行「${c.title}」`, message: `已执行「${c.title}」` };
 		}
-		if(routeOf(ctx).tab === AI_PAGE_KEY){ return { ok: false, code: 'E_USER_ONLY', message: 'AI 分析页有自己的工具,不开放逐个点控件' }; }
+		if(routeOf(ctx).tab === AI_PAGE_KEY){ return { ok: false, code: 'E_USER_ONLY', message: 'AI 分析页有自己的工具，不开放逐个点控件' }; }
 		const r = await operateControl(args.ref, args.value);
 		if(!r.ok){ return r; }
 		spotlight({ el: r.el, selector: '#mainContent', label: `AI 操作了「${r.data.name}」` });

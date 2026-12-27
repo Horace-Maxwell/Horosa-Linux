@@ -11,8 +11,9 @@ const jsxIn = (name)=>setFiles.flatMap((f)=>{ const text = fs.readFileSync(f, 'u
 
 test('有本卦或任一爻有值就画盘', ()=>{
 	expect(src).toMatch(/const hasGua = \(this\.state\.currentGua !== null && this\.state\.currentGua !== undefined\)\s*\n\s*\|\| \(this\.state\.yao \|\| \[\]\)\.some\(\(y\)=>y && y\.value >= 0\);/);
-	// 卦盘就是 hasGua 为真那一支
+	// 没有一爻有值才给空态;有值时按盘式画六爻盘或梅花盘
 	const charts = jsxIn('GuaZhanChart');
 	expect(charts.length).toBe(1);
-	expect(charts[0].text.slice(0, charts[0].start).replace(/\s+/g, '').endsWith('{hasGua?(')).toBe(true);
+	const before = charts[0].text.slice(0, charts[0].start).replace(/\s+/g, '');
+	expect(before).toMatch(/\{!hasGua\?\(<GuaZhanEmpty.*\/>\):\(board==='meihua'\?\(<MeiHuaBoard.*\/>\):\($/);
 });

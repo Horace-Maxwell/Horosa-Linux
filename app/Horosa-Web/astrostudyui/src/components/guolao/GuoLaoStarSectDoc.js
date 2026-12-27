@@ -80,7 +80,7 @@ export default class GuoLaoStarSectDoc extends Component {
 							<Table head={['余', '五行', '每日行度', '周期']} rows={siyuRows} />
 						</TabPane>
 						<TabPane tab="洞微大限" key="dongwei">
-							<p className="horosa-guolao-doc-note">自命宫顺行，各宫年数不等(合≈百六)；命宫起限＝floor(太阳在命宫内度数/3)+10。</p>
+							<p className="horosa-guolao-doc-note">从命宫起，依次行相貌、福德、官禄、迁移、疾厄、妻妾、奴仆、男女、田宅、兄弟、财帛，合起来一百年零六个月。命宫的十五年是通数，实际走到虚岁 10＋太阳宫内度数÷3＋生月÷12（正月算 1）为止，十一岁到二十岁不等。</p>
 							<Table head={['宫名', '年数']} rows={DONGWEI_PALACE_YEARS.map((d)=>[d[0], d[1] + ' 年'])} />
 						</TabPane>
 						<TabPane tab="流派对照" key="school">

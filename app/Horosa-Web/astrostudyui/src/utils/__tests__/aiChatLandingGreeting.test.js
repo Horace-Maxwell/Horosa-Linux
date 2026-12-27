@@ -18,9 +18,9 @@ describe('AI 分析空态问候', ()=>{
 		expect(landingTitle({ hour: 23, hasSource: false })).toBe('夜深了，想看哪张盘？');
 		expect(landingTitle({ hour: 10, hasSource: true })).toBe('上午好，想问些什么？');
 	});
-	test('说明行:缺模型先说缺什么;有模型时挂了案例报案例名,没挂提示选案例', ()=>{
-		expect(landingHint({ hasModel: false, sourceTitle: '张三' })).toBe('接好模型、选好案例，就能开始。');
-		expect(landingHint({ hasModel: true, sourceTitle: ' 张三 ' })).toBe('已挂上「张三」，直接问。');
-		expect(landingHint({ hasModel: true })).toBe('选好案例，直接问。');
+	test('标题下那行只报挂着的案例名;没模型或没挂案例就没有这一行', ()=>{
+		expect(landingHint({ hasModel: false, sourceTitle: '张三' })).toBe('');
+		expect(landingHint({ hasModel: true, sourceTitle: ' 张三 ' })).toBe('已挂上「张三」');
+		expect(landingHint({ hasModel: true })).toBe('');
 	});
 });

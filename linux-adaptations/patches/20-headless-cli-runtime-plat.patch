@@ -13,7 +13,7 @@ diff --git a/Horosa-Web/astrostudyui/headless/cli.js b/Horosa-Web/astrostudyui/h
 @@ -867,14 +869,14 @@
  	add(fs.existsSync(path.join(UI_ROOT, 'node_modules/jsdom')) && fs.existsSync(path.join(UI_ROOT, 'node_modules/esbuild')), '前端依赖', fs.existsSync(path.join(UI_ROOT, 'node_modules')) ? 'Horosa-Web/astrostudyui/node_modules 在' : '缺:./horosa setup(或在 Horosa-Web/astrostudyui 里 npm ci)');
  	const bundle = path.join(__dirname, 'dist/horosa-runtime.cjs');
- 	add(true, '无头运行时', fs.existsSync(bundle) ? '已打包(源码变了下次运行自动重打)' : '还没打包(首次运行时自动打,约 1 秒)');
+ 	add(true, '无头运行时', fs.existsSync(bundle) ? '已打包(源码变了下次运行自动重打)' : '还没打包(首次运行时自动打，约 1 秒)');
 -	const jar = [path.join(REPO_ROOT, 'Horosa-Web/astrostudysrv/astrostudyboot/target/astrostudyboot.jar'), path.join(REPO_ROOT, 'runtime/mac/bundle/astrostudyboot.jar')].find((f)=>fs.existsSync(f));
 +	const jar = [path.join(REPO_ROOT, 'Horosa-Web/astrostudysrv/astrostudyboot/target/astrostudyboot.jar'), path.join(REPO_ROOT, `runtime/${RUNTIME_PLAT}/bundle/astrostudyboot.jar`)].find((f)=>fs.existsSync(f));
  	add(!!jar, 'Java 后端产物', jar ? `在(${path.relative(REPO_ROOT, jar)})` : '缺 astrostudyboot.jar:./horosa setup');

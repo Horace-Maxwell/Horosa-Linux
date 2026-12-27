@@ -28,7 +28,7 @@ describe('金标② 股市例一(开1563.62 收1571.60)', () => {
 	const qi = qiGuaByStock({ open: '1563.62', close: '1571.60' });
 	const pan = buildPan(qi);
 
-	test('起卦:15%8=7艮 / 8作8=坤 / 14%8=6坎 / 6坎(主=山地剥,变=坎为水)', () => {
+	test('起卦:15%8=7艮 / 8作8=坤 / 14%8=6坎 / 6坎(主=山地剥，变=坎为水)', () => {
 		expect(qi.ben.up).toBe('艮');
 		expect(qi.ben.lo).toBe('坤');
 		expect(qi.zhi.up).toBe('坎');
@@ -41,7 +41,7 @@ describe('金标② 股市例一(开1563.62 收1571.60)', () => {
 	});
 	test('正推八宫逐字(今传本示例一)', () => {
 		// 正推1 艮宫:伏位
-		expect(zhengTuiText(zhengTui(pan, 8))).toBe('艮宫艮卦,天地盘相同,伏位不动');
+		expect(zhengTuiText(zhengTui(pan, 8))).toBe('艮宫艮卦，天地盘相同，伏位不动');
 		// 正推2 坎宫:坎宫坤卦而止(继续推导是坤宫坤卦,天地相同,无须推导)
 		expect(zhengTuiText(zhengTui(pan, 1))).toBe('坎宫坤卦而止');
 		// 正推3 乾宫:乾宫震卦→震宫坎卦→坎宫坤卦而止
@@ -49,7 +49,7 @@ describe('金标② 股市例一(开1563.62 收1571.60)', () => {
 		// 正推4 兑宫:兑宫坎卦→坎宫坤卦而止
 		expect(zhengTuiText(zhengTui(pan, 7))).toBe('兑宫坎卦→坎宫坤卦而止');
 		// 正推5 坤宫:伏位
-		expect(zhengTuiText(zhengTui(pan, 2))).toBe('坤宫坤卦,天地盘相同,伏位不动');
+		expect(zhengTuiText(zhengTui(pan, 2))).toBe('坤宫坤卦，天地盘相同，伏位不动');
 		// 正推6 离宫:离宫艮卦而止
 		expect(zhengTuiText(zhengTui(pan, 9))).toBe('离宫艮卦而止');
 		// 正推7 巽宫:巽宫坤卦而止
@@ -57,7 +57,7 @@ describe('金标② 股市例一(开1563.62 收1571.60)', () => {
 		// 正推8 震宫:震宫坎卦→坎宫坤卦而止
 		expect(zhengTuiText(zhengTui(pan, 3))).toBe('震宫坎卦→坎宫坤卦而止');
 	});
-	test('旁推:坤宫伏位→乾宫得震;艮宫伏位→兑宫得坎', () => {
+	test('旁推：坤宫伏位→乾宫得震;艮宫伏位→兑宫得坎', () => {
 		const kun = tuiDao(pan, 2);
 		expect(kun.fuWei).toBe(true);
 		expect(kun.pang.pangGong).toBe(6);
@@ -67,7 +67,7 @@ describe('金标② 股市例一(开1563.62 收1571.60)', () => {
 		expect(gen.pang.pangGong).toBe(7);
 		expect(gen.pang.gua).toBe('坎');
 	});
-	test('用宫:带上下影线之阳线 = 离(明载,不标推断)', () => {
+	test('用宫：带上下影线之阳线 = 离(明载，不标推断)', () => {
 		const k = klineYongGong({ body: '阳', upper: true, lower: true });
 		expect(k.gua).toBe('离');
 		expect(k.gong).toBe(9);
@@ -76,18 +76,18 @@ describe('金标② 股市例一(开1563.62 收1571.60)', () => {
 });
 
 describe('金标③ 股市例二(开11370.400)按公式', () => {
-	test('主卦上 = 1+1+3+7+0=12,12%8=4 → 震(按公式;今传本例文自算有误,不随之)', () => {
+	test('主卦上 = 1+1+3+7+0=12,12%8=4 → 震(按公式;今传本例文自算有误，不随之)', () => {
 		const qi = qiGuaByStock({ open: '11370.400', close: '11423.500' });
 		expect(qi.steps[0].value).toBe('震');
 		expect(qi.ben.up).toBe('震');
 	});
 });
 
-describe('金标④ 数占:家人之损,从震宫起(古籍简述章载例)', () => {
+describe('金标④ 数占：家人之损,从震宫起(古籍简述章载例)', () => {
 	// 风火家人 [1,0,1,0,1,1] 之 山泽损 [1,1,0,0,0,1]:动爻 2、3、5
 	const qi = qiGuaManual({ up: '巽', lo: '离', dongYaos: [2, 3, 5] });
 	const pan = buildPan(qi);
-	test('本卦=风火家人,之卦=山泽损', () => {
+	test('本卦=风火家人，之卦=山泽损', () => {
 		expect(qi.ben.name).toBe('风火家人');
 		expect(qi.zhi.name).toBe('山泽损');
 	});
@@ -109,7 +109,7 @@ describe('金标⑤ 乾之兑(古籍简述章载例)', () => {
 	test('佈局 = 9乾 1乾 3兑 7兑 4乾 2乾 8巽 6离', () => {
 		expectTianPan(pan, { 9: '乾', 1: '乾', 3: '兑', 7: '兑', 4: '乾', 2: '乾', 8: '巽', 6: '离' });
 	});
-	test('艮宫天盘 = 巽(「艮宫巽,巽入也,来人之象」)', () => {
+	test('艮宫天盘 = 巽(「艮宫巽，巽入也，来人之象」)', () => {
 		expect(pan.tianPan[8]).toBe('巽');
 	});
 	test('巽宫正推首步得乾(「从艮宫巽正推得巽宫乾」)', () => {
@@ -126,7 +126,7 @@ describe('金标⑤ 乾之兑(古籍简述章载例)', () => {
 		expect(p.pangGong).toBe(3);
 		expect(p.gua).toBe('兑');
 	});
-	test('何时来:乾数六;兑为上主爻卦,三分法为上旬(初六日)', () => {
+	test('何时来:乾数六；兑为上主爻卦，三分法为上旬(初六日)', () => {
 		expect(GUA_GONG['乾']).toBe(6);
 		expect(fuDu('兑')).toEqual({ gua: '兑', zhuYao: '上', fudu: '大' });
 	});
@@ -143,7 +143,7 @@ describe('金标⑥ 四象阖辟往来(古籍例图四大纲要)', () => {
 		expect(kun.type).toBe('來');
 		expect(kun.ci).toBe('吝');
 	});
-	test('地天泰 = 闔(吉,向心得配);天地否 = 闢(基调凶,离心;辞随口径)', () => {
+	test('地天泰 = 闔(吉,向心得配);天地否 = 闢(基调凶,离心；辞随口径)', () => {
 		const tai = siXiang('坤', '乾');
 		expect(tai.type).toBe('闔');
 		expect(tai.yi).toBe('向心');
@@ -203,7 +203,7 @@ describe('金标⑥ 四象阖辟往来(古籍例图四大纲要)', () => {
 		expect(siXiang('乾', '乾').qingWei).toBe('伪');
 		expect(siXiang('坎', '离').sheng).toEqual({ up: '降', lo: '升' });
 	});
-	test('六爻卦四象:履(上乾升下兑降)= 闢', () => {
+	test('六爻卦四象：履(上乾升下兑降)= 闢', () => {
 		const hex = hexInfo(linesOfHex('乾', '兑'));
 		const s = siXiangOfHex(hex);
 		expect(s.type).toBe('闢');
@@ -256,7 +256,7 @@ describe('金标⑧ 履之晋正推八宫(今传本示例二)', () => {
 });
 
 describe('配数边界与无动爻口径', () => {
-	test('天地数:mod 10 余 0 作 10 → 坤;13 → 艮', () => {
+	test('天地数：mod 10 余 0 作 10 → 坤;13 → 艮', () => {
 		expect(guaByTianDiShu(10)).toEqual({ num: 10, gua: '坤' });
 		expect(guaByTianDiShu(13)).toEqual({ num: 3, gua: '艮' });
 	});
@@ -280,10 +280,10 @@ describe('配数边界与无动爻口径', () => {
 		expect(['乾', '艮', '震', '离'].map(zhangDie)).toEqual(['涨', '涨', '涨', '涨']);
 		expect(['坎', '巽', '坤', '兑'].map(zhangDie)).toEqual(['跌', '跌', '跌', '跌']);
 	});
-	test('幅度三分:上主爻大(艮兑乾)/中主爻中(坎离)/下主爻小(震巽坤)', () => {
+	test('幅度三分：上主爻大(艮兑乾)/中主爻中(坎离)/下主爻小(震巽坤)', () => {
 		expect(FUDU).toEqual({ 艮: '大', 兑: '大', 乾: '大', 坎: '中', 离: '中', 震: '小', 巽: '小', 坤: '小' });
 	});
-	test('旁宫对:震巽/艮兑/离坎/乾坤两两互旁', () => {
+	test('旁宫对：震巽/艮兑/离坎/乾坤两两互旁', () => {
 		expect(PANG_GONG).toEqual({ 3: 4, 4: 3, 8: 7, 7: 8, 9: 1, 1: 9, 6: 2, 2: 6 });
 		Object.keys(PANG_GONG).forEach((g) => {
 			expect(PANG_GONG[PANG_GONG[g]]).toBe(Number(g));
@@ -313,7 +313,7 @@ describe('金标⑨ 大衍蓍草起卦(十八变·可复现)', () => {
 		const wantDong = r.counts.map((c, i) => ((c === 6 || c === 9) ? i + 1 : 0)).filter(Boolean);
 		expect(r.dongYaos).toEqual(wantDong);
 	});
-	test('手录六爻:全少阳=乾为天(无动,之卦=本卦)', () => {
+	test('手录六爻:全少阳=乾为天(无动，之卦=本卦)', () => {
 		const r = qiGuaByDaYan({ manualCounts: [7, 7, 7, 7, 7, 7] });
 		expect(r.ben.name).toBe('乾为天');
 		expect(r.dongYaos).toEqual([]);
@@ -389,12 +389,12 @@ describe('金标⑫ 应期推演链(乙本例二「乾之兑」问来人,逐跳�
 	const pan = buildPan(qi);
 	const r = yingQiTui(pan, 8);
 
-	test('①起宫:用宫艮八非伏位,天盘得巽(「艮宫巽,巽入也,来人之象」)', () => {
+	test('①起宫:用宫艮八非伏位，天盘得巽(「艮宫巽，巽入也，来人之象」)', () => {
 		expect(r.fuWei).toBe(false);
 		expect(r.startGong).toBe(8);
 		expect(r.startGua).toBe('巽');
 	});
-	test('②正推得日卦:「从艮宫巽正推得巽宫乾,乾数六」', () => {
+	test('②正推得日卦:「从艮宫巽正推得巽宫乾，乾数六」', () => {
 		expect(r.riGua).toBe('乾');
 		expect(r.riShu).toBe(6);
 	});
@@ -406,7 +406,7 @@ describe('金标⑫ 应期推演链(乙本例二「乾之兑」问来人,逐跳�
 		expect(r.xun).toBe('上');
 		expect(r.ri).toBe('初六');
 	});
-	test('⑤旁推得月卦:「乾六旁推坤宫又得乾」;⑥「乾坐戌亥二月建」(明载,非推补)', () => {
+	test('⑤旁推得月卦:「乾六旁推坤宫又得乾」;⑥「乾坐戌亥二月建」(明载，非推补)', () => {
 		expect(r.yueGua).toBe('乾');
 		expect(r.zuoZhi).toEqual(['戌', '亥']);
 		expect(r.zuoZhiInferred).toBe(false);
@@ -434,7 +434,7 @@ describe('金标⑫ 应期推演链(乙本例二「乾之兑」问来人,逐跳�
 	});
 });
 
-describe('金标⑬ 摇钱三变起卦(通行摇钱古法;载例皆自摇钱而得)', () => {
+describe('金标⑬ 摇钱三变起卦(通行摇钱古法；载例皆自摇钱而得)', () => {
 	test('同 seed 必复现(纯派生,零随机源)', () => {
 		const a = qiGuaByYaoQian({ seed: 19971018 });
 		const b = qiGuaByYaoQian({ seed: 19971018 });
@@ -464,7 +464,7 @@ describe('金标⑬ 摇钱三变起卦(通行摇钱古法;载例皆自摇钱而�
 		expect(bad.counts).toHaveLength(6);
 		bad.counts.forEach((c) => expect([6, 7, 8, 9]).toContain(c));
 	});
-	test('分布近摇钱之数(少阳少阳多于老阴老阳;1:3:3:1 之势)', () => {
+	test('分布近摇钱之数(少阳少阳多于老阴老阳；1:3:3:1 之势)', () => {
 		const all = [];
 		for (let s = 1; s <= 400; s += 1) { all.push(...qiGuaByYaoQian({ seed: s * 7919 }).counts); }
 		const n = (v) => all.filter((c) => c === v).length;

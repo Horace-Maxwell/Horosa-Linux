@@ -53,10 +53,10 @@ describe('goalRunner', ()=>{
 		expect(parseJudge('{"status":"nope"}')).toBe(null);
 		expect(parseJudge('not json')).toBe(null);
 		expect(buildJudgePrompt({ goal: 'G', successCriteria: 'C' })).toContain(GOAL_JUDGE_TAG);
-		expect(buildJudgePrompt({ goal: 'G', successCriteria: 'C' })).toContain('完成判据:C');
+		expect(buildJudgePrompt({ goal: 'G', successCriteria: 'C' })).toContain('完成判据：C');
 		expect(buildGoalPrompt({ goal: 'G' })).toContain('目标:G');
 	});
-	it('无头系统提示:无挂载源只有系统层;anthropic 家族稳定层后带缓存断点;meta 指纹在', async ()=>{
+	it('无头系统提示：无挂载源只有系统层;anthropic 家族稳定层后带缓存断点;meta 指纹在', async ()=>{
 		const a = await buildHeadlessSystemPrompt({ source: null, techniqueKeys: [], systemPrompt: '', profile: { providerType: 'anthropic' }, model: 'claude-x' });
 		expect(a.systemPrompt.endsWith(CACHE_BP)).toBe(true);
 		expect(a.meta.layerKeys[0]).toBe('system');
@@ -116,14 +116,14 @@ describe('goalRunner', ()=>{
 		expect(notices.some((n)=>n.level === 'success' && n.taskId === t.id)).toBe(true);
 		expect(out.log.some((l)=>l.text.indexOf('自检:continue') >= 0)).toBe(true);
 	});
-	it('🔴 预算 1 轮 + 判官 continue → failed 且 result.reason 写明「预算:轮数」', async ()=>{
+	it('🔴 预算 1 轮 + 判官 continue → failed 且 result.reason 写明「预算：轮数」', async ()=>{
 		const t = await createGoalTask({ goal: 'G', budget: { maxTurns: 1 }, autoStart: false });
 		const out = await startGoalTask(t.id, { resolved, requestAIAnalysisChatStream: fakeStream([{ text: 'x' }]), requestAIAnalysisChat: fakeJudge([{ status: 'continue' }]) });
 		expect(out.status).toBe('failed');
-		expect(out.result.reason).toContain('预算:轮数');
+		expect(out.result.reason).toContain('预算：轮数');
 		expect((await listNotices()).some((n)=>n.level === 'warn')).toBe(true);
 	});
-	it('🔴 暂停:流进行中 controllerOf(id).pause() → 本轮 aborted、任务 paused;再 startGoalTask 可继续', async ()=>{
+	it('🔴 暂停：流进行中 controllerOf(id).pause() → 本轮 aborted、任务 paused;再 startGoalTask 可继续', async ()=>{
 		const t = await createGoalTask({ goal: 'G', autoStart: false });
 		let release;
 		const hang = new Promise((r)=>{ release = r; });
@@ -143,7 +143,7 @@ describe('goalRunner', ()=>{
 		const resumed = await startGoalTask(t.id, { resolved, requestAIAnalysisChatStream: fakeStream([{ text: '继续做完' }]), requestAIAnalysisChat: fakeJudge([{ status: 'done' }]) });
 		expect(resumed.status).toBe('done');
 	});
-	it('🔴 纠偏:起跑前记录的附在首轮目标后;运行中记录的替代下一轮「继续」并以 [用户纠偏] 开头;每条只消费一次', async ()=>{
+	it('🔴 纠偏：起跑前记录的附在首轮目标后;运行中记录的替代下一轮「继续」并以 [用户纠偏] 开头;每条只消费一次', async ()=>{
 		const t = await createGoalTask({ goal: 'G', autoStart: false });
 		await steerGoalTask(t.id, '先从张三开始');
 		let calls = 0;

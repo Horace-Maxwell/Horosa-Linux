@@ -187,7 +187,7 @@ async function main(){
 		const stores = (()=>{ try{ return fs.readFileSync(path.join(HOME, 'headless', 'data', 'stores', 'provider_profiles.json'), 'utf8'); }catch(e){ return ''; } })();
 		check('接口密钥密文落盘(明文不在盘上)', stores.indexOf(KEY) < 0 && /aesgcm\.v1:/.test(stores) && (fs.statSync(path.join(HOME, 'headless', 'master.key')).mode & 0o777) === 0o600);
 		const pinged = await runCli(['ai', 'test']);
-		check('终端 ai test(经后端代理到上游,带对鉴权头)', pinged.code === 0 && up.log.some((x)=>x.auth === `Bearer ${KEY}` && !x.stream), clip(pinged.err || pinged.out));
+		check('终端 ai test(经后端代理到上游，带对鉴权头)', pinged.code === 0 && up.log.some((x)=>x.auth === `Bearer ${KEY}` && !x.stream), clip(pinged.err || pinged.out));
 		// 打开无头分析出口 = 放宽外部访问,非交互环境下是人工操作(要 --yes + HOROSA_ALLOW_UNATTENDED_APPROVAL=1,见 cli.js loosensPolicy);
 		// 自测跑在临时数据目录里,由自测自己显式放行(此前漏带 → 开关没开 → run_analysis「未知工具」,该项恒红)
 		const on = await runCli(['config', 'headless-analysis', 'on', '--yes'], '', { HOROSA_ALLOW_UNATTENDED_APPROVAL: '1' });
@@ -196,7 +196,7 @@ async function main(){
 		check('run_analysis 全链(挂八字盘 · 流式 · 经后端代理)', on.code === 0 && /MOCK-OK mock-a/.test(raText) && up.log.some((x)=>x.stream), clip(raText || JSON.stringify(ra).slice(0, 200)));
 		await up.close();
 	}else{
-		check('后端相关(西洋盘 / 择日 / 模型接口)', true, '本机计算服务没开,跳过(./horosa start 后再跑可覆盖)');
+		check('后端相关(西洋盘 / 择日 / 模型接口)', true, '本机计算服务没开，跳过(./horosa start 后再跑可覆盖)');
 	}
 
 	await srv.close();
@@ -227,7 +227,7 @@ main().catch((e)=>{ check('自测进程', false, e && e.stack ? e.stack.split('\
 	const failed = results.filter((r)=>!r.ok);
 	if(json){ process.stdout.write(`${JSON.stringify({ ok: failed.length === 0, results }, null, 2)}\n`); }else{
 		results.forEach((r)=>process.stdout.write(`${r.ok ? '✅' : '❌'} ${r.name}${r.detail ? `:${r.detail}` : ''}\n`));
-		process.stdout.write(`${failed.length === 0 ? '全过' : `${failed.length} 项没过`}(${results.length} 项;数据目录 ${HOME})\n`);
+		process.stdout.write(`${failed.length === 0 ? '全过' : `${failed.length} 项没过`}(${results.length} 项；数据目录 ${HOME})\n`);
 	}
 	try{ fs.rmSync(HOME, { recursive: true, force: true }); }catch(e){ /* 留给系统清 */ }
 	require('./exit').exitAfterFlush(failed.length === 0 ? 0 : 1);

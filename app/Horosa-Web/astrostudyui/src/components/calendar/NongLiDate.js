@@ -1,9 +1,10 @@
 import { Component } from 'react';
+import { jieqiDeltaText } from '../../utils/jieqiDelta';
 import { leapPrefix } from '../../utils/lunarText';
 import { Row, Col, Popover, } from 'antd';
-import { randomStr } from '../../utils/helper';
-import * as AstroConst from '../../constants/AstroConst';
 import DateTime from '../comp/DateTime';
+import { Week } from '../../msg/types';
+import { datePartOf } from '../../utils/dateStrSafe';
 import { pressable } from '../../utils/pressable';
 import { currentScriptMode, UI_EN } from '../../utils/scriptMode';
 
@@ -87,21 +88,13 @@ class NongLiDate extends Component{
 	genPopContent(date){
 		let month = `${leapPrefix(date)}${date.month}`;
 
-		let mt = '';
-		if(date.dayInt === 1){
-			mt = '朔月';
-		}else if(date.dayInt === 15){
-			mt = '望月';
-		}
-
-
 		let dom = (
 			<div style={{width: 200}}>
 				<Row>
 					<Col span={24}>年纳音：{date.yearNaying}</Col>
 					<Col span={24}>{date.year + '年' + month + date.day}</Col>
 					<Col span={24}>{date.yearJieqi}年&nbsp;{date.monthGanZi + '月'}&nbsp;{date.dayGanZi + '日'}&nbsp;{date.time}时</Col>
-					<Col span={24}>{date.jiedelta + '，' + date.chef}</Col>
+					<Col span={24}>{jieqiDeltaText(date) + '，' + date.chef}</Col>
 				</Row>
 				{
 					date.jieqi && (
@@ -113,7 +106,7 @@ class NongLiDate extends Component{
 				{
 					date.moonTime && (
 						<Row>
-							<Col span={24}>{mt}:&nbsp;{date.date}&nbsp;{date.moonTime}</Col>
+							<Col span={24}>朔&nbsp;{date.moonTime}</Col>
 						</Row>
 					)
 				}
@@ -125,8 +118,7 @@ class NongLiDate extends Component{
 	}
 
 	genPopTitle(date){
-		let parts = date.birth.split(' ');
-		return date.birth;
+		return <span>{datePartOf(date.birth)} {Week[`${date.dayOfWeek}`]}</span>;
 	}
 
 	render(){

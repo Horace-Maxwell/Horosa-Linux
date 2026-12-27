@@ -791,6 +791,38 @@ Windows 版完成的定义不是“能打开”，而是：
 ### macOS 独有(Windows 无对应动作)
 - 安装 / 更新后原生库首次加载预检(`config/native_prewarm_priority.json`、`installer-scripts/postinstall.template`、壳子命令 `--horosa-native-prewarm`)、增量更新暂存槽硬链接搭 + 换完即预检(Windows 的差分更新按文件树下载、不走整棵克隆)、签名缓存自动种子与稳定部件对拍(`prepare_sign_seed.py` / `verify_stable_parts_headers.py`)。
 
+## v3.18.0 同步要点(Mac 已落地,Windows 按此对齐)
+
+### 版本 lockstep
+- 同 v3.11.0 的清单,版本 `3.18.0` / `runtimeVersion` = `3.18.0-runtime1`;`RuntimeWire.RUNTIME_VERSION` 同步(改后重建后端 jar)。**`PD_SYNC_REV` 升 `pd_method_sync_v31`**:前端 `primaryDirectionSync` / Python `helper.py` / `webchartsrv.py` / Java `PdWire` 四处同值。
+
+### 共享 Python(重打 Python 运行时)
+- `perpredict.py`:恒星黄道先换回真黄经再求主限弧(回归黄道逐字节不变)。
+- `flatlib/object.py` 与 `perchart_parts/classical_request.py`、`election_scan.py`:行星落宫的宫头前移出厂 0°(此前 5°);前端、Python、jar 三样一起更新,只换一边默认值会对不上。
+- 新 `sky_ephemeris.py`(天文馆真星历 `/planetarium/ephem`、`/planetarium/events`)、`election_scan_grid.py` + `election_scan_grid_rules.py`(天星择日整段向量化,起止时刻与逐点算法一致;`HOROSA_ELECTION_GRID=0` 退回逐点)、`election_scan_pieces.py`(按小时取样的条件先求出全部可能变结果的时刻)、`predict_points.py`(推运批量求点)。
+- `vendor/kintaiyi`:太乙诸神落宫照古书实例改正,`websrv/webtaiyisrv.py` 多交出几项,须随前端一起更新。
+- `websrv/webqizhengelectionsrv.py`:方位搜索不给反方向,月出月落只认当天(没有就返回空);`india_election_scan.py`、`qizheng_election_scan.py` 两边换值时刻分别求出。
+- `dianji/`(书阁检索与卷目提速)、坚七政逐日打分改按历书、逆行换座时刻、行运相位、远古年份年柱。
+
+### 共享 Java(重建 jar)
+- 八字三处真太阳时统一同一张表;`CALENDAR_CACHE_REV` 升 `cal11`;排盘缓存键多一格 `ENGINE_DEFAULTS_REV`(现 `d3`):以后改引擎出厂默认都抬它。
+- 清掉没有调用方的网络、消息与 IM 类及其依赖,jar 约 131 → 79 MB。
+
+### 共享前端
+- 日文界面:`scriptMode` 第四档 `ja`(`horosa.ui.script` 取值增加 `ja`),日本字形走系统字体;繁体界面改用繁体读者的软件用语;中文句子一律全角标点。
+- 天文馆换成自写 WebGL2 天空(去掉 `babylonjs` 依赖与 `public/vendor/babylon`),新静态数据 `public/planetarium/sky/` 约 22 MB,须随前端打包;WebView2 需支持 WebGL2(常青版都有)。
+- 择日十门整页、典籍右栏 AI、名人数据库、验证、灵签、小工具目录;换时间时派生盘就地换。
+- CSV / 档案导入认四种界面语言的表头与 UTF-16 / GB18030 / Shift-JIS 等编码。本地缓存 `horosa.localcalc.nongli.v9` / `horosa.localcalc.jieqi.v3` / `horosa.localcalc.jieqiYear.v6`。
+
+### 外壳与安装器
+- 外壳对话框、启动 / 偏好 / 诊断窗口多一份日文词表 `web/shell_ja_table.js`,繁体词表换新;文案单源 `src-tauri/shell_strings.json`。
+- macOS 独有:安装器「界面语言」一步多日本語;以管理员身份写文件不跟随链接;更新失败时保住可回退的运行环境。
+
+### 真机验收
+- 切日本語再切回中文,各页与直接中文打开逐字相同;导出的 CSV 在 Windows 的 Excel 里另存后能原样导入。
+- 天文馆能打开,放大到木星看得到条纹,一秒一年播放不停顿。
+- 同一人回归 / 恒星两种黄道下,主限法表的弧相同。
+
 ## v3.17.0 同步要点(Mac 已落地,Windows 按此对齐)
 
 ### 版本 lockstep

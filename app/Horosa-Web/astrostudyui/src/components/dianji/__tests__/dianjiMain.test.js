@@ -8,6 +8,7 @@ jest.mock('../../../services/dianji', ()=>({
 	DIANJI_ERRORS: {},
 	dianjiErrorText: (e)=>`ERR:${(e && e.message) || e}`,
 	fetchDianjiCatalog: jest.fn(), fetchDianjiBook: jest.fn(), fetchDianjiChapter: jest.fn(), fetchDianjiAbout: jest.fn(), searchDianji: jest.fn(),
+	peekDianjiChapter: ()=>null, warmDianjiChapter: ()=>{}, peekDianjiScanPage: ()=>'', warmDianjiScanPages: ()=>undefined,
 	fetchDianjiFigureStatus: jest.fn(async ()=>({ installed: 0, total: 0 })), fetchDianjiFigure: jest.fn(), putDianjiFigure: jest.fn(), removeDianjiFigures: jest.fn(),
 	DIANJI_FIGURES_CHANGED_EVENT: 'horosa:dianji-figures-changed',
 }));
@@ -90,18 +91,76 @@ describe('书封', ()=>{
 		expect(coverTitle('珞琭子三命消息賦注')).toEqual({ main: '珞琭子三命消息賦注', note: '' });   // 长书名不截,交给折行
 		expect(coverTitle('(佚名)')).toEqual({ main: '(佚名)', note: '佚名' });
 	});
-	test('封面墙:每本书一个按钮;读屏名带作者、完整程度与字数;题签、作者时代、完整程度、字数卷数都在;分门类成排', ()=>{
+	test('书架:每本书一个按钮;读屏名带作者、完整程度与字数;题签、作者时代、完整程度、字数卷数都在;按门类上架;整架书只占一个 Tab 位', ()=>{
 		const covers = $$('.dianji-cover');
 		expect(covers).toHaveLength(3);
 		expect(covers[2].querySelector('.dianji-cover-slip b').textContent).toBe('卜筮正宗');
 		expect(covers[2].querySelector('.dianji-cover-slip small').textContent).toBe('河洛武子齡校本');
 		expect(covers[2].getAttribute('title')).toContain('卜筮正宗(河洛武子齡校本)');
-		expect(covers[1].getAttribute('aria-label')).toBe('三命通會,萬民英,按来源完整,51 万字');
-		expect(covers[1].querySelector('.dianji-cover-by').textContent).toBe('明 · 萬民英');
-		expect(covers[1].querySelector('.dianji-cover-foot').textContent).toBe('按来源完整51 万字 · 12 卷');
-		expect(covers[1].querySelector('.dianji-cover-len')).toBe(null);   // 封面底部不放细条(电子书惯例里那是阅读进度,会被误读);篇幅只用文字说
+		expect(covers[1].getAttribute('aria-label')).toBe('三命通會 · 萬民英 · 按来源完整 · 51 万字');
+		expect(covers[1].querySelector('.dianji-cover-size').textContent).toBe('明 · 51 万字 · 12 卷');
+		expect(covers[1].querySelector('.dianji-state').textContent).toBe('按来源完整');
+		expect(covers[1].querySelector('.dianji-bk-mark')).toBe(null);     // 完整的不加记号;残本才有
+		expect(covers[2].querySelector('.dianji-bk-mark')).toBeTruthy();
+		expect(covers.map((c)=>c.tabIndex)).toEqual([0, -1, -1]);
 		expect($$('.dianji-row-title').map((h)=>h.textContent)).toEqual(['八字2 种', '六爻1 种']);
-		expect($('.dianji-panel')).toBe(null);   // 没选书时不占一栏
+		expect($('.dianji-panel')).toBe(null);   // 没选书时不出详情
+	});
+	test('🔴 方向键在书之间走(焦点跟着走);详情开着时跟着换成那一本;Esc 收起详情、焦点回到书上', async ()=>{
+		const key = (el, k)=>act(()=>{ el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); });
+		$$('.dianji-cover')[0].focus();
+		key($$('.dianji-cover')[0], 'ArrowRight'); await flush();
+		expect(document.activeElement.getAttribute('data-dianji-book')).toBe('sanming');
+		expect($$('.dianji-cover').map((c)=>c.tabIndex)).toEqual([-1, 0, -1]);
+		expect($('.dianji-panel')).toBe(null);          // 只是走过,不打开
+		expect($('.dianji-cover[aria-current]')).toBe(null);
+		click($$('.dianji-cover')[1]); await flush();
+		expect($('.dianji-panel-title').textContent).toBe('三命通會');
+		key($$('.dianji-cover')[1], 'ArrowLeft'); await flush();
+		expect($('.dianji-panel-title').textContent).toBe('滴天髓');
+		// 弹层栈只把 Esc 交给看得见的那一层(测试环境没有版面,给详情一个盒子)
+		$('.dianji-panel').getClientRects = ()=>[{ width: 1, height: 1 }];
+		key(document.body, 'Escape'); await flush();
+		expect($('.dianji-panel')).toBe(null);
+		expect(document.activeElement.getAttribute('data-dianji-book')).toBe('ditiansui');
+	});
+	test('🔴 右栏:与书架并排(不是盖在上面的一层),每本书都还在;点另一本当场换,同一个栏不重挂;再点同一本或 × 收起', async ()=>{
+		const mouse = (el, detail = 1)=>act(()=>{ el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail })); });
+		mouse($$('.dianji-cover')[0]); await flush();
+		const panel = $('.dianji-panel');
+		expect(panel.parentElement).toBe($('.dianji-lib').parentElement);   // 书架与右栏是并排的两块
+		expect(panel.className).not.toContain('is-cover');
+		expect($$('.dianji-cover')).toHaveLength(3);
+		expect($('.dianji-cover[aria-current="true"]').getAttribute('data-dianji-book')).toBe('ditiansui');
+		mouse($$('.dianji-cover')[2]); await flush();
+		expect($('.dianji-panel')).toBe(panel);
+		expect($('.dianji-panel-title').textContent).toContain('卜筮正宗');
+		mouse($$('.dianji-cover')[2]); await flush();
+		expect($('.dianji-panel')).toBe(null);
+		expect($('.dianji-cover[aria-current]')).toBe(null);
+		mouse($$('.dianji-cover')[1]); await flush();
+		click($('.dianji-panel-close')); await flush();
+		expect($('.dianji-panel')).toBe(null);
+	});
+	test('🔴 双击开读:头一下之后书架已经重排,第二下落在别的书上也算头一下那本;读完回来右栏照双击之前收着', async ()=>{
+		const at = (el, type, detail)=>act(()=>{ el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, detail })); });
+		at($$('.dianji-cover')[1], 'click', 1);
+		at($$('.dianji-cover')[2], 'click', 2);
+		at($$('.dianji-cover')[2], 'dblclick', 2);
+		await flush();
+		expect(JSON.parse(window.localStorage.getItem(DIANJI_STATE_KEY))).toMatchObject({ view: 'reader', bookId: 'sanming' });
+		click(byText('.dianji-reader-bar button', '书库')); await flush();
+		expect($('.dianji-panel')).toBe(null);
+	});
+	test('开场:一本都没读过 = 居中的搜索框(整页只有一个)+ 三本「从这里开始」;打字时输入框不重挂,书架当场筛', async ()=>{
+		searchDianji.mockResolvedValue({ totalParas: 0, bookHits: 0, facets: { book: [] } });
+		expect($('.dianji-desk').className).toContain('is-lead');
+		expect($('.dianji-continue')).toBe(null);
+		const input = $('.dianji-searchbox input');
+		expect($$('.dianji-searchbox input')).toHaveLength(1);
+		setInput(input, '三命'); await flush();
+		expect($('.dianji-searchbox input')).toBe(input);
+		expect($$('.dianji-cover')).toHaveLength(1);
 	});
 });
 
@@ -112,34 +171,43 @@ describe('书架筛选', ()=>{
 		act(()=>{ ReactDOM.render(<DianJiMain />, host); });
 		await flush();
 	};
-	test('完整程度摊成带种数的小签、时代 / 来源是下拉,各有读屏名;没筛时不出「已筛」条', ()=>{
-		expect($$('.dianji-filters .ant-select')).toHaveLength(2);
-		expect($$('.dianji-filters [aria-label]').map((el)=>el.getAttribute('aria-label'))).toEqual(expect.arrayContaining(['按完整程度筛选', '按时代筛选', '按数字文本来源筛选']));
-		expect($$('.dianji-ftag').map((b)=>b.textContent)).toEqual(['全部3', '全本1', '按来源完整1', '残本1']);
-		expect($$('.dianji-ftag').map((b)=>b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false']);
-		expect($('.dianji-ftag').getAttribute('aria-label')).toBe('全部,3 种');
+	const openFilter = async ()=>{ click($('.dianji-fbtn')); await flush(120); };
+	const tags = (name)=>Array.from(document.querySelectorAll(`.dianji-fpop-g[aria-label="${name}"] .dianji-ftag`));
+	const tagOf = (name, text)=>tags(name).find((b)=>b.textContent.indexOf(text) >= 0);
+	test('「筛选」一个按钮:点开三组(完整程度 / 时代 / 数字文本来源),各项带种数、有读屏名;没筛时不出「已筛」那一行', async ()=>{
+		expect(document.querySelector('.dianji-fpop')).toBe(null);
+		expect($('.dianji-fbtn').getAttribute('aria-label')).toBe('筛选');
+		await openFilter();
+		expect(tags('按完整程度筛选').map((b)=>b.textContent)).toEqual(['不限3', '全本1', '按来源完整1', '残本1']);
+		expect(tags('按完整程度筛选').map((b)=>b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false']);
+		expect(tags('按完整程度筛选')[0].getAttribute('aria-label')).toBe('不限，3 种');
+		expect(tags('按时代筛选').map((b)=>b.textContent)).toEqual(['不限3', '明2', '清1']);
+		expect(tags('按数字文本来源筛选').map((b)=>b.textContent)).toEqual(['不限3', 'Kanseki Repository2', '中文维基文库1']);
 		expect($('.dianji-fon')).toBe(null);
 		expect($('.dianji-filters-n')).toBe(null);
 	});
-	test('🔴 点完整程度小签:只看这一档(按下态);「已筛」条写条件并可逐个去掉;再点同一签回到全部', async ()=>{
-		click(byText('.dianji-ftag', '残本')); await flush();
+	test('🔴 点一档:只看这一档(按下态),按钮上写着选了几项;「已筛」写条件并可逐个去掉;再点同一档回到不限', async ()=>{
+		await openFilter();
+		click(tagOf('按完整程度筛选', '残本')); await flush();
 		expect($$('.dianji-cover .dianji-cover-slip b').map((b)=>b.textContent)).toEqual(['卜筮正宗']);
-		expect(byText('.dianji-ftag', '残本').getAttribute('aria-pressed')).toBe('true');
-		expect($('.dianji-ftok').textContent).toBe('完整程度:残本');
-		expect($('.dianji-filters-n').textContent).toBe('筛出 1 种(共 3 种)');
+		expect(tagOf('按完整程度筛选', '残本').getAttribute('aria-pressed')).toBe('true');
+		expect(tags('按时代筛选').map((b)=>b.textContent)).toEqual(['不限1', '清1']);   // 别组的种数按已选条件生效后数
+		expect($('.dianji-fbtn').getAttribute('aria-label')).toBe('筛选，已选 1 项');
+		expect($('.dianji-ftok').textContent).toBe('残本');
+		expect($('.dianji-filters-n').textContent).toBe('筛出 1 种（共 3 种）');
 		expect($('.dianji-continue')).toBe(null);   // 有筛选时不夹「接着读」
 		click($('.dianji-ftok button')); await flush();
 		expect($$('.dianji-cover')).toHaveLength(3);
 		expect($('.dianji-fon')).toBe(null);
-		click(byText('.dianji-ftag', '残本')); await flush();
-		click(byText('.dianji-ftag', '残本')); await flush();
+		click(tagOf('按完整程度筛选', '残本')); await flush();
+		click(tagOf('按完整程度筛选', '残本')); await flush();
 		expect($$('.dianji-cover')).toHaveLength(3);
 		expect(JSON.parse(window.localStorage.getItem(DIANJI_STATE_KEY))).toMatchObject({ filterCompleteness: '' });
 	});
 	test('🔴 按时代筛:只剩符合的书,写明筛出几种 / 共几种;清空筛选回到全部', async ()=>{
 		await remount({ filterEra: '明' });
 		expect($$('.dianji-cover .dianji-cover-slip b').map((b)=>b.textContent)).toEqual(['滴天髓', '三命通會']);   // 「明清傳本」按先出现的归明
-		expect($('.dianji-filters-n').textContent).toBe('筛出 2 种(共 3 种)');
+		expect($('.dianji-filters-n').textContent).toBe('筛出 2 种（共 3 种）');
 		expect($('.dianji-sub').textContent).toContain('2 种');
 		click(byText('.dianji-fon .dianji-link', '清空筛选')); await flush();
 		expect($$('.dianji-cover')).toHaveLength(3);
@@ -153,22 +221,23 @@ describe('书架筛选', ()=>{
 		expect($$('.dianji-cover')).toHaveLength(3);
 		await remount({ category: '八字', filterCompleteness: 'complete' });
 		expect($$('.dianji-cover .dianji-cover-slip b').map((b)=>b.textContent)).toEqual(['滴天髓']);
-		expect($('.dianji-filters-n').textContent).toBe('筛出 1 种(共 2 种)');
+		expect($('.dianji-filters-n').textContent).toBe('筛出 1 种（共 2 种）');
 	});
 });
 
 describe('书阁:原地搜书名 / 正文命中提示 / 书目表排序', ()=>{
 	const type = async (v)=>{ setInput($('.dianji-searchbox input'), v); await flush(); };
-	test('🔴 左栏打字 = 书架原地筛书名 / 作者:命中字标亮、「已筛」条写明繁简都认;书架上不另弹书名下拉;Esc 清空', async ()=>{
+	test('🔴 搜索框打字 = 书架原地筛书名 / 作者:命中字标亮、写明筛着什么;书架上不另弹书名下拉;框里有「搜正文」;Esc 清空', async ()=>{
 		searchDianji.mockResolvedValue({ totalParas: 0, bookHits: 0, facets: { book: [] } });
 		await type('三命');
 		expect($$('.dianji-cover .dianji-cover-slip b').map((b)=>b.textContent)).toEqual(['三命通會']);
 		expect($('.dianji-cover .dianji-hit').textContent).toBe('三命');
-		expect($('.dianji-ftok').textContent).toBe('书名 / 作者含「三命」繁简都认');
-		expect($('.dianji-filters-n').textContent).toBe('筛出 1 种(共 3 种)');
+		expect($('.dianji-ftok').textContent).toBe('书名 / 作者含「三命」');
+		expect($('.dianji-filters-n').textContent).toBe('筛出 1 种（共 3 种）');
 		expect($('.dianji-suggest')).toBe(null);
-		expect($('.dianji-searchbox-tip').textContent).toBe('↵ 搜正文 · esc 清空');
-		expect($$('.dianji-ftag').map((b)=>b.textContent)).toEqual(['全部1', '按来源完整1']);   // 小签的种数也按搜索词之后的那一池数
+		expect($('.dianji-searchbox-go').textContent).toBe('搜正文↵');
+		click($('.dianji-fbtn')); await flush(120);
+		expect(Array.from(document.querySelectorAll('.dianji-fpop-g[aria-label="按完整程度筛选"] .dianji-ftag')).map((b)=>b.textContent)).toEqual(['不限1', '按来源完整1']);   // 种数也按搜索词之后的那一池数
 		act(()=>{ $('.dianji-searchbox input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
 		await flush();
 		expect($('.dianji-searchbox input').value).toBe('');
@@ -181,17 +250,17 @@ describe('书阁:原地搜书名 / 正文命中提示 / 书目表排序', ()=>{
 		expect($('.dianji-cover-by .dianji-hit').textContent).toBe('王洪');
 		click(byText('.dianji-nav', '八字')); await flush();
 		expect($('.dianji-searchbox input').value).toBe('王洪');   // 换门类搜索词留着
-		expect($('.dianji-empty').textContent).toContain('「八字」里书名、作者里没有「王洪」');
+		expect($('.dianji-empty').textContent).toContain('「八字」的书名、作者里没有这个词');
 		click(byText('.dianji-empty .dianji-link', '在全部典籍里找')); await flush();
 		expect($$('.dianji-cover')).toHaveLength(1);
 	});
 	test('🔴 正文里的命中:一句「N 本书 · N 段」+ 命中最多的几本;点一本 = 去全文检索且只看那本', async ()=>{
 		searchDianji.mockResolvedValue({ totalParas: 5, bookHits: 2, facets: { book: [{ id: 'sanming', title: '三命通會', count: 4 }, { id: 'ditiansui', title: '滴天髓', count: 1 }] } });
 		await type('妻');
-		expect($('.dianji-empty').textContent).toContain('书名、作者里没有「妻」');
+		expect($('.dianji-empty').textContent).toContain('书名、作者里没有这个词');
 		await flush(400);
 		expect(searchDianji).toHaveBeenCalledWith({ q: '妻', limit: 1, perBook: 1 });
-		expect($('.dianji-fulltext-h').textContent).toContain('正文里有「妻」:2 本书 · 5 段');
+		expect($('.dianji-fulltext-h').textContent).toContain('正文里有这个词2 本书 · 5 段');
 		expect($$('.dianji-fulltext-b').map((b)=>b.textContent)).toEqual(['三命通會4 段', '滴天髓1 段']);
 		searchDianji.mockClear();
 		searchDianji.mockResolvedValue({ totalHits: 0, totalParas: 0, bookHits: 0, hits: [], facets: { category: [], era: [], book: [] }, titleHits: [], queries: ['妻'] });
@@ -203,41 +272,53 @@ describe('书阁:原地搜书名 / 正文命中提示 / 书目表排序', ()=>{
 		act(()=>{ ReactDOM.unmountComponentAtNode(host); });
 		window.localStorage.setItem(DIANJI_STATE_KEY, JSON.stringify({ listMode: 'table' }));
 		act(()=>{ ReactDOM.render(<DianJiMain />, host); }); await flush();
-		const titles = ()=>$$('.dianji-table .dianji-table-t').map((t)=>t.textContent);
-		expect($$('.dianji-table-group th').map((th)=>th.textContent)).toEqual(['八字2 种', '六爻1 种']);
-		expect($$('.dianji-table thead th').map((th)=>th.getAttribute('aria-sort'))).toEqual(['none', 'none', 'ascending', 'none', 'none', 'none']);   // 默认 = 书库次序(按门类)
+		const titles = ()=>$$('.dianji-catalog .dianji-table-t').map((t)=>t.textContent);
+		// 门类挂在左边,一门只写一次、跨这一门的各行
+		expect($$('.dianji-catalog tbody th').map((th)=>[th.textContent, th.rowSpan])).toEqual([['八字2 种', 2], ['六爻1 种', 1]]);
+		expect($$('.dianji-catalog thead th').map((th)=>th.textContent)).toEqual(['门类', '书名', '作者', '时代', '卷数', '字数', '完整度']);
+		expect($$('.dianji-catalog thead th').map((th)=>th.getAttribute('aria-sort'))).toEqual(['ascending', 'none', 'none', null, 'none', 'none', 'none']);   // 默认 = 书库次序(按门类);时代不排
 		click(byText('.dianji-sort', '字数')); await flush();
 		expect(titles()).toEqual(['三命通會', '滴天髓', '卜筮正宗']);
-		expect($('.dianji-table-group')).toBe(null);
-		expect($('.dianji-table th.is-sorted').getAttribute('aria-sort')).toBe('descending');
+		expect($('.dianji-catalog tbody th')).toBe(null);
+		expect($$('.dianji-catalog td.is-c-cat').map((td)=>td.textContent)).toEqual(['八字', '八字', '六爻']);   // 平表:门类写在每一行
+		expect($('.dianji-catalog th.is-sorted').getAttribute('aria-sort')).toBe('descending');
 		click(byText('.dianji-sort', '字数')); await flush();
 		expect(titles()).toEqual(['卜筮正宗', '滴天髓', '三命通會']);
-		expect($('.dianji-table th.is-sorted').getAttribute('aria-sort')).toBe('ascending');
+		expect($('.dianji-catalog th.is-sorted').getAttribute('aria-sort')).toBe('ascending');
 		expect(JSON.parse(window.localStorage.getItem(DIANJI_STATE_KEY))).toMatchObject({ shelfSort: 'chars', shelfSortDir: 'asc' });
 		click(byText('.dianji-sort', '作者')); await flush();
 		expect(titles()).toEqual(['滴天髓', '三命通會', '卜筮正宗']);   // 舊 jiu / 萬 wan / 王 wang 按拼音
-		act(()=>{ $$('.dianji-table tbody tr[data-book]')[0].dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+		act(()=>{ $$('.dianji-catalog tbody tr[data-book]')[0].dispatchEvent(new MouseEvent('click', { bubbles: true })); });
 		await flush();
-		expect($('.dianji-table tr.is-on .dianji-table-t').textContent).toBe('滴天髓');
-		expect($('.dianji-table tr.is-on .dianji-table-pick').getAttribute('aria-current')).toBe('true');
+		expect($('.dianji-catalog tr.is-on .dianji-table-t').textContent).toBe('滴天髓');
+		expect($('.dianji-catalog tr.is-on .dianji-table-pick').getAttribute('aria-current')).toBe('true');
 	});
-	test('🔴 书目表点行:单击先只选中、过了双击间隔才展开来历(展开会收列重排,双击第二下不落到别的行);键盘回车选中、已选中再回车或 ⌘O 开读', async ()=>{
+	test('🔴 书目点行:单击即出详情,刚滑出来的一小会儿不接鼠标(双击第二下仍落在那一行);双击开读;键盘回车选中、已选中再回车或 ⌘O 开读', async ()=>{
 		act(()=>{ ReactDOM.unmountComponentAtNode(host); });
 		window.localStorage.setItem(DIANJI_STATE_KEY, JSON.stringify({ listMode: 'table' }));
 		act(()=>{ ReactDOM.render(<DianJiMain />, host); }); await flush();
-		const row = (id)=>$(`.dianji-table tr[data-book="${id}"]`);
+		const row = (id)=>$(`.dianji-catalog tr[data-book="${id}"]`);
 		act(()=>{ row('sanming').querySelector('td.is-c-author').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); });
 		await flush();
 		expect(row('sanming').className).toContain('is-on');
-		expect($('.dianji-panel')).toBe(null);
-		expect(JSON.parse(window.localStorage.getItem(DIANJI_STATE_KEY))).toMatchObject({ bookId: 'sanming', panelOpen: true });   // 只是本地压着不显示,记住的「展开」不改
-		await flush(500);
 		expect($('.dianji-panel-title').textContent).toBe('三命通會');
+		expect($('.dianji-panel').className).toContain('is-arriving');
+		await flush(500);
+		expect($('.dianji-panel').className).not.toContain('is-arriving');
+		act(()=>{ row('sanming').querySelector('td.is-c-author').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 })); });
+		await flush();
+		expect(JSON.parse(window.localStorage.getItem(DIANJI_STATE_KEY))).toMatchObject({ view: 'reader', bookId: 'sanming', panelOpen: false });
+		click(byText('.dianji-reader-bar button', '书库')); await flush();
+		expect($('.dianji-panel')).toBe(null);          // 双击开读的:回来照双击之前,右栏收着
+		await flush(80);
+		expect(document.activeElement.getAttribute('data-dianji-book')).toBe('sanming');
 		click(row('ditiansui').querySelector('.dianji-table-pick')); await flush();
 		expect($('.dianji-panel-title').textContent).toBe('滴天髓');
 		click(row('ditiansui').querySelector('.dianji-table-pick')); await flush();
 		expect(JSON.parse(window.localStorage.getItem(DIANJI_STATE_KEY))).toMatchObject({ view: 'reader', bookId: 'ditiansui' });
 		click(byText('.dianji-reader-bar button', '书库')); await flush();
+		expect($('.dianji-panel-title').textContent).toBe('滴天髓');          // 右栏开着时去读的:回来还开着
+		expect(row('ditiansui').className).toContain('is-on');
 		act(()=>{ row('bushi').querySelector('.dianji-table-pick').dispatchEvent(new KeyboardEvent('keydown', { key: 'o', metaKey: true, bubbles: true, cancelable: true })); });
 		await flush();
 		expect(JSON.parse(window.localStorage.getItem(DIANJI_STATE_KEY))).toMatchObject({ view: 'reader', bookId: 'bushi' });
@@ -316,7 +397,7 @@ describe('阅读页两栏并排与否', ()=>{
 	test('看正文还放得下多少字:卷目栏要 24 字、出处栏再要 28 字,随字号档变;量不到宽度按够宽', ()=>{
 		expect(readerDocking(0, 17)).toEqual({ toc: true, side: true });
 		expect(readerDocking(1400, 17)).toEqual({ toc: true, side: true });
-		expect(readerDocking(1184, 17)).toEqual({ toc: true, side: true });     // 248 + 340(右栏五页签)+ 120 + 28 × 17(段旁一列 28px)
+		expect(readerDocking(1184, 17)).toEqual({ toc: true, side: true });     // 248 + 340(右栏六页签)+ 120 + 28 × 17(段旁一列 28px)
 		expect(readerDocking(1183, 17)).toEqual({ toc: true, side: false });
 		expect(readerDocking(776, 17)).toEqual({ toc: true, side: false });      // 248 + 120 + 24 × 17
 		expect(readerDocking(775, 17)).toEqual({ toc: false, side: false });
@@ -347,7 +428,7 @@ describe('看一本书 → 开读', ()=>{
 		expect($$('.dianji-rel td')[2].textContent).toBe('2026-07-15');
 		expect($$('.dianji-rel td')[4].textContent).toContain('来源自带');
 		expect($('.dianji-book-read').textContent).toBe('开始阅读');
-		expect($('.dianji-book-hint').textContent).toContain('从「通神論」读起');
+		expect($('.dianji-book-hint').textContent).toBe('开卷：通神論');
 		// 选中的书 = 当前项(aria-current),不是开关:已选中再按回车是开读,不是取消选中
 		expect($$('.dianji-cover')[0].getAttribute('aria-current')).toBe('true');
 		expect($$('.dianji-cover')[1].hasAttribute('aria-current')).toBe(false);
@@ -401,13 +482,13 @@ describe('看一本书 → 开读', ()=>{
 		expect($('.dianji-figure').textContent).toContain('天干圖');
 		expect($$('.dianji-handle')).toHaveLength(1);                         // 只有正文段有「⋯」(篇名、图没有)
 		expect($$('.dianji-handle').filter((b)=>b.tabIndex === 0)).toHaveLength(1);   // 整卷只有一段的「⋯」在 Tab 序列里
-		// 工作台:右栏缺省开着,五页签,停在「实体」;底边状态栏写读到哪
-		expect($$('.dianji-side-tabs [role="tab"]').map((b)=>b.firstChild.textContent)).toEqual(['实体', '笔记', '引用', '书内检索', '本书']);
+		// 工作台:右栏缺省开着,六页签,停在「实体」;底边状态栏写读到哪
+		expect($$('.dianji-side-tabs [role="tab"]').map((b)=>b.firstChild.textContent)).toEqual(['实体', '笔记', 'AI', '引用', '书内检索', '本书']);
 		expect($('.dianji-side-tabs [aria-selected="true"]').textContent).toMatch(/^实体/);
 		expect($('.dianji-statusbar').textContent).toContain('天道');
 		expect($('.dianji-statusbar').getAttribute('role')).toBe('group');                  // 不是整页「页脚」地标
 		expect($('.dianji-statusbar').textContent).toContain('原书第 1 叶前半叶');          // 阅读层也写原书页码(后端阅读层不带 basePages)
-		expect($('.dianji-statusbar').textContent).toContain('句读:机器初步');
+		expect($('.dianji-statusbar').textContent).toContain('句读：机器初步');
 		expect($('.dianji-statusbar').textContent).toContain('Kanseki Repository · CC BY-SA 4.0');
 		expect($('.dianji-note-inline').textContent).toBe('帝載,天也');        // 夹注小字
 		expect($$('.dianji-p.is-p .dianji-pb').map((b)=>b.textContent)).toEqual(['叶1a', '1b']);   // 页边页码(带「叶」字,和段号分开)+ 段中换页
@@ -417,7 +498,13 @@ describe('看一本书 → 开读', ()=>{
 		expect($('.dianji-chapter-title').textContent).toBe('六親論');
 		click(byText('.dianji-reader-bar button', '书库')); await flush();
 		expect($('.dianji-rail')).toBeTruthy();
-		expect(byText('.dianji-continue-item', '滴天髓').textContent).toContain('六親論');
+		// 开场换成「接着读」:书名、卷名、读到第几卷与主按钮
+		expect($('.dianji-desk').className).not.toContain('is-lead');
+		expect($('.dianji-continue h2').textContent).toBe('滴天髓');
+		expect($('.dianji-continue-ch').textContent).toBe('六親論');
+		expect($('.dianji-continue-at').textContent).toContain('第 2 卷，共 2 卷');
+		click($('.dianji-continue-go')); await flush();
+		expect($('.dianji-chapter-title').textContent).toBe('六親論');
 	});
 	test('🔴 引:点了显示「已引」,再点一次移出;整卷同理', async ()=>{
 		click($$('.dianji-cover')[0]); await flush();
@@ -506,7 +593,7 @@ describe('检索', ()=>{
 		expect(searchDianji).toHaveBeenLastCalledWith({ ...BASE_REQ, books: ['sanming'] });
 		expect(byText('.dianji-dist-bar', '三命通會').getAttribute('aria-pressed')).toBe('true');
 		const chip = byText('.dianji-search-chip', '《三命通會》');
-		expect(chip.querySelector('button').getAttribute('aria-label')).toBe('去掉:《三命通會》');
+		expect(chip.querySelector('button').getAttribute('aria-label')).toBe('去掉：《三命通會》');
 		click(chip.querySelector('button')); await flush();
 		expect(searchDianji).toHaveBeenLastCalledWith(BASE_REQ);
 		expect($('.dianji-search-chip')).toBe(null);
@@ -524,7 +611,7 @@ describe('检索', ()=>{
 		expect(searchDianji).toHaveBeenLastCalledWith({ ...BASE_REQ, bodyOnly: true, sort: 'era', offset: 2, texts: 0 });
 		expect($$('.dianji-result')).toHaveLength(3);
 	});
-	test('🔴 关系图谱:同段出现的词成节点(读屏念出同段几段与原文),出自的书在下方;点节点出实体卡;「并进这次」= 同段还要有,小签去掉回原样;Esc 收起、焦点回按钮', async ()=>{
+	test('🔴 关系图谱：同段出现的词成节点(读屏念出同段几段与原文),出自的书在下方;点节点出实体卡;「并进这次」= 同段还要有,小签去掉回原样;Esc 收起、焦点回按钮', async ()=>{
 		searchDianji.mockResolvedValue({ ...RES, paraTexts: undefined, textsTruncated: undefined });
 		await search('羊刃');
 		expect(searchDianji).toHaveBeenLastCalledWith(BASE_REQ);   // 图谱没开:不要原文(几百段,包大)
@@ -539,9 +626,9 @@ describe('检索', ()=>{
 		const nodes = $$('.dianji-graph-node');
 		const label = (n)=>n.getAttribute('aria-label');
 		const fei = nodes.find((n)=>label(n).indexOf('飛刃') >= 0);
-		expect(label(fei)).toBe('术语「飛刃」:与「羊刃」同段 2 段,原文「論陽刃與飛刃」');
-		expect(nodes.some((n)=>label(n) === '人名「萬民英」:与「羊刃」同段 1 段')).toBe(true);
-		expect($$('.dianji-graph-node.is-source').map(label)).toEqual(['出自的书《滴天髓》:「羊刃」在这本书里 60 段', '出自的书《三命通會》:「羊刃」在这本书里 10 段']);
+		expect(label(fei)).toBe('术语「飛刃」：与「羊刃」同段 2 段，原文「論陽刃與飛刃」');
+		expect(nodes.some((n)=>label(n) === '人名「萬民英」：与「羊刃」同段 1 段')).toBe(true);
+		expect($$('.dianji-graph-node.is-source').map(label)).toEqual(['出自的书《滴天髓》：「羊刃」在这本书里 60 段', '出自的书《三命通會》：「羊刃」在这本书里 10 段']);
 		// 检索词本身与它的另一种写法不成节点
 		expect(nodes.some((n)=>/「(羊刃|陽刃)」:/.test(label(n)))).toBe(false);
 		// 线上写原文那一小句
@@ -561,14 +648,14 @@ describe('检索', ()=>{
 		click($$('.dianji-graph-node.is-source')[1]); await flush();
 		click(byText('.dianji-graph .dianji-entcard button', '只看这本里的')); await flush();
 		expect(searchDianji).toHaveBeenLastCalledWith({ ...BASE_REQ, books: ['sanming'], texts: 600 });
-		expect($$('.dianji-graph-node.is-source').map(label)).toEqual(['出自的书《三命通會》:「羊刃」在这本书里 10 段']);
+		expect($$('.dianji-graph-node.is-source').map(label)).toEqual(['出自的书《三命通會》：「羊刃」在这本书里 10 段']);
 		// Esc 收起浮着的图谱,焦点回到「关系图谱」按钮
 		act(()=>{ $('.dianji-graph').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
 		await flush();
 		expect($('.dianji-graph')).toBe(null);
 		expect(document.activeElement).toBe(byText('.dianji-graph-toggle', '关系图谱'));
 	});
-	test('关系图谱:以节点的词重新检索;卡里的原文出处点了进书落到那一段', async ()=>{
+	test('关系图谱：以节点的词重新检索;卡里的原文出处点了进书落到那一段', async ()=>{
 		searchDianji.mockResolvedValue(RES);
 		await search('羊刃');
 		click(byText('.dianji-graph-toggle', '关系图谱')); await flush(80);
@@ -647,6 +734,14 @@ describe('检索', ()=>{
 		expect($('.dianji-empty').textContent).toContain('全库没有「无此词」');
 		click(byText('.dianji-search-head .ant-radio-button-wrapper', '书目')); await flush();
 		expect(byText('.dianji-hitbooks button', '三命通會')).toBeTruthy();
+		// 点书目里的一本:右栏给它的详情,检索结果还在左边
+		const first = $('.dianji-hitbooks button[data-dianji-book]');
+		click(first); await flush();
+		expect($('.dianji-panel-title').textContent).toBe('三命通會');
+		expect($('.dianji-search')).toBeTruthy();
+		expect(first.getAttribute('aria-current')).toBe('true');
+		click($('.dianji-panel-close')); await flush();
+		expect($('.dianji-panel')).toBe(null);
 		setInput($('.dianji-searchbox input'), '三命');
 		await flush();
 		const hit = $('.dianji-suggest button');
@@ -672,13 +767,21 @@ describe('阅读器:目录、底本层、对照', ()=>{
 		click(byText('.dianji-toc-go', '六親論')); await flush();
 		expect($('.dianji-chapter-title').textContent).toBe('六親論');
 	});
-	test('🔴 底本层:按原书行款竖排,一页一张,小注画成两小列', async ()=>{
+	test('🔴 底本层:按原书行款,一页一张,一行是原书一列、小注画成两小行;缺省横排,点「竖排」照原书竖着排', async ()=>{
 		await openBook('base');
 		expect(fetchDianjiChapter).toHaveBeenLastCalledWith('ditiansui', 0, 'both');
 		const folios = $$('.dianji-folio');
 		expect(folios.map((f)=>f.getAttribute('data-page'))).toEqual(['001-1a', '001-1b']);
 		expect(folios[0].querySelectorAll('.dianji-col')).toHaveLength(2);
 		expect(Array.from(folios[1].querySelectorAll('.dianji-wari > span')).map((x)=>x.textContent)).toEqual(['帝載', '天也']);
+		expect($('.dianji-folio').className).not.toContain('is-down');
+		const down = ()=>$$('.dianji-reader-tools button').find((b)=>b.textContent.replace(/\s/g, '') === '竖排');
+		expect(down().getAttribute('aria-pressed')).toBe('false');
+		click(down()); await flush();
+		expect($('.dianji-folio').className).toContain('is-down');
+		expect(down().getAttribute('aria-pressed')).toBe('true');
+		click(down()); await flush();
+		expect($('.dianji-folio').className).not.toContain('is-down');
 	});
 	test('🔴 页边页码一点:转到对照,右边停在那一页底本', async ()=>{
 		await openBook();
@@ -720,7 +823,7 @@ describe('阅读器:目录、底本层、对照', ()=>{
 			// 眉批只是划线上批注的另一种摆法:对读屏隐藏,读屏走划线本身(划线的读屏名里带着批注)
 			expect(mei.getAttribute('aria-hidden')).toBe('true');
 			expect(mei.getAttribute('title')).toContain('批在「欲識三元」上');
-			expect($('.dianji-hl[data-ann]').getAttribute('aria-label')).toContain('批注:三元謂天地人');
+			expect($('.dianji-hl[data-ann]').getAttribute('aria-label')).toContain('批注：三元謂天地人');
 			expect($('.dianji-mei-lead.is-v')).toBeTruthy();
 			// 停在眉批上:被批的字加框;移开撤掉
 			act(()=>{ mei.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body })); });

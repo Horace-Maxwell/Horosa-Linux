@@ -1,9 +1,10 @@
 // 系统提示条统一件(服务中断 / 多实例 / 本地存储等)。
 // 整站只有一个宿主 SystemNoticeHost(layouts/app.js):几条提示在里面自上而下排成一列(有间距、绝不互叠),位置在页头下方;
 // 宿主层级低于弹窗遮罩 —— 弹窗 / 抽屉打开时提示条让到遮罩下面,不压弹窗标题与关闭钮。
-// 外观只吃主题变量(亮 / 暗 / 经典白自动跟);信息 / 警告两种语气只差左侧那根直的色条(信息 = 主题金,警告 = 警示色)。
+// 外观只吃主题变量(亮 / 暗 / 经典白自动跟);信息 / 警告两种语气只差正文前那枚圆形记号(信息 = 主题金,警告 = 警示色)。
 import React from 'react';
 import './SystemNotice.less';
+import XQIcon from '../xq-icons';
 import { nextFocusableAfter, focusIsLost, focusSoft } from '../../utils/focusReturn';
 import { createDeferredResizeObserver } from '../../utils/deferredResizeObserver';
 
@@ -45,7 +46,7 @@ export function SystemNotice({ tone = 'info', layer = 'notice', stack = false, l
 			style={{ order: ORDER[layer] || 1 }}
 			role={live === false ? undefined : (tone === 'warn' ? 'alert' : 'status')}
 		>
-			<span className="horosa-notice-mark" aria-hidden="true" />
+			<span className="horosa-notice-mark" aria-hidden="true"><XQIcon name={tone === 'warn' ? 'warning' : 'info'} /></span>
 			<div className="horosa-notice-body">{stack ? children : <div className="horosa-notice-row">{children}</div>}</div>
 		</div>
 	);
@@ -55,11 +56,6 @@ export function SystemNotice({ tone = 'info', layer = 'notice', stack = false, l
 // 提示条里的一行:正文在前占满剩余宽,按钮成组靠右(换行时整组落到下一行右侧,不会单个掉到左端)
 export function SystemNoticeRow({ children }){
 	return <div className="horosa-notice-row">{children}</div>;
-}
-
-// 正文段(可选包一层:旧调用直接写 <span>,样式里两种都认)
-export function SystemNoticeText({ children }){
-	return <span className="horosa-notice-text">{children}</span>;
 }
 
 // 提示条按钮:按下后若这颗按钮随之消失(「知道了」/ 处理完就收起的那一条),焦点交给 Tab 次序里紧跟这条提示的下一个控件,

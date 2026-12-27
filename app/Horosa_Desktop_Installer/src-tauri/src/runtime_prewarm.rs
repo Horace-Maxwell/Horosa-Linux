@@ -561,7 +561,7 @@ pub(crate) fn native_prewarm_after_runtime_update(
     };
     let stats = native_prewarm_run(runtime_dir, 4, Duration::from_secs(120), Some(&progress));
     say(&format!(
-        "首次加载检查完成:{} 个原生库,新评估 {} 个,{:.1} 秒",
+        "首次加载检查完成：{} 个原生库，新评估 {} 个，{:.1} 秒",
         stats.files,
         stats.evaluated,
         stats.ms as f64 / 1000.0

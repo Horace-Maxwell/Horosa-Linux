@@ -145,7 +145,7 @@ fn format_update_check_dialog(
 /// 之前的联网查询与「已是最新 / 发现更新」对话框期间不挂,免得对话框开着时看门狗与修复全被拒);停过服之后失败立即拉起。
 pub(crate) fn check_for_updates(app: AppHandle) -> Result<()> {
     if bootstrap_busy() {
-        return Err(anyhow!("本地服务正在启动或恢复,请稍候片刻再点更新"));
+        return Err(anyhow!("本地服务正在启动或恢复，请稍候片刻再点更新"));
     }
     let stopped = AtomicBool::new(false);
     let result = {

@@ -1,4 +1,3 @@
-import * as d3 from 'd3';
 import * as AstroConst from '../../constants/AstroConst';
 import * as AstroText from '../../constants/AstroText';
 import {splitDegree} from '../astro/AstroHelper';

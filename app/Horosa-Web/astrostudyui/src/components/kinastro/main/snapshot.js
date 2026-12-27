@@ -9,6 +9,8 @@ import { deriveLocalNongliAsync } from '../../../utils/divinationTimeDraft';
 import { buildYanqinYanfaSnapshot } from '../../yanqin/yanqinSnapshot';
 import { YANQIN_GEAR_KEYS, yanqinOverrideFromGear } from '../../yanqin/yanqinSchools';
 import { saveModuleAISnapshot } from '../../../utils/moduleAiSnapshot';
+import { kePatch, postWithKe } from '../../shusuan/kaokePan';
+import { savedKeOf, savedKeSection } from '../../shusuan/kaokeSnapshot';
 
 // normBinaryGender / parseFieldsDateTime / computeKinFieldsResync 移至 utils/kinAstroFieldsSync
 // （fields→state 同步层，纯函数可测；载入命例时 didUpdate 据此重同步性别/农历锚点，修透传断链）。
@@ -17,11 +19,6 @@ export function postKinAstro(serviceKey, payload){ return postKentang(serviceKey
 
 export function fmtValue(value){
 	return formatHumanValue(value);
-}
-
-// 「卦名」一格走卦名分区:单独一个「否」是否卦,英文里不译成 No
-export function guaNameScope(label){
-	return label === '卦名' ? 'huangji' : undefined;
 }
 
 export function textValue(value){
@@ -76,8 +73,11 @@ export async function buildKinAstroSnapshotForFields(fields, serviceKey, options
 	}
 	let text = '';
 	let panForFramework = null;
+	// 这张存档在数算页考过刻:照定下的刻起盘(与页面同一份换法),末尾带上 [考刻]
+	const ke = savedKeOf(fields, serviceKey);
+	if(ke){ Object.assign(payload, kePatch(serviceKey, ke.chosen)); }
 	try{
-		const pan = await postKinAstro(serviceKey, payload);
+		const pan = await postWithKe(postKinAstro, serviceKey, payload);
 		if(pan){
 			panForFramework = pan;
 			const t = buildSnapshotText(pan);
@@ -96,10 +96,12 @@ export async function buildKinAstroSnapshotForFields(fields, serviceKey, options
 				const gz = (k, i)=>{ const byKey = pillars.find((pp)=>pp.key === k); return (byKey && byKey.ganzhi) || (pillars[i] && pillars[i].ganzhi) || ''; };
 				const fourPillars = { year: gz('year', 0), month: gz('month', 1), day: gz('day', 2), hour: gz('hour', 3) };
 				const birthYear = parseYearFromDateStr(`${(pan && pan.dateStr) || ''}`) || 0;
+				const ownKe = ov.tiebanKe !== undefined && ov.tiebanKe !== null && ov.tiebanKe !== '' ? ov.tiebanKe : 1;
 				return buildTiebanFramework(fourPillars, {
 					school: ov.tiebanSchool || 'south',
 					keSystem: ov.tiebanKeSystem || 'qing8',
-					ke: ov.tiebanKe !== undefined && ov.tiebanKe !== null && ov.tiebanKe !== '' ? ov.tiebanKe : 1,
+					ke: ke && ke.chosen >= 0 ? ke.chosen + 1 : ownKe,   // 考刻定了刻就跟着走
+					keChosen: !!(ke && ke.chosen >= 0),
 					gender: ov.gender !== undefined ? ov.gender : '1',
 					birthYear,
 					twinFen: ov.tiebanTwinFen,
@@ -109,6 +111,9 @@ export async function buildKinAstroSnapshotForFields(fields, serviceKey, options
 			const suffix = panForFramework ? (buildTiebanFrameworkSnapshot(fwOf(panForFramework)) || '') : '';
 			if(suffix){ text = `${text}\n\n${suffix}`; }
 		}catch(e){ /* 框架段失败不拖主快照 */ }
+	}
+	if(ke && text && panForFramework){
+		try{ const seg = await savedKeSection(ke, serviceKey, panForFramework); if(seg){ text = `${text}\n\n${seg}`; } }catch(e){ /* 条文库载不到:少这一段,盘照常 */ }
 	}
 	// 演禽:追加右栏「演法」内容(起禽四禽/择日/占卜/投胎 + 当前流派),纯前端,后端不可达也出。
 	if(serviceKey === 'xianqin'){

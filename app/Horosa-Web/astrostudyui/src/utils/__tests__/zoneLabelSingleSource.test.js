@@ -50,8 +50,8 @@ describe('时区显示文本单一来源', ()=>{
 		const benches = ['Bazi', 'India', 'Liureng', 'Qimen', 'Qizheng', 'Sanshi', 'Taiyi', 'Ziwei'].map((n)=>`src/components/zeri/${n}ZeriWorkbench.js`);
 		const { readWorkbench } = require('./helpers/zeriWorkbenchSource');
 		benches.forEach((f)=>{
-			const src = readWorkbench(f);   // 派文件 + 共用壳(地点 / 时区行在壳里)
-			expect([f, src.includes('时区 {geo && geo.zone !== undefined ? (formatZoneLabel(geo.zone) || geo.zone)')]).toEqual([f, true]);
+			const src = readWorkbench(f);   // 派文件 + 共用壳 + 左边那一块(地点 / 时区在左边那一块里)
+			expect([f, src.includes('(formatZoneLabel(zone) || zone)')]).toEqual([f, true]);
 			// 不许再有「时区 {geo.zone}」「UTC{geo.zone}」这类直拼
 			expect([f, /时区\s*\{\s*geo\.zone\s*\}|UTC\$?\{\s*geo\.zone\s*\}/.test(src)]).toEqual([f, false]);
 		});

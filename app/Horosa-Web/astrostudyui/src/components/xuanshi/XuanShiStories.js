@@ -4,7 +4,7 @@ import { XQEmpty, XQSpin } from '../xq-ui';
 import { marked } from 'marked';
 import { fetchStories, fetchStory } from '../../services/xuanshi';
 import XuanShiStar from './XuanShiStar';
-import { matchesUserQuery } from '../../utils/scriptMode';
+import { matchesOptionQuery } from '../../utils/scriptMode';
 import { pressable } from '../../utils/pressable';
 
 // 故事专题 —— 编辑层 story(已发布 30 篇):专题故事卡(封面字符+标题+摘要+朝代/难度/时长)
@@ -69,7 +69,7 @@ export default class XuanShiStories extends React.Component {
 	renderDetail() {
 		const d = this.state.selected;
 		if (this.state.detailLoading || (!d.title && !d._err)) { return <div className="xuanshi-center"><XQSpin tip="载入故事…" /></div>; }
-		if (d._err) { return <div className="xuanshi-center"><XQEmpty description={`载入失败:${d._err}`} /></div>; }
+		if (d._err) { return <div className="xuanshi-center"><XQEmpty description={`载入失败：${d._err}`} /></div>; }
 		const sources = d.sources || [];
 		const tags = d.tags || [];
 		const facts = (label, val) => (val && String(val).trim() ? (
@@ -135,12 +135,12 @@ export default class XuanShiStories extends React.Component {
 				<div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', margin: '16px 0 14px' }}>
 					<Select allowClear showSearch placeholder="朝代" size="small" style={{ minWidth: 140 }} value={this.state.dynasty || undefined}
 						options={(dynasties || []).map((x) => (Array.isArray(x) ? { value: x[0], label: `${x[0]} (${x[1]})` } : { value: x, label: x }))}
-						onChange={(v) => this.setFilter({ dynasty: v || '' })} filterOption={(i, o) => matchesUserQuery(o.label || '', i, { ci: false })} />
+						onChange={(v) => this.setFilter({ dynasty: v || '' })} filterOption={(i, o) => matchesOptionQuery(o.label || '', i, { ci: false })} />
 					<Input.Search placeholder="标题 / 关键词" allowClear size="small" style={{ width: 220 }} defaultValue={this.state.q} onSearch={(v) => this.setFilter({ q: v })} />
 					<span className="xuanshi-stat-sub" style={{ marginLeft: 'auto' }}>{items.length} 篇专题</span>
 				</div>
 				{loading ? <div className="xuanshi-center"><XQSpin tip="载入…" /></div> : err ? (
-					<div className="xuanshi-center"><XQEmpty description={`载入失败:${err}`} /><span className="xuanshi-link" {...pressable(() => this.load())}>重试</span></div>
+					<div className="xuanshi-center"><XQEmpty description={`载入失败：${err}`} /><span className="xuanshi-link" {...pressable(() => this.load())}>重试</span></div>
 				) : !items.length ? <div className="xuanshi-center"><XQEmpty description="暂无故事专题" /></div> : (
 					<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 14 }}>
 						{items.map((m) => (
@@ -153,7 +153,7 @@ export default class XuanShiStories extends React.Component {
 											{m.dynasty ? <span className="xuanshi-chip is-ink">{m.dynasty}</span> : null}
 											{m.difficulty ? <span className="xuanshi-chip is-gold">{m.difficulty}</span> : null}
 										</div>
-										<div className="xuanshi-stat-sub" style={{ marginTop: 5, fontSize: 12.5, lineHeight: 1.6, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+										<div className="xuanshi-stat-sub xuanshi-preview" style={{ marginTop: 5, fontSize: 12.5, lineHeight: 1.6 }}>
 											{m.summary || m.subtitle || ''}
 										</div>
 									</div>

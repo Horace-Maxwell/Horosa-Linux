@@ -45,11 +45,16 @@ describe('量化盘 /germany/midpoint 显示口径出参单源', () => {
 	[{}, { showDeclination: false }, { showHouseFrames: false }, { showHouseFrames: false, showEastPoint: true }, { school: 'cosmo', strictFactors: true, orb: 2, orbPersonal: 3 }].forEach((disp) => {
 		it(`90° 中点盘页出参与单源一致:${JSON.stringify(disp)}`, async () => {
 			const UranianDialMain = require('../UranianDialMain').default;
-			const fake = { state: { ...disp }, props: { fields: fields() }, unmounted: true, setState: () => {}, davisonPartnerParams: () => null };
+			const fake = Object.assign(Object.create(UranianDialMain.prototype), { state: { ...disp }, props: { fields: fields() }, unmounted: true, setState: () => {}, davisonPartnerParams: () => null });
 			mockBodies = [];
 			await UranianDialMain.prototype.requestNatalTnp.call(fake);
 			expect(pick(midpointBody())).toEqual(pick(germanyMidpointRequestParams(disp, null)));
 			expect(midpointBody().declination).toBe(disp.showDeclination !== false);
+			// 停在选项上先取的那份与真改时逐字相同
+			const real = midpointBody();
+			mockBodies = [];
+			await fake.warmNatal(fake.props.fields);
+			expect(midpointBody()).toEqual(real);
 		});
 	});
 	it('90° 中点盘页不再手抄出参(源码锚)', () => {

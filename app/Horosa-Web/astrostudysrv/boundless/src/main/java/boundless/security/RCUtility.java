@@ -63,18 +63,4 @@ public class RCUtility extends SecurityUtility {
 		return rc4Decrypt(cipherData, key, FakeDataLength);
 	}
 	
-	public static void main(String[] args) throws Exception {
-		byte[] key1 = SecurityUtility.generateSecureRandomKey(16);
-		byte[] key2 = SecurityUtility.generateSecureRandomKey(16);
-		
-		String plain = RandomUtility.randomString(128);
-		byte[] encode1 = rc4Encrypt(plain.getBytes("UTF-8"), key1, 512);
-		byte[] encode2 = rc4Encrypt(plain.getBytes("UTF-8"), key2, 512);
-		
-		byte[] decode1 = rc4Decrypt(encode1, key1, 512);
-		byte[] decode2 = rc4Decrypt(encode2, key2, 512);
-		System.out.println("cypher len:" + encode1.length + "\tdecode:" + new String(decode1, "UTF-8"));
-		System.out.println("cypher len:" + encode2.length + "\tdecode:" + new String(decode2, "UTF-8"));
-	}
-	
 }

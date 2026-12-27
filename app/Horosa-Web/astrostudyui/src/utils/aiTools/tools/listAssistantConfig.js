@@ -21,7 +21,7 @@ async function templates(args, max){
 	const all = ((await listStoreRecords(AI_ANALYSIS_STORES.templates)) || []).filter((t)=>t && t.id).sort(byUpdated);
 	if(args.id){
 		const t = all.find((x)=>`${x.id}` === `${args.id}`) || await getStoreRecord(AI_ANALYSIS_STORES.templates, `${args.id}`);
-		if(!t){ return { ok: false, code: 'E_ARGS_INVALID', message: `没有这个模版:${`${args.id}`.slice(0, 80)}` }; }
+		if(!t){ return { ok: false, code: 'E_ARGS_INVALID', message: `没有这个模版：${`${args.id}`.slice(0, 80)}` }; }
 		let versions = [];
 		try{ versions = ((await listStoreRecords(AI_ANALYSIS_STORES.templateVersions)) || []).filter((v)=>v && v.templateId === t.id).map((v)=>({ version: v.version, at: v.createdAt || v.updatedAt || '' })).sort((a, b)=>(Number(b.version) || 0) - (Number(a.version) || 0)).slice(0, 20); }catch(e){ versions = []; }
 		return { ok: true, data: { kind: 'templates', item: { id: t.id, name: t.name || '', format: t.format || 'text', text: clip(t.instructionText || t.content, max), jsonSchema: clip(t.jsonSchema, max), exampleInput: clip(t.exampleInput, 4000), exampleOutput: clip(t.exampleOutput, 4000), updatedAt: t.updatedAt || '', versions } }, summary: `模版「${t.name || t.id}」` };
@@ -39,7 +39,7 @@ async function skills(args, max){
 		.concat((await bundles()).map((b)=>({ id: b.id, name: b.name || '', sk: normalizeSkillPack(b), builtin: false }))).filter((x)=>x.sk);
 	if(args.id){
 		const s = all.find((x)=>`${x.id}` === `${args.id}`);
-		if(!s){ return { ok: false, code: 'E_ARGS_INVALID', message: `没有这个技能包:${`${args.id}`.slice(0, 80)}` }; }
+		if(!s){ return { ok: false, code: 'E_ARGS_INVALID', message: `没有这个技能包：${`${args.id}`.slice(0, 80)}` }; }
 		return { ok: true, data: { kind: 'skills', item: { ...skillRow(s.id, s.name, s.sk, s.builtin), promptTemplate: clip(s.sk.promptTemplate, max), outputFormat: s.sk.outputFormat || '', schoolNote: s.sk.schoolNote || '' } }, summary: `技能包「${s.name}」` };
 	}
 	const pg = pageOf(all.filter((s)=>hit(args.q, s.name, s.sk.description, (s.sk.triggers || []).join(' '))), args.limit, args.offset);
@@ -52,7 +52,7 @@ async function combos(args, max){
 	const all = await bundles();
 	if(args.id){
 		const b = all.find((x)=>`${x.id}` === `${args.id}`);
-		if(!b){ return { ok: false, code: 'E_ARGS_INVALID', message: `没有这个组合:${`${args.id}`.slice(0, 80)}` }; }
+		if(!b){ return { ok: false, code: 'E_ARGS_INVALID', message: `没有这个组合：${`${args.id}`.slice(0, 80)}` }; }
 		return { ok: true, data: { kind: 'combos', item: { ...comboRow(b), systemPrompt: clip(b.defaultSystemPrompt, max) } }, summary: `组合「${b.name || b.id}」` };
 	}
 	const pg = pageOf(all.filter((b)=>hit(args.q, b.name, b.defaultSystemPrompt)), args.limit, args.offset);
@@ -71,7 +71,7 @@ function modelRoutes(){
 	const profiles = readRouteProfiles();
 	const slots = ROUTE_SLOTS.map((k)=>({ slot: k, label: (ROUTE_SLOT_META[k] && (ROUTE_SLOT_META[k].label || ROUTE_SLOT_META[k].title)) || k, selection: routes[k] || '', ...(options[k] ? { options: options[k] } : {}) }));
 	return { ok: true, data: { kind: 'modelRoutes', items: slots, activeProfile: profiles.active || '', profiles: Object.keys(profiles.profiles || {}) },
-		summary: `模型分工:${slots.filter((s)=>s.selection).length}/${slots.length} 项指定了模型` };
+		summary: `模型分工：${slots.filter((s)=>s.selection).length}/${slots.length} 项指定了模型` };
 }
 
 async function automationRules(args){
@@ -102,7 +102,7 @@ export const listAssistantConfigTool = {
 	enabled: ()=>isPrivateReadEnabled(),
 	disabledHint: ()=>switchHintText('privateRead'),
 	outputSchema: { type: 'object', required: ['kind'], properties: { kind: { type: 'string' }, items: { type: 'array', items: { type: 'object' } }, item: { type: 'object' }, total: { type: 'integer' }, nextOffset: { type: ['integer', 'null'] } } },
-	description: `读用户在星阙配好的 AI 预设(私人内容,需开「私人内容可读」):templates 输出模版(id 可传给 run_analysis / start_conversation 的 templateId)· skills 技能包(内置 + 自建;id 传 skill)· combos 组合(默认资料 + 默认模型 + 默认系统提示;id 传 comboId)· persona 个人口径现在的全文与开关 · modelRoutes 各类任务分别用哪个模型 · automationRules 自动化规则。给 id 读那一条的全文(模版 / 技能包 / 组合)。不含任何密钥。${GUIDE}:要套用户已有的模版 / 组合、或提议改口径前先看现状时调用。`,
+	description: `读用户在星阙配好的 AI 预设(私人内容，需开「私人内容可读」)：templates 输出模版(id 可传给 run_analysis / start_conversation 的 templateId)· skills 技能包(内置 + 自建；id 传 skill)· combos 组合(默认资料 + 默认模型 + 默认系统提示；id 传 comboId)· persona 个人口径现在的全文与开关 · modelRoutes 各类任务分别用哪个模型 · automationRules 自动化规则。给 id 读那一条的全文(模版 / 技能包 / 组合)。不含任何密钥。${GUIDE}：要套用户已有的模版 / 组合、或提议改口径前先看现状时调用。`,
 	inputSchema: { type: 'object', additionalProperties: false, required: ['kind'], properties: {
 		kind: { type: 'string', enum: ASSISTANT_CONFIG_KINDS },
 		id: { type: 'string', maxLength: 80, description: '读这一条的全文(templates / skills / combos)' },

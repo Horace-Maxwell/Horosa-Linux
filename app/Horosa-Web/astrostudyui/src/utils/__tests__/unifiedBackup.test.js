@@ -800,12 +800,12 @@ describe('恢复预览与结果同口径(超上限条数)/ 回收站缺删除时
 		let res = await run({ [FROZEN]: JSON.stringify({ houseStartMode: 7 }), suzhanHouseStartMode: '0', [FLAG]: '1' }, ['suzhanHouseStartMode']);
 		expect(JSON.parse(window.localStorage.getItem(FROZEN)).houseStartMode).toBe(1);
 		expect(seeds.newChartSeedRecordMissingValue('houseStartMode')).toBe(1);
-		expect(res.find((r)=>r.key === FROZEN).detail).toBe('备份里这项不可用，已保留本机原来的取值');
+		expect(res.find((r)=>r.key === FROZEN).detail).toBe('备份里这项不可用，已保留本机原来的取值。');
 		// 冻结值整值不可用(解析不出 / null / 没有这一键)、校验和对得上、带并入标志:同样保住本机(此前整值写回后按种子 0 重冻)
 		for(const bad of ['{bad', 'null', JSON.stringify({ foo: 1 })]){
 			setLocal();
 			const pv = previewUnifiedRestore({ format: UNIFIED_BACKUP_FORMAT, version: 2, settingsComplete: true, raw: { [FROZEN]: bad, [FLAG]: '1' } });
-			expect([bad, pv.find((r)=>r.key === FROZEN).detail]).toEqual([bad, '备份里这项不可用，保留本机原来的取值']);
+			expect([bad, pv.find((r)=>r.key === FROZEN).detail]).toEqual([bad, '备份里这项不可用，保留本机原来的取值。']);
 			res = await run({ [FROZEN]: bad, [FLAG]: '1' });
 			expect([bad, seeds.newChartSeedRecordMissingValue('houseStartMode')]).toEqual([bad, 1]);
 		}
@@ -828,12 +828,12 @@ describe('恢复预览与结果同口径(超上限条数)/ 回收站缺删除时
 		const row = res.find((r)=>r.key === FROZEN);
 		expect(n).toBeGreaterThan(1);
 		expect(row.ok).toBe(false);
-		expect(row.detail).toBe('没能保存（可能是存储空间不足），本机缺这一项的旧命盘可能改按新盘缺省显示');
+		expect(row.detail).toBe('没能保存（可能是存储空间不足），本机缺这一项的旧命盘可能改按新盘缺省显示。');
 		// 写得进时照旧
 		window.localStorage.clear(); seeds.__resetNewChartSeedsForTest();
 		window.localStorage.setItem(FROZEN, JSON.stringify({ houseStartMode: 1 }));
 		res = await restoreUnifiedBackup({ format: UNIFIED_BACKUP_FORMAT, version: 2, settingsComplete: true, raw: { [FROZEN]: 'null', [FLAG]: '1' } });
-		expect(res.find((r)=>r.key === FROZEN)).toMatchObject({ ok: true, detail: '备份里这项不可用，已保留本机原来的取值' });
+		expect(res.find((r)=>r.key === FROZEN)).toMatchObject({ ok: true, detail: '备份里这项不可用，已保留本机原来的取值。' });
 		expect(seeds.newChartSeedRecordMissingValue('houseStartMode')).toBe(1);
 	});
 	test('冻结值键每次都写不进:那一键只出一行(整值写回已失败的行补半句,不另起一行);终态仍是本机合法值时写仍按本机原来的取值显示', async ()=>{
@@ -851,11 +851,11 @@ describe('恢复预览与结果同口径(超上限条数)/ 回收站缺删除时
 		};
 		// 包里冻结值坏(写回与写定都写不进,终态是本机原来的 1)
 		let rows = await run({ [FROZEN]: JSON.stringify({ houseStartMode: 7 }) });
-		expect(rows).toMatchObject([{ key: FROZEN, ok: false, detail: '没能保存（可能是存储空间不足）；这一项也没能保存，缺这一项的旧命盘仍按本机原来的取值显示' }]);
+		expect(rows).toMatchObject([{ key: FROZEN, ok: false, detail: '没能保存（可能是存储空间不足）。这一项也没能保存，缺这一项的旧命盘仍按本机原来的取值显示。' }]);
 		expect(JSON.parse(window.localStorage.getItem(FROZEN))).toEqual({ houseStartMode: 1 });
 		// 旧版包(包里没有冻结值;恢复时本机冻结值复位,写定写不进):改写结果里那一行(复位行),终态没有冻结值 → 旧盘读时按新盘缺省重冻
 		rows = await run({ suzhanHouseStartMode: '0' });
-		expect(rows).toMatchObject([{ key: FROZEN, ok: false, detail: '没能保存（可能是存储空间不足），本机缺这一项的旧命盘可能改按新盘缺省显示' }]);
+		expect(rows).toMatchObject([{ key: FROZEN, ok: false, detail: '没能保存（可能是存储空间不足），本机缺这一项的旧命盘可能改按新盘缺省显示。' }]);
 		// 整值写回写进了包里的坏值(第一次写得进),之后的写定写不进:终态是坏值、读时重冻 → 不能说仍按本机原来的取值显示
 		window.localStorage.clear(); seeds.__resetNewChartSeedsForTest();
 		window.localStorage.setItem(FROZEN, JSON.stringify({ houseStartMode: 1 }));
@@ -866,24 +866,24 @@ describe('恢复预览与结果同口径(超上限条数)/ 回收站缺删除时
 			return orig2.call(this, k, v);
 		});
 		try{ rows = (await restoreUnifiedBackup({ format: UNIFIED_BACKUP_FORMAT, version: 2, settingsComplete: true, raw: { [FROZEN]: JSON.stringify({ houseStartMode: 7 }) } })).filter((r)=>r.key === FROZEN); }finally{ spy2.mockRestore(); }
-		expect(rows).toMatchObject([{ key: FROZEN, ok: false, detail: '没能保存（可能是存储空间不足），本机缺这一项的旧命盘可能改按新盘缺省显示' }]);
+		expect(rows).toMatchObject([{ key: FROZEN, ok: false, detail: '没能保存（可能是存储空间不足），本机缺这一项的旧命盘可能改按新盘缺省显示。' }]);
 	});
 	test('冻结值里有几个键、有的保留本机有的按备份推出:那一行逐键写;全保留 / 全写定照旧', ()=>{
 		const { relabelFrozenSeedRow } = require('../unifiedBackup');
 		const FROZEN = 'horosa.chart.newChartSeeds.recordMissing.v1';
 		const row = (plan, preview, applied)=>{ const rows = [{ key: FROZEN, ok: true, detail: 'x' }, { key: 'other', ok: true, detail: 'y' }]; relabelFrozenSeedRow(rows, plan, preview, applied); return rows; };
 		const mixed = { freeze: { houseStartMode: 1, k2: 0 }, keepLocal: { houseStartMode: true } };
-		expect(row(mixed, true)[0].detail).toBe('「宿占人事十二宫起宫」备份里不可用，保留本机原来的取值；「k2」按备份里的设置定下来');
-		expect(row(mixed, false)[0].detail).toBe('「宿占人事十二宫起宫」备份里不可用，已保留本机原来的取值；「k2」已按备份里的设置定下来');
-		expect(row({ freeze: { houseStartMode: 1, k2: 0 }, keepLocal: { houseStartMode: true, k2: true } }, true)[0].detail).toBe('备份里这项不可用，保留本机原来的取值');
-		expect(row({ freeze: { houseStartMode: 1 }, keepLocal: {} }, false)[0].detail).toBe('已按备份里的设置定下来');
+		expect(row(mixed, true)[0].detail).toBe('备份里不可用、保留本机原来取值的：「宿占人事十二宫起宫」。按备份里的设置定下来的：「k2」。');
+		expect(row(mixed, false)[0].detail).toBe('备份里不可用、已保留本机原来取值的：「宿占人事十二宫起宫」。已按备份里的设置定下来的：「k2」。');
+		expect(row({ freeze: { houseStartMode: 1, k2: 0 }, keepLocal: { houseStartMode: true, k2: true } }, true)[0].detail).toBe('备份里这项不可用，保留本机原来的取值。');
+		expect(row({ freeze: { houseStartMode: 1 }, keepLocal: {} }, false)[0].detail).toBe('已按备份里的设置定下来。');
 		expect(row(mixed, false)[1].detail).toBe('y');
 		// 写定失败:那一行 ok 置否;结果里没有这一行时补一行失败;预览不看执行回报
 		const f = row(mixed, false, { freezeFailed: ['k2'] });
-		expect(f[0]).toMatchObject({ ok: false, detail: '没能保存（可能是存储空间不足），本机缺「k2」的旧命盘可能改按新盘缺省显示' });
+		expect(f[0]).toMatchObject({ ok: false, detail: '没能保存（可能是存储空间不足），本机缺「k2」的旧命盘可能改按新盘缺省显示。' });
 		const rows2 = [];
 		relabelFrozenSeedRow(rows2, { freeze: { houseStartMode: 1 }, keepLocal: {} }, false, { freezeFailed: ['houseStartMode'] });
-		expect(rows2).toMatchObject([{ key: FROZEN, ok: false, detail: '没能保存（可能是存储空间不足），本机缺这一项的旧命盘可能改按新盘缺省显示' }]);
+		expect(rows2).toMatchObject([{ key: FROZEN, ok: false, detail: '没能保存（可能是存储空间不足），本机缺这一项的旧命盘可能改按新盘缺省显示。' }]);
 		expect(row(mixed, true, { freezeFailed: ['k2'] })[0].ok).toBe(true);
 	});
 	test('补记在真实恢复里同样补到回收站里已过期的缺键条目(计数为 0 也调,时钟回拨后不翻)', async ()=>{
@@ -944,4 +944,15 @@ test('全量恢复预览:命盘 / 事盘导入预览各只算一遍(行与模拟
 		expect(rows.find((r)=>r.key === 'charts').detail).toContain('新增 1 条');
 		expect(rows.find((r)=>r.key === 'trash.charts').detail).toContain('与本机合并');
 	}finally{ a.mockRestore(); b.mockRestore(); }
+});
+
+describe('内容指纹(自动备份「没变就不写」)', ()=>{
+	const { manifestContentFingerprint } = require('../unifiedBackup');
+	test('命盘 / 事盘信封的导出时刻每次不同,内容没变时指纹不变;内容变了指纹跟着变', ()=>{
+		const base = { checksums: { settings: 'a' }, charts: { exportedAt: '2026-12-21 10:00:00', items: [{ cid: 'c1' }] }, cases: { exportedAt: '2026-12-21 10:00:00', items: [] } };
+		const later = { ...base, charts: { ...base.charts, exportedAt: '2026-12-21 10:30:01' }, cases: { ...base.cases, exportedAt: '2026-12-21 10:30:01' } };
+		expect(manifestContentFingerprint(later)).toBe(manifestContentFingerprint(base));
+		const changed = { ...later, charts: { ...later.charts, items: [{ cid: 'c1' }, { cid: 'c2' }] } };
+		expect(manifestContentFingerprint(changed)).not.toBe(manifestContentFingerprint(base));
+	});
 });

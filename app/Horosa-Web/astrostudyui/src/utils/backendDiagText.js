@@ -2,6 +2,7 @@
 // 只输出可安全外发的内容:令牌 / 密钥类字段名一律过滤;失败条目只打印 时间 / 路径 / 类别 / 错误名,
 // 不打印 message(其中可能夹带后端原文)。telemetry 为空 → 「最近无请求失败」。
 import { formatClockTime, formatRecentLine, formatCountsByKind } from './requestTelemetry';
+import { localDateTimeText } from './dateTimeParse';
 
 const SENSITIVE_FIELD_RE = /token|key|secret|passw|authorization|cookie|credential/i;
 const VALUE_MAX = 200;
@@ -55,11 +56,11 @@ export function buildBackendDiagText(input){
 	const p = input || {};
 	const lines = [];
 	lines.push('== Horosa 后端状态 ==');
-	lines.push(`时间: ${new Date().toLocaleString()}`);
-	lines.push(`状态: ${p.online ? '在线' : '离线'}`);
-	lines.push(`后端地址: ${p.serverRoot || '未配置'}`);
-	lines.push(`地址模式: ${p.serverRootMode || '未知'}`);
-	lines.push(`延迟: ${fmtLatency(p.latencyMs)}`);
+	lines.push(`时间：${localDateTimeText(Date.now())}`);
+	lines.push(`状态：${p.online ? '在线' : '离线'}`);
+	lines.push(`后端地址：${p.serverRoot || '未配置'}`);
+	lines.push(`地址模式：${p.serverRootMode || '未知'}`);
+	lines.push(`延迟：${fmtLatency(p.latencyMs)}`);
 	lines.push('');
 	lines.push('== 请求失败 ==');
 	const t = p.telemetry;
@@ -67,17 +68,17 @@ export function buildBackendDiagText(input){
 	if(!t || total <= 0){
 		lines.push('最近无请求失败');
 	}else{
-		lines.push(`失败总数: ${total}`);
-		lines.push(`首次: ${formatClockTime(t.firstAt)}  最近: ${formatClockTime(t.lastAt)}`);
+		lines.push(`失败总数：${total}`);
+		lines.push(`首次：${formatClockTime(t.firstAt)}  最近：${formatClockTime(t.lastAt)}`);
 		const counts = t.counts || {};
-		lines.push(`按类计数: ${formatCountsByKind(counts.byKind) || '-'}`);
+		lines.push(`按类计数：${formatCountsByKind(counts.byKind) || '-'}`);
 		const paths = topPaths(counts.byPath);
 		if(paths){
 			lines.push(`按路径(前 ${TOP_PATHS}): ${paths}`);
 		}
 		const recent = Array.isArray(t.recent) ? t.recent.slice(-5).reverse() : [];
 		if(recent.length){
-			lines.push('最近 5 条:');
+			lines.push('最近 5 条：');
 			recent.forEach((e)=>{
 				lines.push(`  ${formatRecentLine(e)}`);
 			});

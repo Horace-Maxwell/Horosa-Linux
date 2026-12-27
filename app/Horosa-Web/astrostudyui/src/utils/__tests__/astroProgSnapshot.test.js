@@ -77,7 +77,7 @@ describe('推运快照 · 两支同源', ()=>{
 				if(l === `[${v.section}]`){ return '[SECTION]'; }
 				if(l === v.intro){ return 'INTRO'; }
 				if(l === `| 点 | ${v.posCol} |`){ return '| 点 | POS |'; }
-				if(l === `| 点 | ${v.posCol} | 速度 |`){ return '| 点 | POS | 速度 |'; }
+				if(l === `| 点 | ${v.posCol} | 速度（°/日） |`){ return '| 点 | POS | 速度 |'; }
 				return l;
 			})
 			// [方法说明] 两支各自成文,不参与结构比对(内容差异是有意的)。

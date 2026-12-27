@@ -16,7 +16,7 @@ const traverse = require('@babel/traverse').default;
 
 const SRC = path.resolve(__dirname, '../..');
 // containsNeutral(utils/scriptNeutralMatch):计算层 / 工具层用的、与界面档位无关的入口(内部仍走 scriptMode 同一算法,anyScript)
-const SINGLE_SOURCE_NAMES = ['containsNeutral', 'matchesUserQuery', 'scriptMatchIndex', 'scriptTextEquals', 'scriptFilterBy', 'scriptFilterOption', 'scriptQueryVariants',
+const SINGLE_SOURCE_NAMES = ['containsNeutral', 'matchesUserQuery', 'matchesOptionQuery', 'scriptMatchIndex', 'scriptTextEquals', 'scriptFilterBy', 'scriptFilterOption', 'scriptQueryVariants',
 	'matchAcrossScripts', 'indexAcrossScripts', 'equalsAcrossScripts', 'queryVariantsAcrossScripts'];
 const SINGLE_SOURCE = new Set(SINGLE_SOURCE_NAMES);
 const SINGLE_SOURCE_RE = new RegExp(`\\b(${SINGLE_SOURCE_NAMES.join('|')})\\b`);
@@ -24,13 +24,15 @@ const SINGLE_SOURCE_RE = new RegExp(`\\b(${SINGLE_SOURCE_NAMES.join('|')})\\b`);
 const KEY_ONLY = new Set(['scriptMatchKey', 'toMatchKey']);
 const KEY_ONLY_RE = /\b(scriptMatchKey|toMatchKey)\b/;
 // 单源实现件本身(比对算法就在这里)
-const SELF = new Set(['utils/scriptNeutralMatch.js', 'utils/scriptMode.js', 'utils/scriptConvert/scriptMatch.js', 'utils/scriptConvert/hantConverter.js']);
+const SELF = new Set(['utils/scriptNeutralMatch.js', 'utils/scriptMode.js', 'utils/scriptModeOptionSearch.js', 'utils/scriptConvert/scriptMatch.js', 'utils/scriptConvert/hantConverter.js']);
 const NAME_RE = /^(q|qq|ql|qll|qs|qk|kw|kws|keywords?|query|queries|term|terms|needle|search|searchText|searchValue|searchQuery|searchTerm|searchKey(word)?|filter|filterText|filterValue|filterKeyword|filterQuery|[a-z]\w*Q|\w+Keyword|\w+Query|\w+SearchText|\w+SearchValue)$/;
 const CALLS = new Set(['indexOf', 'lastIndexOf', 'includes', 'startsWith', 'endsWith', 'search', 'match']);
 const PLUGINS = ['jsx', 'classProperties', 'classPrivateProperties', 'optionalChaining', 'nullishCoalescingOperator', 'dynamicImport', 'objectRestSpread', 'exportDefaultFrom'];
 
 // 「文件|代码片段(压掉空白后包含即可)」→ 理由。不写行号(行号随改动漂移)。
 const EXEMPT = {
+	'utils/commands/quickMoment.js|[8,10,12,14].indexOf(digits.length)': '搜索框里敲的数字串按位数认时刻(比的是长度,不是文字)',
+	'utils/pinyinMatch.js|syl.startsWith(q.slice(pos))': '拼音检索:检索词先滤到只剩 a–z,没有汉字、无简繁之分',
 	'components/cntradition/BaZiLuckFlowPanel.js|FLOW_JIEQI_TERMS.indexOf(term)': '节气名常量表里查当前节气(term 是数据,不是输入)',
 	'components/lingqi/LingQiMain.js|newRegExp(`(${kws.join(\'|\')})`,\'g\')': '按问类常量关键词高亮释文(kws 来自 LINGQI_CATEGORY_KEYWORDS,且只在简体显示档开启)',
 	'components/amap/cityMatch.js|c._n.startsWith(q)': '城市库五万条:检索词经 build 期按显示规则烘焙的繁→简单字折叠表(foldTrad)归一,cityFoldMapConsistency 测试锁与显示同口径',
@@ -47,10 +49,12 @@ const EXEMPT = {
 	'utils/aiTools/normalize/place.js|h.c._region.indexOf(head)': '外部智能体工具层的地名解析(不是界面输入;同走城市折叠表)',
 	'utils/aiTools/normalize/place.js|h.c._name.indexOf(head)': '同上',
 	'utils/aiTools/normalize/place.js|h.c._en.indexOf(head.toLowerCase())': '同上',
-	'utils/localRecordStore.js|grp.indexOf(tag)': '标签筛选:下拉里选中的标签值与记录标签数组精确比对(值即原值,不是文字检索)',
+	'utils/localRecordStore.js|parseGroupTags(item.group).indexOf(tag)': '标签筛选:下拉里选中的标签值与记录标签数组精确比对(值即原值,不是文字检索)',
 	'components/dunjia/calc/yinyangdun.js|YANG_JIEQI.indexOf(jqCur)': '节气常量表里查当前节气(term 是节气名数据,不是输入)',
 	'utils/preciseCalcBridge.js|uniq.indexOf(t)': '节气名去重(term 是节气名数据,不是检索词)',
 	'utils/aiChat/commands.js|it.value.indexOf(q)': '年份参数补全:候选值是四位数字,与输入的数字前缀比(无汉字可归一)',
+	'utils/scriptConvert/jaConverter.js|v.startsWith(q)': '日文档城市检索的假名反查:检索词与被比的都是假名译文(片假名),没有简繁之分可归一',
+	'utils/scriptConvert/jaConverter.js|v.includes(q)': '同上(假名包含)',
 };
 
 function walk(dir, out){

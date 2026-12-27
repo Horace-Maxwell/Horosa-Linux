@@ -1,6 +1,5 @@
 """周期一族:大会合 / 行星周期 / 循环指数 / 行星返照(由 astroextra.py 整段搬出,astrostudy.astroextra 照旧可取这些名字)。"""
 import swisseph
-from flatlib.datetime import Datetime
 from astrostudy.astroextra_parts.common import date_time_from_jd, center_flag
 # 起止年 / 结果的 year 字段按天文年(公元前 1 年 = 0,与世俗页年份输入同口径);月日按民用历(1582-10-15 以前儒略历)。
 from astrostudy.civil_calendar import civil_julday, civil_revjul

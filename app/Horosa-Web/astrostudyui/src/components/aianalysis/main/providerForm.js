@@ -3,7 +3,7 @@
 import { parseDateTimeMs } from '../../../utils/dateTimeParse';
 import { REQUEST_TIMEOUT_MIN_MS, REQUEST_TIMEOUT_MAX_MS } from '../../../services/aianalysis';
 import {
-	getProviderDefaultChatModels, getProviderDefaultEmbeddingModels, getProviderPreset, splitProviderModels,
+	getProviderDefaultChatModels, getProviderDefaultEmbeddingModels, getProviderPreset, PROVIDER_PRESETS, splitProviderModels,
 	THINKING_LEVELS,
 } from '../../../utils/aiAnalysisProviders';
 
@@ -319,6 +319,71 @@ export function sortByUpdatedDesc(list){
 	});
 }
 
+// 对话最后一次聊的时间:收藏 / 归档 / 改名只动 updatedAt,不算聊过
+export const talkedAt = (c)=>`${(c && (c.lastMessageAt || c.updatedAt || c.createdAt)) || ''}`;
+export function sortByTalkedDesc(list){
+	return (list || []).slice(0).sort((a, b)=>(parseDateTimeMs(talkedAt(b)) || 0) - (parseDateTimeMs(talkedAt(a)) || 0));
+}
+
+// 要显示的报错先抹掉密钥:这份接口的密钥与请求头里的令牌原值,加上几种常见的密钥长相
+const KEY_SHAPES = [
+	/\b(sk|pk|rk|gsk|xai)[-_][A-Za-z0-9_-]{8,}/g,
+	/\bAIza[A-Za-z0-9_-]{20,}\b/g,
+	/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi,
+	/([?&](?:key|api_key|apikey|token|access_token)=)[^&\s"']+/gi,
+];
+export function scrubSecrets(text, profile){
+	let out = `${text === undefined || text === null ? '' : text}`;
+	const heads = (profile && profile.providerOptions && profile.providerOptions.extraHeaders) || {};
+	[profile && profile.apiKey].concat(typeof heads === 'object' ? Object.keys(heads).map((k)=>heads[k]) : [])
+		.map((v)=>`${v || ''}`.trim()).filter((v)=>v.length >= 4)
+		.forEach((v)=>{ out = out.split(v).join('***'); });
+	KEY_SHAPES.forEach((re)=>{ out = out.replace(re, (m, a)=>(/^[?&]/.test(m) ? `${a}***` : '***')); });
+	return out;
+}
+// 试出来的结果还作不作数:哪一家 / 密钥 / 地址 / 请求头都没换过才写回去
+export function sameConnection(a, b){
+	const heads = (x)=>JSON.stringify((x.providerOptions || {}).extraHeaders || {});
+	return !!a && !!b && a.providerType === b.providerType && `${a.apiKey || ''}` === `${b.apiKey || ''}`
+		&& `${a.baseUrl || ''}` === `${b.baseUrl || ''}` && heads(a) === heads(b);
+}
+
 export function compareByName(list){
 	return (list || []).slice(0).sort((a, b)=>`${a.name || ''}`.localeCompare(`${b.name || ''}`, 'zh-Hans-CN'));
 }
+
+// 接口编辑窗里换预设:按那一家的预设重填(AI 分析页与典籍右栏共用)
+export const applyProviderPresetToFormCb = ({ providerForm }, providerType)=>{
+	const preset = getProviderPreset(providerType);
+	const currentValues = providerForm.getFieldsValue(true);
+	// 换预设:用户已填的配置名不被预设名覆盖(只有空或仍是上一预设名时才换);
+	//   清 Key 的同时也清「额外请求头」(鉴权定制里的令牌不该跟着换到新预设地址)。
+	//   (onValuesChange 时表单里的类型已经是新的一家,拿它反查「上一家」永远查错:名字等于任何一家的预设名就当作没起过名)
+	const typedName = `${currentValues.name || ''}`.trim();
+	const keepName = typedName && !Object.keys(PROVIDER_PRESETS).some((k)=>PROVIDER_PRESETS[k].label === typedName);
+	providerForm.setFieldsValue({
+		...currentValues,
+		apiKey: '',
+		extraHeadersText: '{}',
+		providerType,
+		name: keepName ? typedName : preset.label,
+		baseUrl: preset.baseUrl,
+		manualModels: joinModelLines(getProviderDefaultChatModels(providerType)),
+		embeddingModels: joinModelLines(getProviderDefaultEmbeddingModels(providerType)),
+		requestTimeoutMs: preset.requestTimeoutMs || 120000,
+		anthropicApiVersion: preset.anthropicApiVersion || '2023-06-01',
+		anthropicMaxTokens: preset.anthropicMaxTokens || '2048',
+		anthropicThinkingBudget: preset.anthropicThinkingBudget || '',
+		anthropicTopP: preset.anthropicTopP || '',
+		anthropicTopK: preset.anthropicTopK || '',
+		geminiGenerationConfigText: currentValues.geminiGenerationConfigText || '{}',
+		geminiSafetySettingsText: currentValues.geminiSafetySettingsText || '[]',
+		ollamaKeepAlive: preset.ollamaKeepAlive || '5m',
+		ollamaNumCtx: preset.ollamaNumCtx || '8192',
+		ollamaNumPredict: preset.ollamaNumPredict || '1024',
+		ollamaTopK: preset.ollamaTopK || '40',
+		ollamaTopP: preset.ollamaTopP || '0.9',
+		ollamaRepeatPenalty: preset.ollamaRepeatPenalty || '1.1',
+		enabled: currentValues.enabled !== false,
+	});
+};

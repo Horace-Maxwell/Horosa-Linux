@@ -15,6 +15,8 @@ export function getAstroCachedContent(){
 		}
 		const chartObj = store.astro.chartObj;
 		const fields = store.astro.fields;
+		// 开机先画的那张在屏上、正式结果还没到:存下的正文是上一次那张盘的,给出去就是张冠李戴
+		if(!chartObj && store.astro.bootEarly){ return ''; }
 		const snapshot = getAstroAISnapshotForCurrent(chartObj, fields);
 		if(snapshot && snapshot.content){
 			return snapshot.content;

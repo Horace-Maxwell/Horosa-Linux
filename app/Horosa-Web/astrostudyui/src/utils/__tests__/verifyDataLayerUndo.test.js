@@ -57,7 +57,7 @@ describe('回收站与复制', ()=>{
 		saveClaimRun(a.id, fullRun(a.claim));
 		const d = duplicateClaim(a.id).entry;
 		expect(d.id).not.toBe(a.id);
-		expect(d.title).toBe('甲(副本)');
+		expect(d.title).toBe('甲（副本）');
 		expect([d.locked, d.lastRun, d.versions.length, d.quote]).toEqual([null, null, 0, '伤官见官']);
 		expect(claimFingerprint(d.claim)).toBe(claimFingerprint(a.claim));
 	});

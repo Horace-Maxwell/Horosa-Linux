@@ -193,3 +193,41 @@ def test_grace_env_is_clamped_and_tolerates_garbage(monkeypatch):
     assert srv._core_gate_grace_seconds() == 60.0
     monkeypatch.delenv('HOROSA_PY_CORE_GATE_GRACE_MS', raising=False)
     assert srv._core_gate_grace_seconds() == 1.5
+
+
+def test_boot_chart_passes_as_soon_as_the_core_gate_opens(monkeypatch):
+    # 开机首张盘不碰卜类引擎:核心门开即放行,不等宽限;门没开照样挡着;总开关关掉时回到只认全门
+    monkeypatch.setenv('HOROSA_PY_TIERED_GATE', '1')
+    monkeypatch.setenv('HOROSA_PY_CORE_GATE_GRACE_MS', '1500')
+    _reset()
+    monkeypatch.setattr(srv, 'ledger_mark', lambda seg, **kw: None)
+    _fake_request(monkeypatch, script_name='', path_info='/boot_chart')
+    threading.Timer(0.20, srv._open_core_gate).start()
+    waited = _call_tool_timed()
+    assert 0.15 <= waited < 0.60, waited
+    assert not srv.STARTUP_GATE.is_set()
+    # 别的服务下同名路径不沾光
+    _fake_request(monkeypatch, script_name='/qimen', path_info='/boot_chart')
+    threading.Timer(0.25, srv.STARTUP_GATE.set).start()
+    assert _call_tool_timed() >= 0.20
+    monkeypatch.setenv('HOROSA_PY_TIERED_GATE', '0')
+    _reset()
+    srv._open_core_gate()
+    _fake_request(monkeypatch, script_name='', path_info='/boot_chart')
+    threading.Timer(0.25, srv.STARTUP_GATE.set).start()
+    assert _call_tool_timed() >= 0.20
+
+
+def test_boot_chart_answer_is_byte_identical_to_the_chart_answer(monkeypatch):
+    body = {'date': '2026/07/21', 'time': '08:30:00', 'zone': '+08:00', 'lat': '26n04', 'lon': '119e19', 'ad': 1,
+            'hsys': 0, 'zodiacal': 0, 'doubingSu28': 0, 'tradition': False, 'strongRecption': False,
+            'virtualPointReceiveAsp': False, 'simpleAsp': False, 'southchart': False, 'predictive': True,
+            'includePrimaryDirection': False}
+    answers = []
+    for name in ('index', 'boot_chart'):
+        # 换掉的是请求对象本身:两条路吃同一份正文
+        monkeypatch.setattr(srv.cherrypy, 'request', types.SimpleNamespace(method='POST', json=dict(body)), raising=False)
+        monkeypatch.setattr(srv, 'enable_crossdomain', lambda: None)
+        answers.append(getattr(srv.WebChartSrv(), name)())
+    assert answers[0] == answers[1]
+    assert '"birth"' in answers[0] and '"err"' not in answers[0][:20]

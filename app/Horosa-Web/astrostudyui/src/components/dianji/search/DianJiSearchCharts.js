@@ -3,6 +3,7 @@ import { XQInput } from '../../xq-ui';
 import { DIANJI_ERAS } from '../../../utils/dianjiText';
 import { containsNeutral } from '../../../utils/scriptNeutralMatch';
 import { rareSafeText } from '../../../utils/rareChars';
+import { useUiLongLabels } from '../../../utils/uiEnglish';
 
 // 检索结果的分布(按门类 / 按时代 / 按书各有几段),同时就是筛选:每一条是按钮,点了只看它、再点取消,可多选。
 // 每组的数按「另两组的勾选已生效」算(后端分面口径),勾了以后数字仍可信;勾着的项这次没有命中也列出(数为 0),好取消。
@@ -37,6 +38,7 @@ function BarList({ title, hint, unit, items, selected, onToggle, findable, keepS
 	const shown = merged.filter((x)=>!w || containsNeutral(x.label, w));
 	const list = !all && !w ? shown.slice(0, DIST_SHOW) : shown;
 	const max = Math.max(1, ...merged.map((x)=>x.count));
+	const tipOf = (x)=>`${keepScript ? `《${x.label}》` : `${x.label}：`}${x.count} ${unit}${sel.has(x.key) ? '（已选，再点取消）' : '（点了只看它）'}`;
 	return (
 		<section className="dianji-dist" aria-label={title}>
 			<h3><span>{title}</span>{hint ? <i>{hint}</i> : null}</h3>
@@ -45,7 +47,7 @@ function BarList({ title, hint, unit, items, selected, onToggle, findable, keepS
 			<ul className="dianji-dist-bars">
 				{list.map((x)=>(
 					<li key={x.key}>
-						<button type="button" className={`dianji-dist-bar${sel.has(x.key) ? ' is-on' : ''}`} aria-pressed={sel.has(x.key)} aria-label={`${x.label}:${x.count} ${unit}${sel.has(x.key) ? '(已选,再点取消)' : '(点了只看它)'}`} title={`${x.label}:${x.count} ${unit}${sel.has(x.key) ? '(已选,再点取消)' : '(点了只看它)'}`} onClick={()=>onToggle(x.key)}>
+						<button type="button" className={`dianji-dist-bar${sel.has(x.key) ? ' is-on' : ''}`} aria-pressed={sel.has(x.key)} aria-label={tipOf(x)} title={tipOf(x)} onClick={()=>onToggle(x.key)}>
 							<span className={`dianji-dist-label${keepScript ? ' horosa-script-keep' : ''}`}>{rareSafeText(x.label)}</span>
 							<span className="dianji-dist-track" aria-hidden="true"><span style={{ width: `${Math.max(x.count ? 3 : 0, Math.round((x.count / max) * 100))}%` }} /></span>
 							<i>{x.count}</i>
@@ -60,18 +62,21 @@ function BarList({ title, hint, unit, items, selected, onToggle, findable, keepS
 }
 
 function EraColumns({ items, selected, onToggle }){
+	const longLabels = useUiLongLabels();
 	const sel = new Set(selected);
 	const byName = new Map(withSelected(items, selected).map((x)=>[x.key, x]));
 	const cols = DIANJI_ERAS.filter((e)=>byName.has(e)).map((e)=>byName.get(e));
 	const max = Math.max(1, ...cols.map((x)=>x.count));
 	const first = earliestEra(items.map((x)=>({ name: x.key, count: x.count })));
+	// 时代名译成外文很长,竖柱底下摆不下:改成与旁边两组一样的横条,次序仍按时代先后
+	if(longLabels){ return <BarList title="按时代" hint={first ? `最早见于${first}` : ''} unit="段" items={cols} selected={selected} onToggle={onToggle} />; }
 	return (
 		<section className="dianji-dist" aria-label="按时代">
 			<h3><span>按时代</span>{first ? <i>最早见于{first}</i> : null}</h3>
 			<ul className="dianji-dist-cols">
 				{cols.map((x)=>(
 					<li key={x.key}>
-						<button type="button" className={`dianji-dist-col${sel.has(x.key) ? ' is-on' : ''}`} aria-pressed={sel.has(x.key)} aria-label={`${x.label}:${x.count} 段${sel.has(x.key) ? '(已选,再点取消)' : '(点了只看这一时代)'}`} title={`${x.label}:${x.count} 段${sel.has(x.key) ? '(已选,再点取消)' : '(点了只看这一时代)'}`} onClick={()=>onToggle(x.key)}>
+						<button type="button" className={`dianji-dist-col${sel.has(x.key) ? ' is-on' : ''}`} aria-pressed={sel.has(x.key)} aria-label={`${x.label}：${x.count} 段${sel.has(x.key) ? '（已选，再点取消）' : '（点了只看这一时代）'}`} title={`${x.label}：${x.count} 段${sel.has(x.key) ? '（已选，再点取消）' : '（点了只看这一时代）'}`} onClick={()=>onToggle(x.key)}>
 							<i>{x.count}</i>
 							<span className="dianji-dist-colbar" aria-hidden="true"><span style={{ height: `${Math.max(x.count ? 4 : 0, Math.round((x.count / max) * 100))}%` }} /></span>
 							<span className="dianji-dist-label">{x.label}</span>
@@ -90,7 +95,7 @@ export default function DianJiSearchCharts({ facets, opts, onToggle, bookTitle, 
 	const kept = (group)=>(onUi ? { all: !!(u.distAll && u.distAll[group]), onAll: (v)=>onUi({ distAll: { ...(u.distAll || {}), [group]: v } }) } : {});
 	const bookWord = onUi ? { word: u.distWord || '', onWord: (v)=>onUi({ distWord: v }) } : {};
 	return (
-		<div className="dianji-dists" role="group" aria-label="分布与筛选(点一条只看它,可多选)">
+		<div className="dianji-dists" role="group" aria-label="分布与筛选（点一条只看它，可多选）">
 			<BarList title="按门类" hint="点一条只看它" unit="段" items={f.category.map((x)=>({ key: x.name, label: x.name, count: x.count }))} selected={opts.categories} onToggle={(k)=>onToggle('categories', k)} {...kept('category')} />
 			<EraColumns items={f.era.map((x)=>({ key: x.name, label: x.name, count: x.count }))} selected={opts.eras} onToggle={(k)=>onToggle('eras', k)} />
 			<BarList title="按书" unit="段" findable keepScript items={f.book.map((x)=>({ key: x.id, label: x.title, count: x.count }))} selected={opts.books} onToggle={(k)=>onToggle('books', k)} labelOf={bookTitle} {...kept('book')} {...bookWord} />

@@ -1,4 +1,5 @@
 import React from 'react';
+import { hansShown } from '../../utils/hansDisplay';
 import { celestialDateWithCalendar } from './xuanshiDate';   // 天象副标题按来源标历法
 import { Input } from 'antd';
 import { XQEmpty, XQSpin } from '../xq-ui';
@@ -119,7 +120,7 @@ export default class XuanShiSearch extends React.Component {
 		if (tradition) { pills.push({ dim: 'tradition', val: tradition, label: `传统 · ${tradition}` }); }
 		sel.dynasty.forEach((v) => pills.push({ dim: 'dynasty', val: v, label: `朝代 · ${v}` }));
 		sel.technique.forEach((v) => pills.push({ dim: 'technique', val: v, label: `术数 · ${v}` }));
-		sel.history.forEach((v) => pills.push({ dim: 'history', val: v, label: `典籍 · 《${v}》` }));
+		sel.history.forEach((v) => pills.push({ dim: 'history', val: v, label: `典籍 · 《${hansShown(v)}》` }));
 		if (sel.evidence) { pills.push({ dim: 'evidence', val: sel.evidence, label: `证据 · ${sel.evidence}` }); }
 		if (!pills.length) { return null; }
 		return (
@@ -149,15 +150,15 @@ export default class XuanShiSearch extends React.Component {
 				<div className="xuanshi-eyebrow">统一检索</div>
 				<h2 className="xuanshi-display is-h2" style={{ marginTop: 6 }}>事件 / 天象 / 人物 / 词条 全库检索</h2>
 				<div style={{ margin: '14px 0' }}>
-					<Input.Search placeholder="再叠加关键词:人名 / 朝代 / 术法 / 天象 / 原文" allowClear enterButton size="large" style={{ maxWidth: 560 }} defaultValue={q} onSearch={(v) => this.setKeyword(v)} />
+					<Input.Search placeholder="再叠加关键词：人名 / 朝代 / 术法 / 天象 / 原文" allowClear enterButton size="large" style={{ maxWidth: 560 }} defaultValue={q} onSearch={(v) => this.setKeyword(v)} />
 				</div>
 				{this.renderPills()}
 				{loading ? <div className="xuanshi-center"><XQSpin tip="检索中…" /></div> : err ? (
-					<div className="xuanshi-center"><XQEmpty description={`检索失败:${err}`} /></div>
+					<div className="xuanshi-center"><XQEmpty description={`检索失败：${err}`} /></div>
 				) : !groups ? (
-					<div className="xuanshi-hint">从首页「检索」勾选 传统 / 朝代 / 术数 / 史书 / 证据，或在此输入关键词 —— 跨「玄学事件 / 天象 / 人物列传 / 故事 / 词条」全库检索。</div>
+					<div className="xuanshi-hint">还没输入关键词</div>
 				) : !total ? (
-					<div className="xuanshi-center"><XQEmpty description="无匹配,试试放宽条件或换关键词" /></div>
+					<div className="xuanshi-center"><XQEmpty description="没有匹配的条目" /></div>
 				) : (
 					<div>
 						<div className="xuanshi-section-sub" style={{ marginTop: 6 }}>
@@ -167,7 +168,7 @@ export default class XuanShiSearch extends React.Component {
 						{groups.map((g) => (
 							<div key={g.key} style={{ marginBottom: 24 }}>
 								{/* 标题=命中数;取回/显示不足时补「列前 N」,不再拿取回条数冒充命中数 */}
-								<div className="xuanshi-stat-label" style={{ textAlign: 'left', marginBottom: 8 }}>{g.label}（{groupHit(g).toLocaleString()}{groupHit(g) > groupShown(g) ? `,列前 ${groupShown(g)}` : ''}）</div>
+								<div className="xuanshi-stat-label" style={{ textAlign: 'left', marginBottom: 8 }}>{g.label}（{groupHit(g).toLocaleString()}{groupHit(g) > groupShown(g) ? `，列前 ${groupShown(g)}` : ''}）</div>
 								<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 12 }}>
 									{g.items.slice(0, GROUP_SHOW_MAX(g.key)).map((it, i) => (
 										<div className={`xuanshi-card${it.id ? ' is-link' : ''}`} key={it.id || i} {...pressable(() => { if (it.id && this.props.onOpenEvent) { this.props.onOpenEvent(it.id); } })}>
@@ -176,11 +177,11 @@ export default class XuanShiSearch extends React.Component {
 												{it.sub ? <span className="xuanshi-chip is-ink">{it.sub}</span> : null}
 												{(it.chips || []).map((c) => <span key={c} className="xuanshi-chip is-jade">{c}</span>)}
 											</div>
-											{it.snip ? <div className={`xuanshi-stat-sub${it.snipClassic ? ' horosa-script-classic' : ''}`} style={{ fontSize: 12, lineHeight: 1.6, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{it.snip}</div> : null}
+											{it.snip ? <div className={`xuanshi-stat-sub xuanshi-preview${it.snipClassic ? ' horosa-script-classic' : ''}`} style={{ fontSize: 12, lineHeight: 1.6 }}>{it.snip}</div> : null}
 										</div>
 									))}
 								</div>
-								{g.key === 'events' && (g.total || 0) > 24 ? <div className="xuanshi-stat-sub" style={{ marginTop: 6 }}>…共 {g.total.toLocaleString()} 条,显示前 24</div> : null}
+								{g.key === 'events' && (g.total || 0) > 24 ? <div className="xuanshi-stat-sub" style={{ marginTop: 6 }}>…共 {g.total.toLocaleString()} 条，显示前 24</div> : null}
 							</div>
 						))}
 					</div>

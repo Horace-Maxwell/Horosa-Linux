@@ -49,11 +49,6 @@ def block_text(b: dict[str, Any]) -> str:
     return notes_to_paren(b.get("t") or "")
 
 
-def blocks_to_paragraphs(blocks: list[dict[str, Any]]) -> list[str]:
-    """块 → 段落纯文本列表(与块一一对应,段序号 = 块序号)。"""
-    return [block_text(b) for b in blocks]
-
-
 _FIG_HEAD = re.compile(r"^[圖图]\s*[0-9０-９]*$")
 
 

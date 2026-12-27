@@ -5,6 +5,7 @@
 // 全部源自活盘对象(perchart.objects / chart.mutuals/receptions/aspects)，不依赖 /astroextra 分析端。
 // buildPatternOverview → 结构化 data(格局 tab 完整卡 + AI 快照用)；toOverviewRows(data) → 紧凑行(信息 tab 速览用)。
 import { SIGNS } from '../divination/data/signs';
+import { aspectPhasesOf } from './aspectLines';
 import { computeDispositors, chartIdOfKey, keyOfChartId } from './dispositorChain';
 import * as AstroConst from '../constants/AstroConst';
 
@@ -95,7 +96,7 @@ export function buildPatternOverview(perchart, chart, opts){
 	const conjLinked = (idA, idB)=>{
 		const na = chart && chart.aspects && chart.aspects.normalAsp;
 		const hit = (from, to)=>{ if(!na || !na[from]){ return false; }
-			const all = ['Exact', 'Applicative', 'Separative'].reduce((acc, c)=> acc.concat(na[from][c] || []), []);
+			const all = aspectPhasesOf(chart, from).reduce((acc, c)=> acc.concat(na[from][c] || []), []);
 			return all.some((x)=> x.id === to && Number(x.asp) === 0); };
 		return hit(idA, idB) || hit(idB, idA);
 	};
@@ -205,10 +206,13 @@ export function buildPatternOverview(perchart, chart, opts){
 	const rawM = (chart && chart.mutuals) || {}; const rawR = (chart && chart.receptions) || {};
 	const m = { normal: (rawM.normal || []).filter((it)=> keepMut(it)), abnormal: (rawM.abnormal || []).filter((it)=> keepMut(it)) };
 	const r = { normal: (rawR.normal || []).filter((it)=> keepRec(it, false)), abnormal: (rawR.abnormal || []).filter((it)=> keepRec(it, true)) };
+	// 「拒绝」= 供方在受方所在处的尊贵里含陷 / 弱(supplierRulerShip 带 exile / fall),与星盘古典 tab、卜卦判词同一判据;
+	// 不是「邪接纳」(那是受方自身落陷 / 入弱)——此前把邪接纳一律标拒绝,会出「庙·拒绝」这种自相矛盾的注。
+	const supplierRefuses = (it)=> Array.isArray(it && it.supplierRulerShip) && it.supplierRulerShip.some((x)=> x === 'exile' || x === 'fall');
 	const connections = {
 		mutual: connList(m.normal, '互容').concat(connList(m.abnormal, '互容').map((x)=> ({ ...x, abnormal: true }))),
-		reception: (r.normal || []).map((it)=> ({ kind: '接纳', beneficiary: it.beneficiary, supplier: it.supplier, dign: dignToken(it.supplierRulerShip), purity: connectionPurity(byId[it.beneficiary], byId[it.supplier]), refuse: false }))
-			.concat((r.abnormal || []).map((it)=> ({ kind: '接纳', beneficiary: it.beneficiary, supplier: it.supplier, dign: dignToken(it.supplierRulerShip), purity: connectionPurity(byId[it.beneficiary], byId[it.supplier]), refuse: true }))),
+		reception: (r.normal || []).map((it)=> ({ kind: '接纳', beneficiary: it.beneficiary, supplier: it.supplier, dign: dignToken(it.supplierRulerShip), purity: connectionPurity(byId[it.beneficiary], byId[it.supplier]), refuse: supplierRefuses(it) }))
+			.concat((r.abnormal || []).map((it)=> ({ kind: '接纳', beneficiary: it.beneficiary, supplier: it.supplier, dign: dignToken(it.supplierRulerShip), purity: connectionPurity(byId[it.beneficiary], byId[it.supplier]), refuse: supplierRefuses(it) }))),
 	};
 
 	// ── 先验权力(文档784-802/问答287-311):8th 与 12th 或 8th 与 1th 之联结(接纳/互容/合相/主宰环);夜生 → 八杀朝天大贵 ──
@@ -222,7 +226,7 @@ export function buildPatternOverview(perchart, chart, opts){
 	const apriori = { has: false, links: [] };
 	const checkApriori = (aId, bId, kind)=>{ const w = aprioriLink(byId[aId], byId[bId]); if(w){ apriori.has = true; apriori.links.push({ a: aId, b: bId, which: w, kind }); } };
 	[...(m.normal || []), ...(m.abnormal || [])].forEach((it)=> checkApriori(it.planetA && it.planetA.id, it.planetB && it.planetB.id, '互容'));
-	[...(r.normal || []), ...(r.abnormal || [])].forEach((it)=> checkApriori(it.beneficiary, it.supplier, '接纳'));
+	[...(r.normal || []), ...(r.abnormal || [])].forEach((it)=> checkApriori(it.supplier, it.beneficiary, '接纳'));   // 读作「甲接纳乙」:甲 = 尊贵所在的一方
 	(dispositor.loops || []).forEach((lp)=>{ for(let x = 0; x < lp.ids.length; x++){ for(let y = x + 1; y < lp.ids.length; y++){ checkApriori(lp.ids[x], lp.ids[y], '主宰环'); } } });
 	// 先验权力联结取材补合相(0°)与映点/反映点(七真星两两;与帮助「四种联结」一致)。
 	for(let x = 0; x < seven.length; x++){ for(let y = x + 1; y < seven.length; y++){
@@ -251,8 +255,8 @@ const DIGN_EN = { 庙: 'domicile', 旺: 'exaltation', 陷: 'detriment', 落: 'fa
 const FLAG_EN = { 逆: 'retrograde', 野逸: 'feral', 陷: 'detriment', 落: 'fall' };
 const MODALITY_EN = { 转宫: 'cardinal', 定宫: 'fixed', 二体宫: 'mutable' };
 // 有情 / 无情(联结两端所主宰、所落之宫是否同属世俗宫或 8 / 12 宫一界):concordant / discordant
-const PURITY_EN = { '有情·世俗纯粹': 'concordant · worldly', '有情·玄纯粹': 'concordant · occult (8/12)', '有情·玄谋世俗': 'concordant · occult serving worldly', 无情: 'discordant' };
-const LINK_EN = { 互容: 'mutual reception', 接纳: 'reception', 主宰环: 'dispositor loop', 合相: 'conjunction', 映点: 'antiscia' };
+const PURITY_EN = { '有情·世俗纯粹': 'concordant · purely worldly', '有情·玄纯粹': 'concordant · purely esoteric', '有情·玄谋世俗': 'concordant · esoteric means, worldly ends', 无情: 'discordant' };
+const LINK_EN = { 互容: 'mutual reception', 接纳: 'receives', 主宰环: 'dispositor loop', 合相: 'conjunction', 映点: 'antiscia' };
 const GLYPH_EN = { Sun: 'Sun', Moon: 'Moon', Mercury: 'Mercury', Venus: 'Venus', Mars: 'Mars', Jupiter: 'Jupiter', Saturn: 'Saturn' };
 function signEnOf(s){ const k = s ? String(s).toLowerCase() : ''; return k ? k.charAt(0).toUpperCase() + k.slice(1) : ''; }
 function purityNoteEn(p, prefixDot){ if(!p){ return ''; } return `${prefixDot ? ' · ' : ''}${PURITY_EN[p.label] || p.label}${p.swap ? ' · house exchange' : ''}`; }
@@ -280,7 +284,7 @@ export function toOverviewRows(data, opts){
 	// 先验权力(8·12 / 8·1 联结;夜生=八杀朝天大贵)
 	const ap = data.apriori || {};
 	rows.push({ key: 'apriori', label: '先验权力', empty: ap.has ? null : '无',
-		items: ap.has ? ap.links.map((lk)=> ({ parts: [g(lk.a), t(`${lk.kind}`), g(lk.b)], note: `${lk.which}联结·${ap.eightKill ? '夜生·八杀朝天大贵' : '昼生·非八杀朝天'}`, tone: ap.eightKill ? 'good' : undefined })) : [] });
+		items: ap.has ? ap.links.map((lk)=> ({ parts: [g(lk.a), t(`${lk.kind}`, 'linkkind'), g(lk.b)], note: `${lk.which}联结·${ap.eightKill ? '夜生·八杀朝天大贵' : '昼生·非八杀朝天'}`, tone: ap.eightKill ? 'good' : undefined })) : [] });
 	// 龙截龙拥
 	rows.push(dragonRow(data.dragon, g, t));
 	// 孤月独明
@@ -343,7 +347,7 @@ function toOverviewRowsEn(data){
 	if(!dp || (!dp.finals.length && !dp.loops.length)){ rows.push({ key: 'dispositor', label: '主宰循环', empty: 'No loop · no final dispositor', items: [] }); }
 	else {
 		const items = [];
-		if(dp.finals.length){ items.push({ parts: [t('Final')].concat(dp.finals.map((id)=> g(id))) }); }
+		if(dp.finals.length){ items.push({ parts: [t('Final Dispositor')].concat(dp.finals.map((id)=> g(id))) }); }
 		dp.loops.forEach((lp)=>{ items.push({ parts: [t('Loop')].concat(lp.ids.map((id)=> g(id))), note: lp.purity ? (PURITY_EN[lp.purity.label] || lp.purity.label) : '' }); });
 		rows.push({ key: 'dispositor', label: '主宰循环', items });
 	}
@@ -352,7 +356,7 @@ function toOverviewRowsEn(data){
 	return rows;
 }
 function dragonReasonEn(r){
-	const m = /^分布 (\d+):(\d+)$/.exec(r || '');
+	const m = /^分布 (\d+)[:：](\d+)$/.exec(r || '');
 	if(m){ return `None (distribution ${m[1]}:${m[2]})`; }
 	return ({ 无交点数据: 'No node data', 行星不足: 'Not enough planets' })[r] || r;
 }

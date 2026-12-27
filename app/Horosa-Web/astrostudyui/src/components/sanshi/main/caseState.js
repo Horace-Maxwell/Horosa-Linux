@@ -306,7 +306,7 @@ export const caseStateMethods = {
 			message.warning('请先起盘后再保存');
 			return;
 		}
-		const flds = this.state.plottedFields || this.state.localFields || this.props.fields;
+		const flds = this.shownCastFields();   // 存的是屏上这一课,时刻地点取它自己的
 		if(!flds){
 			return;
 		}

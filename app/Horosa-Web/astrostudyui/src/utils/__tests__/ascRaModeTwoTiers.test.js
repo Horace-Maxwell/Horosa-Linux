@@ -36,7 +36,7 @@ describe('单源换法', ()=>{
 		expect(ascRaOf(ASC, 'nonsense')).toBe(100);
 	});
 
-	test('经典只换上升点一个对象、不改原盘;改进 / 无旧值原样同引用;同一张盘重算同一个对象', ()=>{
+	test('经典只换上升点一个对象、不改原盘；改进 / 无旧值原样同引用;同一张盘重算同一个对象', ()=>{
 		const chart = { ...makeChart(), objectMap: { Asc: ASC } };
 		expect(withAscRaMode(chart, ASC_RA_MODE_IMPROVED)).toBe(chart);
 		const c = withAscRaMode(chart, ASC_RA_MODE_CLASSIC);
@@ -53,14 +53,14 @@ describe('单源换法', ()=>{
 		expect(withAscRaModeRoot(root, ASC_RA_MODE_IMPROVED)).toBe(root);
 	});
 
-	test('快照行写明档位;经典但本盘没有旧值照实写回落', ()=>{
+	test('快照行写明档位；经典但本盘没有旧值照实写回落', ()=>{
 		expect(ascRaModeSnapshotLine(ASC_RA_MODE_IMPROVED)).toContain('改进');
-		expect(ascRaModeSnapshotLine(ASC_RA_MODE_CLASSIC, makeChart())).toBe('上升取法：经典(东点黄经,旧版口径)');
+		expect(ascRaModeSnapshotLine(ASC_RA_MODE_CLASSIC, makeChart())).toBe('上升取法：经典(东点黄经，旧版口径)');
 		expect(ascRaModeSnapshotLine(ASC_RA_MODE_CLASSIC, makeChart({ id: 'Asc', ra: 100 }))).toContain('实际按真赤经');
 	});
 });
 
-describe('宿占:只在 ASC 起盘时起作用', ()=>{
+describe('宿占：只在 ASC 起盘时起作用', ()=>{
 	const fields = (mode)=>({ houseStartMode: { value: mode } });
 	test('缺省 = 改进;八字公式起盘恒按改进(存了经典也一样)', ()=>{
 		expect(loadSuzhanAscRaMode()).toBe(ASC_RA_MODE_IMPROVED);
@@ -71,20 +71,20 @@ describe('宿占:只在 ASC 起盘时起作用', ()=>{
 		expect(suzhanAscRaModeOf({ ...fields(1), ascRaMode: { value: ASC_RA_MODE_IMPROVED } })).toBe(ASC_RA_MODE_IMPROVED);
 	});
 
-	test('两档命宫不同(真赤经巨蟹 / 东点黄经双子),快照写明档位;八字公式起盘不出这一行', ()=>{
+	test('两档命宫不同(真赤经巨蟹 / 东点黄经双子),快照写明档位；八字公式起盘不出这一行', ()=>{
 		const root = { chart: makeChart(), params: {} };
 		const improved = buildSuzhanSnapshotText(root, fields(1), null);
 		expect(improved).toContain('上升取法：改进');
 		expect(improved).toMatch(/巨蟹座—第1宫/);
 		SUZHAN_ASC_SETTINGS.save({ ascRaMode: ASC_RA_MODE_CLASSIC });
 		const classic = buildSuzhanSnapshotText(root, fields(1), null);
-		expect(classic).toContain('上升取法：经典(东点黄经,旧版口径)');
+		expect(classic).toContain('上升取法：经典(东点黄经，旧版口径)');
 		expect(classic).toMatch(/巨蟹座—第2宫/);
 		expect(root.chart.objects[0].ra).toBe(100);   // 不就地改盘
 		expect(buildSuzhanSnapshotText(root, fields(0), null)).not.toContain('上升取法');
 	});
 
-	test('左栏:只在 ASC 起盘、非只读嵌入时显示;亲手改才落盘;盘面与宫宿表都按换过的盘', ()=>{
+	test('左栏：只在 ASC 起盘、非只读嵌入时显示;亲手改才落盘;盘面与宫宿表都按换过的盘', ()=>{
 		const input = read('components/suzhan/SuZhanInput.js');
 		expect(input).toContain("houseStartMode === SZConst.SZHouseStart_ASC && !this.props.embeddedReadOnly ?");
 		expect(input).toContain('value={this.state.ascRaMode}');
@@ -100,7 +100,7 @@ describe('宿占:只在 ASC 起盘时起作用', ()=>{
 
 describe('三式:只在外圈赤道分宫时起作用', ()=>{
 	const chart = ()=>makeChart();
-	test('赤道:两档上升落支不同,快照行挂在第 1 宫那一支;黄道:逐字现状', ()=>{
+	test('赤道:两档上升落支不同，快照行挂在第 1 宫那一支;黄道:逐字现状', ()=>{
 		const imp = buildOuterData(chart(), 'equatorial', ASC_RA_MODE_IMPROVED);
 		const cls = buildOuterData(chart(), 'equatorial', ASC_RA_MODE_CLASSIC);
 		const firstBranch = (od)=>Object.keys(od.housesByBranch).find((b)=>od.housesByBranch[b].indexOf('1') >= 0);

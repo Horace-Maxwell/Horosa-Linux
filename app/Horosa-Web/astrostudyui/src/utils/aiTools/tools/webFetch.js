@@ -14,7 +14,7 @@ export default {
 	enabled: ()=>isWebFetchEnabled(),
 	disabledHint: ()=>switchHintText('webFetch'),
 	timeoutMs: 35000,
-	description: `读取一个公开网页的正文(纯文本,已去脚本样式;默认 ${WEB_FETCH_DEFAULT_CHARS} 字、最多 ${WEB_FETCH_MAX_CHARS} 字,按段落截断)。用于把检索结果里的某条链接读全、核对外部资料;只出 http/https 公开网址,本机与内网地址会被拒绝。${GUIDE},或用户给了链接要你读;不要用它读排盘数据(排盘一律用 cast_technique)。`,
+	description: `读取一个公开网页的正文(纯文本，已去脚本样式；默认 ${WEB_FETCH_DEFAULT_CHARS} 字、最多 ${WEB_FETCH_MAX_CHARS} 字，按段落截断)。用于把检索结果里的某条链接读全、核对外部资料；只出 http/https 公开网址，本机与内网地址会被拒绝。${GUIDE}，或用户给了链接要你读；不要用它读排盘数据(排盘一律用 cast_technique)。`,
 	inputSchema: {
 		type: 'object', additionalProperties: false, required: ['url'],
 		properties: {
@@ -28,7 +28,7 @@ export default {
 		return {
 			ok: true,
 			data: r.data,
-			summary: `读取网页「${r.data.title || r.data.url}」:${r.data.text.length} 字${r.data.truncated ? `(已截,全文 ${r.data.totalChars} 字)` : ''}`,
+			summary: `读取网页「${r.data.title || r.data.url}」：${r.data.text.length} 字${r.data.truncated ? `(已截，全文 ${r.data.totalChars} 字)` : ''}`,
 			assumptions: [WEB_FETCH_UNVERIFIED],
 		};
 	},

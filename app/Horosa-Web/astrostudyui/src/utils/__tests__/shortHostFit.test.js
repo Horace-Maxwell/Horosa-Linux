@@ -147,9 +147,9 @@ describe('三页接线与样式', ()=>{
 		// 封顶规则里不许出现会把内容裁在格里的 max-height / 定高
 		const capped = cnx.slice(cnx.indexOf('[data-cell-capped]'));
 		expect(capped.slice(0, capped.indexOf('}'))).not.toMatch(/max-height|[^-]height:/);
-		expect((cnx.match(/\.horosa-huangji-board-host\[data-host-short\]/g) || []).length).toBe(8);
+		expect((cnx.match(/\.horosa-huangji-board-host\[data-host-short\]/g) || []).length).toBe(9);
 		// 矮态格底给吉凶色条(bottom 8px + 高 3px)留位
-		expect(cnx).toMatch(/\[data-host-short\] \.horosa-cnx-cell\.horosa-cnx-cell-sq \{ gap: 1px; padding: 5px 8px 13px;/);
+		expect(cnx).toMatch(/\[data-host-short\] \.horosa-cnx-cell\.horosa-cnx-cell-sq \{ gap: 1px; padding: 5px 8px 6px;/);
 		// 传序角标在正方形格里竖着叠(两三传同落一宫时横排会压到居中的「节」名)
 		expect(cnx).toMatch(/\.horosa-cnx-cell\.horosa-cnx-cell-sq \.horosa-cnx-cell-seqs \{[^}]*flex-direction: column; align-items: flex-end;/);
 		const geo = read('layouts/app/12-india-tarot-geomancy.less');

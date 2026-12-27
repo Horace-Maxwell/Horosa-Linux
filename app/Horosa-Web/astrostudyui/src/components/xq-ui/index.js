@@ -3,17 +3,20 @@ import { Button, Card, Checkbox, DatePicker, TimePicker, Drawer, Empty, Input, I
 import moment from 'moment';
 import XQIcon from '../xq-icons';
 import { scriptFilterBy } from '../../utils/scriptMode';
-import { subscribeUiScript, useUiEnglish } from '../../utils/uiEnglish';
+import { subscribeUiScript, useUiLongLabels } from '../../utils/uiEnglish';
 import { safeJsonParseFromStorage, safeJsonStringifyToStorage } from '../../utils/safeStorage';
 import { parseQuickDigitsForFormat, pickerDigitsLength, QUICK_DIGITS_ERROR_PREFIX } from '../../utils/quickDateTimeDigits';
 import { pointerLocalRatio } from '../../utils/zoomDomain';
 import { pressable } from '../../utils/pressable';
 import { useSideNotes } from './XQSideNote';
+import { useFrozenTabs } from './frozenTabs';
+import { CUT_ATTR, renderWholeTabBar } from './wholeTabs';
+import { createDeferredResizeObserver } from '../../utils/deferredResizeObserver';
+import { intentSelectProps } from '../../utils/optionIntent';
 export { XQPopconfirm } from './XQPopconfirm';
 export { XQDropdown } from './XQDropdown';
 export { XQPopover } from './XQPopover';
 export { XQSideNote } from './XQSideNote';
-export { XQClamp } from './XQClamp';
 
 // 统一件一律转 ref(原件收得下 ref 的):页面往统一件上挂 ref(量宽度、聚焦…)不会静默失效。合同:xqRefForwarding.test.js
 export const XQButton = React.forwardRef(function XQButton({children, iconName, className = '', variant = 'default', ...rest}, ref){
@@ -99,9 +102,11 @@ export const XQSlider = React.forwardRef(function XQSlider({className = '', ...r
 	return <Slider ref={ref} {...rest} className={`xq-slider ${className}`.trim()} />;
 });
 
-// 加载:与 antd Spin 同 API(spinning / tip / size / 包住子树时的 wrapperClassName)
-export function XQSpin({className = '', ...rest}){
-	return <Spin {...rest} className={`xq-spin ${className}`.trim()} />;
+// 加载:与 antd Spin 同 API(spinning / tip / size / 包住子树时的 wrapperClassName)。
+// 包着内容时默认等 0.3 秒才蒙遮罩:一眨眼就好的重算不闪一下(要立刻蒙就传 delay={0})
+export function XQSpin({className = '', delay, ...rest}){
+	const wait = delay === undefined && rest.children ? 300 : delay;
+	return <Spin {...rest} delay={wait} className={`xq-spin ${className}`.trim()} />;
 }
 
 // 空态:与 antd Empty 同 API;两张预设图照挂
@@ -117,7 +122,7 @@ XQEmpty.PRESENTED_IMAGE_DEFAULT = Empty.PRESENTED_IMAGE_DEFAULT;
 //   subject  拼默认文案用的对象名(「龙盘」→ 龙盘计算中… / 龙盘计算失败 / 暂无龙盘数据);不给 = 不带对象名
 //   error    出错时的具体原因;title / description 可覆盖默认文案
 //   onRetry  给了才出「重试」钮(retryLabel 改钮字);layout 'inline'(一行,放在状态栏里)| 'fill'(占满居中,放在盘位上);card 带卡片底
-export const XQ_STATE_OFFLINE_TEXT = '本机计算服务没有返回这个技法的结果。刚更新过程序时多半是计算服务还是旧版本,重启本机服务即可;本页每隔十几秒会自动重试。';
+export const XQ_STATE_OFFLINE_TEXT = '本机计算服务没有返回这个技法的结果。刚更新过程序时多半是计算服务还是旧版本，重启本机服务即可；本页每隔十几秒会自动重试。';
 export function XQState({ status = 'empty', subject = '', error = '', title, description, onRetry, retryLabel = '重试', layout = 'fill', card = false, className = '', children }){
 	const t = title !== undefined ? title : ({
 		loading: `${subject}计算中…`,
@@ -253,6 +258,10 @@ export function segmentedOverflows(el){
 	}
 	return false;
 }
+// 有布局宽、矩形却几乎是 0 = 所在的层正缩着(进场动画起点),这一刻量不出放不放得下
+export function segmentedCollapsed(el){
+	return el.clientWidth > 0 && el.getBoundingClientRect().width < el.clientWidth * 0.05;
+}
 // 试排出折行档位:0 原样一行放得下 / 3 收内衬后一行放得下 / 2 两列放得下 / 1 一项一行。调用前后类名一字不变。
 export function segmentedTrialLevel(el){
 	const cl = el.classList;
@@ -294,11 +303,20 @@ export function useSegmentedWrap(containerRef, deps = []){
 	React.useEffect(()=>{
 		const el = containerRef.current;
 		if(!el || typeof ResizeObserver === 'undefined' || typeof document.createRange !== 'function'){ return undefined; }
+		let waitTimer = 0;
+		let waits = 0;
 		const measure = ()=>{
 			const btns = el.querySelectorAll('.ant-radio-button-wrapper');
 			if(!btns.length){ return; }
 			// 有排版引擎(控件真有布局宽):试排定档
 			if(el.clientWidth > 0){
+				// 浮层进场的头一帧整层缩成 0(transform: scale(0)):矩形全是 0,什么都「放得下」,会把刚换成的下拉又换回分段、
+				// 之后尺寸不再变就一直错着。等它有了大小再量
+				if(segmentedCollapsed(el)){
+					if(waits < 40 && !waitTimer){ waits += 1; waitTimer = setTimeout(()=>{ waitTimer = 0; measure(); }, 50); }
+					return;
+				}
+				waits = 0;
 				const next = segmentedTrialLevel(el);
 				setWrapped((w)=>(w === next ? w : next));
 				return;
@@ -333,7 +351,8 @@ export function useSegmentedWrap(containerRef, deps = []){
 			setWrapped((w)=>(w === next ? w : next));
 		};
 		measure();
-		const ro = new ResizeObserver(measure);
+		// 折行会改控件自己与外层的高,同一帧里就地应用 = 尺寸通知回环(换显示语言时实抓):挪到下一帧;换缩放档的那一帧由统一入口同步跑
+		const ro = createDeferredResizeObserver(measure);
 		ro.observe(el);
 		// 随内容定宽的容器里,外面变宽时控件自己(已折行、按内容定宽)尺寸不变,只看自己就永远等不到「放得下了」:
 		// 连同往上三层祖先一起看;换缩放档时壳会派发 resize。
@@ -344,13 +363,13 @@ export function useSegmentedWrap(containerRef, deps = []){
 		window.addEventListener('resize', onResize);
 		// 换显示语言后各项的字长变了,而撑满一行的控件自身宽不变、尺寸观察不触发:得自己再量一次
 		const offScript = subscribeUiScript(onResize);
-		return ()=>{ ro.disconnect(); window.removeEventListener('resize', onResize); offScript(); };
+		return ()=>{ if(waitTimer){ clearTimeout(waitTimer); } ro.disconnect(); window.removeEventListener('resize', onResize); offScript(); };
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [containerRef, ...deps]);
 	return wrapped;
 }
 
-export function XQSegmented({value, options, onChange, className = '', size = 'small', disabled, style, name, ...rest}){
+export function XQSegmented({value, options, onChange, onIntent, className = '', size = 'small', disabled, style, name, ...rest}){
 	// 可选:name(同名的单选框成一组:整组一个 Tab 停顿、方向键换项)与 aria-label / aria-labelledby(组名,读屏先念题目);
 	// 给了组名就标 role="radiogroup"(W3C APG Radio Group 模式)。不给 = 与原先一样
 	const ariaProps = {};
@@ -365,10 +384,10 @@ export function XQSegmented({value, options, onChange, className = '', size = 's
 	const thumb = useSlidingIndicator(groupRef, '.ant-radio-button-wrapper-checked', [value, optionCount, wrapped]);
 	const folded = wrapped === 1 || wrapped === 2;
 	const sliding = thumb.ready && !folded;
-	// 英文档:一行放不下(要折成两列 / 一项一行)就整组换成单选下拉 —— 英文译名常比中文长两三倍,折行的分段既难读又占高。
+	// 英文 / 日文档:一行放不下(要折成两列 / 一项一行)就整组换成单选下拉 —— 译名常比中文长两三倍,折行的分段既难读又占高。
 	// 各项照旧排在组里(隐藏),供上面的试排判断什么时候又放得下;值与 onChange(e.target.value)口径不变
-	const en = useUiEnglish();
-	const selectMode = en && folded;
+	const longLabels = useUiLongLabels();
+	const selectMode = longLabels && folded;
 	return (
 		<Radio.Group
 			ref={groupRef}
@@ -390,7 +409,8 @@ export function XQSegmented({value, options, onChange, className = '', size = 's
 				/>
 			) : null}
 			{(options || []).map((item)=>(
-				<Radio.Button key={item.value} value={item.value} disabled={item.disabled} tabIndex={selectMode ? -1 : undefined}>{item.label}</Radio.Button>
+				<Radio.Button key={item.value} value={item.value} disabled={item.disabled} tabIndex={selectMode ? -1 : undefined}
+					onMouseEnter={onIntent && !item.disabled && !disabled ? ()=>onIntent(item.value) : undefined}>{item.label}</Radio.Button>
 			))}
 			{selectMode ? (
 				<XQSelect
@@ -402,6 +422,7 @@ export function XQSegmented({value, options, onChange, className = '', size = 's
 					aria-label={ariaProps['aria-label']}
 					aria-labelledby={ariaProps['aria-labelledby']}
 					onChange={(v)=>{ if(onChange){ onChange({ target: { value: v } }); } }}
+					onIntent={onIntent}
 				>
 					{(options || []).map((item)=>(
 						<Select.Option key={item.value} value={item.value} disabled={item.disabled}>{item.label}</Select.Option>
@@ -434,6 +455,7 @@ export function XQCard({children, className = '', ...rest}){
 export const XQTable = React.forwardRef(function XQTable({className = '', ...rest}, ref){
 	return (
 		<Table
+			showSorterTooltip={false}
 			{...rest}
 			ref={ref}
 			className={`xq-table ${className}`.trim()}
@@ -543,7 +565,9 @@ export function XQSettingRow({label, hint, badge, control, children, disabled = 
 	);
 }
 
-export const XQSelect = React.forwardRef(function XQSelect({className = '', popupClassName = '', dropdownClassName = '', ...rest}, ref){
+// onIntent(value):鼠标停在一项上就叫一次,页面拿它先把那一项的结果取好(utils/optionIntent)
+export const XQSelect = React.forwardRef(function XQSelect({className = '', popupClassName = '', dropdownClassName = '', onIntent, ...props}, ref){
+	const rest = onIntent ? intentSelectProps(props, onIntent) : props;
 	return (
 		<Select
 			ref={ref}
@@ -886,7 +910,20 @@ function XQTabRailBar({ tabs, activeKey, onSelect, tabsId, extra, style }){
 		// 只比矩形与矩形(同一缩放域),不拿它们去写滚动量
 		const box = el.getBoundingClientRect();
 		let up = 0; let down = 0;
-		Array.from(el.querySelectorAll('.ant-tabs-tab')).forEach((t)=>{ const r = t.getBoundingClientRect(); const mid = (r.top + r.bottom) / 2; if(mid > box.bottom - 6){ down += 1; }else if(mid < box.top + 6){ up += 1; } });
+		// 小钮盖住 22px 高的一条:名字哪怕只被压住一点也整颗藏起、算进「还有 N 项」,不露半截字(与横排页签条同一口径)。
+		// 藏 = 看不见、点不到,键盘照样停得上去(停上去就滚到完整露出来)
+		const tabEls = Array.from(el.querySelectorAll('.ant-tabs-tab'));
+		// 量的是名字那一段(页签上下还有内衬,内衬被压住不算)
+		const boxes = tabEls.map((t)=>{ const b = t.querySelector('.ant-tabs-tab-btn'); const r = b ? b.getBoundingClientRect() : null; return r && r.height > 0 ? r : t.getBoundingClientRect(); });
+		const strip = el.clientHeight > 0 && box.height > 0 ? 22 * (box.height / el.clientHeight) : 22;
+		// 已经在最顶(底)就没有藏着的:首项的字行比自己的格子高一两像素时,不算「还有 1 项」
+		const under = bottom && boxes.some((r)=>r.bottom > box.bottom + 1) ? strip : 0;
+		const over = top && boxes.some((r)=>r.top < box.top - 1) ? strip : 0;
+		boxes.forEach((r, i)=>{
+			const cut = bottom && r.bottom > box.bottom - under + 1 ? 'down' : (top && r.top < box.top + over - 1 ? 'up' : '');
+			if(cut === 'down'){ down += 1; }else if(cut === 'up'){ up += 1; }
+			if(cut){ tabEls[i].setAttribute(CUT_ATTR, ''); }else if(tabEls[i].hasAttribute(CUT_ATTR)){ tabEls[i].removeAttribute(CUT_ATTR); }
+		});
 		setHidden((prev)=>(prev.up === up && prev.down === down ? prev : { up, down }));
 	}, []);
 	// 点「还有 N 项」:往那个方向翻大半屏(滚动量按页签条自己的布局高度算,不读矩形)
@@ -980,7 +1017,8 @@ function XQTabRailBar({ tabs, activeKey, onSelect, tabsId, extra, style }){
 	);
 }
 
-export function XQTabs({className = '', rail, ...rest}){
+export function XQTabs({className = '', rail, ...props}){
+	const rest = useFrozenTabs(props);   // 收起的页签先不跟着重渲,空闲时补齐(见 frozenTabs.js;freezePanes={false} = 这一处不用)
 	const vertical = rest.tabPosition === 'right' || rest.tabPosition === 'left';
 	if(vertical && rail !== false && !rest.renderTabBar){
 		const tabs = Array.isArray(rest.items)
@@ -1002,6 +1040,7 @@ export function XQTabs({className = '', rail, ...rest}){
 	}
 	return (
 		<Tabs
+			renderTabBar={vertical ? undefined : renderWholeTabBar}
 			{...rest}
 			className={`xq-tabs ${className}`.trim()}
 		/>

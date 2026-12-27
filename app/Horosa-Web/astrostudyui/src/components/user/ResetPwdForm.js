@@ -41,14 +41,6 @@ export default function ResetPwdForm(props){
 		}
 	}
 	
-	function clickTokenImg(){
-		if(props.dispatch){
-			props.dispatch({
-				type: 'app/fetchImgToken',
-				payload:{},
-			});
-		}
-	}
 	
 	function getToken(val){
 		if(props.dispatch){

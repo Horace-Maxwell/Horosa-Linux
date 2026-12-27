@@ -3,9 +3,13 @@
 // 🔴 卦是【冻结值】:起卦(手动/两数/股价所出)一经起出即不可重起;改用宫/设置只重排推演。
 // 🔴 本技法起卦不吃占时(手动卦/数字/股价三式皆非时间起例)——AI 挂载登记时不进
 //    TIME_CASTABLE_DIVINATION(时间可起课清单),挂载重算无「按时重起」路径。
+import { answerNothing } from '../../utils/moduleSnapshotRefresh';
 import React, { Component, createRef } from 'react';
 import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
 import { XQSideSection, XQSegmented, XQInput as Input, XQInputNumber as InputNumber, XQButton as Button, XQSelect as Select } from '../xq-ui';
+import XQSnapshotText from '../xq-ui/XQSnapshotText';
+import { renderWholeTabBar } from '../xq-ui/wholeTabs';
+import CastStart from '../common/CastStart';
 import { Tabs, Collapse } from 'antd';
 import { qiGuaManual, qiGuaByNumbers, qiGuaByStock, qiGuaByDaYan, qiGuaByYaoQian, trigramByName } from './core/xiaochengtuQiGua';
 import { buildPan, zhengTuiText, tuiDao, shuZhan, siXiang, siXiangOfHex, fuDu, zhangDie, sanFen, liangFen, liangFenZhi, yingQiTui, suggestGong, klineYongGong } from './core/xiaochengtuPan';
@@ -17,6 +21,7 @@ import SpaceTimePanel, { buildDateTimeFromFields } from '../comp/SpaceTimePanel'
 import { sideSectionIcon } from '../../constants/sideSectionIcons';
 import { subscribeRemoteNongli, timePatchFromDateTime, geoPatchFromRec, snapshotMetaFromFields, buildQiKeTimeLines } from '../../utils/divinationTimeDraft';
 import { scriptFilterBy } from '../../utils/scriptMode';
+import HansText from '../common/HansText';
 import { ownedBoxSizeRef, narrowBoardVars, shortHostVars, XCT_HOST_SHORT } from '../../utils/boxSizeVars';
 
 const TabPane = Tabs.TabPane;
@@ -32,7 +37,7 @@ export const XIAOCHENGTU_PAGE_SETTINGS = definePageSettings('horosa.xiaochengtu.
 	qiguaFa: { label: '起卦法', def: 'manual', oneOf: ['manual', 'dayan', 'yaoqian'] },
 	qiguaShu: { label: '配数流派', def: 'tiandi', oneOf: ['tiandi', 'xiantian'] },
 	yongGong: { label: '用宫', def: 1, oneOf: YONG_GONG_OPTIONS.map((o)=>o.value) },
-	piKoujing: { label: '劈卦口诀传本', def: 'zheng', oneOf: ['zheng', 'yiwen'] },
+	piKoujing: { label: '闢卦细判', def: 'zheng', oneOf: ['zheng', 'yiwen'] },
 }, { legacyFlat: true });
 
 /** 卦画(三爻;阳=通条、阴=两段) —— 中栏宫格徽记。 */
@@ -73,11 +78,11 @@ export function buildXiaoChengTuSnapshotText(pan, qi, opts){
 	const g0 = Number(o.yongGong) || 1;
 	const out = [];
 	out.push('[问事]');
-	out.push(o.askEvent ? `所问:${o.askEvent}` : '(未录问事)');
+	out.push(o.askEvent ? `所问：${o.askEvent}` : '(未录问事)');
 	out.push('');
 	out.push('[起卦]');
 	((o.timeLines) || []).forEach((l)=>out.push(l));
-	out.push(`本卦:${qi.ben.name};之卦:${qi.zhi.name};动爻:${(qi.dongYaos || []).join('、') || '无'}`);
+	out.push(`本卦：${qi.ben.name}；之卦：${qi.zhi.name}；动爻：${(qi.dongYaos || []).join('、') || '无'}`);
 	(qi.steps || []).forEach((s)=>{ out.push(`${s.label}:${s.detail} → ${s.value}`); });
 	out.push('');
 	out.push('[佈局]');
@@ -88,38 +93,38 @@ export function buildXiaoChengTuSnapshotText(pan, qi, opts){
 	out.push('');
 	out.push('[推导]');
 	// 九宫八方各有所主:用宫宫主事项入快照(GONG_INFO 判读依据此前零消费)。
-	if(GONG_INFO[g0]){ out.push(`用宫所主:${g0}宫${GONG_INFO[g0].gua}(${GONG_INFO[g0].fangwei}·${GONG_INFO[g0].yue}),宫主${GONG_INFO[g0].zhu}`); }
+	if(GONG_INFO[g0]){ out.push(`用宫所主：${g0}宫${GONG_INFO[g0].gua}(${GONG_INFO[g0].fangwei}·${GONG_INFO[g0].yue})，宫主${GONG_INFO[g0].zhu}`); }
 	const td = tuiDao(pan, g0);
 	if(td){
 		out.push(`用宫 ${g0}(${DI_PAN[g0]}):${zhengTuiText(td)}`);
-		if(td.pang){ out.push(`伏位旁推:${zhengTuiText(td.pang) || '—'}`); }
-	}else{ out.push('用宫非法,不可推导。'); }
+		if(td.pang){ out.push(`伏位旁推：${zhengTuiText(td.pang) || '—'}`); }
+	}else{ out.push('用宫非法，不可推导。'); }
 	out.push('');
 	out.push('[四象]');
 	// 「闢」一象之辞两传本相反,随口径(默认正传=乙本原文);升降与情伪一并入判读。
 	const kj = o.piKoujing === 'yiwen' ? 'yiwen' : 'zheng';
 	const sxB = siXiangOfHex(qi.ben, kj);
 	const sxZ = siXiangOfHex(qi.zhi, kj);
-	const sxLine = (tag, name, s)=>`${tag}${name}:${s.type}(${SI_XIANG_BASE[s.type] || ''}·${s.yi};上${s.sheng.up}下${s.sheng.lo};${s.dePei ? '得配' : '失配'}为${s.qingWei}:${s.ci})`;
+	const sxLine = (tag, name, s)=>`${tag}${name}：${s.type}(${SI_XIANG_BASE[s.type] || ''}·${s.yi}；上${s.sheng.up}下${s.sheng.lo}；${s.dePei ? '得配' : '失配'}为${s.qingWei}：${s.ci})`;
 	if(sxB){ out.push(sxLine('本卦', qi.ben.name, sxB)); }
 	if(sxZ){ out.push(sxLine('之卦', qi.zhi.name, sxZ)); }
-	out.push(`闢卦细判口径:${PI_KOUJING_LABEL[kj]}`);
+	out.push(`闢卦细判口径：${PI_KOUJING_LABEL[kj]}`);
 	out.push('');
 	out.push('[应期]');
 	const sz = shuZhan(pan, g0);
-	if(sz && sz.sum != null){ out.push(`数占:正推链宫数相加 = ${sz.sum}(问数以数应)`); }
-	else if(sz && sz.fuWei){ out.push('伏位不动,数占无链和;参旁推。'); }
+	if(sz && sz.sum != null){ out.push(`数占：正推链宫数相加 = ${sz.sum}(问数以数应)`); }
+	else if(sz && sz.fuWei){ out.push('伏位不动，数占无链和；参旁推。'); }
 	else{ out.push('—'); }
 	// 通用应期:三分法(旬)/两分法(半月),应期卦取用宫天盘卦(与股市幅度/涨跌分治)。
 	const ygGua = pan.tianPan[g0];
 	const sf = ygGua ? sanFen(ygGua) : null;
 	const lf = ygGua ? liangFen(ygGua) : null;
-	if(sf){ out.push(`三分定旬:用宫得${ygGua}卦 → ${sf.xun}旬`); }
-	if(lf){ out.push(`两分定半月(升降):用宫得${ygGua}卦 → ${lf.ban}月(${lf.yy})`); }
+	if(sf){ out.push(`三分定旬：用宫得${ygGua}卦 → ${sf.xun}旬`); }
+	if(lf){ out.push(`两分定半月(升降)：用宫得${ygGua}卦 → ${lf.ban}月(${lf.yy})`); }
 	// 应期推演链(系古籍载例归纳:正推得日卦→三分定旬→旁推得月卦→两分定支→定月)。
 	const yq = yingQiTui(pan, g0);
 	if(yq && yq.summary){
-		out.push(`应期推演(系载例归纳):${yq.summary}`);
+		out.push(`应期推演(系载例归纳)：${yq.summary}`);
 		(yq.steps || []).forEach((s)=>{ out.push(`  ${s.label}:${s.text}`); });
 	}
 	if(qi.mode === 'stock'){
@@ -129,15 +134,15 @@ export function buildXiaoChengTuSnapshotText(pan, qi, opts){
 		const openGua = pan.tianPan[g0];
 		const tdS = tuiDao(pan, g0);
 		const closeGua = tdS && !tdS.fuWei && tdS.steps && tdS.steps.length ? tdS.steps[tdS.steps.length - 1].tianGua : (tdS && tdS.pang ? tdS.pang.gua : openGua);
-		if(openGua){ out.push(`研判·开盘:用宫天盘${openGua} → ${zhangDie(openGua) || '—'}(幅度${(fuDu(openGua) || {}).fudu || '—'})`); }
-		if(closeGua){ out.push(`研判·收盘:正推末卦${closeGua} → ${zhangDie(closeGua) || '—'}(幅度${(fuDu(closeGua) || {}).fudu || '—'})`); }
+		if(openGua){ out.push(`研判·开盘：用宫天盘${openGua} → ${zhangDie(openGua) || '—'}(幅度${(fuDu(openGua) || {}).fudu || '—'})`); }
+		if(closeGua){ out.push(`研判·收盘：正推末卦${closeGua} → ${zhangDie(closeGua) || '—'}(幅度${(fuDu(closeGua) || {}).fudu || '—'})`); }
 		const fd = fuDu(qi.ben.up);
 		const zd = zhangDie(qi.ben.up);
-		if(fd){ out.push(`幅度三分:${fd.gua} 主爻位 ${fd.zhuYao} · 幅度${fd.fudu}`); }
-		if(zd){ out.push(`涨跌两分:上卦${qi.ben.up} → ${zd}`); }
+		if(fd){ out.push(`幅度三分：${fd.gua} 主爻位 ${fd.zhuYao} · 幅度${fd.fudu}`); }
+		if(zd){ out.push(`涨跌两分：上卦${qi.ben.up} → ${zd}`); }
 		if(o.kline && o.kline.body){
 			const ky = klineYongGong(o.kline);
-			out.push(ky ? `K线定用宫:${ky.key} → ${ky.gua}宫(${ky.gong})` : 'K线十字星判空,不定用宫。');
+			out.push(ky ? `K线定用宫：${ky.key} → ${ky.gua}宫(${ky.gong})` : 'K线十字星判空，不定用宫。');
 		}
 	}
 	return out.join('\n').trim();
@@ -185,7 +190,8 @@ class XiaoChengTuMain extends Component {
 		this._unsubNongli = subscribeRemoteNongli(() => this.forceUpdate());
 		if(typeof window !== 'undefined'){
 			this._onSnapRefresh = (evt)=>{
-				if(!evt || !evt.detail || evt.detail.module !== 'xiaochengtu' || !this.state.qi){ return; }
+				if(!evt || !evt.detail || evt.detail.module !== 'xiaochengtu'){ return; }
+				if(!this.state.qi){ answerNothing(evt); return; }
 				const t = buildXiaoChengTuSnapshotText(this.getPan(), this.state.qi, { ...this.state.settings, askEvent: this.state.inputs.askEvent, kline: this.klineOpt(), timeLines: buildQiKeTimeLines(this.activeFields ? this.activeFields() : (this.state.localFields || this.props.fields)) });
 				if(t){ saveModuleAISnapshot('xiaochengtu', t); evt.detail.snapshotText = t; }
 			};
@@ -279,10 +285,10 @@ class XiaoChengTuMain extends Component {
 		}else if(settings.qiguaFa === 'number'){
 			if(!inputs.upNum || !inputs.loNum){ clearModuleAISnapshot('xiaochengtu'); return this.setState({ error: '请录上下两数(≥1)', qi: null }); }
 			qi = qiGuaByNumbers({ upNum: inputs.upNum, loNum: inputs.loNum, qiguaShu: settings.qiguaShu, dongYaos: ds });
-			if(!qi){ clearModuleAISnapshot('xiaochengtu'); return this.setState({ error: '两数非法,不可配卦', qi: null }); }
+			if(!qi){ clearModuleAISnapshot('xiaochengtu'); return this.setState({ error: '两数非法，不可配卦', qi: null }); }
 		}else{
 			qi = qiGuaByStock({ open: inputs.open, close: inputs.close });
-			if(!qi){ clearModuleAISnapshot('xiaochengtu'); return this.setState({ error: '开收盘价非法(需含数字,如 1563.62)', qi: null }); }
+			if(!qi){ clearModuleAISnapshot('xiaochengtu'); return this.setState({ error: '开收盘价非法(需含数字，如 1563.62)', qi: null }); }
 		}
 		this.setState({ qi, error: '' }, ()=>this.saveSnap());
 	}
@@ -348,7 +354,7 @@ class XiaoChengTuMain extends Component {
 	field(label, node, hint){
 		return (
 			<label className="horosa-huangji-select-field is-wide" key={label}>
-				<span>{label}</span>
+				<span><HansText>{label}</HansText></span>
 				{node}
 				{hint ? <em className="horosa-guice-hint">{hint}</em> : null}
 			</label>
@@ -408,9 +414,9 @@ class XiaoChengTuMain extends Component {
 					options={[{ value: 'manual', label: '手动本卦' }, { value: 'dayan', label: '大衍蓍草' }, { value: 'yaoqian', label: '摇钱三变' }, { value: 'number', label: '两数配卦' }, { value: 'stock', label: '股价起卦' }]}/>)}
 				{(settings.qiguaFa === 'dayan' || settings.qiguaFa === 'yaoqian') ? (
 					<>
-						{this.field('起卦种子', <InputNumber size="small" style={{ width: '100%' }} placeholder="整数种子(空=真随机)" value={inputs.seed} onChange={(v)=>this.setState({ inputs: { ...inputs, seed: v } })}/>, '一经起出即冻结,可复现')}
+						{this.field('起卦种子', <InputNumber size="small" style={{ width: '100%' }} placeholder="整数种子(空=真随机)" value={inputs.seed} onChange={(v)=>this.setState({ inputs: { ...inputs, seed: v } })}/>, '一经起出即冻结，可复现')}
 						{this.field('手录六爻', this.renderDayanYao(),
-							settings.qiguaFa === 'yaoqian' ? '选填:六爻全填才按摇钱手录(三背老阳9/三字老阴6),否则按种子或真随机起' : '选填:六爻全填才按蓍草手录,否则按种子或真随机起')}
+							settings.qiguaFa === 'yaoqian' ? '选填：六爻全填才按摇钱手录(三背老阳9/三字老阴6)，否则按种子或真随机起' : '选填：六爻全填才按蓍草手录，否则按种子或真随机起')}
 					</>
 				) : null}
 				{settings.qiguaFa === 'manual' ? this.field('本卦', (
@@ -450,11 +456,11 @@ class XiaoChengTuMain extends Component {
 										onChange={(e)=>{ const v = e.target.value; this.setState({ inputs: { ...inputs, klineUpper: v.indexOf('u') >= 0, klineLower: v.indexOf('l') >= 0 } }); }}
 										options={[{ value: '', label: '无影' }, { value: 'u', label: '仅上影' }, { value: 'l', label: '仅下影' }, { value: 'ul', label: '双影' }]}/>
 								) : null}
-								{(()=>{ const k = this.klineOpt(); if(!k){ return inputs.klineBody === 'doji' ? <em className="horosa-guice-hint">十字星阴阳莫辨,须手动择用宫</em> : null; }
+								{(()=>{ const k = this.klineOpt(); if(!k){ return inputs.klineBody === 'doji' ? <em className="horosa-guice-hint">十字星阴阳莫辨，须手动择用宫</em> : null; }
 									const hit = klineYongGong(k);
 									return hit ? (
 										<div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, fontSize: 12 }}>
-											<span style={{ opacity: 0.75 }}>定用宫:{hit.gua}({hit.gong}宫){hit.inferred ? '·推补' : ''}</span>
+											<span style={{ opacity: 0.75 }}>定用宫：{hit.gua}({hit.gong}宫){hit.inferred ? '·推补' : ''}</span>
 											<Button size="small" onClick={()=>this.setSettings({ yongGong: hit.gong })}>用此宫</Button>
 										</div>
 									) : null; })()}
@@ -478,14 +484,14 @@ class XiaoChengTuMain extends Component {
 						onChange={(e)=>this.setSettings({ piKoujing: e.target.value })}
 						options={[{ value: 'zheng', label: '正传' }, { value: 'yiwen', label: '异文' }]}/>
 				), PI_KOUJING_LABEL[settings.piKoujing === 'yiwen' ? 'yiwen' : 'zheng'])}
-				{this.field('问事', <Input size="small" placeholder="所占何事(入快照)" value={inputs.askEvent} onChange={(e)=>this.setState({ inputs: { ...inputs, askEvent: e.target.value } })}/>)}
+				{this.field('问事', <Input size="small" placeholder="想问什么事，会随事盘存下" value={inputs.askEvent} onChange={(e)=>this.setState({ inputs: { ...inputs, askEvent: e.target.value } })}/>)}
 				{/* 问事荐宫:仅建议(古法「问出行看震宫,问来人看艮宫」),用宫仍由用户定。 */}
 				{(()=>{
 					const sg = suggestGong(inputs.askEvent);
 					if(!sg || sg.gong === Number(settings.yongGong)){ return null; }
 					return (
 						<div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, fontSize: 12, margin: '-2px 0 2px' }}>
-							<span style={{ opacity: 0.75 }}>荐宫:{sg.gong} {sg.gua}宫(宫主{sg.zhu})</span>
+							<span style={{ opacity: 0.75 }}>荐宫：{sg.gong} {sg.gua}宫(宫主{sg.zhu})</span>
 							<Button size="small" onClick={()=>this.setSettings({ yongGong: sg.gong })}>用此宫</Button>
 						</div>
 					);
@@ -505,22 +511,26 @@ class XiaoChengTuMain extends Component {
 		const td = tuiDao(pan, g0);
 		const stepOf = {};
 		if(td && !td.fuWei){ td.steps.forEach((st, i)=>{ stepOf[st.gong] = i + 1; }); }
+		const moved = (qi.dongYaos || []).length > 0;
 		return (
 			<div className="horosa-xct-board horosa-cnx-board" ref={ownedBoxSizeRef(this, 'board', narrowBoardVars)}>
 				<div className="horosa-cnx-board-header">
 					<div>
-						<div className="horosa-cnx-board-title">
+						{/* 没有动爻就没有之卦:只写本卦(此前写成「天泽履 之 天泽履」) */}
+						<div className="horosa-cnx-board-title horosa-xct-title">
 							<span className="horosa-xct-hexpair">
 								<HexGlyph hex={qi.ben} dongYaos={qi.dongYaos}/>
-								<HexGlyph hex={qi.zhi}/>
+								{moved ? <HexGlyph hex={qi.zhi}/> : null}
 							</span>
-							<span data-horosa-i18n='xctseq cnyibu'>本卦 {qi.ben.name} 之 {qi.zhi.name}</span>
+							{moved
+								? <span data-horosa-i18n='xctseq cnyibu'>本卦 {qi.ben.name} 之 {qi.zhi.name}</span>
+								: <span data-horosa-i18n='xctseq cnyibu'>本卦 {qi.ben.name}</span>}
 						</div>
-						<div className="horosa-cnx-board-kicker">洛书九宫 · 天盘布卦{(qi.dongYaos || []).length ? ` · 动爻 ${qi.dongYaos.join('、')}` : ' · 无动爻'}</div>
+						<div className="horosa-cnx-board-kicker">{moved ? `动爻 ${qi.dongYaos.join('、')}` : '无动爻'}</div>
 					</div>
 					<span className="horosa-cnx-board-badge">用宫 {g0}·{DI_PAN[g0]}</span>
 				</div>
-				<div className="horosa-cnx-grid is-cols-3">
+				<div data-horosa-export-root="xiaochengtu" data-figure-fluid="flow" className="horosa-cnx-grid is-cols-3">
 					{LUOSHU_ROWS.flat().map((g)=>{
 						if(g === 5){
 							return (
@@ -550,7 +560,7 @@ class XiaoChengTuMain extends Component {
 				<div className="horosa-cnx-flow">
 					<div className="horosa-cnx-flow-step" style={{ flex: 'none', minWidth: 200, maxWidth: '100%' }}>
 						<em>{td && td.fuWei ? '伏位 · 旁推' : '正推链'}</em>
-						<span style={{ fontSize: 13, color: 'inherit' }}>{td ? (td.fuWei ? `用宫伏位不动 → 旁推:${td.pang ? zhengTuiText(td.pang) : '—'}` : zhengTuiText(td)) : '—'}</span>
+						<span style={{ fontSize: 13, color: 'inherit' }}>{td ? (td.fuWei ? `用宫伏位不动 → 旁推：${td.pang ? zhengTuiText(td.pang) : '—'}` : zhengTuiText(td)) : '—'}</span>
 					</div>
 				</div>
 			</div>
@@ -569,29 +579,29 @@ class XiaoChengTuMain extends Component {
 		const yq = pan ? yingQiTui(pan, g0) : null;
 		const row = (k, v, i)=>(
 			<div key={`${k}|${i || 0}`} className="horosa-cnx-item">
-				<span className="horosa-cnx-item-k">{k}</span><span className="horosa-cnx-item-v">{v}</span>
+				<span className="horosa-cnx-item-k">{k}</span><span className="horosa-cnx-item-v"><HansText>{v}</HansText></span>
 			</div>
 		);
-		const wait = (t)=><div className="horosa-cnx-wait">{t}</div>;
+		const blank = (ks)=>ks.map((k, i)=>row(k, '—', i));   // 没起时照样列出各行的名目
 		return (
-			<Tabs size="small" className="horosa-xct-aux horosa-cnx-aux">
+			<Tabs renderTabBar={renderWholeTabBar} size="small" className="horosa-xct-aux horosa-cnx-aux">
 				<TabPane tab="推导" key="tuidao">
-					{!pan ? wait('左栏择起卦法「起卦」后显示正推/旁推链。') : <>
+					{!pan ? blank(['用宫所主', '推导', '旁推']) : <>
 					{GONG_INFO[g0] ? row('用宫所主', `${g0}宫${GONG_INFO[g0].gua}(${GONG_INFO[g0].fangwei}·${GONG_INFO[g0].yue}) · 宫主${GONG_INFO[g0].zhu}`) : null}
-					{td ? row(`用宫 ${g0}${DI_PAN[g0]}`, td.fuWei ? '天地盘同卦,伏位不动' : zhengTuiText(td), 1) : row('推导', '—', 1)}
+					{td ? row(`用宫 ${g0}${DI_PAN[g0]}`, td.fuWei ? '天地盘同卦，伏位不动' : zhengTuiText(td), 1) : row('推导', '—', 1)}
 					{td && td.pang ? row('旁推', zhengTuiText(td.pang) || '—', 2) : null}
 					{td && !td.fuWei ? td.steps.map((s, i)=>row(`第${i + 1}步`, `${s.diGua}宫见天盘${s.tianGua}(宫数${s.shu})`, i + 10)) : null}
 					<div className="horosa-cnx-note horosa-cnx-note-foot">{PANG_TUI_ZONG_TEXT}</div>
 					</>}
 				</TabPane>
 				<TabPane tab="四象" key="sixiang">
-					{!qi ? wait('起卦后显示本卦/之卦四象配断。') : <>
-					{sxB ? row(`本卦${qi.ben.name}`, `${sxB.type}(${SI_XIANG_BASE[sxB.type] || ''}) · ${sxB.yi} · 上${sxB.up}${sxB.sheng.up === '升' ? '↑' : '↓'}下${sxB.lo}${sxB.sheng.lo === '升' ? '↑' : '↓'} · ${sxB.dePei ? '得配' : '失配'}为${sxB.qingWei}:${sxB.ci}`) : null}
-					{sxZ ? row(`之卦${qi.zhi.name}`, `${sxZ.type}(${SI_XIANG_BASE[sxZ.type] || ''}) · ${sxZ.yi} · 上${sxZ.up}${sxZ.sheng.up === '升' ? '↑' : '↓'}下${sxZ.lo}${sxZ.sheng.lo === '升' ? '↑' : '↓'} · ${sxZ.dePei ? '得配' : '失配'}为${sxZ.qingWei}:${sxZ.ci}`, 1) : null}
+					{!qi ? blank(['本卦', '之卦']) : null}
+					{sxB ? row(`本卦${qi.ben.name}`, `${sxB.type}(${SI_XIANG_BASE[sxB.type] || ''}) · ${sxB.yi} · 上${sxB.up}${sxB.sheng.up === '升' ? '↑' : '↓'}下${sxB.lo}${sxB.sheng.lo === '升' ? '↑' : '↓'} · ${sxB.dePei ? '得配' : '失配'}为${sxB.qingWei}：${sxB.ci}`) : null}
+					{sxZ ? row(`之卦${qi.zhi.name}`, `${sxZ.type}(${SI_XIANG_BASE[sxZ.type] || ''}) · ${sxZ.yi} · 上${sxZ.up}${sxZ.sheng.up === '升' ? '↑' : '↓'}下${sxZ.lo}${sxZ.sheng.lo === '升' ? '↑' : '↓'} · ${sxZ.dePei ? '得配' : '失配'}为${sxZ.qingWei}：${sxZ.ci}`, 1) : null}
 					{row('细判口径', PI_KOUJING_LABEL[kj], 2)}
 					{/* 六十四式总表:八卦相重之全谱,由判式派生(「六十四卦阴阳错杂,而有六十四式之规律」)。 */}
 					<Collapse ghost className="horosa-xct-64">
-						<Collapse.Panel header="六十四式总表(上卦 × 下卦,由判式派生)" key="all">
+						<Collapse.Panel header="六十四式总表(上卦 × 下卦，由判式派生)" key="all">
 							<div style={{ overflowX: 'auto' }}>
 								<table className="horosa-xct-64-table" data-horosa-i18n='xct64 cnyibu'>
 									<thead>
@@ -604,7 +614,7 @@ class XiaoChengTuMain extends Component {
 												{GUA8.map((lo)=>{
 													const s = siXiang(up, lo, kj);
 													const cur = sxB && sxB.up === up && sxB.lo === lo;
-													return <td key={lo} className={cur ? 'is-cur' : undefined}>{s.type}<em>{s.ci}</em></td>;
+													return <td key={lo} className={cur ? 'is-cur' : undefined}><HansText>{s.type}</HansText><em><HansText>{s.ci}</HansText></em></td>;
 												})}
 											</tr>
 										))}
@@ -614,16 +624,15 @@ class XiaoChengTuMain extends Component {
 						</Collapse.Panel>
 					</Collapse>
 					<div className="horosa-cnx-note horosa-cnx-note-foot">
-						<div>阖辟往来:阖吉、辟凶、往悔、來吝(四象配断之纲)。</div>
+						<div>阖辟往来：阖吉、辟凶、往悔、来吝(四象配断之纲)。</div>
 						<div style={{ marginTop: 4 }}>{SI_XIANG_DEF_TEXT}</div>
 						<div style={{ marginTop: 4 }}>{HUI_LIN_TEXT}</div>
 						<div style={{ marginTop: 4 }}>{QU_BI_TEXT}</div>
 					</div>
-					</>}
 				</TabPane>
 				<TabPane tab="应期" key="yingqi">
-					{!pan ? wait('起卦后显示数占应期。') : <>
-					{sz && sz.sum != null ? row('数占', `正推链宫数相加 = ${sz.sum}(问数以数应)`) : row('数占', sz && sz.fuWei ? '伏位无链和,参旁推' : '—')}
+					{!pan ? blank(['数占', '三分·旬', '两分·半月(升降)', '两分·阴阳(定支)', '应期推演']) : <>
+					{sz && sz.sum != null ? row('数占', `正推链宫数相加 = ${sz.sum}(问数以数应)`) : row('数占', sz && sz.fuWei ? '伏位无链和，参旁推' : '—')}
 					{(()=>{ const yg = pan.tianPan[g0]; const sf = yg ? sanFen(yg) : null; return sf ? row('三分·旬', `用宫得 ${yg} 卦 → ${sf.xun}旬`, 1) : null; })()}
 					{(()=>{ const yg = pan.tianPan[g0]; const lf = yg ? liangFen(yg) : null; return lf ? row('两分·半月(升降)', `用宫得 ${yg} 卦 → ${lf.ban}月(${lf.yy})`, 2) : null; })()}
 					{(()=>{ const yg = pan.tianPan[g0]; const lz = yg ? liangFenZhi(yg) : null; return lz ? row('两分·阴阳(定支)', `用宫得 ${yg} 卦 → 属${lz.yy}支`, 3) : null; })()}
@@ -640,8 +649,8 @@ class XiaoChengTuMain extends Component {
 						</div>
 					) : null}
 					<div className="horosa-cnx-note horosa-cnx-note-foot">
-						三分法定上/中/下旬,两分法有二用:定前/后半月(升降)与定月建之支(阴阳);应期卦取用宫天盘卦(与股市幅度/涨跌分治)。
-						应期推演之链系古籍载例逐步归纳,非另有明文总则,仅供推寻参照。
+						三分法定上/中/下旬，两分法有二用：定前/后半月(升降)与定月建之支(阴阳)；应期卦取用宫天盘卦(与股市幅度/涨跌分治)。
+						应期推演之链系古籍载例逐步归纳，非另有明文总则，仅供推寻参照。
 					</div>
 					</>}
 				</TabPane>
@@ -680,23 +689,23 @@ class XiaoChengTuMain extends Component {
 					<TabPane tab="股市" key="stock">
 						{(()=>{ const fd = fuDu(qi.ben.up); return fd ? row('幅度三分', `${fd.gua} 主爻位 ${fd.zhuYao} · 幅度${fd.fudu}`) : null; })()}
 						{(()=>{ const zd = zhangDie(qi.ben.up); return zd ? row('涨跌两分', `上卦${qi.ben.up} → ${zd}`) : null; })()}
-						{(()=>{ const k = this.klineOpt(); if(!k){ return (this.state.inputs.klineBody === 'doji') ? row('K线定用宫', '十字星阴阳莫辨,须手动择用宫') : null; }
+						{(()=>{ const k = this.klineOpt(); if(!k){ return (this.state.inputs.klineBody === 'doji') ? row('K线定用宫', '十字星阴阳莫辨，须手动择用宫') : null; }
 							const hit = klineYongGong(k); return hit ? row('K线定用宫', `${hit.key} → ${hit.gua}宫(${hit.gong})${hit.inferred ? '·推补' : ''}`) : null; })()}
 						{(()=>{ const og = pan.tianPan[g0]; return og ? row('研判·开盘', `用宫天盘${og} → ${zhangDie(og) || '—'}(幅度${(fuDu(og) || {}).fudu || '—'})`, 8) : null; })()}
 						{(()=>{ const tdS = tuiDao(pan, g0); const cg = tdS && !tdS.fuWei && tdS.steps && tdS.steps.length ? tdS.steps[tdS.steps.length - 1].tianGua : (tdS && tdS.pang ? tdS.pang.gua : pan.tianPan[g0]); return cg ? row('研判·收盘', `正推末卦${cg} → ${zhangDie(cg) || '—'}(幅度${(fuDu(cg) || {}).fudu || '—'})`, 9) : null; })()}
 						<div className="horosa-cnx-note horosa-cnx-note-foot">{YAN_PAN_RULES.slice(0, 4).join(' ')}</div>
-						<pre className="horosa-cnx-pre horosa-xct-pre-foot">{STOCK_QI_GUA_TEXT}</pre>
+						<XQSnapshotText className="horosa-cnx-pre horosa-xct-pre-foot" text={STOCK_QI_GUA_TEXT} />
 					</TabPane>
 				) : null}
 				<TabPane tab="起卦" key="qigua">
-					{!qi ? wait('起卦后显示起卦步骤明细。') : <>
+					{!qi ? blank(['起卦']) : <>
 					{(qi.steps || []).map((s, i)=>row(s.label, `${s.detail} → ${s.value}`, i))}
-					{!((qi.steps || []).length) ? row('起卦', `手动:${qi.ben.name} 动 ${(qi.dongYaos || []).join('、') || '无'}`) : null}
+					{!((qi.steps || []).length) ? row('起卦', `手动：${qi.ben.name} 动 ${(qi.dongYaos || []).join('、') || '无'}`) : null}
 					{/* 配数依据(两数配卦):十干天地数与先天卦数两谱对照,原文附后。 */}
 					{qi.mode === 'number' ? (
 						<div className="horosa-cnx-note horosa-cnx-note-foot">
-							<div>天地数:{TIAN_DI_SHU_GAN.map((gan, i)=>`${gan}${i + 1}${TIAN_DI_SHU_GUA[i]}`).join(' ')}(十为模,奇阳偶阴;乾坤二卦重出)</div>
-							<div>先天数:{XIAN_TIAN_GUA.map((g, i)=>`${i + 1}${g}`).join(' ')}(八为模)</div>
+							<div>天地数：{TIAN_DI_SHU_GAN.map((gan, i)=>`${gan}${i + 1}${TIAN_DI_SHU_GUA[i]}`).join(' ')}(十为模，奇阳偶阴；乾坤二卦重出)</div>
+							<div>先天数：{XIAN_TIAN_GUA.map((g, i)=>`${i + 1}${g}`).join(' ')}(八为模)</div>
 							<div style={{ marginTop: 4 }}>{QI_GUA_TIANDI_TEXT}</div>
 						</div>
 					) : null}
@@ -709,7 +718,7 @@ class XiaoChengTuMain extends Component {
 	render(){
 		const slot = this.props.slot;
 		const pan = this.getPan();
-		const empty = <div className="horosa-huangji-empty">{this.state.error || '请择起卦法而起卦'}</div>;
+		const empty = <CastStart title="小成图" board="gong9" action="起卦" error={this.state.error} onStart={()=>this.doQiGua()} />;
 		if(slot === 'controls'){ return this.renderControls(); }
 		if(slot === 'center' || slot === 'aux'){
 			if(!pan){ return empty; }

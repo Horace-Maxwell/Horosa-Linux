@@ -254,9 +254,9 @@ def _build_result(
     elif _WUXING_SHENG.get(ti_wx) == yong_wx:
         wx_relation = "體生用"
     elif _WUXING_KE.get(yong_wx) == ti_wx:
-        wx_relation = "用克體"
+        wx_relation = "用剋體"
     elif _WUXING_KE.get(ti_wx) == yong_wx:
-        wx_relation = "體克用"
+        wx_relation = "體剋用"
     else:
         wx_relation = ""
 

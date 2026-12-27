@@ -6,8 +6,8 @@ import { buildJyotishSnapshotLines } from '../IndiaChart';
 describe('印占快照 × 三旗盘', ()=>{
 	it('开三旗盘不抛错,段落带中心星座短名与逐月净分', ()=>{
 		const chartObj = { jyotish: { tripataki: { available: true, byCenter: {
-			moon: { available: true, centerSign: 'Aries', months: [{ index: 1, score: { net: 2 } }, { index: 2, score: { net: -1 } }] },
-			saturn: { available: true, centerSign: 'Libra', months: [{ index: 1, score: null }] },
+			moon: { available: true, centerSign: 'Aries', months: [{ month: 1, label: '2026-05-18', score: { net: 2 } }, { month: 2, label: '2026-06-17', score: { net: -1 } }] },
+			saturn: { available: true, centerSign: 'Libra', months: [{ month: 1, score: null }] },
 		} } } };
 		const out = buildJyotishSnapshotLines(chartObj);
 		const sec = out['Tripataki 三旗盘逐月净分'];
@@ -16,5 +16,6 @@ describe('印占快照 × 三旗盘', ()=>{
 		expect(text).toContain('天秤');
 		expect(text).toContain('1:2 2:-1');
 		expect(text).toContain('1:-');
+		expect(text).not.toContain('undefined');
 	});
 });

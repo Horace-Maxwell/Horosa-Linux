@@ -432,7 +432,7 @@ def test_house_advance_whole_sign_exempt():
     assert ctx3.house_advance() == 3.0
     ctx_def = es.ScanContext({'zone': ZONE, 'gpsLat': 39.9042, 'gpsLon': 116.4074,
                               'hsys': 3, 'zodiacal': 0, 'ad': 1})
-    assert ctx_def.house_advance() == 5.0
+    assert ctx_def.house_advance() == 0.0      # 缺省 = 主排盘默认(纯宫界)
 
 
 

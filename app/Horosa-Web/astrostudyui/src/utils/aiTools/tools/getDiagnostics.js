@@ -35,8 +35,8 @@ export async function collectDiagnostics(){
 	const storage = safe(()=>runArchiveHealthCheck(), []).map((x)=>({ name: x.name, ok: !!x.ok, detail: `${x.detail || ''}` }));
 	const worst = rows.some((r)=>r.level === 'bad') || storage.some((s)=>!s.ok) ? (rows.some((r)=>r.level === 'bad') ? 'bad' : 'warn') : (rows.some((r)=>r.level === 'warn') ? 'warn' : 'ok');
 	const text = ['星阙诊断(状态与计数)']
-		.concat(rows.map((r)=>`[${r.level}] ${r.label}:${r.value}`))
-		.concat(storage.map((s)=>`[${s.ok ? 'ok' : 'warn'}] 存储·${s.name}:${s.detail}`))
+		.concat(rows.map((r)=>`[${r.level}] ${r.label}：${r.value}`))
+		.concat(storage.map((s)=>`[${s.ok ? 'ok' : 'warn'}] 存储·${s.name}：${s.detail}`))
 		.join('\n');
 	return { worst, rows, storage, text };
 }
@@ -48,7 +48,7 @@ export const getDiagnosticsTool = {
 	undoKind: 'none',
 	origins: ['in-app', 'mcp'],
 	timeoutMs: 20000,
-	description: `星阙运行诊断:后端 / 桌面桥 / 行动能力开关 / 本机 MCP 服务 / 调度心跳 / 本地库计数 / 后台失败条数,加存储体检(记录完整性、回收站一致性、影子副本、备份)。与对话页 /doctor 同一份自检;只回状态与计数,不回日志原文与模型配置。${GUIDE}:用户说软件不对劲、要排查时先调用。`,
+	description: `星阙运行诊断：后端 / 桌面桥 / 行动能力开关 / 本机 MCP 服务 / 调度心跳 / 本地库计数 / 后台失败条数，加存储体检(记录完整性、回收站一致性、影子副本、备份)。与对话页 /doctor 同一份自检；只回状态与计数，不回日志原文与模型配置。${GUIDE}：用户说软件不对劲、要排查时先调用。`,
 	inputSchema: { type: 'object', additionalProperties: false, properties: {} },
 	outputSchema: { type: 'object', required: ['worst', 'rows', 'storage', 'content'], properties: {
 		worst: { type: 'string', enum: ['ok', 'warn', 'bad'] },
@@ -58,7 +58,7 @@ export const getDiagnosticsTool = {
 	} },
 	async run(){
 		const d = await collectDiagnostics();
-		return { ok: true, data: { worst: d.worst, rows: d.rows, storage: d.storage, content: d.text }, summary: `诊断:${d.worst}` };
+		return { ok: true, data: { worst: d.worst, rows: d.rows, storage: d.storage, content: d.text }, summary: `诊断：${d.worst}` };
 	},
 };
 

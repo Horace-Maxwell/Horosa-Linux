@@ -42,7 +42,7 @@ export default class GuaSym extends Component{
             res.push(ul);
         }
         if(res.length === 0){
-            let notxt = (<Text level={4} key={randomStr(8)}>还未有类象数据，请等待。。。</Text>);
+            let notxt = (<Text level={4} key={randomStr(8)}>还没有类象</Text>);
             res.push(notxt);
         }
 

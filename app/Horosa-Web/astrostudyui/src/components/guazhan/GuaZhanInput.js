@@ -1,7 +1,6 @@
 import { Component } from 'react';
 import { Row, Col } from 'antd';
 import SpaceTimePanel from '../comp/SpaceTimePanel';
-import { randomStr } from '../../utils/helper';
 import {convertLatToStr, convertLonToStr} from '../astro/AstroHelper';
 import { resolveGeoZone } from '../../utils/timezone';
 import { geoNameFieldPatch } from '../../utils/geoName';
@@ -123,8 +122,8 @@ class GuaZhanInput extends Component{
 					<Col span={24}>
 						<Select value={fields.gender.value} onChange={this.onGenderChange} size='small' style={{width:'100%'}}>
 							<Option value={-1}>未知</Option>
-							<Option value={0}>女</Option>
-							<Option value={1}>男</Option>
+							<Option value={0}><span data-horosa-i18n="gender">女</span></Option>
+							<Option value={1}><span data-horosa-i18n="gender">男</span></Option>
 						</Select>
 					</Col>
 				</Row>

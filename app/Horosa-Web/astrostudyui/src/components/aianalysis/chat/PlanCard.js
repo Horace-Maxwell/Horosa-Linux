@@ -16,7 +16,7 @@ export default function PlanCard({ open, goal, plan, dropped, busy, onApprove, o
 			<Button key="ok" type="primary" data-plan-approve="1" loading={!!busy} onClick={onApprove}>批准并执行</Button>,
 		]}>
 			<div data-plan-card="1" data-plan-steps={steps.length} data-plan-writes={writes} style={{ fontSize: 13, lineHeight: 1.7 }}>
-				<div style={{ ...soft, marginBottom: 6 }}>目标:{goal}</div>
+				<div style={{ ...soft, marginBottom: 6 }}>目标：{goal}</div>
 				<div style={{ marginBottom: 8 }}>{plan.summary}</div>
 				<ol style={{ paddingLeft: 20, margin: 0 }}>
 					{steps.map((s, i)=>(
@@ -27,10 +27,10 @@ export default function PlanCard({ open, goal, plan, dropped, busy, onApprove, o
 						</li>
 					))}
 				</ol>
-				{plan.risks && plan.risks.length ? <div style={{ marginTop: 8 }}>风险:{plan.risks.join(';')}</div> : null}
-				{plan.questions && plan.questions.length ? <div style={{ marginTop: 6 }}>执行前想先问你:{plan.questions.join(';')}</div> : null}
-				{dropped && dropped.length ? <div style={{ ...soft, marginTop: 6 }}>已剔除目录外工具:{dropped.join('、')}</div> : null}
-				<div style={{ ...soft, marginTop: 8 }}>批准后 AI 只能在这份计划范围内行动;写入步骤仍按你的审批档确认。</div>
+				{plan.risks && plan.risks.length ? <div style={{ marginTop: 8 }}>风险：{plan.risks.join('；')}</div> : null}
+				{plan.questions && plan.questions.length ? <div style={{ marginTop: 6 }}>执行前想先问你：{plan.questions.join('；')}</div> : null}
+				{dropped && dropped.length ? <div style={{ ...soft, marginTop: 6 }}>已剔除目录外工具：{dropped.join('、')}</div> : null}
+				<div style={{ ...soft, marginTop: 8 }}>批准后 AI 只能在这份计划范围内行动；写入步骤仍按你的审批档确认。</div>
 			</div>
 		</Modal>
 	);

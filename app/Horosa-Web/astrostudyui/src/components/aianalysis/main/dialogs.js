@@ -205,7 +205,7 @@ export const renderBundlePreviewModal = ({ bundlePreview, setBundlePreview, appl
 				<div>
 					<p style={{ color: 'var(--horosa-text-soft)' }}>套用此组合后，将自动设置以下配置：</p>
 					<ul style={{ paddingLeft: 20, lineHeight: 1.9 }}>
-						<li><b>系统提示：</b>{b.defaultSystemPrompt ? <span>已设置（{(b.defaultSystemPrompt || '').slice(0, 50)}…）</span> : '不覆盖'}</li>
+						<li><b>系统提示：</b>{b.defaultSystemPrompt ? <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'break-word' }}>{b.defaultSystemPrompt}</span> : '不覆盖'}</li>
 						<li><b>默认模型：</b>{b.defaultModel ? `${b.defaultProviderProfileId ? '指定接口·' : ''}${b.defaultModel}` : '不覆盖'}</li>
 						<li><b>默认温度：</b>{b.defaultChatTemperature != null ? b.defaultChatTemperature : '不覆盖'}</li>
 						<li><b>默认 top_p：</b>{b.defaultChatTopP != null ? b.defaultChatTopP : '不覆盖'}</li>
@@ -337,7 +337,7 @@ export const renderBundleModal = ({
 					<span>top_p</span>
 					<Form.Item name="defaultChatTopP" noStyle><XQInputNumber min={0} max={1} step={0.05} placeholder="不覆盖" style={{ width: 110 }} /></Form.Item>
 					<span>思考档</span>
-					<Form.Item name="defaultThinkingLevel" noStyle><Select allowClear placeholder="不覆盖" style={{ width: 130 }}>{THINKING_LEVELS.map((t)=><Select.Option key={t.value} value={t.value}>{t.label}</Select.Option>)}</Select></Form.Item>
+					<Form.Item name="defaultThinkingLevel" noStyle><Select allowClear placeholder="不覆盖" style={{ width: 130 }}>{THINKING_LEVELS.map((t)=><Select.Option key={t.value} value={t.value}><span data-horosa-i18n="thinklv">{t.label}</span></Select.Option>)}</Select></Form.Item>
 				</Space>
 			</Form.Item>
 		</Form>
@@ -367,7 +367,7 @@ export const renderProviderSwitchModal = ({
 						<div
 							key={profile.id}
 							role="button"
-							title={isCurrent ? '当前使用中' : (profile.enabled === false ? '该接口未启用,先在「编辑」里打开「启用」' : '点击设为当前')}
+							title={isCurrent ? '当前使用中' : (profile.enabled === false ? '该接口未启用，先在「编辑」里打开「启用」' : '点击设为当前')}
 							style={{ cursor: (isCurrent || profile.enabled === false) ? 'default' : 'pointer' }}
 							{...pressable(()=>{ if(!isCurrent && profile.enabled !== false){ setProviderAsCurrent(profile); } }, { role: false })}
 							className={[
@@ -380,8 +380,8 @@ export const renderProviderSwitchModal = ({
 									<strong>{displayName}</strong>
 									{isCurrent ? <Tag color="blue">当前</Tag> : null}
 									{profile.enabled === false ? <Tag>未启用</Tag> : <Tag color="green">已启用</Tag>}
-									{profile.apiKeyDecryptFailed ? <Tag color="orange" title="主密钥缺失,库内密文解不开;未重填前原密文保留">Key 请重填</Tag> : null}
-									{profile.extraHeadersDecryptFailed ? <Tag color="orange" title="额外请求头里的令牌解不开;未重填前原密文保留">请求头令牌请重填</Tag> : null}
+									{profile.apiKeyDecryptFailed ? <Tag color="orange" title="主密钥缺失，库内密文解不开；未重填前原密文保留">Key 请重填</Tag> : null}
+									{profile.extraHeadersDecryptFailed ? <Tag color="orange" title="额外请求头里的令牌解不开；未重填前原密文保留">请求头令牌请重填</Tag> : null}
 								</div>
 								<div className={styles.providerSwitchMeta}>
 									<span>类型：{getProviderDisplayName(profile.providerType)}</span>
@@ -467,7 +467,7 @@ export const renderProviderModal = ({
 						(pt === 'openai' || pt === 'deepseek' || pt === 'openrouter' || pt === 'groq' || pt === 'siliconflow') ? 'sk-...' :
 						pt === 'ollama' ? '可留空（本地服务）' : '留空表示不设置';
 					return (
-						<Form.Item name="apiKey" label="API Key" extra={editingProvider && editingProvider.apiKeyDecryptFailed ? '当前 Key 密文无法解密(主密钥缺失):留空保存则原密文原样保留,填入新 Key 则覆盖。' : 'Key 只存本机(桌面版静态加密,主密钥由系统密钥环保管;没有密钥环时不加密),不入库、不出站;只随你的请求发给所选接口。'}>
+						<Form.Item name="apiKey" label="API Key" extra={editingProvider && editingProvider.apiKeyDecryptFailed ? '当前 Key 密文无法解密(主密钥缺失)：留空保存则原密文原样保留，填入新 Key 则覆盖。' : 'Key 只存本机(桌面版静态加密，主密钥由系统密钥环保管；没有密钥环时不加密)，不入库、不出站；只随你的请求发给所选接口。'}>
 							<AntdInput.Password
 								placeholder={ph}
 								autoComplete="off"
@@ -524,7 +524,7 @@ export const renderProviderModal = ({
 							</Form.Item>
 						</Collapse.Panel>
 						<Collapse.Panel key="auth" header="鉴权定制（自定义请求头）" forceRender>
-							<Form.Item name="extraHeadersText" label="额外请求头（JSON 对象）" extra={editingProvider && editingProvider.extraHeadersDecryptFailed ? '有头值密文无法解密(主密钥缺失):值留空保存则原密文原样保留,填入新值则覆盖。' : '值与 API Key 同样只存本机并静态加密,不进备份。'} rules={[JSON_TEXT_RULE]}>
+							<Form.Item name="extraHeadersText" label="额外请求头（JSON 对象）" extra={editingProvider && editingProvider.extraHeadersDecryptFailed ? '有头值密文无法解密(主密钥缺失)：值留空保存则原密文原样保留，填入新值则覆盖。' : '值与 API Key 同样只存本机并静态加密，不进备份。'} rules={[JSON_TEXT_RULE]}>
 								<MonacoEditor height="140px" defaultLanguage="json" beforeMount={configureMonaco} />
 							</Form.Item>
 						</Collapse.Panel>
@@ -546,7 +546,7 @@ export const renderProviderModal = ({
 					if(providerType === 'anthropic'){
 						return (
 							<>
-								<Form.Item name="anthropicApiVersion" label="Anthropic API Version" extra="这是固定的 API 版本号（不是「当前日期」）。普通用户保持默认 2023-06-01 即可，无需改动。">
+								<Form.Item name="anthropicApiVersion" label="Anthropic API Version" extra="这是固定的 API 版本号（不是「当前日期」）。">
 									<Select
 										placeholder="默认 2023-06-01"
 										options={[
@@ -556,9 +556,9 @@ export const renderProviderModal = ({
 									/>
 								</Form.Item>
 								<Form.Item name="anthropicMaxTokens" label="Anthropic max_tokens">
-									<Input placeholder="如 2048" />
+									<Input placeholder="如 8192" />
 								</Form.Item>
-								<Form.Item name="anthropicThinkingBudget" label="思考预算上限" extra="仅思考档开启时生效(预算型号 budget_tokens 与档位取小;自适应型号忽略);关闭档不发思考">
+								<Form.Item name="anthropicThinkingBudget" label="思考预算上限" extra="仅思考档开启时生效(预算型号 budget_tokens 与档位取小；自适应型号忽略)；关闭档不发思考">
 									<Input placeholder="如 8192" />
 								</Form.Item>
 								<Form.Item name="anthropicTopP" label="Anthropic top_p">
@@ -592,7 +592,7 @@ export const renderProviderModal = ({
 									<Input placeholder="如 8192" />
 								</Form.Item>
 								<Form.Item name="ollamaNumPredict" label="Ollama num_predict">
-									<Input placeholder="如 1024" />
+									<Input placeholder="如 2048" />
 								</Form.Item>
 								<Form.Item name="ollamaTopK" label="Ollama top_k">
 									<Input placeholder="如 40" />

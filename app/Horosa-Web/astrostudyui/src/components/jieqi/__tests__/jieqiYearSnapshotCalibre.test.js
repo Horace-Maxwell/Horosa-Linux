@@ -33,24 +33,24 @@ describe('分至 整年快照 · 3D 段与口径统一', () => {
 	});
 });
 
-// 整年快照补 [二十四节气] 段(交节时刻+四柱)与「未拉取四盘」明示;段名已登记 preset。
-describe('分至 整年快照 · [二十四节气] 段与未拉取明示', () => {
+// 整年快照补 [二十四节气] 段(交节时刻+四柱);收了哪几张盘写在参数段,没收的不提、更不写页面操作;段名已登记 preset。
+describe('分至 整年快照 · [二十四节气] 段与所收的盘', () => {
 	const jieqi24 = [
 		{ ord: 1, jieqi: '立春', time: '2026-02-04 04:02', bazi: { fourColumns: { year: { ganzi: '丙午' }, month: { ganzi: '庚寅' }, day: { ganzi: '甲子' }, time: { ganzi: '丙寅' } } } },
 		{ ord: 2, jieqi: '雨水', time: '2026-02-18 23:52', fourColumns: { year: { ganzi: '丙午' }, month: { ganzi: '庚寅' }, day: { ganzi: '戊寅' }, time: { ganzi: '壬子' } } },
 	];
-	it('默认页签(四盘未拉取)导出:有 [二十四节气] 表 + 未拉取说明,不再只剩参数头', () => {
+	it('默认页签(四盘都没取)导出:有 [二十四节气] 表,不提没取回来的盘', () => {
 		const txt = buildJieQiSnapshotText({ jieqi24, charts: {} }, null, ['春分', '夏至', '秋分', '冬至'], []);
 		expect(txt).toContain('[二十四节气]');
 		expect(txt).toContain('| 立春 | 2026-02-04 04:02 | 丙午 | 庚寅 | 甲子 | 丙寅 |');
 		expect(txt).toContain('| 雨水 | 2026-02-18 23:52 | 丙午 | 庚寅 | 戊寅 | 壬子 |');
-		expect(txt).toContain('说明：春分、夏至、秋分、冬至的星盘 / 宿盘尚未拉取');
+		expect(txt).not.toMatch(/尚未|页签|星盘|宿盘/);
 		expect(AI_EXPORT_PRESET_SECTIONS.jieqi).toContain('二十四节气');
 	});
-	it('已拉取的节气不列入未拉取说明;无 jieqi24 时不出该段(零回归)', () => {
+	it('只取回春分时写明收的是春分,不提夏至;无 jieqi24 时不出该段(零回归)', () => {
 		const txt = buildJieQiSnapshotText({ jieqi24, charts: { 春分: mkChart(0) } }, null, ['春分', '夏至'], []);
-		expect(txt).toContain('说明：夏至的星盘 / 宿盘尚未拉取');
-		expect(txt).not.toContain('春分的星盘');
+		expect(txt).toContain('说明：以下包含春分的星盘与宿盘。');
+		expect(txt).not.toMatch(/尚未|页签|夏至/);
 		const bare = buildJieQiSnapshotText(RESULT, null, JIEQIS, []);
 		expect(bare).not.toContain('[二十四节气]');
 		expect(bare).not.toContain('尚未拉取');

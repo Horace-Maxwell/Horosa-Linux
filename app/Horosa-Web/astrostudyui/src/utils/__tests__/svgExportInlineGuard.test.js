@@ -100,6 +100,8 @@ describe('② 凡 svg 序列化导出都先内联样式', ()=>{
 		listJs(SRC, []).forEach((abs)=>{
 			const rel = path.relative(SRC, abs).split(path.sep).join('/');
 			if(rel === 'utils/svgExportStyles.js'){ return; }
+			// 报告的盘图:序列化的是「交互盘面导出」已经把计算样式写成类的那一份,不是页面上的原件
+			if(rel === 'utils/aiExport/report/chartFigure.js' && /from '\.\.\/\.\.\/chartHtmlExport'/.test(fs.readFileSync(abs, 'utf8'))){ return; }
 			const src = fs.readFileSync(abs, 'utf8');
 			if(src.indexOf('serializeToString') < 0){ return; }
 			bad.push(...checkSource(rel, src));
@@ -134,5 +136,19 @@ describe('③ 盘面导出图的底色', ()=>{
 			if(src.indexOf('exportSurfaceColor(') < 0){ bad.push(`${rel} 没有经 exportSurfaceColor 取底色`); }
 		});
 		expect(bad).toEqual([]);
+	});
+});
+
+describe('写在样式里的旋转要带进导出图', ()=>{
+	const { inlineSvgComputedStyles, cssTransformDecls } = require('../svgExportStyles');
+	const svgOf = (inner)=>{ const d = document.createElement('div'); d.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">${inner}</svg>`; document.body.appendChild(d); return d.querySelector('svg'); };
+	test('八个格子各转各的角度,不叠在一处', ()=>{
+		const svg = svgOf([0, 45, 90].map((a)=>`<g class="cell" style="transform: rotate(${a}deg); transform-origin: 260px 260px"><path d="M0 0L1 1"/></g>`).join(''));
+		const out = inlineSvgComputedStyles(svg, svg.cloneNode(true));
+		expect(Array.from(out.querySelectorAll('.cell')).map((g)=>g.style.transform)).toEqual(['rotate(0deg)', 'rotate(45deg)', 'rotate(90deg)']);
+	});
+	test('写在属性里的不再写一份(写了就转两次)', ()=>{
+		const g = svgOf('<g transform="rotate(30)"></g>').querySelector('g');
+		expect(cssTransformDecls(g, { getPropertyValue: (p)=>(p === 'transform' ? 'matrix(0.86, 0.5, -0.5, 0.86, 0, 0)' : '') })).toEqual([]);
 	});
 });

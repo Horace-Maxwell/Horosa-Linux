@@ -61,7 +61,7 @@ export const READ_FACE_METHODS = ['resources/list', 'resources/templates/list', 
 export const MCP_BRIDGE_VERSION = 1;
 // 读面五方法此前页面侧无超时而壳侧固定 20 s:壳先回超时、页面串行队列仍被占;页面提前 3 s 收口让队列继续
 export const READ_FACE_TIMEOUT_MS = 17000;
-function readFace(fn){ return withTimeout(Promise.resolve().then(fn), READ_FACE_TIMEOUT_MS, { code: 'E_TOOL_TIMEOUT', message: `读取超时(${Math.round(READ_FACE_TIMEOUT_MS / 1000)}s),队列已继续` }); }
+function readFace(fn){ return withTimeout(Promise.resolve().then(fn), READ_FACE_TIMEOUT_MS, { code: 'E_TOOL_TIMEOUT', message: `读取超时(${Math.round(READ_FACE_TIMEOUT_MS / 1000)}s)，队列已继续` }); }
 
 // 外部客户端档(prefs.getExternalPolicy;缺省 auto=现状):每个限流桶一个滑动窗口计数——
 // 每分钟调用上限 / 每小时写入上限;超限回 E_LIMIT 不执行。纯内存,刷新即清。
@@ -235,11 +235,10 @@ function mcpManifestOf(d){
 	manifestCache = { fn: d.exportToolManifest, policyJson, catalogVersion, man };
 	return man;
 }
-export function __mcpManifestCacheForTests(){ return manifestCache; }
 // 外部审批档对一件工具的拒绝(单源):目录不列 与 调用即拒 同一个函数。只读档 = 写入类一律拒
 export function externalPolicyBlock(def, policy){
 	const p = policy || getExternalPolicy();
-	if(def && def.level === 'additive' && p && p.approval === 'read-only'){ return { ok: false, code: 'E_APPROVAL_DENIED', message: `外部客户端审批档为只读,写入动作未执行;${(typeof globalThis !== 'undefined' && globalThis.__HOROSA_HEADLESS_STORE__) ? '要写入须用户本人在终端执行 ./horosa config approval auto' : '要写入须用户在星阙「外部智能体」面板把审批档改为全自动或每次确认'}` }; }
+	if(def && def.level === 'additive' && p && p.approval === 'read-only'){ return { ok: false, code: 'E_APPROVAL_DENIED', message: `外部客户端审批档为只读，写入动作未执行；${(typeof globalThis !== 'undefined' && globalThis.__HOROSA_HEADLESS_STORE__) ? '要写入须用户本人在终端执行 ./horosa config approval auto' : '要写入须用户在星阙「外部智能体」面板把审批档改为全自动或每次确认'}` }; }
 	return null;
 }
 // 给外部客户端看的那一面(只动 tools/list 的投影;注册表里的定义、应用内对话送给模型的工具定义、运行时校验一概不变):
@@ -267,18 +266,18 @@ function portableSchema(node){
 function requiredAlternativesNote(schema){
 	const alts = (schema && (schema.anyOf || schema.oneOf)) || [];
 	const groups = alts.map((a)=>(a && Array.isArray(a.required) && a.required.length ? a.required.join(' + ') : '')).filter(Boolean);
-	return groups.length > 1 ? `参数里以下几组至少给一组:${groups.join(';或 ')}。` : '';
+	return groups.length > 1 ? `参数里以下几组至少给一组：${groups.join(';或 ')}。` : '';
 }
 const GUIDE_FOR_APP = '仅当用户明确要求时调用';
 export function externalToolFace(t){
 	if(!t || typeof t !== 'object'){ return t; }
 	let description = `${t.description || ''}`;
 	if(t.level === 'read' && t.category !== 'ui'){
-		description = description.split(`${GUIDE_FOR_APP}:`).join('').split(`${GUIDE_FOR_APP}。`).join('').split(GUIDE_FOR_APP).join('');
+		description = description.split(`${GUIDE_FOR_APP}：`).join('').split(`${GUIDE_FOR_APP}:`).join('').split(`${GUIDE_FOR_APP}。`).join('').split(GUIDE_FOR_APP).join('');
 	}
 	const note = requiredAlternativesNote(t.inputSchema);
-	if(note){ description = `${description}${/[。.!?)）]$/.test(description.trim()) ? '' : '。'}${note}`; }
-	description = description.replace(/。{2,}/g, '。').replace(/[:,;、]\s*$/, '').trim();
+	if(note){ description = `${description}${/[。.!?！？)）]$/.test(description.trim()) ? '' : '。'}${note}`; }
+	description = description.replace(/。{2,}/g, '。').replace(/[:,;：，；、]\s*$/, '').trim();
 	return { ...t, description, inputSchema: portableSchema(t.inputSchema) };
 }
 
@@ -343,7 +342,6 @@ function disarmNotifier(){
 	notifyUnsubs = [];
 	if(notifier){ try{ notifier.dispose(); }catch(e){ /* noop */ } notifier = null; }
 }
-export function __agentNotifierForTests(){ return notifier; }
 export function __notifySubscriptionCountForTests(){ return notifyUnsubs.length; }
 // 批量建档抑制(与运行时同一合同):队列里连续多条建档不逐条选中分析源,建档工具经 ctx.deferSelect 只登记 cid,
 // 队列排空(pendingCount 归零)时对最后一条成功建档 refreshSources+selectSource 一次。只计独占道(建档都在这一道)。
@@ -367,7 +365,7 @@ export function truncateForMcp(text, limit){
 	const max = limit || MCP_TEXT_HARD_LIMIT;
 	if(s.length <= max){ return { text: s, truncated: false }; }
 	const cut = codePointCut(s, max);
-	return { text: s.slice(0, cut) + `\n[truncated: ${s.length - cut} chars beyond offset ${cut}; 用 maxChars/offset 分页]`, truncated: true };
+	return { text: s.slice(0, cut) + `\n[truncated: ${s.length - cut} chars beyond offset ${cut}；用 maxChars/offset 分页]`, truncated: true };
 }
 
 // 资源地址末尾的 ?offset=N(只认这一种写法;资源地址本身不含问号)
@@ -384,7 +382,7 @@ export function sliceResourceText(text, offset, limit, uri){
 	if(end <= off){ end = Math.min(s.length, off + 2); }   // max 只有 1 又正好碰上代理对:整字给出,不原地打转
 	const piece = s.slice(off, end);
 	const next = off + piece.length < s.length ? off + piece.length : null;
-	return { text: next === null ? piece : `${piece}\n[truncated: 全文 ${s.length} 字,本段 ${off}–${off + piece.length};接着读:${uri}?offset=${next}]`,
+	return { text: next === null ? piece : `${piece}\n[truncated: 全文 ${s.length} 字，本段 ${off}–${off + piece.length}；接着读：${uri}?offset=${next}]`,
 		truncated: next !== null, totalChars: s.length, offset: off, nextOffset: next };
 }
 
@@ -514,9 +512,9 @@ export async function handleAgentToolRequest(req, deps, ctxExtra){
 				if(!rej.ok){ r = rej; }
 				else if(!def){
 					const dis = typeof d.disabledToolInfo === 'function' ? d.disabledToolInfo(name, 'mcp') : null;
-					r = dis ? { ok: false, code: dis.code, message: dis.message } : { ok: false, code: 'E_TOOL_NOT_FOUND', message: `未知工具: ${name.slice(0, 64)}` };
+					r = dis ? { ok: false, code: dis.code, message: dis.message } : { ok: false, code: 'E_TOOL_NOT_FOUND', message: `未知工具：${name.slice(0, 64)}` };
 				}
-				else{ r = { ok: false, code: 'E_APPROVAL_DENIED', message: `工具 ${name} 已被用户禁用,未执行` }; }
+				else{ r = { ok: false, code: 'E_APPROVAL_DENIED', message: `工具 ${name} 已被用户禁用，未执行` }; }
 			}else{
 				const level = def.level;
 				// 幂等键:客户端在 _meta 里带(idempotencyKey 或 io.horosa/idempotencyKey),同键重试不重复写(见 registry.runTool)
@@ -527,7 +525,7 @@ export async function handleAgentToolRequest(req, deps, ctxExtra){
 				//   同键异参直接冲突、第一次已被撤销直接回明确码 —— 都不再弹审批、不计写入额度(此前重试再弹一次审批,用户点跳过客户端就以为没写成)
 				// 预查会等同键在途的第一次调用:也受本次调用的预算约束(第一次的工具本体若永不落定,此前同键重试在这里等不到头,串行道跟着堵死)
 				const idem = level === 'additive' && idemCtx.idempotencyKey !== undefined && typeof d.peekIdempotent === 'function'
-					? await withTimeout(Promise.resolve(d.peekIdempotent(name, args, idemCtx)), ms, { code: 'E_TOOL_TIMEOUT', message: '同一幂等键的上一次调用还没结束,等待超时;稍后用同一个键重试' })
+					? await withTimeout(Promise.resolve(d.peekIdempotent(name, args, idemCtx)), ms, { code: 'E_TOOL_TIMEOUT', message: '同一幂等键的上一次调用还没结束，等待超时；稍后用同一个键重试' })
 					: { state: 'none' };
 				// 外部客户端档:限流 → 只读档直拒写入 → 每次确认档弹到本机审批台(用户不允许=跳过;到点=超时且审批台自撤)
 				const lim = idem.state !== 'none' ? checkExternalLimits(bucketKey, idem.state === 'hit' ? 'read' : 'rejected', policy) : checkExternalLimits(bucketKey, level, policy);
@@ -578,11 +576,11 @@ export async function handleAgentToolRequest(req, deps, ctxExtra){
 					if(precheck){
 						r = precheck;
 					}else if(cancelSignal && cancelSignal.aborted){
-						r = { ok: false, code: 'E_CANCELLED', message: '外部客户端已取消这次调用,未执行' };
+						r = { ok: false, code: 'E_CANCELLED', message: '外部客户端已取消这次调用，未执行' };
 					}else if(!allowed){
 						r = reason === 'timeout' ? { ok: false, code: 'E_TOOL_TIMEOUT', message: '等待用户确认超时' } : { ok: false, code: 'E_USER_SKIPPED', message: level === 'additive' ? '用户未允许这次外部写入' : '用户未允许这次外部界面操作' };
 					}else if(remainMs <= 0){
-						r = { ok: false, code: 'E_TOOL_TIMEOUT', message: '审批耗尽了本次调用的时间预算,未执行' };
+						r = { ok: false, code: 'E_TOOL_TIMEOUT', message: '审批耗尽了本次调用的时间预算，未执行' };
 					}else{
 						// 超时必带取消:此前 withTimeout 只让队列继续、工具在后台跑完(写入在客户端已收 E_TOOL_TIMEOUT 后仍落地 = 重试即重复建档;
 						//   run_analysis 在途 1 被占到跑完);预算 = 客户端剩余预算 与 工具声明 timeoutMs 取小(客户端没给预算时,剩余预算本身就取自工具声明,见上)
@@ -604,7 +602,7 @@ export async function handleAgentToolRequest(req, deps, ctxExtra){
 								...(ac ? { signal: ac.signal } : {}),
 						};
 						if(reportProgress){ reportProgress(0, undefined, `开始执行 ${name}`); }
-						r = await raceCancel(withTimeout(d.runTool(name, args, ctx), budgetMs, { code: 'E_TOOL_TIMEOUT', message: `工具执行超时(${Math.round(budgetMs / 1000)}s),已中止,队列已继续`, onTimeout: ()=>{ if(ac){ try{ ac.abort(); }catch(e){ /* noop: abort 抛错不影响超时落定 */ } } } }), cancelSignal);
+						r = await raceCancel(withTimeout(d.runTool(name, args, ctx), budgetMs, { code: 'E_TOOL_TIMEOUT', message: `工具执行超时(${Math.round(budgetMs / 1000)}s)，已中止，队列已继续`, onTimeout: ()=>{ if(ac){ try{ ac.abort(); }catch(e){ /* noop: abort 抛错不影响超时落定 */ } } } }), cancelSignal);
 						if(r && r.ok && level === 'additive' && !r.replayed && !r.noChange){ noteExternalWrite(bucketKey); }   // 幂等回放 / 无变化不是新写入,不占写入额度
 					}
 				}
@@ -634,8 +632,8 @@ export function withLandedOnTimeout(r, landed){
 	const names = landed.map((x)=>`${x.label} ${x.id}`).join('、');
 	const tools = Array.from(new Set(landed.map((x)=>x.readWith).filter(Boolean)));
 	return { ...r, retryable: false,
-		message: `${r.message || '工具执行超时'};已经建好:${names}`,
-		hint: `这次调用没等到跑完,但 ${names} 已经建好(可能只写了一部分)${tools.length ? `:用 ${tools.join(' / ')} 按编号接着看` : ''};不要原样重发,那会再建一份`,
+		message: `${r.message || '工具执行超时'}；已经建好：${names}`,
+		hint: `这次调用没等到跑完，但 ${names} 已经建好(可能只写了一部分)${tools.length ? `：用 ${tools.join(' / ')} 按编号接着看` : ''}；不要原样重发，那会再建一份`,
 		data: { ...(r.data && typeof r.data === 'object' ? r.data : {}), landed } };
 }
 

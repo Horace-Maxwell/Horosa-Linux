@@ -3,10 +3,14 @@
 // 🔴 中右栏皆消费 buildGuicePan 之一盘 → 必同源、必同时随设置而变。
 // 🔴 起卦所得为冻结值：存于 state.gua，改设置不重起卦（重起须显式点「起卦」）——
 //    重算即伪造一个不同之卦。
+import { answerNothing } from '../../utils/moduleSnapshotRefresh';
 import React, { Component, createRef } from 'react';
-import { Tabs } from 'antd';
+import { Input, Tabs } from 'antd';
 import { buildGuicePan } from './core/guicePan';
-import { qiGua } from './core/guiceQiGua';
+import { qiGua, ziOf, ziZhanWay } from './core/guiceQiGua';
+import { castYearZhi } from '../gua/meihua/castNumbers';
+import { timeCastOpts } from '../guazhan/main/pageSettings';
+import { warmStrokes, strokesFor } from '../gua/meihua/strokesLazy';
 import { buildGuiceSnapshotText } from './guiceSnapshot';
 import { normalizeGuiceSettings, getGuiceOptionsKey, DEFAULT_GUICE_SETTINGS } from './guiceSchools';
 import GuiceControls from './GuiceControls';
@@ -17,6 +21,9 @@ import { openKentangCaseDrawer, getKentangSavedCasePayload } from '../../utils/k
 import { safeJsonParseFromStorage, safeJsonStringifyToStorage } from '../../utils/safeStorage';
 import SpaceTimePanel, { buildDateTimeFromFields } from '../comp/SpaceTimePanel';
 import { XQSideSection } from '../xq-ui';
+import { renderWholeTabBar } from '../xq-ui/wholeTabs';
+import CastStart from '../common/CastStart';
+import { SHIYING_SETS } from './core/guiceConst';
 import { sideSectionIcon } from '../../constants/sideSectionIcons';
 import { resolveDivinationNongli, subscribeRemoteNongli, timePatchFromDateTime, geoPatchFromRec, snapshotMetaFromFields, buildQiKeTimeLines } from '../../utils/divinationTimeDraft';
 import { leadingYearOf } from '../../utils/dateStrSafe';
@@ -26,6 +33,9 @@ const STORE_KEY = 'horosa.guice.settings.v1';
 const TRI_OF = Gua8.reduce((m, g) => { m[g.name] = g.value; return m; }, {});
 const triLines = (name) => TRI_OF[name] || null;
 const { TabPane } = Tabs;
+
+// 单写一个字的卦名(「否」「解」「比」)与平常的字同形,标明按卦名译
+const guaName = (g)=>(g ? <span data-horosa-i18n="guasym">{g}</span> : g);
 
 class GuiceMain extends Component {
 	constructor(props) {
@@ -60,7 +70,10 @@ class GuiceMain extends Component {
 		if (!this.restoreFromCurrentCase(true)) {
 			this.saveSnap();
 		}
+		// 字占要用的笔画表用到才载;载好补上左栏的自动笔画
+		if (this.state.settings.qiguaFa === 'zizhan') { this.warmZi(); }
 	}
+	warmZi() { warmStrokes().then(() => { if (!this._unmounted) { this.forceUpdate(); } }); }
 	// 事盘还原(对齐 wuzhao/tarot 等 13 技法既有范式):卦+历法 ctx+选项皆冻结值回放,
 	// 绝不重起(重起=伪造一个用户没见过的卦);还原后 getPan 以 frozenCtx 复排,与存档快照同源。
 	restoreFromCurrentCase(force) {
@@ -99,6 +112,7 @@ class GuiceMain extends Component {
 	}
 
 	componentDidUpdate(prevProps, prevState) {
+		if (this.state.settings.qiguaFa === 'zizhan' && prevState.settings.qiguaFa !== 'zizhan') { this.warmZi(); }
 		// 事盘载入(applyCase→fetchByFields)→fields 换引用 → 尝试还原冻结卦。
 		if (prevProps.fields !== this.props.fields && this.props.fields) {
 			this.restoreFromCurrentCase();
@@ -141,7 +155,7 @@ class GuiceMain extends Component {
 		if (t) {
 			saveModuleAISnapshot('guice', t, this.snapshotMeta());   // 与平时写槽同一份起课时地 meta(此前刷新一次槽就丢了时地)
 			evt.detail.snapshotText = t;
-		}
+		} else if (!this.state.gua) { answerNothing(evt); }
 	}
 
 	/**
@@ -236,6 +250,7 @@ class GuiceMain extends Component {
 		const r = qiGua(settings.qiguaFa, {
 			...c, ...inputs, nums,
 			tones: tones.length ? tones : inputs.tones,
+			strokes: guiceStrokes(inputs),
 			shu: inputs.shu, wuShu: inputs.wuShu, shengShu: inputs.shengShu,
 			zhang: inputs.zhang, chi: inputs.chi, cun: inputs.cun,
 			wuGuaNum: inputs.wuGuaNum, fangGuaNum: inputs.fangGuaNum, kind: inputs.kind,
@@ -350,7 +365,7 @@ class GuiceMain extends Component {
 		// 🔴 体在上半还是下半，取引擎已定之 hu.tiZai —— 不自行由动爻再推一遍(两处各推必漂)
 		const tiHalf = hu.tiZai;
 		return (
-			<div className="horosa-guice-board">
+			<div data-horosa-export-root="guice" data-figure-fluid="flow" className="horosa-guice-board">
 				<div className="horosa-guice-board-header">
 					<div>
 						<div className="horosa-guice-board-title">皇极轨策</div>
@@ -365,7 +380,7 @@ class GuiceMain extends Component {
 				<div className="horosa-guice-gua-grid">
 					{this.guaCard({ key: '本卦', lines: benLines, name: p.gua.name, dongYao: p.gua.dongYao, tiHalf,
 						sub: `体 ${hu.tiGua}／用 ${hu.yongGua}`, tone: 'ben' })}
-					{/* 🔴 互卦只出体互/用互两个八卦，不产六十四卦名（古籍明言作完整卦论断是不对的）
+					{/* 🔴 互卦只出体互/用互两个八卦，不产六十四卦名（「互卦只用八卦，不必取六十四卦名」）
 					    → 故此卡画两个三爻小象并列，不画六爻 */}
 					<div className="horosa-guice-gua-card is-hu" key="互卦">
 						<div className="horosa-guice-gua-card-kicker">互卦</div>
@@ -425,11 +440,11 @@ class GuiceMain extends Component {
 
 				{lishi && lishi.zhiNian ? (
 					<div className="horosa-guice-meta-grid">
-						{this.fieldCard('值年卦', lishi.zhiNian.gua, `${lishi.zhiNian.year} 年`)}
+						{this.fieldCard('值年卦', guaName(lishi.zhiNian.gua), `${lishi.zhiNian.year} 年`)}
 						{lishi.zhiNian.shiGua
-							? this.fieldCard('世卦', lishi.zhiNian.shiGua.gua, `${lishi.zhiNian.shiGua.from}–${lishi.zhiNian.shiGua.to}`)
+							? this.fieldCard('世卦', guaName(lishi.zhiNian.shiGua.gua), `${lishi.zhiNian.shiGua.from}–${lishi.zhiNian.shiGua.to}`)
 							: null}
-						{lishi.biGua ? this.fieldCard('月建辟卦', lishi.biGua.gua, lishi.biGua.xiao) : null}
+						{lishi.biGua ? this.fieldCard('月建辟卦', guaName(lishi.biGua.gua), lishi.biGua.xiao) : null}
 					</div>
 				) : null}
 			</div>
@@ -440,14 +455,14 @@ class GuiceMain extends Component {
 	renderAux(p) {
 		// 🔴 未起卦时 p=null 亦须渲染 Tabs 外壳（六目常驻，各目出占位；否则右栏塌成空白，很丑）。
 		//    单套 Tabs、逐目 !p 出占位——保六目 forceRender 常驻、保直断仍摄时方（源码哨兵守之）。
-		const wait = (t) => <div className="horosa-huangji-empty" style={{ fontSize: 12, padding: '10px 2px', minHeight: 60 }}>{t}</div>;
+		const blank = (title, ks) => this.card(title, ks.map((k) => [k, '—']));   // 没起卦时照样列出各行的名目
 		const { duan, ying, yan, bian, lishi } = p || {};
 		return (
-			<Tabs activeKey={this.state.auxTab} onChange={(k) => this.setState({ auxTab: k })} size="small"
+			<Tabs renderTabBar={renderWholeTabBar} activeKey={this.state.auxTab} onChange={(k) => this.setState({ auxTab: k })} size="small"
 				className="horosa-huangji-tabs horosa-guice-tabs">
 				<TabPane tab="直断" key="overview" forceRender>
 					{/* 摄诸端之要于此 —— 右栏常停此目，故演数与十应之变须于此即见（否则改设置眼前不动＝「勾了没反应」） */}
-					{!p ? wait('左栏择起卦法「起卦」后，此处显示直断。') : this.card('直断', [
+					{!p ? blank('直断', ['占事', '本卦', '体用', this.state.settings.yanshuFa === 'gui' ? '轨数' : '策数', '四位之卦', '体卦之气', '主客', '终应', '十应']) : this.card('直断', [
 						['占事', p.askEvent || '（未录）'],
 						['本卦', `${p.gua.name || '—'}　${p.gua.dongYao} 爻动　→　${p.bianName || '—'}`],
 						['体用', `${duan.tiYong.tiGua}／${duan.tiYong.yongGua}　${duan.tiYong.key}：${duan.tiYong.duan}`],
@@ -466,13 +481,13 @@ class GuiceMain extends Component {
 					])}
 				</TabPane>
 				<TabPane tab="演数" key="yanshu" forceRender>
-					{!p ? wait('起卦后显示演数明细。') : this.stepsCard('演数明细', yan.steps || [
+					{!p ? blank('演数明细', ['身数', '算式']) : this.stepsCard('演数明细', yan.steps || [
 						{ label: '身数', detail: '上卦原策 + 下卦原策', value: yan.body },
 						{ label: '算式', detail: yan.formula, value: yan.value },
 					])}
 				</TabPane>
 				<TabPane tab="卦变" key="guabian" forceRender>
-					{!p ? wait('起卦后显示本/互/变/错/综卦。') : this.card('卦变', [
+					{!p ? blank('卦变', ['本卦', '体卦', '用卦', '体互', '用互', '变卦', '错卦', '综卦']) : this.card('卦变', [
 						['本卦', p.gua.name || '—'], ['体卦', bian.hu.tiGua], ['用卦', bian.hu.yongGua],
 						['体互', bian.hu.tiHu], ['用互', bian.hu.yongHu],
 						['变卦', p.bianName || '—'],
@@ -480,7 +495,7 @@ class GuiceMain extends Component {
 					])}
 				</TabPane>
 				<TabPane tab="断法" key="duanfa" forceRender>
-					{!p ? wait('起卦后显示轻重次序/真生真克/动静。') : <>
+					{!p ? <>{blank('轻重次序（用最紧 > 互次之 > 变又次之）', ['用卦', '互卦', '变卦'])}{blank('动静', ['静', '动', '应期'])}</> : <>
 					{duan.qingZhong && this.card('轻重次序（用最紧 > 互次之 > 变又次之）',
 						duan.qingZhong.rows.map((r) => [`${r.label}　${r.gua}（${r.ying}）`, `${r.key}：${r.duan}`]))}
 					{this.card('真生真克（须分真火与形色）', duan.zhenShengZhenKe.map((z) => [z.ju, z.yi]))}
@@ -489,18 +504,21 @@ class GuiceMain extends Component {
 					{p.shiFang ? this.card('时方（周易数一路参之；梅花不用）', [
 						...(p.shiFang.ying
 							? [['方应', `${p.shiFang.ying.fang}（${p.shiFang.ying.gua}）对体卦 ${p.shiFang.ying.ti}：${p.shiFang.ying.key} —— ${p.shiFang.ying.duan}`]]
-							: [['方应', p.shiFang.fangMissing ? '（未录占者所坐立之方 —— 左栏录之即断，不臆断）' : '—']]),
+							: [['方应', p.shiFang.fangMissing ? '（未录占者所坐立之方，可在左栏选）' : '—']]),
 						...(p.shiFang.shenSha ? [['时方神煞', `${p.shiFang.shenSha.names.join('、')}　（${p.shiFang.shenSha.note}）`]] : []),
 					]) : null}
 					</>}
 				</TabPane>
 				<TabPane tab="十应" key="shiying" forceRender>
-					{!p ? wait('起卦后显示十应。') : this.card(ying.label, ying.items.map((x) => [
-						x.label, x.missing ? '（未录）' : (x.gua ? `${x.gua}　${x.duan || ''}` : x.value),
+					{!p ? blank((SHIYING_SETS[this.state.settings.shiyingSet] || SHIYING_SETS.xinyifawei).label, (SHIYING_SETS[this.state.settings.shiyingSet] || SHIYING_SETS.xinyifawei).items.map((i) => i.label)) : this.card(ying.label, ying.items.map((x) => [
+						x.label, x.from === '卦自出' ? (x.missing ? '—' : `${x.gua}　${x.duan || ''}`) : (
+							<Input size="small" value={x.value || ''} placeholder="据所见所闻而录" aria-label={x.label}
+								onChange={(e) => { const v = e.target.value; this.setState((st) => ({ shiyingInputs: { ...st.shiyingInputs, [x.key]: v } })); }} />
+						),
 					]))}
 				</TabPane>
 				<TabPane tab="历史" key="lishi" forceRender>
-					{!p ? wait('起卦后显示元会运世。') : lishi && this.card('元会运世', [
+					{!p ? blank('元会运世', ['值年卦', '元会运世']) : lishi && this.card('元会运世', [
 						...(lishi.zhiNian ? [['值年卦', `${lishi.zhiNian.year} ${lishi.zhiNian.gua}`]] : [['值年卦', '（须时）']]),
 						...lishi.cengji.map((c) => [c.ceng, `${c.gua}${c.from ? `（${c.from}–${c.to}）` : ''}`]),
 						['元会运世', '1元 = 12会 = 360运 = 4320世 = 129600年'],
@@ -526,10 +544,9 @@ class GuiceMain extends Component {
 					/>
 				</XQSideSection>
 				<GuiceControls
-					settings={this.state.settings} inputs={this.state.inputs} shiyingInputs={this.state.shiyingInputs}
+					settings={this.state.settings} inputs={this.state.inputs}
 					onSettings={(s) => this.setSettings(s)}
 					onInput={(i) => this.setState({ inputs: i })}
-					onShiYing={(v) => this.setState({ shiyingInputs: v })}
 					onQiGua={() => this.doQiGua()}
 				/>
 				{this.state.error ? <div className="horosa-guice-error">{this.state.error}</div> : null}
@@ -548,9 +565,10 @@ class GuiceMain extends Component {
 	render() {
 		const slot = this.props.slot;
 		const p = this.getPan();
+		const start = <CastStart title="皇极轨策" board="guice" action="起卦" error={this.state.error} onStart={() => this.doQiGua()} />;
 		if (slot === 'controls') return this.renderControls();
 		if (slot === 'center' || slot === 'aux') {
-			if (!p) return <div className="horosa-huangji-empty">{this.state.error || '请择起卦法而起卦'}</div>;
+			if (!p) return start;
 			return (
 				<div className="horosa-huangji-page horosa-guice-page" ref={this.rootRef}>
 					{slot === 'aux' ? this.renderAux(p) : this.renderCenter(p)}
@@ -558,7 +576,6 @@ class GuiceMain extends Component {
 			);
 		}
 		// 无 slot = 本页签宿主之常道 → 自出三栏(骨架照本页签邻居,令样式与诸兄弟一致)
-		const empty = <div className="horosa-huangji-empty">{this.state.error || '请择起卦法而起卦'}</div>;
 		return (
 			<div className="horosa-huangji-page horosa-guice-page horosa-astro-redesign horosa-huangji-redesign" ref={this.rootRef}>
 				<div className="horosa-astro-layout horosa-astro-redesign-layout horosa-huangji-redesign-layout">
@@ -573,7 +590,7 @@ class GuiceMain extends Component {
 							{this.renderControls()}
 						</div>
 						<div className="horosa-chart-stage horosa-chart-stage-redesign horosa-huangji-chart-panel xq-chart-renderer">
-							<div className="horosa-huangji-board-host">{p ? this.renderCenter(p) : empty}</div>
+							<div className={`horosa-huangji-board-host${p ? '' : ' horosa-cast-host'}`}>{p ? this.renderCenter(p) : start}</div>
 						</div>
 						<div className="horosa-inspector-panel horosa-astro-content-panel horosa-huangji-info-panel">
 							<div className="horosa-side-panel-heading horosa-huangji-info-heading-main">
@@ -600,7 +617,8 @@ export function guiceCtxFromNongli(nongli, inputs) {
 	const pillars = ['year', 'month', 'day', 'time'].map(gz).filter(Boolean);
 	const inp = inputs || {};
 	return {
-		yearZhi: cell('year', 'branch'),
+		// 起卦的年数从哪天换年,与六爻页的时间起卦共用一项设置(缺省立春)
+		yearZhi: castYearZhi(nl, timeCastOpts().yearBoundary) || undefined,
 		monthZhi: cell('month', 'branch'),
 		lunarMonth: nl.monthInt,
 		lunarDay: nl.dayInt,
@@ -611,6 +629,12 @@ export function guiceCtxFromNongli(nongli, inputs) {
 		fangKey: inp.fangKey || undefined,   // 方应之所本：占者所坐立之方(手录)
 		askEvent: inp.askEvent || '',
 	};
+}
+
+/** 两字、三字按笔画起:填过的用填的,没填的用康熙笔画(与左栏显示的缺省同一份) */
+function guiceStrokes(inputs) {
+	const text = (inputs || {}).text;
+	return ziZhanWay(ziOf(text).length) === 'bihua' ? strokesFor(text, (inputs || {}).strokes) : undefined;
 }
 
 /**
@@ -646,7 +670,7 @@ export function buildGuiceSnapshotForCase(payload, opts) {
 		//    推出来的是一堆 undefined:元会运世整段消失、时方无从算(真机比对两份快照才现形)。
 		//    那段推法是不折不扣的死代码,故删之;缺 ctx 者只有本功能上线前之存档(其时尚无 case)。
 		const pan = buildGuicePan({ gua, ctx: p.ctx || {}, settings, shiyingInputs: p.shiyingInputs || {} });
-		return pan ? (buildGuiceSnapshotText(pan) || '').trim() : '';
+		return pan ? (buildGuiceSnapshotText(pan, { timeLines: opts && opts.timeLines }) || '').trim() : '';
 	} catch (e) {
 		return '';   // 优雅返空，不崩整个挂载（与同页诸兄弟同则）
 	}

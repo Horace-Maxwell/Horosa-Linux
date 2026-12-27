@@ -1,4 +1,3 @@
-from flatlib import const
 from astrostudy.perchart import PerChart
 from astrostudy import helper
 

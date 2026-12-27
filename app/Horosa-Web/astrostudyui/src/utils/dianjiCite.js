@@ -114,9 +114,9 @@ export async function unciteFromAiAnalysis(key){
 // 发给 AI / 引用没成时给人看的话(按原因说清怎么办)
 export function citeErrorText(e, what = '这些笔记'){
 	const code = e && e.message;
-	if(code === 'dianji.cite.too_long'){ return `${what}太长(超过 ${DIANJI_CITE_MAX_CHARS / 10000} 万字):先按书、颜色或标签筛出一部分再发`; }
+	if(code === 'dianji.cite.too_long'){ return `${what}太长(超过 ${DIANJI_CITE_MAX_CHARS / 10000} 万字)：先按书、颜色或标签筛出一部分再发`; }
 	if(code === 'dianji.cite.empty'){ return `${what}里没有可发的文字`; }
-	return '没能加入参考:本机存储写不进(多半是磁盘空间不足,腾出空间后再试)';
+	return '没能加入参考：本机存储写不进(多半是磁盘空间不足，腾出空间后再试)';
 }
 
 // 一组笔记(划线 + 批注 + AI 解释摘要,可含整段收藏)整组发给 AI 分析:存成资料库里的一条笔记、挂进参考。
@@ -144,7 +144,7 @@ export async function saveAiAnswerToNote({ answer, question, cite, noteId }){
 	if(!body || !at || !at.book || !at.anchor){ throw new Error('dianji.note.no_anchor'); }
 	const now = new Date().toISOString();
 	const q = `${question || ''}`.trim();
-	const fullText = `${q ? `问:${q}\n\n` : ''}${body}`;
+	const fullText = `${q ? `问：${q}\n\n` : ''}${body}`;
 	const findSame = ()=>{
 		const all = listDianjiNotes();
 		return (noteId && all.find((n)=>n.id === noteId)) || all.find((n)=>n.book === at.book && n.mine === !!at.mine && n.chapter === at.chapter && n.anchor && n.anchor.para === at.anchor.para && n.anchor.start === at.anchor.start && n.anchor.end === at.anchor.end);

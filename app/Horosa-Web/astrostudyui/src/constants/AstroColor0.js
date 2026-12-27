@@ -35,7 +35,7 @@ AstroColor['IC'] = '#3b3b3b';
 AstroColor['StationS'] = '#a97e2e';
 AstroColor['StationD'] = '#3a8f58';
 AstroColor['Retrograde'] = '#8f2d2d';
-AstroColor['MinuteText'] = '#80786e';
+AstroColor['MinuteText'] = '#706960';
 AstroColor['RoyalStar'] = '#9f8122';
 
 AstroColor['Aries'] = '#a01306';

@@ -13,7 +13,6 @@ import { tianJiangShortAttrs } from '../liureng/LRConst';
 import { buildQimenXiangTipObj } from '../dunjia/QimenXiangDoc';
 import { qimenGlyphScriptAttrs } from '../dunjia/DunJiaCalc';
 import { QimenCellOverlay, QimenJianChuMark } from '../dunjia/QimenCellOverlay';
-import { isUiEnglish } from '../../utils/uiEnglish';
 import { sanshiCellGeometry, sanshiSideGeometry, sanshiCenterGeometry, sanshiCenterMetrics, SANSHI_SIDE_UNITS } from '../dunjia/qimenCellLayout';
 import { jianChuRing } from '../../utils/jianChu';
 import { getDeclaredZoom } from '../../utils/zoomDomain';
@@ -22,7 +21,7 @@ import { safe, clamp } from '../dunjia/qimenPageShared';
 import { fmtDirect, fmtSolar, fmtLunar, getChartYue, getOuterChartKey, getGanzhiParts, shortTianJiang, splitGanZhi } from './main/format';
 import { buildOuterData, buildShenShaMap, buildPillarFromPan, getOuterLabelLayout, getOuterStarsLayout, padOuterStarsRow } from './main/outerRing';
 import { buildSanshiWeakSolid, computeSanshiXun } from './main/liureng';
-import { buildOuterBranchMeaningTip, buildOuterHouseMeaningTip, buildOuterStarMeaningTip, toQimenMeaningTip } from './main/meaningTips';
+import { buildOuterBranchMeaningTip, buildOuterHouseMeaningTip, buildOuterStarMeaningTip, buildStemMeaningTip, toQimenMeaningTip } from './main/meaningTips';
 import { LIURENG_RING_LAYOUT, OUTER_RING_LAYOUT, QIMEN_CORNER_PALACES, QIMEN_RING_POSITIONS, WEAK_SOLID_POS } from './main/options';
 
 // 上下信息盒的设计宽(与样式 .topBox / .bottomBox 的 min-width 同值):栏宽放不下时整体等比缩到栏宽,不再撑出横向滚动条。
@@ -143,7 +142,11 @@ export default function SanshiUnitedBoard(props){
 									const parts = getGanzhiParts(item.gz);
 									return (
 										<div className={styles.pillarBox} key={`pillar_${item.label}`}>
-											<div className={styles.pillarGan}>{parts.gan}</div>
+											{wrapWithMeaning(
+												<div className={styles.pillarGan}>{parts.gan}</div>,
+												isMeaningEnabled(showAstroMeaning),
+												buildStemMeaningTip(parts.gan)
+											)}
 											<div className={styles.pillarZhi}>{parts.zhi}</div>
 										</div>
 									);
@@ -332,7 +335,7 @@ export default function SanshiUnitedBoard(props){
 															className={`${styles.outerStarItem} ${styles.outerStarPlaceholder}`}
 															style={{ fontSize: starFont, lineHeight: `${Math.round(starFont * 1.12)}px` }}
 														>
-															占位
+															{'　　'}
 														</span>
 													)
 											))}
@@ -618,6 +621,7 @@ export default function SanshiUnitedBoard(props){
 				godAttrs: tianJiangShortAttrs(godRaw),
 				shenTip: buildLiuRengShenTipObj(zhi),
 				jiangTip: buildLiuRengHouseTipObj(godRaw, zhi, di || zhi),
+				stemTip: buildStemMeaningTip(item[2]),   // 一课下位是日干;其余三课下位是地支,没有天干说明
 			};
 		});
 		const chuan = sanChuan;
@@ -635,6 +639,7 @@ export default function SanshiUnitedBoard(props){
 				godAttrs: tianJiangShortAttrs(godRaw),
 				shenTip: buildLiuRengShenTipObj(parsed.zhi),
 				jiangTip: buildLiuRengHouseTipObj(godRaw, parsed.zhi, di || parsed.zhi),
+				stemTip: buildStemMeaningTip(parsed.gan),
 			};
 		});
 		const showMeaning = isMeaningEnabled(showAstroMeaning);
@@ -663,7 +668,11 @@ export default function SanshiUnitedBoard(props){
 								showMeaning,
 								col.shenTip
 							)}
-							<div className={styles.centerKeMain}>{col.main2}</div>
+							{wrapWithMeaning(
+								<div className={styles.centerKeMain} data-meaning-placement="top">{col.main2}</div>,
+								showMeaning,
+								col.stemTip
+							)}
 						</div>
 					))}
 				</div>
@@ -678,7 +687,11 @@ export default function SanshiUnitedBoard(props){
 				>
 					{chuanRows.map((row, idx)=>(
 						<div key={`chuan_row_${idx}`} className={styles.centerChuanRow}>
-							<span className={styles.centerChuanGray}>{row.gan || ''}</span>
+							{wrapWithMeaning(
+								<span className={styles.centerChuanGray} data-meaning-placement="top">{row.gan || ''}</span>,
+								showMeaning,
+								row.stemTip
+							)}
 							{wrapWithMeaning(
 								<span className={styles.centerChuanMain} data-meaning-placement="top">{row.zhi}</span>,
 								showMeaning,
@@ -695,7 +708,7 @@ export default function SanshiUnitedBoard(props){
 				{/* 奇门中五宫在这张盘上没有自己的格子:排入中五宫的暗干(与落到中宫的推演标记)放在盘心空着的右上 / 左下两块,
 				    与格旁空格同一个展示件、同一套「放不下才收起」的规则 */}
 				{qimenCenterCell && (qimenCenterCell.anGan || (Array.isArray(qimenCenterCell.tuiYanTags) && qimenCenterCell.tuiYanTags.some(Boolean))) ? (
-					<QimenCellOverlay cell={qimenCenterCell} geometry={sanshiCenterGeometry({ boardSize, scale: getDeclaredZoom() * shrink, en: isUiEnglish() })} />
+					<QimenCellOverlay cell={qimenCenterCell} geometry={sanshiCenterGeometry({ boardSize, scale: getDeclaredZoom() * shrink })} />
 				) : null}
 			</div>
 		);
@@ -753,8 +766,6 @@ export default function SanshiUnitedBoard(props){
 		// 盘边长 < 设计下限时按下限排版、整体等比缩回 shownSize;否则原样(常规档零变化)
 		const boardSize = Math.max(shownSize, SANSHI_BOARD_DESIGN_MIN);
 		const shrink = shownSize < boardSize ? shownSize / boardSize : 1;
-		const chartWrapLocal = chartWrap;
-		const astroChart = chartWrapLocal && chartWrapLocal.chart ? chartWrap.chart : null;
 		const outerChartKey = getOuterChartKey(chartWrap);
 		// outerData 缓存改由组件体 useMemo(chartKey+coord)承担 —— 语义同单槽缓存
 		const midFont = Math.max(10, Math.round(boardSize * 0.018));
@@ -768,7 +779,7 @@ export default function SanshiUnitedBoard(props){
 		const qmSides = [1, 2, 3, 4, 6, 7, 8, 9].map((num)=>renderQimenSide(num, qimenMap, boardSize, shrink));
 		return (
 			<div className={styles.middleWrap} style={shrink < 1 ? { width: shownSize, height: shownSize, maxWidth: '100%', overflow: 'hidden' } : { width: boardSize, maxWidth: '100%' }}>
-				<div className={styles.middleBoard} style={shrink < 1 ? { width: boardSize, height: boardSize, transform: `scale(${shrink})`, transformOrigin: '0 0' } : { width: boardSize, height: boardSize }}>
+				<div data-horosa-export-root="sanshi" className={styles.middleBoard} style={shrink < 1 ? { width: boardSize, height: boardSize, transform: `scale(${shrink})`, transformOrigin: '0 0' } : { width: boardSize, height: boardSize }}>
 					{renderBoardSvg()}
 					<div className={`${styles.boardLayer} horosa-glyph-board`}>
 						{renderOuterMarks(outerData, midFont, boardSize)}

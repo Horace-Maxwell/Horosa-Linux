@@ -316,7 +316,7 @@ describe('你自己的设置(新盘种子)与本盘生效值分开', ()=>{
 		const gen = bootChartOrNow({ a: 1 }, (sel)=>({ __SELECT__: sel }), (a)=>a, ()=>null);
 		gen.next();
 		const st = gen.next({ bootChartRestore: null }).value;
-		expect(st).toEqual({ type: 'astro/nowChart', payload: { fields: { a: 1 }, asNewChart: true } });
+		expect(st).toEqual({ type: 'astro/nowChart', payload: { fields: { a: 1 }, asNewChart: true, bootFirst: true } });
 	});
 	it('🔴 玄学史建盘:以新命盘字段为底(不带当前那张的 cid 与口径),排盘成功才落字段,按新盘收尾', ()=>{
 		require('../../models/astro');

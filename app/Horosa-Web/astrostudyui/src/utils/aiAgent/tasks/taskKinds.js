@@ -76,7 +76,7 @@ export async function runScheduledTask(task, ctx){
 			// eslint-disable-next-line no-await-in-loop
 			await (deps.pushNotice || pushNotice)({ level: 'info', title: '择日方案到期提醒', body: `${h.family}择日「${h.name}」${h.startDate} 起`, taskId: task.id }, { desktop: true });
 		}
-		return { ok: true, summary: `${hits.length} 个方案即将到期:${hits.map((h)=>`${h.name}(${h.startDate})`).join('、')}`.slice(0, 400) };
+		return { ok: true, summary: `${hits.length} 个方案即将到期：${hits.map((h)=>`${h.name}(${h.startDate})`).join('、')}`.slice(0, 400) };
 	}
 	const resolved = deps.resolved || await (deps.resolveHeadlessProfile || resolveHeadlessProfile)(spec);
 	if(!resolved){ return { ok: false, error: '没有可用的接口配置/模型' }; }

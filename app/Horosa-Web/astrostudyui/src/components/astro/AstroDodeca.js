@@ -2,6 +2,7 @@
 // 十二分度（Dodecatemoria / 12th-parts）：座内度数 ×12 自座首前进。纯前端派生，嵌于本命「古典」tab。
 import { Component } from 'react';
 import { astroSymbol, fmtNum, cardStyle, SmallTable, signCnName as sn } from './AstroExtraCommon';
+import Hint from '../common/Hint';
 import { SIGN_ORDER } from '../../divination/data/signs';
 
 function norm360(x){ return ((x % 360) + 360) % 360; }
@@ -35,7 +36,7 @@ class AstroDodeca extends Component {
 		});
 		return (
 			<div style={cardStyle}>
-				<div style={{ fontWeight: 600, marginBottom: 8, fontSize: 13 }}>十二分度（Dodecatemoria）</div>
+				<div style={{ fontWeight: 600, marginBottom: 8, fontSize: 13 }}>十二分度（Dodecatemoria）<Hint>座内度数×12 自该座 0° 起前进取得；古典用于细察星体精微落点。「再12分度」= 对 12 分度再取一次 12 分度（双重细分），用于区分出生时刻极为接近的两盘。</Hint></div>
 				<SmallTable
 					rowKey={(r) => r.id}
 					rows={rows}
@@ -46,7 +47,6 @@ class AstroDodeca extends Component {
 						{ key: 'sign2', title: '再12分度', render: (_v, r) => `${sn(r.sign2)} ${fmtNum(r.signlon2, 1)}°` },
 					]}
 				/>
-				<div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginTop: 6 }}>座内度数×12 自该座 0° 起前进取得；古典用于细察星体精微落点。「再12分度」= 对 12 分度再取一次 12 分度（双重细分），用于区分出生时刻极为接近的两盘。</div>
 			</div>
 		);
 	}

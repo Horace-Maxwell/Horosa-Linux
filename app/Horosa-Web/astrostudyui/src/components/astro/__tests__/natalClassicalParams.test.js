@@ -15,7 +15,7 @@ describe('natalClassicalParams(单源 helper)', () => {
 			date: '1990-01-01', hsys: 1, zodiacal: 0,
 			termsVariant: 0, geminiBoundEmended: 0, westNodeType: 'mean', sectBuffer: 'geo',
 			leoBoundFirst: 0, triplicity: 'Dorothean', lotReversal: 1,
-			houseCuspAdvance: 5, cazimiOrb: 17 / 60, combustOrb: 8.5, underBeamsOrb: 17,
+			houseCuspAdvance: 0, cazimiOrb: 17 / 60, combustOrb: 8.5, underBeamsOrb: 17,
 			vocMode: 'classic', vocIncludeOuter: 0, fixedStarOrb: 1, fixedStarOrbMode: 'school',
 			antisciaOrb: 1, viaCombustaVariant: 'standard',
 			lotsDocReverse: 0, nodeExaltation: 0,
@@ -28,7 +28,7 @@ describe('natalClassicalParams(单源 helper)', () => {
 		const out = natalClassicalParams({
 			termsVariant: 3, geminiBoundEmended: 1, westNodeType: 'true', sectBuffer: 'ptolemy5',
 			leoBoundFirst: 1, triplicity: 'Ptolemaic', lotReversal: 0,
-			houseCuspAdvance: 0, cazimiOrb: 1, combustOrb: 8, underBeamsOrb: 15,
+			houseCuspAdvance: 5, cazimiOrb: 1, combustOrb: 8, underBeamsOrb: 15,
 			vocMode: 'kenodromia', vocIncludeOuter: 1, fixedStarOrb: 2, fixedStarOrbMode: 'byMagnitude',
 			antisciaOrb: 2, viaCombustaVariant: 'narrow',
 			lotsDocReverse: 1, nodeExaltation: 1,
@@ -36,7 +36,7 @@ describe('natalClassicalParams(单源 helper)', () => {
 		expect(out).toEqual({
 			termsVariant: 3, geminiBoundEmended: 1, westNodeType: 'true', sectBuffer: 'ptolemy5',
 			leoBoundFirst: 1, triplicity: 'Ptolemaic', lotReversal: 0,
-			houseCuspAdvance: 0, cazimiOrb: 1, combustOrb: 8, underBeamsOrb: 15,
+			houseCuspAdvance: 5, cazimiOrb: 1, combustOrb: 8, underBeamsOrb: 15,
 			vocMode: 'kenodromia', vocIncludeOuter: 1, starOrb: 2, starOrbMode: 'byMagnitude',
 			antisciaOrb: 2, viaCombustaVariant: 'narrow',
 			lotsDocReverse: 1, nodeExaltation: 1,

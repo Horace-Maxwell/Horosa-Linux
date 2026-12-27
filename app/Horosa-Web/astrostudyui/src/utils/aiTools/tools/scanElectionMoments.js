@@ -34,9 +34,9 @@ export default {
 	undoKind: 'none',
 	origins: ['in-app', 'mcp'],
 	timeoutMs: 180000,
-	description: `择日盘(西洋择时判读)在一个窗口里逐个候选时刻打分排名:mode=hours = 当日 6–22 点逐时,days = 起点起 14 日同一时刻(与择日盘页两个按钮同口径)。options 与 cast_technique technique=election 同(用事类型 / 流派 / 口径 / 本命合参 natalRecordId / 危象日 crisisDate …)。只读不建档;要看某一刻的完整判读再用 cast_technique。${GUIDE}:用户问「今天几点最好 / 这两周哪天好」时调用。`,
+	description: `择日盘(西洋择时判读)在一个窗口里逐个候选时刻打分排名：mode=hours = 当日 6–22 点逐时，days = 起点起 14 日同一时刻(与择日盘页两个按钮同口径)。options 与 cast_technique technique=election 同(用事类型 / 流派 / 口径 / 本命合参 natalRecordId / 危象日 crisisDate …)。只读不建档；要看某一刻的完整判读再用 cast_technique。${GUIDE}：用户问「今天几点最好 / 这两周哪天好」时调用。`,
 	inputSchema: { type: 'object', additionalProperties: false, required: ['source'], properties: {
-		source: { ...SOURCE_SCHEMA, description: '起点:record = 已存择日事盘(按它的存档口径)/ timepoint = 起课时间与地点(与 cast_technique 同)' },
+		source: { ...SOURCE_SCHEMA, description: '起点：record = 已存择日事盘(按它的存档口径)/ timepoint = 起课时间与地点(与 cast_technique 同)' },
 		mode: { type: 'string', enum: ['hours', 'days'], default: 'hours' },
 		options: { type: 'object', additionalProperties: true, description: '与 cast_technique technique=election 的 options 同(describe_settings facet=mount technique=election 看全表)' },
 		limit: { type: 'integer', minimum: 1, maximum: 17, default: 5, description: '回前几名' },
@@ -51,7 +51,7 @@ export default {
 		const record = (built.source && built.source.record) || {};
 		const baseStr = record.divTime || record.birth || '';
 		const cands = electionScanCandidates(baseStr, args.mode || 'hours');
-		if(!cands.length){ return { ok: false, code: 'E_ARGS_INVALID', message: '起点时刻没取到(record 要有起课时间,或 timepoint 给 divTime)' }; }
+		if(!cands.length){ return { ok: false, code: 'E_ARGS_INVALID', message: '起点时刻没取到(record 要有起课时间，或 timepoint 给 divTime)' }; }
 		let stored = {};
 		try{ const p = typeof record.payload === 'string' ? JSON.parse(record.payload) : record.payload; stored = p && typeof p === 'object' ? p : {}; }catch(e){ stored = {}; }
 		const opts = { ...stored, ...mount.sanitizeOptionsToSchema('election', args.options || {}) };
@@ -86,7 +86,7 @@ export default {
 			mode: args.mode || 'hours', total: ranked.length, failed: cands.length - ranked.length,
 			ranked: ranked.slice(0, limit).map(({ time, score, grade, crit, high, vetoed })=>({ time, score, grade, crit, high, vetoed: !!vetoed })),
 			recommendation: wf.buildScanRecommendation(ranked),
-		}, summary: `${args.mode === 'days' ? '14 日' : '当日逐时'}择优:${ranked.length} 个时刻已评,排第一的是 ${ranked[0].time}(${ranked[0].score} 分${ranked[0].vetoed ? ',但被本用事一票否决' : ''})`,
+		}, summary: `${args.mode === 'days' ? '14 日' : '当日逐时'}择优：${ranked.length} 个时刻已评，排第一的是 ${ranked[0].time}(${ranked[0].score} 分${ranked[0].vetoed ? '，但被本用事一票否决' : ''})`,
 		...(built.assumptions && built.assumptions.length ? { assumptions: built.assumptions } : {}) };
 	},
 };

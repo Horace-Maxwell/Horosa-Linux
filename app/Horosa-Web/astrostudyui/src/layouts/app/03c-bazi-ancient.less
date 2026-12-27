@@ -150,12 +150,11 @@
     }
 
     .horosa-workspace-shell .horosa-bazi-xy-chip-naying {
+        min-width: 0;
+        overflow-wrap: break-word;
         color: var(--horosa-text-secondary);
         font-style: normal;
         font-size: var(--horosa-fs-caption);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
     }
 
     .horosa-workspace-shell .horosa-bazi-xy-meta {
@@ -238,6 +237,10 @@
         margin-left: 1px;
     }
 
+    :root[data-horosa-script='en'] .horosa-workspace-shell .horosa-bazi-fine-siling::after {
+        content: 'ruling';
+    }
+
     .horosa-workspace-shell .horosa-bazi-info-mini-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -257,15 +260,14 @@
     }
 
     .horosa-workspace-shell .horosa-bazi-info-mini-grid strong {
+        min-width: 0;
+        overflow-wrap: break-word;
         display: block;
-        overflow: hidden;
         margin-top: 3px;
         color: var(--horosa-text);
         font-size: var(--horosa-fs-subtitle);
         font-weight: 820;
         line-height: 1.15;
-        text-overflow: ellipsis;
-        white-space: nowrap;
     }
 
     .horosa-workspace-shell .horosa-bazi-legacy-ui .horosa-bazi-chart-panel {
@@ -308,7 +310,7 @@
         flex: 0 0 auto;
         border: 0;
         background: transparent;
-        color: #1682f3;
+        color: var(--horosa-link);
         font-size: var(--horosa-fs-title);
         font-weight: 760;
         cursor: pointer;
@@ -650,7 +652,7 @@
 
     .horosa-workspace-shell .horosa-bazi-legacy-card-list h3 {
         margin: 0 0 10px;
-        color: var(--horosa-gold);
+        color: var(--horosa-gold-ink);
         font-size: var(--horosa-fs-title-sm);
         font-weight: 840;
     }
@@ -676,7 +678,7 @@
     .horosa-workspace-shell .horosa-bazi-legacy-simple-list strong {
         display: block;
         margin-bottom: 8px;
-        color: var(--horosa-gold);
+        color: var(--horosa-gold-ink);
         font-size: var(--horosa-fs-title-sm);
         font-weight: 820;
     }

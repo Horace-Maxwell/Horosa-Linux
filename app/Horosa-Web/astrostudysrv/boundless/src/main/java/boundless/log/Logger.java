@@ -13,7 +13,6 @@ import boundless.utility.StringUtility;
  */
 public abstract class Logger {
 	public static org.slf4j.Logger globalLog = LoggerFactory.getLogger(Logger.class);
-//	public static org.apache.logging.log4j.Logger globalLog = LogManager.getLogger(Logger.class);
 	
 	public static boolean isDebug = true;
 	

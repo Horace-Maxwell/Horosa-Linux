@@ -6,7 +6,6 @@ import { pointName } from '../../utils/directedFigures';
 import { SideColumn, SidePanelHead, AspectTable, WheelSplit, FillCard } from './progPageLayout';
 import * as AstroConst from '../../constants/AstroConst';
 import * as AstroText from '../../constants/AstroText';
-import * as AstroHelper from './AstroHelper';
 import request from '../../utils/request';
 import * as Constants from '../../utils/constants';
 import { convertToArray} from '../../utils/helper';
@@ -20,6 +19,25 @@ import { silentTechniquePanelsEnabled } from '../../utils/perfFlags';
 import { natalClassicalParams, transitOrbDefault, followTransitOrb } from './AstroExtraCommon';
 import { pruneStaleClassicalParams } from '../../utils/classicalChartGlobals';
 import { DIRECTION_PAGE_SETTINGS } from '../../utils/directionPageSettings';
+import { createOwnAxisPrefetch } from '../../utils/ownAxisStepPrefetch';
+
+// 表单给的值 + 页面现有参数 → 请求体;真提交与步进预取同一个函数出
+function stepParams(base, values){
+	let params = {
+		...base
+	};
+
+	if(values.zone){
+		params.dirZone = values.zone;
+	}
+	if(values.ad){
+		params.ad = values.ad;
+	}
+	if(values.datetime){
+		params.datetime = values.datetime.format('YYYY-MM-DD HH:mm:ss');
+	}
+	return params;
+}
 
 class AstroSolarArc extends Component{
 
@@ -71,6 +89,13 @@ class AstroSolarArc extends Component{
 		}
 
 		this.submit = this.submit.bind(this);
+		// 本页自己的时间轴:步进后先备好前后几步(请求体与 submit 同一个函数出)
+		this.stepAhead = createOwnAxisPrefetch(()=>({
+			datetime: this.state.params.datetime,
+			path: '/predict/solararc',
+			taskAt: (dt)=>(this.props.value && this._valuesOf ? stepParams(this.state.params, this._valuesOf(dt, dt.ad)) : null),
+		}));
+		this.selectStep = this.selectStep.bind(this);
 		this.fieldsChanged = this.fieldsChanged.bind(this);
 		this.requestDirection = this.requestDirection.bind(this);
 		this.genNatalParams = this.genNatalParams.bind(this);
@@ -109,7 +134,7 @@ class AstroSolarArc extends Component{
 		return (
 			<span>
 				<span style={{fontFamily: AstroConst.AstroFont}}>{one.label}</span>
-				{one.info ? <span style={{fontFamily: AstroConst.NormalFont}}>{`(${one.info})`}</span> : null}
+				{one.info ? <span style={{fontFamily: AstroConst.TextFont}}>{`(${one.info})`}</span> : null}
 			</span>
 		);
 	}
@@ -197,23 +222,18 @@ class AstroSolarArc extends Component{
 		this.setState(st, ()=>{
 			const chartValue = chartValueAtRequest;
 			saveModuleAISnapshotLazy('solararc', ()=>buildPredictiveSnapshotText(chartValue, st.params, result, 'solararc'), this.snapshotMeta());
+			this.stepAhead.settled();
 		});
 	}
 
-	submit(values){
-		let params = {
-			...this.state.params
-		};
+	selectStep(unit, { valuesOf }){
+		this._valuesOf = valuesOf;
+		this.stepAhead.select(unit);
+	}
 
-		if(values.zone){
-			params.dirZone = values.zone;
-		}
-		if(values.ad){
-			params.ad = values.ad;
-		}
-		if(values.datetime){
-			params.datetime = values.datetime.format('YYYY-MM-DD HH:mm:ss');
-		}
+	submit(values, from){
+		if(from){ this._valuesOf = from.valuesOf; this.stepAhead.note(from.step); }
+		const params = stepParams(this.state.params, values);
 		if(this.props.value){
 			this.requestDirection(params);
 		}
@@ -357,12 +377,6 @@ class AstroSolarArc extends Component{
 
 
 		let height = this.props.height ? this.props.height : 760;
-		let style = {
-			height: (height-20) + 'px',
-			boxSizing: 'border-box',   // 内距计入高度,不再比面板高 5px
-			overflowY:'auto', 
-			overflowX:'hidden',
-		};
 
 		return (
 			<div>
@@ -385,7 +399,7 @@ class AstroSolarArc extends Component{
 							{/* 右栏与星运其它带盘页同一个件:固定头(时间与设置,不随滚动)+ 下半整体滚动;顶部留安全距离 */}
 							<SideColumn style={{ height: '100%' }} head={(
 								<div>
-									<SidePanelHead title="太阳弧" desc="真太阳弧:推运日太阳行度作为弧,全盘各点在黄道上同推这段弧;外圈为向运位置。" />
+									<SidePanelHead title="太阳弧" desc="真太阳弧：推运日太阳行度作为弧，全盘各点在黄道上同推这段弧；外圈为向运位置。" />
 								<Row>
 									<Col span={24}>
 										<AstroDirectionForm {...fields}
@@ -394,13 +408,14 @@ class AstroSolarArc extends Component{
 											hideMeanOrb   /* 弧类走 solararc.compute:-1 档与 1° 同结果,隐掉 */
 											onFieldsChange={this.fieldsChanged}
 											onSubmit={this.submit}
+											onStepSelect={this.selectStep}
 										/>							
 									</Col>
 								</Row>
 								</div>
 							)}>
 							<FillCard grow title="相位">
-								<AspectTable chart={this.shownDirChart()} moverTitle="弧推星" renderPoint={(id, side)=>(<span style={{ whiteSpace: 'nowrap' }}>{this.renderPlanetLabel(side === 'dir' ? this.shownDirChart() : this.props.value, id)} {pointName(id)}</span>)} />
+								<AspectTable chart={this.shownDirChart()} moverTitle="弧推星" renderPoint={(id, side)=>(<span>{this.renderPlanetLabel(side === 'dir' ? this.shownDirChart() : this.props.value, id)} {pointName(id)}</span>)} />
 							</FillCard>
 							</SideColumn>
 					</React.Fragment>

@@ -20,7 +20,7 @@
     ],
     "category": "Utility",
     "shortDescription": "Horosa (星阙): astrology and divination workstation",
-    "longDescription": "Horosa is a desktop workstation for Western and Chinese divination arts: Western and Vedic astrology, BaZi, Zi Wei Dou Shu, Qi Men Dun Jia, Da Liu Ren, Tai Yi and Liu Yao. Charts are cast offline on your own computer; forecasting, classical references and optional AI reading sit in the same window. The interface is available in Simplified Chinese, Traditional Chinese and English and follows the system language on first launch.\n星阙是一套中西术数工作站:西方与印度占星、八字、紫微斗数、奇门遁甲、大六壬、太乙、六爻。排盘在本机离线完成,推运、典籍与可选的 AI 解读都在同一个窗口里。界面有简体中文、繁体中文和英文,第一次启动时跟随系统语言。",
+    "longDescription": "Horosa is a desktop workstation for Western and Chinese divination arts: Western and Vedic astrology, BaZi, Zi Wei Dou Shu, Qi Men Dun Jia, Da Liu Ren, Tai Yi and Liu Yao. Charts are cast offline on your own computer; forecasting, classical references and optional AI reading sit in the same window. The interface is available in Simplified Chinese, Traditional Chinese, English and Japanese and follows the system language on first launch.\n星阙是一套中西术数工作站：西方与印度占星、八字、紫微斗数、奇门遁甲、大六壬、太乙、六爻。排盘在本机离线完成，推运、典籍与可选的 AI 解读都在同一个窗口里。界面有简体中文、繁体中文、英文和日文，第一次启动时跟随系统语言。",
     "publisher": "Horace Maxwell",
     "linux": {
       "deb": {
@@ -42,7 +42,7 @@
         }
       },
       "rpm": {
-        "release": "2",
+        "release": "1",
         "desktopTemplate": "linux/horosa.desktop.hbs",
         "depends": [
           "libwebkit2gtk-4.1.so.0()(64bit)",

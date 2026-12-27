@@ -1,4 +1,5 @@
 // 占星地图两个参考图层:纬圈按最长昼推纬度;日食路径 / 气候带进 AI 快照。
+import { buildAcgLines } from '../acgLineModel';
 import fs from 'fs';
 import path from 'path';
 import {
@@ -15,7 +16,7 @@ describe('纬圈纬度', ()=>{
 			expect(Math.abs(latitudeForLongestDay(hours, PTOLEMY_OBLIQUITY) - lat)).toBeLessThan(0.1);
 		});
 	});
-	it('12 时是赤道,24 时是极圈(90° − 黄赤交角)', ()=>{
+	it('12 时是赤道，24 时是极圈(90° − 黄赤交角)', ()=>{
 		expect(latitudeForLongestDay(12, 23.44)).toBeCloseTo(0, 6);
 		expect(latitudeForLongestDay(24, 23.44)).toBeCloseTo(90 - 23.44, 6);
 	});
@@ -51,7 +52,7 @@ describe('气候带线', ()=>{
 		expect(text).toContain('非中心食');
 		expect(text).not.toContain('偏食没有中心线');
 	});
-	it('每带两条边界,夹住中线', ()=>{
+	it('每带两条边界，夹住中线', ()=>{
 		const rows = climesLines('klimata', 'ptolemy', 23.44);
 		buildBands().forEach((band)=>{
 			const edges = rows.filter((row)=>row.kind === 'edge' && row.band === band.n).map((row)=>row.lat).sort((a, b)=>a - b);
@@ -83,13 +84,13 @@ const ECLIPSE = {
 describe('日食摘要', ()=>{
 	it('写出食型、时刻、食甚地点、带宽和路径起止', ()=>{
 		const text = eclipseSummaryLines(ECLIPSE).join('\n');
-		expect(text).toContain('出生前最近一次日食:全食');
+		expect(text).toContain('出生前最近一次日食：全食');
 		// local 是按出生盘时区折算的时刻,不是食甚地点的当地时间
 		expect(text).toContain('2017/08/21 13:25(出生地时区)');
 		expect(text).not.toContain('(当地)');
 		expect(text).toContain('36.97°N 87.67°W');
 		// 没有边界线时只能报本影直径,并注明是投影面上的量(不能读成地面带宽)
-		expect(text).toContain('本影直径 106 km(投影面上的量,不是地面带宽)');
+		expect(text).toContain('本影直径 106 km(投影面上的量，不是地面带宽)');
 	});
 	it('有两侧边界时报食甚处的地面带宽(2026-08-12:投影面 132 km,地面约 300 km)', ()=>{
 		const e = {
@@ -130,10 +131,10 @@ describe('进 AI 快照', ()=>{
 		setAcgSnapshot(data, { climes: 'klimata', climesObliquity: 'ptolemy' });
 		text = buildAcgSectionText();
 		expect(text).not.toContain('◆ 日食路径');
-		expect(text).toContain('◆ 七气候带(黄赤交角 23.8556°,经典:托勒密值)');
+		expect(text).toContain('◆ 七气候带(黄赤交角 23.8556°,经典：托勒密值)');
 		expect(text).toContain('第 1 带 · 麦罗埃 16.45°N');
 	});
-	it('纬圈只列北半球,改进档写出生时刻的黄赤交角', ()=>{
+	it('纬圈只列北半球，改进档写出生时刻的黄赤交角', ()=>{
 		setAcgSnapshot(data, { climes: 'parallels', climesObliquity: 'date' });
 		expect(climesSummaryLines('parallels', 'date', 23.4371)[0]).toContain('23.4371°');
 		const text = buildAcgSectionText();
@@ -153,10 +154,12 @@ describe('七气候带地名', ()=>{
 	});
 	it('地图上中线标签画在标签层(压在行星线之上)并带底片,单双号错开经度', ()=>{
 		const src = fs.readFileSync(path.resolve(__dirname, '../../components/acg/AcgD3Map.js'), 'utf8');
-		const body = src.slice(src.indexOf('drawClimes(data, th) {'), src.indexOf('drawEclipse(data, th) {'));
+		const body = src.slice(src.indexOf('	climeLabel(at, name) {'), src.indexOf('	drawAll() {'));
 		expect(body).toContain('this.labelG.append');
 		expect(body).toContain("attr('fill', th.chipBg)");
 		expect(body).not.toContain("this.geoG.append('text')");
-		expect(body).toMatch(/% 2 \? -172 : -112/);
+		// 画哪些、标签放哪条经度由线表定(平面图与地球仪同一份)
+		const rows = buildAcgLines({ value: { planets: {} }, climes: 'klimata', climesObliquity: 'ptolemy' }, { geo: { climes: '#6fb3a8' }, colors: {} }, true).filter((x)=>x.label);
+		expect(rows.map((x)=>x.label.at.lon)).toEqual([-172, -112, -172, -112, -172, -112, -172]);
 	});
 });

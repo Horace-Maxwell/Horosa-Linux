@@ -2,8 +2,8 @@
 // 昼·三传壬午→丁丑→空申·重审课——2026-08-28 本地链 dump 定谳)。判定单源:排盘=主六壬页
 // 同一函数族(涉害 byte-perfect 核),此处红=主排盘变,择日强制显影。
 // 判别纪律(定案19):贵人流派/阴阳系/月将两档/昼夜界/换日五档逐键「换档必变盘」;
-// 昼夜界修正实抓:几何中心日出方程偏晚 ~4 分(07:40 误判夜),升级 zenith=90.833° 标准式
-// (上边缘+折射)后与民用日出对齐(07:30 夜/07:40 昼,真值 07:36)。
+// 昼夜界 = 主功能的盘(/chart 的 isDiurnal):太阳中心过地平那一秒翻。曾按「看得见的日出」(早约 4 分钟)判,
+// 日出日落前后那几分钟扫描说昼贵、主六壬盘排夜贵。
 import fs from 'fs';
 import path from 'path';
 import { LIURENG_CONDITION_TYPES, makeLiurengZeriEvalCtx, compileLiurengTree, newLiurengLeaf, liurengLeafSummary } from '../liurengZeriConditionTypes';
@@ -180,15 +180,39 @@ describe('🔴 扫描参数逐键判别(换档必变盘;定案19)', ()=>{
 		expect(b.sanChuan.name).toBe('无依课');
 	});
 
-	it('🔴 昼夜界(日出 07:36 修正实抓):07:30 夜贵亥 / 07:40 昼贵卯 确不同;日落 17:00 前后再证', ()=>{
-		const a = pan({}, '2026-01-01', '07:30:00');
-		const b = pan({}, '2026-01-01', '07:40:00');
+	it('🔴 昼夜界与主功能的盘同一秒:07:40:42 夜贵亥 / 07:40:43 昼贵卯;日落 16:54:35(星历排盘实测)', ()=>{
+		const a = pan({}, '2026-01-01', '07:40:42');
+		const b = pan({}, '2026-01-01', '07:40:43');
 		expect(a.diurnal).toBe(false);
 		expect(b.diurnal).toBe(true);
 		expect(guiAt(a)).toBe('亥');
 		expect(guiAt(b)).toBe('卯');
-		expect(isDiurnalLocal('2026-01-01', '16:55:00', 39.9, 116.46, 8)).toBe(true);
-		expect(isDiurnalLocal('2026-01-01', '17:05:00', 39.9, 116.46, 8)).toBe(false);
+		expect(isDiurnalLocal('2026-01-01', '16:54:34', 39.9, 116.46, 8)).toBe(true);
+		expect(isDiurnalLocal('2026-01-01', '16:54:35', 39.9, 116.46, 8)).toBe(false);
+		// 别处的四个分界(同一套星历排盘二分到秒)
+		[['2026-06-21', '04:50:50', '19:41:00', 39.9, 116.46], ['2026-12-24', '06:50:59', '17:13:17', 26.0833, 119.3167],
+			['2026-12-28', '06:52:39', '17:15:35', 26.0833, 119.3167], ['1900-03-05', '07:16:39', '17:49:00', 60.1, 114.9]].forEach(([d, rise, set, lat, lon])=>{
+			const sec = (t, n)=>{ const p = t.split(':').map(Number); const v = p[0] * 3600 + p[1] * 60 + p[2] + n; return [v / 3600, (v % 3600) / 60, v % 60].map((x)=>`${Math.floor(x)}`.padStart(2, '0')).join(':'); };
+			const at = (t, n)=>isDiurnalLocal(d, sec(t, n), lat, lon, 8);
+			expect([d, at(rise, -2), at(rise, 1), at(set, -2), at(set, 1)]).toEqual([d, false, true, true, false]);
+		});
+	});
+	it('🔴 高纬:极昼恒昼、极夜恒夜;一夜只有二十来分钟也找得出来,不会整段漏掉', async ()=>{
+		for(let h = 0; h < 24; h += 1){
+			expect(isDiurnalLocal('2026-06-21', `${String(h).padStart(2, '0')}:30:00`, 69.6, 18.9, 2)).toBe(true);
+			expect(isDiurnalLocal('2026-12-21', `${String(h).padStart(2, '0')}:30:00`, 69.6, 18.9, 1)).toBe(false);
+		}
+		const geo = { zone: '+03:00', gpsLon: 25.7, gpsLat: 66.54 };
+		let night = 0;
+		for(let s = 0; s < 86400; s += 20){
+			const t = [s / 3600, (s % 3600) / 60, s % 60].map((x)=>`${Math.floor(x)}`.padStart(2, '0')).join(':');
+			if(!isDiurnalLocal('2026-06-21', t, geo.gpsLat, geo.gpsLon, 3)){ night += 20; }
+		}
+		expect(night).toBeGreaterThan(300);
+		expect(night).toBeLessThan(3600);
+		const tree = compileLiurengTree({ kind: 'group', joiner: 'all', children: [{ ...newLiurengLeaf('zhou_ye'), params: { value: 'night' } }] });
+		const { intervals } = await scanLiureng({ cfg: { startDate: '2026-06-21', startTime: '00:00', endDate: '2026-06-21', endTime: '23:59' }, geoParams: geo, options: {}, tree });
+		expect(Math.abs(intervals.reduce((n, r)=>n + r.durationSec, 0) - night)).toBeLessThanOrEqual(60);
 	});
 
 	it('换日档 after23NewDay(23:30):两档日柱不同→三传确不同', ()=>{

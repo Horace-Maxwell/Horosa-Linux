@@ -107,13 +107,12 @@
     }
 
     /* ── 星阙金 W1·角色②「竖栏 rail」皮(配 tabPosition='right'/'left') ────
-       选中行:3px 圆头边条(伪元素,吃 ink token)+浅金底;行高统一;与角色①同
+       选中行 = 浅金底;每一项左右顶到栏边、上下相接(见 22b「竖排页签」);与角色①同
        动效 token。宿主加 className="xq-tabs xq-tabs-rail"。 */
     .xq-tabs-rail.ant-tabs > .ant-tabs-nav .ant-tabs-tab {
         position: relative;
-        margin: 2px 0;
+        margin: 0;
         padding: 8px 14px;
-        border-radius: 8px;
         transition: color var(--horosa-tab-motion, 200ms) var(--horosa-tab-ease, ease),
             background var(--horosa-tab-motion, 200ms) var(--horosa-tab-ease, ease);
     }
@@ -257,9 +256,9 @@
         content: "\25B4";
     }
 
-    /* 横排页签条放不下时:右端出页签库自带的「···」更多按钮,点开列出看不见的那几个页签(键盘也能走);
-       滚轮 / 触控板照样能横滚,哪一端还有内容哪一端边缘渐隐。只有渐隐时,看不见的页签几乎没人发现
-       (可滚动页签的通行做法是露半个页签作提示;antd Tabs 放不下的页签收进「更多」下拉)。放得下时页签库自己把它藏起来。 */
+    /* 横排页签条放不下时:条上只留完整的页签,放不下的整个收进右端页签库自带的「···」菜单(键盘也能走);
+       滚轮 / 触控板照样能横滚。没完整露出来的那颗由 wholeTabs.js 打上 data-cut,这里把它藏掉 —— 不露半截字,也不用边缘渐隐
+       (渐隐会把条上最后一颗完整的页签也盖淡)。放得下时页签库自己把「···」藏起来。 */
     .xq-tabs.ant-tabs-top > .ant-tabs-nav .ant-tabs-nav-operations,
     .xq-tabs.ant-tabs-bottom > .ant-tabs-nav .ant-tabs-nav-operations {
         align-self: center;
@@ -282,141 +281,12 @@
         box-shadow: none;
     }
 
-    .xq-tabs.ant-tabs-top > .ant-tabs-nav .ant-tabs-nav-wrap.ant-tabs-nav-wrap-ping-left,
-    .xq-tabs.ant-tabs-bottom > .ant-tabs-nav .ant-tabs-nav-wrap.ant-tabs-nav-wrap-ping-left {
-        -webkit-mask-image: linear-gradient(to right, transparent 0, #000 26px);
-        mask-image: linear-gradient(to right, transparent 0, #000 26px);
+    .ant-tabs > .ant-tabs-nav .ant-tabs-tab[data-cut] {
+        opacity: 0;
+        pointer-events: none;
     }
 
-    .xq-tabs.ant-tabs-top > .ant-tabs-nav .ant-tabs-nav-wrap.ant-tabs-nav-wrap-ping-right,
-    .xq-tabs.ant-tabs-bottom > .ant-tabs-nav .ant-tabs-nav-wrap.ant-tabs-nav-wrap-ping-right {
-        -webkit-mask-image: linear-gradient(to left, transparent 0, #000 26px);
-        mask-image: linear-gradient(to left, transparent 0, #000 26px);
-    }
-
-    .xq-tabs.ant-tabs-top > .ant-tabs-nav .ant-tabs-nav-wrap.ant-tabs-nav-wrap-ping-left.ant-tabs-nav-wrap-ping-right,
-    .xq-tabs.ant-tabs-bottom > .ant-tabs-nav .ant-tabs-nav-wrap.ant-tabs-nav-wrap-ping-left.ant-tabs-nav-wrap-ping-right {
-        -webkit-mask-image: linear-gradient(to right, transparent 0, #000 26px, #000 ~"calc(100% - 26px)", transparent 100%);
-        mask-image: linear-gradient(to right, transparent 0, #000 26px, #000 ~"calc(100% - 26px)", transparent 100%);
-    }
-
-    .xq-nav-list {
-        display: grid;
-        gap: 12px;
-        padding: 2px 0 10px;
-    }
-
-    .xq-nav-group {
-        display: grid;
-        gap: 6px;
-    }
-
-    .xq-nav-group-title {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 0 8px;
-        color: var(--horosa-muted);
-        font-size: var(--horosa-fs-caption);
-        font-weight: 750;
-        letter-spacing: 0.08em;
-    }
-
-    .xq-nav-group-title::after {
-        content: '';
-        flex: 1 1 auto;
-        height: 1px;
-        background: linear-gradient(90deg, var(--horosa-border), transparent);
-    }
-
-    .xq-nav-group-items {
-        display: grid;
-        gap: 5px;
-    }
-
-    .xq-nav-item {
-        display: grid;
-        grid-template-columns: 32px minmax(0, 1fr);
-        align-items: center;
-        gap: 9px;
-        width: 100%;
-        min-height: 42px;
-        padding: 5px 9px;
-        border: 1px solid transparent;
-        border-radius: 8px;
-        background: transparent;
-        color: var(--horosa-text-soft);
-        text-align: left;
-        cursor: pointer;
-        transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
-    }
-
-    .xq-nav-item:hover {
-        border-color: var(--horosa-border);
-        background: var(--horosa-panel-soft);
-        color: var(--horosa-accent-strong);
-    }
-
-    .xq-nav-item-active {
-        border-color: var(--horosa-border-strong);
-        background:
-            radial-gradient(circle at 12% 18%, var(--horosa-cyan-soft), transparent 42%),
-            linear-gradient(90deg, var(--horosa-accent-soft), transparent 112%),
-            var(--horosa-panel-soft);
-        color: var(--horosa-accent-strong);
-        box-shadow: 0 8px 18px rgba(47, 115, 224, 0.10);
-    }
-
-    .xq-nav-item-icon {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 30px;
-        height: 30px;
-        border: 1px solid var(--horosa-border);
-        border-radius: 8px;
-        background:
-            linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent),
-            var(--horosa-panel-bg);
-        color: currentColor;
-        font-size: var(--horosa-fs-title);
-    }
-
-    .xq-nav-item-active .xq-nav-item-icon {
-        border-color: var(--horosa-accent);
-        box-shadow: 0 0 0 3px var(--horosa-cyan-soft);
-    }
-
-    .xq-nav-item-copy {
-        display: grid;
-        min-width: 0;
-        gap: 2px;
-    }
-
-    .xq-nav-item-group {
-        color: var(--horosa-muted);
-        font-size: var(--horosa-fs-caption);
-        font-weight: 600;
-        line-height: 1;
-    }
-
-    .xq-nav-item-label {
-        overflow: hidden;
-        font-size: var(--horosa-fs-subtitle);
-        font-weight: 650;
-        line-height: 1.2;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .xq-drawer-nav .ant-drawer-body {
-        padding: 12px 10px;
-    }
-
-    .xq-drawer-nav .ant-drawer-content {
-        border-radius: 0 var(--horosa-radius) var(--horosa-radius) 0;
-    }
-
+    /* 导航弹层:跟随主题的实底浮层。左栏 = 三组 + 真去过的页;右边按组铺卡片,卡片 = 图标 + 名字 */
     .xq-nav-popup {
         padding-bottom: 0;
     }
@@ -512,8 +382,7 @@
     }
 
     .xq-nav-popup-search input::placeholder {
-        color: #817d74;   /* 定色暗面板:不透明字色 ≥ 4.6:1(旧 rgba 叠透明度) */
-    }
+        color: #817d74;    }
 
     .xq-nav-popup-search kbd {
         display: inline-flex;
@@ -585,6 +454,20 @@
         text-align: left;
         cursor: pointer;
         transition: background 0.18s ease, color 0.18s ease;
+    }
+
+    /* 英日的分组名会折成两行:行距放开。英文没有单字标可用(「卜」译出来是一整个词,塞不进 30px),整列让给分组名 */
+    :root[data-horosa-script='ja'] .xq-nav-rail-item,
+    :root[data-horosa-script='en'] .xq-nav-rail-item {
+        line-height: 1.2;
+    }
+
+    :root[data-horosa-script='en'] .xq-nav-rail-item {
+        grid-template-columns: 1fr;
+    }
+
+    :root[data-horosa-script='en'] .xq-nav-rail-item > span:first-child {
+        display: none;
     }
 
     .xq-nav-rail-item-active {
@@ -714,30 +597,28 @@
     }
 
     .xq-nav-card-label strong {
+        min-width: 0;
+        overflow-wrap: break-word;
         display: block;
-        overflow: hidden;
         color: inherit;
         font-size: var(--horosa-fs-display);
         font-weight: 820;
         line-height: 1;
         letter-spacing: 0.02em;
-        text-overflow: ellipsis;
-        white-space: nowrap;
     }
 
     // 术法关键词命中提示（搜「卜卦盘」→辅盘卡片标注「含 卜卦盘」，让用户知道为何出现）。
     .xq-nav-card-hit {
+        min-width: 0;
+        overflow-wrap: break-word;
         display: block;
         margin-top: 4px;
-        overflow: hidden;
         color: rgba(232, 191, 122, 0.72);
         font-size: var(--horosa-fs-caption);
         font-style: normal;
         font-weight: 600;
         line-height: 1.2;
         letter-spacing: 0.01em;
-        text-overflow: ellipsis;
-        white-space: nowrap;
     }
 
     .xq-nav-section-卜 .xq-nav-card {
@@ -782,8 +663,7 @@
     }
 
     .xq-nav-tool-button:hover,
-    .xq-nav-tool-button:focus,
-    .xq-nav-tool-button-active {
+    .xq-nav-tool-button:focus {
         border-color: rgba(232, 191, 122, 0.52);
         background: #08090b;
         color: #f4ead8;
@@ -796,15 +676,6 @@
         min-height: 280px;
         color: #817d74;   /* 定色暗面板:不透明字色 ≥ 4.6:1(旧 rgba 叠透明度) */
         font-size: var(--horosa-fs-subtitle);
-    }
-
-    .xq-nav-micro-note {
-        justify-self: end;
-        margin-top: -4px;
-        padding-bottom: 2px;
-        color: #817d74;   /* 定色暗面板:不透明字色 ≥ 4.6:1(旧 rgba 叠透明度) */
-        font-size: var(--horosa-fs-body);
-        line-height: 18px;
     }
 
     @media (max-width: 1240px) {

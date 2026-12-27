@@ -103,9 +103,30 @@ describe('轨策 · 法五 字占（十一档）', () => {
 	test('一字·楷书缺字画 → 显式提示，不臆造', () => {
 		expect(qiGuaByZi({ text: '天', shu: 'kai' }).error).toContain('字画');
 	});
-	test('二字：以字数取数（1/1）', () => {
-		const r = qiGuaByZi({ text: '天地', hourZhi: '午' });
-		expect([r.up, r.lo]).toEqual(['乾', '乾']);   // 上1→乾、下1→乾
+	test('🔴 两字、三字数笔画，不是数字数（四字以上才「不必数画数」）；动爻不加时', () => {
+		// 西林寺额：西七画→艮、林八画→坤，十五画去二六十二余三
+		const r = qiGuaByZi({ text: '西林', strokes: [7, 8], hourZhi: '午' });
+		expect([r.up, r.lo, r.dongYao]).toEqual(['艮', '坤', 3]);
+		// 三字：一字为上卦、两字为下卦
+		const t = qiGuaByZi({ text: '三字经', strokes: [3, 6, 13], hourZhi: '午' });
+		expect([t.up, t.lo, t.dongYao]).toEqual(['离', '离', 4]);   // 3；6+13=19→3；22→4
+	});
+	test('两字、三字没给笔画 → 显式提示，不退回字数', () => {
+		expect(qiGuaByZi({ text: '天地', hourZhi: '午' }).error).toContain('笔画');
+		expect(qiGuaByZi({ text: '天地', strokes: [4], hourZhi: '午' }).error).toContain('笔画');
+	});
+	test('🔴 字占取爻不加时：「今日動靜如何」八数、五数，共十三数取初爻', () => {
+		const tones = ['平', '入', '去', '去', '平', '平'];
+		['子', '午', '亥'].forEach((h) => {
+			const r = qiGuaByZi({ text: '今日动静如何', tones, hourZhi: h });
+			expect([r.up, r.lo, r.dongYao]).toEqual(['坤', '巽', 1]);
+		});
+		// 要加时须明说
+		expect(qiGuaByZi({ text: '今日动静如何', tones, hourZhi: '子', addHour: true }).dongYao).toBe(2);
+	});
+	test('标点与空白不算字', () => {
+		expect(qiGuaByZi({ text: '西林？', strokes: [7, 8] }).up).toBe('艮');
+		expect(qiGuaByZi({ text: ' 天地人和。', tones: ['平', '去', '平', '上'] }).up).toBe('震');
 	});
 	test('四至十字：不数画数，只以平仄声调（平1 上2 去3 入4）', () => {
 		const r = qiGuaByZi({ text: '天地人和', tones: ['平', '去', '平', '上'], hourZhi: '午' });

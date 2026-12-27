@@ -1381,8 +1381,4 @@ public final class FileUtility {
     		throw new RuntimeException(e);
     	}
     }
-    
-    public static void main(String[] args) {
-    	String jar = "/Users/zjf/file/zjd/zjdapp.jar";
-    }
 }

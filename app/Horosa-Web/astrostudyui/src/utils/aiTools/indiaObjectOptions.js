@@ -19,9 +19,9 @@ function vargaChartOf(k){
 // 给 describe_settings 用:两项的全部档位
 export function indiaObjectOptionCatalog(){
 	return [
-		{ key: 'indiaVargaVariant', type: 'object', description: '分盘算法:键是分盘(d2 / d3 / d5 / d11 / d24 / d30),值是该分盘的算法;standard = 标准。只对这一次起盘生效',
+		{ key: 'indiaVargaVariant', type: 'object', description: '分盘算法：键是分盘(d2 / d3 / d5 / d11 / d24 / d30)，值是该分盘的算法；standard = 标准。只对这一次起盘生效',
 			charts: (AstroConst.INDIA_VARGA_VARIANT_CHARTS || []).map((c)=>({ chart: `d${c.chartnum}`, label: c.label, options: c.options.map((o)=>({ value: o.value, label: o.label })) })) },
-		{ key: 'indiaDashaVariants', type: 'object', description: '大运流派开关:键是开关名,值是该开关的档位;写回缺省 = 回到缺省。只对这一次起盘生效',
+		{ key: 'indiaDashaVariants', type: 'object', description: '大运流派开关：键是开关名，值是该开关的档位；写回缺省 = 回到缺省。只对这一次起盘生效',
 			switches: (AstroConst.INDIA_DASHA_VARIANT_SPECS || []).map((s)=>({ key: s.key, label: s.label, default: s.default, options: s.options.map((o)=>({ value: o.value, label: o.label })) })) },
 	];
 }
@@ -45,7 +45,7 @@ export function applyIndiaObjectOptions(technique, options, record){
 	if(opts.indiaVargaVariant !== undefined && opts.indiaVargaVariant !== null){
 		const raw = opts.indiaVargaVariant;
 		if(!isPlain(raw)){
-			ignored.push({ key: 'indiaVargaVariant', reason: 'invalid', message: '要给对象:键是分盘(如 d2),值是该分盘的算法' });
+			ignored.push({ key: 'indiaVargaVariant', reason: 'invalid', message: '要给对象：键是分盘(如 d2)，值是该分盘的算法' });
 		}else{
 			const map = { ...AstroConst.normalizeIndiaVargaVariantMap(fields.indiaVargaVariant ? fields.indiaVargaVariant.value : null) };
 			let ok = 0;
@@ -53,7 +53,7 @@ export function applyIndiaObjectOptions(technique, options, record){
 				const c = vargaChartOf(k);
 				const v = `${raw[k]}`;
 				if(!c){ ignored.push({ key: `indiaVargaVariant.${k}`, reason: 'invalid', message: `这张分盘没有可选算法(有可选算法的是 ${(AstroConst.INDIA_VARGA_VARIANT_CHARTS || []).map((x)=>`d${x.chartnum}`).join(' / ')})` }); return; }
-				if(!c.options.some((o)=>o.value === v)){ ignored.push({ key: `indiaVargaVariant.${k}`, reason: 'invalid', message: `${c.label} 没有「${v}」这一档;可选:${optText(c.options)}` }); return; }
+				if(!c.options.some((o)=>o.value === v)){ ignored.push({ key: `indiaVargaVariant.${k}`, reason: 'invalid', message: `${c.label} 没有「${v}」这一档；可选：${optText(c.options)}` }); return; }
 				if(v === 'standard'){ delete map[String(c.chartnum)]; }else{ map[String(c.chartnum)] = v; }
 				ok += 1;
 			});
@@ -67,7 +67,7 @@ export function applyIndiaObjectOptions(technique, options, record){
 	if(opts.indiaDashaVariants !== undefined && opts.indiaDashaVariants !== null){
 		const raw = opts.indiaDashaVariants;
 		if(!isPlain(raw)){
-			ignored.push({ key: 'indiaDashaVariants', reason: 'invalid', message: '要给对象:键是开关名,值是档位' });
+			ignored.push({ key: 'indiaDashaVariants', reason: 'invalid', message: '要给对象：键是开关名，值是档位' });
 		}else{
 			const map = { ...AstroConst.normalizeIndiaDashaVariants(fields.indiaDashaVariants ? fields.indiaDashaVariants.value : null) };
 			let ok = 0;
@@ -75,7 +75,7 @@ export function applyIndiaObjectOptions(technique, options, record){
 				const spec = (AstroConst.INDIA_DASHA_VARIANT_SPECS || []).find((s)=>s.key === k);
 				const v = `${raw[k]}`;
 				if(!spec){ ignored.push({ key: `indiaDashaVariants.${k}`, reason: 'invalid', message: '没有这个大运流派开关(开关名用 describe_settings facet=mount technique=indiachart 查)' }); return; }
-				if(!spec.options.some((o)=>o.value === v)){ ignored.push({ key: `indiaDashaVariants.${k}`, reason: 'invalid', message: `${spec.label} 没有「${v}」这一档;可选:${optText(spec.options)}` }); return; }
+				if(!spec.options.some((o)=>o.value === v)){ ignored.push({ key: `indiaDashaVariants.${k}`, reason: 'invalid', message: `${spec.label} 没有「${v}」这一档；可选：${optText(spec.options)}` }); return; }
 				if(v === spec.default){ delete map[k]; }else{ map[k] = v; }
 				ok += 1;
 			});

@@ -188,13 +188,12 @@
 }
 
 .name {
+  min-width: 0;
+  overflow-wrap: break-word;
   max-width: 88px;
-  overflow: hidden;
   color: var(--horosa-text);
   font-size: var(--horosa-fs-body);
   line-height: 1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 // 设置弹窗正文:组卡之间的间距由 horosa-setting-body 给(与星盘设置抽屉同一副骨架),这里只留作用域钩子。
@@ -322,7 +321,7 @@
   cursor: pointer;
   font-size: var(--horosa-fs-small);
   font-family: inherit;
-  color: var(--horosa-accent);
+  color: var(--horosa-gold-ink);
   transition: opacity 0.15s ease;
 
   &:hover {
@@ -489,9 +488,8 @@
 }
 
 .astroUserbox[data-density='3'] .astroCurrentModule > span {
-  overflow: hidden;
+  overflow-wrap: break-word;
   min-width: 0;
-  text-overflow: ellipsis;
 }
 
 .astroCurrentModule :global(.xq-icon) {
@@ -505,7 +503,7 @@
 
 .astroCurrentModule :global(.xq-icon:last-child) {
   font-size: var(--horosa-fs-body-lg);
-  opacity: 0.72;
+  opacity: 0.9;
 }
 
 .astroCurrentModule:hover,
@@ -533,6 +531,58 @@
 .astroHeaderCommand:hover,
 .astroHeaderCommand:focus {
   color: #f0c983 !important;
+}
+
+// 搜索框:看得出能打字的一格,里面写明快捷键
+.astroSearchField {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 200px;
+  height: 36px;
+  padding: 0 8px 0 12px;
+  border: 1px solid var(--horosa-border);
+  border-radius: 8px;
+  background: var(--horosa-panel-soft);
+  color: var(--horosa-text-soft);
+  font-size: var(--horosa-fs-body);
+  cursor: pointer;
+  transition: border-color 0.18s ease, color 0.18s ease;
+
+  > :global(.xq-icon) {
+    color: var(--horosa-gold-ink);
+    font-size: var(--horosa-fs-title-sm);
+  }
+
+  kbd {
+    flex: none;
+    padding: 1px 6px;
+    border: 1px solid var(--horosa-border);
+    border-radius: 5px;
+    background: transparent;
+    color: var(--horosa-muted);
+    font-family: inherit;
+    font-size: var(--horosa-fs-caption);
+    line-height: 1.5;
+  }
+
+  &:hover {
+    border-color: var(--horosa-border-strong);
+    color: var(--horosa-text);
+  }
+
+  &:focus-visible {
+    outline: var(--horosa-focus-outline);
+    outline-offset: var(--horosa-focus-offset);
+  }
+}
+
+.astroSearchText {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
 }
 
 .astroUtilityBar {
@@ -578,12 +628,15 @@
   color: var(--horosa-text);
 }
 
+.astroBrandMark,
+.astroBrandText { --header-ink: var(--horosa-gold); }   // 品牌标是大字,留原来的金;其余小字用深一档的墨金
+
 :global(:root[data-horosa-appearance='light']) .astroBrandMark,
 :global(:root[data-horosa-appearance='light']) .astroBrandText,
 :global(:root[data-horosa-appearance='light']) .astroCurrentModule,
 :global(:root[data-horosa-appearance='light']) .astroCurrentModule :global(.xq-icon),
 :global(:root[data-horosa-appearance='light']) .astroRoundButton {
-  color: var(--horosa-gold) !important;
+  color: var(--header-ink, var(--horosa-gold-ink)) !important;
 }
 
 :global(:root[data-horosa-appearance='light']) .astroNewChartGroup {
@@ -601,7 +654,7 @@
 
 :global(:root[data-horosa-appearance='light']) .astroPrimaryCommand {
   border-right-color: var(--horosa-border) !important;
-  color: var(--horosa-gold) !important;
+  color: var(--horosa-gold-ink) !important;
 }
 
 :global(:root[data-horosa-appearance='light']) .astroSplitButton {
@@ -621,7 +674,7 @@
 :global(:root[data-horosa-appearance='light']) .astroCurrentModule:hover,
 :global(:root[data-horosa-appearance='light']) .astroCurrentModule:focus {
   background: var(--horosa-gold-soft);
-  color: var(--horosa-gold) !important;
+  color: var(--horosa-gold-ink) !important;
 }
 
 :global(:root[data-horosa-appearance='light']) .astroHeaderDivider {
@@ -830,6 +883,22 @@
 .astroUserbox[data-density='2'] .astroBrandText,
 .astroUserbox[data-density='3'] .astroBrandText {
   display: none;
+}
+
+.astroUserbox[data-density='1'] .astroSearchField {
+  width: 148px;
+}
+
+.astroUserbox[data-density='2'] .astroSearchField,
+.astroUserbox[data-density='3'] .astroSearchField {
+  justify-content: center;
+  width: 36px;
+  padding: 0;
+
+  > .astroSearchText,
+  > kbd {
+    display: none;
+  }
 }
 
 .astroUserbox[data-density='2'] .astroBrand,

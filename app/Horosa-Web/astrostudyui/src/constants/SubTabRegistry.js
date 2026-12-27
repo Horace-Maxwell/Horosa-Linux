@@ -21,7 +21,7 @@ export const AUX_SUBTABS = [
 
 // 卜·其他。
 // tarot 已升「卜」一级入口(2026-08-15 用户反馈:成熟功能藏聚合页没人发现),不再是 cnyibu 子页。
-export const CNYIBU_SUBTABS = ['suzhan', 'jinkou', 'tongshefa', 'huangji', 'wuzhao', 'taixuan', 'jingjue', 'shenyishu', 'geomancy', 'guice', 'xiaoliuren', 'xiaochengtu', 'feigong', 'lingqi'];
+export const CNYIBU_SUBTABS = ['suzhan', 'jinkou', 'tongshefa', 'huangji', 'wuzhao', 'taixuan', 'jingjue', 'shenyishu', 'geomancy', 'guice', 'xiaoliuren', 'xiaochengtu', 'feigong', 'lingqi', 'lingqian'];
 
 // 择日(工具组主导航模块;首档=数组第一项,新增择日技法尾部追加 + ZeriMain TabPane 成对)。
 export const ZERI_SUBTABS = ['tianxing', 'qimenzeri',
@@ -34,6 +34,37 @@ export const CNTRADITION_SUBTABS = ['guasym', 'cuangong12', 'pithy'];
 // (帮助注册表对 germanytech 有子技法优先规则 → 页头「帮助」标题写合盘、正文却是量化盘手册)。
 // 马克斯盘 / 关系量化此前漏登 → 停在这两页时切走再回来,记不住、落回比较盘。
 export const RELATIVE_SUBTABS = ['Comp', 'Composite', 'Synastry', 'TimeSpace', 'Marks', 'Score', 'Ashtakoota'];
+
+// 命·其他(与 MingOtherMain 的页签同序)。
+export const MINGOTHER_SUBTABS = ['cetian', 'xianqin', 'yizhangjing', 'dongya', 'zhufang', 'xingming'];
+
+// 命·数算九门(与数算页右侧门名同序;ShuSuanMain 认外面传来的键,搜索与 AI 助手可以直接落到某一门)。
+export const SHUSUAN_SUBTABS = ['shaozi', 'tieban', 'fendjing', 'beiji', 'nanji', 'chunzi', 'canping', 'heluo', 'zhengchuan'];
+
+// 星运各法(与 AstroDirectMain 的页签同序)。
+export const DIRECTION_SUBTABS = [
+	'jaynesprog', 'vedicprog', 'progressions', 'primarydirect', 'distributions', 'agepoint', 'ephemeris', 'returntimeline', 'primarydirchart',
+	'primarydirsphere', 'neroman', 'bezzafigure', 'persiandirected', 'planetaryarc', 'profection', 'jayprofection', 'solararc', 'solarreturn',
+	'lunarreturn', 'givenyear', 'firdaria', 'decennials', 'zodialrelease', 'planetaryages', 'yearsystem129', 'balbillus', 'triplicityrulers',
+	'keypoints', 'lunationphase', 'prenatalsyzygy', 'extrareturns', 'michon', 'timelords',
+];
+
+// 工具·黄历(与 CalendarMain 的页签同序)。
+export const CALENDAR_SUBTABS = ['nongli', 'huangli', 'tongshu', 'rizi'];
+
+// 有子页的主页签 → 它认的子页键。导航桥、命令面板、AI 切页共用这一张:新加一组只在这里登记一次,
+// 别处不再各抄一份(抄漏一组的结果是「点了只到大页、到不了那一页」)。
+export const SUBTAB_GROUPS = Object.freeze({
+	cnyibu: CNYIBU_SUBTABS,
+	auxchart: AUX_SUBTABS,
+	zeri: ZERI_SUBTABS,
+	cntradition: CNTRADITION_SUBTABS,
+	mingother: MINGOTHER_SUBTABS,
+	shusuan: SHUSUAN_SUBTABS,
+	relativechart: RELATIVE_SUBTABS,
+	calendar: CALENDAR_SUBTABS,
+	direction: DIRECTION_SUBTABS,
+});
 
 /** 取某组的首档(导航层回落用),空集时返回 ''。 */
 export function firstSubTab(list){
@@ -57,6 +88,9 @@ const SUBTAB_RUNTIME_KEYS = {
 	cntradition: '__horosaCnTraditionCurrentTab',
 	zeri: '__horosaZeriCurrentTab',
 	relativechart: '__horosaRelativeCurrentTab',
+	calendar: '__horosaCalendarCurrentTab',
+	shusuan: '__horosaShusuanCurrentTab',
+	mingother: '__horosaMingotherCurrentTab',
 };
 
 /** 记住某组当前子页签(仅合法值入槽;SSR/未知组静默跳过)。 */
@@ -84,6 +118,7 @@ const RESTORE_SUBTAB_GROUPS = {
 	cntradition: CNTRADITION_SUBTABS,
 	zeri: ZERI_SUBTABS,
 	relativechart: RELATIVE_SUBTABS,
+	calendar: CALENDAR_SUBTABS,
 };
 export function restoredSubTab(tab, sub){
 	const list = RESTORE_SUBTAB_GROUPS[tab];

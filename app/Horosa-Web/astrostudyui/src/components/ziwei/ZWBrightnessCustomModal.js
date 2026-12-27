@@ -104,7 +104,7 @@ class ZWBrightnessCustomModal extends Component {
 								<table style={{ borderCollapse: 'collapse', fontSize: 12 }}>
 									<thead>
 										<tr>
-											<th style={{ padding: '2px 6px' }}>星</th>
+											<th style={{ padding: '2px 6px' }} data-horosa-i18n="starhead">星</th>
 											{BRANCHES.map((z)=><th key={z} style={{ padding: '2px 4px' }}>{z}</th>)}
 										</tr>
 									</thead>
@@ -136,7 +136,7 @@ class ZWBrightnessCustomModal extends Component {
 				</Tabs>
 				<div className="horosa-ziwei-brightness-editor-tip" style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 6 }}>
 					<button type="button" className="horosa-ziwei-school-edit-btn" onClick={()=>this.resetGroup()}>本组重置为当前亮度源</button>
-					<span style={{ fontSize: 11, color: 'var(--horosa-text-secondary)' }}>留空=该格不标注(按基础表);仅改动的格生效,保存后立即随盘显示。</span>
+					<span style={{ fontSize: 11, color: 'var(--horosa-text-secondary)' }}>留空 = 按基础表</span>
 				</div>
 			</Modal>
 		);

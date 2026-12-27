@@ -196,8 +196,11 @@ class Object(GenericObject):
 class House(GenericObject):
     """ This class represents a generic house cusp. """
     
-    # The traditional house offset
-    _OFFSET = -5.0
+    # 宫头前移量:0 = 过了宫头才算这一宫(默认);传统五度律 = -5.0(星距下一宫头 5° 内即算下一宫),按请求换档
+    _OFFSET = 0.0
+    # 前移量为 0 时,四轴正好压在自己的宫头上:恒星黄道减岁差后两边各差最后一位浮点,会落到前一宫,甚至哪一宫都不算
+    # (整张盘排不出来)。宫头往前让千万分之一度,压线的点一律算本宫。
+    _CUSP_EPS = 1e-7
     
     def __init__(self):
         super().__init__()
@@ -219,7 +222,7 @@ class House(GenericObject):
 
     def setOffset(self, offset):
         # 修复:旧实现 `_OFFSET = offset` 只赋局部变量(死代码,类属性从未被改)。
-        # 正确写类属性 —— House._OFFSET 是全部象限制 inHouse 的宫头前移量(传统 5° 律=-5.0);
+        # 正确写类属性 —— House._OFFSET 是全部象限制 inHouse 的宫头前移量(默认 0;传统 5° 律=-5.0);
         # 请求级调用方(perchart.push_request_house_offset)须持锁使用并在 finally 还原。
         House._OFFSET = offset
 
@@ -250,7 +253,7 @@ class House(GenericObject):
         if self.hsys == const.HOUSES_WHOLE_SIGN:
             dist = angle.distance(self.lon, lon)
         else:
-            dist = angle.distance(self.lon + House._OFFSET, lon)
+            dist = angle.distance(self.lon + (House._OFFSET or -House._CUSP_EPS), lon)
         return dist < self.size
     
     def hasObject(self, obj):

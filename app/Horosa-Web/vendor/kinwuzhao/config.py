@@ -61,6 +61,7 @@ def lunar_date_d(year, month, day):
     return {"年":day.getLunarYear(),
             "農曆月": lunar_m[int(day.getLunarMonth())],
             "月":day.getLunarMonth(),
+            "閏":bool(day.isLunarLeap()),
             "日":day.getLunarDay()}
 #旬
 def liujiashun_dict():

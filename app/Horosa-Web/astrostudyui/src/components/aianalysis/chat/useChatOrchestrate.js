@@ -18,7 +18,7 @@ import { ORCH_LIMITS, PLAN_SCHEMA, SYNTH_SCHEMA, runOrchestration, defaultReadOn
 import { buildCheckpoint } from '../../../utils/aiChat/checkpoint';
 
 const now = ()=>new Date().toISOString();
-export const ORCH_SETUP_HINT = '请先在进阶页「行动能力」卡打开「多技法并行分析」子开关(子开关在总开关打开后显示;开好后总开关可关;输入 / 可在菜单里看到这条命令是否已可用)';
+export const ORCH_SETUP_HINT = '请先在进阶页「行动能力」卡打开「多技法并行分析」子开关(子开关在总开关打开后显示；开好后总开关可关；输入 / 可在菜单里看到这条命令是否已可用)';
 
 export function labelOfTechnique(key){ return (ANALYSIS_TECHNIQUE_LABELS && ANALYSIS_TECHNIQUE_LABELS[key]) || `${key}`; }
 // 候选技法:挂载里已选的;一个没选 → 该源类型的全部图表技法(规划者从中挑 ≤4)
@@ -102,9 +102,9 @@ export function useChatOrchestrate(depsRef, { mainline } = {}){
 	const run = React.useCallback(async (question)=>{
 		const d = depsRef.current;
 		const q = `${question || ''}`.trim();
-		if(!q){ message.warning('写上要拆解的问题,例:/编排 综合八字和紫微看我适合什么时候创业'); return true; }
+		if(!q){ message.warning('写上要拆解的问题，例:/编排 综合八字和紫微看我适合什么时候创业'); return true; }
 		if(!isOrchestrateEnabled()){ message.warning(ORCH_SETUP_HINT); return true; }
-		if(busyRef.current || d.sending){ message.warning('正在生成,稍后再试'); return true; }
+		if(busyRef.current || d.sending){ message.warning('正在生成，稍后再试'); return true; }
 		if(!d.activeSource || !d.activeSource.record){ message.warning('先挂载一张命盘再编排'); return true; }
 		const { profileId, model } = parseModelSelection(d.modelSelection);
 		const profile = (d.providerProfiles || []).find((p)=>p && p.id === profileId) || d.activeProviderProfile;
@@ -140,11 +140,11 @@ export function useChatOrchestrate(depsRef, { mainline } = {}){
 				updatedAt: now() };
 			patchMessage(assistant.id, ()=>final);
 			try{ await saveConversationMessage(final); }catch(e){ /* 落库失败不阻断显示 */ }
-			if(result.status === 'error'){ message.error(`多技法编排失败:${result.error || '未知错误'}`); }
+			if(result.status === 'error'){ message.error(`多技法编排失败：${result.error || '未知错误'}`); }
 		}catch(e){
 			const err = e && e.message ? `${e.message}` : `${e}`;
 			if(assistant){ const failed = { ...latestOf(assistant.id, assistant), streamStatus: 'error', errorInfo: { message: err }, orchestration: { ...((latestOf(assistant.id, assistant) || {}).orchestration || {}), status: 'error' }, updatedAt: now() }; patchMessage(assistant.id, ()=>failed); try{ await saveConversationMessage(failed); }catch(e2){ /* noop */ } }
-			message.error(`多技法编排失败:${err}`);
+			message.error(`多技法编排失败：${err}`);
 		}finally{ abortRef.current = null; busyRef.current = ''; setBusy(''); }
 		return true;
 	}, [depsRef, shortJson, runSubTurn, patchOrch, patchMessage, latestOf]);

@@ -184,10 +184,4 @@ public class JPGUtility {
 		return res;
 	}
 	
-	public static void main(String[] args){
-		String jpgfile = "/Users/Shared/file/face.jpg";
-		byte[] res = compressFile(jpgfile, 0.1f);
-		System.out.println(res.length);
-	}
-	
 }

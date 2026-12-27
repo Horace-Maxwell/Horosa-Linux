@@ -8,7 +8,7 @@
 // 重跑一遍,指纹与裁决对得上才算数。复核分两层:判定层(命题、命例清单、各条的计数 / 检验值 / 裁决)必须逐项相同;
 // 结果层(每例每技法的正文)另报 —— 换一种处理器 / 数学库,个别末位取整会不同(秒、小数末位),不影响判据时判定层照样一致;
 // --strict 把结果层也算进去。
-// 退出码:0 全部命题通过(显著支持;「是否全都」的为未见反例)· 1 有命题有反例 / 看不出关系 / 还判不了(--check:复核不一致)· 2 用法或命题文件写错
+// 退出码:0 全部命题通过(支持;「是否全都」的为没碰到反例)· 1 有命题有反例 / 没有看出差别 / 还判不了(--check:复核不一致)· 2 用法或命题文件写错
 //        · 3 本机计算服务没开 · 5 其它失败 · 130 Ctrl-C。
 'use strict';
 const fs = require('fs');
@@ -26,22 +26,22 @@ class RunError extends Error{ constructor(code, message){ super(message); this.e
 
 function usage(){
 	return [
-		'星阙命题验证:把写明了的命题放到一批命例上机械地判定,出裁决与可复核的凭据',
+		'星阙命题验证：把写明了的命题放到一批命例上机械地判定，出裁决与可复核的凭据',
 		'',
-		'用法: ./horosa verify <命题.json> [-o 输出目录] [选项]',
-		'      ./horosa verify --check <凭据.json> [--cases 命例文件] [--strict]   照凭据重跑一遍,核对指纹与裁决',
+		'用法：./horosa verify <命题.json> [-o 输出目录] [选项]',
+		'      ./horosa verify --check <凭据.json> [--cases 命例文件] [--strict]   照凭据重跑一遍，核对指纹与裁决',
 		'      ./horosa verify --explain                               命题文件怎么写(字段、判据、三种命题)',
 		'',
-		'选项:',
-		'  -o, --out 目录              输出目录(缺省:命题文件旁的 <文件名>.verify/):cases.jsonl 命例清单 · results.jsonl 起盘结果',
+		'选项：',
+		'  -o, --out 目录              输出目录(缺省：命题文件旁的 <文件名>.verify/)：cases.jsonl 命例清单 · results.jsonl 起盘结果',
 		'                              · certificate.json 凭据 · report.txt 报告',
-		'  --reuse                     输出目录里已有同一份命题、同一批命例的起盘结果时直接用,不重跑',
-		'  --json                      标准输出只打凭据(JSON);报告照旧写进文件',
-		'  --examples N                报告里每个判据列出判成「是」的前 N 例(1–20)与正文里命中的那一句(只进报告,不进凭据;有人名)',
-		'  --strict                    --check 时:每例每技法的正文也要逐字相同才算一致(缺省只要求判定层一致,正文的差异另报)',
+		'  --reuse                     输出目录里已有同一份命题、同一批命例的起盘结果时直接用，不重跑',
+		'  --json                      标准输出只打凭据(JSON)；报告照旧写进文件',
+		'  --examples N                报告里每个判据列出判成「是」的前 N 例(1–20)与正文里命中的那一句(只进报告，不进凭据；有人名)',
+		'  --strict                    --check 时：每例每技法的正文也要逐字相同才算一致(缺省只要求判定层一致，正文的差异另报)',
 		'  --backends J:P[,J:P…] · -j N · --timeout 秒 · --python-only · --no-probe   原样交给批量验证(见 ./horosa batch --help)',
 		'',
-		'退出码: 0 全部命题通过(显著支持;「是否全都」的为未见反例)· 1 有命题有反例 / 看不出关系 / 还判不了(--check:复核不一致)· 2 用法或命题文件写错',
+		'退出码：0 全部命题通过(支持；「是否全都」的为没碰到反例)· 1 有命题有反例 / 没有看出差别 / 还判不了(--check:复核不一致)· 2 用法或命题文件写错',
 		'        · 3 本机计算服务没开 · 5 其它失败 · 130 Ctrl-C',
 	].join('\n') + '\n';
 }
@@ -52,42 +52,42 @@ function explain(){
 		'',
 		'{',
 		'  "title": "一句话说明(只作显示)",',
-		'  "cases": { "file": "命例.csv" }              命例文件(CSV / TSV / JSONL / JSON;列名认法同 ./horosa batch;多出来的列可当判据用)',
-		'         可加 "kind": "timepoint":每一行是一个起课时间(+ 地点),起按时间起盘的技法(六壬 / 奇门 / 太乙 / 黄历 …;同 ./horosa batch --kind)',
-		'         或 { "celebrities": { "rodden": ["AA","A"], "withTime": true } }   内置名人库;可另加 "offset" / "limit"',
-		'  "clock": { "now": "2030-06-01 12:00", "tz": "Asia/Shanghai" }   必填:钉住「此刻」与时区,结果才可复现',
-		'  "options": { "技法": { 键: 值 } }             各技法的设置覆盖(同 ./horosa batch --options);没写的一律按出厂缺省 —— 不读本机存的设置',
-		'  "sections": { "技法": ["段名", …] }           各技法只取哪几段(同 ./horosa batch --sections;每技法 1–12 个,按段名里含这几个字找)。',
-		'                                              正文很长的技法(超过 60000 字会被截断)写上它,只取判据要看的段',
-		'  "define": { "名字": 判据, … }                 给判据起名,下面按名字引用',
+		'  "cases": { "file": "命例.csv" }              命例文件(CSV / TSV / JSONL / JSON；列名认法同 ./horosa batch；多出来的列可当判据用)',
+		'         可加 "kind": "timepoint":每一行是一个起课时间(+ 地点)，起按时间起盘的技法(六壬 / 奇门 / 太乙 / 黄历 …；同 ./horosa batch --kind)',
+		'         或 { "celebrities": { "rodden": ["AA","A"], "withTime": true } }   内置名人库；可另加 "offset" / "limit"',
+		'  "clock": { "now": "2030-06-01 12:00", "tz": "Asia/Shanghai" }   必填：钉住「此刻」与时区，结果才可复现',
+		'  "options": { "技法": { 键: 值 } }             各技法的设置覆盖(同 ./horosa batch --options)；没写的一律按出厂缺省 —— 不读本机存的设置',
+		'  "sections": { "技法": ["段名", …] }           各技法只取哪几段(同 ./horosa batch --sections；每技法 1–12 个，按段名里含这几个字找)。',
+		'                                              正文很长的技法(超过 60000 字会被截断)写上它，只取判据要看的段',
+		'  "define": { "名字": 判据, … }                 给判据起名，下面按名字引用',
 		'  "statements": [ 命题, … ]                    至少一条',
-		'  "correction": "bonferroni"                  多条带检验的命题一起判时的校正:none / bonferroni(缺省)/ holm',
+		'  "correction": "bonferroni"                  多条带检验的命题一起判时的校正：none / bonferroni(缺省)/ holm',
 		'}',
 		'',
-		'判据(对每一例说 是 / 否 / 不知道):',
-		'  { "technique": "bazi", "contains": "日主" }                 技法正文里含这串(数组 = 都要含);可加 "section": "段名" 只看某一段',
+		'判据(对每一例说 是 / 否 / 不知道)：',
+		'  { "technique": "bazi", "contains": "日主" }                 技法正文里含这串(数组 = 都要含)；可加 "section": "段名" 只看某一段',
 		'  { "technique": "bazi", "regex": "日主[:：]\\\\s*甲" }         正文匹配正则(可加 "flags": "i")',
 		'  { "technique": "x", "number": { "regex": "评分[:：](\\\\d+)", "op": ">=", "value": 60 } }   取出第一个括号里的数来比',
-		'  { "field": "gender", "eq": "male" }                         这一例自带的资料:eq / in / regex / gte / lte / exists',
-		'                                                              (命例文件的任意列;名人库有 gender rodden birthYear hasTime name pos summary)',
-		'      三态的列(是 / 否 / 没有资料)加 "unknown": true:空格子与 unknown / n/a / null / ? 记「不知道」,不进计数(不加则没写的一律当「否」);也可给一组词 "unknown": ["待考"]',
+		'  { "field": "gender", "eq": "male" }                         这一例自带的资料：eq / in / regex / gte / lte / exists',
+		'                                                              (命例文件的任意列；名人库有 gender rodden birthYear hasTime name pos summary)',
+		'      三态的列(是 / 否 / 没有资料)加 "unknown": true:空格子与 unknown / n/a / null / ? 记「不知道」，不进计数(不加则没写的一律当「否」)；也可给一组词 "unknown": ["待考"]',
 		'  { "category": "1947 births" }  或 { "category": "Birthplace Paris", "prefix": true }      名人库的分类(名字照库里的原文;./horosa call list_celebrity_categories query=关键词 查)',
 		'  { "event": { "type": "Marriage" } }                         名人库的生平事件类型(正则)',
 		'  { "all": [判据…] } · { "any": [判据…] } · { "not": 判据 } · "名字"(引用 define)',
-		'  要看的技法这一例没起出来 → 不知道:这一例不进该命题的计数,报告里写明有多少例。',
+		'  要看的技法这一例没起出来 → 不知道：这一例不进该命题的计数，报告里写明有多少例。',
 		'  判据全都只看资料 / 分类 / 生平事件时不用起盘(不需要计算服务)。',
-		'  正文超过 60000 字被截断的格:看得见的部分里找到了算「是」,没找到记「不知道」(可能在被裁掉的部分里);用 "sections" 只取要用的段可避免。',
+		'  正文超过 60000 字被截断的格：看得见的部分里找到了算「是」，没找到记「不知道」(可能在被裁掉的部分里)；用 "sections" 只取要用的段可避免。',
 		'',
-		'命题三种:',
-		'  { "kind": "implication", "if": 判据, "then": 判据 }          凡满足 if 的例都满足 then;有一个反例即判「有反例」,反例逐个列出(可加 "minSupport": 没有反例时满足 if 的例至少要这么多)',
-		'  { "kind": "association", "feature": 判据, "label": 判据 }    有特征的例里 label 的比例更高(alternative: greater 缺省 / less / two-sided);',
-		'      四格表 + 费希尔精确检验;可加 "alpha": "0.01" · "minCases": 30 · "minSupport": 5 · "minLift": "1.2"',
-		'  { "kind": "rate", "feature": 判据, "p0": "1/12" }            满足 feature 的比例与 p0 不同(alternative: two-sided 缺省 / greater / less);二项精确检验',
-		'      「有条件的人里结果占几成」:条件写进 "where"、结果写成 feature(软件里「占几成」就是这样写的)',
+		'命题三种：',
+		'  { "kind": "implication", "if": 判据, "then": 判据 }          凡满足 if 的例都满足 then；有一个反例即判「有反例」，反例逐个列出(可加 "minSupport": 没有反例时满足 if 的例至少要这么多)',
+		'  { "kind": "association", "feature": 判据, "label": 判据 }    有特征的例里 label 的比例更高(alternative: greater 缺省 / less / two-sided)；',
+		'      四格表 + 费希尔精确检验；可加 "alpha": "0.01" · "minCases": 30 · "minSupport": 5 · "minLift": "1.2"',
+		'  { "kind": "rate", "feature": 判据, "p0": "1/12" }            满足 feature 的比例与 p0 不同(alternative: two-sided 缺省 / greater / less)；二项精确检验',
+		'      「有条件的人里结果占几成」：条件写进 "where"、结果写成 feature(软件里「占几成」就是这样写的)',
 		'  每条可加 "id"、"title"、"where": 判据(只在这部分人里验)。alpha / p0 / minLift 用字符串写小数或分数。',
 		'',
-		'裁决(与软件「验证」页同一套说法):holds 显著支持(「是否全都」为未见反例)· refuted 有反例 · not_supported 看不出关系 · insufficient 还判不了。',
-		'检验值与门槛都用精确的分数算(不用浮点):同一份命题与结果,在任何机器上裁决相同。',
+		'裁决(与软件「验证」页同一套说法)：holds 支持(「是否全都」为没碰到反例)· refuted 有反例 · not_supported 没有看出差别 · insufficient 还判不了。',
+		'检验值与门槛都用精确的分数算(不用浮点)：同一份命题与结果，在任何机器上裁决相同。',
 	].join('\n') + '\n';
 }
 
@@ -160,7 +160,7 @@ function loadClaim(raw, baseDir){
 	// 钉住的时刻(写法已查过)换成 ISO 时刻
 	const ck = raw.clock;
 	// 共用检查(verifyClaimFile)已拦过;这里要读 ck.now,再兜一层同样的判据(不靠前面那一步一定在)
-	if(!ck || typeof ck !== 'object' || typeof ck.now !== 'string' || !ck.now.trim()){ throw new UsageError('clock.now 必填(如 { "now": "2030-06-01 12:00", "tz": "Asia/Shanghai" }):不钉住「此刻」,结果随跑的那一刻变,没法复核'); }
+	if(!ck || typeof ck !== 'object' || typeof ck.now !== 'string' || !ck.now.trim()){ throw new UsageError('clock.now 必填(如 { "now": "2030-06-01 12:00", "tz": "Asia/Shanghai" })：不钉住「此刻」，结果随跑的那一刻变，没法复核'); }
 	let clock;
 	try{ clock = require('./batch').resolveClock(ck.now.trim(), ck.tz === undefined ? null : `${ck.tz}`.trim()); }
 	catch(e){ throw new UsageError(`clock:${e.message.replace(/^--(now|tz) /, '')}`); }
@@ -177,7 +177,7 @@ const str = (v)=>(v === null || v === undefined ? '' : `${v}`);
 // 命例文件 → 清单(每例一个不重复的编号 + 原样保留的全部列)
 async function casesFromFile(spec, file){
 	const B = require('./batch');
-	if(!fs.existsSync(file)){ throw new UsageError(`命例文件不存在:${file}`); }
+	if(!fs.existsSync(file)){ throw new UsageError(`命例文件不存在：${file}`); }
 	const o = { input: file, format: spec.format || null, delimiter: null, celebrities: false };
 	const { rows } = await B.openRawRows(o);
 	const list = []; const seen = new Set(); let n = 0;
@@ -352,16 +352,16 @@ const resultsByTechnique = (list, techniques)=>{ const o = {}; techniques.forEac
 
 // ───────────────────────── 报告 ─────────────────────────
 
-// 裁决的中文说法与软件「验证」页同一套(界面刻意不说「成立」:统计检验只能说支持 / 看不出关系,不能证明断语成立)
-const VERDICT_ZH = { holds: '显著支持', refuted: '有反例', not_supported: '看不出关系', insufficient: '还判不了' };
-const verdictZh = (kind, v)=>(v === 'holds' && kind === 'implication' ? '未见反例' : (VERDICT_ZH[v] || v));
-// 整份命题的裁决:与软件同一套说法 —— 「是否全都」的支持只说未见反例,比较两组 / 占几成的说显著支持;没通过的写出各是什么
+// 裁决的中文说法与软件「验证」页同一套(界面刻意不说「成立」:统计检验只能说支持 / 没有看出差别,不能证明断语成立)
+const VERDICT_ZH = { holds: '支持', refuted: '有反例', not_supported: '没有看出差别', insufficient: '还判不了' };
+const verdictZh = (kind, v)=>(v === 'holds' && kind === 'implication' ? '没碰到反例' : (VERDICT_ZH[v] || v));
+// 整份命题的裁决:与软件同一套说法 —— 「是否全都」的支持只说没碰到反例,比较两组 / 占几成的说支持;没通过的写出各是什么
 function totalVerdictZh(statements, verdict){
 	const list = Array.isArray(statements) ? statements : [];
 	if(verdict === 'holds'){
 		const imp = list.filter((s)=>s.kind === 'implication').length;
-		if(imp === list.length){ return '全部命题未见反例'; }
-		return imp ? '全部命题通过(「是否全都」的未见反例,其余显著支持)' : '全部命题显著支持';
+		if(imp === list.length){ return '全部命题没碰到反例'; }
+		return imp ? '全部命题通过(「是否全都」的没碰到反例，其余支持)' : '全部命题支持';
 	}
 	const tally = {};
 	list.forEach((s)=>{ if(s.verdict !== 'holds'){ const k = verdictZh(s.kind, s.verdict); tally[k] = (tally[k] || 0) + 1; } });
@@ -375,63 +375,63 @@ const REPORT_EXAMPLES = new WeakMap();
 function reportText(cert){
 	const L = [];
 	L.push(`命题验证报告${cert.title ? ` · ${cert.title}` : ''}`);
-	L.push(`命例 ${cert.cases.count} 例(${cert.cases.source});钉住的时刻 ${cert.claim.clock.now}(${cert.claim.clock.tz});技法 ${cert.claim.techniques.join('、') || '无(判据只看资料 / 分类 / 事件,不用起盘)'}`);
+	L.push(`命例 ${cert.cases.count} 例(${cert.cases.source})；钉住的时刻 ${cert.claim.clock.now}(${cert.claim.clock.tz})；技法 ${cert.claim.techniques.join('、') || '无(判据只看资料 / 分类 / 事件，不用起盘)'}`);
 	const failed = Object.keys(cert.run.cells).filter((t)=>cert.run.cells[t].failed);
 	if(cert.run.inputErrors || cert.run.missing || failed.length){
-		L.push(`起盘:输入有问题的 ${cert.run.inputErrors} 例,没有结果的 ${cert.run.missing} 例${failed.length ? `;没起出来的格:${failed.map((t)=>`${t} ${cert.run.cells[t].failed}`).join('、')}` : ''}(这些例在用到该技法的命题里记作「不知道」)`);
+		L.push(`起盘：输入有问题的 ${cert.run.inputErrors} 例，没有结果的 ${cert.run.missing} 例${failed.length ? `；没起出来的格：${failed.map((t)=>`${t} ${cert.run.cells[t].failed}`).join('、')}` : ''}(这些例在用到该技法的命题里记作「不知道」)`);
 	}
 	const cut = Object.keys(cert.run.cells).filter((t)=>cert.run.cells[t].truncated);
 	if(cut.length){
-		L.push(`正文超过上限被截断的格:${cut.map((t)=>`${t} ${cert.run.cells[t].truncated}`).join('、')}(这些格里没找到的内容记作「不知道」—— 可能在被裁掉的部分里;在命题文件写 "sections" 只取要用的段可避免)`);
+		L.push(`正文超过上限被截断的格：${cut.map((t)=>`${t} ${cert.run.cells[t].truncated}`).join('、')}(这些格里没找到的内容记作「不知道」—— 可能在被裁掉的部分里；在命题文件写 "sections" 只取要用的段可避免)`);
 	}
 	if(Array.isArray(cert.definitions) && cert.definitions.length){
 		L.push('');
-		L.push('判据(在全部命例上):');
+		L.push('判据(在全部命例上)：');
 		cert.definitions.forEach((d)=>{
-			const odd = d.yes === 0 ? '  ← 没有一例满足:检查写法(正则 / 段名 / 列名)' : (d.no === 0 && d.unknown === 0 ? '  ← 每一例都满足:检查写法' : '');
-			L.push(`  ${d.name}:是 ${d.yes} · 否 ${d.no}${d.unknown ? ` · 不知道 ${d.unknown}` : ''}${odd}`);
+			const odd = d.yes === 0 ? '  ← 没有一例满足：检查写法(正则 / 段名 / 列名)' : (d.no === 0 && d.unknown === 0 ? '  ← 每一例都满足：检查写法' : '');
+			L.push(`  ${d.name}：是 ${d.yes} · 否 ${d.no}${d.unknown ? ` · 不知道 ${d.unknown}` : ''}${odd}`);
 			const ex = (REPORT_EXAMPLES.get(cert) || []).find((x)=>x.name === d.name);
-			if(ex && ex.yes.length){ ex.yes.forEach((p)=>L.push(`      是 · ${p.key}${p.name ? ` ${p.name}` : ''}${p.hit ? `:「${p.hit}」` : ''}`)); }
+			if(ex && ex.yes.length){ ex.yes.forEach((p)=>L.push(`      是 · ${p.key}${p.name ? ` ${p.name}` : ''}${p.hit ? `：「${p.hit}」` : ''}`)); }
 		});
 	}
 	const envInfo = cert.run.environment;
 	if(envInfo){
-		L.push(`起盘环境:${envInfo.pythonOnly ? '只用 Python 排盘服务(要 Java 的技法起不出来)' : 'Java 与 Python 两个计算服务都在'}${envInfo.timeoutSec ? `;每技法时限 ${envInfo.timeoutSec} 秒` : ''}`);
+		L.push(`起盘环境：${envInfo.pythonOnly ? '只用 Python 排盘服务(要 Java 的技法起不出来)' : 'Java 与 Python 两个计算服务都在'}${envInfo.timeoutSec ? `；每技法时限 ${envInfo.timeoutSec} 秒` : ''}`);
 	}
 	L.push('');
 	const hints = cert.display || {};
 	// p 与门槛:按顺序已停的那一条写明原因;写出来一样而实际不等时多给几位
 	const testLine = (s, name)=>{
 		const h = hints[s.id] || {};
-		const corr = `alpha ${s.params.alpha}${cert.claim.correction !== 'none' ? `,${cert.claim.correction} 校正` : ''}`;
-		let line = `${name} p = ${h.pMore || s.p};门槛 ${h.thresholdMore || s.threshold}(${corr})`;
-		if(h.sequentialStop){ line += ';按顺序已停:p 更小的命题里有一条没过它那一档的门槛,之后各条不再判显著(这一条的 p 不大于自己这一档的门槛,仍记不支持)'; }
+		const corr = `alpha ${s.params.alpha}${cert.claim.correction !== 'none' ? `，${cert.claim.correction} 校正` : ''}`;
+		let line = `${name} p = ${h.pMore || s.p}；门槛 ${h.thresholdMore || s.threshold}(${corr})`;
+		if(h.sequentialStop){ line += '；按顺序已停：p 更小的命题里有一条没过它那一档的门槛，之后各条不再判显著(这一条的 p 不大于自己这一档的门槛，仍记不支持)'; }
 		return line;
 	};
 	cert.statements.forEach((s, i)=>{
 		L.push(`${i + 1}. [${verdictZh(s.kind, s.verdict)}] ${s.id}${s.title ? ` · ${s.title}` : ''}`);
-		const pop = `人群 ${s.population} 例${s.whereUnknown ? `(另有 ${s.whereUnknown} 例圈不出来)` : ''}${s.unknown ? `,其中 ${s.unknown} 例判不出来、不计` : ''}`;
+		const pop = `人群 ${s.population} 例${s.whereUnknown ? `(另有 ${s.whereUnknown} 例圈不出来)` : ''}${s.unknown ? `，其中 ${s.unknown} 例判不出来、不计` : ''}`;
 		if(s.kind === 'implication'){
-			L.push(`   凡满足前件的例都满足后件:${pop};满足前件的 ${s.support} 例,反例 ${s.counterexamples} 例`);
-			if(s.counterexamples){ L.push(`   反例:${s.counterexampleKeys.join('、')}${s.counterexamples > s.counterexampleKeys.length ? ` …(共 ${s.counterexamples} 例)` : ''}`); }
-			if(s.verdict === 'insufficient'){ L.push(`   没有反例,但满足前件的例少于 ${s.params.minSupport} 例`); }
+			L.push(`   凡满足前件的例都满足后件：${pop}；满足前件的 ${s.support} 例，反例 ${s.counterexamples} 例`);
+			if(s.counterexamples){ L.push(`   反例：${s.counterexampleKeys.join('、')}${s.counterexamples > s.counterexampleKeys.length ? ` …(共 ${s.counterexamples} 例)` : ''}`); }
+			if(s.verdict === 'insufficient'){ L.push(`   没有反例，但满足前件的例少于 ${s.params.minSupport} 例`); }
 		}else if(s.kind === 'association'){
 			const t = s.table;
-			L.push(`   有特征的例里该结论的比例${ALT_ZH[s.params.alternative]}:${pop};计入 ${s.n} 例`);
-			L.push(`   四格表:有特征且是 ${t.featureAndLabel} · 有特征不是 ${t.featureOnly} · 无特征但是 ${t.labelOnly} · 都不是 ${t.neither}`);
-			L.push(`   比例:有特征 ${s.rateWithFeature} · 无特征 ${s.rateWithoutFeature} · 总体 ${s.baseRate};提升 ${s.lift},比值比 ${s.oddsRatio}`);
-			if(s.verdict === 'insufficient'){ L.push(`   样本不足(要至少 ${s.params.minCases} 例、有特征且是的至少 ${s.params.minSupport} 例,且四个边际都不为零)`); }
-			else{ L.push(`   ${testLine(s, '费希尔精确检验')}${s.liftOk === false ? `;提升没达到 ${s.params.minLift}` : ''}`); }
+			L.push(`   有特征的例里该结论的比例${ALT_ZH[s.params.alternative]}：${pop}；计入 ${s.n} 例`);
+			L.push(`   四格表：有特征且是 ${t.featureAndLabel} · 有特征不是 ${t.featureOnly} · 无特征但是 ${t.labelOnly} · 都不是 ${t.neither}`);
+			L.push(`   比例：有特征 ${s.rateWithFeature} · 无特征 ${s.rateWithoutFeature} · 总体 ${s.baseRate}；提升 ${s.lift}，比值比 ${s.oddsRatio}`);
+			if(s.verdict === 'insufficient'){ L.push(`   样本不足(要至少 ${s.params.minCases} 例、有特征且是的至少 ${s.params.minSupport} 例，且四个边际都不为零)`); }
+			else{ L.push(`   ${testLine(s, '费希尔精确检验')}${s.liftOk === false ? `；提升没达到 ${s.params.minLift}` : ''}`); }
 		}else{
-			L.push(`   满足特征的比例与 ${s.p0} ${ALT_ZH[s.params.alternative]}:${pop};计入 ${s.n} 例,满足 ${s.hits} 例,比例 ${s.rate}`);
+			L.push(`   满足特征的比例与 ${s.p0} ${ALT_ZH[s.params.alternative]}：${pop}；计入 ${s.n} 例，满足 ${s.hits} 例，比例 ${s.rate}`);
 			if(s.verdict === 'insufficient'){ L.push(`   样本不足(要至少 ${s.params.minCases} 例)`); }
 			else{ L.push(`   ${testLine(s, '二项精确检验')}`); }
 		}
 	});
 	L.push('');
-	L.push(`裁决:${totalVerdictZh(cert.statements, cert.verdict)}`);
-	L.push(`指纹:命题 ${cert.fingerprints.claim.slice(0, 16)} · 命例 ${cert.fingerprints.cases.slice(0, 16)} · 起盘结果 ${cert.fingerprints.results.slice(0, 16)} · 判定 ${cert.fingerprints.statements.slice(0, 16)}`);
-	L.push(`引擎:星阙 ${cert.engine.version}(${cert.engine.platform} ${cert.engine.arch},Node ${cert.engine.node})`);
+	L.push(`裁决：${totalVerdictZh(cert.statements, cert.verdict)}`);
+	L.push(`指纹：命题 ${cert.fingerprints.claim.slice(0, 16)} · 命例 ${cert.fingerprints.cases.slice(0, 16)} · 起盘结果 ${cert.fingerprints.results.slice(0, 16)} · 判定 ${cert.fingerprints.statements.slice(0, 16)}`);
+	L.push(`引擎：星阙 ${cert.engine.version}(${cert.engine.platform} ${cert.engine.arch},Node ${cert.engine.node})`);
 	return `${L.join('\n')}\n`;
 }
 
@@ -534,7 +534,7 @@ async function runClaim(loaded, o, io, outDir, casesFileOverride){
 		}
 		const r = await runBatch(args, io);
 		if(r.code === 130){ throw new RunError(EXIT.INTERRUPTED, '已中断'); }
-		if(r.code === 3){ throw new RunError(EXIT.NOT_RUNNING, '本机计算服务没开(起服务:./horosa start,或 bash scripts/linux/backends.sh start)'); }
+		if(r.code === 3){ throw new RunError(EXIT.NOT_RUNNING, '本机计算服务没开(起服务:./horosa start，或 bash scripts/linux/backends.sh start)'); }
 		if(r.code !== 0 && r.code !== 1){ throw new RunError(r.code === 2 ? EXIT.USAGE : EXIT.FAILED, `起盘这一步没跑成(批量验证退出码 ${r.code})`); }
 		// 戳里的「只用 Python」照批量汇总里实际生效的写(Java 没开时自动进入的也记上)
 		const env = batchEnvironment(resultsOut);
@@ -567,7 +567,7 @@ async function runClaim(loaded, o, io, outDir, casesFileOverride){
 
 async function cmdVerify(o, io){
 	const claimFile = path.resolve(o.claim);
-	if(!fs.existsSync(claimFile)){ throw new UsageError(`命题文件不存在:${o.claim}`); }
+	if(!fs.existsSync(claimFile)){ throw new UsageError(`命题文件不存在：${o.claim}`); }
 	let raw;
 	try{ raw = JSON.parse(fs.readFileSync(claimFile, 'utf8')); }catch(e){ throw new UsageError(`命题文件不是合法 JSON:${e.message}`); }
 	const loaded = loadClaim(raw, path.dirname(claimFile));
@@ -577,7 +577,7 @@ async function cmdVerify(o, io){
 	fs.writeFileSync(certFile, `${JSON.stringify(cert, null, 1)}\n`);
 	const report = reportText(cert);
 	fs.writeFileSync(path.join(outDir, 'report.txt'), report);
-	if(o.json){ io.out(`${JSON.stringify(cert)}\n`); }else{ io.out(report); io.out(`凭据:${certFile}\n`); }
+	if(o.json){ io.out(`${JSON.stringify(cert)}\n`); }else{ io.out(report); io.out(`凭据：${certFile}\n`); }
 	return cert.verdict === 'holds' ? EXIT.OK : EXIT.NOT_HOLD;
 }
 
@@ -598,22 +598,22 @@ function compareCertificates(cert, again, opts){
 	const level = judged.length ? 'none' : (resultsDiffer ? 'statements' : 'full');
 	const was = cert.fingerprints.resultsByTechnique || {}; const now = again.fingerprints.resultsByTechnique || {};
 	const differingTechniques = resultsDiffer ? Object.keys(now).filter((t)=>was[t] !== undefined && was[t] !== now[t]).sort() : [];
-	const env = `凭据:星阙 ${cert.engine.version} · ${cert.engine.platform} ${cert.engine.arch};这里:星阙 ${again.engine.version} · ${again.engine.platform} ${again.engine.arch}`;
+	const env = `凭据：星阙 ${cert.engine.version} · ${cert.engine.platform} ${cert.engine.arch}；这里：星阙 ${again.engine.version} · ${again.engine.platform} ${again.engine.arch}`;
 	const verdictText = totalVerdictZh(again.statements, again.verdict);
 	const lines = [];
 	if(level === 'full'){
-		lines.push(`复核一致:命题、命例清单、起盘结果、判据计数、判定各层指纹都对得上;裁决 ${verdictText}。`);
+		lines.push(`复核一致：命题、命例清单、起盘结果、判据计数、判定各层指纹都对得上；裁决 ${verdictText}。`);
 	}else if(level === 'statements'){
-		lines.push(`${strict ? '复核不一致(--strict)' : '复核一致(判定层)'}:命题、命例清单、判据计数、各条的计数 / 检验值 / 裁决都对得上;裁决 ${verdictText}。`);
-		lines.push(`  起盘结果的正文与凭据不全相同${differingTechniques.length ? `(技法:${differingTechniques.join('、')})` : ''} —— 判据没有因此变。`);
-		lines.push(`  ${env}。换一种处理器 / 数学库时个别末位取整会不同(秒、小数末位);同一种环境下应当逐字相同。`);
-		if(!strict){ lines.push('  要把正文也逐字核对,加 --strict。'); }
+		lines.push(`${strict ? '复核不一致(--strict)' : '复核一致(判定层)'}：命题、命例清单、判据计数、各条的计数 / 检验值 / 裁决都对得上；裁决 ${verdictText}。`);
+		lines.push(`  起盘结果的正文与凭据不全相同${differingTechniques.length ? `(技法：${differingTechniques.join('、')})` : ''} —— 判据没有因此变。`);
+		lines.push(`  ${env}。换一种处理器 / 数学库时个别末位取整会不同(秒、小数末位)；同一种环境下应当逐字相同。`);
+		if(!strict){ lines.push('  要把正文也逐字核对，加 --strict。'); }
 	}else{
-		lines.push(`复核不一致:${differing.join('、')}对不上。`);
-		if(differing.indexOf('命例清单') >= 0){ lines.push('  命例清单不同:命例文件或名人库与出凭据时不是同一份。'); }
-		else if(resultsDiffer){ lines.push(`  命例相同而起盘结果不同${differingTechniques.length ? `(技法:${differingTechniques.join('、')})` : ''}:引擎版本或运行环境不同(${env})。`); }
+		lines.push(`复核不一致：${differing.join('、')}对不上。`);
+		if(differing.indexOf('命例清单') >= 0){ lines.push('  命例清单不同：命例文件或名人库与出凭据时不是同一份。'); }
+		else if(resultsDiffer){ lines.push(`  命例相同而起盘结果不同${differingTechniques.length ? `(技法：${differingTechniques.join('、')})` : ''}：引擎版本或运行环境不同(${env})。`); }
 		const prev = new Map((cert.statements || []).map((x)=>[x.id, x.verdict]));
-		again.statements.forEach((x)=>{ if(prev.get(x.id) !== x.verdict){ lines.push(`  命题 ${x.id}:凭据里是「${verdictZh(x.kind, prev.get(x.id))}」,这里是「${verdictZh(x.kind, x.verdict)}」`); } });
+		again.statements.forEach((x)=>{ if(prev.get(x.id) !== x.verdict){ lines.push(`  命题 ${x.id}：凭据里是「${verdictZh(x.kind, prev.get(x.id))}」，这里是「${verdictZh(x.kind, x.verdict)}」`); } });
 		if(again.statements.every((x)=>prev.get(x.id) === x.verdict)){ lines.push('  各条命题的裁决与凭据相同(差在计数或检验值的细处)。'); }
 	}
 	return { consistent: level === 'full' || (level === 'statements' && !strict), level, differing, differingTechniques, lines };
@@ -622,7 +622,7 @@ function compareCertificates(cert, again, opts){
 // 照凭据重跑一遍,逐层核对:命题、命例、起盘结果、判定
 async function cmdCheck(o, io){
 	const certFile = path.resolve(o.check);
-	if(!fs.existsSync(certFile)){ throw new UsageError(`凭据文件不存在:${o.check}`); }
+	if(!fs.existsSync(certFile)){ throw new UsageError(`凭据文件不存在：${o.check}`); }
 	let cert;
 	try{ cert = JSON.parse(fs.readFileSync(certFile, 'utf8')); }catch(e){ throw new UsageError(`凭据文件不是合法 JSON:${e.message}`); }
 	if(!cert || cert.format !== FORMAT || !cert.claim || !cert.fingerprints){ throw new UsageError(`这不是一份星阙命题验证凭据(format 应为 ${FORMAT})`); }
@@ -638,7 +638,7 @@ async function cmdCheck(o, io){
 		const candidates = o.cases ? [path.resolve(o.cases)] : [path.resolve(certDir, cert.claim.cases.file), path.resolve(certDir, '..', cert.claim.cases.file),
 			...(cert.cases.file && path.isAbsolute(cert.cases.file) ? [cert.cases.file] : [])];
 		override = candidates.find((f)=>fs.existsSync(f)) || null;
-		if(!override){ throw new UsageError(`找不到凭据里记的命例文件(${cert.claim.cases.file});用 --cases 另指一份`); }
+		if(!override){ throw new UsageError(`找不到凭据里记的命例文件(${cert.claim.cases.file})；用 --cases 另指一份`); }
 	}
 	const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'horosa-verify-check-'));
 	try{

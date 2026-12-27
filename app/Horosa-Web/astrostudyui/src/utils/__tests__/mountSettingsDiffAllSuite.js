@@ -96,6 +96,7 @@ jest.mock('../aiAnalysisStore', () => ({ AI_ANALYSIS_STORES: { contextCache: 'co
 import fs from 'fs';
 import { getAnalysisTechniqueContextWithOptions, regenerateCaseTechniqueSnapshot, ANALYSIS_CHART_TECHNIQUES, ANALYSIS_CASE_TECHNIQUES } from '../aiAnalysisContext';
 import { TECHNIQUE_SETTINGS_SCHEMA, effectiveMountBaseline, pruneOptionsToNonDefault } from '../techniqueMountSettings';
+import { Gua64 } from '../../components/gua/GuaConst';
 import { installFixedNow } from './fixtures/fixedNow';
 import { classifyContentDelta, evidenceIsStrong } from './fixtures/diffEvidence';
 import { clearRegisteredProcessCaches } from '../processCacheRegistry';
@@ -185,6 +186,9 @@ const SEED_PAYLOAD = {
 		{ gua: { up: '坎', lo: '艮', dongYao: 2, fa: 'time', steps: [] }, ctx: GUICE_CTX, options: {} },
 		{ gua: { up: '乾', lo: '巽', dongYao: 4, fa: 'time', steps: [] }, ctx: { ...GUICE_CTX, yearZhi: '午', monthZhi: '子', year: 2014, hourZhi: '子', pillars: ['甲午', '丙子', '戊申', '壬子'], dayGan: '戊' }, options: {} },
 	],
+	// 六爻按时间起的卦恒是一爻动,「不止一爻动时」那一项看不出来:末一个变体给一张初、二爻同动的冻结卦(天火同人),其余变体照旧按时间起
+	sixyao: Array.from({ length: CASE_VARIANTS.length }, (_, i)=>(i === CASE_VARIANTS.length - 1
+		? { gua: { guaOrigin: 'cast', currentGua: Gua64.findIndex((g)=>g && g.value.join('') === '101111'), yao: [1, 0, 1, 1, 1, 1].map((value, k)=>({ value, change: k < 2, god: '', name: '' })), nongli: { yearGZByLunar: '丙午', yearJieqi: '丙午', monthGanZi: '癸巳', dayGanZi: '乙未', time: '戊寅', month: '四月', day: '初五', dayInt: 5, monthInt: 4 } } } : null)),
 	lingqi: [{ counts: [1, 2, 3], options: {} }, { counts: [0, 4, 2], options: {} }, { counts: [3, 3, 3], options: {} }],
 	geomancy: [
 		{ options: { question: '差分', questionType: 'custom', seedMode: 'manual', seed: 12345, tradition: 'european_classical' } },
@@ -194,6 +198,9 @@ const SEED_PAYLOAD = {
 };
 function seedOf(key, idx){ const s = SEED_PAYLOAD[key]; if(!s){ return {}; } return Array.isArray(s) ? s[idx % s.length] : s; }
 function chartSrc(v){ return { id: `chart-${v.cid}`, sourceType: 'chart', record: { ...v } }; }
+// 命盘档案里按技法补的字段:姓名学只读档案姓名,种子命盘名「差分」是单姓单名、复姓识别两档同果;
+// 给一个《百家姓》复姓的名字,「自动 / 只按单姓」才分得出(只增可观测性,判定口径不变)
+const CHART_RECORD_PATCH = { xingming: { name: '欧阳修文' } };
 function caseSrc(key, v, idx){ return { id: `case-${key}-${idx}`, sourceType: 'case', record: { cid: `case-${key}-${idx}`, event: '差分', caseType: key, sourceModule: key, ...v, ad: 1, payload: JSON.stringify({ module: key, ...seedOf(key, idx) }) } }; }
 
 // 显式父条件/联合条件(单拨该齿轮=现状是设计语义,不是死开关;须带上下文才可观测)
@@ -371,7 +378,7 @@ describe(`🔴 全技法齿轮差分闸(表驱动;后端在线时正文/请求/�
 		// 双栖技法(同时是命盘类与事盘类:宿占 / 皇极)按事盘源跑时缺省路径恒 missing、正文面不可观测(AM-09 仪器盲区)
 		// → 事盘变体之后追加命盘源变体,正文面才有基线可比(只增证据,判定口径不变)
 		const isDual = ANALYSIS_CHART_TECHNIQUES.includes(key) && ANALYSIS_CASE_TECHNIQUES.includes(key);
-		const variants = chartLike ? CHART_VARIANTS.map((v)=>chartSrc(v)) : CASE_VARIANTS.map((v, i)=>caseSrc(key, v, i)).concat(isDual ? CHART_VARIANTS.map((v)=>chartSrc(v)) : []);
+		const variants = chartLike ? CHART_VARIANTS.map((v)=>chartSrc({ ...v, ...(CHART_RECORD_PATCH[key] || {}) })) : CASE_VARIANTS.map((v, i)=>caseSrc(key, v, i)).concat(isDual ? CHART_VARIANTS.map((v)=>chartSrc(v)) : []);
 		it(`${key}(${schema.kind},${schema.fields.length} 齿轮;本片 ${mineFields.length})`, async ()=>{
 			const baseCache = {};
 			const leaks = [];

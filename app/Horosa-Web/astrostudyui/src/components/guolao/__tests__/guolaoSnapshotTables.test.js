@@ -20,6 +20,7 @@ import {
 	GL_LIMIT_CHART, GL_LIMIT_PARAMS, GL_ASPECT_RESULT, GL_HOUSESU_RESULT, GL_DIGNITY_RESULT,
 } from './fixtures/guolaoSnapshotInputs';
 import baseline from './fixtures/guolaoSnapshotBaseline.json';
+import * as AstroConst from '../../../constants/AstroConst';
 
 // 表头词并集：所有段的 GFM 表头单元格 + 旧行内联标签(所属/速度)。与任一段真实数据值不相交，剔之吸收排版差、不误伤数据。
 const HEADER_WORDS = new Set([
@@ -93,9 +94,42 @@ describe('七政四余 AI 快照段·表化「值不变」证明（改后 builde
 		expect(newHouseSuTuples(out)).toEqual(oldHouseSuTuples(baseline.gl_housesu));
 	});
 
+	test('[七政四余宫位与二十八宿星曜] 紫气、月孛与天海冥不随占星页的星曜设置缺席,只听本页的「星曜」开关', ()=>{
+		const AC = require('../../../constants/AstroConst');
+		const objs = [AC.SUN, AC.PURPLE_CLOUDS, AC.DARKMOON, AC.URANUS, AC.CHIRON].map((id, i)=>({ id, house: 'House1', ra: 40 + i, lon: 40 + i, signlon: 10 + i, su28: '胃' }));
+		const result = { chart: { houses: [{ id: 'House1', sign: 'Taurus' }], objects: objs, fixedStarSu28: [{ name: '胃', ra: 36, lon: 36 }] } };
+		const western = [AC.SUN, AC.CHIRON];   // 占星页只勾了日与凯龙
+		const out = buildHouseSuAndGodsSection(result, western, {});
+		['日 ', '紫气 ', '月孛 ', '天', '凯龙'].forEach((k)=>expect(out).toContain(k));
+		expect(out).not.toContain('暗月');
+		expect(buildHouseSuAndGodsSection(result, [AC.SUN], {})).not.toContain('凯龙');
+		const hid = buildHouseSuAndGodsSection(result, western, {}, ['孛', '天']);
+		expect(hid).not.toMatch(/月孛|天/);
+		expect(hid).toContain('紫气 ');
+	});
+
 	test('[星曜庙旺与星点动态] fact-multiset 守恒 + GFM 4 列表（31 golden 值不受排版影响）', ()=>{
 		const out = buildStarDignityMotionSection(GL_DIGNITY_RESULT, {});
 		expect(out).toContain('| 曜 | 地支 | 所属 | 速度态 |');
 		expect(factMultiset(out)).toEqual(factMultiset(baseline.gl_dignity));
+	});
+});
+
+describe('宫位与宿:一颗星归哪一宫,与盘面、庙旺一表同一算法', ()=>{
+	const names = (r)=>buildHouseSuAndGodsSection(r, null, {}, []).split('\n').slice(2);
+	const at = (rows, star)=>rows.filter((l)=>l.indexOf(star) >= 0).map((l)=>l.split('|')[1].trim());
+	const houses = (lons)=>lons.map((lon, i)=>({ id: `House${i + 1}`, lon }));
+	test('贴着宫界、后端差一宫时按落在哪一支归', ()=>{
+		const moon = { id: AstroConst.MOON, house: 'House1', lon: 31.2, ra: 31.2, su28: '胃' };
+		const r = { chart: { houses: houses(Array.from({ length: 12 }, (_, i)=>i * 30)), objects: [moon] } };
+		const got = at(names(r), '胃');
+		const want = at(names({ chart: { ...r.chart, objects: [{ ...moon, house: 'House2', lon: 40, ra: 40 }] } }), '胃');
+		expect(got).toHaveLength(1);
+		expect(got).toEqual(want);
+	});
+	test('不等宫制(两宫同一支)照后端给的宫,一颗星只出现一次', ()=>{
+		const cusps = [0, 25, 50, 85, 118, 150, 180, 205, 230, 265, 298, 330];
+		const r = { chart: { houses: houses(cusps), objects: [{ id: AstroConst.MOON, house: 'House2', lon: 28, ra: 26, su28: '胃' }] } };
+		expect(at(names(r), '胃')).toHaveLength(1);
 	});
 });

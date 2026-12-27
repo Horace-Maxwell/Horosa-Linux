@@ -20,7 +20,7 @@
     }
 
     /* 右边不留内边距:右栏 / 底栏贴死窗口右边缘(全站同一口径,见 22b-tail-fixes「主内容区贴边」) */
-    .horosa-workspace-shell .mainRootTabs.horosa-astro-shell-active > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane-active {
+    .horosa-workspace-shell .mainRootTabs.horosa-astro-shell-active:not(.horosa-edge-shell-active) > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane-active {
         padding: 0 0 0 4px !important;
     }
 
@@ -114,23 +114,18 @@
         min-height: 0;
     }
 
-    /* 命盘设置左栏 / 宫位制与黄道 popover 的 Select 触发框:固定宽度内长名(如 Lahiri ICRC(官定2022))走 ellipsis 而非硬切。
-       配合 inline style maxWidth:160 + dropdownMatchSelectWidth=false → 触发框不变宽,下拉面板自动展全名。 */
+    /* 命盘设置字段块的 Select 触发框:列宽由 .horosa-field-grid 的 minmax(0,1fr) 恒定 50/50;
+       长名(Lahiri ICRC(官定2022) / Krusinski-Pisa-Goelzer)在列宽内折行写全,框跟着长高。 */
     .horosa-workspace-shell .horosa-field-block .ant-select-selection-item,
     .horosa-workspace-shell .horosa-settings-form-grid .ant-select-selection-item {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
         max-width: 100%;
+        white-space: normal;
+        overflow-wrap: break-word;
     }
 
-    /* [选择框定宽截断·全域] 原仅合盘(.horosa-relative-page)生效 → 推广到所有命盘设置字段块的 Select 触发框:
-       min-width:0 + overflow:hidden 使长名(Lahiri.../Krusinski-Pisa-Goelzer)在固定列宽内走 ellipsis,
-       不再撑破边框、文字溢出。列宽由 .horosa-field-grid 的 minmax(0,1fr) 恒定 50/50。 */
     .horosa-workspace-shell .horosa-field-block .ant-select,
     .horosa-workspace-shell .horosa-field-block .ant-select .ant-select-selector {
         min-width: 0;
-        overflow: hidden;
     }
 
     /* 影响盘/马克斯盘内层 chartA/chartB Tabs:让 TabPane 撑满 chart-row 实测高度,
@@ -160,7 +155,7 @@
     }
     .horosa-workspace-shell .horosa-relative-tabs .ant-tabs-tab:hover .ant-tabs-tab-btn,
     .horosa-workspace-shell .horosa-jieqi-tabs .ant-tabs-tab:hover .ant-tabs-tab-btn {
-        color: var(--horosa-gold, #c0883a) !important;
+        color: var(--horosa-gold-ink) !important;
     }
     .horosa-workspace-shell .horosa-relative-tabs .ant-tabs-ink-bar,
     .horosa-workspace-shell .horosa-jieqi-tabs .ant-tabs-ink-bar {
@@ -180,7 +175,7 @@
 
     .horosa-workspace-shell .horosa-astro-redesign-grid,
     .horosa-workspace-shell .horosa-ziwei-redesign .horosa-ziwei-redesign-grid {
-        grid-template-columns: clamp(~"min(260px, 29%)", calc(19 * var(--horosa-lvw, 1vw)), 320px) minmax(0, 1fr) clamp(~"min(320px, 35%)", calc(25 * var(--horosa-lvw, 1vw)), 400px) !important; /* 侧栏下限 min(定值, 栅格自身宽 29% / 35%):整页栅格(放大档栅格宽 ≈ 930,29% / 35% ≥ 定值)一字不变;嵌在别的宿主里(卜 · 其他、辅盘)时栅格比视口窄得多,定值下限会把中栏挤到 200 出头 */
+        grid-template-columns: var(--horosa-col-left, clamp(~"min(260px, 29%)", calc(19 * var(--horosa-lvw, 1vw)), 320px)) minmax(0, 1fr) var(--horosa-col-right, clamp(~"min(320px, 35%)", calc(25 * var(--horosa-lvw, 1vw)), 400px)) !important; /* 侧栏下限 min(定值, 栅格自身宽 29% / 35%):整页栅格(放大档栅格宽 ≈ 930,29% / 35% ≥ 定值)一字不变;嵌在别的宿主里(卜 · 其他、辅盘)时栅格比视口窄得多,定值下限会把中栏挤到 200 出头 */
     }
 
     .horosa-workspace-shell .horosa-ziwei-redesign .horosa-ziwei-chart-viewport {
@@ -190,7 +185,6 @@
         max-height: 100%;
     }
 
-    .horosa-workspace-shell .horosa-bazi-tabs,
     .horosa-workspace-shell .horosa-ziwei-tabs,
     .horosa-workspace-shell .horosa-guolao-tabs,
     .horosa-workspace-shell .horosa-india-tabs,
@@ -207,7 +201,6 @@
         overflow: hidden;
     }
 
-    .horosa-workspace-shell .horosa-bazi-tabs > .ant-tabs-nav,
     .horosa-workspace-shell .horosa-ziwei-tabs > .ant-tabs-nav,
     .horosa-workspace-shell .horosa-guolao-tabs > .ant-tabs-nav,
     .horosa-workspace-shell .horosa-india-tabs > .ant-tabs-nav,
@@ -221,7 +214,6 @@
         flex: 0 0 auto;
     }
 
-    .horosa-workspace-shell .horosa-bazi-tabs > .ant-tabs-content-holder,
     .horosa-workspace-shell .horosa-ziwei-tabs > .ant-tabs-content-holder,
     .horosa-workspace-shell .horosa-guolao-tabs > .ant-tabs-content-holder,
     .horosa-workspace-shell .horosa-india-tabs > .ant-tabs-content-holder,
@@ -319,7 +311,6 @@
         padding-bottom: var(--horosa-scroll-safe-bottom) !important;
     }
 
-    .horosa-workspace-shell .horosa-bazi-tabs > .ant-tabs-content-holder > .ant-tabs-content,
     .horosa-workspace-shell .horosa-ziwei-tabs > .ant-tabs-content-holder > .ant-tabs-content,
     .horosa-workspace-shell .horosa-guolao-tabs > .ant-tabs-content-holder > .ant-tabs-content,
     .horosa-workspace-shell .horosa-india-tabs > .ant-tabs-content-holder > .ant-tabs-content,
@@ -334,7 +325,6 @@
         overflow: visible !important;
     }
 
-    .horosa-workspace-shell .horosa-bazi-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane,
     .horosa-workspace-shell .horosa-ziwei-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane,
     .horosa-workspace-shell .horosa-guolao-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane,
     .horosa-workspace-shell .horosa-india-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane,
@@ -348,14 +338,16 @@
         overflow: visible !important;
     }
 
-    /* 印占右栏:tab 内容容器(tabpane)底色 #0f0e0c 比四周右栏 #161410 暗一档 → 每个 tab 内容区与四周边界跳色。
-       统一为透明(露出右栏 #161410),消除边界不一致。仅改背景,不动内容。 */
-    .horosa-workspace-shell .horosa-india-info-panel .ant-tabs-content-holder,
-    .horosa-workspace-shell .horosa-india-info-panel .ant-tabs-tabpane {
+    /* 右栏本身就是一块带边的面板:里头的页签内容区不再套一层边框与底色(各页的内容框规则是后代选择器,会一路漏进右栏)。
+       内容卡片直接落在面板上,各页右栏同一个样子。 */
+    :root .horosa-workspace-shell .horosa-inspector-panel.horosa-astro-content-panel .ant-tabs-content-holder,
+    :root .horosa-workspace-shell .horosa-inspector-panel.horosa-astro-content-panel .ant-tabs-tabpane {
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
         background: transparent !important;
     }
 
-    .horosa-workspace-shell .horosa-bazi-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane > .ant-card,
     .horosa-workspace-shell .horosa-ziwei-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane > .ant-card,
     .horosa-workspace-shell .horosa-guolao-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane > .ant-card,
     .horosa-workspace-shell .horosa-india-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane > .ant-card,
@@ -366,7 +358,6 @@
     .horosa-workspace-shell .horosa-jinkou-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane > .ant-card,
     .horosa-workspace-shell .horosa-guazhan-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane > .ant-card,
     .horosa-workspace-shell .horosa-sanshi-right-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane > .ant-card,
-    .horosa-workspace-shell .horosa-bazi-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane > .ant-card > .ant-card-body,
     .horosa-workspace-shell .horosa-ziwei-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane > .ant-card > .ant-card-body,
     .horosa-workspace-shell .horosa-guolao-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane > .ant-card > .ant-card-body,
     .horosa-workspace-shell .horosa-india-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane > .ant-card > .ant-card-body,
@@ -381,17 +372,14 @@
         overflow: visible !important;
     }
 
-    .horosa-workspace-shell .horosa-sanshi-liureng-tabs,
-    .horosa-workspace-shell .horosa-jinkou-nested-tabs {
+    .horosa-workspace-shell .horosa-sanshi-liureng-tabs {
         height: auto !important;
         min-height: 0;
         overflow: visible !important;
     }
 
     .horosa-workspace-shell .horosa-sanshi-liureng-tabs > .ant-tabs-content-holder,
-    .horosa-workspace-shell .horosa-jinkou-nested-tabs > .ant-tabs-content-holder,
-    .horosa-workspace-shell .horosa-sanshi-liureng-tabs [style*="overflow-y: auto"],
-    .horosa-workspace-shell .horosa-jinkou-nested-tabs [style*="overflow-y: auto"] {
+    .horosa-workspace-shell .horosa-sanshi-liureng-tabs [style*="overflow-y: auto"] {
         max-height: none !important;
         overflow: visible !important;
     }
@@ -435,9 +423,13 @@
         scroll-padding-bottom: 8px;
     }
 
+    // 东亚 · 五运六气表里的运名 / 气名 / 表头整段不折(「厥阴风木」不被窄栏拆成两行;英文档在 21b-english 放开)
+    .horosa-workspace-shell .horosa-dongya-wuyun .horosa-wuyun-name {
+        white-space: nowrap;
+    }
+
     // 右栏页签里各面板自带的「定高 + 内滚」一律摊平,只留页签内容区一条滚动条(不出现框套框的双滚动)。
     // 印占:真要在框内滚的长表(穿界时刻)带类名 horosa-india-scroll-box,不在摊平之列(用 SmallTable 的 scrollClassName 给)。
-    .horosa-workspace-shell .horosa-bazi-tabs [style*="overflow-y: auto"],
     .horosa-workspace-shell .horosa-ziwei-tabs [style*="overflow-y: auto"],
     .horosa-workspace-shell .horosa-guolao-tabs [style*="overflow-y: auto"],
     .horosa-workspace-shell .horosa-india-tabs [style*="overflow-y: auto"]:not(.horosa-india-scroll-box),
@@ -448,7 +440,6 @@
     .horosa-workspace-shell .horosa-jinkou-tabs [style*="overflow-y: auto"],
     .horosa-workspace-shell .horosa-guazhan-tabs [style*="overflow-y: auto"],
     .horosa-workspace-shell .horosa-sanshi-right-tabs [style*="overflow-y: auto"],
-    .horosa-workspace-shell .horosa-bazi-tabs [style*="overflow: auto"],
     .horosa-workspace-shell .horosa-ziwei-tabs [style*="overflow: auto"],
     .horosa-workspace-shell .horosa-guolao-tabs [style*="overflow: auto"],
     .horosa-workspace-shell .horosa-india-tabs [style*="overflow: auto"]:not(.horosa-india-scroll-box),

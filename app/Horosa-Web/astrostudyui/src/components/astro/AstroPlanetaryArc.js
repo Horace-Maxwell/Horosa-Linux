@@ -1,8 +1,7 @@
 import React, { Component } from 'react';
-import { Col} from 'antd';
 import AstroDoubleChart from './AstroDoubleChart';
 import AstroDirectionForm from './AstroDirectionForm';
-import { SideColumn, SidePanelHead, AspectTable, WheelSplit, FillCard } from './progPageLayout';
+import { SideColumn, SidePanelHead, AspectTable, WheelSplit, FillCard, ControlCol } from './progPageLayout';
 import * as AstroConst from '../../constants/AstroConst';
 import * as AstroText from '../../constants/AstroText';
 import request from '../../utils/request';
@@ -16,6 +15,7 @@ import { natalClassicalParams, transitOrbDefault, followTransitOrb } from './Ast
 import { natalSourceKey, pickKeyedDerived } from '../../utils/derivedChartSource';
 import { pruneStaleClassicalParams } from '../../utils/classicalChartGlobals';
 import { DIRECTION_PAGE_SETTINGS } from '../../utils/directionPageSettings';
+import { createOwnAxisPrefetch } from '../../utils/ownAxisStepPrefetch';
 
 const Option = Select.Option;
 export const ARC_SOURCES = [AstroConst.MOON, AstroConst.MERCURY, AstroConst.VENUS, AstroConst.MARS, AstroConst.JUPITER, AstroConst.SATURN, AstroConst.SUN];
@@ -54,14 +54,29 @@ function todayStr(zone){
 	return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
 }
 
+// 弧源、推到哪一刻与口径:哪颗星、哪一天由引擎回包给(与所推的盘同一次),时区、容许度、交点走向由请求参数给
+function arcSetupLines(result, params){
+	const p = params || {};
+	const source = (result && result.arcSource) || p.arcSource;
+	const at = (result && result.date) || (typeof p.datetime === 'string' ? p.datetime : '');
+	return [
+		source ? `弧源：${AstroText.AstroMsgCN[source] || source}` : '',
+		at ? `推运时间：${at}` : '',
+		p.dirZone || p.zone ? `推运时区：${p.dirZone || p.zone}` : '',
+		p.asporb !== undefined && p.asporb !== null && `${p.asporb}` !== '' ? `相位容许度：${p.asporb}` : '',
+		p.nodeRetrograde === undefined ? '' : `月交点逆行：${p.nodeRetrograde ? '是' : '否'}`,
+	].filter(Boolean);
+}
+
 // 把向运盘格式化为 markdown：本命盘配置 + 向运盘配置 + 「向运→本命」相位网格。
-function formatArcSnapshot(result, title, intro, natalChartObj){
+export function formatArcSnapshot(result, params, natalChartObj){
 	if(!result || !result.chart || !Array.isArray(result.chart.aspects)){ return ''; }
 	const sym = (id) => (AstroText.AstroTxtMsg[id] || `${id}`);
 	const asp = (deg) => (AstroText.AstroTxtMsg['Asp' + deg] || `${deg}°`);
 	const lines = [];
-	lines.push(`[${title}]`);
-	if(intro){ lines.push(intro); }
+	lines.push('[行星弧（Planetary Arc）]');
+	lines.push('行星弧：以所选天体的二次推运移动量为弧推进全盘，看向运星对本命的相位。');
+	lines.push(...arcSetupLines(result, params));
 	// 本命盘配置(内圈)
 	const natalStars = buildStarAndLotPositionLines(natalChartObj);
 	const natalHouses = buildHouseCuspLines(natalChartObj);
@@ -117,14 +132,23 @@ export async function buildPlanetaryArcSnapshotText(chartObj, opts){
 		const asporb = (o.asporb !== undefined && o.asporb !== null && `${o.asporb}` !== '' && Number.isFinite(Number(o.asporb))) ? Number(o.asporb) : transitOrbDefault();
 		// 南北交逆移:页面有该开关、Python webpredictsrv 也读,挂载与无头此前都表达不了。
 		const nodeRetrograde = (o.nodeRetrograde === true || o.nodeRetrograde === 1 || o.nodeRetrograde === '1');
-		const params = { ...natalParams(chartObj), datetime, asporb, arcSource, nodeRetrograde };
+		const params = { ...natalParams(chartObj), datetime, asporb, arcSource, nodeRetrograde, ...(o.dirZone ? { dirZone: o.dirZone } : {}) };
 		const data = await request(`${Constants.ServerRoot}/predict/planetaryarc`, { body: JSON.stringify(params) });
 		if(!data){ return; }   // 空载荷守卫:request() 吞错 resolve undefined(网络层失败),此次不更新、重试即恢复
 		const result = data[Constants.ResultKey];
-		return formatArcSnapshot(result, '行星弧（Planetary Arc）', '行星弧(默认月亮弧)：以所选天体的二次推运移动量为弧推进全盘，看向运星对本命的相位。', chartObj);
+		return formatArcSnapshot(result, params, chartObj);
 	}catch(e){
 		return '';
 	}
+}
+
+// 表单给的值 + 页面现有参数 → 请求体;真提交与步进预取同一个函数出
+function stepParams(base, values){
+	const params = { ...base };
+	if(values.zone){ params.dirZone = values.zone; }
+	if(values.ad){ params.ad = values.ad; }
+	if(values.datetime){ params.datetime = values.datetime.format('YYYY-MM-DD HH:mm:ss'); }
+	return params;
 }
 
 class AstroPlanetaryArc extends Component{
@@ -138,6 +162,13 @@ class AstroPlanetaryArc extends Component{
 			dirChart: null,
 		};
 		this.submit = this.submit.bind(this);
+		// 本页自己的时间轴:步进后先备好前后几步(请求体与 submit 同一个函数出)
+		this.stepAhead = createOwnAxisPrefetch(()=>({
+			datetime: this.state.params.datetime,
+			path: '/predict/planetaryarc',
+			taskAt: (dt)=>(this.props.value && this._valuesOf ? stepParams(this.state.params, this._valuesOf(dt, dt.ad)) : null),
+		}));
+		this.selectStep = this.selectStep.bind(this);
 		this.fieldsChanged = this.fieldsChanged.bind(this);
 		this.requestDirection = this.requestDirection.bind(this);
 		this.requestData = this.requestData.bind(this);
@@ -177,7 +208,7 @@ class AstroPlanetaryArc extends Component{
 		if(!evt || !evt.detail || evt.detail.module !== 'planetaryarc' || !this.props.value){ return; }
 		// 按页面当前弧源/目标时刻/容许度出快照(此前不传 opts=缺省月亮弧·今日 → 导出与页面盘面不符)。
 		const _pp = this.state.params || {};
-		const _opts = { arcSource: _pp.arcSource, asporb: _pp.asporb, datetime: (_pp.datetime && typeof _pp.datetime.format === 'function') ? _pp.datetime.format('YYYY-MM-DD HH:mm') : _pp.datetime };
+		const _opts = { arcSource: _pp.arcSource, asporb: _pp.asporb, nodeRetrograde: !!_pp.nodeRetrograde, dirZone: _pp.dirZone, datetime: (_pp.datetime && typeof _pp.datetime.format === 'function') ? _pp.datetime.format('YYYY-MM-DD HH:mm') : _pp.datetime };
 		buildPlanetaryArcSnapshotText(this.props.value, _opts).then((txt) => { evt.detail.snapshotText = txt || ''; }).catch(() => {});
 	}
 
@@ -208,7 +239,8 @@ class AstroPlanetaryArc extends Component{
 		if(params.dirZone){ dt.setZone(params.dirZone); }
 		if(!this._mounted) return;
 		this.setState({ dirChart: result, dirChartSig, params: { ...params, datetime: dt } }, () => {
-			saveModuleAISnapshotLazy('planetaryarc', ()=>formatArcSnapshot(result, '行星弧（Planetary Arc）', '行星弧：以所选天体的二次推运移动量为弧推进全盘。', this.props.value), { module: 'planetaryarc' });
+			saveModuleAISnapshotLazy('planetaryarc', ()=>formatArcSnapshot(result, params, this.props.value), { module: 'planetaryarc' });
+			this.stepAhead.settled();
 		});
 	}
 
@@ -220,11 +252,14 @@ class AstroPlanetaryArc extends Component{
 		});
 	}
 
-	submit(values){
-		const params = { ...this.state.params };
-		if(values.zone){ params.dirZone = values.zone; }
-		if(values.ad){ params.ad = values.ad; }
-		if(values.datetime){ params.datetime = values.datetime.format('YYYY-MM-DD HH:mm:ss'); }
+	selectStep(unit, { valuesOf }){
+		this._valuesOf = valuesOf;
+		this.stepAhead.select(unit);
+	}
+
+	submit(values, from){
+		if(from){ this._valuesOf = from.valuesOf; this.stepAhead.note(from.step); }
+		const params = stepParams(this.state.params, values);
 		if(this.props.value){ this.requestDirection(params); }
 	}
 
@@ -263,7 +298,6 @@ class AstroPlanetaryArc extends Component{
 		};
 		const fieldsary = convertToArray(fields);
 		const height = this.props.height ? this.props.height : 760;
-		const style = { height: (height - 20) + 'px', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box' };   // 内距计入高度,不再比面板高 5px
 		return (
 			<div>
 				{/* 盘大小与右栏宽度与星运其它带盘页同一套算法(progPageLayout.WheelSplit) */}
@@ -278,23 +312,22 @@ class AstroPlanetaryArc extends Component{
 							{/* 右栏与星运其它带盘页同一个件:固定头(时间与设置,不随滚动)+ 下半整体滚动;顶部留安全距离 */}
 							<SideColumn style={{ height: '100%' }} head={(
 								<div>
-									<SidePanelHead title="行星弧" desc="以所选天体(月亮 / 行星)的推运行度作为弧,全盘同推;外圈为向运位置。" />
+									<SidePanelHead title="行星弧" desc="以所选天体(月亮 / 行星)的推运行度作为弧，全盘同推；外圈为向运位置。" />
 									{/* 同太阳弧:-1 档在弧类等同 1°,隐掉 */}
-									<AstroDirectionForm {...fields} fieldsAry={fieldsary} hideMeanOrb onFieldsChange={this.fieldsChanged} onSubmit={this.submit}
+									<AstroDirectionForm {...fields} fieldsAry={fieldsary} hideMeanOrb onFieldsChange={this.fieldsChanged} onSubmit={this.submit} onStepSelect={this.selectStep}
 										settingsTitle="行星弧设置"
 										extraControls={(
-											<Col span={12}>
-												<div className="horosa-balbillus-label">弧源天体</div>
+											<ControlCol label="弧源天体">
 												<Select value={param.arcSource} onChange={this.changeArcSource} style={{ width: '100%' }}>
 													{ARC_SOURCES.map((id) => <Option value={id} key={id}>{AstroText.AstroTxtMsg[id] || id}</Option>)}
 												</Select>
-											</Col>
+											</ControlCol>
 										)}
 									/>
 								</div>
 							)}>
 								{/* 此前这里只有一行说明、相位从没画出来(AI 快照有同一份表):与太阳弧等页同一个相位表 */}
-								<FillCard grow title="向运星 → 本命 相位" note="左侧双盘:内圈本命、外圈行星弧向运。">
+								<FillCard grow title="向运星 → 本命 相位">
 									<AspectTable chart={this.shownDirChart()} moverTitle="向运星" showAstroMeaning={this.props.showAstroMeaning} />
 								</FillCard>
 							</SideColumn>

@@ -32,7 +32,7 @@ def test_day_boundary_value_shapes_and_defaulted_keys():
     got = day_boundary_of({})
     assert (got['after23NewDay'], got['lateZiHourUseNextDay']) == (1, 1)
     assert got['defaulted'] == ['after23NewDay', 'lateZiHourUseNextDay']
-    assert '出厂缺省' in day_boundary_note(got)
+    assert day_boundary_note(got).endswith('（未指定，按默认）')
     assert '24 点换日' in day_boundary_note(day_boundary_of({'after23NewDay': 0, 'lateZiHourUseNextDay': 1}))
 
 
@@ -50,7 +50,7 @@ def test_kin_pan_states_the_day_boundary_it_used():
     assert '日界口径' not in explicit['snapshot']
     bare = _shaozi(dict(BASE))['Result']
     assert bare['dayBoundary']['defaulted'] == ['after23NewDay', 'lateZiHourUseNextDay']
-    assert '日界口径' in bare['snapshot'] and '出厂缺省' in bare['snapshot']
+    assert '日界口径' in bare['snapshot'] and '（未指定，按默认）' in bare['snapshot'] and '请求' not in bare['snapshot']
 
 
 def test_kin_string_zero_is_off_not_truthy():

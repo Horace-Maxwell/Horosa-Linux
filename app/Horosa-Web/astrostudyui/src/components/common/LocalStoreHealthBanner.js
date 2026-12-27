@@ -1,10 +1,10 @@
-import { parseDateTimeMs } from '../../utils/dateTimeParse';
+import { localDateTimeText } from '../../utils/dateTimeParse';
 import React from 'react';
 import { message } from 'antd';
 import { getLocalChartsStoreHealth } from '../../utils/localcharts';
 import { getLocalCasesStoreHealth } from '../../utils/localcases';
 import { getShadowMirrorStatus, getShadowAhead, mergeShadowAhead, discardShadowAhead, shadowAheadCids, SHADOW_RECONCILED_EVENT } from '../../utils/shadowMirror';
-import { emitRecordsChanged } from '../../utils/recordStoreNotice';
+import { emitRecordsChanged, sentenceSpans, splitSentences } from '../../utils/recordStoreNotice';
 import { saveBlobToBrowser, describeSaveResult } from '../../utils/fileSave';
 import { hasCarriedRestoreResult } from '../../utils/restoreResultCarry';
 import { readBackupIncident, observeBackupHealth, storeHealthKind, clearBackupIncident, BACKUP_INCIDENT_EVENT } from '../../utils/backupIncident';
@@ -72,11 +72,12 @@ export function incidentNoticeText(incident){
 	const kinds = i.kinds && typeof i.kinds === 'object' ? i.kinds : {};
 	const nameOf = (list)=>list.map((s)=>INCIDENT_SECTION_NAMES[s] || s).join('、');
 	const names = nameOf(sections) || '本机数据';
-	const when = Number(i.at) > 0 ? new Date(Number(i.at)).toLocaleString() : '之前';
-	const head = `${when}发现${names}出过问题：之后写的自动备份都标了「来源不健康」，修剪时出事之前最近一份完整的备份一直留着。`;
+	// 各句以「。」收尾的整句(横幅按句切开、各成一个文字节点);库名清单放在冒号后,按「、」逐个换界面语言。
+	// 没有时刻时是另一句整句(不拿「之前」顶时刻:英文会成「On Earlier」)
+	const head = `${Number(i.at) > 0 ? `${localDateTimeText(Number(i.at))}发现这些数据出过问题：` : '之前发现这些数据出过问题：'}${names}。之后写的自动备份都标了「来源不健康」，修剪时出事之前最近一份完整的备份一直留着。`;
 	const reset = sections.filter((s)=>kinds[s] === 'reset');
 	if(reset.length){
-		return `${head}${nameOf(reset)}当时从空库开始，那之后的备份不含出事之前的数据：需要的话取出事之前那份恢复；确认已经处理好了点「已处理」。`;
+		return `${head}当时从空库开始的：${nameOf(reset)}。那之后的备份不含出事之前的数据：需要的话取出事之前那份恢复；确认已经处理好了点「已处理」。`;
 	}
 	if(sections.some((s)=>!kinds[s] || kinds[s] === 'legacy')){
 		return `${head}需要的话可以取出事之前那份恢复；如果已经恢复正常，确认后点「已处理」（之后的备份按当时的状况标注）。`;
@@ -110,15 +111,15 @@ function exportUnkeptRecords(unkept){
 	const now = new Date();
 	const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
 	const exportedAt = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-	[['chart', 'horosa-local-charts', 'charts', '命盘'], ['case', 'horosa-local-cases', 'cases', '事盘']].forEach(([store, format, field, name])=>{
+	[['chart', 'horosa-local-charts', 'charts'], ['case', 'horosa-local-cases', 'cases']].forEach(([store, format, field])=>{
 		const list = (unkept && unkept[store]) || [];
 		if(!list.length){ return; }
 		const env = { format, version: 1, exportedAt, total: list.length, [field]: list };
 		try{
 			const blob = new Blob([JSON.stringify(env, null, 2)], { type: 'application/json;charset=utf-8' });
-			saveBlobToBrowser(`${format}-deleted-${stamp}.json`, blob).then((r)=>{ const d = describeSaveResult(r, `已导出删掉的${name} ${list.length} 条`); (message[d.type] || message.info)(d.text); }).catch(()=>{ message.error(`导出删掉的${name}失败`); });
+			saveBlobToBrowser(`${format}-deleted-${stamp}.json`, blob).then((r)=>{ const d = describeSaveResult(r, store === 'chart' ? `已导出删掉的命盘 ${list.length} 条` : `已导出删掉的事盘 ${list.length} 条`); (message[d.type] || message.info)(d.text); }).catch(()=>{ message.error(store === 'chart' ? '导出删掉的命盘失败' : '导出删掉的事盘失败'); });
 		}catch(e){
-			message.error(`导出删掉的${name}失败`);
+			message.error(store === 'chart' ? '导出删掉的命盘失败' : '导出删掉的事盘失败');   // 两库各一句整句(英文单复数、日文量词按整句换)
 		}
 	});
 }
@@ -227,11 +228,18 @@ export default function LocalStoreHealthBanner(){
 	}
 	if(ahead.length && !dismissed.ahead){
 		const all = getShadowAhead();
-		const names = ahead.map((k)=>`${STORE_NAMES[k] || k} ${reconcile.ahead[k]} 条`).join('、');
 		const sample = ahead.flatMap((k)=>(all[k] || []).map((r)=>r && (r.name || r.event))).filter(Boolean).slice(0, 3);
 		notices.push({
 			id: 'ahead',
-			text: `上次退出前最后的保存可能没写进本机存储：影子副本里还有 ${names}比本机新或本机没有${sample.length ? `（如「${sample.join('」「')}」）` : ''}。${AHEAD_PAUSED_NOTE}关掉这条提示后，可在命盘列表「数据管理 ▾」›「存储健康」里再选。`,
+			// 一组整句(各成一个文字节点):库名各占一句(「命盘库 3 条。」与存储健康页同一句式),记录名是原文
+			text: [
+				'上次退出前最后的保存可能没写进本机存储。',
+				'影子副本里还有下面这些记录比本机新或本机没有：',
+				...ahead.map((k)=>`${STORE_NAMES[k] || '记录库'} ${reconcile.ahead[k]} 条。`),
+				sample.length ? `例如：${sample.join(' / ')}。` : '',
+				AHEAD_PAUSED_NOTE,
+				'关掉这条提示后，可在命盘列表「数据管理 ▾」›「存储健康」里再选。',
+			].filter(Boolean),
 			actions: [
 				{ label: '并回这些记录', run: ()=>{ const cids = shadowAheadCids(); const n = ahead.reduce((acc, k)=>{ const r = mergeShadowAhead(k); return r < 0 ? acc : acc + r; }, 0); if(ahead.some((k)=>getShadowAhead()[k])){ message.error('有一部分没能并回（可能是存储空间不足），影子副本里那份留着，可以清理后再试'); }else{ message.success(`已并回 ${n} 条`); setDismissed((d)=>({ ...d, ahead: true })); } emitRecordsChanged({ source: 'shadow-merge', cids }); } },
 				{ label: '以本机为准', run: ()=>{ ahead.forEach((k)=>discardShadowAhead(k)); setDismissed((d)=>({ ...d, ahead: true })); } },
@@ -262,7 +270,7 @@ export default function LocalStoreHealthBanner(){
 		<SystemNotice tone="warn" layer="over" stack>
 			{notices.map((n)=>(
 				<SystemNoticeRow key={n.id}>
-					<span>{n.text}</span>
+					<span>{Array.isArray(n.text) ? sentenceSpans(n.text) : (n.id === 'incident' ? sentenceSpans(splitSentences(n.text)) : n.text)}</span>
 					{(n.actions || []).map((a)=><SystemNoticeButton key={a.label} onClick={a.run}>{a.label}</SystemNoticeButton>)}
 					<SystemNoticeButton onClick={()=>{ if(typeof n.onDismiss === 'function'){ n.onDismiss(); } setDismissed((d)=>({ ...d, [n.id]: true })); }}>知道了</SystemNoticeButton>
 				</SystemNoticeRow>
@@ -282,7 +290,7 @@ export async function restoreFromLatestAutoBackup(before, opts){
 			return;
 		}
 		const flow = await import('../user/unifiedRestoreFlow');
-		await flow.runUnifiedRestoreFlow(latest.bytes, { title: `从自动备份恢复（${new Date(parseDateTimeMs(latest.at)).toLocaleString()}）` });
+		await flow.runUnifiedRestoreFlow(latest.bytes, { title: `从自动备份恢复（${localDateTimeText(latest.at)}）` });
 	}catch(e){
 		message.error('读取自动备份失败；可以在「命盘列表 › 恢复全量备份」里手动选一份备份文件');
 	}

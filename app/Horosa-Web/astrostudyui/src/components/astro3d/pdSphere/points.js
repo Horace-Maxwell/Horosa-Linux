@@ -8,13 +8,15 @@ import { makeTextSprite, liftLuma } from '../labelSprite';
 import * as AstroConst from '../../../constants/AstroConst';
 import * as AstroText from '../../../constants/AstroText';
 import { effectiveEq, VIRTUAL_POINT_KINDS, elapsedDaysForArc, properSpeedOfPoint, eclToEqTrue, trueMotionDeltaLon, formatElapsedHM } from '../pdSphereMath';
-import { PD_COLOR, PD_LEVELS } from './sceneConst';
+import { PD_COLOR, PD_LEVELS, PD_LABEL_INK } from './sceneConst';
+import { LABEL_RANK, tagLabel } from '../pdLabelDeclutter';
 import { pointGlyphOf, basePointIdOf } from './pointNames';
 
 export const pointMethods = {
 	// —— 本命点/虚点:全部以引擎真实 (ra,decl) 摆点(kind ∈ term/antiscia/aspect = 小号灰点) ——
 	_buildPoints(points){
 		const R = this.radius;
+		const aspectDots = [];   // 相位点的位置:字收起时原处还留一个小点
 		this.pointMeshMap.clear();
 		Object.keys(points).forEach((pid)=>{
 			const pt = points[pid];
@@ -40,11 +42,12 @@ export const pointMethods = {
 				const aspDeg = aspM ? aspM[1] : null;
 				const aspChar = (aspDeg && aspDeg !== '0') ? AstroText.AstroMsg[`Asp${aspDeg}`] : null;
 				const txt = (glyph.astroFont && aspChar) ? `${glyph.text}${aspChar}` : glyph.text;
-				dot = makeTextSprite(txt, {
+				dot = tagLabel(makeTextSprite(txt, {
 					worldSize: Math.max(5.5, R * 0.04),   // 略小于本体(相位点密,防糊)
-					color: '#ffffff', glow: true, minLuma: 0.5,
+					color: '#ffffff', minLuma: 0.5, ...PD_LABEL_INK,
 					...(glyph.astroFont ? { fontFamily: 'ywastrochart' } : {}),
-				});
+				}), LABEL_RANK.aspect, glyph.astroFont ? 13 : 12, { stay: true });
+				aspectDots.push(pos.x, pos.y, pos.z);
 				if(dot.material && dot.material.color && dot.material.color.setHex){ dot.material.color.setHex(PD_COLOR.virtualPoint); }
 				if(dot.userData){ dot.userData.__pmEntry = true; }   // 视距补偿由 _scaleDot 管
 				dot.visible = !!this.virtualToggles[pt.kind];         // 随「相位点」toggle 显隐
@@ -69,12 +72,12 @@ export const pointMethods = {
 				tint = parseInt(liftLuma(cssBase, 0.6).slice(1), 16);
 				// 恒星点 ★ 前缀标识 + 收敛字号(星名长,等高会撑太宽);宫头/阿点走默认短标。
 				const isStarPt = pt.kind === 'star';
-				dot = makeTextSprite(isStarPt ? `★${glyph.text}` : glyph.text, {
+				dot = tagLabel(makeTextSprite(isStarPt ? `★${glyph.text}` : glyph.text, {
 					worldSize: isStarPt ? Math.max(6.5, R * 0.045) : Math.max(8, R * 0.058),
 					color: '#ffffff',
-					glow: true,
+					...PD_LABEL_INK,
 					...(glyph.astroFont ? { fontFamily: 'ywastrochart' } : {}),
-				});
+				}), isStarPt ? LABEL_RANK.circle + 2 : LABEL_RANK.star + (baseId === 'Sun' || baseId === 'Moon' ? 4 : 0), isStarPt ? 12 : (/^(Asc|MC|Desc|IC)$/.test(baseId) ? 26 : (glyph.astroFont ? 20 : 14)));   // 四轴的字形是几个字母挤成一格,放大一档才读得出
 				if(dot.material && dot.material.color && dot.material.color.setHex){
 					dot.material.color.setHex(tint);
 				}
@@ -94,6 +97,23 @@ export const pointMethods = {
 				selK: 1, // 选中态缩放档(悬停在其上再乘 1.35)
 			});
 		});
+		this._aspectDots = null;
+		if(aspectDots.length){
+			const geom = new THREE.BufferGeometry();
+			geom.setAttribute('position', new THREE.Float32BufferAttribute(aspectDots, 3));
+			this._aspectDots = new THREE.Points(geom, new THREE.PointsMaterial({
+				color: PD_COLOR.virtualPoint, size: 2.6, sizeAttenuation: false, transparent: true, opacity: 0.75, depthWrite: false,
+			}));
+			this.skyGroup.add(this._aspectDots);
+		}
+		this._syncAspectDots();
+	},
+
+	/** 相位点小点跟着「相位点」开关走;聚焦看一次推运时与别的点一起收起 */
+	_syncAspectDots(){
+		if(this._aspectDots){
+			this._aspectDots.visible = !!this.virtualToggles.aspect && !(this._selection && this.focusMode);
+		}
 	},
 
 	/** 点位缩放:sprite 纵横比安全(x=画布比例×k, y=世界高×k);球体沿用 setScalar。
@@ -176,7 +196,6 @@ export const pointMethods = {
 		const R = this.radius;
 		const speedOf = (baseId)=>this._bodySpeeds[baseId];
 		const dirColor = conv ? PD_COLOR.converse : PD_COLOR.direct;
-		const dirCss = conv ? '#00e0e0' : '#ffd700';
 		// 迫星相位偏移(N_Saturn_0 的 0):合相相位点与本体同经 → ① 里跳过该本体防双影叠字。
 		const promBase = basePointIdOf(row.prom);
 		const promAspM = /_(\d+)$/.exec(`${row.prom || ''}`);
@@ -209,10 +228,10 @@ export const pointMethods = {
 				return;   // 合相/本体迫星:②的真位双影即其真位,本体重复画会叠字
 			}
 			const glyph = pointGlyphOf(base, this._starBases);
-			const spr = makeTextSprite(glyph.text, {
-				worldSize: Math.max(7, R * 0.05), color: '#ffffff', glow: true,
+			const spr = tagLabel(makeTextSprite(glyph.text, {
+				worldSize: Math.max(7, R * 0.05), color: '#ffffff', ...PD_LABEL_INK,
 				...(glyph.astroFont ? { fontFamily: 'ywastrochart' } : {}),
-			});
+			}), LABEL_RANK.truePos, glyph.astroFont ? 17 : 13);
 			if(spr.material && spr.material.color && spr.material.color.set){ spr.material.color.set(trueCss); }
 			if(spr.material){ spr.material.opacity = 0.9; }
 			if(spr.userData){ spr.userData.__pmEntry = true; }
@@ -230,10 +249,10 @@ export const pointMethods = {
 				const bodyGlyph = pointGlyphOf(promBase, this._starBases);
 				const aspChar = (promAspM && promAspM[1] !== '0') ? AstroText.AstroMsg[`Asp${promAspM[1]}`] : null;
 				const txt = (bodyGlyph.astroFont && aspChar) ? `${bodyGlyph.text}${aspChar}` : bodyGlyph.text;
-				const twin = makeTextSprite(txt, {
-					worldSize: Math.max(7.5, R * 0.054), color: '#ffffff', glow: true,
+				const twin = tagLabel(makeTextSprite(txt, {
+					worldSize: Math.max(7.5, R * 0.054), color: '#ffffff', ...PD_LABEL_INK,
 					...(bodyGlyph.astroFont ? { fontFamily: 'ywastrochart' } : {}),
-				});
+				}), LABEL_RANK.marker - 4, bodyGlyph.astroFont ? 18 : 14);
 				// 🔴 真位银白、冻结迫星方向色 —— 曾同为方向色致双影无从分辨(用户实测指正);
 				// 漂移线保方向色,把「冻结→真位」配成一对且标注所属向运。
 				if(twin.material && twin.material.color && twin.material.color.set){ twin.material.color.set(trueCss); }

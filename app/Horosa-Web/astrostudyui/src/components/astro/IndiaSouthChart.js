@@ -1,10 +1,11 @@
 import { Component } from 'react';
+import { markChartBody } from '../../utils/chartBodyMarks';
 import * as AstroConst from '../../constants/AstroConst';
 import * as AstroText from '../../constants/AstroText';
 import { splitDegree } from './AstroHelper';
 import { sameDisplayList, shallowPropsEqual } from '../../utils/chartUpdateGuard';
 import { chartSCUEnabled } from '../../utils/perfFlags';
-import { isUiEnglish, subscribeUiScript } from '../../utils/uiEnglish';
+import { isUiLongLabels, subscribeUiScript } from '../../utils/uiEnglish';
 import '../../css/styles.less';
 // 方盘格子变小时的紧凑版式开关与字号基准(直接量盘,布局域;见 utils/boxSizeVars)
 import { boxSizeVarsRef, indiaSquareSizeVars } from '../../utils/boxSizeVars';
@@ -89,7 +90,7 @@ const INDIA_PLANET_LABELS = {
 	[AstroConst.IC]: 'IC',
 };
 
-// 其余点位:中文取前两字(福点、日月);英文界面用缩写,译名全称(Lot of Fortune)放不进格子
+// 其余点位:中文取前两字(福点、日月);英文 / 日文界面用缩写,译名全称(Lot of Fortune)放不进格子
 const INDIA_POINT_LABELS_EN = {
 	[AstroConst.PARS_FORTUNA]: 'LoF',
 	[AstroConst.VERTEX]: 'Vx',
@@ -203,7 +204,7 @@ export function getObjectLabel(obj){
 	if(INDIA_PLANET_LABELS[obj.id]){
 		return INDIA_PLANET_LABELS[obj.id];
 	}
-	if(isUiEnglish() && INDIA_POINT_LABELS_EN[obj.id]){
+	if(isUiLongLabels() && INDIA_POINT_LABELS_EN[obj.id]){
 		return INDIA_POINT_LABELS_EN[obj.id];
 	}
 	const cn = AstroText.AstroMsgCN[obj.id] || obj.name || obj.id;
@@ -542,8 +543,8 @@ class IndiaSouthChart extends Component{
 				{...pressable(handleClick)}
 			>
 				{glyph
-					? <span className="horosa-india-square-object-name horosa-india-square-object-glyph">{glyph}</span>
-					: <span className="horosa-india-square-object-name">{label}</span>}
+					? <span ref={(n)=>markChartBody(n, obj.id)} className="horosa-india-square-object-name horosa-india-square-object-glyph">{glyph}</span>
+					: <span ref={(n)=>markChartBody(n, obj.id)} className="horosa-india-square-object-name">{label}</span>}
 				<span className="horosa-india-square-object-degree">{degree}</span>
 				{retro ? <span className="horosa-india-square-retro">R</span> : null}
 			</span>
@@ -618,7 +619,7 @@ class IndiaSouthChart extends Component{
 		this._aspectedSigns = getAspectedSignNumbers(chartObj, this.props.aspectSourceId, this.props.aspectParadigm);
 		return (
 			<div className="horosa-india-square-shell xq-chart-renderer xq-chart-renderer-india" style={chartHeightStyle}>
-				<div className="horosa-india-square-board xq-india-board" ref={this._isqSizeRef || (this._isqSizeRef = boxSizeVarsRef(indiaSquareSizeVars))} data-clip-strict-text="">
+				<div data-horosa-export-root="india" data-figure-fluid="scale" className="horosa-india-square-board xq-india-board" ref={this._isqSizeRef || (this._isqSizeRef = boxSizeVarsRef(indiaSquareSizeVars))} data-clip-strict-text="">
 					{this.renderCells(ascSignNumber, objectsBySign, chartObj)}
 					<div className="horosa-india-square-center">
 						<div className="horosa-india-square-center-d">D{chartnum}</div>

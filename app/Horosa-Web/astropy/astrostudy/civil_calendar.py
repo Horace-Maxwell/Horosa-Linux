@@ -200,10 +200,6 @@ class CivilDateTime:
         return obj
 
     @classmethod
-    def from_datetime(cls, dt):
-        return cls(dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second, getattr(dt, 'microsecond', 0))
-
-    @classmethod
     def from_jdn(cls, jdn, seconds=0.0):
         return cls._from_td(_timedelta(days=int(jdn), seconds=seconds))
 
@@ -243,12 +239,6 @@ class CivilDateTime:
     def weekday(self):
         """0 = 周一 … 6 = 周日(与 datetime.weekday 同域;儒略日数 0 是周一)。"""
         return self._td.days % 7
-
-    def to_stdlib(self):
-        """1582-10-15 以后转 stdlib datetime(同一天);更早的民用日期在 stdlib 里是另一天 → ValueError。"""
-        if not stdlib_datetime_ok(*self._ymd):
-            raise ValueError('1582-10-15 以前的民用日期不能交给 stdlib datetime')
-        return _std_datetime(self.year, self.month, self.day, self.hour, self.minute, self.second, self.microsecond)
 
     def __add__(self, other):
         if isinstance(other, _timedelta):
@@ -363,13 +353,6 @@ def sxtwl_from_civil(display_y, month, day):
     历史纪年原样交进去,公元前就差一年(公元前 300 年 → 天文年 -299)。返回的 getLunarYear() 是天文年。"""
     import sxtwl
     return sxtwl.fromSolar(astro_year(display_y), int(month), int(day))
-
-
-def civil_normalize_ymd(astro_y, month, day):
-    """民用 (天文年, 月, 日) → 同一儒略日的规范日期(本身存在的原样返回;2001-02-29 这类不存在的「周年日」
-    落到起盘引擎实际算的那一天 2001-03-01,与前端 addCivilYears 同一规则)。显示串与计算日期由此同源。"""
-    y, m, d, _h = civil_revjul(civil_julday(astro_y, month, day, 12.0))
-    return int(y), int(m), int(d)
 
 
 # ── 连续太阳年轴(外推格里历,天文年)──

@@ -47,6 +47,7 @@ export const PAGE_FACET_LOADERS = {
 	zodiacsystems: ()=>import('../transformCharts'),
 	dongya: ()=>import('../eastAsiaSnapshot'),
 	zhufang: ()=>import('../zhufangArts'),
+	xingming: ()=>import('../../components/xingming/xingmingSnapshot'),
 	liureng: ()=>import('../../components/lrzhan/LiuRengMain'),
 	dunjia: ()=>import('../../components/dunjia/DunJiaMain'),
 	taiyi: ()=>import('../../components/taiyi/TaiYiMain'),
@@ -56,6 +57,7 @@ export const PAGE_FACET_LOADERS = {
 	geomancy: ()=>import('../../components/geomancy/GeomancyMain'),
 	tarot: ()=>import('../../components/tarot/TarotMain'),
 	lingqi: ()=>import('../../components/lingqi/LingQiMain'),
+	lingqian: ()=>import('../../components/lingqian/LingQianMain'),
 	xiaoliuren: ()=>import('../../components/xiaoliuren/XiaoLiuRenMain'),
 	xiaochengtu: ()=>import('../../components/xiaochengtu/XiaoChengTuMain'),
 	feigong: ()=>import('../../components/feigong/FeiGongMain'),
@@ -66,6 +68,7 @@ export const PAGE_FACET_LOADERS = {
 	tianxingzeri: ()=>import('../../components/zeri/TianxingElectionMain'),
 	direction: ()=>import('../directionPageSettings'),
 	guazhan: ()=>import('../../components/guazhan/GuaZhanMain'),
+	meihua: ()=>import('../../components/gua/meihua/settings'),
 	acg: ()=>import('../../components/acg/AstroAcg'),
 	babylon: ()=>import('../../components/babylon/BabylonMain'),
 	draconic: ()=>import('../../components/auxchart/AstroDraconicLab'),
@@ -75,15 +78,16 @@ export const PAGE_FACET_LOADERS = {
 };
 // 页面面的中文页名(审批卡标题 / 执行后的动作条摘要 / 账本同一套;合同看守:与载入表逐页对齐)
 export const PAGE_FACET_TITLES = {
-	liureng: '六壬', dunjia: '遁甲', taiyi: '太乙', sanshiunited: '三式', jinkou: '金口诀', wuzhao: '五兆', geomancy: '地占', tarot: '塔罗', lingqi: '灵棋经', xiaoliuren: '小六壬', xiaochengtu: '小成图', feigong: '飞宫',
+	liureng: '六壬', dunjia: '遁甲', taiyi: '太乙', sanshiunited: '三式', jinkou: '金口诀', wuzhao: '五兆', geomancy: '地占', tarot: '塔罗', lingqi: '灵棋经', lingqian: '灵签', xiaoliuren: '小六壬', xiaochengtu: '小成图', feigong: '飞宫',
 	kinastro: '数算 / 其他命术(策天 · 演禽 · 一掌经等)', horary: '辅盘·卜卦盘', mundane: '辅盘·世俗盘', election: '辅盘·择日盘', tianxingzeri: '天星择日',
-	astrodetails: '占星·盘面细节', india: '印占·显示口径', mundanecycles: '辅盘·世俗周期表', transformchart: '辅盘·变换盘', zodiacsystems: '辅盘·黄道制', dongya: '其他·东亚诸术', zhufang: '其他·诸方杂术', direction: '星运', guazhan: '六爻', acg: '辅盘·占星地图', babylon: '辅盘·巴比伦', draconic: '辅盘·龙盘', fengshui: '风水', suzhan: '宿占', guolao: '七政',
+	astrodetails: '占星·盘面细节', india: '印占·显示口径', mundanecycles: '辅盘·世俗周期表', transformchart: '辅盘·变换盘', zodiacsystems: '辅盘·黄道制', dongya: '其他·东亚诸术', zhufang: '其他·诸方杂术', xingming: '其他·姓名学', direction: '星运', guazhan: '六爻', meihua: '六爻·梅花盘', acg: '辅盘·占星地图', babylon: '辅盘·巴比伦', draconic: '辅盘·龙盘', fengshui: '风水', suzhan: '宿占', guolao: '七政',
 };
 // 不进页面面的页(须写理由;合同看守:载入表 ∪ 本表 = 登记表)
 export const PAGE_FACET_EXCLUDED = {
-	planetarium: '天文馆页模块顶层就要 3D 运行时(进页才加载)与整套星表数据,为改一项显示设置载入不划算;它的设置是纯显示偏好(图层表本就只读),由用户在页内调',
+	planetarium: '它的设置是纯显示偏好(画哪些圈、画到多暗的星；图层表本就只读)，与排盘结果无关，由用户在页内调',
+	astrochart3D: '它的设置是纯显示偏好(画哪些圈、底色、字与星的大小、视角)，与排盘结果无关，由用户在页内调',
 };
-const NEVER_SEND_HINT = '本机全局项:只影响前端判读 / 显示,不进起盘请求;改了用户自己看盘也跟着变';
+const NEVER_SEND_HINT = '本机全局项：只影响前端判读 / 显示，不进起盘请求；改了用户自己看盘也跟着变';
 const pageApiCache = new Map();
 export function pageFacetEntry(page){ return PAGE_SETTINGS_REGISTRY.find((p)=>p && p.page === `${page || ''}`) || null; }
 // 载入某页的设置件(definePageSettings 的产物);失败 / 未登记 → null
@@ -116,10 +120,10 @@ function castInputItemHint(facet, technique, key, options){
 	if(n.has){
 		const opt = Array.isArray(options) ? options.find((o)=>o && sameSettingValue(o.value, n.value)) : null;
 		const name = opt && opt.label !== undefined && `${opt.label}` !== '' ? `「${opt.label}」` : (n.value === '' ? '留空' : `${n.value}`);
-		back = `;写回${name}(${JSON.stringify(n.value)})= 回到自动,可以写`;
+		back = `；写回${name}(${JSON.stringify(n.value)})= 回到自动，可以写`;
 	}
-	if(facet === 'page'){ return `起卦输入(该页下次起卦用,决定卦象 / 牌面本身):助手不能写具体值,请用户在技法页亲手选${back}`; }
-	return `起卦输入(决定卦象本身):助手不能写具体值,请用户在技法页亲手起卦;要删掉同类默认里已写的这一项(回到不设)传 null${back}`;
+	if(facet === 'page'){ return `起卦输入(该页下次起卦用，决定卦象 / 牌面本身)：助手不能写具体值，请用户在技法页亲手选${back}`; }
+	return `起卦输入(决定卦象本身)：助手不能写具体值，请用户在技法页亲手起卦；要删掉同类默认里已写的这一项(回到不设)传 null${back}`;
 }
 // 描述里的 default = 当前实际生效的缺省(没写过这一项时真正用的值):全局改过日界 / 古典口径等,就是全局现值,不是 schema 出厂值。
 // 出厂值与它不同时另给 schemaDefault(模型据 default 判「现状」,据 schemaDefault 知「出厂是什么」)。
@@ -147,11 +151,11 @@ export function pageFieldLabel(page, key, spec, tech){
 	if(spec && typeof spec.label === 'string' && spec.label.trim()){ return spec.label; }
 	return mountFieldLabelOf(tech || page, key) || mountFieldLabelOf(page, key) || key;
 }
-export const PAGE_FACET_SCOPE_NOTE = '技法页设置:影响该技法页下次打开 / 新起卦(cast_random_case 新起的卦也按它);不影响已存档案的重算与 cast_technique 无头起盘 —— 那两处逐盘改口径用 facet=mount(cast_technique 的 options)。';
+export const PAGE_FACET_SCOPE_NOTE = '技法页设置：影响该技法页下次打开 / 新起卦(cast_random_case 新起的卦也按它)；不影响已存档案的重算与 cast_technique 无头起盘 —— 那两处逐盘改口径用 facet=mount(cast_technique 的 options)。';
 function describePageFacet(page){
 	const entry = pageFacetEntry(page);
 	const api = entry ? pageApiCache.get(entry.page) : null;
-	if(!entry || PAGE_FACET_EXCLUDED[entry.page]){ return { ok: false, code: 'E_SETTING_KEY_NOT_ALLOWED', message: entry ? `技法页 ${entry.page} 的设置不经助手改:${PAGE_FACET_EXCLUDED[entry.page]}` : `没有这个技法页的保存设置:${page};可用:${PAGE_SETTINGS_REGISTRY.map((p)=>p.page).filter((k)=>!PAGE_FACET_EXCLUDED[k]).join(' ')}` }; }
+	if(!entry || PAGE_FACET_EXCLUDED[entry.page]){ return { ok: false, code: 'E_SETTING_KEY_NOT_ALLOWED', message: entry ? `技法页 ${entry.page} 的设置不经助手改：${PAGE_FACET_EXCLUDED[entry.page]}` : `没有这个技法页的保存设置：${page}；可用：${PAGE_SETTINGS_REGISTRY.map((p)=>p.page).filter((k)=>!PAGE_FACET_EXCLUDED[k]).join(' ')}` }; }
 	if(!api){ return { ok: false, code: 'E_SETTING_FACET_UNKNOWN', message: `技法页 ${entry.page} 的设置件没载入` }; }
 	// 现值缺省:没存过的键跟随别处(如塔罗随牌组吸附的五项)的页由设置件给 currentDefaults;没给 = schema 出厂值
 	const defs = typeof api.currentDefaults === 'function' ? api.currentDefaults() : api.defaults();
@@ -183,15 +187,15 @@ const CHART_DISPLAY_HIDDEN = [AstroConst.CHART_INFOINCIRCLE, AstroConst.CHART_3D
 function appDisplayArraySpec(){
 	const txt = (id)=>(AstroText.AstroTxtMsg && AstroText.AstroTxtMsg[id]) || `${id}`;
 	return [
-		{ key: 'chartDisplay', label: '盘面显示项(整组替换;与星盘设置「盘面显示」同一组勾选)', type: 'array',
+		{ key: 'chartDisplay', label: '盘面显示项(整组替换；与星盘设置「盘面显示」同一组勾选)', type: 'array',
 			options: AstroConst.CHART_OPTIONS.filter((o)=>CHART_DISPLAY_HIDDEN.indexOf(o) < 0).map((o)=>({ value: o, label: (AstroText.ChartOptionText && AstroText.ChartOptionText[`${o}`]) || `${o}` })),
 			normalize: (arr)=>{
 				const cur = ((getStore() || {}).app || {}).chartDisplay;
 				const keep = Array.isArray(cur) ? cur.map(Number).filter((o)=>CHART_DISPLAY_HIDDEN.indexOf(o) >= 0) : [];
 				return arr.concat(keep);
 			} },
-		{ key: 'planetDisplay', label: '显示星体(整组替换;与星盘「星体」选择面板同一张表)', type: 'array', options: AstroConst.LIST_POINTS.map((id)=>({ value: id, label: txt(id) })) },
-		{ key: 'lotsDisplay', label: '显示希腊点(整组替换;与星盘「希腊点」选择面板同一张表)', type: 'array', options: AstroConst.LOTS.map((id)=>({ value: id, label: txt(id) })) },
+		{ key: 'planetDisplay', label: '显示星体(整组替换；与星盘「星体」选择面板同一张表)', type: 'array', options: AstroConst.LIST_POINTS.map((id)=>({ value: id, label: txt(id) })) },
+		{ key: 'lotsDisplay', label: '显示希腊点(整组替换；与星盘「希腊点」选择面板同一张表)', type: 'array', options: AstroConst.LOTS.map((id)=>({ value: id, label: txt(id) })) },
 	];
 }
 // colorTheme:全仓无消费者(盘面调色板已由界面明暗单源映射),不再暴露为可设项;键在 globalSetup 里只作迁移兼容保留 → 豁免
@@ -202,8 +206,8 @@ export const APP_PREF_EXEMPT_KEYS = ['chartDisplayDefaultsVersion', 'planetDispl
 // 无头模式没有星盘页 state,此前空字段被反查成整宫制的 Valens)。
 const APP_PREF_DERIVED = {
 	schoolPreset: {
-		label: '占星流派预设(按当前盘口径反查,只读)', group: '当前盘口径', type: 'select', options: SCHOOL_PRESET_OPTIONS,
-		hint: '整组切换当前盘:set_settings facet=chart values { schoolPreset: "ptolemy" }(八维一次写、一次撤销);也可 facet=chart 逐项改黄道 / 宫制 / 界 / 三分等',
+		label: '占星流派预设(按当前盘口径反查，只读)', group: '当前盘口径', type: 'select', options: SCHOOL_PRESET_OPTIONS,
+		hint: '整组切换当前盘：set_settings facet=chart values { schoolPreset: "ptolemy" }(八维一次写、一次撤销)；也可 facet=chart 逐项改黄道 / 宫制 / 界 / 三分等',
 		read: (st)=>{
 			const fields = st && st.astro && st.astro.fields;
 			if(!fields || typeof fields !== 'object' || !Object.keys(fields).length){ return undefined; }
@@ -212,22 +216,22 @@ const APP_PREF_DERIVED = {
 	},
 	// 主限法两项是「新命盘缺省」(新盘种子),只认用户亲手改;助手只读(此前可写 → 绕过「AI 改动不记新盘缺省」)
 	pdMethod: {
-		label: '主限法方法(新命盘缺省,只读)', group: '新命盘缺省', type: 'select', options: SUPPORTED_PD_METHODS.map((m)=>({ value: m, label: m })),
-		hint: '改法:用户在推运·主限法页或主限盘栏里亲手选,那一次就是新命盘缺省',
+		label: '主限法方法(新命盘缺省，只读)', group: '新命盘缺省', type: 'select', options: SUPPORTED_PD_METHODS.map((m)=>({ value: m, label: m })),
+		hint: '改法：用户在推运·主限法页或主限盘栏里亲手选，那一次就是新命盘缺省',
 		read: ()=>newChartSeedValue('pdMethod'),
 	},
 	pdTimeKey: {
-		label: '主限时间钥(新命盘缺省,只读)', group: '新命盘缺省', type: 'select', options: SUPPORTED_PD_TIME_KEYS.map((m)=>({ value: m, label: m })),
-		hint: '改法:用户在推运·主限法页或主限盘栏里亲手选,那一次就是新命盘缺省',
+		label: '主限时间钥(新命盘缺省，只读)', group: '新命盘缺省', type: 'select', options: SUPPORTED_PD_TIME_KEYS.map((m)=>({ value: m, label: m })),
+		hint: '改法：用户在推运·主限法页或主限盘栏里亲手选，那一次就是新命盘缺省',
 		read: ()=>newChartSeedValue('pdTimeKey'),
 	},
 };
 export const APP_PREF_DERIVED_KEYS = Object.keys(APP_PREF_DERIVED);
-// 本机显示项(不在 app 仓里、各有自己的读写):界面简繁(经桥,工具层不导入显示层)/ 亮色配色档。纯显示,可撤销
+// 本机显示项(不在 app 仓里、各有自己的读写):界面语言(简 / 繁 / 英 / 日,经桥,工具层不导入显示层)/ 亮色配色档。纯显示,可撤销
 const APP_PREF_LOCAL = {
 	scriptMode: {
 		available: ()=>{ const b = getWorkspaceBridge() || {}; return typeof b.scriptModeRead === 'function' && typeof b.scriptModeWrite === 'function'; },
-		unavailableHint: '界面简繁要在打开的星阙界面里改(当前没有界面可切)',
+		unavailableHint: '界面语言要在打开的星阙界面里改(当前没有界面可切)',
 		read: ()=>{ const b = getWorkspaceBridge() || {}; return typeof b.scriptModeRead === 'function' ? b.scriptModeRead() : undefined; },
 		write: (v)=>{ const b = getWorkspaceBridge() || {}; if(typeof b.scriptModeWrite === 'function'){ Promise.resolve(b.scriptModeWrite(v)).catch(()=>{}); } },
 	},
@@ -255,7 +259,7 @@ export function appPrefSpec(){
 		{ key: 'showPlanetHouseInfo', label: '显示星体宫位信息', type: 'switch', options: SWITCH_OPTIONS },
 		{ key: 'showAstroMeaning', label: '显示占星释义', type: 'switch', options: SWITCH_OPTIONS },
 		{ key: 'showOnlyRulExaltReception', label: '仅显示庙旺互容', type: 'switch', options: SWITCH_OPTIONS },
-		{ key: 'voidClassical', label: '相位动态空亡窗口(开 = 固定 30° / 关 = 按本座余度;只作用于格局页相位动态)', type: 'switch', options: SWITCH_OPTIONS },
+		{ key: 'voidClassical', label: '相位动态空亡窗口(开 = 固定 30° / 关 = 按本座余度；只作用于格局页相位动态)', type: 'switch', options: SWITCH_OPTIONS },
 		{ key: 'tripSystem', label: '三分主星体系', type: 'select', options: Object.keys(TRIPLICITY_SYSTEMS).map((k)=>({ value: k, label: TRIPLICITY_SYSTEMS[k] })) },
 		{ key: 'dayBoundary', label: '日界点', type: 'select', options: [{ value: DAY_BOUNDARY_AFTER23, label: '23 点换日' }, { value: DAY_BOUNDARY_AFTER24, label: '24 点换日' }], normalize: (v)=>normalizeDayBoundary(v) },
 		{ key: 'lateZiHourMode', label: '晚子时时柱', type: 'select', options: [{ value: LATE_ZI_HOUR_NEXT_DAY, label: '次日日干起子时' }, { value: LATE_ZI_HOUR_TODAY, label: '今日日干起子时' }], normalize: (v)=>normalizeLateZiHourMode(v) },
@@ -263,8 +267,8 @@ export function appPrefSpec(){
 		{ key: 'zeriSnapshotMaxRows', label: '择日快照命中清单上限(行)', type: 'number', min: ZERI_SNAPSHOT_MAX_ROWS_MIN, max: ZERI_SNAPSHOT_MAX_ROWS_MAX, normalize: (v)=>normalizeZeriSnapshotMaxRows(v) },
 		{ key: 'zeriSnapshotExplainRows', label: '择日快照附判读树行数', type: 'number', min: ZERI_SNAPSHOT_EXPLAIN_ROWS_MIN, max: ZERI_SNAPSHOT_EXPLAIN_ROWS_MAX, normalize: (v)=>normalizeZeriSnapshotExplainRows(v) },
 		// 本机显示项(各有自己的存储;见 APP_PREF_LOCAL)
-		{ key: 'scriptMode', label: '界面文字(hans 简体 / hant 繁体 / en 英文)', type: 'select', options: [{ value: 'hans', label: '简体' }, { value: 'hant', label: '繁体' }, { value: 'en', label: '英文' }] },
-		{ key: 'lightFlavor', label: '亮色配色档(paper 古典宣纸 / classic 经典白色;只在浅色外观下生效)', type: 'select', options: [{ value: LIGHT_FLAVOR_PAPER, label: '古典宣纸' }, { value: LIGHT_FLAVOR_CLASSIC, label: '经典白色' }] },
+		{ key: 'scriptMode', label: '界面文字(hans 简体 / hant 繁体 / en 英文 / ja 日文)', type: 'select', options: [{ value: 'hans', label: '简体' }, { value: 'hant', label: '繁体' }, { value: 'en', label: '英文' }, { value: 'ja', label: '日文' }] },
+		{ key: 'lightFlavor', label: '亮色配色档(paper 古典宣纸 / classic 经典白色；只在浅色外观下生效)', type: 'select', options: [{ value: LIGHT_FLAVOR_PAPER, label: '古典宣纸' }, { value: LIGHT_FLAVOR_CLASSIC, label: '经典白色' }] },
 	].concat(appDisplayArraySpec());
 }
 
@@ -283,9 +287,9 @@ export function expandSchoolPresetValues(values){
 	if(!values || typeof values !== 'object' || !hasOwn(values, CHART_SCHOOL_PRESET_KEY)){ return { ok: true, values }; }
 	const raw = `${values[CHART_SCHOOL_PRESET_KEY] === null || values[CHART_SCHOOL_PRESET_KEY] === undefined ? '' : values[CHART_SCHOOL_PRESET_KEY]}`.trim();
 	const key = Object.keys(SCHOOL_PRESETS).find((k)=>k === raw || `${SCHOOL_PRESETS[k].label}`.toLowerCase() === raw.toLowerCase());
-	if(!key){ return { ok: false, code: 'E_SETTING_VALUE_INVALID', badKey: CHART_SCHOOL_PRESET_KEY, message: `没有「${raw}」这个流派预设(可选:${Object.keys(SCHOOL_PRESETS).map((k)=>`${k}(${SCHOOL_PRESETS[k].label})`).join('、')})` }; }
+	if(!key){ return { ok: false, code: 'E_SETTING_VALUE_INVALID', badKey: CHART_SCHOOL_PRESET_KEY, message: `没有「${raw}」这个流派预设(可选：${Object.keys(SCHOOL_PRESETS).map((k)=>`${k}(${SCHOOL_PRESETS[k].label})`).join('、')})` }; }
 	const clash = PRESET_DIMENSION_KEYS.concat(CHART_FACET_PRESET_ONLY_KEYS).filter((k)=>hasOwn(values, k));
-	if(clash.length){ return { ok: false, code: 'E_SETTING_VALUE_INVALID', badKey: clash[0], message: `schoolPreset 会整组写 ${PRESET_DIMENSION_KEYS.join(' / ')},不能与其中的 ${clash.join('、')} 同一次给;先整组切换,再单改这几项` }; }
+	if(clash.length){ return { ok: false, code: 'E_SETTING_VALUE_INVALID', badKey: clash[0], message: `schoolPreset 会整组写 ${PRESET_DIMENSION_KEYS.join(' / ')}，不能与其中的 ${clash.join('、')} 同一次给；先整组切换，再单改这几项` }; }
 	const p = SCHOOL_PRESETS[key];
 	const z = AstroConst.parseZodiacSelectValue(p.zodiac);
 	const out = { ...values };
@@ -303,15 +307,15 @@ function chartFacetSpec(){
 		fromSpec('termsVariant'), fromSpec('triplicity'), fromSpec('lotReversal'), fromSpec('sectBuffer'), fromSpec('lotsDocReverse'),
 		// 同挂载齿轮:不是显示翻转,是黄经整体 +180° 重算(=「涵义星座」),且仅南纬生效。
 		{ key: 'southchart', label: '南半球星座读法：涵义星座（黄经整体转 180°，仅南纬生效）', type: 'switch', options: SWITCH_OPTIONS, valueType: 'int' },
-		{ key: 'place', label: '地点(地名,自动解析经纬与时区)', type: 'text', hint: `按地名改当前盘的经纬与地名;${CHART_PLACE_ZONE_HINT}` },
-		{ key: 'gpsLat', label: '纬度(十进制)', type: 'number', min: -90, max: 90, hint: `按经纬改当前盘的地点:地名清空;${CHART_PLACE_ZONE_HINT}` },
-		{ key: 'gpsLon', label: '经度(十进制)', type: 'number', min: -180, max: 180, hint: `按经纬改当前盘的地点:地名清空;${CHART_PLACE_ZONE_HINT}` },
+		{ key: 'place', label: '地点(地名，自动解析经纬与时区)', type: 'text', hint: `按地名改当前盘的经纬与地名；${CHART_PLACE_ZONE_HINT}` },
+		{ key: 'gpsLat', label: '纬度(十进制)', type: 'number', min: -90, max: 90, hint: `按经纬改当前盘的地点：地名清空；${CHART_PLACE_ZONE_HINT}` },
+		{ key: 'gpsLon', label: '经度(十进制)', type: 'number', min: -180, max: 180, hint: `按经纬改当前盘的地点：地名清空；${CHART_PLACE_ZONE_HINT}` },
 	].filter(Boolean);
 }
 
 // 换地点时的时区:与页面左栏换地点同一口径(星盘页 changeGeo)—— 按新坐标 + 盘上日期(夏令时按那一天)求时区,
 // 只改时区、保留钟面时刻(DateTime.setZone);推不出该地时区 / 盘上没有日期时时区不改。撤销一并还原时区
-export const CHART_PLACE_ZONE_HINT = '时区与页面上换地点一致:换成该地在盘上日期的时区(夏令时按那一天),钟面时刻不变;推不出该地时区时不改;撤销时时区一并还原';
+export const CHART_PLACE_ZONE_HINT = '时区与页面上换地点一致：换成该地在盘上日期的时区(夏令时按那一天)，钟面时刻不变；推不出该地时区时不改；撤销时时区一并还原';
 // 时区写法 → 分钟数(±HH:MM,也认 +8:00 / +0800);不合法 → null
 export function zoneOffsetMinutes(z){
 	const m = /^([+-])(\d{1,2}):?(\d{2})$/.exec(`${z === undefined || z === null ? '' : z}`.trim());
@@ -381,7 +385,7 @@ function validateAgainst(item, raw, field){
 	// 整组替换的显示数组:每个值须在可选档里(按值或中文名认),去重、按档序排;空数组 = 全关(允许时)
 	if(item.type === 'array'){
 		// 数组原样;逗号 / 顿号分隔串拆开(不按空格拆:希腊点键名本身带空格);单个数值当一项(与 app 仓 normalizeDisplayList 收单值同口径)
-		const list = Array.isArray(raw) ? raw : (typeof raw === 'string' ? raw.split(/[,,、]+/).map((x)=>x.trim()).filter(Boolean) : (typeof raw === 'number' && Number.isFinite(raw) ? [raw] : null));
+		const list = Array.isArray(raw) ? raw : (typeof raw === 'string' ? raw.split(/[,，、]+/).map((x)=>x.trim()).filter(Boolean) : (typeof raw === 'number' && Number.isFinite(raw) ? [raw] : null));
 		if(!list || list.length > 200){ return { ok: false }; }
 		const opts = item.options || [];
 		const picked = new Set();
@@ -436,8 +440,8 @@ function validateAgainst(item, raw, field){
 // 要工作区桥才写得了的面(单一判据):当前盘口径走页面的 changeCond,全局显示偏好走 dva dispatch。桥上没有对应函数
 //   (无头模式 / 页面未就绪)= 描述标只读并写明原因、校验即拒、写入与撤销都回 E_BRIDGE_UNAVAILABLE —— 四处同读这一个函数
 const BRIDGE_FACETS = {
-	chart: { fn: 'changeCond', message: '当前不在盘面工作区,无法改当前盘口径' },
-	app: { fn: 'dispatch', message: '没有打开的星阙界面(页面尚未就绪,或在无头模式),无法写入全局偏好' },
+	chart: { fn: 'changeCond', message: '当前不在盘面工作区，无法改当前盘口径' },
+	app: { fn: 'dispatch', message: '没有打开的星阙界面(页面尚未就绪，或在无头模式)，无法写入全局偏好' },
 };
 export function facetBridgeBlock(facet){
 	const need = BRIDGE_FACETS[facet];
@@ -487,7 +491,7 @@ export function describeFacet(facet, technique, pendingValues){
 		const blk = direct ? facetBridgeBlock('app') : null;
 		const items = appPrefSpec().map((it)=>({ key: it.key, label: it.label, group: '全局显示偏好', type: it.type, options: it.options || [], current: APP_PREF_LOCAL[it.key] ? APP_PREF_LOCAL[it.key].read() : app[it.key],
 			...(direct ? (APP_DIRECT_KEYS.indexOf(it.key) >= 0 ? { settable: true } : { settable: false, hint: blk.message }) : localSettable(it.key)) }));
-		APP_PREF_READONLY_KEYS.forEach((k)=>items.push({ key: k, label: `${k}(显示项数组,只读)`, group: '全局显示偏好', type: 'array', options: [], current: app[k], settable: false }));
+		APP_PREF_READONLY_KEYS.forEach((k)=>items.push({ key: k, label: `${k}(显示项数组，只读)`, group: '全局显示偏好', type: 'array', options: [], current: app[k], settable: false }));
 		APP_PREF_DERIVED_KEYS.forEach((k)=>{
 			const d = APP_PREF_DERIVED[k];
 			items.push({ key: k, label: d.label, group: d.group, type: d.type, options: d.options, current: d.read(store), settable: false, hint: d.hint });
@@ -502,7 +506,7 @@ export function describeFacet(facet, technique, pendingValues){
 	}
 	const t = `${technique || ''}`;
 	const schema = getTechniqueSettingsSchema(t);
-	if(!schema || !hasMountSettingsFields(t)){ return { ok: false, code: 'E_SETTING_KEY_NOT_ALLOWED', message: `技法 ${t} 无可调设置(可用: ${Object.keys(TECHNIQUE_SETTINGS_SCHEMA).filter((k)=>hasMountSettingsFields(k)).join(', ')})` }; }
+	if(!schema || !hasMountSettingsFields(t)){ return { ok: false, code: 'E_SETTING_KEY_NOT_ALLOWED', message: `技法 ${t} 无可调设置(可用：${Object.keys(TECHNIQUE_SETTINGS_SCHEMA).filter((k)=>hasMountSettingsFields(k)).join(', ')})` }; }
 	if(facet === 'technique' && schema.kind !== 'localStorage'){ return { ok: false, code: 'E_SETTING_KEY_NOT_ALLOWED', message: `技法 ${t} 不是本地设置类(请用 facet=mount)` }; }
 	const current = facet === 'mount' ? getMountTechniqueDefault(t) : techniqueFacetBaseline(t);
 	// 显示条件与挂载抽屉同一判据 isMountFieldVisible(函数式 showWhen + 对象式 when),吃完整草稿 = 全局现值缺省 + 模板 / 本机值 + 本次要写的值。
@@ -537,13 +541,13 @@ export function describeFacet(facet, technique, pendingValues){
 			const settable = !castInput && !denied && !noStore && !seedMirror && (f.type === 'number' || f.type === 'text' || f.type === 'switch' || (Array.isArray(opts) && opts.length > 0 && ['multiselect', 'date', 'datetime', 'time', 'json', 'array'].indexOf(f.type) < 0));
 			// 「随流派」空档写进同类默认 = 去掉案例存档里这一项的逐项覆盖(与挂载抽屉同义),不是「不设」:如实告诉模型
 			const blankHint = facet !== 'mount' ? {} : (f.blankMeansFollowSchool
-				? { hint: '空串「随流派」= 去掉案例存档里这一项的逐项覆盖、按流派取值;不想动它就别写这个键;要删掉同类默认里已写的这一项(回到不设)传 null' }
-				: (f.blankHint ? { hint: `${f.blankHint};要删掉同类默认里已写的这一项(回到不设)传 null` } : {}));
+				? { hint: '空串「随流派」= 去掉案例存档里这一项的逐项覆盖、按流派取值；不想动它就别写这个键；要删掉同类默认里已写的这一项(回到不设)传 null' }
+				: (f.blankHint ? { hint: `${f.blankHint}；要删掉同类默认里已写的这一项(回到不设)传 null` } : {}));
 			// 只读的类型(日期 / 多选 / 时刻等)写不了值,但同类默认里已写的这一项能删(传 null):如实告诉模型;
 			// 技法本地设置面可写的项写明作用范围(字段另写的优先;只收几档的字段另说明)
-			const readOnlyHint = facet === 'mount' && !settable ? { hint: '只读(此类型助手写不了值);要删掉同类默认里已写的这一项(回到不设)传 null' }
+			const readOnlyHint = facet === 'mount' && !settable ? { hint: '只读(此类型助手写不了值)；要删掉同类默认里已写的这一项(回到不设)传 null' }
 				: (facet === 'technique' && settable ? { hint: [techniqueFieldScopeHint(f, schema), f.techniqueFacetValuesHint].filter((x)=>x).join(';') } : blankHint);
-			return { key: f.name, label: f.label, group: f.group || schema.group || t, type: f.type, options: opts, current: current ? current[f.name] : undefined, ...currentDefaultFields(curDefaults[f.name], f.default), min: f.min, max: f.max, settable, ...(seedMirror && f.recordKey ? { current: newChartSeedValue(f.recordKey) } : {}), ...(castInput ? { hint: castInputItemHint('mount', t, f.name, opts) } : (denied ? { hint: '此项助手不能改,请用户在技法页设置' } : (noStore ? { hint: '此项不在技法本地设置里(存在技法页的显示设置中),助手在这里改不了:请用户在技法页改;AI 分析口径用 facet=mount' } : (seedMirror ? { hint: '此项随盘:改当前盘请用户在技法页左栏选;新命盘缺省只认用户亲手改;AI 分析口径用 facet=mount' } : readOnlyHint)))) };
+			return { key: f.name, label: f.label, group: f.group || schema.group || t, type: f.type, options: opts, current: current ? current[f.name] : undefined, ...currentDefaultFields(curDefaults[f.name], f.default), min: f.min, max: f.max, settable, ...(seedMirror && f.recordKey ? { current: newChartSeedValue(f.recordKey) } : {}), ...(castInput ? { hint: castInputItemHint('mount', t, f.name, opts) } : (denied ? { hint: '此项助手不能改，请用户在技法页设置' } : (noStore ? { hint: '此项不在技法本地设置里(存在技法页的显示设置中)，助手在这里改不了：请用户在技法页改；AI 分析口径用 facet=mount' } : (seedMirror ? { hint: '此项随盘：改当前盘请用户在技法页左栏选；新命盘缺省只认用户亲手改；AI 分析口径用 facet=mount' } : readOnlyHint)))) };
 		});
 	// 此刻不显示的项(由别的项的取值决定出不出现):照样列出键名与「由谁决定」—— 此前只列当前显示的,
 	// 调用方无从知道还有这些键(如黄道星释逐层钻取的序号、变换盘只在某几种变换下才有的基准星),一次性覆盖时没法连同控制项一起给
@@ -568,10 +572,10 @@ export function planMountWrite(technique, values){
 	Object.keys(vals).forEach((k)=>{ if(vals[k] === null){ delete merged[k]; }else{ merged[k] = vals[k]; } });
 	// 只有删键、且同类默认里本来就没有这几项:什么也没删,不记一笔「已修改」
 	if(dels.length && dels.length === Object.keys(vals).length && dels.every((k)=>!Object.prototype.hasOwnProperty.call(prior, k))){
-		return { ok: false, code: 'E_SETTING_NO_CHANGE', message: `同类默认里没有 ${dels.join('、')} 这一项,没有可删的` };
+		return { ok: false, code: 'E_SETTING_NO_CHANGE', message: `同类默认里没有 ${dels.join('、')} 这一项，没有可删的` };
 	}
 	// [ai-tools:never-empty-mount-write] 空对象=删键,助手写入路径永不走空;只有撤销恢复可传 prior
-	if(!Object.keys(merged).length){ return { ok: false, message: '删掉这几项后同类默认就空了:要整个恢复默认,请用户在挂载设置里点「恢复默认」' }; }
+	if(!Object.keys(merged).length){ return { ok: false, message: '删掉这几项后同类默认就空了：要整个恢复默认，请用户在挂载设置里点「恢复默认」' }; }
 	return { ok: true, merged, prior };
 }
 
@@ -603,13 +607,13 @@ function hiddenFieldHint(facet, technique, key, values, curItems){
 		}
 		if(best && best.knock === 0){ break; }
 	}
-	if(!best){ return `${base}:它只在某个上级选项取特定档时才显示(先看 describe_settings 里各项的现值)`; }
+	if(!best){ return `${base}：它只在某个上级选项取特定档时才显示(先看 describe_settings 里各项的现值)`; }
 	const { p, o, child } = best;
 	const parentNow = curItems.find((x)=>x.key === p.name);
-	let msg = `${base}:上级项「${p.label || p.name}」(${p.name})取「${o.label !== undefined ? o.label : o.value}」时才显示`;
-	if(!parentNow){ msg += ';上级项此刻也不显示'; }
-	else if(parentNow.settable === false){ msg += `;上级项此面改不了${parentNow.hint ? `(${parentNow.hint})` : ''}`; }
-	if(child.settable === false){ msg += `;此项显示出来也改不了${child.hint ? `(${child.hint})` : ''}`; }
+	let msg = `${base}：上级项「${p.label || p.name}」(${p.name})取「${o.label !== undefined ? o.label : o.value}」时才显示`;
+	if(!parentNow){ msg += '；上级项此刻也不显示'; }
+	else if(parentNow.settable === false){ msg += `；上级项此面改不了${parentNow.hint ? `(${parentNow.hint})` : ''}`; }
+	if(child.settable === false){ msg += `；此项显示出来也改不了${child.hint ? `(${child.hint})` : ''}`; }
 	return msg;
 }
 
@@ -766,8 +770,8 @@ function chartWantedKeys(keys){
 // 字段另有作用方式的:localScopeHint 整句替换、localScopeExtra 在后面补一句。
 // 两个版本:describe 的提示给模型看(带参数名);写前预览(审批卡)与写入成功的回包用户也看得到,用面向用户的那句
 // (localScopeHintForUser / 下面的缺省句):不写参数名、不用「请用户…」的说法,意思与给模型的那句一致
-const TECHNIQUE_LOCAL_SCOPE_HINT = '只在本次运行头一次打开该技法页时补一次:那张盘未载入记录、该项仍为出厂值才补上;本次运行已打开过该页之后新开的盘、当前已载入的盘都不变,重开软件后头一次打开该页再补(改当前盘请用户在技法页左栏选;AI 分析口径用 facet=mount)';
-const TECHNIQUE_LOCAL_SCOPE_HINT_FOR_USER = '生效时机:本次打开软件后第一次进入该技法页时,对还没载入记录、这一项仍是默认值的盘补上;之后新开的盘和已载入的盘不受影响,下次重开软件再进该页时再补。要改当前这张盘,请在技法页左栏选;只想改 AI 分析用的设置,请到 AI 分析的「挂载设置」';
+const TECHNIQUE_LOCAL_SCOPE_HINT = '只在本次运行头一次打开该技法页时补一次：那张盘未载入记录、该项仍为出厂值才补上；本次运行已打开过该页之后新开的盘、当前已载入的盘都不变，重开软件后头一次打开该页再补(改当前盘请用户在技法页左栏选；AI 分析口径用 facet=mount)';
+const TECHNIQUE_LOCAL_SCOPE_HINT_FOR_USER = '生效时机：本次打开软件后第一次进入该技法页时，对还没载入记录、这一项仍是默认值的盘补上；之后新开的盘和已载入的盘不受影响，下次重开软件再进该页时再补。要改当前这张盘，请在技法页左栏选；只想改 AI 分析用的设置，请到 AI 分析的「挂载设置」';
 // 技法本地设置面的现状 = 本机仓;存储键只是新盘种子镜像的字段(宿度制)取新盘缺省 —— describe 的现值、子项显隐与写入时的剪枝同一份
 function techniqueFacetBaseline(t){
 	const out = { ...(localStorageMountBaseline(t) || {}) };
@@ -803,7 +807,7 @@ export function techniqueScopeNote(technique, keys, opts){
 		if(g){ g.keys.push(name); }else{ groups.push({ hint: h, keys: [name] }); }
 	});
 	if(groups.length <= 1){ return groups.length ? groups[0].hint : ''; }
-	return groups.map((g)=>`${g.keys.join('、')}:${g.hint}`).join(';');
+	return groups.map((g)=>`${g.keys.join('、')}：${g.hint}`).join('；');
 }
 // 本次给的一个键落到哪些存储键(写前快照 / 写后值的键):chart 面的地点键 = 整组地点(经纬四键 + 地名),technique 面 = 字段的存储键
 // (字段没有存储键 = 空表,调用方按「判不了」处理);其余面同名
@@ -948,7 +952,7 @@ function chartWritePlan(values, placeResult){
 		let pos;
 		if(values.place !== undefined){
 			const r = placeResult;
-			if(!r || !r.resolved){ return { ok: false, code: 'E_PLACE_NOT_FOUND', message: r && r.candidates && r.candidates.length ? `地名有歧义,候选: ${r.candidates.map((c)=>c.name + '/' + c.region).join('、')}` : '地名未找到' }; }
+			if(!r || !r.resolved){ return { ok: false, code: 'E_PLACE_NOT_FOUND', message: r && r.candidates && r.candidates.length ? `地名有歧义，候选：${r.candidates.map((c)=>c.name + '/' + c.region).join('、')}` : '地名未找到' }; }
 			geo = geoPairToRecordFields(r.place.gpsLat, r.place.gpsLon);
 			pos = r.place.name;
 		}else{
@@ -1061,7 +1065,7 @@ export async function applyFacetValues(facet, technique, values){
 		const blk = facetBridgeBlock('chart');
 		if(blk){ return { ok: false, ...blk }; }
 		bridge.changeCond({ ...chartCondPatch(patch), ...(zoneTm ? { tm: zoneTm } : {}), confirmed: true, fromAgent: true });   // AI 改当前盘:不记新盘缺省(时区经 tm 下发,写后值 applied 仍记时区)
-		const note = zonePlan && zonePlan.change ? `时区随地点改为 ${zonePlan.zone}(原 ${zonePlan.before === undefined || zonePlan.before === null || zonePlan.before === '' ? '未设' : zonePlan.before};该地在盘上日期 ${zonePlan.day} 的时区,钟面时刻不变)` : '';
+		const note = zonePlan && zonePlan.change ? `时区随地点改为 ${zonePlan.zone}(原 ${zonePlan.before === undefined || zonePlan.before === null || zonePlan.before === '' ? '未设' : zonePlan.before}；该地在盘上日期 ${zonePlan.day} 的时区，钟面时刻不变)` : '';
 		return { ok: true, applied: patch, ...(note ? { note } : {}) };
 	}
 	if(facet === 'app'){
@@ -1069,7 +1073,7 @@ export async function applyFacetValues(facet, technique, values){
 		if(blk){
 			if(!Object.keys(values || {}).every((k)=>APP_DIRECT_KEYS.indexOf(k) >= 0)){ return { ok: false, ...blk }; }
 			appDirectWrite(values);
-			return { ok: true, applied: values, note: '没有打开的界面:已直接写进全局设置(之后的起盘 / 快照按新值)' };
+			return { ok: true, applied: values, note: '没有打开的界面：已直接写进全局设置(之后的起盘 / 快照按新值)' };
 		}
 		writeAppValues(bridge, { ...values });
 		return { ok: true, applied: values };
@@ -1106,7 +1110,7 @@ export function restoreSettingsSnapshot(payload){
 	if(!facet || SETTING_FACETS.indexOf(facet) < 0){ return { ok: false, code: 'E_UNDO_NOT_APPLICABLE' }; }
 	const keys = payload && Array.isArray(payload.keys) ? payload.keys.map((k)=>`${k}`) : null;
 	if(!keys || !written || typeof written !== 'object'){
-		return { ok: false, code: 'E_UNDO_NOT_APPLICABLE', message: '这条设置改动没有记下写后值(旧版本记录),无法核对之后是否被改过;请在设置页手工回改' };
+		return { ok: false, code: 'E_UNDO_NOT_APPLICABLE', message: '这条设置改动没有记下写后值(旧版本记录)，无法核对之后是否被改过；请在设置页手工回改' };
 	}
 	const snap = snapshot && typeof snapshot === 'object' ? snapshot : {};
 	const bridge = getWorkspaceBridge() || {};
@@ -1133,13 +1137,13 @@ export function restoreSettingsSnapshot(payload){
 	const cur = readFacetValues(facet, page ? page.page : technique, keys);
 	const moved = keys.filter((k)=>!storedSettingValueSame(facet, k, cur[k], written[k]));
 	if(moved.length){
-		return { ok: false, code: 'E_UNDO_RECORD_CHANGED', keys: moved, message: `${moved.join('、')} 在这次改动之后又被改过,未自动恢复;请在设置页手工回改` };
+		return { ok: false, code: 'E_UNDO_RECORD_CHANGED', keys: moved, message: `${moved.join('、')} 在这次改动之后又被改过，未自动恢复；请在设置页手工回改` };
 	}
 	if(facet === 'mount' && payload.writtenTemplate && typeof payload.writtenTemplate === 'object'){
 		const now = getMountTechniqueDefault(technique) || {};
 		const tk = Object.keys(payload.writtenTemplate);
 		const same = Object.keys(now).length === tk.length && tk.every((k)=>sameSettingValue(now[k], payload.writtenTemplate[k]));
-		if(!same){ return { ok: false, code: 'E_UNDO_RECORD_CHANGED', message: '这次删掉的设置之后同类默认又被整份改过,未自动恢复;请在挂载设置里手工回改' }; }
+		if(!same){ return { ok: false, code: 'E_UNDO_RECORD_CHANGED', message: '这次删掉的设置之后同类默认又被整份改过，未自动恢复；请在挂载设置里手工回改' }; }
 	}
 	if(!keys.length){ return { ok: true }; }
 	if(facet === 'chart'){

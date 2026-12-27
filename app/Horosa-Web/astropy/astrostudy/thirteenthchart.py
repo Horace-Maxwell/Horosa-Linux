@@ -32,6 +32,7 @@ def reinit_derived(perchart):
         return alt > 0.0 if isinstance(alt, (int, float)) and alt == alt else natal_above(planet)
     perchart.isAboveHorizon = above_natal
     perchart.houseCust = None
+    perchart._coordsOfNatal = True      # 只有黄经换过,黄纬 / 赤经赤纬 / 地平坐标仍是本命的
     perchart._applyTopoMoon = lambda: None
     perchart._applyLotVariants = lambda: None
     perchart.reinit()

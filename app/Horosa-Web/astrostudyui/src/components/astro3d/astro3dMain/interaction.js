@@ -1,4 +1,4 @@
-// 3D 星盘 · 交互:尺寸、坐标换算与拾取、行星提示、点击 / 触摸登记、模型动画
+// 3D 星盘 · 交互:尺寸、坐标换算与拾取、悬停信息卡、点选突出、点击 / 触摸登记
 // 从 Astro3D.js 按职责拆出的 Astro3D 方法:this 仍是 Astro3D 实例,门面里 mixinMethods(Astro3D, …) 原样挂回原型(与写在类里等价)。
 // 读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
 import * as THREE from 'three';
@@ -9,6 +9,8 @@ import styles from '../astro3d.less';
 
 export const interactionMethods = {
 	resize(width, height){
+        this.viewW = width;
+        this.viewH = height;
         this.camera.aspect = width / height;
         this.camera.updateProjectionMatrix();
         this.renderer.setSize(width, height);
@@ -18,16 +20,17 @@ export const interactionMethods = {
 	transPosition(position) {
 		let world_vector = new THREE.Vector3(position.x, position.y, position.z);
 		let vector = world_vector.project(this.camera);
-		let halfWidth = this.width / 2;
-		let halfHeight = this.height / 2;
+		let halfWidth = (this.viewW || this.width) / 2;
+		let halfHeight = (this.viewH || this.height) / 2;
 		return {
 			x: Math.round(vector.x * halfWidth + halfWidth),
 			y: Math.round(-vector.y * halfHeight + halfHeight)
 		};
 	},
 
-	calcMousePoint(){
-		if(this.disposed){
+	/** 拾取鼠标下的星:悬停出信息卡;pick = 点击,顺带选中这颗星(只突出它的相位线),点空处取消 */
+	calcMousePoint(pick = false){
+		if(this.disposed || !this.camera){
 			return;
 		}
 		let ary = this.getPlanetsAry();
@@ -46,6 +49,16 @@ export const interactionMethods = {
 		if(!hinted){
 			this.hidePlanetHint();
 		}
+		const dom = this.renderer && this.renderer.domElement;
+		if(dom){ dom.style.cursor = hinted ? 'pointer' : 'grab'; }
+		if(pick && this.chartMode === 'geo'){
+			const next = hinted && this._hitId && this.planetMap.has(this._hitId) ? this._hitId : null;
+			if(next !== this.focusId){
+				this.focusId = next;
+				this.applyFocus();
+				this.wake(2);
+			}
+		}
 	},
 
 	showPlanetHint(obj){
@@ -61,6 +74,7 @@ export const interactionMethods = {
 		if(planet === undefined || planet === null || planet.signlon === undefined || planet.signlon === null){
 			return false;   // 纯装饰件/无数据 → 让调用方继续找下一个命中
 		}
+		this._hitId = planet.id;
 		let degparts = AstroHelper.splitDegree(planet.signlon);
 		let ntxt = AstroText.AstroMsgCN[planet.id];
 		if(ntxt === undefined || ntxt === null){
@@ -103,12 +117,12 @@ export const interactionMethods = {
 		let w = 300;
 		let h = 210;
 
-		if(this.width - xy.x <= w){
+		if((this.viewW || this.width) - xy.x <= w){
 			this.planetHintDiv.style.left = (xy.x - w) + 'px';
 		}else{
 			this.planetHintDiv.style.left = xy.x + 'px';
 		}
-		if(this.height - xy.y <= h){
+		if((this.viewH || this.height) - xy.y <= h){
 			this.planetHintDiv.style.top = (xy.y - h) + 'px';
 		}else{
 			this.planetHintDiv.style.top = xy.y + 'px';
@@ -123,11 +137,13 @@ export const interactionMethods = {
 	},
 
 	hidePlanetHint(){
+		this._hitId = null;
 		this.planetHintDiv.innerHTML = '';
 		this.planetHintDiv.style = 'display:none;';
 	},
 
-	clickHandler(event){
+	/** 事件坐标 → 画面归一坐标 */
+	aimAt(event){
 		// 🔴 不用 offsetX/offsetY:系统浏览器内核在页面缩放(CSS zoom)下把它们报成**视觉域**(1.8 档正中点报 360 而不是 200),
 		// 与 this.width(布局域)相除 = 命中点偏 z 倍(100% 档重合,看不出来)。与触屏路径同式:先减 rect、再按 rect 宽高归一 —— 两端同域的比值,与缩放无关。
 		const dom = document.getElementById(this.chartId);
@@ -139,7 +155,14 @@ export const interactionMethods = {
 			this.mouseVec.x = (event.offsetX / this.width) * 2 - 1;
 			this.mouseVec.y = -(event.offsetY / this.height) * 2 + 1;
 		}
-		this.calcMousePoint();
+	},
+
+	clickHandler(event){
+		// 拖转松手也会派发 click:按下后移动过的不算点选
+		const d = this._downAt;
+		if(d && Math.hypot(event.clientX - d.x, event.clientY - d.y) > 5){ return; }
+		this.aimAt(event);
+		this.calcMousePoint(true);
 	},
 
 	touchHandler(event){
@@ -155,32 +178,42 @@ export const interactionMethods = {
 		const y = (t.clientY - (rect ? rect.top : 0)) * sy;
 		this.mouseVec.x = (x / this.width) * 2 - 1;
 		this.mouseVec.y = -(y / this.height) * 2 + 1;
-		this.calcMousePoint();
+		this.calcMousePoint(true);
 	},
 
 	registerClick(){
 		let dom = document.getElementById(this.chartId);
 		dom.addEventListener('click', this.clickHandler);
 		dom.addEventListener('touchend', this.touchHandler);
-		// 唤醒源⑤:点击/触点(命中检测可能改选中态/hint,按需渲染下补帧)
-		if(!this._wakeOnPointer){
-			this._wakeOnPointer = ()=>this.wake(1);
+		if(!this._onDown){
+			this._onDown = (e)=>{ this._downAt = { x: e.clientX, y: e.clientY }; this.wake(1); };
+			// 悬停:一帧至多查一次;按着键(拖转)时不查
+			this._onMove = (e)=>{
+				if(e.buttons || e.pointerType === 'touch'){ return; }
+				this._moveEvt = e;
+				if(this._moveRaf){ return; }
+				this._moveRaf = window.requestAnimationFrame(()=>{
+					this._moveRaf = null;
+					if(this.disposed || !this._moveEvt){ return; }
+					this.aimAt(this._moveEvt);
+					this.calcMousePoint(false);
+				});
+			};
+			this._onLeave = ()=>{ this._moveEvt = null; this.hidePlanetHint(); };
 		}
-		dom.addEventListener('pointerdown', this._wakeOnPointer);
+		dom.addEventListener('pointerdown', this._onDown);
+		dom.addEventListener('pointermove', this._onMove);
+		dom.addEventListener('pointerleave', this._onLeave);
 	},
 
 	unregisterClick(){
+		if(this._moveRaf){ window.cancelAnimationFrame(this._moveRaf); this._moveRaf = null; }
 		let dom = document.getElementById(this.chartId);
+		if(!dom){ return; }
 		dom.removeEventListener('click', this.clickHandler);
 		dom.removeEventListener('touchend', this.touchHandler);
-		if(this._wakeOnPointer){
-			dom.removeEventListener('pointerdown', this._wakeOnPointer);
-		}
-	},
-
-	playAllClips() {
-		this.clips.forEach((clip) => {
-			this.mixer.clipAction(clip).reset().play();
-		});
+		dom.removeEventListener('pointerdown', this._onDown);
+		dom.removeEventListener('pointermove', this._onMove);
+		dom.removeEventListener('pointerleave', this._onLeave);
 	},
 };

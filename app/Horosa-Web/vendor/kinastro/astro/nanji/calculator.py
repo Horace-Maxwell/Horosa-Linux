@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
@@ -126,11 +127,12 @@ class TiaowenDatabase:
             raw = []
 
         for item in raw:
+            code, verse, title = _split_title_code(item.get("code", ""), item.get("verse", ""))
             entry = TiaowenEntry(
                 section=item.get("section", ""),
-                code=_normalize_code(item.get("code", "")),
-                verse=item.get("verse", ""),
-                comment=item.get("comment", ""),
+                code=_normalize_code(code),
+                verse=verse,
+                comment=title + item.get("comment", ""),
             )
             self._entries.append(entry)
             key = (entry.section, entry.code)
@@ -173,6 +175,23 @@ _CODE_TRAILING_PUNCT = '：:。，,、'
 _CODE_DESC_SUFFIXES = ('宮。', '斷。', '格。', '宮', '斷', '格')
 # 密碼有效字元長度上限（建除一字 + 宿名通常一字，最長不超過兩字共四個 UTF-8 字元）
 _MAX_CODE_LENGTH = 4
+
+
+# 建除一字 + 宿名一字，寫在條文開頭、後接空格
+_LEADING_CODE = re.compile(r"^([建除滿平定執破危成收開閉][\u4e00-\u9fff])[ \u3000]+")
+# 「開元」的「元」不是宿名，是「亢」的誤字
+_CODE_MISPRINTS = {"開元": "開亢"}
+
+
+def _split_title_code(code: str, verse: str):
+    """
+    有五條把標題（定父母宮、定子媳斷、定貴格、定壽盡、定兄弟宮）排進了密碼格，真密碼留在條文開頭：
+    換回來，標題併進評註。其餘原樣。回傳（密碼, 條文, 標題）。
+    """
+    m = _LEADING_CODE.match(verse) if str(code).endswith("。") else None
+    if m:
+        return m.group(1), verse[m.end():], str(code)
+    return _CODE_MISPRINTS.get(code, code), verse, ""
 
 
 def _normalize_code(code: str) -> str:

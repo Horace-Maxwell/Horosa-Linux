@@ -6,10 +6,11 @@ import moment from 'moment';
 import { fieldsToParams, indiaTransitEventParams } from '../IndiaChart';
 import IndiaTransitEvents from './IndiaTransitEvents';
 import * as AstroConst from '../../../constants/AstroConst';
+import Hint from '../../common/Hint';
 import { XQSegmented as Segmented, XQDatePicker as DatePicker, XQInputNumber as InputNumber } from '../../xq-ui';
 import { isUiEnglish } from '../../../utils/uiEnglish';
 import { indiaSnapshotScope } from './optionState';
-import { getJyotish, formatDegree, resolveJyotishChartObj, tajikaYearLordViaLabel, gocharaVedhaBlocker } from './jyotishData';
+import { getJyotish, formatDegree, TAJIKA_ASPECT, TAJIKA_NATURE, TAJIKA_TYPE, resolveJyotishChartObj, tajikaYearLordViaLabel, gocharaVedhaBlocker } from './jyotishData';
 
 export const tajakaPanelMethods = {
 	renderTajakaPanel(fields){
@@ -39,7 +40,7 @@ export const tajakaPanelMethods = {
 		);
 		const yearCard = (
 			<div className="horosa-info-card">
-				<div className="horosa-info-card-title">年度盘年份（太阳回归 · 输入年份后点「计算」）</div>
+				<div className="horosa-info-card-title">年度盘年份</div>
 				<div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
 					<InputNumber
 						ref={(el)=>{ this._tajakaYearInputEl = el; }}
@@ -74,7 +75,6 @@ export const tajakaPanelMethods = {
 		const yogaPairs = Array.isArray(yg.pairwise) ? yg.pairwise.filter((p)=>p.aspect && (p.withinOrb || p.applying)) : [];
 		const yogaHigher = yg.higher || {};                       // P1 高阶:Nakta/Yamaya/Kamboola
 		const yogaCatalog = Array.isArray(yg.catalog) ? yg.catalog : [];
-		const ITH_TYPE_CN = { poorna: '满趋(Poorna)', vartamana: '当前趋(Vartamana)', bhavishya: '将来趋(Bhavishya)', eesarpha: '背离(Eesarpha)' };
 		return (
 			<div className="horosa-india-jyotish-panel">
 				{annualTypeCard}
@@ -105,8 +105,8 @@ export const tajakaPanelMethods = {
 						{yogaPairs.map((p, i)=>(
 							<div className="horosa-india-data-row" key={`pw${i}`}>
 								<strong>{pc(p.a)}–{pc(p.b)}</strong>
-								<span>{p.aspect}{p.withinOrb ? ' · 入相位' : ''}</span>
-								<em className={p.applying ? 'is-good' : 'is-warn'}>{p.nature || ''}{p.type ? ' · ' + (ITH_TYPE_CN[p.type] || p.type) : (p.applying ? ' · Ithasala' : ' · Eesarpha')}</em>
+								<span>{`${TAJIKA_ASPECT[p.aspect] || p.aspect || ''}${p.withinOrb ? ' · 容许度内' : ''}`}</span>
+								<em className={p.applying ? 'is-good' : 'is-warn'}>{`${TAJIKA_NATURE[p.nature] || p.nature || ''}${p.type ? ` · ${TAJIKA_TYPE[p.type] || p.type}` : (p.applying ? ' · Ithasala' : ' · Eesarpha')}`}</em>
 							</div>
 						))}
 						{!yogaPairs.length ? (<div className="horosa-india-data-row"><strong>逐对相位</strong><span>本年无入相/出相年度合相</span><em>—</em></div>) : null}
@@ -166,7 +166,7 @@ export const tajakaPanelMethods = {
 									<div className="horosa-india-data-row" key={`pv_${p}`}>
 										<strong>{pc(p)}</strong>
 										<span>{b.total != null ? Number(b.total).toFixed(2) : '—'}</span>
-										<em>界{n(b.hadda)} 旺{n(b.uchcha)} 宫{n(b.kshetra)} 旬{n(b.drekkana)} 九{n(b.navamsa)}</em>
+										<em>{`界${n(b.hadda)} 旺${n(b.uchcha)} 宫${n(b.kshetra)} 旬${n(b.drekkana)} 九${n(b.navamsa)}`}</em>
 									</div>
 								);
 							})}
@@ -226,7 +226,7 @@ export const tajakaPanelMethods = {
 						<div className="horosa-info-card">
 							<div className="horosa-info-card-title">Tripataki 宿距三旗（年盘月宿 {tri2.baseNakIndex}. {tri2.baseNak} 为基准）</div>
 							<div className="horosa-india-maitri-wrap">
-								<table className="horosa-india-maitri-table horosa-india-shad-table">
+								<table className="horosa-india-maitri-table horosa-india-shad-table" data-horosa-i18n="indiatbl indiachart">
 									<thead><tr><th>曜</th><th>所在宿</th><th>宿距</th><th>旗</th><th>Tārā</th><th>断</th></tr></thead>
 									<tbody>
 										{tri2.rows.map((r)=>(
@@ -242,7 +242,7 @@ export const tajakaPanelMethods = {
 									</tbody>
 								</table>
 							</div>
-							<div className="horosa-india-card-note"><span className="horosa-india-source-tag">规则随书·可计算版</span>{tri2.note}</div>
+							<div className="horosa-india-card-note"><span className="horosa-india-source-tag">规则随书·可计算版</span> <span>{tri2.note}</span></div>
 						</div>
 					);
 				})()}
@@ -256,26 +256,32 @@ export const tajakaPanelMethods = {
 		if(!gm){ return <div className="horosa-india-dasha-empty">敌友计算中...</div>; }
 		if(gm.available === false){ return <div className="horosa-india-dasha-empty">暂无敌友数据</div>; }
 		const COMP_CLASS = { '大友': 'is-adhimitra', '友': 'is-mitra', '中立': 'is-sama', '敌': 'is-satru', '大敌': 'is-adhisatru' };
+		// 英文一格写「Great Friend」七列排不下:格里用缩写,图例写「GF Great Friend」
+		const COMP_EN = { '大友': 'GF', '友': 'F', '中立': 'N', '敌': 'E', '大敌': 'GE' };
+		const PLANET_EN = { '太阳': 'Su', '月亮': 'Mo', '火星': 'Ma', '水星': 'Me', '木星': 'Ju', '金星': 'Ve', '土星': 'Sa' };
+		const en = isUiEnglish();
+		const compText = (t)=>(en && COMP_EN[t] ? COMP_EN[t] : t);
+		const planetText = (t)=>(en && PLANET_EN[t] ? PLANET_EN[t] : t);
 		const labels = gm.planetLabels || [];
 		const matrix = gm.matrix || [];
 		const rasi = gm.rasiDrishti || [];
 		return (
 			<div className="horosa-india-jyotish-panel">
 				<div className="horosa-info-card">
-					<div className="horosa-info-card-title">敌友 复合五分（Pañcadhā Maitrī · 行=本星 / 列=对方 · 非对称{gm.basis === 'd1' ? ' · 临时友敌取本命 D1' : ''}）</div>
+					<div className="horosa-info-card-title">敌友 复合五分（Pañcadhā Maitrī · 行=本星 / 列=对方 · 非对称{gm.basis === 'd1' ? ' · 临时友敌取本命 D1' : ''}）<Hint>悬停格子见 自然·临时·复合 三层；本星看对方 ≠ 对方看本星（古法五重友敌 Pañcadhā-maitri）。</Hint></div>
 					<div className="horosa-india-maitri-wrap">
 						<table className="horosa-india-maitri-table">
 							<thead>
-								<tr><th aria-label="本星\\对方"></th>{labels.map((l, i)=>(<th key={i}>{l}</th>))}</tr>
+								<tr><th aria-label="本星\\对方"></th>{labels.map((l, i)=>(<th key={i}>{planetText(l)}</th>))}</tr>
 							</thead>
 							<tbody>
 								{matrix.map((row, ri)=>(
 									<tr key={ri}>
-										<th>{row.planetLabel}</th>
+										<th>{planetText(row.planetLabel)}</th>
 										{row.cells.map((c, ci)=>(
 											c.self
 												? <td key={ci} className="horosa-india-maitri-cell is-self">—</td>
-												: <td key={ci} className={`horosa-india-maitri-cell ${COMP_CLASS[c.compoundCn] || ''}`} title={`自然 ${c.naturalCn} · 临时 ${c.temporalCn} · 复合 ${c.compoundCn}`}>{c.compoundCn}</td>
+												: <td key={ci} className={`horosa-india-maitri-cell ${COMP_CLASS[c.compoundCn] || ''}`} title={`自然 ${c.naturalCn} · 临时 ${c.temporalCn} · 复合 ${c.compoundCn}`}>{compText(c.compoundCn)}</td>
 										))}
 									</tr>
 								))}
@@ -283,9 +289,8 @@ export const tajakaPanelMethods = {
 						</table>
 					</div>
 					<div className="horosa-india-maitri-legend">
-						{(gm.legend || []).map((lg)=>(<span key={lg.key} className={`horosa-india-maitri-chip ${COMP_CLASS[lg.label] || ''}`}>{lg.label}</span>))}
+						{(gm.legend || []).map((lg)=>(<span key={lg.key} className={`horosa-india-maitri-chip ${COMP_CLASS[lg.label] || ''}`}>{en && COMP_EN[lg.label] ? <b style={{ marginRight: 5 }}>{COMP_EN[lg.label]}</b> : null}<span>{lg.label}</span></span>))}
 					</div>
-					<div className="horosa-india-maitri-note">悬停格子见 自然·临时·复合 三层；本星看对方 ≠ 对方看本星（古法五重友敌 Pañcadhā-maitri）。</div>
 				</div>
 				{rasi.length ? (
 					<div className="horosa-info-card">
@@ -302,7 +307,7 @@ export const tajakaPanelMethods = {
 					</div>
 				) : null}
 				<div className="horosa-info-card">
-					<div className="horosa-info-card-title">星座相位矩阵（Jaimini Rāśi Dṛṣṭi · 行=看方 列=被看 · 每行恰 3 座）</div>
+					<div className="horosa-info-card-title">星座相位矩阵（Jaimini Rāśi Dṛṣṭi · 行=看方 列=被看 · 每行恰 3 座）<Hint>动象看所有固象（除紧邻下一座）；固象看所有动象（除紧邻前一座）；双象互看其余双象。星座几何固定，与本盘无关。</Hint></div>
 					{(()=>{
 						const SS = ['白羊', '金牛', '双子', '巨蟹', '狮子', '处女', '天秤', '天蝎', '射手', '摩羯', '水瓶', '双鱼'];
 						// 列头单字与本页八分力矩阵同一套(秤 / 蝎 / 瓶 / 鱼 各自区分;取首字会出两个「天」两个「双」)
@@ -335,7 +340,6 @@ export const tajakaPanelMethods = {
 							</div>
 						);
 					})()}
-					<div className="horosa-india-card-note">动象看所有固象（除紧邻下一座）；固象看所有动象（除紧邻前一座）；双象互看其余双象。星座几何固定,与本盘无关。</div>
 				</div>
 			</div>
 		);
@@ -420,7 +424,6 @@ export const tajakaPanelMethods = {
 							? <button type="button" className="horosa-india-transit-reset" onClick={()=>this.changeTransitDate(null)}>回今日</button>
 							: <em className="horosa-india-transit-hint">默认今日</em>}
 					</div>
-					<div className="horosa-india-card-note">选日期即按该日重排过运盘（Sade Sati / 逐曜过运随之更新）。</div>
 				</div>
 				<div className="horosa-info-card">
 					<div className="horosa-info-card-title">Sade Sati / Kantaka / Ashtama</div>
@@ -475,17 +478,16 @@ export const tajakaPanelMethods = {
 				) : null}
 				{g.dashaLink && g.dashaLink.mahaLord ? (
 					<div className="horosa-info-card">
-						<div className="horosa-info-card-title">过运 × 大运联动 · {g.dashaLink.systemLabel || 'Vimshottari'}（过运日所在运主激活性）</div>
+						<div className="horosa-info-card-title">过运 × 大运联动 · {g.dashaLink.systemLabel || 'Vimshottari'}（过运日所在运主激活性）<Hint>联动恒按 {g.dashaLink.systemLabel || 'Vimshottari'} 体系取运主(与大运标签所选体系无关)。大运主被过运激活(吉位无遮)时其象义更易兑现；合参标记，仅信息。</Hint></div>
 						<div className="horosa-info-row"><span>过运日{g.dashaLink.atDate ? `（${g.dashaLink.atDate}）` : ''}大运主</span><strong>{(g.dashaLink.mahaLord || {}).label || (g.dashaLink.mahaLord || {}).key || '—'}
 							{g.dashaLink.transitFromMoon ? `（从月第 ${g.dashaLink.transitFromMoon.house} 宫 · ${(g.dashaLink.transitFromMoon.good || g.dashaLink.transitFromMoon.auspicious) ? '吉位' : '凶位'}${gocharaVedhaBlocker(g.dashaLink.transitFromMoon) ? ` · 被${gocharaVedhaBlocker(g.dashaLink.transitFromMoon)}遮 Vedha` : ''}）` : ''}</strong></div>
 						{g.dashaLink.antarLord ? (
 							<div className="horosa-info-row"><span>过运日中运主</span><strong>{(g.dashaLink.antarLord || {}).label || '—'}
 								{g.dashaLink.antarTransitFromMoon ? `（从月第 ${g.dashaLink.antarTransitFromMoon.house} 宫 · ${(g.dashaLink.antarTransitFromMoon.good || g.dashaLink.antarTransitFromMoon.auspicious) ? '吉位' : '凶位'}）` : ''}</strong></div>
 						) : null}
-						<div className="horosa-india-card-note">联动恒按 {g.dashaLink.systemLabel || 'Vimshottari'} 体系取运主(与大运标签所选体系无关)。大运主被过运激活(吉位无遮)时其象义更易兑现;合参标记,仅信息。</div>
 					</div>
 				) : null}
-				<IndiaTransitEvents params={this.transitEventParams(fields)} start={transitMoment.format('YYYY/MM/DD')} memo={this.transitEventsMemo} snapshotScope={indiaSnapshotScope(this.props.techniqueScope)} />
+				<IndiaTransitEvents who={fields && fields.name ? fields.name.value : ''} params={this.transitEventParams(fields)} start={transitMoment.format('YYYY/MM/DD')} memo={this.transitEventsMemo} snapshotScope={indiaSnapshotScope(this.props.techniqueScope)} />
 			</div>
 		);
 	},
@@ -587,7 +589,7 @@ export const tajakaPanelMethods = {
 			<div className="horosa-india-jyotish-panel">
 				{outer.length ? (
 					<div className="horosa-info-card">
-						<div className="horosa-info-card-title">外行星 Ur/Ne/Pl（虚星 · 信息性,不入九曜强弱）</div>
+						<div className="horosa-info-card-title">外行星 Ur/Ne/Pl（虚星 · 信息性，不入九曜强弱）</div>
 						<div className="horosa-india-data-list">
 							{outer.map((o)=>(
 								<div className="horosa-india-data-row" key={o.id}>
@@ -666,7 +668,7 @@ export const tajakaPanelMethods = {
 								<div className="horosa-india-data-row" key={it.key}>
 									<strong>{it.label}</strong>
 									<span>{it.signLabel || it.sign}</span>
-									<em>{it.key === 'induLagna' && it.sumKala ? `Kala和 ${it.sumKala} · 第${it.stepS}座` : (it.key === 'varnadaLagna' && it.step ? `A${it.countLagna}/B${it.countHora} · N${it.step}${it.altDiffers ? ` · V法:${it.altSignLabel || it.altSign}` : ''}` : (isUiEnglish() ? '' : it.sign))}</em>
+									<em>{it.key === 'induLagna' && it.sumKala ? `Kala和 ${it.sumKala} · 第${it.stepS}座` : (it.key === 'varnadaLagna' && it.step ? `A${it.countLagna}/B${it.countHora} · N${it.step}${it.altDiffers ? ` · V法：${it.altSignLabel || it.altSign}` : ''}` : (isUiEnglish() ? '' : it.sign))}</em>
 								</div>
 							))}
 						</div>
@@ -709,7 +711,7 @@ export const tajakaPanelMethods = {
 			if(item.available === false){
 				return (
 					<div className="horosa-india-data-row" key={label}>
-						<strong>{label}</strong><span className="horosa-india-card-note">缺源经度,不出值</span>
+						<strong>{label}</strong><span className="horosa-india-card-note">缺源经度，不出值</span>
 					</div>
 				);
 			}

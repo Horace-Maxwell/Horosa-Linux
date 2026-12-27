@@ -7,7 +7,7 @@ import { clampHarmonic } from '../../components/auxchart/AstroHarmonicLab';
 import { ELECTION_TOPICS, ELECTION_TOPIC_GROUPS } from '../../components/election/ElectionMain';
 import { HORARY_PARAM_SPEC } from '../../divination/horary/horarySchools';
 
-const { jsxNodes } = require('./helpers/jsxProps');
+const { jsxElements, jsxNodes } = require('./helpers/jsxProps');
 
 const R = (f)=>fs.readFileSync(path.resolve(__dirname, '../../', f), 'utf8');
 
@@ -21,13 +21,13 @@ describe('辅盘族确证子项', ()=>{
 	});
 	test('源码哨兵:orb 改后重算落点 / 罗盘吃 lineVisible / 相位线标签 45·135 / 快照坐标系含站心', ()=>{
 		const acg = R('components/acg/AstroAcg.js');
-		expect(acg).toContain('onAfterChange={() => { const m = this.state.clickMarker; if (m) this.onMapClick(m.lat, m.lon); }}');
+		expect(jsxElements(acg, 'XQSlider').some((e)=>/this\.refreshPoint\(\)/.test(e.onAfterChange || ''))).toBe(true);
 		expect(acg).toContain('lineVisible={(pk, field) => s.linesSet.has(`${pk}:${ACG_ANGLE_CONST[field]}`)}');
 		expect(acg).toContain('相位线 60/90/120/45/135');
 		expect(R('utils/acgSnapshot.js')).toContain("topo: '站心'");
 	});
 	test('北纬置灰 / cosmo 流派 TNP 置灰(源码哨兵)', ()=>{
-		expect(R('components/germany/MidpointMain.js')).toContain('disabled={northern}');
+		expect(R('components/germany/GermanyKit.js')).toContain('disabled={northern}');
 		expect(R('components/germany/UranianDialMain.js')).toContain("disabled={this.state.school === 'cosmo'}");
 	});
 	test('exempt4 标签两处改「无入相＋四座豁免（中世纪）」', ()=>{

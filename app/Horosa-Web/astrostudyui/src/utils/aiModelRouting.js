@@ -9,13 +9,13 @@ export const MODEL_ROUTES_KEY = 'horosa.ai.chat.modelRoutes.v1';
 export const MODEL_ROUTES_EVENT = 'horosa:ai-model-routes-changed';
 export const ROUTE_SLOTS = ['toolRounds', 'final', 'judge', 'review', 'planner', 'subagent', 'utility'];
 export const ROUTE_SLOT_META = {
-	toolRounds: { label: '工具调用轮', help: '行动能力开启时,带工具的各轮用它(便宜、快);留空=跟随当前模型' },
-	final: { label: '终稿', help: '最后一轮不带工具的回答用它(强模型);与工具轮不同时自动多收口一轮' },
+	toolRounds: { label: '工具调用轮', help: '行动能力开启时，带工具的各轮用它(便宜、快)；留空=跟随当前模型' },
+	final: { label: '终稿', help: '最后一轮不带工具的回答用它(强模型)；与工具轮不同时自动多收口一轮' },
 	judge: { label: '判官', help: '目标任务自检 / 多模型对比打分用它(异源判官防自我偏袒)' },
 	review: { label: '审阅', help: '「审阅」对拍数据挑错用它(优先另一家)' },
 	planner: { label: '规划', help: '多技法分工的拆解计划、/plan 的行动计划用它' },
 	subagent: { label: '子任务', help: '多技法分工的各子任务用它(只读、≤3 轮)' },
-	utility: { label: '辅助', help: '压缩对话 / 生成口径 / 记忆提炼 / 自动起标题这类短调用用它(便宜、快);留空=跟随当前模型' },
+	utility: { label: '辅助', help: '压缩对话 / 生成口径 / 记忆提炼 / 自动起标题这类短调用用它(便宜、快)；留空=跟随当前模型' },
 };
 
 export function normalizeModelRoutes(raw){

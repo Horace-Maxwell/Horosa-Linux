@@ -31,19 +31,19 @@ export function chapterEntityList(entsByPara){
 	return rows;
 }
 
-export default function DianJiEntityPanel({ rows, enabled, ready, activeKey, onOpen, onEnable }){
+function DianJiEntityPanel({ rows, enabled, ready, activeKey, onOpen, onEnable }){
 	const [kind, setKind] = React.useState('all');
 	if(!enabled){
 		return (
 			<div className="dianji-side-empty">
-				<p>正文里没有标出人名、书名、术语(「Aa」→ 显示里关掉了)。</p>
+				<p>没有标出人名、书名、术语</p>
 				<XQButton size="small" onClick={onEnable}>标出来</XQButton>
 			</div>
 		);
 	}
 	if(!ready){ return <XQState status="loading" title="正在读人名、术语名录…" layout="inline" />; }
 	if(!rows.length){
-		return <p className="dianji-side-hint">这一卷没认出人名、书名、术语。读到想标的词:选中它点「⋯ → 加进词表」,以后全书库都会标出来。</p>;
+		return <p className="dianji-side-hint">这一卷没认出人名、书名、术语</p>;
 	}
 	const counts = {};
 	rows.forEach((r)=>{ counts[r.kind] = (counts[r.kind] || 0) + 1; });
@@ -56,7 +56,7 @@ export default function DianJiEntityPanel({ rows, enabled, ready, activeKey, onO
 			<XQSegmented className="dianji-ents-filter" name="dianji-ents-kind" aria-label="只看哪一种" value={k0}
 				options={FILTERS.filter((f)=>f.value === 'all' || counts[f.value]).map((f)=>(f.value === 'all' ? f : { ...f, label: `${f.label} ${counts[f.value]}` }))}
 				onChange={(e)=>setKind(e.target.value)} />
-			<p className="dianji-side-hint">本卷认出 {rows.length} 个词;正文里每一节只在第一次出现处标。点词跳到那一处,再点跳到下一处。</p>
+			<p className="dianji-side-hint" title="正文里每一节只在第一次出现处标">本卷认出 {rows.length} 个词</p>
 			{groups.map((g)=>(
 				<section key={g.kind} className="dianji-ents-group" aria-label={`${DIANJI_ENTITY_KIND_LABELS[g.kind]} ${g.rows.length} 个`}>
 					<h4>{DIANJI_ENTITY_KIND_LABELS[g.kind]}<i>{g.rows.length}</i></h4>
@@ -68,8 +68,7 @@ export default function DianJiEntityPanel({ rows, enabled, ready, activeKey, onO
 								<li key={r.id}>
 									<button type="button" className={`dianji-ents-row${at >= 0 ? ' is-on' : ''}`} aria-current={at >= 0 ? 'true' : undefined}
 										onClick={()=>onOpen(r.at[at >= 0 ? (at + 1) % r.at.length : 0])}
-										title={r.at.length > 1 ? (at >= 0 ? `跳到下一处(本卷标了 ${r.at.length} 处)` : `跳到第一处(本卷标了 ${r.at.length} 处,再点跳到下一处)`) : '跳到这一处,打开说明'}>
-										<span className={`dianji-entcard-kind is-${r.kind}`} aria-hidden="true">{DIANJI_ENTITY_KIND_LABELS[r.kind]}</span>
+										title={r.at.length > 1 ? (at >= 0 ? `跳到下一处（本卷标了 ${r.at.length} 处）` : `跳到第一处（本卷标了 ${r.at.length} 处，再点跳到下一处）`) : '跳到这一处，打开说明'}>
 										<b className="horosa-script-keep">{r.label}</b>
 										{other.length && r.kind !== 'book' ? <em>文中作「<span className="horosa-script-keep">{other.join('」「')}</span>」</em> : null}
 										<span className="dianji-ents-n">{at >= 0 && r.at.length > 1 ? `第 ${at + 1} / ${r.at.length} 处` : `${r.at.length} 处`}</span>
@@ -83,3 +82,6 @@ export default function DianJiEntityPanel({ rows, enabled, ready, activeKey, onO
 		</div>
 	);
 }
+
+// 一卷可认出上百个词:读的位置变了、这一页没变就不重画
+export default React.memo(DianJiEntityPanel);

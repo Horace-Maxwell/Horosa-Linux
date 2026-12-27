@@ -159,7 +159,7 @@ pub(crate) fn download_component_updates(
         .unwrap_or("");
     if lock_app != APP_NAME {
         return Err(anyhow!(
-            "部件清单归属({})与本应用({})不符,拒绝增量",
+            "部件清单归属({})与本应用({})不符，拒绝增量",
             lock_app,
             APP_NAME
         ));
@@ -199,7 +199,7 @@ pub(crate) fn download_component_updates(
                         "phase": "downloading",
                         "pct": s,
                         "message": format!(
-                            "组件 {} 下载/校验未过,第 {}/{} 次重试…",
+                            "组件 {} 下载/校验未过，第 {}/{} 次重试…",
                             comp.name, attempt, COMPONENT_RETRY_MAX
                         ),
                     })
@@ -237,7 +237,7 @@ pub(crate) fn apply_component_updates_with(
     };
     let current = dest_root.join("current");
     if !current.exists() {
-        return Err(anyhow!("增量前提缺失:{} 不存在", current.display()));
+        return Err(anyhow!("增量前提缺失：{} 不存在", current.display()));
     }
     // required 锁:部件手术全程独占(clone→部件对换→swap;防两实例 _comp_stage 互踩)。
     let _surgery = acquire_surgery_lock_required(dest_root)?;
@@ -254,7 +254,7 @@ pub(crate) fn apply_component_updates_with(
             .saturating_add(1_000_000_000);
         if avail < need {
             return Err(anyhow!(
-                "磁盘空间不足:增量更新约需 {:.1} GB 可用空间,当前仅 {:.1} GB",
+                "磁盘空间不足：增量更新约需 {:.1} GB 可用空间，当前仅 {:.1} GB",
                 need as f64 / 1e9,
                 avail as f64 / 1e9
             ));
@@ -309,7 +309,7 @@ pub(crate) fn apply_component_updates_with(
                 if paths.is_empty() {
                     return Err(anyhow!("tree 部件 {} 无 paths 声明", comp.name));
                 }
-                say(&format!("{}:清理旧内容…", comp_tag));
+                say(&format!("{}：清理旧内容…", comp_tag));
                 for rel in &paths {
                     remove_dir_if_exists(&stage.join(rel))?;
                 }
@@ -318,7 +318,7 @@ pub(crate) fn apply_component_updates_with(
                         return;
                     }
                     say(&format!(
-                        "{}:解压 {}% · {} 个文件",
+                        "{}：解压 {}% · {} 个文件",
                         comp_tag,
                         ((read as f64 / total as f64) * 100.0).min(100.0).round() as u32,
                         files
@@ -367,7 +367,7 @@ pub(crate) fn apply_component_updates_with(
                         }
                     }
                 }
-                say(&format!("{}:更新文件…", comp_tag));
+                say(&format!("{}：更新文件…", comp_tag));
                 tar_extract_strip1(archive, &stage)?;
             }
         }

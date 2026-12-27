@@ -1,4 +1,3 @@
-import * as d3 from 'd3';
 import { leapPrefix } from '../../utils/lunarText';
 import {randomStr,} from '../../utils/helper';
 import * as ZWCont from '../../constants/ZWConst';
@@ -13,13 +12,14 @@ import { fitSvgTextWidth } from '../../utils/svgDesignBox';
 import { isUiEnglish } from '../../utils/uiEnglish';
 import { formatZoneLabel } from '../../utils/zoneText';   // 中宫时区按 UTC±HH:MM 显示
 import { ZWEngineOptions } from './ziweiOptions';   // 手册补齐:河洛一六共宗连线
+import { BOARD_PROSE_ATTR } from '../../utils/scriptModeScope';
 
 // 中宫文本按可用宽自适应。
 // 🔴 为什么必须有:中宫的「命主/身主/子斗/斗君」是四项均分一行,每项只有中宫宽的 1/4;
 // 值由各技法自行填(借用中宫的策天把「时辰(13-15)·流年YYYY」塞进斗君那格),一长就冲出中宫
 // 压在相邻宫的星名上——用户实报「中间栏严重失真」。治在渲染层而非叫调用方自己数字数:
 // 中宫是共用件,凡往里填字符串的技法都可能超,逐个约束调用方必漏。
-// 两档降级:①先按比例缩字号(下限 0.72 倍,再小读不清);②仍超宽则尾部截断加省略号。
+// 两档降级:①先按比例缩字号(下限 0.72 倍,再小读不清);②仍超宽就从中间折成两行,还宽再把两行一起收小 —— 字一个不丢。
 // SVG 测量在无布局环境(jsdom/SSR)下不可用,此时静默保持原样 —— 与本函数引入前逐字节同行为。
 export function fitTextToWidth(sel, maxWidth, size){
 	const el = sel && typeof sel.node === 'function' ? sel.node() : null;
@@ -30,12 +30,16 @@ export function fitTextToWidth(sel, maxWidth, size){
 	sel.attr('font-size', `${Math.max(size * 0.72, size * (maxWidth / w))}px`);
 	w = measure();
 	if(!w || w <= maxWidth){ return; }
-	const full = `${sel.text()}`;
-	for(let n = full.length - 1; n > 0; n -= 1){
-		sel.text(`${full.slice(0, n)}…`);
-		w = measure();
-		if(!w || w <= maxWidth){ return; }
-	}
+	const chars = Array.from(`${sel.text()}`);
+	// 折在最靠近正中的分隔处(·、空格、括号前);没有分隔就折在正中
+	const mid = chars.length / 2;
+	const seams = chars.map((c, i)=>(/[·、，,\s]/.test(c) ? i + 1 : (/[（(]/.test(c) ? i : 0))).filter((i)=>i > 1 && i < chars.length - 1);
+	const at = seams.sort((a, b)=>Math.abs(a - mid) - Math.abs(b - mid)).find((i)=>Math.abs(i - mid) <= chars.length * 0.3) || Math.ceil(mid);
+	const x = sel.attr('x');
+	sel.text(null);
+	const rows = [chars.slice(0, at).join('').replace(/[·、，,\s]+$/, ''), chars.slice(at).join('')].map((s, i)=>sel.append('tspan').attr('dominant-baseline', sel.attr('dominant-baseline')).attr('x', x).attr('dy', i ? '1.12em' : '-0.56em').text(s));
+	const widest = Math.max(...rows.map((r)=>{ try{ return r.node().getComputedTextLength(); }catch(e){ return 0; } }));
+	if(widest > maxWidth){ sel.attr('font-size', `${size * 0.72 * (maxWidth / widest)}px`); }
 }
 
 class ZWCenterHouse extends ZWCommHouse {
@@ -328,7 +332,7 @@ class ZWCenterHouse extends ZWCommHouse {
 		let y = this.resolveCenterMode() === 'clean'
 			? this.y + this.height / 2 - bh / 2
 			: this.centerButtonTop();
-		let btn = this.svg.append('g').attr('class', 'horosa-ziwei-center-info-button');
+		let btn = this.svg.append('g').attr('class', 'horosa-ziwei-center-info-button').attr('data-figure-omit', '1');   // 钮不进报告里的盘图
 		btn.append('rect')
 			.attr('x', x).attr('y', y)
 			.attr('width', bw).attr('height', bh)
@@ -344,6 +348,7 @@ class ZWCenterHouse extends ZWCommHouse {
 			.attr('fill', 'var(--horosa-gold, #dab16f)')
 			.attr('font-size', '14px')
 			.attr('x', x + bw / 2).attr('y', y + bh / 2)
+			.attr(BOARD_PROSE_ATTR, '1')   // 按钮上的字是界面文字,不是盘面上的星名:日文界面照常译
 			.text('命盘信息');
 		btn.attr('style', 'cursor:pointer');
 		btn.on('click', (evt)=>{

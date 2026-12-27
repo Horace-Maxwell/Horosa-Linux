@@ -52,13 +52,13 @@ export const inputPanelMethods = {
 				<div className="horosa-side-fields-inner">
 					<div className="horosa-dunjia-select-grid">
 						<label className="horosa-dunjia-select-field">
-							<span>排盘</span>
+							<span data-horosa-i18n='qmfield'>排盘</span>
 							<Select size="small" value={opt.paiPanType} onChange={(v)=>this.onOptionChange('paiPanType', v)}>
 								{PAIPAN_OPTIONS.map((item)=><Option key={item.value} value={item.value}>{item.label}</Option>)}
 							</Select>
 						</label>
 						<label className="horosa-dunjia-select-field">
-							<span>起局</span>
+							<span data-horosa-i18n='qmfield'>起局</span>
 							<Select
 								size="small"
 								value={qijuMethodSelectValue(opt.paiPanType, opt.qijuMethod)}
@@ -82,7 +82,7 @@ export const inputPanelMethods = {
 								<input
 									value={opt.shuziReportNumber || ''}
 									onChange={(e)=>this.onOptionChange('shuziReportNumber', e.target.value)}
-									placeholder="阴盘起局:输入报数(各位求和÷9定局,余0作9)"
+									placeholder="阴盘起局：输入报数(各位求和÷9定局，余0作9)"
 									inputMode="numeric"
 									style={{ flex: 1, minWidth: 120, padding: '2px 8px', borderRadius: 6, border: '1px solid var(--horosa-border, #d9d9d9)', background: 'var(--horosa-surface-solid, #fff)', color: 'var(--horosa-text, #262626)' }}
 								/>
@@ -95,7 +95,7 @@ export const inputPanelMethods = {
 							</Select>
 						</label>
 						<label className="horosa-dunjia-select-field">
-							<span>月家起局</span>
+							<span data-horosa-i18n='qmfield'>月家起局</span>
 							<Select size="small" value={opt.yueJiaQiJuType} optionLabelProp="label" disabled={opt.paiPanType !== 1} onChange={(v)=>this.onOptionChange('yueJiaQiJuType', v)}>
 								{YUEJIA_QIJU_OPTIONS.map((item)=><Option key={item.value} value={item.value} label={item.short || item.label}>{item.label}</Option>)}
 							</Select>
@@ -246,7 +246,7 @@ export const inputPanelMethods = {
 							<div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
 								{/* 置闰天数只作用于「置闰」起局法下的时家 / 刻家(年 / 月 / 日家与金函系不走此链)→ 不适用时不显示(与三式同一判据) */}
 								{opt.qijuMethod === 'zhirun' && qijuMethodUsesJieqiFa(opt.paiPanType === undefined || opt.paiPanType === null || opt.paiPanType === '' ? 3 : opt.paiPanType) ? (
-								<label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+								<label style={{ display: 'flex', flexDirection: 'column', gap: 4 }} title="默认：超神满 9 天(≥9)即闰">
 									<span style={{ fontSize: 12, color: 'var(--horosa-muted, #8c8c8c)' }}>置闰天数(超神接气置闰法·传本差异)</span>
 									<Select size="small" value={opt.zhirunLeapDays || 9} optionLabelProp="label" onChange={(v)=>this.onOptionChange('zhirunLeapDays', v)}>
 										{ZHIRUN_LEAP_OPTIONS.map((item)=><Option key={item.value} value={item.value} label={item.short || item.label}>{item.label}</Option>)}
@@ -256,7 +256,7 @@ export const inputPanelMethods = {
 								{/* 八神取神/暗干族(传本口径) */}
 								<label className="horosa-dunjia-select-field is-wide">
 									<span>八神取神</span>
-									<Select size="small" value={opt.godsPreset || 'baihu_xuanwu'} disabled={!godsPresetApplies(opt)} title={godsPresetApplies(opt) ? undefined : '飞盘 / 神层取飞的九神按飞布本身取神,八神取神不起作用'} onChange={(v)=>this.onOptionChange('godsPreset', v)} dropdownMatchSelectWidth={false}>
+									<Select size="small" value={opt.godsPreset || 'baihu_xuanwu'} disabled={!godsPresetApplies(opt)} title={godsPresetApplies(opt) ? undefined : '飞盘 / 神层取飞的九神按飞布本身取神，八神取神不起作用'} onChange={(v)=>this.onOptionChange('godsPreset', v)} dropdownMatchSelectWidth={false}>
 										{GODS_PRESET_OPTIONS.map((item)=><Option key={item.value} value={item.value}>{item.label}</Option>)}
 									</Select>
 								</label>
@@ -343,7 +343,6 @@ export const inputPanelMethods = {
 										))}
 									</>
 								) : null}
-								<div style={{ fontSize: 11, color: 'var(--horosa-muted, #8c8c8c)', lineHeight: 1.6 }}>{opt.qijuMethod === 'zhirun' && qijuMethodUsesJieqiFa(opt.paiPanType === undefined || opt.paiPanType === null || opt.paiPanType === '' ? 3 : opt.paiPanType) ? '本项（置闰天数）仅影响「置闰」起局法，其余设置项各按自身说明生效;默认口径=超神满 9 天(≥9)即闰。' : ''}改后中栏盘与右栏信息即时按所选重排。</div>
 							</div>
 						</Modal>
 						<label className="horosa-dunjia-select-field is-wide">

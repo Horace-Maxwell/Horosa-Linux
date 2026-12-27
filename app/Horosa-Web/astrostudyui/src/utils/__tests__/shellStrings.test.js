@@ -6,8 +6,10 @@
 import fs from 'fs';
 import path from 'path';
 
-const { toHant, isTradFormChar } = require('../scriptConvert/hantConverter');
+const { toHant: toHantGlyph, toHantUi: toHant, isTradFormChar } = require('../scriptConvert/hantConverter');
 const { toEn } = require('../scriptConvert/enConverter');
+const { toJaKanji, setKanjiBase } = require('../scriptConvert/jaConverter');
+const { toHantClassic } = require('../scriptConvert/hantConverter');
 
 const TABLE = path.resolve(__dirname, '../../../../../Horosa_Desktop_Installer/src-tauri/shell_strings.json');
 const SRC = path.resolve(__dirname, '../..');
@@ -42,11 +44,40 @@ describe('壳层原生文案表', ()=>{
 		expect(bad).toEqual([]);
 	});
 
+	it('🔴 每条都有日文:手写、占位符与简体相同、不夹简体字形;日文正式提供与否壳和页面同一个开关', ()=>{
+		setKanjiBase(toHantGlyph, toHantClassic);
+		const table = JSON.parse(fs.readFileSync(TABLE, 'utf8'));
+		const ids = Object.keys(table).filter((k)=>!k.startsWith('_'));
+		const holes = (t)=>(t.match(/\{[a-z]+\}/g) || []).sort().join();
+		expect(ids.filter((k)=>!table[k].ja || holes(table[k].ja) !== holes(table[k].hans))).toEqual([]);
+		// 写得出的日文:汉字回落换不动它(简体字形会被换成日本字形 → 说明一栏里混进了简体)
+		expect(ids.filter((k)=>toJaKanji(table[k].ja) !== table[k].ja).map((k)=>`${k}:${table[k].ja}`)).toEqual([]);
+		expect(toJaKanji('设置') === '设置').toBe(false);   // 判别力
+		// 壳「全新安装跟系统首选日文」与页面「菜单给出日文档」同一个开关,两处必须一致
+		const rs = fs.readFileSync(path.resolve(__dirname, '../../../../../Horosa_Desktop_Installer/src-tauri/src/shell_text.rs'), 'utf8');
+		const mode = fs.readFileSync(path.join(SRC, 'utils/scriptMode.js'), 'utf8');
+		const shellFollows = /const JA_FOLLOWS_SYSTEM: bool = (true|false);/.exec(rs);
+		const pageOffered = /export const UI_JA_OFFERED = ([^;]+);/.exec(mode);
+		expect(shellFollows && pageOffered).toBeTruthy();
+		expect(shellFollows[1] === 'true').toBe(pageOffered[1].trim() === 'true');
+	});
+
+	it('🔴 壳自带三页的日文表与英文表同一份键:每句都有日文、占位符相同、不夹简体字形', ()=>{
+		setKanjiBase(toHantGlyph, toHantClassic);
+		const en = require('../../../scripts/shell-page-english.json');
+		const ja = require('../../../scripts/shell-page-japanese.json');
+		const keys = (o)=>Object.keys(o).filter((k)=>k !== '_note').sort();
+		expect(keys(ja)).toEqual(keys(en));
+		const holes = (t)=>(`${t}`.match(/\{\d+\}/g) || []).sort().join();
+		expect(keys(ja).filter((k)=>!ja[k] || holes(ja[k]) !== holes(k))).toEqual([]);
+		expect(keys(ja).filter((k)=>toJaKanji(ja[k]) !== ja[k]).map((k)=>`${k}:${ja[k]}`)).toEqual([]);
+	});
+
 	it('🔴 页面把界面简繁档告诉壳:开机装一次同步,之后每次切换都报', ()=>{
 		const app = fs.readFileSync(path.join(SRC, 'layouts/app.js'), 'utf8');
 		expect((app.match(/\binstallShellScriptSync\(\)/g) || []).length).toBe(1);
 		const bridge = fs.readFileSync(path.join(SRC, 'utils/shellScriptSync.js'), 'utf8');
-		expect(bridge).toMatch(/subscribeScriptMode\(/);
+		expect(bridge).toMatch(/addEventListener\(SCRIPT_APPLIED_EVENT/);
 		expect(bridge).toMatch(/desktopSetShellScript\(/);
 		const desk = fs.readFileSync(path.join(SRC, 'utils/aiAnalysisDesktop.js'), 'utf8');
 		expect(desk).toMatch(/'set_shell_script_command'/);
@@ -61,7 +92,7 @@ describe('壳层简繁同步(行为)', ()=>{
 		const sm = require('../scriptMode');
 		sm.__resetScriptModeForTest();
 		const hc = require('../scriptConvert/hantConverter');
-		sm.__setConverterForTest(hc.toHant, hc.toMatchKey, hc);
+		sm.__setConverterForTest(hc.toHantUi, hc.toMatchKey, hc);
 		const { installShellScriptSync } = require('../shellScriptSync');
 		const off = installShellScriptSync();
 		expect(installShellScriptSync()).toBe(off);   // 重复安装是空操作
@@ -76,6 +107,22 @@ describe('壳层简繁同步(行为)', ()=>{
 		await sm.applyScriptMode(sm.SCRIPT_HANS);
 		await new Promise((r)=>setTimeout(r, 40));
 		expect(calls).toEqual(['hans', 'hant']);
+		sm.__resetScriptModeForTest();
+	});
+	it('开机要去的档加载失败退回简体:先报要去的档,失败后再报简体(原生菜单跟着改回)', async ()=>{
+		const calls = [];
+		jest.doMock('../aiAnalysisDesktop', ()=>({ hasTauriInvoke: ()=>true, desktopSetShellScript: (m)=>{ calls.push(m); return Promise.resolve({}); } }));
+		const sm = require('../scriptMode');
+		sm.__resetScriptModeForTest();
+		sm.__setJaConverterLoaderForTest(()=>Promise.reject(new Error('chunk failed')), ()=>Promise.reject(new Error('chunk failed')));
+		const pending = sm.applyScriptMode(sm.UI_JA);
+		const { installShellScriptSync } = require('../shellScriptSync');
+		const off = installShellScriptSync();
+		expect(calls).toEqual(['ja']);
+		await pending.catch(()=>{});
+		await new Promise((r)=>setTimeout(r, 40));
+		expect(calls).toEqual(['ja', 'hans']);
+		off();
 		sm.__resetScriptModeForTest();
 	});
 	it('英文档照报 en;只认简繁的旧壳拒收时退报简体', async ()=>{

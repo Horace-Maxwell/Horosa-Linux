@@ -62,7 +62,7 @@ describe('astro 古典衍化四段 opt-in', ()=>{
 		expect(em.ok).toBe(true);
 		expect(txt).toContain(`总分 ${em.total} / 10 → ${em.level}`);
 		// 气候带:夹具纬度 31.63°N → 归带行在 + 十二座斜升表在
-		expect(txt).toMatch(/出生纬度 31\.63°N,归入第 \d 气候带/);
+		expect(txt).toMatch(/出生纬度 31\.63°N，归入第 \d 气候带/);
 		expect(txt).toContain('| 星座 | 上升时度 | 折恒星时 |');
 		// 派生宫:本命基准表 + 宫主列
 		expect(txt).toContain('| 宫·话题 | 星座 | 落星 | 宫主 |');

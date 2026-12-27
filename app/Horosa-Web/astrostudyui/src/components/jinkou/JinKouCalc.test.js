@@ -98,7 +98,7 @@ describe('JinKouCalc', ()=>{
 		expect(data.guiName).toBe('太常');
 		expect(data.jiangZi).toBe('亥');
 		expect(data.jiangGan).toBe('己');
-		expect(data.yongYao.label).toBe('人元');
+		expect(data.yongYao).toMatchObject({ label: '将神', sign: '-', reason: '纯阴反阳，以将为用' });
 	});
 
 	it('prefers 节气段月将 over conflicting 六壬月将 fallback', ()=>{

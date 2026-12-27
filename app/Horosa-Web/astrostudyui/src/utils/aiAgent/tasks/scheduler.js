@@ -102,7 +102,7 @@ export async function executeScheduledTask(task, opts){
 	if(!cur || cur.status !== 'running'){ return cur; }   // 运行中被用户取消 → 不再改状态
 	const status = next ? 'scheduled' : (result.ok ? 'done' : 'failed');
 	t = await patchTask(task.id, { status, nextRunAt: next, lastRunAt: now.toISOString(), result: { ok: !!result.ok, summary: `${result.summary || result.error || ''}`.slice(0, 400), conversationId: result.conversationId || null, at: now.toISOString() } });
-	await appendLog(task.id, result.ok ? `完成:${`${result.summary || ''}`.slice(0, 80)}` : `失败:${`${result.error || ''}`.slice(0, 120)}`);
+	await appendLog(task.id, result.ok ? `完成：${`${result.summary || ''}`.slice(0, 80)}` : `失败：${`${result.error || ''}`.slice(0, 120)}`);
 	if(t.notify !== false){
 		await pushNotice({ level: result.ok ? 'success' : 'warn', title: `${result.ok ? '定时任务完成' : '定时任务失败'}:${t.title}`, body: `${result.summary || result.error || ''}`.slice(0, 200), taskId: t.id, link: result.conversationId ? { conversationId: result.conversationId } : undefined }, { desktop: true });
 	}
@@ -133,7 +133,7 @@ export async function runSchedulerTick(opts){
 				// eslint-disable-next-line no-await-in-loop
 				await patchTask(t.id, { nextRunAt: next, ...(next ? {} : { status: 'done', result: { ok: true, summary: '错过且不补跑(仅一次)', at: now.toISOString() } }) });
 				// eslint-disable-next-line no-await-in-loop
-				await appendLog(t.id, `错过 ${formatTaskTime(t.nextRunAt)} 的运行(当时应用未开),按策略跳过${next ? `,下次 ${formatTaskTime(next)}` : ''}`);
+				await appendLog(t.id, `错过 ${formatTaskTime(t.nextRunAt)} 的运行(当时应用未开)，按策略跳过${next ? `，下次 ${formatTaskTime(next)}` : ''}`);
 				out.skipped += 1;
 				continue;
 			}
@@ -171,7 +171,7 @@ export async function resumeScheduledTask(taskId){
 	if(!t || ['paused', 'interrupted'].indexOf(t.status) < 0){ return null; }
 	const next = computeNextRun(t.spec && t.spec.schedule, new Date());
 	if(!next){ return patchTask(taskId, { status: 'done', result: { ok: true, summary: '排期已过期(仅一次)', at: new Date().toISOString() } }); }
-	await appendLog(taskId, `继续:${describeSchedule(t.spec && t.spec.schedule)},下次 ${formatTaskTime(next)}`);
+	await appendLog(taskId, `继续：${describeSchedule(t.spec && t.spec.schedule)}，下次 ${formatTaskTime(next)}`);
 	return patchTask(taskId, { status: 'scheduled', nextRunAt: next });
 }
 

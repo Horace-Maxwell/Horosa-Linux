@@ -165,6 +165,7 @@ class TieBanBirthData:
     siblings_info: str = ""
     marital_status: str = ""
     children_info: str = ""
+    lunar_day: int = 0  # 農曆日(安紫微用);0 = 不知,不安星
 
 
 @dataclass
@@ -183,8 +184,9 @@ class TieBanResult:
     # 紫微斗數安星
     ziwei_stars: Dict[str, str] = field(default_factory=dict)
     
-    # 五行局
+    # 五行局(命宮干支納音)與年柱納音
     wuxing_ju: str = ""
+    year_nayin: str = ""
     
     # 考刻分結果
     ke: int = 0  # 刻 (0-7)
@@ -354,6 +356,8 @@ class Mapping:
         '大溪水': 2, '砂中土': 5, '天上火': 6, '石榴木': 3, '大海水': 2,
     }
     
+    JU_NAMES = {2: '水二局', 3: '木三局', 4: '金四局', 5: '土五局', 6: '火六局'}
+    
     @classmethod
     def get_he_luo_num(cls, stem: str, branch: str) -> int:
         """
@@ -383,7 +387,7 @@ class Mapping:
     @classmethod
     def get_wuxing_ju(cls, ganzhi: Ganzhi) -> Tuple[str, int]:
         """
-        取得五行局
+        取得五行局(傳入命宮干支)
         
         Returns
         -------
@@ -461,77 +465,36 @@ class StarPlacement:
         return result
     
     @staticmethod
-    def an_ziwei(year_stem: str, wuxing_ju: int, lunar_day: int) -> str:
+    def an_ziwei(wuxing_ju: int, lunar_day: int) -> str:
         """
-        安紫微星 (原文「安紫府圖」)
+        安紫微星(《紫微斗數全書》)
         
-        紫微星位置由五行局數與農曆日決定
-        口訣：「子午卯酉起寅宮，辰戌丑未起申宮，寅申巳亥起巳宮」
+        生日除以局數,除不盡就補到能除盡為止;商數自寅宮起一順數,
+        所補之數為偶則再順行補數、為奇則逆行補數。
         
         Parameters
         ----------
-        year_stem : str
-            年干
         wuxing_ju : int
             五行局數 (2-6)
         lunar_day : int
             農曆日 (1-30)
-        
-        Returns
-        -------
-        str
-            紫微星所在地支
         """
-        # 簡化版：實際需按完整口訣計算
-        # 此處為示例，完整版需實現全部安星規則
-        base_positions = {
-            '甲': '寅', '己': '申',
-            '乙': '卯', '庚': '酉',
-            '丙': '辰', '辛': '戌',
-            '丁': '巳', '壬': '亥',
-            '戊': '午', '癸': '子',
-        }
-        
-        base_branch = base_positions.get(year_stem, '寅')
-        base_idx = EARTHLY_BRANCHES.index(base_branch)
-        
-        # 按局數與日數調整
-        offset = (lunar_day - 1) % wuxing_ju
-        ziwei_idx = (base_idx + offset) % 12
-        
-        return EARTHLY_BRANCHES[ziwei_idx]
+        quotient = -(-lunar_day // wuxing_ju)
+        added = quotient * wuxing_ju - lunar_day
+        return EARTHLY_BRANCHES[(1 + quotient + (added if added % 2 == 0 else -added)) % 12]
     
     @staticmethod
     def an_tianfu(ziwei_branch: str) -> str:
-        """
-        安天府星
-        
-        天府與紫微永遠相對（六沖位）
-        """
-        ziwei_idx = EARTHLY_BRANCHES.index(ziwei_branch)
-        tianfu_idx = (ziwei_idx + 6) % 12
-        return EARTHLY_BRANCHES[tianfu_idx]
+        """安天府星:與紫微以寅申為軸相對(同在寅、同在申,其餘左右對稱)。"""
+        return EARTHLY_BRANCHES[(4 - EARTHLY_BRANCHES.index(ziwei_branch)) % 12]
     
     @staticmethod
-    def get_complete_stars(birth_data: TieBanBirthData, wuxing_ju: int, 
-                           lunar_day: int) -> Dict[str, str]:
-        """
-        完整安星（紫微斗數十四主星 + 六吉六煞）
-        
-        此處為核心框架，完整版需實現所有安星口訣
-        """
-        year_stem = birth_data.year_gz.stem
-        
-        # 紫微、天府
-        ziwei = StarPlacement.an_ziwei(year_stem, wuxing_ju, lunar_day)
-        tianfu = StarPlacement.an_tianfu(ziwei)
-        
-        # 簡化返回（完整版需包含所有 14 主星 + 吉煞曜）
-        return {
-            '紫微': ziwei,
-            '天府': tianfu,
-            # 其他星曜此處省略，完整版需全部實現
-        }
+    def get_complete_stars(wuxing_ju: int, lunar_day: int) -> Dict[str, str]:
+        """紫微、天府兩星所在地支;不知農曆日或局數就不安星。"""
+        if not wuxing_ju or not lunar_day:
+            return {}
+        ziwei = StarPlacement.an_ziwei(wuxing_ju, lunar_day)
+        return {'紫微': ziwei, '天府': StarPlacement.an_tianfu(ziwei)}
 
 
 # ============================================================================
@@ -1663,15 +1626,14 @@ class TieBanShenShu:
         # Step 3: 安十二宮
         palaces = self.star_placement.an_twelve_palaces(ming_shen['命宮'])
         
-        # Step 4: 計算五行局
-        nayin, wuxing_ju = self.mapping.get_wuxing_ju(birth_data.year_gz)
+        # Step 4: 五行局由命宮干支的納音定(命宮之干依年干五虎遁)
+        ming_branch_idx = EARTHLY_BRANCHES.index(ming_shen['命宮'])
+        yin_stem_idx = (HEAVENLY_STEMS.index(birth_data.year_gz.stem) % 5) * 2 + 2
+        ming_stem = HEAVENLY_STEMS[(yin_stem_idx + (ming_branch_idx - 2) % 12) % 10]
+        nayin, wuxing_ju = self.mapping.get_wuxing_ju(Ganzhi(ming_stem, ming_shen['命宮']))
         
-        # Step 5: 安紫微斗數星曜
-        # 假設農曆日為 15（實際需轉換）
-        lunar_day = 15
-        ziwei_stars = self.star_placement.get_complete_stars(
-            birth_data, wuxing_ju, lunar_day
-        )
+        # Step 5: 安紫微、天府
+        ziwei_stars = self.star_placement.get_complete_stars(wuxing_ju, birth_data.lunar_day)
         
         # Step 6: 考刻分
         ke, fen, candidates = self.ke_fen_engine.calculate_ke_fen(
@@ -1735,27 +1697,27 @@ class TieBanShenShu:
             categories = palace_categories.get(palace_name, ["綜合"])
             
             # 優先從指定分類中查詢，如果分類無條文則用綜合
-            verse_data = None
+            palace_verse = None
             for cat in categories:
                 verses_in_cat = self.verse_db.search_by_category(cat)
                 if verses_in_cat:
                     # 使用宮位序號 + 地支序號作為偏移
                     branch_idx = EARTHLY_BRANCHES.index(branch) if branch in EARTHLY_BRANCHES else 0
                     offset = (i * 50 + branch_idx * 5 + final_ke * 2 + final_fen) % len(verses_in_cat)
-                    verse_data = verses_in_cat[offset]  # 直接從 list 取
+                    palace_verse = verses_in_cat[offset]  # 直接從 list 取
                     break
             
             # 如果所有分類都無條文，使用隨機條文
-            if not verse_data:
-                verse_data = self.verse_db.get_random_verse()
+            if not palace_verse:
+                palace_verse = self.verse_db.get_random_verse()
             
             palace_verses[palace_name] = {
                 'branch': branch,
-                'verse_data': verse_data,
-                'verse': verse_data.get('verse', '') if isinstance(verse_data, dict) else verse_data,
-                'category': verse_data.get('category', '') if isinstance(verse_data, dict) else '',
-                'tags': verse_data.get('tags', []) if isinstance(verse_data, dict) else [],
-                'number': verse_data.get('number', f'{i*500+1:04d}')
+                'verse_data': palace_verse,
+                'verse': palace_verse.get('verse', '') if isinstance(palace_verse, dict) else palace_verse,
+                'category': palace_verse.get('category', '') if isinstance(palace_verse, dict) else '',
+                'tags': palace_verse.get('tags', []) if isinstance(palace_verse, dict) else [],
+                'number': palace_verse.get('number', f'{i*500+1:04d}')
             }
         
         # Step 12: 坤集扣入法天干序列 & 完整 12000 條文資料庫查詢
@@ -1785,7 +1747,8 @@ class TieBanShenShu:
             shen_palace=ming_shen['身宮'],
             palaces=palaces,
             ziwei_stars=ziwei_stars,
-            wuxing_ju=nayin,
+            wuxing_ju=f"{self.mapping.JU_NAMES.get(wuxing_ju, '')}（{nayin}）",
+            year_nayin=self.mapping.get_nayin(birth_data.year_gz),
             ke=final_ke,
             fen=final_fen,
             he_luo_number=he_luo_num,

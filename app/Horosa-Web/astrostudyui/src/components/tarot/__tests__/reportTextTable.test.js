@@ -27,7 +27,7 @@ function extractFacts(text) {
 		// 自问句行同计数链:表化后新增独立事实行,不属比较域。
 		// 相邻串/镜像对/桥接(定局段牌间关系)同为表化后新增独立事实行,剔出比较域;正确性由 reportTextDeckCaps 覆盖。
 		return !t.startsWith('计数链:') && !t.startsWith('可就此牌自问') && !t.startsWith('　可就此牌自问')
-			&& !t.startsWith('相邻串:') && !t.startsWith('镜像对:') && !t.startsWith('桥接(首尾):') && !t.startsWith('澄清牌:');
+			&& !t.startsWith('相邻串:') && !t.startsWith('镜像对:') && !t.startsWith('桥接(首尾)：') && !t.startsWith('澄清牌:');
 	});
 	// 位义列(牌阵位含义+元素相合注)是表化之后新增的独立事实列:基线为表化前冻结快照
 	// 无从含它;新 7 列表行剔第 2 格(位义)后再比,守卫仍盯逐牌盘面值零变化(同 计数链 剔除范式)。

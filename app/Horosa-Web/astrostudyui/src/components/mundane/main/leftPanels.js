@@ -3,10 +3,12 @@
 // 读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
 import { Input } from 'antd';
 import { XQSelect, XQButton, XQSideSection, XQInputNumber } from '../../xq-ui';
+import Hint from '../../common/Hint';
 import { SIGNS } from '../../../divination/data/signs';
 import { SOLUNAR_TYPES, SOLUNAR_WEIGHTS, ANGULARITY_ORBS } from '../../../divination/mundane/solunar';
 import { MUNDANE_HORARY_KINDS } from '../../../divination/mundane/mundaneHorary';
 import { MUNDANE_RULESETS } from '../../../divination/mundane/ruleset';
+import { eclipseTypeCn } from '../../../divination/mundane/eclipseTypes';
 import { allRegions, MUNDANE_CAPITALS, regionCandidates } from '../../../divination/data/regionCharts';
 import { pressable } from '../../../utils/pressable';
 import { MUNDANE_TYPES, INGRESSES, SIGN_KEYS, ELEMENT_COLOR, sGlyph, currentYear, clampYear } from './tables';
@@ -39,7 +41,7 @@ export const leftPanelMethods = {
 					{/* 本档全仓唯一消费点是日/月食盘的「受冲行星」判定(renderEclipseCard);
 					    其余盘型选了什么都不读 —— 按盘型置灰并说明,别让人以为它全页生效。
 					    标签勘误:实现是固定 2° 上限,不是逐星半距和。 */}
-					<div className="horosa-field-block" title={orbSchemeLive ? undefined : '只作用于日食 / 月食盘的受冲行星判定;当前盘型不读此档'}>
+					<div className="horosa-field-block" title={orbSchemeLive ? undefined : '只作用于日食 / 月食盘的受冲行星判定；当前盘型不读此档'}>
 						<div className="horosa-field-label">判读容许度</div>
 						<XQSelect style={{ width: '100%' }} size="small" value={(extra.mundaneOrbScheme) || 'auto'} optionLabelProp="label"
 							disabled={!orbSchemeLive}
@@ -53,7 +55,7 @@ export const leftPanelMethods = {
 				<div className="horosa-field-grid">
 					{/* 本档唯一消费点是入宫盘的「年盘概要」(主管月数/是否须再起分季盘);
 					    其余盘型不读 → 置灰;入宫盘未排时可先选,结果排盘后出现。 */}
-					<div className="horosa-field-block" title={ingressRuleLive ? (extra.ingressMoment ? undefined : '选定后在「排入宫盘」出盘的『年盘概要』里生效') : '只作用于入宫盘的年盘概要;当前盘型不读此档'}>
+					<div className="horosa-field-block" title={ingressRuleLive ? (extra.ingressMoment ? undefined : '选定后在「排入宫盘」出盘的『年盘概要』里生效') : '只作用于入宫盘的年盘概要；当前盘型不读此档'}>
 						<div className="horosa-field-label">入境主管制</div>
 						<XQSelect style={{ width: '100%' }} size="small" value={(extra.mundaneIngressRule) || 'auto'} optionLabelProp="label"
 							disabled={!ingressRuleLive}
@@ -76,17 +78,15 @@ export const leftPanelMethods = {
 					{type === 'ingress' ? this.renderIngressLeft(extra, setExtra, fields, setTime, patchFields) : null}
 					{(type === 'newmoon' || type === 'fullmoon' || type === 'solecl' || type === 'lunecl') ? this.renderScanLeft(type, extra, setExtra, fields, setTime) : null}
 					{type === 'region' ? this.renderRegionLeft(extra, setExtra, patchFields, fields) : null}
-					{type === 'cycles' ? (<div className="horosa-mundane-hint">「行星周期」在右栏设定年段，计算木土大合相时代纪元。</div>) : null}
 					{type === 'solunar' ? this.renderSolunarLeft(extra, setExtra, fields, setTime, patchFields) : null}
 					{type === 'vedicmundane' ? this.renderVedicLeft(extra, setExtra, fields, setTime, patchFields) : null}
 					{type === 'mundanehorary' ? (
 						<div>
-							<div className="horosa-field-label sub">问题类型</div>
+							<div className="horosa-field-label sub">问题类型<Hint>提问时刻=上方时间(默认此刻，可改)；地点=上方地点。机制同卜卦，问主=公众/国家。</Hint></div>
 							<XQSelect style={{ width: '100%' }} size="small" value={extra.mhKind || 'war'}
 								onChange={(v) => setExtra({ mhKind: v })}>
 								{MUNDANE_HORARY_KINDS.map((k) => (<Option key={k.key} value={k.key}>{k.cn}</Option>))}
 							</XQSelect>
-							<div className="horosa-mundane-hint">提问时刻=上方时间(默认此刻,可改);地点=上方地点。机制同卜卦,问主=公众/国家。</div>
 						</div>
 					) : null}
 				</div>
@@ -122,7 +122,7 @@ export const leftPanelMethods = {
 				<XQButton size="small" style={{ width: '100%', marginTop: 10 }} disabled={this.state.solunarCasting}
 					onClick={() => this.castSolunar(extra, setExtra, fields, setTime, patchFields)}>{this.state.solunarCasting ? '求根中…' : '排恒星入境盘'}</XQButton>
 				{this.state.solunarErr ? (<div className="horosa-mundane-err">{this.state.solunarErr}</div>) : null}
-				{this.state.solunarMoment ? (<div className="horosa-mundane-hint">入境时刻 {this.state.solunarMoment}（恒星黄道 Fagan/Bradley · Campanus 宫制,已写入主盘）</div>) : null}
+				{this.state.solunarMoment ? (<div className="horosa-mundane-hint">入境时刻 {this.state.solunarMoment}（恒星黄道 Fagan/Bradley · Campanus 宫制，已写入主盘）</div>) : null}
 			</div>
 		);
 	},
@@ -204,13 +204,13 @@ export const leftPanelMethods = {
 									<span className="t">{row.localTime}</span>
 									<span className="s">
 										{sg ? <span style={{ color: ELEMENT_COLOR[sg.element] }}>{sGlyph(row.sign)} {sg.cn}</span> : ''}
-										{isEcl && row.eclipseType ? <em>{row.eclipseType}</em> : null}
+										{isEcl && row.eclipseType ? <em>{eclipseTypeCn(row.eclipseType)}</em> : null}
 									</span>
 								</div>
 							);
 						})}
 					</div>
-				) : (<div className="horosa-mundane-hint">点「扫描」列出该年事件，再点选某条按精确时刻起盘。</div>)}
+				) : (<div className="horosa-mundane-hint">还没扫描</div>)}
 			</div>
 		);
 	},
@@ -239,7 +239,7 @@ export const leftPanelMethods = {
 								onChange={(v) => { const c = cands.find((x) => x.key === v); this.applyRegion(extra.regionKey, setExtra, patchFields, c); }}>
 								{cands.map((c) => (<Option key={c.key} value={c.key}>{c.label}</Option>))}
 							</XQSelect>
-							<div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginTop: 5, lineHeight: 1.5 }}>{curNote}　该盘例史上对确切时刻有不同主张，切换对比哪个更合事件走势。</div>
+							<div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginTop: 5, lineHeight: 1.5 }}>{curNote}</div>
 						</div>
 					);
 				})()}

@@ -95,7 +95,7 @@ async function getMasterCryptoKey(){
 // 收密钥前的预检,与真加密同一条路(同一份缓存):取不到主密钥就抛错。无头的接口档案落盘前必经。
 export async function requireSecretEncryption(){
 	const key = await getMasterCryptoKey();
-	if(!key){ throw new Error(`主密钥不可用(${lastKeyError || '没有可用的主密钥'}),不收密钥:密钥绝不明文落盘`); }
+	if(!key){ throw new Error(`主密钥不可用(${lastKeyError || '没有可用的主密钥'})，不收密钥：密钥绝不明文落盘`); }
 	return true;
 }
 
@@ -105,7 +105,7 @@ export async function encryptSecretText(plain){
 	if(!text || isEncryptedSecret(text)){ return text; }
 	const key = await getMasterCryptoKey();
 	if(!key){
-		if(headlessKeyMode()){ throw new Error(`主密钥不可用(${lastKeyError || '没有可用的主密钥'}),不保存密钥:密钥绝不明文落盘`); }
+		if(headlessKeyMode()){ throw new Error(`主密钥不可用(${lastKeyError || '没有可用的主密钥'})，不保存密钥：密钥绝不明文落盘`); }
 		return text;
 	}
 	try{
@@ -114,7 +114,7 @@ export async function encryptSecretText(plain){
 		const ct = await subtle.encrypt({ name: 'AES-GCM', iv }, key, utf8ToBytes(text));
 		return `${ENC_PREFIX}${bytesToB64(iv)}:${bytesToB64(ct)}`;
 	}catch(e){
-		if(headlessKeyMode()){ throw new Error(`加密失败(${e && e.message ? e.message : e}),不保存密钥:密钥绝不明文落盘`); }
+		if(headlessKeyMode()){ throw new Error(`加密失败(${e && e.message ? e.message : e})，不保存密钥：密钥绝不明文落盘`); }
 		return text;   // 桌面:加密失败不阻断保存(维持旧行为),下次写入再试
 	}
 }

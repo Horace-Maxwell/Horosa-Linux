@@ -16,6 +16,7 @@ import AstroPredictPlanetSign from './AstroPredictPlanetSign';
 import AstroAnalysisLab from './AstroAnalysisLab';
 import AstroChartDetails from './AstroChartDetails';
 import AstroEgypt from './AstroEgypt';
+import { createRailPremount, RailPane } from './railPremount';
 import { inspectorEmptyNode, INSPECTOR_EMPTY_RELATIVE } from './inspectorEmpty';
 import AspSelector from './AspSelector';
 import ChartDisplaySelector from './ChartDisplaySelector';
@@ -27,7 +28,6 @@ import GeoCoordModal from '../amap/GeoCoordModal';
 import { convertLatToStr, convertLonToStr} from './AstroHelper';
 import { dstAwareZoneAt } from '../../utils/timezone';
 import { followZoneForNewDate } from '../comp/SpaceTimePanel';
-import { preloadNavByKey } from '../../utils/navPreload';
 import { geoNameRawPatch } from '../../utils/geoName';
 import { getHousesOption } from '../comp/CompHelper'
 import * as AstroConst from '../../constants/AstroConst';
@@ -43,6 +43,8 @@ import { visualFloorPx } from '../../utils/zoomDomain';
 import { confirmDialog } from '../../utils/confirmDialog';
 import QuickDockBar from '../common/QuickDockBar';
 import { userNameClass } from '../../utils/uiEnglish';
+import RelativeTitle from './RelativeTitle';
+import { warmBaseOf, warmCond, warmCondOption } from '../../utils/optionIntent';
 
 const TabPane = XQTabs.TabPane;
 const Option = XQSelect.Option;
@@ -63,11 +65,27 @@ function formatFieldTime(fields){
 	return `${dateText}${timeText ? ` ${timeText}` : ''}`.trim();
 }
 
-function formatTrueSolarTime(value){
-	if(!value){
-		return '';
-	}
-	return `${value}`.replace(' ', '，');
+// 一个流派预设要写进本盘的几项(「自定」与认不得的档为 null)
+function schoolPresetChange(val){
+	const preset = val === SCHOOL_PRESET_CUSTOM ? null : SCHOOL_PRESETS[normalizeSchoolPreset(val)];
+	if(!preset){ return null; }
+	const parsed = AstroConst.parseZodiacSelectValue(preset.zodiac);
+	return {
+		zodiacal: parsed.zodiacal,
+		siderealAyanamsa: parsed.siderealAyanamsa,
+		hsys: preset.hsys,
+		termsVariant: preset.termsVariant,
+		triplicity: preset.tripSystem,   // G20-P2:预设三分集 → fields.triplicity → 后端尊贵换表
+		// 全维分化三项:点反转 / 区分缓冲 / 相位模型(后者落到既有 orbs 键,不新造后端参数)
+		// 🔴 whole 档必须显式 null 清空 orbs(传 undefined 会被 changeCond 的 !==undefined 判定跳过 →
+		//    切回默认档时 moiety 残留 → 反查误判成别的档)。null = 「据实清空」,写入后 fieldsToParams 不下发。
+		lotReversal: preset.lotReversal,
+		sectBuffer: preset.sectBuffer,
+		orbs: aspectModelOrbs(normalizeSchoolPreset(val), moietyOrbOverrides()) || null,
+		// 点公式文档口径:不反转档(如 Ptolemy)一并采文档式的婚姻/子女/朋友/疾病反转;其余档显式清 0。
+		// 改读预设表自身第八维(单一真值源,反查 presetOf 同表),不再由 lotReversal 派生。
+		lotsDocReverse: Number(preset.lotsDocReverse || 0),
+	};
 }
 
 class AstroChartMain extends Component{
@@ -81,6 +99,8 @@ class AstroChartMain extends Component{
         this.tmHook = {
             getValue: null,
         }
+		this.rail = createRailPremount(['3', '4']);   // 「行星」「古典」两页元素最多
+		this.onRailTab = (key)=>this.rail.open(key);
 
 		this.changeTime = this.changeTime.bind(this);
 		this.quickCommitTime = this.quickCommitTime.bind(this);
@@ -195,8 +215,8 @@ class AstroChartMain extends Component{
 		// 组件式确认(原生 window.confirm 画在页面之外,界面简繁 / 主题都转不到)
 		if(this.currentSchoolPreset() === SCHOOL_PRESET_CUSTOM){
 			confirmDialog({
-				title: `切换到「${preset.label}」?`,
-				content: '将整组改写黄道 / 宫制 / 界系 / 三分 / 点反转 / 区分缓冲 / 相位口径 / 点公式,覆盖当前手动设定的值。',
+				title: `切换到「${preset.label}」？`,
+				content: '将整组改写黄道 / 宫制 / 界系 / 三分 / 点反转 / 区分缓冲 / 相位口径 / 点公式，覆盖当前手动设定的值。',
 				okText: '继续切换',
 			}).then((ok)=>{ if(ok){ AstroChartMain.prototype.applySchoolPreset.call(this, val, preset); } });
 			return;
@@ -213,24 +233,8 @@ class AstroChartMain extends Component{
 			});
 		}
 		if(!this.props.onChange){ return; }
-		const parsed = AstroConst.parseZodiacSelectValue(preset.zodiac);
-		this.noteSeeds({ zodiacal: parsed.zodiacal, siderealAyanamsa: parsed.siderealAyanamsa, hsys: preset.hsys });
-		const change = {
-			zodiacal: parsed.zodiacal,
-			siderealAyanamsa: parsed.siderealAyanamsa,
-			hsys: preset.hsys,
-			termsVariant: preset.termsVariant,
-			triplicity: preset.tripSystem,   // G20-P2:预设三分集 → fields.triplicity → 后端尊贵换表
-			// 全维分化三项:点反转 / 区分缓冲 / 相位模型(后者落到既有 orbs 键,不新造后端参数)
-			// 🔴 whole 档必须显式 null 清空 orbs(传 undefined 会被 changeCond 的 !==undefined 判定跳过 →
-			//    切回默认档时 moiety 残留 → 反查误判成别的档)。null = 「据实清空」,写入后 fieldsToParams 不下发。
-			lotReversal: preset.lotReversal,
-			sectBuffer: preset.sectBuffer,
-			orbs: aspectModelOrbs(normalizeSchoolPreset(val), moietyOrbOverrides()) || null,
-			// 点公式文档口径:不反转档(如 Ptolemy)一并采文档式的婚姻/子女/朋友/疾病反转;其余档显式清 0。
-			// 改读预设表自身第八维(单一真值源,反查 presetOf 同表),不再由 lotReversal 派生。
-			lotsDocReverse: Number(preset.lotsDocReverse || 0),
-		};
+		const change = schoolPresetChange(val);
+		this.noteSeeds({ zodiacal: change.zodiacal, siderealAyanamsa: change.siderealAyanamsa, hsys: change.hsys });
 		if(this.tmHook.getValue){
 			const tm = this.tmHook.getValue().value;
 			change.tm = tm;
@@ -357,7 +361,7 @@ class AstroChartMain extends Component{
 		const isClassicWheel = wheelArt === AstroConst.WHEEL_ART_CLASSIC;
 		return (
 			<div className="horosa-field-grid">
-				<div className="horosa-field-block" title={isClassicWheel ? undefined : '方形盘不分外环样式,仅经典圆盘下生效'}>
+				<div className="horosa-field-block" title={isClassicWheel ? undefined : '方形盘不分外环样式，仅经典圆盘下生效'}>
 					<div className="horosa-field-label">外环样式</div>
 					<XQSelect
 						style={{width: '100%'}}
@@ -513,7 +517,7 @@ class AstroChartMain extends Component{
 				<div className="horosa-panel-head">
 					<div>
 						<div className="horosa-panel-kicker">{relCtx ? '合盘设置' : '命盘设置'}</div>
-						<div className={`horosa-panel-title${!(relCtx && relCtx.title) && meta.named ? ` ${userNameClass(meta.title) || ''}` : ''}`}>{relCtx && relCtx.title ? relCtx.title : meta.title}</div>
+						<div className={`horosa-panel-title${!(relCtx && relCtx.title) && meta.named ? ` ${userNameClass(meta.title) || ''}` : ''}`}>{relCtx && relCtx.title ? <RelativeTitle ctx={relCtx} /> : meta.title}</div>
 					</div>
 				</div>
 				{relCtx ? (
@@ -565,7 +569,7 @@ class AstroChartMain extends Component{
 						<div className="horosa-field-label">流派预设</div>
 						<XQSelect
 							style={{width: '100%'}}
-							onChange={this.changeSchoolPreset}
+							onChange={this.changeSchoolPreset} onIntent={(v)=>{ const c = schoolPresetChange(v); if(c){ warmCond(c, warmBaseOf(this)); } }}
 							dropdownMatchSelectWidth={false}
 							value={this.currentSchoolPreset()}
 							size='small'>
@@ -579,7 +583,7 @@ class AstroChartMain extends Component{
 							<div className="horosa-field-label">黄道</div>
 							<XQSelect
 								style={{width: '100%'}}
-								onChange={this.changeZodiacal}
+								onChange={this.changeZodiacal} onIntent={(v)=>warmCondOption(this, 'changeZodiacal', [v], { noteSeeds(){} })}
 								dropdownMatchSelectWidth={false}
 								value={AstroConst.zodiacSelectValue(this.props.fields.zodiacal.value, this.props.fields.siderealAyanamsa && this.props.fields.siderealAyanamsa.value)} size='small'>
 								{AstroConst.groupOptions(AstroConst.buildZodiacOptions()).map((grp)=>(
@@ -594,7 +598,7 @@ class AstroChartMain extends Component{
 						<div className="horosa-field-block">
 							<div className="horosa-field-label">宫制</div>
 							<XQSelect style={{width: '100%'}}
-								onChange={this.changeHsys}
+								onChange={this.changeHsys} onIntent={(v)=>warmCondOption(this, 'changeHsys', [v], { noteSeeds(){} })}
 								value={this.props.fields.hsys.value}
 								size='small'>
 								{ getHousesOption(true) }
@@ -605,7 +609,7 @@ class AstroChartMain extends Component{
 						<div className="horosa-field-block">
 							<div className="horosa-field-label">印度宫制</div>
 							<XQSelect style={{width:'100%'}}
-								onChange={this.changeHsys}
+								onChange={this.changeHsys} onIntent={(v)=>warmCondOption(this, 'changeHsys', [v], { noteSeeds(){} })}
 								value={this.props.fields.hsys.value}
 								size='small'>
 								<Option value={0}>整宫制</Option>
@@ -722,7 +726,7 @@ class AstroChartMain extends Component{
 							<div className="horosa-field-label">黄道</div>
 							<XQSelect
 								style={{width: '100%'}}
-								onChange={this.changeZodiacal}
+								onChange={this.changeZodiacal} onIntent={(v)=>warmCondOption(this, 'changeZodiacal', [v], { noteSeeds(){} })}
 								dropdownMatchSelectWidth={false}
 								value={AstroConst.zodiacSelectValue(this.props.fields.zodiacal.value, this.props.fields.siderealAyanamsa && this.props.fields.siderealAyanamsa.value)}
 								size="small"
@@ -740,7 +744,7 @@ class AstroChartMain extends Component{
 							<div className="horosa-field-label">宫制</div>
 							<XQSelect
 								style={{width: '100%'}}
-								onChange={this.changeHsys}
+								onChange={this.changeHsys} onIntent={(v)=>warmCondOption(this, 'changeHsys', [v], { noteSeeds(){} })}
 								value={this.props.fields.hsys.value}
 								size="small"
 							>
@@ -753,7 +757,7 @@ class AstroChartMain extends Component{
 							<div className="horosa-field-label">印度宫制</div>
 							<XQSelect
 								style={{width: '100%'}}
-								onChange={this.changeHsys}
+								onChange={this.changeHsys} onIntent={(v)=>warmCondOption(this, 'changeHsys', [v], { noteSeeds(){} })}
 								value={this.props.fields.hsys.value}
 								size="small"
 							>
@@ -834,10 +838,13 @@ class AstroChartMain extends Component{
 				<XQPopover {...popoverProps} ariaLabel="显示星体" content={planetsContent}>
 					<XQButton size="small" iconName="sidePlanets">显示星体</XQButton>
 				</XQPopover>
-				<XQPopover {...popoverProps} ariaLabel="宫位制与黄道" content={zodiacContent}>
-					{/* 按钮面窄(辅盘左栏更窄),六字必被挤掉尾字;弹层标题仍用全称「宫位制与黄道」 */}
-					<XQButton size="small" iconName="sideHouses">宫位与黄道</XQButton>
-				</XQPopover>
+				{/* 黄道、宫制两项都不给改的宿主(节气盘内嵌)不出这一枚,点开是空的 */}
+				{showzodical || showhsys || indiahsys ? (
+					<XQPopover {...popoverProps} ariaLabel="宫位制与黄道" content={zodiacContent}>
+						{/* 按钮面窄(辅盘左栏更窄),六字必被挤掉尾字;弹层标题仍用全称「宫位制与黄道」 */}
+						<XQButton size="small" iconName="sideHouses">宫位与黄道</XQButton>
+					</XQPopover>
+				) : null}
 				<XQPopover {...popoverProps} ariaLabel="显示与样式" content={displayContent}>
 					<XQButton size="small" iconName="sideStyle">显示与样式</XQButton>
 				</XQPopover>
@@ -891,10 +898,35 @@ class AstroChartMain extends Component{
 		return <div style={{ height: tabHeight, overflow: 'hidden' }}>{inspectorEmptyNode(INSPECTOR_EMPTY_RELATIVE)}</div>;
 	}
 
+	// 组合盘 / 影响盘没有自己的出生时刻:「格局」「细节」按时刻另算,给的是这一位本命盘的结果,页上写明是谁的
+	renderNatalOnly(tabHeight, render){
+		if(!this.props.natalResultOf){ return render(tabHeight); }
+		return (
+			<div style={{ height: tabHeight, overflow: 'hidden' }}>
+				<div className="horosa-natal-only-note">{this.props.natalResultOf}</div>
+				{render(tabHeight - 28)}
+			</div>
+		);
+	}
+
+	componentDidMount(){ if(this.railOn() && this.props.value){ this.rail.start(); } }
+
+	componentDidUpdate(){ if(this.railOn() && this.props.value){ this.rail.start(); } }
+
+	componentWillUnmount(){ this.rail.stop(); }
+
+	railOn(){ return this.rail.on && this.props.warmTabs === true; }
+
+	// 元素多的页签:主盘页上先在后台建好(见 railPremount);别的页面照旧点开才建
+	railPane(key, chartObj, render){
+		return this.railOn() ? <RailPane gate={this.rail} id={key} ready={!!chartObj}>{render}</RailPane> : render();
+	}
+
 	renderContentPanel(chartObj, fields, tabHeight, showlots){
+		const early = this.railOn();
 		return (
 			<div className="horosa-inspector-panel horosa-astro-content-panel">
-				<XQTabs defaultActiveKey="1" tabPosition='top' className="horosa-inspector-tabs horosa-content-tabs">
+				<XQTabs defaultActiveKey="1" tabPosition='top' className="horosa-inspector-tabs horosa-content-tabs" onChange={this.onRailTab}>
 					<TabPane tab="信息" key="1">
 						{this.renderInspectorBody(chartObj, tabHeight, ()=>(
 							<AstroInfo mode="summary" height={tabHeight}
@@ -917,8 +949,8 @@ class AstroChartMain extends Component{
 						/>
 						))}
 					</TabPane>
-					<TabPane tab="行星" key="3">
-						{this.renderInspectorBody(chartObj, tabHeight, ()=>(
+					<TabPane tab="行星" key="3" forceRender={early}>
+						{this.railPane('3', chartObj, ()=>this.renderInspectorBody(chartObj, tabHeight, ()=>(
 							<div className="horosa-planet-with-lots" style={{ height: tabHeight }}>
 							<AstroPlanet
 								value={chartObj}
@@ -934,10 +966,10 @@ class AstroChartMain extends Component{
 								</div>
 							) : null}
 						</div>
-						))}
+						)))}
 					</TabPane>
-						<TabPane tab="古典" key="4">
-						{this.renderInspectorBody(chartObj, tabHeight, ()=>(
+						<TabPane tab="古典" key="4" forceRender={early}>
+						{this.railPane('4', chartObj, ()=>this.renderInspectorBody(chartObj, tabHeight, ()=>(
 							<div style={{ height: tabHeight, overflowY: 'auto', overflowX: 'auto' }}>
 								<AstroInfo mode="classical" height={tabHeight}
 									value={chartObj} fields={fields}
@@ -959,7 +991,7 @@ class AstroChartMain extends Component{
 								<AstroKlimata value={chartObj} fields={fields} />
 							</div>
 							</div>
-						))}
+						)))}
 					</TabPane>
 						<TabPane tab="可能性" key="5">
 						{this.renderInspectorBody(chartObj, tabHeight, ()=>(
@@ -971,13 +1003,13 @@ class AstroChartMain extends Component{
 						))}
 					</TabPane>
 						<TabPane tab="格局" key="6">
-						{this.renderInspectorBody(chartObj, tabHeight, ()=>(
+						{this.renderInspectorBody(chartObj, tabHeight, ()=>this.renderNatalOnly(tabHeight, (h)=>(
 							<AstroAnalysisLab
 								value={chartObj}
-								height={tabHeight}
+								height={h}
 								voidClassical={this.props.voidClassical}
 							/>
-						))}
+						)))}
 					</TabPane>
 						<TabPane tab="埃及" key="egypt">
 						{this.renderInspectorBody(chartObj, tabHeight, ()=>(
@@ -985,9 +1017,9 @@ class AstroChartMain extends Component{
 						))}
 					</TabPane>
 						<TabPane tab="细节" key="details">
-						{this.renderInspectorBody(chartObj, tabHeight, ()=>(
-							<AstroChartDetails value={chartObj} height={tabHeight} />
-						))}
+						{this.renderInspectorBody(chartObj, tabHeight, ()=>this.renderNatalOnly(tabHeight, (h)=>(
+							<AstroChartDetails value={chartObj} height={h} />
+						)))}
 					</TabPane>
 					</XQTabs>
 				</div>

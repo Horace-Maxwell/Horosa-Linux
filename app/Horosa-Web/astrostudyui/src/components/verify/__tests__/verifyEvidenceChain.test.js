@@ -1,5 +1,5 @@
 // 证据链:裁决那一行的白话与检验那一步一致(显著但没到要求的倍数 / Holm 逐步校正在前一条就停了 / 真的不显著);
-// 前提编号只在这次结果用的就是中栏现在那条命题时标;校正按带检验的命题条数判(「是否全都」不算);检验没过门槛圆点不是绿的。
+// 「用到哪几件前提」只在这次结果用的就是中栏现在那条命题时标;校正按带检验的命题条数判(「是否全都」不算);检验没过门槛圆点不是绿的。
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import VerifyResults from '../VerifyResults';
@@ -13,7 +13,7 @@ const endLine = (h)=>{ const m = /<li class="is-end">([\s\S]*?)<\/li>/.exec(h); 
 describe('裁决的白话', ()=>{
 	test('显著但没到命题要求的倍数:不说「不显著」', ()=>{
 		const h = html([assoc({ verdict: 'not_supported', significant: true, liftOk: false })]);
-		expect(endLine(h)).toContain('统计上显著,但没到命题要求的倍数');
+		expect(endLine(h)).toContain('统计上显著，但没到命题要求的倍数');
 		expect(endLine(h)).not.toContain('不显著');
 	});
 	test('Holm 逐步校正在前一条就停了:照实写', ()=>{
@@ -27,17 +27,17 @@ describe('裁决的白话', ()=>{
 	});
 });
 
-describe('前提编号', ()=>{
-	test('这次结果用的就是中栏那条命题:标编号(起盘用到 P1 与 P5)', ()=>{
+describe('用到哪几件前提', ()=>{
+	test('这次结果用的就是中栏那条命题:写出用到什么(起盘用到样本与排盘设置)', ()=>{
 		const h = html([assoc()], {}, { refsFor: 's1' });
-		expect(h).toContain('用到前提 </span>P1 P5');
-		expect(h).toContain('P6');
+		expect(h).toContain('用到：样本、排盘设置');
+		expect(h).toContain('用到：严格程度');
 	});
 	test('没给 refsFor(旧版 / 没存下的那次)、命题改过以后的旧结果、别的命题:一律不标', ()=>{
-		expect(html([assoc()])).not.toContain('用到前提');
-		expect(html([assoc()], {}, { refsFor: 's1', stale: true })).not.toContain('用到前提');
-		expect(html([assoc()], {}, { refsFor: 's9' })).not.toContain('用到前提');
-		expect(html([assoc()], {}, { refsFor: 's1', readonly: true })).not.toContain('用到前提');
+		expect(html([assoc()])).not.toContain('用到：');
+		expect(html([assoc()], {}, { refsFor: 's1', stale: true })).not.toContain('用到：');
+		expect(html([assoc()], {}, { refsFor: 's9' })).not.toContain('用到：');
+		expect(html([assoc()], {}, { refsFor: 's1', readonly: true })).not.toContain('用到：');
 	});
 });
 

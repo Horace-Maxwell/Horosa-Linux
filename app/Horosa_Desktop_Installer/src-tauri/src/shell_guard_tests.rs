@@ -80,7 +80,7 @@ fn shadow_writes_land_in_dispatch_order() {
     assert_eq!(
         fs::read_to_string(dir.join(format!("{key}.json"))).unwrap(),
         "[{\"v\":39}]",
-        "同一把键连写:落盘的必须是最后派发的那一次"
+        "同一把键连写：落盘的必须是最后派发的那一次"
     );
     assert!(!dir.join(format!("{key}.json.tmp")).exists());
     let bad = shadow_enqueue_and_collect(&dir, "../x", "[]");
@@ -114,7 +114,7 @@ fn shadow_exit_wait_covers_writes_still_queued() {
     drop(guard);
     assert!(
         waiter.join().unwrap(),
-        "退出等待放行时,派发了的影子写必须都已在盘"
+        "退出等待放行时，派发了的影子写必须都已在盘"
     );
     assert_eq!(rx1.recv().unwrap(), Ok(()));
     assert_eq!(rx2.recv().unwrap(), Ok(()));
@@ -189,7 +189,7 @@ fn auto_backups_live_in_per_build_subfolder_and_legacy_root_is_never_pruned() {
             n("20261010-100000"),
             n("20261011-100000")
         ],
-        "旧备份照列;比本应用最早一份还新的根目录文件(另一个应用的)不列"
+        "旧备份照列；比本应用最早一份还新的根目录文件(另一个应用的)不列"
     );
     // 子目录还空(刚升级):根目录全部照列,能从旧备份恢复
     assert_eq!(merged_backup_listing(&[], &backup_names_in(&root)).len(), 3);
@@ -319,7 +319,7 @@ fn preferences_window_save_keeps_keys_it_does_not_own() {
     .expect("偏好窗只给三个开关也能读");
     assert!(
         (incoming.zoom_level - 0.9).abs() > 1e-9,
-        "前提:载荷不带缩放时 serde 给的是缺省值"
+        "前提：载荷不带缩放时 serde 给的是缺省值"
     );
     let next = merge_window_preferences(&current, incoming);
     assert!((next.zoom_level - 0.9).abs() < 1e-9, "缩放档被冲回了缺省值");
@@ -533,6 +533,112 @@ fn tab_reaches_buttons_on_main_and_secondary_windows() {
     }
 }
 
+/// 高刷新率:两处建窗都在建好之后放开「渲染贴近每秒 60 帧」;开关在,私有接口缺席时什么都不动
+#[test]
+fn high_refresh_is_wired_after_build_with_an_off_switch() {
+    let src = include_str!("ui_windows.rs");
+    assert_eq!(
+        src.matches("    enable_tab_to_all_controls(&window);\n    allow_high_refresh(&window);\n")
+            .count(),
+        2
+    );
+    let helper = src
+        .find("pub(crate) fn allow_high_refresh(window: &WebviewWindow) {")
+        .unwrap();
+    let body = &src[helper..helper + src[helper..].find("\n}\n").unwrap()];
+    assert!(body.find("if !high_refresh_enabled()").unwrap() < body.find("with_webview").unwrap());
+    assert!(src
+        .contains(r#"std::env::var("HOROSA_WEBVIEW_HIGH_REFRESH").ok().as_deref() != Some("0")"#));
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn frame_cap_is_lifted_only_when_the_private_interface_is_there() {
+    use crate::ui_windows::lift_frame_cap;
+    use objc2::msg_send;
+    use objc2::runtime::{AnyClass, AnyObject, Bool, ClassBuilder, Sel};
+    use objc2::sel;
+    use std::sync::Mutex;
+
+    // 造一套同样接口的假偏好:记下关掉了哪一项
+    static CLEARED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    static KEYS: Mutex<Vec<&'static std::ffi::CStr>> = Mutex::new(Vec::new());
+    unsafe fn nsstring(text: &std::ffi::CStr) -> *mut AnyObject {
+        msg_send![AnyClass::get(c"NSString").unwrap(), stringWithUTF8String: text.as_ptr()]
+    }
+    extern "C-unwind" fn key(this: &AnyObject, _: Sel) -> *mut AnyObject {
+        let at: usize = unsafe { msg_send![this, hash] };
+        unsafe { nsstring(KEYS.lock().unwrap()[at]) }
+    }
+    extern "C-unwind" fn at(this: &AnyObject, _: Sel) -> usize {
+        // 第几个造出来的假开关
+        let all = FEATURES.lock().unwrap();
+        all.iter()
+            .position(|&p| p == this as *const AnyObject as usize)
+            .unwrap()
+    }
+    static FEATURES: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+    extern "C-unwind" fn features(_: &AnyClass, _: Sel) -> *mut AnyObject {
+        unsafe {
+            let list: *mut AnyObject = msg_send![AnyClass::get(c"NSMutableArray").unwrap(), array];
+            let all = FEATURES.lock().unwrap().clone();
+            for p in all {
+                let _: () = msg_send![list, addObject: p as *mut AnyObject];
+            }
+            list
+        }
+    }
+    extern "C-unwind" fn set(_: &AnyObject, _: Sel, on: Bool, feature: *mut AnyObject) {
+        unsafe {
+            let k: *mut AnyObject = msg_send![feature, key];
+            let p: *const std::os::raw::c_char = msg_send![k, UTF8String];
+            let text = std::ffi::CStr::from_ptr(p).to_string_lossy().into_owned();
+            CLEARED
+                .lock()
+                .unwrap()
+                .push(format!("{text}={}", on.as_bool()));
+        }
+    }
+    let root = AnyClass::get(c"NSObject").unwrap();
+    let mut feature = ClassBuilder::new(c"HorosaTestFeature", root).unwrap();
+    let mut prefs = ClassBuilder::new(c"HorosaTestPrefs", root).unwrap();
+    let mut no_setter = ClassBuilder::new(c"HorosaTestPrefsNoSetter", root).unwrap();
+    unsafe {
+        feature.add_method(sel!(key), key as extern "C-unwind" fn(_, _) -> _);
+        feature.add_method(sel!(hash), at as extern "C-unwind" fn(_, _) -> _);
+        prefs.add_class_method(sel!(_features), features as extern "C-unwind" fn(_, _) -> _);
+        prefs.add_method(
+            sel!(_setEnabled:forFeature:),
+            set as extern "C-unwind" fn(_, _, _, _),
+        );
+        no_setter.add_class_method(sel!(_features), features as extern "C-unwind" fn(_, _) -> _);
+    }
+    let (feature, prefs, no_setter) = (feature.register(), prefs.register(), no_setter.register());
+    let make = |class: &AnyClass| -> *mut AnyObject { unsafe { msg_send![class, new] } };
+    let run = |class: &AnyClass| -> bool { unsafe { lift_frame_cap(&*make(class)) } };
+
+    // 系统没有这套接口 / 只剩一半 / 没有这一项开关:不动
+    assert!(!run(root));
+    assert!(!run(no_setter));
+    assert!(!run(prefs));
+    *KEYS.lock().unwrap() = vec![c"SomethingElse"];
+    *FEATURES.lock().unwrap() = vec![make(feature) as usize];
+    assert!(!run(prefs));
+    assert!(CLEARED.lock().unwrap().is_empty());
+    // 在:只关这一项
+    *KEYS.lock().unwrap() = vec![
+        c"SomethingElse",
+        c"PreferPageRenderingUpdatesNear60FPSEnabled",
+        c"Another",
+    ];
+    *FEATURES.lock().unwrap() = (0..3).map(|_| make(feature) as usize).collect();
+    assert!(run(prefs));
+    assert_eq!(
+        *CLEARED.lock().unwrap(),
+        vec!["PreferPageRenderingUpdatesNear60FPSEnabled=false".to_string()]
+    );
+}
+
 /// 每个建窗链(`WebviewWindowBuilder::new(` 到 `.build()`)上必须挂导航闸 —— 扫全部壳源,不只 ui_windows.rs
 fn window_builders_without_navigation_gate(name: &str, src: &str) -> Vec<String> {
     let code = strip_rust_comments(src);
@@ -560,10 +666,10 @@ fn every_window_builder_has_a_navigation_gate() {
     }
     assert!(
         bad.is_empty(),
-        "建窗没挂导航闸(外站链接会在本应用窗口里打开):\n{}",
+        "建窗没挂导航闸(外站链接会在本应用窗口里打开)：\n{}",
         bad.join("\n")
     );
-    assert!(builders >= 2, "建窗点扫描静默失效:{builders}");
+    assert!(builders >= 2, "建窗点扫描静默失效：{builders}");
     // 判别力:没挂闸的建窗链认得出,注释里的不算
     let sample = r#"
         WebviewWindowBuilder::new(&app, label, WebviewUrl::External(url)).title(t).build()
@@ -800,13 +906,13 @@ fn native_menu_and_dialog_texts_come_from_the_shell_string_table() {
         let (_, src) = files
             .iter()
             .find(|(n, _)| n == file)
-            .unwrap_or_else(|| panic!("登记的文件不在:{file}"));
+            .unwrap_or_else(|| panic!("登记的文件不在：{file}"));
         match hardcoded_producer_texts(file, src, head) {
             Some(found) => bad.extend(found),
-            None => panic!("登记的函数不在了(改名就改登记):{file} {head}"),
+            None => panic!("登记的函数不在了(改名就改登记)：{file} {head}"),
         }
     }
-    assert!(bad.is_empty(), "原生菜单 / 对话框 / 通知 / 窗口标题写死了中文(改经 shell_text 取,文案进 shell_strings.json):\n{}", bad.join("\n"));
+    assert!(bad.is_empty(), "原生菜单 / 对话框 / 通知 / 窗口标题写死了中文(改经 shell_text 取，文案进 shell_strings.json)：\n{}", bad.join("\n"));
     // 判别力:写死的各种形态都认得出(含 format! / unwrap_or_else / 经函数实参),经表取的与注释里的不算
     let sample = r#"MessageDialog::new().set_title("检查更新失败").set_description(format!("搬迁未完成:{err}"))
         MenuItem::with_id(app, MENU_X, "放大", true, None)
@@ -896,11 +1002,12 @@ fn shell_string_ids_used_in_source_all_exist_and_none_is_dead() {
         let hans = v["hans"].as_str().unwrap();
         let hant = v["hant"].as_str().unwrap();
         let en = v["en"].as_str().unwrap();
+        let ja = v["ja"].as_str().unwrap_or("");
         assert!(
-            !hans.is_empty() && !hant.is_empty() && !en.is_empty(),
+            !hans.is_empty() && !hant.is_empty() && !en.is_empty() && !ja.is_empty(),
             "{id}"
         );
-        assert!(!has_cjk(en), "{id} 英文一栏混进中文:{en}");
+        assert!(!has_cjk(en), "{id} 英文一栏混进中文：{en}");
         assert_eq!(
             hans.chars().count(),
             hant.chars().count(),
@@ -919,11 +1026,11 @@ fn script_switch_lock() -> std::sync::MutexGuard<'static, ()> {
 fn error_reasons_shown_in_native_dialogs_follow_the_script() {
     let en = |s: &str| error_text_in(s, ShellScript::En);
     assert_eq!(
-        en("启动/修复/更新流程正在进行,请稍候片刻再试"),
+        en("启动/修复/更新流程正在进行，请稍候片刻再试"),
         "Horosa is starting, repairing or updating. Try again in a moment."
     );
     // 带路径的、外面还包着一层原因链的:认得的换掉,路径与系统原文照原样
-    let perm = en("目录权限异常:/Users/甲/库 不可写。可尝试菜单「重装本机组件」修复;公司管控机请联系管理员放开该目录。: Permission denied (os error 13)");
+    let perm = en("目录权限异常：/Users/甲/库 不可写。可尝试菜单「重装本机组件」修复；公司管控机请联系管理员放开该目录。: Permission denied (os error 13)");
     assert!(
         perm.starts_with("Folder permission problem: /Users/甲/库 can't be written."),
         "{perm}"
@@ -947,6 +1054,11 @@ fn error_reasons_shown_in_native_dialogs_follow_the_script() {
         let hans = v["hans"].as_str().unwrap();
         assert!(src.contains(&hans.replace("{dir}", "{}")), "{id}:{hans}");
         assert_eq!(en(hans), v["en"].as_str().unwrap(), "{id}");
+        assert_eq!(
+            error_text_in(hans, ShellScript::Ja),
+            v["ja"].as_str().unwrap(),
+            "{id}"
+        );
         n += 1;
     }
     assert_eq!(n, 8);
@@ -975,11 +1087,22 @@ fn shell_text_follows_script_mode_and_fills_placeholders_once() {
     assert_eq!(shell_text("menu.check_updates"), "檢查更新");
     assert_eq!(
         shell_text_fmt("dlg.relocate.failed", &[("err", "x {err} y")]),
-        "搬遷未完成:x {err} y"
+        "搬遷未完成：x {err} y"
+    );
+    set_shell_script(ShellScript::Ja);
+    assert_eq!(shell_text("menu.check_updates"), "アップデートを確認");
+    assert_eq!(
+        shell_text_fmt("dlg.relocate.failed", &[("err", "x")]),
+        "移動が完了しませんでした：x"
     );
     set_shell_script(was);
     assert_eq!(ShellScript::parse("EN"), None);
-    for m in [ShellScript::Hans, ShellScript::Hant, ShellScript::En] {
+    for m in [
+        ShellScript::Hans,
+        ShellScript::Hant,
+        ShellScript::En,
+        ShellScript::Ja,
+    ] {
         assert_eq!(ShellScript::parse(m.as_str()), Some(m));
     }
     assert_eq!(shell_text("no.such.id"), "no.such.id");
@@ -1017,6 +1140,70 @@ fn shell_text_follows_script_mode_and_fills_placeholders_once() {
 }
 
 #[test]
+fn first_launch_script_follows_system_language_for_fresh_installs_only() {
+    let l = |v: &[&str]| script_for_languages(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+    // 按首选顺序取第一种本应用有的;一种都没有 = 英文(与安装器一致)
+    assert_eq!(l(&["zh-Hans-CN"]), ShellScript::Hans);
+    assert_eq!(l(&["zh-CN"]), ShellScript::Hans);
+    assert_eq!(l(&["zh"]), ShellScript::Hans);
+    assert_eq!(l(&["zh-Hant-TW"]), ShellScript::Hant);
+    assert_eq!(l(&["zh-Hant"]), ShellScript::Hant);
+    assert_eq!(l(&["zh-HK"]), ShellScript::Hant);
+    assert_eq!(l(&["zh_TW"]), ShellScript::Hant);
+    assert_eq!(l(&["zh-Hant-MO"]), ShellScript::Hant);
+    assert_eq!(l(&["yue-Hant-HK"]), ShellScript::Hant);
+    // 书写体子标签先于地区:简体中文 + 地区港台仍是简体(安装器同口径);粤语写了简体就简体
+    assert_eq!(l(&["zh-Hans-HK"]), ShellScript::Hans);
+    assert_eq!(l(&["zh-Hans-TW"]), ShellScript::Hans);
+    assert_eq!(l(&["yue-Hans-CN"]), ShellScript::Hans);
+    assert_eq!(l(&["yue"]), ShellScript::Hant);
+    assert_eq!(l(&["en-US"]), ShellScript::En);
+    assert_eq!(l(&["en-GB", "zh-Hans"]), ShellScript::En);
+    // 日文:正式提供前不跟系统(跳过日文、看下一种);提供后跟到日文
+    let ja_first = if JA_FOLLOWS_SYSTEM {
+        ShellScript::Ja
+    } else {
+        ShellScript::Hans
+    };
+    assert_eq!(l(&["ja-JP", "zh-Hans-CN"]), ja_first);
+    assert_eq!(
+        l(&["ja"]),
+        if JA_FOLLOWS_SYSTEM {
+            ShellScript::Ja
+        } else {
+            ShellScript::En
+        }
+    );
+    assert_eq!(l(&["fr-FR", "de-DE"]), ShellScript::En);
+    assert_eq!(l(&[]), ShellScript::En);
+    // 真调一次系统接口:拿得到首选语言列表(本机至少一种),形如 zh-Hans-CN / en-US
+    #[cfg(target_os = "macos")]
+    {
+        let sys = system_preferred_languages();
+        assert!(!sys.is_empty());
+        assert!(sys.iter().all(|t| !t.is_empty() && t.is_ascii()));
+        eprintln!(
+            "system preferred languages: {sys:?} -> {:?}",
+            script_for_languages(&sys)
+        );
+    }
+    // 老用户照旧:没有记录时先看本机有没有用过(有就简体),只有全新安装才问系统语言;定下后记下来
+    let text = include_str!("shell_text.rs");
+    let load = &text[text
+        .find("pub(crate) fn load_persisted_shell_script(")
+        .unwrap()..];
+    let load = &load[..load.find("\n}\n").unwrap()];
+    let prior = load.find("has_prior_app_state(app)").unwrap();
+    assert!(prior < load.find("system_preferred_languages()").unwrap());
+    assert!(load[prior..].contains("ShellScript::Hans"));
+    assert!(load.contains("fs::write(path, script.as_str())"));
+    let has = &text[text.find("fn has_prior_app_state(").unwrap()..];
+    let has = &has[..has.find("\n}\n").unwrap()];
+    assert!(has.contains("Library/WebKit"));
+    assert!(has.contains("app_config_dir()") && has.contains("app_data_dir()"));
+}
+
+#[test]
 fn shell_pages_get_script_mode_at_window_build_and_on_switch() {
     let _one_at_a_time = script_switch_lock();
     let was = shell_script();
@@ -1051,4 +1238,121 @@ fn shell_pages_get_script_mode_at_window_build_and_on_switch() {
     let set = &text[text.find("fn set_shell_script_command(").unwrap()..];
     assert!(set[..set.find("\n}\n").unwrap()].contains("push_shell_script_to_pages(&app);"));
     assert!(include_str!("main.rs").contains("get_shell_script_command,"));
+}
+
+#[test]
+fn installer_ui_language_choice_is_applied_once_per_install() {
+    // 安装器「安装类型」一步选的界面语言:同一次选择只采用一次,之后在应用里切换照常保留;再装一次另选就换过去
+    let base = std::env::temp_dir().join(format!(
+        "horosa-ui-choice-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
+    let config = base.join("config");
+    let shared = base.join("shared");
+    fs::create_dir_all(&shared).unwrap();
+    let marker = shared.join(INSTALLER_UI_LANGUAGE_FILE);
+    let script_file = config.join(SHELL_SCRIPT_FILE);
+    let read = |p: &Path| fs::read_to_string(p).unwrap_or_default();
+    let me = unsafe { libc::getuid() };
+
+    // 没选(选了「保持现在的设置」或命令行安装):什么都不动
+    assert_eq!(apply_installer_ui_choice(&config, &shared, me), None);
+    assert!(!script_file.exists());
+
+    // 选了 English:写进界面语言记录,交回编号
+    fs::write(&marker, "en\n1734500000-4242\n").unwrap();
+    assert_eq!(
+        apply_installer_ui_choice(&config, &shared, me).as_deref(),
+        Some("1734500000-4242")
+    );
+    assert_eq!(read(&script_file), "en");
+
+    // 之后在应用里换成简体:下次开机不再被安装器的同一次选择盖掉(编号照样交给页面,页面同样只采用一次)
+    fs::write(&script_file, "hans").unwrap();
+    assert_eq!(
+        apply_installer_ui_choice(&config, &shared, me).as_deref(),
+        Some("1734500000-4242")
+    );
+    assert_eq!(read(&script_file), "hans");
+
+    // 再装一次、另选繁體中文:新编号 → 换过去
+    fs::write(&marker, "hant\n1734600000-77\n").unwrap();
+    assert_eq!(
+        apply_installer_ui_choice(&config, &shared, me).as_deref(),
+        Some("1734600000-77")
+    );
+    assert_eq!(read(&script_file), "hant");
+
+    // 别的账户装的(文件主人不是本账户):不采用,也不交编号 —— 各账户照各自的规则
+    fs::write(&script_file, "hant").unwrap();
+    fs::write(&marker, "en\n1734800000-5\n").unwrap();
+    assert_eq!(
+        apply_installer_ui_choice(&config, &shared, me.wrapping_add(1)),
+        None
+    );
+    assert_eq!(read(&script_file), "hant");
+
+    // 读不懂的一律当没选:不认识的档、缺编号、编号带别的字符(会进页面脚本)、编号过长
+    for bad in [
+        "fr\n1-2\n".to_string(),
+        "en\n".to_string(),
+        "en\n\n".to_string(),
+        "en\n1\";alert(1);//\n".to_string(),
+        format!("en\n{}\n", "1".repeat(65)),
+        String::new(),
+    ] {
+        fs::write(&script_file, "hant").unwrap();
+        fs::write(&marker, &bad).unwrap();
+        assert_eq!(
+            apply_installer_ui_choice(&config, &shared, me),
+            None,
+            "{bad:?}"
+        );
+        assert_eq!(read(&script_file), "hant", "{bad:?}");
+    }
+    let _ = fs::remove_dir_all(&base);
+
+    // 编号经初始化脚本交给页面(没有选择时初始化脚本与原来逐字相同)
+    let _one_at_a_time = script_switch_lock();
+    let was = shell_script();
+    set_shell_script(ShellScript::En);
+    set_installer_ui_choice_id(Some("1734500000-4242".to_string()));
+    assert_eq!(
+        shell_script_init_script(),
+        r#"window.__HOROSA_SHELL_SCRIPT = "en"; window.__HOROSA_INSTALLER_SCRIPT_CHOICE = "1734500000-4242";"#
+    );
+    set_installer_ui_choice_id(None);
+    assert_eq!(
+        shell_script_init_script(),
+        r#"window.__HOROSA_SHELL_SCRIPT = "en";"#
+    );
+    set_shell_script(was);
+
+    // 开机顺序:先采用安装器的选择(写进记录),再读记录;共享目录与安装器小包写的是同一个文件、同一套档名
+    let text = include_str!("shell_text.rs");
+    let load = &text[text
+        .find("pub(crate) fn load_persisted_shell_script(")
+        .unwrap()..];
+    let load = &load[..load.find("\n}\n").unwrap()];
+    assert!(load.contains("libc::getuid()"));
+    assert!(
+        load.find("apply_installer_ui_choice(").unwrap()
+            < load.find("fs::read_to_string(p)").unwrap()
+    );
+    assert!(load.contains("&shared_assets_root(),"));
+    let post = include_str!("../../installer-scripts/ui-language-postinstall.template");
+    assert!(post.contains(&format!("/{INSTALLER_UI_LANGUAGE_FILE}\"")));
+    // 命令行安装不写;文件交给控制台账户(没人登录 / 是 root 就不写)
+    assert!(post.contains("COMMAND_LINE_INSTALL"));
+    assert!(post.contains("/usr/sbin/chown \"${console_uid}\""));
+    assert!(post.contains("/Users/Shared/__SHARED_ROOT_NAME__"));
+    // root 不在普通账户写得了的目录里用固定的临时文件名、不用会跟随链接的 mv
+    assert!(!post.contains("${MARKER}.tmp") && !post.contains("/bin/mv"));
+    assert!(post.contains("/usr/bin/mktemp -d") && post.contains("rename($ARGV[0], $ARGV[1])"));
+    let pkgs = include_str!("../../scripts/build_ui_language_pkgs.sh");
+    assert!(pkgs.contains("for PAIR in en:en zh-Hans:hans zh-Hant:hant ja:ja; do"));
 }

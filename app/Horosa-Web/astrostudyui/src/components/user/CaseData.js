@@ -11,6 +11,7 @@ import { applyDstToFields } from '../../utils/timezone';
 import { applyGeoNameToFields } from '../../utils/geoName';
 import DstZoneIndicator from '../comp/DstZoneIndicator';
 import { CASE_TYPE_OPTIONS, getCaseTypeMeta, listLocalCases, upsertLocalCase } from '../../utils/localcases';
+import { caseTypeValueHasCastTime } from '../../utils/caseCastTime';
 import { toRecordCopy } from '../../utils/localRecordStore';
 import RecordRevisionsModal from '../common/RecordRevisionsModal';
 import { RecordJournalModal } from '../common/RecordToolsModals';
@@ -247,6 +248,8 @@ export default class CaseData extends Component{
 	render(){
 		const flds = this.state.fields;
 		const askMoment = caseAskMomentOf(flds);
+		// 不靠起课时刻的类型(姓名):不问起课时间与起课地(记录时间是存下的那一刻,地点与它无关)
+		const timed = caseTypeValueHasCastTime(getCaseTypeMeta(flds.caseType ? flds.caseType.value : '').value);
 		const margintop = 20;
 		const okTitle = this.props.okTitle ? this.props.okTitle : '提交';
 		const returnTitle = this.props.returnTitle ? this.props.returnTitle : '返回';
@@ -265,26 +268,30 @@ export default class CaseData extends Component{
 
 		return (
 			<div>
-				<Row gutter={12}>
-					<Col span={24}>起课时间：</Col>
-					<Col span={24}>
-						<DateTimeSelector
-							showTime={true}
-							showAdjust={false}
-							onChange={this.changeDivTime}
-							value={flds.divTime.value}
-						/>
-					</Col>
-				</Row>
-				<QuickTimeInput value={flds.divTime.value} zone={flds.zone ? flds.zone.value : undefined} onCommit={this.quickDivTime} />
-				<DstZoneIndicator fields={flds} marginTop={10} onApply={this.applySuggestedZone} />
+				{timed ? (
+					<>
+						<Row gutter={12}>
+							<Col span={24}>起课时间：</Col>
+							<Col span={24}>
+								<DateTimeSelector
+									showTime={true}
+									showAdjust={false}
+									onChange={this.changeDivTime}
+									value={flds.divTime.value}
+								/>
+							</Col>
+						</Row>
+						<QuickTimeInput value={flds.divTime.value} zone={flds.zone ? flds.zone.value : undefined} onCommit={this.quickDivTime} />
+						<DstZoneIndicator fields={flds} marginTop={10} onApply={this.applySuggestedZone} />
+					</>
+				) : null}
 				{askMoment ? (
 					<div className="case-ask-moment">
 						问事时刻：{askMoment}（AI 按事件时刻建档，原来问事的那一刻记在这里，挂载重算的缺省年份等按它取；改了起课时间就以新时间为准）
 					</div>
 				) : null}
 
-				<Row gutter={12} style={{ marginTop: margintop }}>
+				<Row gutter={12} style={timed ? { marginTop: margintop } : null}>
 					<Col span={24}>
 						<Row>
 							<Col span={24}>事件：</Col>
@@ -304,7 +311,7 @@ export default class CaseData extends Component{
 				<Row gutter={12} style={{ marginTop: margintop }}>
 					<Col span={24}>
 						<Row>
-							<Col span={24}>备注（断后复盘/应期回填，可留空）：</Col>
+							<Col span={24}>{timed ? '备注（断后复盘/应期回填，可留空）：' : '备注（可留空）：'}</Col>
 							<Col span={24}>
 								<XQTextArea
 									placeholder='备注'
@@ -329,17 +336,19 @@ export default class CaseData extends Component{
 							</Col>
 						</Row>
 					</Col>
-					<Col span={12}>
-						<Row>
-							<Col span={24}>起课地：</Col>
-							<Col span={24}>
-								<XQInput placeholder='起课地' value={flds.pos.value} onChange={this.changePos} />
-							</Col>
-						</Row>
-					</Col>
+					{timed ? (
+						<Col span={12}>
+							<Row>
+								<Col span={24}>起课地：</Col>
+								<Col span={24}>
+									<XQInput placeholder='起课地' value={flds.pos.value} onChange={this.changePos} />
+								</Col>
+							</Row>
+						</Col>
+					) : null}
 				</Row>
 
-				<Row gutter={12} style={{ marginTop: margintop }}>
+				<Row gutter={12} style={{ marginTop: margintop, display: timed ? undefined : 'none' }}>
 					<Col span={8}>
 						<Row>
 							<Col span={24}>纬度：</Col>
@@ -368,7 +377,8 @@ export default class CaseData extends Component{
 					</Col>
 				</Row>
 
-				<Row gutter={12} style={{ marginTop: margintop }}>
+				{/* 不带起课时刻的类型(姓名):性别是那个名字的,在姓名页上定、随事盘内容存 —— 这里再改会与事盘内容对不上,不显示 */}
+				<Row gutter={12} style={{ marginTop: margintop, display: timed ? undefined : 'none' }}>
 					<Col span={8}>
 						<Row>
 							<Col span={24}>求测人性别：</Col>
@@ -379,8 +389,8 @@ export default class CaseData extends Component{
 									style={{ width: '100%' }}
 								>
 									<Option value={-1}>未指定</Option>
-									<Option value={1}>男</Option>
-									<Option value={0}>女</Option>
+									<Option value={1}><span data-horosa-i18n="gender">男</span></Option>
+									<Option value={0}><span data-horosa-i18n="gender">女</span></Option>
 								</XQSelect>
 							</Col>
 						</Row>
@@ -413,8 +423,8 @@ export default class CaseData extends Component{
 						{/* 历史版本/断事日志入口(与命盘编辑页同款;仅编辑已存事盘时显示) */}
 						{flds.cid && flds.cid.value ? (
 							<>
-								<XQButton style={{ marginLeft: 8 }} onClick={()=>this.setState({ revisionsOpen: true })} title='查看该事盘历史版本(每次修改自动留存最近 10 版),可恢复为副本'>历史版本</XQButton>
-								<XQButton style={{ marginLeft: 8 }} onClick={()=>this.setState({ journalOpen: true })} title='断事日志:多条带时间戳的跟进记录,随记录导出/备份全链保留'>断事日志</XQButton>
+								<XQButton style={{ marginLeft: 8 }} onClick={()=>this.setState({ revisionsOpen: true })} title='查看该事盘历史版本(每次修改自动留存最近 10 版)，可恢复为副本'>历史版本</XQButton>
+								<XQButton style={{ marginLeft: 8 }} onClick={()=>this.setState({ journalOpen: true })} title='断事日志：多条带时间戳的跟进记录，随记录导出/备份全链保留'>断事日志</XQButton>
 							</>
 						) : null}
 					</Col>

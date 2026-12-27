@@ -2,11 +2,10 @@ import React, { Component } from 'react';
 import { singleTriggerPredictiveEnabled, stepPrefetchEnabled, stepSelectPrefetchEnabled } from '../../utils/perfFlags';
 // R4-B4:主限法推运轴选步长预取(正轴 /predict/pdchart,经共享调度器)。
 import { submitStepPrefetch } from '../../utils/stepPrefetch';
-import { Row, Col, Divider } from 'antd';
 import AstroDoubleChart from './AstroDoubleChart';
 import CompactTimeField from '../comp/CompactTimeField';
 import { SmallTable } from './AstroExtraCommon';
-import { SideColumn, SidePanelHead, WheelSplit, FillCard } from './progPageLayout';
+import { SideColumn, SidePanelHead, SideSection, ControlGrid, ControlCol, WheelSplit, FillCard } from './progPageLayout';
 import * as AstroConst from '../../constants/AstroConst';
 import { termsTableForVariant } from '../../divination/data/hellenisticData';
 import * as AstroText from '../../constants/AstroText';
@@ -67,18 +66,6 @@ const CORE_PD_SUPPORTED_BASE_IDS = new Set([
 	AstroConst.MC,
 ]);
 
-function norm360(val){
-	let n = Number(val);
-	if(!Number.isFinite(n)){
-		return 0;
-	}
-	n = n % 360;
-	if(n < 0){
-		n += 360;
-	}
-	return n;
-}
-
 function splitDegreeText(value){
 	const num = Number(value);
 	if(!Number.isFinite(num)){
@@ -92,20 +79,6 @@ function splitDegreeText(value){
 		return `${neg}${deg + 1}度0分`;
 	}
 	return `${neg}${deg}度${minute}分`;
-}
-
-function parseCoord(value){
-	const txt = `${value || ''}`.trim().toUpperCase();
-	const match = txt.match(/^(\d+)([NSEW])(\d+)$/);
-	if(match){
-		let num = Number(match[1]) + Number(match[3]) / 60.0;
-		if(match[2] === 'S' || match[2] === 'W'){
-			num = -num;
-		}
-		return num;
-	}
-	const num = Number(value);
-	return Number.isFinite(num) ? num : 0;
 }
 
 function buildBirthDateTime(chartObj){
@@ -1217,12 +1190,6 @@ class AstroPrimaryDirectionChart extends Component{
 		const chartObj = this.props.value || {};
 		const derived = this.buildDerived();
 		const height = this.props.height ? this.props.height : 760;
-		const style = {
-			height: `${height-20}px`,
-			overflowY: 'auto',
-			overflowX: 'hidden',
-			boxSizing: 'border-box',   // .scrollbar 带上下内距,content-box 下右栏 = height+4 → 面板多 5px 滚动条
-		};
 		const chartWrap = {
 			natualChart: chartObj,
 			dirChart: derived.dirChart,
@@ -1243,11 +1210,6 @@ class AstroPrimaryDirectionChart extends Component{
 		const appliedProjLabel = projLabelOf(this.normalizePdProjection(appliedParams.pdProjection || this.props.pdProjection),
 			appliedFrame, pickPdExtraSettings(appliedParams, this.props.pdExtra).pdGeometry);
 		const appliedFrameLabel = PD_FRAME_LABELS[appliedFrame] || appliedFrame;
-		const sectionGapStyle = {marginTop: 6};
-		const hintStyle = {
-			color: 'var(--horosa-text-soft)',
-			lineHeight: 1.85,
-		};
 
 		return (
 			<div>
@@ -1269,8 +1231,8 @@ class AstroPrimaryDirectionChart extends Component{
 							{/* 右栏与星运其它带盘页同一个件:固定头(时间选择 + 主限法设置,不随滚动)+ 下半(当前状态 / 说明)滚动;顶部留安全距离 */}
 							<SideColumn style={{ height: '100%' }} head={(
 								<div>
-								<SidePanelHead title="主限法盘" sub={`主限法年龄 ${splitDegreeText(derived.currentArc)}`} desc="内圈本命、外圈为按主限弧推进的全盘位置:先按时间与度数换算求出主限弧,全天各星与虚点在赤经上一起推进这段弧(赤纬不变)再换回黄道;外圈宫头按所选盘面宫制。弧算法不影响外圈,只决定主限法表里的弧与应期。" />
-								<Divider orientation='left' className="horosa-prog-side-divider">时间选择<span className="horosa-prog-side-divider-extra">当地时间</span></Divider>
+								<SidePanelHead title="主限法盘" sub={`主限法年龄 ${splitDegreeText(derived.currentArc)}`} desc="内圈本命、外圈为按主限弧推进的全盘位置：先按时间与度数换算求出主限弧，全天各星与虚点在赤经上一起推进这段弧(赤纬不变)再换回黄道；外圈宫头按所选盘面宫制。弧算法不影响外圈，只决定主限法表里的弧与应期。" />
+								<SideSection title="时间选择" extra="当地时间" />
 								<CompactTimeField
 									inline
 									label={null}
@@ -1280,29 +1242,24 @@ class AstroPrimaryDirectionChart extends Component{
 									onChange={this.handleTimeChanged}
 									onStepSelect={(unit)=>this.prefetchPdStepSelect(unit)}
 								/>
-								<Divider orientation='left' className="horosa-prog-side-divider">主限法设置</Divider>
-								<Row gutter={12} style={sectionGapStyle}>
-									<Col span={12}>
-										<div style={{marginBottom: 8}} title='决定主限法表的弧与应期(本页「计算」时一并重算表格);外圈按主限弧在赤经上整体推进,与弧算法无关'>弧算法</div>
+								<SideSection title="主限法设置">
+								<ControlGrid>
+									<ControlCol label="弧算法" title="决定主限法表的弧与应期(本页「计算」时一并重算表格)；外圈按主限弧在赤经上整体推进，与弧算法无关">
 										{/* 与主限法表格同一套选项:受几何口径影响的方法各列「（改进）/（经典）」两项 */}
 										<Select value={pdProjectionChoiceValue(this.pdProjectionChoiceContext(), this.getSelectedPdGeometry())} onChange={this.handlePdProjectionChoiceChange} style={{width: '100%'}} dropdownMatchSelectWidth={false}>
 											{pdProjectionChoiceOptions(this.pdProjectionChoiceContext()).map((o)=>(
 												<Option key={o.value} value={o.value}>{o.label}</Option>
 											))}
 										</Select>
-									</Col>
-									<Col span={12}>
-										<div style={{marginBottom: 8}} title='决定外圈(与主限法表盘面)的宫头'>盘面宫制</div>
+									</ControlCol>
+									<ControlCol label="盘面宫制" title="决定外圈(与主限法表盘面)的宫头">
 										<Select value={this.getSelectedPdFrame()} onChange={this.handlePdFrameChange} style={{width: '100%'}} dropdownMatchSelectWidth={false}>
 											{SUPPORTED_PD_FRAMES.map((v)=>(
 												<Option key={v} value={v}>{PD_FRAME_LABELS[v] || v}</Option>
 											))}
 										</Select>
-									</Col>
-								</Row>
-								<Row gutter={12} style={{marginTop: 16}}>
-									<Col span={12}>
-										<div style={{marginBottom: 8}}>度数换算</div>
+									</ControlCol>
+									<ControlCol label="度数换算">
 										{/* 钥匙全域取 sync 单一真值源(与主限法表同一份清单);
 										    此前手写 22 键副本 → 表格设的新钥匙到盘 pane 被静默打回 Ptolemy。 */}
 										<Select value={this.getSelectedPdTimeKey()} onChange={this.handlePdTimeKeyChange} style={{width: '100%'}} dropdownMatchSelectWidth={false}>
@@ -1321,26 +1278,21 @@ class AstroPrimaryDirectionChart extends Component{
 												onChange={this.handlePdTimeKeyCustomChange}
 											/>
 										) : null}
-									</Col>
-									<Col span={12}>
-										<div style={{marginBottom: 8}}>向运方向</div>
+									</ControlCol>
+									<ControlCol label="向运方向">
 										<Select value={this.state.pdDirectionValue} onChange={this.handlePdDirectionChange} style={{width: '100%'}} optionLabelProp="label">
 											<Option value='direct' label='顺向 Direct'>顺向 Direct（随时间正推）</Option>
 											<Option value='converse' label='逆向 Converse'>逆向 Converse（反推）</Option>
 										</Select>
-									</Col>
-								</Row>
-								<Row style={{marginTop: 8}}>
-									<Col span={24}>
-										<Button type='primary' disabled={!dirty} onClick={this.handlePdCalculate} style={{width: '100%'}}>
-											{buttonText}
-										</Button>
-									</Col>
-								</Row>
+									</ControlCol>
+								</ControlGrid>
+								<Button type='primary' disabled={!dirty} onClick={this.handlePdCalculate} style={{width: '100%'}}>
+									{buttonText}
+								</Button>
+								</SideSection>
 								</div>
 							)}>
-								{/* 当前状态与说明做成卡片,参与右栏高度分配(此前是两段散文字,右栏底部空出一大块) */}
-								<FillCard title="当前状态">
+								<FillCard grow title="当前状态">
 									<SmallTable fill scrollClassName={styles.scrollbar} rows={[
 										{ k: '弧算法', v: pdProjLabel },
 										{ k: '盘面宫制', v: pdFrameLabel },
@@ -1355,24 +1307,6 @@ class AstroPrimaryDirectionChart extends Component{
 										{ key: 'k', title: '项目', width: '34%', render: (v)=><span style={{ color: 'var(--horosa-text-soft)', whiteSpace: 'nowrap' }}>{v}</span> },
 										{ key: 'v', title: '当前值' },
 									]} />
-								</FillCard>
-								<FillCard grow title="说明">
-									{/* 与表盒同一个类:右栏量完整内容高时按里面那层算(不按被拉高的盒子算) */}
-									<div className={`${styles.scrollbar} horosa-small-table-scroll`} style={{ ...hintStyle, flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>
-										<div style={{ display: 'flow-root' }}>
-										<div>
-											左侧双盘内圈为本命盘，外圈为按当前主限法设置和所选时间推导出的主限法盘位置。
-										</div>
-										<div>
-											外圈位置：先按右侧时间与度数换算求出主限弧，再把全天各星曜与虚点在赤经上一起推进这个弧（赤纬不变），换回黄道后与本命盘套盘显示；外圈宫头按所选盘面宫制排。弧算法不影响外圈，只决定主限法表里的弧与应期。
-										</div>
-										<div>
-											{dirty
-												? '左侧主限法盘会立即按右侧所选宫制、度数换算与时间重绘；点击“计算/重新计算”后，主限法表格也会同步到同一套设置（含弧算法）。'
-												: '当前页面已与“主限法”同步，切换时间后会继续按当前设置推演任意时刻的外圈位置。'}
-										</div>
-										</div>
-									</div>
 								</FillCard>
 							</SideColumn>
 					</React.Fragment>

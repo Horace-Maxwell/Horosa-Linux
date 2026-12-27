@@ -2,6 +2,7 @@
 import { Component } from 'react';
 
 import { XQSelect as Select, XQSpin } from '../xq-ui';
+import Hint from '../common/Hint';
 import request from '../../utils/request';
 import * as Constants from '../../utils/constants';
 import { unwrapResult, paramsRequestKey, cardStyle, SmallTable, parkLoadFailure, clearLoadFailure, loadParked, LOAD_RETRY_PARK_MS } from '../astro/AstroExtraCommon';
@@ -70,7 +71,7 @@ class AstroAshtakoota extends Component{
 		const items = ashtakootaDoshas(result);
 		return (
 			<div style={cardStyle}>
-				<div className="horosa-info-card-title">Dosha</div>
+				<div className="horosa-info-card-title">Dosha<Hint>化解条件只作标注，分数照原样；各家认不认、认哪几条说法不一</Hint></div>
 				{items.length ? items.map((item)=>(
 					<div key={item.koota} style={{ marginBottom: 8, fontSize: 12 }}>
 						<span style={DOSHA_BADGE}>有 Dosha</span>
@@ -78,9 +79,8 @@ class AstroAshtakoota extends Component{
 						<span style={MUTED}>(该项 0 分)</span>
 						<div style={{ marginTop: 4 }}>{doshaCancelText(item)}</div>
 					</div>
-				)) : <div style={{ fontSize: 12 }}>脉、星座距两项都不是 0 分,没有 Nadi / Bhakoot Dosha</div>}
-				{items.length ? <div style={MUTED}>化解条件只作标注,分数照原样;各家认不认、认哪几条说法不一</div> : null}
-			</div>
+				)) : <div style={{ fontSize: 12 }}>脉、星座距两项都不是 0 分，没有 Nadi / Bhakoot Dosha</div>}
+							</div>
 		);
 	}
 
@@ -148,7 +148,7 @@ class AstroAshtakoota extends Component{
 					<div style={cardStyle}>
 						<div className="horosa-info-card-title">八重合</div>
 						<div style={{ fontSize: 40, lineHeight: '48px', fontWeight: 700 }}>{result ? `${result.total} / ${result.max}` : '-'}</div>
-						<div style={MUTED}>{result ? `月亮宿和月亮座都用恒星黄道,岁差 ${result.ayanamsa};另一套传统表合计 ${result.classicTotal}` : '月亮宿和月亮座都用恒星黄道'}</div>
+						<div style={MUTED}>{result ? `恒星黄道 · 岁差 ${result.ayanamsa} · 另一套传统表合计 ${result.classicTotal}` : '恒星黄道'}</div>
 						<div style={{ marginTop: 8, maxWidth: 200 }}>
 							<div style={MUTED}>男方</div>
 							<Select size="small" style={{ width: '100%' }} value={this.maleSide()} onChange={(value)=>this.changeMaleSide(value)}>
@@ -156,14 +156,14 @@ class AstroAshtakoota extends Component{
 							</Select>
 						</div>
 					</div>
-					{this.state.failed && !this.state.loading && !result ? <div style={MUTED}>计算失败,稍后会自动重试</div> : null}
+					{this.state.failed && !this.state.loading && !result ? <div style={MUTED}>计算失败，稍后会自动重试</div> : null}
 					{result ? (
 						<div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 12 }}>
 							<div style={cardStyle}>
 								<div className="horosa-info-card-title">八项得分</div>
 								{result.rows.map((row)=>(
 									<div key={row.name} style={{ marginBottom: 10 }}>
-										<div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+										<div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 12 }}>
 											<span>{kootaLabel(row.name)}</span>
 											<span style={GOLD}>{row.score} / {row.max}</span>
 										</div>

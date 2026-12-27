@@ -19,20 +19,21 @@
 // 宫位盘扇区图形入宫
 .horosa-geomancy-wheel-figure {
 	font-size: var(--horosa-fs-subtitle); fill: var(--horosa-astro-text, #e8ecf3); font-weight: 600;
-	&.is-significator { fill: var(--horosa-astro-gold, #d7ad69); font-weight: 700; }
+	&.is-significator { fill: var(--horosa-gold-ink); font-weight: 700; }
 }
 
-// 16 图目录:tone 角标 + 卡侧色 + 异名
+// 16 图目录:tone 角标 + 异名
 .horosa-geomancy-catalog-card {
-	&.is-tone-good { border-left: 2px solid var(--horosa-jx-ji, #6bbf8a); }
-	&.is-tone-bad { border-left: 2px solid var(--horosa-jx-xiong, #d77b7b); }
-	&.is-tone-neutral { border-left: 2px solid var(--horosa-astro-muted, #8fa0b9); }
 	.horosa-geomancy-catalog-tone {
 		margin-left: 6px; padding: 0 5px; border-radius: 6px; font-size: var(--horosa-fs-caption);
-		background: var(--horosa-surface-sunken, rgba(255, 255, 255, 0.06)); color: var(--horosa-astro-gold, #d7ad69);
+		background: var(--horosa-surface-sunken, rgba(255, 255, 255, 0.06)); color: var(--horosa-gold-ink);
 	}
+	// 吉凶写在角标上:字与底同一色,不在卡侧画竖条
+	&.is-tone-good .horosa-geomancy-catalog-tone:not(.is-book) { color: var(--horosa-jx-ji, #6bbf8a); }
+	&.is-tone-bad .horosa-geomancy-catalog-tone:not(.is-book) { color: var(--horosa-jx-xiong, #d77b7b); }
+	&.is-tone-neutral .horosa-geomancy-catalog-tone:not(.is-book) { color: var(--horosa-astro-muted, #8fa0b9); }
 	.horosa-geomancy-catalog-alt { color: var(--horosa-astro-muted, #8fa0b9); font-size: var(--horosa-fs-caption); }
-	.horosa-geomancy-catalog-mean { color: var(--horosa-astro-text, #e8ecf3); font-size: var(--horosa-fs-caption); line-height: 1.5; opacity: 0.85; }
+	.horosa-geomancy-catalog-mean { color: var(--horosa-astro-text, #e8ecf3); font-size: var(--horosa-fs-caption); line-height: 1.5; }
 }
 
 // Sikidy 异或表盘
@@ -107,7 +108,7 @@
 		margin-left: 10px; font-size: var(--horosa-fs-caption); padding: 1px 7px; border-radius: 8px;
 		border: 1px solid var(--horosa-astro-line-strong, rgba(215, 173, 105, 0.35));
 		color: var(--horosa-astro-muted, #8fa0b9);
-		&.is-through { color: var(--horosa-astro-gold, #d7ad69); border-color: var(--horosa-astro-gold, #d7ad69); }
+		&.is-through { color: var(--horosa-gold-ink); border-color: var(--horosa-astro-gold, #d7ad69); }
 	}
 	.horosa-geomancy-pyr-recon {
 		display: flex; align-items: center; justify-content: center; gap: 10px;
@@ -124,7 +125,7 @@
 	&.is-onpath { stroke: var(--horosa-astro-gold, #d7ad69); stroke-width: 2; }
 }
 .horosa-geomancy-pyr-node {
-	// 🔴 字号按 viewBox 单位计:舞台约 869px 而 viewBox 宽 1010,实际缩放约 0.86 —— 
+	// 🔴 字号按 viewBox 单位计:舞台约 869px 而 viewBox 宽 1010,实际缩放约 0.86 ——
 	//    故此处须比目标视觉字号再放大一档,否则渲染出来偏小看不清。
 	.horosa-geomancy-pyr-tag { font-size: var(--horosa-fs-subtitle); fill: var(--horosa-astro-muted, #8fa0b9); }
 	.horosa-geomancy-pyr-name { font-size: var(--horosa-fs-title); font-weight: 600; fill: var(--horosa-astro-text, #e8ecf3); }
@@ -136,7 +137,7 @@
 
 // 十二宫盘落星层
 .horosa-geomancy-wheel-planet {
-	font-size: 17px; fill: var(--horosa-astro-gold, #d7ad69);
+	font-size: 17px; fill: var(--horosa-gold-ink);
 }
 
 // 结构对照盘(西非同族体系)
@@ -152,7 +153,7 @@
 	.horosa-geomancy-ifa-coltag { font-size: var(--horosa-fs-caption); color: var(--horosa-astro-muted, #8fa0b9); margin-bottom: 6px; }
 	.horosa-geomancy-ifa-marks { display: flex; flex-direction: column; gap: 7px; align-items: center; margin-bottom: 8px; }
 	.horosa-geomancy-ifa-markrow { display: flex; align-items: center; justify-content: center; gap: 4px; }
-	.horosa-geomancy-ifa-oduname { font-weight: 600; color: var(--horosa-astro-gold, #d7ad69); }
+	.horosa-geomancy-ifa-oduname { font-weight: 600; color: var(--horosa-gold-ink); }
 	.horosa-geomancy-ifa-figname { font-size: var(--horosa-fs-caption); color: var(--horosa-astro-muted, #8fa0b9); margin-top: 2px; }
 	.horosa-geomancy-ifa-reftitle { margin-top: 14px; font-size: var(--horosa-fs-small); color: var(--horosa-astro-muted, #8fa0b9); }
 	.horosa-geomancy-ifa-ref {
@@ -164,7 +165,7 @@
 		strong { color: var(--horosa-astro-text, #e8ecf3); }
 		em { color: var(--horosa-astro-muted, #8fa0b9); font-style: normal; margin-left: auto; }
 	}
-	.horosa-geomancy-ifa-refnum { color: var(--horosa-astro-gold, #d7ad69); min-width: 16px; }
+	.horosa-geomancy-ifa-refnum { color: var(--horosa-gold-ink); min-width: 16px; }
 }
 
 // 转宫块 + 目录十域展开
@@ -178,7 +179,7 @@
 }
 .horosa-geomancy-catalog-more {
 	margin-top: 4px;
-	> summary { cursor: pointer; font-size: var(--horosa-fs-caption); color: var(--horosa-astro-gold, #d7ad69); list-style: none; }
+	> summary { cursor: pointer; font-size: var(--horosa-fs-caption); color: var(--horosa-gold-ink); list-style: none; }
 	> summary::-webkit-details-marker { display: none; }
 	> summary::before { content: '▸ '; }
 	&[open] > summary::before { content: '▾ '; }
@@ -191,13 +192,13 @@
 		> strong { color: var(--horosa-astro-text, #e8ecf3); font-weight: 400; }
 	}
 }
-.horosa-geomancy-catalog-num { color: var(--horosa-astro-gold, #d7ad69); }
+.horosa-geomancy-catalog-num { color: var(--horosa-gold-ink); }
 
 // Sikidy 列比对 + 马语名录
 .horosa-geomancy-sikidy-compare {
 	margin-top: 12px; padding: 10px; border-radius: 6px;
 	border: 1px solid var(--horosa-astro-line-strong, rgba(215, 173, 105, 0.35));
-	.horosa-geomancy-sikidy-compare-title { font-size: var(--horosa-fs-small); color: var(--horosa-astro-gold, #d7ad69); margin-bottom: 8px; }
+	.horosa-geomancy-sikidy-compare-title { font-size: var(--horosa-fs-small); color: var(--horosa-gold-ink); margin-bottom: 8px; }
 	.horosa-geomancy-sikidy-hits { display: flex; flex-wrap: wrap; gap: 8px; }
 	.horosa-geomancy-sikidy-hit {
 		display: flex; flex-direction: column; gap: 2px; padding: 6px 10px; border-radius: 4px;
@@ -213,7 +214,7 @@
 }
 .horosa-geomancy-sikidy-mal {
 	margin-top: 10px;
-	> summary { cursor: pointer; font-size: var(--horosa-fs-small); color: var(--horosa-astro-gold, #d7ad69); list-style: none; }
+	> summary { cursor: pointer; font-size: var(--horosa-fs-small); color: var(--horosa-gold-ink); list-style: none; }
 	> summary::-webkit-details-marker { display: none; }
 	> summary::before { content: '▸ '; }
 	&[open] > summary::before { content: '▾ '; }
@@ -229,7 +230,7 @@
 	}
 	.horosa-geomancy-sikidy-mallunar {
 		margin-left: 4px; font-size: var(--horosa-fs-micro); padding: 0 4px; border-radius: 6px;
-		color: var(--horosa-astro-gold, #d7ad69);
+		color: var(--horosa-gold-ink);
 		border: 1px solid var(--horosa-astro-gold, #d7ad69);
 	}
 }
@@ -316,7 +317,7 @@
 	transition: border-color 0.16s ease, background 0.16s ease;
 	&:hover { border-color: var(--horosa-astro-line-strong, rgba(215, 173, 105, 0.35)); }
 	&.is-significator { border-color: var(--horosa-astro-gold, #d7ad69); }
-	.horosa-geomancy-house-num { flex: 0 0 26px; font-size: var(--horosa-fs-subtitle); font-weight: 700; color: var(--horosa-astro-gold, #d7ad69); }
+	.horosa-geomancy-house-num { flex: 0 0 26px; font-size: var(--horosa-fs-subtitle); font-weight: 700; color: var(--horosa-gold-ink); }
 	.horosa-geomancy-house-sign { flex: 0 0 82px; min-width: 0; font-size: var(--horosa-fs-body); white-space: nowrap; }
 	.horosa-geomancy-house-vedic,
 	.horosa-geomancy-house-detail { flex: 1 1 100%; }
@@ -332,7 +333,7 @@
 	.horosa-geomancy-house-figure { font-size: 13.5px; margin-left: 0; }
 	// 断语:独占一整行,拿到整行宽度而非窄窄一列
 	.horosa-geomancy-house-reading {
-		flex: 1 1 100%;   // 断语独占一整行(原网格写法 grid-column: 1 / -1)
+		flex: 1 1 100%;   // 断语独占一整行(原网格写法:首线到末线)
 		font-size: 12.5px;
 		line-height: 1.75;
 		opacity: 1;
@@ -364,28 +365,25 @@
 	.horosa-huangji-select-field.horosa-geomancy-half-field {
 		min-width: 0;
 		> span {
-			font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+			min-width: 0;
+			overflow-wrap: break-word;
+			font-size: 11.5px;
 		}
-		// 下拉本体:锁定行高、禁止换行、超出省略 —— 各框高度恒等
+		// 下拉本体:一行时各框同高;选中项长了折行写全
 		.ant-select { width: 100%; }
 		.ant-select-selector {
-			height: 34px !important;
-			min-height: 34px; max-height: 34px;
+			height: auto !important;
+			min-height: 34px;
 			display: flex; align-items: center;
 			padding: 0 24px 0 10px !important;
 		}
 		.ant-select-selection-item,
 		.ant-select-selection-search-input {
-			line-height: 32px !important;
-			white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+			line-height: 1.32 !important;
 			font-size: var(--horosa-fs-small);
 		}
 		.ant-select-selection-item { padding-right: 0 !important; }
 	}
-}
-// 下拉展开面板可放宽,便于看全被截断的长文案(dropdownMatchSelectWidth={false} 已开)
-.horosa-geomancy-granular-dropdown .ant-select-item-option-content {
-	white-space: nowrap;
 }
 
 // 金字塔节点内点阵:给足高度并禁止裁切(四行点阵实需约 64px,曾按 44/62 设死而被截)
@@ -397,7 +395,7 @@
 // 十六图 ↔ 十六主形 线形对照(右栏静态查阅)
 .horosa-geomancy-odu-table {
 	margin: 4px 8px 12px;
-	> summary { cursor: pointer; font-size: 12.5px; color: var(--horosa-astro-gold, #d7ad69); list-style: none; padding: 6px 0; }
+	> summary { cursor: pointer; font-size: 12.5px; color: var(--horosa-gold-ink); list-style: none; padding: 6px 0; }
 	> summary::-webkit-details-marker { display: none; }
 	> summary::before { content: '▸ '; }
 	&[open] > summary::before { content: '▾ '; }
@@ -414,12 +412,12 @@
 	}
 	.horosa-geomancy-odu-seniority {
 		flex: none; min-width: 18px; text-align: center; font-size: var(--horosa-fs-caption);
-		color: var(--horosa-astro-gold, #d7ad69);
+		color: var(--horosa-gold-ink);
 	}
 	.horosa-geomancy-odu-marks { flex: none; display: flex; flex-direction: column; gap: 2px; }
 	.horosa-geomancy-odu-markrow { display: flex; align-items: center; justify-content: center; gap: 3px; height: 5px; }
 	.horosa-geomancy-odu-names { display: flex; flex-direction: column; min-width: 0; }
-	.horosa-geomancy-odu-names > strong { font-size: var(--horosa-fs-small); color: var(--horosa-astro-text, #e8ecf3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.horosa-geomancy-odu-names > strong { min-width: 0; overflow-wrap: break-word; font-size: var(--horosa-fs-small); color: var(--horosa-astro-text, #e8ecf3); }
 	.horosa-geomancy-odu-names > em { font-size: var(--horosa-fs-caption); font-style: normal; color: var(--horosa-astro-muted, #8fa0b9); }
 }
 
@@ -459,7 +457,7 @@
 		&.is-no .horosa-geomancy-flow-mark { color: var(--horosa-jx-xiong, #d77b7b); }
 	}
 	.horosa-geomancy-flow-idx {
-		text-align: center; font-size: var(--horosa-fs-caption); color: var(--horosa-astro-gold, #d7ad69);
+		text-align: center; font-size: var(--horosa-fs-caption); color: var(--horosa-gold-ink);
 		border: 1px solid var(--horosa-astro-gold, #d7ad69); border-radius: 50%; line-height: 18px; height: 18px;
 	}
 	.horosa-geomancy-flow-label { color: var(--horosa-astro-muted, #8fa0b9); white-space: nowrap; }
@@ -486,13 +484,13 @@
 		&.is-bad .horosa-geomancy-sq-fig > strong { color: var(--horosa-jx-xiong, #d77b7b); }
 	}
 	.horosa-geomancy-sq-head { display: flex; align-items: center; gap: 5px; font-size: 11.5px; }
-	.horosa-geomancy-sq-num { color: var(--horosa-astro-gold, #d7ad69); font-weight: 700; font-size: var(--horosa-fs-body); }
-	.horosa-geomancy-sq-sign { font-size: var(--horosa-fs-subtitle); color: var(--horosa-astro-gold, #d7ad69); }
+	.horosa-geomancy-sq-num { color: var(--horosa-gold-ink); font-weight: 700; font-size: var(--horosa-fs-body); }
+	.horosa-geomancy-sq-sign { font-size: var(--horosa-fs-subtitle); color: var(--horosa-gold-ink); }
 	.horosa-geomancy-sq-topic { color: var(--horosa-astro-muted, #8fa0b9); }
 	.horosa-geomancy-sq-fig {
 		display: flex; flex-direction: column; align-items: center; gap: 1px; text-align: center;
 		> strong { font-size: 13.5px; color: var(--horosa-astro-text, #e8ecf3); }
-		> em { font-size: 10.5px; font-style: normal; color: var(--horosa-astro-gold, #d7ad69); }
+		> em { font-size: 10.5px; font-style: normal; color: var(--horosa-gold-ink); }
 	}
 	// 只管**格位与边框**;内部排版(倒三角)一律由 .horosa-geomancy-board-center 接管。
 	// 旧版这里还写着 display:flex / > strong / > em —— 那是「中心只摆判官一图」那版的遗留,
@@ -505,11 +503,11 @@
 
 // Unicode 字形 / 东传叠加 / 结构属性
 .horosa-geomancy-catalog-uni { font-size: var(--horosa-fs-title-lg); line-height: 1.2; color: var(--horosa-astro-gold, #d7ad69); }
-.horosa-geomancy-catalog-vedic { color: var(--horosa-astro-gold, #d7ad69); font-size: var(--horosa-fs-caption); }
+.horosa-geomancy-catalog-vedic { color: var(--horosa-gold-ink); font-size: var(--horosa-fs-caption); }
 .horosa-geomancy-catalog-struct { color: var(--horosa-astro-muted, #8fa0b9); font-size: 10.5px; }
 .horosa-geomancy-house-vedic {
 	display: block; margin-top: 2px; font-size: var(--horosa-fs-caption);
-	color: var(--horosa-astro-gold, #d7ad69);
+	color: var(--horosa-gold-ink);
 }
 .horosa-geomancy-uni-toggle {
 	display: flex; align-items: center; gap: 7px; margin-top: 10px; cursor: pointer;
@@ -538,7 +536,7 @@
 		pointer-events: none; text-align: center;
 		.horosa-geomancy-poly-num { font-size: var(--horosa-fs-micro); color: var(--horosa-astro-muted, #8fa0b9); line-height: 1; }
 		.horosa-geomancy-poly-name { font-size: 11.5px; color: var(--horosa-astro-text, #e8ecf3); line-height: 1.15; white-space: nowrap; }
-		&.is-significator .horosa-geomancy-poly-name { color: var(--horosa-astro-gold, #d7ad69); font-weight: 700; }
+		&.is-significator .horosa-geomancy-poly-name { color: var(--horosa-gold-ink); font-weight: 700; }
 		&.is-good .horosa-geomancy-poly-name { color: var(--horosa-jx-ji, #6bbf8a); }
 		&.is-bad .horosa-geomancy-poly-name { color: var(--horosa-jx-xiong, #d77b7b); }
 		.horosa-geomancy-fig-dots { transform: scale(0.82); }
@@ -559,7 +557,7 @@
 // 两式方盘:宫号与星座符同列
 .horosa-workspace-shell .horosa-geomancy-polychart {
 	.horosa-geomancy-poly-head { display: flex; align-items: center; gap: 4px; line-height: 1; }
-	.horosa-geomancy-poly-sign { font-size: var(--horosa-fs-body); color: var(--horosa-astro-gold, #d7ad69); }
+	.horosa-geomancy-poly-sign { font-size: var(--horosa-fs-body); color: var(--horosa-gold-ink); }
 	.horosa-geomancy-poly-num { font-size: var(--horosa-fs-caption); }
 }
 
@@ -641,7 +639,6 @@
 		.horosa-geomancy-fig-dots { transform: scale(1.15); }
 	}
 	.horosa-geomancy-poly-sign { font-size: 17px; }
-
 }
 
 // ── 高度封顶:盘不得溢出中栏 ──
@@ -717,7 +714,7 @@
 }
 .horosa-geomancy-triads-title {
 	font-size: var(--horosa-fs-small); font-weight: 600; letter-spacing: 0.4px; margin-bottom: 6px;
-	color: var(--horosa-astro-gold, #d7ad69);
+	color: var(--horosa-gold-ink);
 }
 .horosa-geomancy-triad-row {
 	display: flex; align-items: baseline; gap: 8px;
@@ -732,7 +729,7 @@
 	.horosa-geomancy-triad-expr {
 		flex: 1 1 auto; min-width: 0;
 		color: var(--horosa-astro-text, #e8ecf3);
-		strong { color: var(--horosa-astro-gold, #d7ad69); font-weight: 600; }
+		strong { color: var(--horosa-gold-ink); font-weight: 600; }
 	}
 }
 
@@ -760,11 +757,12 @@
 	position: absolute; top: 6px; right: 7px;
 	font-size: var(--horosa-fs-title-sm); line-height: 1; font-weight: 700; font-style: normal;
 	cursor: help;
-	&.is-full { color: var(--horosa-astro-gold, #d7ad69); }
+	&.is-full { color: var(--horosa-gold-ink); }
 	&.is-assist { color: var(--horosa-jx-he); }
 	&.is-stall { color: var(--horosa-jx-other); }
-	&.is-weak { color: #b5788a; }   // 浅色底 ≈ 3.5:1、暗底 ≈ 5:1;四档都不叠透明度(叠 0.9 后浅底掉到 2.93:1)
+	&.is-weak { color: #b5788a; }   // 暗底 ≈ 5:1;亮底另取深一档(见下)。四档都不叠透明度
 }
+:root[data-horosa-appearance='light'] .horosa-geomancy-shield-tenancy.is-weak { color: #96566a; }
 // 格头:位名 + 得地角标。此前位名居中、角标绝对定位在右上,放大档格子变窄时「母一」压在 ✕ 上。
 // 换行弹性行:有角标时左侧放一块与角标平分余量的留白 → 位名居中、角标靠右(与此前同观感);
 // 格子窄到一行放不下位名 + 角标时,角标整块换到下一行靠右,不互压。位名整词不拆,放不下时时序标签(过去 / 现在 / 未来)换行
@@ -780,7 +778,7 @@
 .horosa-geomancy-shield-time {
 	margin-left: 4px; font-style: normal; font-size: var(--horosa-fs-micro);
 	padding: 0 3px; border-radius: 3px;
-	color: var(--horosa-astro-gold, #d7ad69);
+	color: var(--horosa-gold-ink);
 	background: var(--horosa-accent-soft, rgba(215, 173, 105, 0.14));
 }
 // [寻源四线] 金字塔盘标题行的四线小钮
@@ -793,7 +791,7 @@
 		background: transparent; color: var(--horosa-astro-muted, #8fa0b9);
 		&:hover { color: var(--horosa-astro-text, #e8ecf3); }
 		&.is-active {
-			color: #1b1206; font-weight: 600;
+			color: var(--horosa-on-accent); font-weight: 600;
 			background: var(--horosa-astro-gold, #d7ad69);
 			border-color: var(--horosa-astro-gold, #d7ad69);
 		}
@@ -812,24 +810,28 @@
 	border: 1px solid var(--horosa-astro-line-strong, rgba(215, 173, 105, 0.28));
 	&.is-tone-good { border-color: rgba(127, 196, 168, 0.55); }
 	&.is-tone-bad { border-color: rgba(181, 120, 138, 0.55); }
+	&.is-tone-good .horosa-geomancy-court-fig { color: var(--horosa-jx-ji); }
+	&.is-tone-bad .horosa-geomancy-court-fig { color: var(--horosa-jx-xiong); }
 	.horosa-geomancy-court-when {
-		font-size: var(--horosa-fs-caption); color: var(--horosa-astro-gold, #d7ad69); letter-spacing: 1px;
+		font-size: var(--horosa-fs-caption); color: var(--horosa-gold-ink); letter-spacing: 1px;
 	}
 	.horosa-geomancy-court-role { font-size: var(--horosa-fs-micro); color: var(--horosa-astro-muted, #8fa0b9); }
 	.horosa-geomancy-court-fig {
 		font-size: var(--horosa-fs-body); font-weight: 600; color: var(--horosa-astro-text, #e8ecf3);
-		em { margin-left: 3px; font-size: var(--horosa-fs-micro); font-style: normal; opacity: 0.8; }
+		em { margin-left: 3px; font-size: var(--horosa-fs-micro); font-style: normal; }
 	}
 }
 .horosa-geomancy-court-verdict {
 	margin-top: 6px; font-size: var(--horosa-fs-small); line-height: 1.6;
 	color: var(--horosa-astro-text, #e8ecf3);
-	strong { color: var(--horosa-astro-gold, #d7ad69); }
+	strong { color: var(--horosa-gold-ink); }
 }
 // [地占三角] 四组 + 两派含义切换
 .horosa-geomancy-triangles {
 	margin-top: 12px; padding-top: 10px;
 	border-top: 1px solid var(--horosa-astro-line-strong, rgba(215, 173, 105, 0.28));
+	/* 两派切换钮浮在标题右侧:名目长(英文)落到第二行时要由标题自己包住,否则浮块侵进第一组,把那一行挤成一窄条 */
+	.horosa-geomancy-triads-title { display: flow-root; }
 	.horosa-geomancy-tri-school {
 		float: right; display: inline-flex; gap: 4px;
 		button {
@@ -837,7 +839,7 @@
 			border: 1px solid var(--horosa-astro-line-strong, rgba(215, 173, 105, 0.3));
 			background: transparent; color: var(--horosa-astro-muted, #8fa0b9);
 			&.is-active {
-				color: #1b1206; background: var(--horosa-astro-gold, #d7ad69);
+				color: var(--horosa-on-accent); background: var(--horosa-astro-gold, #d7ad69);
 				border-color: var(--horosa-astro-gold, #d7ad69);
 			}
 		}
@@ -849,17 +851,18 @@
 	.horosa-geomancy-triad-expr {
 		/* 可收缩、不超过行宽:拉丁长名(Caput Draconis 等)在词间换行,不再整段越出被裁(放得下时一行,一字不变) */
 		flex: 0 1 auto; min-width: 0; max-width: 100%;
-		overflow-wrap: break-word; overflow-wrap: anywhere;
+		overflow-wrap: break-word;
+		em, strong { overflow-wrap: break-word; }
 		em {
 			font-style: normal; margin-right: 4px;
 			color: var(--horosa-astro-muted, #8fa0b9);
-			&.is-tone-good { color: var(--horosa-jx-he); }
-			&.is-tone-bad { color: #b5788a; }
+			&.is-tone-good { color: var(--horosa-jx-ji); }
+			&.is-tone-bad { color: var(--horosa-jx-xiong); }
 		}
 		strong {
-			color: var(--horosa-astro-gold, #d7ad69);
-			&.is-tone-good { color: var(--horosa-jx-he); }
-			&.is-tone-bad { color: #b5788a; }
+			color: var(--horosa-gold-ink);
+			&.is-tone-good { color: var(--horosa-jx-ji); }
+			&.is-tone-bad { color: var(--horosa-jx-xiong); }
 		}
 	}
 	.horosa-geomancy-triangle-mean {
@@ -871,7 +874,7 @@
 .horosa-geomancy-shield16 {
 	margin-top: 12px; font-size: var(--horosa-fs-small);
 	> summary {
-		cursor: pointer; color: var(--horosa-astro-gold, #d7ad69);
+		cursor: pointer; color: var(--horosa-gold-ink);
 		font-weight: 600; letter-spacing: 0.4px;
 	}
 }
@@ -886,7 +889,7 @@
 		flex: 0 0 auto; color: var(--horosa-astro-text, #e8ecf3);
 		em {
 			margin-left: 5px; font-style: normal; font-size: var(--horosa-fs-caption); cursor: help;
-			color: var(--horosa-astro-gold, #d7ad69);
+			color: var(--horosa-gold-ink);
 		}
 	}
 	.horosa-geomancy-shield16-mean {
@@ -905,14 +908,14 @@
 .horosa-geomancy-greek-mark {
 	font-style: normal; font-size: var(--horosa-fs-micro); line-height: 1.4;
 	padding: 0 3px; border-radius: 3px; cursor: help;
-	&.is-fortune { color: #1b1206; background: var(--horosa-astro-gold, #d7ad69); }
+	&.is-fortune { color: var(--horosa-on-accent); background: var(--horosa-astro-gold, #d7ad69); }
 	&.is-spirit {
-		color: var(--horosa-astro-gold, #d7ad69);
+		color: var(--horosa-gold-ink);
 		border: 1px solid var(--horosa-astro-gold, #d7ad69);
 	}
 }
 .horosa-geomancy-wheel-greek {
-	font-size: var(--horosa-fs-small); fill: var(--horosa-astro-gold, #d7ad69);
+	font-size: var(--horosa-fs-small); fill: var(--horosa-gold-ink);
 }
 // [目录卡新行] 对应系统 / 身体详表 / 三黄道 / 关系六式 / 传本意象
 .horosa-geomancy-catalog-corr,
@@ -928,13 +931,13 @@
 	color: var(--horosa-astro-text, #e8ecf3);
 }
 .horosa-geomancy-catalog-tone.is-book {
-	margin-left: 3px; opacity: 0.85;
+	margin-left: 3px;
 	border: 1px solid currentColor; background: transparent;
 }
 // [十二宫] 本宫主宰事项折叠
 .horosa-geomancy-house-detail {
 	flex: 1 1 100%; margin-top: 2px; font-size: var(--horosa-fs-caption); line-height: 1.6;
-	> summary { cursor: pointer; color: var(--horosa-astro-gold, #d7ad69); }
+	> summary { cursor: pointer; color: var(--horosa-gold-ink); }
 	> div { color: var(--horosa-astro-muted, #8fa0b9); }
 }
 
@@ -944,7 +947,7 @@
 .horosa-geomancy-house-planets {
 	display: block; margin-top: 2px;
 	font-size: var(--horosa-fs-body); letter-spacing: 1.5px; line-height: 1.1;
-	color: var(--horosa-astro-gold, #d7ad69);
+	color: var(--horosa-gold-ink);
 	white-space: nowrap; overflow: hidden; text-overflow: clip;
 }
 .horosa-geomancy-planet-hint {
@@ -961,7 +964,6 @@
 	font-size: var(--horosa-fs-small); line-height: 1.6;
 	color: var(--horosa-astro-muted, #8fa0b9);
 	background: var(--horosa-accent-soft, rgba(215, 173, 105, 0.1));
-	border-left: 2px solid var(--horosa-astro-gold, #d7ad69);
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -999,9 +1001,10 @@
 	gap: calc(2px * var(--geo-center-k, 1));
 	overflow: hidden; text-align: center;
 	> strong {
+		min-width: 0;
+		overflow-wrap: break-word;
 		width: 100%; font-weight: 600; line-height: 1.2;
 		font-size: calc(13.5px * var(--geo-center-k, 1));
-		white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 		color: var(--horosa-astro-text, #e8ecf3);
 	}
 	// 🔴 槽位按**同一系数**预留精确尺寸,点阵以同系数缩放并自左上锚定
@@ -1030,7 +1033,7 @@
 // 判官只以**金色**区别,尺寸与其余三块全同 —— 大小不一致看着就不整齐。
 .horosa-geomancy-center-judge {
 	grid-area: ~"2 / 1 / 3 / 4";
-	> strong { color: var(--horosa-astro-gold, #d7ad69); }
+	> strong { color: var(--horosa-gold-ink); }
 }
 .horosa-geomancy-center-tag {
 	font-size: calc(11px * var(--geo-center-k, 1));
@@ -1047,7 +1050,6 @@
 	width: 46%; height: 46%;
 }
 
-
 // 「随问类而定」分组:相位/黄道宫三方等只依赖问者宫↔所问宫,与本卦无关。
 // 与随卦而变者并列而不加注,会让人误以为是本卦算得的 —— 故分列并显式说明。
 .horosa-geomancy-topic-group {
@@ -1056,7 +1058,7 @@
 }
 .horosa-geomancy-topic-title {
 	font-size: var(--horosa-fs-small); font-weight: 600; margin-bottom: 4px;
-	color: var(--horosa-astro-gold, #d7ad69);
+	color: var(--horosa-gold-ink);
 	> em {
 		display: block; font-style: normal; font-weight: 400; margin-top: 2px;
 		font-size: var(--horosa-fs-caption); line-height: 1.5;
@@ -1120,7 +1122,7 @@
 	&:hover { background: var(--horosa-accent-soft, rgba(215, 173, 105, 0.07)); }
 	> span {
 		font-size: 11.5px; font-weight: 600; letter-spacing: 0.02em;
-		color: var(--horosa-astro-gold, #d7ad69);
+		color: var(--horosa-gold-ink);
 		white-space: nowrap;
 	}
 	> strong {
@@ -1132,6 +1134,11 @@
 		> span { color: var(--horosa-astro-muted, #8fa0b9); font-weight: 500; }
 		> strong { color: var(--horosa-astro-muted, #8fa0b9); font-weight: 400; }
 	}
+}
+// 英 / 日文的判据名长(Natural Co-significator、Source Tracing):名目一列放宽并可折行,不压到右边的断语上
+:root:is([data-horosa-script='en'], [data-horosa-script='ja']) .horosa-geomancy-tech-list .horosa-geomancy-tech-row {
+	grid-template-columns: 96px minmax(0, 1fr);
+	> span { white-space: normal; line-height: 1.35; letter-spacing: 0; }
 }
 .horosa-geomancy-tech-list .horosa-geomancy-tech-hint {
 	display: block; margin-top: 3px;
@@ -1157,7 +1164,8 @@
 //    宽度补丁治不了根:名字长度不可控。故改为拆项 + 允许换行 + 各自封顶。
 .horosa-geomancy-house-topic > * { max-width: 100%; min-width: 0; }
 .horosa-geomancy-house-figure {
-	white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+	min-width: 0;
+	overflow-wrap: break-word;
 	max-width: 100%;
 }
 .horosa-geomancy-house-figure-alt {
@@ -1169,5 +1177,5 @@
 }
 .horosa-geomancy-house-roles {
 	flex: 0 0 auto; white-space: nowrap;
-	font-size: 10.5px; color: var(--horosa-astro-gold, #d7ad69);
+	font-size: 10.5px; color: var(--horosa-gold-ink);
 }

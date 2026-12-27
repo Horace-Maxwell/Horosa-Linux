@@ -231,14 +231,17 @@ describe('② 盘面主题变量 · 紫微四化徽标', ()=>{
 // ════════════════ ③ 写死的盘面字色(静态扫描)════════════════
 // 定色底:[文件, 命中行里的一段原文, 底色, 理由] —— 字按登记的底算,仍须 ≥ 3:1
 const FIXED_BG = [
-	['components/astro3d/AstroPDSphere.js', '', '#141720', '主限天球 3D 场景与它的时间轴 / 图例 / 浮层是定色暗夜底(#05080f / #070b14,按钮 rgba(255,255,255,.07) 压上去 ≈ #141720),不随界面主题;按最亮的那层算'],
-	['components/planetarium/babylon/rendererStars.js', "ctx.fillStyle = color || '#fff'", '#1e2e4f', '天文馆网格 / 星名标签画进纹理,贴在定色夜空里(最亮的片 ≈ #1e2e4f),不随界面主题'],
+	['components/fengshui/desk/boardPaint.js', 'INK.', '#fdfbf6', '导出的盘图是定色纸底(desk/reportPage.js 的 INK.paper),墨色按纸底成对定,不随界面主题'],
+	['components/fengshui/desk/boardPaint.js', "c.fillStyle = '#fff'; c.fillText(name", '#7a541c', '盘上标记的圆牌:白字压在同一处先画的实色圆底上(标记自己的颜色),按最浅的金色算'],
+	['components/fengshui/desk/reportPage.js', 'INK.', '#fdfbf6', '导出的报告页是定色纸底(INK.paper),墨色按纸底成对定,不随界面主题'],
+	['components/astro3d/AstroPDSphere.js', '', '#212734', '主限天球 3D 场景与它的时间轴 / 图例 / 浮层是定色藏青底(#05080f / #070b14 / #101725,按钮 rgba(255,255,255,.07) 压上去 ≈ #212734),不随界面主题;按最亮的那层算'],
+	['components/astro3d/PdTimelineEvent.js', '', '#212734', '主限天球时间轴上的事件,画在同一块定色暗底上(同上一行)'],
 ];
 // 其余:[文件, 命中行里的一段原文, 理由]
 const ALLOW = [
-	// 风水纳气盘引擎的方法按职责拆在 fengshui/engine/ 下:画盘在 draw.js、导出卡在 exportCards.js(同一条理由)
+	['components/planetarium/sky/labels.js', "c.fillStyle = 'rgba(0,0,0,0.75)'", '月面 / 行星面地名的暗衬:先用半透明黑描一遍同样的字,上面再写浅色字,不是正文墨色'],
+	// 风水纳气盘引擎的方法按职责拆在 fengshui/engine/ 下:画盘在 draw.js
 	['components/fengshui/engine/draw.js', '', '风水画布只在用户户型图 / 罗盘皮肤之上作画,墨色按照片 / 盘面皮肤成对定,不随界面主题(盘面随主题合同的风水豁免同一理由)'],
-	['components/fengshui/engine/exportCards.js', '', '风水导出卡是定色卡底(深色题头 + 浅色正文卡),墨色按卡底成对定,不随界面主题(盘面随主题合同的风水豁免同一理由)'],
 	['components/ziwei/ZWHouse.js', "starsvg.selectAll('text').attr('fill', coloropt.color)", '飞化星名徽:字压在 ZWConst.ZWColor 的徽标实底上(同一调用的 drawTextV 已把它当底画出,那一处由绘制助手成对算),字 × 徽标底由 ② 成对算 ≥ 4.5:1'],
 	['components/ziwei/ZWHouseSangHe.js', "starsvg.selectAll('text').attr('fill', coloropt.color)", '飞化星名徽:字压在 ZWConst.ZWColor 的徽标实底上(同一调用的 drawTextV 已把它当底画出,那一处由绘制助手成对算),字 × 徽标底由 ② 成对算 ≥ 4.5:1'],
 	['components/ziwei/ZWCommHouse.js', "huasvg.selectAll('text')", '运限 / 自化四化徽标字压在 ZWConst.ZWColor 的徽标实底上(不是盘面底),字 × 徽标底由 ② 逐个成对算 ≥ 4.5:1'],
@@ -708,7 +711,7 @@ const SERIES_CONSUMERS = [
 ];
 // 星名为键的十六进制色表(兜底扫描)里豁免的:[文件, 变量名, 理由]
 const PLANET_MAP_ALLOW = [
-	['components/fengshui/fengshuiData.js', 'WUXING_HEX', '风水五行色画在用户户型图 / 罗盘皮肤与定色导出卡上,不随界面主题(③ 的风水豁免同一理由)'],
+	['components/projection/ProjectionStage.js', 'SKY_TONES', '天球化成盘的动画:星光的颜色,只画在真实天空的画面上;落到盘上时换成盘自己的墨色,从 3D 星盘出发则一开始就用盘的墨色'],
 ];
 const PLANET_KEYS = new Set(['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto',
 	'SUN', 'MOON', 'MERCURY', 'VENUS', 'MARS', 'JUPITER', 'SATURN', 'URANUS', 'NEPTUNE', 'PLUTO', '日', '月', '水', '金', '火', '木', '土']);

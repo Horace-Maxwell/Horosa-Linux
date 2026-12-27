@@ -30,13 +30,13 @@ const YEAR_BAND_OPTIONS = [
 
 // 托勒密人生七阶各阶主题(自写概括):每阶一行,让「人生七阶」不只是年龄区间
 const AGE_STAGE_THEME = {
-	Moon: '婴幼:身心未定、随境而变,生长与适应为主',
-	Mercury: '童年求学:心智开启,学习、模仿与语言能力成形',
-	Venus: '少年:情感与欲望萌发,审美、恋慕与享乐倾向',
-	Sun: '青壮:立身成名,志向、荣誉与主导一生事业的阶段',
-	Mars: '中年:辛劳与严峻,担当、奋争并察觉盛年将过',
-	Jupiter: '老成:持重节制,声望、体面与退守之年',
-	Saturn: '暮年:精力衰退、迟缓内收,总结与安顿',
+	Moon: '婴幼：身心未定、随境而变，生长与适应为主',
+	Mercury: '童年求学：心智开启，学习、模仿与语言能力成形',
+	Venus: '少年：情感与欲望萌发，审美、恋慕与享乐倾向',
+	Sun: '青壮：立身成名，志向、荣誉与主导一生事业的阶段',
+	Mars: '中年：辛劳与严峻，担当、奋争并察觉盛年将过',
+	Jupiter: '老成：持重节制，声望、体面与退守之年',
+	Saturn: '暮年：精力衰退、迟缓内收，总结与安顿',
 };
 
 class AstroPlanetaryAges extends Component{
@@ -66,10 +66,10 @@ class AstroPlanetaryAges extends Component{
 			);
 		};
 		const columns = [
-			{ key: 'planet', title: '七政', render: (id) => (
+			{ key: 'planet', title: '行星', render: (id) => (
 				<span style={{ whiteSpace: 'nowrap' }}>
 					<span style={{ marginRight: 4 }}>{astroSymbol(id)}</span>
-					<span style={{ fontFamily: AstroConst.NormalFont }}>{AstroText.AstroTxtMsg[id] || id}</span>
+					<span data-horosa-i18n='astropt direction' style={{ fontFamily: AstroConst.TextFont }}>{AstroText.AstroTxtMsg[id] || id}</span>
 				</span>
 			) },
 			{ key: 'least', title: '小年', render: colCell('least') },
@@ -136,7 +136,7 @@ class AstroPlanetaryAges extends Component{
 				<WheelSplit
 					head={(
 						<SidePanelHead title="行星年龄" sub={`托勒密人生七阶${curAge !== null ? ` · 当前约 ${Math.trunc(curAge)} 岁` : ''}`}
-							desc="托勒密把一生分成七阶,依次由月、水、金、日、火、木、土掌管;行星年四档:小年为传统定数(七政小年之和为 129),中年为小年与大年之平均,大年为五星各自所辖界度数之和(日取 120、月取 108),极大年为传统极数。">
+							desc="托勒密把一生分成七阶，依次由月、水、金、日、火、木、土掌管；行星年四档：小年为传统定数(七政小年之和为 129)，中年为小年与大年之平均，大年为五星各自所辖界度数之和(日取 120、月取 108)，极大年为传统极数。">
 							<SideSection title="行星年四档">
 								<XQSegmented value={this.state.yearBand} options={YEAR_BAND_OPTIONS} onChange={this.handleYearBandChange} />
 							</SideSection>
@@ -163,10 +163,10 @@ class AstroPlanetaryAges extends Component{
 									const pos = b.sign ? `${cn(b.sign)}${(b.signlon !== null) ? (' ' + Math.floor(b.signlon) + '°') : ''}` : '';
 									return (
 										<div key={i} className={`horosa-age-band${b.active ? ' horosa-age-band--active' : ''}`}>
-											<span className="horosa-age-range" style={{ fontFamily: AstroConst.NormalFont }}>{range}</span>
+											<span className="horosa-age-range" style={{ fontFamily: AstroConst.TextFont }}>{range}</span>
 											<span className="horosa-age-glyph">{symbolWithMeaning(b.planet, this.props.showAstroMeaning)}</span>
-											<span style={{ fontFamily: AstroConst.NormalFont }}>{cn(b.planet)}{b.active ? ' · 当前' : ''}</span>
-											{pos ? <span className="horosa-age-pos" style={{ fontFamily: AstroConst.NormalFont }}>本命 {pos}</span> : null}
+											<span data-horosa-i18n='astropt direction' style={{ fontFamily: AstroConst.TextFont }}>{cn(b.planet)}{b.active ? ' · 当前' : ''}</span>
+											{pos ? <span className="horosa-age-pos" style={{ fontFamily: AstroConst.TextFont }}>本命 {pos}</span> : null}
 											{AGE_STAGE_THEME[b.planet] ? <div className="horosa-age-theme">{AGE_STAGE_THEME[b.planet]}</div> : null}
 										</div>
 									);

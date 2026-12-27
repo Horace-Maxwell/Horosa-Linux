@@ -94,8 +94,8 @@ function scanRefTargets(){
 
 describe('页面往统一件挂 ref 的地方', ()=>{
 	const hits = scanRefTargets();
-	test('扫得到(扫描不空转:黄道星释基点单选组就在里面)', ()=>{
-		expect(hits.some((h)=>h.name === 'XQRadio.Group' && /AstroZR\.js/.test(h.at))).toBe(true);
+	test('扫得到(扫描不空转)', ()=>{
+		expect(hits.length).toBeGreaterThan(0);
 	});
 	test('🔴 目标全是转 ref 的统一件', ()=>{
 		const bad = hits.filter((h)=>{ const C = resolve(h.name); return !(C && C.$$typeof === FORWARD_REF); }).map((h)=>`${h.at} <${h.name} ref=…>`);

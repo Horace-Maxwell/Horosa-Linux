@@ -69,11 +69,6 @@ export function isPointCalibrated(pointId){
 	return !!(p && p.passed);
 }
 
-export function pointCalibration(pointId){
-	const c = readCalibration();
-	return c && c.points[`${pointId}`] ? { ...c.points[`${pointId}`], model: c.model, at: c.at, drift: c.drift } : null;
-}
-
 // 每次真实回体都报一次模型号:与已校准的不同 → 记 drift(这次回答由调用方作废走回落)
 export function noteResponseModel(model){
 	const m = `${model || ''}`.trim();

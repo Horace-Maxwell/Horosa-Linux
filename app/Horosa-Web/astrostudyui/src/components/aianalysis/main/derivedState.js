@@ -5,7 +5,7 @@ import { withNewChartDefaults } from '../../../utils/newChartCapture';
 import { buildMaterialSearchText } from '../../../utils/aiAnalysisStore';
 import { resolveEffectiveTechniqueOptions } from '../../../utils/techniqueMountSettings';
 import { getProviderProtocolFamily, isOpenAiFamily, anthropicThinkingMode, temperatureMaxForFamily, thinkingLevelEffects, isReasoningModel, encodeModelSelection, parseModelSelection } from '../../../utils/aiAnalysisProviders';
-import { normalizeProfileModels, normalizeProfileChatModels, normalizeEmbeddingModels, sortByUpdatedDesc, compareByName } from './providerForm';
+import { normalizeProfileModels, normalizeProfileChatModels, normalizeEmbeddingModels, sortByUpdatedDesc, sortByTalkedDesc, compareByName } from './providerForm';
 import { TIMEPOINT_SOURCE_ID, NATAL_SOURCE_ID } from './sourceContext';
 import { matchesUserQuery } from '../../../utils/scriptMode';
 
@@ -209,9 +209,10 @@ export const computeReferenceOptions = ({ materialFolders, bundles, materials, t
 };
 
 // AIAnalysisMain 里 useMemo(…) 的回调(门面原位置换成调用它的箭头,依赖数组不变)
-export const computeFilteredConversations = ({ historyKeyword, conversations, historyFilter })=>{
+// contentHits = 聊过的内容里有这个词的对话 id(historyContentSearch.js 逐段读消息得出)
+export const computeFilteredConversations = ({ historyKeyword, conversations, historyFilter, contentHits })=>{
 	const keyword = `${historyKeyword || ''}`.trim().toLowerCase();
-	return sortByUpdatedDesc(conversations).filter((item)=>{
+	return sortByTalkedDesc(conversations).filter((item)=>{
 		if(item.archived && historyFilter.archived === 'active'){
 			return false;
 		}
@@ -245,8 +246,9 @@ export const computeFilteredConversations = ({ historyKeyword, conversations, hi
 			item.providerName,
 			item.providerType,
 			item.sourceRef && item.sourceRef.title,
+			item.partnerRef && item.partnerRef.title,
 		].join(' ').toLowerCase();
-		return matchesUserQuery(text, keyword);   // 界面繁体时照屏幕输入繁体也能命中
+		return !!(contentHits && contentHits.has(item.id)) || matchesUserQuery(text, keyword);   // 界面繁体时照屏幕输入繁体也能命中
 	});
 };
 

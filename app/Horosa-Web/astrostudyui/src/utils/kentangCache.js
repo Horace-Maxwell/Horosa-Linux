@@ -14,6 +14,7 @@
 //     prefetchKentang 直接拒绝 —— 含种子模块「可缓存不可预取」在代码层锁死。
 // kill-switch:horosa.perf.kentangCache(关=直通 fetchChartWithRetry,逐字节旧行为)。
 import { fetchChartWithRetry } from './chartFetch';
+import { noteSharedRequest } from './requestActivity';
 import { idbGet, idbScheduleWrite } from './idbCacheStore';
 import { kentangCacheEnabled } from './perfFlags';
 import { makeL3Rev } from './requestDedupe';
@@ -196,7 +197,7 @@ export async function cachedKentangFetch(url, fetchOpts, cfg){
 	// passthrough(HTTP !ok,body 未消费不可共享)各自直发一次旧路径,语义与无壳时一致。
 	if(inflight.has(key)){
 		try{
-			const r = await inflight.get(key);
+			const r = await noteSharedRequest(inflight.get(key), fetchOpts, url);
 			if(r && r.text !== undefined){
 				pm.computed();
 				return syntheticResponse(r.text, 'inflight');

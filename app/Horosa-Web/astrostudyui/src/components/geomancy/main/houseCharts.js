@@ -2,11 +2,16 @@
 // 从 GeomancyMain.js 按职责拆出的 GeomancyMain 方法:this 仍是 GeomancyMain 实例,门面里 mixinMethods(GeomancyMain, …) 原样挂回原型(与写在类里等价)。
 // 读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
 import React from 'react';
-import { XQDesignScaleBox } from '../../xq-ui';
+import { XQDesignScaleBox, XQSegmented } from '../../xq-ui';
+import CastStart from '../../common/CastStart';
+import Hint from '../../common/Hint';
 import { AstroFont } from '../../../constants/AstroConst';
 import { PCHART_ZODIAC_OPTIONS } from '../geomancyOptions';
 import { createDeferredResizeObserver } from '../../../utils/deferredResizeObserver';
 import { signGlyph, PLANET_GLYPH_BY_ZH, PLANET_GLYPH_BY_EN, NORTH_POLYGONS, MEDIEVAL_POLYGONS, GEOMANCY_SQUARE_DESIGN_W, GEOMANCY_SQUARE_DESIGN_H, GEOMANCY_POLY_DESIGN_W, GEOMANCY_POLY_DESIGN_H } from './tables';
+import { BOARD_PROSE_ATTR } from '../../../utils/scriptModeScope';
+
+const PROSE = { [BOARD_PROSE_ATTR]: '' };   // 盘心的题字是界面文字:日文界面照常译
 
 export const houseChartMethods = {
 	// [方形宫盘] 中世纪通行之方盘:四方十二宫环列、中心留作提要。
@@ -168,8 +173,8 @@ export const houseChartMethods = {
 					<em
 						className={`horosa-geomancy-greek-mark is-${k}`}
 						key={k}
-						title={k === 'fortune' ? '地占式福点:好运所在、身体健康、财富、事业成败、心理素质'
-							: '地占式灵点:意志、梦想、希望、追求、欲望、幻想'}
+						title={k === 'fortune' ? '地占式福点：好运所在、身体健康、财富、事业成败、心理素质'
+							: '地占式灵点：意志、梦想、希望、追求、欲望、幻想'}
 					>{k === 'fortune' ? '福' : '灵'}</em>
 				))}
 			</span>
@@ -193,7 +198,7 @@ export const houseChartMethods = {
 		if(mode === 'sequential'){ return null; }
 		return (
 			<div className="horosa-geomancy-planet-hint">
-				{`已选${mode === 'astro_bytwelves' ? '占星定局乙' : '占星定局甲'} —— 本式非十二宫盘,不呈现落星;切至十二宫盘/方形宫盘/北印度式/中世纪盘可见。`}
+				{`${mode === 'astro_bytwelves' ? '占星定局乙' : '占星定局甲'}：这个盘式不显示落星`}
 			</div>
 		);
 	},
@@ -294,7 +299,7 @@ export const houseChartMethods = {
 	renderCenter(){
 		const result = this.state.result;
 		if(!result){
-			return <div className="horosa-geomancy-empty">输入所问之事后点「起盘」,生成地占护盾方盘与十二宫盘</div>;
+			return <CastStart title="天文地占" board="shield" action="起盘" onStart={()=>this.clickCast()} />;
 		}
 		const reading = result.reading || {};
 		const hasSikidy = !!reading.sikidy;
@@ -318,25 +323,26 @@ export const houseChartMethods = {
 					: view === 'hakata' ? this.renderHakata(reading)
 						: view === 'ifa' ? this.renderIfa(reading)
 							: this.renderShield(reading);
+		// 后四种要有对应的数据才列出来(流派 / 左栏开关带来的),不摆点了没反应的选项
+		const views = [
+			{ value: 'square', label: '护盾方盘' },
+			{ value: 'pyramid', label: '金字塔盘' },
+			{ value: 'wheel', label: '十二宫盘' },
+			{ value: 'squarehouse', label: '方形宫盘' },
+			{ value: 'north', label: '北印度式' },
+			{ value: 'medieval', label: '中世纪盘' },
+			hasSikidy ? { value: 'sikidy', label: '异或表盘' } : null,
+			hasHakata ? { value: 'hakata', label: '四片盘' } : null,
+			hasIfa ? { value: 'ifa', label: '结构对照盘' } : null,
+			hasPChart ? { value: 'planetwheel', label: '行星地占盘' } : null,
+		].filter(Boolean);
 		return (
 			<div className="horosa-geomancy-board">
-				<div className="horosa-geomancy-board-switch">
-					<button type="button" className={`horosa-geomancy-switch-btn${view === 'square' ? ' is-active' : ''}`} onClick={()=>this.setCenterView('square')}>护盾方盘</button>
-					<button type="button" className={`horosa-geomancy-switch-btn${view === 'pyramid' ? ' is-active' : ''}`} onClick={()=>this.setCenterView('pyramid')}>金字塔盘</button>
-					<button type="button" className={`horosa-geomancy-switch-btn${view === 'wheel' ? ' is-active' : ''}`} onClick={()=>this.setCenterView('wheel')}>十二宫盘</button>
-					<button type="button" className={`horosa-geomancy-switch-btn${view === 'squarehouse' ? ' is-active' : ''}`} onClick={()=>this.setCenterView('squarehouse')}>方形宫盘</button>
-					<button type="button" className={`horosa-geomancy-switch-btn${view === 'north' ? ' is-active' : ''}`} onClick={()=>this.setCenterView('north')}>北印度式</button>
-					<button type="button" className={`horosa-geomancy-switch-btn${view === 'medieval' ? ' is-active' : ''}`} onClick={()=>this.setCenterView('medieval')}>中世纪盘</button>
-					{hasSikidy ? <button type="button" className={`horosa-geomancy-switch-btn${view === 'sikidy' ? ' is-active' : ''}`} onClick={()=>this.setCenterView('sikidy')}>异或表盘</button> : null}
-					{hasHakata ? <button type="button" className={`horosa-geomancy-switch-btn${view === 'hakata' ? ' is-active' : ''}`} onClick={()=>this.setCenterView('hakata')}>四片盘</button> : null}
-					{hasIfa ? <button type="button" className={`horosa-geomancy-switch-btn${view === 'ifa' ? ' is-active' : ''}`} onClick={()=>this.setCenterView('ifa')}>结构对照盘</button> : null}
-					{/* [行星地占盘] 左栏开启后方出此钮 —— 无数据不摆死按钮 */}
-					{hasPChart ? <button type="button" className={`horosa-geomancy-switch-btn${view === 'planetwheel' ? ' is-active' : ''}`} onClick={()=>this.setCenterView('planetwheel')}>行星地占盘</button> : null}
-				</div>
+				<XQSegmented className="horosa-geomancy-board-switch" aria-label="盘式" value={view} onChange={(e)=>this.setCenterView(e.target.value)} options={views} />
 				{['wheel', 'squarehouse', 'north', 'medieval'].indexOf(view) < 0 ? this.renderPlanetHint(reading) : null}
 				{/* 方形宫盘 / 两式方盘按舞台可用高定边长:舞台挂 is-fit-height(弹性基准 0,高 = 可用高,确定值)——
 				    此前舞台按内容定基准、盘又按舞台高的百分比定边,循环依赖让结果随切换历史漂(同一窗口时而 757、时而 812,后者撑出滚动条) */}
-				<div className={`horosa-geomancy-board-stage${['squarehouse', 'north', 'medieval'].indexOf(view) >= 0 ? ' is-fit-height' : ''}`}>{stage}</div>
+				<div data-horosa-export-root="geomancy" data-figure-fluid="flow" className={`horosa-geomancy-board-stage${['squarehouse', 'north', 'medieval'].indexOf(view) >= 0 ? ' is-fit-height' : ''}`}>{stage}</div>
 			</div>
 		);
 	},
@@ -392,7 +398,7 @@ export const houseChartMethods = {
 				<div className="horosa-geomancy-shield-title">
 					{`行星地占盘 · 七政报数落宫`}
 					<span className="horosa-geomancy-pyr-tip">
-						{`星座表:${(PCHART_ZODIAC_OPTIONS.find((o)=>o.key === pc.zodiac_table) || {}).label || pc.zodiac_table}`}
+						{`星座表：${(PCHART_ZODIAC_OPTIONS.find((o)=>o.key === pc.zodiac_table) || {}).label || pc.zodiac_table}`}
 					</span>
 				</div>
 				<svg role="group" aria-label="地占宫位轮盘" viewBox={`0 0 ${SIZE} ${SIZE}`} className="horosa-geomancy-wheel-svg horosa-plain-text-board" xmlns="http://www.w3.org/2000/svg">
@@ -411,15 +417,18 @@ export const houseChartMethods = {
 						);
 					})}
 					{glyphs}
-					<text x={C} y={C - 10} className="horosa-geomancy-wheel-center-title" textAnchor="middle">行星地占</text>
-					<text x={C} y={C + 16} className="horosa-geomancy-wheel-center-sub" textAnchor="middle">
+					<text x={C} y={C - 10} {...PROSE} className="horosa-geomancy-wheel-center-title" textAnchor="middle">行星地占</text>
+					<text x={C} y={C + 16} {...PROSE} className="horosa-geomancy-wheel-center-sub" textAnchor="middle">
 						{`上升 ${pc.asc_sign_zh}`}
 					</text>
 				</svg>
 				<div className="horosa-geomancy-planet-hint">
-					{`首图 ${pc.first_figure} 定上升,顺序排列黄道十二宫;七政各起报数(四数求和除十二取余,余零入十二宫)。`}
-					{pc.nodes ? '北交同法、南交取其对宫。' : ''}
-					{pc.extras ? '月孛与三王星为传本可选加项。' : ''}
+					{`首图 ${pc.first_figure} 定上升`}
+					<Hint>
+						{`首图 ${pc.first_figure} 定上升，顺序排列黄道十二宫；七政各起报数(四数求和除十二取余，余零入十二宫)。`}
+						{pc.nodes ? '北交同法、南交取其对宫。' : ''}
+						{pc.extras ? '月孛与三王星为传本可选加项。' : ''}
+					</Hint>
 				</div>
 			</div>
 		);

@@ -2,11 +2,13 @@
 // 中栏:12×12 网格(行=宫,列=微段),点选/输入黄经 → ×12(命名微段)/×13(图式月位)/×277(历日)联动高亮。
 // 右栏:所选微段全对应(旺星/身体/配料/巫术)+ 算法说明 + 变体差异。
 import { Component } from 'react';
-import { XQSelect } from '../xq-ui';
+import { XQSelect, XQSideNote, XQSideSection } from '../xq-ui';
+import { sideSectionIcon } from '../../constants/sideSectionIcons';
 import { BABYLON_SIGNS, MICROZODIAC_EXTRA, babylonSign } from '../../divination/data/babylonianData';
 import { dodeca12, microSegment, kalendertextD, kalendertextK, lonToSchematicDate, buildMicroGrid } from '../../divination/babylon/microzodiac';
 import { lonToSignDeg, signDegToLon, sexFormat } from '../../divination/babylon/units';
 import { pressable } from '../../utils/pressable';
+import BabylonFrame from './BabylonFrame';
 
 const GRID = buildMicroGrid();
 
@@ -54,23 +56,53 @@ class BabylonMicrozodiac extends Component{
 			{ value: 'custom', label: '自选微段(点网格)' },
 		];
 		return (
-			<div className="horosa-babylon-body" style={{ height: this.props.height }}>
-				<div className="horosa-babylon-stage" style={{ padding: 12 }}>
-					<div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8, width: '100%', maxWidth: 1180 }}>
-						<XQSelect size="small" style={{ minWidth: 150 }} value={this.state.source}
-							options={srcOptions}
-							onChange={(v) => {
-								this._touched = true;
-								if(v === 'moon'){ this.setLon(lons.moon, 'moon'); }
-								else if(v === 'sun'){ this.setLon(lons.sun, 'sun'); }
-								else if(v === 'custom'){ this.setState({ source: 'custom' }); }   // 保持当前经度
-								else { this.setLon(signDegToLon(10, 17), 'classic'); }
-							}} />
-						<span style={{ fontSize: 12.5 }}>
-							当前位置:<b>{selSign ? selSign.cn : sign} {sexFormat(deg, { frac: 1 })}°</b>(L={L.toFixed(2)}°)
-						</span>
-						<span style={{ fontSize: 11, color: 'var(--horosa-text-secondary)' }}>点网格单元可任选微段中点</span>
+			<BabylonFrame frame={this.props.frame} tools={(
+				<XQSideSection iconName={sideSectionIcon('target')} title="取哪个位置" collapsible={false} className="horosa-side-input-section">
+					<XQSelect size="small" style={{ width: '100%' }} aria-label="取哪个位置" value={this.state.source}
+						options={srcOptions}
+						onChange={(v) => {
+							this._touched = true;
+							if(v === 'moon'){ this.setLon(lons.moon, 'moon'); }
+							else if(v === 'sun'){ this.setLon(lons.sun, 'sun'); }
+							else if(v === 'custom'){ this.setState({ source: 'custom' }); }   // 保持当前经度
+							else { this.setLon(signDegToLon(10, 17), 'classic'); }
+						}} />
+					<XQSideNote>点网格单元可任选微段中点</XQSideNote>
+				</XQSideSection>
+			)} right={(
+				<>
+					<div className="horosa-babylon-card">
+						<div className="horosa-babylon-card-title">三算法读出(变体 {variant})</div>
+						<div>·「十二分」dodecatemorion:宫内度 {sexFormat(deg, { frac: 1 })}° × 12 → <b>{(() => { const r = lonToSignDeg(dd.lon); const si = babylonSign(r.sign); return `${si ? si.cn : r.sign} ${sexFormat(r.deg, { frac: 1 })}°`; })()}</b></div>
+						<div>· 命名微段：{selSign ? selSign.cn : ''}第 {dd.microIndex} 段 → 微宫 <b>{microSignInfo ? microSignInfo.cn : ''}</b></div>
+						<div>· ×13(图式月):13×L mod 360 = <b>{d13.toFixed(1)}°</b>({(() => { const si = babylonSign(seg13.sign); return `${si ? si.cn : ''} ${sexFormat(seg13.deg, { frac: 1 })}°`; })()})</div>
+						<div>· ×277(历日逆映射)：277×L mod 360 = <b>{k277.toFixed(1)}°</b> → 图式 {dateOf277.M} 月 {Math.round(dateOf277.d)} 日</div>
+						<div className="horosa-babylon-caveat">
+							恒等式 13×277 = 3601 ≡ 1 (mod 360)：乘 277 撤销乘 13(楔文 277 写作 4,37)。
+							×12=仅距角(2.5°微↔30°实);×13=×12+随日 1°(月全日动)；变体 A(加于宫起点)与 B(加于点本身)结果可差约 29°，楔文方案表行如 B。
+						</div>
 					</div>
+					<div className="horosa-babylon-card">
+						<div className="horosa-babylon-card-title">所在宫对应({selSign ? selSign.cn : ''})</div>
+						<div>身体部位：{selSign ? selSign.body : '—'}({selSign ? selSign.bodyAkk : ''})</div>
+						<div>仪式配料：{selSign ? selSign.ingredient : '—'}</div>
+						<div>巫术/咒类：{selSign && selSign.magic ? selSign.magic : '(该宫未见楔文记载)'}</div>
+						<div>旺星(秘密之屋)：{selSign && selSign.exaltOf ? ({ sun: '太阳', moon: '月亮', jupiter: '木星', mercury: '水星', saturn: '土星', mars: '火星', venus: '金星' }[selSign.exaltOf]) : '(无)'}</div>
+						<div className="horosa-babylon-caveat">
+							配料或为理论性/暗名(「狮血」类代号)。逐宫「石–草–木」与「城市/神庙」两栏：{MICROZODIAC_EXTRA.stones.caveat}
+						</div>
+					</div>
+					<div className="horosa-babylon-card">
+						<div className="horosa-babylon-card-title">微段网格结构</div>
+						<div>每宫 12 微段 × 2;30° = 144 段；首段=本宫、续段顺黄道：微宫 = ((宫−1+段−1) mod 12)+1。</div>
+						<div className="horosa-babylon-caveat">{MICROZODIAC_EXTRA.microzodiac13} 受孕预兆圆图：{MICROZODIAC_EXTRA.conception}</div>
+					</div>
+				</>
+			)}>
+				<div className="horosa-babylon-stage is-doc">
+					<p className="xq-bab-at">
+						当前位置：<b>{selSign ? selSign.cn : sign} {sexFormat(deg, { frac: 1 })}°</b>(L={L.toFixed(2)}°)
+					</p>
 					<div className="horosa-babylon-grid144">
 						<div className="cell head">宫\段</div>
 						{Array.from({ length: 12 }, (_, k) => (
@@ -98,40 +130,11 @@ class BabylonMicrozodiac extends Component{
 							)
 						))}
 					</div>
-					<div style={{ fontSize: 12, opacity: 0.7, marginTop: 8, width: '100%', maxWidth: 1180 }}>
-						红框 = 当前位置所在微段;绿虚框 = ×13 图式月位所落微段。单元字 = 该微段所属「微宫」(自本宫起顺数)。
+					<div className="horosa-babylon-caveat">
+						红框 = 当前位置所在微段；绿虚框 = ×13 图式月位所落微段。单元字 = 该微段所属「微宫」(自本宫起顺数)。
 					</div>
 				</div>
-				<div className="horosa-babylon-readout">
-					{this.props.schemePanel}
-					<div className="horosa-babylon-card">
-						<div className="horosa-babylon-card-title">三算法读出(变体 {variant})</div>
-						<div>·「十二分」dodecatemorion:宫内度 {sexFormat(deg, { frac: 1 })}° × 12 → <b>{(() => { const r = lonToSignDeg(dd.lon); const si = babylonSign(r.sign); return `${si ? si.cn : r.sign} ${sexFormat(r.deg, { frac: 1 })}°`; })()}</b></div>
-						<div>· 命名微段:{selSign ? selSign.cn : ''}第 {dd.microIndex} 段 → 微宫 <b>{microSignInfo ? microSignInfo.cn : ''}</b></div>
-						<div>· ×13(图式月):13×L mod 360 = <b>{d13.toFixed(1)}°</b>({(() => { const si = babylonSign(seg13.sign); return `${si ? si.cn : ''} ${sexFormat(seg13.deg, { frac: 1 })}°`; })()})</div>
-						<div>· ×277(历日逆映射):277×L mod 360 = <b>{k277.toFixed(1)}°</b> → 图式 {dateOf277.M} 月 {Math.round(dateOf277.d)} 日</div>
-						<div className="horosa-babylon-caveat">
-							恒等式 13×277 = 3601 ≡ 1 (mod 360):乘 277 撤销乘 13(楔文 277 写作 4,37)。
-							×12=仅距角(2.5°微↔30°实);×13=×12+随日 1°(月全日动);变体 A(加于宫起点)与 B(加于点本身)结果可差约 29°,楔文方案表行如 B。
-						</div>
-					</div>
-					<div className="horosa-babylon-card">
-						<div className="horosa-babylon-card-title">所在宫对应({selSign ? selSign.cn : ''})</div>
-						<div>身体部位:{selSign ? selSign.body : '—'}({selSign ? selSign.bodyAkk : ''})</div>
-						<div>仪式配料:{selSign ? selSign.ingredient : '—'}</div>
-						<div>巫术/咒类:{selSign && selSign.magic ? selSign.magic : '(该宫未见楔文记载)'}</div>
-						<div>旺星(秘密之屋):{selSign && selSign.exaltOf ? ({ sun: '太阳', moon: '月亮', jupiter: '木星', mercury: '水星', saturn: '土星', mars: '火星', venus: '金星' }[selSign.exaltOf]) : '(无)'}</div>
-						<div className="horosa-babylon-caveat">
-							配料或为理论性/暗名(「狮血」类代号)。逐宫「石–草–木」与「城市/神庙」两栏:{MICROZODIAC_EXTRA.stones.caveat}
-						</div>
-					</div>
-					<div className="horosa-babylon-card">
-						<div className="horosa-babylon-card-title">微段网格结构</div>
-						<div>每宫 12 微段 × 2;30° = 144 段;首段=本宫、续段顺黄道:微宫 = ((宫−1+段−1) mod 12)+1。</div>
-						<div className="horosa-babylon-caveat">{MICROZODIAC_EXTRA.microzodiac13} 受孕预兆圆图:{MICROZODIAC_EXTRA.conception}</div>
-					</div>
-				</div>
-			</div>
+			</BabylonFrame>
 		);
 	}
 }

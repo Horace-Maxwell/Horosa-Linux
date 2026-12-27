@@ -1,7 +1,5 @@
 import { Component } from 'react';
 import { Row, Col, Popover} from 'antd';
-import { randomStr } from '../../utils/helper';
-import { BaZiMsg } from '../../msg/bazimsg';
 import { baziAgeText } from './baziAgeText';
 
 function gongName(gong12, palace, part){

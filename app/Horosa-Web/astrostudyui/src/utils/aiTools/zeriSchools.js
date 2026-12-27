@@ -3,9 +3,8 @@
 // 用事人本命(可选)用各页自己的 resolveNatal 解析;后端两家与择日页同一按月切段编排。只读、不写任何记录。
 // 奇门择日的盘面口径 = 内嵌奇门页的整套排盘设置(你在奇门页亲手设的,没存过 = 出厂值;与择日工作台首开播种同一口径)。
 // 三式择日:每个时刻只排条件涉及的那几家(六壬 / 奇门 / 太乙),跨度上限比单家小。
-import { defaultAfter23NewDay, defaultLateZiHourUseNextDay } from '../dayBoundary';
 import { indiaNatalPayload } from '../../divination/zeri/indiaZeriNatal';
-import { wallTextToMs, msToWallText } from '../../divination/zeri/hourlyScanEngine';
+import { scanEndTime } from '../../divination/zeri/hourlyScanEngine';
 
 export const ZERI_SCHOOLS = ['huangli', 'bazi', 'ziwei', 'liureng', 'taiyi', 'qimen', 'sanshi', 'qizheng', 'india'];
 export const ZERI_UNSUPPORTED = {};
@@ -32,7 +31,7 @@ const SPECS = {
 			const [ct, eng, host, opt, cal] = await Promise.all([import('../../divination/zeri/baziZeriConditionTypes'), import('../../divination/zeri/baziZeriScanEngine'), import('../../components/zeri/BaziZeriMain'), import('../baziStoredOpt'), import('../../divination/zeri/zeriPageCalibre')]);
 			// 与八字择日宿主同一扫描口径:工作台出厂参数 + 八字页保存的南半球月令 / 命宫起法 / 天医口径 / 交节比较(内嵌八字页起盘就读这一份)
 			const pageOpts = ()=>{ const o = {}; cal.BAZI_PAGE_SCAN_KEYS.forEach((k)=>{ o[k] = opt.storedBaziOptValue(k) || cal.BAZI_PAGE_FACTORY[k]; }); return o; };
-			const calibreOf = (o)=>{ const d = cal.BAZI_PAGE_SCAN_KEYS.filter((k)=>o[k] !== cal.BAZI_PAGE_FACTORY[k]); return d.length ? `工作台出厂参数;八字页设置:${d.map((k)=>({ southMonth: '南半球月令对冲', minggongMethod: o.minggongMethod === 'fengyou' ? '命宫星命式（逢酉安身）' : '命宫子平数法', tianyiSchool: '天医子平口径', jieqiFrame: '交节按绝对时刻' })[k] || k).join(' · ')}` : '工作台出厂参数;八字页设置全缺省'; };
+			const calibreOf = (o)=>{ const d = cal.BAZI_PAGE_SCAN_KEYS.filter((k)=>o[k] !== cal.BAZI_PAGE_FACTORY[k]); return d.length ? `工作台出厂参数；八字页设置：${d.map((k)=>({ southMonth: '南半球月令对冲', minggongMethod: o.minggongMethod === 'fengyou' ? '命宫星命式（逢酉安身）' : '命宫子平数法', tianyiSchool: '天医子平口径', jieqiFrame: '交节按绝对时刻' })[k] || k).join(' · ')}` : '工作台出厂参数；八字页设置全缺省'; };
 			return { registry: ct.BAZI_CONDITION_TYPES, compile: ct.compileBaziTree, scan: eng.scanBazi, explain: eng.explainBaziAt, resolveNatal: host.resolveNatal, defaults: ()=>({ ...host.baziZeriFullDefaultOptions(), ...pageOpts() }), calibreOf };
 		},
 	},
@@ -55,7 +54,7 @@ const SPECS = {
 				// 只改了晚子时、没给安命农历日口径:按页面同一条规则(ziweiPageScanOptions)从晚子时推出来,不留着页面原值
 				afterOptions: (o, applied)=>((applied && 'lateZi' in applied && !('ziweiLunarBasis' in applied)) ? { ...o, ziweiLunarBasis: zo.lunarBasisFromLateZi(o.lateZi) } : o),
 				defaults: ()=>host.ziweiZeriScanOptions(host.ziweiZeriFullDefaultOptions(), engine()),
-				calibreOf: (o)=>`工作台出厂参数;${zo.ziweiZeriCalibreText(o)}`,
+				calibreOf: (o)=>`工作台出厂参数；${zo.ziweiZeriCalibreText(o)}`,
 			};
 		},
 	},
@@ -89,7 +88,7 @@ const SPECS = {
 		async load(){
 			const [ct, eng, host] = await Promise.all([import('../../divination/zeri/sanshiZeriConditionTypes'), import('../../divination/zeri/sanshiZeriScanEngine'), import('../../components/zeri/SanshiZeriMain')]);
 			// 条件可跨三家混排(lr_ / qm_ / ty_ 前缀);本命只给六壬家的本命类条件用
-			return { registry: ct.SANSHI_CONDITION_TYPES, compile: ct.compileSanshiTree, scan: eng.scanSanshi, explain: eng.explainSanshiAt, resolveNatal: host.resolveNatal, defaults: ()=>host.sanshiZeriHeadlessScanOptions(), calibreOf: ()=>'工作台出厂参数;三式页出厂口径' };
+			return { registry: ct.SANSHI_CONDITION_TYPES, compile: ct.compileSanshiTree, scan: eng.scanSanshi, explain: eng.explainSanshiAt, resolveNatal: host.resolveNatal, defaults: ()=>host.sanshiZeriHeadlessScanOptions(), calibreOf: ()=>'工作台出厂参数；三式页出厂口径' };
 		},
 	},
 	qizheng: {
@@ -133,31 +132,28 @@ export function natalArgsOfRecord(rec){
 }
 export { natalFromBirth };
 
+// 印度的本命月宿 / 月座:indiaNatal 与工作台参数(options.natalMoonNak / natalMoonSign,列方案回的就是这一种)两种给法同一件事,前者优先
+export function indiaNatalOf(options, indiaNatal){
+	const o = options || {};
+	const n = indiaNatal || {};
+	return { natalMoonNak: Number(n.moonNak || o.natalMoonNak || 0), natalMoonSign: Number(n.moonSign || o.natalMoonSign || 0) };
+}
 // 后端两家:与择日页同一请求体(时刻串带秒、地点、口径)+ 印度的本命月宿 / 月座
 export function remotePayloadOf(school, cfg, geo, options, compiled, indiaNatal){
 	const base = {
-		startDate: cfg.startDate, startTime: `${cfg.startTime || '00:00'}:00`, endDate: cfg.endDate, endTime: `${cfg.endTime || '23:59'}:59`,
+		startDate: cfg.startDate, startTime: `${cfg.startTime || '00:00'}:00`, endDate: cfg.endDate, endTime: scanEndTime(cfg.endTime),
 		zone: geo.zone || '+08:00', gpsLat: geo.gpsLat, gpsLon: geo.gpsLon, ...options, conditions: compiled,
 	};
-	if(school === 'india' && indiaNatal){
-		const natal = indiaNatalPayload(indiaNatal.moonNak, indiaNatal.moonSign);   // 与择日页同一出处(月座后端 0..11)
+	if(school === 'india'){
+		const n = indiaNatalOf(options, indiaNatal);
+		const natal = indiaNatalPayload(n.natalMoonNak, n.natalMoonSign);   // 与择日页同一出处(月座后端 0..11)
 		if(natal){ base.natal = natal; }
 	}
 	return base;
 }
 
-// 后端区间 → 与本机引擎同形的行(pickEnd = 末尾内缩一分钟;按扫描时区墙钟手算分钟数,不经本机时区)
-export function normalizeRemoteRows(intervals){
-	// 墙钟轴与本机扫描引擎同一单源(民用历:0–99 年不当 19xx、1582 以前儒略历;年补足 4 位)
-	const wallMs = (s)=>wallTextToMs(`${s}`.replace('T', ' '));
-	const fmt = (ms)=>msToWallText(ms);
-	return (intervals || []).map((iv)=>{
-		const sMs = wallMs(iv.start);
-		const eMs = wallMs(iv.end);
-		const ok = Number.isFinite(sMs) && Number.isFinite(eMs);
-		return { start: iv.start, end: iv.end, pick: iv.pick, pickEnd: ok && eMs - sMs > 60000 ? fmt(eMs - 60000) : iv.pick, durationMin: ok ? Math.max(1, Math.round((eMs - sMs) / 60000)) : 1 };
-	});
-}
+// 后端区间 → 与本机引擎同形的行(与择日页同一个函数)
+export { remoteIntervalRows as normalizeRemoteRows } from '../../divination/zeri/scanOrchestrator';
 
 // ── 工作台扫描参数(与各择日页工作台同一份字段描述:八字 / 六壬 / 太乙 / 三式 / 七政 / 印度)──
 // 黄历没有工作台参数;奇门择日的口径就是奇门页的整套排盘设置(set_settings facet=page page=dunjia 改)。八字 / 紫微另收各自技法页的扫描口径键,只对这一次。
@@ -241,7 +237,7 @@ export function applyZeriOptions(fields, base, given){
 	Object.keys(applied).forEach((k)=>{
 		const f = byKey[k];
 		const off = (typeof f.when === 'function' && !f.when(out)) || (typeof f.disabled === 'function' && f.disabled(out));
-		if(off){ ignored.push({ key: k, reason: '已收下,但在这一组合下不起作用(与择日页置灰同一判据)' }); }
+		if(off){ ignored.push({ key: k, reason: '已收下，但在这一组合下不起作用(与择日页置灰同一判据)' }); }
 	});
 	return { options: out, applied, ignored };
 }
@@ -256,5 +252,5 @@ export function zeriOptionsCalibre(fields, applied){
 		const hit = choices.find((x)=>`${x.value}` === `${applied[k]}`);
 		return `${f.label || k}=${hit ? hit.label : applied[k]}`;
 	});
-	return parts.length ? `本次指定:${parts.join('、')}` : '';
+	return parts.length ? `本次指定：${parts.join('、')}` : '';
 }

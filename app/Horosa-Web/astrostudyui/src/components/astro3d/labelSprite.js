@@ -1,13 +1,11 @@
 // 3D 星盘标签 sprite 系统(WS-1 标签换代)。
 //
-// 旧路径 TextGeometry:每个标签几百~几千三角形 + typeface JSON 字形解析,数百标签
-// =主要几何/内存税;且固定朝向,背面视角文字镜像不可读。
-// 新路径 canvas sprite:每标签 1 个 quad(SpriteMaterial),billboard 恒面向相机、
+// 做法:每标签 1 个 quad(SpriteMaterial),billboard 恒面向相机、
 // 遮挡关系正确;占星字形直接用 ywastrochart 网页字体画进 canvas(与 2D 盘同源字形,
 // App 已有 @font-face,此处再经 FontFace API 显式确保 3D 首绘前就绪)。
-// kill-switch:horosa.perf.astro3dSpriteLabels=0 → 回旧 TextGeometry 观感。
 import * as THREE from 'three';
 import astroFontUrl from '../../assets/ywastrochart.woff2';
+import { toDisplayScript } from '../../utils/scriptMode';
 
 let fontReadyPromise = null;
 
@@ -82,12 +80,19 @@ export function liftLuma(hexColor, minLuma){
  * @param {object} opt { worldSize:世界高度(对齐旧 TextGeometry 的 size 观感),
  *                       color:'#rrggbb'|number, fontFamily, weight,
  *                       minLuma:0-1 亮度下限(深色符号黑底可读;0/缺省=原色零回归),
- *                       glow:true=同色柔光晕两遍绘制(自发光观感,黑底醒目) }
+ *                       glow:true=同色柔光晕两遍绘制(自发光观感,黑底醒目),
+ *                       halo:'#rrggbb' 底色柔边(字背后的线在字周围自然断开;与 glow 二选一),
+ *                       scope:文字按哪个分区的译名画(不给 = 画布通例:日文界面只换字形),
+ *                       px:贴图里的字号(缺省 128;屏幕上字小的给 64,缩得少、边更清楚) }
+ * sprite.userData.emRatio / inkRatio = 字号占贴图高的比例 / 墨迹占贴图宽的比例(按屏幕像素定字号、算占位时用)
  * 标某个点的名牌可在 sprite.userData.labelSide = { side:'above'|'below', gap:字高的倍数 } 注明:
  * 名牌沿径向往外放,从球外看与点错开,从球心看(视线与径向重合)却正压在点上;
  * 站在球心看的宿主按它把名牌挪到点的上方 / 下方(只改 sprite.center,不动位置),桌面不读这个字段
  */
-export function makeTextSprite(text, opt = {}){
+export function makeTextSprite(raw, opt = {}){
+	// 给了分区的名牌整句换成当前界面的说法再量再画(日文界面用译名,不是只换字形);符号字体的字形不换
+	const shown = ()=>(opt.scope && !opt.fontFamily ? toDisplayScript(raw, opt.scope) : raw);
+	let text = shown();
 	const worldSize = opt.worldSize || 5;
 	const fontFamily = opt.fontFamily || "-apple-system, 'PingFang SC', sans-serif";
 	const weight = opt.weight || 'normal';
@@ -109,8 +114,9 @@ export function makeTextSprite(text, opt = {}){
 	};
 	// 量尺寸:建 sprite 时量一次;字体到位 / 简繁切换后重画前再量一次(兜底字体量出的墨迹框套不住真字形)
 	const layout = ()=>{
-		let px = 128; // 64 时大 worldSize 拉伸发糊(用户实测反馈)
-		let pad = opt.glow ? Math.ceil(px * 0.24) : 4; // 光晕要出血位,防裁边
+		text = shown();
+		let px = opt.px || 128; // 64 时大 worldSize 拉伸发糊(用户实测反馈)
+		let pad = opt.glow || opt.halo ? Math.ceil(px * 0.24) : 4; // 光晕要出血位,防裁边
 		const ctx = canvas.getContext('2d');
 		ctx.font = `${weight} ${px}px ${fontFamily}`;
 		let ink = inkOf(ctx.measureText(text));
@@ -118,7 +124,7 @@ export function makeTextSprite(text, opt = {}){
 		// 按比例缩字号重测,保证整句完整;sprite 世界尺寸由 worldSize 控制,观感不变。
 		if(Math.ceil(ink.w) + pad * 2 > 2048){
 			px = Math.max(32, Math.floor(px * (2048 - pad * 2) / ink.w));
-			pad = opt.glow ? Math.ceil(px * 0.24) : 4;
+			pad = opt.glow || opt.halo ? Math.ceil(px * 0.24) : 4;
 			ctx.font = `${weight} ${px}px ${fontFamily}`;
 			ink = inkOf(ctx.measureText(text));
 		}
@@ -127,7 +133,7 @@ export function makeTextSprite(text, opt = {}){
 			px, pad,
 			drawX: pad + Math.max(0, ink.l),
 			w: Math.min(2048, Math.ceil(ink.w) + pad * 2),
-			h: Math.ceil(px * 1.3) + (opt.glow ? pad : 0),
+			h: Math.ceil(px * 1.3) + (opt.glow || opt.halo ? pad : 0),
 		};
 	};
 	let L = layout();
@@ -141,7 +147,13 @@ export function makeTextSprite(text, opt = {}){
 		ctx2.font = `${weight} ${px}px ${fontFamily}`;
 		ctx2.textBaseline = 'top';
 		ctx2.fillStyle = color;
-		if(opt.glow){
+		if(opt.halo){
+			ctx2.shadowColor = opt.halo;
+			ctx2.shadowBlur = px * 0.2;
+			for(let i = 0; i < 4; i += 1){ ctx2.fillText(text, drawX, px * 0.1 + pad * 0.4); }
+			ctx2.shadowBlur = 0;
+			ctx2.fillText(text, drawX, px * 0.1 + pad * 0.4);
+		}else if(opt.glow){
 			// 一遍收敛光晕打底 + 双遍无阴影锐利本体收笔:发光但不糊(用户实测调优)
 			ctx2.shadowColor = color;
 			ctx2.shadowBlur = px * 0.18;
@@ -163,6 +175,8 @@ export function makeTextSprite(text, opt = {}){
 	const sprite = new THREE.Sprite(material);
 	// 世界尺寸:高=worldSize,宽按画布纵横比;对齐旧 TextGeometry size 的观感
 	sprite.scale.set(worldSize * (L.w / L.h), worldSize, 1);
+	const noteRatios = ()=>{ if(sprite.userData){ sprite.userData.emRatio = L.px / L.h; sprite.userData.inkRatio = Math.max(0.2, (L.w - L.pad * 2) / L.w); } };
+	noteRatios();
 	// 界面简繁切换 / 字体到位后重画(canvas 上的字画好就不会自己变):登记重画函数,材质释放时摘掉。
 	// 重画前重新量:画布尺寸变了就换尺寸、释放旧显存纹理,sprite 只改宽(保持当前高与宿主乘上去的倍数,
 	// 宿主记的视距补偿基准 __vsBase 同步改宽);尺寸没变 = 与原先一样只重画
@@ -178,11 +192,76 @@ export function makeTextSprite(text, opt = {}){
 			if(base){ base.x = base.y * aspect; }
 		}
 		L = next;
+		noteRatios();
 		paint();
 		texture.needsUpdate = true;
 	};
 	textSpritePainters.add(repaint);
 	if(typeof material.addEventListener === 'function'){ material.addEventListener('dispose', ()=>textSpritePainters.delete(repaint)); }
+	return sprite;
+}
+
+/**
+ * 两行名牌:上行占星字形,下行度数小字(可带一枚逆行记号)。一张贴图一个面片,省一半绘制次数。
+ * @param {object} o { glyph, note, mark, color, noteColor, markColor, worldSize:整块高度 }
+ */
+export function makeBadgeSprite(o){
+	const G = 104, N = 50, PAD = 14;
+	// plain:名字是普通文字(四轴 Asc / MC …),不用星体符号字体
+	const fonts = { g: o.plain ? `600 ${Math.round(G * 0.62)}px -apple-system, 'PingFang SC', sans-serif` : `normal ${G}px ywastrochart`, n: `500 ${N}px -apple-system, 'PingFang SC', sans-serif`, m: `normal ${N}px ywastrochart` };
+	const canvas = document.createElement('canvas');
+	const ctx = canvas.getContext('2d');
+	const ink = (font, text)=>{
+		ctx.font = font;
+		const m = ctx.measureText(text);
+		const l = Number.isFinite(m.actualBoundingBoxLeft) ? m.actualBoundingBoxLeft : 0;
+		const r = Number.isFinite(m.actualBoundingBoxRight) ? m.actualBoundingBoxRight : (m.width || 0);
+		return { l, w: Math.max(l + r, 1) };
+	};
+	const layout = ()=>{
+		const g = ink(fonts.g, o.glyph || '');
+		const n = o.note ? ink(fonts.n, o.note) : { l: 0, w: 0 };
+		const m = o.mark ? ink(fonts.m, o.mark) : { l: 0, w: 0 };
+		const row = n.w + (o.mark ? 8 + m.w : 0);
+		return { g, n, m, row, w: Math.ceil(Math.max(g.w, row)) + PAD * 2, h: Math.ceil(G * 1.12 + (o.note ? N * 1.2 : 0)) + PAD * 2 };
+	};
+	const paint = (L)=>{
+		ctx.clearRect(0, 0, canvas.width, canvas.height);
+		ctx.textBaseline = 'top';
+		ctx.font = fonts.g; ctx.fillStyle = o.color;
+		ctx.fillText(o.glyph || '', (L.w - L.g.w) / 2 + L.g.l, PAD + (o.plain ? G * 0.3 : 0));
+		if(o.note){
+			const y = PAD + G * 1.12;
+			const x = (L.w - L.row) / 2;
+			ctx.font = fonts.n; ctx.fillStyle = o.noteColor || o.color;
+			ctx.fillText(o.note, x + L.n.l, y);
+			if(o.mark){ ctx.font = fonts.m; ctx.fillStyle = o.markColor || o.color; ctx.fillText(o.mark, x + L.n.w + 8 + L.m.l, y); }
+		}
+	};
+	let L = layout();
+	canvas.width = L.w; canvas.height = L.h;
+	paint(L);
+	const texture = new THREE.CanvasTexture(canvas);
+	texture.colorSpace = THREE.SRGBColorSpace;
+	texture.anisotropy = 4;
+	const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false });
+	material.mtype = 'TextSpriteMesh';
+	const sprite = new THREE.Sprite(material);
+	const ws = o.worldSize || 30;
+	sprite.scale.set(ws * (L.w / L.h), ws, 1);
+	const repaint = ()=>{
+		const next = layout();
+		if(next.w !== L.w || next.h !== L.h){
+			canvas.width = next.w; canvas.height = next.h;
+			texture.dispose();
+			sprite.scale.x = sprite.scale.y * (next.w / next.h);
+		}
+		L = next;
+		paint(L);
+		texture.needsUpdate = true;
+	};
+	textSpritePainters.add(repaint);
+	material.addEventListener('dispose', ()=>textSpritePainters.delete(repaint));
 	return sprite;
 }
 
@@ -196,8 +275,8 @@ export function repaintTextSprites(){
 // 光点纹理缓存(同色同参共享一张 canvas 纹理,数百恒星零重复分配)
 const glowTexCache = new Map();
 
-function getGlowTexture(colorHex, coreRatio){
-	const key = `${colorHex}|${coreRatio}`;
+function getGlowTexture(colorHex, coreRatio, onLight){
+	const key = `${colorHex}|${coreRatio}|${onLight ? 1 : 0}`;
 	if(glowTexCache.has(key)){
 		return glowTexCache.get(key);
 	}
@@ -208,9 +287,10 @@ function getGlowTexture(colorHex, coreRatio){
 	const ctx = canvas.getContext('2d');
 	const g = ctx.createRadialGradient(sz / 2, sz / 2, 0, sz / 2, sz / 2, sz / 2);
 	// 中心近白热核 → 主色 → 全透明边缘(加色混合下=发光观感)
-	g.addColorStop(0, '#ffffff');
+	g.addColorStop(0, onLight ? colorHex : '#ffffff');
 	g.addColorStop(Math.min(0.9, Math.max(0.05, coreRatio)), colorHex);
-	g.addColorStop(1, 'rgba(0,0,0,0)');
+	if(onLight){ g.addColorStop(Math.min(0.95, coreRatio * 2.1), `${colorHex}59`); }   // 浅底:墨点收得快,边缘不发脏
+	g.addColorStop(1, onLight ? `${colorHex}00` : 'rgba(0,0,0,0)');
 	ctx.fillStyle = g;
 	ctx.fillRect(0, 0, sz, sz);
 	const texture = new THREE.CanvasTexture(canvas);
@@ -256,17 +336,18 @@ export function makeRingSprite(color, worldSize = 9, thickness = 0.14){
  * @param {string|number} color 主色
  * @param {number} worldSize   sprite 世界直径
  * @param {number} coreRatio   热核占比(0-1,小=锐利星点,大=柔光晕)
+ * @param {boolean} onLight    浅底:墨点 + 普通混合(加色混合在浅底上看不见)
  */
-export function makeStarSprite(color, worldSize = 4, coreRatio = 0.25){
+export function makeStarSprite(color, worldSize = 4, coreRatio = 0.25, onLight = false){
 	let colorHex = color !== undefined && color !== null ? color : '#fff4d8';
 	if(typeof colorHex === 'number'){
 		colorHex = `#${colorHex.toString(16).padStart(6, '0')}`;
 	}
 	const material = new THREE.SpriteMaterial({
-		map: getGlowTexture(colorHex, coreRatio),
+		map: getGlowTexture(colorHex, coreRatio, onLight),
 		transparent: true,
 		depthWrite: false,               // 光晕不写深度,防加色片互相裁切
-		blending: THREE.AdditiveBlending,
+		blending: onLight ? THREE.NormalBlending : THREE.AdditiveBlending,
 	});
 	material.mtype = 'StarSpriteMesh';   // 星点/光晕类(与文字 sprite 分型:运行时改「文本颜色」只染文字)
 	const sprite = new THREE.Sprite(material);

@@ -44,9 +44,11 @@ describe('世俗盘 快照 · 右栏卡折入(Q-444)', () => {
 		expect(ecl).toContain('[天象占参考]');
 		const reg = buildMundaneCardSections(chart, { mundaneType: 'region', regionCn: '某地' }, {}, facts);
 		const rh = heads(reg);
-		expect(rh).toContain('[地区盘·12世俗宫]（某地）');
+		expect(rh).toContain('[地区盘·12世俗宫]');
 		expect(rh).toContain('[时刻校正]');
-		expect(reg[rh.indexOf('[地区盘·12世俗宫]（某地）')].split('\n').length).toBe(15);
+		const twelve = reg[rh.indexOf('[地区盘·12世俗宫]')].split('\n');
+		expect(twelve[1]).toBe('地区：某地');
+		expect(twelve.length).toBe(16);
 		const ved = heads(buildMundaneCardSections(chart, { mundaneType: 'vedicmundane', vedicYear: 2026 }, {}, facts));
 		expect(ved).toContain('[吠陀世运·年度盘]');
 		expect(ved).toContain('[世运大运]');

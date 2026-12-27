@@ -89,7 +89,7 @@ function dependencyClosure(rootName){
 	const walk = (dir)=>{
 		if(seen.has(dir)){ return; }
 		const rel = path.relative(NM, dir);
-		if(rel.startsWith('..')){ throw new Error(`依赖解析到了 node_modules 之外:${dir}`); }
+		if(rel.startsWith('..')){ throw new Error(`依赖解析到了 node_modules 之外：${dir}`); }
 		seen.set(dir, rel);
 		const pj = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
 		for(const dep of Object.keys(pj.dependencies || {})){
@@ -116,20 +116,20 @@ const launcher = (name, script, what)=>`#!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
 NODE_BIN="\${HOROSA_NODE:-node}"
-command -v "\${NODE_BIN}" >/dev/null 2>&1 || { echo "${name}: 找不到 Node.js(要 18+;装好后再跑,或设 HOROSA_NODE=/绝对路径/node)" >&2; exit 3; }
+command -v "\${NODE_BIN}" >/dev/null 2>&1 || { echo "${name}：找不到 Node.js(要 18+；装好后再跑，或设 HOROSA_NODE=/绝对路径/node)" >&2; exit 3; }
 major="$("\${NODE_BIN}" -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
 [ "\${major}" -ge 18 ] 2>/dev/null || { echo "${name}: Node.js 要 18+(现在是 $("\${NODE_BIN}" -v 2>/dev/null))" >&2; exit 3; }
 exec "\${NODE_BIN}" "\${ROOT}/Horosa-Web/astrostudyui/headless/${script}" "$@"
 `;
-const LAUNCHER = launcher('horosa-batch', 'batch.js', '星阙批量验证(运行包):./horosa-batch <命例文件> -t <技法,…> [选项]');
-const VERIFY_LAUNCHER = launcher('horosa-verify', 'verify.js', '星阙命题验证(运行包):./horosa-verify <命题.json> [选项] · ./horosa-verify --check <凭据.json>');
+const LAUNCHER = launcher('horosa-batch', 'batch.js', '星阙批量验证(运行包)：./horosa-batch <命例文件> -t <技法,…> [选项]');
+const VERIFY_LAUNCHER = launcher('horosa-verify', 'verify.js', '星阙命题验证(运行包)：./horosa-verify <命题.json> [选项] · ./horosa-verify --check <凭据.json>');
 
 async function main(argv, ioIn){
 	const io = ioIn || { out: (s)=>process.stdout.write(s), err: (s)=>process.stderr.write(s) };
 	let o;
 	try{ o = parsePackArgs(argv); }catch(e){ io.err(`horosa batch-pack: ${e.message}\n`); return e.exitCode || EXIT.USAGE; }
 	if(o.help){
-		io.out('用法: ./horosa batch-pack [输出.tar.gz] [--no-java] [--no-celebrities]\n  打一个批量运行包(Linux / macOS 通用):服务器上只要 Node 18+、Python 3.11+(+ JDK 17)即可 ./horosa-batch …\n  --no-java 不带后端 jar(只算不要 Java 的技法)· --no-celebrities 不带名人库(约 50 MB)\n');
+		io.out('用法：./horosa batch-pack [输出.tar.gz] [--no-java] [--no-celebrities]\n  打一个批量运行包(Linux / macOS 通用)：服务器上只要 Node 18+、Python 3.11+(+ JDK 17)即可 ./horosa-batch …\n  --no-java 不带后端 jar(只算不要 Java 的技法)· --no-celebrities 不带名人库(约 50 MB)\n');
 		return EXIT.OK;
 	}
 	try{
@@ -140,7 +140,7 @@ async function main(argv, ioIn){
 		const name = `horosa-batch-${version.replace(/[^0-9A-Za-z.+-]/g, '_')}`;
 		const out = path.resolve(o.out || `${name}.tar.gz`);
 		const jar = o.java ? findJar() : null;
-		if(o.java && !jar){ throw Object.assign(new Error('找不到后端 jar(先 mvn -f Horosa-Web/astrostudysrv/pom.xml clean install -DskipTests);只要不需要 Java 的技法就加 --no-java'), { exitCode: EXIT.FAILED }); }
+		if(o.java && !jar){ throw Object.assign(new Error('找不到后端 jar(先 mvn -f Horosa-Web/astrostudysrv/pom.xml clean install -DskipTests)；只要不需要 Java 的技法就加 --no-java'), { exitCode: EXIT.FAILED }); }
 		const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'horosa-batch-pack-'));
 		const root = path.join(stage, name);
 		try{
@@ -151,7 +151,7 @@ async function main(argv, ioIn){
 			fs.writeFileSync(path.join(root, 'Horosa-Web/astrostudyui/package.json'), `${JSON.stringify({ name: 'horosa-batch-pack', version }, null, 1)}\n`);
 			// jsdom 运行时依赖
 			const dep = dependencyClosure('jsdom');
-			if(dep.missing.length){ throw Object.assign(new Error(`jsdom 的依赖在本仓 node_modules 里缺:${dep.missing.slice(0, 5).join('、')}`), { exitCode: EXIT.FAILED }); }
+			if(dep.missing.length){ throw Object.assign(new Error(`jsdom 的依赖在本仓 node_modules 里缺：${dep.missing.slice(0, 5).join('、')}`), { exitCode: EXIT.FAILED }); }
 			dep.dirs.forEach(([abs, rel])=>copyTree(abs, path.join(root, 'Horosa-Web/astrostudyui/node_modules', rel), /(^|\/)node_modules(\/|$)/));
 			// 名人库
 			if(o.celebrities){
@@ -178,8 +178,8 @@ async function main(argv, ioIn){
 			try{ fs.rmSync(stage, { recursive: true, force: true }); }catch(e){ /* 临时目录 */ }
 		}
 		const mb = (fs.statSync(out).size / 1048576).toFixed(0);
-		io.err(`[batch-pack] 已打包:${out}(${mb} MB;${jar ? '含后端 jar' : '不含后端 jar,只算不要 Java 的技法'}${o.celebrities ? ' · 含名人库' : ''})\n`
-			+ '[batch-pack] 服务器上:tar -xzf 包 && cd 目录 && pip install -r scripts/requirements/linux-python.txt && bash scripts/linux/backends.sh start && ./horosa-batch --help(命题验证:./horosa-verify --help;详见包里 HEADLESS.md「批量验证」「命题验证」)\n');
+		io.err(`[batch-pack] 已打包：${out}(${mb} MB;${jar ? '含后端 jar' : '不含后端 jar，只算不要 Java 的技法'}${o.celebrities ? ' · 含名人库' : ''})\n`
+			+ '[batch-pack] 服务器上：tar -xzf 包 && cd 目录 && pip install -r scripts/requirements/linux-python.txt && bash scripts/linux/backends.sh start && ./horosa-batch --help(命题验证：./horosa-verify --help；详见包里 HEADLESS.md「批量验证」「命题验证」)\n');
 		return EXIT.OK;
 	}catch(e){
 		io.err(`horosa batch-pack: ${e && e.message ? e.message : e}\n`);

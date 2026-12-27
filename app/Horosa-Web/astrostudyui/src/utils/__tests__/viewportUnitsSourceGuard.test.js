@@ -117,34 +117,10 @@ test('② Less 里含布局视口变量的 min()/max() 必须 ~"…" 转义(否�
 	expect(offenders).toEqual([]);
 });
 
-test('③ 发布器已安装(global.js);数据库 iframe 反缩放 + 内页接力;内页无裸 vw', () => {
+test('③ 发布器已安装(global.js)', () => {
 	const globalJs = fs.readFileSync(path.join(SRC, 'global.js'), 'utf8');
 	const gm = commentMask(globalJs);
 	const gi = globalJs.indexOf('__installLayoutViewportVars();');
 	expect(gi).toBeGreaterThan(-1);
 	expect(gm[gi]).toBe(0);
-
-	const page = fs.readFileSync(path.join(SRC, 'components', 'astrodata', 'AstrodataPage.js'), 'utf8');
-	expect(page).toContain('frameCounterZoom(');
-	expect(page).toContain("'astrodata:setZoom'");
-	// 反缩放必须由实测决定(旧语义引擎零改动),不得按引擎/版本分支
-	expect(page).toContain('needsCounterZoom(');
-	expect(page).not.toMatch(/navigator\.userAgent|platform\.match|isTahoe|macOS\s*26/);
-
-	const inner = fs.readFileSync(path.join(UI_ROOT, 'public', 'astrodata', 'index.html'), 'utf8');
-	expect(inner).toContain("d.type==='astrodata:setZoom'");
-	expect(inner).toContain("url.get('zoom')");
-	expect(inner).toContain('var(--lvw, 1vw)');
-	// 内页样式里不得再有裸 vw/vh(注释不计)
-	const im = commentMask(inner);
-	TOKEN.lastIndex = 0;
-	const raw = [];
-	let m;
-	while((m = TOKEN.exec(inner))){
-		if(im[m.index]){ continue; }
-		const ctx = inner.slice(Math.max(0, m.index - 16), m.index + m[0].length + 1);
-		if(/var\(--lv[wh], 1v[wh]\)/.test(ctx)){ continue; }
-		raw.push(`${lineOf(inner, m.index)}: ${m[0]}`);
-	}
-	expect(raw).toEqual([]);
 });

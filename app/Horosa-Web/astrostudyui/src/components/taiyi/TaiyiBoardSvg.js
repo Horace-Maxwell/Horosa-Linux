@@ -5,7 +5,8 @@
 import React from 'react';
 import { computeGeju, situationPositions } from './core/taiyiGeju';
 import { TAIYI_GONG_INFO, shenMeaning } from './core/taiyiDuanfa';
-import { useUiEnglish } from '../../utils/uiEnglish';
+import { useUiEnglish, useUiScriptMode } from '../../utils/uiEnglish';
+import { hansShown } from '../../utils/hansDisplay';
 import { toDisplayScript } from '../../utils/scriptMode';
 import { svgFitRef } from '../../utils/svgDesignBox';
 
@@ -65,8 +66,22 @@ export function taiyiEnShort(zh){
 	return `${toDisplayScript(zh, 'taiyi')}`.replace(/\s*[（(][^（()）]*[）)]/g, '').trim();
 }
 
+// 外环一格里的诸神全部画出:三位以内一列,再多分两列、三列(此前只画前三位,第四位起与落中宫的都不见)。
+// 一格在外环中径处约宽 103、高 82(盘面设计单位)
+export function palaceItemRows(items, en){
+	const n = items.length;
+	const cols = n <= (en ? 6 : 3) ? 1 : (n <= (en ? 12 : 8) ? 2 : 3);
+	const rows = [];
+	for(let i = 0; i < n; i += cols){ rows.push(items.slice(i, i + cols)); }
+	const many = rows.length > 3;
+	const fontSize = en ? (many || cols > 1 ? 11 : 14) : (cols > 2 ? 12 : cols > 1 ? 13.5 : n >= 3 ? 14 : (n === 2 ? 15 : 16));
+	const lineHeight = en ? (many ? 12.5 : 16) : (n >= 3 ? 16 : 17);
+	return { rows, fontSize, lineHeight, colGap: cols > 2 ? 29 : (en ? 48 : 34) };
+}
+
 export default function TaiyiBoardSvg(props){
 	const en = useUiEnglish();
+	const ja = useUiScriptMode() === 'ja';   // 年号 / 纪元 / 局数是引擎直出的繁体,随界面字形重出
 	const gejuList = props.gejuList || (props.pan ? computeGeju(props.pan) : []);
 		const pan = props.pan;
 		if (!pan) {
@@ -85,10 +100,13 @@ export default function TaiyiBoardSvg(props){
 		const textColor = 'var(--horosa-text, #111)';
 		const textWeight = '500';
 			const palaceInfo = {};
-			(pan.palaces || []).forEach((p) => {
+			(pan.palace16 || pan.palaces || []).forEach((p) => {
 				palaceInfo[p.palace] = p.items || [];
 			});
-			const layer5 = LAYER3_BRANCH_GUA.map((p) => (palaceInfo[p] ? palaceInfo[p].slice(0) : []));
+			const layer5 = LAYER3_BRANCH_GUA.map((p) => (palaceInfo[p] || []).filter(Boolean));
+			const midItems = (palaceInfo['中'] || []).filter(Boolean);
+			const centerRows = [];
+			for(let i = 0; i < midItems.length; i += en ? 2 : 3){ centerRows.push(midItems.slice(i, i + (en ? 2 : 3))); }
 			const pillars = pan && pan.ganzhi ? pan.ganzhi : {};
 			const panOptions = pan && pan.options ? pan.options : {};
 			const topLeftInfo = [
@@ -98,21 +116,21 @@ export default function TaiyiBoardSvg(props){
 				`日柱：${pillars.day || '—'}　时柱：${pillars.time || '—'}`,
 				`节气：${pan.jiedelta || '—'}`,
 				`计法：${panOptions.styleLabel || '—'}　古法：${panOptions.methodLabel || panOptions.accumLabel || '—'}`,
-				`年号：${pan.reignYear || taiyiSectionValue(pan, '年號')}`,
-				`纪元：${pan.calendarEra || pan.jiyuan || taiyiSectionValue(pan, '紀元')}`,
+				`年号：${hansShown(pan.reignYear || taiyiSectionValue(pan, '年號'))}`,
+				`纪元：${hansShown(pan.calendarEra || pan.jiyuan || taiyiSectionValue(pan, '紀元'))}`,
 			];
 			const topMetaX = 14;
 			const topMetaY = 4;
 			const topMetaLineHeight = 17;
 			const topMetaFontSize = 13;
 			const bottomRightInfo = [
-				`积数:${pan.accNum}`,
-				`命式:${pan.zhao}`,
-				`局:${pan.kook ? pan.kook.text : ''}`,
-				`定算:${pan.setCal}`,
-				`主算:${pan.homeCal}`,
-			`客算:${pan.awayCal}`,
-			`太乙数:${pan.taiyiNum}`,
+				`积数：${pan.accNum}`,
+				`命式：${pan.zhao}`,
+				`局：${pan.kook ? hansShown(pan.kook.text) : ''}`,
+				`定算：${pan.setCal}`,
+				`主算：${pan.homeCal}`,
+			`客算：${pan.awayCal}`,
+			`太乙数：${pan.taiyiNum}`,
 		];
 		// 顶部「农历」行裁切·结构性根治(2026-06-12,用户三度实告):
 		// 历史上这里给 svg 加过「按实测可视盒算的显式像素 width/height」想兜底遮挡,但那恰恰是裁切之源——
@@ -152,6 +170,7 @@ export default function TaiyiBoardSvg(props){
 											fill={textColor} stroke="none" fontSize={topMetaFontSize} fontWeight={textWeight} fontFamily={TAIYI_FONT}>{line}</text>
 									);
 								}) : <text
+									data-horosa-prose=""
 									x={topMetaX}
 									y={topMetaY}
 									textAnchor="start"
@@ -162,25 +181,26 @@ export default function TaiyiBoardSvg(props){
 									fontWeight={textWeight}
 									fontFamily={TAIYI_FONT}
 								>
-									{topLeftInfo.map((line, lineIdx) => (
-										<tspan key={`ty_meta_${lineIdx}`} x={topMetaX} dy={lineIdx === 0 ? 0 : topMetaLineHeight}>
+									{(ja ? topLeftInfo.reduce((acc, line)=>acc.concat(line.indexOf('直接时间：') === 0 ? line.split('　') : [line]), []) : topLeftInfo).map((line, lineIdx) => (
+										<tspan key={`ty_meta_${lineIdx}`} dominantBaseline="hanging" x={topMetaX} dy={lineIdx === 0 ? 0 : topMetaLineHeight}>
 											{line}
 										</tspan>
 									))}
 								</text>}
 								<text
+									data-horosa-prose=""
 									x={width - 20}
-									y={height - 20 - ((bottomRightInfo.length - 1) * (en ? 17 : 20))}
+									y={height - 18 - ((bottomRightInfo.length - 1) * 17)}
 									textAnchor="end"
 									dominantBaseline="hanging"
 									fill={textColor}
 									stroke="none"
-									fontSize={en ? 13 : 15}
+									fontSize={en ? 13 : 14}
 									fontWeight={textWeight}
 									fontFamily={TAIYI_FONT}
 								>
 									{bottomRightInfo.map((line, lineIdx) => (
-										<tspan key={`ty_meta_bottom_${lineIdx}`} x={width - 20} dy={lineIdx === 0 ? 0 : (en ? 17 : 20)}>
+										<tspan key={`ty_meta_bottom_${lineIdx}`} dominantBaseline="hanging" x={width - 20} dy={lineIdx === 0 ? 0 : 17}>
 											{line}
 										</tspan>
 									))}
@@ -222,12 +242,12 @@ export default function TaiyiBoardSvg(props){
 
 								<text
 									x={centerX}
-									y={centerY - 12}
+									y={centerY - (centerRows.length ? 32 : 12)}
 									textAnchor="middle"
 									dominantBaseline="middle"
 									fill={textColor}
 									stroke="none"
-									fontSize="48"
+									fontSize={centerRows.length ? 38 : 48}
 									fontWeight={textWeight}
 									fontFamily={TAIYI_FONT}
 								>
@@ -235,12 +255,12 @@ export default function TaiyiBoardSvg(props){
 							</text>
 								<text
 									x={centerX}
-									y={centerY + 30}
+									y={centerY + (centerRows.length ? 6 : 30)}
 									textAnchor="middle"
 									dominantBaseline="middle"
 									fill={textColor}
 									stroke="none"
-									fontSize={en ? 20 : 34}
+									fontSize={en ? (centerRows.length ? 16 : 20) : (centerRows.length ? 24 : 34)}
 									fontWeight={textWeight}
 									fontFamily={TAIYI_FONT}
 								>
@@ -298,7 +318,7 @@ export default function TaiyiBoardSvg(props){
 									return (
 										<text key={`l4_txt_${txt}_${idx}`} x={p.x} y={p.y} textAnchor="middle" dominantBaseline="middle" fill={textColor} stroke="none"
 											fontSize="15" fontWeight={textWeight} fontFamily={TAIYI_FONT}>
-											{words.map((w, wi)=>(<tspan key={wi} x={p.x} dy={wi === 0 ? -((words.length - 1) * lh) / 2 : lh}>{w}</tspan>))}
+											{words.map((w, wi)=>(<tspan key={wi} dominantBaseline="middle" x={p.x} dy={wi === 0 ? -((words.length - 1) * lh) / 2 : lh}>{w}</tspan>))}
 										</text>
 									);
 								}
@@ -321,36 +341,34 @@ export default function TaiyiBoardSvg(props){
 							})}
 
 							{layer5.map((lines, idx) => {
-								const angle = -90 + idx * 22.5;
-								const p = polarPoint(centerX, centerY, (r3 + r4) / 2, angle);
-								const merged = (lines || []).filter(Boolean).slice(0, 3);
-								const fontSize = merged.length >= 3 ? 14 : (merged.length === 2 ? 15 : 16);
-								const lineHeight = merged.length >= 3 ? 16 : 17;
-								const firstDy = -((merged.length - 1) * lineHeight) / 2;
-								if (!merged.length) {
-									return null;
-								}
-								return (
+								if(!lines.length){ return null; }
+								const p = polarPoint(centerX, centerY, (r3 + r4) / 2, -90 + idx * 22.5);
+								const { rows, fontSize, lineHeight, colGap } = palaceItemRows(lines, en);
+								const top = p.y - ((rows.length - 1) * lineHeight) / 2;
+								return rows.map((row, ri)=>row.map((ln, ci)=>(
 									<text
-										key={`l5_txt_${idx}`}
-										x={p.x}
-										y={p.y}
+										key={`l5_txt_${idx}_${ri}_${ci}`}
+										ref={en && row.length > 1 ? svgFitRef(colGap - 4, 7) : undefined}
+										x={p.x + (ci - (row.length - 1) / 2) * colGap}
+										y={top + ri * lineHeight}
 										textAnchor="middle"
-											dominantBaseline="middle"
-											fill={textColor}
-											stroke="none"
-											fontSize={fontSize}
-											fontWeight={textWeight}
-											fontFamily={TAIYI_FONT}
-										>
-										{merged.map((ln, lnIdx) => (
-											<tspan key={`l5_tspan_${idx}_${lnIdx}`} x={p.x} dy={lnIdx === 0 ? firstDy : lineHeight}>
-												{en ? taiyiEnShort(ln) : ln}
-											</tspan>
-										))}
-									</text>
-								);
+										dominantBaseline="middle"
+										fill={textColor}
+										stroke="none"
+										fontSize={fontSize}
+										fontWeight={textWeight}
+										fontFamily={TAIYI_FONT}
+									>{en ? taiyiEnShort(ln) : ln}</text>
+								)));
 							})}
+
+							{/* 落中宫的神(中五无十六神位,画在圆心「中宫」之下) */}
+							{centerRows.map((row, ri)=>(
+								<text key={`l5_mid_${ri}`} ref={en ? svgFitRef(118 - ri * 16, 7) : undefined} x={centerX} y={centerY + 34 + ri * 16} textAnchor="middle" dominantBaseline="middle"
+									fill={textColor} stroke="none" fontSize={en ? 11 : 13} fontWeight={textWeight} fontFamily={TAIYI_FONT}>
+									{row.map((ln, ci)=>(<tspan key={ci} dominantBaseline="middle" dx={ci ? 6 : 0}>{en ? taiyiEnShort(ln) : ln}</tspan>))}
+								</text>
+							))}
 
 							{/* P0-7 盘面增强(由「盘面标注」开关控制):太乙落宫高亮 + 八正宫分野(门·州·绝气) + 文昌/始击主客配色 + 中宫注 */}
 							{pan && props.showBoardMark && (() => {
@@ -425,7 +443,7 @@ export default function TaiyiBoardSvg(props){
 										els.push(<line key={`gj-${gi}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--horosa-danger, #c0563a)" strokeWidth="2" strokeDasharray={(g.kind === 'dui' || g.kind === 'ge') ? '9 5' : '4 3'} />);
 									}
 								});
-								els.push(<text key="ty-zz" x={centerX} y={centerY + 56} textAnchor="middle" dominantBaseline="middle" fill="var(--horosa-text-secondary, #8a8a8a)" stroke="none" fontSize="13" fontFamily={TAIYI_FONT}>考治不居</text>);
+								els.push(<text key="ty-zz" x={centerX} y={centerY + (centerRows.length ? 34 + centerRows.length * 16 : 56)} textAnchor="middle" dominantBaseline="middle" fill="var(--horosa-text-secondary, #8a8a8a)" stroke="none" fontSize="13" fontFamily={TAIYI_FONT}>考治不居</text>);
 								// 图例(右下角):昌/击/计/定/主/客 markers 释义 + 分野气色。停放 viewBox 右下空白,不压盘面。
 								const LEGEND = [['昌', 'var(--horosa-accent, #d7ad69)', '文昌'], ['击', 'var(--horosa-info, #4a7fb5)', '始击'], ['计', 'var(--horosa-text-secondary, #8a8a8a)', '计神'], ['定', 'var(--horosa-text-soft, #6c6c6c)', '定目'], ['主', 'var(--horosa-accent, #d7ad69)', '主大将'], ['客', 'var(--horosa-info, #4a7fb5)', '客大将']];
 								const lgX = width - 96, lgY0 = 44;
@@ -460,10 +478,10 @@ export default function TaiyiBoardSvg(props){
 									const roles = Object.keys(POS).filter((k) => POS[k] === lp);
 									const ln = [`${lp}·${shen}（${isZ ? '正宫' : '间神'}）${roles.length ? '  ←' + roles.join('/') : ''}`];
 									const sm = shenMeaning(lp);
-									if (sm) { ln.push(`主事:${sm}`); }
+									if (sm) { ln.push(`主事：${sm}`); }
 									if (info) { ln.push(`${ZN[lp]}${info.gua}·${info.men}·${info.zhou}·${info.qi}`); }
-									if (zhu.length) { ln.push(`驻神:${zhu.join('、').slice(0, 22)}`); }
-									if (gj.length) { ln.push(`格局:${gj.map((g) => g.name).join('、')}`); }
+									if (zhu.length) { ln.push(`驻神：${zhu.join('、').slice(0, 22)}`); }
+									if (gj.length) { ln.push(`格局：${gj.map((g) => g.name).join('、')}`); }
 									// 弹窗锚到 viewBox 最底空白条(原 by=height-24-bh 偏上、压住盘面下半);下移到底部并贴左下角,
 									// 圆盘在 860×720 里两侧/底部留白处停放,最大化减少对盘面的遮挡(点同宫可关闭)。
 									const bw = en ? 500 : 320, bh = ln.length * 20 + 16, bx = 10, by = height + VB_PAD_BOTTOM - bh - 4;

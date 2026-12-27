@@ -1,14 +1,6 @@
 // 全站样式 · 七政页快捷区、八字补充、紫微补充、模块页通用件、设置面板、卜卦盘。
 // 由 layouts/app.less 在它的 `:global { … }` 里按原顺序 @import:本文件的规则全在 :global 作用域内(不要再包一层 :global)。
 
-    .horosa-workspace-shell .horosa-guolao-quick-actions {
-        grid-template-columns: repeat(7, minmax(78px, 1fr));
-    }
-
-    .horosa-workspace-shell .horosa-guolao-quick-button {
-        font-family: inherit;
-    }
-
     .horosa-guolao-quick-modal .ant-modal-body {
         max-height: calc(72 * var(--horosa-lvh, 1vh));
         overflow: auto;
@@ -32,7 +24,7 @@
     }
 
     .horosa-guolao-quick-section-title {
-        color: var(--horosa-gold);
+        color: var(--horosa-gold-ink);
         font-size: var(--horosa-fs-subtitle);
         font-weight: 780;
     }
@@ -299,7 +291,7 @@
     .horosa-guolao-quick-table-head {
         min-height: 34px;
         background: rgba(215, 173, 105, 0.11);
-        color: var(--horosa-gold);
+        color: var(--horosa-gold-ink);
         font-weight: 760;
     }
 
@@ -337,7 +329,7 @@
         margin-right: 6px;
         border-radius: 50%;
         background: rgba(184, 136, 63, 0.12);
-        color: var(--horosa-gold);
+        color: var(--horosa-gold-ink);
         font-weight: 760;
     }
 
@@ -581,32 +573,6 @@
         overflow: hidden;
     }
 
-    .horosa-workspace-shell .horosa-bazi-redesign .horosa-bazi-tabs {
-        margin-top: 0;
-    }
-
-    .horosa-workspace-shell .horosa-bazi-redesign .horosa-bazi-tabs .ant-tabs-tab {
-        margin-right: 16px;
-        font-size: var(--horosa-fs-body-lg);
-    }
-
-    .horosa-workspace-shell .horosa-bazi-redesign .horosa-bazi-tabs .ant-tabs-content-holder {
-        overflow: auto;
-    }
-
-    .horosa-workspace-shell .horosa-bottom-quick-placeholder {
-        min-width: 0;
-        height: 52px;
-        border: 1px solid rgba(215, 173, 105, 0.10);
-        border-radius: 6px;
-        background: rgba(255, 255, 255, 0.012);
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-bottom-quick-placeholder {
-        border-color: var(--horosa-border);
-        background: rgba(255, 255, 255, 0.48);
-    }
-
     .horosa-time-popover {
         width: 360px;
         padding: 2px;
@@ -676,6 +642,14 @@
 
     .horosa-settings-popover-panel-large {
         width: 520px;
+    }
+
+    // 英文 / 日文的星名、相位名更长:三列各放得下一个整词
+    :root:is([data-horosa-script='en'], [data-horosa-script='ja']) .horosa-settings-popover-panel-large {
+        width: 600px;
+    }
+    :root:is([data-horosa-script='en'], [data-horosa-script='ja']) .ant-popover.horosa-settings-popover {
+        max-width: ~"min(640px, calc(100 * var(--horosa-lvw, 1vw) - 36px))";
     }
 
     .horosa-settings-popover-title {
@@ -758,9 +732,7 @@
             padding: 1px;
         }
 
-        .horosa-workspace-shell .horosa-astro-layout,
-        .horosa-workspace-shell .horosa-bazi-layout,
-        .horosa-workspace-shell .horosa-ziwei-layout {
+        .horosa-workspace-shell .horosa-astro-layout {
             min-width: 920px;
         }
 
@@ -801,7 +773,6 @@
         background: var(--horosa-bg);
     }
 
-    .horosa-workspace-shell .horosa-module-page,
     .horosa-workspace-shell .horosa-bazi-page,
     .horosa-workspace-shell .horosa-ziwei-page,
     .horosa-workspace-shell .horosa-guolao-page,
@@ -811,13 +782,11 @@
     .horosa-workspace-shell .horosa-cnyibu-page,
     .horosa-workspace-shell .horosa-cntradition-page,
     .horosa-workspace-shell .horosa-calendar-page,
-    .horosa-workspace-shell .horosa-dice-page,
     .horosa-workspace-shell .horosa-sanshi-page,
     .horosa-workspace-shell .horosa-liureng-page,
     .horosa-workspace-shell .horosa-dunjia-page,
     .horosa-workspace-shell .horosa-guazhan-page,
     .horosa-workspace-shell .horosa-taiyi-page,
-    .horosa-workspace-shell .horosa-fengshui-page,
     .horosa-workspace-shell .horosa-aux-module-page,
     .horosa-workspace-shell .horosa-aianalysis-page,
     .horosa-workspace-shell .horosa-3d-page {
@@ -828,7 +797,6 @@
         color: #efe4d2;
     }
 
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-module-page,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-bazi-page,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-ziwei-page,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-guolao-page,
@@ -838,13 +806,11 @@
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-cnyibu-page,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-cntradition-page,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-calendar-page,
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-dice-page,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-sanshi-page,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-liureng-page,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-dunjia-page,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-guazhan-page,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-taiyi-page,
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-fengshui-page,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-aux-module-page,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-aianalysis-page,
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-3d-page {
@@ -852,8 +818,6 @@
         color: var(--horosa-text);
     }
 
-    .horosa-workspace-shell .horosa-bazi-layout,
-    .horosa-workspace-shell .horosa-ziwei-layout,
     .horosa-workspace-shell .horosa-guolao-page > .ant-row,
     .horosa-workspace-shell .horosa-liureng-page > .ant-row,
     .horosa-workspace-shell .horosa-guazhan-page > .ant-row,
@@ -868,8 +832,6 @@
         margin: 0 !important;
     }
 
-    .horosa-workspace-shell .horosa-bazi-layout > .ant-col,
-    .horosa-workspace-shell .horosa-ziwei-layout > .ant-col,
     .horosa-workspace-shell .horosa-guolao-page > .ant-row > .ant-col,
     .horosa-workspace-shell .horosa-liureng-page > .ant-row > .ant-col,
     .horosa-workspace-shell .horosa-guazhan-page > .ant-row > .ant-col,
@@ -898,8 +860,7 @@
     .horosa-workspace-shell .horosa-cntradition-page .ant-tabs-content-holder,
     .horosa-workspace-shell .horosa-calendar-page .ant-tabs-content-holder,
     .horosa-workspace-shell .horosa-aianalysis-page .ant-tabs-content-holder,
-    .horosa-workspace-shell .horosa-3d-stage,
-    .horosa-workspace-shell .horosa-fengshui-page .ant-card {
+    .horosa-workspace-shell .horosa-3d-stage {
         overflow: hidden;
         border: 1px solid rgba(215, 173, 105, 0.18);
         border-radius: 6px;

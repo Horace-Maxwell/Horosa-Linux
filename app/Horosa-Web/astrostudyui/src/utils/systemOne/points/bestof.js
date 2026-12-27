@@ -8,7 +8,7 @@ function text(v, max){ return `${v === undefined || v === null ? '' : v}`.slice(
 export const E1 = {
 	id: 'E1', title: '多模型候选评判(影子)', group: 'bestof', kind: 'shadow', timing: 'background', shadowOnly: true,
 	sends: ['用户提问', '各候选答案正文'],
-	help: '多模型对比由模型判官打分采用;影子开着时并行问一次决策层「哪份最好」,只记一致率,不影响采用哪一份。',
+	help: '多模型对比由模型判官打分采用；影子开着时并行问一次决策层「哪份最好」，只记一致率，不影响采用哪一份。',
 	goldenId: 'E1', defaultThresholds: { act: 0.85, confirm: 0.6 },
 	buildState(inputs){
 		const list = inputs && inputs.candidates;

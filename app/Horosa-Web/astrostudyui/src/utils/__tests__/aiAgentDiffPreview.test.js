@@ -32,15 +32,29 @@ describe('工具预览形状', ()=>{
 		require('../aiTools/workspaceBridge').registerWorkspaceBridge({ changeCond: ()=>{} });   // 页面在场(缺桥时整面只读、不出审批卡)
 		const p = await setTool.preview({ facet: 'chart', values: { hsys: 0 } });   // 预览可 async(页面面要先载入 schema)
 		expect(p && p.title).toContain('当前盘');
-		expect(`${p.after}`).toContain('宫位制: 整宫制');   // 审批卡写设置项与档位的中文名
-		expect(`${p.before}`).toContain('宫位制:');
+		expect(`${p.after}`).toContain('宫位制：整宫制');   // 审批卡写设置项与档位的中文名
+		expect(`${p.before}`).toContain('宫位制：');
 		const c = getTool('create_chart_record').preview({ name: '张三', birth: '1990-01-01 08:00', place: '北京', gender: 'male' });
 		expect(c.before).toBe('');
-		expect(c.after).toContain('名字: 张三');
-		expect(c.after).toContain('出生: 1990-01-01 08:00');
+		expect(c.after).toContain('名字：张三');
+		expect(c.after).toContain('出生：1990-01-01 08:00');
 		const k = getTool('create_case_record').preview({ caseType: 'liuyao', question: '问事业' });
-		expect(k.after).toContain('所问: 问事业');
+		expect(k.after).toContain('所问：问事业');
 		expect(k.after).toContain('现在');
+		// 审批卡给人看:类型 / 历法 / 性别写成字,不露内部代码;软件自己的词标出来,随界面语言
+		expect(k.after).toContain('事盘类型：六爻'); expect(k.after).not.toMatch(/liuyao|solar/);
+		expect(k.fields.filter((f)=>f.own).map((f)=>f.k)).toEqual(['事盘类型', '起课时间']);
+		// 🔴 卡上写什么 = 真写进去什么:农历说的,原话与换出来的公历都列;会写进档案的一项都不少
+		const lunar = getTool('create_chart_record').preview({ name: '张三', birth: '1990-04-24 08:00', calendar: 'lunar', gender: 'female', zone: '+09:00', rodden: 'AA', relation: 'family', sourceNote: '家谱', tags: ['甲', '乙'], memo: '长'.repeat(1500) });
+		expect(lunar.after).toContain('农历生辰：1990-04-24 08:00\n换成公历：1990-05-18 08:00:00\n性别：女');
+		['时区：+09:00', '可信度：AA 出生记录', '关系：家人', '出处：家谱', '标签：甲、乙', `备注：${'长'.repeat(1500)}`].forEach((x)=>expect(lunar.after).toContain(x));
+		expect(getTool('create_chart_record').preview({ name: '李四', birth: '1990-01-01', timeUnknown: true }).after).toContain('时辰：未知，按正午 12:00 建档');
+		const opt = getTool('create_case_record').preview({ caseType: 'liuyao', question: '问'.repeat(900), zone: '+08:00', tags: ['急'], options: { 不认识的项: 3 } });
+		['问'.repeat(900), '时区：+08:00', '标签：急', '不认识的项：3'].forEach((x)=>expect(opt.after).toContain(x));
+		const q = getTool('create_case_record').preview({ caseType: 'qimen', options: { paiPanType: 1 } });
+		expect(q.after).not.toContain('paiPanType');   // 齿轮上有名字的,写名字与档位的字
+		const cast = getTool('cast_divination_case').preview({ caseType: 'liuyao', inputs: { yao: [7, 8, 9, 7, 6, 8] }, question: '问'.repeat(400), divTime: '2026-12-24 10:00', gender: 'male' });
+		['起卦结果：{"yao":[7,8,9,7,6,8]}', '问'.repeat(400), '起课时间：2026-12-24 10:00', '性别：男'].forEach((x)=>expect(cast.after).toContain(x));
 	});
 });
 

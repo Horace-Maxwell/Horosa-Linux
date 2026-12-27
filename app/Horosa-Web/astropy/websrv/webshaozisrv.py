@@ -87,13 +87,25 @@ def _yuanhui_rows(yuanhui):
     rows = [row("出生年", yuanhui.get("birth_year"))]
     if all(k in cycles for k in ("元", "會", "運", "世")):
         rows.append(row("元会运世", "第%s元 · 第%s会 · 第%s运 · 第%s世" % (cycles["元"], cycles["會"], cycles["運"], cycles["世"])))
+    rows.append(row("分段依据", "出生年所在的世与运，不按年龄"))
     rows.append(row("人生阶段", yuanhui.get("life_stage")))
     rows.append(row("时代阶段", yuanhui.get("era_stage")))
     return rows
 
 
+def _full_verse_rows(text):
+    """「完整结构」那个号在条文库里没有正文时整行不出(引擎给的是占位字,不是条文)。"""
+    text = clean_text(text)
+    return [row("完整条文", text)] if text and not text.startswith(("【条文待补充", "【條文待補充")) else []
+
+
 def _result_attr(result, name, default=""):
     return getattr(result, name, default)
+
+
+# 纳音名按通行的六十甲子纳音写(底表「佛燈火」即覆灯火),与全站各页一致
+def _nayin_usual(name):
+    return f"{name or ''}".replace("佛燈火", "覆燈火")
 
 
 def _build_sections(pan):
@@ -182,7 +194,7 @@ def _build_sections(pan):
             "title": "条文",
             "rows": [
                 row("基础条文", shaozi.get("tiaowenText")),
-                row("完整条文", full.get("tiaowen_text")),
+                *_full_verse_rows(full.get("tiaowen_text")),
             ],
         },
     ]
@@ -271,8 +283,8 @@ class ShaoZiSrv:
                 "guaHour": _result_attr(result, "gua_hour"),
                 "heLuoYear": _result_attr(result, "he_luo_year"),
                 "heLuoDay": _result_attr(result, "he_luo_day"),
-                "nayinYear": _result_attr(result, "nayin_year"),
-                "nayinDay": _result_attr(result, "nayin_day"),
+                "nayinYear": _nayin_usual(_result_attr(result, "nayin_year")),
+                "nayinDay": _nayin_usual(_result_attr(result, "nayin_day")),
                 "dayElement": _result_attr(result, "day_element"),
                 "note": _result_attr(result, "note"),
             }

@@ -1,9 +1,11 @@
 // 三式合一页 · 重算调度:按农历整盘重算、等待与收尾、AI 快照保存与刷新
 // 从 SanShiUnitedMain.js 按职责拆出的 SanShiUnitedMain 方法:this 仍是 SanShiUnitedMain 实例,门面里 mixinMethods(SanShiUnitedMain, …) 原样挂回原型(与写在类里等价)。
 // 读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
+import { answerNothing } from '../../../utils/moduleSnapshotRefresh';
 import { message } from 'antd';
 import { saveModuleAISnapshot, clearModuleAISnapshot } from '../../../utils/moduleAiSnapshot';
 import { castSourceKey, castFailureKeeps } from '../../../utils/derivedChartSource';
+import { castOf, rememberCast } from '../../../utils/castPair';
 import { castIsDiurnal } from '../../../utils/castDiurnal';
 import { needJieqiYearSeed, jieqiSeedYears, jieqiSeedSignature } from '../../dunjia/DunJiaCalc';
 import { getNongliLocalCache, setNongliLocalCache } from '../../../utils/localCalcCache';
@@ -12,6 +14,7 @@ import { normalizeTaiyiSchool } from '../../taiyi/core/taiyiSchool';
 import { taiyiFailReason } from '../../taiyi/TaiYiCalc';
 import { buildLiuRengReferenceBundle } from '../../lrzhan/LiuRengMain';
 import { safe, getNongliKey } from '../../dunjia/qimenPageShared';
+import { sanshiLeadingRecalcEnabled } from '../../../utils/perfFlags';
 import { SANSHI_FAST_BUDGET_MS, SANSHI_CAST_CHART_WAIT_MS, SANSHI_RECALC_HELD, SANSHI_RECALC_DEFER_MS, SANSHI_SNAPSHOT_DEFER_MS } from './options';
 import { normalizeTimeAlg, timeoutResolve, getFieldKey, getQimenOptionsKey, getChartYue, getOuterChartKey } from './format';
 import { pickSanshiLiurengCastOpts, buildSanshiLiuRengCastOverride, buildLiuRengLayout, buildLrNongli, buildKeData, buildSanChuan } from './liureng';
@@ -126,15 +129,21 @@ export const recalcMethods = {
 		}
 	},
 
+	// 屏上这一课是用哪份时刻地点起的:改了时刻、新的一课还没算好时 plottedFields 已是新时刻,不能拿来配这一课;
+	// 没记过的(载入的事盘)取左侧“已起盘”的那份
+	shownCastFields(){
+		return castOf(this.state.dunjia, ()=>(this.state.hasPlotted
+			? (this.state.plottedFields || this.state.localFields || this.props.fields)
+			: this.getActiveFields()));
+	},
+
 	handleSnapshotRefreshRequest(evt){
 		const moduleName = evt && evt.detail ? evt.detail.module : '';
 		if(moduleName !== (this.props.techniqueScope || 'sanshiunited')){
 			return;
 		}
-		// 导出刷新必须与左侧当前“已起盘”展示保持一致，优先使用 plottedFields。
-		const fields = this.state.hasPlotted
-			? (this.state.plottedFields || this.state.localFields || this.props.fields)
-			: this.getActiveFields();
+		if(!this.props.techniqueScope && !this.state.dunjia && !this.state.liureng && !this.state.taiyi){ answerNothing(evt); return; }
+		const fields = this.shownCastFields();
 		const chartWrap = this.state.castChart;
 		const astroChart = chartWrap && chartWrap.chart ? chartWrap.chart : null;
 		const outerData = this.currentOuterData(astroChart);
@@ -198,9 +207,16 @@ export const recalcMethods = {
 				...commitPatch,
 			},
 		};
+		const merging = !!this.pendingRecalcTimer;
 		if(this.pendingRecalcTimer){
 			clearTimeout(this.pendingRecalcTimer);
 			this.pendingRecalcTimer = null;
+		}
+		// 单独来的一次改动没有可合并的:下一拍就开跑(同一拍里的多次仍并进还没开跑的那次)。
+		// 有一次正在跑、或刚开跑不到一个合并窗(连着点、农历先到节气种子后到)→ 照旧等满合并窗,后来的并成一次。
+		if(!merging){
+			const justStarted = this._recalcStartedAt !== undefined && Date.now() - this._recalcStartedAt < SANSHI_RECALC_DEFER_MS;
+			this._recalcWait = sanshiLeadingRecalcEnabled() && !this._recalcRunning && !justStarted ? 0 : SANSHI_RECALC_DEFER_MS;
 		}
 		return new Promise((resolve)=>{
 			this.pendingRecalcResolvers.push(resolve);
@@ -218,6 +234,10 @@ export const recalcMethods = {
 						this.settleRecalcResolvers(mine, false);
 						return;
 					}
+					this._recalcStartedAt = Date.now();
+					this._recalcRunning = (this._recalcRunning || 0) + 1;
+					let running = true;
+					const finished = ()=>{ if(running){ running = false; this._recalcRunning -= 1; } };
 					try{
 						this.lastRecalcError = null;
 						Promise.resolve(this.performRecalcByNongli(
@@ -227,8 +247,10 @@ export const recalcMethods = {
 							payload.displaySolarTime,
 							payload.commitPatch
 						)).then((changed)=>{
+							finished();
 							this.settleRecalcResolvers(mine, changed);
 						}).catch((e)=>{
+							finished();
 							this.lastRecalcError = e;
 							if(!this.unmounted){
 								this.setState({ loading: false });
@@ -237,6 +259,7 @@ export const recalcMethods = {
 							this.settleRecalcResolvers(mine, false);
 						});
 					}catch(e){
+						finished();
 						this.lastRecalcError = e;
 						if(!this.unmounted){
 							this.setState({ loading: false });
@@ -244,7 +267,7 @@ export const recalcMethods = {
 						}
 						this.settleRecalcResolvers(mine, false);
 					}
-				}, SANSHI_RECALC_DEFER_MS);
+				}, this._recalcWait);
 			});
 		},
 
@@ -314,6 +337,7 @@ export const recalcMethods = {
 			jieqiSeedSignature(this.jieqiYearSeeds),   // 种子到达后签名变 → 去重不吞掉带种子的重算
 		].join('|');
 		if(this.state.dunjia && recalcSignature === this.lastRecalcSignature){
+			rememberCast(this.state.dunjia, flds);
 			return false;
 		}
 		const year = parseInt(flds.date.value.format('YYYY'), 10);
@@ -453,7 +477,7 @@ export const recalcMethods = {
 				fields: flds,
 				options: mergedOptions,
 				nongli,
-				displaySolarTime: this.state.displaySolarTime,
+				displaySolarTime: displaySolarTime || this.state.displaySolarTime,   // 这一课自己的真太阳时:此刻 state 里还是上一课的
 				liureng,
 				dunjia,
 				taiyi,
@@ -479,6 +503,7 @@ export const recalcMethods = {
 		};
 		this.lastRecalcSignature = recalcSignature;
 		this.clearCastChartWait();
+		rememberCast(dunjia, flds);
 		// 双提交合一:盘结果与调用方补丁(loading:false/displaySolarTime)同一次
 		// setState 落地 —— 旧形态先渲「新盘 + loading 还挂着」一帧再渲去转圈一帧,肉眼即闪帧。
 		this.setState({

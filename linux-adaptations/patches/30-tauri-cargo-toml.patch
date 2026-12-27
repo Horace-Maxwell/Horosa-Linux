@@ -1,12 +1,16 @@
 diff --git a/Horosa_Desktop_Installer/src-tauri/Cargo.toml b/Horosa_Desktop_Installer/src-tauri/Cargo.toml
 --- a/Horosa_Desktop_Installer/src-tauri/Cargo.toml
 +++ b/Horosa_Desktop_Installer/src-tauri/Cargo.toml
-@@ -36,6 +36,10 @@
- [target.'cfg(target_os = "macos")'.dependencies]
- objc2 = "0.6"
+@@ -38,6 +38,14 @@
+ # 报告 PDF 的完成回调是原生 block;block2 已随 wry 在依赖树,零新增
+ block2 = "0.6"
  
-+# 系统密钥环(Secret Service);文件对话框已带着它,零新增传递依赖
 +[target.'cfg(target_os = "linux")'.dependencies]
++# 报告 PDF 的离屏排版与打印;版本跟着 wry,零新增传递依赖
++gtk = "0.18"
++javascriptcore-rs = "1.1"
++webkit2gtk = "2.0"
++# 系统密钥环(Secret Service);文件对话框已带着它
 +zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
 +
  # 本机 HTTP 服务库换成仓内源码副本(vendor/tiny_http,改动见其 PATCHES.md):请求体收尾不按客户端声明长度申请缓冲、

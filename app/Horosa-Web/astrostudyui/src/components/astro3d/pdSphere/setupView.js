@@ -3,7 +3,7 @@
 // 读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
 import * as THREE from 'three';
 import { safeLocalStorageSet } from '../../../utils/safeStorage';
-import { chartDrawGuardEnabled } from '../../../utils/perfFlags';
+import { chartDrawGuardEnabled, pdSpherePlaybackEnabled } from '../../../utils/perfFlags';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
 import { sph } from '../sphMath';
 import { easeInOutCubic } from '../morphMath';
@@ -36,8 +36,9 @@ export const setupViewMethods = {
 		try{ this.trueMotionOn = (typeof localStorage !== 'undefined' ? localStorage.getItem('horosa.pdsphere.trueMotion') : null) !== '0'; }catch(_){ }
 		this.scene.add(this.root);
 
-		this.camera = new THREE.PerspectiveCamera(45, this.width / this.height, Math.max(0.5, this.radius * 0.02), this.radius * 6); // near/far 收窄(0.1→R*0.02 / R*12→R*6:深度精度翻倍,远近裁剪仍余量充足)
-		const camPos = sph(-58, 24, this.radius * 2.75);
+		this.camera = new THREE.PerspectiveCamera(45, this.width / this.height, Math.max(0.5, this.radius * 0.02), this.radius * 12);
+		this._fitD = this._fitDistance();   // 整只球连同外圈标注放得进画布的距离
+		const camPos = sph(-58, 24, this._fitD);
 		this.camera.position.set(camPos.x, camPos.y, camPos.z);
 		this.camera.lookAt(this.scene.position);
 
@@ -46,6 +47,9 @@ export const setupViewMethods = {
 		this.renderer = this._opt && this._opt.createRenderer
 			? this._opt.createRenderer()
 			: new THREE.WebGLRenderer({ antialias: true });
+		this._steadyPlay = pdSpherePlaybackEnabled();
+		// 正式版不去读着色程序的编译日志:读一次就要等显卡把活干完,主线程干等
+		if(this._steadyPlay && process.env.NODE_ENV === 'production' && this.renderer.debug){ this.renderer.debug.checkShaderErrors = false; }
 		this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 		this.renderer.setSize(this.width, this.height);
 		// pixelRatio 封顶 2:Retina 3x 的 2.25 倍渲染面积是无感知税(WS-0 同口径)
@@ -122,7 +126,7 @@ export const setupViewMethods = {
 			const star = makeStarSprite(mag < 0.12 ? '#ffe9bd' : '#dfe6f2', size, 0.3);
 			const p = sph(ra, decl, R);
 			star.position.set(p.x, p.y, p.z);
-			if(star.material){ star.material.opacity = PD_LEVELS.starfieldMax * (0.35 + 0.65 * (1 - mag)); }
+			if(star.material){ star.material.fog = false; star.material.opacity = PD_LEVELS.starfieldMax * (0.35 + 0.65 * (1 - mag)); }
 			group.add(star);
 		}
 		this._starfield = group;
@@ -130,7 +134,7 @@ export const setupViewMethods = {
 	},
 
 	// —— 3D 拾取:pointermove hover 实体点提亮(cursor pointer),click 通知 UI 选最近应期行。
-	//     按需渲染:hover 命中变化才 wake;拾取仅对实体点(虚点小且多,误触噪音)。
+	//     按需渲染:hover 命中变化才 wake。
 	_initPicking(){
 		if(!this.renderer || !this.renderer.domElement || typeof this.renderer.domElement.addEventListener !== 'function'){ return; }
 		this._hoverPid = null;
@@ -147,8 +151,22 @@ export const setupViewMethods = {
 			let best = null;
 			let bestD = 14;
 			const v = new THREE.Vector3();
+			const kx = (rect.width || 1) / (this.width || 1);
+			const ky = (rect.height || 1) / (this.height || 1);
 			this.pointMeshMap.forEach((entry, pid)=>{
-				if(entry.isVirtual || !entry.dot || entry.dot.visible === false){ return; }
+				// 相位点也认(字收起时指到小点就显出来),同样近时让本体优先;映点 / 界没有可见的字,不认
+				if(!entry.dot || entry.dot.visible === false || (entry.isVirtual && entry.kind !== 'aspect')){ return; }
+				const lab = entry.dot.userData && entry.dot.userData.lab;
+				if(lab && lab.on && lab.fade > 0.3 && lab.sx !== undefined){
+					// 正指在字上(字可能为避让挪开了):按字框认
+					const bx = (lab.sx + (lab.cx || 0) * lab.wPx) * kx;
+					const by = (lab.sy + (lab.cy || 0) * lab.hPx) * ky;
+					if(Math.abs(px - bx) <= lab.wPx * kx * 0.42 && Math.abs(py - by) <= lab.hPx * ky * 0.36){
+						const dd = Math.hypot(px - bx, py - by) * 0.4 + (entry.isVirtual ? 3 : 0);
+						if(dd < bestD){ bestD = dd; best = pid; }
+						return;
+					}
+				}
 				try{
 					entry.dot.getWorldPosition(v);
 					// 背面剔除:点到相机的距离平方 > 相机到球心距离平方 ⟹ 点在球背半侧
@@ -158,7 +176,7 @@ export const setupViewMethods = {
 					if(v.z > 1 || v.z < -1){ return; }
 					const sx = (v.x + 1) / 2 * (rect.width || 1);
 					const sy = (1 - v.y) / 2 * (rect.height || 1);
-					const d = Math.hypot(sx - px, sy - py);
+					const d = Math.hypot(sx - px, sy - py) + (entry.isVirtual ? 5 : 0);
 					if(d < bestD){ bestD = d; best = pid; }
 				}catch(_){ }
 			});
@@ -175,16 +193,23 @@ export const setupViewMethods = {
 			const cur = pid && this.pointMeshMap.get(pid);
 			if(cur && cur.dot){ this._scaleDot(cur, (cur.selK || 1) * 1.35); }
 			el.style.cursor = pid ? 'pointer' : '';
+			if(typeof this.onHoverPoint === 'function'){ this.onHoverPoint(pid); }
 			this.wake(1);
 		};
+		this._onPickDown = (ev)=>{ this._pickDownAt = { x: ev.clientX, y: ev.clientY }; };
 		this._onPickClick = (ev)=>{
 			// 球心档拖拽松手抑制一次(环视≠点星选行)
 			if(this._suppressPickClick){ this._suppressPickClick = false; return; }
+			// 拖转松手也会派发 click:按下与松开隔得远的不算点选
+			const at = this._pickDownAt;
+			this._pickDownAt = null;
+			if(at && Math.hypot(ev.clientX - at.x, ev.clientY - at.y) > 5){ return; }
 			let pid = null;
 			try{ pid = pick(ev); }catch(_){ pid = null; }
 			if(pid && typeof this.onPickPoint === 'function'){ this.onPickPoint(pid); }
 		};
 		el.addEventListener('pointermove', this._onPickMove);
+		el.addEventListener('pointerdown', this._onPickDown);
 		el.addEventListener('click', this._onPickClick);
 	},
 
@@ -194,6 +219,12 @@ export const setupViewMethods = {
 		}
 		this.width = width;
 		this.height = height;
+		// 画布变了,球仍按原来的远近比例放得下(用户自己拉近 / 拉远的倍数保留)
+		const nextFit = this._fitDistance();
+		if(this._fitD && this.viewMode !== 'center' && this.camera.position && typeof this.camera.position.multiplyScalar === 'function'){
+			this.camera.position.multiplyScalar(nextFit / this._fitD);
+		}
+		this._fitD = nextFit;
 		this.camera.aspect = width / height;
 		this.camera.updateProjectionMatrix();
 		this.renderer.setSize(width, height);
@@ -229,12 +260,12 @@ export const setupViewMethods = {
 		// 交付自检:东点(ra=armc+90, decl=0)必在地平圈上(容差 1e-6)—— 公式失守
 		// 意味着地平框架整体错位,宁可 console 报警也不静默画错。
 		const chk = horizonSelfCheck(res.frame, 1e-6);
-		console.assert(chk.ok, '[AstroPDSphere] 地平框架自检失败:东点应在地平圈上, dot=', chk.dot);
+		console.assert(chk.ok, '[AstroPDSphere] 地平框架自检失败：东点应在地平圈上, dot=', chk.dot);
 
 		// 分步建场:任一步抛错记账继续(单步失败不砸全链——曾因圈名 ReferenceError 连坐
 		// 黄道/星点/wake 全没,且异常被上层吞掉 UI 零提示);收尾统一上报 onError 供错误卡。
 		const stepErrs = [];
-		const step = (name, fn)=>{ try{ fn(); }catch(e){ stepErrs.push(`${name}: ${(e && e.message) || e}`); try{ console.error(`[PDSphereEngine] 建场步骤「${name}」失败:`, e); }catch(_){ } } };
+		const step = (name, fn)=>{ try{ fn(); }catch(e){ stepErrs.push(`${name}: ${(e && e.message) || e}`); try{ console.error(`[PDSphereEngine] 建场步骤「${name}」失败：`, e); }catch(_){ } } };
 		step('赤道网格', ()=>this._buildEquatorialGrid());
 		step('地平框架', ()=>this._buildHorizonFrame(res.frame));
 		step('黄道', ()=>this._buildEcliptic(res.frame));
@@ -244,12 +275,17 @@ export const setupViewMethods = {
 		this._houseGroup = null;
 		step('宫首', ()=>this._rebuildHouseCusps());
 		// observer/center 档相机位按 frame 派生:新数据到达即重定位(globe 档不动=零回归)
-		if(this.viewMode === 'observer' || this.viewMode === 'center'){
+		// 同一张盘只是换了推运方法时地平框架没变:相机原地不动,用户转到的角度不丢
+		const viewKey = [res.frame.armc, res.frame.phi, res.frame.eps].join('|');
+		if((this.viewMode === 'observer' || this.viewMode === 'center') && this._viewKey !== viewKey){
 			step('视角', ()=>this.applyViewMode(this.viewMode, false));
 		}
+		this._viewKey = viewKey;
 		// 球心档下重建的全场 sprite 补视距缩放
 		if((this._spriteViewK || 1) !== 1){ this._setSpriteViewScale(this._spriteViewK); }
 		this.wake(3);
+		clearTimeout(this._warmTimer);
+		this._warmTimer = setTimeout(()=>this._warmPlayback(), 600);   // 场景画上去之后再备播放用的材质
 		if(stepErrs.length && typeof this.onError === 'function'){
 			try{ this.onError(stepErrs.join('；')); }catch(_){ }
 		}
@@ -262,6 +298,7 @@ export const setupViewMethods = {
 		this.pointMeshMap.forEach((entry)=>{
 			if(entry.isVirtual && entry.kind){ entry.dot.visible = !!this.virtualToggles[entry.kind]; }
 		});
+		this._syncAspectDots();
 		this.wake(2);
 	},
 
@@ -269,14 +306,14 @@ export const setupViewMethods = {
 		this.focusMode = !!on;
 		safeLocalStorageSet('horosa.pdsphere.focusMode', this.focusMode ? 'focus' : 'all');
 		// 重放当前选中(退避策略即时生效)
-		if(this._selection){ const idx = this._selection.idx; this.selectRow(idx); }
+		if(this._selection){ this.poseRow(this._selection.idx, this.poseFraction()); }
 		this.wake(2);
 	},
 
 	// —— 双视角档:globe=天球仪外视(既有) / observer=观测者视(面南,东左西右,天顶朝上) ——
 	/** 目标相机位与 up(observer 依赖 frame;无数据回落 globe 位) */
 	_viewCamTarget(mode){
-		const D = this.radius * 2.75;
+		const D = this._fitD || this._fitDistance();
 		if(mode === 'observer' && this.res && this.res.frame){
 			const f = this.res.frame;
 			// zenithOf 返回 {ra,decl}(球面坐标)须经 unitOf 转向量;northPointOf 直接返向量(叉积)。
@@ -390,6 +427,7 @@ export const setupViewMethods = {
 		this.viewMode = m;
 		safeLocalStorageSet('horosa.pdsphere.viewMode', m);
 		if(!this.camera){ return; }
+		this._camToken = (this._camToken || 0) + 1;   // 还在飞的那一段作废:瞬切进球心后不许再被它拉回球外
 		if(m === 'center'){
 			this._enterCenterView();
 			return;
@@ -415,7 +453,6 @@ export const setupViewMethods = {
 		}
 		// 相机飞行用独立 token(不占 _playToken):视角切换与球姿态补间可并行——
 		// resetRotation 同帧「球回 0 + 相机回位」两补间互不作废。
-		this._camToken = (this._camToken || 0) + 1;
 		const token = this._camToken;
 		const t0 = performance.now();
 		const lerp = (a, b, k)=>({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k });

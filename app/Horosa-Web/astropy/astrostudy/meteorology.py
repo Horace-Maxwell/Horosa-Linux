@@ -9,7 +9,6 @@
 关键度数或那个角 1.6° 内的亮星列出,带托勒密给的行星性质。
 太阳入白羊、巨蟹、天秤、摩羯前的最后一次朔望标为季节朔望。判词不收,只给结构。
 """
-import math
 
 import swisseph
 from flatlib import const

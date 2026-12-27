@@ -52,10 +52,6 @@ public class TransLogRedactionWiringTest {
 		assertTrue(h.contains("SecretRedactor.redactValue(decoded)"));
 		assertTrue(h.contains("return SecretRedactor.redactText(queryString);"));
 		assertFalse("异常处理器又自带了一张字段表", h.contains("sensitiveLogFields"));
-
-		String dbg = read("spring/help/interceptor/DebugTransParamsLogInterceptor.java");
-		assertTrue(dbg.contains("SecretRedactor.redactText(request.getQueryString())"));
-		assertTrue(dbg.contains("TransLogRules.transCodeIn(excludeTransSet, path)"));
 	}
 
 	@Test

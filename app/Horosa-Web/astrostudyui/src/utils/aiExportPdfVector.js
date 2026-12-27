@@ -12,6 +12,7 @@
 import { parseAiExportDocument, mdInlineSegments } from './aiExportDocModel';
 import { RARE_CHARS, rareCharFallback } from './rareChars';
 import PDF_GLYPH_FALLBACK from '../data/pdfGlyphFallback.json';
+import { embedGlyphArt, actualTextHex, JOINED_SCRIPT } from './pdfGlyphArt';
 
 const FONT_URLS = ['./fonts/HorosaCJK-subset.ttf', '/fonts/HorosaCJK-subset.ttf'];
 // 真 Bold 字重(与 Regular 同源 Noto Sans CJK SC、同 upem、码位完全一致;
@@ -62,11 +63,15 @@ async function loadBoldFontBytes(){
 
 // 内嵌字体没有的字符 → 字体里有的等价字符(只在 PDF 里换;TXT / Word 保持原文)。
 // 字体缺字时 PDF 画的是 .notdef(空白):导出层把度数统一写成「˚」(U+02DA),字体只有「°」→ 此前 PDF 里
-// 所有度数符号都是空白,「360⁄14」成了「360 14」。顺序:专门映射 → 兼容分解 → 去附加符号 → 希腊字母名 → 繁体 / 异体的通行写法 → 罕见字拆字说明 → □。
+// 所有度数符号都是空白,「360⁄14」成了「360 14」。顺序:专门映射 → 兼容分解 → 去附加符号 → 希腊 / 希伯来字母名 → 繁体 / 异体的通行写法 → 罕见字拆字说明 → □。
 const PDF_CHAR_FALLBACK = {
 	'˚': '°', 'º': '°', '⁄': '/', '∕': '/', '⧸': '/', '‐': '-', '‑': '-', '‒': '-', '–': '-',
 	'′': "'", '″': '"', '‘': "'", '’': "'", '“': '"', '”': '"', '…': '...', '•': '·', '∙': '·', '⋅': '·',
-	'ʾ': "'", 'ʿ': "'", '✓': '√', '✔': '√', '✗': '×', '✘': '×', '✕': '×',
+	'ʾ': "'", 'ʿ': "'", 'ꜣ': 'a', 'Ꜣ': 'A', 'ꜥ': 'a', 'Ꜥ': 'A', 'ꞽ': 'i', 'Ꞽ': 'I',   // 末六个:古埃及文转写,按通行读音(kꜣ = ka)
+	// 分解不出基本字母的拉丁字母(城市名 Đà Nẵng、Łódź、Gəncə)与书名号之外的几种括号
+	'Đ': 'D', 'đ': 'd', 'Ł': 'L', 'ł': 'l', 'ı': 'i', 'Ħ': 'H', 'ħ': 'h', 'Ø': 'O', 'ø': 'o', 'Ə': 'A', 'ə': 'a', 'Œ': 'OE', 'œ': 'oe', 'Æ': 'AE', 'æ': 'ae', 'ß': 'ss', 'ʻ': "'", 'ʼ': "'",
+	'⦅': '(', '⦆': ')', '⌊': '[', '⌋': ']',
+	'✓': '√', '✔': '√', '✗': '×', '✘': '×', '✕': '×',
 	'⟷': '↔', '⟶': '→', '⟵': '←', '⟹': '⇒', '⟸': '⇐', '⟺': '⇔', '⥮': '⇅', '⥯': '⇵',
 };
 // 希腊字母(星名 α Cas、黄赤交角 ε、差值 Δ、转写 χ)→ 字母名,不落成 □
@@ -77,6 +82,11 @@ function greekName(ch){
 	if(cp >= 0x0391 && cp <= 0x03A9 && cp !== 0x03A2){ const n = GREEK_NAMES[cp - 0x0391]; return n.charAt(0).toUpperCase() + n.slice(1); }
 	return '';
 }
+// 希伯来字母(诸方历法的字母数值、路径牌):内嵌字体没有这套字形。单个字母后面跟着读音的(「ש Shin」「שShin」)只留读音,其余的写成读音
+const HEBREW_NAMES = { א: 'Aleph', ב: 'Beth', ג: 'Gimel', ד: 'Daleth', ה: 'He', ו: 'Vav', ז: 'Zayin', ח: 'Cheth', ט: 'Teth', י: 'Yod', כ: 'Kaph', ך: 'Kaph', ל: 'Lamed', מ: 'Mem', ם: 'Mem',
+	נ: 'Nun', ן: 'Nun', ס: 'Samekh', ע: 'Ayin', פ: 'Pe', ף: 'Pe', צ: 'Tsade', ץ: 'Tsade', ק: 'Qoph', ר: 'Resh', ש: 'Shin', ת: 'Tav' };
+const HEBREW_BEFORE_NAME = /([\u05D0-\u05EA]+)([ \u00a0]?)(?=[A-Za-z])/g;
+const keepNameOnly = (text)=>text.replace(HEBREW_BEFORE_NAME, (all, letters)=>(letters.length === 1 ? '' : all));
 // 本身不占位的字符(格式符、变体选择符、单独的附加符号、标签字符):字体里没有就不画 —— 画成 □ 反而凭空多出方块
 // (「⚠️」带 U+FE0F、零宽连接符、城市名里单独的组合附加符号;此前画 .notdef 也是空白)。
 function isZeroWidthMark(cp){
@@ -86,26 +96,37 @@ function isZeroWidthMark(cp){
 		|| (cp >= 0x202A && cp <= 0x202E) || (cp >= 0x2060 && cp <= 0x2064) || (cp >= 0x2066 && cp <= 0x206F) || cp === 0xFEFF
 		|| (cp >= 0xFE00 && cp <= 0xFE0F) || (cp >= 0xE0000 && cp <= 0xE007F) || (cp >= 0xE0100 && cp <= 0xE01EF);
 }
+// 一个字在 PDF 里写成什么:字体有 = 原字;不占位的记号 = 空;有等价写法 = 那个写法;都没有 = null
+function pdfCharText(ch, charSet, has){
+	const cp = ch.codePointAt(0);
+	if(cp < 0x20 || charSet.has(cp)){ return ch; }
+	if(isZeroWidthMark(cp)){ return ''; }
+	const mapped = PDF_CHAR_FALLBACK[ch];
+	if(mapped && has(mapped)){ return mapped; }
+	// 兼容分解出来的字也可能要再换一次(「⅓」分解成「1⁄3」,那道分数斜杠字体里没有)
+	const nf = [...ch.normalize('NFKC')].map((c)=>(charSet.has(c.codePointAt(0)) ? c : (PDF_CHAR_FALLBACK[c] || c))).join('');
+	if(nf !== ch && nf && has(nf)){ return nf; }
+	const base = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+	if(base && base !== ch && has(base)){ return base; }
+	const greek = greekName(ch);
+	if(greek && has(greek)){ return greek; }
+	if(HEBREW_NAMES[ch] && has(HEBREW_NAMES[ch])){ return HEBREW_NAMES[ch]; }
+	// 字体没有的繁体 / 异体汉字 → 同一个字的通行写法(对照表由 scripts/build-pdf-glyph-fallback.js 生成)
+	const common = PDF_GLYPH_FALLBACK[ch];
+	return common && has(common) ? common : null;
+}
+const hasIn = (charSet)=>(str)=>{ for(const c of str){ if(!charSet.has(c.codePointAt(0))){ return false; } } return true; };
+const JOINED_RE = new RegExp(`${JOINED_SCRIPT}|[\\s\\S]`, 'gu');
+
 export function pdfSafeText(text, charSet){
-	const src = `${text == null ? '' : text}`;
-	if(!charSet || !charSet.size){ return src; }
-	const has = (str)=>{ for(const c of str){ if(!charSet.has(c.codePointAt(0))){ return false; } } return true; };
+	const raw = `${text == null ? '' : text}`;
+	if(!charSet || !charSet.size){ return raw; }
+	const src = charSet.has(0x05D0) ? raw : keepNameOnly(raw);
+	const has = hasIn(charSet);
 	let out = '';
 	for(const ch of src){
-		const cp = ch.codePointAt(0);
-		if(cp < 0x20 || charSet.has(cp)){ out += ch; continue; }
-		if(isZeroWidthMark(cp)){ continue; }
-		const mapped = PDF_CHAR_FALLBACK[ch];
-		if(mapped && has(mapped)){ out += mapped; continue; }
-		const nf = ch.normalize('NFKC');
-		if(nf !== ch && nf && has(nf)){ out += nf; continue; }
-		const base = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-		if(base && base !== ch && has(base)){ out += base; continue; }
-		const greek = greekName(ch);
-		if(greek && has(greek)){ out += greek; continue; }
-		// 字体没有的繁体 / 异体汉字 → 同一个字的通行写法(对照表由 scripts/build-pdf-glyph-fallback.js 生成)
-		const common = PDF_GLYPH_FALLBACK[ch];
-		if(common && has(common)){ out += common; continue; }
+		const t = pdfCharText(ch, charSet, has);
+		if(t !== null){ out += t; continue; }
 		// 罕见字(扩展 B 及以后):通行写法 → 拆字说明(与界面同一张表),都不在字体里才落成 □
 		const rare = rareCharFallback(ch);
 		if(rare !== ch && has(rare)){ out += rare; continue; }
@@ -116,9 +137,45 @@ export function pdfSafeText(text, charSet){
 	return out;
 }
 
+// 正文里字体没有、也没有等价写法的字(要连写的文字按整段算一个):开画之前先收齐,画成小图备用
+export function pdfUndrawable(text, charSet){
+	const out = new Set();
+	if(!charSet || !charSet.size){ return out; }
+	const has = hasIn(charSet);
+	const seen = new Set();
+	// 先只挑出非 ASCII 的段:正文里可能带整张图片的数据串(几 MB 的 ASCII),逐字看太慢
+	for(const run of `${text == null ? '' : text}`.matchAll(/[^\x00-\x7f]+/g)){
+		for(const m of run[0].matchAll(JOINED_RE)){
+			if(seen.has(m[0])){ continue; }
+			seen.add(m[0]);
+			if(/^[\ud800-\udfff]$/.test(m[0]) || /^\s$/.test(m[0])){ continue; }   // 落单的半个代理、各种空白
+			if([...m[0]].some((ch)=>pdfCharText(ch, charSet, has) === null)){ out.add(m[0]); }
+		}
+	}
+	return out;
+}
+
+// 一段字 → [{ text }] 与 [{ art, key }] 交替;没有要画图的返回 null(绝大多数段落走这条,零额外开销)
+function artPieces(text, art){
+	if(!art || !art.size){ return null; }
+	const out = [];
+	let plain = '';
+	let hit = false;
+	for(const m of `${text == null ? '' : text}`.matchAll(JOINED_RE)){
+		const a = art.get(m[0]);
+		if(!a){ plain += m[0]; continue; }
+		hit = true;
+		if(plain){ out.push({ text: plain }); plain = ''; }
+		out.push({ art: a, key: m[0] });
+	}
+	if(!hit){ return null; }
+	if(plain){ out.push({ text: plain }); }
+	return out;
+}
+
 // 把缺字替换挂到字体对象上:pdf-lib 的 drawText / 量宽都经 encodeText / widthOfTextAtSize,
 // 在这两处换字 = 全部落笔点(正文 / 表格 / 段头 / 页眉页脚 / 目录 / 水印)一次覆盖,不必逐处改。
-function guardFontGlyphs(f){
+function guardFontGlyphs(f, art){
 	if(!f){ return f; }
 	let cs = null;
 	try{ cs = new Set(f.getCharacterSet()); }catch(_){ cs = null; }
@@ -126,7 +183,11 @@ function guardFontGlyphs(f){
 	const enc = f.encodeText.bind(f);
 	const wid = f.widthOfTextAtSize.bind(f);
 	f.encodeText = (t)=>enc(pdfSafeText(t, cs));
-	f.widthOfTextAtSize = (t, size)=>wid(pdfSafeText(t, cs), size);
+	f.widthOfTextAtSize = (t, size)=>{
+		const pieces = artPieces(t, art);
+		if(!pieces){ return wid(pdfSafeText(t, cs), size); }
+		return pieces.reduce((sum, p)=>sum + (p.art ? p.art.adv * size : wid(pdfSafeText(p.text, cs), size)), 0);
+	};
 	return f;
 }
 
@@ -134,10 +195,12 @@ function guardFontGlyphs(f){
 // atom = 一段拉丁数字(含内部 .-_/@% 连接)｜一段空格｜任意单字符。
 function segmentAtoms(text){
 	// u 标志:四字节字符(表情等)整个算一个原子,不被拆成两个半代理(拆开会各量一格、各画一个 □)
-	const re = /[A-Za-z0-9]+(?:[.\-_/@%:][A-Za-z0-9]+)*|[ \t]+|[\s\S]/gu;
+	// 要连写的文字(阿拉伯文等)整段算一个,拆开就不成词
+	const re = new RegExp(`[A-Za-z0-9]+(?:[.\\-_/@%:][A-Za-z0-9]+)*|[ \\t]+|${JOINED_SCRIPT}|[\\s\\S]`, 'gu');
 	const atoms = [];
 	let m;
-	while((m = re.exec(text)) !== null){ atoms.push(m[0]); }
+	const src = keepNameOnly(`${text}`);   // 逐原子换字时看不到后面的字,这里先并掉
+	while((m = re.exec(src)) !== null){ atoms.push(m[0]); }
 	return atoms;
 }
 
@@ -218,7 +281,7 @@ export async function buildExportPdfVectorBlob(payload, hooks){
 	const pdfLib = await import('pdf-lib');
 	const fontkitMod = await import('@pdf-lib/fontkit');
 	const fontkit = fontkitMod.default || fontkitMod;
-	const { PDFDocument, rgb, degrees, setTextRenderingMode, setLineWidth, setStrokingColor, TextRenderingMode } = pdfLib;
+	const { PDFDocument, rgb, degrees, setTextRenderingMode, setLineWidth, setStrokingColor, TextRenderingMode, PDFOperator } = pdfLib;
 	const fontBytes = await loadFontBytes();
 
 	const pdf = await PDFDocument.create();
@@ -229,7 +292,8 @@ export async function buildExportPdfVectorBlob(payload, hooks){
 	//   ② 即便换 TrueType,subset:true 时 @pdf-lib/fontkit 会「静默丢字形」(不抛错)→ 大量缺字+字距错乱。
 	//   唯 TrueType(glyf) + subset:false 同时满足「字体文件有效」与「全字形在位」(三向实证:poppler 0 错、
 	//   pdftext 全文可提、pdftoppm 渲染逐字正确)。字体已是 GB2312+繁+韩 子集(~2.7MB)非全字库,整嵌可控。
-	const font = guardFontGlyphs(await pdf.embedFont(fontBytes, { subset: false }));
+	const art = new Map();   // 字体没有的字 → 小图(下面收齐正文后填)
+	const font = guardFontGlyphs(await pdf.embedFont(fontBytes, { subset: false }), art);
 	// 真 Bold 字重:同源同覆盖的 Bold 子集(build_cjk_bold_subset.py 硬校验码位一致)。
 	// 取不到 / 内嵌失败 → boldFont=null,粗体段自动回落到 Tr2 描边合成(旧路径完整保留)。
 	let boldFont = null;
@@ -237,7 +301,7 @@ export async function buildExportPdfVectorBlob(payload, hooks){
 	try{
 		const boldBytes = await loadBoldFontBytes();
 		if(boldBytes){
-			boldFont = guardFontGlyphs(await pdf.embedFont(boldBytes, { subset: false }));
+			boldFont = guardFontGlyphs(await pdf.embedFont(boldBytes, { subset: false }), art);
 			// 兜底:万一 Bold 少字形,PDF 里会静默出 .notdef 空白方块 —— 逐原子查覆盖,
 			// 未覆盖的原子退回「Regular + 描边」,宁可假粗也不能空白。
 			try{ boldCharSet = new Set(boldFont.getCharacterSet()); }catch(_){ boldCharSet = null; }
@@ -253,6 +317,29 @@ export async function buildExportPdfVectorBlob(payload, hooks){
 		return pdfSafeText(raw, boldCharSet) === pdfSafeText(raw, regularCharSet);
 	};
 	const fontOf = (useBoldFace)=> (useBoldFace && boldFont) ? boldFont : font;
+
+	// 字体没有的字先画好:全部要落笔的文字 = 正文 / 直供文档 / 封面 / 水印页眉页脚(图片的数据串不含非 ASCII 字,不影响)
+	if(regularCharSet){
+		const all = [payload && payload.tech, payload && payload.__docOverride ? JSON.stringify(payload.__docOverride) : (payload && payload.text), hooks ? JSON.stringify([hooks.cover, hooks.theme]) : ''].join('\n');
+		(await embedGlyphArt(pdf, pdfUndrawable(all, regularCharSet))).forEach((v, k)=>art.set(k, v));
+	}
+	// 全部落笔都经这里:有小图的字嵌图,其余照写。深色底上的白字用白的那一份;灰字按深浅给透明度
+	const put = (pg, text, o)=>{
+		const pieces = o.rotate ? null : artPieces(text, art);
+		if(!pieces){ pg.drawText(text, o); return; }
+		const c = o.color || {};
+		const lum = ((c.red || 0) + (c.green || 0) + (c.blue || 0)) / 3;
+		let cx = o.x;
+		pieces.forEach((p)=>{
+			if(!p.art){ pg.drawText(p.text, { ...o, x: cx }); cx += o.font.widthOfTextAtSize(p.text, o.size); return; }
+			const a = p.art;
+			pg.pushOperators(PDFOperator.of('BDC', ['/Span', `<</ActualText <${actualTextHex(p.key)}>>>`]));
+			pg.drawText(' ', { x: cx, y: o.y, size: o.size, font: o.font });
+			pg.drawImage(lum > 0.95 ? a.light : a.dark, { x: cx - a.pad * o.size, y: o.y - a.descent * o.size, width: a.w * o.size, height: a.h * o.size, opacity: lum > 0.95 ? 1 : Math.max(0.35, 1 - lum) });
+			pg.pushOperators(PDFOperator.of('EMC'));
+			cx += a.adv * o.size;
+		});
+	};
 
 	const PAGE_W = 595.28;   // A4 pt
 	const PAGE_H = 841.89;
@@ -277,7 +364,7 @@ export async function buildExportPdfVectorBlob(payload, hooks){
 		const lines = wrapText(text, font, size, maxW);
 		for(let i = 0; i < lines.length; i++){
 			ensure(lh);
-			if(lines[i] !== ''){ page.drawText(lines[i], { x, y: y - size, size, font, color }); }
+			if(lines[i] !== ''){ put(page, lines[i], { x, y: y - size, size, font, color }); }
 			y -= lh;
 		}
 	};
@@ -301,14 +388,14 @@ export async function buildExportPdfVectorBlob(payload, hooks){
 			const runColor = (r.em && !r.bold && !r.code) ? rgb(0.42, 0.42, 0.46) : color;
 			if(r.bf){
 				// 真 Bold 字面:直接用 Bold 字体落笔,不再描边
-				page.drawText(r.text, { x: cx, y: baselineY, size, font: f, color });
+				put(page, r.text, { x: cx, y: baselineY, size, font: f, color });
 			}else if(r.bold){
 				// 降级:Bold 字体不可用(或该字未被覆盖)→ Tr2 描边合成
 				page.pushOperators(setTextRenderingMode(TextRenderingMode.FillAndOutline), setLineWidth(size * BOLD_STROKE), setStrokingColor(color));
-				page.drawText(r.text, { x: cx, y: baselineY, size, font: f, color });
+				put(page, r.text, { x: cx, y: baselineY, size, font: f, color });
 				page.pushOperators(setTextRenderingMode(TextRenderingMode.Fill));
 			}else{
-				page.drawText(r.text, { x: cx, y: baselineY, size, font: f, color: runColor });
+				put(page, r.text, { x: cx, y: baselineY, size, font: f, color: runColor });
 			}
 			if(r.del){
 				// 删除线:tokenizer 现在会产 del 段,PDF 端补一条细横线(此前 ~~ 记号被吃掉、无表现)
@@ -416,7 +503,7 @@ export async function buildExportPdfVectorBlob(payload, hooks){
 			page.drawRectangle({ x: M, y: y - boxH, width: contentW, height: boxH, color: rgb(0.955, 0.955, 0.96) });
 			let ty = y - pad - size;
 			for(let k = 0; k < take; k++){
-				if(wrapped[idx + k] !== ''){ page.drawText(wrapped[idx + k], { x: M + pad, y: ty, size, font, color: rgb(0.2, 0.2, 0.25) }); }
+				if(wrapped[idx + k] !== ''){ put(page, wrapped[idx + k], { x: M + pad, y: ty, size, font, color: rgb(0.2, 0.2, 0.25) }); }
 				ty -= lh;
 			}
 			y -= boxH;
@@ -448,7 +535,7 @@ export async function buildExportPdfVectorBlob(payload, hooks){
 			const textX = indent + markerW;
 			const lines = wrapRuns(mdInlineSegments(`${item.text || ''}`), fontOf, size, contentW - (textX - M), { boldOk });
 			ensure(size * 1.6);
-			page.drawText(marker, { x: indent, y: y - size, size, font, color: INK });
+			put(page, marker, { x: indent, y: y - size, size, font, color: INK });
 			for(let li = 0; li < lines.length; li++){
 				if(li > 0){ ensure(size * 1.6); }
 				if(lines[li].length){ drawRunsLineAt(lines[li], textX, y - size, size, INK); }
@@ -538,8 +625,8 @@ export async function buildExportPdfVectorBlob(payload, hooks){
 		page.drawRectangle({ x: M, y: y - 2, width: contentW, height: 0.6, color: rgb(0.86, 0.86, 0.88) });
 		y -= 16;
 		(cover.meta || []).filter((m)=>m && m.v).forEach((m)=>{
-			page.drawText(`${m.k}`, { x: M, y: y - 9, size: 8.5, font, color: rgb(0.62, 0.62, 0.66) });
-			page.drawText(`${m.v}`, { x: M + 58, y: y - 9, size: 9, font, color: INK });
+			put(page, `${m.k}`, { x: M, y: y - 9, size: 8.5, font, color: rgb(0.62, 0.62, 0.66) });
+			put(page, `${m.v}`, { x: M + 58, y: y - 9, size: 9, font, color: INK });
 			y -= 15;
 		});
 		newPage();
@@ -562,7 +649,7 @@ export async function buildExportPdfVectorBlob(payload, hooks){
 		sectionPageAt.push(pdf.getPageCount() - 1);
 		const barH = 18;
 		page.drawRectangle({ x: M, y: y - barH + 3, width: contentW, height: barH, color: SECBG });
-		page.drawText(`${sec.title || ''}`, { x: M + 7, y: y - barH + 8, size: 11, font: fontOf(true), color: rgb(1, 1, 1) });
+		put(page, `${sec.title || ''}`, { x: M + 7, y: y - barH + 8, size: 11, font: fontOf(true), color: rgb(1, 1, 1) });
 		y -= barH + 7;
 		for(const b of (sec.blocks || [])){ await drawBlock(b); }   // image 块 embed 为异步
 		y -= 5;
@@ -574,7 +661,7 @@ export async function buildExportPdfVectorBlob(payload, hooks){
 		let tp = 0;
 		let ty = PAGE_H - M;
 		const drawTocHead = ()=>{
-			tocPages[tp].drawText(`${cover.tocLabel || '目录'}`, { x: M, y: ty - 14, size: 15, font: fontOf(true), color: INK });
+			put(tocPages[tp], `${cover.tocLabel || '目录'}`, { x: M, y: ty - 14, size: 15, font: fontOf(true), color: INK });
 			tocPages[tp].drawRectangle({ x: M, y: ty - 22, width: contentW, height: 0.6, color: rgb(0.86, 0.86, 0.88) });
 			ty -= 38;
 		};
@@ -586,8 +673,8 @@ export async function buildExportPdfVectorBlob(payload, hooks){
 			let lw = 0; let nw = 0;
 			try{ lw = font.widthOfTextAtSize(label, 9.5); }catch(e){ lw = 9.5 * label.length; }
 			try{ nw = font.widthOfTextAtSize(pageNo, 9.5); }catch(e){ nw = 9.5 * pageNo.length; }
-			tocPages[tp].drawText(label, { x: M, y: ty, size: 9.5, font, color: INK });
-			tocPages[tp].drawText(pageNo, { x: M + contentW - nw, y: ty, size: 9.5, font, color: MUTED });
+			put(tocPages[tp], label, { x: M, y: ty, size: 9.5, font, color: INK });
+			put(tocPages[tp], pageNo, { x: M + contentW - nw, y: ty, size: 9.5, font, color: MUTED });
 			const dotX0 = M + lw + 6;
 			const dotX1 = M + contentW - nw - 6;
 			if(dotX1 > dotX0){
@@ -608,26 +695,26 @@ export async function buildExportPdfVectorBlob(payload, hooks){
 			const label = `${i + 1} / ${total}`;
 			let lw = 0;
 			try{ lw = font.widthOfTextAtSize(label, 9); }catch(e){ lw = 24; }
-			pages[i].drawText(label, { x: (PAGE_W - lw) / 2, y: 18, size: 9, font, color: rgb(0.6, 0.6, 0.6) });
+			put(pages[i], label, { x: (PAGE_W - lw) / 2, y: 18, size: 9, font, color: rgb(0.6, 0.6, 0.6) });
 		}
 		if(cover && !isCoverPage && !(theme && theme.headerText)){
 			const rh = `${cover.title || docTitle}`.slice(0, 46);
-			pages[i].drawText(rh, { x: M, y: PAGE_H - 24, size: 8, font, color: rgb(0.68, 0.68, 0.72) });
+			put(pages[i], rh, { x: M, y: PAGE_H - 24, size: 8, font, color: rgb(0.68, 0.68, 0.72) });
 			pages[i].drawRectangle({ x: M, y: PAGE_H - 29, width: contentW, height: 0.4, color: rgb(0.88, 0.88, 0.9) });
 		}
 		if(theme && theme.headerText){
 			let hw = 0;
 			try{ hw = font.widthOfTextAtSize(`${theme.headerText}`, 8.5); }catch(e){ hw = 40; }
-			pages[i].drawText(`${theme.headerText}`, { x: (PAGE_W - hw) / 2, y: PAGE_H - 22, size: 8.5, font, color: rgb(0.62, 0.62, 0.66) });
+			put(pages[i], `${theme.headerText}`, { x: (PAGE_W - hw) / 2, y: PAGE_H - 22, size: 8.5, font, color: rgb(0.62, 0.62, 0.66) });
 		}
 		if(theme && theme.footerText){
-			pages[i].drawText(`${theme.footerText}`, { x: M, y: 18, size: 8, font, color: rgb(0.65, 0.65, 0.68) });
+			put(pages[i], `${theme.footerText}`, { x: M, y: 18, size: 8, font, color: rgb(0.65, 0.65, 0.68) });
 		}
 		if(theme && theme.watermarkText){
 			const wm = `${theme.watermarkText}`;
 			let ww = 0;
 			try{ ww = font.widthOfTextAtSize(wm, 42); }catch(e){ ww = 200; }
-			pages[i].drawText(wm, {
+			put(pages[i], wm, {
 				x: (PAGE_W - ww * 0.72) / 2,
 				y: PAGE_H / 2 - 20,
 				size: 42,

@@ -3,14 +3,14 @@
 import { Component } from 'react';
 import { GOAL_YEAR, LUNAR_SIX, NOTES, SAROS } from '../../divination/data/babylonianData';
 import { SkyGoalYearCard, SkyPhenomenaCard } from './BabylonSkyCards';
+import BabylonFrame from './BabylonFrame';
 
 const PLANET_COLOR = { jupiter: 'var(--horosa-planet-jupiter)', venus: 'var(--horosa-planet-venus)', mercury: 'var(--horosa-planet-mercury)', saturn: 'var(--horosa-planet-saturn)', mars: 'var(--horosa-planet-mars)', moon: 'var(--horosa-planet-moon)' };   // 七曜语义色(明暗成对)
 
 class BabylonAlmanac extends Component{
 	renderDiagram(){
-		const dark = (typeof document !== 'undefined' && document.documentElement.getAttribute('data-horosa-appearance') === 'dark');
-		const ink = dark ? '#cabb92' : '#5b4423';
-		const gold = dark ? '#b6934a' : '#9a6a25';
+		const ink = 'var(--xq-bab-ink)';
+		const gold = 'var(--xq-bab-gold)';
 		const bab = this.props.bab;
 		const targetYear = bab ? bab.babylonianDate.seYear : 90;
 		const W = 640, H = 380, axisY = H - 56;
@@ -22,32 +22,33 @@ class BabylonAlmanac extends Component{
 				{[0, 18, 46, 59, 71, 79, 83].map((b) => (
 					<g key={b}>
 						<line x1={x(b)} y1={axisY - 3} x2={x(b)} y2={axisY + 3} stroke={ink} strokeWidth="0.8" />
-						<text x={x(b)} y={axisY + 15} fontSize="9" fill={ink} textAnchor="middle">{b === 0 ? `目标年 ${targetYear}` : `−${b}`}</text>
+						<text data-horosa-prose="" x={x(b)} y={axisY + 15} fontSize="9" fill={ink} textAnchor="middle">{b === 0 ? `目标年 ${targetYear}` : `−${b}`}</text>
 					</g>
 				))}
 				{GOAL_YEAR.map((g, gi) => (
 					g.periods.map((p, pi) => {
 						const y0 = 34 + gi * 40;
 						const col = PLANET_COLOR[g.planet] || '#777';
+						const aside = g.planet === 'saturn';   // 正上方有木星的线经过,名字写到左边
 						return (
 							<g key={`${g.planet}${pi}`}>
 								<path d={`M${x(p)},${y0 + 12} C ${x(p)},${axisY - 60} ${x(0)},${y0 + 40} ${x(0)},${axisY - 6}`}
 									fill="none" stroke={col} strokeWidth="1.3" opacity="0.65" strokeDasharray={pi ? '4,3' : 'none'} />
 								<circle cx={x(p)} cy={y0 + 12} r={3} fill={col} />
-								<text x={x(p)} y={y0 + 6} fontSize="10" fill={col} textAnchor="middle" fontWeight="600">{g.cn} −{p}</text>
+								<text x={x(p) - (aside ? 8 : 0)} y={y0 + (aside ? 15 : 6)} fontSize="10" fill={col} textAnchor={aside ? 'end' : 'middle'} fontWeight="600">{g.cn} −{p}</text>
 							</g>
 						);
 					})
 				))}
 				<circle cx={x(0)} cy={axisY - 6} r={4.5} fill={gold} />
-				<text x={x(0)} y={40} fontSize="11.5" fill={gold} textAnchor="middle" fontWeight="700">Y(预测年)</text>
+				<text data-horosa-prose="" x={x(0)} y={40} fontSize="11.5" fill={gold} textAnchor="middle" fontWeight="700">Y(预测年)</text>
 				{/* 图下两行说明是整句文字(不是盘面刻度):放进 foreignObject 让它按图宽折行 —— svg 单行字不会折,
 				    换成英文后长出近一倍,两端被裁。上内衬与两行间距按原 <text> 的基线(H−26 / H−12)摆,中文与原先同位;
 				    英文(各折两行)的字号 / 内衬由英文样式收,四行放进同一块 */}
 				<foreignObject x={12} y={H - 39} width={W - 24} height={39}>
-					<div xmlns="http://www.w3.org/1999/xhtml" className="horosa-babylon-caption" style={{ color: ink }}>
-						<div className="horosa-babylon-caption-line" style={{ opacity: 0.8 }}>自 Y−周期 年的观测档案取各天体现象与位置 → 施小修正 → 汇为来年逐月预测摘要</div>
-						<div className="horosa-babylon-caption-line is-sub" style={{ opacity: 0.6 }}>观测记录(逐夜) → 目标年文本(按周期取数) → 年历(按宫)/距星年历(相对距星)</div>
+					<div xmlns="http://www.w3.org/1999/xhtml" data-horosa-prose="" className="horosa-babylon-caption">
+						<div className="horosa-babylon-caption-line">自 Y−周期 年的观测档案取各天体现象与位置 → 施小修正 → 汇为来年逐月预测摘要</div>
+						<div className="horosa-babylon-caption-line is-sub">观测记录(逐夜) → 目标年文本(按周期取数) → 年历(按宫)/距星年历(相对距星)</div>
 					</div>
 				</foreignObject>
 			</svg>
@@ -57,20 +58,16 @@ class BabylonAlmanac extends Component{
 	render(){
 		const bab = this.props.bab;
 		return (
-			<div className="horosa-babylon-body" style={{ height: this.props.height }}>
-				<div className="horosa-babylon-stage">
-					<div className="horosa-babylon-svgwrap">{this.renderDiagram()}</div>
-				</div>
-				<div className="horosa-babylon-readout">
-					{this.props.schemePanel}
+			<BabylonFrame frame={this.props.frame} right={(
+				<>
 					<div className="horosa-babylon-card">
 						<div className="horosa-babylon-card-title">目标年周期表</div>
 						<div className="horosa-babylon-scroll-x"><table className="horosa-babylon-table">
-							<thead><tr><th>天体</th><th>周期(年)</th><th>±1 日精度</th><th>备注</th></tr></thead>
+							<thead><tr><th className="nowrap">天体</th><th>周期(年)</th><th>±1 日精度</th><th>备注</th></tr></thead>
 							<tbody>
 								{GOAL_YEAR.map((g) => (
 									<tr key={g.planet}>
-										<td>{g.cn}</td>
+										<td className="nowrap">{g.cn}</td>
 										<td className="num">{g.periods.join(' / ')}</td>
 										<td className="num">{g.accuracy || '—'}</td>
 										<td style={{ fontSize: 11 }}>{g.note}</td>
@@ -90,19 +87,23 @@ class BabylonAlmanac extends Component{
 						</div>
 					) : null}
 					<div className="horosa-babylon-card">
-						<div className="horosa-babylon-card-title">Lunar Six(朔望六时距,单位 UŠ)</div>
+						<div className="horosa-babylon-card-title">Lunar Six(朔望六时距，单位 UŠ)</div>
 						{LUNAR_SIX.map((l) => (
-							<div key={l.key}>· <b>{l.cune}</b>({l.phase}):{l.def}</div>
+							<div key={l.key}>· <b>{l.cune}</b>({l.phase})：{l.def}</div>
 						))}
 						<div className="horosa-babylon-caveat">{NOTES.lunarSix}</div>
 					</div>
 					<div className="horosa-babylon-card">
 						<div className="horosa-babylon-card-title">月与食(Saros)</div>
 						<div>月之目标年周期 = 18 年 = 223 朔望月 = 1 Saros;{SAROS.days}。</div>
-						<div className="horosa-babylon-caveat">{SAROS.exeligmos}。年历尚记录:各行星所在宫与入宫日期、现象日期、月食、二分二至(图式)、天狼星——「含编制个人星盘所需全部信息」。</div>
+						<div className="horosa-babylon-caveat">{SAROS.exeligmos}。年历尚记录：各行星所在宫与入宫日期、现象日期、月食、二分二至(图式)、天狼星——「含编制个人星盘所需全部信息」。</div>
 					</div>
+				</>
+			)}>
+				<div className="horosa-babylon-stage">
+					<div className="horosa-babylon-svgwrap">{this.renderDiagram()}</div>
 				</div>
-			</div>
+			</BabylonFrame>
 		);
 	}
 }

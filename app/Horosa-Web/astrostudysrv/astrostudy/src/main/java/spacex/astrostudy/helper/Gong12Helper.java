@@ -173,12 +173,4 @@ public class Gong12Helper {
 	public static Map<String, String> getStarType(){
 		return starType;
 	}
-	
-	public static void main(String[] args) {
-		Map<String, Object>  star = getYearCharger("午", "申");
-		System.out.println(star);
-		
-		Map<String, Object>  god = getMing("午", "申");
-		System.out.println(god);
-	}
 }

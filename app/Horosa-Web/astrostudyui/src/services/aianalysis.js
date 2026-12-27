@@ -390,10 +390,10 @@ export async function requestAIAnalysisChatStream(rawValues, handlers = {}){
 			const err = new Error('已停止生成'); err.name = 'AbortError'; throw err;
 		}
 		if(stalled){
-			throw new Error(`AI 响应连续 ${Math.round(STALL_MS / 1000)} 秒无新内容(疑似上游卡住或网关思考期不流式转发),已停止等待。深思模型可在提供商高级参数「流式空闲上限」调大;可点「重新生成」重试。`);
+			throw new Error(`AI 响应连续 ${Math.round(STALL_MS / 1000)} 秒无新内容(疑似上游卡住或网关思考期不流式转发)，已停止等待。深思模型可在提供商高级参数「流式空闲上限」调大；可点「重新生成」重试。`);
 		}
 		if(hardTimedOut){
-			throw new Error(`AI 单次生成超过总时长上限 ${Math.round(MAX_STREAM_MS / 60000)} 分钟,已停止等待。超长任务可在提供商高级参数「流式总时长上限」调大;可点「重新生成」重试。`);
+			throw new Error(`AI 单次生成超过总时长上限 ${Math.round(MAX_STREAM_MS / 60000)} 分钟，已停止等待。超长任务可在提供商高级参数「流式总时长上限」调大；可点「重新生成」重试。`);
 		}
 		parser.end();
 		if(handlers.onDone){

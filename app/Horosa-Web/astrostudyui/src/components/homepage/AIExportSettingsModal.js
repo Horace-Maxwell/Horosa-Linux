@@ -13,12 +13,17 @@ import {
 	getSectionGroupsForTechnique,
 	getCurrentAIExportContext,
 	getAIExportEffectiveSectionsForTechnique,
+	getAIExportLevelForTechnique,
 	AI_EXPORT_SETTINGS_VERSION,
 } from '../../utils/aiExport';
-import { XQButton, XQCheckItem, XQModal, XQSelect, XQSettingGroup, XQSettingRow, XQSwitch, XQToolbar } from '../xq-ui';
+import { XQButton, XQCheckItem, XQModal, XQSegmented, XQSelect, XQSettingGroup, XQSettingRow, XQSwitch, XQToolbar } from '../xq-ui';
 import styles from './PageHeader.less';
+import { aiSectionI18nScope } from '../../utils/aiSectionI18nScope';
 
 const Option = XQSelect.Option;
+const LEVELS_ALL = [{ value: 'curated', label: '精选' }, { value: 'full', label: '完整' }];
+const LEVELS_ONE = LEVELS_ALL.concat([{ value: 'custom', label: '自定义' }]);
+const PAPER_CHOICES = [{ value: '', label: '随语言' }, { value: 'a4', label: 'A4' }, { value: 'letter', label: 'Letter' }];
 
 export default function AIExportSettingsModal({ open, openSeq, onClose, onAfterClose, wrapClassName }){
 	const aiSettingVisible = !!open;
@@ -43,7 +48,7 @@ export default function AIExportSettingsModal({ open, openSeq, onClose, onAfterC
 	const currentSettingSupportsAstroMeaning = !!(currentSettingTech && currentSettingTech.supportsAstroMeaning);
 	const currentSettingMeaningTitle = currentSettingTech && currentSettingTech.astroMeaningTitle
 		? currentSettingTech.astroMeaningTitle
-		: '占星注释（仅AI导出）：';
+		: '占星注释（仅AI导出）';
 	const currentSettingMeaningCheckbox = currentSettingTech && currentSettingTech.astroMeaningCheckbox
 		? currentSettingTech.astroMeaningCheckbox
 		: '在对应分段输出星/宫/座/相/希腊点释义';
@@ -121,6 +126,18 @@ export default function AIExportSettingsModal({ open, openSeq, onClose, onAfterC
 		message.success('AI导出设置已保存');
 	}
 
+	// 勾选的分段「复制」与「文件」共用一份;存了勾选之后,没单独选过档的会被当成自定义,所以把两边此刻的档一起写明。
+	// 经典格式只有勾选,两边都记成自定义
+	function ownLevels(prev, patch){
+		const v2 = prev && prev.prefs && prev.prefs.format === 'v2';
+		const at = (use)=>(v2 ? getAIExportLevelForTechnique(aiSettingKey, prev, use) : 'custom');
+		const next = { copy: at('copy'), file: at('file'), ...(patch || {}) };
+		return {
+			levels: { ...((prev && prev.levels) || {}), [aiSettingKey]: next.copy },
+			fileLevels: { ...((prev && prev.fileLevels) || {}), [aiSettingKey]: next.file },
+		};
+	}
+
 	function onAISettingOptionsChange(vals){
 		const arr = Array.isArray(vals) ? vals.map((item)=>`${item}`) : [];
 		setAiSettingData((prev)=>{
@@ -132,6 +149,7 @@ export default function AIExportSettingsModal({ open, openSeq, onClose, onAfterC
 				...(prev || {}),
 				version: AI_EXPORT_SETTINGS_VERSION,
 				sections,
+				...ownLevels(prev),
 			};
 			aiSettingDataRef.current = next;
 			return next;
@@ -160,6 +178,18 @@ export default function AIExportSettingsModal({ open, openSeq, onClose, onAfterC
 		});
 	}
 
+	const currentCopyLevel = getAIExportLevelForTechnique(aiSettingKey, aiSettingData, 'copy');
+	const currentFileLevel = getAIExportLevelForTechnique(aiSettingKey, aiSettingData, 'file');
+	const byChecks = currentCopyLevel === 'custom' || currentFileLevel === 'custom' || !(aiSettingData && aiSettingData.prefs && aiSettingData.prefs.format === 'v2');   // 经典格式只有分段勾选
+	const settingPrefs = (aiSettingData && aiSettingData.prefs) || {};
+	function onAISettingLevelChange(use, level){
+		setAiSettingData((prev)=>{
+			const next = { ...(prev || {}), version: AI_EXPORT_SETTINGS_VERSION, ...ownLevels(prev, { [use]: level }) };
+			aiSettingDataRef.current = next;
+			return next;
+		});
+	}
+
 	function onAISettingSelectAll(){
 		onAISettingOptionsChange(currentSettingOptions.slice(0));
 	}
@@ -179,6 +209,10 @@ export default function AIExportSettingsModal({ open, openSeq, onClose, onAfterC
 			const astroMeaning = {
 				...(prev && prev.astroMeaning ? prev.astroMeaning : {}),
 			};
+			const levels = { ...((prev && prev.levels) || {}) };
+			delete levels[aiSettingKey];
+			const fileLevels = { ...((prev && prev.fileLevels) || {}) };
+			delete fileLevels[aiSettingKey];
 			delete sections[aiSettingKey];
 			delete planetInfo[aiSettingKey];
 			delete astroMeaning[aiSettingKey];
@@ -186,6 +220,8 @@ export default function AIExportSettingsModal({ open, openSeq, onClose, onAfterC
 				...(prev || {}),
 				version: AI_EXPORT_SETTINGS_VERSION,
 				sections,
+				levels,
+				fileLevels,
 				planetInfo,
 				astroMeaning,
 			};
@@ -290,19 +326,20 @@ export default function AIExportSettingsModal({ open, openSeq, onClose, onAfterC
 			<div className={`horosa-setting-body ${styles.aiSettingModal}`}>
 				<XQSettingGroup title="通用（全部技法）">
 					<XQSettingRow
-						label="新版导出格式 v2（表格化排版）"
-						hint="关闭 = 经典 v1 格式"
+						label="复制给 AI"
 						control={(
-							<XQSwitch
-								size="small"
-								checked={(aiSettingData && aiSettingData.prefs && aiSettingData.prefs.format) === 'v2'}
-								onChange={(on)=>onAISettingPrefChange({ format: on ? 'v2' : 'v1' })}
-							/>
+							<XQSegmented aria-label="复制给 AI" value={settingPrefs.level === 'full' ? 'full' : 'curated'} options={LEVELS_ALL} onChange={(e)=>onAISettingPrefChange({ level: e.target.value })} />
 						)}
 					/>
 					<XQSettingRow
-						label="PDF/Word 附当前页面截图"
-						hint="导出 PDF、Word 时把当前页面的截图附在正文前"
+						label="导出文件"
+						hint="TXT、Markdown、Word、PDF"
+						control={(
+							<XQSegmented aria-label="导出文件" value={settingPrefs.fileLevel === 'curated' ? 'curated' : 'full'} options={LEVELS_ALL} onChange={(e)=>onAISettingPrefChange({ fileLevel: e.target.value })} />
+						)}
+					/>
+					<XQSettingRow
+						label="PDF / Word 放盘图"
 						control={(
 							<XQSwitch
 								size="small"
@@ -311,12 +348,28 @@ export default function AIExportSettingsModal({ open, openSeq, onClose, onAfterC
 							/>
 						)}
 					/>
+					<XQSettingRow
+						label="PDF / Word 写姓名"
+						control={(
+							<XQSwitch
+								size="small"
+								checked={!(aiSettingData && aiSettingData.prefs && aiSettingData.prefs.showName === false)}
+								onChange={(on)=>onAISettingPrefChange({ showName: !!on })}
+							/>
+						)}
+					/>
+					<XQSettingRow
+						label="纸张"
+						control={(
+							<XQSegmented aria-label="纸张" value={(aiSettingData && aiSettingData.prefs && aiSettingData.prefs.paper) || ''} options={PAPER_CHOICES} onChange={(e)=>onAISettingPrefChange({ paper: e.target.value })} />
+						)}
+					/>
 					{/* 图例只在 v2 格式下拼装:v1 时整行置灰并注明,免「开了不带图例」的哑弹。 */}
 					<XQSettingRow
 						data-ai-export-legend="1"
 						label="附「图例」术语速查"
 						badge={(aiSettingData && aiSettingData.prefs && aiSettingData.prefs.format) !== 'v2' ? '仅 v2 格式' : null}
-						hint="紫微 / 八字 / 星盘的术语对照;随新版 v2 格式拼装,经典 v1 格式不带图例"
+						hint="紫微 / 八字 / 星盘的术语对照"
 						disabled={(aiSettingData && aiSettingData.prefs && aiSettingData.prefs.format) !== 'v2'}
 						control={(
 							<XQSwitch
@@ -331,7 +384,7 @@ export default function AIExportSettingsModal({ open, openSeq, onClose, onAfterC
 					<XQSettingRow
 						data-ai-export-subject-facts="1"
 						label="附「命主实况」"
-						hint="当前载入的是已存命盘时,把你为这张盘填写的「命主实况」附在导出末尾;卜卦、择日、占卜术数等导出不附"
+						hint="只附已存命盘的；卜卦、择日、占卜等导出不附"
 						control={(
 							<XQSwitch
 								size="small"
@@ -340,21 +393,31 @@ export default function AIExportSettingsModal({ open, openSeq, onClose, onAfterC
 							/>
 						)}
 					/>
+					<XQSettingRow
+						label="新版导出格式 v2"
+						hint="关闭 = 经典 v1 格式"
+						control={(
+							<XQSwitch
+								size="small"
+								checked={(aiSettingData && aiSettingData.prefs && aiSettingData.prefs.format) === 'v2'}
+								onChange={(on)=>onAISettingPrefChange({ format: on ? 'v2' : 'v1' })}
+							/>
+						)}
+					/>
 				</XQSettingGroup>
 				<XQSettingGroup
-					title="导出分段"
-					hint={currentSettingOptions.length ? `${currentSettingOptions.filter((item)=>currentSettingSelected.indexOf(item) >= 0).length} / ${currentSettingOptions.length}` : null}
+					title="单个技法"
+					hint={byChecks && currentSettingOptions.length ? `${currentSettingOptions.filter((item)=>currentSettingSelected.indexOf(item) >= 0).length} / ${currentSettingOptions.length}` : null}
 					extra={(
 						<React.Fragment>
-							<button type="button" className="xq-setting-group-action" onClick={onAISettingSelectAll}>全选</button>
-							<button type="button" className="xq-setting-group-action" onClick={onAISettingClear}>清空</button>
+							{byChecks ? <button type="button" className="xq-setting-group-action" onClick={onAISettingSelectAll}>全选</button> : null}
+							{byChecks ? <button type="button" className="xq-setting-group-action" onClick={onAISettingClear}>清空</button> : null}
 							<button type="button" className="xq-setting-group-action" onClick={onAISettingResetDefault}>恢复默认</button>
 						</React.Fragment>
 					)}
 				>
 					<XQSettingRow
 						label="选择技法"
-						hint="每个技法各记一份勾选"
 						control={(
 							<XQSelect
 								size='small'
@@ -375,7 +438,19 @@ export default function AIExportSettingsModal({ open, openSeq, onClose, onAfterC
 							</XQSelect>
 						)}
 					/>
-					{currentSettingOptions.length ? (()=>{
+					<XQSettingRow
+						label="复制给 AI"
+						control={(
+							<XQSegmented aria-label="这个技法复制给 AI 的内容" value={currentCopyLevel} options={LEVELS_ONE} onChange={(e)=>onAISettingLevelChange('copy', e.target.value)} />
+						)}
+					/>
+					<XQSettingRow
+						label="导出文件"
+						control={(
+							<XQSegmented aria-label="这个技法导出文件的内容" value={currentFileLevel} options={LEVELS_ONE} onChange={(e)=>onAISettingLevelChange('file', e.target.value)} />
+						)}
+					/>
+					{!byChecks ? null : currentSettingOptions.length ? (()=>{
 						// 厚技法(印占/三式)段清单按 tab 语义两级分组渲染;无规则技法平铺现状。纯展示层,存储零变更。
 						const sectionGroups = getSectionGroupsForTechnique(aiSettingKey, currentSettingOptions);
 						const renderChecks = (items)=>(
@@ -387,7 +462,7 @@ export default function AIExportSettingsModal({ open, openSeq, onClose, onAfterC
 										checked={currentSettingSelected.indexOf(item) >= 0}
 										onClick={()=>onAISettingToggleOption(item)}
 									>
-										{item}
+										<span data-horosa-i18n={aiSectionI18nScope(aiSettingKey)}>{item}</span>
 									</XQCheckItem>
 								))}
 							</div>
@@ -405,7 +480,7 @@ export default function AIExportSettingsModal({ open, openSeq, onClose, onAfterC
 							</div>
 						);
 					})() : (
-						<div className="xq-setting-note">当前技法暂未检测到可选分段，请先在该技法完成一次排盘后再设置。</div>
+						<div className="xq-setting-note">这个技法还没排过盘，没有可选分段</div>
 					)}
 				</XQSettingGroup>
 				{currentSettingSupportsPlanetInfo ? (

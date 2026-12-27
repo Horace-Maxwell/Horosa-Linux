@@ -31,7 +31,7 @@ export default function DLFeature({ deeplearn, dispatch, birth, gender, lon, lat
 		const n = filled(vals);
 		return {
 			key: g.id,
-			label: <span>{g.title}<em className="dl-tab-n" aria-label={`已填 ${n} 题,共 ${total} 题`}>{n} / {total}</em></span>,
+			label: <span>{g.title}<em className="dl-tab-n" aria-label={`已填 ${n} 题，共 ${total} 题`}>{n} / {total}</em></span>,
 			children: (
 				<div className="dl-grid" role="list" aria-label={g.title}>
 					{Object.keys(evts).map((key)=>{
@@ -40,7 +40,7 @@ export default function DLFeature({ deeplearn, dispatch, birth, gender, lon, lat
 						const unknown = val === null || val === undefined || val === '';
 						return (
 							<div key={key} role="listitem" className={`dl-row${unknown ? ' is-unknown' : ''}`}>
-								<span className="dl-label" id={`dl-${key}`}>{rec.label}</span>
+								<span className="dl-label" data-horosa-i18n="dlorgan" id={`dl-${key}`}>{rec.label}</span>
 								{rec.type === 0 ? (
 									<XQSegmented size="small" className="dl-yn" name={`dl-${g.id}-${key}`} aria-labelledby={`dl-${key}`} value={unknown ? 'unknown' : Number(val)} options={YN}
 										onChange={(e)=>set(g.id, key, e.target.value === 'unknown' ? null : e.target.value)} />
@@ -58,7 +58,7 @@ export default function DLFeature({ deeplearn, dispatch, birth, gender, lon, lat
 	return (
 		<div className="dl-feature">
 			<p className="dl-who">{who}</p>
-			<p className="dl-hint">只填有把握的;没把握就留「不详」—— 不详的不发给 AI,也不进验证统计。</p>
+			<p className="dl-hint">只填有把握的；没把握就留「不详」—— 不详的不发给 AI，也不进验证统计。</p>
 			<XQTabs activeKey={tab} onChange={setTab} items={items} />
 		</div>
 	);

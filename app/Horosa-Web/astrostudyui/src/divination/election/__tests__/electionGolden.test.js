@@ -18,7 +18,7 @@ describe('election golden(默认路径零回归锚)', () => {
 		expect(digest(j)).toMatchSnapshot();
 	});
 
-	it('surgery 默认报告逐字锚(第二用事,保护 must_avoid/skip 路径)', () => {
+	it('surgery 默认报告逐字锚(第二用事，保护 must_avoid/skip 路径)', () => {
 		const j = runElection(buildMockResult(), 'surgery');
 		expect(digest(j)).toMatchSnapshot();
 	});

@@ -9,7 +9,7 @@ function unchanged(args, f){
 	const before = readFlag(f.store, f.rec, 'tags') || [];
 	const has = before.indexOf(tag) >= 0;
 	if(args.remove ? has : !has){ return null; }
-	return { ok: true, data: { cid: args.recordId, tags: before, changed: false }, summary: `${f.title} ${args.remove ? '本来就没有' : '已有'}标签「${tag}」`, message: args.remove ? '该记录本来就没有这个标签' : '该记录已有这个标签,无需重复' };
+	return { ok: true, data: { cid: args.recordId, tags: before, changed: false }, summary: `${f.title} ${args.remove ? '本来就没有' : '已有'}标签「${tag}」`, message: args.remove ? '该记录本来就没有这个标签' : '该记录已有这个标签，无需重复' };
 }
 
 export default {
@@ -24,13 +24,13 @@ export default {
 	},
 	undoKind: 'restore-record-flag',
 	origins: ['in-app', 'mcp'],
-	description: `给一条已存命盘/事盘追加一个标签,或 remove:true 摘掉一个标签(档案列表可按标签筛选;只动这一个标签,可撤销)。${GUIDE}:仅当用户说「给 X 打标签/归到某类」或「去掉 X 的某标签」时调用;记录 id 先用 list_records 取。`,
+	description: `给一条已存命盘/事盘追加一个标签，或 remove:true 摘掉一个标签(档案列表可按标签筛选；只动这一个标签，可撤销)。${GUIDE}：仅当用户说「给 X 打标签/归到某类」或「去掉 X 的某标签」时调用；记录 id 先用 list_records 取。`,
 	inputSchema: { type: 'object', additionalProperties: false, required: ['recordId', 'tag'], properties: { recordId: { type: 'string', pattern: RECORD_ID_PATTERN, description: '记录 id' }, tag: { type: 'string', minLength: 1, maxLength: 20, description: '标签文字(≤20 字)' }, remove: { type: 'boolean', default: false, description: 'true = 摘掉这个标签(缺省 false = 追加)' } } },
 	preview(args){
 		const f = findRecord(args.recordId);
 		if(!f){ return null; }
 		const cur = readFlag(f.store, f.rec, 'tags') || [];
-		return { title: `标签:${f.title}`, before: `标签:${cur.length ? cur.join('、') : '无'}`, after: `标签:${(args.remove ? cur.filter((t)=>t !== args.tag) : cur.concat(cur.indexOf(args.tag) >= 0 ? [] : [args.tag])).join('、') || '无'}` };
+		return { title: `标签：${f.title}`, before: `标签：${cur.length ? cur.join('、') : '无'}`, after: `标签：${(args.remove ? cur.filter((t)=>t !== args.tag) : cur.concat(cur.indexOf(args.tag) >= 0 ? [] : [args.tag])).join('、') || '无'}` };
 	},
 	noChange(args){ return unchanged(args, findRecord(args.recordId)); },
 	async run(args){

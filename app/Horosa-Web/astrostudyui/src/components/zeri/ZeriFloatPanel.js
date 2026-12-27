@@ -50,6 +50,9 @@ export default function ZeriFloatPanel({ title, sub, initialBox, minW = 380, min
 		const hasWin = typeof window !== 'undefined';
 		return fitFloatBox(raw, minW, minH, hasWin ? getLayoutViewportWidth() : 0, hasWin ? getLayoutViewportHeight() : 0);
 	});
+	// 拖着的时候窗被关掉(Esc / 切去看盘):监听跟着摘,不等松开鼠标
+	const stopDrag = useRef(null);
+	useEffect(()=>()=>{ if(stopDrag.current){ stopDrag.current(); } }, []);
 	const dragFrom = (e, mode)=>{
 		e.preventDefault();
 		e.stopPropagation();
@@ -67,7 +70,10 @@ export default function ZeriFloatPanel({ title, sub, initialBox, minW = 380, min
 		const up = ()=>{
 			document.removeEventListener('mousemove', move);
 			document.removeEventListener('mouseup', up);
+			stopDrag.current = null;
 		};
+		if(stopDrag.current){ stopDrag.current(); }
+		stopDrag.current = up;
 		document.addEventListener('mousemove', move);
 		document.addEventListener('mouseup', up);
 	};

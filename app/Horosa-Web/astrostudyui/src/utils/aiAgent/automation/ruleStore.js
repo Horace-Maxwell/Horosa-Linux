@@ -49,12 +49,12 @@ export function ruleWontFire(rule){
 	const actions = Array.isArray(r.actions) ? r.actions.filter((a)=>a && typeof a === 'object' && `${a.type || ''}`) : [];
 	if(!actions.length){ return { code: 'no-actions', reason: '没有任何动作' }; }
 	if(r.event === 'tool.before'){
-		return actions.some((a)=>a.type === 'deny') ? null : { code: 'actions-mismatch', reason: '「AI 要执行某工具之前」只能配「拒绝执行」,这条没有' };
+		return actions.some((a)=>a.type === 'deny') ? null : { code: 'actions-mismatch', reason: '「AI 要执行某工具之前」只能配「拒绝执行」，这条没有' };
 	}
 	if(actions.some((a)=>a.type !== 'deny' && AUTOMATION_ACTION_TYPES.indexOf(`${a.type}`) >= 0)){ return null; }
 	const allUnknown = actions.every((a)=>AUTOMATION_ACTION_TYPES.indexOf(`${a.type}`) < 0);
 	if(allUnknown){ return { code: 'actions-unknown', reason: '动作此版本没有(旧版留下的规则)' }; }
-	return { code: 'actions-mismatch', reason: '「拒绝执行」只对「AI 要执行某工具之前」生效,这条没有别的可执行动作' };
+	return { code: 'actions-mismatch', reason: '「拒绝执行」只对「AI 要执行某工具之前」生效，这条没有别的可执行动作' };
 }
 
 // 列表序:会触发的在前(保持库里原顺序),此版本不会触发的排到最后(稳定分区;引擎与否决通道都不会命中它们,顺序不影响触发)
@@ -82,12 +82,12 @@ export async function saveRule(rule){
 	if(!norm.event){ throw new Error('规则必须选一个事件'); }
 	// 不可达的 事件 × 动作 组合保存即拒(此前存得进去、永不执行、无提示)
 	const bad = (Array.isArray(norm.actions) ? norm.actions : []).map((a)=>(a && a.type ? { type: a.type, why: actionEventHardBlocked(a.type, norm.event) } : null)).find((x)=>x && x.why);
-	if(bad){ throw new Error(`动作「${bad.type}」在事件「${norm.event}」上永远不会执行:${bad.why},请换一个动作或事件`); }
+	if(bad){ throw new Error(`动作「${bad.type}」在事件「${norm.event}」上永远不会执行：${bad.why}，请换一个动作或事件`); }
 	const existing = await listRules();
 	if(!existing.some((r)=>r.id === norm.id) && existing.length >= RULES_MAX){
 		// 上限是存储上限,此版本不会触发的规则照算;点名它们,用户知道删哪几条能腾位置
 		const idle = existing.filter((r)=>r && r.wontFire).length;
-		throw new Error(`规则数已达上限 ${RULES_MAX}${idle ? `(其中 ${idle} 条此版本不会触发,排在列表最后,可删掉腾出位置)` : ''}`);
+		throw new Error(`规则数已达上限 ${RULES_MAX}${idle ? `(其中 ${idle} 条此版本不会触发，排在列表最后，可删掉腾出位置)` : ''}`);
 	}
 	const saved = await putStoreRecord(AI_ANALYSIS_STORES.automationRules, norm, 'rule');
 	emitRulesChanged();

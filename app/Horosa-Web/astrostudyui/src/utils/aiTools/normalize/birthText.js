@@ -198,7 +198,7 @@ export function parseBirthInput(rawText, { calendar = 'solar', timeUnknown = fal
 		if(a > 12 && b <= 12){ day = a; month = b; }
 		else if(b > 12 && a <= 12){ month = a; day = b; }
 		else if(a === b){ month = a; day = b; }
-		else { return { ok: false, code: 'E_BIRTH_UNPARSEABLE', assumptions: assumptions.concat(['日期形如 DD/MM/YYYY 与 MM/DD/YYYY 歧义,请改用 YYYY-MM-DD']) }; }
+		else { return { ok: false, code: 'E_BIRTH_UNPARSEABLE', assumptions: assumptions.concat(['日期形如 DD/MM/YYYY 与 MM/DD/YYYY 歧义，请改用 YYYY-MM-DD']) }; }
 		year = parseInt(dmy[3], 10);
 		body = body.replace(dmy[0], ' ');
 	}
@@ -237,7 +237,7 @@ export function parseBirthInput(rawText, { calendar = 'solar', timeUnknown = fal
 		if(!(hour >= 0 && hour <= 23) || !(minute >= 0 && minute <= 59)){ return { ok: false, code: 'E_BIRTH_UNPARSEABLE', assumptions }; }
 	}else if(timeUnknown){
 		hour = 12; minute = 0; second = 0;
-		assumptions.push('出生时辰未知,按正午 12:00 建档');
+		assumptions.push('出生时辰未知，按正午 12:00 建档');
 	}else{
 		return { ok: false, code: 'E_BIRTH_TIME_MISSING', assumptions };
 	}
@@ -254,7 +254,7 @@ export function parseBirthInput(rawText, { calendar = 'solar', timeUnknown = fal
 			const solar = lunar.getSolar();
 			outY = solar.getYear(); outM = solar.getMonth(); outD = solar.getDay();
 			echo = `农历${lunar.getYearInGanZhi()}年${lunar.getMonthInChinese()}月${lunar.getDayInChinese()} ${pad2(hour)}:${pad2(minute)} → 公历 ${padYear(outY)}-${pad2(outM)}-${pad2(outD)} ${pad2(hour)}:${pad2(minute)}`;
-			assumptions.push(`农历已换算为公历 ${padYear(outY)}-${pad2(outM)}-${pad2(outD)},请向用户复述确认`);
+			assumptions.push(`农历已换算为公历 ${padYear(outY)}-${pad2(outM)}-${pad2(outD)}，请向用户复述确认`);
 		}catch(e){
 			return { ok: false, code: 'E_BIRTH_UNPARSEABLE', assumptions };
 		}

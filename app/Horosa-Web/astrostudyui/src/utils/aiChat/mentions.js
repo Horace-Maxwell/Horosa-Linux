@@ -18,18 +18,12 @@ const has = (text, q)=>matchesUserQuery(mk(text), q);
 const starts = (text, q)=>matchesUserQuery(mk(text), q, { prefix: true });
 const same = (text, q)=>scriptTextEquals(mk(text), q);
 
-export const MENTION_KINDS = ['source', 'material', 'bundle', 'template', 'technique', 'section'];
 // 空关键字时每组最多显示条数;不在此表的组(技法 · 各术数域 / 技法段)不设上限。有关键字时统一上限 MENTION_QUERY_LIMIT。
 export const MENTION_GROUP_QUOTA = { 命盘: 6, 事盘: 6, 资料: 4, 组合: 3, 模板: 3 };
 export const MENTION_QUERY_LIMIT = 200;
 export const MENTION_TECHNIQUE_GROUP_PREFIX = '技法 · ';
 export const MENTION_TYPE_LABELS = { chart: '命盘', case: '事盘', material: '资料', bundle: '组合', template: '模板', technique: '技法', section: '技法段' };
-// 标记体三处修:
-//  ① 名字里的 `]` `#` `\` 在插入时转义(escapeMentionName),解析时还原 —— 此前含 `]` 的名字把标记提前截断、
-//     名字自带 `#尾号`(如「案例#2024」)被当成同名消歧尾号切掉;
-//  ② 长度上限 80 → 200:超限时整条标记匹配不上,原样当正文发给模型(用户看到的是「@引用没生效」);
-//  ③ 体内允许 `\x` 转义序列。旧的未转义标记(历史草稿)按老语义照样解析,零回归。
-export const MENTION_NAME_MAX = 200;
+// 名字最长 200 字(与下面的 {1,200} 一致);名字里的 `]` `#` `\` 插入时转义(escapeMentionName)、解析时还原,没转义的旧标记照样解析。
 export const MENTION_TOKEN_RE = /@\[(命盘|事盘|资料|组合|模板|技法|技法段):((?:\\[\s\S]|[^\]\n\\]){1,200})\]/g;
 // 插入标记时转义名字(只转 3 个字符,其余原样 —— 中文/空格/斜杠都不动,肉眼仍可读)
 export function escapeMentionName(name){
@@ -255,7 +249,7 @@ export function resolveMentions(mentions, pools, opts){
 	const allowed = Array.isArray(p.allowedTechniqueKeys) ? new Set(p.allowedTechniqueKeys) : null;
 	const techOk = (key, label)=>{
 		if(!allowed || allowed.has(key)){ return true; }
-		plan.hints.push(`技法「${label}」不适用于当前案例(${p.activeSourceType === 'case' ? '当前是事盘' : (p.activeSourceType === 'timepoint' ? '当前是起课时间' : (p.activeSourceType ? '当前是命盘' : '尚未挂载案例'))}),未挂载`);
+		plan.hints.push(`技法「${label}」不适用于当前案例(${p.activeSourceType === 'case' ? '当前是事盘' : (p.activeSourceType === 'timepoint' ? '当前是起课时间' : (p.activeSourceType ? '当前是命盘' : '尚未挂载案例'))})，未挂载`);
 		return false;
 	};
 	let charts = 0;
@@ -267,18 +261,18 @@ export function resolveMentions(mentions, pools, opts){
 			// 两盘命令的参数里只有一张命盘 = 它是对方(当前案例不动;对方是不是当前这张由调用方按生效的本人再判)
 			if(partnerOnly && m.type === 'chart'){
 				plan.partnerSource = r.hit;
-				plan.hints.push(`「${m.name}」已挂为合盘对方,两张盘的技法内容分开标注${r.ambiguous ? '(有多张同名,已取最近保存的一张,可用 #尾号 指定)' : ''}`);
+				plan.hints.push(`「${m.name}」已挂为合盘对方，两张盘的技法内容分开标注${r.ambiguous ? '(有多张同名，已取最近保存的一张，可用 #尾号 指定)' : ''}`);
 				return;
 			}
 			charts += 1;
-			if(charts === 1){ plan.selectSource = r.hit; if(r.ambiguous){ plan.hints.push(`有多张「${m.name}」,已取最近保存的一张(可用 #尾号 指定)`); } }
+			if(charts === 1){ plan.selectSource = r.hit; if(r.ambiguous){ plan.hints.push(`有多张「${m.name}」，已取最近保存的一张(可用 #尾号 指定)`); } }
 			// [双盘挂载] 第二张命盘挂为合盘对方(两张都得是命盘,且不是同一张);事盘、第三张起不挂并说明
 			else if(charts === 2 && plan.selectSource && plan.selectSource.sourceType === 'chart' && r.hit.sourceType === 'chart' && r.hit.id !== plan.selectSource.id){
 				plan.partnerSource = r.hit;
-				plan.hints.push(`「${m.name}」已挂为合盘对方,两张盘的技法内容分开标注${r.ambiguous ? '(有多张同名,已取最近保存的一张,可用 #尾号 指定)' : ''}`);
+				plan.hints.push(`「${m.name}」已挂为合盘对方，两张盘的技法内容分开标注${r.ambiguous ? '(有多张同名，已取最近保存的一张，可用 #尾号 指定)' : ''}`);
 			}
-			else if(charts === 2){ plan.hints.push(`「${m.name}」未挂载:合盘对方只能是另一张命盘`); }
-			else{ plan.hints.push(`「${m.name}」未挂载:最多同时挂两张命盘(本人 + 合盘对方)`); }
+			else if(charts === 2){ plan.hints.push(`「${m.name}」未挂载：合盘对方只能是另一张命盘`); }
+			else{ plan.hints.push(`「${m.name}」未挂载：最多同时挂两张命盘(本人 + 合盘对方)`); }
 			return;
 		}
 		// 资料 / 组合 / 模板同名多条时也给歧义提示:此前只有命盘/事盘提示,这三类静默取「最近保存」的一条,
@@ -286,19 +280,19 @@ export function resolveMentions(mentions, pools, opts){
 		if(m.type === 'material'){
 			const r = pickByName(p.materials || [], m.name, m.suffix, (x)=>`${x.name || x.fileName || ''}`, (x)=>x.id);
 			if(!r.hit){ plan.unresolved.push(m.raw); return; }
-			if(r.ambiguous){ plan.hints.push(`有多份「${m.name}」资料,已取最近保存的一份(可用 #尾号 指定)`); }
+			if(r.ambiguous){ plan.hints.push(`有多份「${m.name}」资料，已取最近保存的一份(可用 #尾号 指定)`); }
 			plan.referenceIds.push(`material:${r.hit.id}`); return;
 		}
 		if(m.type === 'bundle'){
 			const r = pickByName(p.bundles || [], m.name, m.suffix, (x)=>`${x.name || ''}`, (x)=>x.id);
 			if(!r.hit){ plan.unresolved.push(m.raw); return; }
-			if(r.ambiguous){ plan.hints.push(`有多个「${m.name}」组合,已取最近保存的一个(可用 #尾号 指定)`); }
+			if(r.ambiguous){ plan.hints.push(`有多个「${m.name}」组合，已取最近保存的一个(可用 #尾号 指定)`); }
 			plan.referenceIds.push(`bundle:${r.hit.id}`); return;
 		}
 		if(m.type === 'template'){
 			const r = pickByName(p.templates || [], m.name, m.suffix, (x)=>`${x.name || ''}`, (x)=>x.id);
 			if(!r.hit){ plan.unresolved.push(m.raw); return; }
-			if(r.ambiguous){ plan.hints.push(`有多个「${m.name}」模板,已取最近保存的一个(可用 #尾号 指定)`); }
+			if(r.ambiguous){ plan.hints.push(`有多个「${m.name}」模板，已取最近保存的一个(可用 #尾号 指定)`); }
 			plan.referenceIds.push(`template:${r.hit.id}`); return;
 		}
 		if(m.type === 'technique'){

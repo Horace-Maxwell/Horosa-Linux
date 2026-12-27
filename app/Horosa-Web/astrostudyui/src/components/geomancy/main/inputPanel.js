@@ -157,10 +157,8 @@ export const inputPanelMethods = {
 					</div>
 					<XQCheckbox className="horosa-geomancy-uni-toggle"
 						checked={!!this.state.showUnicodeGlyph}
-						onChange={(e)=>{ GEOMANCY_PAGE_SETTINGS.save({ showUnicodeGlyph: e.target.checked }); this.setState({ showUnicodeGlyph: e.target.checked }); }}>并显 Unicode 字形(需系统装有对应字体,缺字会显方框)</XQCheckbox>
-					<XQSideNote>
-						未改动的项跟随所选流派预设;换预设即清空全部改写。改动只影响判读,不重新揲卦。
-					</XQSideNote>
+						onChange={(e)=>{ GEOMANCY_PAGE_SETTINGS.save({ showUnicodeGlyph: e.target.checked }); this.setState({ showUnicodeGlyph: e.target.checked }); }}>并显 Unicode 字形(需系统装有对应字体，缺字会显方框)</XQCheckbox>
+					<XQSideNote>换流派预设会清空这里的全部改动。</XQSideNote>
 				</XQSideSection>
 				{/* [行星地占盘] 自成一盘:以首图定上升、七政各以报数落宫。与盾牌落星正交并存(详解见帮助手册) */}
 				<XQSideSection iconName="target" title="行星地占盘" storageKey="geomancy.pchart" className="horosa-huangji-input-section">

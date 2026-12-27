@@ -2,7 +2,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
-import { parseCiteKey, citeIndexFromMaterials, linkDianjiCitations, requestOpenDianjiCite, takePendingDianjiOpen, DIANJI_OPEN_EVENT } from '../dianjiCiteLinks';
+import { parseCiteKey, citeIndexFromMaterials, linkDianjiCitations, requestOpenDianjiCite, takePendingDianjiOpen, dianjiTurnCites, linkDianjiCiteChips, DIANJI_OPEN_EVENT } from '../dianjiCiteLinks';
 import { citeKeyOf, DIANJI_CITE_TAG } from '../dianjiCite';
 import { AssistantMarkdown } from '../../components/aianalysis/main/AssistantMarkdown';
 import { registerWorkspaceUi } from '../aiTools/workspaceBridge';
@@ -85,4 +85,22 @@ describe('回答气泡', ()=>{
 		expect(host.querySelector('a.dianji-cite-link')).toBeNull();
 		off();
 	});
+});
+
+test('典籍页「AI」问过的回答:〔典1〕对回那一问自己带的原文,不拿永久编号去对;别处问的照旧', ()=>{
+	const cites = { 1: { key: K1, name: '《滴天髓》 六親論', text: '夫妻因緣宿世來' } };
+	const list = [
+		{ role: 'user', content: '问', dianji: { id: 'a', cites } },
+		{ role: 'assistant', content: '「夫妻因緣」〔典1〕', dianji: { id: 'a' } },
+		{ role: 'user', content: '另问' },
+		{ role: 'assistant', content: '「夫妻因緣」〔典1〕' },
+		{ role: 'assistant', content: '〔典1〕', dianji: { id: '没了' } },
+	];
+	expect(dianjiTurnCites(list, list[1])).toBe(cites);
+	expect(dianjiTurnCites(list, list[3])).toBeNull();
+	expect(dianjiTurnCites(list, list[4])).toEqual({});
+	const html = linkDianjiCiteChips('<p>「夫妻因緣」〔典1〕</p>', list[1].content, dianjiTurnCites(list, list[1]) || { 1: { key: K2, name: '别的书', text: '不相干' } });
+	expect(html).toContain('is-ok');
+	expect(html).toContain('滴天髓');
+	expect(html).not.toContain('别的书');
 });

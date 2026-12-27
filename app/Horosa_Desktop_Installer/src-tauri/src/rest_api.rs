@@ -18,7 +18,7 @@ pub const REST_PREFIX: &str = "/api/v1";
 /// 页面侧的调用方名(外部审批键 `mcp:rest`、限流桶都按它分)
 pub const REST_CLIENT_NAME: &str = "rest";
 pub const REST_DISABLED_MESSAGE: &str =
-    "本机 REST 接口未开启:在星阙「AI 分析 › 进阶 › 外部连接」打开「REST 接口」";
+    "本机 REST 接口未开启：在星阙「AI 分析 › 进阶 › 外部连接」打开「REST 接口」";
 /// GET 别名:常用读操作直接用 GET + 查询串(参数名同该工具的输入结构;数字 / 布尔由页面校验器转型)
 pub const GET_ALIASES: [(&str, &str); 6] = [
     ("records", "list_records"),
@@ -348,11 +348,11 @@ pub const ERROR_RESPONSES: [(&str, &str); 11] = [
     ("405", "方法不对(看 Allow 响应头)"),
     ("409", "请求被取消(error.code:CANCELLED)"),
     ("413", "请求体过大(error.code:PAYLOAD_TOO_LARGE)"),
-    ("422", "工具执行失败(error.code 见错误码表,error.retryable / error.hint 说明能否重试、下一步做什么)"),
+    ("422", "工具执行失败(error.code 见错误码表，error.retryable / error.hint 说明能否重试、下一步做什么)"),
     ("429", "超出调用 / 写入上限(看 Retry-After 响应头与 error.retryAfterMs)"),
     ("500", "服务内部错误(error.code:INTERNAL)"),
-    ("503", "页面未就绪 / 服务重启中(error.code:NOT_READY / RELOADED;看 error.data.retryAfterMs)"),
-    ("504", "工具执行超时(error.code:TIMEOUT / E_TOOL_TIMEOUT;缩小范围或加大 X-Horosa-Timeout-Ms 后再试)"),
+    ("503", "页面未就绪 / 服务重启中(error.code:NOT_READY / RELOADED；看 error.data.retryAfterMs)"),
+    ("504", "工具执行超时(error.code:TIMEOUT / E_TOOL_TIMEOUT；缩小范围或加大 X-Horosa-Timeout-Ms 后再试)"),
 ];
 
 fn error_responses(skip: &[&str]) -> serde_json::Map<String, Value> {
@@ -409,7 +409,7 @@ pub fn openapi_doc(tools: &[Value], app_version: &str) -> Value {
         json!({ "type": "object", "required": ["ok"], "properties": props })
     };
     let text_param = json!({ "name": "text", "in": "query", "required": false, "schema": { "type": "string", "enum": ["0"] }, "description": "0 = 成功且有 data 时不再附 text(正文与 data 是同一份结果的两种写法)" });
-    let timeout_param = json!({ "name": TIMEOUT_HEADER, "in": "header", "required": false, "schema": { "type": "integer", "minimum": 1000, "maximum": 1800000 }, "description": "本次调用的超时预算(毫秒;缺省按工具声明,没声明的 120000)" });
+    let timeout_param = json!({ "name": TIMEOUT_HEADER, "in": "header", "required": false, "schema": { "type": "integer", "minimum": 1000, "maximum": 1800000 }, "description": "本次调用的超时预算(毫秒；缺省按工具声明，没声明的 120000)" });
     paths.insert("/tools".into(), json!({ "get": { "operationId": "listTools", "summary": "列出全部工具(与 MCP tools/list 同一份)", "responses": with_responses(json!({ "description": "工具清单" }), &["400", "404", "409", "413", "422", "429", "504"]) } }));
     let mut by_name: std::collections::HashMap<&str, &Value> = std::collections::HashMap::new();
     for t in tools {
@@ -431,7 +431,7 @@ pub fn openapi_doc(tools: &[Value], app_version: &str) -> Value {
         ];
         // 幂等键只对写入类有意义(读类重复调用本来就不改任何东西)
         if t.get("level").and_then(|v| v.as_str()) == Some("additive") {
-            parameters.push(json!({ "name": "Idempotency-Key", "in": "header", "required": false, "schema": { "type": "string", "maxLength": 200 }, "description": "写入类:同一个键重试回放第一次的结果、不重复写(同键换参数被拒;1..200 字,超长 = 400)" }));
+            parameters.push(json!({ "name": "Idempotency-Key", "in": "header", "required": false, "schema": { "type": "string", "maxLength": 200 }, "description": "写入类：同一个键重试回放第一次的结果、不重复写(同键换参数被拒；1..200 字，超长 = 400)" }));
         }
         paths.insert(
             format!("/tools/{}", name),
@@ -462,7 +462,7 @@ pub fn openapi_doc(tools: &[Value], app_version: &str) -> Value {
     paths.insert("/prompts/{name}".into(), json!({ "post": { "operationId": "getPrompt", "parameters": [{ "name": "name", "in": "path", "required": true, "schema": { "type": "string" } }], "requestBody": { "required": false, "content": { "application/json": { "schema": { "type": "object" } } } }, "responses": with_responses(json!({ "description": "提示消息" }), &["409", "422", "429", "504"]) } }));
     json!({
         "openapi": "3.1.0",
-        "info": { "title": "星阙 Horosa 本机接口", "version": app_version, "description": "与本机 MCP 同一服务、同一令牌(Authorization: Bearer)、同一套工具;只接受本机回环地址。写入类工具受「外部客户端策略」管(审批 / 上限)。" },
+        "info": { "title": "星阙 Horosa 本机接口", "version": app_version, "description": "与本机 MCP 同一服务、同一令牌(Authorization: Bearer)、同一套工具；只接受本机回环地址。写入类工具受「外部客户端策略」管(审批 / 上限)。" },
         "servers": [{ "url": REST_PREFIX }],
         "security": [{ "bearer": [] }],
         "components": {
@@ -471,7 +471,7 @@ pub fn openapi_doc(tools: &[Value], app_version: &str) -> Value {
                 "Error": { "type": "object", "required": ["ok", "error"], "properties": { "ok": { "type": "boolean", "const": false }, "text": { "type": "string" }, "data": { "type": "object" }, "error": { "$ref": "#/components/schemas/ErrorDetail" } } },
                 "ErrorDetail": { "type": "object", "required": ["code"], "properties": {
                     "code": { "type": "string", "description": "工具错误码(E_*)或 REST 码(INVALID_PARAMS / NOT_FOUND / …)" }, "message": { "type": ["string", "null"] }, "retryable": { "type": "boolean" }, "hint": { "type": "string" }, "retryAfterMs": { "type": "integer" },
-                    "rpcCode": { "type": "integer", "description": "协议层原数字码(-326xx / -320xx),只在协议层错误时有" }, "data": { "type": "object" } } }
+                    "rpcCode": { "type": "integer", "description": "协议层原数字码(-326xx / -320xx)，只在协议层错误时有" }, "data": { "type": "object" } } }
             }
         },
         "paths": Value::Object(paths),
@@ -757,7 +757,7 @@ pub fn handle(core: &McpCore, dispatcher: &dyn PageDispatcher, mut request: tiny
             let (s, b) = error_body(
                 404,
                 "NOT_FOUND",
-                &format!("没有这个接口:{};接口清单见 GET {}", path, REST_PREFIX),
+                &format!("没有这个接口：{}；接口清单见 GET {}", path, REST_PREFIX),
             );
             respond(request, s, &b);
         }

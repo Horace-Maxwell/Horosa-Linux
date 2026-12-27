@@ -3,10 +3,13 @@
 import { ServerRoot } from '../../utils/constants';
 import { Modal } from 'antd';
 import { showChartServiceError as showChartServiceErrorRich } from '../../components/common/ChartServiceErrorModal';
-import { getStepPrefetcher, registerStepSelectHandler, submitStepPrefetch } from '../../utils/stepPrefetch';
+import { getStepPrefetcher, registerStepSelectHandler, submitStepPrefetch, isPrefetchPathAllowed } from '../../utils/stepPrefetch';
+import { registerVariantWarmer } from '../../utils/optionIntent';
+import { runInBackgroundScope } from '../../utils/requestPriority';
 import * as service from '../../services/astro';
 import { getStore } from '../../utils/storageutil';
-import { stepPrefetchArmEnabled, stepPrefetchDepth } from '../../utils/perfFlags';
+import { stepPrefetchArmEnabled, stepPrefetchDepth, pageStepPrefetchEnabled } from '../../utils/perfFlags';
+import { stepDateTime } from '../../utils/stepDateTime';
 import { shouldArmForTab, reportStepUnit, registerArmPlanBuilder } from '../../utils/stepPrefetchArm';
 import DateTime from '../../components/comp/DateTime';
 import { fieldsToParams } from './fields';
@@ -39,7 +42,7 @@ export function showChartServiceError(extraDetail){
 			if(r && r.ok){
 				Modal.error({
 					title: '排盘失败：该时刻或参数计算失败',
-					content: '本地服务在线,但此次排盘未能完成。常见原因:日期超出星历数据域(公元前 12999 ~ 公元 16799)、参数组合异常。请调整时间/参数后重试;若反复失败请反馈该时刻。',
+					content: '本地服务在线，但此次排盘未能完成。常见原因：日期超出星历数据域(公元前 12999 ~ 公元 16799)、参数组合异常。请调整时间/参数后重试；若反复失败请反馈该时刻。',
 				});
 			}else{
 				showChartServiceErrorRich(extraDetail);
@@ -96,15 +99,49 @@ export function chartCommitTicketLive(ticket){
 
 // —— WP-P1 步进预取:主请求 settle 后,把「下一步」的盘预先算好塞进缓存 ——
 // 步长套用与 DateTimeSelector 的 clickPlus/clickMinus 逐字节同法('m'档=±4 分钟);
-// 深度 k 的时间必须【克隆后逐次 add*】(月末 clamp 与用户连点出的真序列一致,
+// 深度 k 的时间必须【克隆后逐次走】(月末收在当月最后一天,与用户连点出的真序列一致,
 // 1月31日+1M+1M=3月28日≠+2M —— 一步到位会臆造出用户永远点不出来的参数,预取即白打)。
 function applyPrefetchStep(dt, unit, dir){
+	if(pageStepPrefetchEnabled() && typeof dt.getMonthDays === 'function'){ return stepDateTime(dt, unit, dir); }
 	if(unit === 'y'){ dt.addYear(dir); }
 	else if(unit === 'M'){ dt.addMonth(dir); }
 	else if(unit === 'd'){ dt.addDate(dir); }
 	else if(unit === 'h'){ dt.addHour(dir); }
 	else { dt.addMinute(4 * dir); }
 	return dt;
+}
+
+// 某一份 fields 下当前页要的那几件:主盘 + 本页登记的端点。与真点同一构参路径,缓存键逐字节相同。
+function tasksForFields(f2, stepHint, astroState, label, skipChart){
+	const param = fieldsToParams(f2);   // 🔴 与正式请求同一构参路径 —— 缓存键逐字节同键是预取生效的唯一前提
+	param.cid = null;
+	param.includePrimaryDirection = shouldIncludePrimaryDirection(astroState);
+	// silent+零重试:预取失败静默、绝不退避风暴;结果自动进 chartMem+requestDedupe
+	const loadChart = ()=>service.fetchChart(param, { silent: true, retry: { retries: 0 } });
+	// R4-B1 运行时白名单契约:无 path 的任务会被 submitStepPrefetch 丢弃
+	const chart = skipChart ? null : { name: `chart${label}`, path: '/chart', run: loadChart };
+	// Phase B:当前技法登记的端点(kentang pan 等)——用技法自己的请求函数,落其自己的缓存。
+	const extra = getStepPrefetcher(astroState.currentTab);
+	let mine = null;
+	if(extra){
+		try{
+			// 第三参给「请求体要从那一刻的主盘回包里取」的页(辅盘各子页):先取主盘(与真点同键,落同一份缓存)再取自己的
+			const more = extra(f2, stepHint, { loadChart });
+			if(Array.isArray(more) && more.length){
+				mine = more.map((t)=>({ ...t, name: `${(t && t.name) || 'tech'}${label}` }));
+			}
+		}catch(e){ /* 技法预取器出错不碍主流程 */ }
+	}
+	return { chart, mine };
+}
+
+// 只改一项设置、时刻不动:鼠标停在那个选项上时先把这一份取好(utils/optionIntent)。
+export function buildVariantTasks(fieldValues, astroState){
+	if(!fieldValues || !fieldValues.date || !fieldValues.date.value || !astroState){ return []; }
+	try{
+		const { chart, mine } = tasksForFields(fieldValues, null, astroState, '=', false);
+		return [chart, ...(mine || [])].filter((t)=>t && isPrefetchPathAllowed(t.path));
+	}catch(e){ return []; }
 }
 
 export function buildStepPrefetchTasks(fieldValues, stepHint, astroState){
@@ -146,57 +183,32 @@ export function buildStepPrefetchTasks(fieldValues, stepHint, astroState){
 	const unit = (stepHint && stepHint.unit) || 'm';
 	// 本地漏斗技法(紫微/遁甲)的武装:/chart 不在其步进路径上,预取它纯属浪费 —— 只做技法端点。
 	const skipChart = !!(stepHint && stepHint.skipChart);
-	// Phase B:当前技法登记的端点(kentang pan 等)——用技法自己的请求函数,落其自己的缓存。
 	// 🔴 传给登记方的必须是【已步进到目标时间的 f2】(旧版传的是基准 fields,构出来的是
 	//    「此刻」的参数 —— 与用户下一步要看的盘不是同一张,预取白打;死表期潜伏未爆,R4-B2 修)。
-	const extra = getStepPrefetcher(astroState.currentTab);
 	const chartTasks = [];
 	const techTasks = [];
 	for(const pl of plan){
 		// 整个单步构造包进 try:clone 出来的对象若丢了步进能力、或构参路径抛任何异常,
 		// 都只作废这一个占位 —— 预取构造永不外抛(占位保序,排序阶段按位配对)。
-		let f2;
-		let label;
-		let param;
+		let made;
 		try{
 			let dt = dt0.clone();
 			for(let i = 0; i < pl.k; i += 1){
 				dt = applyPrefetchStep(dt, unit, pl.dir);
 			}
-			f2 = {
+			const f2 = {
 				...fieldValues,
 				date: { ...fieldValues.date, value: dt },
 				time: { ...fieldValues.time, value: dt },
 			};
-			label = `${pl.dir > 0 ? '+' : '-'}${pl.k}${unit}`;
-			param = fieldsToParams(f2);   // 🔴 与正式请求同一构参路径 —— 缓存键逐字节同键是预取生效的唯一前提
+			made = tasksForFields(f2, stepHint, astroState, `${pl.dir > 0 ? '+' : '-'}${pl.k}${unit}`, skipChart);
 		}catch(e){
 			chartTasks.push(null);         // 非法日期(如越 startTime)静默跳过(占位保序)
 			techTasks.push(null);
 			continue;
 		}
-		param.cid = null;
-		param.includePrimaryDirection = shouldIncludePrimaryDirection(astroState);
-		if(skipChart){
-			chartTasks.push(null);   // 本地漏斗武装:占位保序,只发技法端点
-		}else{
-			chartTasks.push({
-				name: `chart${label}`,
-				path: '/chart',   // R4-B1 运行时白名单契约:无 path 的任务会被 submitStepPrefetch 丢弃
-				// silent+零重试:预取失败静默、绝不退避风暴;结果自动进 chartMem+requestDedupe
-				run: ()=> service.fetchChart(param, { silent: true, retry: { retries: 0 } }),
-			});
-		}
-		let mine = null;
-		if(extra){
-			try{
-				const more = extra(f2, stepHint);
-				if(Array.isArray(more) && more.length){
-					mine = more.map((t)=>({ ...t, name: `${(t && t.name) || 'tech'}${label}` }));
-				}
-			}catch(e){ /* 技法预取器出错不碍主流程 */ }
-		}
-		techTasks.push(mine);
+		chartTasks.push(made.chart);   // 本地漏斗武装(skipChart):占位保序,只发技法端点
+		techTasks.push(made.mine);
 	}
 	// 排序即价值:近窗(k==1)技法端点先于 chart(非占星页 gate 面板的是技法端点,旧序 chart
 	// 在前时技法任务恒被预算砍掉);远窗(k>=2)chart 先把共享底盘备好、技法端点跟队。
@@ -242,6 +254,17 @@ registerStepSelectHandler((unit)=>{
 	submitStepPrefetch(
 		buildStepPrefetchTasks(st.fields, { unit, dir: 0, depth: stepPrefetchDepth() }, st)
 	);
+});
+
+// 停在某个设置选项上:把改了这一项的那份结果取好(与真点同一构参;一律排在用户请求之后)
+registerVariantWarmer((change, base)=>{
+	const store = getStore();
+	const st = store && store.astro;
+	if(!st || !st.fields || (base && base !== st.fields)){ return; }
+	buildVariantTasks(change({ ...st.fields }), st).forEach((t)=>{
+		const p = runInBackgroundScope(t.run);
+		if(p && typeof p.catch === 'function'){ p.catch(()=>{}); }
+	});
 });
 
 // R4-B2:把任务构造器注入武装模块(utils 不反向 import models)。

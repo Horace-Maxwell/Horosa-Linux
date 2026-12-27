@@ -17,7 +17,11 @@ import {
 	buildJinKouSnapshotText, deriveBenMingFromRunYear as deriveJinkouBenMing,
 	deriveXuSuiFromRunYear as deriveJinkouXuSui,
 } from '../../components/jinkou/JinKouMain';
-import { buildGuaSnapshotText, buildTimeGua, buildLinesGua, withGuaDesc } from '../../components/guazhan/GuaZhanMain';
+import { buildGuaSnapshotText, buildTimeGua, buildLinesGua, withGuaDesc, GUAZHAN_PAGE_SETTINGS } from '../../components/guazhan/GuaZhanMain';
+import { timeCastOpts } from '../../components/guazhan/main/pageSettings';
+import { castByMeihua, castInfo } from '../../components/gua/meihua/castBy';
+import { normalizeMeihuaState, freshMeihuaState } from '../../components/gua/meihua/state';
+import { MEIHUA_PAGE_SETTINGS, MEIHUA_GEAR_KEYS, normalizeMeihuaSettings } from '../../components/gua/meihua/settings';
 import { buildHuangJiSnapshotForFields } from '../../components/huangji/HuangJiMain';
 import { buildTaiXuanSnapshotForFields } from '../../components/taixuan/TaiXuanMain';
 import { buildJingJueSnapshotForFields } from '../../components/jingjue/JingJueMain';
@@ -220,17 +224,31 @@ async function deriveNongliForRecord(record){
 	}catch(e){ return null; }
 }
 
+// 问占各类的无头快照同样写出起卦时刻(公历 / 时区 / 农历 / 四柱),与页面快照同一处拼法;
+// 记录上没有时刻就不写(取 fields 会补成此刻)。返回并进各 builder 的 opts
+async function castTimeOpts(record, options){
+	const base = options && typeof options === 'object' ? options : {};
+	try{
+		if(!parseDateParts(`${(record && (record.birth || record.divTime)) || ''}`)){ return base; }
+		const { buildQiKeTimeLines, deriveLocalNongliAsync } = await import('../divinationTimeDraft');
+		const fields = buildFieldObject(record);
+		return { ...base, timeLines: buildQiKeTimeLines(fields, await deriveLocalNongliAsync(fields)) };
+	}catch(e){ return base; }
+}
+
 // [制度化] export 供全技法段登记哨兵真跑(aiExportSectionsParityAll.test):生产消费不变。
-// 问测人出生(挂载设置 querentBirth / querentGender;没有存档行年时用):行年按年差法(与六壬 / 金口诀页的兜底同一函数
-// resolveDisplayRunYear),本命支按出生公历年,出生年柱按本地八字引擎 —— 交给起课法「本命 / 行年」各档与金口诀属相 / 虚岁
+// 问测人出生(挂载设置 querentBirth / querentGender;没有存档行年时用):行年、本命支与六壬 / 金口诀页同一份算法(utils/runYear,立春换年),
+// 出生年柱按本地八字引擎 —— 交给起课法「本命 / 行年」各档与金口诀属相 / 虚岁
 export function querentRunYearOf(record, p){
 	const bp = parseDateParts(p && p.querentBirth);
 	if(!bp || bp.year < 1 || (p && p.runyear)){ return null; }
 	const gp = parseDateParts(`${(record && (record.divTime || record.birth)) || ''}`);
 	if(!gp){ return null; }
 	const g = p.querentGender === 'female' || `${p.querentGender}` === '0' ? 0 : 1;
-	const birthF = { date: { value: { year: bp.year, ad: 1 } }, gender: { value: g } };
-	const guaF = { date: { value: { year: gp.year, ad: 1 } } };
+	const zone = (record && record.zone) || '+08:00';
+	const dayF = (d)=>({ value: { year: Math.abs(d.year), ad: d.year < 0 ? -1 : 1, month: d.month, date: d.day, zone } });
+	const birthF = { date: dayF(bp), gender: { value: g } };
+	const guaF = { date: dayF(gp) };
 	const runyear = resolveDisplayRunYear(null, birthF, guaF);
 	if(!runyear){ return null; }
 	let birthGanZi = '';
@@ -335,10 +353,11 @@ export async function regenerateCaseTechniqueSnapshot(record, moduleName, payloa
 		const lyGear = (p.liuyaoSettings && typeof p.liuyaoSettings === 'object') ? p.liuyaoSettings : null;
 		// 🔴 已存卦(payload.gua)恒冻结:仅以合并后的 liuyaoSettings 重算判读层,绝不重起时间卦。
 		if(p.gua && (p.gua.currentGua || Array.isArray(p.gua.yao))){
-			const merged = mergeLiuyaoGearSettings(p.gua.liuyaoSettings || {}, lyGear || {});
+			const gear = splitMeihuaGear(lyGear);
+			const merged = mergeLiuyaoGearSettings(p.gua.liuyaoSettings || {}, gear.liuyao);
 			await ensureLiuyaoDoctrineLoaded();   // 无头路径先把《断易天机》断语库载入缓存(此前未开过六爻页即静默缺断语行)
-			// 存卦没带卦辞(无头建的事盘)时补取,与页面同一卦辞
-			return buildGuaSnapshotText(buildCaseSnapshotFields(record), await withGuaDesc({ ...p.gua, liuyaoSettings: merged }));
+			// 存卦没带卦辞(无头建的事盘)时补取,与页面同一卦辞;起卦记录 cast 与梅花那一份原样带着
+			return buildGuaSnapshotText(buildCaseSnapshotFields(record), await withGuaDesc({ ...p.gua, liuyaoSettings: merged, meihua: mergeMeihuaGear(p.gua.meihua, gear.meihua) }));
 		}
 		return regenerateSixyaoSnapshot(record, lyGear);
 	}
@@ -407,7 +426,7 @@ export async function regenerateCaseTechniqueSnapshot(record, moduleName, payloa
 				gp = gm.guiceTimeCastPayload(deriveLocalNongli(buildFieldObject(record)), p) || p;
 			}catch(e){ gp = p; }
 		}
-		return gm.buildGuiceSnapshotForCase(gp, (p.options && typeof p.options === 'object') ? p.options : {});
+		return gm.buildGuiceSnapshotForCase(gp, await castTimeOpts(record, p.options));
 	}
 	case 'xiaoliuren': {
 		// 小六壬:已存课(payload.nums)优先绝不覆盖;缺课(起课时间/事盘无存)→ 按占时正统起
@@ -416,9 +435,9 @@ export async function regenerateCaseTechniqueSnapshot(record, moduleName, payloa
 		let xp = p;
 		if(!Array.isArray(p.nums) || p.nums.length !== 3){
 			const nl = await deriveNongliForRecord(record);
-			if(nl && nl.monthInt && nl.dayInt && nl.hourIdx){ xp = { ...p, nums: [nl.monthInt, nl.dayInt, nl.hourIdx] }; }
+			if(nl && nl.monthInt && nl.dayInt && nl.hourIdx){ xp = { ...p, nums: [nl.monthInt, nl.dayInt, nl.hourIdx], numsFrom: 'time' }; }
 		}
-		return buildXiaoLiuRenSnapshotForCase(xp, (p.options && typeof p.options === 'object') ? p.options : {});
+		return buildXiaoLiuRenSnapshotForCase(xp, await castTimeOpts(record, p.options));
 	}
 	case 'xiaochengtu': {
 		// 小成图:已存卦(payload.qi)优先绝不重起;缺卦 → 梅花时间卦(年支序+农历月+日 为上数,
@@ -436,7 +455,7 @@ export async function regenerateCaseTechniqueSnapshot(record, moduleName, payloa
 				if(qi){ cp = { ...p, qi, qiSource: 'timepoint' }; }
 			}
 		}
-		return buildXiaoChengTuSnapshotForCase(cp, (p.options && typeof p.options === 'object') ? p.options : {});
+		return buildXiaoChengTuSnapshotForCase(cp, await castTimeOpts(record, p.options));
 	}
 	case 'feigong': {
 		// 飞宫:已存局(payload.qiZhi)优先绝不覆盖;缺局 → 按占时支起局(页面「按占时」同源),
@@ -447,7 +466,7 @@ export async function regenerateCaseTechniqueSnapshot(record, moduleName, payloa
 			const nl = await deriveNongliForRecord(record);
 			if(nl && nl.hourZhi){ fp = { ...p, qiZhi: nl.hourZhi, dayGan: nl.dayGan, dayZhi: nl.dayZhi }; }
 		}
-		return buildFeiGongSnapshotForCase(fp, (p.options && typeof p.options === 'object') ? p.options : {});
+		return buildFeiGongSnapshotForCase(fp, await castTimeOpts(record, p.options));
 	}
 	case 'geomancy':
 		// 地占为问占型(无生时);选项嵌于 payload.options,builder 缺则回退已存 case。
@@ -481,18 +500,46 @@ export async function regenerateCaseTechniqueSnapshot(record, moduleName, payloa
 		// 灵棋经为问占型(无生时);卦=冻结棋数自 payload.counts 取、绝不按时重掷(「不可再擲」)。
 		// 🔴 AI 核只 import 轻文件 lingqiSnapshot(纯函数+数据),不 import LingQiMain 组件(chunk 回灌案口径)。
 		const { buildLingqiSnapshotForCase } = await import(/* webpackChunkName: "lingqi-snapshot" */ '../../components/lingqi/lingqiSnapshot');
-		return buildLingqiSnapshotForCase(p, (p.options && typeof p.options === 'object') ? p.options : {});
+		return buildLingqiSnapshotForCase(p, await castTimeOpts(record, p.options));
+	}
+	case 'lingqian': {
+		// 灵签为问占型(无生时);签=冻结签谱 + 签号自 payload 取、绝不重求。AI 核只 import 轻文件 lingqianSnapshot。
+		const { buildLingqianSnapshotForCase } = await import(/* webpackChunkName: "lingqian-snapshot" */ '../../components/lingqian/lingqianSnapshot');
+		return buildLingqianSnapshotForCase(p, await castTimeOpts(record, p.options));
+	}
+	case 'xingming': {
+		// 姓名事盘:姓名与亲手做的选择自 payload 取(与页面同一份引擎与快照正文);复姓识别 / 释义详略按存下那一刻,
+		// 记录上有挂载设置(xingmingSurnameMode / xingmingDetail)时以它为准。AI 核只 import 轻文件 xingmingSnapshot
+		const xm = await import(/* webpackChunkName: "xingming-snapshot" */ '../../components/xingming/xingmingSnapshot');
+		const r = record || {};
+		const over = {};
+		if(r.xingmingSurnameMode === 'single' || r.xingmingSurnameMode === 'auto'){ over.surnameMode = r.xingmingSurnameMode; }
+		if(r.xingmingDetail === 'full' || r.xingmingDetail === 'brief'){ over.detail = r.xingmingDetail; }
+		return xm.buildXingmingSnapshotForCase(p, over);
 	}
 	default:
 		return '';
 	}
 }
 
+// 齿轮里「梅花」那一组(multiDong / tiRule)落 gua.meihua.settings,不进断卦设置 —— 混进去会把流派标成「自定义」。
+export function splitMeihuaGear(flat){
+	const liuyao = {}; const meihua = {};
+	Object.keys(flat && typeof flat === 'object' ? flat : {}).forEach((k)=>{
+		if(MEIHUA_GEAR_KEYS.indexOf(k) >= 0){ if(flat[k] !== undefined){ meihua[k] = flat[k]; } }else{ liuyao[k] = flat[k]; }
+	});
+	return { liuyao, meihua };
+}
+export function mergeMeihuaGear(saved, gear){
+	const m = normalizeMeihuaState(saved);
+	return Object.keys(gear || {}).length ? { ...m, settings: normalizeMeihuaSettings({ ...m.settings, ...gear }) } : m;
+}
+
 // 六爻齿轮扁平键(payload.liuyaoSettings.<flat>)→ 嵌套 liuyaoSettings 合并:
 // 存档 gua.liuyaoSettings 打底,齿轮覆盖;shensha 三键/shenshaEx 开关折回嵌套形。
-// 只动登记键,未动键随档原样 —— 与页面 normalizeLiuyaoSettings 消费同构。
+// 只动登记键,未动键随档原样 —— 与页面 normalizeLiuyaoSettings 消费同构;梅花那一组在这里一律不认。
 export function mergeLiuyaoGearSettings(saved, flat){
-	const f = flat && typeof flat === 'object' ? flat : {};
+	const f = splitMeihuaGear(flat).liuyao;
 	if(!Object.keys(f).some((k)=>f[k] !== undefined)){
 		return saved && typeof saved === 'object' ? { ...saved } : {};
 	}
@@ -553,16 +600,36 @@ export function buildCaseFieldsForRecord(record){
 // 六爻「按爻起卦」无头成卦 + 快照(AI 按用户亲手摇出 / 报出的结果建事盘):与时间起卦同一合成
 // (案例字段 / 农历 / 断语库 / 快照构造),爻源换成用户给的六爻;判读设置取六爻页保存的设置(与用户在页面上起卦同口径)。
 // 农历取不到 / 爻不合法 → null(调用方报码,绝不造卦)。
-export async function buildSixyaoCaseFromLines(record, lines, moving){
-	await ensureLiuyaoDoctrineLoaded();
+// extra:{ cast:{ fa, steps, input }(怎么起的,随卦存), board:'meihua' | 'liuyao'(打开时看哪种盘;不给 = 六爻页记住的) }
+export async function buildSixyaoCaseFromLines(record, lines, moving, extra){
 	const rec = record || {};
 	let nongli = null;
 	try{ nongli = await fetchPreciseNongli(buildCaseSnapshotParams(rec)); }catch(e){ nongli = null; }
 	if(!nongli){ return null; }
-	const base = buildLinesGua(lines, moving, nongli);
+	const ex = extra || {};
+	return sixyaoCaseOf(rec, buildLinesGua(lines, moving, nongli), castInfo((ex.cast && ex.cast.fa) || 'pick', nongli, ex.cast || {}), ex.board);
+}
+
+// 六爻「按梅花起法」无头成卦 + 快照(时间 / 报数 / 字占 / 端法 / 丈尺 …):与页面同一个起卦函数 castByMeihua、
+// 同一份农历取法(时间算法随事盘)、同一套本机设置(从哪天换年 / 闰月 / 23 点后 / 字占加时)。
+// 成了 { gua, snapshot };填得不够 { error: 一句话 };农历取不到 null。
+export async function buildSixyaoCaseByMeihua(record, fa, input, extra){
+	const rec = record || {};
+	let nongli = null;
+	try{ nongli = await fetchPreciseNongli(buildCaseSnapshotParams(rec, null, { withTimeAlg: true })); }catch(e){ nongli = null; }
+	if(!nongli){ return null; }
+	const r = castByMeihua(fa, input, nongli, { ...timeCastOpts(), ziShi: MEIHUA_PAGE_SETTINGS.load().ziShi });
+	if(r.error){ return { error: r.error }; }
+	return sixyaoCaseOf(rec, buildLinesGua(r.lines, r.moving, nongli), r.cast, extra && extra.board);
+}
+
+async function sixyaoCaseOf(rec, base, cast, board){
 	if(!base){ return null; }
+	await ensureLiuyaoDoctrineLoaded();
 	// 卦辞随卦存进事盘(页面存卦也带卦辞),之后挂载 / 导出不再缺「卦辞与断语」
-	const gua = await withGuaDesc({ ...base, guaOrigin: 'cast', liuyaoSettings: normalizeLiuyaoSettings(loadPersistedLiuyaoSettings()) });
+	const gua = await withGuaDesc({ ...base, guaOrigin: 'cast', liuyaoSettings: normalizeLiuyaoSettings(loadPersistedLiuyaoSettings()),
+		cast, meihua: freshMeihuaState(board || GUAZHAN_PAGE_SETTINGS.load().boardMode),
+	});
 	const snapshot = buildGuaSnapshotText(buildCaseSnapshotFields(rec), gua);
 	return snapshot ? { gua, snapshot } : null;
 }
@@ -582,9 +649,9 @@ async function regenerateSixyaoSnapshot(record, gearFlat){
 			return '';
 		}
 		// 齿轮判读设置注入(buildTimeGua 不含 liuyaoSettings → 曾恒全默认且无处可设)。
-		const st = (gearFlat && typeof gearFlat === 'object' && Object.keys(gearFlat).length)
-			? { ...gua, liuyaoSettings: mergeLiuyaoGearSettings(gua.liuyaoSettings || {}, gearFlat) }
-			: gua;
+		const gear = splitMeihuaGear(gearFlat);
+		const st = { ...gua, meihua: mergeMeihuaGear(null, gear.meihua) };
+		if(Object.keys(gear.liuyao).length){ st.liuyaoSettings = mergeLiuyaoGearSettings(gua.liuyaoSettings || {}, gear.liuyao); }
 		return buildGuaSnapshotText(fields, await withGuaDesc(st));
 	}catch(e){
 		return '';

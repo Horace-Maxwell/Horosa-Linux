@@ -123,7 +123,8 @@ class LRCircleChart extends LRCommChart {
 		let h = fontsize;
 		let data = ((this.nongli && this.nongli.dayGanZi) ? this.nongli.dayGanZi : '').split(''); // nongli 未就绪守卫
 		data.push('日');
-		drawTextH(house, data, x, y, w, h, 2, this.color);
+		const dayText = drawTextH(house, data, x, y, w, h, 2, this.color);
+		this.bindStemTooltip(dayText.select('text'), data[0]);
 
 		data = this.cuangTitle.split('');
 		y = y + h + 5;

@@ -38,14 +38,14 @@ export const listConversationsTool = {
 	origins: ['mcp'],
 	enabled: PRIVATE_GATE,
 	disabledHint: ()=>switchHintText('privateRead'),
-	description: `列出你与星阙 AI 的对话记录(标题、关联的命盘 / 事盘、合盘对方、最后一条消息时间),新的在前;query 按标题与案例名过滤,recordId 只列围绕某张档案的对话(作主体或合盘对方),favoriteOnly 只列收藏的,kind 按主体是命盘 / 事盘筛,model 按所用模型名筛。要看对话正文用 get_conversation。(需在「外部连接」里开「私人内容可读」)。${GUIDE}:用户要你参考以前与星阙 AI 的对话时调用。`,
+	description: `列出你与星阙 AI 的对话记录(标题、关联的命盘 / 事盘、合盘对方、最后一条消息时间)，新的在前；query 按标题与案例名过滤，recordId 只列围绕某张档案的对话(作主体或合盘对方)，favoriteOnly 只列收藏的，kind 按主体是命盘 / 事盘筛，model 按所用模型名筛。要看对话正文用 get_conversation。(需在「外部连接」里开「私人内容可读」)。${GUIDE}：用户要你参考以前与星阙 AI 的对话时调用。`,
 	inputSchema: {
 		type: 'object', additionalProperties: false,
 		properties: {
 			query: { type: 'string', maxLength: 60 },
 			recordId: { type: 'string', pattern: RECORD_ID_PATTERN, maxLength: 80, description: '只列主体或合盘对方是这张档案的对话(id 用 list_records 取)' },
 			kind: { type: 'string', enum: ['chart', 'case'], description: '主体是命盘 chart / 事盘 case' },
-			model: { type: 'string', maxLength: 80, description: '所用模型名(子串,不分大小写)' },
+			model: { type: 'string', maxLength: 80, description: '所用模型名(子串，不分大小写)' },
 			favoriteOnly: { type: 'boolean', default: false, description: '只列收藏的对话' },
 			includeArchived: { type: 'boolean', default: false },
 			limit: { type: 'integer', minimum: 1, maximum: CONVERSATION_LIST_MAX, default: 20 },
@@ -85,7 +85,7 @@ export const getConversationTool = {
 	origins: ['mcp'],
 	enabled: PRIVATE_GATE,
 	disabledHint: ()=>switchHintText('privateRead'),
-	description: `读取一段与星阙 AI 的对话正文(用户与 AI 的消息,按时间先后;默认取最后 limit 条,每条按 maxCharsPerMessage 截断)。更早的消息用 offset 往前翻:offset = 从最新一条往回跳过多少条(回包的 nextOffset 就是下一页该传的值,null = 已到最早)。另回这段对话绑定的主体 / 合盘对方 / 挂载的技法。conversationId 来自 list_conversations。(需开「私人内容可读」)。${GUIDE}:用户要你参考某段具体对话时调用。`,
+	description: `读取一段与星阙 AI 的对话正文(用户与 AI 的消息，按时间先后；默认取最后 limit 条，每条按 maxCharsPerMessage 截断)。更早的消息用 offset 往前翻：offset = 从最新一条往回跳过多少条(回包的 nextOffset 就是下一页该传的值，null = 已到最早)。另回这段对话绑定的主体 / 合盘对方 / 挂载的技法。conversationId 来自 list_conversations。(需开「私人内容可读」)。${GUIDE}：用户要你参考某段具体对话时调用。`,
 	inputSchema: {
 		type: 'object', additionalProperties: false, required: ['conversationId'],
 		properties: {
@@ -100,7 +100,7 @@ export const getConversationTool = {
 		const id = `${args.conversationId}`;
 		let conv = null;
 		try{ conv = await getStoreRecord(AI_ANALYSIS_STORES.conversations, id); }catch(e){ conv = null; }
-		if(!conv){ return { ok: false, code: 'E_RECORD_NOT_FOUND', message: `没有这段对话:${id.slice(0, 80)}` }; }
+		if(!conv){ return { ok: false, code: 'E_RECORD_NOT_FOUND', message: `没有这段对话：${id.slice(0, 80)}` }; }
 		const msgs = ((await listConversationMessages(id)) || []).filter((m)=>m && (m.role === 'user' || m.role === 'assistant'));
 		const limit = args.limit || 30;
 		const per = args.maxCharsPerMessage || 4000;
@@ -113,7 +113,7 @@ export const getConversationTool = {
 			source: conv.sourceRef ? { recordId: conv.sourceRef.id, kind: conv.sourceRef.sourceType, title: conv.sourceRef.title } : null,
 			partner: conv.partnerRef ? { recordId: conv.partnerRef.id, title: conv.partnerRef.title } : null,
 			techniques: Array.isArray(conv.techniqueKeys) ? conv.techniqueKeys.slice(0, 12) : [] },
-			summary: `对话 ${conv.title || id}:${messages.length}/${msgs.length} 条` };
+			summary: `对话 ${conv.title || id}：${messages.length}/${msgs.length} 条` };
 	},
 };
 
@@ -125,7 +125,7 @@ export const getRecordDetailTool = {
 	origins: ['mcp'],
 	enabled: PRIVATE_GATE,
 	disabledHint: ()=>switchHintText('privateRead'),
-	description: `读取一张命盘 / 事盘的私人内容:通用备注、各技法批注、断事日志(新在前)、与其它档案的关系、标签;事盘另附断语与结果全文(verdict:问事类别、当时的断语及改前旧断语、结果 / 应期 / 说明、计不计入应验率);命盘另附命主实况(用户本人填写的命主真实情况,与星阙对话里发给 AI 的同一段;只有用户在星阙里对这张命盘打开了「发送」才附,否则为 null)。recordId 用 list_records 取。(需开「私人内容可读」)。${GUIDE}:用户要你参考某张档案的备注、断事日志或命主实况时调用。`,
+	description: `读取一张命盘 / 事盘的私人内容：通用备注、各技法批注、断事日志(新在前)、与其它档案的关系、标签；事盘另附断语与结果全文(verdict:问事类别、当时的断语及改前旧断语、结果 / 应期 / 说明、计不计入应验率)；命盘另附命主实况(用户本人填写的命主真实情况，与星阙对话里发给 AI 的同一段；只有用户在星阙里对这张命盘打开了「发送」才附，否则为 null)。recordId 用 list_records 取。(需开「私人内容可读」)。${GUIDE}：用户要你参考某张档案的备注、断事日志或命主实况时调用。`,
 	inputSchema: {
 		type: 'object', additionalProperties: false, required: ['recordId'],
 		properties: {
@@ -136,7 +136,7 @@ export const getRecordDetailTool = {
 	outputSchema: { type: 'object', required: ['recordId', 'kind', 'title', 'journal', 'relations', 'subjectFacts'], properties: { recordId: { type: 'string' }, kind: { type: 'string' }, title: { type: 'string' }, memo: { type: 'string' }, notes: { type: 'object' }, journal: { type: 'array' }, relations: { type: 'array' }, tags: { type: 'array' }, subjectFacts: { type: ['object', 'null'], required: ['count', 'groups', 'text'], properties: { count: { type: 'integer' }, groups: { type: 'array' }, text: { type: 'string' } } }, verdict: { type: 'object' } } },
 	async run(args){
 		const f = findRecord(args.recordId);
-		if(!f){ return { ok: false, code: 'E_RECORD_NOT_FOUND', message: `没有这张档案:${`${args.recordId}`.slice(0, 80)}` }; }
+		if(!f){ return { ok: false, code: 'E_RECORD_NOT_FOUND', message: `没有这张档案：${`${args.recordId}`.slice(0, 80)}` }; }
 		const r = f.rec;
 		const max = args.maxChars || 12000;
 		const notes = {};

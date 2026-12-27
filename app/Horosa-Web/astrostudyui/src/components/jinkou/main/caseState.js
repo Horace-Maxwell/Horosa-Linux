@@ -1,6 +1,7 @@
 // 金口诀页 · AI 快照保存与刷新、事盘回灌、存案
 // 从 JinKouMain.js 按职责拆出的 JinKouMain 方法:this 仍是 JinKouMain 实例,门面里 mixinMethods(JinKouMain, …) 原样挂回原型(与写在类里等价)。
 // 读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
+import { answerNothing } from '../../../utils/moduleSnapshotRefresh';
 import { message } from 'antd';
 import DateTime from '../../comp/DateTime';
 import { saveModuleAISnapshot, saveModuleAISnapshotLazy } from '../../../utils/moduleAiSnapshot';
@@ -59,6 +60,7 @@ export const caseStateMethods = {
 		}
 		const liureng = this.state ? this.state.liureng : null;
 		if(!liureng){
+			answerNothing(evt);
 			return;
 		}
 		let snapshotText = '';
@@ -128,8 +130,8 @@ export const caseStateMethods = {
 		if(p.jinkouPan){
 			next.jinkouPan = p.jinkouPan;
 		}
-		if(p.runyear !== undefined && p.runyear !== null){
-			next.runyear = p.runyear;
+		if(p.liureng || p.runyear){
+			next.runyear = p.runyear || null;   // 这一课没有行年就是没有,不留上一课的
 			this._runYearReqSeq = (this._runYearReqSeq || 0) + 1;   // 在途的行年作废:行年由存档复原
 		}
 		// 回放问测人出生(行年真源),免还原后一经重算行年被缺省 birth 打回默认。

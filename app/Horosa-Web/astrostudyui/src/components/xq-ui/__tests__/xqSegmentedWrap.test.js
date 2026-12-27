@@ -1,5 +1,5 @@
 // 分段控件折行档位:各项是等宽列,长的一项放不下它分到的那一份时要折行;宽度随内容伸缩的不误折
-import { segmentedWrapLevel, segmentedWrapLevelFor, segmentedWrapLevelFromRects, segmentedZoomOf, SEGMENTED_UNWRAPPED_PAD_X, SEGMENTED_LEVEL_COMPACT, segmentedLevelClass } from '../index';
+import { segmentedWrapLevel, segmentedWrapLevelFor, segmentedWrapLevelFromRects, segmentedZoomOf, SEGMENTED_UNWRAPPED_PAD_X, SEGMENTED_LEVEL_COMPACT, segmentedLevelClass, segmentedCollapsed } from '../index';
 
 // 各项「文字宽 + 内衬 + 2」之和(与组件内同一算法)
 const sumOf = (tws, pad) => tws.reduce((a, tw) => a + tw + pad + 2, 0);
@@ -136,6 +136,8 @@ describe('XQSegmented · 真组件闭环(ResizeObserver 反复回调,折行类�
 		groupWidth = 180;
 		unwrappedPad = 10;
 		saved.RO = global.ResizeObserver;
+		saved.raf = window.requestAnimationFrame;
+		window.requestAnimationFrame = (fn) => { fn(); return 1; };   // 折行挪到下一帧才应用:这里下一帧 = 立刻
 		saved.createRange = document.createRange;
 		saved.gcs = window.getComputedStyle;
 		saved.rect = window.HTMLElement.prototype.getBoundingClientRect;
@@ -158,6 +160,7 @@ describe('XQSegmented · 真组件闭环(ResizeObserver 反复回调,折行类�
 		act(() => { ReactDOM.unmountComponentAtNode(host); });
 		host.remove();
 		global.ResizeObserver = saved.RO;
+		window.requestAnimationFrame = saved.raf;
 		document.createRange = saved.createRange;
 		window.getComputedStyle = saved.gcs;
 		window.HTMLElement.prototype.getBoundingClientRect = saved.rect;
@@ -169,7 +172,7 @@ describe('XQSegmented · 真组件闭环(ResizeObserver 反复回调,折行类�
 	const pump = (n) => {
 		const seen = [];
 		for(let i = 0; i < n; i++){
-			act(() => { observers.forEach((o) => o.cb([])); });
+			act(() => { observers.forEach((o) => o.cb([{ target: host }])); });
 			seen.push(state());
 		}
 		return seen;
@@ -180,6 +183,18 @@ describe('XQSegmented · 真组件闭环(ResizeObserver 反复回调,折行类�
 		expect(state()).toBe('compact');
 		expect(pump(6)).toEqual(['compact', 'compact', 'compact', 'compact', 'compact', 'compact']);
 		expect(groupClass()).not.toMatch(/\bis-wrapped\b/);
+	});
+
+	it('🔴 尺寸通知来的那一刻不改折行类,下一帧才改(就地改 = 同帧又改了被观察的高,浏览器报通知回环)', () => {
+		groupWidth = 400;
+		act(() => { ReactDOM.render(<XQSegmented value="a" options={OPTIONS} onChange={() => {}} />, host); });
+		const later = [];
+		window.requestAnimationFrame = (fn) => { later.push(fn); return later.length; };
+		groupWidth = 140;
+		act(() => { observers.forEach((o) => o.cb([{ target: host }])); });
+		expect(state()).toBe('');
+		act(() => { later.splice(0).forEach((fn) => fn()); });
+		expect(state()).toBe('wrap');
 	});
 
 	it('放得下的宽度不折;收窄 → 收内衬 / 折行;变宽到放得下 → 解除(判据仍跟随真实宽度)', () => {
@@ -254,6 +269,8 @@ describe('XQSegmented · 试排定档(随内容定宽的容器 / 换档 / 缩放
 		observers = [];
 		env = { W: 400, z: 1, equal: false };
 		saved.RO = global.ResizeObserver;
+		saved.raf = window.requestAnimationFrame;
+		window.requestAnimationFrame = (fn) => { fn(); return 1; };   // 折行挪到下一帧才应用:这里下一帧 = 立刻
 		saved.createRange = document.createRange;
 		saved.rect = window.HTMLElement.prototype.getBoundingClientRect;
 		saved.cw = Object.getOwnPropertyDescriptor(window.HTMLElement.prototype, 'clientWidth') || Object.getOwnPropertyDescriptor(window.Element.prototype, 'clientWidth');
@@ -286,6 +303,7 @@ describe('XQSegmented · 试排定档(随内容定宽的容器 / 换档 / 缩放
 		act(() => { ReactDOM.unmountComponentAtNode(host); });
 		host.remove();
 		global.ResizeObserver = saved.RO;
+		window.requestAnimationFrame = saved.raf;
 		document.createRange = saved.createRange;
 		window.HTMLElement.prototype.getBoundingClientRect = saved.rect;
 		if(saved.cw){ Object.defineProperty(window.HTMLElement.prototype, 'clientWidth', saved.cw); } else { delete window.HTMLElement.prototype.clientWidth; }
@@ -293,7 +311,7 @@ describe('XQSegmented · 试排定档(随内容定宽的容器 / 换档 / 缩放
 	});
 	const groupClass = () => host.querySelector('.xq-segmented').className;
 	const level = () => (/\bis-wrapped-single\b/.test(groupClass()) ? 1 : (/\bis-wrapped\b/.test(groupClass()) ? 2 : (/\bis-compact\b/.test(groupClass()) ? SEGMENTED_LEVEL_COMPACT : 0)));
-	const pump = (n = 2) => { for(let i = 0; i < n; i++){ act(() => { observers.forEach((o) => o.cb([])); }); } return level(); };
+	const pump = (n = 2) => { for(let i = 0; i < n; i++){ act(() => { observers.forEach((o) => o.cb([{ target: host }])); }); } return level(); };
 	const mount = (opts) => { act(() => { ReactDOM.render(<XQSegmented value="a" options={opts} onChange={() => {}} />, host); }); return level(); };
 	const DRAWER = [{ value: 'a', label: '多罗特三主' }, { value: 'b', label: '托勒密二主' }, { value: 'c', label: '水象变体' }];
 	const LINE = [{ value: 'a', label: '甲乙' }, { value: 'b', label: '丙丁' }, { value: 'c', label: '时区图' }];
@@ -404,5 +422,16 @@ describe('is-wrapped 样式:主壳内外都生效、只作用于 XQSegmented', (
 			expect([`${sel}`, document.getElementById(btn ? 'plainBtn' : 'plain').matches(sel)]).toEqual([`${sel}`, false]);
 		});
 		document.body.innerHTML = '';
+	});
+});
+
+describe('浮层进场那一刻不量', () => {
+	const box = (clientWidth, rectWidth) => ({ clientWidth, getBoundingClientRect: () => ({ width: rectWidth }) });
+	it('🔴 有布局宽、矩形是 0(整层 scale(0)):判「量不出」,不当成「放得下」', () => {
+		expect(segmentedCollapsed(box(532, 0))).toBe(true);
+	});
+	it('正常大小、界面缩放 0.7 ~ 1.8 档、进场缩到八成时照常量;没有布局宽不归这里管', () => {
+		[1, 0.7, 1.8, 0.8].forEach((z) => expect(segmentedCollapsed(box(532, 532 * z))).toBe(false));
+		expect(segmentedCollapsed(box(0, 0))).toBe(false);
 	});
 });

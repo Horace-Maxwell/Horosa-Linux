@@ -170,9 +170,6 @@ else
   echo "missing astrostudyboot.jar in build output and runtime bundle fallback" >&2
   exit 1
 fi
-zip -q -d "${STAGE_ROOT}/runtime/mac/bundle/astrostudyboot.jar" \
-  'BOOT-INF/lib/netty-transport-native-kqueue-*-osx-x86_64.jar' \
-  'BOOT-INF/lib/netty-resolver-dns-native-macos-*-osx-x86_64.jar' >/dev/null 2>&1 || true
 # ── Java exploded 布局(性能):fat jar 原样解开为 bundle/boot-exploded,运行脚本优先以
 # `-cp boot-exploded JarLauncher` 启动(嵌套 jar 读取是启动主开销,实测 7.0s→2.6s,-63%;
 # AppCDS 首启后台自训练再 -0.3s,见 start_horosa_local.sh maybe_train_cds_background)。

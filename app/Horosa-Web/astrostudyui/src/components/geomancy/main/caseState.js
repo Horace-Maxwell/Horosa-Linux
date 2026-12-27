@@ -1,12 +1,14 @@
 // 地占页 · 起卦历史、事盘回灌、存案与 AI 快照刷新
 // 从 GeomancyMain.js 按职责拆出的 GeomancyMain 方法:this 仍是 GeomancyMain 实例,门面里 mixinMethods(GeomancyMain, …) 原样挂回原型(与写在类里等价)。
 // 读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
+import { answerNothing } from '../../../utils/moduleSnapshotRefresh';
 import { pushGeomancyHistory } from '../geomancyHistory';
 import { safeLocalStorageSet, readUserDataJson } from '../../../utils/safeStorage';
 import { message } from 'antd';
 import { saveModuleAISnapshotLazy, saveModuleAISnapshot } from '../../../utils/moduleAiSnapshot';
 import { openKentangCaseDrawer, getKentangSavedCasePayload } from '../../../utils/kentangCaseSave';
 import { snapshotMetaFromFields } from '../../../utils/divinationTimeDraft';
+import { castOf } from '../../../utils/castPair';
 import { HISTORY_KEY, HISTORY_MAX, QUESTION_TYPE_HOUSE, restoredGeomancySeedMode, GEOMANCY_PAGE_SETTINGS } from './tables';
 import { buildGeomancySnapshotText } from './snapshot';
 
@@ -49,7 +51,11 @@ export const caseStateMethods = {
 	},
 
 	// 写槽 meta 单一来源:平时写槽与刷新应答共用(刷新一次后槽的 meta 不变)
+	// 时地取屏上这一盘自己的:改了时刻、重排还没回来时不标成新时刻的
 	snapshotMeta(){
+		return castOf(this.state.result, ()=>this.castMeta());
+	},
+	castMeta(){
 		return snapshotMetaFromFields(this.activeFields(), { source: 'react', savedAt: Date.now() });
 	},
 
@@ -57,7 +63,7 @@ export const caseStateMethods = {
 		const moduleName = evt && evt.detail ? evt.detail.module : '';
 		if(moduleName !== 'geomancy'){ return; }
 		const result = this.state ? this.state.result : null;
-		if(!result){ return; }
+		if(!result){ answerNothing(evt); return; }
 		let text = '';
 		try{ text = `${buildGeomancySnapshotText(result) || ''}`.trim(); }catch(e){ text = ''; }
 		if(text){

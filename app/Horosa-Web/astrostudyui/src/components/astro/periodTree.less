@@ -1,0 +1,57 @@
+/* 黄道星释 / 十年大运的分层时段树,与黄道星释的起算点列表 */
+.xq-period-tone-1 { color: var(--horosa-direction-level-1); }
+.xq-period-tone-2 { color: var(--horosa-direction-level-2); }
+.xq-period-tone-3 { color: var(--horosa-direction-level-3); }
+.xq-period-tone-4 { color: var(--horosa-direction-level-4); }
+
+/* 一行整行用本层的颜色;当前那一段靠底色与「当前」二字认,不另换字色 */
+.horosa-workspace-shell .horosa-period-row.xq-period-row .horosa-period-level,
+.horosa-workspace-shell .horosa-period-row.xq-period-row.is-current .horosa-period-name,
+.horosa-workspace-shell .horosa-period-row.xq-period-row.is-current .horosa-period-range {
+	color: inherit;
+}
+
+.xq-period-row.is-current {
+	margin: -2px -6px;
+	padding: 2px 6px;
+	border-radius: 4px;
+	background: var(--horosa-accent-soft);
+	font-weight: 600;
+}
+
+/* 起算点:十一个点与十二座全部平铺,一格一个 */
+.xq-zr-base {
+	display: block;
+	width: 100%;
+}
+
+.xq-zr-base-group {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+	gap: 2px 10px;
+}
+
+:root[data-horosa-script='en'] .xq-zr-base-group {
+	grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+}
+
+:root[data-horosa-script='ja'] .xq-zr-base-group {
+	grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+}
+
+/* 英日的点名带主星(Lot of Necessity (Mercury)),比星座名宽 */
+:root[data-horosa-script='en'] .xq-zr-base-group.xq-zr-base-lots,
+:root[data-horosa-script='ja'] .xq-zr-base-group.xq-zr-base-lots {
+	grid-template-columns: repeat(auto-fill, minmax(~"min(210px, 100%)", 1fr));
+}
+
+.xq-zr-base-group + .horosa-balbillus-label {
+	margin-top: 8px;
+}
+
+.xq-zr-base-group .ant-radio-wrapper {
+	align-items: baseline;
+	margin: 0;
+	line-height: 26px;
+	white-space: nowrap;
+}

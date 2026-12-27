@@ -24,9 +24,6 @@ public class PositionUtility {
      * @return
      */
     public static Gps gps84_To_Gcj02(double lat, double lon) {
-//        if (outOfChina(lat, lon)) {
-//            return new Gps(lat, lon);
-//        }
         double dLat = transformLat(lon - 105.0, lat - 35.0);
         double dLon = transformLon(lon - 105.0, lat - 35.0);
         double radLat = lat / 180.0 * pi;
@@ -106,9 +103,6 @@ public class PositionUtility {
     }
 
     public static Gps transform(double lat, double lon) {
-//        if (outOfChina(lat, lon)) {
-//            return new Gps(lat, lon);
-//        }
         double dLat = transformLat(lon - 105.0, lat - 35.0);
         double dLon = transformLon(lon - 105.0, lat - 35.0);
         double radLat = lat / 180.0 * pi;
@@ -256,20 +250,5 @@ public class PositionUtility {
     		sb.append("latitude:").append(lat).append("; longitude:").append(lng);
     		return sb.toString();
     	}
-    }
-
-    public static void main(String[] args) {
-
-        // 北斗芯片获取的经纬度为WGS84地理坐标 31.426896,119.496145
-        Gps gps = new Gps(31.426896, 119.496145);
-        System.out.println("gps :" + gps);
-        Gps gcj = gps84_To_Gcj02(gps.getWgLat(), gps.getWgLon());
-        System.out.println("gcj :" + gcj);
-        Gps star = gcj02_To_Gps84(gcj.getWgLat(), gcj.getWgLon());
-        System.out.println("star:" + star);
-        Gps bd = gcj02_To_Bd09(gcj.getWgLat(), gcj.getWgLon());
-        System.out.println("bd  :" + bd);
-        Gps gcj2 = bd09_To_Gcj02(bd.getWgLat(), bd.getWgLon());
-        System.out.println("gcj :" + gcj2);
     }
 }

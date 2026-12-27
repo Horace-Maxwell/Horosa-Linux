@@ -9,7 +9,7 @@
 // 更多的牌),才会读到头 —— 这时用「记录全文 + 序号」的 SHA-256 接着往下读:仍然只由这条记录决定、同样可以原样重开。
 // 一条记录要供几条互不相干的随机流时(塔罗:主洗牌 / 三指定牌 / 切牌 / 计时 / 开钥各操作),每条流在记录里各划一段字节
 // (lane.offset / lane.length);lane.domain 是这条流的名字,只在续接时掺进哈希,保证各流续出来的内容互不相同。
-import * as forge from 'node-forge';
+import forge from './forgeLite';
 import { entropySeedBytes } from './trueRandom';
 
 function sha256Block(tape, domain, counter){

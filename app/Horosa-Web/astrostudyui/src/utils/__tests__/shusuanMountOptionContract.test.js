@@ -32,11 +32,11 @@ const rowOf = (txt, head)=>{
 	return line.split('|').slice(1, -1).map((c)=>c.trim());
 };
 const xuanji = (txt)=>{
-	const m = /(白天（卯–申）取天四象|昼夜（酉–寅）取地四象)：(\S) 时逢「(\S)」/.exec(`${txt}`);
+	const m = /(白天（卯–申）取天四象|夜里（酉–寅）取地四象)：(\S) 时逢「(\S)」/.exec(`${txt}`);
 	return m ? { isDay: m[1].startsWith('白天'), ask: m[2], env: m[3] } : null;
 };
 
-describe('心易五项:每档 = 引擎查表所用的那一档', ()=>{
+describe('心易五项：每档 = 引擎查表所用的那一档', ()=>{
 	const xinyi = (extra)=>regenerateChartTechniqueSnapshot({ ...REC, birth: DAY_BIRTH, zcSchool: 'xinyi', ...extra }, 'zhengchuan');
 	test('声音 16 档:快照「条文秘数查询」回显即标签,且每档在引擎表里有格', async ()=>{
 		const opts = field('zhengchuan', 'zcSound').options;
@@ -125,7 +125,7 @@ describe('六亲·玄机卦:演算时辰 / 天象 每档 = 引擎实际所用', 
 describe('铁板框架「考刻刻位」:每档 = 框架实际所考之刻', ()=>{
 	const FP = { year: '庚午', month: '辛巳', day: '庚辰', hour: '辛巳' };
 	const NUM = ['初', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
-	test('十二刻·斗宫 12 档:一—八刻在八刻天干表标「考刻」并入九十六局,九—十二刻单列「考刻」一行;档位与页面同一张表', ()=>{
+	test('十二刻·斗宫 12 档:一—八刻在八刻天干表标「考刻」并入九十六局，九—十二刻单列「考刻」一行;档位与页面同一张表', ()=>{
 		const f = field('tieban', 'tiebanKe');
 		expect(f.options).toEqual(tiebanKeOptions('dou12'));
 		const seen = new Set();
@@ -136,16 +136,16 @@ describe('铁板框架「考刻刻位」:每档 = 框架实际所考之刻', ()=
 			const txt = buildTiebanFrameworkSnapshot(fw);
 			if(o.value <= 8){
 				expect(txt).toContain(`${o.label}${fw.eightKe[o.value - 1].gan}(考刻)`);
-				expect(txt).toContain(`九十六局:巳时${o.label}＝`);
+				expect(txt).toContain(`九十六局：巳时${o.label}＝`);
 			}else{
 				expect(txt).not.toContain('(考刻)');
-				expect(txt).toContain(`考刻:${o.label}（`);
+				expect(txt).toContain(`考刻：${o.label}（`);
 			}
 			seen.add(txt);
 		});
 		expect(seen.size).toBe(12);   // 十二档输出两两有别(此前九—十二刻彼此无别)
 	});
-	test('清八刻下超出八刻的档:齿轮回显初刻、框架同按初刻;挂载段把齿轮刻位原样交给框架', ()=>{
+	test('清八刻下超出八刻的档:齿轮回显初刻、框架同按初刻；挂载段把齿轮刻位原样交给框架', ()=>{
 		const f = field('tieban', 'tiebanKe');
 		[9, 10, 11, 12].forEach((v)=>{
 			expect(f.displayValue(v, { tiebanKeSystem: 'qing8' })).toBe(1);
@@ -154,7 +154,8 @@ describe('铁板框架「考刻刻位」:每档 = 框架实际所考之刻', ()=
 		expect(mountFieldOptions(f, { tiebanKeSystem: 'qing8' }).map((o)=>o.value)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
 		const src = readSource(path.join(__dirname, '../../components/kinastro/KinAstroMain.js'));
 		expect(src).toContain("keSystem: ov.tiebanKeSystem || 'qing8',");
-		expect(src).toContain("ke: ov.tiebanKe !== undefined && ov.tiebanKe !== null && ov.tiebanKe !== '' ? ov.tiebanKe : 1,");
+		expect(src).toContain("const ownKe = ov.tiebanKe !== undefined && ov.tiebanKe !== null && ov.tiebanKe !== '' ? ov.tiebanKe : 1;");
+		expect(src).toContain('ke: ke && ke.chosen >= 0 ? ke.chosen + 1 : ownKe,');   // 考刻定了刻就跟着走,没定用齿轮刻位
 	});
 });
 

@@ -103,12 +103,12 @@ describe('压测C:挂载齿轮三态 3^6=729 全组合 + 问类', () => {
 	test('问类 8 档全部入快照;齿轮 category 覆盖/随档', () => {
 		LINGQI_CATEGORY_OPTIONS.forEach((o) => {
 			const txt = buildLingqiSnapshotText({ counts: [2, 2, 2], category: o.value });
-			expect(txt).toContain(`问类:${o.label}`);
+			expect(txt).toContain(`问类：${o.label}`);
 		});
 		const p = { counts: [1, 1, 1], options: { category: 'wealth' } };
-		expect(buildLingqiSnapshotForCase(p, { category: 'home' })).toContain('问类:家宅');
-		expect(buildLingqiSnapshotForCase(p, { category: '' })).toContain('问类:求财');
-		expect(buildLingqiSnapshotForCase(p, {})).toContain('问类:求财');
+		expect(buildLingqiSnapshotForCase(p, { category: 'home' })).toContain('问类：家宅');
+		expect(buildLingqiSnapshotForCase(p, { category: '' })).toContain('问类：求财');
+		expect(buildLingqiSnapshotForCase(p, {})).toContain('问类：求财');
 	});
 });
 

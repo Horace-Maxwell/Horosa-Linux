@@ -1,4 +1,3 @@
-import * as d3 from 'd3';
 import * as AstroConst from '../../constants/AstroConst';
 import * as Su28Helper from './Su28Helper';
 import HouseSu0 from './HouseSu0';
@@ -30,7 +29,6 @@ import HouseSu25 from './HouseSu25';
 import HouseSu26 from './HouseSu26';
 import HouseSu27 from './HouseSu27';
 import HouseSuCenter from './HouseSuCenter';
-import { drawPath, drawTextH, drawTextV} from '../graph/GraphHelper';
 import {randomStr, setupFloatingTooltip} from '../../utils/helper';
 import * as SZConst from '../suzhan/SZConst';
 import {ZiSign,} from '../suzhan/SZConst';

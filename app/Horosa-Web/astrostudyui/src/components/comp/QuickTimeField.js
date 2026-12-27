@@ -2,8 +2,6 @@
 //   TimeFieldTrigger —— 左栏「时间与地点」字段:单击=弹时间编辑器(TimeEditPopover:打开把焦点放进去、Tab 在里面转、
 //                       Esc 关、关掉焦点回到时间按钮;点外面照旧关);
 //                       双击=同一字段变成键入框,连续输入 14 位数字(年月日时分秒),输满/回车即换算提交,Esc 取消。
-//   QuickTimeText    —— 任意「单行显示时间」的元素(天文馆时间行等):单击照旧走宿主 onClick,双击同上键入;
-//                       宿主自带样式/ref(innerRef)全保留,键入态只把文字换成输入框。
 //   QuickTimeInput   —— 「添加命盘 / 添加起课 / 修改参数」表单里的「快捷输入」行:默认空白,输满/回车/失焦即回填上方时间。
 // 解析规则见 utils/quickDateTimeDigits.js;提交一律经宿主既有的时间处理器(onQuickCommit / onCommit),时区沿用当前值。
 import React, { Component } from 'react';
@@ -173,27 +171,6 @@ export class TimeFieldTrigger extends QuickTimeEditable{
 					<span>{timeText}</span>
 				</button>
 			</TimeEditPopover>
-		);
-	}
-}
-
-/** 任意单行时间文本(天文馆时间行等):单击走宿主 onClick 不变,双击键入;宿主 className/style/role/innerRef 原样保留 */
-export class QuickTimeText extends QuickTimeEditable{
-	render(){
-		const { as, className, style, title, role, onClick, innerRef, children, text } = this.props;
-		const Tag = as || 'div';
-		const cls = `horosa-quick-time-text ${className || ''}`.trim();
-		if(this.state.editing){
-			return (
-				<Tag ref={innerRef} className={`${cls} is-editing`} style={style} data-quick-time-editing="1">
-					{this.renderInput()}
-				</Tag>
-			);
-		}
-		return (
-			<Tag ref={innerRef} className={cls} style={style} role={role} title={title || QUICK_TIME_TITLE} onClick={onClick} onDoubleClick={this.startEdit} data-quick-time-trigger="1">
-				{children !== undefined ? children : text}
-			</Tag>
 		);
 	}
 }

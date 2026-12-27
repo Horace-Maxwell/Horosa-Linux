@@ -1,4 +1,5 @@
 import { Component } from 'react';
+import { markChartBody } from '../../utils/chartBodyMarks';
 import * as AstroText from '../../constants/AstroText';
 import {
 	SIGN_NAMES,
@@ -153,8 +154,8 @@ class IndiaEastChart extends Component{
 							{...pressable(handleClick)}
 						>
 							{glyph
-								? <span className="horosa-india-square-object-name horosa-india-square-object-glyph">{glyph}</span>
-								: <span className="horosa-india-square-object-name">{getObjectLabel(obj)}</span>}
+								? <span ref={(n)=>markChartBody(n, obj.id)} className="horosa-india-square-object-name horosa-india-square-object-glyph">{glyph}</span>
+								: <span ref={(n)=>markChartBody(n, obj.id)} className="horosa-india-square-object-name">{getObjectLabel(obj)}</span>}
 							<span className="horosa-india-square-object-degree">{degree}</span>
 							{Number(obj.lonspeed) < 0 ? <span className="horosa-india-square-retro">R</span> : null}
 						</span>
@@ -213,7 +214,6 @@ class IndiaEastChart extends Component{
 	render(){
 		const chartObj = this.props.value;
 		const chartnum = this.props.chartnum || 1;
-		const label = this.props.label || (chartnum === 1 ? '命盘' : `${chartnum}分盘`);
 		const height = this.props.height || 720;
 		const chartHeightStyle = buildChartHeightStyle(height);
 		if(!chartObj || !chartObj.chart || chartObj.err){
@@ -230,7 +230,7 @@ class IndiaEastChart extends Component{
 		const doMirror = this.props.counterClockwise === false;
 		return (
 			<div className="horosa-india-square-shell xq-chart-renderer xq-chart-renderer-india" style={chartHeightStyle}>
-				<div className="horosa-india-square-board horosa-india-diagram-board horosa-india-east-board xq-india-board" data-clip-strict-text="" ref={this._idgRef || (this._idgRef = indiaDiagramBoardRef())}>
+				<div data-horosa-export-root="india" data-figure-fluid="scale" className="horosa-india-square-board horosa-india-diagram-board horosa-india-east-board xq-india-board" data-clip-strict-text="" ref={this._idgRef || (this._idgRef = indiaDiagramBoardRef())}>
 					<svg className="horosa-india-diagram-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
 						<rect x="0" y="0" width="100" height="100" />
 						{aspectedSignNumbers.map((sn)=>(

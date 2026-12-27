@@ -1,8 +1,8 @@
+import { scanEndTime } from '../../divination/zeri/hourlyScanEngine';
 import { Component } from 'react';
 import { readGlobalZeriSnapshotExplainRows } from '../../utils/zeriSnapshotPrefs';
 import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
-import { XQButton, XQSideSection, XQTabs } from '../xq-ui';
-import { sideSectionIcon } from '../../constants/sideSectionIcons';
+import { XQTabs } from '../xq-ui';
 import DivinationChartShell from '../divination/DivinationChartShell';
 import { definePageSettings } from '../../utils/pageSettingsStore';
 import { shellFieldSchema, seedShellFromSaved } from '../../utils/divinationShellSettings';
@@ -21,21 +21,23 @@ import AstroKlimata from '../astro/AstroKlimata';
 import AstroPredictPlanetSign from '../astro/AstroPredictPlanetSign';
 import AstroAnalysisLab from '../astro/AstroAnalysisLab';
 import AstroEgypt from '../astro/AstroEgypt';
-import { newLeaf, newGroup, compileTree } from '../../divination/zeri/conditionTypes';
+import { newGroup, compileTree } from '../../divination/zeri/conditionTypes';
 import { runScan } from '../../divination/zeri/scanOrchestrator';
 import { pushHistory } from '../../divination/zeri/schemeStore';
-import { beginScanRun, scanRunIsCurrent, canonicalJson } from './zeriCaseRestore';
+import { explainWithProbes } from './zeriProbes';
+import { beginScanRun, scanRunIsCurrent, canonicalJson, SCAN_UNCOMPILED_SENTINEL, partialMark, brokenScanState, readPartialMark } from './zeriCaseRestore';
 import { buildTianxingSnapshot } from '../../divination/zeri/tianxingSnapshot';
-import ConditionBuilderModal from './ConditionBuilderModal';
+import TianxingZeriWorkbench from './TianxingZeriWorkbench';
+import { momentTextOfFields, noteBoardMoment, saveBoardCase, zeriBoardHeight, zeriGeoFromFields, zeriInitialGeo, rowMoment, rowMomentParts, prepareFullExplains, fullExplainAt } from './zeriHostUtils';
+import { renderZeriEntry } from './ZeriEntry';
+import { getDivinationSavedCasePayload } from '../../utils/divinationCaseSave';
 import { defaultAfter23NewDay } from '../../utils/dayBoundary';
-import { toSlashDate, datePartOf } from '../../utils/dateStrSafe';
-import { resolveGeoZone } from '../../utils/timezone';
+import { toSlashDate } from '../../utils/dateStrSafe';
 
 const TabPane = XQTabs.TabPane;
 
-// 天星择日(征象搜索侧):中栏=西占单轮盘(DivinationChartShell 默认 /chart 链,与辅盘·择日盘同款);
-// 征象工作台=四区大弹窗(构造征象/动作/时间地点盘面/已选列表),结果区间表也在弹窗内,
-// 点击结果行 → 以区间起始时刻+搜索地点起盘并关闭弹窗;右栏只放当前条件摘要(只读)+入口。
+// 天星择日:「看盘」= 西占单轮盘(DivinationChartShell 默认 /chart 链,与辅盘·择日盘同款),「择日」在 TianxingZeriWorkbench(十家共用整页);
+// 点结果 → 以区间起始时刻 + 找的时候的地点 / 盘面起盘并切到「看盘」。
 // 四本账已全接(独立技法键 tianxing):储存 localcases/导出 aiExport/导出设置 migration keys/
 // AI 挂载 aiAnalysisContext(sectionsOnly 直读 payload.aiSnapshot);buildAiSnapshot 段头与
 // AI_EXPORT_PRESET_SECTIONS.tianxing 逐字成对;独立 module 与辅盘 ElectionMain 零竞写。
@@ -47,8 +49,9 @@ function fmtDateInput(d){
 	return `${y}-${m}-${day}`;
 }
 
+// 一条条件都没有:「择日」左栏先给现成的问法
 function initialTree(){
-	return { ...newGroup('all'), children: [newLeaf('aspect')] };
+	return { ...newGroup('all'), children: [] };
 }
 
 // 排盘设置跨会话保留:本页的口径只有盘壳左栏的黄道 / 宫制两项(搜索条件树与时间窗是每一次搜索的输入)。
@@ -70,21 +73,24 @@ export default class TianxingElectionMain extends Component{
 		this._shellSeed = seedShellFromSaved(TIANXING_PAGE_SETTINGS, { tradition: 1, zodiacal: 0, hsys: 0 }, {}, []);
 		const today = new Date();
 		const monthLater = new Date(today.getTime() + 30 * 86400000);
+		const { geo } = zeriInitialGeo(props.fields);   // 起始地点跟主盘(没有 = 北京),时区按地点求(含夏令时)
+		const seed = this._shellSeed.defaults || {};
 		this.state = {
-			searchOpen: false,
-			cfgSeeded: false,
+			searchOpen: true,	// 「择日」在前;false = 看盘
 			cfg: {
 				startDate: fmtDateInput(today),
 				startTime: '00:00',
 				endDate: fmtDateInput(monthLater),
 				endTime: '23:59',
-				gpsLat: undefined,
-				gpsLon: undefined,
-				pos: '',
-				zone: '+08:00',
-				hsys: 0,
-				zodiacal: 0,
-				siderealAyanamsa: '',
+				gpsLat: geo.gpsLat,
+				gpsLon: geo.gpsLon,
+				pos: geo.pos || '',
+				zone: geo.zone || '+08:00',
+				zoneAuto: !!geo.zoneAuto,
+				// 口径与「看盘」左栏的盘面参数同一套(含上回留下的)
+				hsys: Number(seed.hsys || 0),
+				zodiacal: Number(seed.zodiacal || 0),
+				siderealAyanamsa: seed.siderealAyanamsa || '',
 			},
 			tree: initialTree(),
 			scanning: false,
@@ -93,7 +99,10 @@ export default class TianxingElectionMain extends Component{
 			truncated: false,
 			scanErr: '',
 			cancelled: null,   // 中途取消的标记(取消时写 { at })
+			pickText: '',        // 点选结果那一刻(看盘上方一条认行用)
+			boardMoved: false,   // 点选之后左栏又把时刻改到别处
 		};
+		this.boardPage = null;
 		this._abort = null;
 		this._scanGeo = null;
 		this._scanZone = null;
@@ -101,48 +110,154 @@ export default class TianxingElectionMain extends Component{
 
 	componentWillUnmount(){
 		this._unmounted = true;   // 预取判读树回调守卫
+		if(this._offFullExplains){ this._offFullExplains(); }
 		if(this._abort){
 			this._abort.abort();
 		}
 	}
 
-	// 打开工作台:首开以左栏当前 fields 播种 地点/时区/盘面(之后以弹窗内设置为准,不再回灌)。
-	openSearch(fields){
-		const fv = (k) => (fields && fields[k] ? fields[k].value : undefined);
-		this.setState((s) => {
-			if(s.cfgSeeded){
-				return { searchOpen: true };
-			}
-			// 左栏那张盘的时区是它那一刻的(夏令时可能不同):有经纬就按时间段起始日求、标「按地点自动」(之后随起始日重求)
-			const lat = Number(fv('gpsLat'));
-			const lon = Number(fv('gpsLon'));
-			const auto = Number.isFinite(lat) && Number.isFinite(lon) && fv('gpsLat') !== undefined && fv('gpsLon') !== undefined
-				? resolveGeoZone({ gpsLat: lat, gpsLng: lon }, s.cfg.startDate) : null;
-			return {
-				searchOpen: true,
-				cfgSeeded: true,
-				cfg: {
-					...s.cfg,
-					gpsLat: fv('gpsLat'),
-					gpsLon: fv('gpsLon'),
-					pos: fv('pos') || '',
-					zone: auto || fv('zone') || '+08:00',
-					zoneAuto: !!auto,
-					hsys: Number(fv('hsys') || 0),
-					zodiacal: Number(fv('zodiacal') || 0),
-					siderealAyanamsa: fv('siderealAyanamsa') || '',
-				},
-			};
-		});
+	componentDidMount(){
+		this._offFullExplains = prepareFullExplains(this, 'tianxing', (row)=>this.explainInterval(row));
+		this.restoreWorkbenchFromCase();
 	}
 
-	buildScanBase(){
-		const cfg = this.state.cfg;
+	componentDidUpdate(){
+		this.restoreWorkbenchFromCase();
+	}
+
+	openSearch = ()=>{
+		this.setState({ searchOpen: true });
+	};
+
+	patchCfg = (patch)=>{
+		this.setState((s)=>({ cfg: { ...s.cfg, ...patch } }));
+	};
+
+	// 「用当前命盘的」:地点换成当前命盘的(时区按地点在起始日求,之后随起始日重求)
+	reloadFromBoard = ()=>{
+		const geo = zeriGeoFromFields(this.props.fields, this.state.cfg.startDate);
+		if(geo){ this.patchCfg({ gpsLat: geo.gpsLat, gpsLon: geo.gpsLon, pos: geo.pos || '', zone: geo.zone, zoneAuto: !!geo.zoneAuto }); }
+	};
+
+	// 口径(黄道 / 宫制)两处同一套:这里改了,「看盘」左栏与那张盘跟着换,并记住;左栏改了,这里跟着换(onBoardCalibreChange)
+	onCalibreChange = (options)=>{
+		const patch = { hsys: Number(options.hsys || 0), zodiacal: Number(options.zodiacal || 0), siderealAyanamsa: options.siderealAyanamsa || '' };
+		TIANXING_PAGE_SETTINGS.save(patch);
+		this.patchCfg(patch);
+		this.pushCalibreToBoard(patch);
+	};
+
+	// 载入方案 / 撤销载入:整份 cfg 换掉;方案带来的口径也上盘,但不当成你的习惯记住
+	onFlatCfgChange = (cfg)=>{
+		this.setState({ cfg });
+		this.pushCalibreToBoard(cfg);
+	};
+
+	pushCalibreToBoard(cfg){
+		const page = this.boardPage;
+		const now = page && page.state ? page.state.fields : null;
+		if(!now || typeof page.patchFields !== 'function'){ return; }
+		const patch = {};
+		['hsys', 'zodiacal', 'siderealAyanamsa'].forEach((k)=>{
+			const cur = now[k] ? now[k].value : undefined;
+			if(`${cur === undefined || cur === null ? '' : cur}` !== `${cfg[k] === undefined || cfg[k] === null ? '' : cfg[k]}`){ patch[k] = cfg[k]; }
+		});
+		if(Object.keys(patch).length){ page.patchFields(patch); }
+	}
+
+	onBoardCalibreChange = (patch)=>{
+		TIANXING_PAGE_SETTINGS.save(patch);
+		const next = {};
+		if(patch.hsys !== undefined){ next.hsys = Number(patch.hsys || 0); }
+		if(patch.zodiacal !== undefined){ next.zodiacal = Number(patch.zodiacal || 0); }
+		if(patch.siderealAyanamsa !== undefined){ next.siderealAyanamsa = patch.siderealAyanamsa || ''; }
+		if(Object.keys(next).length){ this.patchCfg(next); }
+	};
+
+	// 存为事盘:把「择日」这一份(条件 / 时间地点 / 结果 / 扫描口径)随事盘的 extra 存下;重开时整份回来
+	zeriCasePayload(){
+		const has = Array.isArray(this.state.results);
+		return {
+			version: 1,
+			cfg: { ...((has && this._scanCfg) || this.state.cfg) },
+			tree: JSON.parse(JSON.stringify((has && this._scanUiTree) || this.state.tree)),
+			results: has ? this.state.results : null,
+			truncated: !!this.state.truncated,
+			cancelled: partialMark(this),
+			classical: has ? (this._scanClassical || null) : null,
+			pickText: this.state.pickText || '',
+		};
+	}
+
+	beforeSaveCase = ()=>{
+		const page = this.boardPage;
+		if(!page || typeof page.setExtra !== 'function'){ return null; }
+		return new Promise((resolve)=>{ page.setExtra({ zeri: this.zeriCasePayload() }, resolve); });
+	};
+
+	// 载入天星事盘(只认显式载入,同一条再载入一次也还原):盘由壳自己复原,这里复原「择日」那一份与扫描冻结口径。
+	// 事盘里没有这一份(更早存的)= 清成没找过,不留本会话上一次的结果
+	restoreWorkbenchFromCase(){
+		let c = null;
+		try{ c = getDivinationSavedCasePayload('tianxing'); }catch(e){ c = null; }
+		if(!c || !c.caseVersion || c.caseVersion === this._restoredCase){ return; }
+		this._restoredCase = c.caseVersion;
+		const extra = c.payload && c.payload.extra;
+		const zeri = extra && extra.zeri && typeof extra.zeri === 'object' ? extra.zeri : {};
+		if(this.state.scanning){ this.cancelScan(); beginScanRun(this); }
+		const settings = (c.payload && c.payload.settings) || {};
+		const cfg = zeri.cfg && zeri.cfg.startDate ? { ...this.state.cfg, zoneAuto: false, ...zeri.cfg }
+			: { ...this.state.cfg, hsys: Number(settings.hsys || 0), zodiacal: Number(settings.zodiacal || 0), siderealAyanamsa: settings.siderealAyanamsa || '' };
+		const tree = zeri.tree && Array.isArray(zeri.tree.children) ? zeri.tree : this.state.tree;
+		const results = Array.isArray(zeri.results) ? zeri.results : null;
+		this._scanEpoch = (this._scanEpoch || 0) + 1;
+		this._explainEpoch = (this._explainEpoch || 0) + 1;
+		if(results){ this.freezeScan(cfg, tree, zeri.classical || null); }
+		else{ this.clearFreeze(); }
+		this.setState({
+			cfg, tree, results, scanning: false, progress: null, scanErr: '', truncated: !!(results && zeri.truncated),
+			cancelled: results ? readPartialMark(zeri.cancelled) : null, snapshotExplains: null,
+			pickText: typeof zeri.pickText === 'string' ? zeri.pickText : '', boardMoved: false,
+			searchOpen: false,   // 重开事盘先看那张盘;点「回到结果」就是当时那一份
+		}, ()=>{ if(results){ this.prefetchSnapshotExplains(results); } });
+	}
+
+	// 冻结这一次扫描的口径:点选起盘、判读、小盘、快照都按它,不受之后改动影响
+	freezeScan(cfg, uiTree, classical){
+		const base = this.buildScanBase(cfg, classical);
+		this._scanGeo = { gpsLon: base.gpsLon, gpsLat: base.gpsLat, pos: cfg.pos || '' };
+		this._scanZone = base.zone;
+		this._scanChart = { hsys: base.hsys, zodiacal: base.zodiacal, siderealAyanamsa: base.siderealAyanamsa };
+		this._scanBase = base;
+		try{ this._scanTree = compileTree(uiTree); }catch(e){ this._scanTree = null; }
+		// 冻结 UI 树(详情面「设定」列配冻结判读树)
+		this._scanUiTree = JSON.parse(JSON.stringify(uiTree));
+		this._scanCfg = { ...cfg };   // 冻结时段 / 地点 / 盘面:快照的「征象搜索配置」与命中区间同一次
+		this._scanClassical = classical || this.scanClassicalParams(cfg);
+		this._scanUiJson = this._scanTree ? this.uiJsonOf({ cfg, tree: uiTree, classical: this._scanClassical }) : SCAN_UNCOMPILED_SENTINEL;
+		return base;
+	}
+
+	clearFreeze(){
+		this._scanGeo = null;
+		this._scanZone = null;
+		this._scanChart = null;
+		this._scanBase = null;
+		this._scanTree = null;
+		this._scanUiTree = null;
+		this._scanCfg = null;
+		this._scanClassical = null;
+		this._scanUiJson = '';
+	}
+
+	// over / classical 缺省 = 此刻的(载入事盘时传存下的那一份)
+	buildScanBase(over, classical){
+		const cfg = over || this.state.cfg;
 		return {
 			startDate: toSlashDate(cfg.startDate),
 			startTime: `${cfg.startTime || '00:00'}:00`,
 			endDate: toSlashDate(cfg.endDate),
-			endTime: `${cfg.endTime || '23:59'}:59`,
+			endTime: scanEndTime(cfg.endTime),
 			zone: cfg.zone || '+08:00',
 			gpsLat: cfg.gpsLat,
 			gpsLon: cfg.gpsLon,
@@ -151,12 +266,12 @@ export default class TianxingElectionMain extends Component{
 			siderealAyanamsa: cfg.siderealAyanamsa || undefined,
 			// 古典口径全段随全局设置透传(此前只带 houseCuspAdvance 一键——界系/三分/三态阈/
 			// 空亡等在扫描侧全走默认,与主排盘口径分叉)。全局仓全量值经请求体单源判非默认+键名映射;
-			// 默认态恒 {}=零回归(引擎缺省=主排盘同律;此前 houseCuspAdvance 恒发默认 5,归正为默认不发)。
+			// 默认态恒 {}(引擎缺省 = 主排盘同律)。
 			// 并入页面 siderealAyanamsa:全局仓无此键,R4u user 三元段判 p.siderealAyanamsa
 			// ==='user' 在纯仓形态恒不触发 → 'user' 档扫描请求缺 T0/Deg 静默回落 lahiri,与主排盘分叉。
-			...this.scanClassicalParams(cfg),
+			...(classical || this.scanClassicalParams(cfg)),
 			ad: 1,
-			precision: 'minute',
+			precision: 'second',
 		};
 	}
 
@@ -193,23 +308,9 @@ export default class TianxingElectionMain extends Component{
 			this.setState({ scanErr: '请先在工作台选择地点(经纬度)' });
 			return;
 		}
-		// 快照本轮扫描地点/时区:结果行跳盘用「搜索时的设置」,不受之后改动影响。
-		this._scanGeo = {
-			gpsLon: base.gpsLon,
-			gpsLat: base.gpsLat,
-			pos: this.state.cfg.pos || '',
-		};
-		this._scanZone = base.zone;
-		this._scanChart = { hsys: base.hsys, zodiacal: base.zodiacal, siderealAyanamsa: base.siderealAyanamsa };
-		this._scanBase = base;
-		this._scanTree = tree;
-		// 代际+UI 树指纹:详情缓存按代际隔离(旧搜索的判读绝不复用到新结果);
-		// 树被改而未重搜时结果页亮黄条(结果↔条件失配防呆,用户实抓旧判读串行)。
+		this.freezeScan(this.state.cfg, this.state.tree, null);
+		// 代际:详情缓存按代际隔离(旧一次的判读绝不复用到新结果)
 		this._scanEpoch = (this._scanEpoch || 0) + 1;
-		// 冻结 UI 树(详情面「设定」列配冻结判读树)+ 失配指纹并入 cfg(改时间段/地点/黄道/宫制也亮黄条,九家同律)
-		this._scanUiTree = JSON.parse(JSON.stringify(this.state.tree));
-		this._scanCfg = { ...this.state.cfg };   // 冻结时段 / 地点 / 盘面:快照的「征象搜索配置」与命中区间同一次(九家同律)
-		this._scanUiJson = this.currentUiJson();
 		pushHistory(this.state.cfg, this.state.tree);
 		// 运行代次:只认最后一次开始的扫描(取消后立刻重扫、或卸载后,上一轮晚到的进度 / 结果 / 收尾不再写)
 		const run = beginScanRun(this);
@@ -244,7 +345,9 @@ export default class TianxingElectionMain extends Component{
 				});
 				return;
 			}
-			this.setState({ scanning: false, progress: null, scanErr: e.message || '扫描失败' });
+			// 服务中途断了:已扫出的留着,同样标明只是部分
+			const broke = brokenScanState(this);
+			this.setState({ scanning: false, progress: null, scanErr: e.message || '扫描失败', ...broke });
 		}
 	}
 
@@ -256,8 +359,8 @@ export default class TianxingElectionMain extends Component{
 			tree: (hasResults && this._scanUiTree) || this.state.tree,
 			results: this.state.results,
 			truncated: this.state.truncated,
-			cancelled: this.state.cancelled,
-			explainAt: (row, i)=>(this.state.snapshotExplains ? this.state.snapshotExplains[i] || null : null),   // 预取缓存
+			cancelled: partialMark(this),
+			explainAt: (row, i)=>fullExplainAt(this, i) || (this.state.snapshotExplains ? this.state.snapshotExplains[i] || null : null),   // 预取缓存
 		};
 	}
 
@@ -277,8 +380,7 @@ export default class TianxingElectionMain extends Component{
 		dt.setZone(zone);
 		// 起盘用安全时刻 pick/pickEnd(端点向内 ε 秒级,引擎产出)——区间端点恰是征象
 		// 翻转瞬间,分钟截断的显示串回填必落边界错侧(真机实抓:月 29°59′「未入庙」)。
-		const raw = (which === 'end' ? (row.pickEnd || row.end) : (row.pick || row.start)) || row.start;
-		const text = raw.length === 16 ? `${raw}:00` : raw;
+		const text = rowMoment(row, which);
 		const parsed = dt.parse ? dt.parse(text, 'YYYY-MM-DD HH:mm:ss') : null;
 		if(!parsed){
 			return;
@@ -295,37 +397,25 @@ export default class TianxingElectionMain extends Component{
 			patch.gpsLat = geo.gpsLat;
 			patch.lon = convertLonToStr(geo.gpsLon);
 			patch.lat = convertLatToStr(geo.gpsLat);
-			if(geo.pos){ patch.pos = geo.pos; }
+			patch.pos = geo.pos || '';   // 扫描时没填地名就写空:留着旧地名会与新坐标对不上
 		}
 		if(this._scanChart){
 			patch.hsys = this._scanChart.hsys;
 			patch.zodiacal = this._scanChart.zodiacal;
-			if(this._scanChart.siderealAyanamsa){ patch.siderealAyanamsa = this._scanChart.siderealAyanamsa; }
+			patch.siderealAyanamsa = this._scanChart.siderealAyanamsa || '';   // 空 = 默认岁差,也要写回
 		}
 		patchFields(patch);
-		this.setState({ searchOpen: false });
-	}
-
-	renderLeftExtra({ fields }){
-		return (
-			<XQSideSection iconName={sideSectionIcon('search')} title="征象搜索" collapsible={false}>
-				<div style={{ padding: '4px 0' }}>
-					<XQButton type="primary" style={{ width: '100%' }} onClick={() => this.openSearch(fields)}>
-						征象搜索…
-					</XQButton>
-				</div>
-			</XQSideSection>
-		);
+		this.setState({ searchOpen: false, pickText: text, boardMoved: false });
 	}
 
 	// 右栏=占星主页同款判读七页签(信息/相位/行星/古典/可能性/格局/埃及,组件全吃 props 零 store 依赖,
-	// 逐字照抄 AstroChartMain.renderContentPanel);征象搜索入口在左栏,结果表在工作台弹窗内。
+	// 逐字照抄 AstroChartMain.renderContentPanel)。
 	renderRight({ chart, fields, patchFields }){
 		this._patchFields = patchFields;
 		const chartObj = chart;
 		// 实测校准:面板内容视口 = props.height − 15(tabs bar+padding 已被 shell 满高 CSS 吸收;
 		// 主页的 −100 与辅盘的 −56 折扣都是各自 chrome 的遗产,照抄会在页签底部留等高空白带——用户圈报)。
-		const tabHeight = (this.props.height || 760) - 15;
+		const tabHeight = zeriBoardHeight(this.props.height || 760) - 15;
 		if(!chartObj){
 			return <div style={{ padding: 16, color: 'var(--horosa-text-secondary)' }}>排盘中…</div>;
 		}
@@ -420,19 +510,26 @@ export default class TianxingElectionMain extends Component{
 	explainInterval = async (row) => {
 		const { fetchElectionExplain } = require('../../services/electionScan');
 		const base = this._scanBase || this.buildScanBase();
-		const t = toSlashDate(String(row.pick || `${row.start}:00`));
+		const t = toSlashDate(rowMoment(row));
 		return fetchElectionExplain({ ...base, conditions: this._scanTree, t });
+	};
+
+	// 界面上「逐条看」:后端没说清的几类再逐值问一遍(快照用上面那个,不多问)
+	readInterval = async (row) => {
+		const { fetchElectionExplain } = require('../../services/electionScan');
+		const base = this._scanBase || this.buildScanBase();
+		const t = toSlashDate(rowMoment(row));
+		return explainWithProbes('tianxing', this._scanTree, (conditions)=>fetchElectionExplain({ ...base, conditions, t }));
 	};
 
 	previewChartParams = (row, which) => {
 		const geo = this._scanGeo || {};
 		const chart = this._scanChart || {};
-		const raw = (which === 'end' ? (row.pickEnd || row.end) : (row.pick || row.start)) || row.start;
-		const text = raw.length === 16 ? `${raw}:00` : raw;
+		const at = rowMomentParts(row, which) || { date: '', time: '' };
 		return {
 			ad: 1,
-			date: toSlashDate(datePartOf(text)),
-			time: text.slice(11),
+			date: toSlashDate(at.date),
+			time: at.time,
 			zone: this._scanZone || '+08:00',
 			gpsLat: geo.gpsLat, gpsLon: geo.gpsLon,
 			lat: geo.gpsLat !== undefined ? convertLatToStr(geo.gpsLat) : null,
@@ -453,41 +550,60 @@ export default class TianxingElectionMain extends Component{
 		};
 	};
 
+	// 壳每次重排后都会现算快照口径;借右栏渲染这一拍比一下所见时刻与点选的那一刻
+	noteBoard(fields, busy){
+		if(!busy){ noteBoardMoment(this, momentTextOfFields(fields)); }
+	}
+
 	render(){
-		return (
-			<div style={{ height: '100%', flex: '1 1 auto', minWidth: 0, width: '100%' }}>
+		const board = (
+			<div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
 				<DivinationChartShell
+					renderLeftExtra={renderZeriEntry}
+					ref={(page)=>{ this.boardPage = page; }}
 					hostState={this.state}   /* 右栏读本页 state;壳的渲染守卫把函数类属性都当没变,要靠这一项知道本页状态变了 */
 					title="天星择日"
 					kicker="择日搜索"
 					pageClass="horosa-zeri-page"
 					defaults={this._shellSeed.defaults}
 					restoreBaseline={this._shellSeed.restoreBaseline}   /* 载入事盘:事盘里没有的设置键回出厂值,不沿用本机保存的偏好 */
-					onUserFieldChange={(patch)=>TIANXING_PAGE_SETTINGS.save(patch)}   /* 壳左栏亲手改黄道 / 宫制 → 落盘 */
+					onUserFieldChange={this.onBoardCalibreChange}   /* 壳左栏亲手改黄道 / 宫制 → 落盘,并同步到「择日」的口径 */
 					fields={this.props.fields}
-					height={this.props.height}
+					height={zeriBoardHeight(this.props.height)}
 					chartDisplay={this.props.chartDisplay}
 					planetDisplay={this.props.planetDisplay}
 					lotsDisplay={this.props.lotsDisplay}
 					showAstroMeaning={this.props.showAstroMeaning}
 					dispatch={this.props.dispatch}
 					saveModule="tianxing"
+					beforeSaveCase={this.beforeSaveCase}
 					buildAiSnapshot={(chart, fields, extra) => buildTianxingSnapshot(chart, fields, extra, this.aiSnapshotCtx())}
-					renderLeftExtra={(args) => this.renderLeftExtra(args)}
-					renderRight={(args) => this.renderRight(args)}
+					renderRight={(args) => { this.noteBoard(args.fields, args.busy); return this.renderRight(args); }}
 				/>
-				<ConditionBuilderModal
-					wheelArt={this.props.wheelArt}
+			</div>
+		);
+		return (
+			<div style={{ height: '100%', flex: '1 1 auto', minWidth: 0, width: '100%', display: 'flex', flexDirection: 'column' }}>
+				<TianxingZeriWorkbench
+					board={board}
 					open={this.state.searchOpen}
+					onOpenFind={this.openSearch}
 					onClose={() => this.setState({ searchOpen: false })}
-					cfg={this.state.cfg}
-					onCfgChange={(cfg) => this.setState({ cfg })}
+					onSave={this.props.dispatch ? () => saveBoardCase(this.boardPage) : undefined}
+					pickText={this.state.pickText}
+					boardMoved={!!this.state.boardMoved}
+					flatCfg={this.state.cfg}
+					frozenCfg={this._scanCfg}
+					onCfgPatch={this.patchCfg}
+					onFlatCfgChange={this.onFlatCfgChange}
+					onCalibreChange={this.onCalibreChange}
+					onReloadFromBoard={zeriGeoFromFields(this.props.fields) ? this.reloadFromBoard : undefined}
 					tree={this.state.tree}
 					onTreeChange={(tree) => this.setState({ tree })}
 					onRun={() => this.runSearch()}
 					onCancelScan={() => this.cancelScan()}
 					onPickInterval={(row, which) => this.useInterval(row, this._patchFields, which)}
-					onExplain={this.explainInterval}
+					onExplain={this.readInterval}
 					onPreviewParams={this.previewChartParams}
 					scanEpoch={this._scanEpoch || 0}
 					frozenTree={this._scanUiTree}
@@ -497,7 +613,7 @@ export default class TianxingElectionMain extends Component{
 						planetDisplay: this.props.planetDisplay,
 						lotsDisplay: this.props.lotsDisplay,
 						showAstroMeaning: this.props.showAstroMeaning,
-						wheelArt: this.props.wheelArt,	// 概览浮窗盘式(曾只从顶层传、Modal 签名未接=断链)
+						wheelArt: this.props.wheelArt,	// 小盘的盘式
 					}}
 					scanning={this.state.scanning}
 					progress={this.state.progress}

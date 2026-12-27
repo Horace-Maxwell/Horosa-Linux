@@ -3,18 +3,18 @@
 import * as ClaimFile from '../../../headless/verifyClaimFile';
 
 // 裁决的说法与色调(验证页与典籍段旁的小标共用)
-// 「成立」不用:凡…则 没有反例只说明「未见反例」(零反例的上界约 3/n,「三定律」);
+// 「成立」不用:凡…则 没有反例只说明「没碰到反例」(零反例的上界约 3/n,「三定律」);
 // 相关 / 比例 的「成立」只等于统计上显著,不说明效应有多大(统计学界关于 p 值的通行共识)
-// 说法照实验平台结果页的口径:一个主信号、不显著就说「看不出关系」(不说「错」,也不说「成立」)
-export const VERDICT_TEXT = Object.freeze({ holds: '支持', refuted: '有反例', not_supported: '看不出关系', insufficient: '还判不了' });
+// 说法照实验平台结果页的口径:一个主信号、不显著就说「没有看出差别」(不说「错」,也不说「成立」)
+export const VERDICT_TEXT = Object.freeze({ holds: '支持', refuted: '有反例', not_supported: '没有看出差别', insufficient: '还判不了' });
 export function verdictLabel(kind, verdict){
-	if(verdict === 'holds'){ return kind === 'implication' ? '未见反例' : '显著支持'; }
+	if(verdict === 'holds'){ return kind === 'implication' ? '没碰到反例' : '支持'; }
 	if(verdict === 'refuted'){ return '有反例'; }
-	if(verdict === 'not_supported'){ return '看不出关系'; }
+	if(verdict === 'not_supported'){ return '没有看出差别'; }
 	if(verdict === 'insufficient'){ return '还判不了'; }
 	return verdict || '还没跑';
 }
-// 看不出关系 = 中性(灰);还判不了 = 提醒(样本不够 / 判据有缺,黄);没跑完 = 中性(不是结论)
+// 没有看出差别 = 中性(灰);还判不了 = 提醒(样本不够 / 判据有缺,黄);没跑完 = 中性(不是结论)
 export const VERDICT_TONE = Object.freeze({ holds: 'ok', refuted: 'bad', not_supported: 'muted', insufficient: 'warn', partial: 'muted' });
 
 // ── 一次运行能不能下结论 ──
@@ -40,9 +40,9 @@ export function runConclusive(run){ return !!(run && run.statements && run.state
 // 没跑完的是哪一种(结果页与断语库共用一句)
 export function partialReason(run){
 	if(!run){ return ''; }
-	if(run.trial){ return `试跑:只看了样本的前 ${run.cases || 0} 人`; }
-	if(run.aborted){ return `中途停下:只判了停下前算完的 ${run.cases || 0} 人`; }
-	if(run.capped){ return `命题要的样本是${run.capped.want === 'all' ? '全部符合条件的人' : ` ${run.capped.want} 人`},软件里一次最多跑 ${run.capped.ran} 人`; }
+	if(run.trial){ return `试跑：只看了样本的前 ${run.cases || 0} 人`; }
+	if(run.aborted){ return `中途停下：只判了停下前算完的 ${run.cases || 0} 人`; }
+	if(run.capped){ return `命题要的样本是${run.capped.want === 'all' ? '全部符合条件的人' : ` ${run.capped.want} 人`}，软件里一次最多跑 ${run.capped.ran} 人`; }
 	return '';
 }
 
@@ -53,7 +53,7 @@ export function claimVerdict(entry){
 	if(!st || !st.verdict){ return 'none'; }
 	return runConclusive(run) ? st.verdict : 'partial';
 }
-// 一条断语的结论说法:按问法给(「是否全都」的支持只能说「未见反例」);断语库、筛选、典籍段旁都用它,与结果页同一口径
+// 一条断语的结论说法:按问法给(「是否全都」的支持只能说「没碰到反例」);断语库、筛选、典籍段旁都用它,与结果页同一口径
 export function claimVerdictText(entry){
 	const run = entry && entry.lastRun;
 	const st = run && run.statements && run.statements[0];
@@ -62,7 +62,7 @@ export function claimVerdictText(entry){
 	if(!runConclusive(run)){ return '未跑完 · 不作结论'; }
 	return verdictLabel(st.kind, st.verdict);
 }
-// 断语库的筛选档:「显著支持」与「未见反例」分开(两种问法的支持不是一回事)
+// 断语库的筛选档:「支持」与「没碰到反例」分开(两种问法的支持不是一回事)
 export function claimFilterKey(entry){
 	const v = claimVerdict(entry);
 	if(v !== 'holds'){ return v; }
@@ -81,15 +81,15 @@ export const SAMPLE_PRESETS = Object.freeze([
 export const CASE_FIELDS = Object.freeze([
 	{ value: 'gender', label: '性别', op: '是', options: [{ value: 'male', label: '男' }, { value: 'female', label: '女' }, { value: 'unknown', label: '不详' }] },
 	{ value: 'rodden', label: '资料等级', op: '是', options: ['AA', 'A', 'B', 'C', 'DD', 'X', 'XX'].map((v)=>({ value: v, label: v })) },
-	{ value: 'birthYear', label: '出生年', op: '是', hint: '如 1900(要比大小请在命题文件里写 gte / lte)' },
+	{ value: 'birthYear', label: '出生年', op: '是', hint: '如 1900（要比大小请在命题文件里写 gte / lte）' },
 	{ value: 'hasTime', label: '有出生时刻', op: '是', options: [{ value: 'true', label: '有' }, { value: 'false', label: '没有' }] },
-	{ value: 'summary', label: '简介', op: '里含', hint: '按字面找、不分大小写(英文简介);几个词之间用空格 = 含其中任一个' },
+	{ value: 'summary', label: '简介', op: '里含', hint: '按字面找、不分大小写（英文简介）；几个词之间用空格 = 含其中任一个' },
 ]);
 
 // 名人库生平事件的全部类型(AA 级库里实际出现的 142 种,按出现次数排)与中文名。界面上不出现英文原名:
 //   下拉里先列常见的,再列全部;判据里写的是正则,显示时按它能匹配上的类型反查中文名(见 eventTypeLabel)
 const ALL_EVENT_TYPE_ROWS = [
-	['Death, Cause unspecified', '去世(死因不详)'],
+	['Death, Cause unspecified', '去世（死因不详）'],
 	['Relationship : Marriage', '结婚'],
 	['Work : Published/ Exhibited/ Released', '出版 / 展出 / 发行'],
 	['Work : Prize', '获奖'],
@@ -110,7 +110,7 @@ const ALL_EVENT_TYPE_ROWS = [
 	['Crime : Trial dates', '受审'],
 	['Work : Great Achievement', '重大成就'],
 	['Death by Homicide', '被杀身亡'],
-	['Crime : Homicide Perpetration', '杀人(作案)'],
+	['Crime : Homicide Perpetration', '杀人（作案）'],
 	['Social : End a program of study', '结束学业'],
 	['Death of Mother', '母亲去世'],
 	['Health : Medical diagnosis', '确诊疾病'],
@@ -118,7 +118,7 @@ const ALL_EVENT_TYPE_ROWS = [
 	['Death by Suicide', '自杀'],
 	['Health : Medical procedure', '手术 / 医疗处置'],
 	['Relationship : Begin significant relationship', '开始一段重要感情'],
-	['Health : Accident (Non-fatal)', '意外受伤(未致命)'],
+	['Health : Accident (Non-fatal)', '意外受伤（未致命）'],
 	['Social : Great Publicity', '广受关注'],
 	['Death by War or Terrorism', '死于战争或恐怖袭击'],
 	['Social : Institutionalized - prison, hospital', '入狱或住院收容'],
@@ -144,7 +144,7 @@ const ALL_EVENT_TYPE_ROWS = [
 	['Financial : Gain significant money', '得到大笔钱财'],
 	['Family trauma', '家庭创伤'],
 	['Social : Left group', '退出团体'],
-	['Crime : Assault/ Battery Perpetration', '伤人(作案)'],
+	['Crime : Assault/ Battery Perpetration', '伤人（作案）'],
 	['Crime : Law suit', '诉讼'],
 	['Social Crime Victimization', '社会犯罪受害'],
 	['Other Social', '其他社会事件'],
@@ -155,26 +155,26 @@ const ALL_EVENT_TYPE_ROWS = [
 	['Death, Mysterious', '离奇死亡'],
 	['Crime : Assault/ Battery Victimization', '被人伤害'],
 	['Financial : Buy/Sell Property', '买卖房产'],
-	['Financial Crime Perpetration', '经济犯罪(作案)'],
+	['Financial Crime Perpetration', '经济犯罪（作案）'],
 	['Financial : Lose significant money', '损失大笔钱财'],
 	['Misc. : Mystical Experience', '神秘体验'],
 	['Health : Job related injury', '工伤'],
 	['Social : Acquired Citizenship', '取得国籍'],
 	['Crime : Missing Person', '失踪'],
 	['Other Work', '其他工作事件'],
-	['Social Crime Perpetration', '社会犯罪(作案)'],
+	['Social Crime Perpetration', '社会犯罪（作案）'],
 	['Mental Health : Depressive episode', '抑郁发作'],
 	['Social : Return Home', '回到故乡'],
 	['Misc. : Retain professional help', '求助专业人士'],
 	['Crime : Kidnap Victimization', '被绑架'],
-	['Crime : Sex Perpetration/Rape', '性侵(作案)'],
+	['Crime : Sex Perpetration/Rape', '性侵（作案）'],
 	['Relationship : Difficult period', '感情困难期'],
 	['Misc. : Great Insight', '重大领悟'],
 	['Financial : Best Period', '财务最好的时期'],
 	['Other Relationship', '其他感情事件'],
 	['Health : Change in Appearance', '外貌改变'],
 	['Health : Chronic illness', '慢性病'],
-	['Crime : Kidnap Perpetration', '绑架(作案)'],
+	['Crime : Kidnap Perpetration', '绑架（作案）'],
 	['Relationship : First Sex', '初次性经历'],
 	['Financial : Worst Period', '财务最差的时期'],
 	['Misc. : Trauma from Nature', '自然灾害创伤'],
@@ -194,10 +194,10 @@ const ALL_EVENT_TYPE_ROWS = [
 	['Mental Health : Anxiety attack', '焦虑发作'],
 	['Misc. : Find something', '寻获某物'],
 	['Mental Health : End Addiction', '戒除成瘾'],
-	['Crime : Child Sexual Abuse Perpetration', '性侵儿童(作案)'],
+	['Crime : Child Sexual Abuse Perpetration', '性侵儿童（作案）'],
 	['Other Mental Health', '其他心理健康事件'],
 	['Family : Adopted by Parent', '被收养'],
-	['Health : Decumbiture', '卧病(起病)'],
+	['Health : Decumbiture', '卧病（起病）'],
 	['Financial : Inherited money', '继承遗产'],
 	['Social : Secret activity', '秘密活动'],
 	['Health : Begin remission', '病情开始缓解'],
@@ -210,11 +210,11 @@ const ALL_EVENT_TYPE_ROWS = [
 	['Mundane : Fire, major', '重大火灾'],
 	['Misc. : UFO experience', '不明飞行物经历'],
 	['Health : Miraculous healing', '奇迹般痊愈'],
-	['Health : End remission', '缓解期结束(复发)'],
+	['Health : End remission', '缓解期结束（复发）'],
 	['Mundane : Stampede', '踩踏'],
 	['Mundane : Explosion', '爆炸'],
 	['Crime : Child Sexual Abuse Victimization', '童年遭受性侵'],
-	['Health : Body changes (menopause, etc.)', '身体变化(更年期等)'],
+	['Health : Body changes (menopause, etc.)', '身体变化（更年期等）'],
 	['Mundane : Riot', '暴乱'],
 	['Relationship : Least Sex', '性生活最少的时期'],
 	['Family : Physically abused', '遭受身体虐待'],
@@ -226,11 +226,11 @@ const ALL_EVENT_TYPE_ROWS = [
 	['Crime : Incest Victimization', '遭受乱伦侵害'],
 	['Mundane : Winter storm', '暴风雪'],
 	['Mundane : Sports disaster', '体育赛事灾难'],
-	['Crime : Incest Perpetration', '乱伦(作案)'],
+	['Crime : Incest Perpetration', '乱伦（作案）'],
 	['Health : Epileptic seizure', '癫痫发作'],
 	['Mundane : Epidemic outbreak', '疫情暴发'],
 	['Mental Health : Mental health returned', '心理健康恢复'],
-	['Mundane : Flood (peak)', '洪水(高峰)'],
+	['Mundane : Flood (peak)', '洪水（高峰）'],
 ];
 const reEscape = (x)=>`${x}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const ALL_EVENT_TYPES = Object.freeze(ALL_EVENT_TYPE_ROWS.map(([en, zh])=>Object.freeze({ value: `^${reEscape(en)}$`, label: zh, en })));
@@ -268,7 +268,7 @@ export function eventTypeLabel(type){
 	const hits = eventTypeHits(t);
 	if(hits.length === 1){ return hits[0].label; }
 	if(hits.length > 1){ return `${hits[0].label}等 ${hits.length} 种`; }
-	return `${t}(名人库里没有这种事件)`;
+	return `${t}（名人库里没有这种事件）`;
 }
 
 function todayNoon(){
@@ -360,9 +360,9 @@ export function rateNeedsReview(st){ return !!(st && st.kind === 'rate' && !rate
 //   「占几成」= 有条件的人里结果占几成(条件进 where,结果当 feature),缺省问「是否过半」(p0 = 1/2、单侧更多 —— 古籍断语多是「大多如此」)
 // 命题的三种问法(验证页的「问法」与典籍笔记卡上起断语同一份)
 export const CLAIM_KINDS = Object.freeze([
-	Object.freeze({ value: 'association', label: '比较两组', hint: '有条件的人,结果是不是比没有条件的人更常见(或更少 / 不同)' }),
-	Object.freeze({ value: 'implication', label: '是否全都', hint: '凡是有条件的人,是不是都有结果(一个反例就算有反例)' }),
-	Object.freeze({ value: 'rate', label: '占几成', hint: '有条件的人里,有结果的占几成;比给定的比例高(或低 / 不同)吗' }),
+	Object.freeze({ value: 'association', label: '比较两组', hint: '有条件的人，结果是不是比没有条件的人更常见（或更少 / 不同）' }),
+	Object.freeze({ value: 'implication', label: '是否全都', hint: '凡是有条件的人，是不是都有结果（一个反例就算有反例）' }),
+	Object.freeze({ value: 'rate', label: '占几成', hint: '有条件的人里，有结果的占几成；比给定的比例高（或低 / 不同）吗' }),
 ]);
 export function statementForKind(st0, kind){
 	if(!st0 || st0.kind === kind){ return st0; }
@@ -445,7 +445,7 @@ export function misfitPredicates(claim){
 export function excludedWhoText(keys, whoOf){
 	return (keys || []).map((k)=>{ const n = typeof whoOf === 'function' ? whoOf(k) : ''; return n && n !== k ? `${k}(${n})` : k; }).join('、');
 }
-export const excludeLine = (who, reason)=>`排除 ${who}:${`${reason || '资料有误'}`.trim().slice(0, 200)}`;
+export const excludeLine = (who, reason)=>`排除 ${who}：${`${reason || '资料有误'}`.trim().slice(0, 200)}`;
 // 去掉人名(整条导出选「去掉人名与出生时间」时):排除记录里的「编号(名字)」只留编号;早先只写了名字的(「排除 张三、李四:…」)
 // 按这条断语各次运行里记下的人名换回编号(nameToKey),认不出是谁的写「某例」;「排除 」之后切不开的(名字太长被截在括号中间、
 // 没有分隔的冒号)整段换成「(已去名)」—— 不让名字从说明 / 理由里漏出去。理由与说明里其余的文字由 anonymizeText 再按同一份人名表换成编号
@@ -453,9 +453,11 @@ const OPEN_PAREN = ['(', '\uff08'];
 const CLOSE_PAREN = [')', '\uff09'];
 const isOpenParen = (ch)=>OPEN_PAREN.indexOf(ch) >= 0;
 const isCloseParen = (ch)=>CLOSE_PAREN.indexOf(ch) >= 0;
+// 早先存下的记录用半角冒号,现在写全角:两种都认
+const isColon = (ch)=>ch === '：' || ch === ':';
 const skipSpaces = (s, at)=>{ let p = at; while(p < s.length && /\s/.test(s[p])){ p += 1; } return p; };
 // at 处(跳过空白)是一项的分界吗:「、」接下一项,「:」= 「排除了谁」到此为止
-const atItemEnd = (s, at)=>{ const p = skipSpaces(s, at); return p < s.length && (s[p] === '、' || s[p] === ':'); };
+const atItemEnd = (s, at)=>{ const p = skipSpaces(s, at); return p < s.length && (s[p] === '、' || isColon(s[p])); };
 // 从 at(一个开括号)起走完这一段括号(可嵌套)的位置;没闭合回 -1
 function skipParen(s, at){
 	let depth = 0;
@@ -472,7 +474,7 @@ function scanItem(s, at){
 		const ch = s[i];
 		if(isOpenParen(ch)){ depth += 1; continue; }
 		if(isCloseParen(ch)){ if(depth > 0){ depth -= 1; } continue; }
-		if(depth === 0 && (ch === '、' || ch === ':')){ return i; }
+		if(depth === 0 && (ch === '、' || isColon(ch))){ return i; }
 	}
 	return -1;
 }
@@ -514,7 +516,7 @@ function splitWhoItems(rest, names, keys){
 		const raw = rest.slice(pos, end).trim();
 		if(raw){ items.push(raw); }
 		const p = skipSpaces(rest, end);
-		if(rest[p] === ':'){ return { items, tail: rest.slice(p) }; }
+		if(isColon(rest[p])){ return { items, tail: rest.slice(p) }; }
 		pos = p + 1;   // 「、」之后是下一项
 	}
 	return null;

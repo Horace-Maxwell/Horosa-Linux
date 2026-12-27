@@ -122,14 +122,14 @@ describe('后端两家(七政)', ()=>{
 		const r = await runTool('search_zeri', { school: 'qizheng', start: '2026-03-01', end: '2026-03-02', place: '北京', conditions }, ctx());
 		expect(r.ok).toBe(true);
 		const payload = fetchQizhengElectionScan.mock.calls[0][0];
-		expect(payload.startTime).toMatch(/^\d{2}:\d{2}:00$/); expect(payload.endTime).toMatch(/^\d{2}:\d{2}:59$/);
+		expect(payload.startTime).toMatch(/^\d{2}:\d{2}:00$/); expect([payload.endDate, payload.endTime]).toEqual(['2026-03-03', '00:00:00']);   // 到 3 月 2 日那一天完,一秒不多一秒不少
 		expect(payload).toEqual(expect.objectContaining({ zone: '+08:00', su28Mode: 2, nodeType: 'mean', lilithType: 'mean' }));
 		expect(Number.isFinite(payload.gpsLat)).toBe(true);
 		expect(Array.isArray(payload.conditions) || typeof payload.conditions === 'object').toBe(true);
-		expect(r.data.intervals[0]).toEqual(expect.objectContaining({ durationMin: 150, pickEnd: '2026-03-01 12:29' }));
+		expect(r.data.intervals[0]).toEqual(expect.objectContaining({ durationMin: 150, pickEnd: '2026-03-01 12:29:59' }));
 		const e = await runTool('explain_zeri', { school: 'qizheng', time: '2026-03-01 10:03', place: '北京', conditions }, ctx());
 		expect(e.ok).toBe(true); expect(e.data.pass).toBe(true);
-		expect(fetchQizhengElectionExplain.mock.calls[0][0].t).toBe('2026-03-01 10:03');
+		expect(fetchQizhengElectionExplain.mock.calls[0][0].t).toBe('2026-03-01 10:03:00');
 	});
 	it('🔴 印度:请求体与择日页同形(时刻带秒 / 地点 / 缺省口径 / 本命月宿与月座按后端口径换算);区间整理;判读带时刻 t', async ()=>{
 		fetchIndiaElectionScan.mockImplementation(async (values)=>({ intervals: [{ start: `${values.startDate} 06:00`, end: `${values.startDate} 07:00`, pick: `${values.startDate} 06:10` }], truncated: false, evalPoints: 10 }));
@@ -138,13 +138,13 @@ describe('后端两家(七政)', ()=>{
 		const r = await runTool('search_zeri', { school: 'india', start: '2026-03-01', end: '2026-03-02', place: '北京', conditions, indiaNatal: { moonNak: 5, moonSign: 3 } }, ctx());
 		expect(r.ok).toBe(true);
 		const payload = fetchIndiaElectionScan.mock.calls[0][0];
-		expect(payload.startTime).toMatch(/^\d{2}:\d{2}:00$/); expect(payload.endTime).toMatch(/^\d{2}:\d{2}:59$/);
+		expect(payload.startTime).toMatch(/^\d{2}:\d{2}:00$/); expect([payload.endDate, payload.endTime]).toEqual(['2026-03-03', '00:00:00']);   // 到 3 月 2 日那一天完,一秒不多一秒不少
 		expect(payload).toEqual(expect.objectContaining({ zone: '+08:00', ayanamsa: 'lahiri', nodeType: 'mean', natal: { moonNak: 5, moonSign: 2 } }));
 		expect(Number.isFinite(payload.gpsLat) && Number.isFinite(payload.gpsLon)).toBe(true);
-		expect(r.data.intervals[0]).toEqual(expect.objectContaining({ durationMin: 60, pickEnd: '2026-03-01 06:59' }));
+		expect(r.data.intervals[0]).toEqual(expect.objectContaining({ durationMin: 60, pickEnd: '2026-03-01 06:59:59' }));
 		const e = await runTool('explain_zeri', { school: 'india', time: '2026-03-01 06:10', place: '北京', conditions, indiaNatal: { moonNak: 5, moonSign: 3 } }, ctx());
 		expect(e.ok).toBe(true); expect(e.data.pass).toBe(true);
-		expect(fetchIndiaElectionExplain.mock.calls[0][0]).toEqual(expect.objectContaining({ t: '2026-03-01 06:10', natal: { moonNak: 5, moonSign: 2 } }));
+		expect(fetchIndiaElectionExplain.mock.calls[0][0]).toEqual(expect.objectContaining({ t: '2026-03-01 06:10:00', natal: { moonNak: 5, moonSign: 2 } }));
 	});
 	it('本机服务没回 → 可重试的后端码', async ()=>{
 		fetchQizhengElectionScan.mockRejectedValue(new Error('Failed to fetch'));

@@ -12,7 +12,7 @@ import * as Constants from '../../utils/constants';
 import * as AstroText from '../../constants/AstroText';
 import { unwrapResult, fmtDegree, fmtNum, chartParams } from './AstroExtraCommon';
 import { buildStarAndLotPositionLines, buildHouseCuspLines, buildPredictiveBirthLines, buildCurrentMomentLines, buildMethodNoteLines, } from '../../utils/astroAiSnapshot';
-import { MINOR_VARIANT_LABEL } from './AstroProgChart';
+import { MINOR_VARIANT_LABEL, progSpeedText } from './AstroProgChart';
 
 // 推运目标日缺省「今日」YYYY-MM-DD。二次 / 三次 / 小推运、恒星推运、赤纬推运各页与本文件共用。
 // zone = 本盘所用时区:给了就是真实此刻在该时区的日期(DateTime.nowForChart,目标日与盘时区配套下发);不给 = 本机今日(原样)
@@ -125,10 +125,10 @@ export async function buildProgSnapshotText(chartObj, opts, variantKey){
 			if(when){ lines.push(`推运时刻：${when}`); }
 			// 小推运写明所用月长档(此前三法全出却不写档,AI 无从分辨「引擎历史值≈无推进」与标准朔望月)。
 			if(m.method === 'minor'){ lines.push(`月长算法：${MINOR_VARIANT_LABEL[minorVariant] || minorVariant}`); }
-			lines.push(`| 点 | ${variant.posCol} | 速度 |`);
+			lines.push(`| 点 | ${variant.posCol} | 速度（°/日） |`);
 			lines.push('| --- | --- | --- |');
 			m.positions.filter((p) => EVENT_POINTS.indexOf(p.id) >= 0).forEach((p) => {
-				lines.push(`| ${sym(p.id)} | ${fmtDegree(p)} | ${fmtNum(p.lonspeed, 4)} |`);
+				lines.push(`| ${sym(p.id)} | ${fmtDegree(p)} | ${progSpeedText(p, 4)} |`);
 			});
 		}
 		if(Array.isArray(m.aspectsToNatal) && m.aspectsToNatal.length){

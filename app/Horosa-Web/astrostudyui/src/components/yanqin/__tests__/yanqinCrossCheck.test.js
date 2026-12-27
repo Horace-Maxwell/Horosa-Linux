@@ -180,7 +180,7 @@ describe('演禽 · 古籍语料 + 克应/分类占(WP-5/7/8 数据完整性)', 
 		const keys = FENLEI_ZHAN.map((x) => x.key);
 		['dili', 'koudao', 'yuanxing', 'zhuitao'].forEach((k) => expect(keys).toContain(k));
 		FENLEI_ZHAN.filter((x) => ['dili', 'koudao', 'yuanxing', 'zhuitao'].includes(x.key))
-			.forEach((x) => { expect(x.pending).toBe(true); expect(x.text).toContain('待校'); });
+			.forEach((x) => { expect(x.pending).toBe(true); expect(x.text).toContain('没有逐条断语'); });
 	});
 });
 

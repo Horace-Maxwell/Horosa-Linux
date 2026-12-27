@@ -199,12 +199,12 @@ export function undoAction(actionId, { restoreSettings } = {}){
 		const editedAt = parseLocalDateTimeMs(rec.updateTime || '') || 0;
 		const actedAt = parseLocalDateTimeMs(action.at || '') || 0;
 		if(editedAt && actedAt && editedAt > actedAt + 2000){
-			return { ok: false, code: 'E_UNDO_RECORD_EDITED', kind: undo.kind, message: '该记录在助手建档后被手工修改过,不自动撤销;如需删除请到档案管理操作' };
+			return { ok: false, code: 'E_UNDO_RECORD_EDITED', kind: undo.kind, message: '该记录在助手建档后被手工修改过，不自动撤销；如需删除请到档案管理操作' };
 		}
 		const w = store === 'case' ? removeLocalCase(cid) : removeLocalChart(cid);
 		// 删除没写进(配额满):记录还在,不记已撤销、不清当前盘(此前照报撤销成功,再点又报「已撤销」)
 		if(w && w.persisted === false && w.reason === 'quota'){
-			return { ok: false, code: 'E_STORE_QUOTA', kind: undo.kind, message: '本地存储空间不足,这条记录没能移进回收站;先导出清理后再撤销' };
+			return { ok: false, code: 'E_STORE_QUOTA', kind: undo.kind, message: '本地存储空间不足，这条记录没能移进回收站；先导出清理后再撤销' };
 		}
 		clearCurrentIfMatches(getStore(), store === 'case' ? 'case' : 'chart', cid);
 		markUndone(actionId);
@@ -219,9 +219,9 @@ export function undoAction(actionId, { restoreSettings } = {}){
 		const persisted = !(w && w.persisted === false);
 		// 存储将满时删除照样生效,但这条可能只进了删除日志(keptIn:'log'),也可能连删除日志都没写进(unkept:横幅已给「导出这些记录」)
 		const keptIn = w && w.unkept ? 'none' : (w && w.keptIn === 'log' ? 'log' : 'trash');
-		const keptNote = keptIn === 'log' ? '本机存储空间不足,这条没进回收站,已记进删除日志(可从删除日志找回)'
-			: (keptIn === 'none' ? '本机存储空间不足,这条既没进回收站也没进删除日志;界面横幅里可以「导出这些记录」留底' : '');
-		const message = !persisted ? '已移进回收站,但本机存储不可用,只在本次运行有效:重启后这条还会在列表里' : keptNote;
+		const keptNote = keptIn === 'log' ? '本机存储空间不足，这条没进回收站，已记进删除日志(可从删除日志找回)'
+			: (keptIn === 'none' ? '本机存储空间不足，这条既没进回收站也没进删除日志；界面横幅里可以「导出这些记录」留底' : '');
+		const message = !persisted ? '已移进回收站，但本机存储不可用，只在本次运行有效：重启后这条还会在列表里' : keptNote;
 		return { ok: true, kind: undo.kind, data: { trashedCid: cid, store, persisted, keptIn }, ...(message ? { message } : {}) };
 	}
 	if(undo.kind === 'restore-settings'){

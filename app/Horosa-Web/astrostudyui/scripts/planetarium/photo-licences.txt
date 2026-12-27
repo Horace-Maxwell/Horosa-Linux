@@ -1,0 +1,183 @@
+4.5 | Messier images not listed elsewhere | Tim Hunter & James McGaha, Grasslands Observatory | free-use permission (not a CC licence): "use the image freely" if credited
+4.6 | M31 | LEE ang HG731GZ | CC BY 3.0
+4.7 | NGC4526, NGC6544, NGC6553 | Yang Kai | public domain
+4.8 | M1, M27, M57, M97, NGC6946 | Stephane Dumont | not stated
+4.9 | NGC856, NGC884 | Maxime Spano | not stated
+4.10 | constellation art, GUI buttons, logo (non-photo); icon | Johan Meuris (Jomejome) | Free Art License; icon CC BY-SA 3.0
+4.11 | earth-clouds texture (non-photo) | NASA Visible Earth; cloud texturing from Celestia | NASA: free of fees, credit required; Celestia part GPL
+4.12 | folder icon (non-photo) | Tango Desktop Project | CC BY-SA
+4.13 | NGC7317, NGC7319, NGC7320 | Andrey Kuznetsov, Kepler Observatory | CC BY 3.0
+4.14 | NGC2903, NGC3185, NGC3187, NGC3189, NGC3190, NGC3193, NGC3718, NGC3729, NGC5981, NGC5982, NGC5985 | Oleg Bryzgalov | CC BY 3.0
+4.15 | eta Carinae | Harel Boren | CC BY-SA 4.0
+4.16 | NGC3726 | KPNO/NOIRLab/NSF/AURA, George Hickey/Adam Block; post-processing Sun Shuwei | CC BY 4.0
+4.17 | M21, M47, NGC3324, NGC7590, RCW158 | Trevor Gerdes | not stated
+4.18 | NGC1532 | users of Ice In Space | not stated
+4.19 | NGC3293 | ESO/G. Beccari | CC BY 4.0
+4.20 | SMC (Magellanic Clouds) | Albert Van Donkelaar | not stated
+4.21 | NGC1261, NGC3201, NGC4833, NGC5286, NGC5823, NGC6025, NGC6087, NGC6101, NGC6124, NGC6352, NGC6397, NGC6541, NGC6752 | Tian Mai; processing Sun Shuwei | CC BY 4.0
+4.22 | Vesta and Ceres maps (non-photo) | USGS; colored by RVS | public domain
+4.23 | M15, M24, M51, M58, M63, M76, M82, M96, M101, M105, M106, IC1727, NGC246, NGC457, NGC467, NGC470, NGC474, NGC488, NGC672, NGC691, NGC1514, NGC1961, NGC2174, NGC2371, NGC2392, NGC2403, NGC2506, NGC2655, NGC2685, NGC2805, NGC2814, NGC2820, NGC2841, NGC3079, NGC3166, NGC3310, NGC3344, NGC3359, NGC3504, NGC3512, NGC3521, NGC3938, NGC4151, NGC4274, NGC4535, NGC4559, NGC4631, NGC4656, NGC4657, NGC5033, NGC5363, NGC7008, NGC7331, NGC7479, NGC7640, NGC7789, PGC1803573, Barnard 142, Barnard 173, Sh2-101, Sh2-188, LDN1235, Sadr region (Gamma Cygni), Medusa, Jones-Emberson 1, NGC2146 | Peter Vasey, Plover Hill Observatory | not stated
+4.24 | IC3568 | Howard Bond (STScI), Robin Ciardullo (Penn State), NASA | public domain
+4.25 | solar corona, eclipse 2008-08-01 | Georg Zotti | not stated
+4.26 | NGC2359 | Carole Pope | not stated
+4.27 | NGC2261, NGC2818, NGC2936, NGC3314, NGC3690, NGC3918, NGC4038-4039, NGC5257, NGC5307, NGC6027, NGC6050, NGC6369, NGC6826, NGC7742, IC883, IC4406, PGC2248, UGC1810, UGC8335, UGC9618, Red Rectangle, Calabash Nebula | NASA, ESA, Hubble Heritage (STScI/AURA)-ESA/Hubble | public domain (per the file's hubblesite link)
+4.28 | NGC40 | Steven Bellavia | not stated
+4.29 | NGC2467, NGC6590, Barnard Loop, IC342 | Sun Shuwei | public domain
+4.30 | M77, NGC3180, NGC5474, NGC6231, Sh2-264, Sh2-308, LDN1622 | Wang Lingyi | public domain
+4.31 | PGC6830, PGC29653 | Lowell Observatory | public domain
+4.32 | M89, IC2220, IC2631, NGC1433, NGC2434, NGC3572, PGC10074, RCW32, RCW38, RCW49, Fornax Cluster, Virgo Cluster | ESO / Digitized Sky Survey 2 | CC BY 4.0
+4.33 | NGC3603 | ESO/La Silla Observatory | CC BY 4.0
+4.34 | NGC4228, NGC4244 | Ole Nielsen | CC BY-SA 2.5
+4.35 | NGC2808, NGC7023, Hercules Cluster | NASA | public domain
+4.36 | M44, IC1396 | Giuseppe Donatiello | CC0 1.0
+4.37 | M12, M14, M20, M22, M55, M56, M62, M88, M92, M108, IC5146, NGC225, NGC281, NGC663, NGC891, NGC1931, NGC6823, NGC7814 | Hewholooks (Wikimedia Commons) | CC BY-SA 3.0
+4.38 | NGC4565 | Ken Crawford (imagingdeepsky.com) | no CC licence named; file says "free and may be used by anyone for any purpose"
+4.39 | M61, M64, M65, M66, M91, M99, M100, NGC613, NGC772, NGC918, NGC1042, NGC1360, NGC1398, NGC1501, NGC1535, NGC1555, NGC2158, NGC2282, NGC2346, NGC2362, NGC2440, NGC2683, NGC2775, NGC3132, NGC3242, NGC3486, NGC3750, NGC4170, NGC4216, NGC4361, NGC4395, NGC4414, NGC4450, NGC4676, NGC4725, NGC5216, NGC5248, NGC5426, NGC5466, NGC6302, NGC6522, NGC6543, NGC6563, NGC6781, NGC6894, NGC7000, NGC7354, NGC7822, SH2-136, UGC3697, Abell31, Abell33, Abell39, Cassiopeia A, LBN438, Wild's Triplet | Adam Block / Mount Lemmon SkyCenter / University of Arizona | CC BY-SA 3.0
+4.40 | IC1295, NGC134, NGC92, NGC55, NGC908, NGC936, NGC1232, NGC1313, NGC1792, NGC1978, NGC2207, NGC2736, NGC3199, NGC3699, NGC3766, NGC3532, NGC4945, NGC5128, NGC5189, NGC6537, NGC6769, NGC6822, NGC7793 | ESO | CC BY 4.0
+4.41 | M33, M42, NGC253, NGC5566, LBN782, Pleiades | HG731GZ | CC BY 3.0
+4.42 | M8, M17, M94, IC2944, IC4628, NGC5367, NGC6357, NGC6334, NGC7293, LDN43, SMC (H-alpha) | Dylan O'Donnell | public domain
+4.43 | NGC247 | no machine-readable source or author; "Fany Toporenko assumed" | GNU FDL 1.2 or later
+4.44 | Sh2-73, Sh2-129 | Maurizio Cabibbo; processing Sun Shuwei | CC BY-SA 4.0
+4.45 | M16, IC4592, IC4601, NGC4236, NGC6914, Perseus Cluster | Sun Gang | CC BY-SA 3.0
+4.46 | NGC4651, NGC5906 | R. Jay GaBany | CC BY-SA 3.0
+4.47 | NGC7662 | Gianluca.pollastri | CC BY-SA 4.0
+4.48 | M2, M3, M4, M5, M13, M10, M28, M30, M53, M69, M71, M75, M85, M102, M107, IC10, NGC6144, PGC143, UGC12613 | Starhopper | CC BY-SA 4.0
+4.49 | M95, NGC520, NGC660, NGC925, NGC1300, NGC4490, NGC6888, NGC7129, NGC7497 | Jschulman555 | CC BY 3.0
+4.50 | M98 | Clh288 | CC BY-SA 2.5
+4.51 | NGC6818 | Robert Rubin (NASA/ESA Ames) et al. | CC BY 4.0
+4.52 | NGC6188 | Ivan Bok | CC BY 3.0
+4.53 | NGC6188 | Friendlystar | CC BY 3.0
+4.54 | NGC1023 | Fryns Fryns | public domain
+4.55 | NGC1269, NGC3195 | Zhu Ying | CC BY 3.0
+4.56 | IC2118, NGC1499 | Zhao Jingna | CC BY 3.0
+4.57 | UGC10822 | NASA, ESA, Eduardo Vitral et al. (STScI); DSS processing Joseph DePasquale | public domain
+4.58 | IC2169, NGC2244, NGC3077, SH2-155, SH2-263, Barnard 22, Barnard207, Abell85 | Keesscherer | CC BY-SA 4.0
+4.59 | NGC3115 | Mi Lan | CC BY 3.0
+4.60 | NGC3621 | ESO and Joe DePasquale | CC BY 4.0
+4.61 | NGC2547 | ESO/J. Perez | CC BY 4.0
+4.62 | M83 | TRAPPIST/E. Jehin/ESO | CC BY 4.0
+4.63 | DWB111, IC405, IC410, IC443, IC1805, IC1848, IC2177, NGC288, NGC404, NGC1097, NGC1931, NGC2264, LBN437, Sh2-191, Sh2-247 | Giuseppe Donatiello; processing Sun Shuwei | CC0 1.0
+4.64 | NGC1055 | Jeffjnet | CC BY-SA 3.0
+4.65 | NGC2867, NGC6884 | Howard Bond (STScI) and NASA/ESA | CC BY 4.0
+4.66 | NGC4567 | Klaus Hohmann | CC BY-SA 3.0 Germany
+4.67 | RCW53 | Kong Fanxi | CC BY-SA 3.0
+4.68 | NGC5897 | San Esteban | CC BY-SA 3.0
+4.69 | NGC6388 | ESO, F. Ferraro (Univ. Bologna) | CC BY 4.0
+4.70 | NGC7380, SH2-80, SH2-106 | Cristina Cellini | CC BY 4.0
+4.71 | NGC6744 | Zhuokai Liu, Jiang Yuhang | CC BY 4.0
+4.72 | NGC2170, SH2-240 | Rogelio Bernal Andreo | CC BY-SA 3.0
+4.73 | VDB 152 | Hubble Space Telescope | CC BY-SA 4.0
+4.74 | NGC6905 | Tom Wildoner | CC BY-SA 4.0
+4.75 | NGC2623 | NASA, ESA, A. Evans et al. | CC BY 4.0
+4.76 | IC4634, NGC3808, NGC5882, NGC6210, NGC6572, NGC6741 | ESA/Hubble & NASA | CC BY 4.0
+4.77 | NGC6240, PGC33423 | NASA, ESA, Hubble Heritage (STScI/AURA), A. Evans et al. | CC BY 4.0
+4.78 | UGC5470 | Friendlystar | CC BY 3.0
+4.79 | UGC6253, UGC9749 | Giuseppe Donatiello | public domain
+4.80 | UGC10214 | NASA, Holland Ford (JHU), ACS Science Team, ESA | CC BY 4.0
+4.81 | NGC6503, NGC7714, Hydra Cluster | NASA, ESA, Digitized Sky Survey 2 | CC BY 4.0
+4.82 | NGC2477 | Guillermo Abramson | CC BY 3.0
+4.83 | NGC4755 | ESO/Y. Beletsky | CC BY 4.0
+4.84 | NGC7538 | J. Aleu | public domain
+4.85 | IC2395, IC4756, NGC3114, NGC6633 | Roberto Mura | CC BY-SA 3.0
+4.86 | NGC362 | ESO/VISTA VMC | CC BY 4.0
+4.87 | NGC2997 | Adam Block / ChileScope | CC BY-SA 3.0
+4.88 | M74, NGC1788, NGC5053, Sh2-132, Coma Cluster, Leo Cluster, barnard150, LDN673 | Bart Delsaert | CC BY 3.0
+4.89 | NGC1333 | AAE-Agrupacio Astronomica d'Eivissa | CC BY-SA 4.0
+4.90 | NGC5139 | Jose Mtanous | CC BY-SA 3.0
+4.91 | NGC6960 | Jose Mtanous | public domain
+4.92 | NGC6445 | Pan-STARRS1 Surveys (PS1) acknowledgement text | public domain
+4.93 | LMC (Magellanic Clouds) | ESO/R. Gendler and Sun Shuwei | CC BY 4.0 (derivative of ESO/Gendler work)
+4.94 | rho Oph | ESO/S. Guisard | CC BY 4.0
+4.95 | IC59, IC63 | Zhang Ruiping | CC BY 4.0
+4.96 | NGC6366 | Robert Eder; processing Sun Shuwei | CC BY-SA 4.0
+4.97 | IC418, IC4593, NGC5315, NGC6751 | NASA/ESA, Hubble Heritage Team (STScI/AURA) | CC BY 4.0
+4.98 | NGC7009 | ESO/J. Walsh | CC BY 4.0
+4.99 | NGC7027 | Judy Schmidt | public domain
+4.100 | NGC6309, NGC6891 | Fabian RRRR | CC BY-SA 3.0
+4.101 | NGC2022 | ESA/Hubble & NASA, R. Wade | CC BY 4.0
+4.102 | NGC654 | Antonio F. Sanchez | CC BY-SA 4.0
+4.103 | NGC6496 | Mohamad Abbas | CC BY-SA 3.0
+4.104 | PGC3589 | ESA/Hubble, Digitized Sky Survey 2 | CC BY 4.0
+4.105 | NGC1672 | Davide De Martin (ESA/Hubble) et al. | CC BY 4.0
+4.106 | NGC4298 | NASA, ESA, DSS2; acknowledgement Davide De Martin | CC BY 4.0
+4.107 | NGC1502 | Kamil Pecinovsky | CC BY-SA 4.0
+4.108 | NGC752 | Tayson82 | CC BY-SA 4.0
+4.109 | Sh2-170 | Wang Wei | CC BY-SA 3.0
+4.110 | NGC2613 | ESO/IDA/Danish 1.5 m/R. Gendler et al. | CC BY 4.0
+4.111 | miscWorldMap.jpg (non-photo; Blue Marble) | NASA | public domain
+4.112 | M80, M90, RCW101 | NOIRLab/NSF/AURA; processing Sun Shuwei | CC BY 4.0
+4.113 | Dark Doodad Nebula, IC1613, NGC1216, NGC4372 | Hansjorg Walchli; processing Sun Shuwei | CC BY 4.0
+4.114 | NGC1566, NGC1808 | DES/DOE/FNAL/DECam/CTIO/NOIRLab/NSF/AURA; processing T.A. Rector et al.; Sun Shuwei | CC BY 4.0
+4.115 | IC289, NGC185 | Thedarksideobservatory; Sun Shuwei | CC BY-SA 4.0
+4.116 | NGC5005 | KPNO/NOIRLab/NSF/AURA, Ray and Emily Magnani, Adam Block | CC BY 4.0
+4.117 | NGC80, NGC147, NGC1491, NGC1624, NGC7026 | Radek Chromik; Sun Shuwei | CC BY 4.0
+4.118 | IC4954 | KPNO/NOIRLab/NSF/AURA/Adam Block; Sun Shuwei | CC BY 4.0
+4.119 | IC2574, Sh2-313 | Jerry Macon; Sun Shuwei | CC BY 4.0
+4.120 | NGC5395 | KPNO/NOIRLab/NSF/AURA, Doug Matthews and E.J. Jones / Adam Block | CC BY 4.0
+4.121 | RCW77 | KPNO/NOIRLab/NSF/AURA, Doug Matthews and E.J. Jones / Adam Block (source link: esahubble.org) | public domain
+4.122 | Sh2-216 | Ram Samudrala | CC BY 4.0
+4.123 | Sh2-174, Sh2-239 | T.A. Rector (Univ. Alaska Anchorage) and H. Schweiker (WIYN and NOIRLab/NSF/AURA) | CC BY 4.0
+4.124 | Sh2-82, Sh2-91, Sh2-119, Sh2-135, Sh2-235, Sh2-261, VDB158 | Sebastian Goralik | CC0 1.0
+4.125 | NGC4976 | ESO/DSS2, Giuseppe Donatiello | CC0 1.0
+4.126 | NGC3109 | DESI LIS, Giuseppe Donatiello | CC0 1.0
+4.127 | Sh2-157 | Sebastian Goralik | CC0 1.0
+4.128 | Sh2-1 | Nicolarge | CC BY-SA 4.0
+4.129 | RCW86 | CTIO/NOIRLab/NSF/AURA, T.A. Rector et al. | CC BY 4.0
+4.130 | NGC7318 | Juan Lacruz | CC BY-SA 4.0
+4.131 | IC1505, NGC70, NGC529, NGC1530, NGC2366, NGC2768, NGC3227, NGC3561, NGC6621, NGC6951, NGC7139, NGC7741, UGC4305, Jones 1 | Juan Lacruz | CC BY 4.0
+4.132 | M78, IC348, IC423, IC434, NGC6726, LBN550, LDN1251, Sh2-124, RCW29, RCW58, RCW89, VDB123, Vela supernova remnant | Manuel Peitsch | CC BY 4.0
+4.133 | M7, NGC1316, NGC2442, NGC2899, RCW100, Sh2-54, Westerlund1 | ESO | CC BY 4.0
+4.134 | NGC2210, NGC2579 | Legacy Surveys / D. Lang (Perimeter Institute) & Meli thev | CC BY-SA 4.0
+4.135 | NGC3628, Sh2-113 | Chuck Ayoub | CC0 1.0
+4.136 | M49, M59, M60, NGC547, NGC2681, NGC3893, NGC4096, NGC4147, NGC4494, NGC4517, NGC4527, NGC4664, NGC4697, NGC4753, NGC762, NGC6535, NGC6934, NGC7619, UGC9792 | Sloan Digital Sky Survey | CC BY 4.0
+4.137 | NGC3211, NGC7492 | Legacy Surveys / D. Lang (Perimeter Institute) & Meli thev | CC BY-SA 4.0
+4.138 | Frosty Leo Nebula | ESA/Hubble & NASA | public domain
+4.139 | NGC4666 | ESO/J. Dietrich | CC BY 4.0
+4.140 | M104 | Adam Block / Mount Lemmon SkyCenter / University of Arizona (credit text also names "Ngc1535") | CC BY-SA 4.0
+4.141 | M72 | Starhopper | CC BY-SA 4.0
+4.142 | NGC4699 | KPNO/NOIRLab/NSF/AURA, Michael Vogel and Robert Mitsch / Adam Block | CC BY 4.0
+4.143 | NGC6872 | Abdallah Jawhari | CC BY-SA 4.0
+4.144 | UGC5373 | KPNO/NOIRLab/NSF/AURA, P. Massey et al.; T.A. Rector, M. Zamani, D. de Martin | CC BY 4.0
+4.145 | M54, M70 | REU Program / NOIRLab/NSF/AURA | CC BY 4.0
+4.146 | Sh2-71 | Cristina Cellini | CC BY 4.0
+4.147 | DWB20, Sh2-173 | Astrophoto Andy | public domain
+4.148 | MHC6325, NGC6355, NGC6440, NGC6638, NGC6642, NGC6717, NGC6749 | Pan-STARRS1 Surveys (PS1) acknowledgement text; processing Sun Shuwei | CC BY-SA 4.0
+4.149 | NGC5946, NGC6517 | Donald Pelletier; processing Sun Shuwei | CC BY-SA 4.0
+4.150 | WR134 | Luc Viatour (Lucnix.be), remixed by Sun Shuwei | CC BY-SA 4.0
+4.151 | NGC3503 | Donald Cappelletti | CC BY-SA 4.0
+4.152 | IC239, NGC5850 | Adam Block / Mount Lemmon SkyCenter | CC BY-SA 4.0
+4.153 | NGC1569 | Adam Block / Josep Drudis / Mount Lemmon SkyCenter | CC BY-SA 4.0
+4.154 | NGC45, NGC6337 | Meli thev | CC BY-SA 4.0
+4.155 | UGC11668 | KPNO/NOIRLab/NSF/AURA, Chas Sourek and Diana Hartrampf / Adam Block | CC BY 4.0
+4.156 | PGC3074547 | NASA, ESA, Hubble Heritage Team (STScI/AURA) | CC BY 4.0
+4.158 (first) | NGC289 | Adam Block / ChileScope | CC BY-SA 4.0
+4.157 | NGC1365 | ESO/IDA/Danish 1.5 m / R. Gendler et al. | CC BY 4.0
+4.158 (second) | NGC6565 | ESA/Hubble & NASA; acknowledgement M. Novak | CC BY 4.0
+4.159 | NGC300 | ESO/DSS2, Giuseppe Donatiello | public domain
+4.160 | M109 | KPNO/NOIRLab/NSF/AURA, George Hatfield and Flynn Haase | CC BY 4.0
+4.161 | IC5076, NGC2419, NGC4157, Ced211 | Adam Block / Mount Lemmon SkyCenter | CC BY-SA 3.0 US
+4.162 | Necklace Nebula | NASA, ESA, Hubble Heritage Team (STScI/AURA) | CC BY 4.0
+4.163 | NGC2300 | NASA, ESA, STScI, Adam Block (source link points to "NGC_2276" file) | public domain
+4.164 | M19 | Doug Williams, REU Program / NOIRLab/NSF/AURA | CC BY 4.0
+4.165 | IC1276 | Yu-Hang Kuo (Flickr), remixed by Sun Shuwei | CC BY-SA 4.0
+4.166 | NGC5371 | KPNO/NOIRLab/NSF/AURA, Joe Jordan / Adam Block | CC BY 4.0
+4.167 | NGC3953 | KPNO/NOIRLab/NSF/AURA, Tom and Gail Haynes / Adam Block | CC BY 4.0
+4.168 | IC1287 | Roberto Mura | CC BY-SA 4.0
+4.169 | M81, NGC1579 | Kees Scherer | public domain
+4.170 | NGC7635, Sh2-136, VDB 14, VDB 15 | K Bahr | public domain
+4.171 | NGC3786 | Rudy Kokich | public domain
+4.172 | NGC1851 | Yu-Hang Kuo, remixed by Sun Shuwei | CC BY-SA 4.0
+4.173 | NGC2808 | Yu-Hang Kuo, remixed by Sun Shuwei | CC BY-SA 4.0
+4.174 | NGC6356 | Yu-Hang Kuo, remixed by Sun Shuwei | CC BY-SA 4.0
+4.175 | NGC6362 | Yu-Hang Kuo, remixed by Sun Shuwei | CC BY-SA 4.0
+4.176 | NGC6760 | Yu-Hang Kuo, remixed by Sun Shuwei | CC BY-SA 4.0
+4.177 | Sh2-112 (image 1) | Carsten Frenzl, remixed by Sun Shuwei | CC BY 4.0
+4.178 | Sh2-112 (image 2) | Carsten Frenzl, remixed by Sun Shuwei | CC BY 4.0
+4.179 | NGC2985 | Carsten Frenzl, remixed by Sun Shuwei | CC BY 4.0
+4.180 | M9 | Yu-Hang Kuo, remixed by Sun Shuwei | CC BY-SA 4.0
+4.181 | M68 | Yu-Hang Kuo, remixed by Sun Shuwei | CC BY-SA 4.0
+4.182 | Sh2-280 | Wang Jianjun; processing Sun Shuwei (no source link given) | CC BY 4.0
+4.183 | Sh2-282, Sh2-284 | ESO/DSS2; acknowledgement Davide De Martin; processing Sun Shuwei | CC BY 4.0
+4.184 | NGC7048 | KPNO/NOIRLab/NSF/AURA, Richard Robinson and Beverly Erdman / Adam Block | CC BY 4.0
+4.185 | NGC4449 | KPNO/NOIRLab/NSF/AURA, John and Christie Connors / Adam Block | CC BY 4.0
+4.186 | NGC3640 | ESO/INAF/M. Mirabile et al. / R. Ragusa et al. | CC BY 4.0

@@ -1,6 +1,7 @@
 import { Component } from 'react';
 import * as AstroConst from '../../constants/AstroConst';
 import * as AstroText from '../../constants/AstroText';
+import Hint from '../common/Hint';
 import { XQCheckItem, XQSegmented, XQSelect, XQButton, XQSwitch, XQSettingGroup, XQSettingRow } from '../xq-ui';
 import TermsEditor from './TermsEditor';
 import CustomAyanamsaManager from './CustomAyanamsaManager';
@@ -165,12 +166,12 @@ const VOC_MODE_OPTIONS = [
 	{ value: 'exempt4', label: '无入相＋四座豁免（中世纪）' },
 ];
 
-// 落宫宫头前移(five-degree rule):5°=传统默认/0°=纯宫界;整宫制天然豁免,随当前分宫制宫头。
+// 落宫宫头前移(five-degree rule):0°=纯宫界(默认)/5°=传统;整宫制天然豁免,随当前分宫制宫头。
 const HOUSE_CUSP_ADVANCE_OPTIONS = [
-	{ value: 5, label: '5°（传统）' },
-	{ value: 3, label: '3°' },
-	{ value: 1, label: '1°' },
 	{ value: 0, label: '0°（纯宫界）' },
+	{ value: 1, label: '1°' },
+	{ value: 3, label: '3°' },
+	{ value: 5, label: '5°（传统）' },
 ];
 
 // 映点接触容许度(后端 chart.antiscias:映点与某星 / 四轴的黄经角距,跨座界照算)。
@@ -536,7 +537,7 @@ class ChartDisplaySelector extends Component{
 		const lotReversalOn = !(this.fieldOr('lotReversal') === 0 || this.fieldOr('lotReversal') === '0');
 		const voidClassicalOn = (this.props.voidClassical === 1 || this.props.voidClassical === '1' || this.props.voidClassical === true);
 		// 2026-07 二批(排盘级,fields 优先全局仓兜底):落宫前移/三态/空亡/恒星/映点。
-		const houseCuspAdvance = (() => { const n = parseInt(this.fieldOr('houseCuspAdvance') + '', 10); return [0, 1, 3, 5].indexOf(n) >= 0 ? n : 5; })();
+		const houseCuspAdvance = (() => { const n = parseInt(this.fieldOr('houseCuspAdvance') + '', 10); return [0, 1, 3, 5].indexOf(n) >= 0 ? n : 0; })();
 		const numOr = (k, d) => { const n = Number(this.fieldOr(k)); return Number.isFinite(n) ? n : d; };
 		const cazimiOrb = numOr('cazimiOrb', 17 / 60);
 		const combustOrb = numOr('combustOrb', 8.5);
@@ -670,14 +671,13 @@ class ChartDisplaySelector extends Component{
 				{/* ③ 古典计算（全盘生效 · /chart 级）：写全局仓+主盘 fields,辅盘/合盘/分至盘同步透传。
 				    平铺改 8 子组(spec group 同名;照①「盘面显示」subtitle 先例)
 				    新键按组归位,后续包只在对应组内追加 cell/boolItem。 */}
-				<div className="horosa-setting-part">古典计算 · 全盘生效</div>
-				<div className="horosa-setting-scope">下列口径随排盘全局生效：主盘、星运推运、辅盘（卜卦 / 择日 / 分盘）、合盘、分至盘同步透传；卜卦盘内由流派预设绑定的键以流派为准。</div>
+				<div className="horosa-setting-part">古典计算 · 全盘生效<Hint>下列口径随排盘全局生效：主盘、星运推运、辅盘（卜卦 / 择日 / 分盘）、合盘、分至盘同步透传；卜卦盘内由流派预设绑定的键以流派为准。</Hint></div>
 				<XQSettingGroup title="界与尊贵" data-setting-anchor="terms">
 					{cell('界系（界主 · 尊贵 · 互容接纳）',
 						<XQSegmented value={termsVariant} options={TERMS_OPTIONS} onChange={(e)=>this.applyClassicalField('termsVariant', e && e.target ? e.target.value : e, true)} />)}
 					{termsVariant === 3 ? (
 						<div className="xq-setting-note xq-setting-note-warn">
-							迦勒底界系规则推演重建：仅白羊有据,余座按宽度 [8,7,6,5,4] + 元素昼序推得、夜盘土水互换,仅供参研,请审慎采用。
+							迦勒底界系规则推演重建：仅白羊有据，余座按宽度 [8,7,6,5,4] + 元素昼序推得、夜盘土水互换，仅供参研，请审慎采用。
 						</div>
 					) : null}
 					{cell('双子界序（1647 印本两皆有据）',
@@ -821,16 +821,14 @@ class ChartDisplaySelector extends Component{
 
 				{/* ④ 卜卦 · 择日判读 —— divinationJudgeGlobals(纯判读两键;三态/空亡/恒星等已升上方全盘生效组) */}
 				<div className="horosa-setting-part">判读与扩展</div>
-				<XQSettingGroup title="卜卦 · 择日判读" data-setting-anchor="judge">
-					<div className="xq-setting-note">仅下列两项只作用于卜卦盘 / 择日盘的判读引擎；卜卦流派学理已绑定的项恒以流派为准。其余古典口径（落宫 / 三态 / 空亡 / 恒星 / 映点）已在上方「古典计算 · 全盘生效」组，全站排盘与显示随动。</div>
+				<XQSettingGroup title={<>卜卦 · 择日判读<Hint>仅下列两项只作用于卜卦盘 / 择日盘的判读引擎；卜卦流派学理已绑定的项恒以流派为准。其余古典口径（落宫 / 三态 / 空亡 / 恒星 / 映点）已在上方「古典计算 · 全盘生效」组，全站排盘与显示随动。</Hint></>} data-setting-anchor="judge">
 					{boolItem('cmss', '燃烧限同座（异座不判燃烧）', !!jg.combustMitigateSameSign, (on)=>this.applyJudgeGlobal('combustMitigateSameSign', on))}
 					{boolItem('antiscia', '映点参与判读（隐合 / 隐冲）', !!jg.antiscia, (on)=>this.applyJudgeGlobal('antiscia', on))}
 				</XQSettingGroup>
 
 				{/* ⑤ 解释与计算 */}
 				{/* ⑥ 灵学扩展(近代推算体系,默认全关) */}
-				<XQSettingGroup title="灵学扩展" data-setting-anchor="esoteric">
-					<div className="xq-setting-note">以下为近代灵学体系推算项，非古典文献口径；默认关闭。祝融星为推算行星（无天文实体）。</div>
+				<XQSettingGroup title={<>灵学扩展<Hint>以下为近代灵学体系推算项，非古典文献口径；默认关闭。祝融星为推算行星（无天文实体）。</Hint></>} data-setting-anchor="esoteric">
 					{cell('祝融星（推算行星）',
 						<XQSegmented value={vulcanCalc} options={VULCAN_OPTIONS} onChange={(e)=>this.applyClassicalField('vulcanCalc', e && e.target ? e.target.value : e)} />)}
 					{cell('七射线权重',

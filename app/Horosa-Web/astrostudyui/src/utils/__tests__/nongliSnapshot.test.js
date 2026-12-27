@@ -70,11 +70,11 @@ describe('黄历快照 builder（四同步+防御）', ()=>{
 		expect(text).toMatch(/小暑 05:57；朔 12:33/);
 	});
 
-	it('选中日详情:干支四柱/纳音/节候/节气jdn/望月jdn/奇门年卦+卦名', ()=>{
+	it('选中日详情:干支四柱/纳音/节候/节气jdn/朔jdn/奇门年卦+卦名', ()=>{
 		const st = {
 			days: [day()],
 			dateSelected: day({
-				dayInt: 15, jieqi: '小暑', jieqiTime: '05:57', jieqiJdn: 2461957.5,
+				dayInt: 1, jieqi: '小暑', jieqiTime: '05:57', jieqiJdn: 2461957.5,
 				moonTime: '20:10', moonJdn: 2461958.3, date: '2026-07-01',
 				qimengYearGua: '革',
 			}),
@@ -87,7 +87,7 @@ describe('黄历快照 builder（四同步+防御）', ()=>{
 		expect(text).toMatch(/干支：丙午年 甲午月 戊申日 壬子时/);
 		expect(text).toMatch(/节候：芒种后26日，明厨/);
 		expect(text).toMatch(/节气：小暑 05:57（jdn 2461957.5）/);
-		expect(text).toMatch(/望月：2026-07-01 20:10（jdn 2461958.3）/);
+		expect(text).toMatch(/朔：2026-07-01 20:10（jdn 2461958.3）/);
 		expect(text).toMatch(/奇门年卦：革（泽火革）/);
 	});
 

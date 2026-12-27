@@ -35,7 +35,7 @@ export function openSubjectFactsEditor(source, dispatch){
 	try{ fresh = getLocalChart(rec.cid); }catch(e){ fresh = null; }
 	const bridge = getWorkspaceBridge();
 	const send = typeof dispatch === 'function' ? dispatch : (bridge && typeof bridge.dispatch === 'function' ? bridge.dispatch : null);
-	if(!send){ message.warning('暂时打不开问卷:请到命盘列表点这张盘的「命主实况」图标'); return false; }
+	if(!send){ message.warning('暂时打不开问卷：请到命盘列表点这张盘的「命主实况」图标'); return false; }
 	send({ type: 'astro/openDrawer', payload: { key: 'chartdeeplearn', record: fresh || rec } });
 	return true;
 }
@@ -48,14 +48,14 @@ export default function SubjectWorkspaceDrawer({ open, source, conversations, ma
 	React.useEffect(()=>subscribeLedger(()=>setTick((n)=>n + 1)), []);
 	const agg = React.useMemo(()=>aggregateSubject({ source, conversations, memories, actions: listActions(200), materials }), [source, conversations, memories, materials, tick]);
 	return (
-		<Drawer title={source ? `命主工作区:${source.title || ''}` : '命主工作区'} placement="right" width={520} open={!!open} visible={!!open} onClose={onClose} data-subject-workspace="1">
+		<Drawer title={source ? `命主工作区：${source.title || ''}` : '命主工作区'} placement="right" width={520} open={!!open} visible={!!open} onClose={onClose} data-subject-workspace="1">
 			{!source ? <div style={soft}>先在顶栏「选择案例」挂载一个命盘或事盘。</div> : (
 				<div data-subject-workspace-body="1" style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 12 }}>
 					<section data-subject-facts-section="1">
 						<div style={{ fontWeight: 600 }}>命主实况 {facts.facts.count}</div>
 						{facts.cid ? (
 							<div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-								<span style={{ flex: '1 1 auto' }}>{facts.facts.count ? (facts.enabled ? `发给 AI:${facts.facts.count} 项` : `${facts.facts.count} 项,未发送`) : '还没有填写'}</span>
+								<span style={{ flex: '1 1 auto' }}>{facts.facts.count ? (facts.enabled ? `发给 AI:${facts.facts.count} 项` : `${facts.facts.count} 项，未发送`) : '还没有填写'}</span>
 								<span style={soft}>发给 AI</span>
 								<XQSwitch size="small" checked={!!facts.enabled} data-subject-facts-switch={facts.enabled ? 'on' : 'off'} onChange={(on)=>setSubjectFactsEnabled(facts.cid, on)} />
 								<Button size="small" type="link" data-subject-facts-edit="1" onClick={()=>{ if(openSubjectFactsEditor(source, dispatch) && typeof onClose === 'function'){ onClose(); } }}>编辑命主实况</Button>
@@ -64,9 +64,9 @@ export default function SubjectWorkspaceDrawer({ open, source, conversations, ma
 					</section>
 					<section>
 						<div style={{ fontWeight: 600 }}>对话 {agg.conversations.length}</div>
-						{agg.conversations.length ? agg.conversations.slice(0, 30).map((c)=>(
+						{agg.conversations.length ? agg.conversations.map((c)=>(
 							<div key={c.id} data-subject-conv={c.id} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-								<span style={{ flex: '1 1 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.title || '未命名对话'}</span>
+								<span style={{ flex: '1 1 auto', minWidth: 0, overflowWrap: 'break-word' }}>{c.title || '未命名对话'}</span>
 								<span style={soft}>{datePartOf(`${c.updatedAt || ''}`)}</span>
 								<Button size="small" type="link" onClick={()=>{ if(typeof onOpenConversation === 'function'){ onOpenConversation(c); } }}>打开</Button>
 							</div>
@@ -84,7 +84,7 @@ export default function SubjectWorkspaceDrawer({ open, source, conversations, ma
 					</section>
 					<section>
 						<div style={{ fontWeight: 600 }}>AI 做过的动作 {agg.actions.length}</div>
-						{agg.actions.length ? agg.actions.slice(0, 30).map((a)=>(
+						{agg.actions.length ? agg.actions.map((a)=>(
 							<div key={a.id} data-subject-action={a.id} style={{ display: 'flex', gap: 8, alignItems: 'center', opacity: a.undone ? 0.55 : 1 }}>
 								<Tag style={{ margin: 0 }} color={a.origin === 'mcp' ? 'gold' : undefined}>{a.origin === 'mcp' ? `外部·${a.clientName || ''}` : (a.origin || 'in-app')}</Tag>
 								<span style={{ flex: '1 1 auto' }}>{a.tool}:{a.summary}</span>
@@ -95,7 +95,7 @@ export default function SubjectWorkspaceDrawer({ open, source, conversations, ma
 					</section>
 					<section>
 						<div style={{ fontWeight: 600 }}>相关资料 {agg.materials.length}</div>
-						{agg.materials.length ? agg.materials.slice(0, 20).map((m)=>(<div key={m.id} data-subject-material={m.id}>{m.name || m.fileName}</div>)) : <div style={soft}>没有名字里带命主名的资料(弱关联)。</div>}
+						{agg.materials.length ? agg.materials.map((m)=>(<div key={m.id} data-subject-material={m.id}>{m.name || m.fileName}</div>)) : <div style={soft}>没有名字里带命主名的资料(弱关联)。</div>}
 					</section>
 				</div>
 			)}

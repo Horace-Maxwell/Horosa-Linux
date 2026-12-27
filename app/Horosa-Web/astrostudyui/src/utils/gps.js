@@ -23,8 +23,6 @@ export const GPS = {
      
     //WGS-84 to GCJ-02
     gcj_encrypt : function (wgsLat, wgsLon) {
-        // if (this.outOfChina(wgsLat, wgsLon))
-        //     return {lat: wgsLat, lon: wgsLon};
         var gpsLat = new Number(wgsLat + '');
         var gpsLon = new Number(wgsLon + '');
         var d = this.delta(gpsLat, gpsLon);
@@ -32,8 +30,6 @@ export const GPS = {
     },
     //GCJ-02 to WGS-84
     gcj_decrypt : function (gcjLat, gcjLon) {
-        // if (this.outOfChina(gcjLat, gcjLon))
-        //     return {lat: gcjLat, lon: gcjLon};
          
         var lat = new Number(gcjLat + '');
         var lon = new Number(gcjLon + '');
@@ -62,7 +58,6 @@ export const GPS = {
  
             if (++i > 10000) break;
         }
-        //console.log(i);
         return {lat: wgsLat, lon: wgsLon};
     },
     //GCJ-02 to BD-09

@@ -4,7 +4,7 @@
 // 生辰种子 / 手动种子是确定性起法:SHA-256(seed)→mulberry32→Fisher–Yates(size)→逐张定逆位。
 // 兼容铁律:size=78、usesReversals、pReversed=0.5 时与旧 tarotShuffle 字节一致(order 与 reversed 全等)。
 // 逆位谓词 rng()>=(1-p)(p=0.5 即旧 >=0.5)。逆位关=同 order、reversed 全 false(只改朝向不改抽到的牌)。
-import * as forge from 'node-forge';
+import forge from '../../../utils/forgeLite';
 import { isEntropySeed, newEntropySeed } from '../../../utils/trueRandom';
 import { entropyReader } from '../../../utils/entropyTape';
 

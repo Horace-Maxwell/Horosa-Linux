@@ -2,7 +2,7 @@
 // 对每个开关，遍历生辰池，断言「存在生辰使切换该开关→输出确变」（计算类）
 // 或「显示字段确变而盘算内部键不变」（显示层）。规格对照见各 test 标题。
 import { calcYizhangjing, BRANCHES } from '../yizhangjingLocal';
-import { buildYizhangjingModel, buildYizhangjingSnapshotText } from '../yizhangjingReport';
+import { buildYizhangjingModel, buildYizhangjingSnapshotText, hourBasisOf } from '../yizhangjingReport';
 
 // 生辰池（引擎级：年支×月×日×时支×性别）
 const YB = BRANCHES;
@@ -200,4 +200,10 @@ describe('一掌经 QA · 快照层开关真生效(右栏/AI 同源)', () => {
 		}
 		expect(found).toBe(true);
 	});
+});
+
+// 时辰内的初 / 中 / 末、夜子、闰月夜半都按起时柱的那个时刻分,不按钟表时刻(两者可差半个多小时)
+test('时刻类口径按起时柱的时刻', () => {
+	expect(hourBasisOf({ nongli: { birth: '1994-06-10 23:20:00', clockTime: '1994-06-10 23:58:00' } })).toContain('23:20');
+	expect(hourBasisOf({ nongli: { clockTime: '1994-06-10 23:58:00' } })).toContain('23:58');
 });

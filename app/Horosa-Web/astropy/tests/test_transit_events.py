@@ -74,7 +74,15 @@ def test_start_date_is_local_midnight():
     assert all(row['date'] in ('2024-05-01', '2024/05/01', '2024-05-02', '2024/05/02') for row in east)
 
 
-def test_order_and_cap():
+def test_one_kind_for_a_whole_year_is_never_cut():
+    # 页面一次选一种事件:七星一年也要全列
+    for kind in ALL_KINDS:
+        result = events(transitDays=366, transitKind=kind)
+        assert result['truncated'] is False and len(result['rows']) == result['total'] > 0
+
+
+def test_order_and_cap(monkeypatch):
+    monkeypatch.setattr(T, 'MAX_EVENTS', 600)
     result = events(transitDays=366, transitKind=ALL_KINDS)
     assert result['truncated'] is True and result['total'] > T.MAX_EVENTS
     assert len(result['rows']) == T.MAX_EVENTS
@@ -175,7 +183,8 @@ def test_start_date_converts_with_the_zone_sign():
     assert T._start_jd({'transitStart': '2024/04/05', 'zone': '+08:00'}, None) == pytest.approx(expected, abs=1e-9)
 
 
-def test_rows_stay_inside_the_window_and_keep_the_earliest():
+def test_rows_stay_inside_the_window_and_keep_the_earliest(monkeypatch):
+    monkeypatch.setattr(T, 'MAX_EVENTS', 600)
     data = dict(transitStart='2024/04/05', zone='+00:00', transitDays=366, transitKind=['pada', 'kakshya'])
     result = events(**data)
     start = swisseph.julday(2024, 4, 5, 0.0)

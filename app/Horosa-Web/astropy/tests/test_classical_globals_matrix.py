@@ -76,13 +76,13 @@ SINK_B = {
 
 def test_kitchen_sink_all_keys_no_crash_and_no_crosstalk():
     pc, obj, _, _, _ = _pc_full(dict(SINK_B), termsVariant=1, leoBoundFirst=1,
-                                triplicity='Ptolemaic', houseCuspAdvance=0)
+                                triplicity='Ptolemaic', houseCuspAdvance=5)
     # 三态注入与单键版一致(组合不串扰阈值)。
     assert pc._sunPosCazimi == 1.0 and pc._phaseCazimi == 1.0
     assert pc._sunPosCombust == 10.0 and pc._phaseCombust == 10.0
     assert pc._sunPosBeams == 20.0
-    # 落宫:全键组合下与「仅 houseCuspAdvance=0」单键版逐星一致。
-    _, obj_solo, _, _, _ = _pc_full(houseCuspAdvance=0)
+    # 落宫:全键组合下与「仅 houseCuspAdvance=5」单键版逐星一致。
+    _, obj_solo, _, _, _ = _pc_full(houseCuspAdvance=5)
     assert _houses_of(obj) == _houses_of(obj_solo)
     # 燃烧之路:组合下仍按 bothFull 档。
     assert pc._viaCombustaRange == perchart.PerChart._VIA_COMBUSTA_RANGES['bothFull']
@@ -155,3 +155,22 @@ def test_relative_params_echo_conditional():
     assert obj2['params'].get('termsVariant') == 1
     assert obj2['params'].get('leoBoundFirst') == 1
     assert obj2['params'].get('geminiBoundEmended') == 0
+
+
+def test_sect_buffer_reports_true_horizon_only_when_it_differs():
+    """「区分判定」5° 缓冲把拂晓判成昼:回包另带真地平的昼夜(六壬、奇门等按它起);两者相同时不带这一项。"""
+    from astrostudy.perchart import PerChart
+    base = {'date': '1988/03/03', 'zone': '+08:00', 'lat': '31n14', 'lon': '121e28', 'hsys': 1, 'zodiacal': 0,
+            'tradition': False, 'predictive': False}
+    seen = False
+    for minute in range(0, 50, 5):
+        chart = dict(base, time='06:%02d:00' % minute)
+        geo = PerChart(dict(chart)).getChartObj()
+        buf = PerChart(dict(chart, sectBuffer='ptolemy5')).getChartObj()
+        assert 'isDiurnalGeo' not in geo
+        if buf['isDiurnal'] != geo['isDiurnal']:
+            seen = True
+            assert buf['isDiurnalGeo'] == geo['isDiurnal']
+        else:
+            assert 'isDiurnalGeo' not in buf
+    assert seen

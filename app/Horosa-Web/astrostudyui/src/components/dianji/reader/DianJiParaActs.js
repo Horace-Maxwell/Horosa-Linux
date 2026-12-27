@@ -14,41 +14,55 @@ import XQIcon from '../../xq-icons';
 // 未跑完(试跑 / 中途停下 / 没跑全)= 「…」,与断语库同一记号(不与「还没跑」的 ○ 混)
 const VERIFY_SHAPE = { holds: '✓', refuted: '✗', not_supported: '–', insufficient: '?', partial: '…', none: '○' };
 const VERIFY_TONE = { holds: 'ok', refuted: 'bad', not_supported: 'muted', insufficient: 'warn', partial: 'muted', none: 'muted' };
-// 结论的说法按问法给(claimTextOf:「都如此吗」的支持只说「未见反例」),与验证页同一口径
+// 结论的说法按问法给(claimTextOf:「都如此吗」的支持只说「没碰到反例」),与验证页同一口径
+
+const HANDLE_TITLE = '这一段的操作（H 选中整段：划线 · 批注 · 问 AI · 验证 · Q 加入 AI 分析的参考 · B 整段收藏 · C 复制本段）';
+const statusText = ({ marked, cited, citeCount, claims, textOf })=>[marked ? '已整段收藏' : '', cited ? '在 AI 分析的参考里' : '', citeCount ? `被引 ${citeCount} 次` : '', claims.length ? `断语验证 ${claims.length} 条，最近：${textOf(claims[0])}` : ''].filter(Boolean).join('；');
+function ParaMarks({ marked, cited, claims, claimVerdictOf, citeCount }){
+	const v0 = claims.length ? claimVerdictOf(claims[0]) : null;
+	return (
+		<span className="dianji-p-marks" aria-hidden="true">
+			{marked ? <XQIcon name="bookmark" className="dianji-mk-bookmark" /> : null}
+			{cited ? <i className="dianji-mk-cite">引</i> : null}
+			{claims.length ? <i className={`dianji-mk-verify is-${VERIFY_TONE[v0] || 'muted'}`}>{VERIFY_SHAPE[v0] || '○'}</i> : null}
+			{citeCount ? <sup className="dianji-mk-count">{citeCount}</sup> : null}
+		</span>
+	);
+}
 
 // hint = 读者还没用过段旁「⋯」:读着的那一段常显它(其余段仍是停留才出),用过一次就收(识别而非回忆,可用性启发式第 6 条)
 // 段里的标注(划线 / 人名书名 / 原书页码)不各占 Tab 停顿,键盘从这里进:hls = [{ id, text, note }]、ents = [{ key, label, kind }]、pages = [{ id, label }]
-export default function DianJiParaActs({ no, cited, marked, cites = [], aiNotes = [], claims = [], claimVerdictOf, claimTextOf, tabbable, hint = false, onUsed, onSelect, onCite, onMark, onCopy, onOpenAiNote, onOpenClaim, onNav, onFocusPara, hls = [], ents = [], pages = [], onOpenNote, onOpenEntity, onOpenPage }){
-	const [open, setOpen] = React.useState(false);
+function ParaMenu({ start = '', no, cited, marked, cites = [], aiNotes = [], claims = [], claimVerdictOf, claimTextOf, tabbable, hint = false, onUsed, onSelect, onCite, onMark, onCopy, onOpenAiNote, onOpenClaim, onNav, onFocusPara, hls = [], ents = [], pages = [], onOpenNote, onOpenEntity, onOpenPage }){
+	const [open, setOpen] = React.useState(start === 'open');
 	const btnRef = React.useRef(null);
-	const v0 = claims.length ? claimVerdictOf(claims[0]) : null;
+	// 键盘走到这一段才换上带菜单的按钮:焦点接过来(画出来之前,读者看不出换过)
+	React.useLayoutEffect(()=>{ if(start === 'focus' && btnRef.current){ btnRef.current.focus({ preventScroll: true }); } }, []);   // eslint-disable-line react-hooks/exhaustive-deps
 	const textOf = (c)=>(claimTextOf ? claimTextOf(c) : claimVerdictOf(c));
 	const citeCount = cites.length + aiNotes.length;
 	const statusId = `dianji-pst-${no}`;
-	const status = [marked ? '已整段收藏' : '', cited ? '在 AI 分析的参考里' : '', citeCount ? `被引 ${citeCount} 次` : '', claims.length ? `断语验证 ${claims.length} 条,最近:${textOf(claims[0])}` : ''].filter(Boolean).join(';');
+	const status = statusText({ marked, cited, citeCount, claims, textOf });
 	// 做完一件留在本页的事(引用 / 收藏 / 复制),焦点回到这一段的「⋯」:菜单收起后焦点不落到页面上(方向键也就不会被当成翻卷)
 	const backFocus = ()=>setTimeout(()=>{ if(btnRef.current){ btnRef.current.focus(); } }, 0);
 	const run = (fn, refocus = true)=>{ setOpen(false); if(onUsed){ onUsed(); } if(fn){ fn(); } if(refocus){ backFocus(); } };
 	const items = [
-		{ key: 'select', label: <span className="dianji-pm-row"><span>选中整段(划线 · 批注 · 问 AI · 验证)</span><kbd>H</kbd></span> },
+		{ key: 'select', label: <span className="dianji-pm-row"><span>选中整段（划线 · 批注 · 问 AI · 验证）</span><kbd>H</kbd></span> },
 		{ key: 'cite', label: <span className="dianji-pm-row"><span>{cited ? '✓ 在 AI 分析的参考里 · 移出' : '加入 AI 分析的参考'}</span><kbd>Q</kbd></span> },
 		{ key: 'mark', label: <span className="dianji-pm-row"><span>{marked ? '✓ 已整段收藏 · 移出' : '整段收藏'}</span><kbd>B</kbd></span> },
-		{ key: 'copy', label: <span className="dianji-pm-row"><span>复制本段(带出处)</span><kbd>C</kbd></span> },
+		{ key: 'copy', label: <span className="dianji-pm-row"><span>复制本段（带出处）</span><kbd>C</kbd></span> },
 	];
-	const cut = (s, n)=>{ const a = Array.from(`${s || ''}`); return a.length > n ? `${a.slice(0, n).join('')}…` : a.join(''); };
 	const inline = [];
-	if(hls.length && onOpenNote){ inline.push({ key: 'hls', label: `本段划线 ${hls.length} 处`, popupClassName: 'dianji-para-menu-sub', children: hls.map((h)=>({ key: `h:${h.id}`, label: <span><span className="horosa-script-keep">「{cut(h.text, 16)}」</span>{h.note ? <React.Fragment> · 批注:<span className="horosa-script-keep">{cut(h.note, 12)}</span></React.Fragment> : null}</span> })) }); }
+	if(hls.length && onOpenNote){ inline.push({ key: 'hls', label: `本段划线 ${hls.length} 处`, popupClassName: 'dianji-para-menu-sub', children: hls.map((h)=>({ key: `h:${h.id}`, label: <span><span className="horosa-script-keep">「{h.text}」</span>{h.note ? <React.Fragment> · 批注：<span className="horosa-script-keep">{h.note}</span></React.Fragment> : null}</span> })) }); }
 	if(ents.length && onOpenEntity){ inline.push({ key: 'ents', label: `本段人名书名 ${ents.length} 处`, popupClassName: 'dianji-para-menu-sub', children: ents.map((x)=>({ key: `e:${x.key}`, label: <span><span className="horosa-script-keep">{x.label}</span>{x.kindLabel ? ` · ${x.kindLabel}` : ''}</span> })) }); }
-	if(pages.length && onOpenPage){ inline.push(pages.length === 1 ? { key: `p:${pages[0].id}`, label: `看底本这一页(${pages[0].label})` } : { key: 'pgs', label: `看底本(本段跨 ${pages.length} 页)`, popupClassName: 'dianji-para-menu-sub', children: pages.map((pg)=>({ key: `p:${pg.id}`, label: pg.label })) }); }
+	if(pages.length && onOpenPage){ inline.push(pages.length === 1 ? { key: `p:${pages[0].id}`, label: `看底本这一页（${pages[0].label}）` } : { key: 'pgs', label: `看底本（本段跨 ${pages.length} 页）`, popupClassName: 'dianji-para-menu-sub', children: pages.map((pg)=>({ key: `p:${pg.id}`, label: pg.label })) }); }
 	if(inline.length){ items.push({ type: 'divider' }); inline.forEach((x)=>items.push(x)); }
 	if(citeCount){
 		items.push({ type: 'divider' });
 		items.push({ key: 'cites', label: `被引 ${citeCount} 次`, popupClassName: 'dianji-para-menu-sub', children: cites.map((c)=>({ key: `c:${c.materialId}`, disabled: true, label: <span><span className="horosa-script-keep">{c.citeNo ? `〔典${c.citeNo}〕` : ''}{c.name}</span>{c.active ? ' · 现在在参考里' : ''}</span> }))
-			.concat(aiNotes.map((n)=>({ key: `n:${n.id}`, label: `存回的 AI 解释:${(n.ai.question || n.ai.excerpt || '').slice(0, 24)}` }))) });
+			.concat(aiNotes.map((n)=>({ key: `n:${n.id}`, label: `存回的 AI 解释：${n.ai.question || n.ai.excerpt || ''}` }))) });
 	}
 	if(claims.length){
 		if(!citeCount){ items.push({ type: 'divider' }); }
-		items.push({ key: 'claims', label: `断语验证 ${claims.length} 条 · ${textOf(claims[0])}`, popupClassName: 'dianji-para-menu-sub', children: claims.map((c)=>{ const v = claimVerdictOf(c); return { key: `v:${c.id}`, label: <span><i className={`dianji-mk-verify is-${VERIFY_TONE[v] || 'muted'}`} aria-hidden="true">{VERIFY_SHAPE[v] || '○'}</i> {textOf(c)} · <span className="horosa-script-keep">{`${c.title}`.slice(0, 24)}</span></span> }; }) });
+		items.push({ key: 'claims', label: `断语验证 ${claims.length} 条 · ${textOf(claims[0])}`, popupClassName: 'dianji-para-menu-sub', children: claims.map((c)=>{ const v = claimVerdictOf(c); return { key: `v:${c.id}`, label: <span><i className={`dianji-mk-verify is-${VERIFY_TONE[v] || 'muted'}`} aria-hidden="true">{VERIFY_SHAPE[v] || '○'}</i> {textOf(c)} · <span className="horosa-script-keep">{`${c.title}`}</span></span> }; }) });
 	}
 	const onMenuClick = ({ key })=>{
 		// 选中整段:焦点交给选中工具条(收起时由阅读器还回来);打开批注 / 断语会离开这里,不抢焦点
@@ -74,19 +88,35 @@ export default function DianJiParaActs({ no, cited, marked, cites = [], aiNotes 
 	};
 	return (
 		<div className={`dianji-p-acts${open ? ' is-open' : ''}${hint ? ' is-hint' : ''}`}>
-			<span className="dianji-p-marks" aria-hidden="true">
-				{marked ? <XQIcon name="bookmark" className="dianji-mk-bookmark" /> : null}
-				{cited ? <i className="dianji-mk-cite">引</i> : null}
-				{claims.length ? <i className={`dianji-mk-verify is-${VERIFY_TONE[v0] || 'muted'}`}>{VERIFY_SHAPE[v0] || '○'}</i> : null}
-				{citeCount ? <sup className="dianji-mk-count">{citeCount}</sup> : null}
-			</span>
+			<ParaMarks marked={marked} cited={cited} claims={claims} claimVerdictOf={claimVerdictOf} citeCount={citeCount} />
 			<XQDropdown trigger={['click']} open={open} onOpenChange={(v)=>{ setOpen(v); if(v && onUsed){ onUsed(); } }} placement="bottomRight" autoFocus overlayClassName="dianji-para-menu"
 				menu={{ items, onClick: onMenuClick, defaultActiveFirst: true }}>
 				<button type="button" ref={btnRef} className="dianji-handle" tabIndex={tabbable ? 0 : -1} aria-haspopup="menu" aria-expanded={open}
-					aria-label={`第 ${no} 段的操作`} aria-describedby={status ? statusId : undefined} onKeyDown={onKey} onFocus={onFocusPara} title="这一段的操作(H 选中整段:划线 · 批注 · 问 AI · 验证 · Q 加入 AI 分析的参考 · B 整段收藏 · C 复制本段)">
+					aria-label={`第 ${no} 段的操作`} aria-describedby={status ? statusId : undefined} onKeyDown={onKey} onFocus={onFocusPara} title={HANDLE_TITLE}>
 					<XQIcon name="more" />
 				</button>
 			</XQDropdown>
+			{status ? <span id={statusId} className="dianji-sr-only">{status}</span> : null}
+		</div>
+	);
+}
+
+// 一卷常有几百上千段:指针没到、键盘没走到的段只画记号与一个素按钮,碰到了才换上带菜单的那一套
+// (每段都挂一份菜单的话,开一卷大书、滚一下都要多花几百毫秒)。
+const EMPTY = Object.freeze([]);
+export default function DianJiParaActs(props){
+	const { no, cited, marked, cites = EMPTY, aiNotes = EMPTY, claims = EMPTY, claimVerdictOf, claimTextOf, tabbable, hint = false } = props;
+	const [arm, setArm] = React.useState(hint ? 'point' : '');
+	React.useEffect(()=>{ if(hint){ setArm((v)=>v || 'point'); } }, [hint]);
+	if(arm){ return <ParaMenu {...props} start={arm} />; }
+	const citeCount = cites.length + aiNotes.length;
+	const status = statusText({ marked, cited, citeCount, claims, textOf: claimTextOf || claimVerdictOf });
+	const statusId = `dianji-pst-${no}`;
+	return (
+		<div className="dianji-p-acts" onPointerEnter={()=>setArm('point')}>
+			<ParaMarks marked={marked} cited={cited} claims={claims} claimVerdictOf={claimVerdictOf} citeCount={citeCount} />
+			<button type="button" className="dianji-handle" tabIndex={tabbable ? 0 : -1} aria-haspopup="menu" aria-expanded={false} aria-label={`第 ${no} 段的操作`} aria-describedby={status ? statusId : undefined} title={HANDLE_TITLE}
+				onFocus={()=>setArm('focus')} onClick={()=>setArm('open')}><XQIcon name="more" /></button>
 			{status ? <span id={statusId} className="dianji-sr-only">{status}</span> : null}
 		</div>
 	);

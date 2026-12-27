@@ -108,7 +108,7 @@ test('导出 Markdown:按书卷分组,原文作引用块,批注、AI 解释、�
 	expect(md).toContain('## 《三命通會》 卷三');
 	expect(md).toContain('> 羊刃');
 	expect(md).toContain('要紧');
-	expect(md).toContain('AI 解释(问:怎么理解):羊刃是…');
+	expect(md).toContain('AI 解释(问：怎么理解)：羊刃是…');
 	expect(md).toContain('#羊刃 · 叶55b · 第 1 段');
 	// 段号用记下时页边的号;旧数据没有段号就不写(不拿内部块序号冒充)
 	expect(notesToMarkdown([{ ...n, paraNo: 0 }])).not.toContain('段');

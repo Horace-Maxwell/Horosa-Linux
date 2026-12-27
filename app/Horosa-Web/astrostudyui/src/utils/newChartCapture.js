@@ -6,7 +6,7 @@
 // + 新盘种子(schema 本有的键 = 当前种子值;schema 没有的只在存过非默认时带上),与「新命盘」字段工厂里这两类键同一取值;
 // 其余技法键在工厂里恒等于基准、本来就不落。此前工厂缺席时技法部分为空、只打标记 → 无头里 AI 建的盘 / 临时本命源
 // 带标记却缺键,一律按出厂值算,用户设的古典全局与新盘种子全不生效(与桌面同一个人同一次调用结果不同)。
-import { captureNonDefaultTechniqueFields, fieldsSchemaBaseline, markFieldsCaptured } from './recordFieldsRestore';
+import { captureNonDefaultTechniqueFields, fieldsSchemaBaseline, markFieldsCaptured, withSharedFieldsBaseline } from './recordFieldsRestore';
 import { captureNewChartZiweiSettings } from './ziweiRecordSettings';
 import { CLASSICAL_SPEC_KEYS } from './classicalParamSpec';
 import { classicalGlobalValue } from './classicalChartGlobals';
@@ -24,9 +24,12 @@ export function globalsOnlyNewChartFields(){
 export function captureNewChartDefaults(){
 	const out = {};
 	try{
-		const base = fieldsSchemaBaseline();
-		const fields = base && typeof base === 'object' && Object.keys(base).length ? base : globalsOnlyNewChartFields();
-		Object.assign(out, captureNonDefaultTechniqueFields(fields));
+		// 要捕获的字段与拿来比的初值是同一张表,只生成一次
+		withSharedFieldsBaseline(()=>{
+			const base = fieldsSchemaBaseline();
+			const fields = base && typeof base === 'object' && Object.keys(base).length ? base : globalsOnlyNewChartFields();
+			Object.assign(out, captureNonDefaultTechniqueFields(fields));
+		});
 	}catch(e){ /* 取不到:只打标记 */ }
 	try{
 		Object.assign(out, captureNewChartZiweiSettings());

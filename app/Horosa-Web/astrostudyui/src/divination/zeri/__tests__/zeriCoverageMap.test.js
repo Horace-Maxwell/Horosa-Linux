@@ -82,59 +82,48 @@ describe('择日完备性闸(段表↔条件类映射)', ()=>{
 	});
 });
 
-// 工作台 draftType 初值必须是本注册表键:四个工作台曾抄
+// 「加一个条件」与现成问法里起的条件必须是本注册表键:四个工作台曾抄
 // 上一技法的键(紫微 ming_zhu_xing 进六壬/三式,太乙 geju_kind 进七政/印度)——首开
 // 「条件类型」显示裸键名、参数表单空白、添加后 compile 抛「未知条件类型」拒扫。
-describe('[防回潮] 工作台 draftType 初值∈本注册表', ()=>{
-	const fs = require('fs');
-	const path = require('path');
-	const CASES = [
-		['QimenZeriWorkbench.js', QIMEN_CONDITION_TYPES],
-		['HuangliZeriWorkbench.js', HUANGLI_CONDITION_TYPES],
-		['BaziZeriWorkbench.js', BAZI_CONDITION_TYPES],
-		['TaiyiZeriWorkbench.js', TAIYI_CONDITION_TYPES],
-		['ZiweiZeriWorkbench.js', ZIWEI_CONDITION_TYPES],
-		['LiurengZeriWorkbench.js', LIURENG_CONDITION_TYPES],
-		['SanshiZeriWorkbench.js', SANSHI_CONDITION_TYPES],
-		['QizhengZeriWorkbench.js', QIZHENG_CONDITION_TYPES],
-		['IndiaZeriWorkbench.js', INDIA_CONDITION_TYPES],
-	];
-	it('九工作台初值全部在各自注册表(外来键=首开即坏)', ()=>{
-		CASES.forEach(([file, registry])=>{
-			// 初值写在各家派描述 defaultDraftType;共用壳用同一个键起草稿叶(draftParams 与 draftType 同源,见下)
-			const src = fs.readFileSync(path.join(__dirname, '../../../components/zeri', file), 'utf8');
-			const m = /defaultDraftType: '([a-z_0-9]+)'/.exec(src);
-			expect(m ? 'found' : `${file}: 未找到 draftType 初值`).toBe('found');
-			expect(registry[m[1]] ? 'ok' : `${file}: 初值 ${m[1]} 不在本注册表`).toBe('ok');
+describe('[防回潮] 起条件的键∈本注册表', ()=>{
+	const { SCHOOLS_FOR_TEST } = require('../../../components/zeri/__tests__/helpers/zeriSchools');
+	const { startersOf, starterLeaves } = require('../../../components/zeri/zeriStarters');
+	const leaves = (n)=>(n.children ? n.children.flatMap(leaves) : [n]);
+	it('十家:常看的几类里、现成问法里的每个键都在各自注册表,起出来的条件参数是全的', ()=>{
+		expect(SCHOOLS_FOR_TEST.length).toBe(10);
+		SCHOOLS_FOR_TEST.forEach(({ key, school })=>{
+			const asked = [...Object.keys(school.types), ...startersOf(school).flatMap((x)=>starterLeaves(school, x).flatMap(leaves).map((l)=>l.type))];
+			expect(asked.length).toBeGreaterThan(5);
+			asked.forEach((t)=>{ expect(school.types[t] ? 'ok' : `${key}: ${t} 不在本注册表`).toBe('ok'); });
+			// 起出来的叶子参数与类型同键:曾修了 type 漏了 params(params={} → 首开 validate 红错 + 添加禁用)
+			[...new Set(asked)].forEach((t)=>{
+				const l = school.newLeaf(t);
+				expect([key, l.type]).toEqual([key, t]);
+				expect(Object.keys(l.params).sort()).toEqual(Object.keys(school.types[t].defaults || {}).sort());
+			});
 		});
-		// draftParams 初值叶必须与 draftType 同键:曾修了 type 漏了 params
-		// (newXxxLeaf(外来键).params={} → 首开 validate 红错 + 添加禁用,四台同病)。共用壳用同一个键起两者
-		const shell = fs.readFileSync(path.join(__dirname, '../../../components/zeri', 'ZeriWorkbenchShell.js'), 'utf8');
-		expect(shell).toContain('useState(school.defaultDraftType)');
-		expect(shell).toContain('useState(() => school.newLeaf(school.defaultDraftType).params)');
 	});
 });
 
-// ①工作台 Modal X 在暗色下隐形(antd 默认近黑,用户
-// 「无法返回」)——九台必须带 wrapClassName(app.less 作用域覆写 close 颜色);
+// ①择日整页没有弹窗;「看盘」左栏按钮点开的小窗口用站内弹窗件、带看得见的关闭钮(此前有过「弹窗关不掉、关闭钮看不见」);
 // ②择日内嵌 IndiaChartMain 缺 planetDisplay props 曾回退「不过滤=全画」,盘面被
 // 33 个西占 Pars 淹没——透传层必须兜 DEFAULT_OBJECTS。
 describe('[防回潮] 工作台 X 可见性+印度盘对象兜底', ()=>{
 	const fs = require('fs');
 	const path = require('path');
-	it('九工作台 Modal 全带 horosa-zeri-workbench-modal(X 颜色作用域)', ()=>{
-		const files = ['Qimen', 'Huangli', 'Bazi', 'Taiyi', 'Ziwei', 'Liureng', 'Sanshi', 'Qizheng', 'India'];
+	it('十个工作台都铺在页面上;唯一的窗口(看盘里的小窗口)用站内弹窗件,自带看得见的关闭钮', ()=>{
+		const dir = path.join(__dirname, '../../../components/zeri');
 		const bad = [];
-		files.forEach((f)=>{
-			const src = require('../../../utils/__tests__/helpers/zeriWorkbenchSource').readWorkbench(`${f}ZeriWorkbench.js`);   // 派文件 + 共用壳
-			if(!src.includes('wrapClassName="horosa-zeri-workbench-modal"')){
-				bad.push(`${f}: 缺 wrapClassName(暗色下关闭钮回黑=用户困死回潮)`);
-			}
+		['Tianxing', 'Qimen', 'Huangli', 'Bazi', 'Taiyi', 'Ziwei', 'Liureng', 'Sanshi', 'Qizheng', 'India'].forEach((f)=>{
+			if(/<(?:XQ)?Modal\b/.test(fs.readFileSync(path.join(dir, `${f}ZeriWorkbench.js`), 'utf8'))){ bad.push(`${f}: 工作台又包回弹窗`); }
 		});
-		const less = readSource(path.join(__dirname, '../../../layouts/app.less'));
-		if(!less.includes('.horosa-zeri-workbench-modal .ant-modal-close')){
-			bad.push('app.less: 作用域 close 颜色规则被删');
-		}
+		if(/<(?:XQ)?Modal\b/.test(fs.readFileSync(path.join(dir, 'ZeriWorkbenchShell.js'), 'utf8'))){ bad.push('共用壳: 又包回弹窗'); }
+		const finder = fs.readFileSync(path.join(dir, 'ZeriPages.js'), 'utf8');
+		const opened = (src, tag)=>src.split(`<${tag}`).slice(1).filter((x)=>!/^\w/.test(x)).length;
+		if(opened(finder, 'XQModal') !== 1 || opened(finder, 'Modal') || finder.includes('closable={false}')){ bad.push('ZeriPages.js: 小窗口须用站内弹窗件且带关闭钮'); }
+		fs.readdirSync(dir).filter((f)=>/\.js$/.test(f) && f !== 'ZeriPages.js').forEach((f)=>{
+			if(/<(?:XQ)?Modal\b/.test(fs.readFileSync(path.join(dir, f), 'utf8'))){ bad.push(`${f}: 又多出一个弹窗`); }
+		});
 		expect(bad.length ? bad.join('\n') : 'ok').toBe('ok');
 	});
 	it('三式宿主底盘 props 名=chartObj(组件读 props.chartObj||props.chart;曾传 value= 六壬家断链:月将「—」+中宫四课区空骨架,用户截图实报)', ()=>{
@@ -182,6 +171,7 @@ describe('[防回潮] 函数组件 this.props 全仓零命中+八技法概览接
 					if(blocks[bi][1] !== 'fn'){ continue; }
 					for(let j = blocks[bi][0]; j < blocks[bi + 1][0]; j++){
 						const ln = lines[j];
+						if(ln.startsWith('}')){ break; }   // 函数到顶格的 } 为止:后面挂回类原型的方法表({ render(){ this.state … } })不是函数组件
 						const s = ln.trim();
 						if(s.startsWith('//') || s.startsWith('*') || s.startsWith('/*')){ continue; }
 						// 剥行内注释后再查(注释里提及不算)
@@ -196,22 +186,13 @@ describe('[防回潮] 函数组件 this.props 全仓零命中+八技法概览接
 		walk(path.join(root, 'src'));
 		expect(bad.length ? `函数组件体内类式访问(浮窗崩溃型):\n${bad.join('\n')}` : 'ok').toBe('ok');
 	});
-	it('结果表表头「盘」占位列九家齐(行内 7 列 vs 表头 6 列=两 flex 列压窄整行左移,用户实报错位)', ()=>{
-		// 判别向量(建档自证):删掉任一家表头的「>盘</span>」占位 → 该家入 bad 判红。
-		const nine = ['Bazi', 'Taiyi', 'Ziwei', 'Liureng', 'Sanshi', 'Qizheng', 'India', 'Qimen'];
-		const bad = [];
-		nine.forEach((f2)=>{
-			const src = require('../../../utils/__tests__/helpers/zeriWorkbenchSource').readWorkbench(`${f2}ZeriWorkbench.js`);   // 派文件 + 共用壳(表头在壳里,占位列措辞随家)
-			// 占位列 = 紧跟「详情」表头的定宽 span(样式里还可以有 nowrap / 居中等别的键,只认「定宽 + 内容是该家的列名」)
-			if(!(/>详情<\/span>\s*\n\s*<span style=\{\{ width: \d+(?:, [a-zA-Z]+: '[^']*')*\s*\}\}>\{vocab\.previewHeader\}<\/span>/.test(src))){
-				bad.push(`${f2}: 表头缺「盘」等宽占位列`);
-			}
-		});
-		const tianxing = fs.readFileSync(path.join(__dirname, '../../../components/zeri/ConditionBuilderModal.js'), 'utf8');
-		if(!(/textAlign: 'center' \}\}>详情<\/span>\s*\n\s*<span style=\{\{ width: \d+ \}\}>盘<\/span>/.test(tianxing))){
-			bad.push('天星(ConditionBuilderModal): 表头缺「盘」等宽占位列');
-		}
-		expect(bad.length ? bad.join('\n') : 'ok').toBe('ok');
+	it('「逐条看」的表头与各行同一套列(表头少一列 = 整行错位)', ()=>{
+		const dir = path.join(__dirname, '../../../components/zeri');
+		const pane = fs.readFileSync(path.join(dir, 'zeriExplainView.js'), 'utf8');
+		// 表头就是一行 zr-ex-leaf(同一个类 = 同一套网格列),三格齐:设定 / 实际 / 符合不符合
+		expect(pane).toMatch(/className="zr-ex-leaf zr-ex-head"[^>]*><span>设定<\/span><span>实际<\/span><span className="zr-verdict" \/>/);
+		const less = fs.readFileSync(path.join(dir, 'zeriFind.less'), 'utf8');
+		expect(less).toMatch(/\.zr-ex-leaf[\s\S]{0,260}grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\) 24px;/);
 	});
 	it('七工作台 ZeriMiniPanPopup 接线完备(概览按钮+浮窗渲染)', ()=>{
 		const files = ['Bazi', 'Taiyi', 'Ziwei', 'Liureng', 'Sanshi', 'Qizheng', 'India'];
@@ -221,7 +202,7 @@ describe('[防回潮] 函数组件 this.props 全仓零命中+八技法概览接
 			const src = require('../../../utils/__tests__/helpers/zeriWorkbenchSource').readWorkbench(`${f}ZeriWorkbench.js`);   // 派文件 + 共用壳(缺省概览浮窗在壳里)
 			if(/\bpreview:/.test(own)){ bad.push(`${f}: 派描述自带 preview,不走缺省迷你盘`); }
 			if(!src.includes("import ZeriMiniPanPopup")){ bad.push(`${f}: 缺 import`); }
-			if(!src.includes('setPreviewRow(row)')){ bad.push(`${f}: 缺概览按钮`); }
+			if(!src.includes('onEnlarge: setPreviewRow')){ bad.push(`${f}: 缺「放大」接线`); }
 			if(!src.includes('<ZeriMiniPanPopup')){ bad.push(`${f}: 缺浮窗渲染`); }
 			// 概览地理冻结:浮窗 geo 必须优先吃扫描时地理(previewGeo),否则扫后改地点概览错盘
 			if(!src.includes('geo={props.previewGeo || geo}')){ bad.push(`${f}: 浮窗未吃 previewGeo 冻结地理`); }
@@ -237,21 +218,21 @@ describe('[防回潮] 函数组件 this.props 全仓零命中+八技法概览接
 		});
 		expect(bad.length ? bad.join('\n') : 'ok').toBe('ok');
 	});
-	it('🔴 帮助文档类数=注册表实数(十家;终结「纯自律」漂移——判别向量:注错数字必红)', ()=>{
+	it('🔴 帮助文档写的条件种数=注册表实数(十家;终结「纯自律」漂移——判别向量:注错数字必红)', ()=>{
 		const help = fs.readFileSync(path.join(__dirname, '../../../components/help/ZeriHelpDoc.js'), 'utf8');
 		const count = (file, re2)=>{
 			const src = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 			return (src.match(re2) || []).length;
 		};
 		const CASES = [
-			['conditionTypes.js', /^\t[a-z_0-9]+: \{/mg, /等 (\d+) 类/],
-			['huangliZeriConditionTypes.js', /^\t[a-z_0-9]+: \{/mg, /五组 (\d+) 类:用事/],
-			['baziZeriConditionTypes.js', /^\t[a-z_0-9]+: \{/mg, /六组 (\d+) 类:四柱/],
-			['taiyiZeriConditionTypes.js', /^\t[a-z_0-9]+: \{/mg, /七组 (\d+) 类:局式/],
-			['ziweiZeriConditionTypes.js', /^\t[a-z_0-9]+: \{/mg, /九组 (\d+) 类:局式/],
-			['liurengZeriConditionTypes.js', /^\t[a-z_0-9]+: \{/mg, /八组 (\d+) 类:课体/],
-			['qizhengZeriConditionTypes.js', /^\t[a-z_0-9]+: \{/mg, /九组 (\d+) 类:落宫/],
-			['indiaZeriConditionTypes.js', /^\t[a-z_0-9]+: \{/mg, /五组 (\d+) 类:五肢/],
+			['conditionTypes.js', /^\t[a-z_0-9]+: \{/mg, /天星的条件一共 (\d+) 种/],
+			['huangliZeriConditionTypes.js', /^\t[a-z_0-9]+: \{/mg, /黄历的条件一共 (\d+) 种/],
+			['baziZeriConditionTypes.js', /^\t[a-z_0-9]+: \{/mg, /八字的条件一共 (\d+) 种/],
+			['taiyiZeriConditionTypes.js', /^\t[a-z_0-9]+: \{/mg, /太乙的条件一共 (\d+) 种/],
+			['ziweiZeriConditionTypes.js', /^\t[a-z_0-9]+: \{/mg, /紫微的条件一共 (\d+) 种/],
+			['liurengZeriConditionTypes.js', /^\t[a-z_0-9]+: \{/mg, /六壬的条件一共 (\d+) 种/],
+			['qizhengZeriConditionTypes.js', /^\t[a-z_0-9]+: \{/mg, /七政的条件一共 (\d+) 种/],
+			['indiaZeriConditionTypes.js', /^\t[a-z_0-9]+: \{/mg, /印度的条件一共 (\d+) 种/],
 		];
 		CASES.forEach(([file, keyRe, helpRe])=>{
 			const real = count(file, keyRe);
@@ -263,8 +244,10 @@ describe('[防回潮] 函数组件 this.props 全仓零命中+八技法概览接
 		const lr = count('liurengZeriConditionTypes.js', /^\t[a-z_0-9]+: \{/mg);
 		const qm = count('qimenConditionTypes.js', /^\t[a-z_]+: \{/mg);
 		const ty = count('taiyiZeriConditionTypes.js', /^\t[a-z_0-9]+: \{/mg);
-		const m70 = help.match(/三家 (\d+) 类全量混排/);
-		expect(Number(m70 && m70[1])).toBe(lr + qm + ty);
+		const mQm = help.match(/奇门的条件一共 (\d+) 种/);
+		expect(Number(mQm && mQm[1])).toBe(qm);
+		const m70 = help.match(/三式的条件一共 (\d+) 种：六壬 (\d+) 种，奇门 (\d+) 种，太乙 (\d+) 种/);
+		expect((m70 || []).slice(1).map(Number)).toEqual([lr + qm + ty, lr, qm, ty]);
 	});
 
 });

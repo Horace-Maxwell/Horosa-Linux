@@ -1,13 +1,24 @@
 package spacex.astrostudy.helper;
 
-import boundless.io.FileUtility;
+/** 奇门年卦:每年一卦,384 年一个循环(64 卦各六次)。只给公元后的年份,公元前返回 null(界面不显示这一项)。 */
+public final class QiMengHelper {
+	/** 循环表,从公元 1 年起。 */
+	private static final String[] CYCLE = (
+		"噬嗑 井 随 蛊 无妄 升 明夷 讼 贲 困 既济 未济 家人 解 丰 涣 离 坎 革 蒙 同人 师 临 遁 损 咸 节 旅 中孚 小过 归妹 渐 睽 蹇 兑 艮 履 谦 泰 否 大畜 萃 需 " +
+		"晋 小畜 豫 大壮 观 大有 比 夬 剥 乾 坤 姤 复 大过 颐 鼎 屯 恒 益 巽 震 井 噬嗑 蛊 随 升 无妄 讼 明夷 困 贲 未济 既济 解 家人 涣 丰 坎 离 蒙 革 师 同人 " +
+		"遁 临 咸 损 旅 节 小过 中孚 渐 归妹 蹇 睽 艮 兑 谦 履 否 泰 萃 大畜 晋 需 豫 小畜 观 大壮 比 大有 剥 夬 坤 乾 复 姤 颐 大过 屯 鼎 益 恒 震 巽 噬嗑 井 " +
+		"随 蛊 无妄 升 明夷 讼 贲 困 既济 未济 家人 解 丰 涣 离 坎 革 蒙 同人 师 临 遁 损 咸 节 旅 中孚 小过 归妹 渐 睽 蹇 兑 艮 履 谦 泰 否 大畜 萃 需 晋 小畜 " +
+		"豫 大壮 观 大有 比 夬 剥 乾 坤 姤 复 大过 颐 鼎 屯 恒 益 巽 震 井 噬嗑 蛊 随 升 无妄 讼 明夷 困 贲 未济 既济 解 家人 涣 丰 坎 离 蒙 革 师 同人 遁 临 " +
+		"咸 损 旅 节 小过 中孚 渐 归妹 蹇 睽 艮 兑 谦 履 否 泰 萃 大畜 晋 需 豫 小畜 观 大壮 比 大有 剥 夬 坤 乾 复 姤 颐 大过 屯 鼎 益 恒 震 巽 噬嗑 井 随 蛊 " +
+		"无妄 升 明夷 讼 贲 困 既济 未济 家人 解 丰 涣 离 坎 革 蒙 同人 师 临 遁 损 咸 节 旅 中孚 小过 归妹 渐 睽 蹇 兑 艮 履 谦 泰 否 大畜 萃 需 晋 小畜 豫 " +
+		"大壮 观 大有 比 夬 剥 乾 坤 姤 复 大过 颐 鼎 屯 恒 益 巽 震 井 噬嗑 蛊 随 升 无妄 讼 明夷 困 贲 未济 既济 解 家人 涣 丰 坎 离 蒙 革 师 同人 遁 临 咸 " +
+		"损 旅 节 小过 中孚 渐 归妹 蹇 睽 艮 兑 谦 履 否 泰 萃 大畜 晋 需 豫 小畜 观 大壮 比 大有 剥 夬 坤 乾 复 姤 颐 大过 屯 鼎 益 恒 震 巽"
+	).split(" ");
 
-/** 奇门年卦:表的第 n 行是公元 n 年的卦名。 */
-public class QiMengHelper {
-	private static final String[] YearGua = FileUtility.getStringFromClassPath("qimeng/year_gua.txt").split("\n");
+	private QiMengHelper() {
+	}
 
-	/** 表外的年份(含公元前)返回 null。 */
 	public static String getGua(int year) {
-		return year > 0 && year <= YearGua.length ? YearGua[year - 1] : null;
+		return year > 0 ? CYCLE[(year - 1) % CYCLE.length] : null;
 	}
 }

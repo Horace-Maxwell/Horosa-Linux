@@ -12,8 +12,7 @@ import {
 	moiraObliquityDeg,
 	moiraEclEquConvertDeg,
 	moiraCollectGods as collectGods,
-	moiraGodColumnStep as godColumnStep,
-	moiraGodTextSize as godTextSize,
+	moiraGodRingFit as godRingFit,
 	moiraHorizontalRingText as horizontalRingText,
 	moiraObjectTooltip as objectTooltip,
 	moiraOrderedGods as orderedGods,
@@ -24,6 +23,9 @@ import {
 	moiraRadialStackText as radialStackText,
 	moiraRadialLine as radialLine,
 	moiraVerticalText as verticalText,
+	moiraLatinMansionLayout as latinMansionLayout,
+	moiraMansionEdgeLine as mansionEdgeLine,
+	moiraMansionDisplayName as mansionDisplayName,
 	moiraGetZiGods as getZiGods,
 	moiraBuildStellarRelations as buildStellarRelations,
 	MOIRA_BIRTH_GOD_ORDER as BIRTH_GOD_ORDER,
@@ -32,13 +34,13 @@ import * as AstroConst from '../../constants/AstroConst';
 import { guolaoShenShaTip } from './GuoLaoShenShaDoc';
 import { moiraGodsFromRuleHits, moiraLongLifeCharFor, moiraWeakSolidRowForZi, moiraZhiDegText, moiraIsEclipticDisplayChart, moiraMapCuspsToDisplay } from './GuoLaoMoiraWheel';
 import { azTheta, applyDeclination, mountainPosition, quickWheelAz, shanColor, PLATE_OFFSET, resolveRingShifts, PICK_LAYOUTS, pickLayoutMode, COMPASS_STELLAR } from './electionCore';
-import { SHAN_ORDER, SHAN_CENTER_DEG } from '../fengshui/fengshuiData';
 import { hsysDisplayName } from './guolaoData';
 import { cornerTextBlock, riseSetLines } from './GuoLaoWheelCaptions';
 import './GuoLaoMoiraWheel.less';
 import { getEffectiveScale, visualFloorPx, fixedPopupFrame } from '../../utils/zoomDomain';
 import { createDeferredResizeObserver } from '../../utils/deferredResizeObserver';
 import { perCharTextProps } from '../../utils/scriptMode';
+import { isUiEnglish, subscribeUiScript } from '../../utils/uiEnglish';
 
 // 二十八宿环占 r(4)~r(6)（两个边界圆，宽 0.09R≈Moira 0.10R）：内带刻度+宿名+外带刻度三段由 renderStellarTicks/Ring
 // 用计算半径(20%/60%/20%)切分，故 r(5)=0.57 现仅作几何参考、不再单独绘环（照抄 Moira r4~r7 宿区结构）。
@@ -236,6 +238,7 @@ class GuoLaoMoiraPickWheel extends Component{
 	}
 
 	componentDidMount(){
+		this._offUiScript = subscribeUiScript(()=>this.forceUpdate());
 		this.measureContainer();
 		if(typeof ResizeObserver !== 'undefined' && this.containerRef.current){
 			this.resizeObserver = createDeferredResizeObserver(this.measureContainer);
@@ -253,6 +256,7 @@ class GuoLaoMoiraPickWheel extends Component{
 	}
 
 	componentWillUnmount(){
+		if(this._offUiScript){ this._offUiScript(); this._offUiScript = null; }
 		if(this.resizeObserver){
 			this.resizeObserver.disconnect();
 			this.resizeObserver = null;
@@ -645,7 +649,6 @@ class GuoLaoMoiraPickWheel extends Component{
 		const outer = r(6);
 		const band = outer - inner;
 		const rA = inner + band * 0.2; // 内刻度带顶 / 宿名带底
-		const rB = outer - band * 0.2; // 宿名带顶 / 外刻度带底
 		// 圆5 外侧一条刻度带;圆6 内侧不画刻度(宿界红线贴圆6 内侧,见 renderStellarRing)。
 		const nodes = [
 			...this.renderDegreeMarkBand(inner, rA, 'pick-stellar-up', {mutedMajor: true, anchor: 'inner'}),
@@ -719,8 +722,12 @@ class GuoLaoMoiraPickWheel extends Component{
 		const inner = r(4);
 		const outer = r(6);
 		const band = outer - inner;
-		const rA = inner + band * 0.2;
-		const rB = outer - band * 0.2;
+		const nameR = inner + band * 0.62;
+		const latin = isUiEnglish() ? latinMansionLayout(stars.map((cur, idx)=>({
+			name: cur.name || cur.label,
+			start: eclipticTheta(cur.ra),
+			span: ((Number(stars[(idx + 1) % stars.length].ra) - Number(cur.ra)) % 360 + 360) % 360 || 360,
+		})), nameR) : null;
 		const nodes = [];
 		stars.forEach((cur, idx)=>{
 			const nxt = stars[(idx + 1) % stars.length];
@@ -731,7 +738,7 @@ class GuoLaoMoiraPickWheel extends Component{
 			const edgeTheta = eclipticTheta(cur.ra);
 			const centerTheta = eclipticTheta(Number(cur.ra) + span / 2);
 			const rel = (relations && relations[idx]) || {};
-			const p = point(inner + (outer - inner) * 0.62, centerTheta);
+			const p = point(nameR, centerTheta);
 			const nd = (v)=>((Number(v) % 360) + 360) % 360;
 			const curLon = Number.isFinite(Number(cur.lon)) ? Number(cur.lon) : Number(cur.ra);
 			// 择日盘全黄经体系:宿界置黄道,赤经=lon 占位 → 按黄赤交角算真赤经(黄经≠赤经);赤仪源(ra≠lon)则直用真值。
@@ -753,8 +760,10 @@ class GuoLaoMoiraPickWheel extends Component{
 						{...this.tooltipHandlers(tip)}
 					>
 					</path>
-					{radialLine(edgeTheta, inner + band / 3, outer - 1, {color: RED, width: UNI_W})}
-					{verticalText(cur.name || cur.label, p.x, p.y, {size: 23, maxPerCol: 1, color: BLACK, weight: 600})}
+					{mansionEdgeLine(edgeTheta, inner + band / 3, outer - 1, !!latin && latin.cut(edgeTheta), nameR, 9, {color: RED, width: UNI_W})}
+					{latin
+						? horizontalRingText(latin.labels[idx].text, nameR, latin.labels[idx].theta, {size: latin.labels[idx].size, color: BLACK, weight: 600})
+						: verticalText(cur.name || cur.label, p.x, p.y, {size: 23, maxPerCol: 1, color: BLACK, weight: 600})}
 				</g>
 			);
 		});
@@ -846,11 +855,8 @@ class GuoLaoMoiraPickWheel extends Component{
 			const _base = moiraGodsFromRuleHits(this.props.moiraRules, BRANCHES[i], 'birth');
 				const _ll = moiraLongLifeCharFor(this.props.moiraRules, BRANCHES[i], 'birth');
 				const gods = (_ll ? [_ll] : []).concat(this.filterHiddenGods(orderedGods(_base !== null ? _base : collectGods(ziGods, BRANCHES[i]), BIRTH_GOD_ORDER)));
-			const godSize = Math.min(25, godTextSize(gods.length));
-			const godSteps = godColumnStep(gods.length);
+			const { size: godSize, step } = godRingFit(gods, ps('gods', 0) + 10, ps('gods', 1) - 12);
 			const palaceTip = `${BRANCHES[i]} · 天星择日神煞\n${gods.length ? gods.join('，') : '无'}`;
-			const rawStep = gods.length <= 1 ? 0 : godSteps.arc / (gods.length - 1);
-			const step = gods.length <= 1 ? 0 : Math.min(godSteps.maxStep, rawStep);
 			const colStart = theta + step * (gods.length - 1) / 2;
 			const half = step > 0 ? step / 2 : 3;
 			nodes.push(
@@ -1050,7 +1056,7 @@ class GuoLaoMoiraPickWheel extends Component{
 			return (
 				<g key={`compass-su-${name}`} {...this.tooltipHandlers(`罗盘宿 ${name}：方位 ${Number(az).toFixed(1)}°`)}>
 					<circle className="moira-hover-zone" cx={p.x} cy={p.y} r={20} />
-					<text x={p.x} y={p.y} fontSize={26} fontWeight={600} fill={BLACK} textAnchor="middle" dominantBaseline="central">{name}</text>
+					<text x={p.x} y={p.y} fontSize={26} fontWeight={600} fill={BLACK} textAnchor="middle" dominantBaseline="central">{mansionDisplayName(name)}</text>
 				</g>
 			);
 		});
@@ -1062,11 +1068,11 @@ class GuoLaoMoiraPickWheel extends Component{
 		const ele = this.props.election || {};
 		const params = this.props.transitParams || {};
 		const decl = Number(this.props.declination) || 0;
-		const declText = `${decl >= 0 ? '' : '-'}${Math.abs(decl).toFixed(2)}°${ele.adjNorth === false ? '(手动)' : '(WMM)'}${this.props.declinationOutOfRange ? '·超模型年限' : ''}`;
+		const declText = `${decl >= 0 ? '' : '-'}${Math.abs(decl).toFixed(2)}°${ele.adjNorth === false ? '(手动)' : '(WMM)'}${this.props.declinationOutOfRange ? '·超出模型年限' : ''}`;
 		const zuoShan = Number(ele.zuoShanDeg) || 0;
 		const mp = mountainPosition(zuoShan, PLATE_OFFSET[ele.plate] !== undefined ? ele.plate : 'di');
 		const hsysName = hsysDisplayName(ele.hsys);
-		const lifeName = { sunrise: '日出立命', noon: '正午立命', sunset: '日落立命', custom: '自定立命' }[ele.eleLifeMode || 'sunrise'] || '日出立命';
+		const lifeName = { sunrise: '日出立命', noon: '正午立命', sunset: '日落立命', custom: '自定立命' }[this.props.eleLifeMode || ele.eleLifeMode || 'sunrise'] || '日出立命';
 		const leftLines = [
 			params.date ? `${params.date} ${params.time || ''}`.trim() : '',
 			data.trueSolarTime ? `真太阳时：${data.trueSolarTime}` : '',
@@ -1074,7 +1080,7 @@ class GuoLaoMoiraPickWheel extends Component{
 		];
 		const rightLines = [
 			'地心计算法',
-			...riseSetLines({ rise: data.rise, sunrise: data.rise && data.rise.sunrise, sunset: data.rise && data.rise.sunset, moonrise: data.rise && data.rise.moonrise, moonset: data.rise && data.rise.moonset }),
+			...riseSetLines({ rise: data.rise, sunrise: data.rise && data.rise.sunrise, sunset: data.rise && data.rise.sunset, moonrise: data.rise && data.rise.moonrise, moonset: data.rise && data.rise.moonset }, '上缘'),
 			`内盘：黄道静盘 ${lifeName}`,
 			ele.dynMode === 'quick' ? `外盘：黄道动盘 · ${hsysName}` : '外盘：地平动盘',
 			data.sunAzimuthSpeedDegPerMin !== undefined ? `太阳分速 ${Number(data.sunAzimuthSpeedDegPerMin).toFixed(2)}度/分` : '',

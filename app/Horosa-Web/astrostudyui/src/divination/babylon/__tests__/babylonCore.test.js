@@ -227,6 +227,26 @@ describe('数据表完整性', () => {
 		expect(BABYLON_NORMAL_STARS.filter((s) => s.anchor).length).toBe(8);
 		expect(BABYLON_ZIQPU.length).toBe(26);
 	});
+	it('距星名与认证星照 Hunger & Pingree 距星表(名字跟星走,不错位)', () => {
+		const nameOf = (star) => (BABYLON_NORMAL_STARS.find((s) => s.star.split(' (')[0] === star) || {}).cn;
+		expect(nameOf('η Gem')).toBe('双子足前星');
+		expect(nameOf('γ Gem')).toBe('近牧人之双子星');
+		expect(nameOf('α Gem')).toBe('前双子星');
+		expect(nameOf('η Cnc')).toBe('蟹前北星');
+		expect(nameOf('ε Leo')).toBe('狮头');
+		expect(nameOf('θ Leo')).toBe('狮臀');
+		expect(nameOf('β Vir')).toBe('狮后足');
+		expect(nameOf('γ Vir')).toBe('犁沟前独星');
+		expect(nameOf('δ Sco')).toBe('蝎头中星');
+		expect(nameOf('β Sco')).toBe('蝎头上星');
+		expect(nameOf('θ Oph')).toBe('Pabilsag 箭尖亮星');
+		expect(nameOf('β Cap')).toBe('山羊鱼角');
+		expect(nameOf('γ Cap')).toBe('山羊鱼前星');
+		expect(nameOf('δ Cap')).toBe('山羊鱼后星(定水瓶0°)');
+		// 蟹前南星在文献里是 θ Cnc,星历库无此星,以 δ Cnc 代算并在星名上写明;蟹后南星才是 δ Cnc 本星
+		expect(nameOf('δ Cnc')).toBe('蟹后南星');
+		expect(BABYLON_NORMAL_STARS.find((s) => s.cn === '蟹前南星').star).toContain('θ Cnc');
+	});
 	it('ziqpu 四段锚吻合(Eru→Harness 25/→Yoke 8/→Rear 9/→Circlet 12)', () => {
 		const byEn = {};
 		BABYLON_ZIQPU.forEach((z) => { byEn[z.en] = z; });
@@ -391,7 +411,7 @@ describe('buildBabylonSnapshotText 微黄道段', () => {
 		const bab = buildHoroscope({ moon: 287.5, sun: 100.0 }, JDN, {});
 		const text = buildBabylonSnapshotText(bab, {});
 		expect(text).toContain('[微黄道]');
-		expect(text).toContain('十二分变体:B(加于点本身/楔文)');
+		expect(text).toContain('十二分变体：B（加于点本身/楔文）');
 		expect(text).toContain('×12 微宫');
 		expect(text).toContain('×13 图式月位');
 		expect(text).toContain('×277 历日');
@@ -402,7 +422,7 @@ describe('buildBabylonSnapshotText 微黄道段', () => {
 	it('变体 A 随口径改标注', () => {
 		const bab = buildHoroscope({ moon: 10 }, JDN, { dodecaVariant: 'A' });
 		const text = buildBabylonSnapshotText(bab, { dodecaVariant: 'A' });
-		expect(text).toContain('A(加于宫起点)');
+		expect(text).toContain('A（加于宫起点）');
 	});
 
 	it('月与日皆缺 → 整段不产(零空段)', () => {
@@ -435,7 +455,7 @@ describe('buildBabylonSnapshotText 三页签候选段(Q-443)', () => {
 		expect(text).toContain(`| 8 | ${jA[7].lon.toFixed(2)}° |`);
 		expect(text).toMatch(/◆ 木星（System A）/);
 		expect(text).toContain('◆ 月亮多列星历');
-		expect(text).toContain('出生日:第 ');
+		expect(text).toContain('出生日：第 ');
 		expect(text).toContain('本盘目标年取数（S.E.');
 		expect(text).not.toMatch(/undefined|NaN/);
 		const noLons = buildBabylonEphemerisSection(bab, {}, {});

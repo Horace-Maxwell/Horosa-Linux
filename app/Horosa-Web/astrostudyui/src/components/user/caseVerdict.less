@@ -27,10 +27,12 @@
 	.case-outcome-st {
 		padding: 0 8px;
 		border: 1px solid var(--horosa-border-strong, var(--horosa-border));
-		border-radius: 999px;
+		border-radius: 11px;
 		font-size: var(--horosa-fs-small);
 		line-height: 20px;
-		white-space: nowrap;
+		max-width: 100%;   // 英文「Pending Follow-up」列里写不下一行就折,不裁掉半截
+		box-sizing: border-box;
+		overflow-wrap: break-word;
 		&.is-ok { color: var(--horosa-jade, var(--horosa-accent-strong)); border-color: var(--horosa-jade, var(--horosa-accent)); }
 		&.is-bad { color: var(--horosa-danger); border-color: var(--horosa-danger); }
 		&.is-warn { color: var(--horosa-warn); border-color: var(--horosa-warn); }
@@ -38,5 +40,5 @@
 	}
 	.case-outcome-date { color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); }
 	.case-nowrap { white-space: nowrap; }
-	.case-outcome-j { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--horosa-muted); font-size: var(--horosa-fs-small); }
+	.case-outcome-j { min-width: 0; overflow-wrap: break-word; max-width: 100%; color: var(--horosa-muted); font-size: var(--horosa-fs-small); }
 }

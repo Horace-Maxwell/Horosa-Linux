@@ -84,7 +84,7 @@ public class AIAnalysisController {
 		});
 		} catch(java.util.concurrent.RejectedExecutionException full) {
 			// 流池饱和:立刻 503 + 580050(此前 CallerRunsPolicy 在 servlet 线程上同步跑整条流)
-			throw new ErrorCodeException(580050, "AI 流式并发已满,请稍后重试");
+			throw new ErrorCodeException(580050, "AI 流式并发已满，请稍后重试");
 		}
 		return emitter;
 	}

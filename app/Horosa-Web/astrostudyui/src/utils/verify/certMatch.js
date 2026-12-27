@@ -66,17 +66,17 @@ export function certificateMatchesClaim(cert, claim, mineFile){
 //     对不上就不认(计数本身对不对要重跑:./horosa verify --check)。
 //   算不了指纹的值(超出范围的数、嵌套过深)= 不认,不让导入在半路抛错。回 '' = 认;否则回哪一层对不上
 export function certificateIntegrity(cert){
-	if(!cert || typeof cert !== 'object' || !cert.claim || !cert.fingerprints || !Array.isArray(cert.statements)){ return '这不是命令行 ./horosa verify 出的凭据(certificate.json)'; }
-	if(typeof cert.format !== 'string' || cert.format.indexOf('horosa-verify-certificate/') !== 0){ return '这不是命令行 ./horosa verify 出的凭据(格式标记不对)'; }
+	if(!cert || typeof cert !== 'object' || !cert.claim || !cert.fingerprints || !Array.isArray(cert.statements)){ return '这不是命令行 ./horosa verify 出的凭据（certificate.json）'; }
+	if(typeof cert.format !== 'string' || cert.format.indexOf('horosa-verify-certificate/') !== 0){ return '这不是命令行 ./horosa verify 出的凭据（格式标记不对）'; }
 	try{
-		if(K.fingerprint(cert.claim) !== cert.fingerprints.claim){ return '凭据里的命题与它记下的指纹对不上(凭据被改过)'; }
-		if(K.fingerprint(cert.statements) !== cert.fingerprints.statements){ return '凭据里的判定(计数 / 检验值 / 裁决)与它记下的指纹对不上(凭据被改过)'; }
-		if(cert.fingerprints.definitions !== undefined && K.fingerprint(cert.definitions) !== cert.fingerprints.definitions){ return '凭据里的判据计数与它记下的指纹对不上(凭据被改过)'; }
-	}catch(e){ return '凭据里有算不了指纹的值(超出范围的数,或嵌套太深)'; }
+		if(K.fingerprint(cert.claim) !== cert.fingerprints.claim){ return '凭据里的命题与它记下的指纹对不上（凭据被改过）'; }
+		if(K.fingerprint(cert.statements) !== cert.fingerprints.statements){ return '凭据里的判定（计数 / 检验值 / 裁决）与它记下的指纹对不上（凭据被改过）'; }
+		if(cert.fingerprints.definitions !== undefined && K.fingerprint(cert.definitions) !== cert.fingerprints.definitions){ return '凭据里的判据计数与它记下的指纹对不上（凭据被改过）'; }
+	}catch(e){ return '凭据里有算不了指纹的值（超出范围的数，或嵌套太深）'; }
 	const bad = K.recheckStatements(cert.statements, (cert.claim && cert.claim.correction) || 'bonferroni');
 	if(bad.length){
 		const b = bad[0];
-		return `凭据里${b.id ? `命题 ${b.id} 的` : ''}${b.field === 'counts' || b.field === 'params' ? '计数或参数写法不对' : `「${b.field}」与它自己的计数对不上`}(按同一套检验重算不一致,凭据被改过)`;
+		return `凭据里${b.id ? `命题 ${b.id} 的` : ''}${b.field === 'counts' || b.field === 'params' ? '计数或参数写法不对' : `「${b.field}」与它自己的计数对不上`}（按同一套检验重算不一致，凭据被改过）`;
 	}
 	return '';
 }
@@ -94,6 +94,6 @@ export function runFromCertificate(cert, claimFp, at){
 		hints: cert.display && typeof cert.display === 'object' ? cert.display : null,
 		correction: (cert.claim && cert.claim.correction) || '',
 		certificate: { fingerprints: cert.fingerprints, engine: cert.engine || null, clock: (cert.claim && cert.claim.clock) || null },
-		note: '命令行跑出的凭据,各层指纹与命题一致。复核:./horosa verify --check certificate.json',
+		note: '命令行跑出的凭据，各层指纹与命题一致。复核：./horosa verify --check certificate.json',
 	};
 }

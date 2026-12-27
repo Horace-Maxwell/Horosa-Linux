@@ -108,7 +108,7 @@
   let primaryActionKind = null;
   let retryPending = false;
   let noticeTimer = null;
-  const APP_VERSION = '3.17.0';
+  const APP_VERSION = '3.18.0';
 
   const invoke = window.HorosaShellBridge.invoke;
 
@@ -802,6 +802,12 @@
     heroTitle.textContent = '已准备好';
     setProgress(100, '正在进入主界面');
     pushLine('星阙已准备完成，正在进入主界面…');
+    // 提前进界面(early=1:后端还在引导,主界面自己画启动画面):立刻走,不为看一眼「已准备好」多等;
+    // 用户一路看着进度走完的那条(没有 early=1)照旧停 450 毫秒。
+    if (/[?&]early=1(&|#|$)/.test(String(url))) {
+      window.location.replace(url);
+      return;
+    }
     setTimeout(() => {
       window.location.replace(url);
     }, 450);

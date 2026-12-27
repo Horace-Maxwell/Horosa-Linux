@@ -14,8 +14,11 @@ import DateTime from '../../comp/DateTime';
 import { fetchPreciseNongli } from '../../../utils/preciseCalcBridge';
 import { setNongliLocalCache } from '../../../utils/localCalcCache';
 import { defaultAfter23NewDay, defaultLateZiHourUseNextDay } from '../../../utils/dayBoundary';
-import { matchesUserQuery } from '../../../utils/scriptMode';
-import { guaDescIdsOf, fetchGuaDescByIds, GUAZHAN_PAGE_SETTINGS } from './snapshot';
+import { matchesOptionQuery } from '../../../utils/scriptMode';
+import { guaDescIdsOf, fetchGuaDescByIds } from './snapshot';
+import { GUAZHAN_PAGE_SETTINGS, timeCastOpts } from './pageSettings';
+import { castByMeihua, castInfo } from '../../gua/meihua/castBy';
+import { numCastSteps, PAD_STEPS } from './castSteps';
 
 export const castMethods = {
 	clickTimeGua(fields){
@@ -173,7 +176,7 @@ export const castMethods = {
 			}else if(this._nongliLandedSeq === this._nongliSeq){
 				// 时间卦:最新那次干支已落定,按它起;最新那次没算出来 → 与另一次序同样如实说、不拿旧干支起
 				if(this._nongliLatestFailed){
-					message.warning('这一时刻的农历没能算出来,时间卦没有更新');
+					message.warning('这一时刻的农历没能算出来，时间卦没有更新');
 					this.requestGuaDesc();
 				}else{
 					this.genTimeGua();
@@ -197,10 +200,10 @@ export const castMethods = {
 			// 这一时刻的农历没算出来(本地与远端都给不出):已经起出的卦照样落定(干支沿用上一次),不停在半途;
 			// 时间卦要靠农历起,起不了就如实说,卦辞对齐当前盘面
 			if(completeHandle && !owedTimeGua){
-				message.warning('这一时刻的农历没能算出来,日辰月建沿用上一次的');
+				message.warning('这一时刻的农历没能算出来，日辰月建沿用上一次的');
 				completeHandle();
 			}else{
-				message.warning('这一时刻的农历没能算出来,时间卦没有更新');
+				message.warning('这一时刻的农历没能算出来，时间卦没有更新');
 				this.requestGuaDesc();
 			}
 			return;
@@ -228,44 +231,17 @@ export const castMethods = {
 	},
 
 	genTimeGua(){
-		let nl = this.state.nongli;
+		const nl = this.state.nongli;
 		if(nl === undefined || nl === null){
 			return;
 		}
-
-		let y = ZiList.indexOf(nl.year.substr(1)) + 1;
-		let m = nl.monthInt;
-		let d = nl.dayInt;
-		let t = ZiList.indexOf(nl.time.substr(1)) + 1;
-		let up = (y+m+d) % 8 - 1;
-		let down = (y+m+d+t) % 8 - 1;
-		up = up < 0 ? 7 : up;
-		down = down < 0 ? 7 : down;
-		let cyao = (y+m+d+t) % 6 - 1;
-		cyao = cyao < 0 ? 5 : cyao;
-
-		let upGua = Gua8[up];
-		let downGua = Gua8[down];
-		let yao = this.emptyYao();
-
-		for(let i=0; i<downGua.value.length; i++){
-			yao[i].value = downGua.value[i];
+		// 四个数怎么取(从哪天换年 / 闰月 / 23 点后)见 gua/meihua/castNumbers:无头重算(buildTimeGua)用的是同一份
+		const r = castByMeihua('time', {}, nl, timeCastOpts(this.state));
+		if(r.error){
+			message.warning(r.error);
+			return;
 		}
-		for(let i=0; i<upGua.value.length; i++){
-			yao[i+3].value = upGua.value[i];
-		}
-		yao[cyao].change = true;
-		let guaidx = this.getCurrentGua(yao);
-		this.setupYao(yao, guaidx);
-
-		this.setState({
-			yao: yao,
-			currentGua: guaidx,
-			guaOrigin: 'time',
-		}, ()=>{
-			this.requestGuaDesc();
-		});
-
+		this.placeCast(r.lines, r.moving, r.cast, 'time');
 	},
 
 	clickNumGua(){
@@ -303,18 +279,13 @@ export const castMethods = {
 		let idx = (dyOpt === -1 || dyOpt === -2 || dyOpt === -3) ? ng.dongIdx : dyOpt;
 		yao[idx].change = true;
 
-		let guaidx = this.getCurrentGua(yao);
-		this.setupYao(yao, guaidx);
-
-		let flds = this.genFields();
-		this.requestNongli(flds, ()=>{
-			this.setState({
-				yao: yao,
-				currentGua: guaidx,
-				guaOrigin: 'cast',
-			}, ()=>{
-				this.requestGuaDesc();
-			});
+		const steps = PAD_STEPS.number({
+			up: ng.upSum, down: ng.downSum, dong: idx + 1,
+			addend, addWhat: dyOpt === -1 ? '时' : (dyOpt === -2 ? '随机数' : ''), fixed: dyOpt >= 0,
+		});
+		const input = { number: `${this.state.number}` };
+		this.requestNongli(this.genFields(), ()=>{
+			this.placeCast(yao.map((y)=>y.value), [idx + 1], castInfo('number', this.state.nongli, { steps, input }));
 		});
 	},
 
@@ -327,11 +298,8 @@ export const castMethods = {
 			yao[i].value = yy.value;
 			yao[i].change = yy.change;
 		}
-		let guaidx = this.getCurrentGua(yao);
-		this.setupYao(yao, guaidx);
-		let flds = this.genFields();
-		this.requestNongli(flds, ()=>{
-			this.setState({ yao: yao, currentGua: guaidx, guaOrigin: 'cast' }, ()=>{ this.requestGuaDesc(); });
+		this.requestNongli(this.genFields(), ()=>{
+			this.placeCast(yao.map((y)=>y.value), yao.map((y, i)=>(y.change ? i + 1 : 0)).filter(Boolean), castInfo('yarrow', this.state.nongli));
 		});
 	},
 
@@ -355,17 +323,19 @@ export const castMethods = {
 		let idx = (this.state.upGuaIdx + 1 + this.state.downGuaIdx + 1) % 6 - 1;
 		idx = idx < 0 ? 5 : idx;
 		let dyOpt = this.state.custGuaDongYao;
+		let addend = 0;
 		if(dyOpt === -1){
 			// 附加时辰动爻按【左栏所选起卦时间】之时辰,非系统此刻——
 			// 复现历史卦(改过左栏时间)时,盘面干支随所选时间而动爻曾随此刻漂移,同卦不同断。
 			const tv = this.props.fields && this.props.fields.time && this.props.fields.time.value;
 			let h = tv && tv.format ? parseInt(tv.format('HH'), 10) : new Date().getHours();
 			let zi = HourZi[h];
-			let ziidx = ZiList.indexOf(zi) + 1;
-			idx = (this.state.upGuaIdx + 1 + this.state.downGuaIdx + 1 + ziidx) % 6 - 1;
+			addend = ZiList.indexOf(zi) + 1;
+			idx = (this.state.upGuaIdx + 1 + this.state.downGuaIdx + 1 + addend) % 6 - 1;
 			idx = idx < 0 ? 5 : idx;
 		}else if(dyOpt === -2){
-			idx = (this.state.upGuaIdx + 1 + this.state.downGuaIdx + 1 + randomInt(6)) % 6 - 1;
+			addend = randomInt(6);
+			idx = (this.state.upGuaIdx + 1 + this.state.downGuaIdx + 1 + addend) % 6 - 1;
 			idx = idx < 0 ? 5 : idx;
 		}else if(dyOpt === -3){
 			idx = (this.state.upGuaIdx + 1 + this.state.downGuaIdx + 1) % 6 - 1;
@@ -375,18 +345,12 @@ export const castMethods = {
 		}
 		yao[idx].change = true;
 
-		let guaidx = this.getCurrentGua(yao);
-		this.setupYao(yao, guaidx);
-
-		let flds = this.genFields();
-		this.requestNongli(flds, ()=>{
-			this.setState({
-				yao: yao,
-				currentGua: guaidx,
-				guaOrigin: 'cast',
-			}, ()=>{
-				this.requestGuaDesc();
-			});
+		const steps = numCastSteps({
+			up: this.state.upGuaIdx + 1, upWhat: '自己定的上卦', down: this.state.downGuaIdx + 1, downWhat: '自己定的下卦', dong: idx + 1,
+			addend, addWhat: dyOpt === -1 ? '时' : (dyOpt === -2 ? '随机数' : ''), fixed: dyOpt >= 0,
+		});
+		this.requestNongli(this.genFields(), ()=>{
+			this.placeCast(yao.map((y)=>y.value), [idx + 1], castInfo('cust', this.state.nongli, { steps }));
 		});
 	},
 
@@ -420,7 +384,7 @@ export const castMethods = {
 	filterGua(value, option){
 		const item = option.props.rec;
 		let txt = item.name+'-'+item.house.name+'宫'+item.house.elem;
-		if(matchesUserQuery(txt, value, { ci: false })){
+		if(matchesOptionQuery(txt, value, { ci: false })){
 			return true;
 		}
 		return false;
@@ -440,6 +404,7 @@ export const castMethods = {
 				number: null,
 				nongli: null,
 				guaDesc: null,
+				cast: null,
 			});
 			return;
 		}
@@ -451,16 +416,18 @@ export const castMethods = {
 				color: this.getYaoColor()
 			};
 		}
-		this.setState({
+		const patch = this.castPatch('pick');
+		this.setState((prev)=>({
 			yao: yao,
 			currentGua: value,
 			guaOrigin: 'cast',
-		}, ()=>{
+			...patch(prev),
+		}), ()=>{
 			this.requestGuaDesc();
 			// 直选卦时若本次还没取过干支,补取一次 —— 否则日辰月建全空,
 			// 旺衰/六神/旬空/神煞会静默缺失(界面上看不出缺,只是全部算不出)。
 			if(!this.state.nongli){
-				this.requestNongli(this.genFields(), ()=>{}, { refreshOnly: true });
+				this.requestNongli(this.genFields(), ()=>{ this.sealCastShi(); }, { refreshOnly: true });
 			}
 		});
 	},
@@ -522,13 +489,15 @@ export const castMethods = {
 			// 停下即当场落卦(爻与卦名同一次更新):此前等农历回来才落 currentGua,其间爻已改写、卦名仍是上一帧,
 			// 这时保存 / 取快照会存进对不上的卦。干支随后按当前时间刷新,卦辞随之对齐
 			this.supersedePendingCast();
-			this.setState({
+			const patch = this.castPatch(normalizeLiuyaoSettings(this.state.liuyaoSettings).randomAlgo === 'yarrow' ? 'yarrow' : 'coins');
+			this.setState((prev)=>({
 				yao: yao.slice(),
 				currentGua: guaidx,
 				guaOrigin: 'cast',
-			}, ()=>{
+				...patch(prev),
+			}), ()=>{
 				this.requestGuaDesc();
-				this.requestNongli(this.genFields(), ()=>{}, { refreshOnly: true });
+				this.requestNongli(this.genFields(), ()=>{ this.sealCastShi(true); }, { refreshOnly: true });
 			});
 		}else{
 			if(this.guaPeriodTask === null){
@@ -572,11 +541,13 @@ export const castMethods = {
 			let guaidx = this.getCurrentGua(yao);
 			this.setupYao(yao, guaidx);
 			this.supersedePendingCast();   // 这一爻直接落定:之前在途的起卦收尾晚到也不盖回去
-			this.setState({
+			const patch = this.castPatch('yao');
+			this.setState((prev)=>({
 				yao: yao,
 				currentGua: guaidx,
 				guaOrigin: 'cast',
-			});
+				...patch(prev),
+			}));
 
 			let completGua = true;
 			for(let i=0; i<yao.length; i++){
@@ -587,7 +558,7 @@ export const castMethods = {
 			}
 			if(completGua){
 				// 六爻齐了:卦已在上面当场落定,这里只刷新干支、对齐卦辞
-				this.requestNongli(this.genFields(), ()=>{ this.requestGuaDesc(); }, { refreshOnly: true });
+				this.requestNongli(this.genFields(), ()=>{ this.sealCastShi(true); this.requestGuaDesc(); }, { refreshOnly: true });
 			}
 		}else{
 			if(this.periodTask === null){
@@ -640,8 +611,8 @@ export const castMethods = {
 		const origin = this.state.guaOrigin;
 		if(!s.randomConfirm || !origin || origin === 'time'){ run(); return; }
 		Modal.confirm({
-			title: '覆盖当前卦象?',
-			content: '当前卦为手动所起,随机起卦将覆盖它。',
+			title: '覆盖当前卦象？',
+			content: '当前卦为手动所起，随机起卦将覆盖它。',
 			okText: '覆盖并随机', cancelText: '取消',
 			onOk: run,
 		});
@@ -832,9 +803,11 @@ export const castMethods = {
 				let val = checkedValues[i];
 				yao[val].change = true;
 			}
-			this.setState({
+			const patch = this.castPatch('pick', { keepShi: true });
+			this.setState((prev)=>({
 				yao: yao,
-			}, ()=>{
+				...patch(prev),
+			}), ()=>{
 				this.requestGuaDesc();
 			});
 		}

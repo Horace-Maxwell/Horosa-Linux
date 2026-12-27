@@ -167,7 +167,7 @@ describe('被调方不抛:调用点可以裸调的前提', ()=>{
 		expect(analysisTechniqueLabelMap(['no_such_key']).no_such_key).toBe('no_such_key');
 	});
 
-	it('getSectionGroupsForTechnique:厚技法按段名分组,段少 / 无规则 → null,非字符串段名按字符串比', ()=>{
+	it('getSectionGroupsForTechnique:厚技法按段名分组，段少 / 无规则 → null,非字符串段名按字符串比', ()=>{
 		const sanshi = ['太乙局', '太乙十精', '奇门盘', '奇门格局', '大六壬', '四课', '三传', '神煞一览', '行年', '概览', '起盘信息', '十二长生', '旺衰', '旬日', '空亡真假', '某个别的段'];
 		const groups = getSectionGroupsForTechnique('sanshiunited', sanshi);
 		expect(groups.map((g)=>g.title)).toEqual(['太乙', '奇门', '六壬·断卦', '神煞·基础', '其他段']);
@@ -212,7 +212,7 @@ describe('被调方不抛:调用点可以裸调的前提', ()=>{
 });
 
 describe('收成单源后的行为', ()=>{
-	it('listToolNameOptions:每件已注册工具一项,标签 = 中文名(英文名)', ()=>{
+	it('listToolNameOptions:每件已注册工具一项，标签 = 中文名(英文名)', ()=>{
 		__resetToolsForTests();
 		const opts = listToolNameOptions();
 		const names = listTools().map((d)=>d.name);
@@ -248,7 +248,7 @@ describe('调用点源码:裸调,不套外壳', ()=>{
 		expect(occurrences(reg, 'typeof console')).toBe(0);
 		expect(count(reg, /try\s*\{\s*(if\s*\([^)]*\)\s*\{\s*)?console\.warn/)).toBe(0);
 		expect(reg).toContain('console.warn(`[aiTools] 覆盖重复注册: ${name}`);');
-		expect(reg).toContain('console.warn(`[aiTools] 账本提交失败,动作 ${actionId}(${def.name})不可撤销`);');
+		expect(reg).toContain('console.warn(`[aiTools] 账本提交失败，动作 ${actionId}(${def.name})不可撤销`);');
 		const sink = read('utils/aiAgent/bgSink.js');
 		expect(occurrences(sink, 'typeof console')).toBe(0);
 		expect(count(sink, /try\s*\{[^}]*console\.warn/)).toBe(0);
@@ -321,9 +321,11 @@ describe('调用点源码:裸调,不套外壳', ()=>{
 
 	it('进阶页面板与对话钩子', ()=>{
 		const ability = read('components/aianalysis/AgentAbilityPanel.js');
-		expect(count(ability, /try\s*\{\s*(return listActions|setLedgerCount)/)).toBe(0);
-		expect(ability).toContain('React.useState(()=>listActions().length)');
-		expect(ability).toContain('subscribeLedger(()=>setLedgerCount(listActions().length))');
+		expect(count(ability, /try\s*\{\s*(return getAgentApprovalMode|setApproval)/)).toBe(0);
+		const ledger = read('components/aianalysis/ActionLedgerPanel.js');
+		expect(count(ledger, /try\s*\{\s*(return |const \w+ = )?listActions/)).toBe(0);
+		expect(ledger).toContain('subscribeLedger(()=>setTick((n)=>n + 1))');
+		expect(ledger).toContain('const total = listActions().length;');
 		const chat = read('components/aianalysis/chat/useChatAssist.js');
 		expect(count(chat, /try\s*\{\s*const ui = loadUiPrefs\(\)/)).toBe(0);
 		expect(chat).toContain('const chatUiPrefs = loadUiPrefs();');

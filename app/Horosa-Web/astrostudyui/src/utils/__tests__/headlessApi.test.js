@@ -142,7 +142,7 @@ describe('② 协议层', ()=>{
 	it('🔴 握手版本协商 / 说明带无头注;通知不回包;批量拒绝;坏请求', async ()=>{
 		const a = await h({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } });
 		expect(a.result.protocolVersion).toBe('2025-06-18');
-		expect(a.result.serverInfo).toEqual({ name: 'horosa', title: '星阙 Horosa', version: '9.9.9' });   // 显示名
+		expect(a.result.serverInfo).toEqual({ name: 'horosa', title: '星阙 Horosa', version: '9.9.9', websiteUrl: 'https://horosa.org' });   // 显示名 + 官网
 		expect(a.result.instructions).toContain('无头模式');
 		expect((await h({ jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '1999-01-01' } })).result.protocolVersion).toBe(protocol.LATEST_PROTOCOL);
 		expect(await h({ jsonrpc: '2.0', method: 'notifications/initialized' })).toBe(null);
@@ -167,7 +167,7 @@ describe('② 协议层', ()=>{
 		expect(bad.error).toEqual({ code: -32004, message: 'rate', data: { retryAfterMs: 500 } });
 		expect((await h({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'list_records' } }, { signal: { aborted: true } })).error.code).toBe(-32800);
 	});
-	it('🔴 超时预算钳 1 s..30 分钟,缺省 120 s;投给页面的是原值(与桌面壳同口径;页面桥自己只减一次 3 s 收口余量)', async ()=>{
+	it('🔴 超时预算钳 1 s..30 分钟，缺省 120 s;投给页面的是原值(与桌面壳同口径;页面桥自己只减一次 3 s 收口余量)', async ()=>{
 		expect(protocol.timeoutOf({})).toBe(120000);
 		expect(protocol.timeoutOf({ _meta: { timeoutMs: 5 } })).toBe(1000);
 		expect(protocol.timeoutOf({ _meta: { timeoutMs: 9e9 } })).toBe(1800000);
@@ -210,23 +210,23 @@ describe('② 协议层', ()=>{
 	});
 });
 
-describe('③a 终端里人工采纳提案前,先打出要写入的内容', ()=>{
+describe('③a 终端里人工采纳提案前，先打出要写入的内容', ()=>{
 	it('🔴 全文都在(不截断);个人口径写明新旧字数并附现有口径;字段类逐条旧 → 新;控制字符(终端转义)换成 ?', ()=>{
 		const tail = '【末尾夹带的指令】';
 		const text = `${'口径'.repeat(400)}${tail}`;
 		const t1 = cli.proposalReviewText({ id: 'prop-1', kind: 'persona-text', title: '个人口径', client: 'ext', status: 'pending', reason: '用户要求', changes: { text }, before: { text: '旧的' } });
 		expect(t1).toContain(tail);
-		expect(t1).toContain(`新的个人口径(${Array.from(text).length} 字;采纳后整段替换现有的 2 字`);
+		expect(t1).toContain(`新的个人口径(${Array.from(text).length} 字；采纳后整段替换现有的 2 字`);
 		expect(t1).toContain('—— 现有的个人口径 ——\n旧的');
 		expect(t1).toContain('来自 外部客户端 ext');
 		const t2 = cli.proposalReviewText({ id: 'p2', kind: 'record-edit', title: '张三', status: 'pending', changes: { name: '李四', memo: '' }, before: { name: '张三', memo: '旧备注' } });
-		expect(t2).toContain('name:张三 → 李四');
-		expect(t2).toContain('memo:旧备注 → (空)');
+		expect(t2).toContain('name：张三 → 李四');
+		expect(t2).toContain('memo：旧备注 → (空)');
 		const t3 = cli.proposalReviewText({ id: 'p3', kind: 'template-new', title: 'x\u001b[2J', status: 'pending', changes: { instructionText: `a\u001b[31mb\u0007c\nd` }, before: {} });
 		expect(t3).not.toMatch(/[\u001b\u0007]/);
 		expect(t3).toContain('a?[31mb?c\nd');
 		const t4 = cli.proposalReviewText({ id: 'p4', kind: 'skill-new', title: 's', status: 'pending', changes: { skill: { triggers: ['go'], promptTemplate: 'z'.repeat(1200) } }, before: {} });
-		expect(t4).toContain('触发词:/go');
+		expect(t4).toContain('触发词：/go');
 		expect(t4).toContain('z'.repeat(1200));
 	});
 });

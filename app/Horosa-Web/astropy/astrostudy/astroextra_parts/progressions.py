@@ -4,7 +4,7 @@ import swisseph
 from flatlib import const
 from flatlib.datetime import Datetime
 from astrostudy.perchart import PerChart, parse_terms_variant, push_classical_request, pop_classical_request
-from astrostudy.perpredict import dateSolarReturn, dateLunarReturn, solarReturnNearAnniversary
+from astrostudy.perpredict import dateLunarReturn, solarReturnNearAnniversary
 from astrostudy.thirteenthchart import HarmonicChart, DraconicChart
 from astrostudy.astroextra_parts.common import (
     PLANET_SWISS_IDS, DEFAULT_EVENT_PLANETS, norm360, norm180, angle_distance, safe_float, geo_to_degree, base_params,
@@ -216,7 +216,7 @@ def build_harmonic(data):
         perchart = PerChart(params)
         positions = []
         for p in chart_points(perchart, include_angles=True):
-            if p['id'] not in DEFAULT_EVENT_PLANETS and p['id'] not in (const.ASC, const.MC, const.PARS_FORTUNA):
+            if p['id'] not in DEFAULT_EVENT_PLANETS and p['id'] not in (const.ASC, const.MC, const.PARS_FORTUNA, const.NORTH_NODE, const.SOUTH_NODE):
                 continue
             lon = norm360(p['lon'] * harmonic)
             positions.append({
@@ -227,7 +227,9 @@ def build_harmonic(data):
                 'signlon': lon % 30,
                 'harmonic': harmonic,
             })
-        aspects = aspects_between(positions, positions, [0], safe_float(data.get('orb', 2.0), 2.0))
+        # 南北交只列位置,不参加找合相:两点恒差 180°,偶数调波下永远「合」在一起,不是盘的特征
+        bodies = [p for p in positions if p['id'] not in (const.NORTH_NODE, const.SOUTH_NODE)]
+        aspects = aspects_between(bodies, bodies, [0], safe_float(data.get('orb', 2.0), 2.0))
         aspects = [a for a in aspects if a['a'] != a['b']]
 
         # 调波盘本身：把命盘各点黄经乘以调波数，得到完整盘对象（与 /chart 同形），

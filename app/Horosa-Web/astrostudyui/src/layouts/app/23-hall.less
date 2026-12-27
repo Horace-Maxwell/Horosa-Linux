@@ -1,0 +1,213 @@
+// 全站样式 · 厅堂版式:一页只有一件主事时的中栏 —— 大片留白、宋体标题、居中的主动作,结果出来后是一栏好读的正文。
+// 由 layouts/app.less 按原顺序 @import;全走全站令牌,亮暗随主题。各页自己的画面(签纸、星图)写在各页的样式里。
+
+:global {
+// 放得下时上下居中(margin:auto),放不下从头滚
+.xq-hall {
+	display: flex;
+	box-sizing: border-box;
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+	overflow-y: auto;
+	padding: 28px 24px 32px;
+	color: var(--horosa-text);
+}
+.xq-hall-inner {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	width: 100%;
+	max-width: 720px;
+	margin: auto;
+	text-align: center;
+}
+.xq-hall-title {
+	margin: 0;
+	color: var(--horosa-text);
+	font-family: var(--horosa-font-ui);
+	font-size: var(--horosa-fs-title);
+	font-weight: 700;
+	line-height: 1.4;
+	text-wrap-style: balance;
+}
+.xq-hall-lead {
+	max-width: 520px;
+	margin: 10px 0 0;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.8;
+}
+
+// 写一句话的地方:只有一条底线
+.xq-hall input.xq-hall-ask {
+	width: 420px;
+	max-width: 100%;
+	height: 44px;
+	margin-top: 26px;
+	padding: 0 4px;
+	border: 0;
+	border-bottom: 1px solid var(--horosa-border-strong);
+	border-radius: 0;
+	box-shadow: none;
+	outline: none;
+	color: var(--horosa-text);
+	font-family: inherit;
+	font-size: var(--horosa-fs-title-sm);
+	text-align: center;
+	&::placeholder { color: var(--horosa-muted); }
+	&:focus { border-bottom-color: var(--horosa-accent); }
+}
+// 全站输入框的底色规则带 !important,权重又高:这里只压它这一条
+:root .horosa-workspace-shell .xq-hall input.xq-hall-ask.xq-hall-ask { background: transparent !important; }
+
+// 一排文字选项(单选):选中的加底线
+.xq-hall-choices {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 4px 18px;
+	max-width: 620px;
+	margin-top: 18px;
+}
+.xq-hall-choice {
+	padding: 4px 1px;
+	border: 0;
+	border-bottom: 1px solid transparent;
+	background: transparent;
+	color: var(--horosa-muted);
+	font-size: var(--horosa-fs-body);
+	cursor: pointer;
+	&:hover { color: var(--horosa-text); }
+	&[aria-checked='true'],
+	&[aria-pressed='true'] {
+		border-bottom-color: var(--horosa-accent);
+		color: var(--horosa-accent-strong);
+	}
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 3px; }
+}
+
+// 主动作
+.xq-hall .xq-hall-act.ant-btn {
+	width: auto;
+	min-width: 168px;
+	height: 46px;
+	margin-top: 28px;
+	padding: 0 32px;
+	border-radius: 23px;
+	font-size: var(--horosa-fs-title-sm);
+	font-weight: 600;
+}
+.xq-hall-links {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 8px 26px;
+	margin-top: 20px;
+}
+.xq-hall-link {
+	padding: 2px 0;
+	border: 0;
+	background: transparent;
+	color: var(--horosa-accent-strong);
+	font-size: var(--horosa-fs-body);
+	cursor: pointer;
+	&:hover { text-decoration: underline; text-underline-offset: 4px; }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 3px; }
+	&:disabled { color: var(--horosa-text-disabled); cursor: default; text-decoration: none; }
+}
+
+// 正文:一段一个小标题,左对齐,宋体
+.xq-reading {
+	width: 100%;
+	max-width: 620px;
+	margin-top: 36px;
+	text-align: left;
+	section { padding: 22px 0; border-top: 1px solid var(--horosa-border); }
+	h3 {
+		margin: 0 0 10px;
+		color: var(--horosa-accent-strong);
+		font-family: var(--horosa-font-ui);
+		font-size: var(--horosa-fs-title);
+		font-weight: 600;
+		line-height: 1.5;
+	}
+	p {
+		margin: 0 0 8px;
+		color: var(--horosa-text);
+		font-family: var(--horosa-font-ui);
+		font-size: var(--horosa-fs-title-sm);
+		line-height: 1.95;
+		overflow-wrap: break-word;
+		&:last-child { margin-bottom: 0; }
+	}
+	.xq-reading-quiet { color: var(--horosa-muted); font-family: inherit; font-size: var(--horosa-fs-body); }
+}
+
+// 起课失败 / 没填全:原因写在按钮上方
+.xq-hall-error { max-width: 520px; margin: 14px 0 0; color: var(--horosa-danger); font-size: var(--horosa-fs-body); line-height: 1.7; }
+
+// 侧栏目录:一行一条,数字 / 名字 / 旁注
+.xq-index { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.xq-index-tools { display: flex; gap: 8px; > :first-child { flex: 1; min-width: 0; } }
+.xq-index-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	li { border-bottom: 1px solid var(--horosa-border); }
+	li:last-child { border-bottom: 0; }
+	button {
+		display: grid;
+		grid-template-columns: 34px minmax(0, 1fr) max-content;
+		align-items: baseline;
+		gap: 2px 10px;
+		width: 100%;
+		padding: 10px 6px;
+		border: 0;
+		background: transparent;
+		color: var(--horosa-text);
+		text-align: left;
+		cursor: pointer;
+		&:hover { background: var(--horosa-accent-soft); }
+		&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: -2px; }
+		&[aria-current='true'] { background: var(--horosa-accent-soft); }
+	}
+}
+.xq-index-no { color: var(--horosa-accent-strong); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-subtitle); font-variant-numeric: tabular-nums; }
+.xq-index-main { overflow-wrap: break-word; font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-subtitle); line-height: 1.6; }
+.xq-index-side { color: var(--horosa-muted); font-size: var(--horosa-fs-small); white-space: nowrap; }
+.xq-index-sub { grid-column: 2; color: var(--horosa-muted); font-size: var(--horosa-fs-small); line-height: 1.6; overflow-wrap: break-word; }
+.xq-index-empty { padding: 28px 12px; color: var(--horosa-muted); font-size: var(--horosa-fs-body); line-height: 1.8; text-align: center; }
+
+// 左栏里二选一 / 多选一的单选清单(名字 + 旁注),比下拉框少点一次
+.xq-pick { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.xq-pick button {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 10px;
+	width: 100%;
+	padding: 8px 10px;
+	border: 1px solid transparent;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--horosa-text);
+	font-size: var(--horosa-fs-body);
+	text-align: left;
+	cursor: pointer;
+	> span:last-child:not(:first-child) { flex: 0 0 auto; color: var(--horosa-muted); font-size: var(--horosa-fs-small); }
+	&:hover { background: var(--horosa-accent-soft); }
+	&[aria-checked='true'] { border-color: var(--horosa-accent); background: var(--horosa-accent-soft); color: var(--horosa-accent-strong); }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 1px; }
+}
+
+// 勾选项两列:长名字在格内折行,不挤到下一格
+.xq-check-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px 12px;
+	.ant-checkbox-wrapper { display: flex; align-items: flex-start; margin: 0; line-height: 1.5; }
+	.ant-checkbox-wrapper > span:last-child { min-width: 0; padding-inline: 8px 0; overflow-wrap: break-word; }
+	.ant-checkbox { top: 0; margin-top: 2px; }
+}
+}

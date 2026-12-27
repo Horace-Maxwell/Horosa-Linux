@@ -12,8 +12,12 @@ from numbers import Integral, Real
 
 from astrostudy.truerandom import run_seeded
 from astrostudy.civil_calendar import (
-    CivilDateTime, civil_datetime, civil_ymd_valid, display_year, format_display_date, parse_civil_date,
-    stdlib_datetime_ok,
+    CivilDateTime,
+    civil_datetime,
+    civil_ymd_valid,
+    display_year,
+    format_display_date,
+    parse_civil_date,
 )
 
 try:
@@ -352,7 +356,7 @@ def require_civil_ymd(year, month, day):
             label = format_display_date(year, month, day)
         except (TypeError, ValueError):
             label = '{0}-{1}-{2}'.format(year, month, day)
-        raise ValueError('日期不存在: {0}(1582-10-05 至 10-14 为改历缺口;历史纪年没有公元 0 年)'.format(label))
+        raise ValueError('日期不存在: {0}(1582-10-05 至 10-14 为改历缺口；历史纪年没有公元 0 年)'.format(label))
     return int(year), int(month), int(day)
 
 
@@ -448,11 +452,11 @@ DAY_BOUNDARY_LABELS = {
 
 
 def day_boundary_note(info):
-    """日界口径说明(回包 / 盘面行):『23 点换日 · 晚子时时干用次日』,缺键的注明按出厂缺省。"""
+    """日界口径说明(回包 / 盘面行):『23 点换日 · 晚子时时干用次日』,缺键的注明未指定、按默认。"""
     parts = [DAY_BOUNDARY_LABELS[k][info[k]] for k in _DAY_BOUNDARY_KEYS]
     text = " · ".join(parts)
     if info.get("defaulted"):
-        text += "(请求未带日界设置,按出厂缺省)"
+        text += "（未指定，按默认）"
     return text
 
 

@@ -11,7 +11,7 @@ export default {
 	category: 'interactive',
 	undoKind: 'none',
 	timeoutMs: 2000,
-	description: `记录/更新本轮的进度清单(最多 ${PROGRESS_MAX_ITEMS} 条,每次整份替换),让用户看到你正在做什么、做到哪一步。只显示不落库。${GUIDE}:多步任务(≥3 步)开始前先列出步骤,每完成一步更新状态;单步问答不要调用。`,
+	description: `记录/更新本轮的进度清单(最多 ${PROGRESS_MAX_ITEMS} 条，每次整份替换)，让用户看到你正在做什么、做到哪一步。只显示不落库。${GUIDE}：多步任务(≥3 步)开始前先列出步骤，每完成一步更新状态；单步问答不要调用。`,
 	inputSchema: {
 		type: 'object', additionalProperties: false, required: ['items'],
 		properties: {
@@ -30,6 +30,6 @@ export default {
 	async run(args){
 		const items = (Array.isArray(args.items) ? args.items : []).slice(0, PROGRESS_MAX_ITEMS).map((it)=>({ text: `${(it && it.text) || ''}`.trim().slice(0, 120), status: PROGRESS_STATUSES.indexOf(it && it.status) >= 0 ? it.status : 'todo' })).filter((it)=>it.text);
 		const done = items.filter((it)=>it.status === 'done').length;
-		return { ok: true, data: { items, done, total: items.length }, summary: `进度 ${done}/${items.length}${items.find((it)=>it.status === 'doing') ? `:${items.find((it)=>it.status === 'doing').text}` : ''}` };
+		return { ok: true, data: { items, done, total: items.length }, summary: `进度 ${done}/${items.length}${items.find((it)=>it.status === 'doing') ? `：${items.find((it)=>it.status === 'doing').text}` : ''}` };
 	},
 };

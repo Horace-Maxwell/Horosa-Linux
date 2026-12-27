@@ -3,7 +3,7 @@
 import { registerProcessCache } from '../../../utils/processCacheRegistry';
 import { dateKeyOfStr, toSlashDate } from '../../../utils/dateStrSafe';
 import { setJieqiSeedLocalCache } from '../../../utils/localCalcCache';
-import { userAyanParamsFrom } from '../../../utils/customCalibreStores';
+import { userAyanParamsFrom, ayanKeyPart } from '../../../utils/customCalibreStores';
 import { classicalBackendOverridesFromPlain, chartOrbOverridesFromPlain } from '../../../utils/classicalChartGlobals';
 import request from '../../../utils/request';
 import * as Constants from '../../../utils/constants';
@@ -33,7 +33,7 @@ function getChartCacheKey(params, term, birth){
 		birth,
 		params && params.hsys,
 		params && params.zodiacal,
-		params && params.siderealAyanamsa,
+		params && ayanKeyPart(params.siderealAyanamsa, (k)=>params[k]),
 		params && params.doubingSu28,
 		params && params.termsVariant,
 		params && params.triplicity,

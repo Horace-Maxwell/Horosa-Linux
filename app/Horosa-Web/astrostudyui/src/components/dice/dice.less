@@ -1,0 +1,97 @@
+/* 骰子:三栏骨架与量化盘同一副(germany.less),这里只有本页自己的几样 */
+/* 问题框下面的设置与它隔开 */
+.xq-dice .horosa-astro-input-panel textarea {
+	margin-bottom: 12px;
+}
+
+.xq-dice-roll {
+	width: 100%;
+	margin-top: 12px;
+}
+
+.xq-dice-question {
+	margin: 0 0 6px;
+	color: var(--horosa-text);
+	font-family: var(--horosa-font-ui);
+	font-size: var(--horosa-fs-title);
+	line-height: 1.6;
+}
+
+/* 三颗骰子:字形写大,名字在下 */
+.xq-dice-faces {
+	display: flex;
+	justify-content: space-around;
+	gap: 12px;
+	padding: 14px 0 10px;
+}
+
+.xq-dice-faces > div {
+	display: grid;
+	flex: 1 1 auto;
+	align-content: start;
+	justify-items: center;
+	gap: 10px;
+	min-width: 0;
+	text-align: center;
+}
+
+.xq-dice-faces .xq-ger-glyph {
+	min-height: 52px;
+	color: var(--horosa-accent-strong);
+	font-size: var(--horosa-fs-hero-xl);
+	line-height: 52px;
+}
+
+.xq-dice-number {
+	min-height: 52px;
+	color: var(--horosa-accent-strong);
+	font-family: var(--horosa-font-ui);
+	font-size: var(--horosa-fs-hero-xl);
+	line-height: 52px;
+}
+
+.xq-dice-faces.is-blank .xq-dice-number,
+.xq-dice-faces.is-blank strong {
+	color: var(--horosa-muted);
+}
+
+.xq-dice-faces strong {
+	color: var(--horosa-text);
+	font-size: var(--horosa-fs-body-lg);
+	font-weight: 600;
+}
+
+.xq-dice-meaning h4 {
+	margin: 12px 0 4px;
+	color: var(--horosa-text);
+	font-size: var(--horosa-fs-body);
+	font-weight: 600;
+}
+
+.xq-dice-meaning h4:first-child {
+	margin-top: 0;
+}
+
+.xq-dice-meaning p {
+	margin: 0 0 4px;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.75;
+}
+
+.xq-dice-meaning b {
+	color: var(--horosa-text);
+	font-weight: 600;
+}
+
+.xq-dice-at {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	margin: 6px 0 0;
+	padding-top: 10px;
+	border-top: 1px solid var(--horosa-border-soft);
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-small);
+	font-variant-numeric: tabular-nums;
+}

@@ -1,5 +1,6 @@
 import React from 'react';
-import { currentScriptMode, toDisplayScript, UI_EN } from '../../utils/scriptMode';
+import { SCRIPT_KEEP_CLASS, toDisplayScript } from '../../utils/scriptMode';
+import { isUiPhraseMode } from '../../utils/uiEnglish';
 
 // 风水文案的**行内加粗**渲染。
 //
@@ -16,10 +17,11 @@ import { currentScriptMode, toDisplayScript, UI_EN } from '../../utils/scriptMod
 // 落单的星号(如「三**」这种没配对的)按普通文本原样留下,绝不吞字。
 const BOLD_RE = /\*\*([^*]+)\*\*/g;
 
-export function renderInlineBold(raw, keyPrefix){
+// said = 字已经是界面语言的了:只切粗体,不再换
+export function renderInlineBold(raw, keyPrefix, said){
 	if(typeof raw !== 'string' || raw.indexOf('**') < 0){ return raw; }
-	// 英文档先整句换再切粗体:切开后的半句在对照表里查不到,会整段留中文。切换语言后由 LiqiWorkspace 重画
-	const node = currentScriptMode() === UI_EN ? toDisplayScript(raw, 'fengshui') : raw;
+	// 英文 / 日文档先整句换再切粗体:切开后的半句在对照表里查不到,会整段留中文。切换语言后由 LiqiWorkspace 重画
+	const node = isUiPhraseMode() && !said ? toDisplayScript(raw, 'fengshui') : raw;
 	const out = [];
 	let last = 0;
 	let i = 0;
@@ -46,8 +48,9 @@ export function deepInlineBold(node, keyPrefix){
 	if(Array.isArray(node)){ return node.map((n, i)=>deepInlineBold(n, `${kp}-${i}`)); }
 	if(React.isValidElement(node)){
 		const kids = node.props ? node.props.children : undefined;
-		if(kids === undefined || kids === null || typeof kids === 'function'){ return node; }
-		return React.cloneElement(node, undefined, deepInlineBold(kids, `${kp}-c`));
+		if(kids === undefined || kids === null || typeof kids === 'function' || node.props.className === SCRIPT_KEEP_CLASS){ return node; }   // 标了照原样的一段:字与粗体都已定好
+		const next = deepInlineBold(kids, `${kp}-c`);
+		return Array.isArray(kids) ? React.cloneElement(node, undefined, ...next) : React.cloneElement(node, undefined, next);   // 并排的几个子节点按位传,不当成一条没有 key 的清单
 	}
 	return node;
 }

@@ -158,10 +158,4 @@ public class ConsoleUtility {
     	sb.append(curr).append(" ").append(msgtype).append(": ").append(msg);
     	System.out.println(sb.toString());
     }
-    
-    
-    public static void main(String[] args){
-    	outMesssage("test");
-    	printException(new Exception("exception test"));
-    }
 }

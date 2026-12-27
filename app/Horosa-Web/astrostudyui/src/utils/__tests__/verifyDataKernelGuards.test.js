@@ -70,7 +70,7 @@ describe('🔴 撤销只增不删', ()=>{
 });
 
 describe('🔴 恢复备份:备份里本机没有的那一版整版留下;恢复两次与一次逐字相同', ()=>{
-	test('本机没锁定(改过命题)、备份锁定并跑出显著支持:那一版连同结果收进留档(标恢复时带回)', ()=>{
+	test('本机没锁定(改过命题)、备份锁定并跑出支持:那一版连同结果收进留档(标恢复时带回)', ()=>{
 		saveClaim({ id: 'vSAME', claim: filled('伤官'), title: '甲' });
 		const common = window.localStorage.getItem(VERIFY_CLAIMS_KEY);
 		const lk = lockClaim('vSAME').entry; saveClaimRun('vSAME', run(lk.claim, 'holds'));
@@ -83,7 +83,7 @@ describe('🔴 恢复备份:备份里本机没有的那一版整版留下;恢复
 		expect(back).toMatchObject({ fromRestore: true, sawResult: true });
 		expect(back.lastRun.statements[0].verdict).toBe('holds');
 	});
-	test('两边各自锁定了不同版本:备份那一版的显著支持留得下', ()=>{
+	test('两边各自锁定了不同版本:备份那一版的支持留得下', ()=>{
 		saveClaim({ id: 'vS2', claim: filled('伤官'), title: '乙' });
 		const base = window.localStorage.getItem(VERIFY_CLAIMS_KEY);
 		let lk = lockClaim('vS2').entry; saveClaimRun('vS2', run(lk.claim, 'holds')); const bk = window.localStorage.getItem(VERIFY_CLAIMS_KEY);
@@ -194,9 +194,9 @@ describe('命令行与软件:同一份命题检查', ()=>{
 		expect(claimShapeError(d)).toBe('');
 		expect(()=>V.loadClaim(JSON.parse(JSON.stringify(d)), '/tmp')).not.toThrow();
 	});
-	test('整份裁决的说法与软件一致(「是否全都」的支持只说未见反例)', ()=>{
-		expect(V.totalVerdictZh([{ kind: 'implication', verdict: 'holds' }], 'holds')).toBe('全部命题未见反例');
-		expect(V.totalVerdictZh([{ kind: 'association', verdict: 'holds' }], 'holds')).toBe('全部命题显著支持');
+	test('整份裁决的说法与软件一致(「是否全都」的支持只说没碰到反例)', ()=>{
+		expect(V.totalVerdictZh([{ kind: 'implication', verdict: 'holds' }], 'holds')).toBe('全部命题没碰到反例');
+		expect(V.totalVerdictZh([{ kind: 'association', verdict: 'holds' }], 'holds')).toBe('全部命题支持');
 		expect(V.totalVerdictZh([{ kind: 'implication', verdict: 'holds' }, { kind: 'rate', verdict: 'holds' }], 'holds')).toMatch(/^全部命题通过/);
 		expect(V.totalVerdictZh([{ kind: 'implication', verdict: 'refuted' }, { kind: 'rate', verdict: 'holds' }], 'refuted')).toBe('有命题没通过(有反例 1 条)');
 	});
@@ -209,7 +209,7 @@ describe('内核:反方向的强证据、零例的边界(结果会变)', ()=>{
 		cs.forEach((x)=>K.prepareCase(c, x));
 		return K.evaluateClaim(c, cs)[0];
 	};
-	test('🔴 「更常见」而有条件的 0/100、4/100 对没条件的 50/200:看不出关系(不是「还判不了」)', ()=>{
+	test('🔴 「更常见」而有条件的 0/100、4/100 对没条件的 50/200:没有看出差别(不是「还判不了」)', ()=>{
 		expect(judge([[1, 0, 100], [0, 1, 50], [0, 0, 150]]).verdict).toBe('not_supported');
 		expect(judge([[1, 1, 4], [1, 0, 96], [0, 1, 50], [0, 0, 150]]).verdict).toBe('not_supported');
 		// 方向对、只是有条件且是的太少:照旧还判不了

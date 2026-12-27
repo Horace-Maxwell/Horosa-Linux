@@ -1,20 +1,24 @@
-// 起卦法尾包:手动摇钱逐掷录入(字/背,吃 coinFace 口径)+米卦+掷骰+逐爻四态+测字笔画+方位外应,
-// 统一出口 onCast({ lines:[6 个 0/1 初→上], moving:[1-6] })。另附寻物方位小盘(先天八卦双向量)。
-import { Component } from 'react';
+// 左栏「起卦」里要填东西的几种六爻起法:自己摇的钱(字/背,吃 coinFace 口径)、逐爻四态、米卦、掷骰、两个字的画数、两次声音、只看方位。
+// 一次只画 method 那一种;一直挂着,换起法、换盘式都不丢已经填的。统一出口 onCast({ lines:[6 个 0/1 初→上], moving:[1-6], cast })。
+// 另附寻物方位小盘(先天八卦双向量)。
+import React, { Component } from 'react';
+import { message } from 'antd';
 
-import { XQButton as Button, XQInputNumber as InputNumber, XQSelect as Select, XQSideSection, XQSideNote } from '../xq-ui';
+import { XQButton as Button, XQInputNumber as InputNumber, XQSelect as Select, XQSideNote } from '../xq-ui';
 import { Gua8 } from '../gua/GuaConst';
+import { isUiLongLabels, useUiScriptMode } from '../../utils/uiEnglish';
+import { PAD_STEPS } from './main/castSteps';
 
 const { Option } = Select;
+const YAO_WORD = ['初', '二', '三', '四', '五', '上'];
+const YAO_FROM_TOP = [5, 4, 3, 2, 1, 0];   // 卦从下往上画,录入也按这个次序摆:上爻在最上
 const C = { muted: 'var(--horosa-astro-muted, #928b82)', accent: 'var(--horosa-accent, #e7bd75)', line: 'var(--horosa-astro-line, rgba(215,173,105,0.18))' };
 
-// 单拆重交名相(据一掷结果的少阳/少阴/老阳/老阴,兼容 coinFace 镜像)
+// 一掷是老少阴阳哪一种(兼容 coinFace 镜像);单、拆、重、交是它们摇卦时的叫法
 function tossName(backs, face){
 	const y = coinTossToYao(backs, face);
-	if(y.value === 1 && !y.change){ return { rel: '单', yy: '少阳', mark: '丶', dong: false }; }
-	if(y.value === 0 && !y.change){ return { rel: '拆', yy: '少阴', mark: '--', dong: false }; }
-	if(y.value === 1 && y.change){ return { rel: '重', yy: '老阳', mark: '○', dong: true }; }
-	return { rel: '交', yy: '老阴', mark: '×', dong: true };
+	if(y.change){ return y.value === 1 ? { rel: '重', yy: '老阳', mark: '○', dong: true } : { rel: '交', yy: '老阴', mark: '×', dong: true }; }
+	return y.value === 1 ? { rel: '单', yy: '少阳', mark: '丶', dong: false } : { rel: '拆', yy: '少阴', mark: '--', dong: false };
 }
 
 // 三钱一掷:backs=背面数(0-3);face='standard' 背为阳 /'alt' 字为阳
@@ -56,7 +60,7 @@ export function singleNumberGua(numStr, addend){
 	let down = downcnt % 8 - 1; down = down < 0 ? 7 : down;
 	const dong = upcnt + downcnt;
 	let idx = (dong + (Number(addend) || 0)) % 6 - 1; idx = idx < 0 ? 5 : idx;
-	return { up, down, dongIdx: idx, lines: [...Gua8[down].value, ...Gua8[up].value], moving: [idx + 1] };
+	return { up, down, dongIdx: idx, upSum: upcnt, downSum: downcnt, lines: [...Gua8[down].value, ...Gua8[up].value], moving: [idx + 1] };
 }
 
 export default class LiuYaoCastPad extends Component{
@@ -70,11 +74,12 @@ export default class LiuYaoCastPad extends Component{
 		const backsOf = (isYin) => (isYin ? (mirror ? 1 : 2) : (mirror ? 2 : 1));
 		this.state = {
 			tosses: [0, 1, 2, 3, 4, 5].map(() => backsOf(yin)), // 每爻背面数(0-3),初→上
+			// 先放一组数,改成自己数出来、掷出来的;清空了没补上不起卦
 			mi1: 8, mi2: 8, mi3: 6,
 			dice1: 1, dice2: 1, dice3: 6,
 			fourState: yin ? [8, 8, 8, 8, 8, 8] : [7, 7, 7, 7, 7, 7], // 逐爻四态:6老阴7少阳8少阴9老阳
 			zi1: '', zi2: '',
-			fangwei: 0, hourNum: 1,
+			fangwei: 0, hourNum: '',   // 时辰数空着 = 起卦时间的时辰(props.hourNo)
 			sound1: 1, sound2: 1, // 声音起卦:闻声数(上卦/下卦)
 		};
 	}
@@ -84,8 +89,9 @@ export default class LiuYaoCastPad extends Component{
 			this.setState((st) => ({ tosses: (st.tosses || []).map((b) => 3 - b) }));
 		}
 	}
-	emit(lines, moving){
-		if(this.props.onCast){ this.props.onCast({ lines, moving }); }
+	// cast = 起法与演算,随卦存(见 gua/meihua/castBy.castInfo)
+	emit(lines, moving, cast){
+		if(this.props.onCast){ this.props.onCast({ lines, moving, cast }); }
 	}
 	castCoins = () => {
 		const face = this.props.coinFace || 'standard';
@@ -95,120 +101,144 @@ export default class LiuYaoCastPad extends Component{
 			lines.push(y.value);
 			if(y.change){ moving.push(i + 1); }
 		});
-		this.emit(lines, moving);
+		this.emit(lines, moving, { fa: 'toss' });
 	};
-	castMi = () => { const r = numsToGua(this.state.mi1, this.state.mi2, this.state.mi3); this.emit(r.lines, r.moving); };
-	castDice = () => { const r = numsToGua(this.state.dice1, this.state.dice2, this.state.dice1 + this.state.dice2 + this.state.dice3); this.emit(r.lines, r.moving); };
+	// 几个数都填了才返回;缺了提醒一句
+	filled(...keys){
+		const list = keys.map((k)=>Number(this.state[k]));
+		if(list.every((n)=>n > 0)){ return list; }
+		message.warning('先把几个数都填上');
+		return null;
+	}
+	castMi = () => {
+		const ns = this.filled('mi1', 'mi2', 'mi3');
+		if(!ns){ return; }
+		const [mi1, mi2, mi3] = ns;
+		const r = numsToGua(mi1, mi2, mi3);
+		this.emit(r.lines, r.moving, { fa: 'mi', steps: PAD_STEPS.mi(mi1, mi2, mi3, r.moving[0]) });
+	};
+	castDice = () => {
+		const ns = this.filled('dice1', 'dice2', 'dice3');
+		if(!ns){ return; }
+		const [dice1, dice2, dice3] = ns;
+		const r = numsToGua(dice1, dice2, dice1 + dice2 + dice3);
+		this.emit(r.lines, r.moving, { fa: 'dice', steps: PAD_STEPS.dice(dice1, dice2, dice3, r.moving[0]) });
+	};
 	castFour = () => {
 		const lines = [], moving = [];
 		this.state.fourState.forEach((v, i) => {
 			lines.push(v === 7 || v === 9 ? 1 : 0);
 			if(v === 6 || v === 9){ moving.push(i + 1); }
 		});
-		this.emit(lines, moving);
+		this.emit(lines, moving, { fa: 'four' });
 	};
 	castZi = () => {
-		const n1 = Number(this.state.zi1) || 1, n2 = Number(this.state.zi2) || 1;
+		const ns = this.filled('zi1', 'zi2');
+		if(!ns){ return; }
+		const [n1, n2] = ns;
 		const r = numsToGua(n1, n2, n1 + n2);
-		this.emit(r.lines, r.moving);
+		this.emit(r.lines, r.moving, { fa: 'cezi', steps: PAD_STEPS.cezi(n1, n2, r.moving[0]) });
 	};
-	castFang = () => { const r = fangweiToGua(this.state.fangwei, this.state.hourNum); this.emit(r.lines, r.moving); };
+	castFang = () => {
+		const { fangwei } = this.state;
+		const h = Number(this.state.hourNum) || Number(this.props.hourNo) || 0;
+		if(!h){ message.warning('先填上时辰数'); return; }
+		const r = fangweiToGua(fangwei, h);
+		const n = FANGWEI[fangwei].g + 1;
+		this.emit(r.lines, r.moving, { fa: 'fangwei', steps: PAD_STEPS.fangwei(FANGWEI[fangwei].k, n, h, r.moving[0]) });
+	};
 	castSound = () => {
-		const n1 = Number(this.state.sound1) || 1, n2 = Number(this.state.sound2) || 1;
+		const ns = this.filled('sound1', 'sound2');
+		if(!ns){ return; }
+		const [n1, n2] = ns;
 		const r = numsToGua(n1, n2, n1 + n2);
-		this.emit(r.lines, r.moving);
+		this.emit(r.lines, r.moving, { fa: 'sound', steps: PAD_STEPS.sound(n1, n2, r.moving[0]) });
 	};
-	render(){
+	form(note, body, cast){
+		return (
+			<form className="gzp-form" onSubmit={(e) => { e.preventDefault(); cast(); }}>
+				<XQSideNote>{note}</XQSideNote>
+				{body}
+				<Button htmlType="submit" type="primary" className="gzp-act">起卦</Button>
+			</form>
+		);
+	}
+	num(key, label, more){
+		return <InputNumber min={1} aria-label={label} placeholder={label} value={this.state[key] || undefined} onChange={(v) => this.setState({ [key]: v || '' })} {...more} />;
+	}
+	// 名字在上、数字框在下:几个数并排时看得出哪个是哪个
+	field(key, label, more){
+		return <label className="gzp-field"><span>{label}</span>{this.num(key, label, { placeholder: undefined, ...more })}</label>;
+	}
+	renderToss(){
 		const face = this.props.coinFace || 'standard';
 		return (
-			<XQSideSection iconName="liuyao" title="摇卦录入与更多起卦" storageKey="guazhan.castpad" className="horosa-guazhan-input-section">
-				{this.props.numGuaSlot ? (
-					<div className="horosa-castpad-method">
-						<div className="horosa-guazhan-set-subhead">数字起卦</div>
-						{this.props.numGuaSlot}
-					</div>
-				) : null}
-				<div className="horosa-castpad-method">
-					<div className="horosa-guazhan-set-subhead">逐掷录入 · 手动摇钱</div>
-					<div className="horosa-castpad-hint">选每爻「背」面数;当前口径 {face === 'alt' ? '字为阳' : '背为阳'},三背=老阳 / 三字=老阴</div>
-					{this.state.tosses.map((b, i) => (
-						<div key={i} className="horosa-castpad-toss-row">
-							<span className="horosa-castpad-toss-yao">{['初', '二', '三', '四', '五', '上'][i]}爻</span>
-							<div className="horosa-castpad-toss-btns">
-								{[0, 1, 2, 3].map((n) => (
-									<button key={n} type="button" className={`horosa-castpad-toss-btn${b === n ? ' is-active' : ''}`}
-										onClick={() => { const t = this.state.tosses.slice(); t[i] = n; this.setState({ tosses: t }); }}>{n}背</button>
-								))}
+			<>
+				<p className="gzp-hint" title={face === 'alt' ? '字算阳：三枚全是字为老阳，全是背为老阴。' : '背算阳：三枚全是背为老阳，全是字为老阴。'}>背朝上的枚数</p>
+				<div className="gzp-toss">
+					{YAO_FROM_TOP.map((i) => {
+						const b = this.state.tosses[i];
+						const nm = tossName(b, face);
+						return (
+							<div key={i} className="horosa-castpad-toss-row" role="group" aria-label={`${YAO_WORD[i]}爻`}>
+								<span className="horosa-castpad-toss-yao">{`${YAO_WORD[i]}爻`}</span>
+								<div className="horosa-castpad-toss-btns">
+									{[0, 1, 2, 3].map((n) => (
+										<button key={n} type="button" className="gzp-tab" aria-pressed={b === n} aria-label={`${n}背`}
+											onClick={() => { const t = this.state.tosses.slice(); t[i] = n; this.setState({ tosses: t }); }}>{n}</button>
+									))}
+								</div>
+								<span className={`gzp-toss-name${nm.dong ? ' is-dong' : ''}`}>{`${nm.rel}·${nm.yy}`}<i aria-hidden="true">{nm.mark}</i></span>
 							</div>
-							{/* 单拆重交名相:据当前口径的一掷结果 */}
-							{(() => { const nm = tossName(b, face); return <span className="horosa-castpad-toss-name" style={{ marginLeft: 8, fontSize: 11.5, color: nm.dong ? C.accent : C.muted, whiteSpace: 'nowrap' }}>{nm.rel}·{nm.yy}·{nm.mark}{nm.dong ? '(动)' : ''}</span>; })()}
-						</div>
-					))}
-					<Button className="horosa-castpad-cast" onClick={this.castCoins}>按录入成卦</Button>
+						);
+					})}
 				</div>
-				<div className="horosa-castpad-method">
-					<div className="horosa-guazhan-set-subhead">米卦 · 三撮粒数</div>
-					<div className="horosa-castpad-row">
-						<InputNumber min={1} value={this.state.mi1} onChange={(v) => this.setState({ mi1: v || 1 })} />
-						<InputNumber min={1} value={this.state.mi2} onChange={(v) => this.setState({ mi2: v || 1 })} />
-						<InputNumber min={1} value={this.state.mi3} onChange={(v) => this.setState({ mi3: v || 1 })} />
-						<Button onClick={this.castMi}>成卦</Button>
-					</div>
-				</div>
-				<div className="horosa-castpad-method">
-					<div className="horosa-guazhan-set-subhead">掷骰 · 上／下／和定动</div>
-					<div className="horosa-castpad-row">
-						<InputNumber min={1} max={8} value={this.state.dice1} onChange={(v) => this.setState({ dice1: v || 1 })} />
-						<InputNumber min={1} max={8} value={this.state.dice2} onChange={(v) => this.setState({ dice2: v || 1 })} />
-						<InputNumber min={1} max={6} value={this.state.dice3} onChange={(v) => this.setState({ dice3: v || 1 })} />
-						<Button onClick={this.castDice}>成卦</Button>
-					</div>
-				</div>
-				<div className="horosa-castpad-method">
-					{/* 措辞避让:「灵棋」现为独立技法(卜·其他→灵棋经,125 卦体系),此处四态录入改称牙牌/抽签免混淆 */}
-					<div className="horosa-guazhan-set-subhead">逐爻四态 · 牙牌／抽签</div>
-					<div className="horosa-castpad-four">
-						{this.state.fourState.map((v, i) => (
-							<Select key={i} size="small" dropdownMatchSelectWidth={false} value={v}
-								onChange={(nv) => { const t = this.state.fourState.slice(); t[i] = nv; this.setState({ fourState: t }); }}>
-								<Option value={7}>{['初', '二', '三', '四', '五', '上'][i]}·少阳</Option>
-								<Option value={8}>少阴</Option>
-								<Option value={9}>老阳○</Option>
-								<Option value={6}>老阴✕</Option>
-							</Select>
-						))}
-					</div>
-					<Button className="horosa-castpad-cast" onClick={this.castFour}>成卦</Button>
-				</div>
-				<div className="horosa-castpad-method">
-					<div className="horosa-guazhan-set-subhead">测字 · 前字画上卦／后字画下卦</div>
-					<div className="horosa-castpad-row">
-						<InputNumber min={1} placeholder="前字笔画" value={this.state.zi1 || undefined} onChange={(v) => this.setState({ zi1: v })} />
-						<InputNumber min={1} placeholder="后字笔画" value={this.state.zi2 || undefined} onChange={(v) => this.setState({ zi2: v })} />
-						<Button onClick={this.castZi}>成卦</Button>
-					</div>
-				</div>
-				<div className="horosa-castpad-method">
-					<div className="horosa-guazhan-set-subhead">声音外应 · 闻声成卦</div>
-					<XQSideNote>闻声之数定上卦、再闻(或何方之声)定下卦,两数之和定动爻</XQSideNote>
-					<div className="horosa-castpad-row">
-						<InputNumber min={1} placeholder="上卦声数" value={this.state.sound1} onChange={(v) => this.setState({ sound1: v || 1 })} />
-						<InputNumber min={1} placeholder="下卦声数" value={this.state.sound2} onChange={(v) => this.setState({ sound2: v || 1 })} />
-						<Button onClick={this.castSound}>成卦</Button>
-					</div>
-				</div>
-				<div className="horosa-castpad-method">
-					<div className="horosa-guazhan-set-subhead">方位外应</div>
-					<div className="horosa-castpad-row">
-						<Select dropdownMatchSelectWidth={false} value={this.state.fangwei} onChange={(v) => this.setState({ fangwei: v })}>
-							{FANGWEI.map((f, i) => <Option key={f.k} value={i}>{f.k}</Option>)}
-						</Select>
-						<InputNumber min={1} max={12} placeholder="时辰数" value={this.state.hourNum} onChange={(v) => this.setState({ hourNum: v || 1 })} />
-						<Button onClick={this.castFang}>成卦</Button>
-					</div>
-				</div>
-			</XQSideSection>
+			</>
 		);
+	}
+	renderFour(){
+		return (
+			<div className="gzp-four">
+				{YAO_FROM_TOP.map((i) => (
+					<label key={i} className="gzp-num"><span>{`${YAO_WORD[i]}爻`}</span>
+						<Select value={this.state.fourState[i]} aria-label={`${YAO_WORD[i]}爻`}
+							onChange={(nv) => { const t = this.state.fourState.slice(); t[i] = nv; this.setState({ fourState: t }); }}>
+							<Option value={7}>少阳</Option>
+							<Option value={8}>少阴</Option>
+							<Option value={9}>老阳○</Option>
+							<Option value={6}>老阴✕</Option>
+						</Select>
+					</label>
+				))}
+			</div>
+		);
+	}
+	render(){
+		switch(this.props.method){
+			case 'toss': return this.form('第一次是初爻。老阳、老阴是动爻。', this.renderToss(), this.castCoins);
+			case 'four': return this.form('老阳、老阴是动爻。', this.renderFour(), this.castFour);
+			case 'mi': return this.form('头两撮定上卦和下卦，第三撮定动爻。', (
+				<div className="gzp-pair is-three">{this.field('mi1', '第一撮')}{this.field('mi2', '第二撮')}{this.field('mi3', '第三撮')}</div>
+			), this.castMi);
+			case 'dice': return this.form('头两次定上卦和下卦，三次加起来定动爻。', (
+				<div className="gzp-pair is-three">{this.field('dice1', '第一次', { max: 8 })}{this.field('dice2', '第二次', { max: 8 })}{this.field('dice3', '第三次', { max: 6 })}</div>
+			), this.castDice);
+			case 'cezi': return this.form('前一个字的画数作上卦，后一个作下卦，两数相加定动爻。', (
+				<div className="gzp-pair">{this.field('zi1', '前字画数')}{this.field('zi2', '后字画数')}</div>
+			), this.castZi);
+			case 'sound': return this.form('先听见的几声作上卦，后听见的几声作下卦，两数相加定动爻。', (
+				<div className="gzp-pair">{this.field('sound1', '先听见几声')}{this.field('sound2', '后听见几声')}</div>
+			), this.castSound);
+			case 'fangwei': return this.form('动静从哪一方来，那一方的卦作上卦，加上时辰数定下卦和动爻。时辰数：子一、丑二，到亥十二；空着就用上面时间的时辰。', (
+				<>
+					<Select dropdownMatchSelectWidth={false} aria-label="哪一方" value={this.state.fangwei} onChange={(v) => this.setState({ fangwei: v })}>
+						{FANGWEI.map((f, i) => <Option key={f.k} value={i}>{f.k}</Option>)}
+					</Select>
+					<label className="gzp-num"><span>时辰数</span>{this.num('hourNum', '时辰数', { max: 12, placeholder: this.props.hourNo ? `${this.props.hourNo}` : undefined })}</label>
+				</>
+			), this.castFang);
+			default: return null;
+		}
 	}
 }
 
@@ -228,12 +258,19 @@ export function xunWuCompute(lines){
 	return { up, down, upFang, downFang, personHint: PERSON_FRAME[upFang], combined: key };
 }
 export function LiuYaoXunWu({ lines }){
+	useUiScriptMode();
 	const r = xunWuCompute(lines);
-	if(!r){ return <div style={{ color: C.muted, fontSize: 12 }}>起卦后显示寻物方位。</div>; }
+	if(!r){ return <div style={{ color: C.muted, fontSize: 12 }}>还没起卦</div>; }
 	return (
 		<div style={{ border: `1px solid ${C.line}`, borderRadius: 8, padding: '8px 10px', fontSize: 13 }}>
-			<div>上卦 <b style={{ color: C.accent }}>{r.up}</b>(先天{r.upFang}→身位「{r.personHint}」) + 下卦 <b style={{ color: C.accent }}>{r.down}</b>(地理{r.downFang})</div>
-			<div style={{ marginTop: 4 }}>合成方位:<b style={{ color: C.accent }}>{r.combined || '—'}</b>　<span style={{ color: C.muted, fontSize: 12 }}>(今法:双向量合成,占遗失作方位参考)</span></div>
+			{isUiLongLabels() ? (
+				// 英文 / 日文:方位、身位各自译(连写的「先天西→身位「左」」对不上译表)
+				<div data-horosa-i18n="liuyaotab guazhan">
+					<div><span>上卦</span> <b style={{ color: C.accent }}>{r.up}</b>{': '}<span>先天方位</span> <span>{r.upFang}</span> → <span>身位</span> <span>{r.personHint}</span></div>
+					<div><span>下卦</span> <b style={{ color: C.accent }}>{r.down}</b>{': '}<span>地理方位</span> <span>{r.downFang}</span></div>
+				</div>
+			) : <div>上卦 <b style={{ color: C.accent }}>{r.up}</b>(先天{r.upFang}→身位「{r.personHint}」) + 下卦 <b style={{ color: C.accent }}>{r.down}</b>(地理{r.downFang})</div>}
+			<div style={{ marginTop: 4 }}><span>合成方位：</span><b style={{ color: C.accent }} data-horosa-i18n="liuyaotab guazhan">{r.combined || '—'}</b>　<span style={{ color: C.muted, fontSize: 12 }}>(今法：双向量合成，占遗失作方位参考)</span></div>
 		</div>
 	);
 }

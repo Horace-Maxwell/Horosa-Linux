@@ -1,0 +1,403 @@
+// 诸方四页的主画面与右栏里各页自己的件(类名前缀 zfx-);中栏骨架、换法、右栏的卡与行在 stageParts.less。颜色字号全走全站令牌,亮暗随主题。
+
+// 窗口矮到主画面放不下时在这里面滚,不压到下面那行字
+.zfx-scene { flex: 1 1 0; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding-top: 10px; overflow-x: hidden; overflow-y: auto; }
+.zfx-moved {
+	flex: 0 0 auto;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: center;
+	gap: 2px 14px;
+	min-height: 24px;
+	padding-top: 8px;
+	color: var(--horosa-muted);
+	font-size: var(--horosa-fs-small);
+}
+// ───────── 图形 ─────────
+.zfx-glyph { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.zfx-glyph-svg { flex: 0 0 auto; display: block; }
+.zfx-num { fill: currentColor; }
+.zfx-num-shell { fill: none; stroke: currentColor; stroke-width: 1.5; }
+// 十三月亮历四色:红 / 白 / 蓝 / 黄
+.zfx-glyph-svg, .zfx-tzgrid-head, .zfx-dw-seal {
+	&.is-c0 { color: var(--horosa-bazi-fire); }
+	&.is-c1 { color: var(--horosa-text); }
+	&.is-c2 { color: var(--horosa-bazi-water); }
+	&.is-c3 { color: var(--horosa-bazi-earth); }
+}
+
+// ───────── 玛雅日轮 ─────────
+.zfx-wheel {
+	flex: 1 1 340px;
+	min-height: 340px;
+	cursor: grab;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	svg { display: block; width: 100%; height: 100%; }
+	&.is-dragging { cursor: grabbing; }
+	&:focus { outline: none; }
+	&:focus-visible .zfx-hand-tip { fill: var(--horosa-text); }
+	&:focus-visible .zfx-hand { stroke-width: 3; }
+}
+.zfx-ring-face { fill: var(--horosa-accent-soft); fill-opacity: 0.22; fill-rule: evenodd; }
+.zfx-ring-now { fill: var(--horosa-accent-soft); }
+.zfx-ring-ticks { fill: none; stroke: var(--horosa-border-strong); stroke-width: 1; }
+.zfx-ring-lines { fill: none; stroke: var(--horosa-border-strong); stroke-width: 1.2; }
+.zfx-ring-line { fill: none; stroke: var(--horosa-border-strong); stroke-width: 1.2; }
+.zfx-ring-label { color: var(--horosa-text-soft); fill: var(--horosa-text-soft); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title-sm); }
+.zfx-ring-hb .zfx-ring-label { font-size: var(--horosa-fs-body-lg); }
+.zfx-ring-label.is-on { color: var(--horosa-accent-strong); fill: var(--horosa-accent-strong); }
+.zfx-ring-birth { fill: var(--horosa-text); stroke: var(--horosa-surface-solid); stroke-width: 2; }
+.zfx-hand { fill: none; stroke: var(--horosa-accent); stroke-width: 1.8; }
+.zfx-hand-tip { fill: var(--horosa-accent); }
+.zfx-hub { color: var(--horosa-text); fill: var(--horosa-text); font-family: var(--horosa-font-ui); .is-hero { color: var(--horosa-accent-strong); stroke-width: 1.3; } }
+.zfx-hub-date { fill: var(--horosa-muted); font-size: var(--horosa-fs-title-sm); font-variant-numeric: tabular-nums; }
+.zfx-hub-name { font-size: var(--horosa-fs-hero-xl); }
+.zfx-hub-haab { fill: var(--horosa-text-soft); font-size: var(--horosa-fs-heading); }
+.zfx-hub-rule { fill: none; stroke: var(--horosa-border); stroke-width: 1; }
+.zfx-hub-count { font-size: var(--horosa-fs-heading); font-variant-numeric: tabular-nums; }
+.zfx-hub-unit { fill: var(--horosa-muted); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-subtitle); }
+
+// ───────── 七天条 ─────────
+.zfx-strip { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding-top: 12px; }
+.zfx-strip-days { flex: 1 1 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); min-width: 0; }
+.zfx-strip-step {
+	flex: 0 0 auto;
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: var(--horosa-text-soft);
+	cursor: pointer;
+	&:hover { background: var(--horosa-accent-soft); color: var(--horosa-accent-strong); }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 1px; }
+	&:disabled { color: var(--horosa-text-disabled); cursor: default; background: transparent; }
+}
+.zfx-day {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 3px;
+	min-width: 0;
+	padding: 7px 4px 8px;
+	border: 1px solid transparent;
+	border-radius: 10px;
+	background: transparent;
+	color: var(--horosa-text-soft);
+	line-height: 1.35;
+	cursor: pointer;
+	&:hover { background: var(--horosa-accent-soft); }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: -1px; }
+	&[aria-current='date'] { border-color: var(--horosa-accent); color: var(--horosa-text); }
+	&.is-birth .zfx-day-date::after { content: ''; display: inline-block; width: 5px; height: 5px; margin-inline-start: 5px; border-radius: 50%; background: var(--horosa-accent); vertical-align: middle; }
+}
+.zfx-day-date { color: var(--horosa-muted); font-size: var(--horosa-fs-small); font-variant-numeric: tabular-nums; }
+.zfx-day-name { font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-subtitle); }
+.zfx-day-sub { color: var(--horosa-muted); font-size: var(--horosa-fs-small); text-align: center; }
+
+// ───────── 十三月亮历 ─────────
+.zfx-kin { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 26px; padding: 6px 0 16px; }
+.zfx-kin-text { min-width: ~"min(190px, 100%)"; }
+.zfx-kin-no {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+	font-family: var(--horosa-font-ui);
+	span { color: var(--horosa-muted); font-size: var(--horosa-fs-title); }
+	strong { color: var(--horosa-accent-strong); font-size: calc(var(--horosa-fs-hero-xl) * 1.45); font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
+}
+.zfx-kin-name { font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-display); line-height: 1.4; }
+.zfx-kin-date { margin-top: 2px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body-lg); }
+.zfx-tzgrid {
+	flex: 1 1 294px;
+	min-height: 294px;
+	display: grid;
+	grid-template-columns: repeat(20, minmax(0, 1fr));
+	grid-template-rows: 32px repeat(13, minmax(20px, 1fr));
+	border-bottom: 1px solid var(--horosa-border);
+	border-inline-end: 1px solid var(--horosa-border);
+}
+.zfx-tzgrid-head {
+	display: grid;
+	place-items: center;
+	border-bottom: 1px solid var(--horosa-border);
+	&.is-on { background: var(--horosa-accent-soft); border-radius: 8px 8px 0 0; }
+}
+.zfx-cell {
+	min-width: 0;
+	padding: 0;
+	border: 0;
+	border-top: 1px solid var(--horosa-border);
+	border-inline-start: 1px solid var(--horosa-border);
+	background: transparent;
+	color: var(--horosa-muted);
+	font-size: var(--horosa-fs-small);
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+	&:hover { background: var(--horosa-accent-soft); color: var(--horosa-text); }
+	&:focus-visible { position: relative; z-index: 1; outline: var(--horosa-focus-outline); outline-offset: -2px; }
+	&.is-wave { background: var(--horosa-accent-soft); color: var(--horosa-text); }
+	&.is-now { background: var(--horosa-accent); color: var(--horosa-on-accent); font-size: var(--horosa-fs-body-lg); font-weight: 700; }
+}
+// 中栏窄:格子只剩二十来像素,三位数要排得下
+.zfx-tzgrid.is-narrow .zfx-cell { font-size: var(--horosa-fs-caption); }
+// 再窄:一格不小于 26 像素,方阵自己横向滚
+.zfx-tzgrid.is-tight { grid-template-columns: repeat(20, minmax(26px, 1fr)); overflow-x: auto; overflow-y: hidden; }
+.zfx-moon {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(~"max(28px, 13.5%)", 1fr));
+	gap: 2px;
+	margin-top: 10px;
+	button {
+		height: 30px;
+		padding: 0;
+		border: 0;
+		border-radius: 6px;
+		background: transparent;
+		color: var(--horosa-text-soft);
+		font-size: var(--horosa-fs-body);
+		font-variant-numeric: tabular-nums;
+		cursor: pointer;
+		&:hover { background: var(--horosa-accent-soft); }
+		&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: -1px; }
+		&[aria-current='date'] { background: var(--horosa-accent); color: var(--horosa-on-accent); font-weight: 700; }
+	}
+}
+
+// 圆盘看法:外圈图腾、内圈调性
+.zfx-wheel.is-still { cursor: default; }
+.zfx-dw-seal, .zfx-dw-tone {
+	cursor: pointer;
+	> path:first-child { fill: transparent; stroke: var(--horosa-border-strong); stroke-width: 1.2; }
+	> text { fill: var(--horosa-muted); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title-sm); font-variant-numeric: tabular-nums; }
+	&:hover > path:first-child { fill: var(--horosa-accent-soft); }
+	&.is-on > path:first-child { fill: var(--horosa-accent-soft); stroke: var(--horosa-accent); stroke-width: 2.4; }
+	&.is-on > text { fill: var(--horosa-accent-strong); font-weight: 700; }
+	&:focus { outline: none; }
+	&:focus-visible > path:first-child { stroke: var(--horosa-text); stroke-width: 3; }
+}
+.zfx-dw-tone > text { font-size: var(--horosa-fs-heading); }
+.zfx-dw-kin { fill: var(--horosa-accent-strong); font-size: calc(var(--horosa-fs-hero-xl) * 1.8); font-variant-numeric: tabular-nums; }
+.zfx-dw-name { font-size: var(--horosa-fs-display); }
+
+// ───────── 人类图 ─────────
+// 图例:一小段线 = 门 / 通道的颜色,小方块 = 中心
+.zfx-hd-legend {
+	align-items: center;
+	gap: 4px 22px;
+	color: var(--horosa-text-soft);
+	> span { display: inline-flex; align-items: center; gap: 7px; }
+	i { width: 24px; height: 5px; border-radius: 2px; background: var(--horosa-text); }
+	i.is-des { background: var(--horosa-danger); }
+	i.is-both { background: repeating-linear-gradient(90deg, var(--horosa-text) 0 6px, var(--horosa-danger) 6px 12px); }
+	i.is-on { width: 13px; height: 13px; box-sizing: border-box; border: 2px solid var(--horosa-accent); background: var(--horosa-accent-soft); }
+}
+.zfx-hd { flex: 1 1 470px; display: flex; justify-content: center; gap: 14px; min-height: 470px; }
+.zfx-hd-board { flex: 1 1 440px; min-width: 0; max-width: 600px; height: 100%; font-family: var(--horosa-font-ui); }
+.zfx-hd-points { flex: 0 100 116px; min-width: max-content; display: flex; flex-direction: column; justify-content: center; }
+// 中栏窄:图占满一行,两列点排到图下面
+.zfx-hd.is-narrow { flex: 0 0 auto; flex-wrap: wrap; gap: 16px 20px; .zfx-hd-board { order: -1; flex: 0 0 100%; max-width: 100%; height: auto; max-height: 627px; } .zfx-hd-points { flex: 1 1 0; } }
+.zfx-hd-points-title { padding: 0 6px 8px; font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title-sm); }
+.zfx-hd-point {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 7px 6px;
+	white-space: nowrap;
+	border: 0;
+	border-top: 1px solid var(--horosa-border);
+	background: transparent;
+	color: var(--horosa-text);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.4;
+	text-align: start;
+	cursor: pointer;
+	span { min-width: 0; color: var(--horosa-muted); overflow-wrap: break-word; }
+	strong { flex: 0 0 auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+	&:hover, &[aria-pressed='true'] { background: var(--horosa-accent-soft); }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: -2px; }
+}
+.zfx-hd-points.is-des .zfx-hd-points-title,
+.zfx-hd-points.is-des .zfx-hd-point strong { color: var(--horosa-danger); }
+.zfx-hd-bases path { fill: none; stroke: var(--horosa-border); stroke-width: 4; stroke-linejoin: round; }
+.zfx-hd-half path { fill: none; stroke-width: 3; stroke-linejoin: round; }
+.zfx-hd-half.is-whole path { stroke-width: 6; }
+.zfx-hd-half .is-per { stroke: var(--horosa-text); }
+.zfx-hd-half .is-des { stroke: var(--horosa-danger); }
+.zfx-hd-half .is-dash { stroke-dasharray: 6 6; }
+.zfx-hd-hit { fill: none; stroke: transparent; stroke-width: 16; cursor: pointer; pointer-events: stroke; &.is-pick { stroke: var(--horosa-accent-soft); } &:hover { stroke: var(--horosa-accent-soft); } }
+.zfx-hd-center {
+	cursor: pointer;
+	> path { fill: var(--horosa-surface-solid); stroke: var(--horosa-border-strong); stroke-width: 1.4; stroke-linejoin: round; }
+	> text { fill: var(--horosa-muted); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title-sm); }
+	> .is-small { font-size: var(--horosa-fs-body-lg); }
+	> .zfx-hd-tint { fill: var(--horosa-accent-soft); stroke: none; }
+	&.is-on > path:first-child { stroke: var(--horosa-accent); stroke-width: 2; }
+	&.is-on > text { fill: var(--horosa-accent-strong); }
+	&:hover > path:first-child, &.is-pick > path:first-child { stroke: var(--horosa-accent-strong); stroke-width: 3; }
+	&:focus { outline: none; }
+	&:focus-visible > path:first-child { stroke: var(--horosa-text); stroke-width: 3; }
+}
+.zfx-hd-gate {
+	cursor: pointer;
+	circle { fill: transparent; stroke: transparent; }
+	text { fill: var(--horosa-muted); font-size: var(--horosa-fs-small); font-variant-numeric: tabular-nums; }
+	&.is-per circle, &.is-both circle { fill: var(--horosa-text); }
+	&.is-des circle, &.is-both path { fill: var(--horosa-danger); }
+	&.is-per text, &.is-des text, &.is-both text { fill: var(--horosa-surface-solid); font-weight: 700; }
+	&:hover circle, &.is-pick circle { stroke: var(--horosa-accent); stroke-width: 2.5; }
+}
+
+// ───────── 灵名字母 ─────────
+.zfx-heb { font-family: "New Peninim MT", "Raanana", "Arial Hebrew", var(--horosa-font-ui); line-height: 1; }
+.zfx-spirit { margin: auto 0; min-width: 0; }
+.zfx-spirit-word { display: flex; flex-direction: row-reverse; justify-content: center; gap: 6px; }
+.zfx-letter {
+	flex: 1 1 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	max-width: 150px;
+	padding: 18px 6px 14px;
+	border: 1px solid transparent;
+	border-radius: 14px;
+	background: transparent;
+	color: var(--horosa-text);
+	line-height: 1.5;
+	cursor: pointer;
+	.zfx-heb { margin-bottom: 22px; font-size: calc(var(--horosa-fs-hero-xl) * 3.2); }
+	&:hover { background: var(--horosa-accent-soft); }
+	&[aria-pressed='true'] { border-color: var(--horosa-accent); }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 1px; }
+	&:disabled { cursor: default; background: transparent; }
+}
+.zfx-letter-name { white-space: nowrap; font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title); color: var(--horosa-accent-strong); }
+.zfx-letter-from { font-size: var(--horosa-fs-body); }
+.zfx-letter-pos { color: var(--horosa-muted); font-size: var(--horosa-fs-small); font-variant-numeric: tabular-nums; }
+.zfx-abc-title { margin: 40px 0 12px; color: var(--horosa-muted); font-size: var(--horosa-fs-body); text-align: center; }
+.zfx-abc { display: flex; flex-direction: row-reverse; border-top: 1px solid var(--horosa-border); border-bottom: 1px solid var(--horosa-border); }
+.zfx-abc-cell {
+	flex: 1 1 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 5px;
+	min-width: 0;
+	padding: 10px 0 8px;
+	border: 0;
+	background: transparent;
+	color: var(--horosa-muted);
+	font-size: var(--horosa-fs-caption);
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+	.zfx-heb { font-size: var(--horosa-fs-display); }
+	&:hover { background: var(--horosa-accent-soft); }
+	&.is-used .zfx-heb { color: var(--horosa-accent-strong); }
+	&[aria-pressed='true'] { background: var(--horosa-accent-soft); }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: -2px; }
+}
+.zfx-houses { display: flex; justify-content: center; gap: 6px; }
+.zfx-house {
+	flex: 1 1 0;
+	display: grid;
+	grid-template-columns: auto auto;
+	justify-content: center;
+	align-content: start;
+	align-items: baseline;
+	gap: 0 12px;
+	min-width: 0;
+	max-width: 158px;
+	padding: 12px 10px;
+	border: 1px solid transparent;
+	border-radius: 12px;
+	background: transparent;
+	color: var(--horosa-text);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.6;
+	text-align: start;
+	cursor: pointer;
+	.zfx-heb { grid-row: ~"1 / 4"; align-self: center; font-size: var(--horosa-fs-hero-xl); }
+	&:hover { background: var(--horosa-accent-soft); }
+	&[aria-pressed='true'] { border-color: var(--horosa-accent); }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 1px; }
+}
+// 中栏窄:字在上、名目在下
+.zfx-spirit.is-narrow .zfx-house { grid-template-columns: auto; justify-items: center; padding: 10px 4px; .zfx-heb { grid-row: auto; margin-bottom: 8px; } }
+.zfx-spirit.is-narrow .zfx-abc-title { margin-top: 26px; }
+// 再窄:五个大字收小,字母表排成两行,一行十一个
+.zfx-spirit.is-tight {
+	.zfx-letter .zfx-heb { margin-bottom: 14px; font-size: calc(var(--horosa-fs-hero-xl) * 1.7); }
+	.zfx-letter { flex: 1 1 auto; padding: 12px 2px; text-align: center; }
+	.zfx-letter-name { font-size: var(--horosa-fs-subtitle); }
+	.zfx-abc { flex-wrap: wrap; }
+	.zfx-abc-cell { flex: 0 0 9.09%; }
+	.zfx-houses { flex-wrap: wrap; }
+	.zfx-house { flex: 0 0 30%; }
+}
+.zfx-house-no { font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-subtitle); white-space: nowrap; }
+.zfx-house-lord { color: var(--horosa-text-soft); }
+.zfx-house-score { color: var(--horosa-muted); font-size: var(--horosa-fs-small); }
+
+// ───────── 右栏 ─────────
+.zfx-next > div {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0 12px;
+	padding: 8px 0;
+	border-top: 1px solid var(--horosa-border);
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+}
+.zfx-table {
+	width: 100%;
+	margin-bottom: 8px;
+	border-collapse: collapse;
+	font-size: var(--horosa-fs-body);
+	line-height: 1.5;
+	th, td { padding: 7px 0; border-top: 1px solid var(--horosa-border); font-weight: 400; text-align: start; vertical-align: baseline; }
+	th { color: var(--horosa-text); }
+	th i { color: var(--horosa-muted); font-size: var(--horosa-fs-small); font-style: normal; }
+	td { color: var(--horosa-muted); }
+	.is-num { color: var(--horosa-text); font-weight: 600; text-align: end; font-variant-numeric: tabular-nums; }
+}
+.zfx-corr {
+	margin-bottom: 8px;
+	button {
+		display: grid;
+		/* 长历那一串数字不能断,也不能被右边的日名压住:放不下时日名自己换行 */
+		grid-template-columns: max-content max-content minmax(0, 1fr) max-content max-content;
+		align-items: baseline;
+		gap: 0 9px;
+		width: 100%;
+		padding: 9px 6px;
+		border: 0;
+		border-top: 1px solid var(--horosa-border);
+		background: transparent;
+		color: var(--horosa-text-soft);
+		font-size: var(--horosa-fs-small);
+		font-variant-numeric: tabular-nums;
+		text-align: start;
+		cursor: pointer;
+		strong { font-size: var(--horosa-fs-body); font-weight: 600; }
+		&:hover { background: var(--horosa-accent-soft); }
+		&[aria-checked='true'] { background: var(--horosa-accent-soft); color: var(--horosa-text); strong { color: var(--horosa-accent-strong); } }
+		&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: -2px; }
+	}
+}
+:root[data-horosa-room~='le1700'][data-horosa-script='ja'] .zfx-corr button {   /* トウモロコシ:日名排在长历下面一行 */
+	grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+	> :nth-child(3) { grid-row: 2; grid-column: 2; }
+}
+.zfx-gate-mark { &.is-des { color: var(--horosa-danger); } &.is-per { color: var(--horosa-text); } }

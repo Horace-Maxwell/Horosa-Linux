@@ -15,6 +15,7 @@ const EXEMPT = {
 	'components/astro3d/Astro3D.js|Astro3D|_morphToken': '动画令牌:startMorph / finishMorph 是同一段过渡动画的起止,后一段动画作废前一段正是本意',
 	'components/astro3d/PDSphereEngine.js|PDSphereEngine|_playToken': '动画令牌:播放 / 旋转 / 复位共用一条动画时间线,新动作作废旧动画正是本意',
 	'components/dunjia/DunJiaMain.js|DunJiaMain|requestSeq': '同一张盘的两条起法(改时间取历法再出盘 / 改档就地重算)写同一处 state.pan:后发的那次代表最新的时间 + 档位,先发的不论哪条都该作废;被作废那次挂的加载态由后发那次收(落屏或去重命中时清)',
+	'components/fengshui/FengShuiMain.js|FengShuiMain|restoreSeq': '中栏只有一张图:载入事盘 / 选图片 / 用空白图都在换这一张,后发的那次作废先发的正是本意;作废时「正在打开」由后发那次收',
 	'components/huangji/HuangJiMain.js|HuangJiMain|requestSeq': '载入存案覆盖在途起盘(覆盖语义),载入时自己清 loading;载入后补正文按同一代次防被新起盘覆盖',
 };
 

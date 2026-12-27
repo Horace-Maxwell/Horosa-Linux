@@ -60,6 +60,7 @@ SECTION_LABELS = {
     "地乙": "地乙",
     "四神": "四神",
     "直符": "直符",
+    "飛符": "飞符",
     "文昌": "文昌",
     "始擊": "始击",
     "處境": "处境",
@@ -70,9 +71,12 @@ SECTION_LABELS = {
     "臣基": "臣基",
     "民基": "民基",
     "五福": "五福",
+    "天皇": "天皇",
     "帝符": "帝符",
+    "天時": "天时",
     "太尊": "太尊",
     "飛鳥": "飞鸟",
+    "五行": "五行",
     "三風": "三风",
     "五風": "五风",
     "八風": "八风",
@@ -202,7 +206,7 @@ def _display_value(value, label=None):
         return _format_lunar(value)
     if label == "年號":
         return _sanitize_reign_year(value)
-    if label in ["太乙落宮", "五福", "飛鳥", "三風", "五風", "八風", "大游", "小游", "主將", "主參", "客將", "客參"]:
+    if label in ["太乙落宮", "五福", "飛鳥", "五行", "三風", "五風", "八風", "大游", "小游", "主將", "主參", "客將", "客參"]:
         palace = _palace(value)
         number = _calc_num(value)
         if palace and number:
@@ -301,7 +305,7 @@ def _build_sections(raw):
         ("起盘", ["太乙計", "太乙公式類別", "公元日期", "出生日期", "干支", "出生干支", "農曆", "年號", "紀元", "太歲", "局式", "命局", "五子元局", "陽九", "百六"]),
         ("命法", ["性別", "安命宮", "安身宮", "飛祿", "飛馬", "黑符", "出身卦", "年卦", "月卦", "日卦", "時卦", "分卦"]),
         ("命宫行限", ["天盤", "十二命宮排列", "陽九行限", "百六行限"]),
-        ("太乙诸神", ["太乙落宮", "太乙", "天乙", "地乙", "四神", "直符", "文昌", "始擊", "處境", "合神", "計神", "定目", "君基", "臣基", "民基", "五福", "帝符", "太尊", "飛鳥"]),
+        ("太乙诸神", ["太乙落宮", "太乙", "天乙", "地乙", "四神", "直符", "飛符", "文昌", "始擊", "處境", "合神", "計神", "定目", "君基", "臣基", "民基", "五福", "天皇", "帝符", "天時", "太尊", "飛鳥", "五行"]),
         ("风游", ["三風", "五風", "八風", "大游", "小游"]),
         ("主客定算", ["主算", "主將", "主參", "客算", "客將", "客參", "定算"]),
         ("八门与宿曜", ["金函玉鏡", "二十八宿值日", "太歲二十八宿", "太歲值宿斷事", "始擊二十八宿", "始擊值宿斷事", "十天干歲始擊落宮預測", "八門值事", "八門分佈", "八宮旺衰"]),
@@ -347,9 +351,12 @@ def _build_palace_marks(pan):
         {"label": "定大", "palace": pan.get("setGeneralPalace")},
         {"label": "定参", "palace": pan.get("setVGenPalace")},
         {"label": "五福", "palace": pan.get("wufuPalace")},
+        {"label": "天皇", "palace": pan.get("tianhuang")},
         {"label": "帝符", "palace": pan.get("kingfu")},
+        {"label": "天时", "palace": pan.get("tianshi")},
         {"label": "太尊", "palace": pan.get("taijun")},
         {"label": "飞鸟", "palace": pan.get("flybird")},
+        {"label": "五行", "palace": pan.get("wuxing")},
         {"label": "三风", "palace": pan.get("threewindPalace")},
         {"label": "五风", "palace": pan.get("fivewindPalace")},
         {"label": "八风", "palace": pan.get("eightwindPalace")},
@@ -452,9 +459,12 @@ def _normalize_result(raw, data, style, tn, sex):
         "flyfu": raw.get("飛符", ""),
         "wufuNum": _to_int(raw.get("五福"), 0),
         "wufuPalace": _palace(raw.get("五福")),
+        "tianhuang": raw.get("天皇", ""),
         "kingfu": raw.get("帝符", ""),
+        "tianshi": raw.get("天時", ""),
         "taijun": raw.get("太尊", ""),
         "flybird": _palace(raw.get("飛鳥")),
+        "wuxing": _palace(raw.get("五行")),
         "threewindNum": _to_int(raw.get("三風"), 0),
         "threewindPalace": _palace(raw.get("三風")),
         "fivewindNum": _to_int(raw.get("五風"), 0),

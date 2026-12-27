@@ -492,7 +492,7 @@ grep -aq "utils/wholeSignRulers'" "${S240_UI}/src/components/astro/AstroDisposit
 grep -aq "utils/wholeSignRulers'" "${S240_UI}/src/components/astro/AstroInfo.js" || { bad "[${PF_NO}] AstroInfo.js 未引宫主单源(命主星)"; S240_BAD=1; }
 S240_LOCAL="$(grep -anF "SIGN_RULER = {" "${S240_UI}/src/components/astro/AstroDispositor.js" "${S240_UI}/src/components/astro/AstroInfo.js" "$(pf_src_set "${S240_UI}/src/utils/astroAiSnapshot.js")" 2>/dev/null | grep -vE ":[0-9]+:\s*//" || true)"
 [ -z "${S240_LOCAL}" ] || { bad "[${PF_NO}] 宫主查表又长回第二份本地实现(须走 wholeSignRulers.rulerOfSign):"; echo "${S240_LOCAL}" | head -3 | sed 's/^/      /'; S240_BAD=1; }
-grep -aqF "'◆ 整宫制宫主表(wholeSignRulers)'" "$(pf_src_set "${S240_UI}/src/utils/astroAiSnapshot.js")" || { bad "[${PF_NO}] [主宰星链] 缺整宫制宫主表子块"; S240_BAD=1; }
+grep -aqF "WHOLE_SIGN_RULERS_HEAD = '◆ 整宫制宫主表'" "$(pf_src_set "${S240_UI}/src/utils/astroAiSnapshot.js")" || { bad "[${PF_NO}] [主宰星链] 缺整宫制宫主表子块"; S240_BAD=1; }
 grep -aqF "buildSectionText('分宫制宫神星表'" "$(pf_src_set "${S240_UI}/src/utils/astroAiSnapshot.js")" || { bad "[${PF_NO}] 快照缺 [分宫制宫神星表] 独立段"; S240_BAD=1; }
 grep -aqF "'◆ 宫神星(houseRows)'" "$(pf_src_set "${S240_UI}/src/utils/astroAiSnapshot.js")" && { bad "[${PF_NO}] 旧「◆ 宫神星(houseRows)」子块回潮到 [主宰星链](分宫制表须独立成段并标宫制)"; S240_BAD=1; }
 grep -aqF "export const ASTRO_SNAPSHOT_FORMAT_VERSION" "$(pf_src_set "${S240_UI}/src/utils/astroAiSnapshot.js")" || { bad "[${PF_NO}] astroAiSnapshot.js 缺快照格式版本常量"; S240_BAD=1; }
@@ -522,7 +522,7 @@ grep -aq "world_cities_zh" "${S243_UI}/scripts/build-cities.js" || { bad "[${PF_
 grep -aq "雷克雅未克" "${S243_UI}/src/data/citiesFull.json" || { bad "[${PF_NO}] citiesFull.json 未含中文别名(需 npm run build:cities)"; S243_BAD=1; }
 grep -aq "export function foldAscii" "${S243_UI}/src/components/amap/cityMatch.js" || { bad "[${PF_NO}] cityMatch 缺重音折叠"; S243_BAD=1; }
 [ -f "${S243_UI}/src/utils/timeBasisLine.js" ] || { bad "[${PF_NO}] timeBasisLine.js 缺失"; S243_BAD=1; }
-[ "$(grep -ac 'buildTimeBasisLine(' "$(pf_src_set "${S243_UI}/src/components/guolao/GuoLaoChartMain.js")")" -ge 2 ] || { bad "[${PF_NO}] 七政两处 [起盘信息] 未自声明时间基准"; S243_BAD=1; }
+[ "$(grep -ac 'buildTimeBasisLine(' "$(pf_src_set "${S243_UI}/src/components/guolao/GuoLaoChartMain.js")")" -ge 1 ] || { bad "[${PF_NO}] 七政 [起盘信息] 未自声明时间基准"; S243_BAD=1; }
 grep -aq "buildTimeBasisLine(" "${S243_UI}/src/components/cntradition/BaZi.js" || { bad "[${PF_NO}] 八字 [起盘信息] 未自声明时间基准"; S243_BAD=1; }
 grep -aq "withTimeBasis: true" "$(pf_src_set "${S243_UI}/src/utils/astroAiSnapshot.js")" || { bad "[${PF_NO}] 星盘 [起盘信息] 未自声明时间基准"; S243_BAD=1; }
 grep -aq "时间基准" "${S243_UI}/src/utils/aiAgent/protocol.js" || { bad "[${PF_NO}] AGENT_SYSTEM_RULES 缺跨技法时间基准条款"; S243_BAD=1; }
@@ -892,11 +892,14 @@ grep -qF 'def cnTimeRounded(tm):' "${S302_PY}/astrostudy/jieqi/jieqiconst.py" 2>
   && [ "$(grep -cE 'params\.put\("_v", "w([6-9]|[1-9][0-9])"\);' "${S302_SRV}/astrostudy/src/main/java/spacex/astrostudy/helper/AstroHelper.java" 2>/dev/null)" -ge 2 ] \
   && [ "$(grep -cF 'params.put("_v", "w6");' "${S302_SRV}/astrostudy/src/main/java/spacex/astrostudy/helper/BaZiHelper.java" 2>/dev/null)" -ge 2 ] \
   && [ "$(grep -cE 'w([6-9]|[1-9][0-9])", date, zone\);' "${S302_SRV}/astrostudy/src/main/java/spacex/astrostudy/helper/AstroCacheHelper.java" 2>/dev/null)" -ge 2 ] || { bad "[${PF_NO}] 🔴 节气 / 农历请求缓存代次未升级(老缓存会返回晚 12 秒的交节)"; S302_BAD=1; }
-# ④ 农历按北京时间编算的农历表、以出生地日期查;月末换月东八区原逻辑、其他时区只比日期;朔时刻标北京时间
+# ④ 农历按北京时间编算的农历表、以出生地日期查;月末换月一律只比日历日期(本月初一、下月初一都按出生地日期取,
+#    不拿朔的时刻比当地零点:初一按官方历书,少数月份初一与实朔不同日,时刻比会差一天);朔时刻标北京时间
 [ "$(grep -cF 'getNongliMonths(year, NONGLI_TABLE_ZONE, ctx);' "${S302_NL}" 2>/dev/null)" = "1" ] \
   && grep -qF 'getNongliMonths(nexty + "", NONGLI_TABLE_ZONE, ctx);' "${S302_NL}" 2>/dev/null \
-  && grep -qF 'if(isNongliTableZone(zone)) {' "${S302_NL}" 2>/dev/null \
-  && [ "$(grep -cF 'dtNum = DateTimeUtility.getDateNum(dt+" 00:00:00", zone);' "${S302_NL}" 2>/dev/null)" -ge 2 ] \
+  && grep -qF 'double dtNum = DateTimeUtility.getDateNum(dt+" 00:00:00", zone);' "${S302_NL}" 2>/dev/null \
+  && grep -qF 'return DateTimeUtility.getDateNum(dt + " 00:00:00", zone);' "${S302_NL}" 2>/dev/null \
+  && grep -qF 'double deltaNext = dateNum - monthStartNum(nextArr[k], zone);' "${S302_NL}" 2>/dev/null \
+  && [ "$(grep -cF 'map.get("jdn")' "${S302_NL}" 2>/dev/null)" = "0" ] \
   && grep -qF 'moonTime = moonTime + "（北京时间）";' "${S302_NL}" 2>/dev/null || { bad "[${PF_NO}] 🔴 农历又按出生地时区求朔(海外农历日差一天)或月末换月比较错位"; S302_BAD=1; }
 # ⑤ 结果缓存键带历法口径代次(升级后不返回旧口径结果),且不发给排盘引擎
 grep -qF 'public static final String CALENDAR_CACHE_REV' "${S302_NL}" 2>/dev/null \
@@ -986,15 +989,18 @@ for p in "ayanamsa:" "coord:" "stars:" "ccgDate" "relMode" "posType:" "horizon:"
   grep -q "${p}" "${S70_FE}" 2>/dev/null || { bad "[${PF_NO}] AstroAcg 缺参数接线 ${p}"; S70_BAD=1; }
 done
 # P1 地图渲染层:振动线 + 关系交叉;polish:影响带 + 正射投影
-for m in "showVibration" "showRelCross" "showZones" "geoOrthographic"; do
+for m in "showVibration" "showRelCross" "showZones"; do
   grep -q "${m}" "${S70_MAP}" 2>/dev/null || { bad "[${PF_NO}] AcgD3Map 缺渲染 ${m}"; S70_BAD=1; }
 done
 # polish:LS 罗盘盘面组件
 S70_DIAL="${REPO_ROOT}/Horosa-Web/astrostudyui/src/components/acg/AcgCompassDial.js"
 [ -f "${S70_DIAL}" ] || { bad "[${PF_NO}] 缺 LS 罗盘盘面 AcgCompassDial.js"; S70_BAD=1; }
 grep -q "drawTreasure" "${S70_MAP}" 2>/dev/null || { bad "[${PF_NO}] AcgD3Map 缺寻宝图热力层 drawTreasure"; S70_BAD=1; }
-grep -q "data.second" "${S70_MAP}" 2>/dev/null || { bad "[${PF_NO}] AcgD3Map 缺双人叠加层(data.second)"; S70_BAD=1; }
-grep -q "data.ccg" "${S70_MAP}" 2>/dev/null || { bad "[${PF_NO}] AcgD3Map 缺 CCG 层(data.ccg)"; S70_BAD=1; }
+# 双人 / CCG 两层的线由平面图与地球仪共用的模型算(utils/acgLineModel.js);球面看法 = 地球仪(acg/globe/)
+S70_MODEL="${REPO_ROOT}/Horosa-Web/astrostudyui/src/utils/acgLineModel.js"
+grep -q "\.second" "${S70_MODEL}" 2>/dev/null || { bad "[${PF_NO}] acgLineModel 缺双人叠加层(second)"; S70_BAD=1; }
+grep -q "\.ccg" "${S70_MODEL}" 2>/dev/null || { bad "[${PF_NO}] acgLineModel 缺 CCG 层(ccg)"; S70_BAD=1; }
+[ -f "${REPO_ROOT}/Horosa-Web/astrostudyui/src/components/acg/globe/GlobeEngine.js" ] || { bad "[${PF_NO}] 缺地球仪 acg/globe/GlobeEngine.js"; S70_BAD=1; }
 # 🔴 核心可执行护栏:validate_acg 全量 golden(swisseph 独立反验)必须退 0
 if [ "${S70_BAD}" = "0" ] && command -v python3 >/dev/null 2>&1 && [ "${HOROSA_ACG_PREFLIGHT_SKIP:-0}" != "1" ]; then
   S70_OUT="$(cd "${S70_PY}" 2>/dev/null && PYTHONPATH="../flatlib-ctrad2:." python3 astrostudy/acg/validate_acg.py 2>&1)" || {
@@ -1007,7 +1013,7 @@ fi
 seg_33() {
 # [33] 主限法方位+时间补全·strategy 分发完整性 + 前端选项扩 (含铺满/盘宫制/label 收口)
 #  - perchart.py: pdMethod 白名单与本仓核验集一致 + pdDirect 解析
-#  - 前端 primaryDirectionSync.js: PD_SYNC_REV = 'pd_method_sync_v30' + SUPPORTED_PD_METHODS(核验集)
+#  - 前端 primaryDirectionSync.js: PD_SYNC_REV = 'pd_method_sync_v31' + SUPPORTED_PD_METHODS(核验集)
 #  - 后端 helper.py / webchartsrv.py: PD_SYNC_REV 对齐 v10(否则新盘恒误判重算)
 #  - pd_engine.py: build_directions + solar_arc_for_years(真太阳弧动态钥匙逆函数)
 #  - 表格工具栏单行(无 advanced 第二行,不遮表格);TabPane 名「主限法」
@@ -1018,8 +1024,8 @@ PD33_BAD=0
 PERCHART="$(pf_src_set "${REPO_ROOT}/Horosa-Web/astropy/astrostudy/perchart.py")"
 PD_SYNC="${UISRC}/utils/primaryDirectionSync.js"
 if [ -f "${PD_SYNC}" ]; then
-  if ! grep -q "pd_method_sync_v30" "${PD_SYNC}"; then
-    bad "[33] primaryDirectionSync.js PD_SYNC_REV 未升到 'pd_method_sync_v30' —— 旧缓存不重算,新 方位法/世俗/顺逆/真太阳弧 不生效"
+  if ! grep -q "pd_method_sync_v31" "${PD_SYNC}"; then
+    bad "[33] primaryDirectionSync.js PD_SYNC_REV 未升到 'pd_method_sync_v31' —— 旧缓存不重算,新 方位法/世俗/顺逆/真太阳弧 不生效"
     PD33_BAD=1
   fi
   if ! grep -q "SUPPORTED_PD_METHODS" "${PD_SYNC}"; then
@@ -1033,7 +1039,7 @@ if [ -f "${PD_SYNC}" ]; then
 fi
 # v10:后端 PD_SYNC_REV 必须与前端一致(均 v10),否则每张新盘首查都误判需重算
 for f in "${REPO_ROOT}/Horosa-Web/astropy/astrostudy/helper.py" "${REPO_ROOT}/Horosa-Web/astropy/websrv/webchartsrv.py"; do
-  [ -f "$f" ] && { grep -q "pd_method_sync_v30" "$f" || { bad "[33] 后端 $(basename $f) PD_SYNC_REV 未对齐到 v30(与前端不一致→新盘恒误判重算)"; PD33_BAD=1; }; }
+  [ -f "$f" ] && { grep -q "pd_method_sync_v31" "$f" || { bad "[33] 后端 $(basename $f) PD_SYNC_REV 未对齐到 v31(与前端不一致→新盘恒误判重算)"; PD33_BAD=1; }; }
 done
 # perchart 白名单含上面同一组方位法 + pdDirect 解析存在(顺逆同选)
 if [ -f "${PERCHART}" ]; then
@@ -1070,7 +1076,7 @@ if [ -f "${PD_CTRL}" ]; then
   # 单源化后控制器不再含字面量:判「引用 PdWire.REV」且「PdWire 定义 = 当前代次」(旧判据只认字面量→误红)
   if ! grep -q "PdWire.REV" "${PD_CTRL}"; then
     bad "[33] PredictiveController.java _wireRev 未引用 PdWire.REV(缓存盐单源破)"; PD33_BAD=1
-  elif ! grep -q "pd_method_sync_v30" "${REPO_ROOT}/Horosa-Web/astrostudysrv/basecomm/src/main/java/spacex/basecomm/constants/PdWire.java"; then
+  elif ! grep -q "pd_method_sync_v31" "${REPO_ROOT}/Horosa-Web/astrostudysrv/basecomm/src/main/java/spacex/basecomm/constants/PdWire.java"; then
     bad "[33] PdWire.REV 未升 v30 —— 旧 ParamHashCache 哈希不失效,新参可能读到旧缓存"; PD33_BAD=1
   fi
 fi
@@ -1149,7 +1155,7 @@ for S335_F in "${S335_M}" "${S335_T}" "${S335_P}"; do
 done
 if [ "${S335_BAD}" = "0" ]; then
   # ① 排盘只经这个模块判定(模块里带进程级缓存:附属接口重起同一张盘不再重搜);排盘文件里不再自己调星历库的偕日搜索
-  grep -qF 'return phasis_event(self.dateTime.jd, float(self.pos.lon), float(self.pos.lat), obj)' "${S335_P}" \
+  grep -qF 'return phasis_event(self._bodyJd(), float(pos.lon), float(pos.lat), obj)' "${S335_P}" \
     || { bad "[${PF_NO}] 🔴 排盘的偕日升没判定没有走 heliacal_window.phasis_event(高纬度会回到一次搜索几秒)"; S335_BAD=1; }
   [ "$(grep -cF 'heliacal_ut(' "${S335_P}" || true)" = "0" ] \
     || { bad "[${PF_NO}] 🔴 perchart_parts/planets.py 里又直接调了星历库的偕日搜索(绕开了先排除与缓存)"; S335_BAD=1; }

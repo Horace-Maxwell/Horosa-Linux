@@ -2,7 +2,18 @@ import { Component } from 'react';
 import NongLiDate from './NongLiDate';
 import {Week} from '../../msg/types';
 import DateTime from '../comp/DateTime';
-import { SCRIPT_APPLIED_EVENT, currentScriptMode, UI_EN } from '../../utils/scriptMode';
+import { XQButton } from '../xq-ui';
+import { SCRIPT_APPLIED_EVENT, currentScriptMode, SCRIPT_KEEP_CLASS, UI_EN, UI_JA } from '../../utils/scriptMode';
+
+const EN_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** 月历标题:中文「2026 年 12 月」,英文「December 2026」,日文「2026年12月」 */
+export function monthTitle(date, mode){
+	const bc = date.ad < 0, y = date.year, m = date.month;
+	if(mode === UI_EN){ return `${EN_MONTHS[m - 1]} ${y}${bc ? ' BC' : ''}`; }
+	if(mode === UI_JA){ return `${bc ? '紀元前' : ''}${y}年${m}月`; }
+	return `${bc ? '公元前 ' : ''}${y} 年 ${m} 月`;
+}
 
 class NongLi extends Component{
 	constructor(props) {
@@ -316,7 +327,7 @@ class NongLi extends Component{
 
 		let focusDate = null;
 		if(this.props.focusDate){
-			focusDate = this.props.focusDate.format('YYYY-MM-DD');
+			focusDate = typeof this.props.focusDate === 'string' ? this.props.focusDate : this.props.focusDate.format('YYYY-MM-DD');
 		}
 
 		let prevdays = this.props.prevDays || [];
@@ -404,7 +415,6 @@ class NongLi extends Component{
 
 	render(){
 		let height = this.props.height ? this.props.height : '100%';
-		let dt = this.props.date.format('YYYY-MM');
 
 		let daysdom = this.genDaysDom();
 
@@ -414,7 +424,16 @@ class NongLi extends Component{
 				className={`horosa-lunar-calendar horosa-cal-density-${this.state.cellDensity}${[1,2,3,4].filter((n)=>this.state.cellVLevel >= n).map((n)=>` horosa-cal-m${n}`).join('')}${this.state.cellClampEn ? ' horosa-cal-clamp-en' : ''}`}
 				style={{ height: height, '--hl-cell-scale': this.state.cellScale }}
 			>
-				<div className='horosa-calendar-title'>{dt}</div>
+				<div className='horosa-calendar-head'>
+					<div className={`horosa-calendar-title ${SCRIPT_KEEP_CLASS}`}>{monthTitle(this.props.date, currentScriptMode())}</div>
+					{this.props.onStep ? (
+						<div className='horosa-calendar-steps' role='group' aria-label='翻月'>
+							<XQButton size='small' className='horosa-calendar-step' title='上一月' onClick={()=>this.props.onStep(-1)}>‹</XQButton>
+							<XQButton size='small' onClick={()=>this.props.onStep(0)}>今天</XQButton>
+							<XQButton size='small' className='horosa-calendar-step' title='下一月' onClick={()=>this.props.onStep(1)}>›</XQButton>
+						</div>
+					) : null}
+				</div>
 				<div className='horosa-calendar-week-row' data-horosa-i18n='weekshort'>
 					<div>{Week['0']}</div>
 					<div>{Week['1']}</div>

@@ -98,9 +98,9 @@ describe('buildLingqiSnapshotForCase(headless 冻结)', () => {
 
 	test('齿轮问类覆盖:\'\' 随档,显式值覆盖', () => {
 		const p = { counts: [1, 1, 1], options: { category: 'wealth' } };
-		expect(buildLingqiSnapshotForCase(p, {})).toContain('问类:求财');
-		expect(buildLingqiSnapshotForCase(p, { category: '' })).toContain('问类:求财');
-		expect(buildLingqiSnapshotForCase(p, { category: 'health' })).toContain('问类:疾病');
+		expect(buildLingqiSnapshotForCase(p, {})).toContain('问类：求财');
+		expect(buildLingqiSnapshotForCase(p, { category: '' })).toContain('问类：求财');
+		expect(buildLingqiSnapshotForCase(p, { category: 'health' })).toContain('问类：疾病');
 	});
 });
 

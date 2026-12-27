@@ -5,7 +5,7 @@ export function mixinMethods(Cls, ...groups){
 	groups.forEach((group)=>{
 		Object.getOwnPropertyNames(group).forEach((key)=>{
 			if(Object.prototype.hasOwnProperty.call(Cls.prototype, key)){
-				throw new Error(`mixinMethods: ${Cls.name}.prototype.${key} 已存在(类里没删干净,或两份拆片同名)`);
+				throw new Error(`mixinMethods: ${Cls.name}.prototype.${key} 已存在(类里没删干净，或两份拆片同名)`);
 			}
 			const desc = Object.getOwnPropertyDescriptor(group, key);
 			Object.defineProperty(Cls.prototype, key, { ...desc, enumerable: false });

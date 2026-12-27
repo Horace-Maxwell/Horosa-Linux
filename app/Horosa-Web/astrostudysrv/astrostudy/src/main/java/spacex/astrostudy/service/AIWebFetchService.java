@@ -118,7 +118,7 @@ public class AIWebFetchService {
 			try {
 				target = URI.create(current);
 			} catch (RuntimeException e) {
-				throw new ErrorCodeException(ERR_FETCH_BLOCKED, "网页地址不允许:地址不合法");
+				throw new ErrorCodeException(ERR_FETCH_BLOCKED, "网页地址不允许：地址不合法");
 			}
 			HttpRequest request = HttpRequest.newBuilder().uri(target).timeout(Duration.ofMillis(REQUEST_TIMEOUT_MS))
 				.header("Accept", "text/html, text/plain;q=0.9, application/json;q=0.8, application/xml;q=0.7, */*;q=0.1")

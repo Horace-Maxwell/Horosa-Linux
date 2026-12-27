@@ -8,10 +8,14 @@
 //    治：常量另置一处零依赖的文件，宿主与组件各自引之。
 import fs from 'fs';
 import path from 'path';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import moment from 'moment';
+import ZhengChuanMain from '../ZhengChuanMain';
 import { SCHOOL_LABEL, SCHOOL_KEYS } from '../zhengchuanSchools';
 
 const SRC = (...p) => path.join(__dirname, '..', '..', ...p);
-const { jsxNodes, jsxNodesInFile } = require('../../../utils/__tests__/helpers/jsxProps');
+const { jsxNodesInFile } = require('../../../utils/__tests__/helpers/jsxProps');
 const { readSource, importedFrom } = require('../../../utils/__tests__/helpers/sourceSet');   // 拆成子模块的门面按「子模块 + 门面」全集读(scripts/source-sets.json)
 
 describe('神数正传 · 流派名单一源', () => {
@@ -57,40 +61,27 @@ describe('神数正传 · 流派名单一源', () => {
 	});
 });
 
-// 🔴 右栏子tab 与「勾了没反应」之防：antd Tabs 默认只渲染当前那一页，而本技法诸选项
-//    各自只影响某一目 —— 只渲当前目，则改了不属眼前这目的选项，右栏纹丝不动。
-//    (加 tab 那次，「改 sound/xqZhi/xqYushu → 右栏必变」三例当场转红，非臆测。)
-describe('神数正传 · 右栏子tab', () => {
-	const src = fs.readFileSync(SRC('shusuan', 'ZhengChuanMain.js'), 'utf8');
-	const body = (src.match(/\tauxTabs\(items\) \{[\s\S]*?\n\t\}/) || [''])[0];
+// 右栏细目与「勾了没反应」之防:本技法诸选项各自只影响某一段,故细目把每一段都画出来,不分页藏起。
+describe('神数正传 · 右栏细目', () => {
+	const fields = { date: { value: moment('1953-06-24') }, time: { value: moment('1953-06-24 10:00:00') }, gender: { value: 1 }, timeAlg: { value: 1 }, lon: { value: '' } };
+	const titles = (school) => { const h = renderToStaticMarkup(<ZhengChuanMain slot="aux" fields={fields} opts={{ school, item: '父母', sound: '日', ke: '一刻', gong: '乾', xqZhi: '子', xqYushu: '1' }} />); return { h, list: (h.match(/<h3>[^<]*<\/h3>/g) || []).map((x) => x.replace(/<[^>]*>/g, '')) }; };
 
-	test('样式类照本页诸兄弟（不另起一套）', () => {
-		expect(body).toContain('horosa-huangji-tabs');
-		expect(body).toContain('size="small"');
+	test('铁板:本命、流年各段一次画全(推算流程与结论在中栏);流年 108 年不截断', () => {
+		const { h, list } = titles('tieban');
+		expect(list).toEqual(['本命条文', '流年总纲', '流年条文（108 年全）']);
+		expect((h.match(/<dt>\d+岁 /g) || []).length).toBe(108);
 	});
 
-	test('🔴 诸目一概 forceRender —— 漏之即「改了不属眼前这目的选项，右栏不动」', () => {
-		const panes = jsxNodes(src, 'TabPane').filter((e) => e.fns.includes('auxTabs'));
-		expect(body.length).toBeGreaterThan(0);
-		expect(panes.length).toBeGreaterThan(0);
-		expect(panes.filter((e) => e.attrs.forceRender !== true)).toEqual([]);
+	test('心易:三项所得与所缺都在,改哪一项都看得见', () => {
+		const { list } = titles('xinyi');
+		expect(list).toEqual(['八刻分命', '父母', '性情项', '这一派还缺什么']);
 	});
 
-	test('只一目则不出页签（徒增一层）；无目则不出', () => {
-		expect(body).toContain('if (list.length === 1) return list[0].node;');
-		expect(body).toContain('if (!list.length) return null;');
-	});
-
-	test('null 项就地滤掉（某流派无此目 → 不出空页签）', () => {
-		expect(body).toMatch(/\.filter\(\(x\) => x && x\.node\)/);
-	});
-
-	test('所选之目不在本流派目中时回落首目（切流派不留死 activeKey）', () => {
-		expect(body).toMatch(/list\.some\(\(x\) => x\.key === this\.state\.auxTab\)/);
-	});
-
-	test('🔴 流年【列全】，不再截前 24（中栏明写覆盖 108 年，截之则自相矛盾）', () => {
-		expect(src).not.toMatch(/rows\.slice\(0, ?24\)/);
-		expect(src).toContain('流年条文（${ln.rows.length} 年全）');
+	test('没有内容的段不出空标题', () => {
+		['shaozi', 'dading', 'liuqin'].forEach((school) => {
+			const { h, list } = titles(school);
+			expect(list.length).toBeGreaterThan(0);
+			expect(h).not.toMatch(/<\/div><\/section><section class="shus-sec"><\/section>/);
+		});
 	});
 });

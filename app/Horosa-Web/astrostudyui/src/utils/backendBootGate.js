@@ -96,6 +96,7 @@ function sleepOrConfirmed(ms){
 let earlyModeCache = null;
 let chartRootCache = null;
 const readyRoots = new Set();
+const gaveUpRoots = new Set();   // 等到上限仍没应答、只是兜底放行的根(放行 ≠ 已就绪)
 const waiters = new Map();
 
 // 排盘引擎(Python)的根:壳经 URL 的 chartSrv 送来(只读一次;缺 / 坏 = 空串)。
@@ -178,8 +179,9 @@ function probeOnce(root){
 /**
  * 在真实网络请求前调用:early 模式下等待目标根就绪;其余场景同步 no-op。
  * @param {string} url 即将请求的绝对 URL(相对/坏 URL 不设门)
+ * @param {{quiet?: boolean}} [options] quiet = 不记「就绪门放行」
  */
-export async function waitForBackendBoot(url){
+export async function waitForBackendBoot(url, options){
 	if(!isEarlyBootMode()){
 		return;
 	}
@@ -231,14 +233,39 @@ export async function waitForBackendBoot(url){
 				// eslint-disable-next-line no-await-in-loop
 				await sleepOrConfirmed(currentRetryMs());
 			}
-			roots.forEach((r)=>readyRoots.add(r));
+			roots.forEach((r)=>{ if(!readyRoots.has(r) && via === 'giveup'){ gaveUpRoots.add(r); } readyRoots.add(r); });
 			waiters.delete(key);
-			// 首个根放行即「就绪门放行」段(startupLedger 自去重,只记第一次)
-			markWebLedger('web.boot_gate_open', { via, waitedMs: Date.now() - t0 });
+			return { via, waitedMs: Date.now() - t0 };
 		})();
 		waiters.set(key, waiter);
 	}
-	await waiter;
+	const opened = await waiter;
+	// 首个根放行即「就绪门放行」段(startupLedger 自去重,只记第一次);首张盘先行取盘只等引擎一家,不算放行
+	if(!(options && options.quiet)){ markWebLedger('web.boot_gate_open', opened); }
+}
+
+/** 排盘引擎(Python)的根;不在提前导航模式或壳没给出 = 空串。 */
+export function bootChartRoot(){
+	return isEarlyBootMode() ? chartRootFromUrl() : '';
+}
+
+/** 目标根此刻是否已知在听(只看账,不探活、不等待)。 */
+export function bootRootReady(url){
+	try{ return shellConfirmed() || readyRoots.has(new URL(`${url}`).origin); }catch(e){ return false; }
+}
+
+/**
+ * 等目标根(连同排盘引擎)真的在听:true = 就绪门放行;false = 不设门(非 early / 地址不合法 / 同源),或等到上限仍没应答、
+ * 只是兜底放行。界面据此判「能不能撤启动遮罩」,不把兜底放行当成服务已起。
+ */
+export async function backendBootReady(url, options){
+	if(!isEarlyBootMode()){ return false; }
+	let root = '';
+	try{ root = new URL(`${url}`).origin; }catch(e){ return false; }
+	if(!/^https?:/.test(root)){ return false; }
+	await waitForBackendBoot(url, options);
+	const roots = requiredRoots(root);
+	return shellConfirmed() || roots.every((r)=>readyRoots.has(r) && !gaveUpRoots.has(r));
 }
 
 /** 测试用:当前生效的探活重试间隔(生产代码勿调)。 */
@@ -252,6 +279,7 @@ export function __resetBackendBootGateForTest(timing){
 	bootContextCache = null;
 	chartRootCache = null;
 	readyRoots.clear();
+	gaveUpRoots.clear();
 	waiters.clear();
 	retryMs = (timing && timing.retryMs) || null;
 	giveUpMs = (timing && timing.giveUpMs) || null;

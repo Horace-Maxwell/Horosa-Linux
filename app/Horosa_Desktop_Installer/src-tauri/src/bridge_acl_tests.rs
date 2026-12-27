@@ -55,7 +55,7 @@ fn packaged_context_has_no_global_tauri_and_event_listen_is_acl_denied() {
     let context = super::build_app_context::<tauri::test::MockRuntime>();
     assert!(
         !context.config().app.with_global_tauri,
-        "withGlobalTauri 必须保持缺省 false:壳→页面通道走 eval 回调,不开全局 API 面"
+        "withGlobalTauri 必须保持缺省 false:壳→页面通道走 eval 回调，不开全局 API 面"
     );
     // 不挂应用命令(它们按 Wry 运行时签名,MockRuntime 挂不上;本测只需核心插件命令的 ACL 判定)
     let app = mock_builder().build(context).expect("mock app");

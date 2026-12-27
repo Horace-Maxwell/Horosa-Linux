@@ -146,14 +146,14 @@ export default function AgentActionBar({ trace, messageId, streaming, onTraceCha
 									<span className={styles.summary} title={x.summary}>{awaiting ? '等待你确认…' : (elicit ? '等待你作答…' : (x.summary || ''))}</span>
 									<span className={styles.actions}>
 										{x.level === 'read' ? <Tag style={{ margin: 0 }}>只读</Tag> : null}
-										{x.ledgerLost ? <Tag color="warning" data-agent-ledger-lost="1" style={{ margin: 0 }} title="动作已执行,但账本提交失败(本机存储可能已满),这一条不可撤销">账本未记录·不可撤销</Tag> : null}
+										{x.ledgerLost ? <Tag color="warning" data-agent-ledger-lost="1" style={{ margin: 0 }} title="动作已执行，但账本提交失败(本机存储可能已满)，这一条不可撤销">账本未记录·不可撤销</Tag> : null}
 										{awaiting ? (
 											<>
 												<Button size="small" type="primary" data-approval-scope="once" onClick={()=>resolveApproval(x.callId, true, messageId)}>允许</Button>
 												{/* 四钮一律以本气泡的 messageId 落定:trace 条目(x)没有 messageKey 字段,此前从 trace 条目上取不存在的 messageKey 字段(恒 undefined)走「按 id/按名落定全部同名」旧路径,后台任务与外部客户端的同名待审被对话页一键静默批准(D23 回潮);待审列表本就按 messageId 取,故 messageId 即本键 */}
 													{/* 「同意且不再询问」:会话档=内存放行集(刷新即清);永久档=写进「按工具名放行」名单(进阶页可见可撤)+ 同时进会话放行集(本 Turn 的策略快照在创建时已读死,不进会话集则同轮后续同名写入仍会各问一次 —— 端到端用例 S164 实抓) */}
-												<Button size="small" data-approval-scope="session" title="允许,且本对话内该工具不再逐次确认(只对当前对话生效;刷新即清)" onClick={()=>{ allowToolForSession(x.name); resolveApprovalsByName(x.name, true, messageId); }}>本会话不再问</Button>
-												<Button size="small" data-approval-scope="always" title="允许,并把该工具加入「进阶 → 行动能力 → 按工具名放行」名单(可随时移除)" onClick={()=>{ const cur = getToolPolicy(); if(cur.allow.indexOf(x.name) < 0){ setToolPolicy({ allow: cur.allow.concat([x.name]) }); } allowToolForSession(x.name); resolveApprovalsByName(x.name, true, messageId); }}>永久放行</Button>
+												<Button size="small" data-approval-scope="session" title="允许，且本对话内该工具不再逐次确认(只对当前对话生效；刷新即清)" onClick={()=>{ allowToolForSession(x.name); resolveApprovalsByName(x.name, true, messageId); }}>本会话不再问</Button>
+												<Button size="small" data-approval-scope="always" title="允许，并把该工具加入「进阶 → 行动能力 → 按工具名放行」名单(可随时移除)" onClick={()=>{ const cur = getToolPolicy(); if(cur.allow.indexOf(x.name) < 0){ setToolPolicy({ allow: cur.allow.concat([x.name]) }); } allowToolForSession(x.name); resolveApprovalsByName(x.name, true, messageId); }}>永久放行</Button>
 												<Button size="small" data-approval-scope="skip" onClick={()=>resolveApproval(x.callId, false, messageId)}>跳过</Button>
 											</>
 										) : null}
@@ -164,7 +164,7 @@ export default function AgentActionBar({ trace, messageId, streaming, onTraceCha
 								{awaiting && pendingById[x.callId] && pendingById[x.callId].preview ? <AgentDiffPreview preview={pendingById[x.callId].preview} /> : null}
 								{elicit ? <ElicitationRow elicit={elicit} /> : null}
 								{expanded[key] ? (
-									<div className={`${styles.detail} ${SCRIPT_KEEP_CLASS}`}>{`参数: ${safeJson(x.args)}\n结果: ${safeJson(x.content)}`}</div>
+									<div className={`${styles.detail} ${SCRIPT_KEEP_CLASS}`}>{`参数：${safeJson(x.args)}\n结果：${safeJson(x.content)}`}</div>
 								) : null}
 							</React.Fragment>
 						);

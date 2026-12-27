@@ -15,6 +15,7 @@ import * as AstroConst from '../../constants/AstroConst';
 import * as astroAiSnapshot from '../../utils/astroAiSnapshot';
 import { DIRECTION_PAGE_SETTINGS } from '../../utils/directionPageSettings';
 import { natalSourceKey, pickKeyedDerived } from '../../utils/derivedChartSource';
+import { keepRequestScope } from '../../utils/requestPriority';
 
 const TabPane = Tabs.TabPane;
 
@@ -25,6 +26,16 @@ const ephMethodNoteLines = (k) => (typeof astroAiSnapshot.buildMethodNoteLines =
 function ephName(id){
 	if(id === undefined || id === null || id === ''){ return '-'; }
 	return AstroText.AstroTxtMsg[id] || `${id}`;
+}
+// 后端回的方向 / 月相 / 食相代码 → 界面与快照上的字(页面表格与 AI 快照同用;表里没有的照原样)
+const EVENT_WORDS = {
+	Direct: '顺行', Retrograde: '逆行',
+	'New Moon': '新月', 'First Quarter': '上弦', 'Full Moon': '满月', 'Last Quarter': '下弦',
+	solar_eclipse: '日食', lunar_eclipse: '月食',
+	total: '全食', annular: '环食', hybrid: '全环食', partial: '偏食', penumbral: '半影食',
+};
+export function ephWord(v){
+	return Object.prototype.hasOwnProperty.call(EVENT_WORDS, `${v}`) ? EVENT_WORDS[`${v}`] : (v || '-');
 }
 // 「今日」按本盘时区(DateTime.wallClockForChart;不给时区 = 本机今日,原样)
 export function defaultEphemerisWindow(zone){
@@ -67,11 +78,10 @@ export async function buildEphemerisSnapshotText(chartObj, opts){
 	if(!r){ return ''; }
 	const ing = r.ingresses || []; const sta = r.stations || []; const ph = r.lunarPhases || []; const ecl = r.eclipses || []; const ta = r.transitAspects || [];
 	if(!ing.length && !sta.length && !ph.length && !ecl.length && !ta.length){ return ''; }
-	const CAP = 60;
 	const lines = [];
 	lines.push(...ephBirthHeaderLines(chartObj));
 	lines.push(`[星历事件（入座 · 留逆 · 朔望弦 · 食相）]`);
-	lines.push(`区间：${o.startDate} 至 ${o.endDate}（以本命盘地点与时区计;各表最多列 ${CAP} 行）`);
+	lines.push(`区间：${o.startDate} 至 ${o.endDate}（以本命盘地点与时区计）`);
 	// 后端截断(区间/逐日/行运触发)进快照明示,AI 不把截断当「无事件」
 	const limText = ephemerisLimitsText(r.params);
 	if(limText){ lines.push(`截断说明：${limText}`); }
@@ -80,25 +90,25 @@ export async function buildEphemerisSnapshotText(chartObj, opts){
 	lines.push('| 时间 | 星体 | 进入 | 位置 |');
 	lines.push('| --- | --- | --- | --- |');
 	if(!ing.length){ lines.push('| — | — | — | — |'); }
-	ing.slice(0, CAP).forEach((e)=>lines.push(`| ${e.datetime || '-'} | ${ephName(e.body)} | ${ephName(e.toSign)} | ${ephDegree(e)} |`));
+	ing.forEach((e)=>lines.push(`| ${e.datetime || '-'} | ${ephName(e.body)} | ${ephName(e.toSign)} | ${ephDegree(e)} |`));
 	lines.push('');
 	lines.push('留与顺逆转向：');
 	lines.push('| 时间 | 星体 | 方向 | 位置 |');
 	lines.push('| --- | --- | --- | --- |');
 	if(!sta.length){ lines.push('| — | — | — | — |'); }
-	sta.slice(0, CAP).forEach((e)=>lines.push(`| ${e.datetime || '-'} | ${ephName(e.body)} | ${e.direction || '-'} | ${ephDegree(e)} |`));
+	sta.forEach((e)=>lines.push(`| ${e.datetime || '-'} | ${ephName(e.body)} | ${ephWord(e.direction)} | ${ephDegree(e)} |`));
 	lines.push('');
 	lines.push('朔望弦：');
 	lines.push('| 时间 | 月相 | 月亮位置 |');
 	lines.push('| --- | --- | --- |');
 	if(!ph.length){ lines.push('| — | — | — |'); }
-	ph.slice(0, CAP).forEach((e)=>lines.push(`| ${e.datetime || '-'} | ${e.phase || '-'} | ${ephDegree(e)} |`));
+	ph.forEach((e)=>lines.push(`| ${e.datetime || '-'} | ${ephWord(e.phase)} | ${ephDegree(e)} |`));
 	lines.push('');
 	lines.push('食相：');
 	lines.push('| 时间 | 类型 | 细分 | 位置 | 食分 |');
 	lines.push('| --- | --- | --- | --- | --- |');
 	if(!ecl.length){ lines.push('| — | — | — | — | — |'); }
-	ecl.slice(0, CAP).forEach((e)=>lines.push(`| ${e.datetime || '-'} | ${e.type || '-'} | ${e.eclipseType || '-'} | ${ephDegree(e)} | ${e.digit == null ? '—' : `${fmtNum(e.digit)}${e.band ? ' ' + e.band : ''}`} |`));
+	ecl.forEach((e)=>lines.push(`| ${e.datetime || '-'} | ${ephWord(e.type)} | ${ephWord(e.eclipseType)} | ${ephDegree(e)} | ${e.digit == null ? '—' : `${fmtNum(e.digit)}${e.band ? ' ' + e.band : ''}`} |`));
 	lines.push('');
 	lines.push('[行运触发本命]');
 	if(o.includeTransits === false){
@@ -107,7 +117,7 @@ export async function buildEphemerisSnapshotText(chartObj, opts){
 		lines.push('| 时间 | 行运 | 相位 | 本命 | 误差 |');
 		lines.push('| --- | --- | --- | --- | --- |');
 		if(!ta.length){ lines.push('| — | — | — | — | — |'); }
-		ta.slice(0, CAP).forEach((e)=>lines.push(`| ${e.datetime || '-'} | ${ephName(e.transitBody)} | ${fmtNum(e.aspect, 0)}° | ${ephName(e.natalPoint)} | ${fmtNum(e.orb, 3)} |`));
+		ta.forEach((e)=>lines.push(`| ${e.datetime || '-'} | ${ephName(e.transitBody)} | ${fmtNum(e.aspect, 0)}° | ${ephName(e.natalPoint)} | ${fmtNum(e.orb, 3)} |`));
 	}
 	const tail = [...ephCurrentMomentLines(chartObj, []), ...ephMethodNoteLines('ephemeris')];
 	if(tail.length){ lines.push(''); lines.push(...tail); }
@@ -220,7 +230,7 @@ class AstroEphemeris extends Component{
 	ensureLoaded(){
 		const key = this.buildRequestKey();
 		if(key && key !== this.state.requestKey && !this.state.loading && !loadParked(this, key)){
-			setTimeout(this.load, 0);
+			setTimeout(keepRequestScope(this.load), 0);
 		}
 	}
 
@@ -281,7 +291,7 @@ class AstroEphemeris extends Component{
 					星历<span className="horosa-balbillus-sub">入座 · 逆行停滞 · 日月食 · 月相{this.state.includeTransits ? ' · 行运触发本命' : ''}</span>
 				</div>
 				<XQSideNote>
-					所选日期区间内的天象事件表:行星入座、逆行与停滞、日食月食、新月满月;勾选「行运触发本命」时另列行运星对本命点的相位时刻。
+					所选日期区间内的天象事件表：行星入座、逆行与停滞、日食月食、新月满月；勾选「行运触发本命」时另列行运星对本命点的相位时刻。
 				</XQSideNote>
 				<Row gutter={12} className="horosa-balbillus-controls">
 					<Col span={7}>
@@ -371,7 +381,7 @@ class AstroEphemeris extends Component{
 								{this.renderEvents(result.stations, [
 									{key: 'datetime', title: '时间'},
 									{key: 'body', title: '星体', render: (v)=>astroSymbol(v)},
-									{key: 'direction', title: '方向'},
+									{key: 'direction', title: '方向', render: ephWord},
 									{key: 'sign', title: '位置', render: (_v, row)=>ephDegree(row)},
 								])}
 							</div>
@@ -379,7 +389,7 @@ class AstroEphemeris extends Component{
 								<div className="horosa-info-card-title">朔望弦</div>
 								{this.renderEvents(result.lunarPhases, [
 									{key: 'datetime', title: '时间'},
-									{key: 'phase', title: '月相'},
+									{key: 'phase', title: '月相', render: ephWord},
 									{key: 'sign', title: '月亮位置', render: (_v, row)=>ephDegree(row)},
 								])}
 							</div>
@@ -387,8 +397,8 @@ class AstroEphemeris extends Component{
 								<div className="horosa-info-card-title">食相</div>
 								{this.renderEvents(result.eclipses, [
 									{key: 'datetime', title: '时间'},
-									{key: 'type', title: '类型'},
-									{key: 'eclipseType', title: '细分'},
+									{key: 'type', title: '类型', render: ephWord},
+									{key: 'eclipseType', title: '细分', render: ephWord},
 									{key: 'sign', title: '位置', render: (_v, row)=>ephDegree(row)},
 									{key: 'digit', title: '食分', render: (v, row)=> (v == null ? '—' : <span>{fmtNum(v)}<span style={{color: 'var(--horosa-text-secondary)', fontSize: 11, marginLeft: 4}}>{row.band || ''}</span></span>)},
 								])}

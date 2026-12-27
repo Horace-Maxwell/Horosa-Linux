@@ -4,14 +4,14 @@
 	height: 3px;
 	background-color: var(--horosa-bg, #f5f5f5);
 }
-  
+
 .scrollbar::-webkit-scrollbar-track {
 	-webkit-box-shadow: inset 0 0 6px rgba(0, 0, 0, .3);
 	box-shadow: inset 0 0 6px rgba(0, 0, 0, .3);
 	border-radius: 10px;
 	background-color: var(--horosa-surface-solid, #ffffff);
 }
-  
+
 .scrollbar::-webkit-scrollbar-thumb {
 	border-radius: 10px;
 	-webkit-box-shadow: inset 0 0 6px rgba(0, 0, 0, .3);
@@ -63,37 +63,6 @@
 		background: var(--horosa-panel-soft, rgba(242, 247, 254, 0.78));
 		color: var(--horosa-muted, #8794a8);
 		font-size: var(--horosa-fs-subtitle);
-	}
-
-	.horosa-india-square-meta {
-		width: ~"min(960px, 100%)";
-		display: flex;
-		justify-content: space-between;
-		align-items: flex-end;
-		gap: 18px;
-		padding: 0 2px;
-	}
-
-	.horosa-india-square-kicker {
-		display: block;
-		margin-bottom: 3px;
-		color: var(--horosa-muted, #8794a8);
-		font-size: var(--horosa-fs-small);
-		line-height: 16px;
-	}
-
-	.horosa-india-square-title {
-		color: var(--horosa-text, #162033);
-		font-size: var(--horosa-fs-title-lg);
-		line-height: 26px;
-		font-weight: 700;
-	}
-
-	.horosa-india-square-subtitle {
-		color: var(--horosa-text-soft, #52627a);
-		font-size: var(--horosa-fs-body);
-		line-height: 18px;
-		text-align: right;
 	}
 
 	.horosa-india-square-board {
@@ -392,7 +361,7 @@
 	}
 
 	.horosa-india-square-roman {
-		color: var(--horosa-gold, #b8893f);
+		color: var(--horosa-gold-ink);
 		font-size: var(--horosa-fs-title);
 		line-height: 18px;
 		font-weight: 700;
@@ -542,7 +511,7 @@
 
 	:root[data-horosa-appearance='dark'] .horosa-india-square-cell-asc {
 		background:
-			linear-gradient(135deg, rgba(34, 211, 238, 0.16), transparent 58%),
+			linear-gradient(135deg, var(--horosa-accent-soft), transparent 58%),
 			var(--horosa-surface-solid, #0a1621);
 	}
 
@@ -560,16 +529,6 @@
 	@media (max-width: 1180px) {
 		.horosa-india-square-shell {
 			padding: 18px;
-		}
-
-		.horosa-india-square-meta {
-			align-items: flex-start;
-			flex-direction: column;
-			gap: 6px;
-		}
-
-		.horosa-india-square-subtitle {
-			text-align: left;
 		}
 
 		.horosa-india-square-object-name {

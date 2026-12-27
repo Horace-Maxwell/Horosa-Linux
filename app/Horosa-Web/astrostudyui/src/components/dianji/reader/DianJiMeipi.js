@@ -10,7 +10,7 @@ import { createDeferredResizeObserver } from '../../../utils/deferredResizeObser
 // 天头写不下几个字、或正文一列剩不下几个字(窗口很矮)时不画眉批:批注照旧在划线上、「笔记」页里,打开了「朱批」的照旧写在字旁。
 
 export const MEI_CHARS = 8;       // 天头一列写几个字
-export const MEI_COLS_MAX = 3;    // 一条眉批至多几列,再长写省略号(全文在悬停说明与「笔记」页里)
+export const MEI_COLS_MAX = 12;   // 眉批写全;长到这么多列还写不完的不摆天头,收进「还有 N 条」(点开看全文)
 export const MEI_MIN_CHARS = 4;   // 天头一列写不下这么多字就不画眉批
 export const MEI_TEXT_MIN = 8;    // 加了天头以后正文一列至少还要排得下这么多字,否则不画眉批
 export const MEI_GAP = 6;         // 两条眉批之间至少隔多宽
@@ -36,16 +36,14 @@ export function meiTextRoom(fs, colH, bandPx){
 	return Math.max(0, Math.floor(((Number(colH) || 0) - bandPx - (1.9 * f + 30)) / (f * 1.05)));
 }
 
-// 批注 → 显示的字与列数(过长截断、末字换省略号)
+// 批注 → 显示的字与列数;long = 超过 maxCols 列
 export function meiText(note, perCol, maxCols = MEI_COLS_MAX){
 	const chars = Array.from(`${note || ''}`.replace(/\s+/g, ' ').trim());
-	const cap = Math.max(1, perCol * maxCols);
-	const cut = chars.length > cap;
-	const shown = cut ? `${chars.slice(0, cap - 1).join('')}…` : chars.join('');
-	return { text: shown, cols: Math.max(1, Math.ceil(Array.from(shown).length / Math.max(1, perCol))), cut };
+	const cols = Math.max(1, Math.ceil(chars.length / Math.max(1, perCol)));
+	return { text: chars.join(''), cols, long: cols > maxCols };
 }
 
-// 摆位:items = [{ id, x(被批那一列的中线), w(按全文的宽), w1(只写一列的宽,可无) }]。自右往左排:按 x 从大到小,一条的右沿不越过上一条的左沿再隔 gap。
+// 摆位:items = [{ id, x(被批那一列的中线), w(按全文的宽), w1(只写一列的宽;一列写不下就没有), long(太长,不摆天头) }]。自右往左排:按 x 从大到小,一条的右沿不越过上一条的左沿再隔 gap。
 // 一簇 = 从一条起、后面一条条都要往左让的那一串(下一条放得回自己那一列上方就是下一簇)。一簇里有一条让得比 drift 还远(分不清批的是哪一列),
 // 这一簇(只这一簇)改成每条一列重摆;还让得太远的不摆(带 hidden),在那一簇紧左边占一个 moreW 宽的位置写「还有 N 条」(带 more 与 ids);
 // 一簇里藏起的连着几条共用一枚。回:摆出来的(narrow = 改成了一列)、藏起的、「还有 N 条」三种,后两种不占列下引线
@@ -63,7 +61,7 @@ export function packMeipi(items, gap = MEI_GAP, drift = Infinity, moreW = 0){
 			const right = Math.min(it.x + w / 2, e - gap);
 			const left = right - w;
 			const cx = left + w / 2;
-			if(narrow && it.x - cx > drift){
+			if(it.long || (narrow && it.x - cx > drift)){
 				if(!more){
 					const mr = Math.min(it.x + moreW / 2, e - gap);
 					more = { more: true, id: `more:${it.id}`, ids: [], x: it.x, left: mr - moreW, cx: mr - moreW / 2, w: moreW };
@@ -85,7 +83,7 @@ export function packMeipi(items, gap = MEI_GAP, drift = Infinity, moreW = 0){
 	let i = 0;
 	while(i < sorted.length){
 		let r = run(i, edge, false);
-		if(r.res.some((p)=>p.x - p.cx > drift)){ r = run(i, edge, true); }
+		if(r.res.some((p)=>!p.hidden && !p.more && p.x - p.cx > drift)){ r = run(i, edge, true); }
 		out.push(...r.res);
 		edge = r.edge;
 		i = r.next;
@@ -154,16 +152,15 @@ export default function DianJiMeipi({ boxRef, items, fs, bandPx, onOpen, onHot, 
 			}
 			raw.push({ id: it.id, note: it.note, quote: it.text, x: (((r.left + r.right) / 2) - br.left) * kx + sx, gx, y, detour });
 		});
-		// 每条备两种写法:全文(至多三列)与只写一列;挤的那一簇改一列,还挤的收进「还有 N 条」(见 packMeipi)
+		// 批注一律写全:短到一列写得下的,挤的那一簇可以改成一列;还挤的、长过十二列的收进「还有 N 条」(见 packMeipi)
 		const col = meiColPx(fs);
 		const list = packMeipi(raw.map((it)=>{
 			const full = meiText(it.note, perCol, MEI_COLS_MAX);
-			const one = meiText(it.note, perCol, 1);
-			return { ...it, t: full.text, t1: one.text, w: (full.cols * col) + 8, w1: col + 8 };
+			return { ...it, t: full.text, long: full.long, w: (Math.min(full.cols, MEI_COLS_MAX) * col) + 8, w1: full.cols === 1 ? col + 8 : 0 };
 		}), MEI_GAP, meiDriftMax(fs), col + 8);
 		const shown = list.filter((p)=>!p.hidden && !p.more);
 		const lanes = laneOf(shown.map((p)=>[p.cx, p.detour ? p.detour.x : p.gx]));
-		setPlaced(list.map((p)=>({ ...p, text: p.narrow ? p.t1 : p.t, top, h, lane: p.hidden || p.more ? 0 : lanes[shown.indexOf(p)] })));
+		setPlaced(list.map((p)=>({ ...p, text: p.t, top, h, lane: p.hidden || p.more ? 0 : lanes[shown.indexOf(p)] })));
 	}, [boxRef, items, fs, bandPx, perCol]);
 	React.useLayoutEffect(()=>{ measure(); }, [measure, relayout]);
 	React.useEffect(()=>{
@@ -193,7 +190,7 @@ export default function DianJiMeipi({ boxRef, items, fs, bandPx, onOpen, onHot, 
 			return (
 				<button key={p.id} type="button" className="dianji-mei is-more" tabIndex={-1} data-skip="1" aria-hidden="true"
 					style={{ left: p.left, top: p.top, width: p.w, height: p.h, fontSize: fpx }}
-					title={`这一带批注太密,还有 ${p.ids.length} 条没写在天头:${p.ids.map((id)=>`「${quoteOf[id]}」`).join('')};点开看头一条(全部在划线上与「笔记」页里)`}
+					title={`这一带批注太密，还有 ${p.ids.length} 条没写在天头：${p.ids.map((id)=>`「${quoteOf[id]}」`).join('')}；点开看头一条（全部在划线上与「笔记」页里）`}
 					onClick={()=>onOpen(p.ids[0])}>
 					{`还有${p.ids.length}条`}
 				</button>
@@ -216,7 +213,7 @@ export default function DianJiMeipi({ boxRef, items, fs, bandPx, onOpen, onHot, 
 				) : <i className="dianji-mei-lead is-v" aria-hidden="true" style={{ left: p.gx, top: ly, height: Math.max(0, p.y - ly - 2) }} />}
 				<button type="button" className="dianji-mei horosa-script-keep" tabIndex={-1} data-skip="1" data-mei={p.id} aria-hidden="true"
 					style={{ left: p.left, top: p.top, width: p.w, height: p.h, fontSize: fpx }}
-					title={`${p.note}\n—— 批在「${p.quote}」上;点开看这条批注`}
+					title={`${p.note}\n—— 批在「${p.quote}」上；点开看这条批注`}
 					onClick={()=>onOpen(p.id)}
 					onMouseEnter={()=>hot(p.id)} onMouseLeave={()=>hot('')}>
 					{p.text}

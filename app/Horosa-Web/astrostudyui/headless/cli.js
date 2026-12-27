@@ -17,70 +17,70 @@ const RUNTIME_PLAT = process.platform === 'linux' ? 'linux' : 'mac';
 // NEEDS_HUMAN:人工子命令没得到本人确认(非交互被闸住,或交互里答了不)——与「用法错」分开,脚本据此知道该交给人
 const EXIT = { OK: 0, TOOL_ERROR: 1, USAGE: 2, NOT_RUNNING: 3, AUTH: 4, FAILED: 5, NEEDS_HUMAN: 6, INTERRUPTED: 130 };
 const SHORTCUTS = [['records', 'list_records', 'query'], ['tasks', 'list_tasks', null], ['context', 'get_current_context', null], ['proposals', 'list_proposals', null], ['actions', 'list_actions', null], ['materials', 'search_materials', 'query']];
-const HEADLESS_NOT_RUNNING = '无头服务没在跑(./horosa start 起服务;或去掉 --server 让本进程直接跑)';
-const APP_NOT_RUNNING = '桌面 App 的本机服务没开:在星阙「AI 分析 › 进阶 › 外部连接」打开「外部智能体连接」';
+const HEADLESS_NOT_RUNNING = '无头服务没在跑(./horosa start 起服务；或去掉 --server 让本进程直接跑)';
+const APP_NOT_RUNNING = '桌面 App 的本机服务没开：在星阙「AI 分析 › 进阶 › 外部连接」打开「外部智能体连接」';
 
 function usage(){
 	const lines = [
-		'星阙无头命令行(不需要桌面 App;与桌面版终端命令同一组子命令、同一套工具)',
+		'星阙无头命令行(不需要桌面 App；与桌面版终端命令同一组子命令、同一套工具)',
 		'',
-		'用法: ./horosa <子命令> [参数] [--json] [--timeout 秒] [--progress | --no-progress] [--app | --server | --local]',
+		'用法：./horosa <子命令> [参数] [--json] [--timeout 秒] [--progress | --no-progress] [--app | --server | --local]',
 		'',
-		'服务:',
-		'  setup                       首次部署:工具链(JDK17 / Node / Maven / Python)+ 构建;已就绪的步骤自动跳过',
-		'  start [--port N] [--no-rest] 起本机计算服务 + 无头接口服务(后台;MCP / REST / 终端命令共用一份数据)',
+		'服务：',
+		'  setup                       首次部署：工具链(JDK17 / Node / Maven / Python)+ 构建；已就绪的步骤自动跳过',
+		'  start [--port N] [--no-rest] 起本机计算服务 + 无头接口服务(后台；MCP / REST / 终端命令共用一份数据)',
 		'  stop [--all]                停无头接口服务(--all 连本机计算服务一起停)',
 		'  serve [--port N] [--no-rest] 前台跑无头接口服务(Ctrl-C 停)',
 		'  mcp                         stdio MCP:给 Claude Code / Claude Desktop / Codex / Cursor 等直接拉起',
 		'  doctor                      自检(运行时 / 依赖 / 端口 / 服务 / 数据目录)',
-		'  selftest                    全链路自测(真工具层、临时数据目录、零窗口;含写入面三入口矩阵与批量验证,约 3 分钟)',
+		'  selftest                    全链路自测(真工具层、临时数据目录、零窗口；含写入面三入口矩阵与批量验证，约 3 分钟)',
 		'  status                      服务状态(地址 / 版本 / 工具件数)',
 		'  endpoint                    端点文件路径',
-		'  config [键 [值]]            查看 / 修改设置:approval(auto|read-only)· headless-analysis(on|off)· private-read(on|off)· web-fetch(on|off)· web-search(on|off)',
-	'                              · calls-per-minute(1-600)· writes-per-hour(0-10000):外部客户端限流额度,调高属人工操作',
+		'  config [键 [值]]            查看 / 修改设置：approval(auto|read-only)· headless-analysis(on|off)· private-read(on|off)· web-fetch(on|off)· web-search(on|off)',
+	'                              · calls-per-minute(1-600)· writes-per-hour(0-10000)：外部客户端限流额度，调高属人工操作',
 	'                              · persona(on|off:个人口径进对话)· memory-inject(on|off:已确认的记忆进对话)',
-	'                              · scheduler(on|off:定时任务)· goal-tasks(on|off:目标任务);两类任务只在常驻服务(start / serve / mcp 会话)里到点 / 开跑',
-		'  ai [status]                 模型接口:当前用哪个、有哪些档案(密钥只报有没有)',
+	'                              · scheduler(on|off:定时任务)· goal-tasks(on|off:目标任务)；两类任务只在常驻服务(start / serve / mcp 会话)里到点 / 开跑',
+		'  ai [status]                 模型接口：当前用哪个、有哪些档案(密钥只报有没有)',
 		'  ai add <接口类型> [--model M[,M2]] [--base-url U] [--name N] [--key-env 变量名 | --key-stdin] [--no-use]',
-		'                              新建接口档案(缺省设为当前;不给密钥来源就隐藏输入;接口类型:openai / anthropic / gemini / deepseek / ollama / custom …)',
+		'                              新建接口档案(缺省设为当前；不给密钥来源就隐藏输入；接口类型：openai / anthropic / gemini / deepseek / ollama / custom …)',
 		'  ai key <档案> [--key-env 变量名 | --key-stdin] · ai use <档案> [模型] · ai remove <档案> [--yes] · ai test [档案] [--model M]',
 		'  websearch [status] · websearch set <引擎> [--base-url U] [--key-env 变量名 | --key-stdin] · websearch remove <档案> [--yes]',
-		'                              联网检索的引擎与密钥(tavily / brave / exa / searxng / custom);开关用 config web-search on|off',
-		'  export [文件] [--overwrite]  整库导出(与桌面「全量备份」同一格式,桌面可直接恢复;密钥不随包走)',
-		'  import <文件> [--dry-run] [--yes]   导入桌面或无头的全量备份(先列出将写入什么;导入前整份数据目录自动留快照)',
-		'  proposals [accept|reject|revert <提案id>] [--yes]   AI 提议的档案修改:不带参数 = 列出;采纳等只能由人来做',
-		'  memories [confirm|discard|on|off <记忆id>] [--yes]   AI 提议的记忆:不带参数 = 列出(含待确认的);确认 / 启用只能由人来做',
-		'  (人工子命令——采纳 / 撤销 / 放宽设置 / 删接口档案 / 导入——要用户本人在终端执行;没得到本人确认时退出码 6)',
+		'                              联网检索的引擎与密钥(tavily / brave / exa / searxng / custom)；开关用 config web-search on|off',
+		'  export [文件] [--overwrite]  整库导出(与桌面「全量备份」同一格式，桌面可直接恢复；密钥不随包走)',
+		'  import <文件> [--dry-run] [--yes]   导入桌面或无头的全量备份(先列出将写入什么；导入前整份数据目录自动留快照)',
+		'  proposals [accept|reject|revert <提案id>] [--yes]   AI 提议的档案修改：不带参数 = 列出；采纳等只能由人来做',
+		'  memories [confirm|discard|on|off <记忆id>] [--yes]   AI 提议的记忆：不带参数 = 列出(含待确认的)；确认 / 启用只能由人来做',
+		'  (人工子命令——采纳 / 撤销 / 放宽设置 / 删接口档案 / 导入——要用户本人在终端执行；没得到本人确认时退出码 6)',
 		'  undo <动作id> [--yes]       撤销 AI 做过的一条写入(./horosa actions 列出最近的动作与 id)',
 		'  tasks [参数…]               后台任务列表(= call list_tasks)+ 调度状态(常驻服务在不在调度、两个任务开关)',
-		'  tasks resume|start|run <任务id> [--yes]   放行:resume 定时任务继续排期 · start 目标任务开跑(须常驻服务)· run 定时任务立即跑一次(人工子命令)',
-		'  tasks pause|cancel <任务id> 收紧:暂停 / 取消(取消是终态)',
-		'  add-charts <文件> [--dry-run] [--yes]   从 CSV 模板 / QuickChart(.qck)/ AAF(.aaf)批量新增命盘(只新增、同名同生辰跳过;与档案页「从其他软件导入」同一条路)',
-		'  import … [--include-security]   备份里的安全开关(审批档 / 私人内容 / 联网等)缺省每项取本机与备份里较严的一档,要整值一并导入加这个',
+		'  tasks resume|start|run <任务id> [--yes]   放行：resume 定时任务继续排期 · start 目标任务开跑(须常驻服务)· run 定时任务立即跑一次(人工子命令)',
+		'  tasks pause|cancel <任务id> 收紧：暂停 / 取消(取消是终态)',
+		'  add-charts <文件> [--dry-run] [--yes]   从 CSV 模板 / QuickChart(.qck)/ AAF(.aaf)批量新增命盘(只新增、同名同生辰跳过；与档案页「从其他软件导入」同一条路)',
+		'  import … [--include-security]   备份里的安全开关(审批档 / 私人内容 / 联网等)缺省每项取本机与备份里较严的一档，要整值一并导入加这个',
 		'',
-		'批量验证:',
-		'  batch <命例文件> -t <技法,…|all> [-o 输出.jsonl] [-j 并行数] [--resume]   一批命例逐例起盘,一行一例写 JSONL + 汇总(./horosa batch --help 看全部选项)',
+		'批量验证：',
+		'  batch <命例文件> -t <技法,…|all> [-o 输出.jsonl] [-j 并行数] [--resume]   一批命例逐例起盘，一行一例写 JSONL + 汇总(./horosa batch --help 看全部选项)',
 		'  batch --celebrities -t …    用内置名人库(约 5.9 万例)当命例',
-		'  batch-pack [输出.tar.gz]    打批量运行包:到 Linux 服务器上只要 Node + Python(+ Java)就能跑,不用装前端依赖',
-		'  verify <命题.json>          命题验证:把写明了的命题放到一批命例上机械地判定,出裁决与可复核的凭据(--explain 看命题怎么写;--check 凭据 复核)',
+		'  batch-pack [输出.tar.gz]    打批量运行包：到 Linux 服务器上只要 Node + Python(+ Java)就能跑，不用装前端依赖',
+		'  verify <命题.json>          命题验证：把写明了的命题放到一批命例上机械地判定，出裁决与可复核的凭据(--explain 看命题怎么写；--check 凭据 复核)',
 		'',
-		'工具:',
+		'工具：',
 		'  tools                       列出全部工具(只读 / 写入)',
 		'  describe <工具>             某件工具的说明与参数结构',
-		'  call <工具> [参数…]         调用任意工具;参数 = JSON 对象 / k=v(字符串)/ k:=JSON / -(从标准输入读 JSON)',
-		'  call … --data              只打结构化数据(structuredContent,单行 JSON;失败照常打错误到标准错误、退出码不变)—— 脚本 / AI 接管输出用这个,比 --json(完整信封、美化)小一半',
-		'  call … --idempotency-key K  写入类:同一个键重试不重复写(同键换参数被拒;键随动作账本落盘保留 30 分钟,换进程 / 服务重启后照样认;也可写 --idempotency-key=K)',
-		'  resources [--cursor C] · templates(资源地址的模版,不是 AI 输出模版)· read <资源地址>[?offset=N 分段读长资源] · prompts [--cursor C] · prompt <名称> [k=v…]',
+		'  call <工具> [参数…]         调用任意工具；参数 = JSON 对象 / k=v(字符串)/ k:=JSON / -(从标准输入读 JSON)',
+		'  call … --data              只打结构化数据(structuredContent，单行 JSON；失败照常打错误到标准错误、退出码不变)—— 脚本 / AI 接管输出用这个，比 --json(完整信封、美化)小一半',
+		'  call … --idempotency-key K  写入类：同一个键重试不重复写(同键换参数被拒；键随动作账本落盘保留 30 分钟，换进程 / 服务重启后照样认；也可写 --idempotency-key=K)',
+		'  resources [--cursor C] · templates(资源地址的模版，不是 AI 输出模版)· read <资源地址>[?offset=N 分段读长资源] · prompts [--cursor C] · prompt <名称> [k=v…]',
 		'',
-		'简写(= call 对应工具):',
+		'简写(= call 对应工具)：',
 	];
 	for(const [c, t, p] of SHORTCUTS){ lines.push(`  ${`${c}${p ? ` [${p}]` : ''}`.padEnd(28)}= call ${t}`); }
-	lines.push('', '连接:缺省 = 无头服务在跑就经它,否则本进程直接跑;--server 只经无头服务;--local 只在本进程跑;--app = 桌面 App 的本机服务。',
-		'数据目录:HOROSA_HOME(缺省 ~/.horosa);后端地址:HOROSA_SERVER_ROOT(缺省 http://127.0.0.1:9999)或 HOROSA_SERVER_PORT;排盘服务端口 HOROSA_CHART_PORT(缺省 8899)。',
-		'模型接口也可只用环境变量(不落盘,优先于 ./horosa ai):HOROSA_AI_PROVIDER · HOROSA_AI_MODEL · HOROSA_AI_BASE_URL · HOROSA_AI_API_KEY(或 OPENAI_API_KEY 等各家常用名)。',
-		'', '例:', '  ./horosa start', '  ./horosa records 张', '  ./horosa call create_chart_record name=张三 birth=\'1990-01-01 08:00\' place=北京 gender=male',
+	lines.push('', '连接：缺省 = 无头服务在跑就经它，否则本进程直接跑；--server 只经无头服务；--local 只在本进程跑；--app = 桌面 App 的本机服务。',
+		'数据目录：HOROSA_HOME(缺省 ~/.horosa)；后端地址：HOROSA_SERVER_ROOT(缺省 http://127.0.0.1:9999)或 HOROSA_SERVER_PORT；排盘服务端口 HOROSA_CHART_PORT(缺省 8899)。',
+		'模型接口也可只用环境变量(不落盘，优先于 ./horosa ai)：HOROSA_AI_PROVIDER · HOROSA_AI_MODEL · HOROSA_AI_BASE_URL · HOROSA_AI_API_KEY(或 OPENAI_API_KEY 等各家常用名)。',
+		'', '例：', '  ./horosa start', '  ./horosa records 张', '  ./horosa call create_chart_record name=张三 birth=\'1990-01-01 08:00\' place=北京 gender=male',
 		'  ./horosa call cast_technique technique=bazi source:=\'{"kind":"record","cid":"local-…"}\'', '  echo \'{"query":"张"}\' | ./horosa call list_records -',
-		'', '退出码: 0 成功 · 1 工具回报失败 · 2 用法错 · 3 服务没开 · 4 令牌不对 · 5 其它失败 · 130 Ctrl-C 取消');
+		'', '退出码：0 成功 · 1 工具回报失败 · 2 用法错 · 3 服务没开 · 4 令牌不对 · 5 其它失败 · 130 Ctrl-C 取消');
 	return `${lines.join('\n')}\n`;
 }
 
@@ -93,7 +93,7 @@ function buildArguments(tokens){
 		if(t === '-'){ stdin = true; continue; }
 		if(t.trim().startsWith('{')){
 			let v;
-			try{ v = JSON.parse(t); }catch(e){ throw new Error(`参数不是合法 JSON 对象: ${e.message}`); }
+			try{ v = JSON.parse(t); }catch(e){ throw new Error(`参数不是合法 JSON 对象：${e.message}`); }
 			if(!v || typeof v !== 'object' || Array.isArray(v)){ throw new Error('参数 JSON 须是对象'); }
 			Object.assign(obj, v);
 			continue;
@@ -102,11 +102,11 @@ function buildArguments(tokens){
 		const ei = t.indexOf('=');
 		if(ci > 0 && (ei < 0 || ci < ei)){
 			const k = t.slice(0, ci);
-			try{ obj[k] = JSON.parse(t.slice(ci + 2)); }catch(e){ throw new Error(`参数 ${k} 的 JSON 值不合法: ${e.message}`); }
+			try{ obj[k] = JSON.parse(t.slice(ci + 2)); }catch(e){ throw new Error(`参数 ${k} 的 JSON 值不合法：${e.message}`); }
 			continue;
 		}
 		if(ei > 0){ obj[t.slice(0, ei)] = t.slice(ei + 1); continue; }
-		throw new Error(`看不懂的参数「${t}」:参数须是 JSON 对象、k=v、k:=JSON 或 -`);
+		throw new Error(`看不懂的参数「${t}」：参数须是 JSON 对象、k=v、k:=JSON 或 -`);
 	}
 	return { args: obj, stdin };
 }
@@ -148,10 +148,10 @@ function parseArgs(argv){
 		case '--include-security': opts.includeSecurity = true; break;
 		// 口径与协议层 / 页面注册表同一份(去首尾空白、按码点计、上限 200;共用用例表对拍)
 		case '--idempotency-key': { const proto = require('./protocol'); const n = proto.idempotencyKeyCheck({ _meta: { idempotencyKey: `${val('--idempotency-key')}` } }); if(!n.key){ throw new Error(`--idempotency-key 要 1..${proto.IDEMPOTENCY_KEY_MAX} 字的键`); } opts.idempotencyKey = n.key; break; }
-		case '--api-key': case '--key': throw new Error(`${a} 不收:密钥放命令行会留在 shell 历史与进程表里。用 --key-env 变量名、--key-stdin,或不给(隐藏输入)`);
+		case '--api-key': case '--key': throw new Error(`${a} 不收：密钥放命令行会留在 shell 历史与进程表里。用 --key-env 变量名、--key-stdin，或不给(隐藏输入)`);
 		case '--timeout': { const n = Number(val('--timeout')); if(!(n >= 1 && n <= 1800)){ throw new Error('--timeout 要 1..1800 之间的秒数'); } opts.timeout = n; break; }
 		default:
-			if(/^--(api-key|key)=/.test(a)){ throw new Error('--api-key / --key 不收:密钥放命令行会留在 shell 历史与进程表里。用 --key-env 变量名、--key-stdin,或不给(隐藏输入)'); }
+			if(/^--(api-key|key)=/.test(a)){ throw new Error('--api-key / --key 不收：密钥放命令行会留在 shell 历史与进程表里。用 --key-env 变量名、--key-stdin，或不给(隐藏输入)'); }
 			if(EQ_VALUE_OPTIONS.some((o)=>a.startsWith(`--${o}=`))){ const [k, v] = a.slice(2).split(/=(.*)/s); argv.splice(i + 1, 0, v); argv[i] = `--${k}`; i -= 1; break; }
 			if(a.startsWith('--')){ throw new Error(`不认识的选项 ${a}`); }
 			pos.push(a);
@@ -179,8 +179,8 @@ function fmtTools(tools){
 function fmtDescribe(t){
 	let s = `${t.name}${t.title ? ` · ${t.title}` : ''}\n\n`;
 	if(t.description){ s += `${`${t.description}`.trim()}\n\n`; }
-	s += `参数结构:\n${JSON.stringify(t.inputSchema || {}, null, 2)}\n`;
-	if(t.outputSchema){ s += `\n回包结构(--json 时的 structuredContent):\n${JSON.stringify(t.outputSchema, null, 2)}\n`; }
+	s += `参数结构：\n${JSON.stringify(t.inputSchema || {}, null, 2)}\n`;
+	if(t.outputSchema){ s += `\n回包结构(--json 时的 structuredContent)：\n${JSON.stringify(t.outputSchema, null, 2)}\n`; }
 	return s;
 }
 function fmtToolResult(r){
@@ -199,7 +199,7 @@ function fmtList(items, key, label, next){
 		return desc ? `${k}  ${name} — ${clip(desc, 48)}` : `${k}  ${name}`;
 	});
 	out.push(`共 ${(items || []).length} 条${label}`);
-	if(next){ out.push(`还有下一页:加 --cursor ${next}`); }
+	if(next){ out.push(`还有下一页：加 --cursor ${next}`); }
 	return `${out.join('\n')}\n`;
 }
 function fmtContents(r){
@@ -276,8 +276,8 @@ function httpTransport(ep, label){
 					if(INTERRUPT.fired){ throw new CliError(EXIT.INTERRUPTED, '已取消'); }
 					throw new CliError(EXIT.NOT_RUNNING, label === 'app' ? APP_NOT_RUNNING : HEADLESS_NOT_RUNNING);
 				}
-				if(resp.status === 401){ throw new CliError(EXIT.AUTH, '令牌不对:服务重启或轮换过令牌,端点文件不是正在跑的那份(horosa endpoint 看路径)'); }
-				if(resp.status === 403){ throw new CliError(EXIT.AUTH, `被拒绝(HTTP 403):${(await resp.text()).trim()}`); }
+				if(resp.status === 401){ throw new CliError(EXIT.AUTH, '令牌不对：服务重启或轮换过令牌，端点文件不是正在跑的那份(horosa endpoint 看路径)'); }
+				if(resp.status === 403){ throw new CliError(EXIT.AUTH, `被拒绝(HTTP 403)：${(await resp.text()).trim()}`); }
 				const ct = `${resp.headers.get('content-type') || ''}`.toLowerCase();
 				let answer = null;
 				if(ct.startsWith('text/event-stream')){
@@ -370,7 +370,7 @@ function acquireDataLock(){
 			if(!e || e.code !== 'EEXIST'){ throw e; }
 			const holder = lockHolder(file);
 			if(holder && holder !== process.pid && pidAlive(holder) && isHorosaProcess(holder)){
-				throw new CliError(EXIT.FAILED, `数据正被另一个星阙进程使用(pid ${holder});先 ./horosa start 起无头服务,所有命令就都经它并发使用`);
+				throw new CliError(EXIT.FAILED, `数据正被另一个星阙进程使用(pid ${holder})；先 ./horosa start 起无头服务，所有命令就都经它并发使用`);
 			}
 			// 残留锁(持锁进程已不在 / 进程号已被别的程序占用):按读到的内容核对后再删,删完重试
 			if(lockHolder(file) === holder){ try{ fs.unlinkSync(file); }catch(err){ /* 竞争:重试 */ } }
@@ -383,8 +383,8 @@ async function pickTransport(opts){
 	if(opts.via === 'app' || opts.endpoint){
 		const file = opts.endpoint || appEndpointPath();
 		const ep = readJson(file);
-		if(!ep || !ep.url || !ep.token){ throw new CliError(EXIT.NOT_RUNNING, opts.via === 'app' ? APP_NOT_RUNNING : `端点文件不可用:${file}`); }
-		if(!loopbackUrl(ep.url)){ throw new CliError(EXIT.AUTH, `端点地址不是本机回环(${ep.url}),拒绝把令牌发过去:${file}`); }
+		if(!ep || !ep.url || !ep.token){ throw new CliError(EXIT.NOT_RUNNING, opts.via === 'app' ? APP_NOT_RUNNING : `端点文件不可用：${file}`); }
+		if(!loopbackUrl(ep.url)){ throw new CliError(EXIT.AUTH, `端点地址不是本机回环(${ep.url})，拒绝把令牌发过去：${file}`); }
 		return httpTransport(ep, opts.via === 'app' ? 'app' : 'endpoint');
 	}
 	if(opts.via !== 'local'){
@@ -445,7 +445,7 @@ function backendEnv(){
 }
 // 只开了一半时不跑起服务脚本:它按端口回收再起,会把在跑的那个也重启(打断桌面 App / 别的会话正在算的盘)
 function halfUpMessage(be){
-	return `本机计算服务只开了一半(Java :${be.ports.server} ${be.server ? '在' : '不在'} · Python :${be.ports.chart} ${be.chart ? '在' : '不在'}):不自动起 —— 起服务脚本会把在跑的那个也重启、打断正在用它的会话。确认可以重启就先 ./horosa stop --all 再 ./horosa start;或把 HOROSA_SERVER_PORT / HOROSA_CHART_PORT 都指到空闲端口`;
+	return `本机计算服务只开了一半(Java :${be.ports.server} ${be.server ? '在' : '不在'} · Python :${be.ports.chart} ${be.chart ? '在' : '不在'})：不自动起 —— 起服务脚本会把在跑的那个也重启、打断正在用它的会话。确认可以重启就先 ./horosa stop --all 再 ./horosa start；或把 HOROSA_SERVER_PORT / HOROSA_CHART_PORT 都指到空闲端口`;
 }
 // 「正在拉起后端」标记:多个会话同时打开时只拉一次(标记 2 分钟内有效)
 function claimBackendStart(){
@@ -534,7 +534,7 @@ async function callTool(opts, tool, tokens){
 		}
 		if(opts.json){ out(`${JSON.stringify(r, null, 2)}\n`); }
 		if(!opts.json){ (f.isError ? err : out)(f.text); }
-		if(f.isError && /本机服务|后端|E_CAST_BACKEND/.test(f.text)){ err('提示:本机计算服务可能没开 —— ./horosa start(或 ./horosa doctor 看哪里不对)\n'); }
+		if(f.isError && /本机服务|后端|E_CAST_BACKEND/.test(f.text)){ err('提示：本机计算服务可能没开 —— ./horosa start(或 ./horosa doctor 看哪里不对)\n'); }
 		return f.isError ? EXIT.TOOL_ERROR : EXIT.OK;
 	});
 }
@@ -551,18 +551,18 @@ async function waitFor(fn, ms, step){
 async function cmdStart(opts){
 	const be = await backendsUp();
 	if(!be.ok && be.remote){
-		err(`[horosa] 计算服务地址在别的机器(${be.ports.serverRoot}):不在本机起服务(那边 Java :${be.ports.server} ${be.server ? '在' : '没响应'} · Python :${be.ports.chart} ${be.chart ? '在' : '没响应'};请在那台机器上起)\n`);
+		err(`[horosa] 计算服务地址在别的机器(${be.ports.serverRoot})：不在本机起服务(那边 Java :${be.ports.server} ${be.server ? '在' : '没响应'} · Python :${be.ports.chart} ${be.chart ? '在' : '没响应'}；请在那台机器上起)\n`);
 	}else if(!be.ok){
 		if(!be.none){ err(`[horosa] ${halfUpMessage(be)}\n`); return EXIT.FAILED; }
 		err(`[horosa] 起本机计算服务(Java :${be.ports.server} / Python :${be.ports.chart})…\n`);
 		const code = BACKEND.start({ background: false });
-		if(code !== 0){ err('[horosa] 本机计算服务没起来:先 ./horosa setup(首次部署),再 ./horosa doctor 看哪里不对\n'); return EXIT.FAILED; }
+		if(code !== 0){ err('[horosa] 本机计算服务没起来：先 ./horosa setup(首次部署)，再 ./horosa doctor 看哪里不对\n'); return EXIT.FAILED; }
 	}else{
-		err('[horosa] 本机计算服务已在跑,直接复用\n');
+		err('[horosa] 本机计算服务已在跑，直接复用\n');
 	}
 	const epFile = headlessEndpointPath();
 	const cur = readJson(epFile);
-	if(cur && pidAlive(cur.pid) && await httpAlive(cur)){ err(`[horosa] 无头服务已在跑:${cur.url}\n`); return cmdStatus(opts); }
+	if(cur && pidAlive(cur.pid) && await httpAlive(cur)){ err(`[horosa] 无头服务已在跑：${cur.url}\n`); return cmdStatus(opts); }
 	const { headlessDir } = require('./runtime');
 	const log = openLog('server.log');
 	const args = [__filename, 'serve'];
@@ -571,7 +571,7 @@ async function cmdStart(opts){
 	const child = spawn(process.execPath, args, { detached: true, stdio: ['ignore', log, log], env: process.env });
 	child.unref();
 	const ok = await waitFor(async ()=>{ const ep = readJson(epFile); return !!(ep && ep.pid === child.pid && await httpAlive(ep)); }, 30000, 300);
-	if(!ok){ err(`[horosa] 无头服务没起来,看日志:${path.join(headlessDir(), 'logs', 'server.log')}\n`); return EXIT.FAILED; }
+	if(!ok){ err(`[horosa] 无头服务没起来，看日志：${path.join(headlessDir(), 'logs', 'server.log')}\n`); return EXIT.FAILED; }
 	return cmdStatus(opts);
 }
 
@@ -583,13 +583,13 @@ async function cmdStop(opts){
 		const cmdline = `${ps.stdout || ''}`;
 		if(ep.role === 'mcp' || / mcp(\s|$)/.test(cmdline)){
 			// 端点由某个 MCP 客户端拉起的会话托管:停它 = 掐断用户正在用的 AI 会话 → 不动,让用户在那个客户端里关
-			err(`[horosa] 无头端点由一个 MCP 会话托管(pid ${ep.pid},是某个 AI 客户端拉起的):不停它 —— 在那个客户端里关掉 horosa 会话即可\n`);
+			err(`[horosa] 无头端点由一个 MCP 会话托管(pid ${ep.pid}，是某个 AI 客户端拉起的)：不停它 —— 在那个客户端里关掉 horosa 会话即可\n`);
 		}else if(cmdline.indexOf('headless/cli.js') >= 0){
 			process.kill(ep.pid, 'SIGTERM');
 			stopped = await waitFor(async ()=>!pidAlive(ep.pid), 5000, 200);
 			err(stopped ? `[horosa] 无头服务已停(pid ${ep.pid})\n` : `[horosa] 无头服务(pid ${ep.pid})没按时退出\n`);
 		}else{
-			err(`[horosa] 端点文件里的 pid ${ep.pid} 不是星阙无头服务,不动它\n`);
+			err(`[horosa] 端点文件里的 pid ${ep.pid} 不是星阙无头服务，不动它\n`);
 		}
 	}else{
 		err('[horosa] 无头服务没在跑\n');
@@ -598,7 +598,7 @@ async function cmdStop(opts){
 		const script = path.join(REPO_ROOT, 'Horosa-Web/stop_horosa_local.sh');
 		const ports = backendPorts();
 		if(ports.remote){
-			err(`[horosa] 计算服务地址在别的机器(${ports.serverRoot}):不停本机服务\n`);
+			err(`[horosa] 计算服务地址在别的机器(${ports.serverRoot})：不停本机服务\n`);
 		}else{
 			const r = spawnSync('bash', [script], { cwd: path.dirname(script), env: backendEnv(), stdio: ['ignore', process.stderr, process.stderr] });
 			err(r.status === 0 ? `[horosa] 本机计算服务已停(Java :${ports.server} / Python :${ports.chart})\n` : '[horosa] 停本机计算服务时有报错(见上)\n');
@@ -613,7 +613,7 @@ async function cmdServe(opts){
 	console.log = toErr;   // eslint-disable-line no-console
 	const lock = acquireDataLock();
 	const srv = await startServer({ port: opts.port === null ? undefined : opts.port, rest: opts.rest, role: 'serve', handleSignals: false });
-	err(`[horosa] 无头服务在跑:MCP ${srv.url}${srv.restUrl ? ` · REST ${srv.restUrl}` : ''}(端点文件 ${headlessEndpointPath()})\n`);
+	err(`[horosa] 无头服务在跑：MCP ${srv.url}${srv.restUrl ? ` · REST ${srv.restUrl}` : ''}(端点文件 ${headlessEndpointPath()})\n`);
 	await new Promise((resolve)=>{ process.once('SIGTERM', resolve); process.once('SIGINT', resolve); process.once('SIGHUP', resolve); });
 	await srv.close();
 	srv.rt.close();
@@ -629,7 +629,7 @@ async function cmdMcp(opts){
 	const be = await backendsUp();
 	if(process.env.HOROSA_NO_AUTOSTART !== '1' && !be.remote){
 		if(be.none){
-			if(claimBackendStart()){ try{ BACKEND.start({ background: true }); process.stderr.write('[horosa] 本机计算服务没开,已在后台拉起(日志 ~/.horosa/headless/logs/backends.log)\n'); }catch(e){ process.stderr.write(`[horosa] ${e.message}\n`); } }
+			if(claimBackendStart()){ try{ BACKEND.start({ background: true }); process.stderr.write('[horosa] 本机计算服务没开，已在后台拉起(日志 ~/.horosa/headless/logs/backends.log)\n'); }catch(e){ process.stderr.write(`[horosa] ${e.message}\n`); } }
 		}else if(!be.ok){
 			process.stderr.write(`[horosa] ${halfUpMessage(be)}\n`);
 		}
@@ -649,7 +649,7 @@ async function cmdMcp(opts){
 	const { runStdio } = require('./stdio');
 	const { createRuntime } = require('./runtime');
 	const rt = await createRuntime({ quiet: true });
-	try{ await require('./server').startServer({ rt, rest: true, role: 'mcp' }); }catch(e){ process.stderr.write(`[horosa] 本机 HTTP 端点没挂上(${e.message}),stdio 照常可用\n`); }
+	try{ await require('./server').startServer({ rt, rest: true, role: 'mcp' }); }catch(e){ process.stderr.write(`[horosa] 本机 HTTP 端点没挂上(${e.message})，stdio 照常可用\n`); }
 	await runStdio({});
 	lock.release();
 	return EXIT.OK;
@@ -724,14 +724,14 @@ async function proxyStdioToHttp(ep){
 					if(c2 && c2.url !== deadUrl){ target = c2; return; }
 				}
 			}
-			if(!lock){ throw new Error('原服务已退出,数据锁又被别的进程占着、它也没挂端点'); }
+			if(!lock){ throw new Error('原服务已退出，数据锁又被别的进程占着、它也没挂端点'); }
 			const { createRuntime } = require('./runtime');
 			const { appVersion, startServer } = require('./server');
 			const rt = await createRuntime({ quiet: true });
-			try{ await startServer({ rt, rest: true, role: 'mcp' }); }catch(e){ process.stderr.write(`[horosa] 接管后本机 HTTP 端点没挂上(${e.message}),stdio 照常可用\n`); }
+			try{ await startServer({ rt, rest: true, role: 'mcp' }); }catch(e){ process.stderr.write(`[horosa] 接管后本机 HTTP 端点没挂上(${e.message})，stdio 照常可用\n`); }
 			local = { rt, version: appVersion(), inflight: new Map() };
 			target = null;
-			process.stderr.write('[horosa] 原无头服务已退出:本会话已接管数据,继续服务\n');
+			process.stderr.write('[horosa] 原无头服务已退出：本会话已接管数据，继续服务\n');
 		})().finally(()=>{ failover = null; });
 		return failover;
 	}
@@ -781,7 +781,7 @@ async function proxyStdioToHttp(ep){
 					await takeOver(url);
 					return dispatchLine(msg, 1);
 				}
-				if(isReq){ write({ jsonrpc: '2.0', id: msg.id, error: { code: -32001, message: `无头服务连接中断:${e.message}(请求可能没执行完,请重试;写入类带同一个幂等键 _meta.idempotencyKey 重试才不会重复写)` } }); }
+				if(isReq){ write({ jsonrpc: '2.0', id: msg.id, error: { code: -32001, message: `无头服务连接中断：${e.message}(请求可能没执行完，请重试；写入类带同一个幂等键 _meta.idempotencyKey 重试才不会重复写)` } }); }
 				takeOver(url).catch(()=>{});
 				return undefined;
 			}
@@ -804,7 +804,7 @@ async function proxyStdioToHttp(ep){
 	async function dispatchLine(msg, attempt){
 		if(failover){ try{ await failover; }catch(e){ /* 下面按当前状态走 */ } }
 		if(local){ return viaLocal(msg); }
-		if(!target){ if(msg && msg.id !== undefined){ write({ jsonrpc: '2.0', id: msg.id, error: { code: -32001, message: '无头服务连不上,接管也失败了' } }); } return undefined; }
+		if(!target){ if(msg && msg.id !== undefined){ write({ jsonrpc: '2.0', id: msg.id, error: { code: -32001, message: '无头服务连不上，接管也失败了' } }); } return undefined; }
 		return viaHttp(msg, attempt);
 	}
 
@@ -816,7 +816,7 @@ async function proxyStdioToHttp(ep){
 		if(reported){ sessionClient = reported; }
 		msg = withIdentity(msg);
 		const job = dispatchLine(msg, 0)
-			.catch((e)=>{ if(msg && msg.id !== undefined){ write({ jsonrpc: '2.0', id: msg.id, error: { code: -32001, message: `无头服务连不上:${e.message}` } }); } })
+			.catch((e)=>{ if(msg && msg.id !== undefined){ write({ jsonrpc: '2.0', id: msg.id, error: { code: -32001, message: `无头服务连不上：${e.message}` } }); } })
 			.finally(()=>pending.delete(job));
 		pending.add(job);
 	});
@@ -849,11 +849,11 @@ async function cmdStatus(opts){
 	try{ archived = require('./runtime').listCorruptArchiveKeys(); }catch(e){ archived = []; }
 	if(archived.length){ info.corruptArchiveKeys = archived; }
 	if(opts.json){ out(`${JSON.stringify(info, null, 2)}\n`); }else{
-		out(h ? `无头服务运行中 · MCP ${ep.url}${ep.restUrl ? ` · REST ${ep.restUrl}` : ''} · 版本 ${h.version} · 工具 ${info.headless.tools} 件\n` : '无头服务没在跑(./horosa start;或不起服务、命令直接在本进程跑)\n');
+		out(h ? `无头服务运行中 · MCP ${ep.url}${ep.restUrl ? ` · REST ${ep.restUrl}` : ''} · 版本 ${h.version} · 工具 ${info.headless.tools} 件\n` : '无头服务没在跑(./horosa start；或不起服务、命令直接在本进程跑)\n');
 		if(h && info.headless.scheduler){ out(fmtScheduler(info.headless.scheduler)); }
-		out(`本机计算服务:Java :${be.ports.server} ${be.server ? '在跑' : '没开'} · Python :${be.ports.chart} ${be.chart ? '在跑' : '没开'}\n`);
-		if(corrupt.length){ out(`注意:数据目录里有 ${corrupt.length} 个读不了、已改名留档的数据文件(./horosa doctor 看详情)\n`); }
-		if(archived.length){ out(`注意:本机存储里有 ${archived.length} 份读不出来时原样另存的内容留档(./horosa doctor 看详情)\n`); }
+		out(`本机计算服务：Java :${be.ports.server} ${be.server ? '在跑' : '没开'} · Python :${be.ports.chart} ${be.chart ? '在跑' : '没开'}\n`);
+		if(corrupt.length){ out(`注意：数据目录里有 ${corrupt.length} 个读不了、已改名留档的数据文件(./horosa doctor 看详情)\n`); }
+		if(archived.length){ out(`注意：本机存储里有 ${archived.length} 份读不出来时原样另存的内容留档(./horosa doctor 看详情)\n`); }
 	}
 	return h || be.ok ? EXIT.OK : EXIT.NOT_RUNNING;
 }
@@ -868,7 +868,7 @@ async function cmdDoctor(opts){
 	add(major >= 18, 'Node.js', `${process.versions.node}${major >= 18 ? '' : '(要 18+:./horosa setup 会装项目内 Node)'}`);
 	add(fs.existsSync(path.join(UI_ROOT, 'node_modules/jsdom')) && fs.existsSync(path.join(UI_ROOT, 'node_modules/esbuild')), '前端依赖', fs.existsSync(path.join(UI_ROOT, 'node_modules')) ? 'Horosa-Web/astrostudyui/node_modules 在' : '缺:./horosa setup(或在 Horosa-Web/astrostudyui 里 npm ci)');
 	const bundle = path.join(__dirname, 'dist/horosa-runtime.cjs');
-	add(true, '无头运行时', fs.existsSync(bundle) ? '已打包(源码变了下次运行自动重打)' : '还没打包(首次运行时自动打,约 1 秒)');
+	add(true, '无头运行时', fs.existsSync(bundle) ? '已打包(源码变了下次运行自动重打)' : '还没打包(首次运行时自动打，约 1 秒)');
 	const jar = [path.join(REPO_ROOT, 'Horosa-Web/astrostudysrv/astrostudyboot/target/astrostudyboot.jar'), path.join(REPO_ROOT, `runtime/${RUNTIME_PLAT}/bundle/astrostudyboot.jar`)].find((f)=>fs.existsSync(f));
 	add(!!jar, 'Java 后端产物', jar ? `在(${path.relative(REPO_ROOT, jar)})` : '缺 astrostudyboot.jar:./horosa setup');
 	// Java 17+ 与 Python 运行时:起服务脚本按这些位置找(找不到就起不来后端)
@@ -883,17 +883,17 @@ async function cmdDoctor(opts){
 	add(be.chart, `Python 服务 :${be.ports.chart}`, be.chart ? '在跑' : '没开(./horosa start)');
 	const ep = readJson(headlessEndpointPath());
 	const h = ep && pidAlive(ep.pid) ? await httpAlive(ep) : null;
-	add(true, '无头接口服务', h ? `在跑 ${ep.url}${ep.role === 'mcp' ? '(由一个 MCP 会话托管)' : ''}${ep.repoRoot && path.resolve(ep.repoRoot) !== REPO_ROOT ? `;注意:它来自另一份仓库副本 ${ep.repoRoot}(多份副本请各设各的 HOROSA_HOME)` : ''}` : '没在跑(可选:./horosa start;不起也能用,命令在本进程直接跑)');
+	add(true, '无头接口服务', h ? `在跑 ${ep.url}${ep.role === 'mcp' ? '(由一个 MCP 会话托管)' : ''}${ep.repoRoot && path.resolve(ep.repoRoot) !== REPO_ROOT ? `；注意：它来自另一份仓库副本 ${ep.repoRoot}(多份副本请各设各的 HOROSA_HOME)` : ''}` : '没在跑(可选:./horosa start；不起也能用，命令在本进程直接跑)');
 	const app = readJson(appEndpointPath());
 	add(true, '桌面 App 本机服务', app ? `端点文件在(--app 可连)` : '未开(可选)');
 	const { horosaHome, dataDir, listCorruptDataFiles, listCorruptArchiveKeys } = require('./runtime');
 	add(true, '数据目录', `${horosaHome()}(HOROSA_HOME 可改)`);
 	// 数据文件体检:改名留档的坏文件(启动时只在标准错误提示一次,MCP 会话里看不到)+ 读不了的数据文件(本进程会当空、拒写)
 	const corrupt = listCorruptDataFiles();
-	add(!corrupt.length, '数据文件留档', corrupt.length ? `有 ${corrupt.length} 个读不了、已改名留档的数据文件(原来的档案可能在里面,确认后可手工改回原名):${corrupt.map((f)=>path.relative(horosaHome(), f)).join('、')}` : '没有');
+	add(!corrupt.length, '数据文件留档', corrupt.length ? `有 ${corrupt.length} 个读不了、已改名留档的数据文件(原来的档案可能在里面，确认后可手工改回原名)：${corrupt.map((f)=>path.relative(horosaHome(), f)).join('、')}` : '没有');
 	// 本机存储(localStorage.json)里的内容留档键:某项数据读不出来时原样另存(如命盘库主键坏了 → 留档后从空库开始)
 	const archivedKeys = listCorruptArchiveKeys();
-	add(!archivedKeys.length, '内容留档', archivedKeys.length ? `本机存储里有 ${archivedKeys.length} 份读不出来时原样另存的内容(原来的档案可能在里面;在 data/localStorage.json 里按键名找):${archivedKeys.join('、')}` : '没有');
+	add(!archivedKeys.length, '内容留档', archivedKeys.length ? `本机存储里有 ${archivedKeys.length} 份读不出来时原样另存的内容(原来的档案可能在里面；在 data/localStorage.json 里按键名找)：${archivedKeys.join('、')}` : '没有');
 	const unreadable = [];
 	const scan = (dir)=>{
 		let ents = [];
@@ -906,8 +906,8 @@ async function cmdDoctor(opts){
 		});
 	};
 	scan(dataDir());
-	add(!unreadable.length, '数据文件可读', unreadable.length ? `读不了:${unreadable.join('、')} —— 无头运行时会把它当空、改动不落盘;先改好权限(如曾用 sudo 跑过,改回本人属主)` : '全部可读');
-	if(opts.json){ out(`${JSON.stringify(rows, null, 2)}\n`); }else{ rows.forEach((r)=>out(`${r.ok ? '✅' : '❌'} ${r.label}:${r.detail}\n`)); }
+	add(!unreadable.length, '数据文件可读', unreadable.length ? `读不了：${unreadable.join('、')} —— 无头运行时会把它当空、改动不落盘；先改好权限(如曾用 sudo 跑过，改回本人属主)` : '全部可读');
+	if(opts.json){ out(`${JSON.stringify(rows, null, 2)}\n`); }else{ rows.forEach((r)=>out(`${r.ok ? '✅' : '❌'} ${r.label}：${r.detail}\n`)); }
 	return rows.every((r)=>r.ok) ? EXIT.OK : EXIT.FAILED;
 }
 
@@ -917,11 +917,11 @@ async function adminCall(opts, fn){
 	if(ep && pidAlive(ep.pid) && await httpAlive(ep)){
 		const base = ep.url.replace(/\/mcp$/, '');
 		const adminToken = require('./server').readAdminToken(ep.pid);
-		if(!adminToken){ throw new CliError(EXIT.AUTH, `读不到管理令牌(${require('./server').adminTokenFile()});服务是别的用户 / 别的数据目录起的?`); }
+		if(!adminToken){ throw new CliError(EXIT.AUTH, `读不到管理令牌(${require('./server').adminTokenFile()})；服务是别的用户 / 别的数据目录起的？`); }
 		const send = async (method, p, b)=>{
 			let r;
 			try{ r = await fetch(`${base}${p}`, { method, headers: { Authorization: `Bearer ${adminToken}`, ...(b ? { 'Content-Type': 'application/json' } : {}) }, body: b ? JSON.stringify(b) : undefined }); }catch(e){ throw new CliError(EXIT.NOT_RUNNING, HEADLESS_NOT_RUNNING); }
-			if(r.status === 401){ throw new CliError(EXIT.AUTH, '管理令牌不对:服务重启过?再跑一次命令'); }
+			if(r.status === 401){ throw new CliError(EXIT.AUTH, '管理令牌不对：服务重启过？再跑一次命令'); }
 			try{ return await r.json(); }catch(e){ return { ok: false, error: { message: `回体不是 JSON(HTTP ${r.status})` } }; }
 		};
 		return fn({ get: (p)=>send('GET', p), post: (p, b)=>send('POST', p, b || {}) });
@@ -962,7 +962,7 @@ async function humanConfirm(opts, question, hint){
 	}
 	if(opts.yes && process.env[UNATTENDED_ENV] === '1'){ return true; }
 	// 只说「要本人来」与该跑的命令;无人值守的放行方式只写在文档里(报错不主动递绕过的梯子)
-	err(`horosa: 这一步是人工操作,要用户本人在终端执行:${humanCommandLine()}${hint || ''}\n`);
+	err(`horosa: 这一步是人工操作，要用户本人在终端执行：${humanCommandLine()}${hint || ''}\n`);
 	return false;
 }
 function humanCommandLine(){
@@ -995,20 +995,20 @@ function proposalReviewText(p){
 	const len = (s)=>Array.from(`${s || ''}`).length;
 	const ch = p.changes || {}; const be = p.before || {};
 	const L = [`提案 ${safe(p.id)} · ${PROPOSAL_VERBS[p.kind] || safe(p.kind)}「${safe(p.title)}」· 来自 ${p.client ? `外部客户端 ${safe(p.client)}` : 'AI'} · 状态 ${safe(p.status)}`];
-	if(p.reason){ L.push(`理由:${safe(p.reason)}`); }
+	if(p.reason){ L.push(`理由：${safe(p.reason)}`); }
 	if(p.kind === 'template-new' || p.kind === 'template-edit'){
-		L.push(`模版正文(${len(ch.instructionText)} 字${p.kind === 'template-edit' ? `;采纳后替换现有的 ${len(be.instructionText)} 字,并留一个新版本` : ''}):`, safe(ch.instructionText));
+		L.push(`模版正文(${len(ch.instructionText)} 字${p.kind === 'template-edit' ? `；采纳后替换现有的 ${len(be.instructionText)} 字，并留一个新版本` : ''})：`, safe(ch.instructionText));
 		if(ch.jsonSchema){ L.push('—— 输出结构(JSON Schema)——', safe(ch.jsonSchema)); }
 		if(p.kind === 'template-edit' && len(be.instructionText)){ L.push('—— 现有的模版正文 ——', safe(be.instructionText)); }
 	}
 	else if(p.kind === 'skill-new'){
 		const sk = ch.skill || {};
-		L.push(`触发词:${(sk.triggers || []).map((x)=>`/${safe(x)}`).join(' ') || '(无)'}`, `提示词(${len(sk.promptTemplate)} 字):`, safe(sk.promptTemplate));
+		L.push(`触发词：${(sk.triggers || []).map((x)=>`/${safe(x)}`).join(' ') || '(无)'}`, `提示词(${len(sk.promptTemplate)} 字)：`, safe(sk.promptTemplate));
 	}else if(p.kind === 'persona-text'){
-		L.push(`新的个人口径(${len(ch.text)} 字;采纳后整段替换现有的 ${len(be.text)} 字,并进入此后每一轮对话):`, safe(ch.text));
+		L.push(`新的个人口径(${len(ch.text)} 字；采纳后整段替换现有的 ${len(be.text)} 字，并进入此后每一轮对话)：`, safe(ch.text));
 		if(len(be.text)){ L.push('—— 现有的个人口径 ——', safe(be.text)); }
 	}else{
-		Object.keys(ch).forEach((k)=>L.push(`${safe(k)}:${safe(be[k]) || '(空)'} → ${safe(ch[k]) || '(空)'}`));
+		Object.keys(ch).forEach((k)=>L.push(`${safe(k)}：${safe(be[k]) || '(空)'} → ${safe(ch[k]) || '(空)'}`));
 	}
 	return `${L.join('\n')}\n`;
 }
@@ -1025,7 +1025,7 @@ async function cmdMemories(opts, rest){
 			if(opts.json){ out(`${JSON.stringify(list, null, 2)}\n`); return EXIT.OK; }
 			if(!list.length){ out('还没有记忆(AI 用 propose_memory 提议后出现在这里)\n'); return EXIT.OK; }
 			list.forEach((m)=>out(`${m.status === 'candidate' ? '[待确认]' : (m.enabled ? '[在用]  ' : '[已停用]')} ${safe(m.id)}  ${safe(m.text)}${m.subject && m.subject.cid ? `  (档案 ${safe(m.subject.cid)})` : ''}\n`));
-			out('确认候选:./horosa memories confirm <id> · 丢弃:discard <id> · 停用 / 启用:off | on <id> · 带进对话:./horosa config memory-inject on\n');
+			out('确认候选:./horosa memories confirm <id> · 丢弃：discard <id> · 停用 / 启用：off | on <id> · 带进对话:./horosa config memory-inject on\n');
 			return EXIT.OK;
 		});
 	}
@@ -1035,13 +1035,13 @@ async function cmdMemories(opts, rest){
 	return adminCall(opts, async (c)=>{
 		// 确认 / 启用 = 让这条进之后的对话:先把内容打出来再问(内容可能出自外部 AI)
 		if(op === 'confirm' || op === 'on'){
-			try{ const l = await c.get('/admin/memories'); const m = l && l.ok ? (l.memories || []).find((x)=>x && x.id === id) : null; if(m){ err(`记忆 ${safe(m.id)}:${safe(m.text)}\n`); } }catch(e){ /* 读不到不拦,服务端自会回「没有这条」 */ }
+			try{ const l = await c.get('/admin/memories'); const m = l && l.ok ? (l.memories || []).find((x)=>x && x.id === id) : null; if(m){ err(`记忆 ${safe(m.id)}：${safe(m.text)}\n`); } }catch(e){ /* 读不到不拦,服务端自会回「没有这条」 */ }
 			if(!(await humanConfirm(opts, `确认${op === 'confirm' ? '采用' : '启用'}这条记忆 ${id}?`))){ return EXIT.NEEDS_HUMAN; }
 		}
 		const r = await c.post(`/admin/memories/${encodeURIComponent(id)}/${op}`, {});
 		if(!r.ok){ err(`horosa: ${r.error && r.error.message}\n`); return EXIT.FAILED; }
 		const res = r.result || {};
-		if(opts.json){ out(`${JSON.stringify(res, null, 2)}\n`); }else{ out(res.ok ? `已处理:${id}(${op})\n` : `没做成:${res.message || res.code}\n`); }
+		if(opts.json){ out(`${JSON.stringify(res, null, 2)}\n`); }else{ out(res.ok ? `已处理：${id}(${op})\n` : `没做成：${res.message || res.code}\n`); }
 		return res.ok ? EXIT.OK : EXIT.TOOL_ERROR;
 	});
 }
@@ -1066,7 +1066,7 @@ async function cmdProposals(opts, rest){
 		const r = await c.post(`/admin/proposals/${encodeURIComponent(id)}/${op}`, {});
 		if(!r.ok){ err(`horosa: ${r.error && r.error.message}\n`); return EXIT.FAILED; }
 		const res = r.result || {};
-		if(opts.json){ out(`${JSON.stringify(res, null, 2)}\n`); }else{ out(res.ok ? `已${verb.slice(0, 2)}:${id}\n` : `没做成:${res.message || res.code}\n`); }
+		if(opts.json){ out(`${JSON.stringify(res, null, 2)}\n`); }else{ out(res.ok ? `已${verb.slice(0, 2)}：${id}\n` : `没做成：${res.message || res.code}\n`); }
 		return res.ok ? EXIT.OK : EXIT.TOOL_ERROR;
 	});
 }
@@ -1081,7 +1081,7 @@ function fmtTaskTime(iso){
 }
 function fmtScheduler(sc){
 	if(!sc){ return ''; }
-	const where = sc.running ? `调度在跑(本进程每 ${Math.round(sc.intervalMs / 1000)} 秒查一次到期任务)` : '调度没在跑(要 ./horosa start 起常驻服务,单次命令不调度)';
+	const where = sc.running ? `调度在跑(本进程每 ${Math.round(sc.intervalMs / 1000)} 秒查一次到期任务)` : '调度没在跑(要 ./horosa start 起常驻服务，单次命令不调度)';
 	const sw = `定时任务 ${sc.enabled ? '开' : '关'} · 目标任务 ${sc.goalTasks ? '开' : '关'} · 无头分析出口 ${sc.headlessAnalysis ? '开' : '关'}`;
 	return `${where}\n${sw}${sc.lastTickAt ? ` · 上次查看 ${fmtTaskTime(sc.lastTickAt)}` : ''}\n`;
 }
@@ -1099,16 +1099,16 @@ async function cmdTasks(opts, rest){
 	const id = rest[1];
 	if(!id){ throw new CliError(EXIT.USAGE, `tasks ${op} 要给任务 id(./horosa tasks 列出)`); }
 	// 放行类(会让 AI 到点 / 立刻调模型、花费用)= 人工操作;收紧不拦
-	if(['resume', 'start', 'run'].indexOf(op) >= 0 && !(await humanConfirm(opts, `确认${OPS[op]}:${id}?`))){ return EXIT.NEEDS_HUMAN; }
+	if(['resume', 'start', 'run'].indexOf(op) >= 0 && !(await humanConfirm(opts, `确认${OPS[op]}：${id}？`))){ return EXIT.NEEDS_HUMAN; }
 	return adminCall(opts, async (c)=>{
 		const r = await c.post(`/admin/tasks/${encodeURIComponent(id)}/${op}`, {});
 		if(!r.ok){ err(`horosa: ${r.error && r.error.message}\n`); return EXIT.FAILED; }
 		const res = r.result || {};
 		if(opts.json){ out(`${JSON.stringify(res, null, 2)}\n`); return res.ok ? EXIT.OK : EXIT.TOOL_ERROR; }
-		if(!res.ok){ out(`没做成:${res.message || res.code}\n`); return EXIT.TOOL_ERROR; }
-		if(res.started){ out(`已开跑:${id}(进度与结果:./horosa tasks)\n`); return EXIT.OK; }
-		const tail = res.nextRunAt ? `,下次 ${fmtTaskTime(res.nextRunAt)}${res.resident === false ? '(常驻服务没开:./horosa start 后才会到点)' : ''}` : '';
-		out(`已${OPS[op].replace('(终态)', '')}:${id}${tail}\n`);
+		if(!res.ok){ out(`没做成：${res.message || res.code}\n`); return EXIT.TOOL_ERROR; }
+		if(res.started){ out(`已开跑：${id}(进度与结果:./horosa tasks)\n`); return EXIT.OK; }
+		const tail = res.nextRunAt ? `，下次 ${fmtTaskTime(res.nextRunAt)}${res.resident === false ? '(常驻服务没开:./horosa start 后才会到点)' : ''}` : '';
+		out(`已${OPS[op].replace('(终态)', '')}：${id}${tail}\n`);
 		return EXIT.OK;
 	});
 }
@@ -1122,7 +1122,7 @@ async function cmdUndo(opts, rest){
 		const r = await c.post(`/admin/actions/${encodeURIComponent(id)}/undo`, {});
 		if(!r.ok){ err(`horosa: ${r.error && r.error.message}\n`); return EXIT.FAILED; }
 		const res = r.result || {};
-		if(opts.json){ out(`${JSON.stringify(res, null, 2)}\n`); }else{ out(res.ok ? `已撤销:${id}\n` : `没撤成:${res.message || res.code}\n`); }
+		if(opts.json){ out(`${JSON.stringify(res, null, 2)}\n`); }else{ out(res.ok ? `已撤销：${id}\n` : `没撤成：${res.message || res.code}\n`); }
 		return res.ok ? EXIT.OK : EXIT.TOOL_ERROR;
 	});
 }
@@ -1170,10 +1170,10 @@ async function readKey(opts, provider){
 		return k;
 	}
 	const optional = KEYLESS_PROVIDERS.indexOf(`${provider || ''}`) >= 0;
-	const k = await promptHidden(optional ? '密钥(没有就直接回车):' : '密钥(输入不回显):');
+	const k = await promptHidden(optional ? '密钥(没有就直接回车)：' : '密钥(输入不回显)：');
 	if(k === null){
 		if(optional){ return ''; }
-		throw new CliError(EXIT.USAGE, '非交互环境要给密钥来源:--key-env 变量名 或 --key-stdin(或改用环境变量 HOROSA_AI_* 不落盘)');
+		throw new CliError(EXIT.USAGE, '非交互环境要给密钥来源：--key-env 变量名 或 --key-stdin(或改用环境变量 HOROSA_AI_* 不落盘)');
 	}
 	if(!k.trim() && !optional){ throw new CliError(EXIT.USAGE, '密钥是空的'); }
 	return k.trim();
@@ -1181,12 +1181,12 @@ async function readKey(opts, provider){
 const KEY_LABEL = { set: '已设置', missing: '未设置', undecryptable: '解不开(./horosa ai key 重填)' };
 function fmtAiStatus(ai){
 	const lines = [];
-	lines.push(ai.current ? `当前:${ai.current.name}(${ai.current.profileId})· 模型 ${ai.current.model}` : '当前:没有可用的模型接口(./horosa ai add <接口类型>,或设环境变量 HOROSA_AI_PROVIDER)');
-	if(ai.env && ai.env.error){ lines.push(`环境变量:${ai.env.error}`); }
-	if(ai.env && !ai.env.error){ lines.push(`环境变量档案生效(优先于已存档案):${ai.env.provider} · ${ai.env.model}${ai.env.keyEnv ? ` · 密钥来自 ${ai.env.keyEnv}` : ' · 没有密钥'}`); }
+	lines.push(ai.current ? `当前：${ai.current.name}(${ai.current.profileId})· 模型 ${ai.current.model}` : '当前：没有可用的模型接口(./horosa ai add <接口类型>,或设环境变量 HOROSA_AI_PROVIDER)');
+	if(ai.env && ai.env.error){ lines.push(`环境变量：${ai.env.error}`); }
+	if(ai.env && !ai.env.error){ lines.push(`环境变量档案生效(优先于已存档案)：${ai.env.provider} · ${ai.env.model}${ai.env.keyEnv ? ` · 密钥来自 ${ai.env.keyEnv}` : ' · 没有密钥'}`); }
 	lines.push(`无头分析 run_analysis:${ai.headlessAnalysis}${ai.headlessAnalysis === 'on' ? '' : '(要用:./horosa config headless-analysis on)'}`);
-	if(!ai.profiles.length){ lines.push('接口档案:还没有'); }else{
-		lines.push('接口档案:');
+	if(!ai.profiles.length){ lines.push('接口档案：还没有'); }else{
+		lines.push('接口档案：');
 		ai.profiles.forEach((p)=>{
 			const cur = ai.current && ai.current.profileId === p.id ? '*' : ' ';
 			const key = p.source === 'env' ? (p.keyEnv ? `密钥来自 ${p.keyEnv}` : '没有密钥') : `密钥${KEY_LABEL[p.key] || p.key}`;
@@ -1204,8 +1204,8 @@ async function cmdWebSearch(opts, rest){
 			const r = await c.get('/admin/websearch'); if(!r.ok){ return fail(r); }
 			const w = r.websearch || {};
 			if(opts.json){ out(`${JSON.stringify(w, null, 2)}\n`); return EXIT.OK; }
-			out(`联网检索开关:${w.enabled}(./horosa config web-search on|off)\n`);
-			if(!(w.profiles || []).length){ out(`还没配检索引擎。可用:${(w.engines || []).map((e)=>`${e.engine}${e.needsKey ? '(要密钥)' : ''}${e.needsBaseUrl ? '(要地址)' : ''}`).join(' · ')}\n配一个:./horosa websearch set <引擎> [--base-url U] [--key-env 变量名 | --key-stdin]\n`); return EXIT.OK; }
+			out(`联网检索开关：${w.enabled}(./horosa config web-search on|off)\n`);
+			if(!(w.profiles || []).length){ out(`还没配检索引擎。可用：${(w.engines || []).map((e)=>`${e.engine}${e.needsKey ? '(要密钥)' : ''}${e.needsBaseUrl ? '(要地址)' : ''}`).join(' · ')}\n配一个:./horosa websearch set <引擎> [--base-url U] [--key-env 变量名 | --key-stdin]\n`); return EXIT.OK; }
 			(w.profiles || []).forEach((p)=>out(`${p.active ? '[在用]' : '[停用]'} ${p.id}  ${p.engine}${p.baseUrl ? `  ${p.baseUrl}` : ''}  密钥${p.key === 'set' ? '已存' : '无'}\n`));
 			return EXIT.OK;
 		});
@@ -1227,7 +1227,7 @@ async function cmdWebSearch(opts, rest){
 	if(sub === 'remove'){
 		const id = rest[1];
 		if(!id){ throw new CliError(EXIT.USAGE, 'websearch remove 要给档案 id(./horosa websearch 列出)'); }
-		if(!(await humanConfirm(opts, `确认删除检索档案 ${id}(连同存着的密钥)?`))){ return EXIT.NEEDS_HUMAN; }
+		if(!(await humanConfirm(opts, `确认删除检索档案 ${id}(连同存着的密钥)？`))){ return EXIT.NEEDS_HUMAN; }
 		return adminCall(opts, async (c)=>{ const r = await c.post(`/admin/websearch/${encodeURIComponent(id)}/remove`, {}); if(!r.ok){ return fail(r); } out(opts.json ? `${JSON.stringify(r.result, null, 2)}\n` : `已删除检索档案 ${id}\n`); return EXIT.OK; });
 	}
 	throw new CliError(EXIT.USAGE, 'websearch 只认 status / set / remove');
@@ -1247,8 +1247,8 @@ async function cmdAi(opts, rest){
 			const r = await c.post('/admin/ai/profiles', { provider, models: opts.model || '', baseUrl: opts.baseUrl || '', name: opts.name || '', apiKey, use: opts.use });
 			if(!r.ok){ return fail(r); }
 			if(opts.json){ out(`${JSON.stringify(r, null, 2)}\n`); return EXIT.OK; }
-			out(`已添加接口档案 ${r.profile.id}(${r.profile.name || r.profile.id} · 模型 ${(r.profile.models || []).join(', ')} · 密钥${KEY_LABEL[r.profile.key] || r.profile.key})${r.used ? ',已设为当前' : ''}\n`);
-			out('试一下:./horosa ai test;要让外部 AI 用 run_analysis:./horosa config headless-analysis on\n');
+			out(`已添加接口档案 ${r.profile.id}(${r.profile.name || r.profile.id} · 模型 ${(r.profile.models || []).join(', ')} · 密钥${KEY_LABEL[r.profile.key] || r.profile.key})${r.used ? '，已设为当前' : ''}\n`);
+			out('试一下:./horosa ai test；要让外部 AI 用 run_analysis:./horosa config headless-analysis on\n');
 			return EXIT.OK;
 		});
 	}
@@ -1262,13 +1262,13 @@ async function cmdAi(opts, rest){
 		return adminCall(opts, async (c)=>{
 			const r = await c.post('/admin/ai/use', { profileId: id, model: rest[2] || opts.model || '' });
 			if(!r.ok){ return fail(r); }
-			out(opts.json ? `${JSON.stringify(r, null, 2)}\n` : `当前模型接口:${r.profileId} · ${r.model}${r.envOverrides ? '(注意:设了 HOROSA_AI_PROVIDER 的进程里环境变量档案仍优先)' : ''}\n`);
+			out(opts.json ? `${JSON.stringify(r, null, 2)}\n` : `当前模型接口：${r.profileId} · ${r.model}${r.envOverrides ? '(注意：设了 HOROSA_AI_PROVIDER 的进程里环境变量档案仍优先)' : ''}\n`);
 			return EXIT.OK;
 		});
 	}
 	if(sub === 'remove'){
 		const id = need(rest[1], '档案 id');
-		if(!(await humanConfirm(opts, `确认删除接口档案 ${id}(连同存着的密钥)?`))){ return EXIT.NEEDS_HUMAN; }
+		if(!(await humanConfirm(opts, `确认删除接口档案 ${id}(连同存着的密钥)？`))){ return EXIT.NEEDS_HUMAN; }
 		return adminCall(opts, async (c)=>{ const r = await c.post(`/admin/ai/profiles/${encodeURIComponent(id)}/remove`, {}); if(!r.ok){ return fail(r); } out(opts.json ? `${JSON.stringify(r, null, 2)}\n` : `已删除接口档案 ${id}\n`); return EXIT.OK; });
 	}
 	if(sub === 'test'){
@@ -1276,7 +1276,7 @@ async function cmdAi(opts, rest){
 			const r = await c.post('/admin/ai/test', { profileId: rest[1] || '', model: opts.model || '', timeoutMs: opts.timeout ? opts.timeout * 1000 : 30000 });
 			if(!r.ok){ return fail(r); }
 			const t = r.test;
-			if(opts.json){ out(`${JSON.stringify(t, null, 2)}\n`); }else if(t.ok){ out(`✅ ${t.profileId} · ${t.model} 通了(${t.ms} ms):${clip(t.content, 60)}\n`); }else{ err(`❌ ${t.profileId || ''} · ${t.model || ''} 没通(${t.ms === undefined ? '-' : `${t.ms} ms`}):${t.error}\n`); }
+			if(opts.json){ out(`${JSON.stringify(t, null, 2)}\n`); }else if(t.ok){ out(`✅ ${t.profileId} · ${t.model} 通了(${t.ms} ms)：${clip(t.content, 60)}\n`); }else{ err(`❌ ${t.profileId || ''} · ${t.model || ''} 没通(${t.ms === undefined ? '-' : `${t.ms} ms`}):${t.error}\n`); }
 			return t.ok ? EXIT.OK : EXIT.TOOL_ERROR;
 		});
 	}
@@ -1292,7 +1292,7 @@ async function cmdExport(opts, rest){
 		const r = await c.post('/admin/export', { path: file, overwrite: opts.overwrite });
 		if(!r.ok){ err(`horosa: ${r.error && r.error.message}\n`); return EXIT.FAILED; }
 		const e = r.export;
-		out(opts.json ? `${JSON.stringify(e, null, 2)}\n` : `已导出 ${e.path}(${Math.round(e.bytes / 1024)} KB${e.charts !== undefined ? ` · 命盘 ${e.charts}` : ''}${e.cases !== undefined ? ` · 事盘 ${e.cases}` : ''} · AI 工作区 ${e.aiStores} 类;密钥不随包走)\n桌面 App 可在「数据管理 › 全量备份」里恢复它。\n`);
+		out(opts.json ? `${JSON.stringify(e, null, 2)}\n` : `已导出 ${e.path}(${Math.round(e.bytes / 1024)} KB${e.charts !== undefined ? ` · 命盘 ${e.charts}` : ''}${e.cases !== undefined ? ` · 事盘 ${e.cases}` : ''} · AI 工作区 ${e.aiStores} 类；密钥不随包走)\n桌面 App 可在「数据管理 › 全量备份」里恢复它。\n`);
 		return EXIT.OK;
 	});
 }
@@ -1304,18 +1304,18 @@ async function cmdImport(opts, rest){
 		if(!pre.ok){ err(`horosa: ${pre.error && pre.error.message}\n`); return EXIT.FAILED; }
 		const pv = pre.import;
 		if(!opts.json || opts.dryRun){
-			const rows = (pv.preview || []).map((row)=>`  ${row.label}:${row.detail}`);
-			(opts.json ? err : out)(`${['将写入(本机已有的同 id 档案会被备份里的版本替换):'].concat(rows).concat((pv.warnings || []).map((w)=>`  注意:${w}`)).join('\n')}\n`);
+			const rows = (pv.preview || []).map((row)=>`  ${row.label}：${row.detail}`);
+			(opts.json ? err : out)(`${['将写入(本机已有的同 id 档案会被备份里的版本替换)：'].concat(rows).concat((pv.warnings || []).map((w)=>`  注意：${w}`)).join('\n')}\n`);
 		}
 		if(opts.dryRun){ if(opts.json){ out(`${JSON.stringify(pv, null, 2)}\n`); } return EXIT.OK; }
-		if(!(await humanConfirm(opts, '确认导入?(导入前整份数据目录会自动留快照)', ';或先 --dry-run 看看'))){ return EXIT.NEEDS_HUMAN; }
+		if(!(await humanConfirm(opts, '确认导入?(导入前整份数据目录会自动留快照)', '；或先 --dry-run 看看'))){ return EXIT.NEEDS_HUMAN; }
 		// 真导入绑定预览时的内容哈希:预览之后文件被换了 → 服务端拒
 		const r = await c.post('/admin/import', { path: file, dryRun: false, expectSha256: pv.sha256, includeSecurity: opts.includeSecurity });
 		if(!r.ok){ err(`horosa: ${r.error && r.error.message}\n`); return EXIT.FAILED; }
 		const im = r.import;
 		if(opts.json){ out(`${JSON.stringify(im, null, 2)}\n`); }else{
-			(im.results || []).forEach((x)=>out(`${x.ok ? '✅' : '❌'} ${x.key}:${x.detail}\n`));
-			out(`导入前的数据快照:${im.snapshot}(要撤销:./horosa stop 后把它拷回数据目录 data/)\n`);
+			(im.results || []).forEach((x)=>out(`${x.ok ? '✅' : '❌'} ${x.key}：${x.detail}\n`));
+			out(`导入前的数据快照：${im.snapshot}(要撤销:./horosa stop 后把它拷回数据目录 data/)\n`);
 			if(im.keylessProfiles && im.keylessProfiles.length){ out(`备份里的接口档案不带密钥:./horosa ai key <档案> 补上(${im.keylessProfiles.join(', ')})\n`); }
 		}
 		return (im.results || []).every((x)=>x.ok) ? EXIT.OK : EXIT.TOOL_ERROR;
@@ -1332,17 +1332,17 @@ async function cmdAddCharts(opts, rest){
 		const pv = pre.added;
 		if(!opts.json || opts.dryRun){
 			const p = pv.preview || {};
-			const lines = [`解析出 ${p.parsed} 条(${p.format})${p.badLines ? `,另有 ${p.badLines} 行认不出、已跳过` : ''};将新增 ${p.adds} 条${p.skipped ? `,同名同生辰已有的跳过 ${p.skipped} 条` : ''}。`]
-				.concat((p.sample || []).map((x)=>`  ${x}`)).concat((pv.errors || []).slice(0, 8).map((x)=>`  认不出:${x}`));
+			const lines = [`解析出 ${p.parsed} 条(${p.format})${p.badLines ? `，另有 ${p.badLines} 行认不出、已跳过` : ''}；将新增 ${p.adds} 条${p.skipped ? `，同名同生辰已有的跳过 ${p.skipped} 条` : ''}。`]
+				.concat((p.sample || []).map((x)=>`  ${x}`)).concat((pv.errors || []).slice(0, 8).map((x)=>`  认不出：${x}`));
 			(opts.json ? err : out)(`${lines.join('\n')}\n`);
 		}
 		if(opts.dryRun){ if(opts.json){ out(`${JSON.stringify(pv, null, 2)}\n`); } return EXIT.OK; }
-		if(!(await humanConfirm(opts, '确认新增这些命盘?(只新增,不改已有档案;导入前整份数据目录会自动留快照)', ';或先 --dry-run 看看'))){ return EXIT.NEEDS_HUMAN; }
+		if(!(await humanConfirm(opts, '确认新增这些命盘?(只新增，不改已有档案；导入前整份数据目录会自动留快照)', '；或先 --dry-run 看看'))){ return EXIT.NEEDS_HUMAN; }
 		const r = await c.post('/admin/add-charts', { path: file, dryRun: false, expectSha256: pv.sha256 });
 		if(!r.ok){ err(`horosa: ${r.error && r.error.message}\n`); return EXIT.FAILED; }
 		const a = r.added;
 		if(opts.json){ out(`${JSON.stringify(a, null, 2)}\n`); }else{
-			out(`已新增 ${a.result.imported} 条命盘${a.result.skipped ? `,跳过 ${a.result.skipped} 条` : ''}。\n导入前的数据快照:${a.snapshot}(要撤销:./horosa stop 后把它拷回数据目录 data/)\n`);
+			out(`已新增 ${a.result.imported} 条命盘${a.result.skipped ? `，跳过 ${a.result.skipped} 条` : ''}。\n导入前的数据快照：${a.snapshot}(要撤销:./horosa stop 后把它拷回数据目录 data/)\n`);
 		}
 		return EXIT.OK;
 	});
@@ -1379,7 +1379,7 @@ async function main(argv){
 	try{
 		switch(cmd){
 		case 'help': out(usage()); return EXIT.OK;
-		case 'version': { const v = require('./server').appVersion(); out(`horosa ${v}(无头${/\+unreleased$/.test(v) ? ';源码比该版本新,未发版' : ''})\n`); return EXIT.OK; }
+		case 'version': { const v = require('./server').appVersion(); out(`horosa ${v}(无头${/\+unreleased$/.test(v) ? '；源码比该版本新，未发版' : ''})\n`); return EXIT.OK; }
 		case 'setup': return cmdSetup();
 		case 'start': return await cmdStart(opts);
 		case 'stop': return await cmdStop(opts);
@@ -1388,7 +1388,7 @@ async function main(argv){
 		case 'doctor': return await cmdDoctor(opts);
 		case 'selftest': return cmdSelftest(opts);
 		case 'status': return await cmdStatus(opts);
-		case 'endpoint': { const f = opts.via === 'app' ? appEndpointPath() : headlessEndpointPath(); const ok = fs.existsSync(f); out(`${f}${ok ? '' : '(不存在:服务没在跑)'}\n`); return ok ? EXIT.OK : EXIT.NOT_RUNNING; }
+		case 'endpoint': { const f = opts.via === 'app' ? appEndpointPath() : headlessEndpointPath(); const ok = fs.existsSync(f); out(`${f}${ok ? '' : '(不存在：服务没在跑)'}\n`); return ok ? EXIT.OK : EXIT.NOT_RUNNING; }
 		case 'config': return await cmdConfig(opts, rest);
 		case 'tasks': return await cmdTasks(opts, rest);
 		case 'ai': return await cmdAi(opts, rest);

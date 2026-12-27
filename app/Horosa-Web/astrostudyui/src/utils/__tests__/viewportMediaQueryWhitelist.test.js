@@ -24,22 +24,20 @@ const REGISTRY = {
 	'components/homepage/PageHeader.less|@media (max-width: 1320px)': 1,
 	'components/homepage/PageHeader.less|@media (max-width: 1500px)': 1,
 	'components/homepage/PageHeader.less|@media (max-width: 760px)': 1,
-	'components/planetarium/planetarium.less|@media (max-width: 1100px)': 1,
 	'components/sanshi/SanShiUnitedMain.less|@media (max-width: 1520px)': 1,
 	'components/xq-ui/styles/navigation.less|@media (max-width: 1240px)': 1,
 	'components/xq-ui/styles/navigation.less|@media (max-width: 900px)': 1,
-	'components/xuanshi/xuanshiTheme.less|@media (max-width: 720px)': 6,
+	'components/xuanshi/xuanshiTheme.less|@media (max-width: 720px)': 5,
 	'components/xuanshi/xuanshiTheme.less|@media (max-width: 860px)': 1,
 	'components/xuanshi/xuanshiTheme.less|@media (max-width: 900px)': 8,
 	'css/styles.less|@media (max-width: 1180px)': 1,
+	// 导出的交互盘面网页:在用户自己的浏览器里单独打开(不在本 App 的壳缩放里),按物理窗宽收窄页边距正合适
+	'utils/chartHtmlExport.js|@media (max-width:640px)': 1,
 	'layouts/app/06-guolao-modules.less|@media (max-width: 760px)': 2,
-	'layouts/app/07-qizheng-ziwei.less|@media (max-width: 1360px)': 1,
 	'layouts/app/08c-dunjia-taiyi.less|@media (max-width: 1480px)': 1,
 	'layouts/app/08b-liureng-zeri.less|@media (max-width: 900px)': 1,
 	'layouts/app/11-kinastro-guazhan.less|@media (max-width: 1180px)': 1,
 	'layouts/app/11-kinastro-guazhan.less|@media (max-width: 900px)': 1,
-	'layouts/app/12-india-tarot-geomancy.less|@media (max-width: 1400px)': 1,
-	'layouts/app/12-india-tarot-geomancy.less|@media (max-width: 900px)': 1,
 	'layouts/app/13-layout-module.less|@media (max-width: 760px)': 1,
 	'layouts/app/15-fengshui.less|@media (max-width: 1280px)': 1,
 	'layouts/app/16-zhengchuan-heluo.less|@media (max-width: 900px)': 1,
@@ -79,7 +77,6 @@ const GRID_BREAKPOINT_REGISTRY = {
 	//   三档逐子页签零裁切、零竖排、零被盖(星盘 · 六壬 · 节气宿盘 · 卜类各页)。
 	'components/astro/AstroAspect.js|Col xs,sm': 1,
 	'components/comp/DateTimeSelector.js|Col lg,xl': 10,
-	'components/suzhan/SuZhanInput.js|Col lg,xl': 6,   // 含「上升取法」下拉(只在上升起盘时出现),与同栏其余下拉同一栅格;右对齐的独占列已并进快捷栏(-1)
 };
 const GRID_BP = ['xs', 'sm', 'md', 'lg', 'xl', 'xxl'];
 function gridBreakpointCounts(text, rel){

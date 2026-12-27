@@ -1,10 +1,10 @@
-// Linux 版:启动页右上角的界面语言切换(简体中文 / 繁體中文 / English)。
+// Linux 版:启动页右上角的界面语言切换(简体中文 / 繁體中文 / English / 日本語)。
 // 首次启动要下载、解压本机组件,得等一阵;语言不必等进了主界面再去设置里找,在这一页就能换。
 // 点一下 = 调壳的 set_shell_script_command:壳记下这一档、重建菜单栏、把已开着的壳页面一起换;
 // 随后导航到主界面时壳把这一档带过去(见 platform/language.rs)。
 // 三个按钮各用自己的语言写(不随当前档翻译:不识中文的人要认得出「English」,反之亦然);
-// 字按码位拼出来,不在源码里留中文字面量 —— 上游 jest 逐字扫 web/*.js 的字面量生成三页的字表与英文表,
-// 这两个语言名不该进表(它们永远照原样显示)。
+// 字按码位拼出来,不在源码里留中文字面量 —— 上游 jest 逐字扫 web/*.js 的字面量生成三页的字表与对照表,
+// 这几个语言名不该进表(它们永远照原样显示)。
 (function (root) {
   'use strict';
   if (!root || !root.document) return;
@@ -13,7 +13,8 @@
   var OPTIONS = [
     { mode: 'hans', label: chars([0x7b80, 0x4f53, 0x4e2d, 0x6587]), lang: 'zh-Hans' },
     { mode: 'hant', label: chars([0x7e41, 0x9ad4, 0x4e2d, 0x6587]), lang: 'zh-Hant' },
-    { mode: 'en', label: 'English', lang: 'en' }
+    { mode: 'en', label: 'English', lang: 'en' },
+    { mode: 'ja', label: chars([0x65e5, 0x672c, 0x8a9e]), lang: 'ja' }
   ];
   var CSS = [
     '.lx-lang{display:inline-flex;align-items:center;gap:2px;margin-right:8px;padding-right:10px;border-right:1px solid var(--line);}',
@@ -28,7 +29,7 @@
   function currentMode() {
     var api = root.HorosaShellScript;
     var m = api && api.getMode ? api.getMode() : root.__HOROSA_SHELL_SCRIPT;
-    return m === 'hant' || m === 'en' ? m : 'hans';
+    return m === 'hant' || m === 'en' || m === 'ja' ? m : 'hans';
   }
 
   function build() {

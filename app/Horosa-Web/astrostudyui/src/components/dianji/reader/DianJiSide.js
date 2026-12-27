@@ -1,8 +1,10 @@
 import React from 'react';
+import DataText, { EditionText } from '../DataText';
 import DianJiNotesPanel from './DianJiNotesPanel';
 import DianJiTabBar from './DianJiTabBar';
 import DianJiEntityPanel from './DianJiEntityPanel';
 import DianJiCitePanel from './DianJiCitePanel';
+import SideGrip from './SideGrip';
 import { readingLayoutOf } from './readingLayout';
 import { XQButton, XQInput, XQState } from '../../xq-ui';
 import BookByline from '../BookByline';
@@ -10,19 +12,23 @@ import { searchDianji, dianjiErrorText } from '../../../services/dianji';
 import { bookSizeText, readableUrl, snippetTail, snippetHead } from '../../../utils/dianjiText';
 import { rareSafeText } from '../../../utils/rareChars';
 
-// 阅读器右栏(工作台的第三栏):五页 ——
+// 阅读器右栏(工作台的第三栏;左边那条线可拖宽):六页 ——
 // 实体(这一卷标出的人名 / 书名 / 术语,点了跳到那一处、开它的小卡)· 笔记(划线、批注、整段收藏)·
+// AI(在书上点「问 AI」就在这里答,边生成边显示、可追问)·
 // 引用(整卷加入 AI 分析的参考、本卷哪几段进过 AI 分析、复制出处的写法)· 书内检索(只在这本书里找,按卷列出处)·
 // 本书(这本书是什么、可不可靠、从哪来)。
 
 // 「笔记」页的键沿用 marks(老状态照认):划线、批注与整段收藏都在这一页
-const TABS = [{ key: 'ent', label: '实体' }, { key: 'marks', label: '笔记' }, { key: 'cite', label: '引用' }, { key: 'find', label: '书内检索' }, { key: 'about', label: '本书' }];
+const TABS = [{ key: 'ent', label: '实体' }, { key: 'marks', label: '笔记' }, { key: 'ai', label: 'AI' }, { key: 'cite', label: '引用' }, { key: 'find', label: '书内检索' }, { key: 'about', label: '本书' }];
 export const SIDE_TABS = TABS.map((t)=>t.key);
 // 这本书在右栏有哪几页:自己加的书没有书内检索(只有这一份);影印本没有正文,只有「本书」
 export function sideTabsFor(book, mine){
 	if(book && book.layout === 'scan'){ return TABS.filter((x)=>x.key === 'about'); }
 	return mine ? TABS.filter((x)=>x.key !== 'find') : TABS;
 }
+
+// 「AI」页打开时才取它那一套(回答的排版、命盘清单)
+const AskPanel = React.lazy(()=>import(/* webpackChunkName: "dianji-ask" */ './DianJiAskPanel'));
 
 const FIND_PAGE = 100;   // 书内检索一次列多少段
 
@@ -35,7 +41,7 @@ function BookFind({ book, onOpenHit }){
 	const run = React.useCallback(()=>{
 		const q = text.trim();
 		const mySeq = (seq.current += 1);
-		if(!q){ setRes(null); setErr(''); return; }
+		if(!q){ setRes(null); setErr(''); setBusy(false); return; }
 		setBusy(true); setErr('');
 		searchDianji({ q, books: [book.id], sort: 'book', limit: FIND_PAGE }).then((r)=>{ if(mySeq !== seq.current){ return; } setRes({ ...r, q }); setBusy(false); })
 			.catch((e)=>{ if(mySeq !== seq.current){ return; } setErr(dianjiErrorText(e)); setBusy(false); });
@@ -63,13 +69,13 @@ function BookFind({ book, onOpenHit }){
 		<section className="dianji-side-find" role="search" aria-label="在这本书里检索">
 			<div className="dianji-side-findrow">
 			<XQInput size="small" allowClear value={text} placeholder="在这本书里找…" aria-label="书内检索的词"
-				onChange={(e)=>{ setText(e.target.value); if(!e.target.value.trim()){ seq.current += 1; setRes(null); } }}
+				onChange={(e)=>{ setText(e.target.value); if(!e.target.value.trim()){ seq.current += 1; setRes(null); setBusy(false); setErr(''); } }}
 				onKeyDown={(e)=>{ if(e.key === 'Enter'){ e.preventDefault(); run(); } }} />
 			<XQButton size="small" onClick={run} disabled={!text.trim()}>找</XQButton>
 			</div>
 			{busy ? <XQState status="loading" title="正在找…" layout="inline" /> : null}
 			{err ? <XQState status="error" title="没找成" error={err} onRetry={run} layout="inline" /> : null}
-			{res && !busy ? <p className="dianji-side-hint" role="status">{res.totalHits ? `共 ${res.totalHits} 处,在 ${paras} 段里${listed < paras ? `(先列前 ${listed} 段)` : ''}` : `这本书里没有「${text.trim()}」`}</p> : null}
+			{res && !busy ? <p className="dianji-side-hint" role="status">{res.totalHits ? `共 ${res.totalHits} 处，在 ${paras} 段里${listed < paras ? `（先列前 ${listed} 段）` : ''}` : `这本书里没有「${text.trim()}」`}</p> : null}
 			{groups.map((g)=>(
 				<div key={g.chapter} className="dianji-side-hits">
 					<h4><span className="horosa-script-keep">{g.title}</span> <i>{g.items.length} 段</i></h4>
@@ -88,19 +94,21 @@ function BookFind({ book, onOpenHit }){
 	);
 }
 
-export default function DianJiSide({ book, mine, tab, onTab, float, bookMarks, onOpenMark, notesPanel, entityPanel, citePanel }){
+export default function DianJiSide({ book, mine, tab, onTab, float, bookMarks, onOpenMark, notesPanel, entityPanel, citePanel, askPanel, width, maxWidth, onWidth }){
 	const tabs = sideTabsFor(book, mine);
 	const t = tabs.some((x)=>x.key === tab) ? tab : tabs[0].key;
 	const idBase = 'dianji-side';
 	const counts = { ent: entityPanel ? entityPanel.rows.length : 0, marks: bookMarks.length + (notesPanel ? notesPanel.notes.length : 0), cite: citePanel && citePanel.citations ? citePanel.citations.length : 0 };
 	const layout = readingLayoutOf(book, mine);
 	return (
-		<aside className={`dianji-reader-side${float ? ' is-float' : ''}`} aria-label="侧栏:实体 · 笔记 · 引用 · 书内检索 · 本书">
+		<aside className={`dianji-reader-side${float ? ' is-float' : ''}`} aria-label="侧栏：实体 · 笔记 · AI · 引用 · 书内检索 · 本书" style={{ flexBasis: width, width }}>
+			<SideGrip width={width} max={maxWidth} onWidth={onWidth} />
 			<DianJiTabBar className="dianji-side-tabs" ariaLabel="侧栏页" idBase={idBase} value={t} onChange={onTab}
 				tabs={tabs.map((x)=>({ ...x, count: counts[x.key] || 0 }))} />
-			<div className="dianji-side-scroll" role="tabpanel" id={`${idBase}-page-${t}`} aria-labelledby={`${idBase}-tab-${t}`}>
+			<div className={`dianji-side-scroll${t === 'ai' ? ' is-ask' : ''}`} role="tabpanel" id={`${idBase}-page-${t}`} aria-labelledby={`${idBase}-tab-${t}`}>
 				{t === 'ent' && entityPanel ? <DianJiEntityPanel {...entityPanel} /> : null}
 				{t === 'marks' && notesPanel ? <DianJiNotesPanel {...notesPanel} marks={bookMarks} onOpenMark={onOpenMark} /> : null}
+				{t === 'ai' && askPanel ? <React.Suspense fallback={<XQState status="loading" title="正在打开…" layout="inline" />}><AskPanel {...askPanel} /></React.Suspense> : null}
 				{t === 'cite' && citePanel ? <DianJiCitePanel {...citePanel} /> : null}
 				{t === 'find' && !mine && book ? <BookFind book={book} onOpenHit={(h, queries)=>onOpenMark({ chapter: h.chapter, paragraph: h.paragraph, queries })} /> : null}
 				{t === 'about' ? (
@@ -114,12 +122,12 @@ export default function DianJiSide({ book, mine, tab, onTab, float, bookMarks, o
 									<dt>门类</dt><dd>{book.category}{book.era ? ` · ${book.era}` : ''}</dd>
 									<dt>完整程度</dt><dd>{book.completenessLabel}</dd>
 									<dt>篇幅</dt><dd>{bookSizeText(book)}{book.headCount ? ` · ${book.headCount} 篇` : ''}</dd>
-									{book.edition ? <React.Fragment><dt>底本</dt><dd>{book.edition}</dd></React.Fragment> : null}
+									{book.edition ? <React.Fragment><dt>底本</dt><dd><EditionText text={book.edition} /></dd></React.Fragment> : null}
 									<dt>阅读层</dt><dd>{layout ? layout.long : ''}</dd>
-									{book.source ? <React.Fragment><dt>数字文本</dt><dd>{book.source.name}{book.source.retrieved ? `(${book.source.retrieved} 取)` : ''} · {book.source.license}</dd></React.Fragment> : null}
+									{book.source ? <React.Fragment><dt>数字文本</dt><dd><DataText text={book.source.name} />{book.source.retrieved ? `（${book.source.retrieved} 取）` : ''} · {book.source.license}</dd></React.Fragment> : null}
 								</dl>
-								{book.editionNote ? <p className="dianji-note">{book.editionNote}</p> : null}
-								{(book.caveats || []).length ? <ul className="dianji-caveats">{book.caveats.map((c, i)=><li key={i}>{c}</li>)}</ul> : null}
+								{book.editionNote ? <p className="dianji-note"><DataText text={book.editionNote} /></p> : null}
+								{(book.caveats || []).length ? <ul className="dianji-caveats">{book.caveats.map((c, i)=><li key={i}><DataText text={c} /></li>)}</ul> : null}
 								{book.source && book.source.url ? <div className="dianji-source-url"><span>来源地址</span><code>{readableUrl(book.source.url)}</code></div> : null}
 							</section>
 						) : null}

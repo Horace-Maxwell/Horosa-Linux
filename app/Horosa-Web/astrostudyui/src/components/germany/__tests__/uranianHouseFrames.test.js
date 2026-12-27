@@ -5,6 +5,8 @@ import UranianHouseFrames, { buildFrameHouseObjects, frameChartObjFromNatal } fr
 import { equalHouseFramework, planetHouse } from '../../../utils/uranianDial';
 import { LIST_HOUSES, ARIES, LIBRA } from '../../../constants/AstroConst';
 
+global.React = React;
+
 // 六宫框(定局法 WP-2)渲染冒烟:SSR 静态标记编译 JSX、捕获运行时/导入错误。
 // d3 绘制在 componentDidMount(SSR 不触发),故只验 render() 不抛 + 结构入口正确。
 
@@ -25,13 +27,14 @@ describe('六宫框 渲染冒烟(SSR)', () => {
 		expect(html).toContain('<svg');
 	});
 
-	test('主面板 UranianHouseFrames 无 fields 时渲染不抛(出框下拉选择器/落宫表标题)', () => {
+	test('主面板 UranianHouseFrames 无 fields 时渲染不抛;六个框平铺可选、右栏标题跟着框走', () => {
 		let html = '';
-		expect(() => { html = renderToStaticMarkup(<UranianHouseFrames fields={null} height={600} />); }).not.toThrow();
-		// 框选择器改 XQSelect(下拉):SSR 只渲染当前选中项(默认子午局),其余框在弹层不入静态标记。
-		expect(html).toContain('子午局');
-		expect(html).toContain('xq-select');     // 下拉选择器已挂载
-		expect(html).toContain('落宫表');         // 右栏落宫表标题
+		const nav = { views: [{ key: 'HouseFrames', label: '六宫框' }], view: 'HouseFrames', onView: () => {} };
+		expect(() => { html = renderToStaticMarkup(<UranianHouseFrames nav={nav} fields={null} onChange={() => {}} />); }).not.toThrow();
+		['子午局', '上升局', '太阳局', '月亮局', '交点局', '地球局'].forEach((name) => expect(html).toContain(name));
+		expect((html.match(/role="radio" aria-checked="true"/g) || []).length).toBe(1);
+		expect(html).toContain('子午局落宫');
+		expect(html).toContain('role="tablist"');   // 视图切换在盘的上面
 	});
 
 	test('降级合成逻辑自洽:等宫框落宫 = planetHouse(纯函数对拍)', () => {

@@ -4,6 +4,7 @@
 import { Fragment } from 'react';
 import { Input } from 'antd';
 import { XQSelect, XQButton } from '../../xq-ui';
+import Hint from '../../common/Hint';
 import PlusMinusTime from '../../astro/PlusMinusTime';
 import TimeFieldTrigger from '../../comp/QuickTimeField';
 import DateTime from '../../comp/DateTime';
@@ -34,16 +35,17 @@ export const vedicCardMethods = {
 		const muntha = (age != null && extra.vedicNatalAsc) ? munthaSign(extra.vedicNatalAsc, age) : null;
 		return (
 			<div style={CARD}>
-				<div style={CARD_TITLE}><span style={{ width: 3, height: 14, background: VACC, borderRadius: 2, display: 'inline-block' }} />吠陀世运 · 年度盘</div>
-				<div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginBottom: 8, lineHeight: '17px' }}>梅沙入境（恒星太阳过 0° 恒星白羊,约 4 月 13–14）为首都起盘=年度主盘;季盘入恒星巨蟹/天秤/摩羯。全程恒星黄道 Lahiri。国家以建国盘当本命,其返照辅助年度盘。</div>
-				{this.state.vedicMoment ? <div style={{ fontSize: 12.5 }}>当前入境时刻：<b style={{ color: VACC }}>{this.state.vedicMoment}</b></div> : <div style={{ fontSize: 12, color: 'var(--horosa-text-secondary)' }}>左栏点「排梅沙入境」求根起年度主盘。</div>}
+				<div style={CARD_TITLE}>吠陀世运 · 年度盘<Hint>
+					<p>梅沙入境（恒星太阳过 0° 恒星白羊，约 4 月 13–14）为首都起盘=年度主盘；季盘入恒星巨蟹/天秤/摩羯。全程恒星黄道 Lahiri。国家以建国盘当本命，其返照辅助年度盘。</p>
+					<p>返照体系(太阳回本命恒星经度/回本命座+月回本命日月相)以建国盘为本命另排，与本年度盘互参；年主评分体系见传统五重力法。</p>
+				</Hint></div>
+				{this.state.vedicMoment ? <div style={{ fontSize: 12.5 }}>当前入境时刻：<b style={{ color: VACC }}>{this.state.vedicMoment}</b></div> : <div style={{ fontSize: 12, color: 'var(--horosa-text-secondary)' }}>还没排梅沙入境</div>}
 				{moonNak ? (
 					<div style={{ fontSize: 12.5, marginTop: 6 }}>盘中月宿：<b style={{ color: VACC }}>{moonNak.cn}</b>（第 {moonNak.idx + 1} 宿）{moonNak.key ? <span style={{ color: 'var(--horosa-jx-xiong, #c0392b)', marginLeft: 6 }}>{moonNak.key}</span> : null}</div>
 				) : null}
 				{muntha ? (
-					<div style={{ fontSize: 12.5, marginTop: 6 }}>Muntha 敏感点：<b style={{ color: VACC }}>{sGlyph(muntha)} {(SIGNS[muntha] || {}).cn}</b><span style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginLeft: 6 }}>（建国上升每年顺进一座,盘龄 {age}）</span></div>
-				) : <div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginTop: 6 }}>左栏填建国年+建国上升座 → 得 Muntha 敏感点(每年进一座)。</div>}
-				<div style={{ fontSize: 10.5, color: 'var(--horosa-text-secondary)', marginTop: 8, lineHeight: '15px' }}>返照体系(太阳回本命恒星经度/回本命座+月回本命日月相)以建国盘为本命另排,与本年度盘互参;年主评分体系见传统五重力法。</div>
+					<div style={{ fontSize: 12.5, marginTop: 6 }}>Muntha 敏感点：<b style={{ color: VACC }}>{sGlyph(muntha)} {(SIGNS[muntha] || {}).cn}</b><span style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginLeft: 6 }}>（建国上升每年顺进一座，盘龄 {age}）</span></div>
+				) : <div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginTop: 6 }}>Muntha 敏感点：—（缺建国年或建国上升座）</div>}
 			</div>
 		);
 	},
@@ -51,15 +53,14 @@ export const vedicCardMethods = {
 	// 九主 3×3 卡片网格:每职行星 glyph+吉凶色+领域;兼职冲突高亮。
 	renderVedicNavanayaka(extra){
 		const nv = (this.state.navanayaka && this.state.navanayakaYear === (extra.vedicYear || currentYear())) ? this.state.navanayaka : null;
-		const VACC = '#8d6e63';
 		const BEN = ['jupiter', 'venus', 'mercury'];
 		if(!nv){
-			return (<div style={CARD}><div style={CARD_TITLE}><span style={{ width: 3, height: 14, background: VACC, borderRadius: 2, display: 'inline-block' }} />年之九主</div><div style={{ fontSize: 12, color: 'var(--horosa-text-secondary)' }}>左栏点「计算年之九主」——按九事件（阴历年首+八次恒星入境）所在星期之主定各职。</div></div>);
+			return (<div style={CARD}><div style={CARD_TITLE}>年之九主<Hint>按九事件（阴历年首+八次恒星入境）所在星期之主定各职。</Hint></div><div style={{ fontSize: 12, color: 'var(--horosa-text-secondary)' }}>还没计算</div></div>);
 		}
 		const multi = Object.keys(nv.byLord).filter((k) => nv.byLord[k].length > 1);
 		return (
 			<div style={CARD}>
-				<div style={CARD_TITLE}><span style={{ width: 3, height: 14, background: VACC, borderRadius: 2, display: 'inline-block' }} />年之九主 · {this.state.navanayakaYear}</div>
+				<div style={CARD_TITLE}>年之九主 · {this.state.navanayakaYear}<Hint>吉星(木金水)任职→该领域佳；凶星(土火日)→歉/灾。九主属后世历书传统(非出自某一原典)；完整历书另有约 21 子职，此处列九主。王取阴历年首朔日(以入境前最近新月近似)。</Hint></div>
 				<div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 8 }}>
 					{nv.offices.map((o) => {
 						const good = o.lord && BEN.indexOf(o.lord) >= 0;
@@ -78,14 +79,12 @@ export const vedicCardMethods = {
 					<div style={{ fontSize: 11.5, marginBottom: 4 }}>兼职：{multi.map((k) => `${PLANET_CN_V[k] || k} 兼 ${nv.byLord[k].join('/')}`).join('；')}</div>
 				) : null}
 				{nv.readings.map((t, i) => (<div key={i} style={{ fontSize: 11.5, lineHeight: '18px', color: t.indexOf('⚠') === 0 ? 'var(--horosa-jx-xiong, #c0392b)' : undefined }}>{t}</div>))}
-				<div style={{ fontSize: 10, color: 'var(--horosa-text-secondary)', marginTop: 8, lineHeight: '14px' }}>吉星(木金水)任职→该领域佳;凶星(土火日)→歉/灾。九主属后世历书传统(非出自某一原典);完整历书另有约 21 子职,此处列九主。王取阴历年首朔日(以入境前最近新月近似)。</div>
 			</div>
 		);
 	},
 
 	// 世运 Vimshottari:以盘月起运,大期时间轴+子期。
 	renderVedicDasha(chart, extra){
-		const VACC = '#8d6e63';
 		let r = null;
 		try{
 			const facts = chart ? buildFacts(chart) : null;
@@ -95,7 +94,10 @@ export const vedicCardMethods = {
 		}catch(e){ r = null; }
 		return (
 			<div style={CARD}>
-				<div style={CARD_TITLE}><span style={{ width: 3, height: 14, background: VACC, borderRadius: 2, display: 'inline-block' }} />世运大运（Vimshottari）</div>
+				<div style={CARD_TITLE}>世运大运（Vimshottari）<Hint>
+					<p>以盘中恒星月亮所在宿起运</p>
+					<p>子期=（子主年/120）×大期年；建国时刻常有争议，须与入境/食/会合/流运合参。</p>
+				</Hint></div>
 				<div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
 					<span style={{ fontSize: 11.5, color: 'var(--horosa-text-secondary)' }}>年长口径</span>
 					{/* 显示值只读 extra(唯一真值源):此前优先读组件内缓存 `_vdy`,而载入事盘时壳在
@@ -106,9 +108,9 @@ export const vedicCardMethods = {
 						<Option value={360}>360（传统）</Option>
 					</XQSelect>
 				</div>
-				{!r ? <div style={{ fontSize: 12, color: 'var(--horosa-text-secondary)' }}>先排年度盘（或任一吠陀盘）——以盘中恒星月亮所在宿起运。</div> : (
+				{!r ? <div style={{ fontSize: 12, color: 'var(--horosa-text-secondary)' }}>还没有年度盘</div> : (
 					<Fragment>
-						<div style={{ fontSize: 11.5, opacity: 0.7, marginBottom: 6 }}>起运主 {PLANET_CN_V[r.lordKey]}（月在第 {r.nakIdx + 1} 宿,余额 {(r.balanceRatio * 100).toFixed(1)}%）· 九主合 120 年循环</div>
+						<div style={{ fontSize: 11.5, opacity: 0.7, marginBottom: 6 }}>起运主 {PLANET_CN_V[r.lordKey]}（月在第 {r.nakIdx + 1} 宿，余额 {(r.balanceRatio * 100).toFixed(1)}%）· 九主合 120 年循环</div>
 						{r.periods.map((p) => (
 							<div key={p.key + p.fromYear} style={{ padding: '3px 0', borderTop: '1px solid rgba(128,128,128,0.06)' }}>
 								<div style={{ display: 'flex', gap: 8, fontSize: 12 }}>
@@ -119,7 +121,6 @@ export const vedicCardMethods = {
 								</div>
 							</div>
 						))}
-						<div style={{ fontSize: 10.5, color: 'var(--horosa-text-secondary)', marginTop: 6 }}>子期=（子主年/120）×大期年;建国时刻常有争议,须与入境/食/会合/流运合参。</div>
 					</Fragment>
 				)}
 			</div>
@@ -141,7 +142,7 @@ export const vedicCardMethods = {
 		}catch(e){ rows = []; }
 		return (
 			<div style={CARD}>
-				<div style={CARD_TITLE}><span style={{ width: 3, height: 14, background: VACC, borderRadius: 2, display: 'inline-block' }} />KP 副主链（243 副）</div>
+				<div style={CARD_TITLE}>KP 副主链（243 副）</div>
 				{rows.length ? (
 					<Fragment>
 						<div style={{ display: 'flex', gap: 8, fontSize: 11, color: 'var(--horosa-text-secondary)', padding: '2px 0' }}>
@@ -156,7 +157,7 @@ export const vedicCardMethods = {
 							</div>
 						))}
 					</Fragment>
-				) : <div style={{ fontSize: 12, color: 'var(--horosa-text-secondary)' }}>先排盘。</div>}
+				) : <div style={{ fontSize: 12, color: 'var(--horosa-text-secondary)' }}>还没排盘</div>}
 				{KP_NOTES.map((t, i) => (<div key={i} style={{ fontSize: 10.5, color: 'var(--horosa-text-secondary)', lineHeight: '15px', marginTop: i === 0 ? 8 : 2 }}>{t}</div>))}
 			</div>
 		);
@@ -169,7 +170,7 @@ export const vedicCardMethods = {
 		const delivery = this.state.garbhaDate ? garbhaDeliveryDate(this.state.garbhaDate) : null;
 		return (
 			<div style={CARD}>
-				<div style={CARD_TITLE}><span style={{ width: 3, height: 14, background: VACC, borderRadius: 2, display: 'inline-block' }} />天气与农业</div>
+				<div style={CARD_TITLE}>天气与农业</div>
 				<div style={{ fontSize: 11.5, fontWeight: 600, opacity: 0.7, marginBottom: 4 }}>云之孕（孕期固定 {GARBHA_CONST.gestationDays} 日）</div>
 				<div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', lineHeight: '16px', marginBottom: 6 }}>{GARBHA_CONST.note}</div>
 				<div style={{ display: 'flex', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
@@ -196,10 +197,9 @@ export const vedicCardMethods = {
 
 	// 过境/分野。
 	renderVedicTransit(){
-		const VACC = '#8d6e63';
 		return (
 			<div style={CARD}>
-				<div style={CARD_TITLE}><span style={{ width: 3, height: 14, background: VACC, borderRadius: 2, display: 'inline-block' }} />过境与分野</div>
+				<div style={CARD_TITLE}>过境与分野</div>
 				<div style={{ fontSize: 11.5, fontWeight: 600, opacity: 0.7, marginBottom: 2 }}>土木过境通则</div>
 				{TRANSIT_RULES.map((r, i) => (
 					<div key={i} style={{ display: 'flex', gap: 8, fontSize: 11.5, padding: '2.5px 0', borderTop: '1px solid rgba(128,128,128,0.05)' }}>
@@ -210,13 +210,12 @@ export const vedicCardMethods = {
 				))}
 				<div style={{ fontSize: 11.5, fontWeight: 600, opacity: 0.7, margin: '8px 0 2px' }}>食与彗星</div>
 				{ECLIPSE_VEDIC_RULES.map((t, i) => (<div key={i} style={{ fontSize: 11.5, lineHeight: '18px', opacity: 0.8 }}>· {t}</div>))}
-				<div style={{ fontSize: 11.5, fontWeight: 600, opacity: 0.7, margin: '8px 0 2px' }}>龟形分野（座级 · 古籍已给数例）</div>
+				<div style={{ fontSize: 11.5, fontWeight: 600, opacity: 0.7, margin: '8px 0 2px' }}>龟形分野（座级 · 古籍已给数例）<Hint>{KURMA_DISCLAIMER}</Hint></div>
 				<div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
 					{KURMA_MODERN.map((k) => (
 						<span key={k.sign} style={{ fontSize: 11.5, border: '1px solid rgba(128,128,128,0.18)', borderRadius: 999, padding: '2px 9px' }}>{sGlyph(k.sign)} {(SIGNS[k.sign] || {}).cn} = {k.region}</span>
 					))}
 				</div>
-				<div style={{ fontSize: 10, color: 'var(--horosa-text-secondary)', marginTop: 8, lineHeight: '14px' }}>⚠️ {KURMA_DISCLAIMER}</div>
 			</div>
 		);
 	},
@@ -286,24 +285,25 @@ export const vedicCardMethods = {
 		}
 		return (
 			<div style={CARD}>
-				<div style={CARD_TITLE}><span style={{ width: 3, height: 14, background: ACC, borderRadius: 2, display: 'inline-block' }} />世运问判 · {(MUNDANE_HORARY_KINDS.find((k) => k.key === kind) || {}).cn}</div>
+				<div style={CARD_TITLE}>世运问判 · {(MUNDANE_HORARY_KINDS.find((k) => k.key === kind) || {}).cn}</div>
 				{body}
 			</div>
 		);
 	},
 
 	// 天象占参考卡(折叠):四象限四方(可算)+色占/彗星/大气天象查表。
-	renderOmenologyCard(chart){
+	renderOmenologyCard(chart, type){
 		const open = !!this.state.omenOpen;
 		let quad = null;
 		try{
 			const facts = chart ? buildFacts(chart) : null;
-			quad = facts ? describeQuadrantNations(facts) : null;
+			const point = facts && facts.planets ? facts.planets[type === 'lunecl' ? 'moon' : 'sun'] : null;   // 食点:日食取日、月食取月
+			quad = facts ? describeQuadrantNations(facts, point ? point.lon : null) : null;
 		}catch(e){ quad = null; }
 		const ACC = 'var(--horosa-hue-brown)';
 		return (
 			<div style={CARD}>
-				<div style={CARD_TITLE}><span style={{ width: 3, height: 14, background: ACC, borderRadius: 2, display: 'inline-block' }} />天象占参考</div>
+				<div style={CARD_TITLE}>天象占参考</div>
 				{quad ? (
 					<div style={{ fontSize: 12.5, marginBottom: 6 }}>食落象限 → <b style={{ color: ACC }}>{quad.cn}</b><span style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginLeft: 6 }}>（{quad.span}）</span>
 						<div style={{ fontSize: 10.5, color: 'var(--horosa-text-secondary)', marginTop: 2 }}>{quad.note}</div>
@@ -361,7 +361,7 @@ export const vedicCardMethods = {
 		};
 		return (
 			<div style={CARD}>
-				<div style={CARD_TITLE}><span style={{ width: 3, height: 14, background: ACC, borderRadius: 2, display: 'inline-block' }} />食族 Saros</div>
+				<div style={CARD_TITLE}>食族 Saros</div>
 				<div style={{ fontSize: 13.5, fontWeight: 600, color: ACC, marginBottom: 2 }}>{r.node.cn}<span style={{ fontSize: 11, fontWeight: 400, color: 'var(--horosa-text-secondary)', marginLeft: 8 }}>月距交点 {r.node.distToNode.toFixed(1)}°</span></div>
 				<div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginBottom: 8, lineHeight: '16px' }}>{r.numberingNote}</div>
 				<div style={{ fontSize: 11.5, fontWeight: 600, opacity: 0.7, margin: '4px 0 2px' }}>三周期数据</div>

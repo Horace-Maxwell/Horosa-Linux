@@ -5,10 +5,10 @@ import * as AstroText from '../../constants/AstroText';
 import { buildMeaningTipByCategory, buildAspectMeaningTip } from '../../components/astro/AstroMeaningData';
 import { buildQimenXiangTipObj } from '../../components/dunjia/QimenXiangDoc';
 import { buildLiuRengShenTipObj, buildLiuRengHouseTipObj } from '../../components/liureng/LRShenJiangDoc';
-import { SYMBOL_MAP, COMMON_REPLACERS, DOMAIN_REPLACERS } from './presets';
+import { SYMBOL_MAP, DOMAIN_REPLACERS } from './presets';
 import { uniqueArray, safe, isAstroMeaningTechnique, isHoverMeaningTechnique, getAstroMeaningSettingByTechnique } from './settingsModel';
 import {
-	splitContentSections, normalizeWhitespace, likelyHasFontEncodedTokens, replaceFontEncodedTokens, beautifyForAI,
+	splitContentSections, normalizeWhitespace, beautifyForAI,
 	beautifyForAIGentle,
 } from './sectionFilter';
 import { loadAIExportSettings } from './settingsGroups';
@@ -22,15 +22,11 @@ function applyReplacers(text, replacers){
 }
 
 function replaceKnownSymbols(text, domain){
-	let output = text || '';
-	if(likelyHasFontEncodedTokens(output)){
-		output = replaceFontEncodedTokens(output);
-	}
+	let output = text || '';   // 正文是快照写好的字,单独的数字、字母与英文词就是它本身(「4 日」「选 A 还是 B」「T-Square」),不当成盘面字体的编码或内部代码去换
 	Object.keys(SYMBOL_MAP).forEach((key)=>{
 		output = output.split(key).join(` ${SYMBOL_MAP[key]} `);
 	});
 
-	output = applyReplacers(output, COMMON_REPLACERS);
 	if(domain && DOMAIN_REPLACERS[domain]){
 		output = applyReplacers(output, DOMAIN_REPLACERS[domain]);
 	}
@@ -709,11 +705,6 @@ function buildQimenMeaningLinesByTokens(tokens){
 		lines.pop();
 	}
 	return lines;
-}
-
-function normalizeLiurengBranch(raw){
-	const match = `${raw || ''}`.match(/[子丑寅卯辰巳午未申酉戌亥]/);
-	return match ? match[0] : '';
 }
 
 function normalizeLiurengJiang(raw){

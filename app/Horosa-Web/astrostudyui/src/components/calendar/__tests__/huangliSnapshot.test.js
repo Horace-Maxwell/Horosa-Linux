@@ -50,6 +50,6 @@ describe('老黄历日课卡 SSR 冒烟', () => {
 	test('空 day 显示占位', () => {
 		let html = '';
 		expect(()=>{ html = renderToStaticMarkup(<HuangLiDayCard day={null} />); }).not.toThrow();
-		expect(html).toContain('选择日期');
+		expect(html).toContain('还没选日子');
 	});
 });

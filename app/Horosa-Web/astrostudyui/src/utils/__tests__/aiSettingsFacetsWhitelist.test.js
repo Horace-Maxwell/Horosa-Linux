@@ -41,7 +41,9 @@ function missingKeys(produced, registered){
 
 // ── 登记面 ①:pages/index.js changeCond 体内读到的 values.X
 const pageRaw = require('./helpers/sourceSet').readSource(PAGE_SRC);   // 门面 + 子模块全集
-const changeCondBody = strip(bodyOf(pageRaw, 'function changeCond(values)'));
+// 写进 fields 的那一段在 utils/chartCondFields(停在选项上预取时也用它):两段合起来才是 changeCond 的全部
+const condFieldsRaw = fs.readFileSync(path.join(__dirname, '..', 'chartCondFields.js'), 'utf8');
+const changeCondBody = strip(bodyOf(pageRaw, 'function changeCond(values)')) + strip(bodyOf(condFieldsRaw, 'function applyCondToFields(flds, values)'));
 const changeCondKeys = Array.from(new Set(
 	Array.from(changeCondBody.matchAll(/\bvalues\.([a-zA-Z_][a-zA-Z0-9_]*)/g)).map((m)=>m[1])
 )).sort();
@@ -151,7 +153,8 @@ describe('AI set_settings 五面可写键 ⊆ 登记键(L3 第四处)', ()=>{
 			await preparePageFacet(e.page);   // eslint-disable-line no-await-in-loop
 			const d = describeFacet('page', e.page);
 			expect(`${e.page}:${d.ok}`).toBe(`${e.page}:true`);
-			expect(d.items.map((it)=>it.key).sort()).toEqual(e.fields.slice().sort());
+			// 登记为「页面上没有控件」的键不列(noPageControl,见 aiPageFacetControl 合同)
+			expect(d.items.map((it)=>it.key).sort()).toEqual(e.fields.filter((k)=>!(e.noPageControl || {})[k]).sort());
 			expect(missingKeys(d.items.filter((it)=>it.settable).map((it)=>it.key), e.fields)).toEqual([]);
 		}
 	});

@@ -13,11 +13,14 @@ test('批量删除:不超上限照旧;超上限写明超出几条、转入删除
 });
 
 test('导入确认:同一 ID 两版谁胜写清楚;名人库补丁按字段合并', ()=>{
+	// 一句一项(界面语言逐句换,英文句间留空格)
 	const t = recordImportConfirmText({ adds: 2, updates: 1, keptLocal: 3, dupSkips: 0, total: 6 });
-	expect(t).toContain('同一 ID 备份里较新的 1 条整条替换本机的');
-	expect(t).toContain('同一 ID 本机较新或一样新的 3 条保留本机的');
-	expect(t).not.toContain('合并覆盖');
-	expect(recordImportConfirmText({ adds: 0, updates: 2, sameCid: 'merge', total: 2 })).toContain('按字段合并');
+	expect(Array.isArray(t)).toBe(true);
+	t.forEach((x)=>expect(x).toMatch(/。$/));
+	expect(t.join('')).toContain('同一 ID 备份里较新的 1 条整条替换本机的');
+	expect(t).toContain('同一 ID 本机较新或一样新的 3 条保留本机的。');
+	expect(t.join('')).not.toContain('合并覆盖');
+	expect(recordImportConfirmText({ adds: 0, updates: 2, sameCid: 'merge', total: 2 }).join('')).toContain('按字段合并');
 	expect(trashPurgeFailedText(1)).toContain('记录仍在回收站');
 });
 

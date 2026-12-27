@@ -84,8 +84,7 @@ if (maxGroup >= MAX_ASYNC_REQUESTS) {
 //    这里是产物层的复核 —— 万一 webpack 分包策略变了、或有人绕过 import 走别的引入方式,
 //    只要引擎最终跟页面躺进同一个 chunk,这条就红。
 //    判据用**强标记**:three 认 WebGLRenderer、echarts 认 zrender/ECharts。
-//    ⚠ 绝不裸 grep `BABYLON` —— 巴比伦占星的 BABYLON_SCHEMES 会误报(实证踩过);
-//      且 babylonjs 走 <script> 注入不进 webpack 图,产物层判据对它本就无效。
+//    ⚠ 绝不裸 grep `BABYLON` —— 巴比伦占星的 BABYLON_SCHEMES 会误报(实证踩过)。
 const ENGINE_MARKS = [
 	{ name: 'three', re: /WebGLRenderer/ },
 	{ name: 'echarts', re: /\bzrender\b|\bECharts\b/ },

@@ -937,16 +937,16 @@ def compute_all(contexts, yuddha_pairs=None):
     out['method'] = 'six_source'
     out['yuddha'] = yuddha_applied
     out['approximations'] = [
-        'Dig:连续式(与弱点角距÷3),弱点取上升 / 天顶 / 下降 / 天底经度;角点缺时回落按宫阶跃。',
-        'Nathonnatha:按出生距当地视午夜(日没与次日出中点)的实际时长,12 小时满 60;'
-        '极昼 / 极夜求不出日出日没时,视午夜改按视太阳时(经度 + 均时差)取。',
-        'Abda/Masa:平太阳速度回推入白羊 / 入当前星座之日,取该吠陀日星期主(非 Kali 积日法)。',
-        'Cheshta:八态查表(逆 / 反退 / 留 / 缓 / 更缓 / 平 / 速 / 超速),非 Cheshta Kendra 连续式;'
+        'Dig:连续式(与弱点角距÷3)，弱点取上升 / 天顶 / 下降 / 天底经度；角点缺时回落按宫阶跃。',
+        'Nathonnatha:按出生距当地视午夜(日没与次日出中点)的实际时长，12 小时满 60；'
+        '极昼 / 极夜求不出日出日没时，视午夜改按视太阳时(经度 + 均时差)取。',
+        'Abda/Masa:平太阳速度回推入白羊 / 入当前星座之日，取该吠陀日星期主(非 Kali 积日法)。',
+        'Cheshta:八态查表(逆 / 反退 / 留 / 缓 / 更缓 / 平 / 速 / 超速)，非 Cheshta Kendra 连续式；'
         '反退 = 逆行且已退回逆行起点的前一座。',
-        'Yuddha:Raman 口径(交战两星 Sthana+Dig+Kala 之差加胜者、扣败者),不除视圆面直径差。',
+        'Yuddha:Raman 口径(交战两星 Sthana+Dig+Kala 之差加胜者、扣败者)，不除视圆面直径差。',
     ]
-    out['note'] = ('六源六力(Sthana/Dig/Kala/Cheshta/Naisargika/Drik):Saptavargaja 七盘尊贵档累加、'
-                   'Tribhaga 段主、Ayana 赤纬式、Drik 分段虚拉为标准式;Dig / Nathonnatha / Abda·Masa / '
+    out['note'] = ('六源六力(Sthana/Dig/Kala/Cheshta/Naisargika/Drik)：Saptavargaja 七盘尊贵档累加、'
+                   'Tribhaga 段主、Ayana 赤纬式、Drik 分段虚拉为标准式；Dig / Nathonnatha / Abda·Masa / '
                    'Cheshta / Yuddha 的近似口径逐条列于 approximations。主曜缺时对应子项 pending 计 0。')
     return out
 

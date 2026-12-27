@@ -240,7 +240,7 @@ describe('T5 物理域视口直读族(读数 − 常数 / 读数 > 断点)', () 
 
 	it('🔴 辅助页三子 tab 走 fill(容器定高),内容链定高规则在位', () => {
 		const main = fs.readFileSync(path.join(SRC, 'components/cntradition/CnTraditionMain.js'), 'utf8');
-		['<GuaSymDesc fill />', '<CuanGong12 fill />', '<BaziPithy fill />'].forEach((t) => expect(main.includes(t)).toBe(true));
+		['<GuaSymDesc fill />', '<CuanGong12 fill fields={this.props.fields} />', '<BaziPithy fill fields={this.props.fields} />'].forEach((t) => expect(main.includes(t)).toBe(true));
 		const less = readSource(path.join(SRC, 'layouts/app.less'));
 		expect(/\.horosa-cntradition-page\s*>\s*\.ant-tabs-right\s*>\s*\.ant-tabs-content-holder\s*>\s*\.ant-tabs-content\s*>\s*\.ant-tabs-tabpane\s*\{[^}]*height:\s*100%/.test(less)).toBe(true);
 		expect(/\.horosa-cntradition-page\s*>\s*\.ant-tabs-right\s*>\s*\.ant-tabs-content-holder\s*>\s*\.ant-tabs-content\s*>\s*\.ant-tabs-tabpane\s*\{[^}]*overflow-y:\s*auto/.test(less)).toBe(true);

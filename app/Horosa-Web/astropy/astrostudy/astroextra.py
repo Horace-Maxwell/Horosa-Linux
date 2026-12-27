@@ -41,7 +41,7 @@ from astrostudy.astroextra_parts.ephemeris import (
 from astrostudy.astroextra_parts.progressions import (
     progression_date, aspects_between, build_progressions, DECLINATION_BODIES, swe_decl, _decls_at, decl_parallels,
     build_declination_progressions, build_return_timeline, build_harmonic, build_relocation, compute_prenatal_syzygy,
-    build_draconic,
+    build_draconic, _sidereal_offset,
 )
 from astrostudy.astroextra_parts.cycles import (
     _int_arg, _float_arg, compute_great_conjunctions, _SWE_PLANET_BY_NAME, _MEAN_PERIOD_DAYS, compute_planet_cycles,
@@ -62,11 +62,18 @@ def calc_transit_aspects(base, start_jd, end_jd, zone, planets, natal_points, as
     """行运触发:此前按「星体 → 本命点 → 相位」嵌套序扫描、满 600 条即整体停扫 → 长区间被
     前几颗星(日月水)填满,后面的星 0 条且列表不按时间完整。改为:每颗行运体全窗黄经序列只算一次(各本命点/
     相位共用同一格点,过零判据与细化与此前逐点算法完全同源),全部命中先按时间排序再截前 max_hits 条;
-    stats(dict,可选)回填 total/limit/truncated 供页面明示。"""
+    stats(dict,可选)回填 total/limit/truncated 供页面明示。
+    本命盘是恒星黄道时,行运体先减掉当时的岁差再与本命点比(两边同一黄道);回显的 lon / sign 与本页各表一样是回归黄经。"""
     try:
         perchart = PerChart(base)
     except Exception:
         return []
+    natal_chart = getattr(perchart, 'chart', None)
+    sidereal = getattr(natal_chart, 'zodiacal', const.TROPICAL) == const.SIDEREAL
+
+    def offset(jd):
+        return _sidereal_offset(base, natal_chart, jd) if sidereal else 0.0
+
     natal = {p['id']: p for p in chart_points(perchart, include_angles=True) if p['id'] in natal_points}
     events = []
     for t_body in planets:
@@ -76,11 +83,11 @@ def calc_transit_aspects(base, start_jd, end_jd, zone, planets, natal_points, as
         grid = []
         jd = start_jd
         lon0, _, _ = swe_lon(t_body, jd)
-        grid.append((jd, lon0))
+        grid.append((jd, lon0 - offset(jd)))
         while jd < end_jd:
             nxt = min(jd + step, end_jd)
             cur_lon, _, _ = swe_lon(t_body, nxt)
-            grid.append((nxt, cur_lon))
+            grid.append((nxt, cur_lon - offset(nxt)))
             jd = nxt
         for n_id, n_point in natal.items():
             for aspect in aspects:
@@ -95,7 +102,7 @@ def calc_transit_aspects(base, start_jd, end_jd, zone, planets, natal_points, as
                         jd_prev, nxt = grid[gi - 1][0], grid[gi][0]
                         def f(x, _b=t_body, _n=n_point['lon'], _t=target):
                             l, _, _ = swe_lon(_b, x)
-                            return signed_aspect_delta(l, _n, _t)
+                            return signed_aspect_delta(l - offset(x), _n, _t)
                         hit_jd = refine_crossing(f, jd_prev, nxt)
                         hit_lon, hit_speed, _ = swe_lon(t_body, hit_jd)
                         events.append({
@@ -104,7 +111,7 @@ def calc_transit_aspects(base, start_jd, end_jd, zone, planets, natal_points, as
                             'transitBody': t_body,
                             'natalPoint': n_id,
                             'aspect': target,
-                            'orb': abs(signed_aspect_delta(hit_lon, n_point['lon'], target)),
+                            'orb': abs(signed_aspect_delta(hit_lon - offset(hit_jd), n_point['lon'], target)),
                             'lon': hit_lon,
                             'speed': hit_speed,
                             'sign': sign_name_from_lon(hit_lon),
@@ -142,8 +149,13 @@ def build_ephemeris(data):
     natal_points = data.get('natalPoints') or DEFAULT_NATAL_POINTS
     aspects = data.get('aspects') or [0, 60, 90, 120, 180]
     include_transits = to_bool(data.get('includeTransits'), True)
+    include_daily = to_bool(data.get('includeDaily'), True)   # 逐日黄经占回包的大头;用不着的页可以不要
+    # tables:只要点了名的几张表(留逆 / 换座 / 朔望 / 偕日各要一次次求根,逐日黄经那一条曲线全用不着);
+    # 不给 = 全套。没点名的照样有这个键,只是空着
+    only = data.get('tables') or None
+    want = (lambda key: only is None or key in only)
     transit_stats = {}
-    transit_aspects = calc_transit_aspects(params, start_jd, end_jd, params.get('zone', '+00:00'), planets, natal_points, aspects, stats=transit_stats) if include_transits else []
+    transit_aspects = calc_transit_aspects(params, start_jd, end_jd, params.get('zone', '+00:00'), planets, natal_points, aspects, stats=transit_stats) if include_transits and want('transitAspects') else []
     daily_days = int(math.floor(end_jd - start_jd)) + 1
     return {
         'params': {
@@ -163,13 +175,13 @@ def build_ephemeris(data):
                 'transitTruncated': bool(transit_stats.get('truncated', False)),
             },
         },
-        'dailyPositions': calc_daily_positions(start_jd, end_jd, params.get('zone', '+00:00'), planets, max_days=daily_limit_days),
-        'ingresses': calc_ingresses(start_jd, end_jd, params.get('zone', '+00:00'), planets),
-        'stations': calc_stations(start_jd, end_jd, params.get('zone', '+00:00'), planets),
-        'lunarPhases': calc_lunar_phases(start_jd, end_jd, params.get('zone', '+00:00')),
-        'eclipses': calc_eclipses(start_jd, end_jd, params.get('zone', '+00:00'), data.get('eclipseTimeMode') or 'max'),
+        'dailyPositions': calc_daily_positions(start_jd, end_jd, params.get('zone', '+00:00'), planets, max_days=daily_limit_days) if include_daily and want('dailyPositions') else [],
+        'ingresses': calc_ingresses(start_jd, end_jd, params.get('zone', '+00:00'), planets) if want('ingresses') else [],
+        'stations': calc_stations(start_jd, end_jd, params.get('zone', '+00:00'), planets) if want('stations') else [],
+        'lunarPhases': calc_lunar_phases(start_jd, end_jd, params.get('zone', '+00:00')) if want('lunarPhases') else [],
+        'eclipses': calc_eclipses(start_jd, end_jd, params.get('zone', '+00:00'), data.get('eclipseTimeMode') or 'max') if want('eclipses') else [],
         'transitAspects': transit_aspects,
-        'riseSet': calc_rise_set(start_jd, params, planets),
-        'phenomena': calc_phenomena(start_jd, planets),
-        'heliacal': calc_heliacal(start_jd, params, planets),
+        'riseSet': calc_rise_set(start_jd, params, planets) if want('riseSet') else [],
+        'phenomena': calc_phenomena(start_jd, planets) if want('phenomena') else [],
+        'heliacal': calc_heliacal(start_jd, params, planets) if want('heliacal') else [],
     }

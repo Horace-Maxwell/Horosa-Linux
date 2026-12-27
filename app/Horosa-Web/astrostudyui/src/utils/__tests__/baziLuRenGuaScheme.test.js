@@ -128,7 +128,7 @@ describe('禄刃定格 / 卦释配卦:页面参数、重排、快照、挂载、
 		const s2 = await buildBaziSnapshotForParams({ ...P, luRenGe: 'benqi', guaScheme: 'fangwei' });
 		expect(s2).toMatch(/禄刃定格：按月令本气比劫/);
 		expect(s2).toMatch(/配卦：天干按方位/);
-		expect(s2).toMatch(/日柱 戊\S+:本卦 /);
+		expect(s2).toMatch(/日柱 戊\S+：本卦 /);
 		expect(s2).not.toBe(s0);
 	});
 	test('AI 无头重算:记录里的值优先,坏值 / 没有回缺省', ()=>{

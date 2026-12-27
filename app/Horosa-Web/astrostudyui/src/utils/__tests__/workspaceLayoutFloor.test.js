@@ -57,9 +57,7 @@ describe('② 按视口给页面定尺寸的组件读页面排版视口', () => 
 	const PAGE_SIZERS = [
 		'components/dunjia/DunJiaMain.js',
 		'components/sanshi/SanShiUnitedMain.js',
-		'components/germany/UranianHouseFrames.js',
 		'components/germany/UranianDialMain.js',
-		'components/germany/UranianGraphicEphemeris.js',
 		'components/fengshui/charts/EightPalaceDisk.js',
 	];
 	test.each(PAGE_SIZERS)('%s:页面排版用 getPageLayout*,不再用真视口读数', (f)=>{
@@ -405,7 +403,7 @@ describe('⑥ 占星地图标签收进画布', () => {
 	});
 	test('芯片(label)与恒星名都经收边函数', () => {
 		const t = strip(read('components/acg/AcgD3Map.js'));
-		const label = (t.match(/\n\tlabel\(lonlat, glyphText, color\) \{([\s\S]*?)\n\t\}/) || [])[1] || '';
+		const label = (t.match(/\n\tlabel\(lonlat, glyphText, color, slide\) \{([\s\S]*?)\n\t\}/) || [])[1] || '';
 		expect(label).toMatch(/placeChip\(g, xy, bb, \{ x: px, y: py \}, this\.size\);/);
 		expect(t).toMatch(/const c = clampChipTranslate\(xy\[0\], xy\[1\], \{ x: sb\.x - xy\[0\]/);
 		expect(t).toMatch(/tn\.attr\('x', c\.x\.toFixed\(1\)\)/);
@@ -419,7 +417,7 @@ describe('⑦ 窄栏短标签', () => {
 		expect(t).toMatch(/\.horosa-cetian-xiong-stars \{[^}]*flex:\s*0 0 auto[^}]*max-width:\s*100%/);
 	});
 	test('廿八宿分野:宿名列有最小宽、表可横滚', () => {
-		expect(t).toMatch(/\.horosa-cetian-fenye-row \{[^}]*grid-template-columns:\s*44px 96px minmax\(8em, 1fr\)/);
+		expect(t).toMatch(/\.horosa-cetian-fenye-row \{[^}]*grid-template-columns:\s*44px minmax\(72px, 0\.8fr\) minmax\(8em, 1\.2fr\)/);
 		expect(t).toMatch(/\.horosa-cetian-fenye-table \{ overflow-x:\s*auto; \}/);
 	});
 	test('地占三角式可收缩并在词间换行', () => {
@@ -440,8 +438,9 @@ describe('⑦ 窄栏短标签', () => {
 		const t = strip(read('components/germany/UranianHouseFrames.js'));
 		expect(t).not.toMatch(/maxHeight:\s*Math\.max\(320, height - 24\)/);
 		expect(t).not.toMatch(/minHeight:\s*Math\.max\(320, height - 24\)/);
-		expect(t).toMatch(/wrapperClassName="horosa-frames-spin"/);
-		expect(strip(readAppSection('05-astro.less'))).toMatch(/\.horosa-frames-table-wrap \.ant-table-tbody > tr > td \{\s*white-space:\s*nowrap;/);
+		// 三栏骨架给高,组件只量自己中栏的盒子,不再收页面传下来的 height
+		expect(t).not.toMatch(/this\.props\.height/);
+		expect(t).toMatch(/clientHeight/);
 	});
 	test('恒星触发属性标签走短标签折行单源', () => {
 		const a = read('components/astro/AstroAnalysisLab.js');

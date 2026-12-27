@@ -28,8 +28,8 @@ export function signDegText(lon){
 export function centerStateText(state, center, divTime){
 	const bodies = Array.isArray(state && state.bodies) ? state.bodies : [];
 	const rows = bodies.map((b)=>`| ${BODY_CN[b.id] || b.id} | ${signDegText(b.lon)}(${num(b.lon)}°) | ${num(b.lat)}° | ${num(b.dist, 4)} AU | ${num(b.speed, 4)}°/日${Number(b.speed) < 0 ? '(逆)' : ''} |`);
-	const asp = (Array.isArray(state && state.aspects) ? state.aspects : []).map((a)=>`- ${BODY_CN[a.a] || a.a} ${ASPECT_CN[Math.round(Number(a.aspect))] || `${a.aspect}°`} ${BODY_CN[a.b] || a.b}(差 ${num(a.orb)}°${a.applying ? ',入相' : ',离相'})`);
-	return [`■ ${CENTER_CN[center] || center}视角 · ${divTime}(回归黄道;黄经黄纬、距离都以中心体为原点)`, '',
+	const asp = (Array.isArray(state && state.aspects) ? state.aspects : []).map((a)=>`- ${BODY_CN[a.a] || a.a} ${ASPECT_CN[Math.round(Number(a.aspect))] || `${a.aspect}°`} ${BODY_CN[a.b] || a.b}(差 ${num(a.orb)}°${a.applying ? '，入相' : '，离相'})`);
+	return [`■ ${CENTER_CN[center] || center}视角 · ${divTime}(回归黄道；黄经黄纬、距离都以中心体为原点)`, '',
 		'| 天体 | 黄经 | 黄纬 | 距中心 | 日速度 |', '| --- | --- | --- | --- | --- |', ...rows, '',
 		`■ 相位(${asp.length} 组)`, ...(asp.length ? asp : ['(没有在容许度内的相位)'])].join('\n');
 }
@@ -52,7 +52,7 @@ export function findResultText(kind, rows, opts){
 		return [head, '', ...(list.length ? list.map((r)=>`- ${r.date} ${r.time} · 方位 ${num(r.azimuth, 1)}°(自正北顺时针)`) : ['(这段时间里没有到达)'])].join('\n');
 	}
 	const lunar = kind === 'lunarEclipse';
-	return [`■ 未来${lunar ? '月' : '日'}食(全球可见性不论,时刻为食甚、按 ${(opts || {}).zone})`, '', ...(list.length ? list.map((r)=>`- ${r.date} ${r.time} · ${eclipseKindText(r.kindFlag, lunar)}`) : ['(没查到)'])].join('\n');
+	return [`■ 未来${lunar ? '月' : '日'}食(全球可见性不论，时刻为食甚、按 ${(opts || {}).zone})`, '', ...(list.length ? list.map((r)=>`- ${r.date} ${r.time} · ${eclipseKindText(r.kindFlag, lunar)}`) : ['(没查到)'])].join('\n');
 }
 
 export const SKY_BODIES = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto', 'North Node', 'South Node'];
@@ -87,10 +87,10 @@ export function skyStateText(d, opts){
 	const o = opts || {};
 	const L = [];
 	const ob = d.observer || {};
-	L.push('■ 观测', `时间:${ob.date || ''} ${ob.time || ''}(${ob.zone || ''})· 地点:${ob.lat || ''} ${ob.lon || ''}${ob.locationName && ob.locationName !== '未命名地点' ? ` ${ob.locationName}` : ''}`);
+	L.push('■ 观测', `时间：${ob.date || ''} ${ob.time || ''}(${ob.zone || ''})· 地点：${ob.lat || ''} ${ob.lon || ''}${ob.locationName && ob.locationName !== '未命名地点' ? ` ${ob.locationName}` : ''}`);
 	const sky = d.sky || {};
 	const mp = sky.moonPhase || {};
-	L.push(`天光:${SKY_MODE[sky.mode] || sky.mode || '—'}(太阳高度 ${num(sky.sunAltitude)}°)· 月相:${mp.phaseName || '—'},照亮 ${num((mp.illumination || 0) * 100, 1)}%,月龄 ${num(mp.ageDays, 1)} 日`, '');
+	L.push(`天光：${SKY_MODE[sky.mode] || sky.mode || '—'}(太阳高度 ${num(sky.sunAltitude)}°)· 月相：${mp.phaseName || '—'}，照亮 ${num((mp.illumination || 0) * 100, 1)}%，月龄 ${num(mp.ageDays, 1)} 日`, '');
 	const want = Array.isArray(o.bodies) && o.bodies.length ? o.bodies : SKY_BODIES;
 	const bodies = (d.bodies || []).filter((b)=>want.indexOf(b.id) >= 0).sort((a, b)=>want.indexOf(a.id) - want.indexOf(b.id));
 	L.push('■ 日月行星', '| 天体 | 方位(北起) | 视高度 | 真高度 | 赤经 | 赤纬 | 黄经 | 星等 | 地平 | 升 / 中天 / 落 |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
@@ -114,9 +114,9 @@ export function skyStateText(d, opts){
 		const miss = o.namedStars.filter((x)=>!x.star).map((x)=>x.query);
 		L.push('', '■ 指名恒星', '| 星 | 方位(北起) | 视高度 | 赤经(J2000) | 赤纬(J2000) | 星等 | 光谱 | 地平 |', '| --- | --- | --- | --- | --- | --- | --- | --- |');
 		found.forEach(({ star: s })=>{ L.push(`| ${starLabel(s)} | ${azN(s.azimuth)}° | ${num(s.altitudeAppa)}° | ${num(s.ra)}° | ${num(s.decl)}° | ${num(s.mag)} | ${s.spectralClass || ''} | ${Number(s.altitudeAppa) > 0 ? '地平上' : '地平下'} |`); });
-		if(miss.length){ L.push(`星表里没找到:${miss.join('、')}(可用中文星名、英文专名、HR 编号如 HR 2491;星表不含拜耳名)`); }
+		if(miss.length){ L.push(`星表里没找到：${miss.join('、')}(可用中文星名、英文专名、HR 编号如 HR 2491；星表不含拜耳名)`); }
 	}
-	L.push('', '方位自正北顺时针;视高度含大气折射;升中落为当地当日。');
+	L.push('', '方位自正北顺时针；视高度含大气折射；升中落为当地当日。');
 	return L.join('\n');
 }
 
@@ -127,11 +127,11 @@ export const skyAtTool = {
 	undoKind: 'none',
 	origins: ['in-app', 'mcp'],
 	timeoutMs: 30000,
-	description: `天文馆取数(center 可换成日心 / 月心 / 各行星心,看以它为中心的黄经黄纬、距离、速度与相位;find 可搜某星何时到某方位、未来日食 / 月食):任一时刻、任一地点的日月行星方位 / 高度(视、真)/ 赤经赤纬 / 黄经 / 升中落,天光与月相;可加星盘用的恒星组、按星等的亮星,或用 stars 指名查某几颗恒星。与天文馆同一份后端计算(纯天文口径)。${GUIDE}:用户问「某时某地某星在天上哪儿、几点升落、能不能看到」时调用。`,
+	description: `天文馆取数(center 可换成日心 / 月心 / 各行星心，看以它为中心的黄经黄纬、距离、速度与相位；find 可搜某星何时到某方位、未来日食 / 月食)：任一时刻、任一地点的日月行星方位 / 高度(视、真)/ 赤经赤纬 / 黄经 / 升中落，天光与月相；可加星盘用的恒星组、按星等的亮星，或用 stars 指名查某几颗恒星。与天文馆同一份后端计算(纯天文口径)。${GUIDE}：用户问「某时某地某星在天上哪儿、几点升落、能不能看到」时调用。`,
 	inputSchema: {
 		type: 'object', additionalProperties: false,
 		properties: {
-			divTime: { type: 'string', maxLength: 60, description: '时刻,缺省 = 现在(观测地时区)' },
+			divTime: { type: 'string', maxLength: 60, description: '时刻，缺省 = 现在(观测地时区)' },
 			calendar: { type: 'string', enum: ['solar', 'lunar'] },
 			place: { type: 'string', maxLength: 80 },
 			gpsLat: { type: 'number', minimum: -90, maximum: 90 },
@@ -141,7 +141,7 @@ export const skyAtTool = {
 			fixedStars: { type: 'boolean', default: false, description: '加星盘用的那组恒星' },
 			brightestStars: { type: 'integer', minimum: 0, maximum: 60, default: 0, description: '加星表里最亮的 N 颗' },
 			visibleOnly: { type: 'boolean', default: false, description: '恒星只列地平上的' },
-			find: { type: 'object', additionalProperties: false, required: ['kind'], description: '天象搜索(与七政「搜索」页签同口径),给了就只回搜索结果:kind=azimuth 某星何时到某方位(body + targetAz + days,方位自正北顺时针,同时列出到对面方位的时刻);solarEclipse / lunarEclipse 从这一时刻起的未来日食 / 月食(count 条)',
+			find: { type: 'object', additionalProperties: false, required: ['kind'], description: '天象搜索(与七政「搜索」页签同口径)，给了就只回搜索结果：kind=azimuth 某星何时到某方位(body + targetAz + days，方位自正北顺时针，同时列出到对面方位的时刻)；solarEclipse / lunarEclipse 从这一时刻起的未来日食 / 月食(count 条)',
 				properties: {
 					kind: { type: 'string', enum: SKY_FIND_KINDS },
 					body: { type: 'string', enum: Object.keys(FIND_BODY), default: 'Sun' },
@@ -149,8 +149,8 @@ export const skyAtTool = {
 					days: { type: 'integer', minimum: 1, maximum: 30, default: 3 },
 					count: { type: 'integer', minimum: 1, maximum: 12, default: 6 },
 				} },
-			center: { type: 'string', enum: SKY_CENTERS, default: 'geo', description: '从哪里看:geo 地心(缺省,给地平坐标 / 升中落)/ helio 日心 / moon 月心 / 各行星心(给以它为中心的黄经黄纬、距离、速度与相位;与 3D 星盘多中心同口径)' },
-			stars: { type: 'array', maxItems: 12, items: { type: 'string', minLength: 1, maxLength: 30 }, description: '指名要查的恒星(中文星名如 织女一 / 英文专名如 Vega / HR 编号如 HR 7001;星表不含拜耳名),回各自的方位、高度、赤经赤纬' },
+			center: { type: 'string', enum: SKY_CENTERS, default: 'geo', description: '从哪里看：geo 地心(缺省，给地平坐标 / 升中落)/ helio 日心 / moon 月心 / 各行星心(给以它为中心的黄经黄纬、距离、速度与相位；与 3D 星盘多中心同口径)' },
+			stars: { type: 'array', maxItems: 12, items: { type: 'string', minLength: 1, maxLength: 30 }, description: '指名要查的恒星(中文星名如 织女一 / 英文专名如 Vega / HR 编号如 HR 7001；星表不含拜耳名)，回各自的方位、高度、赤经赤纬' },
 		},
 	},
 	outputSchema: { type: 'object', required: ['content'], properties: { content: { type: 'string' }, divTime: { type: 'string' }, zone: { type: 'string' }, center: { type: 'string' }, find: { type: 'string' }, count: { type: 'integer' } } },

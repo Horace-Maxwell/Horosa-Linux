@@ -92,7 +92,7 @@ describe('八重合', ()=>{
 	test('快照写明男方和两套表', ()=>{
 		const text = buildAshtakootaLines(KOOTA).join('\n');
 		expect(text).toContain('合计 28 / 36(另一套传统表 26)');
-		expect(text).toContain('男方:星盘 B');
+		expect(text).toContain('男方：星盘 B');
 		expect(text).toContain('脉(Nadi)');
 	});
 });

@@ -88,5 +88,5 @@ test('印占默认视图:所见那张盘 = 主盘请求实际所用的 fields;�
 	inst.state = { ...inst.state, vargaSetOpen: true, currentTab: 'Natal', hook: { ...(inst.state.hook || {}), Natal: { getPlottedFields: ()=>G } } };
 	expect(hook.getPlottedFields().date).toBe(G.date);
 	const src = read('astro/IndiaChartMain.js');
-	expect(src).toContain('if(dashaChartObj){ this._plottedMainFields = sourceFields; }');
+	expect(src).toMatch(/if\(dashaChartObj\)\{ this\._plottedMainFields = sourceFields;/);
 });

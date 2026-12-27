@@ -1,4 +1,5 @@
 import React from 'react';
+import HansText from '../common/HansText';
 import { XQEmpty, XQSpin } from '../xq-ui';
 import {
 	XUANSHI_SUBPAGES,
@@ -14,6 +15,7 @@ import XuanShiEvents from './XuanShiEvents';
 //   「不进这两个子页=零成本」天然成立;边界由 makeLazyBoundary 自带。
 import { makeLazyBoundary, idleWarm } from '../../utils/lazyBoundary';
 import { pressable } from '../../utils/pressable';
+import { isOnScreen, registerOwnExport } from '../../utils/pageOwnExport';
 const XuanShiCelestial = makeLazyBoundary(
 	() => import(/* webpackChunkName: "xuanshi-celestial" */ './XuanShiCelestial'),
 	{ label: '天象', tip: '天象图表加载中…', plainFallback: true }
@@ -97,7 +99,18 @@ export default class XuanShiMain extends React.Component {
 		};
 	}
 
+	stage = React.createRef();
+
+	// 「AI 导出」导出眼前这一页(事件、人物、词条、时间轴……照画面上的分节与表格)
+	ownExport = (c) => {
+		const el = this.stage.current;
+		if (!isOnScreen(el)) { return null; }
+		const label = (XUANSHI_SUBPAGES.find((s) => s.key === this.state.subpage) || {}).label || '';
+		return { title: '玄学史', head: [{ k: '栏目', v: label, top: true }], sections: c.domSections(el, { firstTitle: label, head: '.xuanshi-evrow-title, .xuanshi-display', skip: '.xuanshi-crumbs, .xuanshi-evpager, .xuanshi-evrow-src, .xuanshi-star' }) };
+	};
+
 	componentDidMount() {
+		this._offExport = registerOwnExport('xuanshi', this.ownExport);
 		this.loadSummary();
 		// 图表 chunk 空闲预热:不进天象/地图子页=零成本,真去点时通常已就绪。卸载时必须 cancel。
 		this._cancelVizWarm = [
@@ -107,6 +120,7 @@ export default class XuanShiMain extends React.Component {
 	}
 
 	componentWillUnmount() {
+		if (this._offExport) { this._offExport(); }
 		(this._cancelVizWarm || []).forEach((c) => { if(typeof c === 'function'){ c(); } });
 		this._cancelVizWarm = null;
 	}
@@ -222,7 +236,7 @@ export default class XuanShiMain extends React.Component {
 		if (summaryErr) {
 			return (
 				<div className="xuanshi-center">
-					<XQEmpty description={`总览载入失败:${summaryErr}`} />
+					<XQEmpty description={`总览载入失败：${summaryErr}`} />
 					<span className="xuanshi-link" {...pressable(() => this.loadSummary())}>重试</span>
 				</div>
 			);
@@ -235,10 +249,10 @@ export default class XuanShiMain extends React.Component {
 		const figs = this.state.figuresTop || [];
 		const toolCards = [
 			{ key: 'celestial', name: '星象大典', sub: '27K 天象事件', accent: 'var(--vermilion)' },
-			{ key: 'timeline', name: '朝代时间轴', sub: '三千年事件分布', accent: 'var(--gold)' },
-			{ key: 'micro', name: '天象微年表', sub: '逐年逐旬观象', accent: 'var(--gold)' },
-			{ key: 'map', name: '地理地图', sub: '分野与地脉', accent: 'var(--jade)' },
-			{ key: 'persons', name: '人物关系图', sub: '事件共现网络', accent: 'var(--jade)' },
+			{ key: 'timeline', name: '朝代时间轴', accent: 'var(--gold)' },
+			{ key: 'micro', name: '天象微年表', accent: 'var(--gold)' },
+			{ key: 'map', name: '地理地图', accent: 'var(--jade)' },
+			{ key: 'persons', name: '人物关系图', accent: 'var(--jade)' },
 		];
 		const collection = [
 			{ num: trad['正史'] || 0, label: '正史玄学', accent: 'var(--vermilion)' },
@@ -250,24 +264,21 @@ export default class XuanShiMain extends React.Component {
 		return (
 			<div>
 				{/* Hero(对齐标准版首页)*/}
-				<h1 className="xuanshi-display is-hero" style={{ fontSize: 'clamp(34px,calc(5 * var(--horosa-lvw, 1vw)),52px)', fontWeight: 300 }}>中国玄学史</h1>
-				<div className="xuanshi-hero-rule" />
-				<div className="xuanshi-display" style={{ fontSize: 17, color: 'var(--ink)', marginTop: 14, letterSpacing: '.04em' }}>卜筮 · 占梦 · 相术 · 道术 · 风水 · 天象</div>
-				<div className="xuanshi-stat-sub" style={{ fontSize: 13, marginTop: 6 }}>三千载玄虚之学 · 正史野载兼收</div>
-				<div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 26 }}>
+				<h1 className="xuanshi-display is-hero">中国玄学史</h1>
+				<div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 14 }}>
 					<span className="xuanshi-btn is-primary" {...pressable(() => this.setSubpage('events'))}>玄学万象 →</span>
 					<span className="xuanshi-btn" {...pressable(() => this.setSubpage('celestial'))}>星象大典</span>
 					<span className="xuanshi-btn" {...pressable(() => this.setSubpage('figures'))}>名家列传</span>
 				</div>
 
 				{/* 检索 */}
-				<div className="xuanshi-deco-line" style={{ margin: '34px 0 22px' }} />
+				<div className="xuanshi-deco-line" style={{ margin: '20px 0 18px' }} />
 				<XuanShiFacetSearch onSearch={this.goFacetSearch} tradition={(this.state.ui.search && this.state.ui.search.tradition) || '正史'} />
 
 				{/* 玄典甄选 + 玄学名家 */}
 				<div className="xuanshi-home-taster">
 					<div>
-						<div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 14 }}>
+						<div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
 							<h2 className="xuanshi-display is-h2" style={{ margin: 0 }}>玄典甄选</h2>
 							<span className="xuanshi-link" {...pressable(() => this.setSubpage('events'))}>看更多 →</span>
 						</div>
@@ -277,10 +288,10 @@ export default class XuanShiMain extends React.Component {
 									<div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
 										{e.dynasty ? <span className="xuanshi-chip is-ink">{e.dynasty}</span> : null}
 										{e.techniques ? <span className="xuanshi-chip is-jade">{`${e.techniques}`.split(/[;,、，]/)[0]}</span> : null}
-										{e.history ? <span className="xuanshi-stat-sub" style={{ marginLeft: 'auto', fontSize: 10 }}>《{e.history}》{e.volume_no ? `卷${e.volume_no}` : ''}</span> : null}
+										{e.history ? <span className="xuanshi-stat-sub" style={{ marginLeft: 'auto', fontSize: 10 }}>《<HansText>{e.history}</HansText>》{e.volume_no ? `卷${e.volume_no}` : ''}</span> : null}
 									</div>
 									<div className="xuanshi-display is-h2" style={{ fontSize: 15, lineHeight: 1.4 }}>{e.title}</div>
-									<div className="xuanshi-stat-sub" style={{ marginTop: 8, fontSize: 12, lineHeight: 1.6, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+									<div className="xuanshi-stat-sub xuanshi-preview" style={{ marginTop: 8, fontSize: 12, lineHeight: 1.6 }}>
 										{e.outcome || e.procedure || e.trigger || ''}
 									</div>
 								</div>
@@ -288,21 +299,21 @@ export default class XuanShiMain extends React.Component {
 						</div>
 					</div>
 					<aside>
-						<div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 14 }}>
+						<div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
 							<h2 className="xuanshi-display is-h2" style={{ margin: 0 }}>玄学名家</h2>
 							<span className="xuanshi-link" {...pressable(() => this.setSubpage('figures'))}>全部 →</span>
 						</div>
 						<div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12 }}>
 							{figs.slice(0, 6).map((f) => (
-								<div className="xuanshi-card is-link" key={f.slug} style={{ padding: 14 }} {...pressable(() => this.setSubpage('figures'))}>
+								<div className="xuanshi-card is-link" key={f.slug} style={{ padding: 14 }} {...pressable(() => this.goBookmark('figure', f.slug))}>
 									<div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-										<span className="xuanshi-fig-seal horosa-en-keep" style={{ width: 40, height: 40, flex: '0 0 40px', fontSize: (f.name || '').length >= 3 ? 12 : 15 }}>{f.name}</span>
+										<span className="xuanshi-fig-seal horosa-en-keep" aria-hidden="true" style={{ width: 40, height: 40, flex: '0 0 40px', fontSize: (f.name || '').length >= 3 ? 12 : 15 }}>{f.name}</span>
 										<div style={{ minWidth: 0 }}>
 											<div className="xuanshi-display" style={{ fontSize: 14, color: 'var(--ink)' }}>{f.name}</div>
 											{f.dynasty ? <div className="xuanshi-stat-sub" style={{ fontSize: 10, marginTop: 1 }}>{f.dynasty}</div> : null}
 										</div>
 									</div>
-									{f.one_liner ? <div className="xuanshi-stat-sub" style={{ fontSize: 11, marginTop: 8, lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{f.one_liner}</div> : null}
+									{f.one_liner ? <div className="xuanshi-stat-sub xuanshi-preview" style={{ fontSize: 11, marginTop: 8, lineHeight: 1.5 }}>{f.one_liner}</div> : null}
 								</div>
 							))}
 						</div>
@@ -315,7 +326,7 @@ export default class XuanShiMain extends React.Component {
 					{toolCards.map((t) => (
 						<div className="xuanshi-tool-card" key={t.key} style={{ '--accent': t.accent }} {...pressable(() => this.setSubpage(t.key))}>
 							<div className="xuanshi-tool-name">{t.name}</div>
-							<div className="xuanshi-tool-sub">{t.sub}</div>
+							{t.sub ? <div className="xuanshi-tool-sub">{t.sub}</div> : null}
 						</div>
 					))}
 				</div>
@@ -344,7 +355,7 @@ export default class XuanShiMain extends React.Component {
 			return <XuanShiCelestial ui={this.state.ui} openCelestialEvent={this.state.openCelestialEvent} onPersist={(k, p) => this.persist({ [k]: { ...(this.state.ui[k] || {}), ...p } })} onChartLink={this.chartLink} onHome={() => this.setSubpage('overview')} />;
 		}
 		if (subpage === 'figures') {
-			return <XuanShiFigures ui={this.state.ui} openFigureSlug={this.state.openFigureSlug} onPersist={(k, p) => this.persist({ [k]: { ...(this.state.ui[k] || {}), ...p } })} onHome={() => this.setSubpage('overview')} onNav={(k) => this.setSubpage(k)} />;
+			return <XuanShiFigures ui={this.state.ui} openFigureSlug={this.state.openFigureSlug} onOpenStory={(slug) => this.goBookmark('story', slug)} onPersist={(k, p) => this.persist({ [k]: { ...(this.state.ui[k] || {}), ...p } })} onHome={() => this.setSubpage('overview')} onNav={(k) => this.setSubpage(k)} />;
 		}
 		if (subpage === 'map') {
 			return <XuanShiMap ui={this.state.ui} onPersist={(k, p) => this.persist({ [k]: { ...(this.state.ui[k] || {}), ...p } })} onHome={() => this.setSubpage('overview')} />;
@@ -392,7 +403,7 @@ export default class XuanShiMain extends React.Component {
 						>{s.label}</div>
 					))}
 				</div>
-				<div className="xuanshi-stage"><div className="xuanshi-stage-inner">{this.renderSubpage()}</div></div>
+				<div className="xuanshi-stage"><div className="xuanshi-stage-inner" ref={this.stage}>{this.renderSubpage()}</div></div>
 			</div>
 		);
 	}

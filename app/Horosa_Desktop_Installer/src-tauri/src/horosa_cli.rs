@@ -30,7 +30,7 @@ pub const EXIT_FAILED: i32 = 5;
 pub const EXIT_INTERRUPTED: i32 = 130;
 
 const NOT_RUNNING_HINT: &str =
-    "本机服务没开:在星阙「AI 分析 › 进阶 › 外部连接」打开「外部智能体连接」(行动能力总开关也要开)";
+    "本机服务没开：在星阙「AI 分析 › 进阶 › 外部连接」打开「外部智能体连接」(行动能力总开关也要开)";
 const TIMEOUT_HINT: &str = "本机服务响应超时";
 
 /// 常用读操作的简写:子命令 → 工具名(可带一个位置参数 = 该工具的主参数)
@@ -88,15 +88,15 @@ pub enum Command {
 
 pub fn usage() -> String {
     let mut s = String::from(
-        "星阙终端命令(与外部智能体客户端同一套工具、同一审批与上限;要先在星阙里打开本机服务)\n\n\
-用法: horosa <子命令> [参数] [--json | --data] [--timeout 秒] [--progress | --no-progress] [--endpoint 端点文件]\n\n\
-子命令:\n\
+        "星阙终端命令(与外部智能体客户端同一套工具、同一审批与上限；要先在星阙里打开本机服务)\n\n\
+用法：horosa <子命令> [参数] [--json | --data] [--timeout 秒] [--progress | --no-progress] [--endpoint 端点文件]\n\n\
+子命令：\n\
   status                      本机服务是否在跑(地址 / 版本 / 工具件数)\n\
   tools                       列出全部工具(只读 / 写入)\n\
   describe <工具>             某件工具的说明与参数结构\n\
-  call <工具> [参数…]         调用任意工具;参数 = JSON 对象 / k=v(字符串)/ k:=JSON / -(从标准输入读 JSON)\n\
-  call … --idempotency-key K  写入类:同一个键重试不重复写(同键换参被拒)\n\
-  call … --data               只打印结构化结果一行(给程序用;出错进标准错误、退出码 1)\n\
+  call <工具> [参数…]         调用任意工具；参数 = JSON 对象 / k=v(字符串)/ k:=JSON / -(从标准输入读 JSON)\n\
+  call … --idempotency-key K  写入类：同一个键重试不重复写(同键换参被拒)\n\
+  call … --data               只打印结构化结果一行(给程序用；出错进标准错误、退出码 1)\n\
   resources [--cursor C]      列出资源(命盘 / 事盘 / 资料 / 任务 / 操作手册)\n\
   templates                   资源模版\n\
   read <资源地址>             读资源正文(如 horosa://chart/local-…)\n\
@@ -105,7 +105,7 @@ pub fn usage() -> String {
   endpoint                    显示正在用的端点文件路径\n\
   version                     版本\n\
   help [子命令]               本说明\n\n\
-简写(= call 对应工具):\n",
+简写(= call 对应工具)：\n",
     );
     for (cmd, tool, primary) in SHORTCUTS.iter() {
         let arg = primary.map(|p| format!(" [{}]", p)).unwrap_or_default();
@@ -116,7 +116,7 @@ pub fn usage() -> String {
         ));
     }
     s.push_str(
-        "\n例:\n\
+        "\n例：\n\
   horosa records 张\n\
   horosa call cast_technique source:='{\"type\":\"record\",\"cid\":\"local-1\"}' technique=bazi\n\
   horosa call create_chart_record birth='1990-01-01 08:00' place=北京 gender=male name=张三\n\
@@ -161,7 +161,7 @@ pub fn build_arguments(tokens: &[String]) -> Result<(Value, bool), String> {
             continue;
         }
         return Err(format!(
-            "看不懂的参数「{}」:参数须是 JSON 对象、k=v、k:=JSON 或 -",
+            "看不懂的参数「{}」：参数须是 JSON 对象、k=v、k:=JSON 或 -",
             t
         ));
     }
@@ -432,7 +432,7 @@ impl Conn {
         let status = resp.status().as_u16();
         if status == 401 {
             return Err(CliError::Auth(
-                "令牌不对:星阙里轮换过令牌,或端点文件不是这台机器上正在跑的那份(用 horosa endpoint 看路径)".to_string(),
+                "令牌不对：星阙里轮换过令牌，或端点文件不是这台机器上正在跑的那份(用 horosa endpoint 看路径)".to_string(),
             ));
         }
         if status == 403 {
@@ -468,7 +468,7 @@ impl Conn {
             let text = resp.text().map_err(transport_error)?;
             serde_json::from_str::<Value>(&text).map_err(|_| {
                 CliError::Failed(format!(
-                    "回体不是 JSON(HTTP {}):{}",
+                    "回体不是 JSON(HTTP {})：{}",
                     status,
                     clip(text.trim(), 200)
                 ))
@@ -609,14 +609,14 @@ pub fn fmt_describe(t: &Value) -> String {
         out.push_str(d.trim());
         out.push_str("\n\n");
     }
-    out.push_str("参数结构:\n");
+    out.push_str("参数结构：\n");
     out.push_str(
         &serde_json::to_string_pretty(t.get("inputSchema").unwrap_or(&json!({})))
             .unwrap_or_default(),
     );
     out.push('\n');
     if let Some(o) = t.get("outputSchema") {
-        out.push_str("\n回包结构(--json 时的 structuredContent):\n");
+        out.push_str("\n回包结构(--json 时的 structuredContent)：\n");
         out.push_str(&serde_json::to_string_pretty(o).unwrap_or_default());
         out.push('\n');
     }
@@ -663,7 +663,7 @@ pub fn fmt_list(items: &[Value], key: &str, label: &str, next: Option<&str>) -> 
     }
     out.push_str(&format!("共 {} 条{}\n", items.len(), label));
     if let Some(c) = next {
-        out.push_str(&format!("还有下一页:加 --cursor {}\n", c));
+        out.push_str(&format!("还有下一页：加 --cursor {}\n", c));
     }
     out
 }
@@ -869,7 +869,7 @@ pub fn execute(argv: &[String], default_endpoint: Option<PathBuf>, io: &mut CliI
                     if exists {
                         ""
                     } else {
-                        "(不存在:本机服务没开)"
+                        "(不存在：本机服务没开)"
                     }
                 );
                 return if exists { EXIT_OK } else { EXIT_NOT_RUNNING };
@@ -885,7 +885,7 @@ pub fn execute(argv: &[String], default_endpoint: Option<PathBuf>, io: &mut CliI
     let Some(path) = path else {
         return fail(
             io,
-            CliError::Failed("找不到配置目录(HOME 未设置);用 --endpoint 指定端点文件".to_string()),
+            CliError::Failed("找不到配置目录(HOME 未设置)；用 --endpoint 指定端点文件".to_string()),
         );
     };
     let ep = match std::fs::read_to_string(&path) {
@@ -894,7 +894,7 @@ pub fn execute(argv: &[String], default_endpoint: Option<PathBuf>, io: &mut CliI
             Err(e) => {
                 return fail(
                     io,
-                    CliError::Failed(format!("端点文件不可用({}):{}", path.display(), e)),
+                    CliError::Failed(format!("端点文件不可用({})：{}", path.display(), e)),
                 )
             }
         },
@@ -1187,7 +1187,7 @@ fn sh_quote(s: &str) -> String {
 
 pub fn shim_script(exe: &Path) -> String {
     format!(
-        "#!/bin/sh\n# {} — 星阙终端命令(由星阙「外部连接 › 终端命令」写入;可随时在那里移除)\nexec {} {} \"$@\"\n",
+        "#!/bin/sh\n# {} — 星阙终端命令(由星阙「外部连接 › 终端命令」写入；可随时在那里移除)\nexec {} {} \"$@\"\n",
         SHIM_MARKER,
         sh_quote(&exe.display().to_string()),
         CLI_FLAG
@@ -1240,10 +1240,10 @@ pub fn install_shim(dir: &Path, exe: &Path) -> Result<PathBuf, String> {
         // install.sh 建的、指向本程序的快捷命令:换成垫片(下面的改名会替换链接本身)
     } else if let Ok(text) = std::fs::read_to_string(&path) {
         if shim_target(&text).is_none() {
-            return Err(format!("{} 已存在且不是星阙写的,不覆盖", path.display()));
+            return Err(format!("{} 已存在且不是星阙写的，不覆盖", path.display()));
         }
     } else if path.exists() {
-        return Err(format!("{} 已存在且读不了,不覆盖", path.display()));
+        return Err(format!("{} 已存在且读不了，不覆盖", path.display()));
     }
     std::fs::create_dir_all(dir).map_err(|e| format!("建目录失败: {}", e.kind()))?;
     let tmp = dir.join(format!(".{}.tmp-{}", SHIM_NAME, std::process::id()));
@@ -1268,7 +1268,7 @@ pub fn remove_shim(dir: &Path) -> Result<bool, String> {
         return Ok(false);
     };
     if shim_target(&text).is_none() {
-        return Err(format!("{} 不是星阙写的,不删", path.display()));
+        return Err(format!("{} 不是星阙写的，不删", path.display()));
     }
     std::fs::remove_file(&path).map_err(|e| format!("删除失败: {}", e.kind()))?;
     Ok(true)
@@ -1535,7 +1535,7 @@ mod tests {
         let missing = std::env::temp_dir().join("horosa-no-such-endpoint.json");
         let (c, out, _) = run(&["help"], Some(missing.clone()));
         assert_eq!(c, EXIT_OK);
-        assert!(out.contains("用法: horosa"));
+        assert!(out.contains("用法：horosa"));
         let (c, _, err) = run(&["status"], Some(missing.clone()));
         assert_eq!(c, EXIT_NOT_RUNNING);
         assert!(err.contains("外部连接"));

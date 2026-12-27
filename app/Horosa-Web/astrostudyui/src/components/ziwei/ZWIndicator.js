@@ -1,6 +1,4 @@
-import {randomStr,} from '../../utils/helper';
 import * as ZWConst from '../../constants/ZWConst';
-import * as ZiWeiHelper from './ZiWeiHelper';
 
 class ZWIndicator {
 	constructor(option){

@@ -1,7 +1,7 @@
-import { civilWallMsOfStr, civilDateStrOfMs } from '../../utils/dateStrSafe';
+import { zrCurrentIndex, zrEndText, zrPlaceFromFortune } from '../../utils/zodiacalReleasingPeriods';
 import { Component } from 'react';
 import { singleTriggerPredictiveEnabled } from '../../utils/perfFlags';
-import { Row, Col, Divider } from 'antd';
+import { Row } from 'antd';
 import * as AstroConst from '../../constants/AstroConst';
 import * as AstroText from '../../constants/AstroText';
 import * as AstroHelper from './AstroHelper';
@@ -9,25 +9,18 @@ import AstroChart from './AstroChart';
 import ZodiacalRelease from './ZodiacalRelease';
 import request from '../../utils/request';
 import * as Constants from '../../utils/constants';
-import { randomStr, } from '../../utils/helper';
 import { saveModuleAISnapshot, } from '../../utils/moduleAiSnapshot';
 import { buildCurrentMomentLines, buildMethodNoteLines, } from '../../utils/astroAiSnapshot';
 import { fetchChart } from '../../services/astro';
-import styles from '../../css/styles.less';
 import { XQSelect as Select, XQRadio } from '../xq-ui';
-import UpdatingBadge from '../common/UpdatingBadge';
+import { ProgPageShell, WheelSplit, SidePanelHead, SideSection, FillCard, ControlCol } from './progPageLayout';
 import { silentTechniquePanelsEnabled } from '../../utils/perfFlags';
 import { natalClassicalParams } from './AstroExtraCommon';
 import { pruneStaleClassicalParams } from '../../utils/classicalChartGlobals';
-import { ownedBoxSizeRef } from '../../utils/boxSizeVars';
 import { natalSourceKey, pickKeyedDerived } from '../../utils/derivedChartSource';
 import { zrIsLoosingNode } from '../../utils/zodiacalReleasingLb';
 
-// data-zr-cramped 只给英文档样式读:英文星座名是不能折的整词(Sagittarius 约 80px),组宽 < 260px 时两列各放不下 → 改一列
-const zrBaseNarrowVars = (w)=>({ attrs: { 'data-zr-narrow': w < 160, 'data-zr-cramped': w < 260 } });
-
-const RadioGroup = XQRadio.Group;
-const Option = Select.Option;
+const { Option } = Select;
 
 const AI_MODE_L1_ALL = 'l1_all';
 const AI_MODE_L2_IN_L1 = 'l2_in_l1';
@@ -181,44 +174,17 @@ function appendBirthAndChart(lines, chartObj, params){
 // 缺失导出经 import 拿到 undefined → 直接调用会炸掉整个 builder;生产环境恒为函数,此守卫零行为差。
 const safeHelperLines = (fn, ...args)=>(typeof fn === 'function' ? fn(...args) : []);
 
-// ZR 期起讫定位:期起=date('YYYY-MM-DD'),期讫=下一期起(末期回退 date+days 天);解析失败即跳过。
-function zrPeriodStartMs(item){
-	// 民用历墙钟轴(与末期讫日的标签同轴、时区无关;严格 ISO 纯日期与原 UTC 0 点口径逐值相同)
-	const t = civilWallMsOfStr(`${(item && item.date) || ''}`.trim());
-	return Number.isNaN(t) ? null : t;
-}
-function zrLocateCurrent(items, nowMs){
-	const list = Array.isArray(items) ? items : [];
-	for(let i = 0; i < list.length; i++){
-		const start = zrPeriodStartMs(list[i]);
-		if(start === null){ continue; }
-		const next = i + 1 < list.length ? list[i + 1] : null;
-		const nextStart = next ? zrPeriodStartMs(next) : null;
-		const days = Number(list[i] && list[i].days);
-		const end = nextStart !== null ? nextStart : (Number.isFinite(days) ? start + days * 86400000 : null);
-		if(end !== null && nowMs >= start && nowMs < end){
-			// 起讫优先用后端原样日期串(Date.parse 按 UTC 解、按本地时区回格式会漂 1 天);仅末期讫日需自算。
-			return {
-				item: list[i],
-				startText: `${list[i].date}`,
-				endText: nextStart !== null ? `${next.date}` : zrFmtDayUTC(end),
-			};
-		}
-	}
-	return null;
-}
-function zrFmtDayUTC(ms){
-	return civilDateStrOfMs(ms);   // 墙钟轴 → 民用历日期标签(1582 以前儒略历)
-}
 // 「当前所处：L1 X期（…至…）/ L2 Y期（…至…）」——用 timeline 数据找含今日的期;找不到返 ''(该行省略)。
 function zrCurrentPeriodLine(list){
 	const now = Date.now();
-	const l1 = zrLocateCurrent(list, now);
-	if(!l1){ return ''; }
-	let text = `当前所处：L1 ${signName(l1.item.sign)}期（${l1.startText} 至 ${l1.endText}）`;
-	const l2 = zrLocateCurrent(l1.item.sublevel, now);
-	if(l2){
-		text += ` / L2 ${signName(l2.item.sign)}期（${l2.startText} 至 ${l2.endText}）`;
+	const i = zrCurrentIndex(list, now);
+	if(i < 0){ return ''; }
+	const l1End = zrEndText(list, i, '');
+	let text = `当前所处：L1 ${signName(list[i].sign)}期（${list[i].date} 至 ${l1End}）`;
+	const subs = list[i].sublevel;
+	const j = zrCurrentIndex(subs, now);
+	if(j >= 0){
+		text += ` / L2 ${signName(subs[j].sign)}期（${subs[j].date} 至 ${zrEndText(subs, j, l1End)}）`;
 	}
 	return text;
 }
@@ -244,6 +210,12 @@ function buildZRAISnapshotBody(chartObj, params, basePoint, list, aiState){
 
 	const annotated = markZRSpecialFlags(list, -1);
 	const selected = resolveSelectedNodes(annotated, aiState);
+	// 第一、二层落在福点四正(第 1 / 4 / 7 / 10 座)的,与页面同标;其余各行不变
+	const fortune = chartObj ? AstroHelper.getObject(chartObj, AstroConst.PARS_FORTUNA) : null;
+	const placed = (item)=>{
+		const n = item ? zrPlaceFromFortune(item.sign, fortune ? fortune.sign : null) : 0;
+		return n ? `${nodeLine(item)}（福点第${n}座）` : nodeLine(item);
+	};
 
 	if(selected.l1List.length === 0){
 		lines.push('无推运数据');
@@ -252,7 +224,7 @@ function buildZRAISnapshotBody(chartObj, params, basePoint, list, aiState){
 
 	if(aiState.aiMode === AI_MODE_L1_ALL){
 		selected.l1List.forEach((item, idx)=>{
-			lines.push(`L1-${idx + 1}：${nodeLine(item)}`);
+			lines.push(`L1-${idx + 1}：${placed(item)}`);
 		});
 		return lines.join('\n');
 	}
@@ -261,14 +233,14 @@ function buildZRAISnapshotBody(chartObj, params, basePoint, list, aiState){
 		lines.push('未找到L1数据');
 		return lines.join('\n');
 	}
-	lines.push(`L1-${selected.l1Idx + 1}：${nodeLine(selected.l1)}`);
+	lines.push(`L1-${selected.l1Idx + 1}：${placed(selected.l1)}`);
 
 	if(aiState.aiMode === AI_MODE_L2_IN_L1){
 		if(selected.l2List.length === 0){
 			lines.push('无L2数据');
 		}else{
 			selected.l2List.forEach((item, idx)=>{
-				lines.push(`L2-${idx + 1}：${nodeLine(item)}`);
+				lines.push(`L2-${idx + 1}：${placed(item)}`);
 			});
 		}
 		return lines.join('\n');
@@ -278,7 +250,7 @@ function buildZRAISnapshotBody(chartObj, params, basePoint, list, aiState){
 		lines.push('未找到L2数据');
 		return lines.join('\n');
 	}
-	lines.push(`L2-${selected.l2Idx + 1}：${nodeLine(selected.l2)}`);
+	lines.push(`L2-${selected.l2Idx + 1}：${placed(selected.l2)}`);
 
 	if(aiState.aiMode === AI_MODE_L3_IN_L2){
 		if(selected.l3List.length === 0){
@@ -320,13 +292,13 @@ const ZR_DEFAULT_OPTS = {
 // 11 个推运基点（与 genConditionDom 一致）——挂载 schema 复用，杜绝手写错值。
 // 页面基点是「福点/行星/四轴 11 项 + 十二星座」两列共 23 项,挂载 schema 此前只收前 11 项 →
 // 页面选了某个星座起,挂载表达不了、无头复算恒回落福点。星座档并入本表(挂载与页面同值域)。
-export const ZR_BASE_POINTS = [
+const ZR_LOT_POINTS = [
 	AstroConst.PARS_FORTUNA, AstroConst.PARS_SPIRIT, AstroConst.PARS_MERCURY,
 	AstroConst.PARS_VENUS, AstroConst.PARS_MARS, AstroConst.PARS_JUPITER,
 	AstroConst.PARS_SATURN,
 	AstroConst.ASC, AstroConst.DESC, AstroConst.MC, AstroConst.IC,
-	...AstroConst.LIST_SIGNS,
 ];
+export const ZR_BASE_POINTS = [...ZR_LOT_POINTS, ...AstroConst.LIST_SIGNS];
 // AI 输出层级（aiMode）选项（与 AI_MODE_ITEMS 一致）——挂载 schema 复用。
 export const ZR_AI_MODES = AI_MODE_ITEMS.map((item)=>({ value: item.value, label: item.label }));
 
@@ -416,7 +388,6 @@ class AstroZR extends Component{
 		this.unmounted = false;
 
 		this.changePoint = this.changePoint.bind(this);
-		this.genConditionDom = this.genConditionDom.bind(this);
 		this.requestDirection = this.requestDirection.bind(this);
 		this.genNatalParams = this.genNatalParams.bind(this);
 		this.requestData = this.requestData.bind(this);
@@ -425,7 +396,7 @@ class AstroZR extends Component{
 		this.changeAIL1 = this.changeAIL1.bind(this);
 		this.changeAIL2 = this.changeAIL2.bind(this);
 		this.changeAIL3 = this.changeAIL3.bind(this);
-		this.genAIOutputDom = this.genAIOutputDom.bind(this);
+		this.genSettingsDom = this.genSettingsDom.bind(this);
 		this.saveAISnapshot = this.saveAISnapshot.bind(this);
 		this.handleSnapshotRefreshRequest = this.handleSnapshotRefreshRequest.bind(this);
 
@@ -703,11 +674,10 @@ class AstroZR extends Component{
 		}
 	}
 
-	changePoint(e){
+	changePoint(v){
 		if(this.props.value === undefined || this.props.value === null){
 			return;
 		}
-		const v = e.target.value;
 		let startSign;
 		if(AstroConst.LIST_SIGNS.indexOf(v) >= 0){
 			startSign = v;   // 12 星座基点:直接从该座释放(后端 /predict/zr 直吃 startSign)
@@ -761,156 +731,85 @@ class AstroZR extends Component{
 		});
 	}
 
-	genConditionDom(){
-		const radioStyle = {
-			display: 'block',
-			height: '28px',
-			lineHeight: '28px',
-			whiteSpace: 'nowrap',
-		};
-		const colHead = { fontSize: 11, color: 'var(--horosa-text-secondary)', marginBottom: 2, letterSpacing: '0.04em' };
-
-		let pnts = [
-			AstroConst.PARS_FORTUNA, AstroConst.PARS_SPIRIT, AstroConst.PARS_MERCURY,
-			AstroConst.PARS_VENUS, AstroConst.PARS_MARS, AstroConst.PARS_JUPITER,
-			AstroConst.PARS_SATURN,
-			AstroConst.ASC, AstroConst.DESC, AstroConst.MC, AstroConst.IC
-		];
-
-		const mkRadio = (item)=>(
-			<XQRadio style={radioStyle} className="horosa-zr-base-radio" value={item} key={`zrbp_${item}`}>
-				<span style={{fontFamily: AstroConst.AstroFont}}>{AstroText.AstroMsg[item]}&nbsp;</span>
-				<span style={{fontFamily: AstroConst.NormalFont}}>{AstroText.AstroTxtMsg[item]}</span>
-			</XQRadio>
-		);
-
-		// 第二列:十二星座基点(glyph + 两字座名,如「白羊」),用户可从任意星座释放;不占额外纵向空间。
-		return (
-			// 两列基点单选:组宽量出来(布局域)不足 160px 时挂 data-zr-narrow,符号与名称折成两行(放大档右栏两列各只剩六十来 px,
-			// 单行会被栏的滚动盒横向裁掉);常规宽度不挂,一字不变
-			<RadioGroup onChange={this.changePoint} value={this.state.basePoint} style={{ width: '100%' }} ref={ownedBoxSizeRef(this, 'zrBase', zrBaseNarrowVars)}>
-				<Row gutter={6}>
-					<Col span={12}>
-						<div style={colHead}>福点 / 行星 / 四轴</div>
-						{pnts.map(mkRadio)}
-					</Col>
-					<Col span={12}>
-						<div style={colHead}>十二星座</div>
-						{AstroConst.LIST_SIGNS.map(mkRadio)}
-					</Col>
-				</Row>
-			</RadioGroup>
-		);
-	}
-
-	genAIOutputDom(){
+	// 起算点(福点等七点与四轴、十二星座)全部平铺成单选;AI 输出范围是下拉
+	genSettingsDom(){
 		const annotated = markZRSpecialFlags(this.shownList(), -1);
 		const selected = resolveSelectedNodes(annotated, this.state);
-
+		const mode = this.state.aiMode;
+		const pointRadio = (item)=>(
+			<XQRadio value={item} key={item}>
+				<span style={{ fontFamily: AstroConst.AstroFont }}>{AstroText.AstroMsg[item]}&nbsp;</span>
+				<span data-horosa-i18n='astropt direction'>{AstroText.AstroTxtMsg[item]}</span>
+			</XQRadio>
+		);
+		const levelPick = (label, prefix, items, idx, onChange)=>(
+			<ControlCol label={label} span={24} key={prefix}>
+				<Select value={`${idx}`} style={{ width: '100%' }} onChange={onChange}>
+					{items.map((item, i)=>(
+						<Option value={`${i}`} key={`${prefix}_${i}`}>{`${prefix}-${i + 1} ${nodeLine(item)}`}</Option>
+					))}
+				</Select>
+			</ControlCol>
+		);
 		return (
-			<div>
-				<div style={{ marginBottom: 8 }}>
-					<div style={{ marginBottom: 4 }}>输出范围</div>
-					<Select size='small' value={this.state.aiMode} style={{ width: '100%' }} onChange={this.changeAIMode}>
+			<Row gutter={12}>
+				<ControlCol label="起算点：福点 / 行星 / 四轴" span={24}>
+					<XQRadio.Group className="xq-zr-base" aria-label="起算点" value={this.state.basePoint} onChange={(e)=>this.changePoint(e.target.value)}>
+						<div className="xq-zr-base-group xq-zr-base-lots">{ZR_LOT_POINTS.map(pointRadio)}</div>
+						<div className="horosa-balbillus-label">十二星座</div>
+						<div className="xq-zr-base-group">{AstroConst.LIST_SIGNS.map(pointRadio)}</div>
+					</XQRadio.Group>
+				</ControlCol>
+				<ControlCol label="AI 输出范围" span={24}>
+					<Select value={mode} style={{ width: '100%' }} onChange={this.changeAIMode}>
 						{AI_MODE_ITEMS.map((item)=>(
 							<Option value={item.value} key={item.value}>{item.label}</Option>
 						))}
 					</Select>
-				</div>
-
-				{this.state.aiMode !== AI_MODE_L1_ALL && (
-					<div style={{ marginBottom: 8 }}>
-						<div style={{ marginBottom: 4 }}>L1选择</div>
-						<Select size='small' value={`${selected.l1Idx}`} style={{ width: '100%' }} onChange={this.changeAIL1}>
-							{selected.l1List.map((item, idx)=>(
-								<Option value={`${idx}`} key={`l1_${idx}`}>{`L1-${idx + 1} ${nodeLine(item)}`}</Option>
-							))}
-						</Select>
-					</div>
-				)}
-
-				{(this.state.aiMode === AI_MODE_L3_IN_L2 || this.state.aiMode === AI_MODE_L4_IN_L3) && (
-					<div style={{ marginBottom: 8 }}>
-						<div style={{ marginBottom: 4 }}>L2选择</div>
-						<Select size='small' value={`${selected.l2Idx}`} style={{ width: '100%' }} onChange={this.changeAIL2}>
-							{selected.l2List.map((item, idx)=>(
-								<Option value={`${idx}`} key={`l2_${idx}`}>{`L2-${idx + 1} ${nodeLine(item)}`}</Option>
-							))}
-						</Select>
-					</div>
-				)}
-
-				{this.state.aiMode === AI_MODE_L4_IN_L3 && (
-					<div style={{ marginBottom: 8 }}>
-						<div style={{ marginBottom: 4 }}>L3选择</div>
-						<Select size='small' value={`${selected.l3Idx}`} style={{ width: '100%' }} onChange={this.changeAIL3}>
-							{selected.l3List.map((item, idx)=>(
-								<Option value={`${idx}`} key={`l3_${idx}`}>{`L3-${idx + 1} ${nodeLine(item)}`}</Option>
-							))}
-						</Select>
-					</div>
-				)}
-			</div>
+				</ControlCol>
+				{mode !== AI_MODE_L1_ALL ? levelPick('L1选择', 'L1', selected.l1List, selected.l1Idx, this.changeAIL1) : null}
+				{mode === AI_MODE_L3_IN_L2 || mode === AI_MODE_L4_IN_L3 ? levelPick('L2选择', 'L2', selected.l2List, selected.l2Idx, this.changeAIL2) : null}
+				{mode === AI_MODE_L4_IN_L3 ? levelPick('L3选择', 'L3', selected.l3List, selected.l3Idx, this.changeAIL3) : null}
+			</Row>
 		);
 	}
 
 	render(){
-		let height = this.props.height ? this.props.height : 760;
-		let style = {
-			height: (height - 20) + 'px',
-			overflowY: 'auto',
-			overflowX: 'hidden',
-		};
-
-		let condDom = null;
-		if(this.props.value){
-			condDom = this.genConditionDom(this.props.value);
-		}
-		const aiOutputDom = this.genAIOutputDom();
-
+		const height = this.props.height ? this.props.height : 760;
+		const list = this.shownList();
+		const fortune = this.props.value ? AstroHelper.getObject(this.props.value, AstroConst.PARS_FORTUNA) : null;
+		const startSign = list.length ? signName(list[0].sign) : '';
+		// 与十年大运同一套版式(progPageLayout):左整列是盘;右栏固定头 = 标题行 + 设置,下面时段树一张卡铺到底
 		return (
-			<div>
-				<Row gutter={6}>
-					<Col span={14}>
-						{/* keep-stale 角标:重取期间旧期表留存,主盘右上角提示「更新中…」;首次加载(无旧期表)不显示 */}
-						<div style={{ position: 'relative' }}>
-							{this.state.updating && this.shownList() && this.shownList().length > 0 ? <UpdatingBadge /> : null}
-							<AstroChart value={this.wholeSignChartForDisplay()}
-								chartDisplay={this.props.chartDisplay}
-								planetDisplay={this.props.planetDisplay}
-								lotsDisplay={this.props.lotsDisplay}
-								showAstroMeaning={this.props.showAstroMeaning}
-								zrHighlightSign={this.state.selectedSign}
-								chartStyle={AstroConst.CHART_STYLE_ORIGINAL}
-								height={height}
-							/>
-						</div>
-
-					</Col>
-					<Col span={6}>
-						<Divider>基于{AstroText.AstroTxtMsg[this.state.basePoint]}推运</Divider>
-						<ZodiacalRelease
-							height={height}
-							value={this.shownList()}
-							onSignClick={(sign)=>this.setState({ selectedSign: sign })}
-							selectedSign={this.state.selectedSign}
+			<ProgPageShell height={height - 10} updating={this.state.updating && list.length > 0}>
+				<WheelSplit
+					head={(
+						<SidePanelHead title="黄道星释" sub={startSign ? `从${AstroText.AstroTxtMsg[this.state.basePoint]}起 · 首段${startSign}` : ''}
+							desc="从起算点所在的星座起，各座按守护星的小年依次掌管一段(L1)，每段内再按同一次序细分 L2 / L3 / L4。子段走满十二座后不回起始座、改跳它的对冲座，称「解结」(LB)，常是转折所在。左边的盘固定用整宫制，不影响别的页面。">
+							<SideSection title="黄道星释设置">{this.genSettingsDom()}</SideSection>
+						</SidePanelHead>
+					)}
+					renderWheel={(size, h)=>(
+						<AstroChart value={this.wholeSignChartForDisplay()}
+							chartDisplay={this.props.chartDisplay}
+							planetDisplay={this.props.planetDisplay}
+							lotsDisplay={this.props.lotsDisplay}
+							showAstroMeaning={this.props.showAstroMeaning}
+							zrHighlightSign={this.state.selectedSign}
+							chartStyle={AstroConst.CHART_STYLE_ORIGINAL}
+							height={h}
 						/>
-					</Col>
-					<Col span={4}>
-						<div className={styles.scrollbar} style={style}>
-							<Row>
-								<Col span={24}>
-									<Divider>起算点选择</Divider>
-									{condDom}
-									<Divider>AI输出选择</Divider>
-									{aiOutputDom}
-								</Col>
-							</Row>
-						</div>
-					</Col>
-				</Row>
-
-			</div>
+					)}
+				>
+					<FillCard grow title="星释期">
+						<ZodiacalRelease
+							value={list}
+							fortuneSign={fortune ? fortune.sign : null}
+							onSignClick={(sign)=>this.setState({ selectedSign: sign })}
+						/>
+					</FillCard>
+				</WheelSplit>
+			</ProgPageShell>
 		);
 	}
 }

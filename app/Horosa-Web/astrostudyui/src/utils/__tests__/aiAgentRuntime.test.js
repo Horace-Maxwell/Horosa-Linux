@@ -227,7 +227,7 @@ describe('循环', ()=>{
 		expect(agent2.trace().stopReason).toBe('error');
 	});
 
-	it('已记 text 的模型直接围栏模式;参数坏 JSON / 工具报 E_ARGS_INVALID 均作 isError 回喂不中断', async ()=>{
+	it('已记 text 的模型直接围栏模式；参数坏 JSON / 工具报 E_ARGS_INVALID 均作 isError 回喂不中断', async ()=>{
 		recordToolCapability('p', 'm', false);
 		const reg = mkRegistry(()=>({ ok: false, code: 'E_ARGS_INVALID', message: 'bad' }));
 		const agent = createAgentTurn({ profile: { id: 'p' }, model: 'm', registry: reg });
@@ -405,7 +405,7 @@ describe('同参去重(策略 dedupSameCall,缺省关)+ 上下文策略接线', 
 		expect(r2).toEqual(expect.objectContaining({ callId: 'c2', ok: true, status: 'completed', isError: false, dedupOf: 'c1' }));
 		expect(r2.summary).toContain('c1');
 		const fed = JSON.parse(r2.content);
-		expect(fed).toEqual({ __horosaType: 'toolResult', untrusted: true, ok: true, dedupOf: 'c1', message: expect.stringContaining('与调用 c1 参数相同且期间无写入,未重复执行') });
+		expect(fed).toEqual({ __horosaType: 'toolResult', untrusted: true, ok: true, dedupOf: 'c1', message: expect.stringContaining('与调用 c1 参数相同且期间无写入，未重复执行') });
 		expect(Object.prototype.hasOwnProperty.call(fed, 'data')).toBe(false);
 		// 键序不同的同参(键排序序列化)也命中;第三次:去重命中已计入 MAX_CALLS_PER_TURN(=2)→ 超限跳过
 		expect(r3.code).toBe('E_LIMIT');
@@ -745,7 +745,7 @@ describe('非对话来源:读级「询问」自动放行(deny 保留)· 会话�
 	const READ_MAN = [{ name: 'q_read', level: 'read', category: 'query', description: 'r', inputSchema: { type: 'object', additionalProperties: false, properties: {} }, annotations: { readOnlyHint: true, destructiveHint: false } },
 		{ name: 'x_ext', level: 'read', category: 'external', description: 'r', inputSchema: { type: 'object', additionalProperties: false, properties: {} }, annotations: { readOnlyHint: true, destructiveHint: false } }];
 	function regOf(impl){ const runTool = jest.fn(async (n, a, c)=>impl(n, a, c)); return { exportToolManifest: ()=>READ_MAN, runTool, getTool: (n)=>READ_MAN.find((m)=>m.name === n) }; }
-	it('🔴 显式「查询=每次确认」:对话来源问(无通道 ⇒ fail-closed);goal/mcp/automation 来源自动放行并打 autoApproved 标记', async ()=>{
+	it('🔴 显式「查询=每次确认」：对话来源问(无通道 ⇒ fail-closed);goal/mcp/automation 来源自动放行并打 autoApproved 标记', async ()=>{
 		prefs3.setAgentApprovalCategory('query', 'on-request');
 		// 对话来源无审批通道 ⇒ E_APPROVAL_DENIED(D15)
 		const regA = regOf(()=>({ ok: true, data: { hit: 1 } }));
@@ -791,7 +791,7 @@ describe('非对话来源:读级「询问」自动放行(deny 保留)· 会话�
 // 围栏模式收口轮:末尾追加「本轮不要再输出动作块」提示;路由收口记 route_close(不再误记 max_rounds)。
 describe('围栏模式收口', ()=>{
 	beforeEach(()=>{ window.localStorage.setItem(AGENT_ENABLED_KEY, '1'); });
-	it('text 模式轮数上限收口轮:请求末条 user 含「收口」提示;模型仍发动作块 → max_rounds + E_LIMIT', async ()=>{
+	it('text 模式轮数上限收口轮:请求末条 user 含「收口」提示；模型仍发动作块 → max_rounds + E_LIMIT', async ()=>{
 		recordToolCapability('p', 'tm', false);
 		const reg = mkRegistry(()=>({ ok: true }));
 		const agent = createAgentTurn({ profile: { id: 'p' }, model: 'tm', registry: reg });

@@ -3,17 +3,17 @@
 // renderLeftExtra 插槽进七政左栏最顶),pick 后 /chart+七政链重排(后端显示)。
 // 🔴 扫描=远端 astropy /qizhengelectionscan(swisseph 直连分钟粒度;判定表 guolao_const↔
 // guolaoData 成对同源);93 天限单请求,结果区间分钟级(与本地时辰引擎族不同形)。
+import { scanEndTime } from '../../divination/zeri/hourlyScanEngine';
 import { Component } from 'react';
 import { readGlobalZeriSnapshotExplainRows } from '../../utils/zeriSnapshotPrefs';
-import { zeriCaseSnapshotText, refreshZeriSlot, restoreZeriWorkbenchFromCase, buildZeriCasePayload, beginScanRun, scanRunIsCurrent, plottedFieldsOf, canonicalJson } from './zeriCaseRestore';
+import { zeriCaseSnapshotText, refreshZeriSlot, restoreZeriWorkbenchFromCase, buildZeriCasePayload, beginScanRun, scanRunIsCurrent, plottedFieldsOf, canonicalJson, partialMark, brokenScanState } from './zeriCaseRestore';
 import GuoLaoChartMain from '../guolao/GuoLaoChartMain';
 import { QIZHENG_ZERI_LOCKED, QIZHENG_ZERI_LEGACY_SAVED, qizhengWorkbenchToRecord } from '../../divination/zeri/zeriPageCalibre';
 import { GUOLAO_AYANAMSA_PAGE_ONLY_KEY } from '../guolao/GuoLaoChartStyle';
 import QizhengZeriWorkbench, { qizhengWorkbenchParamFields } from './QizhengZeriWorkbench';
 import { buildFullDefaults } from './zeriOptionDefaults';
-import ZeriHostEntry from './ZeriHostEntry';
 import { openKentangCaseDrawer } from '../../utils/kentangCaseSave';
-import { newQizhengLeaf, newQizhengGroup, compileQizhengTree } from '../../divination/zeri/qizhengZeriConditionTypes';
+import { newQizhengGroup, compileQizhengTree } from '../../divination/zeri/qizhengZeriConditionTypes';
 import { fetchQizhengElectionScan, fetchQizhengElectionExplain } from '../../services/electionScan';
 import { runSegmentedRemoteScan, remoteIntervalRows } from '../../divination/zeri/scanOrchestrator';
 import { buildQizhengZeriSnapshotExtra } from '../../divination/zeri/qizhengZeriSnapshot';
@@ -21,13 +21,17 @@ import { qizhengZeriSchemeStore } from '../../divination/zeri/schemeStore';
 import { fetchChart } from '../../services/astro';
 import { mergeEmbedPatch, withEmbedPatch, chartParamWithEmbedPatch } from '../../utils/scopedFieldsSink';
 import { castChartFor } from '../../utils/derivedChartSource';
-import { mkField, mkDT, zeriGeoFromPick, zeriInitialGeo, zeriGeoFromFields, zeriPlotZone } from './zeriHostUtils';
+import { mkField, mkDT, zeriGeoFromPick, zeriInitialGeo, zeriGeoFromFields, zeriPlotZone, embedMomentMoved, zeriBoardHeight, rowMoment, prepareFullExplains, fullExplainAt } from './zeriHostUtils';
+import { renderZeriEntry } from './ZeriEntry';
+import { explainWithProbes } from './zeriProbes';
+import { absorbFieldCalibre, dropCalibreFromPatch, markBoardPlotted, showBoard } from './zeriCalibreSync';
 
 const ZERI_SCOPE = 'qizhengzeri';
 const ZERI_LABEL = '七政择日';
 
+// 一条条件都没有:「择日」左栏先给现成的问法
 function initialTree(){
-	return { ...newQizhengGroup('all'), children: [newQizhengLeaf('dignity')] };
+	return { ...newQizhengGroup('all'), children: [] };
 }
 
 // 工作台缺省参数(远端扫描口径)
@@ -46,7 +50,7 @@ export default class QizhengZeriMain extends Component{
 		super(props);
 		const { geo: geo0, today, nowText } = zeriInitialGeo(props.fields);   // 起始地点跟主盘(没有 = 北京),此刻按该地时区(不是本机钟面)
 		this.state = {
-			searchOpen: false,
+			searchOpen: true,	// 「择日」在前;false = 看盘
 			embedPatch: {},	// 内嵌页左栏亲手改的字段:只进本宿主,不写主盘(见 utils/scopedFieldsSink)
 			embedRev: 0,
 			pickText: nowText,
@@ -60,7 +64,7 @@ export default class QizhengZeriMain extends Component{
 			results: null,
 			truncated: false,
 			scanErr: '',
-			cancelled: null,   // 中途取消的标记(取消时写 { at })
+			cancelled: null,   // 只扫了一部分的标记(取消时写 { at };服务中途断了再加 broke)
 			scanEpoch: 0,
 		};
 		this.unmounted = false;
@@ -72,12 +76,14 @@ export default class QizhengZeriMain extends Component{
 		this._scanTree = null;
 		this._scanUiJson = '';
 		this.openSearch = this.openSearch.bind(this);
+		this.showBoard = this.showBoard.bind(this);
+		this.onWorkbenchOptionsChange = this.onWorkbenchOptionsChange.bind(this);
 		this.saveCase = this.saveCase.bind(this);
-		this.renderLeftExtra = this.renderLeftExtra.bind(this);
 		this.runSearch = this.runSearch.bind(this);
 		this.cancelScan = this.cancelScan.bind(this);
 		this.onPickInterval = this.onPickInterval.bind(this);
 		this.explainRow = this.explainRow.bind(this);
+		this.readRow = this.readRow.bind(this);
 		this.onGeoChange = this.onGeoChange.bind(this);
 		this.reloadFromBoard = this.reloadFromBoard.bind(this);
 		this.composeAiSnapshot = this.composeAiSnapshot.bind(this);
@@ -85,6 +91,7 @@ export default class QizhengZeriMain extends Component{
 	}
 
 	componentDidMount(){
+		this._offFullExplains = prepareFullExplains(this, ZERI_SCOPE, (row)=>this.explainRow(row));
 		// 先还原存案(命中则还原后重排),没有存案才按当前工作台拉底盘
 		if(!restoreZeriWorkbenchFromCase(this, ZERI_SCOPE)){   // 载入存案还原工作台态
 			this.requestChartAndPlot();
@@ -104,6 +111,7 @@ export default class QizhengZeriMain extends Component{
 
 	componentWillUnmount(){
 		this.unmounted = true;
+		if(this._offFullExplains){ this._offFullExplains(); }
 		if(this._abort){
 			this._abort.abort();
 		}
@@ -112,6 +120,7 @@ export default class QizhengZeriMain extends Component{
 	// 拉 /chart 底盘并触发七政重排(GuoLaoChartMain hook.fun(fields, chartObj) 双参,
 	// 与六壬/三式宿主同律;chart 断链时盘区留空,远端扫描不受影响)。
 	requestChartAndPlot(frozen){
+		markBoardPlotted(this);
 		// frozen 时优先用 onPickInterval 钉好的那一份(与 render 传给 GuoLaoChartMain 的同一引用),
 		// 否则宿主发的是冻结值、内嵌页 genParams() 读的却是 render 活值 → 显示盘与母快照按新口径起旧结果行。
 		const fields = this.buildFieldsMemo();   // 底板口径由备忘逻辑定(点选后叠在冻结底板上;工作台改了回到活值)
@@ -172,18 +181,17 @@ export default class QizhengZeriMain extends Component{
 		});
 	}
 
+	// 「择日」改了口径:内嵌页左栏改过的同一项让位
+	onWorkbenchOptionsChange(options){
+		this.setState((s)=>({ options, embedPatch: dropCalibreFromPatch(s.embedPatch, 'qizheng') }));
+	}
+
 	openSearch(){
 		this.setState({ searchOpen: true });
 	}
-
-	renderLeftExtra(){
-		return (
-			<ZeriHostEntry
-				label="七政择日"
-				onSave={this.props.dispatch ? this.saveCase : undefined}
-				onOpen={this.openSearch}
-			/>
-		);
+	// 切去看盘:「择日」里改过口径 / 地点的,按新的排一次
+	showBoard(){
+		showBoard(this, ()=>{ this.requestChartAndPlot(!!this._plotFrozen); });
 	}
 
 	onGeoChange(rec){
@@ -230,7 +238,7 @@ export default class QizhengZeriMain extends Component{
 			startDate: cfg.startDate,
 			startTime: `${cfg.startTime || '00:00'}:00`,
 			endDate: cfg.endDate,
-			endTime: `${cfg.endTime || '23:59'}:59`,
+			endTime: scanEndTime(cfg.endTime),
 			zone: geo.zone !== undefined ? geo.zone : '+08:00',
 			gpsLat: geo.gpsLat,
 			gpsLon: geo.gpsLon,
@@ -292,7 +300,7 @@ export default class QizhengZeriMain extends Component{
 			if(this.unmounted || !scanRunIsCurrent(this, run)){
 				return;
 			}
-			const rows = remoteIntervalRows(out.intervals);   // 墙钟差分时长 / pickEnd 内缩一分钟(scanOrchestrator 单源)
+			const rows = remoteIntervalRows(out.intervals);   // 时长按墙钟差分(scanOrchestrator 单源)
 			this.setState({ scanning: false, results: rows, truncated: !!out.truncated }, ()=>{
 				// 扫描完成即重存本槽:内嵌七政页在场且有盘 → 它按「七政全文 + 择时三段」重存(此前直写三段版,把全文顶掉);
 				// 降级自足:kinastro 档 / chart 断链下内嵌页产不出基底文本 → 写宿主三段兜底(否则槽恒空、扫出结果导出却报无内容)。
@@ -311,7 +319,9 @@ export default class QizhengZeriMain extends Component{
 					this.prefetchSnapshotExplains(this.state.results);
 				});
 			}else{
-				this.setState({ scanning: false, scanErr: (e && e.message) || '择时失败' });
+				// 服务中途断了:已扫出的留着,同样标明只是部分
+				const broke = brokenScanState(this);
+				this.setState({ scanning: false, scanErr: (e && e.message) || '择时失败', ...broke }, ()=>{ if(broke){ refreshZeriSlot(this, 'qizhengzeri'); } });
 			}
 		}
 	}
@@ -323,8 +333,7 @@ export default class QizhengZeriMain extends Component{
 	}
 
 	onPickInterval(row, which){
-		const raw = (which === 'end' ? (row.pickEnd || row.end) : (row.pick || row.start)) || row.start;
-		const text = raw.length === 16 ? `${raw}:00` : raw;
+		const text = rowMoment(row, which);
 		// 与太乙宿主同律:点选 = 按扫描冻结口径看盘。在 setState 之前置好冻结标记与底板键,这一次渲染的备忘
 		// 就按冻结值建 → 内嵌七政页(requestGuolaoBundle→genParams 读 props.fields;坚七政档按引用自重排)拿到的就是扫描口径
 		// (此前回调里才钉:那一拍拿到活值,坚七政档多发一次活值请求);用户此后改左栏参数 → 指纹变 → 正常按活值重排。
@@ -351,10 +360,16 @@ export default class QizhengZeriMain extends Component{
 
 	explainRow(row){
 		const payload = this.buildScanPayload(this._scanTree, true);
-		payload.t = (row.pick || row.start || '').slice(0, 16);
+		payload.t = rowMoment(row);
 		return fetchQizhengElectionExplain(payload).then((r)=>({
 			tree: r.tree,
 		}));
+	}
+	// 界面上「逐条看」:后端没给读数的几类再逐值问一遍(快照用上面那个,不多问)
+	readRow(row){
+		const payload = this.buildScanPayload(this._scanTree, true);
+		payload.t = rowMoment(row);
+		return explainWithProbes('qizheng', this._scanTree, (conditions)=>fetchQizhengElectionExplain({ ...payload, conditions }));
 	}
 
 	composeAiSnapshot(baseText){
@@ -365,8 +380,8 @@ export default class QizhengZeriMain extends Component{
 				tree: this._scanUiTree || this.state.tree,	// 冻结树:与命中行同源(活树曾致条件描述≠结果,复审 F5)
 				results: this.state.results,
 				truncated: this.state.truncated,
-				cancelled: this.state.cancelled,
-				explainAt: (row, i)=>(this._snapshotExplains ? this._snapshotExplains[i] || null : null),   // 预取缓存
+				cancelled: partialMark(this),
+				explainAt: (row, i)=>fullExplainAt(this, i) || (this._snapshotExplains ? this._snapshotExplains[i] || null : null),   // 预取缓存
 			});
 			return extra ? `${baseText ? `${baseText}\n\n` : ''}${extra}` : baseText;
 		}catch(e){
@@ -443,7 +458,11 @@ export default class QizhengZeriMain extends Component{
 	// 内嵌页左栏亲手改的字段(时间 / 地点 / 性别 / 时间算法 …)只进本宿主的覆盖层,绝不写主盘(见 utils/scopedFieldsSink);
 	// 点选择时结果起盘 / 载入存案时清空
 	onEmbedFieldsChange(patch, meta){
-		this.setState((s)=>({ embedPatch: mergeEmbedPatch(s.embedPatch, patch, meta), embedRev: (s.embedRev || 0) + 1 }), ()=>{
+		// 改的是口径 → 「择日」那一套跟着变;盘仍叠在原来的底板上(底板键按新口径重记,不算工作台改动)
+		const options = meta && meta.replace ? this.state.options : absorbFieldCalibre(this.state.options, patch, 'qizheng');
+		if(this._plotFrozen && options !== this.state.options){ this._fieldsBaseKey = JSON.stringify([this.state.pickText, this.state.geo, options]); }
+		this.setState((s)=>({ options, embedPatch: mergeEmbedPatch(s.embedPatch, patch, meta), embedRev: (s.embedRev || 0) + 1 }), ()=>{
+			markBoardPlotted(this);
 			if(this.unmounted || (meta && meta.recompute === false)){ return; }
 			this.requestChartAndPlot(!!this._plotFrozen);
 		});
@@ -460,33 +479,41 @@ export default class QizhengZeriMain extends Component{
 	render(){
 		const embedFields = this.buildFieldsMemo();
 		const resultsStale = !!(this._scanUiJson && this.currentUiJson() !== this._scanUiJson);
+		const board = (
+			<div style={{ flex: 1, minHeight: 0 }}>
+				<GuoLaoChartMain
+					renderLeftExtra={renderZeriEntry}
+					value={castChartFor(this.state.chartValue, embedFields)}   /* 底盘只在与内嵌页起盘时刻地点一致时交下去(取失败 / 在途时是上一刻的) */
+					fields={embedFields}
+					hook={this.qizhengHook}
+					height={zeriBoardHeight(this.props.height)}
+					techniqueScope="qizhengzeri"
+					dispatch={this.props.dispatch}   /* 同紫微宿主 */
+					onScopedFieldsChange={this.onEmbedFieldsChange}
+					composeAiSnapshot={this.composeAiSnapshot}
+					zeriLocked={QIZHENG_ZERI_LOCKED}
+				/>
+			</div>
+		);
 		return (
+			// rail tabpane flex 宿主显式撑满;整页(择日 / 看盘)由共用壳画,内嵌页是它的「看盘」那一层
 			<div className="horosa-zeri-qizheng-host" style={{ height: '100%', width: '100%', flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-				{/* 内嵌整页:英文界面按来源页取分区(与该技法自己那页同一套译法) */}
-				<div style={{ flex: 1, minHeight: 0 }} data-horosa-i18n='guolao zeri'>
-					<GuoLaoChartMain
-						value={castChartFor(this.state.chartValue, embedFields)}   /* 底盘只在与内嵌页起盘时刻地点一致时交下去(取失败 / 在途时是上一刻的) */
-						fields={embedFields}
-						hook={this.qizhengHook}
-						height={this.props.height}
-						techniqueScope="qizhengzeri"
-						dispatch={this.props.dispatch}   /* 同紫微宿主 */
-						onScopedFieldsChange={this.onEmbedFieldsChange}
-						composeAiSnapshot={this.composeAiSnapshot}
-						renderLeftExtra={this.renderLeftExtra}
-						zeriLocked={QIZHENG_ZERI_LOCKED}
-					/>
-				</div>
 				<QizhengZeriWorkbench
+					board={board}
 					open={this.state.searchOpen}
-					onClose={()=>this.setState({ searchOpen: false })}
+					onOpenFind={this.openSearch}
+					onClose={this.showBoard}
+					onSave={this.props.dispatch ? this.saveCase : undefined}
+					pickText={this.state.pickText}
+					boardMoved={embedMomentMoved(this.state.embedPatch, this.state.pickText, this._scanGeo || this.state.geo)}
+					frozenCfg={this._scanCfg}
 					cfg={this.state.cfg}
 					onCfgChange={(cfg)=>this.setState({ cfg })}
 					geo={this.state.geo}
 					onGeoChange={this.onGeoChange}
 					onReloadFromBoard={zeriGeoFromFields(this.props.fields) ? this.reloadFromBoard : undefined}
 					options={this.state.options}
-					onOptionsChange={(options)=>this.setState({ options })}
+					onOptionsChange={this.onWorkbenchOptionsChange}
 					optionDefaults={qizhengZeriFullDefaultOptions}
 					tree={this.state.tree}
 					frozenTree={this._scanUiTree}
@@ -497,7 +524,7 @@ export default class QizhengZeriMain extends Component{
 					onRun={this.runSearch}
 					onCancelScan={this.cancelScan}
 					onPickInterval={this.onPickInterval}
-					onExplain={this.explainRow}
+					onExplain={this.readRow}
 					scanEpoch={this.state.scanEpoch}
 					resultsStale={resultsStale}
 					scanning={this.state.scanning}

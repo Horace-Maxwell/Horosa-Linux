@@ -124,9 +124,9 @@ public class OutboundUrlGuardTest {
 				assertTrue(u, strictReason(u, false).contains("本机或内网"));
 			}
 			// 单前缀文案:基础档的拒绝原因经严格档只加一层前缀(ASCII 冒号,全仓无全角冒号)
-			assertEquals("网页地址不允许:只允许 http/https", strictReason("ftp://example.com/", false));
-			assertEquals("网页地址不允许:不允许访问该主机", strictReason("http://169.254.169.254/", false));
-			assertEquals("网页地址不允许:不允许读取本机或内网地址", strictReason("http://10.0.0.1/", false));
+			assertEquals("网页地址不允许：只允许 http/https", strictReason("ftp://example.com/", false));
+			assertEquals("网页地址不允许：不允许访问该主机", strictReason("http://169.254.169.254/", false));
+			assertEquals("网页地址不允许：不允许读取本机或内网地址", strictReason("http://10.0.0.1/", false));
 		} finally {
 			OutboundUrlGuard.setResolverForTests(null);
 		}

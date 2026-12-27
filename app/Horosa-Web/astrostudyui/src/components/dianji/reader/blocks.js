@@ -124,7 +124,7 @@ function rareNodes(s, keyBase, view){
 		if(!RARE_SPLIT.test(x) || canRenderRareChar(x)){ return x; }
 		const cp = `U+${x.codePointAt(0).toString(16).toUpperCase()}`;
 		if(!RARE_CHARS[x]){
-			return <span key={`${keyBase}r${i}`} className="dianji-rare is-missing" title={`本机字体缺这个字(${cp}),画成方框;复制、检索、导出仍是原字`}>{x}</span>;
+			return <span key={`${keyBase}r${i}`} className="dianji-rare is-missing" title={`本机字体缺这个字（${cp}），画成方框；复制、检索、导出仍是原字`}>{x}</span>;
 		}
 		// 代显字跟着正文字形走(阅读器切到简体时写「岁」不写「歲」);它带 data-skip,不算字位,换字不影响定位
 		const fb = rareCharFallback(x);
@@ -133,7 +133,7 @@ function rareNodes(s, keyBase, view){
 		const gloss = one && RARE_CHARS[x].parts ? RARE_CHARS[x].parts : '';
 		return (
 			<span key={`${keyBase}r${i}`} className={`dianji-rare ${one ? 'is-same' : 'is-parts'}`}
-				title={`原字「${x}」(${cp})本机字体缺字,以「${sub}」代显${gloss ? `:${gloss}` : ''};复制、检索、导出都用原字`}>
+				title={`原字「${x}」（${cp}）本机字体缺字，以「${sub}」代显${gloss ? `:${gloss}` : ''}；复制、检索、导出都用原字`}>
 				<span className="dianji-rare-sub" data-skip="1">{sub}</span>
 				<span className="dianji-rare-orig" aria-hidden="true">{x}</span>
 			</span>
@@ -151,9 +151,9 @@ function plainNodes(text, keyBase, view){
 	while((m = re.exec(s))){
 		if(m.index > last){ out.push(...rareNodes(s.slice(last, m.index), `${keyBase}a${k}`, view)); }
 		if(m[0] === '?'){
-			out.push(<span key={`${keyBase}l${k}`} className="dianji-lac" title="来源转录此处是「?」:缺字或存疑,未补">?</span>);
+			out.push(<span key={`${keyBase}l${k}`} className="dianji-lac" title="来源转录此处是「?」：缺字或存疑，未补">?</span>);
 		}else{
-			out.push(<span key={`${keyBase}g${k}`} className="dianji-gaiji" data-src-len={m[0].length} title={`罕用字(来源用编号 KR${m[1]} 代替,未能显示)`}>〓</span>);
+			out.push(<span key={`${keyBase}g${k}`} className="dianji-gaiji" data-src-len={m[0].length} title={`罕用字（来源用编号 KR${m[1]} 代替，未能显示）`}>〓</span>);
 		}
 		k += 1;
 		last = m.index + m[0].length;
@@ -235,10 +235,10 @@ export function renderInline(text, { queries, current = -1, pbs, onPage, showPag
 				const first = en.start - off === a;
 				// 同一处又在划线里:只留划线那一层可点(不嵌套两层按钮;人名卡从「⋯」菜单里开)
 				const live = first && !h;
-				el = <span key={`${key}e`} className={`dianji-ent is-${en.kind}`} data-ent={en.key} {...(live ? { ...pressable(onEntity ? (e)=>{ if(e && e.stopPropagation){ e.stopPropagation(); } onEntity(en.key); } : undefined, tabOpt), 'aria-label': `${en.label}(${DIANJI_ENTITY_KIND_LABELS[en.kind] || ''},点开看说明)` } : {})} {...(first ? { title: `${DIANJI_ENTITY_KIND_LABELS[en.kind] || ''}:${en.label}` } : {})}>{el}</span>;
+				el = <span key={`${key}e`} className={`dianji-ent is-${en.kind}`} data-ent={en.key} {...(live ? { ...pressable(onEntity ? (e)=>{ if(e && e.stopPropagation){ e.stopPropagation(); } onEntity(en.key); } : undefined, tabOpt), 'aria-label': `${en.label}（${DIANJI_ENTITY_KIND_LABELS[en.kind] || ''}，点开看说明）` } : {})} {...(first ? { title: `${DIANJI_ENTITY_KIND_LABELS[en.kind] || ''}:${en.label}` } : {})}>{el}</span>;
 			}
 			if(h){
-				el = <span key={`${key}h`} className={`dianji-hl is-${h.color || 'none'}${h.note ? ' has-note' : ''}${h.active ? ' is-active' : ''}${h.hot ? ' is-mei-hot' : ''}${h.moved ? ' is-moved' : ''}`} data-ann={h.id} aria-label={`${t}(划线${h.note ? `,批注:${h.note.slice(0, 40)}` : ''}${h.moved ? ';书库更新后按原文找回的位置,请核对' : ''})`} {...(h.moved ? { title: '书库更新后按原文找回的位置,请核对' } : {})} {...pressable(onNote ? ()=>onNote(h.id) : undefined, tabOpt)}>{el}</span>;
+				el = <span key={`${key}h`} className={`dianji-hl is-${h.color || 'none'}${h.note ? ' has-note' : ''}${h.active ? ' is-active' : ''}${h.hot ? ' is-mei-hot' : ''}${h.moved ? ' is-moved' : ''}`} data-ann={h.id} aria-label={`${t}（划线${h.note ? `，批注：${h.note.slice(0, 40)}` : ''}${h.moved ? '；书库更新后按原文找回的位置，请核对' : ''}）`} {...(h.moved ? { title: '书库更新后按原文找回的位置，请核对' } : {})} {...pressable(onNote ? ()=>onNote(h.id) : undefined, tabOpt)}>{el}</span>;
 			}
 			inner.push(el);
 			// 朱批:划线收尾处接一句旁批(朱笔楷体小字)
@@ -256,8 +256,8 @@ export function PageMark({ id, onPage, hidden, gutter }){
 	const l = pageLabel(id);
 	if(hidden){ return <span className="dianji-pb-anchor" data-pb={id} data-skip="1" aria-hidden="true" />; }
 	const text = gutter && l.leaf ? `叶${l.short}` : l.short;   // 页边那枚带「叶」字,和段号一眼分得开
-	if(!onPage){ return <span className="dianji-pb" data-pb={id} data-skip="1" title={`原书${l.long}(${pageIdOf(id)})`}>{text}</span>; }
-	return <button type="button" className="dianji-pb" data-pb={id} data-skip="1" tabIndex={-1} onClick={()=>onPage(id)} title={`原书${l.long}(${pageIdOf(id)}) · 点开看底本这一页`} aria-label={`原书${l.long},看底本这一页`}>{text}</button>;
+	if(!onPage){ return <span className="dianji-pb" data-pb={id} data-skip="1" title={`原书${l.long}（${pageIdOf(id)}）`}>{text}</span>; }
+	return <button type="button" className="dianji-pb" data-pb={id} data-skip="1" tabIndex={-1} onClick={()=>onPage(id)} title={`原书${l.long}（${pageIdOf(id)}） · 点开看底本这一页`} aria-label={`原书${l.long}，看底本这一页`}>{text}</button>;
 }
 
 // 一块里会标几处
@@ -274,7 +274,7 @@ export function blockPlain(b){
 	const paren = (t)=>`${t || ''}`.split(NOTE_OPEN).join('（').split(NOTE_CLOSE).join('）');
 	if(b.k === 'v'){ return (b.lines || []).map(paren).join('\n'); }
 	if(b.k === 'n'){ return `（${paren(b.t)}）`; }
-	if(b.k === 'f'){ return `〔图:${b.t || '原书图'}〕`; }
+	if(b.k === 'f'){ return `〔图：${b.t || '原书图'}〕`; }
 	return paren(b.t);
 }
 
@@ -348,7 +348,7 @@ export function BlockView({ block, queries, current = -1, onPage, showPages = tr
 	if(b.k === 'f'){
 		if(b.missing){ return <div className="dianji-figure" role="note">来源此处注明缺图</div>; }
 		if(figureBook){ return <DianJiFigure book={figureBook} block={b} />; }
-		return <div className="dianji-figure" role="note">原书此处有图:{b.t}<span>{b.img ? '(装了图版的话,在典籍页阅读时显示)' : '(本库不带这一幅的图版)'}</span></div>;
+		return <div className="dianji-figure" role="note">原书此处有图：{b.t}<span>{b.img ? '（装了图版的话，在典籍页阅读时显示）' : '（本库不带这一幅的图版）'}</span></div>;
 	}
 	if(b.k === 'v'){
 		let base = 0;

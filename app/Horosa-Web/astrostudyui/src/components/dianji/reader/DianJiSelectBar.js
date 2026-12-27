@@ -3,7 +3,7 @@ import { message } from 'antd';
 import { XQButton, XQInput, XQSegmented, XQDropdown } from '../../xq-ui';
 import XQIcon from '../../xq-icons';
 import { DIANJI_ENTITY_KIND_LABELS, DIANJI_TERM_NOTE_MAX } from '../../../utils/dianjiEntities';
-import { DIANJI_ASK_QUESTIONS } from '../../../utils/dianjiAsk';
+import { askChoices, loadAskPrefs } from '../../../utils/dianjiAskPrefs';
 import { DIANJI_NOTE_COLORS, DIANJI_NOTE_COLOR_LABELS, DIANJI_NOTE_TEXT_MAX, DIANJI_NOTE_EXACT_MAX, normalizeTags } from '../../../utils/dianjiNotes';
 
 const TERM_KINDS = ['term', 'person', 'book'].map((k)=>({ value: k, label: DIANJI_ENTITY_KIND_LABELS[k] }));
@@ -18,7 +18,6 @@ const TERM_KINDS = ['term', 'person', 'book'].map((k)=>({ value: k, label: DIANJ
 // 再选中同一处(或点开那条划线)接着写;存成了就清掉。只在本次打开软件期间有效(可用性启发式「防错」;主流标注工具也留未提交的草稿)
 const DRAFTS = new Map();
 const DRAFTS_MAX = 50;
-export function __dianjiNoteDraftsForTests(){ return DRAFTS; }
 
 export default function DianJiSelectBar({ text, clipped = false, draftKey = '', existing, anchor, onColor, onSaveNote, onAsk, onVerify, onAddTerm, onCopy, onClose, onDelete, autoFocus = false }){
 	const barRef = React.useRef(null);
@@ -104,7 +103,7 @@ export default function DianJiSelectBar({ text, clipped = false, draftKey = '', 
 		else if(key === 'del'){ onDelete(); }
 	};
 	return (
-		<div ref={barRef} className={`dianji-selbar${anchor ? ' is-floating' : ''}`} style={style} role="toolbar" aria-label={`对选中的字:「${text.slice(0, 30)}」`} onKeyDown={(e)=>{ if(e.key === 'Escape' && !((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229)){ e.stopPropagation(); if(draftKey && DRAFTS.has(draftKey)){ message.info('批注没存:草稿留着,再选中这几个字就能接着写'); } onClose(); } }}>
+		<div ref={barRef} className={`dianji-selbar${anchor ? ' is-floating' : ''}`} style={style} role="toolbar" aria-label={`对选中的字：「${text.slice(0, 30)}」`} onKeyDown={(e)=>{ if(e.key === 'Escape' && !((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229)){ e.stopPropagation(); if(draftKey && DRAFTS.has(draftKey)){ message.info('批注没存：草稿留着，再选中这几个字就能接着写'); } onClose(); } }}>
 			<div className="dianji-selbar-row" ref={rowRef} onKeyDown={onRowKey} onFocus={(e)=>{ const i = items().indexOf(e.target); if(i >= 0 && i !== active){ setActive(i); } }}>
 				<span className="dianji-selbar-colors" role="group" aria-label="划线颜色">
 					{DIANJI_NOTE_COLORS.map((c)=>(
@@ -114,34 +113,34 @@ export default function DianJiSelectBar({ text, clipped = false, draftKey = '', 
 				<span className="dianji-selbar-sep" aria-hidden="true" />
 				<XQButton ref={noteBtnRef} size="small" type="text" onClick={()=>{ setEditing((v)=>!v); setTermEdit(false); }} aria-expanded={editing}>{existing && existing.note ? '编辑批注' : '批注'}</XQButton>
 				{onAsk ? (
-					<XQDropdown trigger={['click']} menu={{ items: DIANJI_ASK_QUESTIONS.map((q)=>({ key: q.key, label: q.label })).concat([{ type: 'divider' }, { key: 'free', label: '自己问(只带上这段原文)' }]), onClick: ({ key })=>onAsk(key) }}>
+					<XQDropdown trigger={['click']} menu={{ items: askChoices(loadAskPrefs()).map((q)=>({ key: q.key, label: q.text ? <span className="horosa-script-keep">{q.label}</span> : q.label })).concat([{ type: 'divider' }, { key: 'free', label: '自己问' }]), onClick: ({ key })=>onAsk(key) }}>
 						<XQButton size="small" type="text" aria-haspopup="menu">问 AI <XQIcon name="chevronDown" /></XQButton>
 					</XQDropdown>
 				) : null}
-				{onVerify ? <XQButton size="small" type="text" onClick={onVerify} aria-label="验证这句:起一条断语,切到「验证」页" title="用这句起一条断语(带出处),切到「验证」页补判据;回来时书还停在这里">验证这句 ↗</XQButton> : null}
-				<XQButton size="small" type="text" onClick={onCopy} title="复制这几个字,后面带上出处(写法在右栏「引用」或「Aa → 显示」里改)">复制带出处</XQButton>
+				{onVerify ? <XQButton size="small" type="text" onClick={onVerify} aria-label="验证这句：起一条断语，切到「验证」页" title="用这句起一条断语（带出处），切到「验证」页补判据；回来时书还停在这里">验证这句 ↗</XQButton> : null}
+				<XQButton size="small" type="text" onClick={onCopy} title="复制这几个字，后面带上出处（写法在右栏「引用」或「Aa → 显示」里改）">复制带出处</XQButton>
 				{moreItems.length ? (
 					<XQDropdown trigger={['click']} menu={{ items: moreItems, onClick: onMore }}>
-						<XQButton size="small" type="text" aria-haspopup="menu" aria-label={`更多:${moreItems.filter((x)=>x.label).map((x)=>x.label.replace('…', '')).join('、')}`} title="更多"><XQIcon name="more" /></XQButton>
+						<XQButton size="small" type="text" aria-haspopup="menu" aria-label={`更多：${moreItems.filter((x)=>x.label).map((x)=>x.label.replace('…', '')).join('、')}`} title="更多"><XQIcon name="more" /></XQButton>
 					</XQDropdown>
 				) : null}
-				<XQButton size="small" type="text" onClick={onClose} aria-label="收起工具条" title="收起(Esc)"><XQIcon name="close" /></XQButton>
+				<XQButton size="small" type="text" onClick={onClose} aria-label="收起工具条" title="收起（Esc）"><XQIcon name="close" /></XQButton>
 			</div>
-			{clipped ? <p className="dianji-type-hint dianji-selbar-clip" role="status">选得较长:划线、批注只记开头 {DIANJI_NOTE_EXACT_MAX} 字</p> : null}
+			{clipped ? <p className="dianji-type-hint dianji-selbar-clip" role="status">选得较长：划线、批注只记开头 {DIANJI_NOTE_EXACT_MAX} 字</p> : null}
 			{termEdit ? (
 				<div className="dianji-selbar-edit">
 					<XQSegmented name="dianji-term-kind" aria-label="这个词是" value={termKind} options={TERM_KINDS} onChange={(e)=>setTermKind(e.target.value)} />
-					<XQInput.TextArea value={termNote} onChange={(e)=>setTermNote(e.target.value)} maxLength={DIANJI_TERM_NOTE_MAX} autoSize={{ minRows: 1, maxRows: 4 }} placeholder="一句说明(可空)" aria-label="词的说明" />
+					<XQInput.TextArea value={termNote} onChange={(e)=>setTermNote(e.target.value)} maxLength={DIANJI_TERM_NOTE_MAX} autoSize={{ minRows: 1, maxRows: 4 }} placeholder="一句说明（可空）" aria-label="词的说明" />
 					<div className="dianji-selbar-row"><span className="dianji-type-hint">以后全书库读到「{text.trim().slice(0, 12)}」都会标出来</span><XQButton size="small" type="primary" onClick={()=>{ onAddTerm({ word: text.trim(), kind: termKind, note: termNote.trim() }); setTermEdit(false); }}>加进词表</XQButton></div>
 				</div>
 			) : null}
 			{editing && fromDraft ? <p className="dianji-type-hint dianji-selbar-clip" role="status">接着写上次没存的批注</p> : null}
 			{editing ? (
 				<div className="dianji-selbar-edit">
-					<XQInput.TextArea ref={areaRef} value={note} onChange={(e)=>{ setNote(e.target.value); keepDraft(e.target.value, tags); }} maxLength={DIANJI_NOTE_TEXT_MAX} autoSize={{ minRows: 2, maxRows: 6 }} placeholder="写下你的批注(Ctrl + 回车保存)" aria-label="批注"
+					<XQInput.TextArea ref={areaRef} value={note} onChange={(e)=>{ setNote(e.target.value); keepDraft(e.target.value, tags); }} maxLength={DIANJI_NOTE_TEXT_MAX} autoSize={{ minRows: 2, maxRows: 6 }} placeholder="写下你的批注（Ctrl + 回车保存）" aria-label="批注"
 						onKeyDown={(e)=>{ if(e.key === 'Enter' && (e.metaKey || e.ctrlKey)){ e.preventDefault(); save(); } }} />
 					<div className="dianji-selbar-row">
-						<XQInput size="small" value={tags} onChange={(e)=>{ setTags(e.target.value); keepDraft(note, e.target.value); }} placeholder="标签(空格隔开,如 羊刃 七政)" aria-label="标签" style={{ flex: '1 1 160px' }} />
+						<XQInput size="small" value={tags} onChange={(e)=>{ setTags(e.target.value); keepDraft(note, e.target.value); }} placeholder="标签（空格隔开，如 羊刃 七政）" aria-label="标签" style={{ flex: '1 1 160px' }} />
 						<XQButton size="small" type="primary" onClick={save}>保存批注</XQButton>
 					</div>
 				</div>

@@ -6,7 +6,7 @@
 //   x=R·cosδ·cosα, y=R·sinδ(Y=天北极), z=−R·cosδ·sinα;
 // 与黄道系同构,只是把 (λ,β) 换成 (α,δ)。
 // 数据源:/predict/pd3d 响应(rows/points/circles/frame),形态契约由后端
-// tests/test_pd3d_endpoint.py 看守,本模块的 kind 映射表与其语义型枚举互为镜像。
+// 的接口测试看守,本模块的 kind 映射表与其语义型枚举互为镜像。
 import { parseDateTimeMs } from '../../utils/dateTimeParse';
 import { sph } from './sphMath';
 import { norm360 } from './morphMath';
@@ -231,7 +231,7 @@ export function declCirclePolylineHit(declDeg, segs){
 }
 
 // —— circles kind → 渲染类型总表 ——
-// 与后端 getPrimaryDirection3D 的位置圈语义型枚举一一对应(test_pd3d_endpoint.test_circle_semantics
+// 与后端 getPrimaryDirection3D 的位置圈语义型枚举一一对应(后端接口测试
 // 与 pdSphere.test 的完整性断言互为镜像:后端新增 kind 而此表未登 = 前端测试红,防哑渲染)。
 export const CIRCLE_KIND_RENDER = {
 	'horizon-east': 'frame-highlight',    // ASC 应星:东地平 = 地平大圈高亮

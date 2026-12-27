@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { EN_KEEP_CLASS, SCRIPT_APPLIED_EVENT, UI_EN, currentScriptMode } from '../../utils/scriptMode';
-import { XQClamp } from '../xq-ui';
+import { EN_KEEP_CLASS, SCRIPT_APPLIED_EVENT } from '../../utils/scriptMode';
+import { isUiPhraseMode } from '../../utils/uiEnglish';
 
 // 六壬右栏参考条目(大格 / 小局 / 参考 / 概览 / 毕法)的统一排版。
 // 文本仍由 buildReferenceDocumentText / buildOverviewReferenceText 产出(AI 快照与导出共用同一份),
@@ -74,11 +74,11 @@ export function parseLiuRengRefText(text){
 	return out;
 }
 
-// 当前是不是英文档;切档后重画一次(英文档要把注解整段放进一个节点,见下)
+// 当前是不是按整句对照的档(英文 / 日文);切档后重画一次(这两档要把注解整段放进一个节点,见下)
 function useEnglishUi(){
-	const [en, setEn] = useState(()=>currentScriptMode() === UI_EN);
+	const [en, setEn] = useState(()=>isUiPhraseMode());
 	useEffect(()=>{
-		const on = ()=>setEn(currentScriptMode() === UI_EN);
+		const on = ()=>setEn(isUiPhraseMode());
 		window.addEventListener(SCRIPT_APPLIED_EVENT, on);
 		on();   // 首次渲染到挂上监听之间若已切档,补一次
 		return ()=>window.removeEventListener(SCRIPT_APPLIED_EVENT, on);
@@ -86,14 +86,15 @@ function useEnglishUi(){
 	return en;
 }
 
-export function LiuRengRefDoc({ text }){
+// prose:正文是今人写的说明(毕法各条的释文),不是口诀原文 —— 版式照旧,英文界面照常翻译。
+export function LiuRengRefDoc({ text, prose }){
 	const en = useEnglishUi();
 	const rows = parseLiuRengRefText(text);
 	if(!rows.length){
 		return null;
 	}
 	// 连续的口诀行并成一块(左侧一道细线),其余逐行。口诀是原文:英文档保持原文(EN_KEEP_CLASS);段标、行首小标与说明照常翻译。
-	// 英文档:连续的说明行并成一段、取值不拆行内标记 —— 显示层按整段对照,逐行 / 被「“术语”」拆开的碎片对不上整段译文
+	// 英文 / 日文档:连续的说明行并成一段、取值不拆行内标记 —— 显示层按整段对照,逐行 / 被「“术语”」拆开的碎片对不上整段译文
 	const blocks = [];
 	rows.forEach((row)=>{
 		const last = blocks[blocks.length - 1];
@@ -116,8 +117,8 @@ export function LiuRengRefDoc({ text }){
 				}
 				if(row.type === 'poem'){
 					return (
-						<div className={`horosa-lr-ref-poem ${EN_KEEP_CLASS}`} key={key}>
-							{row.lines.map((line, i)=>(<div key={`${key}_${i}`}>{renderInline(line, `${key}_${i}`)}</div>))}
+						<div className={prose ? 'horosa-lr-ref-poem' : `horosa-lr-ref-poem ${EN_KEEP_CLASS}`} key={key}>
+							{row.lines.map((line, i)=>(<div key={`${key}_${i}`}>{prose && en ? line : renderInline(line, `${key}_${i}`)}</div>))}
 						</div>
 					);
 				}
@@ -127,14 +128,14 @@ export function LiuRengRefDoc({ text }){
 				if(row.type === 'kv'){
 					return (
 						<div className="horosa-lr-ref-line" key={key}>
-							<XQClamp lines={4}>
+							<div>
 								<strong className="horosa-lr-ref-key">{row.label}</strong>
 								{en ? row.text : renderInline(row.text, key)}
-							</XQClamp>
+							</div>
 						</div>
 					);
 				}
-				return <div className="horosa-lr-ref-line" key={key}><XQClamp lines={4}>{en ? row.text : renderInline(row.text, key)}</XQClamp></div>;
+				return <div className="horosa-lr-ref-line" key={key}><div>{en ? row.text : renderInline(row.text, key)}</div></div>;
 			})}
 		</div>
 	);
@@ -176,19 +177,20 @@ export function LiuRengRefEvidence({ evidence }){
 	return (
 		<div className="horosa-lr-ref-evidence">
 			<strong>依据</strong>
-			<span>{list.join('；')}</span>
+			{/* 一条依据一个节点:条文里自己带「；」,连成一句就对不上译表 */}
+			<span>{list.map((x, i)=><React.Fragment key={i}>{i ? '；' : null}<span>{x}</span></React.Fragment>)}</span>
 		</div>
 	);
 }
 
-export function LiuRengRefCard({ name, tag, tone, text, evidence, children }){
+export function LiuRengRefCard({ name, tag, tone, text, prose, evidence, children }){
 	return (
 		<div className="horosa-lr-ref-card">
 			<div className="horosa-lr-ref-head">
 				<span className="horosa-lr-ref-name">{name}</span>
 				<LiuRengRefTag tone={tone}>{tag}</LiuRengRefTag>
 			</div>
-			{text ? <LiuRengRefDoc text={text} /> : null}
+			{text ? <LiuRengRefDoc text={text} prose={prose} /> : null}
 			{children || null}
 			<LiuRengRefEvidence evidence={evidence} />
 		</div>

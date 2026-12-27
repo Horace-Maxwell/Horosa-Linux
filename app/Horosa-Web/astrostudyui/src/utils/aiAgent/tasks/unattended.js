@@ -9,7 +9,7 @@
 import { readOnlyRegistryView } from '../readOnlyRegistry';
 import { isHeadlessEnabled } from '../prefs';
 
-export const UNATTENDED_DENY_MESSAGE = '无人值守运行:只能读取与提出提案,直接写入一律不执行(要改档案请用 propose_record_* 提议,等用户采纳)';
+export const UNATTENDED_DENY_MESSAGE = '无人值守运行：只能读取与提出提案，直接写入一律不执行(要改档案请用 propose_record_* 提议，等用户采纳)';
 // 不调模型的定时任务种类(无头分析出口关着也能跑)
 export const MODEL_FREE_SCHEDULED_KINDS = ['zeri-reminder'];
 
@@ -35,7 +35,7 @@ export function unattendedModelGate(task){
 	const kind = task && task.spec && task.spec.kind;
 	if(task && task.kind === 'scheduled' && MODEL_FREE_SCHEDULED_KINDS.indexOf(kind) >= 0){ return null; }
 	if(isHeadlessEnabled()){ return null; }
-	return '要调模型的任务需要先打开无头分析出口:用户本人在终端执行 ./horosa config headless-analysis on';
+	return '要调模型的任务需要先打开无头分析出口：用户本人在终端执行 ./horosa config headless-analysis on';
 }
 
 // 调度器的执行体(注入 runSchedulerTick / runScheduledTaskNow 的 runner):过门 → 只读 + 提议注册表 → 审批只放行提议、无反问

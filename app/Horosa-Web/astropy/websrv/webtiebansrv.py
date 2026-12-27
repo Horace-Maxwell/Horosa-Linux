@@ -4,6 +4,7 @@ from datetime import datetime
 import cherrypy
 import jsonpickle
 
+from astrostudy.civil_calendar import sxtwl_from_civil
 from websrv.helper import enable_crossdomain
 from websrv.kentang.kinastro_common import (
     annotate_day_boundary,
@@ -79,6 +80,23 @@ def _palace_rows(palace_verses):
     return rows
 
 
+def _note_rows(verse_data):
+    """条文库的备注栏有字才写;只剩抄录时的数码(「0 0」「22 0」)不是备注。"""
+    note = clean_text((verse_data or {}).get("note")) if isinstance(verse_data, dict) else ""
+    return [row("足本备注", note)] if any(not (c.isdigit() or c.isspace()) for c in note) else []
+
+
+def _lunar_day(dt, boundary):
+    """生日的农历日:23 点换日时,夜里 23 点以后算次日(与日柱同一天)。换算不出为 0。"""
+    try:
+        day = sxtwl_from_civil(dt.year, dt.month, dt.day)
+        if dt.hour >= 23 and boundary["after23NewDay"]:
+            day = day.after(1)
+        return int(day.getLunarDay())
+    except Exception:
+        return 0
+
+
 def _palace_map_rows(palaces):
     rows = []
     normalized = {display_text(key): value for key, value in (palaces or {}).items()}
@@ -109,8 +127,6 @@ def _db_info_rows(stats):
     rows = []
     if stats.get("total") is not None:
         rows.append(row("条文总数", stats.get("total")))
-    if stats.get("data_file"):
-        rows.append(row("数据文件", stats.get("data_file")))
     if stats.get("departments"):
         rows.append(row("五部", stats.get("departments")))
     if stats.get("by_department"):
@@ -126,13 +142,13 @@ def _dayun_value(number, verse):
 
 
 def _dayun_rows(dayun):
+    """两种起数法回来的字段名不同:扣入法 age / tiaowen_number,算盘打数 dayun_number / tiaowen_key。"""
     rows = []
     for item in dayun or []:
-        if isinstance(item, dict):
-            rows.append(row(f"{item.get('age', '')}岁", _dayun_value(item.get('tiaowen_number'), item.get('tiaowen'))))
-        else:
-            safe = json_safe(item)
-            rows.append(row(f"{safe.get('dayun_number', '')}岁", _dayun_value(safe.get('tiaowen_key'), safe.get('tiaowen'))))
+        one = item if isinstance(item, dict) else json_safe(item)
+        age = one.get("age") if one.get("age") is not None else one.get("dayun_number")
+        number = one.get("tiaowen_number") if one.get("tiaowen_number") not in (None, "") else one.get("tiaowen_key")
+        rows.append(row(f"{'' if age is None else age}岁", _dayun_value(number, one.get("tiaowen"))))
     return rows
 
 
@@ -191,6 +207,7 @@ def _build_sections(pan):
                     row("命宫", kunji.get("ming_palace")),
                     row("身宫", kunji.get("shen_palace")),
                     row("五行局", kunji.get("wuxing_ju")),
+                    row("年纳音", kunji.get("year_nayin")),
                     row("刻", f"{kunji.get('ke_label')}（{kunji.get('ke')}）"),
                     row("分", kunji.get("fen")),
                     row("河洛数", kunji.get("he_luo_number")),
@@ -211,7 +228,7 @@ def _build_sections(pan):
                     row("主条文", kunji.get("verse")),
                     *_verse_meta_rows("主条文", kunji.get("verse_data")),
                     row("足本条文", _verse_text(kunji.get("tiaowen_data"))),
-                    row("足本备注", (kunji.get("tiaowen_data") or {}).get("note") if isinstance(kunji.get("tiaowen_data"), dict) else ""),
+                    *_note_rows(kunji.get("tiaowen_data")),
                     row("扣入天干序", (kunji.get("tiaowen_data") or {}).get("tiangan") if isinstance(kunji.get("tiaowen_data"), dict) else ""),
                     row("九十六刻", kunji.get("bake_fuqin_info")),
                     row("六亲刻分", kunji.get("six_qin_qizi_info")),
@@ -219,11 +236,12 @@ def _build_sections(pan):
             },
             {"title": "十二宫", "rows": _palace_map_rows(kunji.get("palaces") or {})},
             {"title": "十二宫条文", "rows": _palace_rows(kunji.get("palace_verses") or {})},
-            {
-                "title": "紫微安星",
-                "rows": [row(name, branch) for name, branch in (kunji.get("ziwei_stars") or {}).items()],
-            },
         ])
+        if kunji.get("ziwei_stars"):
+            sections.append({
+                "title": "紫微安星",
+                "rows": [row(name, branch) for name, branch in kunji["ziwei_stars"].items()],
+            })
     db_rows = _db_info_rows(tieban.get("dbInfo") or {})
     if db_rows:
         sections.append({"title": "条文库", "rows": db_rows})
@@ -315,6 +333,7 @@ class TieBanSrv:
                 siblings_info=witness["siblingsInfo"],
                 marital_status=witness["maritalStatus"],
                 children_info=witness["childrenInfo"],
+                lunar_day=_lunar_day(dt, _db),
             )
             diviner = TieBanDiviner(method=method)
             result = diviner.calculate(birth_data)

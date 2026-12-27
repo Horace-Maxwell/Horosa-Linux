@@ -45,14 +45,14 @@ class AstroComposite extends Component{
 
 		const houseNote = resobj && resobj.compositeHouseNote ? resobj.compositeHouseNote : '';
 		if(!resobj){
-			return <RelativeStageEmpty height={height}>选好星盘 A 与星盘 B 并排盘后显示组合盘</RelativeStageEmpty>;
+			return <RelativeStageEmpty height={height}>还没排盘</RelativeStageEmpty>;
 		}
 		return (
 			<div style={{height: height}}>
 					{houseNote ? (
-						<div className="horosa-composite-house-note" style={{ fontSize: 12, lineHeight: '18px', height: 22, boxSizing: 'border-box', overflow: 'hidden', color: 'var(--horosa-text-soft)', padding: '2px 8px' }}>宫制说明:{houseNote}</div>
+						<div className="horosa-composite-house-note" style={{ fontSize: 12, lineHeight: '18px', height: 22, boxSizing: 'border-box', overflow: 'hidden', color: 'var(--horosa-text-soft)', padding: '2px 8px' }}>宫制说明：{houseNote}</div>
 					) : null}
-					<AstroChartMain embeddedSubChart relativeContext={this.props.relativeContext}
+					<AstroChartMain embeddedSubChart relativeContext={this.props.relativeContext} natalResultOf="以下按星盘 A 的出生时刻算，是本命盘的结果"
 						value={resobj} 
 					fields={fields} 
 					hidedateselector={1}

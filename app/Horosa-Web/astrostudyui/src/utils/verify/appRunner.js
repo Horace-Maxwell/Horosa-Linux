@@ -17,6 +17,7 @@ import { splitContentSections } from '../aiExport/sectionFilter';
 import { getCelebrityDb, queryRows } from '../astrodata/celebrityDb';
 import { casesFromMyCharts } from './myCharts';
 import { claimShapeError } from './claimDraft';
+import { giveWay } from '../giveWay';
 
 // 命中句里有没有这一例自己的出生地(地名各段)或经纬度(两位 / 三位小数、度分写法)
 export function hitMentionsCasePlace(hit, f){
@@ -77,7 +78,6 @@ export async function celebrityCases(spec){
 	list.forEach((it)=>it.categories.sort());
 	return { list, capped };
 }
-export async function casesFromCelebrityDb(spec){ return (await celebrityCases(spec)).list; }
 
 // 一例 → cast_technique 的出生源(与批量 rowToTask 同形)
 export function caseSource(c){
@@ -92,6 +92,30 @@ export function caseSource(c){
 	if(f.name){ src.name = `${f.name}`.slice(0, 60); }
 	return src;
 }
+
+// 起盘是本机直接算的,一例接一例都在同一段脚本里跑:中间不让一让,整个窗口会冻到跑完(进度不动、「停下」点不着)。
+//   算满 BREATHE_MS(一帧的工夫)就让出一次,滚动、点按钮、别的画面都跟得上。用消息口、不用定时器:定时器嵌套有最短间隔,窗口在后台时更会被压到一秒一次
+export const BREATHE_MS = 16;
+export function makeBreather(){
+	let last = Date.now(); let waiting = [];
+	const flush = ()=>{ const go = waiting; waiting = []; last = Date.now(); go.forEach((f)=>f()); };
+	return {
+		rest(){
+			if(Date.now() - last < BREATHE_MS){ return null; }
+			return new Promise((resolve)=>{
+				waiting.push(resolve);
+				if(waiting.length === 1){ giveWay().then(flush); }
+			});
+		},
+	};
+}
+
+// 本机计算服务没开时,每一例都要等满启动等待(约 50 秒)才报失败:几百人就是几个小时,进度一直停在 0。
+//   一例都没成、又已有两例是等了很久才说「计算服务没起出盘」—— 其余的不再逐个等,一并记作同一种失败(整次不作结论、不存,结果页写清原因与出路)。
+//   很快就失败的(那一例自己的资料有误)不算在内
+const DEAD_CODE = 'E_CAST_BACKEND_FAILED';
+const DEAD_WAIT_MS = 10000;
+const DEAD_AFTER = 2;
 
 // 跑一遍;onProgress({ done, total, current });signal 可中止(中止时已算的例照样判,结果标「中止」)
 export async function runClaimInApp(claim, { onProgress, signal, concurrency = 2 } = {}){
@@ -111,22 +135,28 @@ export async function runClaimInApp(claim, { onProgress, signal, concurrency = 2
 	const settings = await settingsSnapshot(techniques);
 	// 起盘统计:每个技法成功 / 失败 / 截断几例,失败按错误码分(结果页据此判断「是盘没起出来,不是判据写错」)
 	const cellStats = {}; techniques.forEach((t)=>{ cellStats[t] = { ok: 0, failed: 0, truncated: 0, codes: {} }; });
+	const slowDead = {};
+	const isDead = (t)=>cellStats[t].ok === 0 && (slowDead[t] || 0) >= DEAD_AFTER;
 	let done = 0; let aborted = false;
-	const queue = cases.slice();
+	const queue = cases.slice(); const breather = makeBreather();
+	const cast = async (t, c)=>{
+		try{
+			return await runTool('cast_technique', { technique: t, source: caseSource(c), maxChars: APP_RUN_MAX_CHARS, ...(claim.options && claim.options[t] ? { options: claim.options[t] } : {}), ...(claim.sections && claim.sections[t] ? { sections: claim.sections[t] } : {}) },
+				{ origin: 'in-app', requestId: `verify-${c.key}-${t}` });
+		}catch(e){ return { ok: false, code: 'E_TOOL_THREW' }; }
+	};
 	const one = async (c)=>{
 		c.results = {};
 		for(const t of techniques){
 			if(signal && signal.aborted){ aborted = true; return; }
-			let r;
-			try{
-				r = await runTool('cast_technique', { technique: t, source: caseSource(c), maxChars: APP_RUN_MAX_CHARS, ...(claim.options && claim.options[t] ? { options: claim.options[t] } : {}), ...(claim.sections && claim.sections[t] ? { sections: claim.sections[t] } : {}) },
-					{ origin: 'in-app', requestId: `verify-${c.key}-${t}` });
-			}catch(e){ r = { ok: false, code: 'E_TOOL_THREW' }; }
+			const t0 = Date.now();
+			const r = isDead(t) ? { ok: false, code: DEAD_CODE } : await cast(t, c);
 			if(r && r.ok && r.data && typeof r.data.content === 'string'){
 				c.results[t] = { ok: true, content: r.data.content, truncated: !!r.data.truncated, sections: splitContentSections(r.data.content).map((s)=>({ title: s.title || '', text: s.lines.join('\n') })) };
 				cellStats[t].ok += 1; if(r.data.truncated){ cellStats[t].truncated += 1; }
 			}else{
 				const code = (r && r.code) || 'E_UNKNOWN';
+				if(code === DEAD_CODE && Date.now() - t0 >= DEAD_WAIT_MS){ slowDead[t] = (slowDead[t] || 0) + 1; }
 				c.results[t] = { ok: false, code };
 				cellStats[t].failed += 1;
 				cellStats[t].codes[code] = (cellStats[t].codes[code] || 0) + 1;
@@ -137,7 +167,7 @@ export async function runClaimInApp(claim, { onProgress, signal, concurrency = 2
 		done += 1;
 		if(onProgress){ onProgress({ done, total: cases.length, current: c.fields.name }); }
 	};
-	const workers = Array.from({ length: Math.max(1, Math.min(4, concurrency)) }, async ()=>{ while(queue.length && !(signal && signal.aborted)){ await one(queue.shift()); } });
+	const workers = Array.from({ length: Math.max(1, Math.min(4, concurrency)) }, async ()=>{ while(queue.length && !(signal && signal.aborted)){ await one(queue.shift()); await breather.rest(); } });
 	await Promise.all(workers);
 	if(signal && signal.aborted){ aborted = true; }
 	const judged = cases.filter((c)=>Array.isArray(c.leaf));
@@ -153,7 +183,7 @@ export async function runClaimInApp(claim, { onProgress, signal, concurrency = 2
 		at: Date.now(), mode: 'app', claimFp: K.fingerprint(claim), cases: judged.length, aborted, capped, sample: claim.cases.mine ? { mine: claim.cases.mine } : claim.cases.celebrities,
 		statements: det.statements, hints: det.hints, correction: compiled.correction, definitions: K.countDefinitions(compiled, judged), defExamples, names, cellStats,
 		extras: { forest: forestFor(compiled, claim, judged) },
-		note: '本机运行:用本机当前的技法设置、未钉住「此刻」;不是可复核的凭据',
+		note: '本机运行：用本机当前的技法设置、未钉住「此刻」；不是可复核的凭据',
 		...(settings ? { settings: settings.values, settingsFp: settings.fp } : {}),
 	};
 }

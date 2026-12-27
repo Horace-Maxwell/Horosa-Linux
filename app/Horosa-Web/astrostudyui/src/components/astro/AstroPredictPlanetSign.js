@@ -28,8 +28,8 @@ class AstroPredictPlanetSign extends Component{
 		return (
 			<span>
 				<span style={{fontFamily: AstroConst.AstroFont}}>{one.label}</span>
-				{one.info ? <span style={{fontFamily: AstroConst.NormalFont}}>{`(${one.info})`}</span> : null}
-				<span className="horosa-astropt-name" data-horosa-i18n="astropt" style={{fontFamily: AstroConst.NormalFont}}>{`(${AstroText.AstroTxtMsg[id] || id})`}</span>
+				{one.info ? <span style={{fontFamily: AstroConst.TextFont}}>{`(${one.info})`}</span> : null}
+				<span className="horosa-astropt-name" data-horosa-i18n="astropt" style={{fontFamily: AstroConst.TextFont}}>{`(${AstroText.AstroTxtMsg[id] || id})`}</span>
 			</span>
 		);
 	}
@@ -68,7 +68,7 @@ class AstroPredictPlanetSign extends Component{
 							fontFamily: AstroConst.AstroFont,
 							background: 'var(--horosa-astro-panel, transparent)'
 						}}>
-							<ul style={{fontFamily: AstroConst.NormalFont}}>
+							<ul style={{fontFamily: AstroConst.TextFont}}>
 								{desc}
 							</ul>
 					</Card>

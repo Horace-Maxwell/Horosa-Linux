@@ -1,10 +1,10 @@
-import * as d3 from 'd3';
 import * as AstroConst from '../../constants/AstroConst';
 import * as LRConst from './LRConst';
 import {randomStr, isNumber} from '../../utils/helper';
 import { drawTextH } from '../graph/GraphHelper';
 import { fitSvgTextWidth } from '../../utils/svgDesignBox';
 import { isUiEnglish } from '../../utils/uiEnglish';
+import { enBoardWord, layoutKeyValueRows } from '../graph/enBoardText';
 
 
 class GodChart {
@@ -45,31 +45,43 @@ class GodChart {
 		this.drawGods();
 	}
 
-	// 英文界面:逐字拆开画的字译不了、也排不成英文;整词画成一段文字(显示层按整词译出),按格宽缩字
+	// 英文界面:逐字拆开画的字译不了、也排不成英文;整词画成一段文字,名太长按词折行,一张表同一个字号
 	drawGodsEnglish(){
-		const pad = 4;
+		const pad = 5;
 		const th = this.titleFontSize + this.margin * 2;
-		const g = this.svg.append('g').attr('data-horosa-i18n', `${/长生/.test(this.title) ? 'bazi ' : ''}cnyibu liureng glyphtext`);   // 十二长生的单字(衰 / 病 / 墓)用八字页那套译名
-		const put = (txt, x, y, size, maxW, anchor, weight)=>{
+		const scope = `${/长生/.test(this.title) ? 'bazi ' : ''}cnyibu liureng glyphtext`;   // 十二长生的单字(衰 / 病 / 墓)用八字页那套译名
+		const g = this.svg.append('g').attr('data-horosa-i18n', scope);
+		const inner = this.width - pad * 2;
+		const put = (txt, x, y, size, maxW, anchor, weight, group)=>{
 			const t = g.append('text')
 				.attr('x', x).attr('y', y)
 				.attr('text-anchor', anchor).attr('dominant-baseline', 'central')
 				.attr('font-size', size).attr('font-weight', weight)
 				.style('fill', this.color)
 				.text(txt);
-			fitSvgTextWidth(t.node(), maxW, 8);
+			fitSvgTextWidth(t.node(), maxW, 8, group);
 		};
 		g.append('rect').attr('fill', this.bgColor).attr('x', this.x).attr('y', this.y).attr('width', this.width).attr('height', th);
-		put(this.title, this.x + this.width / 2, this.y + th / 2, Math.min(this.titleFontSize, 15), this.width - pad * 2, 'middle', 600);
+		put(this.title, this.x + this.width / 2, this.y + th / 2, 13, inner, 'middle', 600);
 		const top = this.y + th + this.margin;
-		const rowH = Math.min(this.godFontSize * 1.5, (this.height - th - this.margin * 2) / Math.max(1, this.gods.length));
-		const size = Math.min(11.5, rowH * 0.8);   // 一张表里各行同字号:再大,长名(Traveling Horse)单独缩下去就参差
-		const keyW = (this.width - pad * 3) * 0.58;
-		const valW = this.width - pad * 3 - keyW;
-		this.gods.forEach((god, i)=>{
+		const height = this.height - th - this.margin * 2;
+		const words = this.gods.map((god)=>({ k: enBoardWord(god.key, scope), v: enBoardWord(god.value, scope) }));
+		const plan = layoutKeyValueRows(words, { width: inner, height, max: 11 });
+		if(plan){
+			plan.rows.forEach((r)=>{
+				r.lines.forEach((line, i)=>put(line, this.x + pad, top + r.y + plan.lineH * (i + 0.5), plan.size, inner, 'start', 500, this.id));
+				put(r.v, this.x + this.width - pad, top + r.y + plan.lineH * 0.5, plan.size, inner, 'end', 500, this.id);
+			});
+			return;
+		}
+		// 条目太多、折行也放不下:一行一条,整张表收成同一个字号
+		const rowH = height / Math.max(1, words.length);
+		const size = Math.min(11, rowH * 0.8);
+		const keyW = (inner - pad) * 0.62;
+		words.forEach((r, i)=>{
 			const cy = top + rowH * (i + 0.5);
-			put(`${god.key}`, this.x + pad, cy, size, keyW, 'start', 500);
-			put(`${god.value}`, this.x + this.width - pad, cy, size, valW, 'end', 500);
+			put(r.k, this.x + pad, cy, size, keyW, 'start', 500, this.id);
+			put(r.v, this.x + this.width - pad, cy, size, inner - pad - keyW, 'end', 500, this.id);
 		});
 	}
 

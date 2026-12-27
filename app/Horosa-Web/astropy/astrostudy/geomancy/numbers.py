@@ -13,7 +13,7 @@ import json
 import os
 from typing import Dict, Optional
 
-from .figures import FIG_BY_INT, data, points
+from .figures import data, points
 
 _DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 
@@ -58,12 +58,12 @@ def figure_number(fig: int, system: str = "points") -> dict:
         n = PLANET_NUMBER.get(p)
         if n is None:
             return {"system": "planetary", "value": points(fig),
-                    "basis": "交点无行星序,回落点数", "fallback": True}
+                    "basis": "交点无行星序，回落点数", "fallback": True}
         return {"system": "planetary", "value": n, "basis": f"行星序:{p}", "fallback": False}
     if sysx == "abjad":
         ar = fd.get("name_arabic_script") or ""
         return {"system": "abjad", "value": abjad_value(ar),
-                "basis": f"阿拉伯名字母值和:{ar}" if ar else "缺阿拉伯名", "fallback": not ar}
+                "basis": f"阿拉伯名字母值和：{ar}" if ar else "缺阿拉伯名", "fallback": not ar}
     return {"system": "points", "value": points(fig), "basis": "点数", "fallback": False}
 
 

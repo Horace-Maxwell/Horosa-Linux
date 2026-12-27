@@ -379,6 +379,158 @@ def test_scan_pages_only_for_registered_files_and_cached(tmp_path, monkeypatch):
     scans.reset_for_tests()
 
 
+def _scan_net(tmp_path, monkeypatch, image):
+    """假来源:接口回正式地址(带参数),取图交给 image(url);回 (scans 模块, 登记过的一份文件, 问过的地址表)。"""
+    import json as _json
+    monkeypatch.setenv("HOROSA_DATA_DIR", str(tmp_path))
+    from astrostudy.dianji import scans
+    from astrostudy.dianji import queries as q
+    scans.reset_for_tests()
+    f = q.book(next(b for b in q.catalog()["books"] if b["layout"] == "scan" and b["scanPages"] > 20)["id"])["scans"][0]["file"]
+    asked = []
+
+    def get(self, url):
+        asked.append(("ahead" if self is scans._AHEAD else "front", url))
+        if "api.php" in url:
+            page = url.split("iiurlparam=page")[1].split("-")[0]
+            return _json.dumps({"query": {"pages": {"1": {"imageinfo": [{"thumburl": f"https://thumb.example.org/x.djvu/page{page}-1280px-x.djvu.jpg?utm=1"}]}}}}).encode()
+        return image(url)
+    monkeypatch.setattr(scans._Lane, "get", get)
+    return scans, f, asked
+
+
+def test_scan_address_is_asked_once_per_file_and_lanes_are_separate(tmp_path, monkeypatch):
+    scans, f, asked = _scan_net(tmp_path, monkeypatch, lambda url: b"\xff\xd8\xff" + url.encode())
+    for p in (3, 4, 5):
+        data, _ = scans.page_image(f, p, 1280, ahead=p > 3)
+        assert f"/page{p}-1280px-".encode() in data and data.endswith(b"?utm=1")
+    assert [u for _, u in asked if "api.php" in u] == [asked[0][1]]
+    assert [lane for lane, _ in asked] == ["front", "front", "ahead", "ahead"]
+    n = len(asked)
+    scans.page_image(f, 4, 1280)   # 提前取好的,点到时不再联网
+    assert len(asked) == n
+    scans.reset_for_tests()
+
+
+def test_scan_address_is_asked_again_when_the_pattern_stops_working(tmp_path, monkeypatch):
+    import urllib.error
+
+    def image(url):
+        if "/page7-" in url and not image.moved:
+            image.moved = True
+            raise urllib.error.HTTPError(url, 404, "gone", None, None)
+        return b"\xff\xd8\xff" + url.encode()
+    image.moved = False
+    scans, f, asked = _scan_net(tmp_path, monkeypatch, image)
+    scans.page_image(f, 6, 1280)
+    assert scans.page_image(f, 7, 1280)[1] == "image/jpeg"
+    assert sum(1 for _, u in asked if "api.php" in u) == 2
+    scans.reset_for_tests()
+
+
+def test_scan_page_wanted_twice_at_once_is_fetched_once(tmp_path, monkeypatch):
+    import threading
+    gate = threading.Event()
+    pulled = []
+
+    def image(url):
+        pulled.append(url)
+        gate.wait(10)
+        return b"\xff\xd8\xff" + url.encode()
+    scans, f, _ = _scan_net(tmp_path, monkeypatch, image)
+    got = []
+    ts = [threading.Thread(target=lambda a=a: got.append(scans.page_image(f, 9, 1280, ahead=a))) for a in (True, False)]
+    ts[0].start()
+    while not pulled:
+        pass
+    ts[1].start()
+    gate.set()
+    for t in ts:
+        t.join(10)
+    assert len(got) == 2 and got[0] == got[1] and len(pulled) == 1
+    scans.reset_for_tests()
+
+
+def test_reader_does_not_queue_behind_pages_waiting_to_be_fetched_ahead(tmp_path, monkeypatch):
+    """提前取的一条道堵着时,读者翻到还没轮到的那一页:当场走自己那条道取,不等前面的。"""
+    import threading
+    import time
+    gate = threading.Event()
+    pulled = []
+
+    def image(url):
+        pulled.append(url)
+        if "/page11-" in url:
+            gate.wait(10)
+        return b"\xff\xd8\xff" + url.encode()
+    scans, f, _ = _scan_net(tmp_path, monkeypatch, image)
+    plain = scans._Lane.get
+
+    def one_at_a_time(self, url):   # 与真的一样:一条道一次一个请求
+        with self.lock:
+            return plain(self, url)
+    monkeypatch.setattr(scans._Lane, "get", one_at_a_time)
+    scans.page_image(f, 10, 1280)
+    ts = [threading.Thread(target=lambda p=p: scans.page_image(f, p, 1280, ahead=True)) for p in (11, 12)]
+    ts[0].start()
+    while len(pulled) < 2:
+        time.sleep(0.005)
+    ts[1].start()
+    time.sleep(0.05)   # 第 12 页也在提前取的队里了
+    got = []
+    reader = threading.Thread(target=lambda: got.append(scans.page_image(f, 12, 1280)))
+    reader.start()
+    reader.join(3)
+    waited = not got
+    gate.set()
+    for t in ts + [reader]:
+        t.join(10)
+    assert not waited, "读者那一页跟着提前取的排队了"
+    assert sum(1 for u in pulled if "/page12-" in u) == 1   # 轮到提前取的那一份时已经在本机了,不再取
+    scans.reset_for_tests()
+
+
+def test_scan_connection_left_idle_is_replaced(monkeypatch):
+    """连接接着用;闲置久了(睡眠、换网络)换新的,不拿一条断了的连接去等超时。"""
+    from astrostudy.dianji import scans
+    made = []
+
+    class Rsp:
+        status = 200
+
+        def read(self):
+            return b"x"
+
+        def getheaders(self):
+            return []
+
+    class Conn:
+        def __init__(self, *a, **k):
+            made.append(self)
+            self.closed = False
+
+        def request(self, *a, **k):
+            assert not self.closed
+
+        def getresponse(self):
+            return Rsp()
+
+        def close(self):
+            self.closed = True
+    now = [1000.0]
+    monkeypatch.setattr(scans.http.client, "HTTPSConnection", Conn)
+    monkeypatch.setattr(scans, "_proxied", lambda host: False)
+    monkeypatch.setattr(scans, "_steady_seconds", lambda: now[0], raising=False)
+    lane = scans._Lane()
+    lane.get("https://thumb.example.org/a")
+    now[0] += 5
+    lane.get("https://thumb.example.org/b")
+    assert len(made) == 1
+    now[0] += 3600
+    lane.get("https://thumb.example.org/c")
+    assert len(made) == 2 and made[0].closed and not made[1].closed
+
+
 
 
 def _juan(rows, page="001-1a"):

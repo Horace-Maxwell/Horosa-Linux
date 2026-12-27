@@ -117,14 +117,14 @@ export function shouldAttachWesternSynastry(techniqueKeys){
 
 export const BUILTIN_SKILLS = [
 	{ id: 'builtin:liunian', name: '流年', skill: { version: 1, triggers: ['流年'], requires: 'chart', techniqueKeys: ['bazi', 'ziwei'], argsSpec: [{ name: 'year', label: '年份', default: '今年', type: 'year' }],
-		promptTemplate: '请结合八字与紫微斗数,分析{{source}}在 {{year}} 年的流年:整体走势、事业财运、感情家庭、健康提醒,各 2-3 条,标注依据(流年干支/流年宫位);末尾给出 {{year}} 年最需留意的一件事与一条可执行建议。',
-		outputFormat: '分节小标题 + 要点式;每条要点先结论后依据;不超过 600 字。', schoolNote: '', description: '八字 + 紫微看指定年份' } },
+		promptTemplate: '请结合八字与紫微斗数，分析{{source}}在 {{year}} 年的流年：整体走势、事业财运、感情家庭、健康提醒，各 2-3 条，标注依据(流年干支/流年宫位)；末尾给出 {{year}} 年最需留意的一件事与一条可执行建议。',
+		outputFormat: '分节小标题 + 要点式；每条要点先结论后依据；不超过 600 字。', schoolNote: '', description: '八字 + 紫微看指定年份' } },
 	{ id: 'builtin:hepan', name: '合盘', skill: { version: 1, triggers: ['合盘'], requires: 'two-charts', techniqueKeys: [], argsSpec: [{ name: 'other', label: '对方', default: '' }],
-		promptTemplate: '请对照本轮同时挂载的两张命盘(本人「{{source}}」、对方「{{other}}」,各技法分开标注;若另附合盘数据一并参考),分析两人的关系:相处模式、互补与摩擦点、长期走向,各 2-3 条并标注依据(写明出自哪一方的哪项盘面);末尾一条相处建议。',
-		outputFormat: '分节小标题 + 要点式;不超过 600 字。', schoolNote: '', description: '两张命盘合看' } },
+		promptTemplate: '请对照本轮同时挂载的两张命盘(本人「{{source}}」、对方「{{other}}」，各技法分开标注；若另附合盘数据一并参考)，分析两人的关系：相处模式、互补与摩擦点、长期走向，各 2-3 条并标注依据(写明出自哪一方的哪项盘面)；末尾一条相处建议。',
+		outputFormat: '分节小标题 + 要点式；不超过 600 字。', schoolNote: '', description: '两张命盘合看' } },
 	{ id: 'builtin:brief', name: '简报', skill: { version: 1, triggers: ['简报'], requires: 'chart', techniqueKeys: ['bazi', 'ziwei'], argsSpec: [],
-		promptTemplate: '请给{{source}}一页简报:命局特点(3 条)、当前大运/大限要点(2 条)、近期注意(2 条)、一句话总评;每条先结论后依据。',
-		outputFormat: '一页以内,要点式,不超过 400 字。', schoolNote: '', description: '当前命盘一页简报' } },
+		promptTemplate: '请给{{source}}一页简报：命局特点(3 条)、当前大运/大限要点(2 条)、近期注意(2 条)、一句话总评；每条先结论后依据。',
+		outputFormat: '一页以内，要点式，不超过 400 字。', schoolNote: '', description: '当前命盘一页简报' } },
 ];
 
 // 技能包随包带的会话系统指令封顶:一个技能包不能把每次请求的稳定层撑爆(导入/导出都截)
@@ -156,7 +156,7 @@ export function planSkillImport(text, existingBundles){
 		const cur = normalizeSkillPack(existing);
 		const curVersion = cur ? cur.version : 0;
 		if(skill.version > curVersion){ return { ok: true, action: 'replace', pack: { ...pack, skill }, existing, conflicts }; }
-		return { ok: true, action: 'skip', pack: { ...pack, skill }, existing, conflicts, reason: `同名技能「${name}」版本 ${curVersion} 不低于导入版本 ${skill.version},未覆盖` };
+		return { ok: true, action: 'skip', pack: { ...pack, skill }, existing, conflicts, reason: `同名技能「${name}」版本 ${curVersion} 不低于导入版本 ${skill.version}，未覆盖` };
 	}
 	return { ok: true, action: 'create', pack: { ...pack, skill }, existing: null, conflicts };
 }

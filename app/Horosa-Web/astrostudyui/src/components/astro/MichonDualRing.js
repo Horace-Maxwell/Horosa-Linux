@@ -101,7 +101,7 @@ export default function MichonDualRing({ result, size, height }){
 				<path d={bandPath(pt, a, a + 30, r0, r1)} style={{ fill: P.signFill(sid), fillOpacity: P.fillOpacity * opacityScale, stroke: 'none' }} />
 				<line x1={bx0} y1={by0} x2={bx1} y2={by1} style={{ stroke: LINE, strokeWidth: 1 }} />
 				<text x={lx} y={ly} textAnchor="middle" dominantBaseline="central"
-					style={{ fontFamily: AstroConst.AstroFont, fontSize: fs * 1.1, fill: P.signInk(sid), opacity: opacityScale < 1 ? 0.78 : 1 }}>
+					style={{ fontFamily: AstroConst.AstroFont, fontSize: fs * 1.1, fill: P.signInk(sid) }}>
 					<title>{(AstroText.AstroTxtMsg && AstroText.AstroTxtMsg[sid]) || sid}</title>
 					{glyphOf(sid)}
 				</text>
@@ -116,7 +116,7 @@ export default function MichonDualRing({ result, size, height }){
 		const from = norm(b0 - a0) < 30 ? b0 : a0;
 		const to = norm(b0 - a0) < 30 ? a0 + 30 : b0 + 30;
 		const on = s.family && s.family !== 'no';
-		const label = `叠合 ${s.n}:${MICHON_FAMILY_LABELS[s.family] || '无族'}(${pointName(s.p1)}—${pointName(s.p2)})`;
+		const label = `叠合 ${s.n}：${MICHON_FAMILY_LABELS[s.family] || '无族'}(${pointName(s.p1)}—${pointName(s.p2)})`;
 		return (
 			<path key={`seam${s.n}`} d={bandPath(pt, from, to, rSo + 0.5, rTi - 0.5)} style={{ fill: on ? ACCENT : P.stroke, fillOpacity: on ? 1 : 0.22, stroke: 'none' }}>
 				<title>{label}</title>
@@ -130,7 +130,7 @@ export default function MichonDualRing({ result, size, height }){
 		const [x2, y2] = pt(lonOf[s.p2], rIn);
 		return (
 			<line key={`ch${s.n}`} x1={x1} y1={y1} x2={x2} y2={y2} style={{ stroke: ACCENT, strokeWidth: 1.6, opacity: 0.85 }}>
-				<title>{`叠合 ${s.n}:${pointName(s.p1)}—${pointName(s.p2)} ${MICHON_FAMILY_LABELS[s.family] || ''}`}</title>
+				<title>{`叠合 ${s.n}：${pointName(s.p1)}—${pointName(s.p2)} ${MICHON_FAMILY_LABELS[s.family] || ''}`}</title>
 			</line>
 		);
 	});
@@ -151,9 +151,18 @@ export default function MichonDualRing({ result, size, height }){
 
 	const axisLabel = (lon, text)=>{
 		if(!Number.isFinite(lon)){ return null; }
-		// 标在轴线外端(贴内环、宫位数字圈外),不压中部字形
-		const [x, y] = pt(lon, (rSi + rHouse) / 2 + R * 0.012);
-		return <text key={`ax${text}`} x={x} y={y} textAnchor="middle" dominantBaseline="central" style={{ fontSize: Math.max(fs * 0.6, 11), fontWeight: 700, fill: ACCENT_STRONG, letterSpacing: '0.04em', ...halo }}>{text}</text>;
+		// 标在轴线外端的一侧(宫位圈以内),不压圈线、轴线与中部字形
+		const size = Math.max(fs * 0.6, 11);
+		const halfW = text.length * size * 0.38;
+		const halfH = size * 0.42;
+		const t = Math.PI + (norm(lon) - asc) * Math.PI / 180;
+		const c = Math.abs(Math.cos(t));
+		const v = Math.abs(Math.sin(t));
+		const [x0, y0] = pt(lon, rSi - (c * halfW + v * halfH + 5));
+		const off = v * halfW + c * halfH + 5;
+		const x = +(x0 + off * Math.sin(t)).toFixed(2);
+		const y = +(y0 + off * Math.cos(t)).toFixed(2);
+		return <text key={`ax${text}`} x={x} y={y} textAnchor="middle" dominantBaseline="central" style={{ fontSize: size, fontWeight: 700, fill: ACCENT_STRONG, letterSpacing: '0.04em', ...halo }}>{text}</text>;
 	};
 
 	const planetMarks = placed.map((p)=>{
@@ -181,7 +190,7 @@ export default function MichonDualRing({ result, size, height }){
 	});
 
 	return (
-		<svg role="group" aria-label="双环星盘" className="horosa-plain-text-board" width={w} height={h} style={{ display: 'block' }}>
+		<svg role="group" aria-label="双环星盘" className="horosa-plain-text-board xq-chart-renderer" width={w} height={h} style={{ display: 'block' }}>
 			<circle cx={cx} cy={cy} r={rTo} style={{ fill: P.bg, stroke: LINE }} />
 			{signs(0, rTi, rTo, 't', 1)}
 			{seams}

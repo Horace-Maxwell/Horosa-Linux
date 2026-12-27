@@ -4,16 +4,24 @@
 import { AI_ANALYSIS_STORES, listStoreRecords, loadUiPrefs } from '../aiAnalysisStore';
 import { parseModelSelection } from '../aiAnalysisProviders';
 
-export async function resolveHeadlessProfile(spec){
-	const pinned = !!(spec && spec.modelSelection);
-	const sel = pinned ? spec.modelSelection : ((loadUiPrefs() || {}).modelSelection || '');
-	const parsed = parseModelSelection(sel);
-	const profiles = (await listStoreRecords(AI_ANALYSIS_STORES.providerProfiles) || []).filter((p)=>p && p.enabled !== false);
+// 纯判法(界面上「现在用的是哪个」与真正发出时同一份):list = 全部档案;selection = 钉住的 / 页面选中的;pinned = 是不是钉住的
+export function pickHeadlessProfile(list, selection, pinned = false, listed = false){
+	const parsed = parseModelSelection(selection || '');
+	const profiles = (list || []).filter((p)=>p && p.enabled !== false);
 	const byId = parsed.profileId ? profiles.find((p)=>p.id === parsed.profileId) : null;
 	// 钉住的档案被删/停用 ⇒ 不再静默换到 profiles[0](可能换到别家),让任务以「档案不可用」失败并通知
 	if(pinned && parsed.profileId && !byId){ return null; }
+	// listed:选的型号已经从这份接口的型号清单里删掉了,也算没有(清单空着的接口是手填型号,不管)
+	if(listed && byId && parsed.model){
+		const has = [].concat(byId.chatModelIds || [], byId.manualModels || [], byId.availableModels || []);
+		if(has.length && has.indexOf(parsed.model) < 0){ return null; }
+	}
 	const profile = byId || profiles[0] || null;
 	if(!profile){ return null; }
 	const model = parsed.model || (profile.chatModelIds && profile.chatModelIds[0]) || (profile.manualModels && profile.manualModels[0]) || '';
 	return model ? { profile, model } : null;
+}
+export async function resolveHeadlessProfile(spec){
+	const pinned = !!(spec && spec.modelSelection);
+	return pickHeadlessProfile(await listStoreRecords(AI_ANALYSIS_STORES.providerProfiles), pinned ? spec.modelSelection : (loadUiPrefs() || {}).modelSelection, pinned, !!(spec && spec.listed));
 }

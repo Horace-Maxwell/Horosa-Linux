@@ -65,7 +65,7 @@ describe('选项活开关:每一档改变都必须改动产出', ()=>{
 		expect(buildXiaoChengTuSnapshotText(buildPan(t), t, { yongGong: 1 }))
 			.not.toBe(buildXiaoChengTuSnapshotText(buildPan(x), x, { yongGong: 1 }));
 	});
-	test('A4 起卦法五档:各出各的卦与起卦步文(mode 标记齐备)', ()=>{
+	test('A4 起卦法五档：各出各的卦与起卦步文(mode 标记齐备)', ()=>{
 		const all = {
 			manual: qiGuaManual({ up: '乾', lo: '兑', dongYaos: [3] }),
 			dayan: qiGuaByDaYan({ seed: 42 }),
@@ -113,7 +113,7 @@ describe('选项活开关:每一档改变都必须改动产出', ()=>{
 		const a = snapOf({ askEvent: '' });
 		const b = snapOf({ askEvent: '问来人' });
 		expect(a).toContain('(未录问事)');
-		expect(b).toContain('所问:问来人');
+		expect(b).toContain('所问：问来人');
 		expect(a.split('[佈局]')[1]).toBe(b.split('[佈局]')[1]); // 佈局之后一字不差
 	});
 });
@@ -174,7 +174,7 @@ describe('事盘 round-trip:存什么就载什么(存而不载=真 bug)', ()=>{
 		expect(dst.state.settings.kline).toBeUndefined(); // kline 不得污染 settings
 	});
 
-	test('B3 老档兼容:payload 无 inputs 字段(旧版所存)仍能载入,不抛不清空', ()=>{
+	test('B3 老档兼容:payload 无 inputs 字段(旧版所存)仍能载入，不抛不清空', ()=>{
 		mockSavedPayload = { options: { qiguaFa: 'manual', yongGong: 3 }, qi: QI, askEvent: '旧档' };
 		const dst = mkInst();
 		expect(()=>dst.restoreFromCurrentCase(true)).not.toThrow();
@@ -292,7 +292,7 @@ describe('组合穷举:五起卦法 × 八用宫 × 两口径 × 动爻集', ()=
 		expect(inst.klineOpt()).toEqual({ body: '阳', upper: true, lower: true, doji: false });
 		const t = buildXiaoChengTuSnapshotText(inst.getPan(), inst.state.qi, { ...inst.state.settings, kline: inst.klineOpt() });
 		expect(t).toContain('[股市]');
-		expect(t).toContain('K线定用宫:阳线双影 → 离宫(9)');
+		expect(t).toContain('K线定用宫：阳线双影 → 离宫(9)');
 	});
 	test('D4 未起卦时选股价法:K线预览可用(供起卦前定用宫)', ()=>{
 		const inst = mkInst({ qi: null, settings: { ...DEFAULT_SETTINGS, qiguaFa: 'stock' }, inputs: { ...mkInst().state.inputs, klineBody: '阴' } });

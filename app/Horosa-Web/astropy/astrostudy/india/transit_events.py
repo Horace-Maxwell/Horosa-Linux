@@ -21,7 +21,7 @@ SPANS = {'sign': 30.0, 'nakshatra': 360.0 / 27.0, 'pada': 10.0 / 3.0, 'kakshya':
 COUNTS = {'sign': 12, 'nakshatra': 27, 'pada': 108, 'kakshya': 96}
 KAKSHYA_LORDS = (const.SATURN, const.JUPITER, const.MARS, const.SUN, const.VENUS, const.MERCURY, const.MOON, const.ASC)
 MAX_DAYS = 366
-MAX_EVENTS = 600
+MAX_EVENTS = 5000   # 只当保险:七星一年单看一种事件最多约 1900 条,页面全列
 TOLERANCE_DAYS = 1.0 / 86400.0
 FLAGS = swisseph.FLG_SWIEPH | swisseph.FLG_SIDEREAL | swisseph.FLG_SPEED
 

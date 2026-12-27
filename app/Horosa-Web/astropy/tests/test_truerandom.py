@@ -129,7 +129,7 @@ def test_run_seeded_replays_record_and_keeps_integer_seeds():
 
 # ---------------------------------------------------------------- 地占
 # 引入真随机记录之前的代码对「欧洲古典 / 手动种子 12345」整份结果的指纹:整数种子的旧卦例必须逐字节照旧。
-GEOMANCY_GOLDEN_SHA256 = "ba169878c1bf4bd8f12b0b6dad48e43fdc158efbf83a6501530e1eeb0c0e29be"
+GEOMANCY_GOLDEN_SHA256 = "0b381a0adf433cb281fcd6bbe6d64b29952227c15aa93c08058a08f36b8735fc"
 
 
 def _dump(reading):

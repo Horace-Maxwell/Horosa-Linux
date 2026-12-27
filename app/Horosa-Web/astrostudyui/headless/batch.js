@@ -47,52 +47,52 @@ class BatchError extends Error{ constructor(code, message){ super(message); this
 
 function usage(){
 	return [
-		'星阙批量验证:一批命例 × 一组技法,逐例起盘,结果一行一例写成 JSONL(与单例 ./horosa call cast_technique 同一引擎、同一份设置)',
+		'星阙批量验证：一批命例 × 一组技法，逐例起盘，结果一行一例写成 JSONL(与单例 ./horosa call cast_technique 同一引擎、同一份设置)',
 		'',
-		'用法: ./horosa batch <命例文件 | -> --techniques <技法,…|all> [选项]',
+		'用法：./horosa batch <命例文件 | -> --techniques <技法,…|all> [选项]',
 		'      ./horosa batch --celebrities --techniques <…> [--rodden AA,A] [--with-time] [选项]',
 		'      ./horosa batch --list-techniques',
 		'      ./horosa batch-pack [输出.tar.gz] [--no-java] [--no-celebrities]   打一个只要 Node + Python(+ Java)就能跑的批量运行包(Linux 服务器用)',
 		'',
-		'输入:',
-		'  <文件>                      .csv / .tsv / .jsonl / .json(数组);- = 标准输入(首字符 { 按 JSONL,[ 按 JSON,否则按 CSV)',
+		'输入：',
+		'  <文件>                      .csv / .tsv / .jsonl / .json(数组)；- = 标准输入(首字符 { 按 JSONL,[ 按 JSON，否则按 CSV)',
 		'  --format csv|jsonl|json     不按扩展名猜',
 		'  --delimiter ,|tab|;         CSV 分隔符(缺省按表头行猜)',
-		'  --map 字段=列名[,…]          列名对应(字段:id name birth date time zone lat lon gender place calendar);缺省认常见列名(见文档)',
-		'  --celebrities               输入 = 内置名人库(约 5.9 万例,Astro-Databank AA / A 级;时区按库里原值,含地方平时的秒)',
-		'  --rodden AA,A · --with-time 名人库筛选:Rodden 评级 / 只要有出生时刻的',
+		'  --map 字段=列名[,…]          列名对应(字段：id name birth date time zone lat lon gender place calendar)；缺省认常见列名(见文档)',
+		'  --celebrities               输入 = 内置名人库(约 5.9 万例，Astro-Databank AA / A 级；时区按库里原值，含地方平时的秒)',
+		'  --rodden AA,A · --with-time 名人库筛选：Rodden 评级 / 只要有出生时刻的',
 		'  --offset N · --limit N      跳过前 N 例 / 只跑 N 例',
-		'  --kind natal|timepoint      每一行是什么:natal(缺省)= 一个人的出生资料,起命盘类技法;timepoint = 一个起课时间(+ 地点),',
+		'  --kind natal|timepoint      每一行是什么：natal(缺省)= 一个人的出生资料，起命盘类技法；timepoint = 一个起课时间(+ 地点)，',
 		'                              起按时间起盘的技法(六壬 / 奇门 / 太乙 / 金口诀 / 三式合一 / 卜卦盘 / 世俗盘 / 黄历 / 节气 …;--kind timepoint --list-techniques 看全部)。',
-		'                              列名照旧(时间列认 birth / datetime / date + time 等)。要用户亲手摇出结果的(六爻铜钱、塔罗、灵棋)不在内:不能凭时间代起',
+		'                              列名照旧(时间列认 birth / datetime / date + time 等)。要用户亲手摇出结果的(六爻铜钱、塔罗、灵棋)不在内：不能凭时间代起',
 		'',
-		'技法与设置:',
-		'  -t, --techniques a,b|all    技法键(./horosa batch --list-techniques 看全部;all = 这一种来源下全部起得出来的)',
-		'  --options JSON|@文件         各技法的设置覆盖 {"技法": {键: 值}};键 / 值域同 describe_settings(facet=mount),与单例 options 同义',
-		'  --sections JSON|@文件        各技法只取哪几段 {"技法": ["段名", …]}(与单例 sections 同义;全部技法全文每例约 0.6 MB,6 万例要几十 GB)',
-		'  --max-chars N               每技法正文上限(缺省 60000 = 单例的上限;超出照单例口径截断并标 truncated)',
+		'技法与设置：',
+		'  -t, --techniques a,b|all    技法键(./horosa batch --list-techniques 看全部；all = 这一种来源下全部起得出来的)',
+		'  --options JSON|@文件         各技法的设置覆盖 {"技法": {键: 值}}；键 / 值域同 describe_settings(facet=mount)，与单例 options 同义',
+		'  --sections JSON|@文件        各技法只取哪几段 {"技法": ["段名", …]}(与单例 sections 同义；全部技法全文每例约 0.6 MB,6 万例要几十 GB)',
+		'  --max-chars N               每技法正文上限(缺省 60000 = 单例的上限；超出照单例口径截断并标 truncated)',
 		'  --split-sections            另附按段切开的正文(sections: [{title, text}])',
 		'',
-		'输出与运行:',
-		'  -o, --out 文件.jsonl         结果(缺省 horosa-batch-<时刻>.jsonl);汇总写 <输出>.summary.json,子进程日志写 <输出>.log',
-		'  --resume                    断点续跑:输出里已有的例跳过(技法齐全才算);--retry-failed 连失败的一起重算',
+		'输出与运行：',
+		'  -o, --out 文件.jsonl         结果(缺省 horosa-batch-<时刻>.jsonl)；汇总写 <输出>.summary.json，子进程日志写 <输出>.log',
+		'  --resume                    断点续跑：输出里已有的例跳过(技法齐全才算)；--retry-failed 连失败的一起重算',
 		'  --overwrite                 输出已存在时覆盖',
-		'  -j, --concurrency N         并行子进程数(缺省 = 2 × 计算服务套数;每个约 0.5 GB 内存)',
-		'  --backends J:P[,J:P…]       多套本机计算服务(Java端口:Python端口),子进程轮流分到各套;一个 Python 排盘服务只吃满一个核,',
+		'  -j, --concurrency N         并行子进程数(缺省 = 2 × 计算服务套数；每个约 0.5 GB 内存)',
+		'  --backends J:P[,J:P…]       多套本机计算服务(Java端口:Python端口)，子进程轮流分到各套；一个 Python 排盘服务只吃满一个核，',
 		'                              多起几套才快(bash scripts/linux/backends.sh start --pairs N 会打印这一串)',
-		'  --timeout 秒                单技法起盘上限(缺省 120,最多 3600);很慢的机器上调大它,单次请求的等待按同一比例放宽',
-		'  --recycle N                 每个子进程跑 N 例后换新(缺省 2000;防长跑内存爬升)',
-		'  --now 时刻                  钉住「此刻」:各技法取当前时刻的地方(导出时刻、推运类缺省的目标时刻、今年 / 今日)一律按它算,',
-		'                              同一批命例在任何机器、任何时候重跑都得到逐字相同的结果。写法 2030-06-01 12:00[:00](按 --tz 的时区读),',
+		'  --timeout 秒                单技法起盘上限(缺省 120，最多 3600)；很慢的机器上调大它，单次请求的等待按同一比例放宽',
+		'  --recycle N                 每个子进程跑 N 例后换新(缺省 2000；防长跑内存爬升)',
+		'  --now 时刻                  钉住「此刻」：各技法取当前时刻的地方(导出时刻、推运类缺省的目标时刻、今年 / 今日)一律按它算，',
+		'                              同一批命例在任何机器、任何时候重跑都得到逐字相同的结果。写法 2030-06-01 12:00[:00](按 --tz 的时区读)，',
 		'                              或带偏移的 2030-06-01T12:00:00+08:00 / …Z。不给 = 用真实的当前时刻(结果随跑的那一分钟变)',
-		'  --tz 时区                   子进程的时区(IANA 名,如 Asia/Shanghai、UTC):正文里的时刻按它显示。给了 --now 时缺省 Asia/Shanghai,',
+		'  --tz 时区                   子进程的时区(IANA 名，如 Asia/Shanghai、UTC)：正文里的时刻按它显示。给了 --now 时缺省 Asia/Shanghai,',
 		'                              否则缺省跟本机',
-		'  --python-only               只用 Python 排盘服务(不连 Java 后端;Java 没开时自动进入):要 Java 的技法 all 时略过、明点的开跑前就停',
-		'  --no-settings               不带本机存的技法设置:各技法按出厂缺省起,口径只认 --options(换一台机器 / 换一个数据目录结果不变;命题验证恒用它)',
-		'  --no-probe                  不先用探针例试跑(缺省先试:all 里略过不能按出生资料起盘的技法,明点的技法起不出来就直接停)',
-		'  --progress / --no-progress  进度(缺省:标准错误是终端才显示)',
+		'  --python-only               只用 Python 排盘服务(不连 Java 后端；Java 没开时自动进入)：要 Java 的技法 all 时略过、明点的开跑前就停',
+		'  --no-settings               不带本机存的技法设置：各技法按出厂缺省起，口径只认 --options(换一台机器 / 换一个数据目录结果不变；命题验证恒用它)',
+		'  --no-probe                  不先用探针例试跑(缺省先试：all 里略过不能按出生资料起盘的技法，明点的技法起不出来就直接停)',
+		'  --progress / --no-progress  进度(缺省：标准错误是终端才显示)',
 		'',
-		'退出码: 0 全部成功 · 1 跑完但有失败行 · 2 用法错 · 3 本机计算服务没开 · 5 其它失败 · 130 Ctrl-C(--resume 接着跑)',
+		'退出码：0 全部成功 · 1 跑完但有失败行 · 2 用法错 · 3 本机计算服务没开 · 5 其它失败 · 130 Ctrl-C(--resume 接着跑)',
 	].join('\n') + '\n';
 }
 
@@ -132,7 +132,7 @@ function parseBatchArgs(argv){
 		case '--options': {
 			const s = val(i, k); i++;
 			let text = s;
-			if(s.startsWith('@')){ try{ text = fs.readFileSync(s.slice(1), 'utf8'); }catch(e){ throw new BatchError(EXIT.USAGE, `--options 文件读不了:${e.message}`); } }
+			if(s.startsWith('@')){ try{ text = fs.readFileSync(s.slice(1), 'utf8'); }catch(e){ throw new BatchError(EXIT.USAGE, `--options 文件读不了：${e.message}`); } }
 			let v;
 			try{ v = JSON.parse(text); }catch(e){ throw new BatchError(EXIT.USAGE, `--options 不是合法 JSON:${e.message}`); }
 			if(!v || typeof v !== 'object' || Array.isArray(v) || Object.values(v).some((x)=>!x || typeof x !== 'object' || Array.isArray(x))){
@@ -144,11 +144,11 @@ function parseBatchArgs(argv){
 		case '--sections': {
 			const s = val(i, k); i++;
 			let text = s;
-			if(s.startsWith('@')){ try{ text = fs.readFileSync(s.slice(1), 'utf8'); }catch(e){ throw new BatchError(EXIT.USAGE, `--sections 文件读不了:${e.message}`); } }
+			if(s.startsWith('@')){ try{ text = fs.readFileSync(s.slice(1), 'utf8'); }catch(e){ throw new BatchError(EXIT.USAGE, `--sections 文件读不了：${e.message}`); } }
 			let v;
 			try{ v = JSON.parse(text); }catch(e){ throw new BatchError(EXIT.USAGE, `--sections 不是合法 JSON:${e.message}`); }
 			const okShape = v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every((x)=>Array.isArray(x) && x.length >= 1 && x.length <= 12 && x.every((y)=>typeof y === 'string' && y.trim()));
-			if(!okShape){ throw new BatchError(EXIT.USAGE, '--sections 要写成 {"技法": ["段名", …]}(每技法 1–12 个段名,按段名子串匹配,与单例 sections 同义)'); }
+			if(!okShape){ throw new BatchError(EXIT.USAGE, '--sections 要写成 {"技法": ["段名", …]}(每技法 1–12 个段名，按段名子串匹配，与单例 sections 同义)'); }
 			o.sections = v;
 			break;
 		}
@@ -173,7 +173,7 @@ function parseBatchArgs(argv){
 					if(!m){ throw new Error(`「${pair}」不是 Java端口:Python端口`); }
 					return { server: parsePort(m[1], 'Java 端口'), chart: parsePort(m[2], 'Python 端口') };
 				});
-			}catch(e){ throw new BatchError(EXIT.USAGE, `--backends ${spec}:${e.message}(写成 9999:8899,10000:8900)`); }
+			}catch(e){ throw new BatchError(EXIT.USAGE, `--backends ${spec}：${e.message}(写成 9999:8899,10000:8900)`); }
 			if(!o.backendPairs.length){ throw new BatchError(EXIT.USAGE, '--backends 至少要一套 Java端口:Python端口'); }
 			break;
 		}
@@ -190,9 +190,9 @@ function parseBatchArgs(argv){
 	if(o.help || o.list){ return o; }
 	if(o.celebrities && o.input !== null){ throw new BatchError(EXIT.USAGE, '--celebrities 与命例文件只能二选一'); }
 	if(o.celebrities && o.kind !== 'natal'){ throw new BatchError(EXIT.USAGE, '--celebrities(名人的出生资料)只能按 --kind natal 起盘'); }
-	if(!o.celebrities && o.input === null){ throw new BatchError(EXIT.USAGE, '要给命例文件(或 - 读标准输入,或 --celebrities 用内置名人库)'); }
+	if(!o.celebrities && o.input === null){ throw new BatchError(EXIT.USAGE, '要给命例文件(或 - 读标准输入，或 --celebrities 用内置名人库)'); }
 	if(!o.celebrities && (o.rodden || o.withTime)){ throw new BatchError(EXIT.USAGE, '--rodden / --with-time 只对 --celebrities 有用'); }
-	if(!o.techniques || !o.techniques.length){ throw new BatchError(EXIT.USAGE, '要给 --techniques(技法键用逗号隔开,或 all;./horosa batch --list-techniques 看全部)'); }
+	if(!o.techniques || !o.techniques.length){ throw new BatchError(EXIT.USAGE, '要给 --techniques(技法键用逗号隔开，或 all;./horosa batch --list-techniques 看全部)'); }
 	if(o.techniques.indexOf('all') >= 0 && o.techniques.length > 1){ throw new BatchError(EXIT.USAGE, '--techniques all 不与具体技法混写'); }
 	if(new Set(o.techniques).size !== o.techniques.length){ throw new BatchError(EXIT.USAGE, '--techniques 里有重复的技法'); }
 	o.clock = resolveClock(o.now, o.tz);
@@ -215,7 +215,7 @@ function zoneOffsetMs(epochMs, tz){
 function resolveClock(now, tz){
 	if(!now && !tz){ return null; }
 	const zone = tz || (now ? 'Asia/Shanghai' : null);
-	if(!W.validTimeZone(zone)){ throw new BatchError(EXIT.USAGE, `--tz ${zone} 不是认得的时区名(写 IANA 名,如 Asia/Shanghai、America/New_York、UTC)`); }
+	if(!W.validTimeZone(zone)){ throw new BatchError(EXIT.USAGE, `--tz ${zone} 不是认得的时区名(写 IANA 名，如 Asia/Shanghai、America/New_York、UTC)`); }
 	if(!now){ return { ms: null, iso: null, tz: zone, given: null }; }
 	// 写法与命题文件检查同一份(wallClock.js)
 	const pw = W.parseWallClock(now);
@@ -332,7 +332,7 @@ function resolveColumns(headers, map, lenient){
 		if(map && map[f] !== undefined){
 			const want = `${map[f]}`.trim().toLowerCase();
 			if(!lower.has(want) && lenient){ missing.push(`${f}=${map[f]}`); continue; }
-			if(!lower.has(want)){ throw new BatchError(EXIT.USAGE, `--map ${f}=${map[f]}:输入里没有这一列(有:${headers.slice(0, 30).join(', ')})`); }
+			if(!lower.has(want)){ throw new BatchError(EXIT.USAGE, `--map ${f}=${map[f]}：输入里没有这一列(有：${headers.slice(0, 30).join(', ')})`); }
 			cols[f] = lower.get(want);
 			continue;
 		}
@@ -357,7 +357,7 @@ function rowToTask(row, cols, n, kind){
 	if(!birth){
 		const d = blank(get('date')) ? '' : `${get('date')}`.trim();
 		const t = blank(get('time')) ? '' : `${get('time')}`.trim();
-		if(!d){ return fail(`没有${what}(birth 列,或 date + time 两列)`); }
+		if(!d){ return fail(`没有${what}(birth 列，或 date + time 两列)`); }
 		birth = t ? `${d} ${t}` : d;
 	}
 	if(Array.from(birth).length > 60){ return fail(`${what}太长(超过 60 字)`); }
@@ -374,7 +374,7 @@ function rowToTask(row, cols, n, kind){
 	const lon = parseCoord(get('lon'), 'lon');
 	if(lat !== undefined || lon !== undefined){
 		if(!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180){
-			return fail(`经纬度看不懂或越界(纬度「${get('lat')}」经度「${get('lon')}」;十进制北 / 东为正,或 39n54 / 116e24)`);
+			return fail(`经纬度看不懂或越界(纬度「${get('lat')}」经度「${get('lon')}」；十进制北 / 东为正，或 39n54 / 116e24)`);
 		}
 		source.gpsLat = lat; source.gpsLon = lon;
 		// 有坐标时地名只作显示(与命盘记录的 pos 同义,不再按地名查坐标)
@@ -469,7 +469,7 @@ async function* jsonArrayRows(stream){
 	const chunks = [];
 	for await (const c of stream){ chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(`${c}`)); }
 	let v;
-	try{ v = JSON.parse(Buffer.concat(chunks).toString('utf8').replace(/^﻿/, '')); }catch(e){ throw new BatchError(EXIT.USAGE, `JSON 解析失败:${e.message}`); }
+	try{ v = JSON.parse(Buffer.concat(chunks).toString('utf8').replace(/^﻿/, '')); }catch(e){ throw new BatchError(EXIT.USAGE, `JSON 解析失败：${e.message}`); }
 	const arr = Array.isArray(v) ? v : (v && typeof v === 'object' ? [v] : null);
 	if(!arr){ throw new BatchError(EXIT.USAGE, 'JSON 输入要是对象数组'); }
 	for(const x of arr){
@@ -548,7 +548,7 @@ async function* taskStream(o, rawRows){
 			// 起课时间表里常见只有一列「time / 时间」写完整时刻(没有 date 列):当作时间列用
 			if(o.kind === 'timepoint' && c.birth === undefined && c.date === undefined && c.time !== undefined){ c.birth = c.time; delete c.time; }
 			if(!cols){
-				if(c.birth === undefined && c.date === undefined){ throw new BatchError(EXIT.USAGE, `输入里找不到${o.kind === 'timepoint' ? '起课时间' : '出生时间'}列(认 birth / date+time 等;有:${item.headers.slice(0, 30).join(', ')});用 --map birth=列名 指定`); }
+				if(c.birth === undefined && c.date === undefined){ throw new BatchError(EXIT.USAGE, `输入里找不到${o.kind === 'timepoint' ? '起课时间' : '出生时间'}列(认 birth / date+time 等；有：${item.headers.slice(0, 30).join(', ')})；用 --map birth=列名 指定`); }
 			}
 			cols = c; Object.defineProperty(cols, '__headers', { value: item.headers, enumerable: false });
 		}
@@ -559,7 +559,7 @@ async function* taskStream(o, rawRows){
 		if(skip){ continue; }
 		emitted += 1;
 		const t = cols.__missing.length
-			? { key: id !== null ? id : `#${n}`, id, n, error: { code: 'E_INPUT_INVALID', message: `这一行没有 --map 指定的列:${cols.__missing.join(', ')}` } }
+			? { key: id !== null ? id : `#${n}`, id, n, error: { code: 'E_INPUT_INVALID', message: `这一行没有 --map 指定的列：${cols.__missing.join(', ')}` } }
 			: rowToTask(item.row, cols, n, o.kind);
 		if(key !== null && key !== t.key){ t.dupOf = t.key; t.key = key; }
 		yield t;
@@ -571,7 +571,7 @@ async function openRawRows(o){
 	let stream;
 	if(o.input === '-'){ stream = process.stdin; }
 	else{
-		if(!fs.existsSync(o.input)){ throw new BatchError(EXIT.USAGE, `命例文件不存在:${o.input}`); }
+		if(!fs.existsSync(o.input)){ throw new BatchError(EXIT.USAGE, `命例文件不存在：${o.input}`); }
 		stream = fs.createReadStream(o.input);
 	}
 	// 读到第一个非空白字符再定格式(标准输入没有扩展名)
@@ -624,7 +624,7 @@ function estimateRows(file, fmt){
 async function prepareOutput(file, o, techniques){
 	const done = new Set();
 	if(!fs.existsSync(file) || fs.statSync(file).size === 0){ return { done, kept: 0, dropped: 0, truncated: 0 }; }
-	if(!o.resume && !o.overwrite){ throw new BatchError(EXIT.USAGE, `输出文件已存在:${file}(加 --resume 续跑,或 --overwrite 覆盖)`); }
+	if(!o.resume && !o.overwrite){ throw new BatchError(EXIT.USAGE, `输出文件已存在：${file}(加 --resume 续跑，或 --overwrite 覆盖)`); }
 	if(o.overwrite && !o.resume){ fs.truncateSync(file, 0); return { done, kept: 0, dropped: 0, truncated: 0 }; }
 	const size = fs.statSync(file).size;
 	// 末尾没有换行 = 最后一行写到一半:按最后一个换行截断
@@ -677,7 +677,7 @@ function resumeConflicts(prev, cur, techniques){
 	const canon = (v)=>JSON.stringify(v, (k, x)=>(x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((a, kk)=>{ a[kk] = x[kk]; return a; }, {}) : x));
 	const show = (v)=>{ const t = v === undefined || v === null ? '(没有)' : (typeof v === 'string' ? v : canon(v)); return t.length > 80 ? `${t.slice(0, 80)}…` : t; };
 	const out = [];
-	const cmp = (name, a, b)=>{ if(a !== undefined && canon(a === null ? null : a) !== canon(b === undefined || b === null ? null : b)){ out.push(`${name}:上次 ${show(a)},这次 ${show(b)}`); } };
+	const cmp = (name, a, b)=>{ if(a !== undefined && canon(a === null ? null : a) !== canon(b === undefined || b === null ? null : b)){ out.push(`${name}：上次 ${show(a)}，这次 ${show(b)}`); } };
 	cmp('命例种类 --kind', prev.kind, cur.kind);
 	if(prev.clock !== undefined){
 		cmp('钉住的时刻 --now', prev.clock ? prev.clock.now : null, cur.clock ? cur.clock.now : null);
@@ -762,18 +762,18 @@ function createPool(n, init, hooks){
 		child.on('message', (m)=>{
 			if(!m || typeof m !== 'object'){ return; }
 			if(m.type === 'ready'){ w.ready = true; resolve(w); return; }
-			if(m.type === 'fatal'){ reject(new BatchError(EXIT.FAILED, `子进程起不来:${m.message}`)); return; }
+			if(m.type === 'fatal'){ reject(new BatchError(EXIT.FAILED, `子进程起不来：${m.message}`)); return; }
 			if(m.type === 'result' && w.busy && m.seq === w.busy.seq){ const b = w.busy; w.busy = null; clearTimeout(b.timer); b.resolve(m.out); }
 		});
 		// 往刚退出的子进程发消息(第二次 Ctrl-C 强杀 / 整例超时重启的空档)失败是异步的:没给回调时 Node 在子进程对象上抛
 		// 'error' 事件,无人接即整个父进程 EPIPE 崩掉(try/catch 接不住)。这里兜底接住,各发送点另带回调各自收尾。
 		child.on('error', (e)=>{
-			if(!w.ready){ reject(new BatchError(EXIT.FAILED, `子进程起不来:${e && e.message ? e.message : e}`)); return; }
+			if(!w.ready){ reject(new BatchError(EXIT.FAILED, `子进程起不来：${e && e.message ? e.message : e}`)); return; }
 			w.dead = w.dead || !child.connected;
 		});
 		child.on('exit', (code, sig)=>{
 			removeTree(home);
-			if(!w.ready){ reject(new BatchError(EXIT.FAILED, `子进程启动时退出了(${sig || code});看 ${init.logFile}`)); return; }
+			if(!w.ready){ reject(new BatchError(EXIT.FAILED, `子进程启动时退出了(${sig || code})；看 ${init.logFile}`)); return; }
 			w.dead = true;
 			if(w.busy){ const b = w.busy; w.busy = null; clearTimeout(b.timer); b.resolve({ crashed: true, message: `子进程退出(${sig || code})` }); }
 			if(h.onExit){ h.onExit(w); }
@@ -799,7 +799,7 @@ function createPool(n, init, hooks){
 			return new Promise((resolve)=>{
 				const s = seq++;
 				const timer = setTimeout(()=>{
-					if(w.busy && w.busy.seq === s){ const b = w.busy; w.busy = null; try{ w.child.kill('SIGKILL'); }catch(e){ /* noop */ } b.resolve({ crashed: true, message: `整例超时(${Math.round(hardMs / 1000)} 秒),子进程已重启` }); }
+					if(w.busy && w.busy.seq === s){ const b = w.busy; w.busy = null; try{ w.child.kill('SIGKILL'); }catch(e){ /* noop */ } b.resolve({ crashed: true, message: `整例超时(${Math.round(hardMs / 1000)} 秒)，子进程已重启` }); }
 				}, hardMs);
 				w.busy = { seq: s, resolve, timer };
 				w.served += 1;
@@ -930,7 +930,7 @@ function guardPartial(r, failures){
 	if(!r || !r.ok || !failures || !failures.length){ return r; }
 	const f = failures[0];
 	return { ok: false, code: 'E_BACKEND_PARTIAL', retryable: true,
-		message: `起盘途中有 ${failures.length} 个计算服务请求失败(${f.path}:${f.why}),结果可能不全,不采用;服务正常后 --resume --retry-failed 重算` };
+		message: `起盘途中有 ${failures.length} 个计算服务请求失败(${f.path}：${f.why})，结果可能不全，不采用；服务正常后 --resume --retry-failed 重算` };
 }
 
 function installFetchPolicy(rt, init, currentOf, usage, ledger){
@@ -1085,11 +1085,11 @@ async function runBatch(o, io){
 	const be = await backendsState(o.backendPairs);
 	const pyDown = be.pairs.filter((x)=>!x.python);
 	if(pyDown.length){
-		throw new BatchError(EXIT.NOT_RUNNING, `本机 Python 排盘服务没开(:${pyDown.map((x)=>x.chart).join(' / :')})。起服务:./horosa start,或 bash scripts/linux/backends.sh start(只要 Python:加 --python-only)`);
+		throw new BatchError(EXIT.NOT_RUNNING, `本机 Python 排盘服务没开(:${pyDown.map((x)=>x.chart).join(' / :')})。起服务:./horosa start，或 bash scripts/linux/backends.sh start(只要 Python:加 --python-only)`);
 	}
 	let pythonOnly = o.pythonOnly;
 	const javaDown = javaDownPairs(be);
-	if(javaDown.length && !pythonOnly){ pythonOnly = true; err(`[batch] Java 后端没开(:${javaDown.map((x)=>x.server).join(' / :')}):这一批只用 Python 排盘服务,要 Java 的技法会略过\n`); }
+	if(javaDown.length && !pythonOnly){ pythonOnly = true; err(`[batch] Java 后端没开(:${javaDown.map((x)=>x.server).join(' / :')})：这一批只用 Python 排盘服务，要 Java 的技法会略过\n`); }
 	const concurrency = o.concurrency || 2 * be.pairs.length;
 	const out = o.out || `horosa-batch-${new Date().toISOString().replace(/[-:]/g, '').replace(/\..*$/, '').replace('T', '-')}.jsonl`;
 	const summaryFile = `${out}.summary.json`;
@@ -1103,7 +1103,7 @@ async function runBatch(o, io){
 	const state = { interrupted: 0, fatal: null };
 	const onSig = ()=>{
 		state.interrupted += 1;
-		if(state.interrupted === 1){ err('\n[batch] 收到 Ctrl-C:等在算的几例写完就停(再按一次立即停;已写的行都在,--resume 接着跑)\n'); }
+		if(state.interrupted === 1){ err('\n[batch] 收到 Ctrl-C：等在算的几例写完就停(再按一次立即停；已写的行都在，--resume 接着跑)\n'); }
 		else if(pool){ pool.closeAll(true); }
 	};
 	process.on('SIGINT', onSig);
@@ -1118,11 +1118,11 @@ async function runBatch(o, io){
 		const wantAll = o.techniques[0] === 'all';
 		let techniques = wantAll ? catalog.map((x)=>x.key) : o.techniques;
 		const unknown = techniques.filter((t)=>!known.has(t));
-		if(unknown.length){ throw new BatchError(EXIT.USAGE, `不认识的技法:${unknown.join(', ')}(./horosa batch${o.kind === 'timepoint' ? ' --kind timepoint' : ''} --list-techniques 看这一种来源下的全部;命盘类技法用 --kind natal,按起课时间起盘的用 --kind timepoint)`); }
+		if(unknown.length){ throw new BatchError(EXIT.USAGE, `不认识的技法：${unknown.join(', ')}(./horosa batch${o.kind === 'timepoint' ? ' --kind timepoint' : ''} --list-techniques 看这一种来源下的全部；命盘类技法用 --kind natal，按起课时间起盘的用 --kind timepoint)`); }
 		const unknownOpt = Object.keys(o.options || {}).filter((t)=>techniques.indexOf(t) < 0);
-		if(unknownOpt.length){ throw new BatchError(EXIT.USAGE, `--options 里的技法不在这一批里:${unknownOpt.join(', ')}`); }
+		if(unknownOpt.length){ throw new BatchError(EXIT.USAGE, `--options 里的技法不在这一批里：${unknownOpt.join(', ')}`); }
 		const unknownSec = Object.keys(o.sections || {}).filter((t)=>techniques.indexOf(t) < 0);
-		if(unknownSec.length){ throw new BatchError(EXIT.USAGE, `--sections 里的技法不在这一批里:${unknownSec.join(', ')}`); }
+		if(unknownSec.length){ throw new BatchError(EXIT.USAGE, `--sections 里的技法不在这一批里：${unknownSec.join(', ')}`); }
 		// 探针:用一个固定的普通命例照正式口径跑一遍。all 里起不出来的略过(要在技法页里操作才有内容的、--python-only 下要 Java 的);
 		//   明点的技法起不出来 = 配置问题(计算服务 / 设置),直接停,免得整批都是错误行
 		let skipped = [];
@@ -1130,21 +1130,21 @@ async function runBatch(o, io){
 			init.techniques = techniques;
 			pool.workers.forEach((w)=>{ w.child.send({ type: 'init-update', init }); });
 			const pr = await pool.run(pool.workers[0], { key: '__probe__', source: o.kind === 'timepoint' ? PROBE_TIMEPOINT : PROBE_CASE }, (techniques.length * o.timeoutSec + 60) * 1000);
-			if(pr.crashed){ throw new BatchError(EXIT.FAILED, `探针例跑崩了:${pr.message};看 ${logFile}`); }
+			if(pr.crashed){ throw new BatchError(EXIT.FAILED, `探针例跑崩了：${pr.message}；看 ${logFile}`); }
 			const bad = techniques.filter((t)=>!(pr.results[t] && pr.results[t].ok));
 			// 明点的、或给了设置 / 段名的技法起不出来 = 配置问题,停;all 里其余的略过
 			const fatal = bad.filter((t)=>!wantAll || (o.options && o.options[t]) || (o.sections && o.sections[t]));
 			if(fatal.length){
 				const lines = fatal.map((t)=>{
 					const x = pr.results[t];
-					const avail = x.data && Array.isArray(x.data.availableSections) ? `(可用段名:${x.data.availableSections.join('、')})` : '';
-					return `  ${t}:${x.code} ${x.message}${avail}`;
+					const avail = x.data && Array.isArray(x.data.availableSections) ? `(可用段名：${x.data.availableSections.join('、')})` : '';
+					return `  ${t}：${x.code} ${x.message}${avail}`;
 				});
-				throw new BatchError(EXIT.FAILED, `这些技法在探针例上起不出来(整批会全是错误行,先停):\n${lines.join('\n')}${pythonOnly ? '\n(当前只用 Python 排盘服务:要 Java 的技法起不出来 —— 起 Java 后端,或去掉这些技法)' : ''}\n不想先试就加 --no-probe`);
+				throw new BatchError(EXIT.FAILED, `这些技法在探针例上起不出来(整批会全是错误行，先停)：\n${lines.join('\n')}${pythonOnly ? '\n(当前只用 Python 排盘服务：要 Java 的技法起不出来 —— 起 Java 后端，或去掉这些技法)' : ''}\n不想先试就加 --no-probe`);
 			}
 			skipped = bad.map((t)=>({ technique: t, code: pr.results[t].code, message: pr.results[t].message }));
 			techniques = techniques.filter((t)=>bad.indexOf(t) < 0);
-			if(skipped.length){ err(`[batch] all 里略过 ${skipped.length} 个起不出来的技法:${skipped.map((x)=>x.technique).join(', ')}(原因见汇总 skippedTechniques)\n`); }
+			if(skipped.length){ err(`[batch] all 里略过 ${skipped.length} 个起不出来的技法：${skipped.map((x)=>x.technique).join(', ')}(原因见汇总 skippedTechniques)\n`); }
 			if(!techniques.length){ throw new BatchError(EXIT.FAILED, '没有能起盘的技法'); }
 		}
 		init.techniques = techniques;
@@ -1156,11 +1156,11 @@ async function runBatch(o, io){
 			try{ prev = JSON.parse(fs.readFileSync(summaryFile, 'utf8')); }catch(e){ prev = null; }
 			const conflicts = resumeConflicts(prev, curParams, techniques);
 			if(conflicts.length){
-				throw new BatchError(EXIT.USAGE, `续跑的参数与上次不同(一份输出里不能混两种口径):\n${conflicts.map((x)=>`  ${x}`).join('\n')}\n照上次的参数续跑;确实要换口径就换一个输出文件,或加 --overwrite 整份重算(上次的参数记在 ${summaryFile})`);
+				throw new BatchError(EXIT.USAGE, `续跑的参数与上次不同(一份输出里不能混两种口径)：\n${conflicts.map((x)=>`  ${x}`).join('\n')}\n照上次的参数续跑；确实要换口径就换一个输出文件，或加 --overwrite 整份重算(上次的参数记在 ${summaryFile})`);
 			}
 		}
 		const prep = await prepareOutput(out, o, techniques);
-		if(o.resume && (prep.kept || prep.dropped)){ err(`[batch] 续跑:输出里已有 ${prep.kept} 例算完,${prep.dropped} 行要重算${prep.truncated ? `(末尾半行 ${prep.truncated} 字节已截掉)` : ''}\n`); }
+		if(o.resume && (prep.kept || prep.dropped)){ err(`[batch] 续跑：输出里已有 ${prep.kept} 例算完，${prep.dropped} 行要重算${prep.truncated ? `(末尾半行 ${prep.truncated} 字节已截掉)` : ''}\n`); }
 		writer = createWriter(out);
 		const { rows, total } = await openRawRows(o);
 		const showProgress = o.progress === null ? !!process.stderr.isTTY : o.progress;
@@ -1219,20 +1219,20 @@ async function runBatch(o, io){
 			if(pairDown.some(Boolean) && Date.now() - lastRecheck > 5000){
 				lastRecheck = Date.now();
 				for(let i = 0; i < pairDown.length; i++){
-					if(pairDown[i] && await pairUp(i)){ pairDown[i] = false; err(`[batch] 计算服务 ${pairName(i)} 恢复了,接着分活\n`); }
+					if(pairDown[i] && await pairUp(i)){ pairDown[i] = false; err(`[batch] 计算服务 ${pairName(i)} 恢复了，接着分活\n`); }
 				}
 			}
 			let w = pool.idle((x)=>!pairDown[pairOf(x)]);
 			if(!w){
 				const d = pool.dead();
-				if(d){ try{ await pool.replace(d); }catch(e){ throw new BatchError(EXIT.FAILED, `子进程重启失败:${e.message};看 ${logFile}`); } continue; }
+				if(d){ try{ await pool.replace(d); }catch(e){ throw new BatchError(EXIT.FAILED, `子进程重启失败：${e.message}；看 ${logFile}`); } continue; }
 				if(!inflight.size){
 					if(pairDown.every(Boolean)){
 						if(!allDownSince){ allDownSince = Date.now(); }
-						if(Date.now() - allDownSince > 60000){ throw new BatchError(EXIT.FAILED, `计算服务都连不上了(${be.pairs.map((x, i)=>pairName(i)).join(';')}),已停;服务起来后加 --resume 接着跑`); }
+						if(Date.now() - allDownSince > 60000){ throw new BatchError(EXIT.FAILED, `计算服务都连不上了(${be.pairs.map((x, i)=>pairName(i)).join(';')})，已停；服务起来后加 --resume 接着跑`); }
 						await new Promise((r)=>setTimeout(r, 2000)); continue;
 					}
-					throw new BatchError(EXIT.FAILED, `没有可用的子进程;看 ${logFile}`);
+					throw new BatchError(EXIT.FAILED, `没有可用的子进程；看 ${logFile}`);
 				}
 				await waitAny(); continue;
 			}
@@ -1249,7 +1249,7 @@ async function runBatch(o, io){
 				const nx = await iter.next();
 				if(nx.done){ inputDone = true; continue; }
 				task = nx.value;
-				if(task.dupOf){ err(`[batch] 第 ${task.n} 例的 id「${task.dupOf}」与前面重复:这一例按「${task.key}」记\n`); }
+				if(task.dupOf){ err(`[batch] 第 ${task.n} 例的 id「${task.dupOf}」与前面重复：这一例按「${task.key}」记\n`); }
 				if(prep.done.has(task.key)){ stat.skipped += 1; show(false); continue; }
 				if(task.error){ writeRow(task, null); continue; }
 			}
@@ -1259,11 +1259,11 @@ async function runBatch(o, io){
 					const res = await pool.run(w, task, hardMs);
 					// 第二次 Ctrl-C 强杀:被杀的几例不落盘(不记成失败),--resume 照常重算
 					if(res.crashed && state.interrupted){ return; }
-					if(res.crashed && pool.alive() && !state.interrupted){ try{ await pool.replace(w); }catch(e){ err(`[batch] 子进程重启失败:${e.message}\n`); } }
+					if(res.crashed && pool.alive() && !state.interrupted){ try{ await pool.replace(w); }catch(e){ err(`[batch] 子进程重启失败：${e.message}\n`); } }
 					if(!res.ok && (task.retries || 0) < 3){
 						const i = pairOf(w);
 						if(!(await pairUp(i))){
-							if(!pairDown[i]){ pairDown[i] = true; lastRecheck = Date.now(); err(`[batch] 计算服务 ${pairName(i)} 连不上了:不再往它上面分活,在它上面失败的例交给别的套重算\n`); }
+							if(!pairDown[i]){ pairDown[i] = true; lastRecheck = Date.now(); err(`[batch] 计算服务 ${pairName(i)} 连不上了：不再往它上面分活，在它上面失败的例交给别的套重算\n`); }
 							task.retries = (task.retries || 0) + 1;
 							retryQueue.push(task);
 							return;
@@ -1280,7 +1280,7 @@ async function runBatch(o, io){
 			if(Date.now() - lastSummary > 30000){ lastSummary = Date.now(); writeJsonAtomic(summaryFile, { ...runInfo, running: true, progress: { done: stat.done, skipped: stat.skipped, failed: stat.failed, total } }); }
 		}
 		await Promise.all(Array.from(inflight));
-		if(state.fatal){ throw new BatchError(EXIT.FAILED, `写输出失败,已停:${state.fatal.message}(已写的行都在,--resume 接着跑)`); }
+		if(state.fatal){ throw new BatchError(EXIT.FAILED, `写输出失败，已停：${state.fatal.message}(已写的行都在，--resume 接着跑)`); }
 		show(true);
 		if(showProgress){ err('\n'); }
 		const usage = {};
@@ -1295,7 +1295,7 @@ async function runBatch(o, io){
 			thisRun: { computed: stat.done, skippedByResume: stat.skipped, failed: stat.failed, casesPerSec: Number((stat.done / Math.max(elapsed, 0.001)).toFixed(3)) },
 			backendsUsedByTechnique: usage, ...agg };
 		writeJsonAtomic(summaryFile, summary);
-		err(`[batch] ${state.interrupted ? '已中断' : '完成'}:本次算 ${stat.done} 例(失败 ${stat.failed})${stat.skipped ? `,续跑跳过 ${stat.skipped} 例` : ''},用时 ${fmtDuration(elapsed)};输出 ${out}(共 ${agg.rows} 例,全部成功 ${agg.rowsOk})· 汇总 ${summaryFile}\n`);
+		err(`[batch] ${state.interrupted ? '已中断' : '完成'}：本次算 ${stat.done} 例(失败 ${stat.failed})${stat.skipped ? `，续跑跳过 ${stat.skipped} 例` : ''}，用时 ${fmtDuration(elapsed)}；输出 ${out}(共 ${agg.rows} 例，全部成功 ${agg.rowsOk})· 汇总 ${summaryFile}\n`);
 		if(state.interrupted){ return EXIT.INTERRUPTED; }
 		return agg.rowsFailed ? EXIT.ROW_FAILURES : EXIT.OK;
 	}finally{
@@ -1317,7 +1317,7 @@ async function listTechniques(io, kind){
 		await pool.start();
 		const list = (await pool.ask(pool.workers[0], { type: 'list', kind })).techniques;
 		const w = Math.max(...list.map((x)=>x.key.length));
-		io.out(`${list.map((x)=>`${x.key.padEnd(w)}  ${x.label}`).join('\n')}\n共 ${list.length} 个(${kind === 'timepoint' ? '按起课时间起盘的技法;--kind timepoint 时用' : '按出生资料起盘的命盘类技法;按起课时间起盘的另见 --kind timepoint --list-techniques'};all 时会先用探针例略过起不出来的)\n`);
+		io.out(`${list.map((x)=>`${x.key.padEnd(w)}  ${x.label}`).join('\n')}\n共 ${list.length} 个(${kind === 'timepoint' ? '按起课时间起盘的技法；--kind timepoint 时用' : '按出生资料起盘的命盘类技法；按起课时间起盘的另见 --kind timepoint --list-techniques'};all 时会先用探针例略过起不出来的)\n`);
 		return EXIT.OK;
 	}finally{ await pool.closeAll(false); removeTree(tmpRoot); }
 }

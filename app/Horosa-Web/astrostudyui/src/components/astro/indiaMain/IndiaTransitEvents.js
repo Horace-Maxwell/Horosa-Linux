@@ -2,6 +2,8 @@
 // 当前所选的星、事件、范围与结果写进印占快照(按出生时空认盘);重算期间清空,旧表不留给 AI。
 import { Component } from 'react';
 import { XQSelect as Select } from '../../xq-ui';
+import HoldFrame from '../../comp/HoldFrame';
+import FilledRows from '../../comp/FilledRows';
 import request from '../../../utils/request';
 import * as Constants from '../../../utils/constants';
 import { dispatchModuleSnapshotRefresh } from '../../../utils/moduleSnapshotRefresh';
@@ -112,7 +114,6 @@ class IndiaTransitEvents extends Component{
 	render(){
 		const result = this.shown();
 		const fresh = !!result;
-		const rows = fresh ? result.rows : [];
 		return (
 			<div className="horosa-info-card">
 				<div className="horosa-info-card-title">穿界时刻</div>
@@ -121,15 +122,16 @@ class IndiaTransitEvents extends Component{
 					{this.renderSelect('transitKind', '事件', TRANSIT_KIND_OPTIONS)}
 					{this.renderSelect('transitDays', '范围', TRANSIT_DAY_OPTIONS)}
 				</div>
-				{fresh ? (
-					<SmallTable rows={rows} maxHeight={360} scrollClassName="horosa-india-scroll-box" rowKey={(row, idx)=>`${row.jd}${row.planet}${idx}`} columns={[
-						{ key: 'date', title: '时刻', render: (value, row)=>`${value} ${`${row.time}`.slice(0, 5)}` },
-						{ key: 'planet', title: '星', render: extraPointName },
-						{ key: 'kind', title: '进入', render: (value, row)=>transitEventText(row) },
-						{ key: 'relation', title: '座主', render: transitRelationText },
-					]} />
-				) : <div className="horosa-india-dasha-empty">{this.state.failed && !this.state.loading ? '计算失败,稍后会自动重试' : '计算中...'}</div>}
-				{fresh && result.truncated ? <div className="horosa-india-card-note">事件共 {result.total} 条,只列前 {rows.length} 条,可以缩短范围或只看一颗星。</div> : null}
+				<HoldFrame ready={fresh} pending={!fresh && (this.state.loading || !this.state.failed)} who={this.props.who}>{fresh ? (
+					<FilledRows rows={result.rows}>{(rows)=>(
+						<SmallTable rows={rows} maxHeight={360} scrollClassName="horosa-india-scroll-box" rowKey={(row, idx)=>`${row.jd}${row.planet}${idx}`} columns={[
+							{ key: 'date', title: '时刻', render: (value, row)=>`${value} ${`${row.time}`.slice(0, 5)}` },
+							{ key: 'planet', title: '星', render: extraPointName },
+							{ key: 'kind', title: '进入', render: (value, row)=>transitEventText(row) },
+							{ key: 'relation', title: '座主', render: transitRelationText },
+						]} />
+					)}</FilledRows>
+				) : <div className="horosa-india-dasha-empty">{this.state.failed && !this.state.loading ? '计算失败，稍后会自动重试' : '计算中...'}</div>}</HoldFrame>
 			</div>
 		);
 	}

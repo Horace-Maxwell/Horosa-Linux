@@ -1,6 +1,6 @@
 [package]
 name = "horosa-desktop-installer"
-version = "3.17.0"
+version = "3.18.0"
 description = "Horosa macOS desktop shell"
 authors = ["Horosa"]
 edition = "2021"
@@ -35,9 +35,15 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 # 键盘可达:给系统网页视图的偏好 tabFocusesLinks 置位要发一条原生消息;objc2 0.6 已在 tauri 依赖树,零新增传递依赖
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
+# 报告 PDF 的完成回调是原生 block;block2 已随 wry 在依赖树,零新增
+block2 = "0.6"
 
-# 系统密钥环(Secret Service);文件对话框已带着它,零新增传递依赖
 [target.'cfg(target_os = "linux")'.dependencies]
+# 报告 PDF 的离屏排版与打印;版本跟着 wry,零新增传递依赖
+gtk = "0.18"
+javascriptcore-rs = "1.1"
+webkit2gtk = "2.0"
+# 系统密钥环(Secret Service);文件对话框已带着它
 zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
 
 # 本机 HTTP 服务库换成仓内源码副本(vendor/tiny_http,改动见其 PATCHES.md):请求体收尾不按客户端声明长度申请缓冲、

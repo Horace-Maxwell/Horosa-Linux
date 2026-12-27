@@ -177,7 +177,7 @@ async function computeDerivedLabHeadless(record, key, m, settings){
 		}
 		const data = await m.request(`${m.Constants.ServerRoot}/astroextra/zodiacsystems`, { body: JSON.stringify({ ...base, zodiacVersion: settings.version }), timeoutMs: 30000, silent: true });
 		const res = m.common.unwrapResult(data) || {};
-		return m.das.derivedAstroSnapshotText(null, fields, ()=>m.tc.zodiacSnapshotLines(res, planetName));
+		return m.das.derivedAstroSnapshotText(null, fields, ()=>m.tc.zodiacSnapshotLines(res, planetName, fields));
 	}catch(e){
 		return '';
 	}

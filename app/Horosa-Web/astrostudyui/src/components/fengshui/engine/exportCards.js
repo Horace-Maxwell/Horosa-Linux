@@ -1,13 +1,16 @@
 // 风水纳气盘引擎 · 判读与导出:纳气 / 八卦分析与探针、AI 快照正文、合成画布、PNG / 报告 PNG / 报告 PDF 导出
 // 从 fengshuiEngine.js 按职责拆出的 FengShuiEngine 方法:this 仍是 FengShuiEngine 实例,门面里 mixinMethods(FengShuiEngine, …) 原样挂回原型(与写在类里等价)。
 // 读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
-import { formatAngle } from '../fengshuiGeom';
+import { formatAngle, dirText } from '../fengshuiGeom';
 import { harmForMarker, HARM_MAP, evalDragonTiger, scoreNaqi, gradeOf, REMEDY_LIB } from '../naqiRules';
 import { GUA_8, composeHexagram, computeTiming, HEXAGRAM_TEXTS, HEXAGRAM_META, guaBySectorNum, computeRankShift, namePositionRelation, featureJudgment, GUA_TO_ROLE } from '../baguaCore';
-import { withOriginalScript } from '../../../utils/scriptMode';
+import { say, sayDay, sayReport } from '../desk/sayText';
 import { printHtmlDocument } from '../../../utils/printHtmlDocument';
 import { base64ToBlob, saveBlobSmart } from '../../../utils/fileSave';
 import { announceSave } from '../../../utils/saveNotice';
+import { localDateTimeText } from '../../../utils/dateTimeParse';
+import { buildReportPage, splitPages, printPagesHtml } from '../desk/reportPage';
+import { PAPER_INK } from './draw';
 import { TIPS, ADVICE, DISK_SKINS, sectorAdjacent } from './constants';
 
 export const exportCardMethods = {
@@ -20,7 +23,7 @@ export const exportCardMethods = {
 	buildNaqiSnapshotText() {
 		const periodLabel = this.periodMode === 'current' ? '1964-2044' : '2044-2124';
 		const headerLines = [
-			`生成时间：${new Date().toLocaleString()}`,
+			`生成时间：${localDateTimeText(Date.now())}`,
 			`单元门角度：${formatAngle(this.unitAzimuth)}   入户门角度：${formatAngle(this.doorImageAngle)}   盘旋转：${formatAngle(this.getDiskRotation())}   运期：${periodLabel}`,
 		];
 		// 纳气快照只遍历纳气标记(与判定面板 currentModeMarkers 同源);此前把「父/母/厨房灶」等八卦标记
@@ -28,7 +31,7 @@ export const exportCardMethods = {
 		const naqiList = this.naqiMarkers();
 		const details = naqiList.map((m) => {
 			const ev = this.evaluateMarker(m);
-			const position = ev.sector ? `${ev.sector.num}·${ev.sector.name}·${ev.actual === 'wind' ? '气位' : '水位'}` : (ev.center ? '中宫(盘心,不计)' : '未定位');
+			const position = ev.sector ? `${ev.sector.num}·${ev.sector.name}·${ev.actual === 'wind' ? '气位' : '水位'}` : (ev.center ? '中宫(盘心，不计)' : '未定位');
 			return { marker: m, ev, position };
 		});
 		const markerLines = naqiList.length
@@ -70,7 +73,7 @@ export const exportCardMethods = {
 		if (na.dragonTiger) push('龙虎灶台', [`${na.dragonTiger.pattern}·${na.dragonTiger.text}`]);
 		else if (na.dragonTigerHint) push('龙虎灶台', [na.dragonTigerHint]);
 		if (na.probe) push('移动盘', [`${na.probe.centerLabel}为太极：${na.probe.items.map((i) => `${i.label}在${i.sectorName}${i.windOrWater ? (i.windOrWater === 'wind' ? '·气位' : '·水位') : ''}`).join('；')}`]);
-		push('吉凶评分', [`综合 ${na.score} 分（${na.grade}）`]);
+		push('吉凶评分', [na.markers.length ? `综合 ${na.score} 分（${na.grade}）` : '还没有标记，暂不评分']);
 		if (na.remedies.length) push('缓解建议', na.remedies.flatMap((r) => r.items));
 		push('使用要点', TIPS);
 		push('建议汇总', suggestionLines);
@@ -84,7 +87,7 @@ export const exportCardMethods = {
 		const out = [];
 		const push = (title, rows) => { out.push(`[${title}]`); (rows || []).forEach((l) => out.push(`${l}`)); out.push(''); };
 		push('起盘信息', [
-			`生成时间：${new Date().toLocaleString()}`,
+			`生成时间：${localDateTimeText(Date.now())}`,
 			`单元门角度：${formatAngle(this.unitAzimuth)}   入户门角度：${formatAngle(this.doorImageAngle)}   盘旋转：${formatAngle(this.getDiskRotation())}   盘面样式：${skinLabel}`,
 		]);
 		push('八卦定位', [`正北角度：${formatAngle(this.baguaOrient)}`, ...GUA_8.map((g) => `${g.dir}${g.gua}（${g.family}）`)]);
@@ -111,17 +114,26 @@ export const exportCardMethods = {
 	},
 
 	// ── 导出 ───────────────────────────────────────────────────
+	// 图、外框、标记画成一张:画面包住整张图和外框,底子是纸色;字号按成图大小放,缩小了看也清楚
 	renderCompositeCanvas() {
 		if (!this.imgLoaded) return null;
+		const iw = this.img.width, ih = this.img.height;
+		const sf = Math.max(1, Math.min(3, 1600 / Math.max(iw, ih)));   // 小图放大到够清楚
+		const vs = Math.max(iw, ih) * sf / 860;
+		const box = { l: 0, t: 0, r: iw * sf, b: ih * sf };
+		if (this.rect.active) {
+			const f = this.getRing(sf, { x: 0, y: 0 }, vs);
+			const r = this.getSkinImage() ? f.r : f.out + 30 * vs;
+			const pts = [{ x: f.cx - r, y: f.cy - r }, { x: f.cx + r, y: f.cy + r }];
+			pts.forEach((p) => { box.l = Math.min(box.l, p.x); box.t = Math.min(box.t, p.y); box.r = Math.max(box.r, p.x); box.b = Math.max(box.b, p.y); });
+		}
 		const ex = document.createElement('canvas');
-		ex.width = this.img.width;
-		ex.height = this.img.height;
+		ex.width = Math.round(box.r - box.l);
+		ex.height = Math.round(box.b - box.t);
 		const ectx = ex.getContext('2d');
-		ectx.drawImage(this.img, 0, 0);
-		if (this.rect.w !== 0 && this.rect.h !== 0) this.drawRotatedRect(ectx, 1, { x: 0, y: 0 });
-		if (this.rect.active) this.drawDisk(ectx, 1, { x: 0, y: 0 });
-		// 标记视觉尺寸按「图片 px / 屏幕逻辑 px」放大,使导出图上看到的圆点/字号与屏上一致
-		this.drawMarkers(ectx, 1, { x: 0, y: 0 }, 1 / Math.max(0.0001, this.getCombinedScale()));
+		ectx.fillStyle = PAPER_INK.panel;
+		ectx.fillRect(0, 0, ex.width, ex.height);
+		this.paintScene(ectx, sf, { x: -box.l, y: -box.t }, { ink: PAPER_INK, vs });
 		return ex;
 	},
 
@@ -130,175 +142,88 @@ export const exportCardMethods = {
 		return announceSave(saveBlobSmart(filename, base64ToBlob(dataUrl, 'image/png')), '已导出图片');
 	},
 
-	// 导出内容永远是简体原文(界面繁体时 canvas 画字不转换,见 utils/scriptMode.withOriginalScript)
+	// 导出的图与报告跟界面语言走(盘上的字由 paintScene 换,报告的字先整段换好再排)
 	exportPng() {
-		return withOriginalScript(() => this._exportPngRaw());
-	},
-
-	_exportPngRaw() {
 		const ex = this.renderCompositeCanvas();
 		if (!ex) return;
-		const name = this.techMode === 'bagua' ? '八卦阳宅-盘面.png' : '纳气盘-盘面.png';
-		this.downloadDataUrl(name, ex.toDataURL('image/png'));
+		return this.downloadDataUrl(`${this.exportName('盘面')}.png`, ex.toDataURL('image/png'));
 	},
 
-	// 报告分区（按模式产出 {title, accent, lines:[{text,tone}]}）。tone: normal/good/bad/muted。
+	// 报告的抬头与分节:{ title, lead, sections: [{ title, lines: [{ k, text, tone }] }] }。tone: good / bad / muted
 	reportSections() {
-		const L = (arr) => arr.map((x) => (typeof x === 'string' ? { text: x, tone: 'normal' } : x));
 		if (this.techMode === 'bagua') {
 			const an = this.buildBaguaAnalysis();
-			const secs = [];
-			secs.push({ title: '起盘信息', accent: '#b88a3e', lines: L([`正北方向 ${formatAngle(this.baguaOrient)}　盘旋转 ${formatAngle(this.getDiskRotation())}　盘心＝房屋正中（太极点）`]) });
+			const secs = [{ title: '起盘信息', lines: [{ k: '正北', text: formatAngle(this.baguaOrient) }, { k: '盘心', text: '房屋正中（太极点）' }] }];
 			const ml = [];
-			if (!an.members.length) ml.push({ text: '暂无成员，请在户型图上放置成员标记。', tone: 'muted' });
+			if (!an.members.length) ml.push({ text: '还没有放成员。', tone: 'muted' });
 			an.members.forEach((m) => {
-				if (!m.roomGua || !m.hex) { ml.push({ text: `${m.role}（${m.benmingGua}）：标记未落在盘内`, tone: 'muted' }); return; }
+				if (!m.roomGua || !m.hex) { ml.push({ k: `${m.role}（${m.benmingGua}）`, text: '标记没有落在盘里', tone: 'muted' }); return; }
 				const tag = (m.meta && m.meta.tag) || 'neutral';
-				const tone = tag === 'caution' ? 'bad' : tag === 'auspicious' ? 'good' : 'normal';
-				const rk = m.rankShift && m.rankShift.dir !== '平' ? `　${m.rankShift.dir} ${m.rankShift.years} 年` : '';
-				const sx = m.shenxing && m.shenxing.same ? '　名位相同·家和' : '';
-				ml.push({ text: `${m.role} · 居${m.roomDir} · ${m.hex.name}（应期 ${m.timing ? m.timing.window : ''}${rk}${sx}）`, tone });
-				if (m.text && m.text.xiang) ml.push({ text: `　${m.text.xiang}`, tone: 'muted' });
+				ml.push({ k: m.role, text: `住${m.roomDir}，得${m.hex.name}`, tone: tag === 'caution' ? 'bad' : tag === 'auspicious' ? 'good' : '' });
+				const more = [m.timing ? `应期 ${m.timing.window}` : '', m.rankShift && m.rankShift.dir !== '平' ? `应期约${m.rankShift.dir} ${m.rankShift.years} 年` : '', m.shenxing && m.shenxing.same ? '名位相同，家和' : ''].filter(Boolean).join('　');
+				if (more) ml.push({ k: ' ', text: more, tone: 'muted' });
+				const t = m.text || {};
+				[['象意', t.xiang], ['婚姻', t.marriage], ['事业', t.career], ['健康', t.health]].forEach(([k, v]) => { if (v) ml.push({ k: ' ', text: `${k}：${v}` }); });
 			});
-			secs.push({ title: '成员卦象', accent: '#1497a8', lines: ml });
+			secs.push({ title: '成员卦象', lines: ml });
 			if (an.features.length) {
-				secs.push({ title: '四类象格局', accent: '#cf1322', lines: an.features.map((f) => ({
-					text: f.judge ? f.judge.text : `${f.label}：标记未落在盘内`,
-					tone: f.judge && f.judge.tag === 'caution' ? 'bad' : f.judge && f.judge.tag === 'auspicious' ? 'good' : 'normal',
+				secs.push({ title: '四类象格局', lines: an.features.map((f) => ({
+					k: f.label, text: f.judge ? f.judge.text : '标记没有落在盘里',
+					tone: f.judge && f.judge.tag === 'caution' ? 'bad' : f.judge && f.judge.tag === 'auspicious' ? 'good' : (f.judge ? '' : 'muted'),
 				})) });
 			}
-			const adv = an.members.filter((m) => m.text).map((m) => `${m.role} · ${m.hex ? m.hex.name : ''}：${m.text.advice}`);
-			if (adv.length) secs.push({ title: '改运建议', accent: '#b88a3e', lines: L(adv) });
-			return { title: '八卦阳宅判定报告', sections: secs };
+			const adv = an.members.filter((m) => m.text && m.text.advice).map((m) => ({ k: m.role, text: m.text.advice }));
+			if (adv.length) secs.push({ title: '改运建议', lines: adv });
+			const got = an.members.filter((m) => m.hex);
+			return { title: '八卦阳宅', lead: got.length ? `${got.map((m) => `${m.role}得${m.hex.name}`).join('，')}。` : '', sections: secs };
 		}
 		const na = this.buildNaqiAnalysis();
-		const period = this.periodMode === 'current' ? '1964-2044' : '2044-2124';
-		const gradeColor = na.grade === '吉' ? '#b88a3e' : na.grade === '平' ? '#1497a8' : '#cf1322';
 		const w = na.markers.filter((m) => m.category === 'wind');
 		const wa = na.markers.filter((m) => m.category === 'water' && !m.kitchen);
-		const summary = `气位 ${w.filter((m) => m.ok && m.sector).length}/${w.length} 合适，水位 ${wa.filter((m) => m.ok && m.sector).length}/${wa.length} 合适。`;
-		const secs = [];
-		secs.push({ title: '起盘信息', accent: '#b88a3e', lines: L([`单元门 ${formatAngle(this.unitAzimuth)}　入户门 ${formatAngle(this.doorImageAngle)}　盘旋转 ${formatAngle(this.getDiskRotation())}　运期 ${period}`]) });
-		secs.push({ title: `吉凶评分 ${na.score} 分（${na.grade}）`, accent: gradeColor, lines: L([summary]) });
-		const mkLines = na.markers.length ? na.markers.map((m) => ({
-			text: `${m.label}：${m.sector ? `${m.sector.name} · ${m.actual === 'wind' ? '气位' : '水位'}` : (m.center ? '中宫(盘心,不计)' : '未定位')}（${m.category === 'neutral' ? '观察' : m.kitchen ? '厨房' : m.ok ? '位置合适' : '位置冲突'}）`,
-			tone: m.category === 'neutral' ? 'muted' : (m.ok || m.kitchen) ? 'good' : m.sector ? 'bad' : 'muted',
-		})) : [{ text: '暂无标记', tone: 'muted' }];
-		secs.push({ title: '标记判定', accent: '#1497a8', lines: mkLines });
-		const harmL = na.markers.filter((m) => m.harm).map((m) => ({ text: `${m.label}：${m.harm.affect}`, tone: 'bad' }));
-		(na.houseHarms || []).forEach((h) => harmL.push({ text: `${h.label}：${h.affect}`, tone: 'bad' }));
-		if (harmL.length) secs.push({ title: '破局危害', accent: '#cf1322', lines: harmL });
-		if (na.dragonTiger) secs.push({ title: '龙虎灶台', accent: '#b88a3e', lines: L([`${na.dragonTiger.pattern}：${na.dragonTiger.text}`]) });
-		const rem = (na.remedies || []).flatMap((r) => r.items);
-		if (rem.length) secs.push({ title: '缓解建议', accent: '#1497a8', lines: L(rem) });
-		return { title: '纳气盘判定报告', sections: secs };
+		const secs = [{ title: '起盘信息', lines: [
+			{ k: '单元门', text: formatAngle(this.unitAzimuth) }, { k: '入户门', text: formatAngle(this.doorImageAngle) }, { k: '盘旋转', text: formatAngle(this.getDiskRotation()) },
+			{ k: '运期', text: this.periodMode === 'current' ? '1964–2044' : '2044–2124' }] }];
+		secs.push({ title: na.markers.length ? `吉凶评分 ${na.score} 分（${na.grade}）` : '吉凶评分', lines: [{ text: `气位 ${w.filter((m) => m.ok && m.sector).length}/${w.length} 合适，水位 ${wa.filter((m) => m.ok && m.sector).length}/${wa.length} 合适。` }] });
+		secs.push({ title: '标记判定', lines: na.markers.length ? na.markers.map((m) => ({
+			k: m.label,
+			text: `${m.sector ? `${dirText(m.sector.name)}，${m.actual === 'wind' ? '气位' : '水位'}` : (m.center ? '在盘心，不计' : '未定位')}${m.center ? '' : `，${m.category === 'neutral' ? '观察' : m.kitchen ? '归厨房看' : m.sector ? (m.ok ? '位置合适' : '位置冲突') : '不计'}`}`,
+			tone: m.category === 'neutral' || !m.sector ? 'muted' : (m.ok || m.kitchen) ? 'good' : 'bad',
+		})) : [{ text: '还没有标记。', tone: 'muted' }] });
+		const harmL = na.markers.filter((m) => m.harm).map((m) => ({ k: m.label, text: m.harm.affect, tone: 'bad' }));
+		(na.houseHarms || []).forEach((h) => harmL.push({ k: h.label, text: h.affect, tone: 'bad' }));
+		if (harmL.length) secs.push({ title: '破局危害', lines: harmL });
+		if (na.dragonTiger) secs.push({ title: '龙虎灶台', lines: [{ k: na.dragonTiger.pattern, text: na.dragonTiger.text }] });
+		if (na.probe && na.probe.items.length) secs.push({ title: `移动盘（${na.probe.centerLabel}为太极）`, lines: na.probe.items.map((i) => ({ k: i.label, text: `${dirText(i.sectorName)}${i.windOrWater ? (i.windOrWater === 'wind' ? '，气位' : '，水位') : ''}` })) });
+		const rem = (na.remedies || []).flatMap((r) => r.items).map((text) => ({ text }));
+		if (rem.length) secs.push({ title: '缓解建议', lines: rem });
+		return { title: '纳气盘', lead: na.markers.length ? `综合 ${na.score} 分，${na.grade}。` : '', sections: secs };
 	},
 
 	buildReportCanvas() {
 		const composite = this.renderCompositeCanvas();
 		if (!composite) return null;
-		const { title, sections } = this.reportSections();
-		const W = 1080;
-		const PAD = 40;
-		const GAP = 12;
-		const LH = 23;
-		const HEADER = 78;
-		const FOOTER = 46;
-		const contentW = W - PAD * 2;
-		const innerW = contentW - 36;
-		const scaleImg = Math.min(1, contentW / composite.width);
-		const imgW = Math.round(composite.width * scaleImg);
-		const imgH = Math.round(composite.height * scaleImg);
-		const imgX = Math.round((W - imgW) / 2);
-		const wrap = (ctx, text, maxWidth) => {
-			const chars = `${text}`.split('');
-			const out = [];
-			let line = '';
-			chars.forEach((ch) => { const t = line + ch; if (ctx.measureText(t).width > maxWidth && line) { out.push(line); line = ch; } else line = t; });
-			if (line) out.push(line);
-			return out;
-		};
-		const round = (ctx, x, y, ww, hh, r) => {
-			ctx.beginPath();
-			ctx.moveTo(x + r, y); ctx.arcTo(x + ww, y, x + ww, y + hh, r); ctx.arcTo(x + ww, y + hh, x, y + hh, r);
-			ctx.arcTo(x, y + hh, x, y, r); ctx.arcTo(x, y, x + ww, y, r); ctx.closePath();
-		};
-		const measure = document.createElement('canvas').getContext('2d');
-		measure.font = '14px "PingFang SC", sans-serif';
-		const blocks = sections.map((sec) => {
-			const wl = [];
-			sec.lines.forEach((ln) => { wrap(measure, ln.text, innerW).forEach((row) => wl.push({ text: row, tone: ln.tone })); });
-			return { ...sec, wl, h: 30 + wl.length * LH + 16 };
+		const { title, lead, sections } = sayReport(this.reportSections());
+		const now = new Date();
+		return buildReportPage({
+			eyebrow: `${say('星阙')} · ${say('风水')}　${sayDay(now)}`,
+			title, lead, image: composite, sections, foot: say('方位的吉凶只作参考，还要合着住的人的命盘一起看。'),
 		});
-		const bodyH = blocks.reduce((s, b) => s + b.h + GAP, 0);
-		const H = HEADER + PAD + imgH + PAD + bodyH + FOOTER;
-		const cv = document.createElement('canvas');
-		cv.width = W; cv.height = H;
-		const c = cv.getContext('2d');
-		c.fillStyle = '#faf7f0'; c.fillRect(0, 0, W, H);
-		c.fillStyle = '#b88a3e'; c.fillRect(0, 0, W, HEADER);
-		c.fillStyle = '#fffaf0'; c.font = 'bold 26px "PingFang SC", sans-serif';
-		c.fillText(title, PAD, 42);
-		c.fillStyle = 'rgba(255,250,240,0.86)'; c.font = '13px "PingFang SC", sans-serif';
-		const skinLabel = (DISK_SKINS.find((s) => s.key === this.diskSkin) || {}).label || '绘制盘';
-		c.fillText(`星阙 · 风水　|　生成 ${new Date().toLocaleString()}　|　盘面 ${skinLabel}`, PAD, 64);
-		let y = HEADER + PAD;
-		c.save();
-		c.shadowColor = 'rgba(0,0,0,0.14)'; c.shadowBlur = 12; c.shadowOffsetY = 4;
-		round(c, imgX, y, imgW, imgH, 8); c.fillStyle = '#fff'; c.fill();
-		c.restore();
-		c.drawImage(composite, 0, 0, composite.width, composite.height, imgX, y, imgW, imgH);
-		round(c, imgX, y, imgW, imgH, 8); c.strokeStyle = 'rgba(0,0,0,0.14)'; c.lineWidth = 1; c.stroke();
-		y += imgH + PAD;
-		blocks.forEach((b) => {
-			round(c, PAD, y, contentW, b.h, 10); c.fillStyle = '#ffffff'; c.fill();
-			c.strokeStyle = 'rgba(0,0,0,0.06)'; c.lineWidth = 1; c.stroke();
-			c.fillStyle = b.accent || '#b88a3e'; round(c, PAD, y, 4, b.h, 2); c.fill();
-			c.fillStyle = '#1b1812'; c.font = 'bold 16px "PingFang SC", sans-serif';
-			c.fillText(b.title, PAD + 18, y + 26);
-			let ty = y + 50;
-			c.font = '14px "PingFang SC", sans-serif';
-			b.wl.forEach((ln) => {
-				c.fillStyle = ln.tone === 'bad' ? '#cf1322' : ln.tone === 'good' ? '#0f8a78' : ln.tone === 'muted' ? '#8a8276' : '#3a342a';
-				c.fillText(ln.text, PAD + 18, ty); ty += LH;
-			});
-			y += b.h + GAP;
-		});
-		c.fillStyle = '#8a8276'; c.font = '12px "PingFang SC", sans-serif';
-		c.fillText('本报告为方位之参考，吉凶需合命盘综合参看。', PAD, y + 22);
-		return cv;
 	},
 
-	// 导出内容永远是简体原文(界面繁体时 canvas 画字不转换,见 utils/scriptMode.withOriginalScript)
+	exportName(kind) { return `${say(this.techMode === 'bagua' ? '八卦阳宅' : '纳气盘')}-${say(kind)}`; },
+
 	exportReportPng() {
-		return withOriginalScript(() => this._exportReportPngRaw());
-	},
-
-	_exportReportPngRaw() {
 		const rc = this.buildReportCanvas();
 		if (!rc) return;
-		const name = this.techMode === 'bagua' ? '八卦阳宅-判定报告.png' : '纳气盘-判定报告.png';
-		this.downloadDataUrl(name, rc.toDataURL('image/png'));
+		return this.downloadDataUrl(`${this.exportName('判定报告')}.png`, rc.toDataURL('image/png'));
 	},
 
-	// 导出内容永远是简体原文(界面繁体时 canvas 画字不转换,见 utils/scriptMode.withOriginalScript)
-	exportReportPdf() {
-		return withOriginalScript(() => this._exportReportPdfRaw());
-	},
-
-	_exportReportPdfRaw() {
+	printReport() {
 		const rc = this.buildReportCanvas();
 		if (!rc) return;
-		const dataUrl = rc.toDataURL('image/png');
-		const reportTitle = this.techMode === 'bagua' ? '八卦阳宅判定报告' : '纳气盘判定报告';
+		const urls = splitPages(rc).map((page) => page.toDataURL('image/png'));
 		// 隐藏 iframe 打印(桌面 webview 吞 window.open 新窗口,旧写法点了没反应)
-		return printHtmlDocument([
-			`<!doctype html><html><head><meta charset="utf-8"><title>${reportTitle}</title>`,
-			'<style>body{margin:0;padding:24px;font-family:"PingFang SC",sans-serif;background:#fff;}img{width:100%;max-width:100%;}</style>',
-			'</head><body>',
-			`<img src="${dataUrl}" />`,
-			'</body></html>',
-		].join(''));
+		return printHtmlDocument(printPagesHtml(this.exportName('判定报告'), urls));
 	},
 
 	// ── 纳气盘法分析（破局危害 / 双卫 / 龙虎 / 评分 / 移动盘）─────

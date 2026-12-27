@@ -4,6 +4,9 @@
 import React from 'react';
 import { AstroFont } from '../../../constants/AstroConst';
 import { figureAltName, signGlyph, PLANET_GLYPH_BY_EN, MALAGASY_NAMES, FIGURE_SLOTS, FIGURE_GROUPS, TENANCY_GRADE_ZH, TENANCY_GRADE_MARK, ELEMENT_ZH_BY_EN, VIA_LINE_ZH, VIA_SIDE_ZH } from './tables';
+import { BOARD_PROSE_ATTR } from '../../../utils/scriptModeScope';
+
+const PROSE = { [BOARD_PROSE_ATTR]: '' };   // 盘心的题字是界面文字:日文界面照常译
 
 export const shieldViewMethods = {
 	// 当前记号样式:传本设置优先,回落点阵。dots 点阵 / lines 单双线 / bindu_rekha 点线 / tablets 开合片。
@@ -82,7 +85,7 @@ export const shieldViewMethods = {
 											{ten && ten.grade ? (
 												<span
 													className={`horosa-geomancy-shield-tenancy is-${ten.grade}`}
-													title={`${ELEMENT_ZH_BY_EN[ten.figure_element]}入${ELEMENT_ZH_BY_EN[ten.position_element]}位 · ${(TENANCY_GRADE_ZH[ten.grade] || {}).t}:${(TENANCY_GRADE_ZH[ten.grade] || {}).d}`}
+													title={`${ELEMENT_ZH_BY_EN[ten.figure_element]}入${ELEMENT_ZH_BY_EN[ten.position_element]}位 · ${(TENANCY_GRADE_ZH[ten.grade] || {}).t}：${(TENANCY_GRADE_ZH[ten.grade] || {}).d}`}
 												>{TENANCY_GRADE_MARK[ten.grade]}</span>
 											) : null}
 											</div>
@@ -123,7 +126,6 @@ export const shieldViewMethods = {
 		const onPath = new Set(Array.isArray(vp.path) ? vp.path : []);
 
 		const W = 1010, H = 700;
-		const COLW = W / 8;
 		// 各层节点中心:顶层八列,逐层折半居中
 		const rowY = [86, 256, 426, 588];
 		const top = [...M.slice(0, 4), ...D.slice(0, 4)];
@@ -208,8 +210,8 @@ export const shieldViewMethods = {
 					金字塔盘 · 生成树{rtl ? ' · 自右向左' : ''}
 					<span className="horosa-geomancy-pyr-tip">
 						{selTriad
-							? `亲缘三元 ${selTriad.label}:${(selTriad.parents || []).join(' ⊕ ')} = ${selTriad.child}(再点取消)`
-							: (sel ? '已高亮其两源(再点取消)' : '点判官/证/甥可溯其亲缘三元(父·父→子)')}
+							? `亲缘三元 ${selTriad.label}：${(selTriad.parents || []).join(' ⊕ ')} = ${selTriad.child}(再点取消)`
+							: (sel ? '已高亮其两源(再点取消)' : '')}
 					</span>
 					{/* [寻源四线] 传本:由法官之阳爻上溯,四线各主一层面;线切换即改高亮路径 */}
 					{veAll ? (
@@ -226,7 +228,7 @@ export const shieldViewMethods = {
 						</span>
 					) : null}
 					{ve && !ve.traceable
-						? <span className="horosa-geomancy-pyr-vp">{`${(VIA_LINE_ZH[line] || {}).n}线:法官此行阴爻,不可由此寻源`}</span>
+						? <span className="horosa-geomancy-pyr-vp">{`${(VIA_LINE_ZH[line] || {}).n}线：法官此行阴爻，不可由此寻源`}</span>
 						: (vp.through
 							? (
 								<span className="horosa-geomancy-pyr-vp is-through">
@@ -337,8 +339,8 @@ export const shieldViewMethods = {
 						});
 						return out;
 					})()}
-					<text x={C} y={C - 9} className="horosa-geomancy-wheel-center-title" textAnchor="middle">地占占星</text>
-					<text x={C} y={C + 14} className="horosa-geomancy-wheel-center-sub" textAnchor="middle">{(reading && reading.ascendantSignZh) || ''}</text>
+					<text x={C} y={C - 9} {...PROSE} className="horosa-geomancy-wheel-center-title" textAnchor="middle">地占占星</text>
+					<text x={C} y={C + 14} {...PROSE} className="horosa-geomancy-wheel-center-sub" textAnchor="middle">{(reading && reading.ascendantSignZh) || ''}</text>
 				</svg>
 			</div>
 		);
@@ -443,7 +445,7 @@ export const shieldViewMethods = {
 									<div className="horosa-geomancy-sikidy-hint">问者列与以上各列同形 —— 事之所系即在此。</div>
 								</div>
 							) : (
-								<div className="horosa-geomancy-sikidy-hint">问者列与各主题列皆不同形:无直指之应,当以诸侯／奴隶分野与全局形势断。</div>
+								<div className="horosa-geomancy-sikidy-hint">问者列与各主题列皆不同形：无直指之应，当以诸侯／奴隶分野与全局形势断。</div>
 							)}
 						</div>
 					);
@@ -460,7 +462,7 @@ export const shieldViewMethods = {
 						))}
 					</div>
 					<div className="horosa-geomancy-sikidy-hint">
-						区域差异大;所据基准仅载名与词义、未载其与十六图形之配对,故不作配对显示。
+						区域差异大；所据基准仅载名与词义、未载其与十六图形之配对，故不作配对显示。
 					</div>
 				</details>
 			</div>

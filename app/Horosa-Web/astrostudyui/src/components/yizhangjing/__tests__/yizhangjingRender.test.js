@@ -105,3 +105,11 @@ describe('一掌经 中/右双活 · 开关真联动（防死开关）', () => {
 		expect(std).not.toBe(vr);
 	});
 });
+
+test('十二宫格四行字都在正常排版里:盘矮时格子自己长高,宫名不叠在道品上', () => {
+	// eslint-disable-next-line global-require
+	const less = require('fs').readFileSync(require('path').join(__dirname, '../yizhangjing.less'), 'utf8');
+	const cell = less.slice(less.indexOf('.horosa-yizhangjing-cell {'), less.indexOf('.horosa-yizhangjing-hub {'));
+	expect(cell).toMatch(/\.cell-foot \{/);
+	expect(cell).not.toMatch(/position:\s*absolute/);
+});

@@ -2,9 +2,11 @@
 // 配色统一走 --horosa-* 暗黑令牌 + 五行(八字)色板,明暗两态均清晰。
 import React from 'react';
 import { XQCurrentMark } from '../xq-icons';
+import { EN_KEEP_CLASS } from '../../utils/scriptMode';
 import { liuyaoStatusTags } from '../gua/liuyaoStatusTags';
 import { CHISHI_JUE, FADONG_JUE, LIUSHEN_FADONG, YAOWEI_XIANG, ZHANLEI_GANGYAO, GU_FU, MINGJIA_TABLE } from '../gua/liuyaoReference';
 import { ZHI_CANGGAN, TIANGAN_HE_HUA, LIUCHONG, LIUHE, SANHE, SANHUI, HAI, PO, DIZHI, TIANGAN, CHANGSHENG_START, CHANGSHENG_START_ALT, LIUSHEN_START, JIANYAO_ROLE, JIANYAO_DONG_NOTE, jianYaoSpanText } from '../gua/LiuYaoConst';
+import { useUiLongLabels } from '../../utils/uiEnglish';
 
 // 设计令牌(暗黑友好,带回落)
 const C = {
@@ -22,11 +24,11 @@ const C = {
 };
 // 五行(八字)色 —— 六亲按其爻五行着色,与全 app 干支配色统一
 const WX_COLOR = {
-	木: 'var(--horosa-bazi-wood, #66c486)',
-	火: 'var(--horosa-bazi-fire, #ff5f50)',
-	土: 'var(--horosa-bazi-earth, #c08a4c)',
-	金: 'var(--horosa-bazi-metal, #5e6266)',
-	水: 'var(--horosa-bazi-water, #5f8fff)',
+	木: 'var(--horosa-bazi-wood)',
+	火: 'var(--horosa-bazi-fire)',
+	土: 'var(--horosa-bazi-earth)',
+	金: 'var(--horosa-bazi-metal)',
+	水: 'var(--horosa-bazi-water)',
 };
 const WANGSHUAI_COLOR = { 旺: C.jade, 相: C.jade, 休: C.muted, 囚: C.danger, 死: C.danger };
 
@@ -45,7 +47,7 @@ function Cell({ children, style, title, align }){
 	);
 }
 function Th({ children, style }){
-	return <th style={{ padding: '6px 7px', borderBottom: `1.5px solid ${C.lineStrong}`, color: C.label, fontWeight: 600, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap', ...style }}>{children}</th>;
+	return <th style={{ padding: '6px 7px', borderBottom: `1.5px solid ${C.lineStrong}`, color: C.label, fontWeight: 600, fontSize: 12, textAlign: 'left', whiteSpace: 'var(--horosa-label-ws, nowrap)', ...style }}>{children}</th>;
 }
 
 // ── 旬空卡(右栏顶) ──
@@ -76,24 +78,21 @@ export function LiuYaoZhuangTable({ analysis, movingSet, title, hideXunKong, sim
 	const showWs = !(settings && settings.wangShuaiCol === false);
 	const tipsOn = !(settings && settings.showTips === false);
 	const simp = simplifyPositions || null;
+	const cols = 2 + [showLiu, showWs].filter(Boolean).length;
+	const top = { borderBottom: 0, paddingBottom: 1, verticalAlign: 'top' };   // 一爻两层:上层主字,下层小字(伏神 / 日月 / 状态 / 神煞 / 动变),右栏里不用左右拖
 	const rows = (settings && settings.writeDir === 'topDown') ? yaos.slice() : yaos.slice().reverse(); // 上爻在上(默认)/初爻在上
 	return (
 		<div>
 			{title ? <div style={{ fontSize: 13, fontWeight: 600, color: C.label, margin: '2px 0 6px' }}>{title}</div> : null}
 			{hideXunKong ? null : <LiuYaoXunKong analysis={analysis} />}
-			<div style={{ overflowX: 'auto', border: `1px solid ${C.line}`, borderRadius: 8 }}>
+			<div style={{ border: `1px solid ${C.line}`, borderRadius: 8 }}>
 				<table style={{ borderCollapse: 'collapse', fontSize: 13, width: '100%', color: C.text }}>
 					<thead>
 						<tr style={{ background: C.accentSoft }}>
 							{showLiu ? <Th>六神</Th> : null}
-							<Th>伏神</Th>
-							<Th>本卦六爻</Th>
+							<Th style={{ width: '100%' }}>本卦六爻</Th>
 							<Th style={{ textAlign: 'center' }}>世应</Th>
 							{showWs ? <Th style={{ textAlign: 'center' }}>旺衰</Th> : null}
-							<Th>日·月</Th>
-							<Th>状态</Th>
-							{showSha ? <Th>神煞</Th> : null}
-							{showBian ? <Th>动→变</Th> : null}
 						</tr>
 					</thead>
 					<tbody>
@@ -107,33 +106,37 @@ export function LiuYaoZhuangTable({ analysis, movingSet, title, hideXunKong, sim
 							const statusTags = liuyaoStatusTags(y, settings).map((x)=>({ t: x.t, c: C[x.tone] || C.muted, title: x.title }));
 							const isShen = shenBody && y.zhi === shenBody;
 							return (
-								<tr key={y.pos} style={isMoving ? { background: C.accentSoft } : null}>
-									{showLiu ? <Cell style={{ color: C.muted }}>{liu}</Cell> : null}
-									<Cell style={{ color: C.muted, fontSize: 12 }}>
-										{fu && fu.liuqin ? <span><span style={{ color: WX_COLOR[fu.wuxing] || C.muted }}>{fu.zhi}{fu.wuxing}</span>{fu.liuqin}</span> : '—'}
-									</Cell>
-									<Cell>
+								<React.Fragment key={y.pos}>
+								<tr style={isMoving ? { background: C.accentSoft } : null}>
+									{showLiu ? <Cell style={{ ...top, color: C.muted }}>{liu}</Cell> : null}
+									<Cell style={{ ...top, whiteSpace: 'normal' }}>
 										<span style={{ fontFamily: 'monospace', fontSize: 16, color: isMoving ? C.accent : C.text, marginRight: 6 }}>{yaoSymbol(y.yin)}</span>
 										{simp && !simp.has(y.pos) ? (
 											<span style={{ color: C.muted }}>{y.zhi}</span>
 										) : (<>
 										<span title={tipsOn && ZHI_CANGGAN[y.zhi] ? `藏干 ${ZHI_CANGGAN[y.zhi]}` : undefined} style={{ color: WX_COLOR[y.wuxing] || C.text, fontWeight: 600, cursor: tipsOn && ZHI_CANGGAN[y.zhi] ? 'help' : undefined }}>{(analysis.gans && analysis.gans[idx]) || ''}{y.zhi}{y.wuxing}</span>
 										<span style={{ color: C.text, marginLeft: 2 }}>{y.liuqin}</span>
-											<span style={{ color: C.muted, marginLeft: 6, fontSize: 11 }}>{yaoTi(y.pos, y.yin)}</span>
+											<span style={{ color: C.muted, marginLeft: 6, fontSize: 11, whiteSpace: 'nowrap' }}>{yaoTi(y.pos, y.yin)}</span>
 										</>)}
 										{isMoving ? <span style={{ color: C.accent, marginLeft: 4, fontSize: 12 }}>{y.yin ? '✕' : '○'}</span> : null}
 										{isShen ? <span title={tipsOn ? '卦身' : undefined} style={{ marginLeft: 4, color: C.cinnabar }}>★</span> : null}
 									{analysis.shiShen && analysis.shiShen.pos === y.pos ? <span title={tipsOn ? '世身' : undefined} style={{ marginLeft: 4, color: C.accent }}>◆</span> : null}
 									</Cell>
-									<Cell align="center" style={{ fontWeight: 700, color: y.shiYing === '世' ? C.cinnabar : (y.shiYing === '应' ? C.accent : C.muted) }}>{y.shiYing || ''}</Cell>
-									{showWs ? <Cell align="center" style={{ color: WANGSHUAI_COLOR[y.wangShuai] || C.text, fontWeight: 600 }}>{y.wangShuai}</Cell> : null}
-									<Cell style={{ fontSize: 11, lineHeight: 1.5 }}>{riYueMiniCell(analysis, idx)}</Cell>
-									<Cell style={{ fontSize: 12 }}>
-										{statusTags.length ? statusTags.map((s, i) => (<span key={i} title={tipsOn ? (s.title || undefined) : undefined} style={{ color: s.c, marginRight: 5, cursor: tipsOn && s.title ? 'help' : undefined }}>{s.t}</span>)) : <span style={{ color: C.muted }}>—</span>}
-									</Cell>
-									{showSha ? <Cell style={{ fontSize: 12, color: C.muted }}>{(shaList || []).join('·') || '—'}</Cell> : null}
-									{showBian ? <Cell style={{ fontSize: 12 }}>{renderBianCell(analysis, y.pos)}</Cell> : null}
+									<Cell align="center" style={{ ...top, fontWeight: 700, color: y.shiYing === '世' ? C.cinnabar : (y.shiYing === '应' ? C.accent : C.muted) }}>{y.shiYing || ''}</Cell>
+									{showWs ? <Cell align="center" style={{ ...top, color: WANGSHUAI_COLOR[y.wangShuai] || C.text, fontWeight: 600 }}>{y.wangShuai}</Cell> : null}
 								</tr>
+								<tr style={isMoving ? { background: C.accentSoft } : null}>
+									<td colSpan={cols} style={{ padding: '0 7px 6px', borderBottom: `1px solid ${C.line}`, lineHeight: 1.6 }}>
+										<span className="gzb-notes">
+											{fu && fu.liuqin ? <Note k="伏神"><span style={{ color: WX_COLOR[fu.wuxing] || C.muted }}>{fu.zhi}{fu.wuxing}</span><span>{fu.liuqin}</span></Note> : null}
+											{riYueMiniCell(analysis, idx)}
+											{statusTags.length ? <Note k="状态">{statusTags.map((x, i) => (<span key={i} title={tipsOn ? (x.title || undefined) : undefined} style={{ color: x.c, cursor: tipsOn && x.title ? 'help' : undefined }}>{x.t}</span>))}</Note> : null}
+											{showSha && shaList && shaList.length ? <Note k="神煞">{shaList.map((x, i)=><span key={x} style={{ color: C.muted }}>{i ? '·' : ''}{x}</span>)}</Note> : null}
+											{showBian && isMoving ? <Note k="动→变">{renderBianCell(analysis, y.pos)}</Note> : null}
+										</span>
+									</td>
+								</tr>
+								</React.Fragment>
 							);
 						})}
 					</tbody>
@@ -149,22 +152,23 @@ export function LiuYaoZhuangTable({ analysis, movingSet, title, hideXunKong, sim
 	);
 }
 
-// 装卦表紧凑「日·月」列:两行小标签(生=jade/克冲破=danger/合=accent/值=cinnabar),完整 why 走 title。
+// 装卦表下层的一项:小标签 + 内容,项与项之间留空,放不下折到下一行
+function Note({ k, title, children }){ return <span className="gzb-note" title={title} style={{ cursor: title ? 'help' : undefined }}><span className="gzb-note-k">{k}</span>{children}</span>; }
+
+// 装卦表「日」「月」两项(生=jade/克冲破=danger/合=accent/值=cinnabar),完整 why 走 title。
 function ryTagTone(tone){ return tone === 'bad' ? C.danger : tone === 'good' ? C.jade : C.accent; }
 function ryMiniLine(label, rel){
 	const tags = (rel && rel.tags) || [];
 	const why = tags.map((t) => t.why).filter(Boolean).join('·');
 	return (
-		<div title={why || undefined} style={{ cursor: why ? 'help' : undefined }}>
-			<span style={{ color: C.muted }}>{label}</span>
-			{tags.length ? tags.map((t, i) => <span key={i} style={{ color: ryTagTone(t.tone), marginLeft: 3 }}>{t.t}</span>) : <span style={{ color: C.muted, marginLeft: 3 }}>—</span>}
-		</div>
+		<Note k={label} title={why || undefined}>
+			{tags.length ? tags.map((t, i) => <span key={i} style={{ color: ryTagTone(t.tone) }}>{t.t}</span>) : <span style={{ color: C.muted }}>—</span>}
+		</Note>
 	);
 }
 function riYueMiniCell(analysis, idx){
 	const ry = analysis.riYue && analysis.riYue.perYao ? analysis.riYue.perYao[idx] : null;
-	if(!ry){ return <span style={{ color: C.muted }}>—</span>; }
-	return (<span>{ryMiniLine('日', ry.day)}{ryMiniLine('月', ry.month)}</span>);
+	return ry ? <>{ryMiniLine('日', ry.day)}{ryMiniLine('月', ry.month)}</> : null;
 }
 
 function renderBianCell(analysis, pos){
@@ -263,11 +267,12 @@ function hasFu(analysis){ return analysis.yaos && analysis.yaos.some((y) => y.fu
 
 // ── 神煞视图(概览):各神煞落支 + 临爻 ──
 export function LiuYaoShenShaView({ analysis }){
+	const nameW = useUiLongLabels() ? 108 : 84;   // 英文「Robbery Sha」写满 84,与后面的支名挨在一起
 	if(!analysis || !analysis.shenSha){ return null; } // 神煞开关关 → 不显
 	const shaMap = analysis.shenSha.shaMap || {};
 	const perYao = analysis.shenSha.perYao || [];
 	const names = Object.keys(shaMap);
-	if(!names.length){ return <div style={{ color: C.muted, fontSize: 12 }}>(已启用神煞,本盘无落支)</div>; }
+	if(!names.length){ return <div style={{ color: C.muted, fontSize: 12 }}>(已启用神煞，本盘无落支)</div>; }
 	return (
 		<div style={{ border: `1px solid ${C.line}`, borderRadius: 8, overflow: 'hidden' }}>
 			{names.map((nm, i) => {
@@ -275,7 +280,7 @@ export function LiuYaoShenShaView({ analysis }){
 				const onYao = perYao.filter((y) => y.shensha && y.shensha.indexOf(nm) >= 0).map((y) => `${y.pos}爻`);
 				return (
 					<div key={nm} style={{ display: 'flex', padding: '6px 10px', background: i % 2 ? 'transparent' : C.accentSoft, borderBottom: i < names.length - 1 ? `1px solid ${C.line}` : 'none', fontSize: 13 }}>
-						<div style={{ width: 84, color: C.label, fontWeight: 600, flex: '0 0 auto' }}>{nm}</div>
+						<div style={{ width: nameW, paddingRight: 8, boxSizing: 'border-box', color: C.label, fontWeight: 600, flex: '0 0 auto' }}>{nm}</div>
 						<div style={{ flex: 1 }}>
 							<span style={{ color: C.accent }}>{zhis.join('、')}</span>
 							<span style={{ color: onYao.length ? C.cinnabar : C.muted, marginLeft: 10 }}>{onYao.length ? `临 ${onYao.join('/')}` : '不上卦'}</span>
@@ -326,7 +331,7 @@ export function LiuYaoRiYueView({ analysis }){
 	return (
 		<MCard title="日辰 · 月建 对六爻的引动">
 			<div style={{ fontSize: 12, color: C.muted, marginBottom: 6, lineHeight: 1.7 }}>
-				日辰 <b style={{ color: C.cinnabar }}>{ry.dayGan}{ry.dayZhi}</b> 为断卦之君,能生克冲合全卦;月建 <b style={{ color: C.jade }}>{ry.monthGan}{ry.monthZhi}</b> 司令,主一月旺衰。铁律:爻不反作用于月日。
+				日辰 <b style={{ color: C.cinnabar }}>{ry.dayGan}{ry.dayZhi}</b> 为断卦之君，能生克冲合全卦；月建 <b style={{ color: C.jade }}>{ry.monthGan}{ry.monthZhi}</b> 司令，主一月旺衰。铁律：爻不反作用于月日。
 			</div>
 			<div style={{ display: 'grid', gap: 6 }}>
 				{ry.perYao.slice().reverse().map((p) => (
@@ -395,7 +400,7 @@ export function LiuYaoYueLiuShenView({ analysis }){
 					);
 				})}
 			</div>
-			{!anyHit ? <div style={{ color: C.muted, fontSize: 11.5, marginTop: 4 }}>本卦六爻地支皆不落本月六神之支(六神只值六支,未临属常态)。</div> : null}
+			{!anyHit ? <div style={{ color: C.muted, fontSize: 11.5, marginTop: 4 }}>本卦六爻地支皆不落本月六神之支(六神只值六支，未临属常态)。</div> : null}
 		</MCard>
 	);
 }
@@ -487,7 +492,7 @@ export function LiuYaoDongBianView({ analysis }){
 	if(db.movingCount === 0){
 		return (
 			<div style={{ fontSize: 13, color: C.text }}>
-				<div style={{ color: C.muted, padding: '8px 10px', background: C.accentSoft, borderRadius: 6 }}>无动爻,卦不变(静卦,以世应、用神旺衰断)。</div>
+				<div style={{ color: C.muted, padding: '8px 10px', background: C.accentSoft, borderRadius: 6 }}>无动爻，卦不变(静卦，以世应、用神旺衰断)。</div>
 				<RelatedLine related={related} />
 			</div>
 		);
@@ -608,7 +613,7 @@ function GuFuBlock(){
 				{GU_FU.map((g) => (
 					<details key={g.name} style={{ border: `1px solid ${C.line}`, borderRadius: 8, padding: '6px 9px', background: 'rgba(127,127,127,0.03)' }}>
 						<summary style={{ cursor: 'pointer', color: C.label, fontWeight: 600, fontSize: 12.5 }}>{g.name}<span style={{ color: C.muted, fontWeight: 400, marginLeft: 8 }}>{g.tag}</span></summary>
-						<div style={{ marginTop: 6, fontSize: 12.5, lineHeight: 1.85, color: C.text }}>{g.text}</div>
+						<div className={g.quote ? EN_KEEP_CLASS : undefined} style={{ marginTop: 6, fontSize: 12.5, lineHeight: 1.85, color: C.text }}>{g.text}</div>
 						{g.note ? <div style={{ marginTop: 5, fontSize: 12, color: C.muted, lineHeight: 1.6 }}>{g.note}</div> : null}
 					</details>
 				))}
@@ -662,10 +667,10 @@ function DataTablesBlock(){
 					{row('相破', relPairs(PO))}
 					{row('地支藏干', DIZHI.map((z) => `${z}藏${ZHI_CANGGAN[z]}`).join('　'))}
 					{row('天干五合', Object.keys(TIANGAN_HE_HUA).map((k) => `${k}合${TIANGAN_HE_HUA[k]}`).join('　'))}
-					{row('长生起例', `金长生巳·木长生亥·水长生申·火长生寅·土长生${CHANGSHENG_START['土']}(水土同宫,异说火土同宫在${CHANGSHENG_START_ALT['土']})`)}
+					{row('长生起例', `金长生巳·木长生亥·水长生申·火长生寅·土长生${CHANGSHENG_START['土']}(水土同宫，异说火土同宫在${CHANGSHENG_START_ALT['土']})`)}
 					<div style={{ display: 'flex', padding: '5px 9px', fontSize: 12 }}>
 						<div style={{ width: 66, flex: '0 0 auto', color: C.label, fontWeight: 600 }}>六神起例</div>
-						<div style={{ flex: 1, color: C.text, lineHeight: 1.6 }}>{TIANGAN.map((g) => `${g}起${LIUSHEN_START[g]}`).join('　')}<span style={{ color: C.muted }}>　(按日干,自初爻起顺排青龙→玄武)</span></div>
+						<div style={{ flex: 1, color: C.text, lineHeight: 1.6 }}>{TIANGAN.map((g) => `${g}起${LIUSHEN_START[g]}`).join('　')}<span style={{ color: C.muted }}>　(按日干，自初爻起顺排青龙→玄武)</span></div>
 					</div>
 				</div>
 			</details>
@@ -739,13 +744,6 @@ export function LiuYaoTianshiView({ analysis }){
 					))}
 				</div>
 			))}
-			{Array.isArray(ts.notImplemented) && ts.notImplemented.length ? (
-				<div style={{ color: C.muted, fontSize: 11, lineHeight: 1.7, marginTop: 6, paddingTop: 6, borderTop: `1px solid ${C.line}` }}>
-					{ts.notImplemented.map((n)=>(
-						<div key={n.source}>未采:{n.source} —— {n.why}</div>
-					))}
-				</div>
-			) : null}
 		</div>
 	);
 }

@@ -63,7 +63,7 @@ describe('恒星会合段:没有行就不出段头', () => {
 		j.backendStars = { [p.chartId]: [{ star: 'Regulus', cn: '轩辕十四', orb: 0.4 }] };
 		const snap = buildHorarySnapshot(j, r);
 		expect(snap).toContain('[恒星会合]');
-		expect(snap).toMatch(/后端实测（星历全表口径）：.*轩辕十四（差0\.4°\)/);
+		expect(snap).toMatch(/星历实测（全表）：.*轩辕十四（差0\.4°\)/);
 	});
 });
 

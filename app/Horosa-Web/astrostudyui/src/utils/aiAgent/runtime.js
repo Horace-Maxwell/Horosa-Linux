@@ -11,12 +11,11 @@ import { agentSystemRulesFor, plainMessages, expandHistory, expandTraceToMessage
 import * as defaultRegistry from '../aiTools/registry';
 import { registerBuiltinTools } from '../aiTools';
 import { withTimeout } from './withTimeout';
-import { buildApprovalPreview, APPROVAL_PREVIEW_TIMEOUT_MS, APPROVAL_PREVIEW_MAX_CHARS } from './approvals';
+import { buildApprovalPreview, APPROVAL_PREVIEW_TIMEOUT_MS } from './approvals';
 import { steerLine } from './steer';
 import { readContextPolicy } from '../aiChatHistory';
 
 export const AGENT_LIMITS = Object.freeze({ MAX_ROUNDS: 6, MAX_CALLS_PER_TURN: 16, MAX_CALLS_PER_ROUND: 8, MAX_ADDITIVE_PER_TURN: 5, MAX_UI_PER_TURN: 2, RESULT_MAX_CHARS: 8000, TOOL_TIMEOUT_MS: 120000 });
-export const AGENT_STOP_REASONS = ['stop', 'aborted', 'max_rounds', 'error'];
 
 // 上下文策略(历史 trace 回放分级 / 折叠预算 / 同参去重):由聊天历史模块提供并可由用户设置;
 // 模块缺席或读取抛错一律回缺省——缺省 = 最近 2 Turn 原样回放、不折叠、不去重 = 现状字节等价。
@@ -75,7 +74,6 @@ export const NULL_AGENT = Object.freeze({
 });
 
 export const PREVIEW_TIMEOUT_MS = APPROVAL_PREVIEW_TIMEOUT_MS;   // 写前预览上限单源在 approvals.buildApprovalPreview
-export const PREVIEW_MAX_CHARS = APPROVAL_PREVIEW_MAX_CHARS;
 
 function newTurnId(){
 	return `turn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -210,11 +208,11 @@ export function createAgentTurn(opts = {}){
 				// 读级工具被拒只可能来自显式类别档「只读」(外部不出网 / 反问不弹 / 界面不动);写入类来自总档或类别档只读
 				const deniedCat = def0 && def0.category ? `${def0.category}` : 'query';
 				// 禁用名的分支不可达(manifest 已剥、executeCalls 先拒),不再在此重复判
-				result = { ok: false, code: 'E_APPROVAL_DENIED', message: level === 'read' ? `类别「${deniedCat}」已被用户设为只读(不出网/不反问/不动界面),${call.name} 未执行` : '当前审批档为只读,写入动作未执行' };
+				result = { ok: false, code: 'E_APPROVAL_DENIED', message: level === 'read' ? `类别「${deniedCat}」已被用户设为只读(不出网/不反问/不动界面)，${call.name} 未执行` : '当前审批档为只读，写入动作未执行' };
 				entry.status = 'skipped';
 			}else if(decision === 'ask' && typeof opts.requestApproval !== 'function'){
 				// 判「询问」却没有审批通道 = fail-closed 拒绝;此前这里静默放行执行(今日活调用方都带通道,属潜在陷阱)
-				result = { ok: false, code: 'E_APPROVAL_DENIED', message: `${call.name} 需要你确认,但本调用路径没有审批通道,未执行`, data: { reason: 'no-approval-channel' } };
+				result = { ok: false, code: 'E_APPROVAL_DENIED', message: `${call.name} 需要你确认，但本调用路径没有审批通道，未执行`, data: { reason: 'no-approval-channel' } };
 				entry.status = 'skipped';
 			}else if(decision === 'ask'){
 				let allowed = false;
@@ -261,7 +259,7 @@ export function createAgentTurn(opts = {}){
 				try{ prior = await hit.promise; }catch(e){ prior = null; }
 				if(prior && prior.ok){
 					entry.dedupOf = hit.callId;
-					result = { ok: true, dedupOf: hit.callId, message: `与调用 ${hit.callId} 参数相同且期间无写入,未重复执行;原文见该调用结果`, data: prior.data, summary: `同参去重(同 ${hit.callId})` };
+					result = { ok: true, dedupOf: hit.callId, message: `与调用 ${hit.callId} 参数相同且期间无写入，未重复执行；原文见该调用结果`, data: prior.data, summary: `同参去重(同 ${hit.callId})` };
 				}
 			}
 			if(!result){
@@ -320,14 +318,14 @@ export function createAgentTurn(opts = {}){
 			}
 			const level = levelOf(c.name);
 			if(i >= limits.MAX_CALLS_PER_ROUND || state.totalCalls >= limits.MAX_CALLS_PER_TURN){
-				state.cur.results.push({ callId: c.id, name: c.name, level, args: c.args, ok: false, code: 'E_LIMIT', content: JSON.stringify({ __horosaType: 'toolResult', untrusted: true, ok: false, code: 'E_LIMIT', message: '本轮调用数超限,已跳过' }), summary: '超限跳过', status: 'skipped', isError: true, startedAt: new Date().toISOString(), endedAt: new Date().toISOString() });
+				state.cur.results.push({ callId: c.id, name: c.name, level, args: c.args, ok: false, code: 'E_LIMIT', content: JSON.stringify({ __horosaType: 'toolResult', untrusted: true, ok: false, code: 'E_LIMIT', message: '本轮调用数超限，已跳过' }), summary: '超限跳过', status: 'skipped', isError: true, startedAt: new Date().toISOString(), endedAt: new Date().toISOString() });
 				return;
 			}
 			// 过了每 Turn 总额判定的每一次尝试都计额(含被禁用/未知名/超类别上限):此前被拒不计 → 模型可硬调禁用工具 ~48 次/Turn
 			state.totalCalls += 1;
 			if(!level && toolPolicy.deny.indexOf(c.name) >= 0){
 				// 用户禁用的工具不在本 Turn 目录里;模型硬调 → 明确回「已被禁用」而不是「未知工具」(否则模型会去猜名字)
-				const dmsg = `工具 ${c.name} 已被用户禁用,未执行`;
+				const dmsg = `工具 ${c.name} 已被用户禁用，未执行`;
 				state.cur.results.push({ callId: c.id, name: c.name, level: null, args: c.args, ok: false, code: 'E_APPROVAL_DENIED', content: JSON.stringify({ __horosaType: 'toolResult', untrusted: true, ok: false, code: 'E_APPROVAL_DENIED', message: dmsg }), summary: dmsg, status: 'skipped', isError: true, startedAt: new Date().toISOString(), endedAt: new Date().toISOString() });
 				return;
 			}
@@ -336,13 +334,13 @@ export function createAgentTurn(opts = {}){
 				return;
 			}
 			if(level === 'additive' && state.additiveCalls >= limits.MAX_ADDITIVE_PER_TURN){
-				state.cur.results.push({ callId: c.id, name: c.name, level, args: c.args, ok: false, code: 'E_LIMIT', content: JSON.stringify({ __horosaType: 'toolResult', untrusted: true, ok: false, code: 'E_LIMIT', message: '本次对话写入动作已达上限,请用户确认后再继续' }), summary: '写入超限', status: 'skipped', isError: true, startedAt: new Date().toISOString(), endedAt: new Date().toISOString() });
+				state.cur.results.push({ callId: c.id, name: c.name, level, args: c.args, ok: false, code: 'E_LIMIT', content: JSON.stringify({ __horosaType: 'toolResult', untrusted: true, ok: false, code: 'E_LIMIT', message: '本次对话写入动作已达上限，请用户确认后再继续' }), summary: '写入超限', status: 'skipped', isError: true, startedAt: new Date().toISOString(), endedAt: new Date().toISOString() });
 				return;
 			}
 			// 界面动作(导航/合盘配对)每 Turn 封顶:切来切去用户看不过来;超出回 E_LIMIT 不执行
 			const isUi = categoryOf(c.name) === 'ui';
 			if(isUi && state.uiCalls >= limits.MAX_UI_PER_TURN){
-				state.cur.results.push({ callId: c.id, name: c.name, level, args: c.args, ok: false, code: 'E_LIMIT', content: JSON.stringify({ __horosaType: 'toolResult', untrusted: true, ok: false, code: 'E_LIMIT', message: `本轮界面动作已达上限 ${limits.MAX_UI_PER_TURN} 次,未执行` }), status: 'skipped', summary: '界面动作超限', startedAt: new Date().toISOString(), endedAt: new Date().toISOString() });
+				state.cur.results.push({ callId: c.id, name: c.name, level, args: c.args, ok: false, code: 'E_LIMIT', content: JSON.stringify({ __horosaType: 'toolResult', untrusted: true, ok: false, code: 'E_LIMIT', message: `本轮界面动作已达上限 ${limits.MAX_UI_PER_TURN} 次，未执行` }), status: 'skipped', summary: '界面动作超限', startedAt: new Date().toISOString(), endedAt: new Date().toISOString() });
 				return;
 			}
 			if(level === 'additive'){ state.additiveCalls += 1; }
@@ -423,7 +421,7 @@ export function createAgentTurn(opts = {}){
 			if(state.pendingSteer){ tail.push({ role: 'user', content: steerLine(state.pendingSteer) }); }
 			// 围栏(text)模式收口轮:原生模式发 tool_choice:'none',围栏模式无此机制,模型照常输出动作块
 			//   → settleRound 以「已达上限,未执行」跳过,终稿常只剩「我先查一下……」。收口轮末尾追加一条 user 提示。
-			if(state.closing && state.mode === 'text'){ tail.push({ role: 'user', content: '【收口】本轮不要再输出任何动作块,直接根据已有工具结果给出最终结论。' }); }
+			if(state.closing && state.mode === 'text'){ tail.push({ role: 'user', content: '【收口】本轮不要再输出任何动作块，直接根据已有工具结果给出最终结论。' }); }
 			return tail.length ? history.concat(soFar, tail) : history.concat(soFar);
 		},
 		onEvent(event){
@@ -462,13 +460,13 @@ export function createAgentTurn(opts = {}){
 		},
 		async settleRound(){
 			if(!state.cur){ return false; }
-			if(aborted()){ finalizeUnresolved('E_ABORTED', '用户已停止,未执行'); state.stopReason = 'aborted'; state.rounds.push(state.cur); state.cur = null; emitTrace(); return false; }
+			if(aborted()){ finalizeUnresolved('E_ABORTED', '用户已停止，未执行'); state.stopReason = 'aborted'; state.rounds.push(state.cur); state.cur = null; emitTrace(); return false; }
 			if(state.resend){ emitTrace(); return true; }
 			if(state.cur.error && state.mode === 'native' && !state.fallbackTried && isUnsupportedToolsError(state.cur.error)){
 				state.fallbackTried = true; state.mode = 'text'; recordToolCapability(profileId, model, false); state.resend = true; emitTrace();
 				return true;
 			}
-			if(state.cur.error){ finalizeUnresolved('E_STREAM_ERROR', '上游出错,未执行'); state.stopReason = 'error'; state.rounds.push(state.cur); state.cur = null; emitTrace(); return false; }
+			if(state.cur.error){ finalizeUnresolved('E_STREAM_ERROR', '上游出错，未执行'); state.stopReason = 'error'; state.rounds.push(state.cur); state.cur = null; emitTrace(); return false; }
 			const calls = currentCalls();
 			if(state.mode === 'text'){ state.cur.toolCalls = calls.map((c)=>({ id: c.id, name: c.name, index: 0, argumentsText: '', args: c.args, parseError: null })); }
 			if(state.mode === 'native' && state.rounds.length === 0 && cap === 'unknown' && !state.cur.error){ recordToolCapability(profileId, model, true); }
@@ -479,14 +477,14 @@ export function createAgentTurn(opts = {}){
 				return true;
 			}
 			if(!calls.length || state.closing){
-				if(calls.length){ finalizeUnresolved('E_LIMIT', state.closingBy === 'route' ? '终稿收口轮不执行工具调用,未执行' : '本次对话调用轮数已达上限,未执行'); }
+				if(calls.length){ finalizeUnresolved('E_LIMIT', state.closingBy === 'route' ? '终稿收口轮不执行工具调用，未执行' : '本次对话调用轮数已达上限，未执行'); }
 				// 路由收口记 route_close,不再误记成轮数上限
 				state.stopReason = state.closing && calls.length ? (state.closingBy === 'route' ? 'route_close' : 'max_rounds') : 'stop';
 				state.rounds.push(state.cur); state.cur = null; emitTrace();
 				return false;
 			}
 			await executeCalls(calls);
-			if(aborted()){ finalizeUnresolved('E_ABORTED', '用户已停止,未执行'); state.stopReason = 'aborted'; state.rounds.push(state.cur); state.cur = null; emitTrace(); return false; }
+			if(aborted()){ finalizeUnresolved('E_ABORTED', '用户已停止，未执行'); state.stopReason = 'aborted'; state.rounds.push(state.cur); state.cur = null; emitTrace(); return false; }
 			// 本轮序号 k=rounds.length+1;下一轮 k+1 达到上限即以 toolChoice=none 收口(总请求数 ≤ MAX_ROUNDS)
 			if(state.rounds.length + 2 >= limits.MAX_ROUNDS){ state.closing = true; state.closingBy = 'limit'; }
 			emitTrace();
@@ -498,7 +496,7 @@ export function createAgentTurn(opts = {}){
 		failRound(message){
 			if(!state.cur){ return; }
 			state.cur.error = `${message || ''}` || '上游出错';
-			finalizeUnresolved('E_STREAM_ERROR', '上游出错,未执行');
+			finalizeUnresolved('E_STREAM_ERROR', '上游出错，未执行');
 			state.stopReason = 'error';
 			state.rounds.push(state.cur);
 			state.cur = null;

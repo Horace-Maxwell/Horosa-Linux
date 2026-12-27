@@ -65,7 +65,7 @@ export function resolveChartDate(ev) {
 			const ym = /^(-?\d{1,4})-/.exec(ev.modern_date);
 			const y = ym ? parseInt(ym[1], 10) : null;
 			if (y != null && Number.isFinite(y)) {
-				return { md: `${y}-01-01`, disp: `约 ${gregYearLabel(y)}`, exact: false, precision: prec, note: prec === 'interval' ? '史料只给年段,按起始年 1 月 1 日正午起盘' : '史料只到年,按该年 1 月 1 日正午起盘' };
+				return { md: `${y}-01-01`, disp: `约 ${gregYearLabel(y)}`, exact: false, precision: prec, note: prec === 'interval' ? '史料只给年段，按起始年 1 月 1 日正午起盘' : '史料只到年，按该年 1 月 1 日正午起盘' };
 			}
 		}
 		// 旧载荷兼容:带 julian_date 者 md 取儒略日、disp 仍是公历换算日(库内已无此类行,见文件头 #73)
@@ -76,7 +76,7 @@ export function resolveChartDate(ev) {
 		const dispCalendar = legacyJulian ? 'gregorian' : calendar;
 		if (prec === 'month') {
 			const mm = /^(-?\d{1,4}-\d{1,2})/.exec(`${disp}`);
-			return { md, disp: `约 ${mm ? mm[1] : disp}`, exact: false, precision: 'month', calendar, dispCalendar, note: '史料只到月,按库内合成日正午起盘' };
+			return { md, disp: `约 ${mm ? mm[1] : disp}`, exact: false, precision: 'month', calendar, dispCalendar, note: '史料只到月，按库内合成日正午起盘' };
 		}
 		return { md, disp, exact: true, calendar, dispCalendar };
 	}
@@ -113,7 +113,7 @@ export function collapseSoftBreaks(s) {
 // 多值字段(术数 / 人物等,以 ; , 、 ，分隔)拆成数组;空值返回 []。
 export function splitList(s) {
 	if (!s) { return []; }
-	return `${s}`.split(/[;,、，]\s*/).map((x) => x.trim()).filter(Boolean);
+	return `${s}`.split(/[;；,、，]\s*/).map((x) => x.trim()).filter(Boolean);
 }
 
 // 白话与原文字符集重合度 >0.85 视为近乎相同(源库少数硬古文白话≈原文)→ 调用方据此隐藏白话免冗余。

@@ -138,5 +138,5 @@ def kartari_yogas(planet_signs, lagna_sign, benefic_set=None, malefic_set=None):
     return {
         'available': True,
         'yogas': yogas,
-        'note': '夹击格局:前后相邻宫(12th & 2nd from)皆吉星=吉夹/皆凶星=凶夹',
+        'note': '夹击格局：前后相邻宫(12th & 2nd from)皆吉星=吉夹/皆凶星=凶夹',
     }

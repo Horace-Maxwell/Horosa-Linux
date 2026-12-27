@@ -44,7 +44,7 @@ describe('概览浮窗真组件 SSR smoke', ()=>{
 		const pan = computeTaiyiScanPan(GEO, { tn: 0 }, '2026-05-14', '08:01:00');
 		const txt = mount('taiyi', null, { tn: 0 });
 		expect(pan && pan.kook ? 'has' : 'null').toBe('has');
-		[pan.kook.text, `主算:${pan.homeCal}`, `客算:${pan.awayCal}`, `定算:${pan.setCal}`].forEach((k)=>{
+		[pan.kook.text, `主算：${pan.homeCal}`, `客算：${pan.awayCal}`, `定算：${pan.setCal}`].forEach((k)=>{
 			expect(txt.indexOf(k) >= 0 ? 'ok' : `缺${k}`).toBe('ok');
 		});
 	});

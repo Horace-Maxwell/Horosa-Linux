@@ -76,7 +76,7 @@ export const kinPanelMethods = {
 	renderQizhengKinMingGongBlock(mingGong){
 		const data = safeMap(mingGong);
 		return (
-			<div className="horosa-qizheng-kin-info-stack">
+			<div className="horosa-qizheng-kin-info-stack" key="mingGong">
 				<div className="horosa-qizheng-kin-info-card">
 					<h4>命宫</h4>
 					{this.renderQizhengKinRows([
@@ -104,7 +104,7 @@ export const kinPanelMethods = {
 			return <div className="horosa-qizheng-kin-status horosa-qizheng-kin-error">{this.state.qizhengKinError}</div>;
 		}
 		if(!pan){
-			return <div className="horosa-qizheng-kin-status">请点击起盘，或调整左侧选项。</div>;
+			return <div className="horosa-qizheng-kin-status">还没起盘</div>;
 		}
 		return <GuoLaoQizhengWheel pan={pan} />;
 	},

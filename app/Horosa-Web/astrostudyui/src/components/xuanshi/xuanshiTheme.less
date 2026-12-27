@@ -19,8 +19,8 @@
 		--vermilion-soft: rgba(166, 61, 42, .10);
 		--on-vermilion: #fff7ef;   /* 朱砂实底上的字(亮:浅字 / 暗:深墨 —— 暗色朱砂是浅橙,浅字只有 2.7:1) */
 		--on-heat: #fff8ee;        /* 天象热力格(定色朱砂 × 透明度)深格上的字:亮色纸底上压深后用浅字;暗色纸底上格子始终偏暗,用正文墨 */
-		--jade: #4d7560;
-		--jade-soft: rgba(77, 117, 96, .10);
+		--jade: #456a57;
+		--jade-soft: rgba(69, 106, 87, .10);
 		--gold: #b48a3c;
 		--gold-ink: #7a5a1c;   /* 字用的金:纸底 / 金淡底上 ≥ 4.5:1(--gold 只有 2.5–2.8:1,留给边线与底色) */
 		--gold-soft: rgba(180, 138, 60, .10);
@@ -115,13 +115,13 @@
 		user-select: none;
 	}
 
-	.xuanshi-brand-name { font-family: var(--xs-serif); font-size: var(--horosa-fs-title); font-weight: 600; color: var(--ink); letter-spacing: .14em; }
+	.xuanshi-brand-name { font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title); font-weight: 600; color: var(--ink); letter-spacing: .04em; }
 
 	.xuanshi-eyebrow { font-size: var(--horosa-fs-caption); letter-spacing: .34em; color: var(--vermilion); text-transform: uppercase; font-weight: 500; }
 
-	.xuanshi-display { font-family: var(--xs-serif); font-weight: 300; color: var(--ink); line-height: 1.18; letter-spacing: -0.004em; margin: 0; }
-	.xuanshi-display.is-hero { font-size: clamp(30px, calc(4 * var(--horosa-lvw, 1vw)), 46px); }
-	.xuanshi-display.is-h2 { font-size: var(--horosa-fs-display); font-weight: 400; }
+	.xuanshi-display { font-family: var(--horosa-font-ui); font-weight: 600; color: var(--ink); line-height: 1.35; margin: 0; }
+	.xuanshi-display.is-hero { font-size: var(--horosa-fs-title); }
+	.xuanshi-display.is-h2 { font-size: var(--horosa-fs-title-sm); }
 
 	.xuanshi-card {
 		background: var(--paper-card);
@@ -144,9 +144,8 @@
 	.xuanshi-chip.is-gold { color: var(--gold-ink); border-color: var(--gold); background: var(--gold-soft); }
 	.xuanshi-chip.is-ink { color: var(--ink-soft); border-color: var(--line); background: var(--paper-soft); }
 
-	.xuanshi-stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
 	.xuanshi-stat { text-align: center; padding: 4px 0; }
-	.xuanshi-stat-num { font-family: var(--xs-serif); font-size: 30px; font-weight: 600; color: var(--ink); line-height: 1.05; font-variant-numeric: tabular-nums; }
+
 	.xuanshi-stat-label { margin-top: 5px; font-size: var(--horosa-fs-small); letter-spacing: .14em; color: var(--ink-muted); }
 	.xuanshi-stat-sub { margin-top: 3px; font-size: var(--horosa-fs-caption); color: var(--ink-muted); }   /* 不再叠 0.8 透明度(亮色下只剩 3.42:1) */
 
@@ -177,7 +176,7 @@
 			color: var(--ink-soft) !important; background: var(--paper-card) !important; border: 1px solid var(--line) !important; border-radius: 6px;
 		}
 		.ant-pagination-prev:hover button, .ant-pagination-next:hover button { color: var(--vermilion); border-color: var(--vermilion); }
-		.ant-pagination-disabled button, .ant-pagination-disabled .ant-pagination-item-link { opacity: .4; }
+		.ant-pagination-disabled button, .ant-pagination-disabled .ant-pagination-item-link { color: var(--horosa-text-disabled); }
 
 		.ant-input, .ant-input-affix-wrapper {
 			background: var(--paper-card); border-color: var(--line); color: var(--ink);
@@ -210,7 +209,7 @@
 		a:hover { text-decoration: underline; }
 		ul, ol { padding-left: 1.5em; margin: .6em 0; }
 		li { margin: .3em 0; }
-		blockquote { border-left: 3px solid var(--vermilion); padding: 2px 0 2px 14px; color: var(--ink-muted); margin: .8em 0; background: var(--vermilion-soft); border-radius: 0 6px 6px 0; }
+		blockquote { padding: 6px 14px; color: var(--ink-muted); margin: .8em 0; background: var(--vermilion-soft); border-radius: 6px; }
 		code { background: var(--paper-soft); padding: 1px 6px; border-radius: 4px; font-size: .92em; color: var(--vermilion); }
 		hr { border: none; border-top: 1px solid var(--line); margin: 1.2em 0; }
 		img { max-width: 100%; border-radius: 8px; }
@@ -223,19 +222,18 @@
 	.xuanshi-app svg circle, .xuanshi-app svg text { stroke: none; paint-order: fill; }
 
 	// ===== 事件/人物详情：对齐开源标准版的描边框 / 钩子卡 / 事件脉络 =====
-	// 段落框：原文(ink)/白话(gold)/解读(vermilion) 左色条 + 浅底,清晰分区。
+	// 段落框：原文(ink)/白话(gold)/解读(vermilion) 各用浅底分区,标签带色,不画竖条。
 	.xuanshi-field { margin-bottom: 18px; }
 	.xuanshi-field-label { font-size: var(--horosa-fs-micro); letter-spacing: .18em; text-transform: uppercase; margin-bottom: 6px; }
 	.xuanshi-field-body {
-		border-left: 3px solid var(--ink);
 		padding: .55rem .95rem;
 		background: rgba(40, 30, 20, .025);
-		border-radius: 0 6px 6px 0;
+		border-radius: 6px;
 		font-size: var(--horosa-fs-subtitle); line-height: 1.85; color: var(--ink);
 	}
 	.xuanshi-field.is-original .xuanshi-field-label { color: var(--ink-muted); }
-	.xuanshi-field.is-modern { .xuanshi-field-label { color: var(--jade); } .xuanshi-field-body { border-left-color: var(--gold); background: var(--gold-soft); } }
-	.xuanshi-field.is-reading { .xuanshi-field-label { color: var(--vermilion); } .xuanshi-field-body { border-left-color: var(--vermilion); background: var(--vermilion-soft); color: var(--ink-soft); } }
+	.xuanshi-field.is-modern { .xuanshi-field-label { color: var(--jade); } .xuanshi-field-body { background: var(--gold-soft); } }
+	.xuanshi-field.is-reading { .xuanshi-field-label { color: var(--vermilion); } .xuanshi-field-body { background: var(--vermilion-soft); color: var(--ink-soft); } }
 
 	// 点睛 / 秘法 钩子卡：金→朱渐变浅底圆角卡,金/玉标签。
 	.xuanshi-hook-card {
@@ -264,17 +262,17 @@
 		.xuanshi-flow-label { font-size: var(--horosa-fs-micro); letter-spacing: .14em; color: var(--ink-muted); margin-bottom: 4px; }
 		.xuanshi-flow-text { font-size: 13.5px; line-height: 1.65; color: var(--ink-soft); }
 	}
-	.xuanshi-flow-step.is-trigger { border-left: 3px solid var(--jade); }
-	.xuanshi-flow-step.is-procedure { border-left: 3px solid var(--gold); }
-	.xuanshi-flow-step.is-outcome { border-left: 3px solid var(--vermilion); }
+	.xuanshi-flow-step.is-trigger .xuanshi-flow-label { color: var(--jade); }
+	.xuanshi-flow-step.is-procedure .xuanshi-flow-label { color: var(--gold-ink); }
+	.xuanshi-flow-step.is-outcome .xuanshi-flow-label { color: var(--vermilion); }
 
 	// 人物相关事件富卡片内的「史书原文 ∥ 白话译文」双栏
 	.xuanshi-ev-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 10px; }
 	@media (max-width: 720px) { .xuanshi-ev-cols { grid-template-columns: 1fr; } }
 	.xuanshi-ev-col-label { font-size: var(--horosa-fs-micro); letter-spacing: .2em; text-transform: uppercase; margin-bottom: 4px; }
-	.xuanshi-ev-col-body { font-size: var(--horosa-fs-body-lg); line-height: 1.8; padding-left: .9rem; white-space: pre-line; }
-	.xuanshi-ev-col.is-original { .xuanshi-ev-col-label { color: var(--vermilion); } .xuanshi-ev-col-body { border-left: 3px solid var(--vermilion); color: var(--ink); } }
-	.xuanshi-ev-col.is-modern { .xuanshi-ev-col-label { color: var(--jade); } .xuanshi-ev-col-body { border-left: 3px solid var(--jade); color: var(--ink-soft); } }
+	.xuanshi-ev-col-body { font-size: var(--horosa-fs-body-lg); line-height: 1.8; white-space: pre-line; }
+	.xuanshi-ev-col.is-original { .xuanshi-ev-col-label { color: var(--vermilion); } .xuanshi-ev-col-body { color: var(--ink); } }
+	.xuanshi-ev-col.is-modern { .xuanshi-ev-col-label { color: var(--jade); } .xuanshi-ev-col-body { color: var(--ink-soft); } }
 
 	// 摘要四要素 dl
 	.xuanshi-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; margin: 10px 0; }
@@ -303,7 +301,6 @@
 
 	// ===== 首页多维检索（对齐标准版首页「检索」模块）=====
 	.xuanshi-facet-search { margin: 6px 0 4px; }
-	.xuanshi-facet-search h2 { font-family: var(--xs-serif); }
 
 	.xuanshi-search-box {
 		display: flex; align-items: stretch;
@@ -315,8 +312,8 @@
 	.xuanshi-search-input {
 		flex: 1; min-width: 0; background: transparent; border: none; outline: none;
 		padding: 15px 10px; font-size: var(--horosa-fs-subtitle); color: var(--ink);
-		font-family: var(--xs-serif); letter-spacing: .03em;
-		&::placeholder { color: var(--ink-muted); opacity: .7; }
+		font-family: var(--horosa-font-ui);
+		&::placeholder { color: var(--ink-muted); opacity: 1; }
 	}
 	.xuanshi-search-go {
 		padding: 0 24px; background: var(--ink); color: var(--paper);
@@ -328,7 +325,7 @@
 	.xuanshi-facets { display: flex; flex-direction: column; gap: 14px; margin-top: 20px; }
 	.xuanshi-facet-row { display: grid; grid-template-columns: var(--xuanshi-facet-cols, 54px 1fr); gap: 14px; align-items: start; }
 	.xuanshi-facet-key {
-		font-family: var(--xs-serif); font-size: var(--horosa-fs-body); letter-spacing: .2em;
+		font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-body); letter-spacing: .1em;
 		color: var(--ink-muted); padding-top: 7px; text-align: right;
 	}
 	.xuanshi-facet-chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -345,7 +342,6 @@
 	.xuanshi-fchip.is-active .xuanshi-fchip-n { color: var(--on-vermilion, #fff7ef); opacity: .85; }
 	/* 零命中:虚线框 + 次级字色表达「空」;不再整片 .5 透明(字只剩 1.8–2.1:1) */
 	.xuanshi-fchip.is-zero { color: var(--ink-muted); border-style: dashed; }
-	.xuanshi-fchip.is-trad { font-family: var(--xs-serif); }
 	.xuanshi-fchip-label { white-space: nowrap; }
 	.xuanshi-fchip-n { font-size: 10.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 
@@ -389,7 +385,7 @@
 	}
 	.xuanshi-trad-tab {
 		padding: 6px 16px; border-radius: 999px; font-size: 13.5px; cursor: pointer;
-		font-family: var(--xs-serif); background: var(--paper-soft); color: var(--ink-soft);
+		font-family: var(--horosa-font-ui); background: var(--paper-soft); color: var(--ink-soft);
 		transition: background .15s, color .15s;
 		&:hover { color: var(--ink); }
 	}
@@ -407,7 +403,7 @@
 	}
 	.xuanshi-density-btn {
 		padding: 3px 11px; font-size: 12.5px; cursor: pointer; color: var(--ink-muted);
-		border-right: 1px solid var(--line); font-family: var(--xs-serif);
+		border-right: 1px solid var(--line); font-family: var(--horosa-font-ui);
 		&:last-child { border-right: none; }
 		&:hover { color: var(--ink); background: var(--paper-soft); }
 	}
@@ -426,8 +422,9 @@
 	.xuanshi-evrow-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
 	.xuanshi-evrow-id { margin-left: auto; font-size: var(--horosa-fs-micro); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 	.xuanshi-evrow-title {
+		min-width: 0;
+		overflow-wrap: break-word;
 		font-family: var(--xs-serif); font-size: var(--horosa-fs-subtitle); color: var(--ink); line-height: 1.5;
-		white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 	}
 	.xuanshi-evrow-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--vermilion); margin-right: 8px; vertical-align: middle; opacity: .55; }
 	.xuanshi-evrow-src { font-size: var(--horosa-fs-caption); color: var(--ink-muted); margin-left: 8px; font-family: "Noto Sans SC", sans-serif; }
@@ -435,6 +432,9 @@
 		margin: 6px 0 0; font-size: var(--horosa-fs-body); line-height: 1.7; color: var(--ink-soft);
 		display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;
 	}
+	// 卡片与搜索结果上的一两句预览:两行(is-3 三行),点进去是全文
+	.xuanshi-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: break-word; }
+	.xuanshi-preview.is-3 { -webkit-line-clamp: 3; }
 	// 密度:密=仅标题、中=2 行摘要、摘=完整展开
 	.xuanshi-evlist.is-compact .xuanshi-evrow-sum { display: none; }
 	.xuanshi-evlist.is-compact .xuanshi-evrow { padding: 9px 18px; }
@@ -458,7 +458,7 @@
 	.xuanshi-quicklink {
 		display: flex; align-items: center; justify-content: center; text-align: center;
 		padding: 14px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper-card);
-		font-family: var(--xs-serif); font-size: var(--horosa-fs-body); color: var(--ink-soft); cursor: pointer;
+		font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-body); color: var(--ink-soft); cursor: pointer;
 		transition: border-color .15s, color .15s;
 		&:hover { border-color: var(--ink-muted); color: var(--vermilion); }
 	}
@@ -477,8 +477,7 @@
 	}
 
 	// ===== 星象大典(对齐标准版 参考星象大典页)KPI / 筛选 / 源·史书双列 =====
-	.xuanshi-kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 18px 0; }
-	@media (max-width: 720px) { .xuanshi-kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+	.xuanshi-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin: 18px 0; }
 	.xuanshi-kpi-card { border: 1px solid var(--line); border-radius: 12px; background: var(--paper-card); padding: 16px 18px; box-shadow: var(--xs-shadow-sm); }
 	.xuanshi-kpi-label { font-size: var(--horosa-fs-caption); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-muted); }
 	.xuanshi-kpi-num { font-family: var(--xs-serif); font-size: 30px; font-weight: 300; line-height: 1.1; margin-top: 4px; font-variant-numeric: tabular-nums; }
@@ -502,7 +501,7 @@
 	}
 	.xuanshi-celcol-row.is-active { background: var(--vermilion-soft); color: var(--vermilion); }
 	/* 名字放不下一行时折行(不再省略):文档缩放下内核常画不出省略号(全站退成硬裁),放大档名字被截却看不出被截 */
-	.xuanshi-celcol-name { font-family: var(--xs-serif); min-width: 0; overflow-wrap: break-word; }
+	.xuanshi-celcol-name { font-family: var(--horosa-font-ui); min-width: 0; overflow-wrap: break-word; }
 	.xuanshi-celcol-n { font-size: var(--horosa-fs-small); color: var(--ink-muted); font-variant-numeric: tabular-nums; flex: 0 0 auto; }
 
 	// 星象大典中段:十年期堆叠面积图(echarts)+ 原始条目·史书 双列(对齐标准版 1.4fr/1fr)
@@ -525,6 +524,10 @@
 		&:hover { background: var(--paper-soft); }
 	}
 	.xuanshi-cityrow.is-active { background: var(--vermilion-soft); }
+	// 大城的古名与出处各有几百个:榜上先看几行,点开这座城全部写出来
+	.xuanshi-citysrc { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+	.xuanshi-cityrow:not(.is-active) .xuanshi-citysrc { max-height: 50px; overflow: hidden; }
+	.xuanshi-cityrow:not(.is-active) .xuanshi-cityold { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 
 	// ===== 案头(对齐标准版 参考案头页)私藏 + 右栏 =====
 	.xuanshi-desk-grid { display: grid; grid-template-columns: 1fr 320px; gap: 24px; align-items: start; margin-top: 20px; }
@@ -544,7 +547,6 @@
 	.xuanshi-mh-meta { font-size: var(--horosa-fs-caption); color: var(--ink-muted); margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line-soft); }
 
 	// ===== 总览(对齐标准版首页)hero / 玄典甄选+名家 / 图谱工具 / 馆藏 =====
-	.xuanshi-hero-rule { width: 60px; height: 2px; background: var(--vermilion); margin-top: 18px; opacity: .85; }
 	.xuanshi-home-taster { display: grid; grid-template-columns: 1.4fr 1fr; gap: 32px; margin-top: 38px; align-items: start; }
 	@media (max-width: 900px) { .xuanshi-home-taster { grid-template-columns: 1fr; gap: 24px; } }
 
@@ -558,7 +560,7 @@
 		&:hover { transform: translateY(-2px); border-color: var(--accent, var(--vermilion)); box-shadow: var(--xs-shadow); }
 		&:hover::before { opacity: .85; }
 	}
-	.xuanshi-tool-name { font-family: var(--xs-serif); font-size: var(--horosa-fs-title-sm); color: var(--ink); font-weight: 500; transition: color .15s; }
+	.xuanshi-tool-name { font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title-sm); color: var(--ink); font-weight: 500; transition: color .15s; }
 	.xuanshi-tool-card:hover .xuanshi-tool-name { color: var(--accent, var(--vermilion)); }
 	.xuanshi-tool-sub { font-size: 11.5px; color: var(--ink-muted); margin-top: 5px; }
 
@@ -604,7 +606,7 @@
 		.ev-低 { background: var(--paper-soft); color: var(--ink-muted); border-color: var(--line); }
 
 		.input { background: var(--paper-card); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .5rem .8rem; color: var(--ink); font-size: .9rem; width: 100%; transition: border-color .15s ease, box-shadow .15s ease; }
-		.input::placeholder { color: var(--ink-muted); opacity: .7; }
+		.input::placeholder { color: var(--ink-muted); opacity: 1; }
 		.input:focus { outline: none; border-color: var(--vermilion); box-shadow: 0 0 0 3px var(--vermilion-soft); }
 
 		.btn { display: inline-flex; align-items: center; gap: .35rem; padding: .45rem .9rem; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--paper-card); color: var(--ink); font-size: .85rem; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease, transform .12s ease; }

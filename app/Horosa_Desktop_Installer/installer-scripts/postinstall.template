@@ -39,6 +39,22 @@ DECISION_CACHED_RUNTIME_ARCHIVE="keep"
 
 mkdir -p "${DOWNLOAD_DIR}" "${RUNTIME_ROOT}"
 
+# 共享目录归普通账户写、本脚本以 root 身份跑:下面几个文件名是固定的,若被人事先换成链接(软链或指向别处文件的硬链),
+# root 往里写就会写到别的文件上。动笔之前先把这样的链接去掉(只去链接,不碰它指向的文件),随后照常新建。
+drop_planted_link() {
+  local f="$1" links
+  if [ -L "${f}" ]; then
+    /bin/rm -f "${f}" >/dev/null 2>&1 || true
+  elif [ -f "${f}" ]; then
+    links="$(/usr/bin/stat -f%l "${f}" 2>/dev/null || printf 1)"
+    [ "${links}" = "1" ] || /bin/rm -f "${f}" >/dev/null 2>&1 || true
+  fi
+  return 0
+}
+for _fixed in "${LOG_PATH}" "${PENDING_PATH}" "${INSTALL_SOURCE_PATH}" "${SHARED_ROOT}/logs/install-ledger.jsonl"; do
+  drop_planted_link "${_fixed}"
+done
+
 log_line() {
   printf '[%s] %s\n' "$(/bin/date '+%Y-%m-%d %H:%M:%S')" "$1" >> "${LOG_PATH}"
 }
@@ -88,8 +104,34 @@ run_with_timeout() {
   wait "${pid}"
 }
 
+# 递归改属主 / 权限之前先去掉外来的硬链:普通账户能把 root 的文件硬链进自己写得了的目录,递归 chown 会把那个文件本身
+# 交给该账户。增量更新用硬链接搭新槽,current 与 previous 本来就共用文件,所以只认「有名字在这棵树外面」的:
+# 按文件编号数树里有几个名字,少于它的链接数才删;删的只是这里的名字,原文件不动。清单里没有文件名(文件名里可以有换行),
+# 一次最多 500 个,免得有人塞几万个链接把命令行撑爆、一个也没删成。删不干净就返回 1:那时不改属主也不改权限。
+drop_outside_links() {
+  local outside="" last=""
+  while :; do
+    outside="$( { /usr/bin/find -x "${SHARED_ROOT}" -type f -links +1 ! -uid "${SHARED_OWNER_UID}" -exec /usr/bin/stat -f '%i %l' {} + 2>/dev/null || true; } \
+      | /usr/bin/awk '{ seen[$1]++; links[$1] = $2 } END { for (i in seen) if (seen[i] < links[i] && n < 500) { printf "%s-inum %s", (n++ ? " -o " : ""), i } }' )"
+    if [ -z "${outside}" ]; then return 0; fi
+    if [ "${outside}" = "${last}" ]; then return 1; fi
+    last="${outside}"
+    /usr/bin/find -x "${SHARED_ROOT}" -type f \( ${outside} \) -delete >/dev/null 2>&1 || true
+  done
+}
+# 安装器里选的界面语言只归当时选它的那个账户(App 按这个文件的属主认)。换一个账户来装时,上一个账户留下的那份先删掉,
+# 不然下面整棵树改属主,它就成了这个账户的选择 ——「保持现在的设置」却被换了语言。这次另选了语言的,随后的语言小包会重写一份。
+drop_other_account_language() {
+  local marker="${SHARED_ROOT}/installer-ui-language.txt" owner=""
+  if [ ! -e "${marker}" ] && [ ! -L "${marker}" ]; then return 0; fi
+  owner="$(/usr/bin/stat -f%u "${marker}" 2>/dev/null || true)"
+  if [ "${owner}" != "${SHARED_OWNER_UID}" ]; then /bin/rm -f "${marker}" >/dev/null 2>&1 || true; fi
+  return 0
+}
 seal_shared_root() {
   if [ -n "${SHARED_OWNER_UID}" ]; then
+    drop_outside_links || return 0
+    drop_other_account_language
     /usr/sbin/chown -R "${SHARED_OWNER_UID}" "${SHARED_ROOT}" >/dev/null 2>&1 || true
   fi
   /bin/chmod -R u+rwX,go+rX,go-w "${SHARED_ROOT}" >/dev/null 2>&1 || true

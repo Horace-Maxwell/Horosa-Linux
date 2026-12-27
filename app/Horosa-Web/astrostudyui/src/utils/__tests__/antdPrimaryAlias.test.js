@@ -87,11 +87,14 @@ describe('antd 主色族别名到主题金', ()=>{
 		expect(/#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(body)).toBe(false);
 	});
 
-	test('别名块在主题块之外(层叠末端),且 app.less 最后才引它', ()=>{
+	test('别名块在主题块之外(层叠末端),后面引的段落都不再写它', ()=>{
 		// 区段次序按登记表读(登记次序 = app.less 的 @import 次序,sourceSetManifest 看守两者一致);门面排在清单最后
 		const parts = sourceSetFiles(path.join(UI, 'src/layouts/app.less'));
-		expect(path.basename(parts[parts.length - 2])).toMatch(/^22[a-z]?-tail-fixes\.less$/);
-		expect(readSource(parts[parts.length - 2]).includes('--ant-primary-color')).toBe(true);   // 别名块就在最后引的那一个文件(同组前一段不算)
+		const withAlias = parts.slice(0, -1).filter((p)=>/--ant-primary-color\s*:/.test(readSource(p)));
+		expect(withAlias.length).toBeGreaterThan(0);
+		const last = parts.indexOf(withAlias[withAlias.length - 1]);
+		expect(path.basename(parts[last])).toMatch(/^22[a-z]?-tail-fixes\.less$/);   // 最后一次写别名的是收尾段;其后只有长名目版面(22d),不碰主色
+		expect(parts.slice(last + 1, -1).map((p)=>path.basename(p))).toEqual(['22d-long-labels.less']);
 		expect(read('src/layouts/app/01-base.less').includes('--ant-primary-color')).toBe(false);
 	});
 });

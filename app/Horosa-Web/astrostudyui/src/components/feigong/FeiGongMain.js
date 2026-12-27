@@ -1,9 +1,12 @@
 // 飞宫小奇门 · 三栏主组件(左栏起局控件 / 中栏 SVG 同心盘 / 右栏主客宫面判读)。
 // 🔴 宿主范式=本页签(CnYiBuMain)每 tab 只渲染组件一次 → 自出三栏(照同页邻居 GuiceMain)。
 // 🔴 局是【冻结值】:起支(时支/选支/数取)一经定局即不可重起;命宫年龄性别只重排命宫目。
+import { answerNothing } from '../../utils/moduleSnapshotRefresh';
 import React, { Component, createRef } from 'react';
 import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
 import { XQSideSection, XQSegmented, XQInput as Input, XQInputNumber as InputNumber, XQButton as Button, XQSelect as Select } from '../xq-ui';
+import { renderWholeTabBar } from '../xq-ui/wholeTabs';
+import CastStart from '../common/CastStart';
 import { Tabs } from 'antd';
 import { resolveQiZhi, buildJu, mingGong, liuNian, liuYue } from './core/feigongJu';
 import { zhuKe, gongDuan, menDuan, shenDuan, xingDuan, wuXingOf, shengKeRel, xingShenSunYi, yingQi, shiXiangKey } from './core/feigongDuan';
@@ -18,6 +21,8 @@ import SpaceTimePanel, { buildDateTimeFromFields } from '../comp/SpaceTimePanel'
 import { sideSectionIcon } from '../../constants/sideSectionIcons';
 import { resolveDivinationNongli, subscribeRemoteNongli, timePatchFromDateTime, geoPatchFromRec, snapshotMetaFromFields, buildQiKeTimeLines } from '../../utils/divinationTimeDraft';
 import { ownedBoxSizeRef, narrowBoardVars } from '../../utils/boxSizeVars';
+import HansText from '../common/HansText';
+import { FEIGONG_WORDS, LineName, SeatLine, PalaceLine, LifeLine, YearStars, MonthLine, SayingLine, DueLine, TopicFocus, gateSaying } from './feigongLines';
 
 const TabPane = Tabs.TabPane;
 const STORE_KEY = 'horosa.feigong.settings.v1';
@@ -39,16 +44,16 @@ export function buildFeiGongSnapshotText(ju, opts){
 	const o = opts || {};
 	const out = [];
 	out.push('[问事]');
-	out.push(o.askEvent ? `所问:${o.askEvent}` : '(未录问事)');
+	out.push(o.askEvent ? `所问：${o.askEvent}` : '(未录问事)');
 	out.push('');
 	out.push('[起局]');
 	((o.timeLines) || []).forEach((l)=>out.push(l));
-	out.push(`起支:${ju.qiZhi};建星起于${ju.jianZhi};青龙(甲)落 ${ju.longGong} 宫`);
+	out.push(`起支：${ju.qiZhi}；建星起于${ju.jianZhi}；青龙(甲)落 ${ju.longGong} 宫`);
 	out.push('');
 	out.push('[干支]');
-	out.push(`甲乘龙飞九宫:${GAN.map((g)=>`${g}${ju.tianGan.ganGong[g] != null ? ju.tianGan.ganGong[g] : '中'}`).join(' ')}`);
-	out.push(`中宫双干:${(ju.tianGan.zhongGong || []).join('')}(五十居中)`);
-	out.push(`八门:休门起 ${ju.baMen.xiuMenGong} 宫;${Object.keys(ju.baMen.menGong || {}).map((m)=>`${m}${ju.baMen.menGong[m]}`).join(' ')}`);
+	out.push(`甲乘龙飞九宫：${GAN.map((g)=>`${g}${ju.tianGan.ganGong[g] != null ? ju.tianGan.ganGong[g] : '中'}`).join(' ')}`);
+	out.push(`中宫双干：${(ju.tianGan.zhongGong || []).join('')}(五十居中)`);
+	out.push(`八门：休门起 ${ju.baMen.xiuMenGong} 宫；${Object.keys(ju.baMen.menGong || {}).map((m)=>`${m}${ju.baMen.menGong[m]}`).join(' ')}`);
 	out.push('');
 	out.push('[命宫]');
 	let mgSaved = null;
@@ -56,23 +61,23 @@ export function buildFeiGongSnapshotText(ju, opts){
 		const mg = mingGong({ age: o.mingAge, gender: o.mingGender || 'male', ju });
 		mgSaved = mg;
 		if(mg.gong != null){
-			out.push(`年龄 ${o.mingAge}(${o.mingGender === 'female' ? '女' : '男'}):调整数 ${mg.adjusted},命宫 ${mg.gong}(${GONG_GUA[mg.gong] || '中'})${mg.zhiWu && mg.via ? `,值五宫看${mg.via.join('转')}` : ''}`);
+			out.push(`年龄 ${o.mingAge}(${o.mingGender === 'female' ? '女' : '男'})：调整数 ${mg.adjusted}，命宫 ${mg.gong}(${GONG_GUA[mg.gong] || '中'})${mg.zhiWu && mg.via ? `，值五宫看${mg.via.join('转')}` : ''}`);
 		}else{
-			out.push(`年龄 ${o.mingAge}:${(mg.flags || []).join(';') || '不可定宫'}`);
+			out.push(`年龄 ${o.mingAge}：${(mg.flags || []).join('；') || '不可定宫'}`);
 		}
 		(mg.flags || []).forEach((f)=>{ if(mg.gong != null){ out.push(`注:${f}`); } });
 	}else{
-		out.push('(未录年龄,不定命宫)');
+		out.push('(未录年龄，不定命宫)');
 	}
 	out.push('');
 	out.push('[宫位]');
 	const zk = zhuKe(ju);
 	if(zk && (zk.zhuGong != null || zk.keGong != null)){
-		out.push(`主(日干${ju.dayGan || '—'})落 ${zk.zhuGong != null ? zk.zhuGong : '—'} 宫;客(日支${ju.dayZhi || '—'})落 ${zk.keGong != null ? zk.keGong : '—'} 宫`);
+		out.push(`主(日干${ju.dayGan || '—'})落 ${zk.zhuGong != null ? zk.zhuGong : '—'} 宫；客(日支${ju.dayZhi || '—'})落 ${zk.keGong != null ? zk.keGong : '—'} 宫`);
 		// 主客判语正文(页面整段渲染有快照无;zk.text 唯一消费点曾只在渲染层)。
 		if(zk.text){ out.push(zk.text); }
 	}else{
-		out.push('(未录日干支,主客不定)');
+		out.push('(未录日干支，主客不定)');
 	}
 	FANG_WEI_RING.forEach((g)=>{
 		const gd = gongDuan(ju, g);
@@ -83,14 +88,14 @@ export function buildFeiGongSnapshotText(ju, opts){
 	out.push('[运气]');
 	if(zk && zk.zhuGong != null && zk.keGong != null){
 		const zg = gongDuan(ju, zk.zhuGong); const kg = gongDuan(ju, zk.keGong);
-		if(zg && zg.men){ out.push(`主宫${zk.zhuGong} 得${zg.men}门(${BA_MEN_JI_XIONG[zg.men] || ''}):${(menDuan(zg.men)||{}).ti || ''}`); }
-		if(kg && kg.men){ out.push(`客宫${zk.keGong} 得${kg.men}门(${BA_MEN_JI_XIONG[kg.men] || ''}):${(menDuan(kg.men)||{}).ti || ''}`); }
+		if(zg && zg.men){ out.push(`主宫${zk.zhuGong} 得${zg.men}门(${BA_MEN_JI_XIONG[zg.men] || ''})：${(menDuan(zg.men)||{}).ti || ''}`); }
+		if(kg && kg.men){ out.push(`客宫${zk.keGong} 得${kg.men}门(${BA_MEN_JI_XIONG[kg.men] || ''})：${(menDuan(kg.men)||{}).ti || ''}`); }
 	}else{ out.push('—'); }
 	// 流年/流月(推运,可执行)并入 [运气] 段(不新增段头):
 	if(ju.dayZhi){
 		// 与右栏同源:12 岁全 + 各岁带宫号(此前 6 岁无宫,AI 少看一半)。
 		const ln = liuNian({ dayZhi: ju.dayZhi, gender: o.mingGender || 'male', maxAge: 12, ju });
-		if(ln.length){ out.push(`流年(日支${ju.dayZhi}起·${o.mingGender === 'female' ? '女逆' : '男顺'}):${ln.map((y)=>`${y.age}岁${y.zhi}(${y.gong}宫·${y.shen}·${y.xing}·${y.men}门)`).join(' ')}`); }
+		if(ln.length){ out.push(`流年(日支${ju.dayZhi}起·${o.mingGender === 'female' ? '女逆' : '男顺'})：${ln.map((y)=>`${y.age}岁${y.zhi}(${y.gong}宫·${y.shen}·${y.xing}·${y.men}门)`).join(' ')}`); }
 	}
 	{
 		// 与右栏同源:未选月按正月(UI 默认显示正月),并补「月对命宫」生克与推断四损益。
@@ -102,24 +107,24 @@ export function buildFeiGongSnapshotText(ju, opts){
 				rel = shengKeRel(wuXingOf(ly.zhi), wuXingOf(GONG_GUA[mgSaved.gong]));
 				if(rel){ sunyi = xingShenSunYi(YUAN_SHEN_JI_XIONG[ly.shen], rel); }
 			}
-			out.push(`流月(${['正', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'][lm - 1]}月建${ly.zhi}):${ly.gong}宫·${ly.shen}·${ly.xing}·${ly.men}门${rel ? `;月对命宫:${rel}${sunyi ? `(${sunyi})` : ''}` : ''}`);
+			out.push(`流月(${['正', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'][lm - 1]}月建${ly.zhi})：${ly.gong}宫·${ly.shen}·${ly.xing}·${ly.men}门${rel ? `；月对命宫：${rel}${sunyi ? `(${sunyi})` : ''}` : ''}`);
 		}
 	}
 	out.push('');
 	out.push('[应期]');
-	out.push(`建星:${ju.jianZhi} 起建,建除十二神随支顺布(以天星所临断应期缓急)。`);
+	out.push(`建星：${ju.jianZhi} 起建，建除十二神随支顺布(以天星所临断应期缓急)。`);
 	// 与右栏「断语·应期」同源:原神断语(带吉凶档)+天星别名一并入快照(此前 AI 只见神名不见断语)。
 	if(ju.dayZhi && ju.yuanShen[ju.dayZhi]){
 		const sd = shenDuan(ju.yuanShen[ju.dayZhi]) || {};
-		out.push(`日支${ju.dayZhi} 原神${ju.yuanShen[ju.dayZhi]}(${YUAN_SHEN_JI_XIONG[ju.yuanShen[ju.dayZhi]] || ''}):${sd.text || ''}`);
+		out.push(`日支${ju.dayZhi} 原神${ju.yuanShen[ju.dayZhi]}(${YUAN_SHEN_JI_XIONG[ju.yuanShen[ju.dayZhi]] || ''})：${sd.text || ''}`);
 	}
 	if(ju.dayZhi && ju.tianXing[ju.dayZhi]){
 		const xd = xingDuan(ju.tianXing[ju.dayZhi], o.koujing) || {};
-		out.push(`日支${ju.dayZhi} 临 ${ju.tianXing[ju.dayZhi]}${xd.alias ? `(${xd.alias})` : ''}:${xd.text || ''}`);
+		out.push(`日支${ju.dayZhi} 临 ${ju.tianXing[ju.dayZhi]}${xd.alias ? `(${xd.alias})` : ''}：${xd.text || ''}`);
 	}
 	// 中宫定时/驿马/冲 + 日支冲合(可执行应期)并入 [应期] 段:
 	const yq = yingQi(ju);
-	if(yq){ out.push(`中宫${yq.zhongGong.join('')} → ${yq.shi}${yq.yiMa ? '(驿马·动)' : yq.dingShi ? '(定时·合)' : ''};${yq.note}`); }
+	if(yq){ out.push(`中宫${yq.zhongGong.join('')} → ${yq.shi}${yq.yiMa ? '(驿马·动)' : yq.dingShi ? '(定时·合)' : ''}；${yq.note}`); }
 	// 事项路由(据问事)：
 	if(o.askEvent){ const sx = shiXiangKey(o.askEvent, { heKuiKoujing: o.koujing }); if(sx){ out.push(`事项:${sx.hint}`); } }
 	return out.join('\n').trim();
@@ -173,7 +178,8 @@ class FeiGongMain extends Component {
 		});
 		if(typeof window !== 'undefined'){
 			this._onSnapRefresh = (evt)=>{
-				if(!evt || !evt.detail || evt.detail.module !== 'feigong' || !this.state.ju){ return; }
+				if(!evt || !evt.detail || evt.detail.module !== 'feigong'){ return; }
+				if(!this.state.ju){ answerNothing(evt); return; }
 				const t = buildFeiGongSnapshotText(this.state.ju, { askEvent: this.state.inputs.askEvent, mingAge: this.state.inputs.mingAge, mingGender: this.state.inputs.mingGender, liuYueMonth: this.state.inputs.liuYueMonth, koujing: this.state.settings.heKuiKoujing, timeLines: buildQiKeTimeLines(this.activeFields ? this.activeFields() : (this.state.localFields || this.props.fields)) });
 				if(t){ saveModuleAISnapshot('feigong', t); evt.detail.snapshotText = t; }
 			};
@@ -273,11 +279,11 @@ class FeiGongMain extends Component {
 			num: inputs.num,
 			yearZhi: inputs.yearZhi || '子',
 		});
-		if(!qz){ return this.setState({ error: settings.qiMode === 'hour' ? '排盘未出时支 —— 请先起盘,或改选支/数取' : '起支输入非法', ju: null }); }
+		if(!qz){ return this.setState({ error: settings.qiMode === 'hour' ? '排盘未出时支 —— 请先起盘，或改选支/数取' : '起支输入非法', ju: null }); }
 		const dayGan = inputs.useDayGZ ? c.dayGan : inputs.dayGan;
 		const dayZhi = inputs.useDayGZ ? c.dayZhi : inputs.dayZhi;
 		const ju = buildJu({ zhi: qz, dayGan, dayZhi });
-		if(!ju){ clearModuleAISnapshot('feigong'); return this.setState({ error: '起支非法,不可定局', ju: null }); }
+		if(!ju){ clearModuleAISnapshot('feigong'); return this.setState({ error: '起支非法，不可定局', ju: null }); }
 		this.setState({ ju, error: '' }, ()=>this.saveSnap());
 	}
 	setSettings(patch){
@@ -360,12 +366,12 @@ class FeiGongMain extends Component {
 				    顺流补位到次行 —— 复用 select-grid 两列基类,is-wide 在该网格里天然铺满单元格。 */}
 				<div className="horosa-huangji-select-grid horosa-fg-pair-grid">
 					{this.field('起支', <Select size="small" style={{ width: '100%' }} value={settings.qiMode} onChange={(v)=>this.setSettings({ qiMode: v })}
-						options={[{ value: 'hour', label: `占时·${c.hourZhi || '?'}` }, { value: 'zhi', label: '选支' }, { value: 'num', label: '数取' }, { value: 'yearZhi', label: '年命佈局' }]}/>)}
+						options={[{ value: 'hour', label: `占时·${c.hourZhi || '?'}` }, { value: 'zhi', label: '选支' }, { value: 'num', label: '数取' }, { value: 'yearZhi', label: '年命布局' }]}/>)}
 					{this.field('日干支', <Select size="small" style={{ width: '100%' }} value={inputs.useDayGZ ? 'auto' : 'manual'} onChange={(v)=>this.setState({ inputs: { ...inputs, useDayGZ: v === 'auto' } })}
 						options={[{ value: 'auto', label: `随盘·${c.dayGan || '?'}${c.dayZhi || '?'}` }, { value: 'manual', label: '手动' }]}/>)}
 					{settings.qiMode === 'yearZhi' ? this.field('生年支', (
 						<Select size="small" style={{ width: '100%' }} value={inputs.yearZhi || '子'} onChange={(v)=>this.setState({ inputs: { ...inputs, yearZhi: v } })} options={ZHI.map((z)=>({ value: z, label: z }))}/>
-					), '手选命主生年地支后以该支起局(不自动读命盘出生年,需自行选定)') : null}
+					), '手选命主生年地支后以该支起局(不自动读命盘出生年，需自行选定)') : null}
 					{settings.qiMode === 'zhi' ? this.field('支', (
 						<Select size="small" style={{ width: '100%' }} value={inputs.zhi} onChange={(v)=>this.setState({ inputs: { ...inputs, zhi: v } })} options={ZHI.map((z)=>({ value: z, label: z }))}/>
 					)) : null}
@@ -386,7 +392,7 @@ class FeiGongMain extends Component {
 							options={[{ value: 'male', label: '男' }, { value: 'female', label: '女' }]}/>
 					</div>
 				))}
-				{this.field('问事', <Input size="small" placeholder="所占何事(入快照)" value={inputs.askEvent} onChange={(e)=>this.setState({ inputs: { ...inputs, askEvent: e.target.value } }, ()=>{ if(this.state.ju){ this.saveSnap(); } })}/>)}
+				{this.field('问事', <Input size="small" placeholder="想问什么事，会随事盘存下" value={inputs.askEvent} onChange={(e)=>this.setState({ inputs: { ...inputs, askEvent: e.target.value } }, ()=>{ if(this.state.ju){ this.saveSnap(); } })}/>)}
 				{/* 河魁口径:定点断语开关(收/开之河魁·贵人两说),改则右栏/AI 断语重排,局不重起。 */}
 				{this.field('河魁口径', <XQSegmented value={settings.heKuiKoujing || 'zheng'}
 					onChange={(e)=>{ this.setSettings({ heKuiKoujing: e.target.value }); if(this.state.ju){ this.saveSnap(); } }}
@@ -445,8 +451,7 @@ class FeiGongMain extends Component {
 			<div className="horosa-fg-board horosa-cnx-board" ref={ownedBoxSizeRef(this, 'cnx', narrowBoardVars)} style={{ alignItems: 'center' }}>
 				<div className="horosa-cnx-board-header" style={{ alignSelf: 'stretch' }}>
 					<div>
-						<div className="horosa-cnx-board-title">飞宫同心盘</div>
-						<div className="horosa-cnx-board-kicker">内环八宫卦·飞干·八门 / 外环十二支·原神·建除天星</div>
+						<div className="horosa-cnx-board-title" title="内环八宫卦·飞干·八门 / 外环十二支·原神·建除天星">飞宫同心盘</div>
 					</div>
 					<span className="horosa-cnx-board-badge">起支 {ju.qiZhi} · 建起 {ju.jianZhi} · 青龙落{ju.longGong}宫</span>
 				</div>
@@ -489,36 +494,36 @@ class FeiGongMain extends Component {
 		const zk = ju ? zhuKe(ju) : null;
 		const mg = (ju && inputs.mingAge) ? mingGong({ age: inputs.mingAge, gender: inputs.mingGender, ju }) : null;
 		const row = (k, v, i)=>(
-			<div key={`${k}|${i || 0}`} className="horosa-cnx-item">
-				<span className="horosa-cnx-item-k">{k}</span><span className="horosa-cnx-item-v">{v}</span>
+			<div key={typeof k === 'string' ? `${k}|${i || 0}` : `r${i}`} className="horosa-cnx-item">
+				<span className="horosa-cnx-item-k">{k}</span><span className="horosa-cnx-item-v"><HansText>{v}</HansText></span>
 			</div>
 		);
-		const wait = (t)=><div style={{ color: 'var(--horosa-text-secondary)', fontSize: 12, padding: '6px 2px' }}>{t}</div>;
+		const blank = (ks)=>ks.map((k, i)=>row(k, '—', i));   // 没起时照样列出各行的名目
 		return (
-			<Tabs size="small" className="horosa-fg-aux horosa-cnx-aux">
+			<Tabs renderTabBar={renderWholeTabBar} size="small" className="horosa-fg-aux horosa-cnx-aux" data-horosa-i18n={FEIGONG_WORDS}>
 				<TabPane tab="主客" key="zhuke">
-					{!ju ? wait('左栏择起支后「定局」,此处显示主客落宫。') : zk && (zk.zhuGong != null || zk.keGong != null) ? (
+					{!ju ? blank(['主(日干)', '客(日支)']) : zk && (zk.zhuGong != null || zk.keGong != null) ? (
 						<>
-							{row('主(日干)', zk.zhuGong != null ? `${ju.dayGan} 落 ${zk.zhuGong} 宫(${GONG_GUA[zk.zhuGong] || '中'})` : '未录日干')}
-							{row('客(日支)', zk.keGong != null ? `${ju.dayZhi} 落 ${zk.keGong} 宫(${GONG_GUA[zk.keGong] || '中'})` : '未录日支')}
+							{row('主(日干)', zk.zhuGong != null ? <SeatLine word={ju.dayGan} gong={zk.zhuGong} /> : '未录日干')}
+							{row('客(日支)', zk.keGong != null ? <SeatLine word={ju.dayZhi} gong={zk.keGong} /> : '未录日支')}
 							<div style={{ marginTop: 8, fontSize: 12, opacity: 0.8, whiteSpace: 'pre-wrap' }}>{zk.text}</div>
 						</>
-					) : <div style={{ opacity: 0.75 }}>未录日干支,主客不定(左栏「日干支」随盘或手动)。</div>}
+					) : <div style={{ opacity: 0.75 }}>未录日干支，主客不定</div>}
 				</TabPane>
 				<TabPane tab="宫面" key="gongmian">
-					{!ju ? wait('定局后逐宫显示门/干/十二支落宫。') : FANG_WEI_RING.map((g, i)=>{
+					{!ju ? blank(FANG_WEI_RING.map((g)=>`${g} ${GONG_GUA[g]}宫`)) : FANG_WEI_RING.map((g, i)=>{
 						const gd = gongDuan(ju, g);
 						if(!gd){ return null; }
-						return row(`${g} ${gd.gua}宫`, `门${gd.men || '—'} 干${(gd.gan || []).join('') || '—'} | ${gd.zhis.map((z)=>`${z.zhi}·${z.shen}·${z.xing}`).join(' ')}`, i);
+						return row(`${g} ${gd.gua}宫`, <PalaceLine gd={gd} />, i);
 					})}
 				</TabPane>
 				<TabPane tab="命宫·运气" key="minggong">
 					{mg ? (
 						<>
-							{mg.gong != null ? row('命宫', `${mg.gong}(${GONG_GUA[mg.gong] || '中'}) · 调整数 ${mg.adjusted}${mg.zhiWu && mg.via ? ` · 值五宫看${mg.via.join('转')}` : ''}`) : row('命宫', '不可定宫')}
+							{mg.gong != null ? row('命宫', <LifeLine mg={mg} />) : row('命宫', '不可定宫')}
 							{(mg.flags || []).map((f, i)=>row('注', f, i))}
 						</>
-					) : <div style={{ opacity: 0.75 }}>左栏录年龄性别即定命宫(十位减三加减法,五宫看干)。</div>}
+					) : row('命宫', ju ? '未录年龄' : '—')}
 					{/* 流年:从日支起,男顺女逆,一支一岁 */}
 					{ju && ju.dayZhi ? (()=>{
 						const ln = liuNian({ dayZhi: ju.dayZhi, gender: inputs.mingGender, maxAge: 12, ju });
@@ -529,7 +534,7 @@ class FeiGongMain extends Component {
 									{ln.map((y)=>(
 										<div key={y.age} style={{ border: '1px solid var(--horosa-huangji-line, rgba(198,143,64,0.2))', borderRadius: 6, padding: '3px 6px', lineHeight: 1.4 }}>
 											<b style={{ color: 'var(--horosa-huangji-accent, #c68f40)' }}>{y.age}岁</b> {y.zhi}<span style={{ color: 'var(--horosa-text-secondary)' }}>·{y.gong}宫</span><br/>
-											<span style={{ opacity: 0.85 }}>{y.shen}·{y.xing}·{y.men}门</span>
+											<span style={{ opacity: 0.85 }}><YearStars y={y} /></span>
 										</div>
 									))}
 								</div>
@@ -551,23 +556,23 @@ class FeiGongMain extends Component {
 									<Select size="small" style={{ width: 92 }} value={m} onChange={(v)=>this.setState({ inputs: { ...inputs, liuYueMonth: v } }, ()=>{ if(this.state.ju){ this.saveSnap(); } })}
 										options={MO.map((lab, i)=>({ value: i + 1, label: `${lab}月` }))}/>
 								</div>
-								{ly ? row(`${MO[m - 1]}月·建${ly.zhi}`, `${ly.gong}宫 · ${ly.shen}·${ly.xing}·${ly.men}门${rel ? ` · 月对命宫:${rel}${sunyi ? `(${sunyi})` : ''}` : ''}`) : null}
+								{ly ? row(<LineName plain={`${MO[m - 1]}月·建${ly.zhi}`} list={[`${MO[m - 1]}月`, ly.zhi]} />, <MonthLine ly={ly} rel={rel} sunyi={sunyi} />, 'yue') : null}
 							</div>
 						);
 					})() : null}
 				</TabPane>
 				<TabPane tab="断语·应期" key="duan">
-					{!ju ? wait('定局后显示日支原神/天星、主客门、应期、事项。') : null}
+					{!ju ? blank(['日支', '天星', '主宫门', '客宫门', '应期']) : null}
 					{/* 事项路由:据问事高亮当看之原神/天星 */}
 					{ju && inputs.askEvent ? (()=>{ const sx = shiXiangKey(inputs.askEvent, this.state.settings); return sx ? (
-						<div style={{ padding: '4px 9px', marginBottom: 6, borderRadius: 6, background: 'var(--horosa-accent-soft, rgba(198,143,64,0.12))', fontSize: 12 }}>事项：<b style={{ color: 'var(--horosa-huangji-accent, #c68f40)' }}>{sx.hint}</b>{sx.shen ? `（重点看原神 ${sx.shen}）` : ''}{sx.xing ? `（重点看天星 ${sx.xing}）` : ''}</div>
+						<div style={{ padding: '4px 9px', marginBottom: 6, borderRadius: 6, background: 'var(--horosa-accent-soft, rgba(198,143,64,0.12))', fontSize: 12 }}>事项：<b style={{ color: 'var(--horosa-huangji-accent, #c68f40)' }}>{sx.hint}</b><TopicFocus kind="shen" word={sx.shen} /><TopicFocus kind="xing" word={sx.xing} /></div>
 					) : null; })() : null}
-					{ju && ju.dayZhi ? row(`日支${ju.dayZhi}`, `${ju.yuanShen[ju.dayZhi]}(${YUAN_SHEN_JI_XIONG[ju.yuanShen[ju.dayZhi]] || ''}):${(shenDuan(ju.yuanShen[ju.dayZhi])||{}).text || ''}`) : null}
-					{ju && ju.dayZhi ? (()=>{ const xd = xingDuan(ju.tianXing[ju.dayZhi], this.state.settings.heKuiKoujing) || {}; return row('天星', `${ju.tianXing[ju.dayZhi]}${xd.alias ? `·${xd.alias}` : ''}:${xd.text || ''}`); })() : null}
-					{zk && zk.zhuGong != null ? (()=>{ const gd = gongDuan(ju, zk.zhuGong); return gd && gd.men ? row(`主宫${zk.zhuGong}门`, `${gd.men}(${BA_MEN_JI_XIONG[gd.men] || ''}):${(menDuan(gd.men)||{}).ti || ''}`) : null; })() : null}
-					{zk && zk.keGong != null ? (()=>{ const gd = gongDuan(ju, zk.keGong); return gd && gd.men ? row(`客宫${zk.keGong}门`, `${gd.men}(${BA_MEN_JI_XIONG[gd.men] || ''}):${(menDuan(gd.men)||{}).ti || ''}`) : null; })() : null}
+					{ju && ju.dayZhi ? row(<LineName plain={`日支${ju.dayZhi}`} list={['日支', ju.dayZhi]} />, <SayingLine name={ju.yuanShen[ju.dayZhi]} tag={YUAN_SHEN_JI_XIONG[ju.yuanShen[ju.dayZhi]] || ''} text={(shenDuan(ju.yuanShen[ju.dayZhi])||{}).text} />, 'shen') : null}
+					{ju && ju.dayZhi ? (()=>{ const xd = xingDuan(ju.tianXing[ju.dayZhi], this.state.settings.heKuiKoujing) || {}; return row('天星', <SayingLine name={ju.tianXing[ju.dayZhi]} alias={xd.alias} text={xd.text} colon=":" />); })() : null}
+					{zk && zk.zhuGong != null ? (()=>{ const gd = gongDuan(ju, zk.zhuGong); return gd && gd.men ? row(<LineName plain={`主宫${zk.zhuGong}门`} list={['主宫门']} />, <SayingLine {...gateSaying(gd.men, menDuan(gd.men))} />, 'zhu') : null; })() : null}
+					{zk && zk.keGong != null ? (()=>{ const gd = gongDuan(ju, zk.keGong); return gd && gd.men ? row(<LineName plain={`客宫${zk.keGong}门`} list={['客宫门']} />, <SayingLine {...gateSaying(gd.men, menDuan(gd.men))} />, 'ke') : null; })() : null}
 					{/* 应期:中宫定时/驿马/冲 + 日支冲合 */}
-					{ju ? (()=>{ const yq = yingQi(ju); return yq ? row('应期', `中宫${yq.zhongGong.join('')} → ${yq.shi}${yq.yiMa ? '(驿马·动)' : yq.dingShi ? '(定时·合)' : ''};${yq.note}`) : null; })() : null}
+					{ju ? (()=>{ const yq = yingQi(ju); return yq ? row('应期', <DueLine yq={yq} />) : null; })() : null}
 				</TabPane>
 				<TabPane tab="推断" key="tuiduan">
 					{TUI_DUAN.map((t, i)=>row(`第${i + 1}条`, t, i))}
@@ -579,7 +584,7 @@ class FeiGongMain extends Component {
 	render(){
 		const slot = this.props.slot;
 		const ju = this.state.ju;
-		const empty = <div className="horosa-huangji-empty">{this.state.error || '请择起支而定局'}</div>;
+		const empty = <CastStart title="飞宫小奇门" board="gong9" action="定局" error={this.state.error} onStart={()=>this.doQiJu()} />;
 		if(slot === 'controls'){ return this.renderControls(); }
 		if(slot === 'center' || slot === 'aux'){
 			if(!ju){ return empty; }

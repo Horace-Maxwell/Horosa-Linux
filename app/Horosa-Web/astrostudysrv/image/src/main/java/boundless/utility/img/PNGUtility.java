@@ -153,10 +153,4 @@ public class PNGUtility {
 			throw new RuntimeException(e);
 		}
 	}
-	
-	public static void main(String[] args){
-		String pngfile = "/file/tmp/galaxy1.png";
-		String destfile = "/file/tmp/galaxy3.png";
-		compressQuick(pngfile, destfile);
-	}
 }

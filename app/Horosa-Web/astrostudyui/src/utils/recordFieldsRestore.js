@@ -21,6 +21,7 @@
 import { PD_EXTRA_SETTING_SPECS } from './primaryDirectionSync';
 import { isNewChartSeedKey, newChartSeedIsInSchema, newChartSeedInternalDefault, newChartSeedRecordMissingValue, newChartSeedAlwaysCaptured, resetNewChartSeedKeysToInternalDefaults } from './newChartSeeds';
 import { ZIWEI_SETTINGS_GEN_KEY, ZIWEI_SETTINGS_GEN } from './ziweiRecordSettings';
+import { recordBaselineOnceEnabled } from './perfFlags';
 import { GUOLAO_RECORD_FACTORY_DEFAULTS } from '../components/guolao/GuoLaoChartStyle';
 
 export const RECORD_FIELDS_RESTORE_MANIFEST = [
@@ -235,8 +236,7 @@ export function recordMissingValue(record, key){
 	if(!recordHasCaptureMark(record)){
 		return { kind: 'keep' };
 	}
-	let specDef = {};
-	try{ specDef = require('./classicalParamSpec').specDefaults() || {}; }catch(e){ specDef = {}; }
+	const specDef = classicalSpecDefaults();
 	if(Object.prototype.hasOwnProperty.call(specDef, key)){
 		return { kind: 'value', value: specDef[key] };
 	}
@@ -253,6 +253,23 @@ export function recordMissingValue(record, key){
 	return { kind: 'drop', value: undefined };
 }
 
+// 一次构造 / 一次还原里缺席的键常有几十个,每个都要问「schema 初值是多少」—— 而初值表一生成就是整张(九十来个键,含
+// 逐键读全局设置)。本函数里跑的那一段共用同一张:全程同步,中途设置不会变;跑完即弃,下一次重新生成,改了设置立刻跟上。
+// 关(horosa.perf.recordBaselineOnce = '0')= 每个缺键各生成一整张。
+let baselineScope = null;
+export function withSharedFieldsBaseline(fn){
+	if(baselineScope || !recordBaselineOnceEnabled()){ return fn(); }
+	baselineScope = { fields: null, spec: null };
+	try{ return fn(); }finally{ baselineScope = null; }
+}
+function classicalSpecDefaults(){
+	if(baselineScope && baselineScope.spec){ return baselineScope.spec; }
+	let out = {};
+	try{ out = require('./classicalParamSpec').specDefaults() || {}; }catch(e){ out = {}; }
+	if(baselineScope){ baselineScope.spec = out; }
+	return out;
+}
+
 // 构造器 / 基线取缺键值的便捷形:value → 该值;drop → dropAs(构造器给 undefined、基线给消费方口径);keep → legacy(既有回落)
 export function recordMissingOr(record, key, legacy, dropAs){
 	const m = recordMissingValue(record, key);
@@ -267,6 +284,9 @@ export function recordMissingOr(record, key, legacy, dropAs){
 // - record 缺键/null:按 recordMissingValue(旧记录非种子键 = 保持当前 fields 现值)。解析失败(NaN)跳过。
 // - 绝不改 baseFields 及其 entry；未命中键保持 entry 同一性。
 export function applyRecordToFields(baseFields, record){
+	return withSharedFieldsBaseline(()=>applyRecordToFieldsOnce(baseFields, record));
+}
+function applyRecordToFieldsOnce(baseFields, record){
 	let fields = { ...(baseFields || {}) };
 	if(!record || typeof record !== 'object'){
 		return fields;
@@ -318,27 +338,25 @@ export function registerFieldsBaselineFactory(fn){
 // 页面要区分「字段还是初值(没人表态,可播全局)」与「已被记录还原/用户改过(有主,不许覆盖)」时用它。
 // 工厂未注册(纯 util 单测环境)→ {},调用方据此保守处理。
 export function fieldsSchemaBaseline(){
+	if(baselineScope && baselineScope.fields){ return baselineScope.fields; }
+	let out = {};
 	try{
-		return (fieldsBaselineFactory ? (fieldsBaselineFactory() || {}) : {});
+		out = fieldsBaselineFactory ? (fieldsBaselineFactory() || {}) : {};
 	}catch(e){
-		return {};
+		out = {};
 	}
+	if(baselineScope){ baselineScope.fields = out; }
+	return out;
 }
 
 export function captureNonDefaultTechniqueFields(fields){
 	if(!fields || typeof fields !== 'object'){
 		return {};
 	}
-	let baseline = {};
-	try{
-		baseline = fieldsBaselineFactory ? (fieldsBaselineFactory() || {}) : {};
-	}catch(e){
-		baseline = {};
-	}
+	const baseline = fieldsSchemaBaseline();
 	// 古典口径键的「默认」= CLASSICAL_PARAM_SPEC.default(schema 默认),不经 newEmptyFields 的全局仓播种值:
 	// 否则与全局同值的非默认口径被判「默认」不落库,改全局或换机后该盘漂移(帮助与注释称基准为 schema 默认)。
-	let specDef = {};
-	try{ specDef = require('./classicalParamSpec').specDefaults() || {}; }catch(e){ specDef = {}; }
+	const specDef = classicalSpecDefaults();
 	const out = {};
 	RECORD_FIELDS_RESTORE_MANIFEST.forEach(({ key })=>{
 		const entry = fields[key];

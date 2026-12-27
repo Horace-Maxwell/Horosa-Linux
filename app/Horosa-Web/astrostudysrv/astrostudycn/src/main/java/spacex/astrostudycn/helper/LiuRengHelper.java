@@ -394,13 +394,5 @@ public class LiuRengHelper {
 		
 		res.put("ke", kes);
 	}
-
-	
-	
-	
-	public static void main(String[] args) {
-		String[] xun = getXun("丙", "戌");
-		System.out.println(ConvertUtility.getValueAsString(xun));
-	}
 	
 }

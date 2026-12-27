@@ -48,7 +48,7 @@ describe('印占页未能计算提示', ()=>{
 		const failed = { partialErrors: ['kp.deep', 'muhurta.panchaka'], kp: { sublords: {}, partialErrors: ['kpDeep'] },
 			muhurta: { sunrise: '05:30', panchaka: null, partialErrors: ['panchaka'] } };
 		const html = renderToStaticMarkup(IndiaChartMain.prototype.renderKpMuhurtaPanel.call(fakePage(failed), FIELDS));
-		expect(html).toMatch(/本次未能计算:KP 深化/);
+		expect(html).toMatch(/本次未能计算：KP 深化/);
 		expect(html).toContain('<span>Panchaka</span><strong class="is-warn">未能计算</strong>');
 		const ok = { kp: { sublords: {} }, muhurta: { sunrise: '05:30', panchaka: { isPanchaka: false, typeLabel: '无忌(吉)', remainder: 0 } } };
 		const okHtml = renderToStaticMarkup(IndiaChartMain.prototype.renderKpMuhurtaPanel.call(fakePage(ok), FIELDS));
@@ -58,7 +58,7 @@ describe('印占页未能计算提示', ()=>{
 	test('大运面板:起点 / 体系未能计算时出提示行', ()=>{
 		const failed = { partialErrors: ['dashaSeed', 'dasha.vimshottari'], dasha: {} };
 		const html = renderToStaticMarkup(IndiaChartMain.prototype.renderDashaPanel.call(fakePage(failed), FIELDS));
-		expect(html).toContain('本次未能计算:大运所选起点(已按月亮起运)、大运·vimshottari');
+		expect(html).toContain('本次未能计算：大运所选起点(已按月亮起运)、大运·vimshottari');
 		const okHtml = renderToStaticMarkup(IndiaChartMain.prototype.renderDashaPanel.call(fakePage({ dasha: {} }), FIELDS));
 		expect(okHtml).not.toMatch(/未能计算/);
 	});

@@ -133,7 +133,7 @@ describe('金线:选中的那句在底本里的位置', ()=>{
 		document.body.appendChild(host);
 		act(()=>{ ReactDOM.render(<DianJiFolios data={{ base: ['#### 順杖之圖', '![順杖之圖](images/1781e74f.png)', '圖說'] }} />, host); });
 		expect(host.textContent).not.toMatch(/!\[|images\//);
-		expect(host.querySelector('.dianji-figure').textContent).toBe('原书此处有图:順杖之圖');
+		expect(host.querySelector('.dianji-figure').textContent).toBe('原书此处有图：順杖之圖');
 		act(()=>{ ReactDOM.unmountComponentAtNode(host); });
 		host.remove();
 		// 起找的那一段估在插图行上、左边这句又是整段:落在篇名那一段,不落在插图行的图名上
@@ -189,12 +189,15 @@ describe('竖排眉批的摆位', ()=>{
 		expect(meiPerCol(28, low)).toBeGreaterThanOrEqual(MEI_MIN_CHARS);
 		expect(meiTextRoom(28, 430, low)).toBeLessThan(MEI_TEXT_MIN);
 	});
-	test('批注过长:至多三列,末字换省略号;按列数算宽', ()=>{
-		expect(meiText('三元謂天地人', 8)).toEqual({ text: '三元謂天地人', cols: 1, cut: false });
-		const long = meiText('甲'.repeat(30), 8);
-		expect(Array.from(long.text)).toHaveLength(24);
-		expect(long.text.endsWith('…')).toBe(true);
-		expect(long).toMatchObject({ cols: 3, cut: true });
+	test('批注写全:要几列给几列,按列数算宽;长过十二列的不摆天头,收进「还有 N 条」', ()=>{
+		expect(meiText('三元謂天地人', 8)).toEqual({ text: '三元謂天地人', cols: 1, long: false });
+		const some = meiText('甲'.repeat(30), 8);
+		expect(some).toEqual({ text: '甲'.repeat(30), cols: 4, long: false });
+		expect(meiText('甲'.repeat(97), 8)).toMatchObject({ cols: 13, long: true });
+		const placed = packMeipi([{ id: 'a', x: 900, w: 30 }, { id: 'b', x: 500, w: 260, long: true }, { id: 'c', x: 100, w: 30 }], MEI_GAP, 60, 30);
+		expect(placed.find((p)=>p.id === 'b').hidden).toBe(true);
+		expect(placed.find((p)=>p.more).ids).toEqual(['b']);
+		expect(placed.filter((p)=>!p.hidden && !p.more).map((p)=>p.id)).toEqual(['a', 'c']);
 		expect(meiText('  多 \n 空白  ', 8).text).toBe('多 空白');
 	});
 	test('自右往左排:靠右的先摆;挨得近的依次往左让开、互不相压;放得下就正对被批的那一列', ()=>{

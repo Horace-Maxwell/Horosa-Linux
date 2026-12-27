@@ -39,6 +39,7 @@ function fakeInstance(Cls, props, state){
 		if(cb){ cb(); }
 	};
 	inst.snapshotMeta = ()=>({});
+	inst.stepAhead = { note(){}, settled(){}, select(){} };   // 步进预取(构造时建)与本组无关
 	return inst;
 }
 

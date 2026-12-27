@@ -10,6 +10,7 @@ import { BRANCH_PY, ELEM5_EN, TY_GOD12, HEX_PY, MANSION_LINES } from './catalog/
 export { PATTERN_MISS } from './catalog/common';
 export { TPL_MAPS, TEMPLATES } from './catalog/templates';
 export { PATTERNS } from './catalog/patterns';
+export { SKY_PATTERNS } from './catalog/patternsSky';
 
 export const PHRASES = {
 	...MANSION_LINES,
@@ -93,6 +94,7 @@ export const PHRASES = {
 	'知道了': 'Got it',
 	'用户协议与隐私政策': 'Terms & Privacy',
 	'官方下载渠道': 'Official Downloads',
+	'官方网站': 'Official website',
 	'开源 · 永久免费。': 'Open source · Free forever.',
 	'真太阳时': 'True Solar Time',
 	'平太阳时': 'Mean Solar Time',
@@ -103,7 +105,7 @@ export const PHRASES = {
 	'晚子时按当日柱计算': 'Late Zi hour: same day’s pillar',
 	// ── 本命盘页 / 星体 / 星座 / 希腊点 / 盘面显示项 ─────────────────
 	'继续切换': 'Switch anyway',
-	'方形盘不分外环样式,仅经典圆盘下生效': 'Outer ring style applies only to the classic round chart, not the square chart',
+	'方形盘不分外环样式，仅经典圆盘下生效': 'Outer ring style applies only to the classic round chart, not the square chart',
 	'外环样式': 'Outer Ring',
 	'盘面美术': 'Chart Art',
 	'未排盘': 'No chart yet',
@@ -224,8 +226,10 @@ export const PHRASES = {
 	'婚神星': 'Juno',
 	'灶神星': 'Vesta',
 	'阋神星': 'Eris',
-	'月亮平均远地点': 'Mean Lunar Apogee',
-	'月亮平均近地点': 'Mean Lunar Perigee',
+	'月亮插值远地点': 'Interpolated Lunar Apogee',
+	'月亮插值近地点': 'Interpolated Lunar Perigee',
+	'月亮平均远地点': 'Interpolated Lunar Apogee',   // 旧存档里的旧名
+	'月亮平均近地点': 'Interpolated Lunar Perigee',
 	'上升': 'Ascendant',
 	'下降': 'Descendant',
 	'天顶': 'Midheaven',
@@ -309,7 +313,7 @@ export const PHRASES = {
 	'管理': 'Manage',
 	'系统提示': 'System notice',
 	'正在探测后端…': 'Detecting backend…',
-	'本地后端:正在探测后端…。打开详情': 'Local backend: detecting… Open details',
+	'本地后端：正在探测后端…。打开详情': 'Local backend: detecting… Open details',
 	'日常启动': 'Startup',
 	'正在打开星阙': 'Opening Horosa',
 	'请稍候': 'Please wait',
@@ -320,19 +324,19 @@ export const PHRASES = {
 	'排盘服务': 'Chart service',
 	'进入主界面': 'Enter main window',
 	'只做检查，不改动你的命盘、事盘和设置。': 'Check only; your charts, cases and settings are not changed.',
-	'本地后端:后端在线。打开详情': 'Local backend: online. Open details',
+	'本地后端：后端在线。打开详情': 'Local backend: online. Open details',
 	'后端在线': 'Backend online',
 	'单击打开时间编辑器；双击可直接键入 14 位数字（年月日时分秒），输满或回车即生效，Esc 取消': 'Click to open the time editor; double-click to type 14 digits (YYYYMMDDhhmmss) — applies when full or on Enter, Esc cancels',
 	'此刻': 'Now',
 	'确定': 'OK',
 	'四分钟': '4 min',
 	'本盘动作': 'Chart actions',
-	'这张盘还没存': 'This chart is not saved',
-	'同盘看': 'Side by side',
+	'这张盘还没存': 'Unsaved chart',
+	'同盘看': 'Same Chart In',
 	'打开黄历': 'Open Almanac',
 	'打开典籍': 'Open Classics',
 	'打开验证': 'Open Verify',
-	'自定义底栏:中间放哪些常用按钮(同一类页共用)': 'Customize the bottom bar: which shortcuts to show (shared by pages of this kind)',
+	'自定义底栏：中间放哪些常用按钮(同一类页共用)': 'Customize the bottom bar: which shortcuts to show (shared by pages of this kind)',
 	'自定义': 'Custom',
 	'命主实况': 'Native status',
 	'AI助手': 'AI Assistant',
@@ -389,7 +393,7 @@ export const PHRASES = {
 	'禀赋': 'Dignities',
 	'分值': 'Score',
 	'入垣宫': 'Domicile',
-	'宰制星座': 'Ruling sign',
+	'宰制星座': 'Overcoming sign',
 	'自由光': 'Free of the beams',
 	'宗派': 'Sect',
 	'不合意（无相）': 'Aversion (no aspect)',
@@ -411,7 +415,7 @@ export const PHRASES = {
 	'互换': 'Exchange',
 	'无情': 'Discordant',
 	'有情': 'Concordant',
-	'世俗纯粹': 'Worldly pure',
+	'世俗纯粹': 'Purely Worldly',
 	'围绕': 'Surrounding',
 	'降·趋近地点': 'Descending · toward perigee',
 	'升·趋远地点': 'Ascending · toward apogee',
@@ -419,7 +423,7 @@ export const PHRASES = {
 	'数减·渐迟': 'Decreasing in number · slowing',
 	'阴性度': 'Feminine degree',
 	'阳性度': 'Masculine degree',
-	'光明·增吉': 'Bright · increases good',
+	'光明·增吉': 'luminous · increases good',
 	'上方': 'Above',
 	'下方': 'Below',
 	'四分压制': 'Superior square',
@@ -439,7 +443,7 @@ export const PHRASES = {
 	'模式': 'Mode',
 	'婚配': 'Marriage',
 	'专题主星': 'Topic rulers',
-	'龙截': 'Node axis',
+	'龙截': 'Node split',
 	'转宫': 'Derived house',
 	'二体宫': 'Bicorporeal',
 	'正相位（partile）：按 设置→星盘设置 的判据': 'Partile aspect: criteria from Settings → Chart Settings',
@@ -498,7 +502,7 @@ export const PHRASES = {
 	'同宗吉/凶星：': 'Benefic/malefic of sect:',
 	'远地点': 'Apogee',
 	'光增·渐盈': 'Waxing',
-	'行星状态盘': 'Planet condition',
+	'行星状态盘': 'Planetary Conditions',
 	'得时': 'In sect',
 	'日下': 'Under the beams',
 	'出没': 'Rising/setting',
@@ -575,6 +579,8 @@ export const SCOPED = {
 	// ☉ ⇄ ♃ = 互容。句尾「接纳」已在 aspattail 分区译成空
 	asprec: { 被: '→' },
 	// 行星卡「落宫」一行:标签已写 House,取值只写序数
+	// 印占瑜伽的强度档(强 / 中 / 弱):印占页里单字「弱」是落陷(Fall),这里不是
+	yogalevel: { 强: 'Strong', 中: 'Medium', 弱: 'Weak' },
 	housenum: { 第一宫: '1st', 第二宫: '2nd', 第三宫: '3rd', 第四宫: '4th', 第五宫: '5th', 第六宫: '6th', 第七宫: '7th', 第八宫: '8th', 第九宫: '9th', 第十宫: '10th', 第十一宫: '11th', 第十二宫: '12th' },
 	// 「古典」页的分节与卡片标题:英文档只留一个标题(不再另写英文小注),故直接用学界通行名
 	classtitle: {
@@ -588,8 +594,8 @@ export const SCOPED = {
 	aspmut: { 与: '⇄' },
 	// 接纳 / 互容 / 主宰环的注记:有情 / 无情 = 联结两端所主宰、所落之宫同属一界(世俗宫 / 8·12 宫)与否
 	aspnote: {
-		拒绝: 'refused', 有情: 'concordant', 无情: 'discordant', 世俗纯粹: 'worldly', 玄纯粹: 'occult (8/12)',
-		玄谋世俗: 'occult serving worldly', 互换: 'house exchange', 庙: 'domicile', 旺: 'exaltation', 陷: 'detriment', 落: 'fall',
+		拒绝: 'refused', 有情: 'concordant', 无情: 'discordant', 世俗纯粹: 'purely worldly', 玄纯粹: 'purely esoteric',
+		玄谋世俗: 'esoteric means, worldly ends', 互换: 'house exchange', 庙: 'domicile', 旺: 'exaltation', 陷: 'detriment', 落: 'fall',
 	},
 	// 阿拉伯点分类(希腊化 / 中世纪的点按题材分组)
 	lotcat: {
@@ -605,18 +611,18 @@ export const SCOPED = {
 	egypt: {
 		'生/吉(大)': 'life / favorable (great)', '生/吉(中)': 'life / favorable (middle)', '生/吉(小)': 'life / favorable (small)',
 		'死/凶(大)': 'death / unfavorable (great)', '死/凶(中)': 'death / unfavorable (middle)', '死/凶(小)': 'death / unfavorable (small)',
-		'分区边界各抄本不同,精确档位待核(择本)。': 'The zone boundaries differ between manuscripts; the exact tiers are unverified (depends on the chosen copy).',
+		'分区边界各抄本不同，精确档位待核(择本)。': 'The zone boundaries differ between manuscripts; the exact tiers are unverified (depends on the chosen copy).',
 		'吉(nfr)': 'Favorable (nfr)', 平: 'Neutral', 凶: 'Unfavorable',
-		'逐日判语据神话事件(如荷鲁斯与赛特之战、诸神诞辰)投射到日;吉凶分布含太阴月周期(≈29.6 天)与民用历周期,疑含大陵五(Algol≈2.85 天)变光周期。逐日全表残损,需据原始抄本誊录,本页只示结构与图例(逐日数据待核)。':
+		'逐日判语据神话事件(如荷鲁斯与赛特之战、诸神诞辰)投射到日；吉凶分布含太阴月周期(≈29.6 天)与民用历周期，疑含大陵五(Algol≈2.85 天)变光周期。逐日全表残损，需据原始抄本誊录，本页只示结构与图例(逐日数据待核)。':
 			'Each day’s verdict projects a mythic event (such as the battle of Horus and Seth, or a god’s birthday) onto the day; the favorable / unfavorable pattern carries the lunar-month cycle (≈29.6 days) and the civil-calendar cycle, and possibly the variability period of Algol (≈2.85 days). The full day-by-day table survives only in damaged copies and must be transcribed from the original papyri; this page shows only the structure and legend (day-by-day data unverified).',
 		'与 Set 相关': 'associated with Set', '有时归 Set': 'sometimes assigned to Set',
-		'渡越者 / 晨星': 'the one who crosses / morning star', '晨昏星;Benu=贝努鸟/不死鸟': 'morning and evening star; Benu = the Bennu bird (phoenix)',
-		'红荷鲁斯': 'Red Horus', '又作 Sekded-ef-em-khetkhet「逆行而旅者」,指其留逆': 'also Sekded-ef-em-khetkhet, “the one who travels backwards”, for its retrograde loops',
+		'渡越者 / 晨星': 'the one who crosses / morning star', '晨昏星；Benu=贝努鸟/不死鸟': 'morning and evening star; Benu = the Bennu bird (phoenix)',
+		'红荷鲁斯': 'Red Horus', '又作 Sekded-ef-em-khetkhet「逆行而旅者」，指其留逆': 'also Sekded-ef-em-khetkhet, “the one who travels backwards”, for its retrograde loops',
 		'分判两地的荷鲁斯 / 开秘荷鲁斯': 'Horus who divides the Two Lands / Horus who opens the secret', '天之公牛荷鲁斯': 'Horus, bull of the sky',
 		女神: 'the goddess', '新年/泛滥标志': 'marker of the New Year and the Inundation', '关联 Osiris': 'associated with Osiris',
 		'旬 #6–9 与之相关': 'linked to decans #6–9',
-		'三十六旬像按公版古籍逐条译出:每旬有其「所升之象」与「所主之事」,象可摹写、刻之为符,与旬秘名、身体部位同为护符一路之用。个别旬原文只给象而未给所主,此处照实留空,不代为补缀。旬像随旬序锚定而重排,但象与所主系于旬本身,不随主星制改变。':
-			'The 36 decan images are rendered entry by entry from public-domain classical texts: each decan has an image that “ascends” with it and the matters it governs; the image can be drawn or engraved as a talisman, used together with the decan’s secret name and body part. Where the source gives an image but no effect, the field is left empty rather than filled in. The images are re-ordered when the decan anchoring changes, but image and effect belong to the decan itself and do not change with the ruler system.', '公牛前腿/锛': 'foreleg of the bull / adze', '拱极星,非旬星': 'circumpolar, not a decan star',
+		'三十六旬像按公版古籍逐条译出：每旬有其「所升之象」与「所主之事」，象可摹写、刻之为符，与旬秘名、身体部位同为护符一路之用。个别旬原文只给象而未给所主，此处照实留空，不代为补缀。旬像随旬序锚定而重排，但象与所主系于旬本身，不随主星制改变。':
+			'The 36 decan images are rendered entry by entry from public-domain classical texts: each decan has an image that “ascends” with it and the matters it governs; the image can be drawn or engraved as a talisman, used together with the decan’s secret name and body part. Where the source gives an image but no effect, the field is left empty rather than filled in. The images are re-ordered when the decan anchoring changes, but image and effect belong to the decan itself and do not change with the ruler system.', '公牛前腿/锛': 'foreleg of the bull / adze', '拱极星，非旬星': 'circumpolar, not a decan star',
 	},
 	// 星座主管身体部位(melothesia,古典医疗占星通称)与度数上中下段(早度 = 上段)
 	bodypart: {
@@ -668,13 +674,22 @@ export const SCOPED = {
 	// 雷诺曼单字牌名
 	tarot: { 树: 'Tree', 云: 'Clouds', 蛇: 'Snake', 鸟: 'Birds', 星: 'Star', 狗: 'Dog', 塔: 'Tower', 山: 'Mountain', 心: 'Heart', 书: 'Book', 鱼: 'Fish', 百合: 'Lily', 十字: 'Cross', 审慎: 'Prudence' },
 	// 灵棋经三层数性:与占星的太阳同字,这里是四象名
+	// 灵签问类 / 分类断:六甲在签簿里指孕产(别页是六甲旬首)
+	lingqian: {
+		六甲: 'Pregnancy', 丁口: 'Household', 生意: 'Business',
+		// 签等:上 / 中 / 下 三等再分,吉 / 平 / 大吉为断语(单字签等只在灵签页成立)
+		上上: 'Upper-Upper', 上中: 'Upper-Middle', 上: 'Upper', 中上: 'Middle-Upper', 中中: 'Middle-Middle', 中下: 'Middle-Lower', 中: 'Middle',
+		下上: 'Lower-Upper', 下中: 'Lower-Middle', 下下: 'Lower-Lower', 下: 'Lower', 吉: 'Auspicious', 平: 'Even', 大吉: 'Great Auspicious',
+		上吉: 'Upper Auspicious', 中吉: 'Middle Auspicious', 下吉: 'Lower Auspicious', 上平: 'Upper Even', 中平: 'Middle Even', 下平: 'Lower Even',
+		上大吉: 'Upper Great Auspicious', 上上吉: 'Upper-Upper Auspicious',
+	},
 	lingqi: { 太阳: 'Greater Yang', 少阳: 'Lesser Yang', 少阴: 'Lesser Yin', 老阴: 'Old Yin', 覆: 'Face Down', 耦: 'a mated pair', 敌: 'a hostile pair', 十二棋皆覆: 'All twelve pieces face down' },
 	// 五兆:乡支名词 / 四时王相 / 兆之所主(单字与「在家」等另有常义,只在五兆页用)
 	wuzhao: {
 		相刑: 'Mutual Punishment', 在家: 'At Home', 动财: 'Wealth Stirred', 扶乡: 'Supporting the Xiang', 纳财: 'Receiving Wealth', 化财: 'Turning to Wealth', 克鬼: 'Controlling the Ghost', 自刑: 'Self-Punishment', 进鬼: 'Ghost Enters', 化鬼: 'Turning to Ghost', 制鬼: 'Subduing the Ghost', 反制: 'Counter-Control', 抑乡: 'Restraining the Xiang', 被扶: 'Supported', 被抑: 'Restrained', 扶: 'Support',
 		身克财: 'Self Controls Wealth', 鬼变财: 'Ghost Turns to Wealth', 鬼变成财: 'Ghost Turns to Wealth', 罗官触罪: 'Entangled with Officials', 鬼克身: 'Ghost Controls Self', '鬼变财来，不求自来': 'The ghost turns to wealth; it comes unsought', '身入鬼乡，官事触罪': 'The self enters the Ghost Xiang; trouble with officials',
 		鬼入卦: 'Ghost Enters the Cast', 支克兆身: 'Branch Controls the Omen', 兆身生支: 'Omen Generates the Branch', 支生兆身: 'Branch Generates the Omen', 兆身克支: 'Omen Controls the Branch', 鬼行入墓: 'Ghost Goes into the Tomb', 带煞入墓: 'Carrying Sha into the Tomb', 身入墓: 'Self Enters the Tomb',
-		王: 'Prosperous', 相: 'Supported', 囚: 'Imprisoned', 死: 'Dead', 休: 'Resting', 废: 'Abandoned', 休废: 'Resting / Abandoned', 胎: 'Embryo', 没: 'Sunken', 头: 'Head', 身: 'Body', 足: 'Feet', 乡: 'Xiang', 支: 'Branch', 年: 'Year', 月: 'Month', 日: 'Day', 时: 'Hour', 春: 'Spring', 夏: 'Summer', 秋: 'Autumn', 冬: 'Winter', 季夏: 'Late Summer', 墓: 'Tomb', 冲: 'Clash', 合: 'Combination', 刑: 'Punishment', 害: 'Harm',
+		王: 'Prosperous', 相: 'Strong', 囚: 'Confined', 死: 'Dead', 休: 'Resting', 废: 'Abandoned', 休废: 'Resting / Abandoned', 胎: 'Conception', 没: 'Sunk', 头: 'Head', 身: 'Body', 足: 'Feet', 乡: 'Xiang', 支: 'Branch', 年: 'Year', 月: 'Month', 日: 'Day', 时: 'Hour', 春: 'Spring', 夏: 'Summer', 秋: 'Autumn', 冬: 'Winter', 季夏: 'Late Summer', 墓: 'Tomb', 冲: 'Clash', 合: 'Combination', 刑: 'Punishment', 害: 'Harm',
 		'身支入财乡，故为散败、失物、诤讼之象，多凶。': 'The self branch enters the Wealth Xiang: signs of ruin, lost property and disputes; mostly inauspicious.',
 		'财支入父母乡，故为散败、失物、诤讼之象，多凶。': 'The Wealth branch enters the Parents Xiang: signs of ruin, lost property and disputes; mostly inauspicious.',
 		'兄弟支入身宫。形同兄弟阋墙，故为诤讼、分离、远行等对抗排斥之象，多凶。': 'A Sibling branch enters the self palace, like brothers quarrelling at home: signs of disputes, separation and distant travel; mostly inauspicious.',
@@ -711,7 +726,25 @@ export const SCOPED = {
 	// 印度盘月宿档案:五大与人生四目标(同页的水 / 火是星名简称,另开一张表)
 	nakshatra: { 地: 'Earth', 水: 'Water', 火: 'Fire', 风: 'Air', 空: 'Ether', 乙太: 'Ether', 法: 'Dharma', 利: 'Artha', 欲: 'Kama', 解脱: 'Moksha', 阳: 'Male', 阴: 'Female', 中: 'Neutral' },
 	aianalysis: { 开: 'On', 关: 'Off', 状态: 'Status' },   // 输入框工具栏的「状态」展开钮(模型 / 用量 / 上下文一览)
-	mingother: { 本命星: 'Natal Star', 月命星: 'Monthly Star' },
+	mingother: { 本命星: 'Natal Star', 月命星: 'Month Star', 五运六气: 'Five Circuits and Six Qi' },
+	// 东亚 · 五运六气:运步 / 气步名、五音太少、中运太过不及、同化与平气(拼出来的短词,页面与右栏卡片共用)。
+	// 单列分区、由页签内容根与盘面标 data-horosa-i18n 进入:「天刑」「天符」「运气」「无」在同页的策天、演禽里另有译法
+	wuyun: {
+		五运六气: 'Five Circuits and Six Qi', 中运: 'Annual Circuit', 主运: 'Host Circuit', 客运: 'Guest Circuit', 主气: 'Host Qi', 客气: 'Guest Qi',
+		司天: 'Celestial Control', 在泉: 'Terrestrial Effect', 平气: 'Balanced Qi', 非平气: 'Not balanced', 同化: 'Assimilation', 否: 'No',
+		初运: '1st Circuit', 二运: '2nd Circuit', 三运: '3rd Circuit', 四运: '4th Circuit', 终运: 'Final Circuit',
+		初之气: '1st Qi', 二之气: '2nd Qi', 三之气: '3rd Qi', 四之气: '4th Qi', 五之气: '5th Qi', 终之气: 'Final Qi',
+		太角: 'Greater Jue', 少角: 'Lesser Jue', 太徵: 'Greater Zhi', 少徵: 'Lesser Zhi', 太宫: 'Greater Gong', 少宫: 'Lesser Gong',
+		太商: 'Greater Shang', 少商: 'Lesser Shang', 太羽: 'Greater Yu', 少羽: 'Lesser Yu',
+		木运太过: 'Wood circuit in excess', 木运不及: 'Wood circuit deficient', 火运太过: 'Fire circuit in excess', 火运不及: 'Fire circuit deficient',
+		土运太过: 'Earth circuit in excess', 土运不及: 'Earth circuit deficient', 金运太过: 'Metal circuit in excess', 金运不及: 'Metal circuit deficient',
+		水运太过: 'Water circuit in excess', 水运不及: 'Water circuit deficient',
+		天符: 'Heavenly Correspondence', 岁会: 'Year Convergence', 太乙天符: 'Supreme Correspondence', 同天符: 'Similar Heavenly Correspondence', 同岁会: 'Similar Year Convergence',
+		太过被司天所抑: 'excess restrained by Celestial Control', 不及得司天之助: 'deficiency aided by Celestial Control', 不及得岁支之助: 'deficiency aided by the year branch',
+		无: 'None', 加临: 'Guest–Host Overlay', 同气: 'Same Qi', 大寒起: 'from Major Cold', 运气: 'Yun-Qi', 出生运气年: 'Birth Yun-Qi Year',
+		顺化: 'Smooth Transformation', 天刑: 'Heavenly Punishment', 小逆: 'Minor Adversity', 不和: 'Disharmony',
+		气生运: 'qi generates circuit', 气克运: 'qi restrains circuit', 运生气: 'circuit generates qi', 运克气: 'circuit restrains qi', 运气同: 'same element',
+	},
 	kincorner: { 身: 'Body', 胎: 'Tai' },   // 盘格角上的小标记,位置只够一个短词
 	// 两字五行(神易数四柱「乙丑 · 木土」):逐字写成 Wood-Earth;不标这个分区时「木土」是七政的木星 · 土星
 	elempair: ELEM_PAIRS,
@@ -732,9 +765,9 @@ export const SCOPED = {
 	// 典籍阅读状态栏
 	dianji: { 本书断语: 'Judgments in This Book' },
 	// 主限法「向运」顺推 / 逆推勾选
-	pdmotion: { 顺: 'Direct', 逆: 'Converse' },
+	pdmotion: { 顺: 'Direct', 逆: 'Converse', 顺推: 'Direct', 逆推: 'Converse' },
 	// 占星地图点位面板:行星 × 轴线释义的拼句片段(interpretations.zh getInterpSegs)
-	acginterp: { 在此地的: "At this location's", '上,': ':', ';主题关乎': '; themes:' },
+	acginterp: { 在此地的: "At this location's", '上,': ':', '；主题关乎': '; themes:' },
 	oob: {
 		'远行': 'outbound',
 		'回归': 'returning',

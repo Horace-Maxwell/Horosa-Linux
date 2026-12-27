@@ -1,4 +1,5 @@
 
+// 暗色主题的盘面:藏青底、金线金字。底色不跟面板的暖黑走
 export const AstroColor = {
     Backgroud: '#07111d',
     ChartBackgroud: '#081622',

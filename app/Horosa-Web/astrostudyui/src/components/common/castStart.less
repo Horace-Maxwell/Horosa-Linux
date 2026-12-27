@@ -1,0 +1,53 @@
+// 还没起课时中栏的空盘(CastBoard)。标题在左上,盘按中栏大小缩放,按钮放在盘中间的空处或盘下面。
+.horosa-cast-start {
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+	padding: 14px 18px 18px;
+	color: var(--horosa-text);
+}
+.horosa-cast-title {
+	flex: 0 0 auto;
+	margin: 0 0 10px;
+	font-family: var(--horosa-font-ui);
+	font-size: var(--horosa-fs-title);
+	font-weight: 700;
+	line-height: 1.4;
+	text-align: left;
+	color: var(--horosa-text);
+	&.is-center { margin: 0; text-align: center; }
+}
+.horosa-cast-plate {
+	position: relative;
+	flex: 1 1 0;
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	> svg { flex: 1 1 0; display: block; width: 100%; min-height: 0; }
+}
+.horosa-cast-acts {
+	flex: 0 0 auto;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding-top: 16px;
+	.ant-btn.horosa-cast-act { width: auto; min-width: 108px; height: 38px; padding: 0 22px; border-radius: 19px; font-size: var(--horosa-fs-body-lg); font-weight: 600; }
+	.xq-hall-link { font-size: var(--horosa-fs-body); }
+	.xq-hall-links { margin-top: 0; }
+	.xq-hall-error { margin: 0; max-width: 280px; text-align: center; }
+}
+// 按钮在盘下面的:盘按本来的宽高比放,按钮紧跟在盘下
+.horosa-cast-start:not(.is-inside) .horosa-cast-plate { justify-content: center; > svg { flex: 0 1 auto; height: auto; } }
+.horosa-huangji-board-host.horosa-cast-host { height: 100%; }
+// 盘式中间是空的:按钮落在正中
+.horosa-cast-start.is-inside .horosa-cast-acts { position: absolute; inset: 0; padding: 0; pointer-events: none; > * { pointer-events: auto; } }
+.horosa-cast-line { fill: none; stroke: var(--horosa-border-strong); stroke-width: 1.2; }
+.horosa-cast-yao { fill: none; stroke: var(--horosa-border-strong); stroke-width: 1; stroke-dasharray: 5 4; }
+.horosa-cast-rule { fill: none; stroke: var(--horosa-border); stroke-width: 1; }
+.horosa-cast-name { fill: var(--horosa-muted); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title-lg); }
+.horosa-cast-sub { fill: var(--horosa-muted); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-body-lg); }

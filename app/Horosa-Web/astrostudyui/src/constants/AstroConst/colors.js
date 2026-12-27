@@ -59,7 +59,7 @@ export function setColorTheme(idx){
 export const Astro3DColor = {
     Backgroud: 0x000000,
     ChartBackgroud: 0x000000,
-	PlanetStroke: '#FFFF00',
+	PlanetStroke: '#efc261',   // 没有专色的点(福点、宿命点……):与界面同一支金
 	TextStroke: 0xffffff,
 	Fill: '#00FF00',
     NoColor: 'transparent',

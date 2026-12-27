@@ -8,6 +8,8 @@ import { snapshot as requestTelemetrySnapshot } from '../../utils/requestTelemet
 import { collectDesktopBridgeDiag } from '../../utils/desktopBridgeDiag';
 import { buildBackendDiagText } from '../../utils/backendDiagText';
 import { verifyBackendIdentity, renegotiateLocalServerRoot } from '../../utils/backendIdentity';
+import { waitForBackendBoot } from '../../utils/backendBootGate';
+import { startupGateFollowEnabled } from '../../utils/perfFlags';
 import { invokeLightServiceRestart } from '../../utils/serviceRecovery';
 import { copyTextSmart } from '../../utils/clipboardText';
 
@@ -68,7 +70,10 @@ export default function BackendStatusDot() {
         if (!cancelled) setProbed(true);
       }
     };
-    probe();
+    // 桌面壳提前进界面时服务还在引导:首探等就绪门放行(其间一直是黄灯「正在探测」),不把「还没起」报成「不可达」。
+    // 非提前进界面的场合就绪门立即放行。
+    if (startupGateFollowEnabled()) { waitForBackendBoot(ServerRoot).catch(() => {}).then(() => { if (!cancelled) probe(); }); }
+    else { probe(); }
     // 周期慢探(每 60s)保活信号
     const id = setInterval(probe, 60000);
     return () => { cancelled = true; clearInterval(id); };
@@ -95,11 +100,11 @@ export default function BackendStatusDot() {
         message.success('后端已在线');
       } else {
         markServiceOffline();
-        message.warning('仍不可达,请检查后端或代理设置');
+        message.warning('仍不可达，请检查后端或代理设置');
       }
     } catch (_) {
       markServiceOffline();
-      message.warning('仍不可达,请检查后端或代理设置');
+      message.warning('仍不可达，请检查后端或代理设置');
     } finally {
       setRetrying(false);
     }
@@ -112,7 +117,7 @@ export default function BackendStatusDot() {
     try {
       const api = getDesktopInvokeApi();
       const mode = await invokeLightServiceRestart(api);
-      message.info(mode === 'light' ? '已请求重启后端,约 10 秒内恢复' : '已请求完整修复,请等待 10-60 秒');
+      message.info(mode === 'light' ? '已请求重启后端，约 10 秒内恢复' : '已请求完整修复，请等待 10-60 秒');
     } catch (e) {
       message.error(`重启失败：${(e && e.message) || e}`);
     }
@@ -173,7 +178,7 @@ export default function BackendStatusDot() {
         <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: color, marginRight: 6 }} />
         {label}{latencyMs != null && online ? ` (${latencyMs}ms)` : ''}
       </div>
-      <div style={{ color: 'var(--horosa-muted, #888)', wordBreak: 'break-all', marginTop: 4 }}>地址: {ServerRoot}</div>
+      <div style={{ color: 'var(--horosa-muted, #888)', wordBreak: 'break-all', marginTop: 4 }}>地址：{ServerRoot}</div>
       <div style={{ marginTop: 10 }}>
         <Space size={6} wrap>
           <Button size="small" loading={retrying} onClick={handleRetry}>立即重试</Button>
@@ -190,7 +195,7 @@ export default function BackendStatusDot() {
       {/* 键盘可达浮层(XQPopover):Esc 关、焦点进出有序(此前 antd Popover 按 Esc 关不掉) */}
       <XQPopover content={content} ariaLabel="本地后端状态" title={null} placement="topRight" trigger="click" open={open} onOpenChange={setOpen}>
         {/* 真按钮:键盘可聚焦、回车 / 空格打开详情;读屏念出状态(不只靠颜色,WCAG 1.4.1 / 2.1.1) */}
-        <button type="button" className="horosa-backend-status-dot" aria-label={`本地后端:${label}。打开详情`} title={label} style={{ ...dotStyle, display: 'block', padding: 0 }} />
+        <button type="button" className="horosa-backend-status-dot" aria-label={`本地后端：${label}。打开详情`} title={label} style={{ ...dotStyle, display: 'block', padding: 0 }} />
       </XQPopover>
     </div>
   );

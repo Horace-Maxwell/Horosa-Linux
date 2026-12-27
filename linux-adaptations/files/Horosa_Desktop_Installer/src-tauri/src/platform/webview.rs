@@ -25,7 +25,7 @@ const LINUX_ADOPT_SHELL_LANGUAGE_INIT_SCRIPT: &str = r#"(function () {
     var q = new URLSearchParams(window.location.search);
     if (q.get('shellScriptForce') !== '1') { return; }
     var s = q.get('shellScript');
-    if (s === 'hans' || s === 'hant' || s === 'en') {
+    if (s === 'hans' || s === 'hant' || s === 'en' || s === 'ja') {
       if (window.localStorage.getItem('horosa.ui.script') !== s) {
         window.localStorage.setItem('horosa.ui.script', s);
       }

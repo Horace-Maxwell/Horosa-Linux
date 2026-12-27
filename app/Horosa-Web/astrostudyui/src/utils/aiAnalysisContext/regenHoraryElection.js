@@ -313,7 +313,7 @@ export async function regenerateElectionSnapshot(record, options, deps){
 	const ex = {};
 	if(Array.isArray(r && r.pdHits)){ ex.pdHits = r.pdHits; }
 	if(r && r.returnSet){ ex.returnSet = r.returnSet; }
-	return r ? withChartParamNote(buildElectionSnapshot(r.report, Object.keys(ex).length ? ex : undefined) || '', explicitDivinationChartParams(options)) : '';
+	return r ? withChartParamNote(buildElectionSnapshot(r.report, { ...ex, chart: r.chart }) || '', explicitDivinationChartParams(options)) : '';
 }
 
 // ===== P4 区间扫描：把单一目标时刻扩展为「from→to 按 step」的多时点列表 =====

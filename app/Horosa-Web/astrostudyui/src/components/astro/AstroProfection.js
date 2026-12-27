@@ -3,10 +3,9 @@ import { Row, Col, } from 'antd';
 import AstroDoubleChart from './AstroDoubleChart';
 import AstroDirectionForm from './AstroDirectionForm';
 import { pointName } from '../../utils/directedFigures';
-import { SideColumn, SidePanelHead, AspectTable, WheelSplit, FillCard } from './progPageLayout';
+import { SideColumn, SidePanelHead, AspectTable, WheelSplit, FillCard, pointGlyphName } from './progPageLayout';
 import * as AstroConst from '../../constants/AstroConst';
 import * as AstroText from '../../constants/AstroText';
-import * as AstroHelper from './AstroHelper';
 import request from '../../utils/request';
 import * as Constants from '../../utils/constants';
 import { convertToArray} from '../../utils/helper';
@@ -16,19 +15,38 @@ import { buildPredictiveSnapshotText, } from '../../utils/predictiveAiSnapshot';
 import { appendPlanetHouseInfoById, splitPlanetHouseInfoText, } from '../../utils/planetHouseInfo';
 import { XQSegmented, XQSelect } from '../xq-ui';
 import {
-	PROFECTION_GRAIN_OPTIONS, PROFECTION_START_OPTIONS, PROFECTION_GRAIN_CN, PROFECTION_START_CN,
+	PROFECTION_GRAIN_OPTIONS, PROFECTION_START_OPTIONS, PROFECTION_START_CN,
 	deriveProfection, profectionDateTimesFromParams,
 } from '../../utils/profectionSummary';
 import UpdatingBadge from '../common/UpdatingBadge';
 import { natalSourceKey, pickKeyedDerived } from '../../utils/derivedChartSource';
 import { silentTechniquePanelsEnabled } from '../../utils/perfFlags';
-import { natalClassicalParams, transitOrbDefault, followTransitOrb } from './AstroExtraCommon';
+import { SmallTable, natalClassicalParams, transitOrbDefault, followTransitOrb } from './AstroExtraCommon';
+import styles from '../../css/styles.less';
 import { pruneStaleClassicalParams } from '../../utils/classicalChartGlobals';
 import { DIRECTION_PAGE_SETTINGS } from '../../utils/directionPageSettings';
+import { createOwnAxisPrefetch } from '../../utils/ownAxisStepPrefetch';
 
 // ===== G9 月/日小限 + 多起点(纯前端派生) =====
 // 派生算法 + 选项/中文表已抽到 utils/profectionSummary.js 单源
 // (页面摘要区 / 页面模块快照 / 无头挂载快照三处同源,「能算即能挂」);此处只留页面渲染。
+
+// 表单给的值 + 页面现有参数 → 请求体;真提交与步进预取同一个函数出
+function stepParams(base, values){
+	let params = {
+		...base,
+	};
+	if(values.zone){
+		params.dirZone = values.zone;
+	}
+	if(values.ad){
+		params.ad = values.ad;
+	}
+	if(values.datetime){
+		params.datetime = values.datetime.format('YYYY-MM-DD HH:mm:ss');
+	}
+	return params;
+}
 
 class AstroProfection extends Component{
 
@@ -82,6 +100,13 @@ class AstroProfection extends Component{
 		}
 
 		this.submit = this.submit.bind(this);
+		// 本页自己的时间轴:步进后先备好前后几步(请求体与 submit 同一个函数出)
+		this.stepAhead = createOwnAxisPrefetch(()=>({
+			datetime: this.state.params.datetime,
+			path: '/predict/profection',
+			taskAt: (dt)=>(this.props.value && this._valuesOf ? stepParams(this.state.params, this._valuesOf(dt, dt.ad)) : null),
+		}));
+		this.selectStep = this.selectStep.bind(this);
 		this.fieldsChanged = this.fieldsChanged.bind(this);
 		this.requestDirection = this.requestDirection.bind(this);
 		this.genNatalParams = this.genNatalParams.bind(this);
@@ -124,7 +149,7 @@ class AstroProfection extends Component{
 		return (
 			<span>
 				<span style={{fontFamily: AstroConst.AstroFont}}>{one.label}</span>
-				{one.info ? <span style={{fontFamily: AstroConst.NormalFont}}>{`(${one.info})`}</span> : null}
+				{one.info ? <span style={{fontFamily: AstroConst.TextFont}}>{`(${one.info})`}</span> : null}
 			</span>
 		);
 	}
@@ -211,23 +236,18 @@ class AstroProfection extends Component{
 		this.setState(st, ()=>{
 			const chartValue = chartValueAtRequest;
 			saveModuleAISnapshotLazy('profection', ()=>buildPredictiveSnapshotText(chartValue, this.snapshotParams(st.params), result, 'profection'), this.snapshotMeta());
+			this.stepAhead.settled();
 		});
 	}
 
-	submit(values){
-		let params = {
-			...this.state.params,
-		};
-		if(values.zone){
-			params.dirZone = values.zone;
-		}
-		if(values.ad){
-			params.ad = values.ad;
-		}
-		if(values.datetime){
-			params.datetime = values.datetime.format('YYYY-MM-DD HH:mm:ss');
-		}
+	selectStep(unit, { valuesOf }){
+		this._valuesOf = valuesOf;
+		this.stepAhead.select(unit);
+	}
 
+	submit(values, from){
+		if(from){ this._valuesOf = from.valuesOf; this.stepAhead.note(from.step); }
+		const params = stepParams(this.state.params, values);
 		this.requestDirection(params);
 	}
 
@@ -339,45 +359,36 @@ class AstroProfection extends Component{
 		const { birthDt, targetDt } = profectionDateTimesFromParams(this.state.params);
 		const info = deriveProfection(birthDt, targetDt, grain, startKey, this.props.value);
 		const glyphFont = { fontFamily: AstroConst.AstroFont };
-		const normFont = { fontFamily: AstroConst.NormalFont };
-		const signGlyph = (idx)=>{
+		const from = PROFECTION_START_CN[startKey];
+		const sign = (idx)=>{
 			const name = AstroConst.LIST_SIGNS[((idx % 12) + 12) % 12];
-			return <span style={glyphFont}>{AstroText.AstroMsg[name]}</span>;
+			return <span style={{ whiteSpace: 'nowrap' }}><span style={glyphFont}>{AstroText.AstroMsg[name]}</span> {AstroText.AstroTxtMsg[name] || name}</span>;
 		};
-		const signCn = (idx)=>{
-			const name = AstroConst.LIST_SIGNS[((idx % 12) + 12) % 12];
-			return AstroText.AstroTxtMsg[name] || name;
-		};
-		const planet = (id)=> id ? (
-			<span><span style={glyphFont}>{AstroText.AstroMsg[id]}</span><span style={normFont}>{AstroText.AstroTxtMsg[id] ? `（${AstroText.AstroTxtMsg[id]}）` : ''}</span></span>
-		) : <span style={{color: 'var(--horosa-text-secondary)'}}>—</span>;
+		// 「第 N 宫」是自所选起点星座起数的序号,起点不是上升时与本命宫位编号不是一回事:列名写明从哪里数
+		const rows = info ? [
+			{ k: '小限星座', v: sign(info.signIdx) },
+			{ k: `从${from}数的宫`, v: `第 ${info.house} 宫` },
+			{ k: '小限主星', v: info.rulerId ? <span data-horosa-i18n='astropt'>{pointGlyphName(info.rulerId, this.props.showAstroMeaning)}</span> : '—' },
+			{ k: '年龄', v: grain === 'y' ? `满 ${info.ageYears} 岁` : `满 ${info.ageYears} 岁 · 当年第 ${info.monthsIntoYear + 1} 月` },
+			...(grain === 'y' ? [] : [{ k: '所在年小限', v: <span>{sign(info.yearSignIdx)} · 第 {info.yearHouse} 宫</span> }]),
+		] : [];
 		return (
-			<div style={{marginBottom: 10}}>
-				<div style={{display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 8}}>
-					<XQSegmented value={grain} onChange={this.changeProfGrain} options={PROFECTION_GRAIN_OPTIONS} />
-					<XQSelect size="small" value={startKey} onChange={this.changeProfStart} style={{minWidth: 132}} dropdownMatchSelectWidth={false}>
+			<React.Fragment>
+				<div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 4 }}>
+					<div style={{ flex: '1 1 180px', minWidth: 0 }}>
+						<XQSegmented value={grain} onChange={this.changeProfGrain} options={PROFECTION_GRAIN_OPTIONS.map((o)=>({ ...o, label: <span data-horosa-i18n='profgrain'>{o.label}</span> }))} />
+					</div>
+					<XQSelect value={startKey} onChange={this.changeProfStart} style={{ flex: '1 1 140px', minWidth: 132 }} dropdownMatchSelectWidth={false}>
 						{PROFECTION_START_OPTIONS.map((it)=>(<XQSelect.Option value={it.value} key={it.value}>{it.label}</XQSelect.Option>))}
 					</XQSelect>
 				</div>
-				{!info ? (
-					<div style={{color: 'var(--horosa-text-secondary)', fontSize: 12}}>排盘后显示小限摘要。</div>
-				) : (
-					<div style={{fontSize: 12.5, lineHeight: 2}}>
-						<div>
-							<span style={normFont}>{PROFECTION_GRAIN_CN[grain]}小限（自{PROFECTION_START_CN[startKey]}）：</span>
-							{signGlyph(info.signIdx)} <span style={normFont}>{signCn(info.signIdx)}</span>
-							{/* 这个「第 N 宫」是**自所选起点星座起数**的序号(起点≠上升时与本命宫位编号不是一回事),
-							    标签此前不说明 → 用户容易按本命宫位读。加 title 点明,数值不动。 */}
-							<span style={normFont} title={`自${PROFECTION_START_CN[startKey]}所在星座起数的第几宫;起点非上升时与本命宫位编号不同`}>　第 {info.house} 宫(自{PROFECTION_START_CN[startKey]}起数)</span>
-						</div>
-						<div><span style={normFont}>主星：</span>{planet(info.rulerId)}</div>
-						<div style={{opacity: 0.75}}><span style={normFont}>满 {info.ageYears} 岁</span>{grain !== 'y' ? <span style={normFont}>　当年 {info.monthsIntoYear + 1} 月</span> : null}</div>
-						{grain !== 'y' ? (
-							<div style={{color: 'var(--horosa-text-secondary)'}}><span style={normFont}>年级参照：</span>{signGlyph(info.yearSignIdx)} <span style={normFont} title={`同上:自${PROFECTION_START_CN[startKey]}所在星座起数`}>{signCn(info.yearSignIdx)} · 第 {info.yearHouse} 宫(自{PROFECTION_START_CN[startKey]}起数)</span></div>
-						) : null}
-					</div>
-				)}
-			</div>
+				{info ? (
+					<SmallTable fill hideHead scrollClassName={styles.scrollbar} rowKey={(r)=>r.k} rows={rows} columns={[
+						{ key: 'k', title: '项目', width: '34%', render: (v)=><span style={{ color: 'var(--horosa-text-soft)' }}>{v}</span> },
+						{ key: 'v', title: '当前值' },
+					]} />
+				) : <div style={{ color: 'var(--horosa-text-soft)', fontSize: 12 }}>还没排盘</div>}
+			</React.Fragment>
 		);
 	}
 
@@ -440,12 +451,6 @@ class AstroProfection extends Component{
 
 
 		let height = this.props.height ? this.props.height : 760;
-		let style = {
-			height: (height-20) + 'px',
-			boxSizing: 'border-box',   // 内距计入高度,不再比面板高 5px
-			overflowY:'auto', 
-			overflowX:'hidden',
-		};
 
 
 		return (
@@ -469,7 +474,7 @@ class AstroProfection extends Component{
 							{/* 右栏与星运其它带盘页同一个件:固定头(时间与设置,不随滚动)+ 下半整体滚动;顶部留安全距离 */}
 							<SideColumn style={{ height: '100%' }} head={(
 								<div>
-									<SidePanelHead title="小限法" desc="每年一宫推进(上升每年 30°),外圈为小限盘位置。" />
+									<SidePanelHead title="小限法" desc="每年一宫推进(上升每年 30°)，外圈为小限盘位置。" />
 									<Row>
 										<Col span={24}>
 											<AstroDirectionForm {...fields}
@@ -477,6 +482,7 @@ class AstroProfection extends Component{
 												fieldsAry={fieldsary}
 												onFieldsChange={this.fieldsChanged}
 												onSubmit={this.submit}
+												onStepSelect={this.selectStep}
 											/>
 										</Col>
 									</Row>
@@ -486,7 +492,7 @@ class AstroProfection extends Component{
 									{this.renderProfectionSummary()}
 								</FillCard>
 								<FillCard grow title="相位">
-									<AspectTable chart={this.shownDirChart()} moverTitle="小限星" renderPoint={(id, side)=>(<span style={{ whiteSpace: 'nowrap' }}>{this.renderPlanetLabel(side === 'dir' ? this.shownDirChart() : this.props.value, id)} {pointName(id)}</span>)} />
+									<AspectTable chart={this.shownDirChart()} moverTitle="小限星" renderPoint={(id, side)=>(<span>{this.renderPlanetLabel(side === 'dir' ? this.shownDirChart() : this.props.value, id)} {pointName(id)}</span>)} />
 								</FillCard>
 							</SideColumn>
 					</React.Fragment>

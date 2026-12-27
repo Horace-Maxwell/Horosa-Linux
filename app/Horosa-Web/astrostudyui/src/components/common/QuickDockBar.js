@@ -2,24 +2,29 @@ import React from 'react';
 import { focusIsLost } from '../../utils/focusReturn';
 import { XQDropdown } from '../xq-ui';
 import { message } from 'antd';
-import { getDvaApp } from 'umi';
 import XQIcon from '../xq-icons';
 import { preloadNavByKey } from '../../utils/navPreload';
 import { getLocalCase, listLocalCases, getCaseTypeMeta } from '../../utils/localcases';
 import { getLocalChart, listLocalCharts } from '../../utils/localcharts';
-import { parseDateTimeParts, parseLocalDateTimeMs } from '../../utils/dateTimeParse';
 import { createDeferredResizeObserver } from '../../utils/deferredResizeObserver';
 import { toDisplayScript } from '../../utils/scriptMode';
-import { useUiEnglish } from '../../utils/uiEnglish';
+import { useUiLongLabels, useUiScriptMode, userNameClass } from '../../utils/uiEnglish';
 import { attachDockKeepInView } from '../../utils/dockKeepInView';
 import { MODULE_SNAPSHOT_META_EVENT } from '../../utils/moduleAiSnapshot';
 import { navPageOf } from '../../utils/navCatalog';
 import { getDockPins, subscribeDockPins } from '../../utils/quickDockPrefs';
 import { caseRestoreKey } from '../../utils/kentangCaseSave';
-import { registerCommands } from '../../utils/commands/registry';
+import { caseTypeValueHasCastTime } from '../../utils/caseCastTime';
+import { openSkyMoment, skyMomentOfCase } from '../../utils/skyMoment';
+import { dvaState, useDvaSlice, fieldVal, shortTime, fmtDt, recentFirst, recentLabel, RECENT_MAX } from './recentRecords';
+import { registerCommands, runCommand } from '../../utils/commands/registry';
+import { formatKeys } from '../../utils/commands/shortcuts';
 import CaseVerdictModal from '../user/CaseVerdictModal';
 import QuickDockCustomize from './QuickDockCustomize';
+import { ZERI_SUBTABS } from '../../constants/SubTabRegistry';
 import { SAME_CHART_TARGETS, DIRECTION_SUBS, caseTypeOfPage, pageShowsCase, markCaseDetached } from './quickDockTargets';
+import { datePartOf } from '../../utils/dateStrSafe';
+import { HOUR_CANDIDATES, fieldsShowUnknownTime, hourCandidateIndex, isBirthTimeUnknown } from '../../utils/birthTimeKnown';
 
 export { SAME_CHART_TARGETS, caseTypeOfPage };
 
@@ -36,9 +41,10 @@ export { SAME_CHART_TARGETS, caseTypeOfPage };
 // 纪律:页面上已可见的控件(页头的新命盘 / 存为命盘 / AI 导出 / 帮助)不进固定位(① 位的起课动作例外,见上;用户自己放的不受此限)。
 // 契约由 quickDockContract.test 守护(分组、顺序、AI 恒在、禁复现清单),改动连测试一起改。
 const MAX_INLINE_EXTRAS = 4;
+const RISES = ['planetarium', 'astrochart3D'];                                // 这两页是天球:换过去时把平面盘立起来
 
 // 页面键(page 属性)→ 「同盘看」里的哪一项(当前页不列)。同一个组件挂在几处的(数算类既在「数算」也在「其他」),按当前主导航判
-const PAGE_TO_TARGET = { astrochart: 'astrochart', ziwei: 'ziwei', guolao: 'guolao', india: 'indiachart', auxchart: 'auxchart', bazi: 'bazi', direction: 'direction', relativechart: 'relativechart', shusuan: 'shusuan', dongya: 'mingother', zhufang: 'mingother', mingother: 'mingother' };
+const PAGE_TO_TARGET = { astrochart: 'astrochart', ziwei: 'ziwei', guolao: 'guolao', india: 'indiachart', auxchart: 'auxchart', bazi: 'bazi', direction: 'direction', relativechart: 'relativechart', shusuan: 'shusuan', dongya: 'mingother', zhufang: 'mingother', xingming: 'mingother', mingother: 'mingother' };
 function DockButton({ item }){
 	return (
 		<button
@@ -50,7 +56,8 @@ function DockButton({ item }){
 			// 跨页动词通用悬停预载:声明 navKey 的项悬停即预载目标 chunk(显式 onHover 优先)
 			onMouseEnter={item.onHover || (item.navKey ? ()=>preloadNavByKey(item.navKey) : undefined)}
 			disabled={!!item.disabled}
-			title={item.title || item.label}
+			// 悬停提示写全:有快捷键的带上,点不了的说为什么
+			title={item.disabled && item.why ? item.why : (item.hotkey ? `${item.title || item.label}（${formatKeys(item.hotkey)}）` : (item.title || item.label))}
 		>
 			<span className="horosa-bottom-quick-icon"><XQIcon name={item.icon} /></span>
 			<span>{item.label}</span>
@@ -78,49 +85,6 @@ function DockMenu({ k, label, icon, items, disabled, primary, onPick }){
 	);
 }
 
-const dvaState = ()=>{ try{ const app = getDvaApp(); return app && app._store ? app._store.getState() : null; }catch(e){ return null; } };
-
-// 订阅 dva 状态里的一小块(当前命盘 / 当前事盘 / 当前页):换盘、换页时底栏跟着重画
-function useDvaSlice(pick){
-	const read = ()=>{ const st = dvaState(); try{ return st ? pick(st) : undefined; }catch(e){ return undefined; } };
-	const [val, setVal] = React.useState(read);
-	React.useEffect(()=>{
-		let app = null;
-		try{ app = getDvaApp(); }catch(e){ app = null; }
-		const store = app && app._store;
-		if(!store || typeof store.subscribe !== 'function'){ return undefined; }
-		const sync = ()=>{ const next = read(); setVal((prev)=>(prev === next ? prev : next)); };
-		sync();
-		return store.subscribe(sync);
-	// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, []);
-	return val;
-}
-
-const pad2 = (n)=>(n < 10 ? `0${n}` : `${n}`);
-// 记录里的时间字串 → 「年-月-日 时:分」(认不出原样给)
-function shortTime(text){
-	const p = parseDateTimeParts(`${text || ''}`);
-	if(!p){ return `${text || ''}`; }
-	return `${p.year}-${pad2(p.month)}-${pad2(p.day)}${p.hasTime ? ` ${pad2(p.hour)}:${pad2(p.minute)}` : ''}`;
-}
-const fieldVal = (obj, k)=>(obj && obj[k] && obj[k].value !== undefined && obj[k].value !== null ? obj[k].value : '');
-const fmtDt = (v)=>(v && typeof v.format === 'function' ? v.format('YYYY-MM-DD HH:mm') : shortTime(v));
-// 最近打开在前(足迹 lastOpenedAt;没有的按最近改动),最多 n 条
-function recentFirst(list, n, skipCid){
-	const keyOf = (r)=>parseLocalDateTimeMs(`${r.lastOpenedAt || r.updateTime || ''}`) || 0;
-	return list.filter((r)=>r && r.cid && r.cid !== skipCid).sort((a, b)=>keyOf(b) - keyOf(a)).slice(0, n);
-}
-const RECENT_MAX = 6;
-
-function recentLabel(name, meta){
-	return (
-		<span className="horosa-quick-recent">
-			<span className="horosa-quick-recent-name">{name || '未命名'}</span>
-			{meta ? <span className="horosa-quick-recent-meta">{meta}</span> : null}
-		</span>
-	);
-}
 
 // 列表抽屉关上后要不要把焦点接回底栏按钮:有抽屉开着(从列表点「编辑 / 新增」= 先关列表再开编辑抽屉)→ 焦点归那个抽屉,不接;
 // 否则焦点掉了(落在 body / 停在关上的抽屉里 / 没有版面框)才接
@@ -131,10 +95,16 @@ export function dockListFocusShouldReturn(){
 }
 
 // ① 位最前:「当前盘 ▾」(命类)/「当前这一课 ▾」(卜类)。点开 = 最近打开的几张 + 全部列表;工具类不出
-function CurrentChip({ kind, page, dispatch, compact }){
+function CurrentChip({ kind, page, dispatch, compact, onSave, unsaved }){
 	const chart = useDvaSlice((st)=>(st.user ? st.user.currentChart : null));
 	const caze = useDvaSlice((st)=>(st.user ? st.user.currentCase : null));
 	const user = useDvaSlice((st)=>st.user || null);
+	// 还没存的盘:时间跟着眼前这张走(currentChart 只在载入 / 新建时换,拨了时间它不变 → 底栏还写着打开软件那一刻)
+	const shownTime = useDvaSlice((st)=>{
+		const flds = st.astro ? (st.astro.bootEarly || st.astro).fields : null;
+		const d = fieldVal(flds, 'date'); const t = fieldVal(flds, 'time');
+		return d && t && typeof d.format === 'function' && typeof t.format === 'function' ? `${d.format('YYYY-MM-DD')} ${t.format('HH:mm')}` : '';
+	});
 	// 「这是第几次载入的哪一条」:读档去重键单一来源(caseRestoreKey);存为事盘后的当前事盘(不是载入的)= null
 	// 从这里打开的列表抽屉关上后,焦点回到这枚按钮(抽屉原本要还给菜单项,菜单项已经不在了 → 焦点掉到页面上;WAI-ARIA APG《Dialog (Modal)》)
 	const btnRef = React.useRef(null);
@@ -160,28 +130,64 @@ function CurrentChip({ kind, page, dispatch, compact }){
 	}, [kind]);
 	if(kind !== 'ming' && kind !== 'bu'){ return null; }
 	const openDrawer = (key)=>{ if(dispatch){ dispatch({ type: 'astro/openDrawer', payload: { key } }); } };
-	let name = ''; let meta = ''; let cid = ''; let title = '';
+	let name = ''; let meta = ''; let cid = ''; let title = ''; let noTime = false;
 	const want = kind === 'bu' ? caseTypeOfPage(page) : '';
 	if(kind === 'ming'){
 		cid = `${fieldVal(chart, 'cid') || ''}`;
 		name = fieldVal(chart, 'name') || (cid ? '未命名' : '这张盘还没存');
-		meta = fmtDt(fieldVal(chart, 'birth'));
-		title = `当前命盘:${name}${meta ? ` · ${meta}` : ''}。点开换最近打开的命盘`;
+		const birthVal = fieldVal(chart, 'birth');
+		meta = (!cid && shownTime) || fmtDt(birthVal);
+		if(isBirthTimeUnknown(chart)){
+			noTime = true;
+			meta = <><span>{datePartOf(meta)}</span> <span>时辰不详</span></>;
+		}
+		title = noTime ? `当前命盘：${name}，时辰不详。点开可逐个时辰换着看，或换最近打开的命盘` : `当前命盘：${name}${meta ? ` · ${meta}` : ''}。点开换最近打开的命盘`;
 	}else{
 		const c = `${fieldVal(caze, 'cid') || ''}`;
 		const rec = c ? getLocalCase(c) : null;
 		// 当前事盘是别的技法的(切页、重新起课都不清它):这一页显示「还没存」,不冒充
 		const mine = pageShowsCase(rec, page, caseRestoreKey('dock', user));
 		cid = mine ? c : '';
-		name = mine ? (rec.event || '未命名') : '这一课还没存';
-		meta = mine ? shortTime(rec.divTime) : '点开可载入最近的';
-		title = mine ? `当前事盘:${name} · ${meta}。点开换最近打开的事盘` : '这一课还没存下来。点开可载入这一法最近的事盘';
+		// 姓名页存的是一个名字,不是「一课」:没存时照它的说法
+		const isName = want === 'xingming';
+		const isHouse = want === 'fengshui';   // 风水存的是一套房子
+		name = mine ? (rec.event || '未命名') : (unsaved || (isName ? '这个名字还没存' : (isHouse ? '这套房子还没存' : '这一课还没存')));
+		meta = mine ? shortTime(rec.divTime) : '';
+		title = mine ? `当前事盘：${name} · ${meta}。点开换最近打开的事盘` : (unsaved ? `${unsaved}。点开可载入存过的事盘` : (isName ? '这个名字还没存成事盘。点开可载入最近存的姓名事盘' : isHouse ? '这套房子还没存成事盘。点开可载入最近存的风水事盘' : '这一课还没存下来。点开可载入这一法最近的事盘'));
 	}
+	const shownFields = ()=>{ const st = dvaState(); return st && st.astro ? st.astro.fields : null; };
+	// 页面上正排着哪个时辰(不是这个人当天的盘 = -1,都不打勾)
+	const shownHourIndex = ()=>{
+		const flds = shownFields();
+		return fieldsShowUnknownTime(flds, chart) && flds.time && flds.time.value ? hourCandidateIndex(flds.time.value.hour) : -1;
+	};
+	const showHour = (h)=>{
+		const flds = shownFields();
+		const birth = fieldVal(chart, 'birth');
+		if(!h || !flds || !dispatch || !birth || typeof birth.clone !== 'function'){ return; }
+		const dt = birth.clone();
+		dt.setTime(h.hour, h.minute, 0);
+		dispatch({ type: 'astro/fetchByFields', payload: { ...flds, date: { ...flds.date, value: dt.clone() }, time: { ...flds.time, value: dt.clone() }, ad: { ...flds.ad, value: dt.ad }, zone: { ...flds.zone, value: dt.zone } } });
+	};
 	const build = ()=>{
 		const out = [];
+		// 还没存的:第一项就是把它存下来(与页头「存为命盘」、右端「存为事盘」同一个动作)
+		if(!cid && (kind === 'ming' || onSave)){
+			out.push({ key: 'save', label: kind === 'ming' ? '把这张盘存下来…' : '存下来…' });
+			out.push({ type: 'divider', key: 'ds' });
+		}
 		if(kind === 'ming'){
+			if(noTime){
+				// 时辰不详:逐个时辰换着看(只换页面上这张盘的钟点,不改存档)
+				const at = shownHourIndex();
+				out.push({ type: 'group', key: 'h', label: '换个时辰看（不改存档）', children: HOUR_CANDIDATES.map((h, i)=>({
+					key: `h|${h.key}`, className: i === at ? 'horosa-quick-hour is-on' : 'horosa-quick-hour',
+					label: <span className="horosa-quick-hour-row"><span>{h.label}</span><span className="horosa-quick-recent-meta">{i === at ? '正在看' : h.range}</span></span>,
+				})) });
+				out.push({ type: 'divider', key: 'dh' });
+			}
 			const rows = recentFirst(listLocalCharts({}), RECENT_MAX, cid);
-			if(rows.length){ out.push({ type: 'group', key: 'g', label: '最近打开', children: rows.map((r)=>({ key: `c|${r.cid}`, label: recentLabel(r.name, shortTime(r.birth)) })) }); }
+			if(rows.length){ out.push({ type: 'group', key: 'g', label: '最近打开', children: rows.map((r)=>({ key: `c|${r.cid}`, label: recentLabel(r.name, isBirthTimeUnknown(r) ? <><span>{datePartOf(shortTime(r.birth))}</span> <span>时辰不详</span></> : shortTime(r.birth)) })) }); }
 			if(out.length){ out.push({ type: 'divider', key: 'd' }); }
 			out.push({ key: 'all', label: '全部命盘…' });
 		}else{
@@ -189,12 +195,16 @@ function CurrentChip({ kind, page, dispatch, compact }){
 			const rows = recentFirst(listLocalCases({}).filter((r)=>!wantType || getCaseTypeMeta(r.caseType).value === wantType), RECENT_MAX, cid);
 			if(rows.length){ out.push({ type: 'group', key: 'g', label: '这一法最近打开的事盘', children: rows.map((r)=>({ key: `c|${r.cid}`, label: recentLabel(r.event, shortTime(r.divTime)) })) }); }
 			if(out.length){ out.push({ type: 'divider', key: 'd' }); }
+			if(cid && caseTypeValueHasCastTime(wantType)){ out.push({ key: 'sky', label: '看起课那时的星空' }); }
 			out.push({ key: 'all', label: '全部事盘…' });
 		}
 		return out;
 	};
 	const onPick = ({ key })=>{
+		if(key === 'save'){ if(kind === 'ming'){ runCommand('chart.save'); }else if(onSave){ onSave(); } return; }
 		if(key === 'all'){ returnTo.current = kind === 'ming' ? 'chartlist' : 'caselist'; openDrawer(returnTo.current); return; }
+		if(key === 'sky'){ const rec = getLocalCase(cid); if(rec){ openSkyMoment(skyMomentOfCase(rec, shownFields())); } return; }
+		if(`${key}`.indexOf('h|') === 0){ showHour(HOUR_CANDIDATES.find((h)=>`h|${h.key}` === key)); return; }
 		const id = `${key}`.replace(/^c\|/, '');
 		if(kind === 'ming'){
 			const rec = getLocalChart(id);
@@ -207,12 +217,14 @@ function CurrentChip({ kind, page, dispatch, compact }){
 			if(dispatch){ dispatch({ type: 'user/applyCase', payload: rec }); }
 		}
 	};
+	const own = cid && name !== '未命名' ? ` ${userNameClass(name)}` : '';   // 自己起的名字不翻译
 	return (
 		<XQDropdown trigger={['click']} overlayClassName="horosa-quick-menu horosa-quick-recent-menu" menu={{ items, onClick: (e)=>{ setOpen(false); onPick(e); } }}
 			autoFocus dropdownRender={menuShell} open={open} onOpenChange={(o)=>{ if(o){ setItems(build()); } setOpen(o); }}>
-			<button ref={btnRef} type="button" className={`horosa-quick-current${cid ? '' : ' is-unsaved'}${compact ? ' is-compact' : ''}`} title={title} aria-label={title} aria-haspopup="menu" aria-expanded={open}>
+			<button ref={btnRef} type="button" className={`horosa-quick-current${cid ? '' : ' is-unsaved'}${noTime ? ' is-notime' : ''}${compact ? ' is-compact' : ''}`} title={title} aria-label={title} aria-haspopup="menu" aria-expanded={open}>
+				<span className={`horosa-quick-avatar${own}`} aria-hidden="true">{cid ? Array.from(name)[0] : <XQIcon name={kind === 'ming' ? 'user' : 'note'} />}</span>
 				<span className="horosa-quick-current-text">
-					<span className="horosa-quick-current-name">{name}</span>
+					<span className={`horosa-quick-current-name${own}`}>{name}</span>
 					{meta ? <span className="horosa-quick-current-meta">{meta}</span> : null}
 				</span>
 				<span className="horosa-quick-current-caret" aria-hidden="true"><XQIcon name="chevronDown" /></span>
@@ -302,7 +314,7 @@ export default function QuickDockBar(props){
 		save,
 		note,
 		ai = true,
-		chip = true,   // false = 这一页 / 这一页签起的不是当前命盘(辅盘的卜卦 / 择日 / 世俗 / 骰子按此刻起盘):不出「当前盘 ▾」,免得写着一张没显示的盘
+		chip = true,   // false = 不出「当前盘 ▾」。{ page, unsaved } = 这一页签起的不是当前命盘(辅盘的卜卦 / 择日 / 世俗 / 骰子):按钮留在原位(换页签底栏不移),写的是这一法自己的事盘
 		dispatch,
 	} = props;
 	const [verdictRec, setVerdictRec] = React.useState(null);
@@ -323,7 +335,8 @@ export default function QuickDockBar(props){
 		return ()=>{ if(ro){ ro.disconnect(); } };
 	}, []);
 	const [labelExtra, setLabelExtra] = React.useState(0);
-	const uiEn = useUiEnglish();
+	const uiEn = useUiLongLabels();   // 英文 / 日文:标签换字后才量得准
+	const uiMode = useUiScriptMode();   // 英 ↔ 日 直接互切时长标签开关不变,按档重量
 	// 工作区外层滚动时底栏留在可见下沿与左右边内(效果同 position: sticky;为什么不用 sticky、依据见 utils/dockKeepInView)
 	React.useEffect(()=>attachDockKeepInView(dockRef.current, createDeferredResizeObserver), []);
 	// 哪一类:给了 kind 就照它;否则有「保存」= 卜类,没有 = 命类
@@ -332,6 +345,8 @@ export default function QuickDockBar(props){
 	React.useEffect(()=>{ setPins(getDockPins(kind)); return subscribeDockPins(()=>setPins(getDockPins(kind))); }, [kind]);
 	const navNow = useDvaSlice((st)=>(st.astro ? st.astro.currentTab : '')) || '';
 	const subNow = useDvaSlice((st)=>(st.astro ? st.astro.currentSubTab : '')) || '';
+	// 择日十页里嵌的是各技法自己的盘页:这里存下的是择日事盘(奇门择日 / 黄历择日 …),「当前这一课」按择日的类型认
+	const casePage = navNow === 'zeri' && ZERI_SUBTABS.indexOf(subNow) >= 0 ? subNow : page;
 	// 换页走与主导航同一条路(horosa:navigate → changeTab):目标页按当前这张盘刷新、合盘 / 辅盘的子页签照常回落;
 	// 星运的子页签随后再定(星运页按 currentSubTab 切)
 	const go = (key, sub)=>{
@@ -355,7 +370,7 @@ export default function QuickDockBar(props){
 		const detachFirst = (fn)=>(...args)=>{
 			const st = dvaState();
 			const cid = st && st.user && st.user.currentCase && st.user.currentCase.cid ? st.user.currentCase.cid.value : '';
-			if(cid){ markCaseDetached(page, cid, caseRestoreKey('dock', st.user)); }
+			if(cid){ markCaseDetached(casePage, cid, caseRestoreKey('dock', st.user)); }
 			return typeof fn === 'function' ? fn(...args) : undefined;
 		};
 		const RECAST = /^(now|redo|reseed|recast|again)/i;
@@ -369,7 +384,7 @@ export default function QuickDockBar(props){
 	// ③ 记·问
 	const tail = [];
 	if(kind === 'bu'){
-		tail.push({ key: 'save', label: '存为事盘', icon: 'save', onClick: save, disabled: !hasResult || !save });
+		tail.push({ key: 'save', label: '存为事盘', icon: 'save', hotkey: 'mod+s', onClick: save, disabled: !hasResult || !save, why: '先起出一课，才有东西可存' });
 		// 「取」在 ① 位的「当前这一课 ▾」里(最近打开 + 全部事盘)
 		// 断语与结果:对当前已存的这一课(还没存的先存)
 		tail.push({ key: 'verdict', label: '断语与结果', icon: 'target', onClick: ()=>{
@@ -377,7 +392,7 @@ export default function QuickDockBar(props){
 			const cid = st && st.user && st.user.currentCase && st.user.currentCase.cid ? st.user.currentCase.cid.value : '';
 			const rec = cid ? getLocalCase(cid) : null;
 			// 当前事盘是别的技法的(切页、重新起课都不清它):不打开,免得给别的一课记断语、回填结果
-			if(!pageShowsCase(rec, page, caseRestoreKey('dock', st ? st.user : null))){ message.info('页面上这一课不是已存的那条事盘(载入之后又起过课):要给这一课记,先「存为事盘」;要给已存的那条记,到事盘列表那一行点「断语与结果」'); return; }
+			if(!pageShowsCase(rec, casePage, caseRestoreKey('dock', st ? st.user : null))){ message.info('页面上这一课不是已存的那条事盘(载入之后又起过课)：要给这一课记，先「存为事盘」；要给已存的那条记，到事盘列表那一行点「断语与结果」'); return; }
 			setVerdictRec(rec);
 		} });
 	}else if(kind === 'ming'){
@@ -386,22 +401,24 @@ export default function QuickDockBar(props){
 		tail.push({ key: 'facts', label: '命主实况', icon: 'list', onClick: ()=>{
 			const st = dvaState();
 			const cid = st && st.user && st.user.currentChart && st.user.currentChart.cid ? st.user.currentChart.cid.value : '';
-			if(!cid){ message.info('先在页头「新命盘 ▾ → 存为命盘」把这张盘存下来,再填命主实况'); return; }
+			if(!cid){ message.info('先在页头「新命盘 ▾ → 存为命盘」把这张盘存下来，再填命主实况'); return; }
 			openDrawer('chartdeeplearn');
 		} });
 	}
 	if(ai){
 		const onAi = typeof ai === 'function' ? ai : ()=>go('aianalysis');
 		// 悬停即预载 AI 分析 chunk(点击跳转时模块已就绪)
-		tail.push({ key: 'ai', label: 'AI助手', icon: 'quickAi', onClick: onAi, onHover: ()=>preloadNavByKey('aianalysis') });
+		tail.push({ key: 'ai', label: 'AI助手', icon: 'quickAi', hotkey: 'mod+j', onClick: onAi, onHover: ()=>preloadNavByKey('aianalysis') });
 	}
 
 	// 「同盘看」菜单(当前页那一项不列)
 	const here = PAGE_TO_TARGET[page] || PAGE_TO_TARGET[navNow] || navNow;
 	const sameItems = SAME_CHART_TARGETS.filter((t)=>t.key !== here || t.children).map((t)=>(t.children
-		? { key: t.key, label: t.label, children: t.children.filter((c)=>!(here === 'direction' && c.sub === null)).map((c)=>({ key: `${c.key}|${c.sub || ''}`, label: c.label })) }
-		: { key: `${t.key}|`, label: t.label }));
-	const pickSame = (k)=>{ const [key, sub] = `${k}`.split('|'); go(key, sub || undefined); };
+		? { key: t.key, label: t.label, icon: <XQIcon name={(navPageOf(t.key) || {}).icon || 'other'} />, children: t.children.filter((c)=>!(here === 'direction' && c.sub === null)).map((c)=>({ key: `${c.key}|${c.sub || ''}`, label: c.label })) }
+		: { key: `${t.key}|`, label: t.label, icon: <XQIcon name={(navPageOf(t.key) || {}).icon || 'other'} /> }));
+	// 「3D 星盘 / 那时的星空」:从眼前这张盘立成天球(动画要用时才载入;载不到就直接换页)
+	const rise = (key)=>{ const nav = ()=>go(key); import(/* webpackChunkName: "projection" */ '../projection').then((m)=>m.riseToSky(key, nav), nav); };
+	const pickSame = (k)=>{ const [key, sub] = `${k}`.split('|'); if(RISES.includes(key)){ rise(key); return; } go(key, sub || undefined); };
 
 	// 底栏上的动作登记进全软件命令表(只有这一页在前台时才列出):命令面板 / 快捷键 / AI 工具用的就是这里的同一个函数
 	const dockCommandsRef = React.useRef(null);
@@ -409,10 +426,12 @@ export default function QuickDockBar(props){
 		const el = dockRef.current;
 		if(!el || !dockInFront(el)){ return []; }
 		const WRITE = /^(now|redo|reseed|recast|again|cast)/i;
+		// 各页自己加的动作:只有认得出是「换着看」的才让 AI 直接执行,其余一律按审批档;会改已存东西的由页面写明 agent: 'user'(只归本人点)
+		const SHOW_ONLY = /^(luck|flow|prev|next|this|view|reload)/i;
 		const one = (it, more)=>({ id: `page.${it.key}`, group: '当前页', title: `${it.label}`, icon: it.icon, disabled: !!it.disabled, disabledReason: it.disabled ? '先起出这一页的盘' : undefined, agent: WRITE.test(`${it.key}`) ? 'write' : 'ui', run: ()=>(typeof it.onClick === 'function' ? it.onClick() : undefined), ...more });
 		return [
 			...(cast ? [one(cast, { id: 'page.cast', keys: 'mod+shift+n', agent: 'write' })] : []),
-			...extraItems.map((it)=>one(it)),
+			...extraItems.map((it)=>one(it, { agent: it.agent || (SHOW_ONLY.test(`${it.key}`) ? 'ui' : 'write') })),
 			...tail.filter((it)=>it.key !== 'ai').map((it)=>one(it, it.key === 'save' ? { keys: 'mod+s', agent: 'write' } : (it.key === 'note' ? { agent: 'write' } : undefined))),
 		];
 	};
@@ -423,6 +442,7 @@ export default function QuickDockBar(props){
 	const pinCtx = { here: navNow, sub: subNow, go, openDrawer };
 	const pinItems = pins.map((id)=>resolvePin(id, pinCtx)).filter(Boolean);
 	const hasChip = chip !== false && (kind === 'ming' || kind === 'bu');
+	const own = chip && typeof chip === 'object' ? chip : null;
 	const startCount = (kind === 'ming' || (kind === 'bu' && cast)) ? 1 : 0;
 	const midCount = inlineExtras.length + (overflowExtras.length ? 1 : 0);
 	const level = dockFitLevel(availW, { chip: hasChip, start: startCount, mid: midCount, pins: pinItems.length, tail: tail.length, labelExtra: labelExtra + (uiEn ? DOCK_EN_SLACK : 0) });
@@ -462,12 +482,12 @@ export default function QuickDockBar(props){
 			else if(b.style.minWidth){ b.style.minWidth = ''; }
 		});
 		setLabelExtra((prev)=>(prev === extra ? prev : extra));
-	}, [dockLabelsKey, uiEn]);
+	}, [dockLabelsKey, uiEn, uiMode]);
 
 	const groups = [];
-	if(hasChip){ groups.push(<CurrentChip key="current" kind={kind} page={page} dispatch={dispatch} compact={level >= 2} />); }
-	if(kind === 'ming'){ groups.push(<DockMenu key="same" k="same" label="同盘看" icon="quickComposite" items={sameItems} primary onPick={pickSame} />); }
-	if(kind === 'bu' && cast){ groups.push(<DockButton key="cast" item={{ ...cast, primary: true }} />); }
+	if(hasChip){ groups.push(<CurrentChip key={own ? `current-${own.page}` : 'current'} kind={own ? 'bu' : kind} page={own ? own.page : casePage} unsaved={own ? own.unsaved : ''} dispatch={dispatch} compact={level >= 2} onSave={kind === 'bu' && hasResult ? save : undefined} />); }
+	if(kind === 'ming'){ groups.push(<DockMenu key="same" k="same" label="同盘看" icon="quickComposite" items={sameItems} onPick={pickSame} />); }
+	if(kind === 'bu' && cast){ groups.push(<DockButton key="cast" item={{ ...cast, primary: true, hotkey: 'mod+shift+n' }} />); }
 	const mid = inlineExtras.map((item)=><DockButton key={item.key} item={item} />);
 	if(overflowExtras.length){
 		// 收进「更多」的项若是当前选中的(如分至的星盘 / 宿盘 / 3D 视图),前面打勾,看得出现在是哪种
@@ -482,7 +502,7 @@ export default function QuickDockBar(props){
 	// 「自定义」:没放常用时是一枚虚线的「添加常用」(把空着的地方说清楚能放东西);放了之后收成一枚小钮
 	const customizeBtn = (
 		<button key="customize" type="button" className={`horosa-bottom-quick-button horosa-quick-customize${pinItems.length ? ' is-compact' : ' is-empty'}`}
-			onClick={()=>setCustomizing(true)} title="自定义底栏:中间放哪些常用按钮(同一类页共用)">
+			onClick={()=>setCustomizing(true)} title="自定义底栏：中间放哪些常用按钮(同一类页共用)">
 			<span className="horosa-bottom-quick-icon"><XQIcon name={pinItems.length ? 'sliders' : 'plus'} /></span>
 			<span>{pinItems.length ? '自定义' : '添加常用'}</span>
 		</button>

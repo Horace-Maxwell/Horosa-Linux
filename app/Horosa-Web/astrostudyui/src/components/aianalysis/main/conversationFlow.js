@@ -10,7 +10,7 @@ import { historyContentOf } from '../../../utils/aiBestOfN';
 import { buildForkMessages } from '../../../utils/aiConversationBranch';
 import { AI_ANALYSIS_SCHEMA_VERSION, AI_ANALYSIS_STORES, getStoreRecord, listConversationMessages, putStoreRecord, replaceConversationMessages, saveConversationMessage, saveUiPrefs } from '../../../utils/aiAnalysisStore';
 import { encodeModelSelection, parseModelSelection } from '../../../utils/aiAnalysisProviders';
-import { uniqueTextList, sortByUpdatedDesc } from './providerForm';
+import { uniqueTextList, sortByTalkedDesc } from './providerForm';
 import { buildConversationTitle, compactCoversMessage } from './chatHelpers';
 import { TIMEPOINT_SOURCE_ID, NATAL_SOURCE_ID } from './sourceContext';
 
@@ -105,7 +105,7 @@ export async function ensureConversationRecord({
 	}, 'conv');
 	setConversations((prev)=>{
 		const exists = prev.some((item)=>item.id === conversation.id);
-		return sortByUpdatedDesc(exists ? prev.map((item)=>item.id === conversation.id ? conversation : item) : [conversation].concat(prev));
+		return sortByTalkedDesc(exists ? prev.map((item)=>item.id === conversation.id ? conversation : item) : [conversation].concat(prev));
 	});
 	setActiveConversationId(conversation.id);
 	return conversation;
@@ -126,7 +126,7 @@ export async function updateConversationMeta({ setConversations }, conversation,
 		...(patch || {}),
 		updatedAt: new Date().toISOString(),
 	}, 'conv');
-	setConversations((prev)=>sortByUpdatedDesc(prev.map((item)=>item.id === saved.id ? saved : item)));
+	setConversations((prev)=>sortByTalkedDesc(prev.map((item)=>item.id === saved.id ? saved : item)));   // 收藏 / 归档 / 改名不挪位置
 	return saved;
 }
 
@@ -272,10 +272,11 @@ export async function handleBranchFromMessage({ activeConversation, setConversat
 		branchRootId: activeConversation.branchRootId || activeConversation.id,
 		createdAt: new Date().toISOString(),
 		updatedAt: new Date().toISOString(),
+		lastMessageAt: new Date().toISOString(),
 	}, 'conv');
 	const copiedMessages = buildForkMessages(list, idx, branchConversation.id);
 	await replaceConversationMessages(branchConversation.id, copiedMessages);
-	setConversations((prev)=>sortByUpdatedDesc([branchConversation].concat(prev)));
+	setConversations((prev)=>sortByTalkedDesc([branchConversation].concat(prev)));
 	await openConversation(branchConversation);
 	message.success('已从这一轮创建分支');
 	// 分支拷贝带 agentTrace 的气泡 → 两会话指向同一批动作账本(设计如此);明说撤销互相影响

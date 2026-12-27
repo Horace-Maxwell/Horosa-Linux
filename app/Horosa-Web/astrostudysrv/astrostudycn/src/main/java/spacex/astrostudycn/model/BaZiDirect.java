@@ -182,31 +182,4 @@ public class BaZiDirect extends BaZi {
 		}
 	}
 	
-	
-	public static void main(String[] args) {
-		String dtstr = "1976-07-06 21:11:00";
-//		dtstr = "1976-12-18 18:00:00";
-//		dtstr = "2019-07-04 10:29";
-		
-		String zone = "+08:00";
-		String lon = "119e18";
-		String lat = "26n06";
-		
-		dtstr = "1989-01-20 11:30:00";
-		lon = "119e39";
-		lat = "27n04";
-		
-		int ad = 1;
-		if(dtstr.startsWith("-")) {
-			ad = -1;
-		}
-		BaZiDirect bz = new BaZiDirect(ad, dtstr, zone, lon, lat, TimeZiAlg.RealSun, false, GodRule.ZhuNianRi, false, true, true);
-		bz.calculate(PhaseType.HuoTu);
-		
-		
-		String json = JsonUtility.encodePretty(bz);
-		System.out.println(json);
-		FileUtility.save("/Users/Shared/file/bazi.json", json);
-	}
-	
 }

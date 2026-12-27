@@ -40,6 +40,7 @@ export const BASELINE = {
 	'utils/aiExport/output.js': 1,	// 导出时间戳(此刻)
 	'components/aianalysis/ScheduledTaskModal.js': 1,	// 定时任务时刻输入框的值(现代机器时刻)
 	'components/zeri/zeriTreeOps.js': 1,	// 择日窗口缺省起止(此刻起数天,现代)
+	'utils/icsExport.js': 2,	// 日历文件的绝对时刻 / 全天日期:只收格里历生效之后(GREGORIAN_FROM),更早的回 null 不写
 	'utils/upcomingReminders.js': 3,	// 今年 / 明年的生日提醒:年取自此刻
 };
 

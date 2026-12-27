@@ -11,8 +11,8 @@
 //   variant='theme' 表格用。跟随 App 主题(它所在的右栏报表区就是跟随主题的)——
 //                   零额外 less:继承通用 popover 的 var(--horosa-text) 本来就是对的。
 // 两档的字号 / 间距 / 描边 / 标题层级完全一致,由本文件的常量单点决定。
-import { Button, Select } from 'antd';
-import { XQCheckbox, XQPopover } from '../xq-ui';
+import { Button } from 'antd';
+import { XQCheckbox, XQPopover, XQSelect } from '../xq-ui';
 import {
 	PD_SIGNIFICATOR_OPTIONS,
 	PD_PROMISSOR_TYPE_OPTIONS,
@@ -41,7 +41,7 @@ const headStyle = {
 
 // 当前方向 / 弧算法下不起作用的项:置灰 + 悬停说明原因(规则单源 pdSettingInertReason)。
 // 只在取值仍是缺省时禁用;已改离缺省的保持可点,方便改回(否则被禁用的旧值永远改不掉)。
-const INERT_STYLE = { opacity: 0.5 };
+const INERT_STYLE = { color: 'var(--horosa-text-disabled)' };
 
 /** 一组勾选(标题 + 全选/清空 + 选项列表)。 */
 function Group({ title, options, selected, onChange, minWidth, headClassName, optionInertReason }){
@@ -79,7 +79,7 @@ function Group({ title, options, selected, onChange, minWidth, headClassName, op
 						if(!e.target.checked && idx >= 0){ cur.splice(idx, 1); }
 						onChange(cur);
 					}}
-				><span title={reason ? `当前不起作用:${reason}` : undefined}>{o.label}</span></XQCheckbox>
+				><span title={reason ? `当前不起作用：${reason}` : undefined}>{o.label}</span></XQCheckbox>
 				);
 			})}
 		</div>
@@ -93,7 +93,7 @@ const PANEL_SETTING_SPECS = PD_EXTRA_SETTING_SPECS.filter((s)=>!s.inProjection);
 function SettingsGroup({ values, onChange, headClassName, dark, inertContext }){
 	const v = pickPdExtraSettings(values);
 	const reasonOf = (key)=>(inertContext ? pdSettingInertReason(key, { ...inertContext, values: v }) : '');
-	const titleOf = (spec, reason)=>(reason ? `当前不起作用:${reason}` + (spec.help ? `\n${spec.help}` : '') : (spec.help || ''));
+	const titleOf = (spec, reason)=>(reason ? `当前不起作用：${reason}` + (spec.help ? `\n${spec.help}` : '') : (spec.help || ''));
 	return (
 		<div style={{ display: 'flex', flexDirection: 'column', gap: 7, minWidth: 128 }}>
 			<span className={headClassName} style={headStyle}>取点与方向</span>
@@ -110,9 +110,9 @@ function SettingsGroup({ values, onChange, headClassName, dark, inertContext }){
 					onChange={(e)=>onChange(spec.key, e.target.checked ? 1 : 0)}
 				><span title={titleOf(spec, reason)}>{spec.label}</span></XQCheckbox>
 			) : (
-				<span key={spec.key} data-pd-setting={spec.key} title={titleOf(spec, reason)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, ...(reason ? INERT_STYLE : null) }}>
-					<span>{spec.label}</span>
-					<Select
+				<span key={spec.key} data-pd-setting={spec.key} title={titleOf(spec, reason)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, ...(reason ? INERT_STYLE : null) }}>
+					<span style={{ whiteSpace: 'nowrap' }}>{spec.label}</span>
+					<XQSelect
 						size='small'
 						style={{ width: spec.selectWidth || 96 }}
 						disabled={!!reason && atDefault}
@@ -131,7 +131,76 @@ function SettingsGroup({ values, onChange, headClassName, dark, inertContext }){
 }
 
 /**
- * @param variant 'dark'(天球,恒暗底) | 'theme'(表格,跟随主题)
+ * 面板本体(几组并排):主限法表的「扩展」弹层里装它;天球的方法小表直接铺在右半边(PdMethodPicker),不再套一层弹层。
+ * dark = 恒暗底那一档的字色类名;className 给铺开时的外框样式用。
+ */
+export function PdExtensionBody({
+	dark,
+	className,
+	significators,
+	promissorTypes,
+	onSignificatorsChange,
+	onPromissorTypesChange,
+	extraSection,
+	extraSectionTitle = '附加促发',
+	extraSettings,
+	onExtraSettingChange,
+	inertContext,
+}){
+	const sig = Array.isArray(significators) ? significators : [];
+	const prom = Array.isArray(promissorTypes) ? promissorTypes : [];
+	const headCls = dark ? 'horosa-pdsphere-ext-head' : undefined;
+	return (
+		<div className={className} style={{ display: 'flex', gap: 16 }}>
+			<Group
+				title='应星扩展'
+				options={PD_SIGNIFICATOR_OPTIONS}
+				selected={sig}
+				onChange={onSignificatorsChange}
+				minWidth={168}
+				headClassName={headCls}
+				optionInertReason={inertContext ? (value)=>pdExtensionOptionInertReason('pdSignificators', value, inertContext) : null}
+			/>
+			<div style={{ width: 1, alignSelf: 'stretch', background: GOLD_DIVIDER }} />
+			<Group
+				title='迫星扩展'
+				options={PD_PROMISSOR_TYPE_OPTIONS}
+				selected={prom}
+				onChange={onPromissorTypesChange}
+				minWidth={128}
+				headClassName={headCls}
+				optionInertReason={inertContext ? (value)=>pdExtensionOptionInertReason('pdPromissorTypes', value, inertContext) : null}
+			/>
+			{onExtraSettingChange ? (
+				<>
+					<div style={{ width: 1, alignSelf: 'stretch', background: GOLD_DIVIDER }} />
+					<SettingsGroup
+						values={extraSettings}
+						onChange={onExtraSettingChange}
+						headClassName={headCls}
+						dark={dark}
+						inertContext={inertContext}
+					/>
+				</>
+			) : null}
+			{extraSection ? (
+				<>
+					<div style={{ width: 1, alignSelf: 'stretch', background: GOLD_DIVIDER }} />
+					<div style={{ display: 'flex', flexDirection: 'column', gap: 7, minWidth: 108 }}>
+						<span className={headCls} style={headStyle}>
+							{extraSectionTitle}
+						</span>
+						{extraSection}
+					</div>
+				</>
+			) : null}
+		</div>
+	);
+}
+
+/**
+ * 「扩展」按钮 + 弹层(主限法表用)
+ * @param variant 'dark'(恒暗底) | 'theme'(表格,跟随主题)
  * @param significators / promissorTypes 已选值数组
  * @param onSignificatorsChange / onPromissorTypesChange 收下一个完整数组
  * @param extraSection 第三组插槽(可选;未传不渲染,天球调用方零改动零回归)——宿主把
@@ -148,7 +217,7 @@ export default function PdExtensionPanel({
 	onSignificatorsChange,
 	onPromissorTypesChange,
 	extraSection,
-	extraSectionTitle = '附加促发',
+	extraSectionTitle,
 	extraCount = 0,
 	extraSettings,
 	onExtraSettingChange,
@@ -167,56 +236,18 @@ export default function PdExtensionPanel({
 	const count = sig.length + prom.length + (Number.isFinite(extraCount) ? extraCount : 0) + settingsChanged;
 
 	const content = (
-		<div style={{ display: 'flex', gap: 16 }}>
-			<Group
-				title='应星扩展'
-				options={PD_SIGNIFICATOR_OPTIONS}
-				selected={sig}
-				onChange={onSignificatorsChange}
-				minWidth={168}
-				headClassName={dark ? 'horosa-pdsphere-ext-head' : undefined}
-				optionInertReason={inertContext ? (value)=>pdExtensionOptionInertReason('pdSignificators', value, inertContext) : null}
-			/>
-			<div style={{ width: 1, alignSelf: 'stretch', background: GOLD_DIVIDER }} />
-			<Group
-				title='迫星扩展'
-				options={PD_PROMISSOR_TYPE_OPTIONS}
-				selected={prom}
-				onChange={onPromissorTypesChange}
-				minWidth={128}
-				headClassName={dark ? 'horosa-pdsphere-ext-head' : undefined}
-				optionInertReason={inertContext ? (value)=>pdExtensionOptionInertReason('pdPromissorTypes', value, inertContext) : null}
-			/>
-			{settingsOn ? (
-				<>
-					<div style={{ width: 1, alignSelf: 'stretch', background: GOLD_DIVIDER }} />
-					<SettingsGroup
-						values={extraSettings}
-						onChange={onExtraSettingChange}
-						headClassName={dark ? 'horosa-pdsphere-ext-head' : undefined}
-						dark={dark}
-						inertContext={inertContext}
-					/>
-				</>
-			) : null}
-			{extraSection ? (
-				<>
-					<div style={{ width: 1, alignSelf: 'stretch', background: GOLD_DIVIDER }} />
-					<div style={{ display: 'flex', flexDirection: 'column', gap: 7, minWidth: 108 }}>
-						<span className={dark ? 'horosa-pdsphere-ext-head' : undefined} style={headStyle}>
-							{extraSectionTitle}
-						</span>
-						{extraSection}
-					</div>
-				</>
-			) : null}
-		</div>
+		<PdExtensionBody
+			dark={dark} significators={sig} promissorTypes={prom}
+			onSignificatorsChange={onSignificatorsChange} onPromissorTypesChange={onPromissorTypesChange}
+			extraSection={extraSection} extraSectionTitle={extraSectionTitle}
+			extraSettings={extraSettings} onExtraSettingChange={onExtraSettingChange} inertContext={inertContext}
+		/>
 	);
 
 	return (
 		// 键盘可达浮层(XQPopover):打开焦点进去、Tab 在里面转、Esc 关(里面下拉展开时先收下拉)、关后回「扩展」按钮
 		<XQPopover
-			ariaLabel='主限法扩展:应星 / 迫星 / 附加促发'
+			ariaLabel='主限法扩展：应星 / 迫星 / 附加促发'
 			placement={placement}
 			// 🔴 dark 档必须带这个 overlayClassName。病史:本弹层因下面的 getPopupContainer 挂进
 			// .horosa-pdsphere-chrome,而 antd Checkbox 的 wrapper 本身是 <label> → 被工具条那条

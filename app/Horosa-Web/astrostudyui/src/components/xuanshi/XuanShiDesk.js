@@ -92,8 +92,7 @@ export default class XuanShiDesk extends React.Component {
 					<span className="xuanshi-crumb" {...pressable(() => this.props.onHome && this.props.onHome())}>首页</span>
 					<span className="xuanshi-crumb-sep">/</span><span>我的</span>
 				</div>
-				<h1 className="xuanshi-display is-hero" style={{ fontSize: 'clamp(26px,calc(3.4 * var(--horosa-lvw, 1vw)),38px)' }}>案头</h1>
-				<div className="xuanshi-section-sub" style={{ margin: '8px 0 0' }}>私藏 · 检索 · 今日所遇。</div>
+				<h1 className="xuanshi-display is-hero">案头</h1>
 
 				{/* 今日精选 */}
 				{daily && (daily.title || daily.blurb) ? (
@@ -107,7 +106,7 @@ export default class XuanShiDesk extends React.Component {
 				<div className="xuanshi-desk-grid">
 					{/* 私藏 */}
 					<section>
-						<div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 14 }}>
+						<div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
 							<h2 className="xuanshi-display is-h2" style={{ margin: 0 }}>私藏</h2>
 							<span className="xuanshi-stat-sub">共 {bookmarks.length} 条</span>
 						</div>
@@ -133,15 +132,16 @@ export default class XuanShiDesk extends React.Component {
 						) : (
 							<div className="xuanshi-card" style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--ink-muted)' }}>
 								<div style={{ fontSize: 34, color: 'var(--ink-muted)', marginBottom: 10 }}>☆</div>
-								<div>还没有任何收藏。逛 <span className="xuanshi-link" {...pressable(() => this.nav('figures'))}>人物列传</span> 或 <span className="xuanshi-link" {...pressable(() => this.nav('stories'))}>故事专题</span>，遇到喜欢的点 ☆ 即可收下。</div>
+								<div>还没有收藏</div>
+								<div style={{ marginTop: 8 }}><span className="xuanshi-link" {...pressable(() => this.nav('figures'))}>人物列传</span> · <span className="xuanshi-link" {...pressable(() => this.nav('stories'))}>故事专题</span></div>
 							</div>
 						)}
 					</section>
 
-					{/* 右栏:近探 + 门径 + 小贴士 */}
+					{/* 右栏:近探 + 门径 */}
 					<aside style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
 						<div className="xuanshi-card">
-							<div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 10 }}>
+							<div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
 								<h3 className="xuanshi-display is-h2" style={{ fontSize: 16, margin: 0 }}>近探</h3>
 								{history.length ? <span className="xuanshi-link" style={{ fontSize: 11 }} {...pressable(() => this.clearHistory())}>清空</span> : null}
 							</div>
@@ -155,7 +155,7 @@ export default class XuanShiDesk extends React.Component {
 									))}
 								</div>
 							) : (
-								<div className="xuanshi-stat-sub" style={{ fontSize: 12 }}>尚无搜索历史。用左栏「<span className="xuanshi-link" {...pressable(() => this.nav('search'))}>统一搜索</span>」全库检索。</div>
+								<div className="xuanshi-stat-sub" style={{ fontSize: 12 }}>还没有搜索记录 · <span className="xuanshi-link" {...pressable(() => this.nav('search'))}>统一搜索</span></div>
 							)}
 						</div>
 
@@ -166,10 +166,6 @@ export default class XuanShiDesk extends React.Component {
 							</div>
 						</div>
 
-						<div className="xuanshi-card" style={{ background: 'var(--paper-soft)' }}>
-							<span className="xuanshi-chip is-gold" style={{ marginRight: 6 }}>小贴士</span>
-							<span className="xuanshi-stat-sub" style={{ fontSize: 12.5, lineHeight: 1.7 }}>在故事 / 人物 / 术数 / 天象 / 朝代页点 ☆ 即可收藏，用左栏「统一搜索」全库检索。</span>
-						</div>
 					</aside>
 				</div>
 			</div>

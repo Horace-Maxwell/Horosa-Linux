@@ -108,7 +108,7 @@ def quadrants(col: Dict[int, Tuple[int, ...]]) -> dict:
         n_prince = sum(1 for c in cols if c in prince_set)
         out[k] = {"zh": v["zh"], "valence": v["valence"], "cols": cols,
                   "princes": n_prince, "slaves": len(cols) - n_prince}
-    return {"synthesized": True, "note": "逐列配属为合成参考,基准仅载东南为贵地、西北为奴地。",
+    return {"synthesized": True, "note": "逐列配属为合成参考，基准仅载东南为贵地、西北为奴地。",
             "quadrants": out}
 
 

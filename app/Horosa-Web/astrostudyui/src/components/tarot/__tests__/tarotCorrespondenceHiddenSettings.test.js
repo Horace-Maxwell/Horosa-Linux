@@ -1,5 +1,5 @@
 // 对拍:「显示进阶对应」关着时,左栏不出现的四项(字母/路径变体、现代行星注、宫廷元素体系、宫廷星座体系)
-// 即使存着非缺省值,也不改页面牌义表「对应」列、单牌详情「占象」与 AI 快照「占象」列 —— 三处都按缺省口径
+// 即使存着非缺省值,也不改页面「总览」的对应行、单牌详情「占象」与 AI 快照「占象」列 —— 三处都按缺省口径
 // (变体 = 牌组缺省,其余三项出厂值);开着时三处照用这四项。
 // 判据:真渲染页面(jsdom)读 DOM 文本,与快照文本逐格比;缺省口径另由 astroLine 直接按缺省参数算(不经被测的门控)。
 import React from 'react';
@@ -55,10 +55,10 @@ const SEED = findSeed();
 function pageCase(settings){
 	mount();
 	ReactDOM.unstable_batchedUpdates(() => { inst.changeDeck('rws'); });
-	ReactDOM.unstable_batchedUpdates(() => { inst.setState({ spreadType: 'celtic', ...settings, rightPanelTab: 'meanings' }); });
+	ReactDOM.unstable_batchedUpdates(() => { inst.setState({ spreadType: 'celtic', ...settings, rightPanelTab: 'overview' }); });
 	inst.applyRecompute(SEED);
 	const reading = inst.state.reading;
-	const cells = Array.from(container.querySelectorAll('.horosa-tarot-td-corr')).map((n) => (n.textContent || '').trim());
+	const cells = Array.from(container.querySelectorAll('.trt-item .trt-corr')).map((n) => (n.textContent || '').trim());
 	return { reading, cells, snap: buildReadingText(reading, '') };
 }
 const snapCells = (text) => `${text || ''}`.split('\n').filter((l) => /^\| 位置\d/.test(l)).map((l) => (l.split('|')[5] || '').trim());
@@ -77,7 +77,7 @@ describe('进阶对应关着:看不见的四项不生效(页面 = 快照 = 缺�
 		expect(diff.length).toBeGreaterThanOrEqual(3);
 	});
 
-	test('关着 + 四项非缺省:牌义表对应列 = 快照占象列 = 缺省口径', () => {
+	test('关着 + 四项非缺省:总览里的对应行 = 快照占象列 = 缺省口径', () => {
 		const { reading, cells, snap } = pageCase({ showCorrespondences: false, ...HIDDEN });
 		expect(reading.settings.showCorrespondences).toBe(false);
 		expect(reading.settings.variant).toBe('B');   // 存着的值照存(只是不生效)
@@ -104,9 +104,8 @@ describe('进阶对应关着:看不见的四项不生效(页面 = 快照 = 缺�
 
 	test('单牌详情「占象」:关着按缺省口径,开着按四项', () => {
 		const findOccult = () => {
-			const rows = Array.from(document.querySelectorAll('.horosa-tarot-detail-drawer div'))
-				.filter((n) => /^占象：/.test(n.textContent || '') && n.children.length === 1);
-			return rows.length ? rows[0].textContent.replace(/^占象：/, '') : null;
+			const row = Array.from(container.querySelectorAll('.trt-detail dl > div')).find((n) => n.querySelector('dt').textContent === '占象');
+			return row ? row.querySelector('dd').textContent : null;
 		};
 		const pick = (reading) => reading.draws.find((d) => PATH_JOIN_VARIANT_B[d.card.sid]).card;
 		const off = pageCase({ showCorrespondences: false, ...HIDDEN });
@@ -116,7 +115,6 @@ describe('进阶对应关着:看不见的四项不生效(页面 = 快照 = 缺�
 		expect(tOff).not.toBe(null);
 		expect(tOff.startsWith(astroLine(cardOff, deck, 'A', false, null))).toBe(true);
 		ReactDOM.unmountComponentAtNode(container); container.remove(); container = null;
-		document.querySelectorAll('.horosa-tarot-detail-drawer').forEach((n) => { const w = n.closest('.ant-drawer'); if(w){ w.remove(); } });
 		const on = pageCase({ showCorrespondences: true, ...HIDDEN });
 		const cardOn = pick(on.reading);
 		ReactDOM.unstable_batchedUpdates(() => { inst.setState({ detailCard: cardOn }); });

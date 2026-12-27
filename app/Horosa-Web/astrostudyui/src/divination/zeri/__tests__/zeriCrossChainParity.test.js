@@ -54,33 +54,39 @@ describe('经度回退判别(lon 缺失不再静默退化钟表口径)', ()=>{
 	});
 });
 
-describe('紫微跨链安全边际:后端 RealSun 已改真算式,与前端 EoT 逐项同式', ()=>{
-	// 紫微后端 = TimeZiAlg.RealSun(ZiWeiController 非 DirectTime 一律 RealSun)。
-	// 旧实现是 366 天查表(含两处实锤 typo,02-24 量级 / 04-10 符号,差 129-130s),本网当时只证 pick 180s 盖得住;
-	// 现改为与前端 `baziLunarLocal.equationOfTime` **逐项同式**的 NOAA/Meeus 低阶式 ⇒ 跨链差是浮点级,不再需要余量证明。
-	// 判别力:任一侧系数被改 / 任一侧回潮到查表,下面的对拍当场红。
+describe('紫微跨链:后端 RealSun 与前端均时差同一条算式', ()=>{
+	// 紫微后端 = TimeZiAlg.RealSun(ZiWeiController 非 DirectTime 一律 RealSun)。三处实现(前端 / Java / Python)用同一张级数表、
+	// 同一份数值对照(equationOfTime.test.js 与 Java RealSunTimeOffsetTest、Python test_equation_of_time.py 读同一份 fixture)。
 	const fs = require('fs');
 	const path = require('path');
 	const JAVA = path.join(__dirname, '../../../../../astrostudysrv/astrostudy/src/main/java/spacex/astrostudy/model/RealSunTimeOffset.java');
+	const PY = path.join(__dirname, '../../../../../astropy/astrostudy/jieqi/realsuntime.py');
 	const JS = path.join(__dirname, '../../../utils/baziLunarLocal.js');
-	const COEFS = ['280.46646', '36000.76983', '0.0003032', '357.52911', '35999.05029', '0.0001537',
-		'0.016708634', '0.000042037', '0.0000001267', '23.43929111', '46.8150', '0.00059', '0.001813'];
-	it('🔴 两侧同式:NOAA/Meeus 十三个系数逐一在位,五项式形状一致,且都不是查表', ()=>{
-		const java = fs.readFileSync(JAVA, 'utf8');
-		const js = readSource(JS);   // 拆成子模块的大文件按「门面 + 子模块」全集读(均时差在 baziLunarLocal/timeFrame.js)
-		COEFS.forEach((c)=>{
-			expect(java.indexOf(c)).toBeGreaterThan(-1);
-			expect(js.indexOf(c)).toBeGreaterThan(-1);
+	const COEFS = ['36000.770053608', '0.000387933', '36000.76982779', '0.0003032028', '125.04452', '1934.136261', '23.4392911', '-54786.5', '18262.5'];
+	it('🔴 三处同式:关键系数逐一在位,且都不是查表', ()=>{
+		const texts = [fs.readFileSync(JAVA, 'utf8'), fs.readFileSync(PY, 'utf8'), readSource(JS)];   // 拆成子模块的大文件按「门面 + 子模块」全集读
+		texts.forEach((text)=>{ COEFS.forEach((c)=>{ expect(text.indexOf(c)).toBeGreaterThan(-1); }); });
+		expect(texts[0].indexOf('String[] days = new String[]')).toBe(-1);
+		expect(texts[0].indexOf('int[] offsets = new int[]')).toBe(-1);
+	});
+	it('🔴 段首那一秒就是起盘时刻(不再往里缩几分钟):真太阳时下每一段的头、尾、以及紧挨着的外面一秒都对得上', async ()=>{
+		const { scanBazi, computeBaziScanPan } = require('../baziZeriScanEngine');
+		const geo = { zone: '+08:00', lon: '119e19', lat: '26n05', gpsLon: 119.3167, gpsLat: 26.0833, ad: 1 };
+		const options = { timeAlg: 0, after23NewDay: 1, lateZiHourUseNextDay: 1, godKeyPos: 0 };
+		const { compileBaziTree, newBaziLeaf } = require('../baziZeriConditionTypes');
+		const tree = compileBaziTree({ kind: 'group', joiner: 'all', children: [{ ...newBaziLeaf('hour_ganzhi'), params: { values: ['辰'] } }] });
+		const { intervals } = await scanBazi({ cfg: { startDate: '2026-12-23', startTime: '00:00', endDate: '2026-12-26', endTime: '23:59' }, geoParams: geo, options, tree });
+		const zhi = (text, shift)=>{
+			const t = new Date(Date.parse(`${text.replace(' ', 'T')}Z`) + (shift || 0) * 1000).toISOString();
+			const g = computeBaziScanPan(geo, options, t.slice(0, 10), t.slice(11, 19)).four.time;
+			return `${g.ganzi || g.ganZhi}`.slice(1);
+		};
+		expect(intervals.length).toBe(4);
+		intervals.forEach((r)=>{
+			expect(r.pick).toBe(r.start);
+			expect([zhi(r.pick), zhi(r.pickEnd), zhi(r.start, -1), zhi(r.end)]).toEqual(['辰', '辰', '卯', '巳']);
 		});
-		// 五项式(y²sin2L0 − 2e·sinM + 4e·y²·sinM·cos2L0 − ½y⁴·sin4L0 − 1.25e²·sin2M)两侧同形
-		expect(/y2 \* sin2L0 - 2(\.0)? \* e \* sinM \+ 4(\.0)? \* e \* y2 \* sinM \* cos2L0 - 0\.5 \* y2 \* y2 \* sin4L0 - 1\.25 \* e \* e \* sin2M/.test(java)).toBe(true);
-		expect(/y2 \* sin2L0 - 2 \* e \* sinM \+ 4 \* e \* y2 \* sinM \* cos2L0 - 0\.5 \* y2 \* y2 \* sin4L0 - 1\.25 \* e \* e \* sin2M/.test(js)).toBe(true);
-		// 回潮锁:两侧都不得再出现 366 天查表
-		expect(java.indexOf('String[] days = new String[]')).toBe(-1);
-		expect(java.indexOf('int[] offsets = new int[]')).toBe(-1);
 	});
-	it('pick 内缩仍是 3 分钟(同式后余量不再吃紧,但内缩不得被摘)', ()=>{
-		const engineSrc = fs.readFileSync(path.join(__dirname, '../hourlyScanEngine.js'), 'utf8');
-		expect(engineSrc.indexOf('pickInsetMs = 3 * MINUTE_MS') >= 0).toBe(true);
-	});
+
+
 });

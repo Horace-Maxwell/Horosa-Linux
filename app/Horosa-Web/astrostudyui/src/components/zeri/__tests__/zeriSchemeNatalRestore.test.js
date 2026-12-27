@@ -15,8 +15,10 @@ describe('择日方案库本命存取', () => {
 			const src = read(`${wb}.js`) + read('ZeriWorkbenchShell.js');
 			expect(src).toContain('if(school.natal){ conf.natal = natal; conf.natalInput = natalInput; }');
 			// 本命与输入框同一校验(zeriNatal,与载入存案同):坏形本命 = 没有;输入框叠在构造缺省上
-			expect(src).toContain("if(school.natal && (rec.config.natalInput || Object.prototype.hasOwnProperty.call(rec.config, 'natal')) && typeof onNatalInputChange === 'function'){ onNatalInputChange(restoredNatalInput(rec.config.natalInput)); }");
-			expect(src).toContain("if(school.natal && Object.prototype.hasOwnProperty.call(rec.config, 'natal') && typeof onRestoreNatal === 'function'){ onRestoreNatal(normalizeSavedNatal(rec.config.natal)); }");
+			expect(src).toContain("const hasNatal = Object.prototype.hasOwnProperty.call(conf, 'natal');");
+			expect(src).toContain('const touchesNatal = !!(school.natal && (conf.natalInput || hasNatal));');
+			expect(src).toContain("if(touchesNatal && typeof onNatalInputChange === 'function'){ onNatalInputChange(restoredNatalInput(conf.natalInput)); }");
+			expect(src).toContain("if(school.natal && hasNatal && typeof onRestoreNatal === 'function'){ onRestoreNatal(normalizeSavedNatal(conf.natal)); }");
 			expect(src).toMatch(/natal, natalInput, onNatalInputChange, onResolveNatal, onClearNatal, onRestoreNatal,/);
 		});
 	});

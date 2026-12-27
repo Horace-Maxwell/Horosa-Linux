@@ -4,7 +4,17 @@ import { XQCheckbox } from '../xq-ui';
 import { runAutoBackupOnce } from '../../utils/autoBackup';
 import { freezeGlobalSetupWrites, thawGlobalSetupWrites } from '../../utils/globalSetupStore';
 import { stashRestoreResult, takeRestoreResult } from '../../utils/restoreResultCarry';
-import { emitRecordsChanged } from '../../utils/recordStoreNotice';
+import { emitRecordsChanged, sentenceSpans, splitSentences } from '../../utils/recordStoreNotice';
+
+// 「项名：说明」一行:项名与说明各包一层元素 —— 同一元素里全是文字节点时显示层会把它们拼回一句再换语言
+// (「命盘：导入 3 条。」日文对不上整句、半截留中文),分开包住后各按各的整句换
+export function labelDetail(label, detail){
+	return [
+		label ? <span key="l">{label}</span> : null,
+		label ? '：' : null,
+		<span key="d">{sentenceSpans(splitSentences(detail || ''))}</span>,
+	];
+}
 
 // 校验结果的提示(两条可同时出现:来自更新版本 + 有部分损坏)
 export function restoreCheckNotes(check){
@@ -13,7 +23,9 @@ export function restoreCheckNotes(check){
 	if(reasons.indexOf('newer-version') >= 0){ out.push('注意：该备份来自更新版本，可能含无法完整导入的数据。'); }
 	if(reasons.indexOf('checksum-bad') >= 0){
 		const n = Array.isArray(check.badSections) ? check.badSections.length : 0;
-		out.push(`注意：备份文件里有${n ? ` ${n} ` : ''}部分已损坏（校验和不符），这几部分会跳过、本机数据不动，其余照常恢复（见下方列表）。`);
+		// 段数未知(0)时是另一句整句(不在句中插可选的数字,英日按整句换)
+		out.push(n ? `注意：备份文件里有 ${n} 部分已损坏（校验和不符），这几部分会跳过、本机数据不动，其余照常恢复（见下方列表）。`
+			: '注意：备份文件里有部分已损坏（校验和不符），这几部分会跳过、本机数据不动，其余照常恢复（见下方列表）。');
 	}
 	return out;
 }
@@ -36,10 +48,10 @@ export function RestorePreview({ ub, manifest, check, onChange }){
 		<div>
 			{restoreCheckNotes(check).map((t)=><p key={t} style={{ color: 'var(--horosa-warn)' }}>{t}</p>)}
 			<ul style={{ paddingLeft: 18 }}>
-				{rows.map((r)=><li key={r.key} title={r.title || undefined}>{r.label}：{r.detail}</li>)}
+				{rows.map((r)=><li key={r.key} title={r.title || undefined}>{labelDetail(r.label, r.detail)}</li>)}
 			</ul>
 			{bookBodiesOmittedNote(manifest) ? <p>{bookBodiesOmittedNote(manifest)}</p> : null}
-			<p>{restoreNoteText(manifest, opts)}</p>
+			<p>{sentenceSpans(splitSentences(restoreNoteText(manifest, opts)))}</p>
 			<XQCheckbox
 				checked={useBackup}
 				onChange={(e)=>{ const on = !!(e && e.target && e.target.checked); setUseBackup(on); if(typeof onChange === 'function'){ onChange(on ? { sameCid: 'backup' } : {}); } }}
@@ -69,7 +81,7 @@ export async function runUnifiedRestoreFlow(blobOrFile, opts = {}){
 			title: opts.title || '恢复全量备份',
 			width: 560,
 			content: <RestorePreview ub={ub} manifest={manifest} check={check} onChange={(o)=>{ restoreOpts = o || {}; }} />,
-			okText: '恢复',
+			okText: <span data-horosa-i18n='recaction'>恢复</span>,   // 日文档是数据的「復元」(不借全站牌义的「回復」)
 			cancelText: '取消',
 			onOk: async ()=>{
 				// 恢复=整值替换级风险操作,先落一份自动备份(失败不阻断,恢复本身仍有预览确认)。
@@ -121,7 +133,16 @@ export function finishUnifiedRestore(ub, results, opts = {}){
 		announceChanged();
 		Modal.warning({
 			title: '恢复的记录只在本次运行有效',
-			content: `本机存储不可用，${list.filter((r)=>r.sessionOnly).map((r)=>r.detail).join('；')}。页面没有刷新；恢复写进去的设置重启软件后生效（在那之前界面上改的全局设置不会保存）。请先在列表里导出一份备份，排查存储后再恢复。`,
+			// 项名、冒号、说明各成节点(与预览 / 结果列表同):拼成「命盘：导入 3 条。」时日文整句对不上,量词与语序留中文
+			content: (
+				<div>
+					<p>本机存储不可用。</p>
+					<ul>
+						{list.filter((r)=>r.sessionOnly).map((r)=><li key={r.key}>{labelDetail(r.label, r.detail)}</li>)}
+					</ul>
+					<p>{sentenceSpans(['页面没有刷新；恢复写进去的设置重启软件后生效（在那之前界面上改的全局设置不会保存）。', '请先在列表里导出一份备份，排查存储后再恢复。'])}</p>
+				</div>
+			),
 		});
 		return { reloaded: false, sessionOnly: true };
 	}
@@ -159,7 +180,7 @@ export function announceRestoredRecords(results){
 function restoreResultList(ub, bad){
 	return (
 		<ul style={{ paddingLeft: 18, marginBottom: 0 }}>
-			{bad.map((r)=><li key={r.key}>{restoreFailureLine(ub, r)}</li>)}
+			{bad.map((r)=><li key={r.key}>{labelDetail(restoreFailureLabel(ub, r), (r && r.detail) || '没有写进')}</li>)}
 		</ul>
 	);
 }
@@ -177,10 +198,12 @@ export function showCarriedRestoreResult(){
 	return true;
 }
 
-// 失败行:「中文名：说明」
+// 失败行:「中文名：说明」(显示时名称、冒号、各句分开成文字节点,见 restoreResultList)
+function restoreFailureLabel(ub, r){
+	return (r && r.label) || (ub && typeof ub.restoreRowLabel === 'function' ? ub.restoreRowLabel(r && r.key) : '') || '某项数据';
+}
 export function restoreFailureLine(ub, r){
-	const label = (r && r.label) || (ub && typeof ub.restoreRowLabel === 'function' ? ub.restoreRowLabel(r && r.key) : '') || '某项数据';
-	return `${label}：${(r && r.detail) || '没有写进'}`;
+	return `${restoreFailureLabel(ub, r)}：${(r && r.detail) || '没有写进'}`;
 }
 
 // 确认框底部的说明(与恢复语义同口径)。opts.sameCid === 'backup':勾了「同一 ID 一律用备份里的」
@@ -189,9 +212,10 @@ export function restoreNoteText(manifest, opts){
 	const records = useBackup
 		? '命盘 / 事盘不删现有记录；同一 ID 的两份一律用备份里的那一版（整条替换，含置顶、星标等列表状态）'
 		: '命盘 / 事盘不删现有记录；同一 ID 的两份，更新时间较新的那份整条保留（本机较新或一样新的保留本机的；置顶、星标、归档等列表状态留本机的）';
-	const settings = `设置类整值替换${manifest && manifest.settingsComplete === true ? '，备份里没有的设置项（来源为默认）本机复位默认' : ''}`;
+	// 各句以「。」收尾的整句(显示时按句切开、各成一个文字节点);设置一句按有无「复位默认」写成两种整句,不插可选的半截
+	const settings = manifest && manifest.settingsComplete === true ? '设置类整值替换，备份里没有的设置项（来源为默认）本机复位默认。' : '设置类整值替换。';
 	const tail = useBackup
 		? '恢复前会先自动备份一次当前数据（桌面版主窗口）；被替换的本机版本可从版本历史找回。'
 		: '恢复前会先自动备份一次当前数据（桌面版主窗口）。恢复较早的备份不会改回已被较新版本替换的盘；要整份回到这份备份时的样子，请勾选下面的「同一 ID 的命盘 / 事盘一律用备份里的」。';
-	return `${records}；本机在这份备份之后删掉的不带回。${settings}；AI 助手权限类开关每项取本机与备份里较严的一档，不会放宽本机。${tail}`;
+	return `${records}。本机在这份备份之后删掉的不带回。${settings}AI 助手权限类开关每项取本机与备份里较严的一档，不会放宽本机。${tail}`;
 }

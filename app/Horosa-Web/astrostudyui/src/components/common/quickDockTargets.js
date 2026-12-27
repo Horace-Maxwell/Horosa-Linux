@@ -21,6 +21,8 @@ export const SAME_CHART_TARGETS = Object.freeze([
 	] },
 	{ key: 'relativechart', label: '合盘' },
 	{ key: 'auxchart', label: '辅盘' },
+	{ key: 'astrochart3D', label: '3D 星盘' },
+	{ key: 'planetarium', label: '那时的星空' },
 	{ key: 'shusuan', label: '数算' },
 	{ key: 'mingother', label: '其他' },
 ]);

@@ -139,7 +139,6 @@ def _eval_light_dynamics(params, ctx, domain):
         raise ValueError('void 目前仅支持月亮(与页签口径一致)')
     void_classical = bool(params.get('voidClassical'))
     mean_speed = _mean_speed_table()
-    jd0, jd1 = domain
     need_node = item == 'bending'
 
     def pred(jd):
@@ -175,7 +174,19 @@ def _eval_light_dynamics(params, ctx, domain):
                 return True
         return False
 
-    return _es.true_intervals(pred, jd0, jd1, _es._b_step(list(cores.SEVEN)))
+    from astrostudy import election_scan_pieces as pieces
+    seven = list(cores.SEVEN)
+    step = _es._b_step(seven)
+    if item == 'aversion':
+        return _es.piece_intervals(ctx, pred, domain, step, seven, cell=30.0)
+    if item == 'bending':
+        return _es.piece_intervals(ctx, pred, domain, step, seven, pairs=[(k, 'North Node') for k in seven], levels=lambda a, b: (87.0, 93.0))
+    pairs = pieces.pairs_of(seven)
+    return _es.piece_intervals(
+        ctx, pred, domain, step, seven, cell=30.0, pairs=pairs,
+        levels=lambda a, b: pieces.around(pieces.PTOLEMAIC, pieces.aspect_orbs(a, b)),
+        leads=(0.01,), faster=pairs, speeds={k: [abs(mean_speed.get(k) or 0.0) * 0.04, 0.0005] for k in seven},
+        more=(lambda track: pieces.nearer_aspect(track, seven)) if item in ('prohibition', 'frustration', 'void') else None)
 
 
 # ---------------------------------------------------------------------------
@@ -193,7 +204,6 @@ def _eval_royal_attendance(params, ctx, domain):
         raise ValueError('royal_attendance.slot 非法')
     if companion not in cores.SEVEN or companion == ref:
         raise ValueError('royal_attendance.companion 需为七政且异于 ref')
-    jd0, jd1 = domain
 
     def pred(jd):
         m = ctx.moment(jd)
@@ -207,7 +217,9 @@ def _eval_royal_attendance(params, ctx, domain):
             return companion in comp['occidental']
         return companion in comp['oriental']
 
-    return _es.true_intervals(pred, jd0, jd1, _es._b_step([ref, companion]))
+    from astrostudy import election_scan_pieces as pieces
+    return _es.piece_intervals(ctx, pred, domain, _es._b_step([ref, companion]), list(cores.SEVEN),
+                               pairs=pieces.pairs_of(cores.SEVEN), levels=lambda a, b: (0.0, 180.0))
 
 
 # ---------------------------------------------------------------------------
@@ -295,10 +307,15 @@ def _eval_sect_joy(params, ctx, domain):
         return _fp.object.signJoy.get(planet) == sign_name
 
     if item == 'sign_joy':
-        step = _es._b_step([planet])
-    else:
-        step = _es._b_step([planet or 'Sun'], fast=True)
-    return _es.true_intervals(pred, jd0, jd1, step)
+        return _es.true_intervals(pred, jd0, jd1, _es._b_step([planet]))
+    step = _es._b_step([planet or 'Sun'], fast=True)
+    in_bulk = {
+        'diurnal': lambda rules: rules.diurnal(buf),
+        'of_sect': lambda rules: rules.of_sect(planet, buf),
+        'hayyiz': lambda rules: rules.hayyiz(planet, buf, levels),
+        'house_joy': lambda rules: rules.house_joy(planet, _JOY_HOUSE[planet]),
+    }
+    return _es.fast_true_intervals(ctx, pred, in_bulk[item], jd0, jd1, step)
 
 
 # ---------------------------------------------------------------------------
@@ -402,11 +419,10 @@ def _eval_decan_state(params, ctx, domain):
         moon_d = decan_of(m.lon('Moon') - off)
         return asc_d in decans or moon_d in decans
 
-    if mode == 'talisman':
-        step = _es._b_step(['Moon'], fast=True)   # ASC 过旬 ~40min
-    else:
-        step = _b_step_width(planet, 10.0)
-    return _es.true_intervals(pred, jd0, jd1, step)
+    if mode == 'talisman':   # ASC 过旬 ~40min
+        return _es.fast_true_intervals(ctx, pred, lambda rules: rules.talisman(decans), jd0, jd1,
+                                       _es._b_step(['Moon'], fast=True))
+    return _es.true_intervals(pred, jd0, jd1, _b_step_width(planet, 10.0))
 
 
 # ---------------------------------------------------------------------------
@@ -524,7 +540,6 @@ def _eval_pattern_overview(params, ctx, domain):
     purity = params.get('purity') or 'any_pure'
     if item == 'sentient_link' and purity not in _PURITY_KEYS:
         raise ValueError('purity 需为 {0}'.format('/'.join(_PURITY_KEYS)))
-    jd0, jd1 = domain
 
     need_links = item in ('dragon_intercept', 'apriori_power', 'eight_kill', 'sentient_link')
     need_houses = item in ('apriori_power', 'eight_kill', 'strong_jupiter', 'afflicted_ruler',
@@ -595,7 +610,16 @@ def _eval_pattern_overview(params, ctx, domain):
             return any(s['purity'].get('pure') for s in hits)
         return any(s['purity'].get('realm') == purity for s in hits)
 
-    return _es.true_intervals(pred, jd0, jd1, _es._b_step(list(cores.SEVEN)))
+    from astrostudy import election_scan_pieces as pieces
+    seven = list(cores.SEVEN)
+
+    def levels(a, b):
+        if b == 'North Node':
+            return (0.0, 180.0)
+        return pieces.around(pieces.PTOLEMAIC, pieces.aspect_orbs(a, b) + [0.5 * (_es._MOIETY.get(a, 5.0) + _es._MOIETY.get(b, 5.0))])
+    return _es.piece_intervals(ctx, pred, domain, _es._b_step(seven), seven, cell=1.0,
+                               pairs=pieces.pairs_of(seven) + [(k, 'North Node') for k in seven], levels=levels,
+                               houses=seven if need_houses or need_sect else (), above=need_above)
 
 
 def _eval_dispositor_cycle(params, ctx, domain):
@@ -606,7 +630,6 @@ def _eval_dispositor_cycle(params, ctx, domain):
     planet = params.get('planet')
     if mode in ('final_is', 'in_loop') and planet not in cores.SEVEN:
         raise ValueError('dispositor_cycle.planet 需为七政')
-    jd0, jd1 = domain
 
     def pred(jd):
         m = ctx.moment(jd)
@@ -621,7 +644,7 @@ def _eval_dispositor_cycle(params, ctx, domain):
             return any(planet in lp for lp in res['loops'])
         return bool(res['loops'])
 
-    return _es.true_intervals(pred, jd0, jd1, _es._b_step(list(cores.SEVEN)))
+    return _es.piece_intervals(ctx, pred, domain, _es._b_step(list(cores.SEVEN)), list(cores.SEVEN), cell=30.0)
 
 
 # ---------------------------------------------------------------------------
@@ -700,7 +723,9 @@ def _eval_almuten_is(params, ctx, domain):
         seq = [(pid, scores[pid]) for pid in cores.SEVEN if pid in scores]
         return max(seq, key=lambda kv: kv[1])[0] == planet
 
-    return _es.true_intervals(pred, jd0, jd1, _es._b_step(['Sun'], fast=True))
+    return _es.fast_true_intervals(
+        ctx, pred, lambda rules: rules.almuten_chart(planet) if scope == 'chart' else rules.almuten_topic(planet, house),
+        jd0, jd1, _es._b_step(['Sun'], fast=True))
 
 
 def _eval_distribution_state(params, ctx, domain):
@@ -750,14 +775,20 @@ def _eval_distribution_state(params, ctx, domain):
         n = counts[key]
         if op == 'max':
             return all(n > v for k, v in counts.items() if k != key)
+        return compare(n)
+
+    def compare(n):
         if op == 'gte':
             return n >= value
         if op == 'lte':
             return n <= value
         return n == value
 
-    step = _es._b_step(['Sun'], fast=True) if axis == 'hemisphere' else _es._b_step(list(cores.SEVEN))
-    return _es.true_intervals(pred, jd0, jd1, step)
+    if axis == 'hemisphere':
+        return _es.fast_true_intervals(
+            ctx, pred, lambda rules: rules.hemisphere(planets, key, None if op == 'max' else compare),
+            jd0, jd1, _es._b_step(['Sun'], fast=True))
+    return _es.piece_intervals(ctx, pred, domain, _es._b_step(list(cores.SEVEN)), planets, cell=30.0)
 
 
 def _eval_temperament(params, ctx, domain):
@@ -786,7 +817,7 @@ def _eval_temperament(params, ctx, domain):
     def pred(jd):
         from flatlib.protocols.temperament import Temperament
         m = ctx.moment(jd)
-        sc = Temperament(m.flatchart()).getScore()
+        sc = Temperament(m.flatchart(cores.SEVEN)).getScore()   # 气质只给七政计分(别的天体没有元素)
         table = sc['temperaments'] if kind == 'temperament' else sc['qualities']
         n = table.get(value, 0)
         if op == 'dominant':
@@ -795,7 +826,10 @@ def _eval_temperament(params, ctx, domain):
             return n >= count
         return n <= count
 
-    return _es.true_intervals(pred, jd0, jd1, _es._b_step(['Sun'], fast=True))
+    return _es.fast_true_intervals(
+        ctx, _es._by_second(ctx, pred),
+        lambda rules: rules.temperament(kind, value, None if op == 'dominant' else (op, count)),
+        jd0, jd1, _es._b_step(['Sun'], fast=True), to_seconds=True)
 
 
 def _eval_accidental_score(params, ctx, domain):
@@ -825,7 +859,8 @@ def _eval_accidental_score(params, ctx, domain):
         return all(n > _accidental_score_at(m, ctx, pid)
                    for pid in cores.SEVEN if pid != planet)
 
-    return _es.true_intervals(pred, jd0, jd1, _es._b_step([planet], fast=True))
+    return _es.fast_true_intervals(ctx, pred, lambda rules: rules.accidental(planet, op, value),
+                                   jd0, jd1, _es._b_step([planet], fast=True))
 
 
 _ACC_INNER = ('Mercury', 'Venus')
@@ -986,8 +1021,16 @@ def _eval_classical_pattern(params, ctx, domain):
             return False
         return any(planet in ('any', h['planet']) for h in hits)
 
-    fast = pattern == 'doryphory'   # sect 门控随地平翻转
-    return _es.true_intervals(pred, jd0, jd1, _es._b_step(list(cores.SEVEN), fast=fast))
+    if pattern == 'doryphory':   # sect 门控随地平翻转
+        return _es.fast_true_intervals(
+            ctx, pred, lambda rules: rules.doryphory(planet, ctx.eff.get('sectBuffer') or 'geo'),
+            jd0, jd1, _es._b_step(list(cores.SEVEN), fast=True))
+    from astrostudy import election_scan_pieces as pieces
+    seven = list(cores.SEVEN)
+    if pattern == 'overcoming':
+        return _es.piece_intervals(ctx, pred, domain, _es._b_step(seven), seven, cell=30.0)
+    return _es.piece_intervals(ctx, pred, domain, _es._b_step(seven), seven, pairs=pieces.pairs_of(seven),
+                               levels=lambda x, y: (0.0, 7.0, 180.0))
 
 
 # ---------------------------------------------------------------------------
@@ -1120,8 +1163,7 @@ def _eval_eminence_level(params, ctx, domain):
             raise ValueError('eminence_level.value 需为 0-10')
     jd0, jd1 = domain
 
-    def pred(jd):
-        t = eminence_total(ctx.moment(jd), ctx)
+    def test(t):   # t = 一个分数,或成片求值时的整段分数
         if op == 'gte':
             return t >= value
         if op == 'lte':
@@ -1129,12 +1171,16 @@ def _eval_eminence_level(params, ctx, domain):
         if band == 'eminent':
             return t >= 8
         if band == 'notable':
-            return 6 <= t < 8
+            return (t >= 6) & (t < 8)
         if band == 'ordinary':
-            return 3 <= t < 6
+            return (t >= 3) & (t < 6)
         return t < 3
 
-    return _es.true_intervals(pred, jd0, jd1, _es._b_step(['Sun'], fast=True))
+    def pred(jd):
+        return test(eminence_total(ctx.moment(jd), ctx))
+
+    return _es.fast_true_intervals(ctx, pred, lambda rules: rules.eminence(test),
+                                   jd0, jd1, _es._b_step(['Sun'], fast=True))
 
 
 # ---------------------------------------------------------------------------
@@ -1169,7 +1215,9 @@ def _eval_antiscia(params, ctx, domain):
         mirror = (180.0 - lon) if kind == 'antiscia' else (360.0 - lon)
         return abs(cores._wrap180(mirror - lon_fn(m))) - orb
 
-    return _es.negative_intervals(g, jd0, jd1, step)
+    return _es.fast_negative_intervals(
+        ctx, g, lambda rules: rules.mirror_gap(planet, 180.0 if kind == 'antiscia' else 360.0, point, orb),
+        jd0, jd1, step)
 
 
 def _eval_fixed_star(params, ctx, domain):
@@ -1198,7 +1246,7 @@ def _eval_fixed_star(params, ctx, domain):
         m = ctx.moment(jd)
         return abs(cores._wrap180(lon_fn(m) - star_lon)) - orb
 
-    return _es.negative_intervals(g, jd0, jd1, step)
+    return _es.fast_negative_intervals(ctx, g, lambda rules: rules.star_gap(star_lon, planet_point, orb), jd0, jd1, step)
 
 
 _DAY_RULER_BY_DOW = {0: 'Moon', 1: 'Mars', 2: 'Mercury', 3: 'Jupiter',
@@ -1447,7 +1495,8 @@ def _eval_lifespan_state(params, ctx, domain):
             return st['kurios'] == planet
         return bool(st['afflicted'])
 
-    return _es.true_intervals(pred, jd0, jd1, _es._b_step(['Sun'], fast=True))
+    return _es.fast_true_intervals(ctx, pred, lambda rules: rules.lifespan(item, method, point, planet),
+                                   jd0, jd1, _es._b_step(['Sun'], fast=True))
 
 
 EVALUATORS = {
@@ -1488,9 +1537,7 @@ def _cn(pid):
 
 def _fmt_pos(m, ctx, pid):
     lon = _es._sid_lon(m, pid, ctx)
-    d = lon % 30.0
-    return '{0}在{1} {2}°{3:02d}′'.format(_cn(pid), _SIGN_CN[int(lon // 30.0)],
-                                          int(d), int(round((d - int(d)) * 60)) % 60)
+    return '{0}在{1} {2}'.format(_cn(pid), _SIGN_CN[int(lon // 30.0)], _es.dms_text(lon % 30.0))
 
 
 def _leaf_actual(m, ctx, leaf):
@@ -1500,16 +1547,20 @@ def _leaf_actual(m, ctx, leaf):
     try:
         if t == 'aspect':
             a, b = p['planetA'], p['planetB']
-            d = cores._dist(m.lon(a), m.lon(b))
-            rel = m.lonspeed(a) - m.lonspeed(b)
+            sep = cores._wrap180(m.lon(a) - m.lon(b))
+            d = abs(sep)
             res = d - float(p.get('angle') or 0)
-            motion = '入相位' if (res > 0) == (rel < 0) else '出相位'
-            return '{0}—{1} 角距 {2:.2f}°(距 {3}° 差 {4:.2f}°)·{5}'.format(
-                _cn(a), _cn(b), d, p.get('angle'), abs(res), motion)
+            # 角距正在变大还是变小:看前面那颗离后面那颗多远,不是单看谁快(下弦前后月亮更快,角距却在缩小)
+            grow = (m.lonspeed(a) - m.lonspeed(b)) * (1.0 if sep >= 0 else -1.0)
+            motion = '入相位' if (res > 0) == (grow < 0) else '出相位'
+            return '{0}—{1} 角距 {2}(距 {3}° 差 {4})·{5}'.format(
+                _cn(a), _cn(b), _es.dms_text(d), p.get('angle'), _es.dms_text(abs(res)), motion)
         if t == 'in_sign':
             return _fmt_pos(m, ctx, p['planet'])
         if t == 'in_house':
-            hn = _es._house_index(m.lon(p['planet']), m.houses(), ctx.house_advance())
+            # 与 _eval_in_house 同一条取法:恒星黄道的整宫制按恒星座差数宫
+            hn = m.whole_sign_house(p['planet']) if ctx.zodiacal and ctx.hsys_code == b'W' \
+                else _es._house_index(m.lon(p['planet']), m.houses(), ctx.house_advance())
             return '{0}在 {1} 宫'.format(_cn(p['planet']), hn)
         if t in ('reception', 'mutual_reception'):
             a, b = p['planetA'], p['planetB']
@@ -1526,11 +1577,11 @@ def _leaf_actual(m, ctx, leaf):
         if t == 'dignity_state':
             digs = _self_dignities(m, ctx, p['planet'])
             sp = m.lonspeed(p['planet'])
-            return '{0} 尊贵:{1};速 {2:+.3f}°/日'.format(
-                _cn(p['planet']), '/'.join(sorted(digs)) or '无', sp)
+            return '{0} 尊贵:{1};速 {2}/日'.format(
+                _cn(p['planet']), '/'.join(sorted(digs)) or '无', _es.dms_text(sp, True))
         if t == 'considerations':
             lon = _es._sid_lon(m, 'Moon', ctx)
-            return '月速 {0:.2f}°/日;{1}'.format(abs(m.lonspeed('Moon')), _fmt_pos(m, ctx, 'Moon'))
+            return '月速 {0}/日;{1}'.format(_es.dms_text(abs(m.lonspeed('Moon'))), _fmt_pos(m, ctx, 'Moon'))
         if t == 'besieged':
             lons = {pid: m.lon(pid) for pid in cores.SEVEN}
             comp = cores._companions_core(lons, p['target'])
@@ -1538,27 +1589,29 @@ def _leaf_actual(m, ctx, leaf):
                                              _cn(comp['firstOccidental']), _cn(comp['firstOriental']))
         if t in ('aspect_pattern', 'chart_shape'):
             return '盘面七政:' + ' '.join(
-                '{0}{1:.0f}°'.format(_cn(pid), m.lon(pid)) for pid in cores.SEVEN)
+                '{0}{1}'.format(_cn(pid), _es.dms_text(m.lon(pid))) for pid in cores.SEVEN)
         if t == 'point_relation':
             lon_fn, decl_fn, _sp = _es._resolve_point(p.get('point') or {}, ctx)
             if p.get('relation') in ('parallel', 'contraparallel'):
                 da = m.equatorial(p['planet'])['decl']
                 dt_ = decl_fn(m)
-                return '赤纬 {0:+.2f}° vs {1:+.2f}°'.format(da, dt_)
+                return '赤纬 {0} vs {1}'.format(_es.dms_text(da, True), _es.dms_text(dt_, True))
             d = cores._dist(m.lon(p['planet']), lon_fn(m))
-            return '{0}与点角距 {1:.2f}°'.format(_cn(p['planet']), d)
+            return '{0}与点角距 {1}'.format(_cn(p['planet']), _es.dms_text(d))
         if t == 'numeric':
             v = _es._numeric_value(m, p['planet'], _es._NUMERIC_FIELDS[p['field']]['kind'],
                                    p.get('altitudeKind') or 'true')
-            return '{0} {1} = {2:.4f}'.format(_cn(p['planet']), p['field'], v)
+            if _es._NUMERIC_FIELDS[p['field']]['kind'] == 'lon' and ctx.zodiacal:   # 与 _eval_numeric 同一条减法
+                v = _es._norm360(v - ctx.ayanamsa_deg(m.jd))
+            return '{0} {1} = {2}'.format(_cn(p['planet']), p['field'], _es.dms_text(v))
         if t == 'midpoint':
             la = m.lon(p['a'])
             lb = m.lon(p.get('b') or p['a'])
             mid = cores._norm360(la + cores._wrap180(lb - la) / 2.0)
-            return '中点 {0:.2f}°'.format(mid)
+            return '中点 {0}'.format(_es.dms_text(mid))
         if t == 'day_window':
             rec = _es.date_time_from_jd(m.jd, ctx.zone)
-            return '当地时刻 {0}'.format(rec['time'][:5])
+            return '当地时刻 {0}'.format(rec['time'])
         if t == 'light_dynamics':
             bodies = _snap_for_light(m, ctx)
             node_lon = m.planet('North Node')['lon'] if p.get('item') == 'bending' else None
@@ -1571,7 +1624,7 @@ def _leaf_actual(m, ctx, leaf):
             def fmt(r):
                 return '·'.join('{0}={1}'.format(k, _cn(v) if v in _PLANET_CN else v)
                                 for k, v in list(r.items())[:4])
-            return ';'.join(fmt(r) for r in recs[:3])
+            return ';'.join(fmt(r) for r in recs)
         if t == 'royal_attendance':
             lons = {pid: m.lon(pid) for pid in cores.SEVEN}
             comp = cores._companions_core(lons, p['ref'])
@@ -1607,7 +1660,7 @@ def _leaf_actual(m, ctx, leaf):
             if item in ('apriori_power', 'eight_kill'):
                 ls = ov['apriori']['links']
                 return '联结:' + (';'.join('{0}-{1}({2})'.format(_cn(x['a']), _cn(x['b']), x['which'])
-                                          for x in ls[:3]) or '无')
+                                          for x in ls) or '无')
             if item == 'strong_jupiter':
                 j = ov['jupiter']
                 return '木星{0}·照耀{1}星'.format('强吉' if j.get('strong') else '非强吉', j.get('litCount'))
@@ -1616,7 +1669,7 @@ def _leaf_actual(m, ctx, leaf):
             ss = ov['sentients']
             return '有情联结:' + (';'.join('{0}-{1}·{2}'.format(_cn(x['a']), _cn(x['b']),
                                                               x['purity'].get('realm'))
-                                         for x in ss[:3]) or '无')
+                                         for x in ss) or '无')
         if t == 'dispositor_cycle':
             snap = _seven_snapshot(m, ctx)
             res = cores._dispositors_core({pid: snap['bodies'][pid]['sign_idx']
@@ -1647,7 +1700,7 @@ def _leaf_actual(m, ctx, leaf):
             want = 'besieging' if p.get('pattern') == 'besieging_degree' else p.get('pattern')
             hits = _classical_hits(m, ctx, want)
             return '命中:' + ('; '.join(str({k: _cn(v) if v in _PLANET_CN else v
-                                            for k, v in h.items()}) for h in hits[:3]) or '无')
+                                            for k, v in h.items()}) for h in hits) or '无')
         if t == 'eminence_level':
             tt = eminence_total(m, ctx)
             band = '显赫' if tt >= 8 else ('显著' if tt >= 6 else ('平凡' if tt >= 3 else '暗晦'))
@@ -1682,18 +1735,19 @@ def _leaf_actual(m, ctx, leaf):
             mirror = (180.0 - lon) if p.get('kind') == 'antiscia' else (360.0 - lon)
             lon_fn, _d, _s = _es._resolve_point(p.get('target') or {}, ctx)
             d = abs(cores._wrap180(cores._norm360(mirror) - lon_fn(m)))
-            return '映点 {0:.2f}°,与目标差 {1:.2f}°'.format(cores._norm360(mirror), d)
+            return '映点 {0},与目标差 {1}'.format(_es.dms_text(cores._norm360(mirror)), _es.dms_text(d))
         if t == 'fixed_star':
             import swisseph as _swe
             xx, _n, _f = _swe.fixstar_ut(p['star'], m.jd, _swe.FLG_SWIEPH)
             lon_fn, _d, _s = _es._resolve_point(p.get('target') or {}, ctx)
             d = abs(cores._wrap180(lon_fn(m) - cores._norm360(xx[0])))
-            return '{0} {1:.2f}°,与点差 {2:.2f}°'.format(p['star'], cores._norm360(xx[0]), d)
+            return '{0} {1},与点差 {2}'.format(p['star'], _es.dms_text(cores._norm360(xx[0])), _es.dms_text(d))
         if t == 'planetary_hour':
-            ivs = _eval_planetary_hour({'kind': 'hour_ruler', 'planet': p['planet']},
+            kind = 'day_ruler' if p.get('kind') == 'day_ruler' else 'hour_ruler'   # 问日主星就按日主星判
+            ivs = _eval_planetary_hour({'kind': kind, 'planet': p['planet']},
                                        ctx, (m.jd - 0.02, m.jd + 0.02))
             now = any(s <= m.jd < e for s, e in ivs)
-            return '{0} 此刻{1}值时'.format(_cn(p['planet']), '' if now else '非')
+            return '{0} 此刻{1}{2}'.format(_cn(p['planet']), '' if now else '非', '值日' if kind == 'day_ruler' else '值时')
         return '—'
     except Exception as exc:   # 实测文本永不炸详情面板
         return '实测不可得({0})'.format(exc)

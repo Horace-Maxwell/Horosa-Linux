@@ -62,19 +62,19 @@ export default function SideQuestionPanel({ open, initialQuestion, onClose, deps
 				onEvent: (ev)=>{ if(ev && ev.type === 'delta' && ev.json && ev.json.delta){ buf += `${ev.json.delta}`; setAnswer(buf); } else if(ev && ev.type === 'error'){ message.error(`${(ev.json && ev.json.message) || ev.data || '上游错误'}`); } },
 			});
 			if(!buf.trim()){ setAnswer('(模型未返回内容)'); }
-		}catch(e){ if(!(e && e.name === 'AbortError')){ message.error(`旁问失败:${e && e.message ? e.message : e}`); } }
+		}catch(e){ if(!(e && e.name === 'AbortError')){ message.error(`旁问失败：${e && e.message ? e.message : e}`); } }
 		finally{ setBusy(false); abortRef.current = null; }
 	}
 	return (
 		<Drawer title="旁问(不进主线、不保存)" placement="right" width={420} open={!!open} visible={!!open} onClose={()=>{ if(abortRef.current){ abortRef.current.abort(); } onClose(); }} data-side-question="1">
 			<div data-side-question-panel="1" style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
-				<Input.TextArea rows={3} value={q} onChange={(e)=>setQ(e.target.value)} placeholder="例:上升狮子是什么意思?" data-side-question-input="1" onPressEnter={(e)=>{ if(!e.shiftKey){ e.preventDefault(); if(!busy){ ask(); } } }} />
+				<Input.TextArea rows={3} value={q} onChange={(e)=>setQ(e.target.value)} placeholder="例：上升狮子是什么意思？" data-side-question-input="1" onPressEnter={(e)=>{ if(!e.shiftKey){ e.preventDefault(); if(!busy){ ask(); } } }} />
 				<div style={{ display: 'flex', gap: 8 }}>
 					<Button type="primary" size="small" loading={busy} onClick={ask} data-side-ask="1">问</Button>
 					{busy ? <Button size="small" onClick={()=>{ if(abortRef.current){ abortRef.current.abort(); } }}>停止</Button> : null}
 					<Button size="small" disabled={!`${q || ''}`.trim() || busy} onClick={()=>{ if(typeof onMainline === 'function'){ onMainline(`${q}`.trim()); } }} data-side-mainline="1">转入主线</Button>
 				</div>
-				<div data-side-answer="1" style={{ whiteSpace: 'pre-wrap', minHeight: 80, padding: 8, border: '1px solid var(--horosa-border, #e5e7eb)', borderRadius: 8, color: answer ? 'inherit' : 'var(--horosa-text-soft, #8a8f99)' }}>{answer || '答案只显示在这里,关掉就没了。'}</div>
+				<div data-side-answer="1" style={{ whiteSpace: 'pre-wrap', minHeight: 80, padding: 8, border: '1px solid var(--horosa-border, #e5e7eb)', borderRadius: 8, color: answer ? 'inherit' : 'var(--horosa-text-soft, #8a8f99)' }}>{answer || '答案只显示在这里，关掉就没了。'}</div>
 			</div>
 		</Drawer>
 	);

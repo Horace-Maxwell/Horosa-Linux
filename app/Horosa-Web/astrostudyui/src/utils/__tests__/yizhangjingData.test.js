@@ -2,6 +2,8 @@
 // 条目数达标即证生成完整(防手抄漏条/脚本回退)。断语内容为公有领域术数通则。
 import DATA from '../data/yizhangjingData.json';
 import LORE from '../data/yizhangjingLore.json';
+import SHENSHA from '../data/yizhangjingShensha.json';
+import { DAO } from '../yizhangjingLocal';
 
 const STARS = ['天貴', '天厄', '天權', '天破', '天奸', '天文', '天福', '天驛', '天孤', '天刃', '天藝', '天壽'];
 
@@ -52,6 +54,20 @@ describe('一掌经 数据表条目数(WP-A)', () => {
 		Object.keys(DATA.daoTraits).forEach((dao) => {
 			expect(DATA.daoTraits[dao].prevLife).toHaveLength(2);
 			expect(DATA.daoTraits[dao].traits).toBeTruthy();
+		});
+	});
+	test('十二星所属的道,每一道都查得到共通特质与前世(键名与星的道名同字)', () => {
+		const daos = [...new Set(Object.keys(DAO).map((k) => DAO[k]))];
+		expect(daos).toHaveLength(6);
+		daos.forEach((dao) => expect(DATA.daoTraits[dao] && DATA.daoTraits[dao].traits).toBeTruthy());
+	});
+	test('文字库没有形近错字与串行', () => {
+		const all = JSON.stringify(DATA) + JSON.stringify(LORE) + JSON.stringify(SHENSHA);
+		['挑花', '關條', '衡勁', '萋小', '與趣', '子孫與旺', '異性綠', '斷綠', '繼身', '一掌金', '富貴享通', '魚色', '喜事臨鬥', '身體康"', '驛站的性質', '生人詩', '。，，'].forEach((w) => expect(all).not.toContain(w));
+		Object.keys(LORE.poems.month).forEach((m) => {
+			const own = m === '正月' ? '正月生人' : `${m}生人`;
+			expect(LORE.poems.month[m].prose.indexOf(own)).toBe(0);
+			expect((LORE.poems.month[m].prose.match(/生人/g) || []).length).toBe(1);
 		});
 	});
 	test('B套十二神三列(吉凶/主疾病/主性格)齐', () => {

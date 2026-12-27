@@ -100,6 +100,9 @@ describe('导入边界', ()=>{
 // 只许从 scriptMode 取与档位无关的几件:读原文(readOriginalText)、导出期原文持有(withOriginalScript)、原样显示区类名(SCRIPT_KEEP_CLASS);
 // 不许取检索比对 / 档位读数(matchesUserQuery / isHantActive / currentScriptMode …),也不许直接导入 scriptConvert 的算法件。
 const AI_CONTENT_ALLOWED = ['readOriginalText', 'withOriginalScript', 'SCRIPT_KEEP_CLASS'];
+// 唯一的例外:给人存的导出文档按当前界面语言交付,译字只在最后这一步做(排版与取舍都在中文文档上算完);发给模型的内容不经这里
+const DOC_DELIVERY = path.join('utils', 'aiExport', 'report', 'deliver.js');
+const DOC_DELIVERY_ALLOWED = ['currentScriptMode', 'toDisplayScript', 'toDisplayWhole', 'toDisplayClassic', 'SCRIPT_HANT', 'UI_EN', 'UI_JA'];
 function aiContentLayerFiles(){
 	const files = [];
 	walk(path.join(SRC, 'utils/aiAnalysisContext'), files);
@@ -107,7 +110,8 @@ function aiContentLayerFiles(){
 	['utils/aiAnalysisContext.js', 'utils/aiExport.js'].forEach((rel)=>files.push(path.join(SRC, rel)));
 	// 按名筛出的门面连同它的子模块一起查(实现搬进子模块也查得到)
 	fs.readdirSync(path.join(SRC, 'utils')).filter((n)=>/^report.*\.js$/.test(n)).forEach((n)=>files.push(...require('./helpers/sourceSet').sourceSetFiles(path.join(SRC, 'utils', n))));
-	return files.filter((f)=>fs.existsSync(f));
+	let out = files.filter((f)=>fs.existsSync(f));
+	return out;
 }
 function aiContentViolations(rel, src){
 	const bad = [];
@@ -117,7 +121,7 @@ function aiContentViolations(rel, src){
 	let m;
 	while((m = re.exec(src))){
 		m[1].split(',').map((x)=>x.trim().split(/\s+as\s+/)[0]).filter(Boolean).forEach((name)=>{
-			if(AI_CONTENT_ALLOWED.indexOf(name) < 0){ bad.push(`${rel}: 从 scriptMode 取了 ${name}(随界面档位变)`); }
+			if((rel === DOC_DELIVERY ? DOC_DELIVERY_ALLOWED : AI_CONTENT_ALLOWED).indexOf(name) < 0){ bad.push(`${rel}: 从 scriptMode 取了 ${name}(随界面档位变)`); }
 		});
 	}
 	return bad;

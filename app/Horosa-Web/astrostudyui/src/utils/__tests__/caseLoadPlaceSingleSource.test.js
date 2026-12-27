@@ -208,13 +208,14 @@ describe('没有起课时间:载入按此刻并提示;从文件导入跳过并�
 		] };
 		const pv = lc.previewLocalCasesBackup(env, { rejectInvalid: true });
 		expect([pv.adds, pv.invalid]).toEqual([1, 2]);
-		expect(recordImportConfirmText(pv)).toContain('没有起课时间的 2 条跳过（空时间那条、缺时间那条）');
+		expect(recordImportConfirmText(pv)).toContain('没有起课时间的 2 条跳过（空时间那条 / 缺时间那条）。');
 		const r = lc.importLocalCasesBackup(env, { rejectInvalid: true });
 		expect([r.imported, r.invalid]).toEqual([1, 2]);
 		expect(lc.getLocalCase('imp-2')).toBe(null);
 		const msgs = [];
 		toastRecordImport({ success: (t)=>msgs.push(t), warning: (t)=>msgs.push(t), error: (t)=>msgs.push(t) }, 'case', r);
-		expect(msgs[0]).toContain('没有起课时间的 2 条跳过（空时间那条、缺时间那条）');
+		const flat = (x)=>(Array.isArray(x) ? x.map(flat).join('') : (x && x.props ? flat(x.props.children) : `${x == null ? '' : x}`));
+		expect(flat(msgs[0])).toContain('没有起课时间的 2 条跳过（空时间那条 / 缺时间那条）。');
 		// 全量恢复口径:不判坏条目,自己备份里的旧条目照旧带回
 		localStorage.clear();
 		const r2 = lc.importLocalCasesBackup(env, {});

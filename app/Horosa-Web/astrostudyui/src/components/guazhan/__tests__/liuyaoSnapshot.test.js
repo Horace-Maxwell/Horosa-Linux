@@ -43,6 +43,21 @@ describe('六爻断卦结构快照(WP-M)', () => {
 		expect(lines.some((l) => l.indexOf('鬼谷') >= 0)).toBe(true);       // 带出处
 	});
 
+	test('占类断语的摘要:每一门取到的都是断语,不是篇名、空目或录入说明', () => {
+		const { doctrineSummaryFor, ASK_TO_DOCTRINE } = require('../../gua/data/liuyaoDoctrineCache');
+		const { DOCTRINE } = require('../../gua/data/tianjiDoctrine');
+		Object.keys(ASK_TO_DOCTRINE).forEach((ask) => {
+			const items = doctrineSummaryFor(ask, DOCTRINE, { perMen: 4, cap: 20 });
+			expect(items.length).toBeGreaterThanOrEqual(6);
+			items.forEach((it) => {
+				expect(it.text).toMatch(/[。，、；：！？]/);
+				expect(it.text).not.toBe(it.source);
+				expect(it.text).not.toMatch(/录入/);
+			});
+		});
+		expect(doctrineSummaryFor('self', DOCTRINE, { perMen: 4, cap: 20 }).find((it) => it.men.indexOf('身命') >= 0).text.indexOf('混沌之初')).toBe(0);
+	});
+
 	test('liuyaoStructLines:火水未济(午月子日,第3爻动)含流派/卦序/用神/卦身/逐爻/动变', () => {
 		const st = mkSt('火水未济', 2, nongli);
 		const lines = liuyaoStructLines(st).join('\n');

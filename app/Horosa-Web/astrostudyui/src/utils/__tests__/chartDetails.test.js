@@ -20,7 +20,7 @@ const sample = {
 };
 
 describe('盘面细节设置', ()=>{
-	test('三十张表,键与后端结果对得上', ()=>{
+	test('三十张表，键与后端结果对得上', ()=>{
 		expect(CHART_DETAIL_TABLES).toHaveLength(30);
 		CHART_DETAIL_TABLES.forEach((item)=>{ expect(item.label && item.note).toBeTruthy(); });
 		const py = fs.readFileSync(path.resolve(__dirname, '../../../../astropy/astrostudy/chart_details.py'), 'utf8');
@@ -30,7 +30,7 @@ describe('盘面细节设置', ()=>{
 	test('受孕期与危机日进快照', ()=>{
 		const text = buildChartDetailsText({ persian: [], fertility: { elongation: 12.5, rows: [{ datetime: '2026-01-18 11:50:14', male: true }] },
 			crisis: { moon: 10, rows: [{ arc: 45, datetime: '1975-02-14 16:06:45', critical: false }, { arc: 90, datetime: '1975-02-18 08:16:33', critical: true }] } });
-		expect(text).toContain('受孕期(日月角距 12.50°):2026-01-18 11:50:14 男');
+		expect(text).toContain('受孕期(日月角距 12.50°)：2026-01-18 11:50:14 男');
 		expect(text).toContain('90° 1975-02-18 08:16:33(危机)');
 	});
 
@@ -86,11 +86,11 @@ describe('盘面细节设置', ()=>{
 			starAspects: [{ planet: 'Moon', star: 'Regulus', aspect: 180, orb: 0.38 }],
 			astrodynes: { rows: [{ planet: 'Sun', power: 30, harmony: 4 }, { planet: 'Moon', power: 10, harmony: -2 }] },
 		});
-		expect(text).toContain('月亮日(朔居中):出生在第 1 日(朔),a 至 b');
-		expect(text).toContain('成相表:日合月 1975-02-10、木拱土 1987-05-23(离相后下一轮)');
-		expect(text).toContain('世俗相位(Koch):日刑火(差 1.23°)');
-		expect(text).toContain('恒星相位:月冲狮心轩辕十四(0.38°)');
-		expect(text).toContain('AstroDynes 力量:日 30.0(75.0%)、月 10.0(25.0%)');
+		expect(text).toContain('月亮日(朔居中)：出生在第 1 日(朔),a 至 b');
+		expect(text).toContain('成相表：日合月 1975-02-10、木拱土 1987-05-23(离相后下一轮)');
+		expect(text).toContain('世俗相位(Koch)：日刑火(差 1.23°)');
+		expect(text).toContain('恒星相位：月冲狮心轩辕十四(0.38°)');
+		expect(text).toContain('AstroDynes 力量：日 30.0(75.0%)、月 10.0(25.0%)');
 	});
 });
 
@@ -112,7 +112,7 @@ describe('盘面细节文本', ()=>{
 	test('段头和结论', ()=>{
 		expect(text.startsWith('[盘面细节]\n')).toBe(true);
 		expect(text).toContain('命主星：火');
-		expect(text).toContain('气质：粘液(热冷 -2,湿干 +7)');
+		expect(text).toContain('气质：粘液(热冷 -2，湿干 +7)');
 		expect(text).toContain('最终定位星：无');
 		expect(text).toContain('偶然尊贵总分：日 -3、火 +9');
 	});
@@ -127,7 +127,7 @@ describe('盘面细节文本', ()=>{
 		expect(dup).toContain('日月定位星落或陷(土)');
 	});
 
-	test('互容只列七类互容,同主同光不列', ()=>{
+	test('互容只列七类互容，同主同光不列', ()=>{
 		expect(text).toContain('互容：守护互容 日、火');
 		expect(text).not.toContain('同主');
 	});
@@ -160,12 +160,12 @@ describe('盘面细节快照补的六张表', ()=>{
 			inMundo: { system: 'koch', aspects: [], missing: ['MC'] },
 		};
 		const text = buildChartDetailsText(d);
-		expect(text).toContain('行星关系:');
+		expect(text).toContain('行星关系：');
 		expect(text).toContain('推进本性 火→金');
-		expect(text).toContain('行星细节:日 高度 12.3°');
+		expect(text).toContain('行星细节：日 高度 12.3°');
 		expect(text).toContain('残缺度');
 		expect(text).toContain('火=日/金(0.50°)');
-		expect(text).toContain('统计:元素 火 1、水 2');
-		expect(text).toContain('世俗相位缺点:天顶');
+		expect(text).toContain('统计：元素 火 1、水 2');
+		expect(text).toContain('世俗相位缺点：天顶');
 	});
 });

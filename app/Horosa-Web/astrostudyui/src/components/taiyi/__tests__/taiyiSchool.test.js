@@ -5,7 +5,7 @@ const basePan = () => ({
 	taiyiPalace: '艮', taiyiNum: 3, skyeyes: '申', sf: '艮', jigod: '寅',
 	homeCal: 16, awayCal: 3, setCal: 22, homeGeneral: 6, awayGeneral: 3,
 	kingbase: '子', officerbase: '亥', pplbase: '寅', wufuNum: 1, bigyoNum: 9, smyoNum: 9,
-	kook: { num: 55, year: '阳33局' }, ganzhi: { year: '丙午' }, dateStr: '2026-06-22', tn: 0,
+	kook: { num: 55, year: '阳33局' }, ganzhi: { year: '丙午' }, dateStr: '2026-06-22', tn: 0, accNum: 10155943,
 });
 
 describe('太乙 流派覆盖层(§33/§44)', () => {
@@ -55,21 +55,28 @@ describe('太乙 流派覆盖层(§33/§44)', () => {
 			expect(r.pan.sections[0].rows[0].value).toBe('16；次和');
 		});
 	});
-	test('三基起宫=金镜 → 君臣基重算(起戌)', () => {
-		const r = applyTaiyiSchool(basePan(), { sanji: '金镜' });
-		expect(r.overrides.has('kingbase')).toBe(true);
-		expect(r.overrides.has('officerbase')).toBe(true);
-		expect(r.pan.kingbase).not.toBe('子'); // 起戌 ≠ 原值
+	test('三基=甲子元 → 君臣民三基重算', () => {
+		const r = applyTaiyiSchool(basePan(), { sanji: '淘金歌' });
+		expect([r.pan.kingbase, r.pan.officerbase, r.pan.pplbase]).toEqual(['巳', '子', '辰']);	// 2026:积年余 343
+		expect(['kingbase', 'officerbase', 'pplbase'].every((k)=>r.overrides.has(k))).toBe(true);
 	});
-	test('游神方向=顺 → 大小游重算', () => {
-		const r = applyTaiyiSchool(basePan(), { youshen: '顺' });
+	test('大游=逆行 → 只动大游,小游不动', () => {
+		const r = applyTaiyiSchool(basePan(), { youshen: '逆' });
 		expect(r.overrides.has('bigyoNum')).toBe(true);
-		expect(r.overrides.has('smyoNum')).toBe(true);
+		expect(r.overrides.has('smyoNum')).toBe(false);
+		expect(r.pan.smyoNum).toBe(9);
+	});
+	test('「金镜（三基皆戌）」「金镜顺行」旧存案照样认得;顺行与底盘同向,大游不动', () => {
+		expect(normalizeTaiyiSchool({ sanji: '金镜', youshen: '顺' })).toMatchObject({ sanji: '金镜', youshen: '顺' });
+		const r = applyTaiyiSchool(basePan(), { youshen: '顺' });
+		expect(r.overrides.size).toBe(0);
+		expect(r.pan._schoolNotes).toEqual([['大游', '金镜顺行']]);
 	});
 	test('附流派注记 _schoolNote(供AI快照)', () => {
-		const r = applyTaiyiSchool(basePan(), { jishen: '逆', sanji: '金镜' });
-		expect(r.pan._schoolNote).toContain('计神');
-		expect(r.pan._schoolNote).toContain('三基起宫');
+		const r = applyTaiyiSchool(basePan(), { jishen: '逆', sanji: '淘金歌' });
+		// 写档位的名字,不写内部键值「逆」「淘金歌」;右栏逐项显示的是同一份
+		expect(r.pan._schoolNotes).toEqual([['计神方向', TAIYI_SCHOOL_OPTIONS.jishen.find((o)=>o.value === '逆').label], ['三基', '甲子元（《太乙局》）']]);
+		expect(r.pan._schoolNote).toBe(`${r.pan._schoolNotes.map((x)=>x.join('：')).join('；')}；主客定算按古法重数`);
 	});
 	test('normalizeTaiyiSchool 补全默认', () => {
 		expect(normalizeTaiyiSchool({ jishen: '顺' })).toEqual({ ...DEFAULT_TAIYI_SCHOOL, jishen: '顺' });
@@ -102,28 +109,16 @@ describe('太乙 流派覆盖层(§33/§44)', () => {
 	});
 });
 
-describe('太乙 流派覆盖层 · 积年常数随古法公式(tn)', () => {
-	test('tn=2(淘金歌)=10154193:三基起宫按淘金歌常数;此前缺表回落统宗 10153917(差 276 年)→ 君基/臣基错位', () => {
-		const r0 = applyTaiyiSchool({ ...basePan(), tn: 0 }, { sanji: '淘金歌' });
-		const r2 = applyTaiyiSchool({ ...basePan(), tn: 2 }, { sanji: '淘金歌' });
-		const r3 = applyTaiyiSchool({ ...basePan(), tn: 3 }, { sanji: '淘金歌' });
-		// 2026 年:统宗 (10153917+2026)%360=343 → 343/30=11 → 午+11=巳;343/3=114 → 114%12=6 → 午+6=子
-		expect(r0.pan.kingbase).toBe('巳');
-		expect(r0.pan.officerbase).toBe('子');
-		// 淘金歌 (10154193+2026)%360=259 → 259/30=8 → 午+8=寅;259/3=86 → 86%12=2 → 午+2=申
-		expect(r2.pan.kingbase).toBe('寅');
-		expect(r2.pan.officerbase).toBe('申');
-		// 太乙局(3)≈统宗:与 tn=0 同
-		expect(r3.pan.kingbase).toBe(r0.pan.kingbase);
-		expect(r3.pan.officerbase).toBe(r0.pan.officerbase);
-		expect(r2.overrides.has('kingbase') && r2.overrides.has('officerbase')).toBe(true);
-	});
-	test('tn=2 游神方向覆盖同样吃淘金歌常数(与 tn=0 不再逐字相同)', () => {
-		const y0 = applyTaiyiSchool({ ...basePan(), tn: 0 }, { youshen: '顺' });
-		const y2 = applyTaiyiSchool({ ...basePan(), tn: 2 }, { youshen: '顺' });
-		expect(y0.overrides.has('bigyoNum')).toBe(true);
-		expect(y2.overrides.has('bigyoNum')).toBe(true);
-		expect(`${y0.pan.bigyoNum}/${y0.pan.smyoNum}`).not.toBe(`${y2.pan.bigyoNum}/${y2.pan.smyoNum}`);
+describe('太乙 流派覆盖层 · 三基随本盘积数', () => {
+	test('各家积年、各计积数不同:三基甲子元跟着本盘的积数走,不另取年计积年', () => {
+		const at = (accNum)=>{ const p = applyTaiyiSchool({ ...basePan(), accNum }, { sanji: '淘金歌' }).pan; return `${p.kingbase}${p.officerbase}${p.pplbase}`; };
+		expect(at(1)).toBe('午午戌');
+		expect(at(3)).toBe('午午子');
+		expect(at(4)).toBe('午未丑');
+		expect(at(31)).toBe('未辰辰');
+		expect(at(360)).toBe('巳巳酉');
+		// 盘上没有积数(残缺旧盘)就不动
+		expect(applyTaiyiSchool({ ...basePan(), accNum: undefined }, { sanji: '淘金歌' }).pan.kingbase).toBe('子');
 	});
 });
 
@@ -174,7 +169,7 @@ describe('流派覆盖层同步改写计算服务的分段行', ()=>{
 		expect(v(out, '断法', '明天子巡狩之期術')).toBe('某年〔按底盘推出；所选流派改了文昌，此条未重推〕');   // 只看文昌
 		expect(v(out, '断法', '推三門具不具')).toBe('三門具。');   // 只看八门与太乙,流派动不到
 		expect(v(out, '断法', '明君基太乙所主術')).toBe('君基與太乙同宮。');
-		expect(v(out, '断法', '推五將發不發')).toBe('主将发;客将不发(始击掩、客大将掩)。');
+		expect(v(out, '断法', '推五將發不發')).toBe('主将发；客将不发(始击掩、客大将掩)。');
 		expect(v(out, '七大兵法', '推白雲捲空')).toBe('甲〔按底盘推出；所选流派改了主将，此条未重推〕');
 		expect(v(out, '七大兵法', '推回軍無言')).toBe('乙');   // 只看客将
 		expect(out.find((s)=>s.title === '断法').rows.some((r)=>r.sourceKey === '流派说明')).toBe(false);
@@ -186,7 +181,7 @@ describe('流派覆盖层同步改写计算服务的分段行', ()=>{
 		expect(out[0].rows[3].value).toBe('寅');
 		expect(v(out, '断法', '推多少以占勝負')).toBe('主人勝。');
 		expect(v(out, '断法', '明君基太乙所主術')).toBe('君基與太乙同宮。〔按底盘推出；所选流派改了君基、臣基，此条未重推〕');
-		expect(v(out, '断法', '明民基太乙所主術')).toBe('民基與五福同宮。');   // 民基只与五福 / 天乙 / 游神比,三基档动不到
+		expect(v(out, '断法', '明民基太乙所主術')).toBe('民基與五福同宮。');   // 这次只动了君基 / 臣基,民基没动
 		// 底盘缺的:明臣基(读臣基)、明五福(读君基臣基)要说;明天乙 / 地乙 / 值符只读游神等,不说
 		expect(v(out, '断法', '流派说明')).toBe('所选流派改了君基、臣基；底盘「明臣基、明五福」各条没有断语，换宫后可能应有，此处未补推');
 		expect(v(out, '七大兵法', '推白雲捲空')).toBe('甲');
@@ -203,7 +198,7 @@ describe('流派覆盖层同步改写计算服务的分段行', ()=>{
 		const out = patchSchoolSections(SECS, SF_PAN, new Set(['sf']));
 		expect(v(out, '太乙诸神', '文昌')).toBe('申');
 		expect(v(out, '太乙诸神', '處境')).toBe('始击掩、客大将掩');
-		expect(v(out, '断法', '推五將發不發')).toBe('主将发;客将不发(始击掩、客大将掩)。');
+		expect(v(out, '断法', '推五將發不發')).toBe('主将发；客将不发(始击掩、客大将掩)。');
 		expect(v(out, '断法', '明民基太乙所主術')).toBe('民基與五福同宮。');
 		expect(out.find((x)=>x.title === '断法').rows.some((r)=>r.sourceKey === '流派说明')).toBe(false);
 	});

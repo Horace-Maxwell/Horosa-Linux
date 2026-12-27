@@ -10,7 +10,6 @@ const CONF_LABEL = { high: '一致·高置信', medium: '有分歧·可取舍', 
 const CONF_COLOR = { high: 'green', medium: 'gold', low: 'volcano' };
 
 export default function OrchestrationPanel({ item, running, onStop }){
-	const [openMap, setOpenMap] = React.useState({});
 	const o = item && item.orchestration;
 	if(!o){ return null; }
 	const subTurns = Array.isArray(o.subTurns) ? o.subTurns : [];
@@ -19,18 +18,17 @@ export default function OrchestrationPanel({ item, running, onStop }){
 	return (
 		<div data-orch-status={o.status || ''} data-orch-subtasks={subTurns.length} style={{ marginTop: 6, border: '1px solid var(--horosa-border, #e5e5e5)', borderRadius: 6, padding: '6px 10px', background: 'var(--horosa-surface-raised, #fafafa)', fontSize: 12 }}>
 			<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-				<div style={{ fontWeight: 600 }}>🧩 多技法分工{o.plan && o.plan.fallback ? '(规划不可用,各技法各答)' : ''}{stageText ? ` · ${stageText}` : ''}</div>
+				<div style={{ fontWeight: 600 }}>🧩 多技法分工{o.plan && o.plan.fallback ? '(规划不可用，各技法各答)' : ''}{stageText ? ` · ${stageText}` : ''}</div>
 				<Space size={4} wrap>
 					{o.synthesis && o.synthesis.confidence ? <Tag style={{ marginInlineEnd: 0 }} color={CONF_COLOR[o.synthesis.confidence] || 'default'}>{CONF_LABEL[o.synthesis.confidence] || o.synthesis.confidence}{o.synthesis.fallback ? ' · 综合回落' : ''}</Tag> : null}
 					{o.models && o.models.subagent ? <Tag style={{ marginInlineEnd: 0 }}>子任务 · {o.models.subagent}</Tag> : null}
 					{live ? <Button size="small" onClick={onStop}>停止</Button> : null}
 				</Space>
 			</div>
-			{o.plan && o.plan.note ? <div style={{ color: 'var(--horosa-muted, #888)', marginTop: 4 }}>拆法:{o.plan.note}</div> : null}
+			{o.plan && o.plan.note ? <div style={{ color: 'var(--horosa-muted, #888)', marginTop: 4 }}>拆法：{o.plan.note}</div> : null}
 			{subTurns.length ? (
 				<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 8, marginTop: 8 }}>
 					{subTurns.map((s, i)=>{
-						const open = !!openMap[i];
 						const text = `${s.text || ''}`;
 						return (
 							<div key={i} data-orch-sub={s.technique} data-orch-sub-status={s.status || ''} style={{ border: '1px solid var(--horosa-border, #e5e5e5)', borderRadius: 6, padding: '6px 8px', background: 'var(--horosa-surface, #fff)' }}>
@@ -45,8 +43,7 @@ export default function OrchestrationPanel({ item, running, onStop }){
 								{s.error ? <div style={{ color: 'var(--horosa-danger, #cf1322)', marginTop: 4 }}>{s.error}</div> : null}
 								{text ? (
 									<div style={{ marginTop: 4, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-										{open || text.length <= 160 ? text : `${text.slice(0, 160)}…`}
-										{text.length > 160 ? <Button size="small" type="link" style={{ padding: '0 4px' }} onClick={()=>setOpenMap((m)=>({ ...m, [i]: !open }))}>{open ? '收起' : '展开'}</Button> : null}
+										{text}
 									</div>
 								) : null}
 								{s.trace ? <AgentActionBar trace={s.trace} messageId={`${item.id}::sub${i}`} streaming={s.status === 'running'} /> : null}

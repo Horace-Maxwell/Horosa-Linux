@@ -2,9 +2,9 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
-import { saveClaim, lockClaim, saveClaimRun, putDraft, getDraft, listClaims, listTrash, claimFingerprint } from '../../../utils/verify/verifyStore';
+import { saveClaim, lockClaim, saveClaimRun, putDraft, getDraft, listClaims, listTrash, claimFingerprint, restoreFromTrash } from '../../../utils/verify/verifyStore';
 import { draftFromQuote, statementForKind, COND_NAME, RESULT_NAME } from '../../../utils/verify/claimDraft';
-import VerifyMain from '../VerifyMain';
+import VerifyMain, { shellName } from '../VerifyMain';
 
 jest.mock('../../../utils/verify/appRunner', ()=>({ runClaimInApp: jest.fn(async ()=>{ throw new Error('not in test'); }), settingsSnapshot: jest.fn(async ()=>null) }));
 jest.mock('../../../utils/aiAnalysisContext', ()=>({ listAnalysisTechniqueOptions: ()=>[{ value: 'bazi', label: '八字' }] }));
@@ -79,6 +79,26 @@ test('删除进回收站,⌘Z 放回;改名可撤销', async ()=>{
 	expect(listClaims()[0].title).toBe('甲');
 	expect(listTrash().length).toBe(0);
 	expect(a.id).toBeTruthy();
+});
+
+test('删掉后从回收站放回来了,再按 ⌘Z:不报「没能撤销」,那条还在', async ()=>{
+	const a = lockedClaim('甲', '伤官');
+	act(()=>{ ReactDOM.render(<VerifyMain />, host); });
+	await flush();
+	click(item(a.id)); await flush();
+	click(host.querySelector('.verify-icon-btn.is-more')); await flush();
+	click(Array.from(document.querySelectorAll('[role="menuitem"], .ant-dropdown-menu-item')).find((x)=>/删除这条断语/.test(x.textContent))); await flush();
+	click(Array.from(document.querySelectorAll('.ant-modal-confirm button')).find((x)=>/删\s*除/.test(x.textContent))); await flush();
+	expect(listClaims().length).toBe(0);
+	act(()=>{ restoreFromTrash(a.id); }); await flush();
+	key('z', { metaKey: true }); await flush();
+	expect(listClaims().map((x)=>x.id)).toEqual([a.id]);
+	expect(document.body.textContent).not.toContain('没能撤销');
+});
+
+test('终端命令里的文件名整个加引号(名字带空格与箭头),名字里的单引号也不断开', ()=>{
+	expect(shellName('火星在第 9 宫 → 运动员')).toBe("'火星在第 9 宫 → 运动员.claim.json'");
+	expect(shellName("O'Neil")).toBe("'O'\\''Neil.claim.json'");
 });
 
 test('🔴 「回到原文」带上原句:书库重建后段号挪了,阅读器仍能按原句找回那一段', async ()=>{

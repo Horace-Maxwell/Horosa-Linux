@@ -1,6 +1,7 @@
-import { Component, createRef } from 'react';
+import React, { Component, createRef } from 'react';
 import { astroSymbol, cardStyle } from './AstroExtraCommon';
 import { createDeferredResizeObserver } from '../../utils/deferredResizeObserver';
+import { BOARD_PROSE_ATTR } from '../../utils/scriptModeScope';
 
 // 赤纬图（Declination graph）：赤纬非黄经，圆盘表达不了，故专门画。
 // 成熟做法（避免行星符号在赤纬密集处堆叠看不清）：
@@ -8,6 +9,7 @@ import { createDeferredResizeObserver } from '../../utils/deferredResizeObserver
 //   符号本体按 1D 去碰撞算法竖向错位排开（互不重叠），用引线连回各自真值点；符号推到两侧、中间留给连线。
 // 数据来自后端 jaynesprog：natalDeclinations / 各 method.declinations / method.parallels。
 const OBLIQUITY = 23.4366;
+const PROSE = { [BOARD_PROSE_ATTR]: '' };   // 图上的字是说明,日文界面照常译
 
 function declMap(arr){
 	const m = {};
@@ -78,14 +80,17 @@ class AstroDeclinationLadder extends Component{
 		const nMap = declMap(natal), pMap = declMap(prog);
 		const allAbs = [...natal, ...prog].map((d)=>Math.abs(d.decl || 0));
 		const maxAbs = Math.max(24, Math.ceil((allAbs.length ? Math.max.apply(null, allAbs) : 0) + 1));
-		const padTop = 66, padBottom = 30;   // 标题 10 / 图例 28–44 / 两列列名 47–65 / 图从 66 起:三行各占一层,不相叠
+		// 图高时字、符号与行距一起放大:大窗口里看得清,导出的报告按版心缩小后也还读得出
+		const k = Math.min(1.8, Math.max(1, H / 700));
+		const u = (n)=>Math.round(n * k * 10) / 10;
+		const padTop = u(66), padBottom = u(30);   // 标题 10 / 图例 28–44 / 两列列名 47–65 / 图从 66 起:三行各占一层,不相叠
 		const plotH = Math.max(140, H - padTop - padBottom);
 		const y = (dec)=> padTop + (maxAbs - dec) / (2 * maxAbs) * plotH;
 
 		const natalSpineX = Math.round(W * 0.40);
 		const progSpineX = Math.round(W * 0.60);
-		const leftEdge = 34, rightEdge = W - 14;
-		const GLYPH = 22, DEG = 11, MIN_GAP = 27, LEADER = 12;
+		const leftEdge = u(34), rightEdge = W - 14;
+		const GLYPH = u(22), DEG = u(11), MIN_GAP = u(27), LEADER = u(12);
 
 		const axisColor = 'var(--horosa-border, #b9b2a3)';
 		const eqColor = 'var(--horosa-text-soft, #8a8472)';
@@ -110,7 +115,7 @@ class AstroDeclinationLadder extends Component{
 				top: it.y,
 				left: isNatal ? (natalSpineX - LEADER) : (progSpineX + LEADER),
 				transform: isNatal ? 'translate(-100%, -50%)' : 'translate(0, -50%)',
-				display: 'flex', alignItems: 'center', gap: 5,
+				display: 'flex', alignItems: 'center', gap: u(5),
 				flexDirection: isNatal ? 'row' : 'row',
 				whiteSpace: 'nowrap', pointerEvents: 'none', lineHeight: 1,
 			};
@@ -124,27 +129,27 @@ class AstroDeclinationLadder extends Component{
 		};
 
 		return (
-			<div ref={this.ref} style={{ ...cardStyle, position: 'relative', height: hostH, overflow: 'hidden' }}>
-				<div style={{ position: 'absolute', top: 10, left: 0, right: 0, textAlign: 'center', fontSize: 13, fontWeight: 600, opacity: 0.85 }}>赤纬图</div>
+			<div ref={this.ref} data-horosa-export-root="declination" style={{ ...cardStyle, background: 'var(--horosa-chart-ground)', position: 'relative', height: hostH, overflow: 'hidden' }}>
+				<div style={{ position: 'absolute', top: u(10), left: 0, right: 0, textAlign: 'center', fontSize: u(13), fontWeight: 600, opacity: 0.85 }}>赤纬图</div>
 				{/* 图例:说明字走次级字色、色块与玫色字保持原色;不再整行乘透明度(色块与字一起被淡化到 2:1) */}
-				<div style={{ position: 'absolute', top: 28, left: 0, right: 0, textAlign: 'center', fontSize: 11, color: 'var(--horosa-muted, #8a8472)' }}>平行<span style={{ color: parColor }}>━</span>　反平行<span style={{ color: contraColor }}>━</span>　<span style={{ color: oobColor }}>玫色＝赤纬出界</span></div>
-				<div style={{ position: 'absolute', top: 47, left: natalSpineX, transform: 'translateX(-50%)', fontSize: 13, fontWeight: 600, opacity: 0.9 }}>本命</div>
-				<div style={{ position: 'absolute', top: 47, left: progSpineX, transform: 'translateX(-50%)', fontSize: 13, fontWeight: 600, opacity: 0.9 }}>推运</div>
+				<div style={{ position: 'absolute', top: u(28), left: 0, right: 0, textAlign: 'center', fontSize: u(11), color: 'var(--horosa-muted, #8a8472)' }}>平行<span style={{ color: parColor }}>━</span>　反平行<span style={{ color: contraColor }}>━</span>　<span style={{ color: oobColor }}>玫色＝赤纬出界</span></div>
+				<div style={{ position: 'absolute', top: u(47), left: natalSpineX, transform: 'translateX(-50%)', fontSize: u(13), fontWeight: 600, opacity: 0.9 }}>本命</div>
+				<div style={{ position: 'absolute', top: u(47), left: progSpineX, transform: 'translateX(-50%)', fontSize: u(13), fontWeight: 600, opacity: 0.9 }}>推运</div>
 				{/* 图里的字不描边(外层线色经继承漏到字上会发粗):挂全站统一的 horosa-plain-text-board */}
-				<svg role="group" aria-label="赤纬梯图" className="horosa-plain-text-board" width={W} height={H} style={{ position: 'absolute', left: 0, top: 0 }}>
+				<svg role="group" aria-label="赤纬梯图" className="horosa-plain-text-board" {...PROSE} width={W} height={H} style={{ position: 'absolute', left: 0, top: 0 }}>
 					{ticks.map((t)=>(
 						<g key={'t' + t}>
 							<line x1={leftEdge} x2={rightEdge} y1={y(t)} y2={y(t)} stroke={axisColor} strokeWidth="0.5" opacity="0.18" />
 							{/* 0° 这一格由下面的「赤道 0°」标注,刻度字不再重画(两行字会叠在一起) */}
-							{t === 0 ? null : <text x={6} y={y(t) + 3.5} fontSize="11" fill={eqColor}>{(t > 0 ? '+' : '') + t}°</text>}
+							{t === 0 ? null : <text x={6} y={y(t) + u(3.5)} fontSize={u(11)} fill={eqColor}>{(t > 0 ? '+' : '') + t}°</text>}
 						</g>
 					))}
 					<line x1={leftEdge} x2={rightEdge} y1={y(OBLIQUITY)} y2={y(OBLIQUITY)} stroke={axisColor} strokeDasharray="5 4" strokeWidth="1" opacity="0.7" />
 					<line x1={leftEdge} x2={rightEdge} y1={y(-OBLIQUITY)} y2={y(-OBLIQUITY)} stroke={axisColor} strokeDasharray="5 4" strokeWidth="1" opacity="0.7" />
-					<text x={rightEdge} y={y(OBLIQUITY) - 4} fontSize="10" fill={eqColor} textAnchor="end">出界 +23°26′</text>
-					<text x={rightEdge} y={y(-OBLIQUITY) + 12} fontSize="10" fill={eqColor} textAnchor="end">出界 −23°26′</text>
+					<text x={rightEdge} y={y(OBLIQUITY) - 4} fontSize={u(10)} fill={eqColor} textAnchor="end">出界 +23°26′</text>
+					<text x={rightEdge} y={y(-OBLIQUITY) + u(12)} fontSize={u(10)} fill={eqColor} textAnchor="end">出界 −23°26′</text>
 					<line x1={leftEdge} x2={rightEdge} y1={y(0)} y2={y(0)} stroke={eqColor} strokeWidth="1.5" />
-					<text x={6} y={y(0) - 4} fontSize="10" fill={eqColor}>赤道 0°</text>
+					<text x={6} y={y(0) - 4} fontSize={u(10)} fill={eqColor}>赤道 0°</text>
 					{/* 脊柱 */}
 					<line x1={natalSpineX} x2={natalSpineX} y1={padTop} y2={padTop + plotH} stroke={axisColor} strokeWidth="1" opacity="0.35" />
 					<line x1={progSpineX} x2={progSpineX} y1={padTop} y2={padTop + plotH} stroke={axisColor} strokeWidth="1" opacity="0.35" />
@@ -153,18 +158,18 @@ class AstroDeclinationLadder extends Component{
 						const db = nMap[p.b], da = pMap[p.a];
 						if(db === undefined || da === undefined){ return null; }
 						const col = p.type === 'contraparallel' ? contraColor : parColor;
-						return <line key={'p' + i} x1={natalSpineX} y1={y(db)} x2={progSpineX} y2={y(da)} stroke={col} strokeWidth="1.3" opacity="0.85" />;
+						return <line key={'p' + i} x1={natalSpineX} y1={y(db)} x2={progSpineX} y2={y(da)} stroke={col} strokeWidth={u(1.3)} opacity="0.85" />;
 					})}
 					{/* 真值点 + 引线到错位后的符号 */}
 					{natalDodge.map((it)=>(
 						<g key={'nl' + it.id}>
-							<circle cx={natalSpineX} cy={it.trueY} r="2.6" fill={dotColor} opacity="0.9" />
+							<circle cx={natalSpineX} cy={it.trueY} r={u(2.6)} fill={dotColor} opacity="0.9" />
 							<line x1={natalSpineX} y1={it.trueY} x2={natalSpineX - LEADER} y2={it.y} stroke={dotColor} strokeWidth="0.7" opacity="0.45" />
 						</g>
 					))}
 					{progDodge.map((it)=>(
 						<g key={'pl' + it.id}>
-							<circle cx={progSpineX} cy={it.trueY} r="2.6" fill={dotColor} opacity="0.9" />
+							<circle cx={progSpineX} cy={it.trueY} r={u(2.6)} fill={dotColor} opacity="0.9" />
 							<line x1={progSpineX} y1={it.trueY} x2={progSpineX + LEADER} y2={it.y} stroke={dotColor} strokeWidth="0.7" opacity="0.45" />
 						</g>
 					))}

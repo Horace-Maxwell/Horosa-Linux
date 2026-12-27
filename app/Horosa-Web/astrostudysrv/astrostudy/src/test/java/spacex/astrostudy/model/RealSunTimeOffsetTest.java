@@ -6,7 +6,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 /**
- * 均时差 NOAA/Meeus 级数金标:独立天文年历锚点(非与前端同式自证)。
+ * 均时差金标:独立天文年历锚点 + 与星历表 / 前端 / Python 共用的一份对照表。
  */
 public class RealSunTimeOffsetTest {
 
@@ -14,7 +14,7 @@ public class RealSunTimeOffsetTest {
 	@Test
 	public void meeusExample28a() {
 		double eot = RealSunTimeOffset.equationOfTimeMinutes(2448908.5);
-		assertEquals(13.71, eot, 0.05);
+		assertEquals(13.71, eot, 0.01);
 	}
 
 	/** 年历极值:11 月 3 日前后 ≈ +16.4 min;2 月 11 日前后 ≈ −14.2 min;4 月 15 / 6 月 13 / 9 月 1 / 12 月 25 前后过零。 */
@@ -52,5 +52,25 @@ public class RealSunTimeOffsetTest {
 		assertEquals(288, RealSunTimeOffset.getMeanSolarOffset("+10:00", "151e12"));
 		int real = RealSunTimeOffset.getOffsetByDate("2026-11-03 12:00:00", "+08:00", "118e27");
 		assertEquals(-372 + 16.4 * 60, real, 20);
+	}
+
+	/** 与前端、Python 逐位相同(三处的测试读同一份表),并落在与星历表该有的误差以内。 */
+	@Test
+	public void sameValuesAsTheOtherTwoImplementations() throws Exception {
+		java.nio.file.Path file = java.nio.file.Paths.get("..", "..", "astrostudyui", "src", "utils", "__tests__", "fixtures", "equationOfTimeCases.json");
+		String text = new String(java.nio.file.Files.readAllBytes(file), java.nio.charset.StandardCharsets.UTF_8);
+		java.util.regex.Matcher m = java.util.regex.Pattern
+				.compile("\\[\\s*(-?\\d+),\\s*(-?[\\d.]+),\\s*(-?[\\d.]+),\\s*(-?[\\d.]+)\\s*\\]").matcher(text);
+		int n = 0;
+		while(m.find()) {
+			int year = Integer.parseInt(m.group(1));
+			double got = RealSunTimeOffset.equationOfTimeMinutes(Double.parseDouble(m.group(2)));
+			assertEquals(Double.parseDouble(m.group(4)), got, 1e-7);
+			if(year >= 1300 && year <= 2050) {
+				assertEquals(Double.parseDouble(m.group(3)), got * 60.0, 0.15);
+			}
+			n++;
+		}
+		assertTrue(n >= 20);
 	}
 }

@@ -1,14 +1,16 @@
 import React, { Component } from 'react';
+import { hansShown } from '../../utils/hansDisplay';
 import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
 import { deriveNongliUniversalSync, subscribeRemoteNongli } from '../../utils/divinationTimeDraft';
 import { createSignatureMemo } from '../../utils/memoBySignature';
 import { fieldVal, devFreeze } from '../shusuan/shusuanShared';   // 数算族共用小工具(单源)
 import { sharedNativeModelEnabled } from '../../utils/perfFlags';
 import { Select } from 'antd';
-import { XQTabs as Tabs, XQDesignScaleBox, XQStageEmpty, XQClamp } from '../xq-ui';
+import { XQTabs as Tabs, XQDesignScaleBox, XQStageEmpty } from '../xq-ui';
+import Hint from '../common/Hint';
 import { buildLocalBaziResult } from '../../utils/baziLunarLocal';
-import { buildYizhangjingModel, buildYizhangjingSnapshotText } from '../../utils/yizhangjingReport';
-import { BRANCHES, ZODIAC, STARS, gradeOf, daoOf, xiaoxianStarAtDir, xunShenAt, starLabel, daoLabel } from '../../utils/yizhangjingLocal';
+import { buildYizhangjingModel, buildYizhangjingSnapshotText, hourRangeText } from '../../utils/yizhangjingReport';
+import { BRANCHES, ZODIAC, STARS, gradeOf, daoOf, flowSub, xiaoxianStarAtDir, xunShenAt, starLabel, daoLabel } from '../../utils/yizhangjingLocal';
 
 const { Option } = Select;
 
@@ -204,7 +206,7 @@ class YiZhangJingMain extends Component {
 			return (
 				<div key={i} className={`horosa-yizhangjing-cell ${gc(grade)}${isMing ? ' is-ming' : ''}`} style={{ gridColumn: col, gridRow: row }}>
 					<div className="cell-head">
-						<span className="cell-br">{br}{ZODIAC[i]}</span>
+						<span className="cell-br">{`${br}${ZODIAC[i]}`}</span>
 						<span className="cell-tags">
 							{isMing ? <span className="cell-ming">命</span> : null}
 							{roles[i] ? <span className="cell-role">{roles[i]}</span> : null}
@@ -219,13 +221,13 @@ class YiZhangJingMain extends Component {
 		// 栏宽不足设计宽时按设计宽排版再整体等比缩(放得下时逐像素不变):星名大字不再两字竖排、底注不再与宫名叠字
 		return (
 			<XQDesignScaleBox designWidth={YIZHANGJING_BOARD_DESIGN_W}>
-			<div className="horosa-yizhangjing-board">
+			<div data-horosa-export-root="yizhangjing" data-figure-fluid="flow" className="horosa-yizhangjing-board">
 				{cells}
 				<div className="horosa-yizhangjing-hub" style={{ gridColumn: '2 / 4', gridRow: '2 / 4' }}>
 					<div className="hub-brand">一掌经 · 十二宫盘</div>
 					<div className="hub-title">命宫主星</div>
 					<div className="hub-star">{starLabel(c.mingStar, naming)}</div>
-					<div className="hub-meta">{c.mingBranch}宫 · {c.yinyang}年{c.dirText}</div>
+					<div className="hub-meta">{`${c.mingBranch}宫 · ${c.yinyang}年${c.dirText}`}</div>
 					<div className="hub-tags">
 						<span>{c.fourPalaceRank.replace(/（.*?）/g, '')}</span>
 						<span>{c.mingGe.replace(/（.*?）/g, '')}</span>
@@ -289,7 +291,7 @@ class YiZhangJingMain extends Component {
 					<div className={`horosa-yizhangjing-pcell ${gc(p.grade)}${i === 3 ? ' is-main' : ''}`} key={i}>
 						<div className="pl">{labels[i]}</div>
 						<div className="pstar">{starLabel(p.star, naming)}</div>
-						<div className="pmeta">{p.branch}{p.zodiac} · {daoLabel(p.dao, daoTerm)}</div>
+						<div className="pmeta">{`${p.branch}${p.zodiac} · ${daoLabel(p.dao, daoTerm)}`}</div>
 						<div className="pgrade">{p.grade}</div>
 					</div>
 				))}
@@ -328,9 +330,11 @@ class YiZhangJingMain extends Component {
 		return (
 			<div className="horosa-yizhangjing-center">
 				<div className="horosa-yizhangjing-toolbar">
-					<span className="horosa-yizhangjing-part">{c.input.gender}命 · {c.input.yearBranch}（{ZODIAC[BRANCHES.indexOf(c.input.yearBranch)]}）年 农历{lb.core} {c.input.hourBranch}时{lb.pai}</span>
+					<span className="horosa-yizhangjing-part">{`${c.input.gender}命 · ${c.input.yearBranch}（${ZODIAC[BRANCHES.indexOf(c.input.yearBranch)]}）年 农历${lb.core} ${c.input.hourBranch}时${lb.pai}`}</span>
+					{/* 时支照换算后的时间定的,与钟表时间不同就写出来 */}
+					{m.basisTime && m.basisTime !== m.clockTime ? <span className="horosa-yizhangjing-part"><span>{`${fieldVal(this.props.fields, 'timeAlg', 1)}` === '2' ? '平太阳时' : '真太阳时'}</span> {m.basisTime}</span> : null}
 					<span className="horosa-yizhangjing-sub">
-						{c.yinyang}年·{c.dirText} · 命宫{opts.mgMethod === 'shuZhiMao' ? '数至卯' : '时上起命'} · 大限{opts.N}年 · 流年{opts.flowSet}组
+						{`${c.yinyang}年·${c.dirText} · 命宫${opts.mgMethod === 'shuZhiMao' ? '数至卯' : '时上起命'} · 大限${opts.N}年 · 流年${opts.flowSet}组`}
 						{presetName ? <span className="horosa-yizhangjing-presetbadge">{presetName}</span> : null}
 					</span>
 				</div>
@@ -398,7 +402,7 @@ class YiZhangJingMain extends Component {
 						))}
 					</tbody>
 				</table>
-				{Object.keys(shensha).length ? <p className="dim">带·点的宫位有合参神煞落入（详见「神煞」页）。</p> : null}
+				{Object.keys(shensha).length ? <p className="dim">带·点的宫位有合参神煞落入</p> : null}
 			</div>
 		));
 	}
@@ -423,9 +427,8 @@ class YiZhangJingMain extends Component {
 				)) : null}
 				{this.card('阴阳克父母', (
 					<div className="horosa-yizhangjing-text">
-						<div className="horosa-yizhangjing-row"><span>星曜阴阳</span><strong>六阳×{pol.yang}　六阴×{pol.yin}</strong></div>
+						<div className="horosa-yizhangjing-row"><span>星曜阴阳<Hint>此「阴阳」按星曜本身归六阳六阴，与判顺逆用的「年支阴阳」是两回事。</Hint></span><strong>六阳×{pol.yang}　六阴×{pol.yin}</strong></div>
 						<p>{pol.judge}</p>
-						<p className="dim">此「阴阳」按星曜本身归六阳六阴，与判顺逆用的「年支阴阳」是两回事。</p>
 					</div>
 				))}
 				{m.brothers ? this.card('兄弟数（取象）', (
@@ -468,7 +471,7 @@ class YiZhangJingMain extends Component {
 						<div className="horosa-yizhangjing-row"><span>速断·异传组</span><strong className={r.chosen === 'beta' ? 'hot' : ''}>{r.beta || '—'}</strong></div>
 					</div>
 				)))}
-				<XQClamp className="horosa-yizhangjing-note" lines={3}>两组口诀结论有别，依所宗取用；当前左栏选「{m.repeats[0].chosen === 'beta' ? '异传组' : '常见组'}」。{DATA.gradeTables.chongfanRule || ''}</XQClamp>
+				<div className="horosa-yizhangjing-note">两组口诀结论有别，依所宗取用；当前左栏选「{m.repeats[0].chosen === 'beta' ? '异传组' : '常见组'}」。{DATA.gradeTables.chongfanRule || ''}</div>
 			</div>
 		);
 	}
@@ -508,17 +511,19 @@ class YiZhangJingMain extends Component {
 		const mk = (i, ch) => { marks[i] = (marks[i] || '') + ch; };
 		mk(c.fourIdx.year, '年'); mk(c.fourIdx.month, '月'); mk(c.fourIdx.day, '日'); mk(c.fourIdx.time, '时'); mk(c.mingIdx, '命');
 		const flowStar = STARS[flowIdx];
+		// 流月 / 流日 / 流时从所选的流年那一宫起(默认本命年)
+		const sub = m.flowSub ? flowSub(flowIdx, c.input.month, c.input.day, BRANCHES.indexOf(c.input.hourBranch)) : null;
 		const flowYunshi = (m.liunianYunshi && m.liunianYunshi[BRANCHES[flowIdx]]) || '';
 		return (
 			<div>
-				{m.annualMethod ? <XQClamp className="horosa-yizhangjing-note" lines={3}>逐年法：当前只用「{m.annualMethod === 'liunian' ? '流年十二神' : '小限'}」一套（文献明训二者不并用）。</XQClamp> : null}
+				{m.annualMethod ? <div className="horosa-yizhangjing-note">逐年法：当前只用「{m.annualMethod === 'liunian' ? '流年十二神' : '小限'}」一套（文献明训二者不并用）。</div> : null}
 				{showXiao ? this.card(`小限（一宫一年·起${c.xiaoStartLabel}·${xiaoDir === 'always' ? '一律顺行' : '随盘向'}）`, (
 					<div className="horosa-yizhangjing-tablewrap">
 						<table className="horosa-yizhangjing-table horosa-yizhangjing-vtable">
 							<thead><tr><th>虚岁</th><th>小限星</th></tr></thead>
 							<tbody>{rows.map((r) => <tr key={r.age}><th>{r.age}</th><td className="lt">{starLabel(r.star, m.naming)}</td></tr>)}</tbody>
 						</table>
-						<p className="dim">第13岁起循环，规律同上。</p>
+						<p className="dim">第13岁起循环</p>
 					</div>
 				)) : null}
 				{showLiunian ? this.card(`流年十二神（${c.opts.flowSet === 'A' ? '甲组·太阳系' : c.opts.flowSet === 'B' ? '乙组·六合系' : '丙组·岁破系'}）`, (
@@ -526,7 +531,7 @@ class YiZhangJingMain extends Component {
 						<label className="horosa-yizhangjing-inlinefield">
 							<span>流年地支</span>
 							<Select size="small" value={flowIdx} dropdownMatchSelectWidth={false} onChange={(v) => this.setState({ flowYearIdx: v })}>
-								{BRANCHES.map((b, i) => <Option key={i} value={i}>{b}{ZODIAC[i]}年</Option>)}
+								{BRANCHES.map((b, i) => <Option key={i} value={i}>{`${b}${ZODIAC[i]}年`}</Option>)}
 							</Select>
 						</label>
 						<div className="horosa-yizhangjing-tablewrap">
@@ -534,25 +539,25 @@ class YiZhangJingMain extends Component {
 								<thead><tr><th>地支</th><th>值神</th></tr></thead>
 								<tbody>{BRANCHES.map((b, i) => (
 									<tr key={i}>
-										<th className={marks[i] ? 'hot' : ''}>{b}{ZODIAC[i]}{marks[i] ? '·' + marks[i] : ''}</th>
+										<th className={marks[i] ? 'hot' : ''}>{`${b}${ZODIAC[i]}${marks[i] ? '·' + marks[i] : ''}`}</th>
 										<td className="lt">{xunShenAt(flowIdx, i, c.opts.flowSet)}</td>
 									</tr>
 								))}</tbody>
 							</table>
 						</div>
 						{(m.xunRoles && m.xunRoles.length) ? (
-							<p className="dim">巡宫四位：{m.xunRoles.map((r) => `${r.pillar}${r.role}=${r.shen}`).join('　')}</p>
+							<p className="dim">巡宫四位：{m.xunRoles.map((r, i) => <React.Fragment key={r.pillar}>{i ? '　' : ''}<span>{`${r.pillar}${r.role}=${r.shen}`}</span></React.Fragment>)}</p>
 						) : null}
 						{flowYunshi ? <p className="dim">运×时（论流年用月柱星{starLabel(m.monthStar, m.naming)}×流年星{starLabel(flowStar, m.naming)}）：{flowYunshi}</p> : null}
-						<p className="dim">流年落「{BRANCHES[flowIdx]}{ZODIAC[flowIdx]}」，以其上起太岁顺布十二神；表头标「年/月/日/时/命」处即四柱与命宫落宫值神。</p>
+						<p className="dim">{`流年落「${BRANCHES[flowIdx]}${ZODIAC[flowIdx]}」，以其上起太岁顺布十二神；表头标「年/月/日/时/命」处即四柱与命宫落宫值神。`}</p>
 					</div>
 				)) : null}
-				{m.flowSub ? this.card('流月·流日·流时（一律顺行）', (
+				{sub ? this.card('流月·流日·流时（一律顺行）', (
 					<div className="horosa-yizhangjing-text">
-						<div className="horosa-yizhangjing-row"><span>流月</span><strong>{m.flowSub.month.branch}·{starLabel(m.flowSub.month.star, m.naming)}</strong></div>
-						<div className="horosa-yizhangjing-row"><span>流日</span><strong>{m.flowSub.day.branch}·{starLabel(m.flowSub.day.star, m.naming)}</strong></div>
-						<div className="horosa-yizhangjing-row"><span>流时</span><strong>{m.flowSub.time.branch}·{starLabel(m.flowSub.time.star, m.naming)}</strong></div>
-						<p className="dim">流年宫起正月→初一→子时顺行（示本命年流值，切流年支后随之变）。</p>
+						<div className="horosa-yizhangjing-row"><span>流月</span><strong>{sub.month.branch}·{starLabel(sub.month.star, m.naming)}</strong></div>
+						<div className="horosa-yizhangjing-row"><span>流日</span><strong>{sub.day.branch}·{starLabel(sub.day.star, m.naming)}</strong></div>
+						<div className="horosa-yizhangjing-row"><span>流时</span><strong>{sub.time.branch}·{starLabel(sub.time.star, m.naming)}</strong></div>
+						<p className="dim">流年宫起正月→初一→子时顺行（流年支默认是本命年，换了随之变）。</p>
 					</div>
 				)) : null}
 			</div>
@@ -579,7 +584,7 @@ class YiZhangJingMain extends Component {
 		const hits = (m && m.shenshaHits) || [];
 		if (!hits.length) {
 			return this.card('神煞入人事十二宫（合参层·非原生）', (
-				<div className="horosa-yizhangjing-shensha-empty">本盘未定位到可入宫之合参神煞。</div>
+				<div className="horosa-yizhangjing-shensha-empty">本盘没有落入十二宫的合参神煞</div>
 			));
 		}
 		// 按人事宫聚合（保持宫序）：每宫坐一地支，落入之神煞并列于该宫下（仅显本盘落宫，非全表）
@@ -591,7 +596,7 @@ class YiZhangJingMain extends Component {
 		});
 		return this.card('神煞入人事十二宫（合参层·非原生）', (
 			<div className="horosa-yizhangjing-shensha">
-				<p className="horosa-yizhangjing-note">通用命理合参层：由生年支／日干／月支／日柱旬定位各神煞落地支，落坐哪一人事宫方现该宫断语（仅列本盘落宫，非全表罗列）。</p>
+				<p className="horosa-yizhangjing-note">仅列本盘落宫<Hint>通用命理合参层：由生年支／日干／月支／日柱旬定位各神煞落地支，落坐哪一人事宫方现该宫断语（仅列本盘落宫，非全表罗列）。</Hint></p>
 				<div className="horosa-yizhangjing-shensha-grid">
 					{groups.map((grp) => (
 						<div className="horosa-yizhangjing-shensha-cell" key={grp.palace}>
@@ -626,16 +631,15 @@ class YiZhangJingMain extends Component {
 				{monthPoem ? this.card('本月生人诗（文献）', <div className="horosa-yizhangjing-text"><p className="poem">{monthPoem.poem}</p><p>{monthPoem.prose}</p></div>) : null}
 				{hourMain ? this.card('本时生人（文献）', <div className="horosa-yizhangjing-text"><p>{hourMain.text}</p></div>) : null}
 				{hg && hg.poem ? this.card(`时组诗（${hg.key}）`, <div className="horosa-yizhangjing-text"><p className="poem">{hg.poem}</p></div>) : null}
-				{ds && ds.text ? this.card(`逐日值星 · ${starLabel(ds.star, m.naming)}`, (
+				{ds && ds.text ? this.card(`逐日值星 · ${hansShown(starLabel(ds.star, m.naming))}`, (
 					<div className="horosa-yizhangjing-text"><p className="dim">值日：{ds.days}</p><p>{ds.text}</p></div>
 				)) : null}
-				{hd && (hd.prose || (hd.poems && hd.poems.length)) ? this.card(`时辰细断 · ${c.input.hourBranch}时${m.hourSub}${hd.range ? '（' + hd.range + '）' : ''}`, (
+				{hd && (hd.prose || (hd.poems && hd.poems.length)) ? this.card(`时辰细断 · ${c.input.hourBranch}时${m.hourSub}${hd.range ? '（' + hourRangeText(hd.range) + '）' : ''}`, (
 					<div className="horosa-yizhangjing-text">
 						{hd.prose ? <p>{hd.prose}</p> : null}
 						{(hd.poems || []).map((pm, i) => <p key={i} className="poem">{pm}</p>)}
 					</div>
 				)) : null}
-				<p className="horosa-yizhangjing-note">古本诗文含旧时代观念，仅作文献保留。</p>
 			</div>
 		);
 	}
@@ -644,7 +648,6 @@ class YiZhangJingMain extends Component {
 	renderSiZhuLore(m) {
 		const labels = ['年柱 · 祖上', '月柱 · 父母事业', '日柱 · 夫妻', '时柱 · 自身主星'];
 		const pillars = m.chart.pillars;
-		const anyFull = pillars.some((p) => LORE.starFull[p.star]);
 		return (
 			<div>
 				{pillars.map((p, i) => {
@@ -655,7 +658,6 @@ class YiZhangJingMain extends Component {
 							: <div className="horosa-yizhangjing-text"><p className="dim">暂无该星逐星全文。</p></div>
 					));
 				})}
-				{anyFull ? <p className="horosa-yizhangjing-note">古本诗文含旧时代观念，仅作文献保留。</p> : null}
 			</div>
 		);
 	}
@@ -677,7 +679,7 @@ class YiZhangJingMain extends Component {
 						{this.card('起盘信息', (
 							<div>
 								<div className="horosa-huangji-info-row"><span>性别 / 生年支</span><strong>{c.input.gender} / {c.input.yearBranch}（{ZODIAC[BRANCHES.indexOf(c.input.yearBranch)]}）</strong></div>
-								<div className="horosa-huangji-info-row"><span>农历</span><strong>{lb.core} {c.input.hourBranch}时{lb.pai}</strong></div>
+								<div className="horosa-huangji-info-row"><span>农历</span><strong>{`${lb.core} ${c.input.hourBranch}时${lb.pai}`}</strong></div>
 								<div className="horosa-huangji-info-row"><span>阴阳 / 顺逆</span><strong>{c.yinyang}年 / {c.dirText}</strong></div>
 								<div className="horosa-huangji-info-row"><span>命宫定法</span><strong>{c.opts.mgMethod === 'shuZhiMao' ? '数至卯' : '时上起命'}</strong></div>
 							</div>
@@ -702,7 +704,7 @@ class YiZhangJingMain extends Component {
 							<div className="horosa-yizhangjing-text">
 								{m.daoRows.map((d, i) => (
 									<div key={i}>
-										<div className="horosa-yizhangjing-row"><span>{daoLabel(d.dao, m.daoTerm)}×{d.count}</span><strong>{d.traits}</strong></div>
+										<div className="horosa-yizhangjing-row"><span>{`${daoLabel(d.dao, m.daoTerm)}×${d.count}`}</span><strong>{d.traits}</strong></div>
 										{(d.prevLife || []).length ? <p className="dim">前世：{d.prevLife.join('；')}</p> : null}
 									</div>
 								))}

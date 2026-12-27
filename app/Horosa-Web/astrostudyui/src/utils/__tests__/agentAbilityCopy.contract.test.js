@@ -21,8 +21,8 @@ it('🔴 生成句含每件 additive 工具标签 + 每件 ui 动作标签 + 只
 	expect(text).not.toContain('读取工作区');   // 读类不进「能做什么」
 });
 
-it('🔴 面板文案 = 「开启后,」+ 生成句 + 「。默认关闭。」;空目录也不炸', ()=>{
-	expect(agentAbilityCopyText()).toBe(`开启后,${agentAbilityCopy(listTools())}。默认关闭。`);
+it('🔴 面板文案 = 「开启后，」+ 生成句 + 「。默认关闭。」;空目录也不炸', ()=>{
+	expect(agentAbilityCopyText()).toBe(`开启后，${agentAbilityCopy(listTools())}。默认关闭。`);
 	expect(agentAbilityCopy([])).toContain('所有写入只增不删');
 });
 

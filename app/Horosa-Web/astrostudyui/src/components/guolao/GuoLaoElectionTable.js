@@ -4,6 +4,7 @@ import { XQSelect as Select, XQButton as Button, XQInputNumber } from '../xq-ui'
 import { MOIRA_PLANET_DEFS } from './GuoLaoMoiraWheel';
 import { guolaoElectionRows, dignityTone } from './electionRows';
 import { fetchQizhengEclipses, fetchQizhengAzimuthSearch } from '../../services/qizheng';
+import { WUXING_COLOR } from '../../constants/wuxingColors';
 
 const { Option } = Select;
 
@@ -12,19 +13,19 @@ const { Option } = Select;
 // 星曜→五行→色(与盘面同源五行观念;择日表用于星曜字符着色)。取明暗成对的主题色:
 // 旧的单套写死色只为暗底挑(日 #e0a340 在宣纸底 2.0:1、金 2.0:1、月 2.4:1)。
 const PLANET_ELEMENT = { 日: '日', 月: '月', 金: '金', 木: '木', 水: '水', 火: '火', 土: '土', 罗: '火', 计: '土', 炁: '木', 孛: '水' };
-const ELEMENT_COLOR = { 日: 'var(--horosa-planet-sun)', 月: 'var(--horosa-planet-moon)', 木: 'var(--horosa-bazi-wood)', 火: 'var(--horosa-bazi-fire)', 土: 'var(--horosa-bazi-earth)', 金: 'var(--horosa-bazi-metal)', 水: 'var(--horosa-bazi-water)' };
+const ELEMENT_COLOR = { 日: 'var(--horosa-planet-sun)', 月: 'var(--horosa-planet-moon)', ...WUXING_COLOR };
 function glyphColor(label){ return ELEMENT_COLOR[PLANET_ELEMENT[label]] || 'var(--horosa-astro-gold, #e7bd75)'; }
 // 双列表行由 electionRows.guolaoElectionRows 出(与 AI 快照 [天星择日双轮] 同一份取数)
 export function GuoLaoElectionTable({ electionData, transitChartObj, moiraRules, election, declination }){
 	const rows = guolaoElectionRows({ electionData, transitChartObj, moiraRules, election, declination });
 	if(!rows.length){
-		return <div className="horosa-guolao-moira-empty">择日双轮数据载入后显示(需本地计算服务)。</div>;
+		return <div className="horosa-guolao-moira-empty">还没有择日双轮数据</div>;
 	}
 	return (
 		<div className="horosa-guolao-election">
 			<div className="horosa-guolao-election-table">
 				<div className="horosa-guolao-election-row horosa-guolao-election-head">
-					<span>星</span><span>黄道静盘</span><span>动盘</span><span>态</span>
+					<span data-horosa-i18n="starhead">星</span><span>黄道静盘</span><span>动盘</span><span>态</span>
 				</div>
 				{rows.map((r)=>(
 					<div className="horosa-guolao-election-row" key={`ele-${r.id}`}>
@@ -128,8 +129,7 @@ export function GuoLaoElectionSearch({ fields, transitParams, onPickMoment }){
 				{!rows.length && !busy ? (
 					<div className="horosa-guolao-search-empty">
 						<span className="horosa-guolao-search-empty-icon">✦</span>
-						<span>选星与目标方位后「方位搜索」,或直接查未来日/月食。</span>
-						<span className="horosa-guolao-search-empty-sub">结果可一键设为择日时刻。</span>
+						<span>还没搜索</span>
 					</div>
 				) : null}
 			</div>

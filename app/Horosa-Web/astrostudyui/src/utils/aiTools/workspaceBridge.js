@@ -35,6 +35,13 @@ export function registerWorkspaceUi(partial){
 export function getWorkspaceUi(){
 	return bridge.ui || {};
 }
+// 子页签键对不对:这一页有子页签、却不认识这一个 → 回一句话(带上能用的);其余回空串
+export function subTabProblem(ui, key, subTab, label){
+	if(!subTab || !ui || typeof ui.listSubTabs !== 'function'){ return ''; }
+	const list = ui.listSubTabs(key) || [];
+	if(!list.length || list.some((t)=>t.key === subTab)){ return ''; }
+	return `「${label || key}」没有这个子页签：${subTab}；可用：${list.map((t)=>`${t.key} ${t.label}`).join('、')}`;
+}
 // 调试/端到端判据用:页面里可直接读登记面(只读函数,不暴露写入)
 if(typeof window !== 'undefined'){ try{ window.__horosaWorkspaceUiDebug = getWorkspaceUi; }catch(e){ /* noop */ } }
 

@@ -4,7 +4,6 @@ import * as AstroConst from '../../constants/AstroConst';
 import {randomStr, formatDate, positionFloatingTooltip} from '../../utils/helper';
 import { drawTextH, } from '../graph/GraphHelper';
 import LRCircleChart from '../liureng/LRCircleChart';
-import LRChart from '../liureng/LRChart';
 import LRTextSquareChart from '../liureng/LRTextSquareChart';
 import KeChart from '../liureng/KeChart';
 import ChuangChart from '../liureng/ChuangChart';
@@ -13,11 +12,14 @@ import * as LRConst from '../liureng/LRConst';
 import { getSignZi, LRChart_Circle, LRChart_Square, TaiSui, shortTianJiang, tianJiangShortAttrs} from '../liureng/LRConst';
 import { ZSList, zhangShengBranchOf, zhangShengKeyShort } from '../liureng/LRZhangSheng';
 import { resolveLiuRengTwelvePanStyle } from '../liureng/LRPanStyle';
+import { bindLiuRengStemTip, pillarStemSpans } from '../liureng/LRStemDoc';
 import { HourZi, } from '../gua/GuaConst';
 import { visualFloorPx } from '../../utils/zoomDomain';
 import { viewportRemainHeight } from '../../utils/viewportCap';   // 「盘按窗口底封顶」单源(整页可滚时不封顶)
 import { fitSvgTextWidth } from '../../utils/svgDesignBox';
 import { isUiEnglish } from '../../utils/uiEnglish';
+import { liurengBatchMeasureEnabled } from '../../utils/perfFlags';
+import { minutePartOf } from '../../utils/dateStrSafe';
 
 // 六壬盘绘制宽度的设计下限(CSS px)
 export const RENG_DESIGN_MIN_W = 380;
@@ -38,19 +40,19 @@ function isBranch(value){
 function getStemColor(value){
 	const stem = `${value || ''}`.substr(0, 1);
 	if(stem === '甲' || stem === '乙'){
-		return 'var(--horosa-bazi-wood, #66c486)';
+		return 'var(--horosa-bazi-wood)';
 	}
 	if(stem === '丙' || stem === '丁'){
-		return 'var(--horosa-bazi-fire, #ff5f50)';
+		return 'var(--horosa-bazi-fire)';
 	}
 	if(stem === '戊' || stem === '己'){
-		return 'var(--horosa-bazi-earth, #c08a4c)';
+		return 'var(--horosa-bazi-earth)';
 	}
 	if(stem === '庚' || stem === '辛'){
-		return 'var(--horosa-bazi-metal, #aab9c9)';
+		return 'var(--horosa-bazi-metal)';
 	}
 	if(stem === '壬' || stem === '癸'){
-		return 'var(--horosa-bazi-water, #5f8fff)';
+		return 'var(--horosa-bazi-water)';
 	}
 	return 'var(--horosa-liureng-square-main, #f0eee7)';
 }
@@ -58,19 +60,19 @@ function getStemColor(value){
 function getBranchColor(value){
 	const branch = `${value || ''}`.substr(0, 1);
 	if(branch === '寅' || branch === '卯'){
-		return 'var(--horosa-bazi-wood, #66c486)';
+		return 'var(--horosa-bazi-wood)';
 	}
 	if(branch === '巳' || branch === '午'){
-		return 'var(--horosa-bazi-fire, #ff5f50)';
+		return 'var(--horosa-bazi-fire)';
 	}
 	if(branch === '辰' || branch === '戌' || branch === '丑' || branch === '未'){
-		return 'var(--horosa-bazi-earth, #c08a4c)';
+		return 'var(--horosa-bazi-earth)';
 	}
 	if(branch === '申' || branch === '酉'){
-		return 'var(--horosa-bazi-metal, #aab9c9)';
+		return 'var(--horosa-bazi-metal)';
 	}
 	if(branch === '亥' || branch === '子'){
-		return 'var(--horosa-bazi-water, #5f8fff)';
+		return 'var(--horosa-bazi-water)';
 	}
 	return 'var(--horosa-liureng-square-main, #f0eee7)';
 }
@@ -390,14 +392,14 @@ class RengChart {
 			if(match){
 				return `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')} ${match[4].padStart(2, '0')}:${match[5].padStart(2, '0')}:${match[6] ? match[6].padStart(2, '0') : '00'}`;
 			}
-			return `${fields.params.birth}`.substr(0, 16);
+			return minutePartOf(fields.params.birth);
 		}
 		if(this.nongli && this.nongli.birth){
 			const match = `${this.nongli.birth}`.match(/(-?\d{1,5})-(\d{1,2})-(\d{1,2}).*?(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?/);
 			if(match){
 				return `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')} ${match[4].padStart(2, '0')}:${match[5].padStart(2, '0')}:${match[6] ? match[6].padStart(2, '0') : '00'}`;
 			}
-			return `${this.nongli.birth}`.substr(0, 16);
+			return minutePartOf(this.nongli.birth);
 		}
 		return '';
 	}
@@ -446,9 +448,11 @@ class RengChart {
 			.attr('font-weight', options.weight || 760)
 			.attr('font-family', options.family || '"Songti SC", "STSong", "Noto Serif CJK SC", serif');
 		text.append('tspan')
+			.attr('dominant-baseline', 'middle')
 			.attr('fill', options.labelFill || 'var(--horosa-liureng-square-main, #f0eee7)')
 			.text(label || '');
 		text.append('tspan')
+			.attr('dominant-baseline', 'middle')
 			.attr('fill', options.valueFill || 'var(--horosa-liureng-square-muted, #8f9694)')
 			.text(value || '—');
 		return text;
@@ -508,7 +512,7 @@ class RengChart {
 		if(!cord || cord.h <= 0 || !this.liureng){
 			return;
 		}
-		const group = this.svgTopgroup.append('g').attr('class', 'liureng-info-header');
+		const group = this.svgTopgroup.append('g').attr('class', 'liureng-info-header').attr('data-figure-omit', '1');   // 时刻与八字报告题头已有,报告里的盘图只放盘本身
 		const padX = Math.max(18, cord.w * 0.05);
 		const topY = cord.y + Math.max(34, cord.h * 0.42);
 		const dividerY = cord.y + cord.h - Math.max(8, cord.h * 0.055);
@@ -535,6 +539,7 @@ class RengChart {
 		// 英文档行长,两侧多留一点
 		const summaryMaxW = isUiEnglish() ? Math.min(cord.w - 8, cord.w * 0.94) : cord.w - 8;
 		fitSvgTextWidth(summaryNode && summaryNode.node ? summaryNode.node() : null, summaryMaxW, 9);
+		this.bindHeaderStems(group, summaryNode, pillars);
 
 		group.append('line')
 			.attr('x1', cord.x + padX)
@@ -543,6 +548,45 @@ class RengChart {
 			.attr('y2', dividerY)
 			.attr('stroke', 'var(--horosa-liureng-square-line, rgba(231, 189, 117, 0.18))')
 			.attr('stroke-width', 1);
+	}
+
+	// 盘头八字的四个天干也出说明。整行是一个文字节点(译文按整句换),所以指针进到这一行时按此刻的字量出四处位置、铺透明热区;
+	// 行里的字或字号变了(换语言 / 收字号)下次进来重铺
+	bindHeaderStems(group, textSel, pillars){
+		const node = textSel && textSel.node ? textSel.node() : null;
+		if(!this.tooltipId || !node || typeof node.getExtentOfChar !== 'function'){
+			return;
+		}
+		const stems = pillars.map((pillar)=>`${pillar.value || ''}`.substr(0, 1));
+		let laid = '';
+		textSel.on('mouseover.stems', ()=>{
+			const shown = node.textContent;
+			const key = `${node.getAttribute('font-size')}|${shown}`;
+			if(key === laid){
+				return;
+			}
+			laid = key;
+			group.selectAll('.liureng-header-stem').remove();
+			const spans = pillarStemSpans(shown);
+			if(spans.length !== stems.length){
+				return;   // 四柱没有各对上一处(某柱缺)就都不出,免得张冠李戴
+			}
+			const box = node.getBBox();
+			spans.forEach(([at, len], idx)=>{
+				const from = node.getExtentOfChar(at);
+				const to = node.getExtentOfChar(at + len - 1);
+				const hot = group.append('rect')
+					.attr('class', 'liureng-header-stem')
+					.attr('x', from.x)
+					.attr('y', box.y)
+					.attr('width', Math.max(1, to.x + to.width - from.x))
+					.attr('height', box.height)
+					.attr('fill', 'rgba(0,0,0,0.001)')
+					.attr('stroke', 'none')
+					.style('pointer-events', 'all');
+				bindLiuRengStemTip(d3.select(`#${this.tooltipId}`), hot, stems[idx]);
+			});
+		});
 	}
 
 	getShortJiang(name){
@@ -577,10 +621,33 @@ class RengChart {
 		// 缩写字带全称与位次(界面简繁按整词定字,见 utils/scriptMode.js)
 		Object.keys(options.scriptAttrs || {}).forEach((k)=>{ node.attr(k, options.scriptAttrs[k]); });
 		if(anchor === 'middle' && options.visualAlign !== false){
-			this.alignTextVisualCenter(node, x);
+			if(this._centerLater){ this._centerLater.push({ node, x }); }
+			else{ this.alignTextVisualCenter(node, x); }
 		}
 		this.bindSimpleTip(node, options);
 		return node;
+	}
+
+	// 整批居中:先把全部文字的实宽一次量完,再一起写 x。放一个量一个会让引擎每个字都重排一次版;
+	// 每个字的位置只看它自己,先量后写与逐个量写得到的 x 相同。量时整组还没有套任何变换。
+	alignTextsVisualCenter(list){
+		const boxes = list.map(({ node })=>{
+			const el = node && node.node ? node.node() : null;
+			if(!el || !el.getBBox){ return null; }
+			try{ return el.getBBox(); }catch(e){ return null; }   // 隐藏 / 无排版环境量不了:保持缺省对齐
+		});
+		list.forEach(({ node, x }, i)=>{ this.applyVisualCenter(node, x, boxes[i]); });
+	}
+
+	applyVisualCenter(node, targetX, bbox){
+		if(!bbox || !Number.isFinite(bbox.x) || !Number.isFinite(bbox.width)){
+			return;
+		}
+		const visualCenter = bbox.x + bbox.width / 2;
+		const offset = targetX - visualCenter;
+		if(Math.abs(offset) > 0.01){
+			node.attr('x', targetX + offset);
+		}
 	}
 
 	alignTextVisualCenter(node, targetX){
@@ -592,15 +659,7 @@ class RengChart {
 			return;
 		}
 		try{
-			const bbox = textNode.getBBox();
-			if(!bbox || !Number.isFinite(bbox.x) || !Number.isFinite(bbox.width)){
-				return;
-			}
-			const visualCenter = bbox.x + bbox.width / 2;
-			const offset = targetX - visualCenter;
-			if(Math.abs(offset) > 0.01){
-				node.attr('x', targetX + offset);
-			}
+			this.applyVisualCenter(node, targetX, textNode.getBBox());
 		}catch(e){
 			// Some headless or hidden SVG states cannot measure text boxes; default SVG anchoring is the fallback.
 		}
@@ -618,6 +677,10 @@ class RengChart {
 		if(options.branch){
 			this.rengs[0].bindShenTooltip(target, options.branch);
 			target.style('cursor', 'help');
+			return;
+		}
+		if(options.stem){
+			this.rengs[0].bindStemTooltip(target, options.stem);
 		}
 	}
 
@@ -657,8 +720,14 @@ class RengChart {
 		};
 		const left = { x: blockX0, y: bodyY, w: 7 * ring, h: bodyH };
 		const right = { x: geo.keX, y: bodyY, w: 4 * ring, h: bodyH };
-		this.drawSimpleTextPan(group, left, chart, geo);
-		this.drawSimpleKeChuan(group, right, csvg, geo);
+		this._centerLater = liurengBatchMeasureEnabled() ? [] : null;
+		try{
+			this.drawSimpleTextPan(group, left, chart, geo);
+			this.drawSimpleKeChuan(group, right, csvg, geo);
+			if(this._centerLater){ this.alignTextsVisualCenter(this._centerLater); }
+		}finally{
+			this._centerLater = null;
+		}
 		this.drawCirclePreviewButton(group, {
 			x: cord.x + cord.w - 92,
 			y: cord.y + Math.max(12, cord.h * 0.02),
@@ -706,25 +775,25 @@ class RengChart {
 		// 顶边:jiang(行0)/gan(行1)/up(行2),列 j=0..3
 		['巳', '午', '未', '申'].forEach((b, j)=>{ const d = house[b] || {}; const x = cx + (j - 1.5) * ring;
 			T(d.jiang, x, rowY(0), gold, { houseIndex: d.idx, scriptAttrs: d.jiangAttrs });
-			T(d.gan, x, rowY(1), muted, {});
+			T(d.gan, x, rowY(1), muted, { stem: d.gan });
 			T(d.up, x, rowY(2), main, { branch: d.up });
 		});
 		// 底边:up(行5)/gan(行6)/jiang(行7)
 		['寅', '丑', '子', '亥'].forEach((b, j)=>{ const d = house[b] || {}; const x = cx + (j - 1.5) * ring;
 			T(d.up, x, rowY(5), main, { branch: d.up });
-			T(d.gan, x, rowY(6), muted, {});
+			T(d.gan, x, rowY(6), muted, { stem: d.gan });
 			T(d.jiang, x, rowY(7), gold, { houseIndex: d.idx, scriptAttrs: d.jiangAttrs });
 		});
 		// 左边 辰(行3)卯(行4):jiang(cx-3.5ring)/gan(cx-2.5ring)/up(cx-1.5ring)
 		[['辰', 3], ['卯', 4]].forEach((it)=>{ const d = house[it[0]] || {}; const y = rowY(it[1]);
 			T(d.jiang, cx - 3.5 * ring, y, gold, { houseIndex: d.idx, scriptAttrs: d.jiangAttrs });
-			T(d.gan, cx - 2.5 * ring, y, muted, {});
+			T(d.gan, cx - 2.5 * ring, y, muted, { stem: d.gan });
 			T(d.up, cx - 1.5 * ring, y, main, { branch: d.up });
 		});
 		// 右边 酉(行3)戌(行4):up(cx+1.5ring)/gan(cx+2.5ring)/jiang(cx+3.5ring)
 		[['酉', 3], ['戌', 4]].forEach((it)=>{ const d = house[it[0]] || {}; const y = rowY(it[1]);
 			T(d.up, cx + 1.5 * ring, y, main, { branch: d.up });
-			T(d.gan, cx + 2.5 * ring, y, muted, {});
+			T(d.gan, cx + 2.5 * ring, y, muted, { stem: d.gan });
 			T(d.jiang, cx + 3.5 * ring, y, gold, { houseIndex: d.idx, scriptAttrs: d.jiangAttrs });
 		});
 	}
@@ -776,7 +845,7 @@ class RengChart {
 			keOrder.forEach((keIdx, tokenIdx)=>{ const ke = keList[keIdx] || []; const x = keX + tokenIdx * tokenGap;
 				if(rowIdx === 0){ T(this.getShortJiang(ke[0]), x, y, gold, 760, { houseIndex: this.getHouseIndexByUpBranch(ke[1]), scriptAttrs: tianJiangShortAttrs(ke[0]) }); }
 				else if(rowIdx === 1){ const t = ke[1] || ''; T(t, x, y, main, 700, { branch: extractBranch(t) }); }
-				else { const t = ke[2] || ''; const b = extractBranch(t); T(t, x, y, muted, 620, (b && isBranch(b)) ? { branch: b } : {}); }
+				else { const t = ke[2] || ''; const b = extractBranch(t); T(t, x, y, muted, 620, (b && isBranch(b)) ? { branch: b } : { stem: t }); }
 			});
 		});
 		// 三传:六亲/干/支/将 4 列,对齐天盘下 3 行
@@ -789,7 +858,7 @@ class RengChart {
 			const ct = chuan[i] ? chuan[i] : '';
 			const pc = this.parseChuanGanZi(ct);
 			T(lq, keX + 0 * tokenGap, y, muted, 620, {});
-			T(pc.gan, keX + 1 * tokenGap, y, muted, 620, {});
+			T(pc.gan, keX + 1 * tokenGap, y, muted, 620, { stem: pc.gan });
 			T(pc.branch, keX + 2 * tokenGap, y, main, 760, { branch: pc.branch });
 			T(this.getShortJiang(tianJiang[i] ? tianJiang[i] : ''), keX + 3 * tokenGap, y, gold, 760, { houseIndex: this.getHouseIndexByUpBranch(ct), scriptAttrs: tianJiangShortAttrs(tianJiang[i]) });
 		}
@@ -801,6 +870,7 @@ class RengChart {
 		}
 		const button = group.append('g')
 			.attr('class', 'liureng-circle-preview-button')
+			.attr('data-figure-omit', '1')   // 悬停才有用的钮,不进报告里的盘图
 			.style('cursor', 'help');
 		button.append('rect')
 			.attr('x', cord.x)
@@ -1219,7 +1289,7 @@ class RengChart {
 				txt = this.birthTimeLabel() + ':' + this.birthTimeRaw();
 			}
 			let fourcol = this.liureng.fourColumns;
-			txt = txt + '； 八字:' 
+			txt = txt + '； 八字：' 
 				+ fourcol.year.ganzi + '年 ' + fourcol.month.ganzi + '月 ' 
 				+ fourcol.day.ganzi + '日 '+ fourcol.time.ganzi + '时';
 			if(this.nongli){
@@ -1229,7 +1299,7 @@ class RengChart {
 
 		}else if(this.nongli){
 			let leap = leapPrefix(this.nongli);
-			txt = this.birthTimeLabel() + ':' + this.birthTimeRaw() + '； 农历:' 
+			txt = this.birthTimeLabel() + ':' + this.birthTimeRaw() + '； 农历：' 
 				+ this.nongli.year + '年 ' + this.nongli.monthGanZi + '月 ' 
 				+ this.nongli.dayGanZi + '日 '+ this.nongli.time + '时'
 				+ '（' + leap + this.nongli.month + this.nongli.day + '）';

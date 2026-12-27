@@ -77,9 +77,9 @@ def score_relative_comp(comp, body_weight=None):
                     challenges.append(item)
     return {
         'score': max(0, min(100, round(score, 1))),
-        'aspects': sorted(flat, key=lambda item: abs(item['impact']), reverse=True)[:80],
-        'highlights': sorted(highlights, key=lambda item: item['impact'], reverse=True)[:20],
-        'challenges': sorted(challenges, key=lambda item: item['impact'])[:20],
+        'aspects': sorted(flat, key=lambda item: abs(item['impact']), reverse=True),
+        'highlights': sorted(highlights, key=lambda item: item['impact'], reverse=True),
+        'challenges': sorted(challenges, key=lambda item: item['impact']),
     }
 
 

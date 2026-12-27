@@ -2,8 +2,15 @@
 // 页面(技法页 / 择日内嵌页)监听 horosa:refresh-module-snapshot:detail.module 是自己的槽名就按当前盘同步重存,
 // 并把正文填进 detail.snapshotText。独立成件(不放进 moduleAiSnapshot):整份替换快照存取的测试桩不会顺带把派发也换掉。
 import { loadModuleAISnapshot } from './moduleAiSnapshot';
+import { flushStalePanes } from './stalePanes';
+import { waitForRequestsQuiet } from './requestActivity';
 
 export const MODULE_SNAPSHOT_REFRESH_EVENT = 'horosa:refresh-module-snapshot';
+
+// 页面在场、却还没起课 / 起盘:监听里答一声「没有」。导出据此不拿以前存的那一份顶替(挂载仍可用已存的)。
+export function answerNothing(evt){
+	if(evt && evt.detail && typeof evt.detail === 'object'){ evt.detail.nothing = true; }
+}
 
 // 派发一次;返回 detail(页面同步应答时 snapshotText 已填)。派发失败或不在浏览器里回 null。
 export function dispatchModuleSnapshotRefresh(moduleName){
@@ -11,12 +18,19 @@ export function dispatchModuleSnapshotRefresh(moduleName){
 		return null;
 	}
 	const detail = { module: moduleName, snapshotText: '' };
+	flushStalePanes();   // 收起的页签可能还欠一次重渲:先补齐,页面按最新的盘应答
 	try{
 		window.dispatchEvent(new CustomEvent(MODULE_SNAPSHOT_REFRESH_EVENT, { detail }));
 	}catch(e){
 		return null;
 	}
 	return detail;
+}
+
+// 读页面之前把收起页签欠的重渲补齐:有欠账 → 返回「它们因此发出的取数都回来了」的 Promise;没有欠账 → null(一拍都不多等)。
+// 能等的读者(导出 / 存案前的补算)用这个;同步读者只补重渲(见 dispatchModuleSnapshotRefresh)。
+export function settleStalePanes(timeoutMs = 1500){
+	return flushStalePanes() ? waitForRequestsQuiet(timeoutMs) : null;
 }
 
 // 导出前请页面把「页面上还没算、正文却要用」的内容补算齐(异步;与存案前的补算同一个宿主钩子,导出与存案两边一致)。
@@ -45,6 +59,8 @@ export async function prepareModuleSnapshot(moduleName, timeoutMs = MODULE_SNAPS
 	if(!moduleName || typeof window === 'undefined'){
 		return;
 	}
+	const settling = settleStalePanes();
+	if(settling){ await settling; }
 	const detail = { module: moduleName, pending: [] };
 	try{
 		window.dispatchEvent(new CustomEvent(MODULE_SNAPSHOT_PREPARE_EVENT, { detail }));

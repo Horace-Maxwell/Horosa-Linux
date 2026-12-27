@@ -28,7 +28,7 @@ describe('yesNo 三新法', () => {
 	});
 	test('单张三态:正吉=是/正艰=是但需努力/逆=否', () => {
 		expect(yesNo([D('swords_06')], 'single3').verdict).toBe('YES 是');
-		expect(yesNo([D('cups_05')], 'single3').verdict).toBe('是,但需努力');
+		expect(yesNo([D('cups_05')], 'single3').verdict).toBe('是，但需努力');
 		expect(yesNo([D('swords_06', true)], 'single3').verdict).toBe('NO 否');
 		expect(YESNO_MODES.length).toBe(8);
 	});
@@ -115,7 +115,7 @@ describe('空白牌/切牌/大牌加盖/双指示牌', () => {
 		expect(det.cutCard && det.cutCard.card).toBeTruthy();
 		expect(buildReadingText(a)).toContain('切牌(心态)');
 	});
-	test('大牌加盖:寻一个 ≥4 大牌的 celtic 种子→每张大牌得盖一张小牌;快照出加盖行', () => {
+	test('大牌加盖:寻一个 ≥4 大牌的 celtic 种子→每张大牌得盖一张小牌；快照出加盖行', () => {
 		let hit = null;
 		for(let i = 0; i < 300 && !hit; i++){
 			const r = buildReading('rws', 'celtic', `tp4-ov-${i}`, { majorsOverlay: true });
@@ -126,7 +126,7 @@ describe('空白牌/切牌/大牌加盖/双指示牌', () => {
 		hit.majors.forEach((d) => {
 			expect(d.overlay && d.overlay.card && d.overlay.card.arcana === 'minor').toBe(true);
 		});
-		expect(buildReadingText(hit.r)).toContain('加盖:');
+		expect(buildReadingText(hit.r)).toContain('加盖：');
 		// 关=不加盖
 		const off = buildReading('rws', 'celtic', hit.r.seed, {});
 		expect(off.draws.some((d) => d.overlay)).toBe(false);

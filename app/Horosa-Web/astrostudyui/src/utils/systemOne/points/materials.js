@@ -5,7 +5,7 @@ import { rerankQuestions, rerankState, RERANK_DEFAULTS } from '../rerankQuestion
 export const D1D2 = {
 	id: 'D1D2', title: '资料片段重排 + 注入预筛', group: 'materials', kind: 'quality', timing: 'background', shadowOnly: false,
 	sends: ['用户提问', '被检索到的资料片段(每段一请求,≤ 12 段)'],
-	help: '资料检索命中的片段逐段问「是否有助于回答」「是否在给 AI 下指令」:按相关度重排,疑似注入的剔除并列出;只在没配嵌入模型或你显式勾选时启用,失败回落原算法。',
+	help: '资料检索命中的片段逐段问「是否有助于回答」「是否在给 AI 下指令」：按相关度重排，疑似注入的剔除并列出；只在没配嵌入模型或你显式勾选时启用，失败回落原算法。',
 	goldenId: 'D1D2', defaultThresholds: { act: 0.85, confirm: 0.6, injectionDrop: RERANK_DEFAULTS.injectionDrop },
 	buildState(inputs){ return rerankState(inputs && inputs.query, inputs && inputs.passage); },
 	buildQuestions(){ return rerankQuestions(); },

@@ -158,12 +158,12 @@ class DianJiSrv:
     @cherrypy.tools.json_in()
     def scan(self, **kwargs):
         """影印本一页(JPEG):file 库里登记过的维基共享资源文件名,page 第几页(1 起),w 宽(960 / 1280 / 1920)。
-        首次按页从维基共享资源取、缓存在本机;出错回 JSON {'err': …}(没登记 / 页码越界 / 没联网 / 来源没回)。"""
+        首次按页从维基共享资源取、缓存在本机;ahead 真 = 提前取(另走一条道,不挡正在看的那一页)。出错回 JSON {'err': …}(没登记 / 页码越界 / 没联网 / 来源没回)。"""
         if enable_crossdomain():
             return ""
         d = _params()
         try:
-            data, mime = dj_scans.page_image(_str(d, "file", ""), d.get("page"), d.get("w") or 1280)
+            data, mime = dj_scans.page_image(_str(d, "file", ""), d.get("page"), d.get("w") or 1280, ahead=bool(d.get("ahead")))
         except dj_scans.ScanError as e:
             # 类型写成 JSON 时 CherryPy 不替我们编码:自己编成字节
             cherrypy.response.headers["Content-Type"] = "application/json; charset=utf-8"

@@ -33,6 +33,7 @@ import { MUNDANE_HORARY_KINDS } from '../../divination/mundane/mundaneHorary';  
 import { MUNDANE_RULESETS } from '../../divination/mundane/ruleset';   // 世俗盘规则集(与世俗盘页同源)
 import { QUESITED_HOUSE_OPTIONS as GEO_QUESITED_HOUSE_OPTIONS, TURN_HOUSE_LABELS as GEO_TURN_HOUSE_LABELS, PCHART_ZODIAC_OPTIONS as GEO_PCHART_ZODIAC_OPTIONS } from '../../components/geomancy/geomancyOptions';
 import { LINGQI_ZHU_META, lingqiZhuChipLabel, lingqiZhuChipTitle } from '../../components/lingqi/lingqiSnapshot';   // 灵棋注家:齿轮文字与页面芯片同源
+import { LINGQIAN_VISIBLE_LABELS, LINGQIAN_CATEGORY_OPTIONS } from '../../components/lingqian/lingqianMeta';   // 灵签显示项 / 问类:齿轮与页面同源(轻表,不带签文数据)
 import { YESNO_MODE_LABEL as TAROT_YESNO_MODE_LABEL } from '../../components/tarot/engine/verdict';
 import { REVERSAL_MODES as TAROT_REVERSAL_MODES, REVERSAL_TEMPLATES as TAROT_REVERSAL_TEMPLATES } from '../../components/tarot/engine/reversalModes';   // 逆位读法档名与顺序取引擎(页面下拉同一张表)
 import { EXTRA_RETURN_SNAPSHOT_BODIES, EXTRA_RETURN_BODY_OPTIONS, EXTRA_RETURN_SNAPSHOT_COUNT, EXTRA_RETURN_COUNT_OPTIONS } from '../../components/astro/AstroExtraReturns';   // 多重回归星体表 / 回数档(与页面同源)
@@ -89,20 +90,20 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 	// (宿占/七政条目照旧,与页面九档同源)。
 	astrochart: { kind: 'record', fields: ASTRO_CHART_FIELDS.filter((f)=>f.name !== 'doubingSu28') },
 	// 聚合键改为只读:内容=辅盘页派生盘模块快照(只认本命主);57 个占星齿轮对它拨的是本命请求(病形④⑤),撤下。
-	astrochart_like: { kind: 'sectionsOnly', reason: '十三分盘/十二分盘/调波盘/龙盘:辅盘页对这张盘出过图就用那一份(只认本命主),没出过按缺省参数现算;重置盘/变换盘/黄道制只并辅盘页已出的。要按指定参数(调波数、重置地点等)取,请单独挂对应的那一张。' },
+	astrochart_like: { kind: 'sectionsOnly', reason: '十三分盘/十二分盘/调波盘/龙盘：辅盘页对这张盘出过图就用那一份(只认本命主)，没出过按缺省参数现算；重置盘/变换盘/黄道制只并辅盘页已出的。要按指定参数(调波数、重置地点等)取，请单独挂对应的那一张。' },
 	// 派生盘五键各自独立(读本键模块快照;内容勾选走各键 preset;要改盘参数到辅盘页重出)。
-	hellenastro: { kind: 'sectionsOnly', reason: '十三分盘:辅盘页对这张盘出过图就用那一份(只认本命主),没出过按出生信息现算;没有可调设置。' },
-	dwadasamsa: { kind: 'sectionsOnly', reason: '十二分盘:辅盘页对这张盘出过图就用那一份(只认本命主),没出过按出生信息现算;没有可调设置。' },
-	harmonic: { kind: 'record', emptyHint: '调波盘按出生信息现算;辅盘页按同一个调波数出过图就直接用那一份。', fields: [
+	hellenastro: { kind: 'sectionsOnly', reason: '十三分盘：辅盘页对这张盘出过图就用那一份(只认本命主)，没出过按出生信息现算；没有可调设置。' },
+	dwadasamsa: { kind: 'sectionsOnly', reason: '十二分盘：辅盘页对这张盘出过图就用那一份(只认本命主)，没出过按出生信息现算；没有可调设置。' },
+	harmonic: { kind: 'record', emptyHint: '调波盘按出生信息现算；辅盘页按同一个调波数出过图就直接用那一份。', fields: [
 		{ name: 'harmonic', label: '调波数 (1-360)', type: 'number', default: HARMONIC_DEFAULT, min: 1, max: 360, step: 1, group: '调波盘' },
 	] },
-	draconic: { kind: 'record', emptyHint: '龙盘按出生信息现算;辅盘页按同一宫位口径出过图就直接用那一份。', fields: [
+	draconic: { kind: 'record', emptyHint: '龙盘按出生信息现算；辅盘页按同一宫位口径出过图就直接用那一份。', fields: [
 		// 缺省 = 辅盘页保存的宫位口径(页面改过即随之)
 		{ name: 'draconicHouses', label: '宫位口径', type: 'select', default: 'whole', globalCurrent: ()=>{ try{ return require('../../components/auxchart/AstroDraconicLab').DRACONIC_PAGE_SETTINGS.load().houseMode; }catch(e){ return undefined; } }, group: '龙盘',
 			options: DRACONIC_HOUSE_MODES.map((v)=>({ value: v, label: DRACONIC_HOUSE_LABELS[v] })) },
 	] },
 	// 变换盘 / 黄道制:各项缺省 = 辅盘页保存值(globalCurrent);在这里改 = 只对这次挂载 / 这次调用生效,不动辅盘页的保存值
-	transformchart: { kind: 'record', emptyHint: '变换盘按辅盘页保存的变换种类与选项现算;在这里可单独指定这一次用哪种变换。', fields: [
+	transformchart: { kind: 'record', emptyHint: '变换盘按辅盘页保存的变换种类与选项现算；在这里可单独指定这一次用哪种变换。', fields: [
 		{ name: 'transformKind', label: '变换', type: 'select', default: 'inverted', globalCurrent: ()=>transformPageSetting('kind'), group: '变换盘', options: TRANSFORM_KIND_OPTIONS },
 		{ name: 'transformPlanet', label: '基准星', type: 'select', default: 'Moon', globalCurrent: ()=>transformPageSetting('planet'), group: '变换盘', options: TRANSFORM_PLANETS.map((v)=>({ value: v, label: AstroText.AstroMsgCN[v] || v })),
 			showWhen: (d)=>transformKindUses(d.transformKind, 'planet') },
@@ -113,12 +114,12 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 		{ name: 'transformVariant', label: '口径', type: 'select', default: 'improved', globalCurrent: ()=>transformPageSetting('variant'), group: '变换盘', options: [{ value: 'improved', label: '改进' }, { value: 'classic', label: '经典' }],
 			showWhen: (d)=>transformKindUses(d.transformKind, 'variant') },
 	] },
-	zodiacsystems: { kind: 'record', emptyHint: '黄道制按辅盘页保存的黄道版本现算;在这里可单独指定这一次用哪个版本。', fields: [
+	zodiacsystems: { kind: 'record', emptyHint: '黄道制按辅盘页保存的黄道版本现算；在这里可单独指定这一次用哪个版本。', fields: [
 		{ name: 'zodiacVersion', label: '黄道版本', type: 'select', default: 'z13a', globalCurrent: ()=>{ try{ return ZODIAC_PAGE_SETTINGS.load().version; }catch(e){ return undefined; } }, group: '黄道制', options: ZODIAC_VERSIONS.map((v)=>({ value: v.value, label: v.label })) },
 	] },
-	relocation: { kind: 'record', emptyHint: '重置盘:出生时刻不变,只换地点重算宫位与四角。两项都留空 = 辅盘页出过哪张用哪张,没出过按出生地(与本命相同)。', fields: [
-		{ name: 'relocLat', label: '重置地点·纬度 (北正南负;只给经度时取出生地纬度)', type: 'number', default: '', min: -90, max: 90, step: 0.0001, group: '重置盘', placeholder: '如 31.2304' },
-		{ name: 'relocLon', label: '重置地点·经度 (东正西负;只给纬度时取出生地经度)', type: 'number', default: '', min: -180, max: 180, step: 0.0001, group: '重置盘', placeholder: '如 121.4737' },
+	relocation: { kind: 'record', emptyHint: '重置盘：出生时刻不变，只换地点重算宫位与四角。两项都留空 = 辅盘页出过哪张用哪张，没出过按出生地(与本命相同)。', fields: [
+		{ name: 'relocLat', label: '重置地点·纬度 (北正南负；只给经度时取出生地纬度)', type: 'number', default: '', min: -90, max: 90, step: 0.0001, group: '重置盘', placeholder: '如 31.2304' },
+		{ name: 'relocLon', label: '重置地点·经度 (东正西负；只给纬度时取出生地经度)', type: 'number', default: '', min: -180, max: 180, step: 0.0001, group: '重置盘', placeholder: '如 121.4737' },
 	] },
 	indiachart: { kind: 'record', fields: INDIA_CHART_FIELDS, emptyHint: '印度盘按出生信息起盘，可调岁差制/分宫制。',
 		// 抽屉里换流派:像页面换派那样把宫制 / 岁差(及主大运)写成该派预设(之后仍可逐项再改)
@@ -190,7 +191,7 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 		{ name: 'yanqinXiuyaoMing', label: '宿曜本命宿', type: 'select', default: '', group: '演法·子系统', options: [{ value: '', label: '随本页输入(没填 = 不出)' }, ...XIUYAO_27.map((h)=>({ value: h, label: h }))] },
 		{ name: 'yanqinXiuyaoOther', label: '宿曜对方本命宿', type: 'select', default: '', group: '演法·子系统', showWhen: (d)=>!!(d && d.yanqinXiuyaoMing), options: [{ value: '', label: '不比相性(默认)' }, ...XIUYAO_27.map((h)=>({ value: h, label: h }))] },
 		// 拆字演禽:报数 + 笔顺是求测者报出的(起卦输入:助手不能经参数写具体值,只能用户在挂载卡里亲手填);留空 = 不出 [演法·拆字] 段
-		{ name: 'yanqinChaiziNum', label: '拆字报数(空=随本页输入,没填不出)', type: 'number', default: '', min: 1, max: 999999, group: '演法·子系统' },
+		{ name: 'yanqinChaiziNum', label: '拆字报数(空=随本页输入，没填不出)', type: 'number', default: '', min: 1, max: 999999, group: '演法·子系统' },
 		{ name: 'yanqinChaiziStrokes', label: '拆字笔顺(逗号分隔)', type: 'text', default: '', maxLength: 60, group: '演法·子系统', showWhen: (d)=>!!(d && d.yanqinChaiziNum) },
 	] },
 	// qizhengkin:页面设置走 fetchKinastroQizheng 专用请求(qizhengKin* 键)+localStorage,与挂载
@@ -272,8 +273,8 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 		] },
 		{ name: 'beijiKe', label: '刻（手动时）', type: 'select', default: '', group: '取数',
 			showWhen: (d)=>d.beijiKeMode === 'manual', options: [{ value: '', label: '自出（按时刻推刻）' }, ...BEIJI_KE_OPTIONS] },
-		{ name: 'beijiLookupCode', label: '条文码(空=不查;取数字前 4 位,不足 4 位不查)', type: 'text', default: '', group: '取数' },   // webbeijisrv 173-192
-		{ name: 'beijiKeyword', label: '关键词(空=不筛;少于 2 字不检索)', type: 'text', default: '', group: '取数' },
+		{ name: 'beijiLookupCode', label: '条文码(空=不查；取数字前 4 位，不足 4 位不查)', type: 'text', default: '', group: '取数' },   // webbeijisrv 173-192
+		{ name: 'beijiKeyword', label: '关键词(空=不筛；少于 2 字不检索)', type: 'text', default: '', group: '取数' },
 	] },
 	nanji: { kind: 'record', group: '南极神数', fields: [
 		// 值域与页面 / 后端同名:''=随盘 / solar=公历精算 / manual=手动古法(后端只认 manual;
@@ -285,7 +286,7 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 			{ value: '', label: '随盘（默认）' }, { value: '1', label: '立春后' }, { value: '0', label: '立春前' },
 		], showWhen: (d)=>d.nanjiMode === 'manual' },
 		{ name: 'nanjiLunarYear', label: '历年(空=自出)', type: 'number', default: '', group: '起盘', showWhen: (d)=>d.nanjiMode === 'manual' },
-		{ name: 'nanjiSolarMonth', label: '节月(节气月序,寅=1;空=自出)', type: 'number', default: '', min: 1, max: 12, group: '起盘', showWhen: (d)=>d.nanjiMode === 'manual' },
+		{ name: 'nanjiSolarMonth', label: '节月(节气月序，寅=1；空=自出)', type: 'number', default: '', min: 1, max: 12, group: '起盘', showWhen: (d)=>d.nanjiMode === 'manual' },
 		{ name: 'nanjiHourZhi', label: '时支(空=自出)', type: 'select', default: '', group: '起盘', showWhen: (d)=>d.nanjiMode === 'manual',
 			options: [{ value: '', label: '自出' }, ...DIZHI_12.map((z)=>({ value: z, label: z }))] },
 		{ name: 'nanjiDayGan', label: '日干(空=自出)', type: 'select', default: '', group: '起盘', showWhen: (d)=>d.nanjiMode === 'manual',
@@ -304,7 +305,7 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 		{ name: 'nanjiDegree', label: '宿度(空=1 度)', type: 'number', default: '', min: 0, max: 30, step: 0.5, group: '推演' },   // 与页面同值域(0 可达)
 	] },
 	chunzi: { kind: 'record', group: '蠢子数', fields: [
-		// 刻法/刻数只改起盘段「刻法/刻」两行(条文库无时辰×刻同诗,候选条文不随刻变)——标签明示「仅标注」
+		// 刻法/刻数只改起盘段「刻法/刻」两行(候选条文不随刻变;按刻的诗句在考刻页)——标签明示「仅标注」
 		{ name: 'chunziKeMode', label: '刻法（仅标注）', type: 'select', default: '', blankFollowsBaseline: true, group: '取数', options: [
 			{ value: '', label: '随盘（默认）' }, { value: 'auto', label: '自动换算' }, { value: 'manual', label: '手动指定' }, { value: 'none', label: '不取刻数' },   // 补页面有的档
 		] },
@@ -321,7 +322,7 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 			options: [{ value: '', label: '按本命时支' }, ...DIZHI_12.map((z)=>({ value: z, label: z }))] },
 		{ name: 'chunziLookupCode', label: '条文代码(空=不查)', type: 'text', default: '', group: '筛选' },
 		{ name: 'chunziKeyword', label: '关键词(空=不筛)', type: 'text', default: '', group: '筛选' },
-		{ name: 'chunziTags', label: '多标签(逗号分隔;空=不筛)', type: 'text', default: '', group: '筛选' },
+		{ name: 'chunziTags', label: '多标签(逗号分隔；空=不筛)', type: 'text', default: '', group: '筛选' },
 		// 档值是字符串(与页面同);旧记录 / 旧模板存的是数字 → 归一成字符串才对得上档
 		{ name: 'chunziResultLimit', label: '显示数量', type: 'select', default: '', group: '筛选', options: [{ value: '', label: '默认（20条）' }, ...CHUNZI_RESULT_LIMIT_OPTIONS],
 			normalize: (v)=>(v === undefined || v === null ? v : `${v}`) },   // 档位与页面同
@@ -405,16 +406,16 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 		{ name: 'classicKey', label: '经典', type: 'select', default: 'huangji_jingshi_shu', group: '典籍',
 			options: [
 				// 档名与皇极页同(页面下拉显示后端经典表的书名)
-				{ value: 'huangji_jingshi_shu', label: '皇極經世書' },
-				{ value: 'xinyi_fawei', label: '皇極經世心易發微' },
-				{ value: 'guanwu_yanyi', label: '皇極經世觀物外篇衍義' },
+				{ value: 'huangji_jingshi_shu', label: '皇极经世书' },
+				{ value: 'xinyi_fawei', label: '皇极经世心易发微' },
+				{ value: 'guanwu_yanyi', label: '皇极经世观物外篇衍义' },
 			] },
 		// 挂载缺省改为起心易(与页面缺省 datetime 同,此前挂载「不算心易」与页面快照两处不同形);标签统一用页面文案
 		{ name: 'xinyiMethod', label: '起卦法', type: 'select', default: 'datetime', group: '心易發微',
 			optionShown: (o)=>o.value !== 'none',   // 页面没有「不算心易」:只在存档已是它时列出
 			options: [
 				{ value: 'none', label: '不算心易' },
-				{ value: 'datetime', label: '年月日時起卦(默认)' },
+				{ value: 'datetime', label: '年月日时起卦(默认)' },
 				{ value: 'number', label: '先天数起卦' },
 				// 值须与页面 HuangJiMain 选项/后端 webwangjisrv._xinyi_result 同键('character'/'direction');
 				// 此前写 'strokes'/'object' → 后端不识一律回落「两数起卦」,笔画/物象四齿轮恒死(页面本身用对键)。
@@ -431,7 +432,7 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 			options: ['南', '北', '東', '西', '東南', '東北', '西南', '西北', '中'].map((g)=>({ value: g, label: g })) },   // 与页面同含「中」
 	] },
 	// 合盘:两盘技法无法单命主重算,快照单源=合盘页所存(选项在合盘页改即重存)。
-	relative: { kind: 'sectionsOnly', reason: '合盘须两张盘,挂载读合盘页当前所存快照;要改关系类型/两盘请到合盘页操作,改后即自动更新。' },
+	relative: { kind: 'sectionsOnly', reason: '合盘须两张盘，挂载读合盘页当前所存快照；要改关系类型/两盘请到合盘页操作，改后即自动更新。' },
 
 	// ---- A 类：星运（主限法 + 三分主星 / Balbillus / 关键点 可调；其余推运参数固定=现状则空 schema）----
 	// 拆分（P5）：表格用年限范围(pdYears,无 datetime)，盘用单一时刻(datetime,无 pdYears)。
@@ -513,7 +514,7 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 			{ value: 'absolute', label: '按绝对时刻' },
 		] },
 		{ name: 'dayunPrecision', label: '起运精度', type: 'select', default: 'precise', globalCurrent: ()=>storedBaziOptValue('dayunPrecision'), group: '盘法', options: [
-			{ value: 'precise', label: '精确(年月日,默认)' },
+			{ value: 'precise', label: '精确(年月日，默认)' },
 			{ value: 'integer', label: '整数(取整岁)' },
 		] },
 		{ name: 'cangVersion', label: '藏干版本', type: 'select', default: 'common', globalCurrent: ()=>storedBaziOptValue('cangVersion'), group: '盘法', options: [
@@ -567,10 +568,10 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 		] },
 		// 多运限(批A)：流年(逗号年份串) / 流月(节气月序1–12) / 流日(锚定首流年首流月,公历日1–31) / 流时(时辰序0–11)。
 		// 全空(默认)=不追加多运限段=现状(守「默认即现状」)。流月读现成 subDirect[].flowMonths；流日/流时调 buildFlowDays/Hours。
-		{ name: 'liunianSel', label: '流年(公历年,逗号分隔,如 2024,2025)', type: 'text', default: '', group: '运限' },
-		{ name: 'liuyueSel', label: '流月(节气月序1–12,可多选)', type: 'multiselect', default: [], group: '运限', options: LUNAR_MONTH_OPTIONS },
-		{ name: 'liuriSel', label: '流日(公历日1–31,可多选,取首流年首流月那个节气月里的该日)', type: 'multiselect', default: [], group: '运限', options: LUNAR_DAY_OPTIONS },
-		{ name: 'liushiSel', label: '流时(时辰序0–11子起,可多选,锚定首流日)', type: 'multiselect', default: [], group: '运限', options: SHICHEN_OPTIONS },
+		{ name: 'liunianSel', label: '流年(公历年，逗号分隔，如 2024,2025)', type: 'text', default: '', group: '运限' },
+		{ name: 'liuyueSel', label: '流月(节气月序1–12，可多选)', type: 'multiselect', default: [], group: '运限', options: LUNAR_MONTH_OPTIONS },
+		{ name: 'liuriSel', label: '流日(公历日1–31，可多选，取首流年首流月那个节气月里的该日)', type: 'multiselect', default: [], group: '运限', options: LUNAR_DAY_OPTIONS },
+		{ name: 'liushiSel', label: '流时(时辰序0–11子起，可多选，锚定首流日)', type: 'multiselect', default: [], group: '运限', options: SHICHEN_OPTIONS },
 	] },
 	ziwei: { kind: 'record', fields: [
 		...ZIWEI_TIME_FIELDS,
@@ -585,7 +586,7 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 		] },
 		// 四化流派选 custom 时的随盘自定义表(JSON,形状 {"干":["禄星","权星","科星","忌星"]});
 		// 留空=custom 档回落本机编辑器所存表。builder 端 normalizeSihuaCustomTable 校验,坏值不注入。
-		{ name: 'sihuaCustomTable', label: '自定义四化表(JSON,配合流派=自定义)', type: 'text', default: '', group: '流派', showWhen: (d)=>d.sihuaSchool === 'custom',
+		{ name: 'sihuaCustomTable', label: '自定义四化表(JSON，配合流派=自定义)', type: 'text', default: '', group: '流派', showWhen: (d)=>d.sihuaSchool === 'custom',
 			placeholder: '{"甲":["廉贞","破军","武曲","太阳"],...} 留空=用本机表' },
 		// [Windows #80] 运限组提前:此前排在 40 项的最末组(时间换算→流派→传本 19 项→流派叠层 10 项→运限),
 		//   460px 抽屉里要一路滚到底才看得见,用户报障「似乎没找着流年的勾选项」。仅调声明顺序,渲染按声明序分组。
@@ -598,14 +599,14 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 			{ value: '0', label: '男顺女逆（默认）' }, { value: '1', label: '阳男阴女顺（阴男阳女逆）' },
 		] },
 		// 大限按起运岁序选(第 1 个 = 起运那一限);旧版按命盘宫位序(随盘变,档名说不清是哪一限)的 daxianSel 照旧读,只在存档里有值时才显示
-		{ name: 'daxianOrd', label: '大限(第 N 个,按起运岁序;可多选)', type: 'multiselect', default: [], group: '运限', options: ZIWEI_DAXIAN_ORD_OPTIONS },
-		{ name: 'daxianSel', label: '大限·旧版(命盘宫位序 0–11;请改用上一项)', type: 'multiselect', default: [], group: '运限', options: ZIWEI_DAXIAN_OPTIONS, showWhen: (d)=>{ const v = d ? d.daxianSel : undefined; return Array.isArray(v) ? v.length > 0 : (v !== undefined && v !== null && `${v}`.trim() !== ''); } },   // 只由自己有没有值决定(显式给了就出、不被剪)
+		{ name: 'daxianOrd', label: '大限(第 N 个，按起运岁序；可多选)', type: 'multiselect', default: [], group: '运限', options: ZIWEI_DAXIAN_ORD_OPTIONS },
+		{ name: 'daxianSel', label: '大限·旧版(命盘宫位序 0–11；请改用上一项)', type: 'multiselect', default: [], group: '运限', options: ZIWEI_DAXIAN_OPTIONS, showWhen: (d)=>{ const v = d ? d.daxianSel : undefined; return Array.isArray(v) ? v.length > 0 : (v !== undefined && v !== null && `${v}`.trim() !== ''); } },   // 只由自己有没有值决定(显式给了就出、不被剪)
 		// [Windows #80] 标签此前叫「流年小限」——用户找「流年」找不着(报障原话「紫微挂载设置里似乎没找着流年的勾选项」)。
 		//   这里留空≠不给流年:[运限概览] 段无条件给全大限×流年的年份干支映射;填年份才另出该年的完整流曜与四化落宫。
-		{ name: 'liunianSel', label: '流年(公历年,逗号分隔,如 1996,2000;小限随年并出;留空=只看运限概览)', type: 'text', default: '', group: '运限' },
-		{ name: 'liuyueSel', label: '流月(农历月1–12,可多选)', type: 'multiselect', default: [], group: '运限', options: LUNAR_MONTH_OPTIONS },
-		{ name: 'liuriSel', label: '流日(农历日1–30,可多选,锚定首个上层;当月是小月则三十不出)', type: 'multiselect', default: [], group: '运限', options: ZIWEI_LUNAR_DAY_OPTIONS },
-		{ name: 'liushiSel', label: '流时(时辰序0–11子起,可多选,锚定首个上层)', type: 'multiselect', default: [], group: '运限', options: SHICHEN_OPTIONS },
+		{ name: 'liunianSel', label: '流年(公历年，逗号分隔，如 1996,2000；小限随年并出；留空=只看运限概览)', type: 'text', default: '', group: '运限' },
+		{ name: 'liuyueSel', label: '流月(农历月1–12，可多选)', type: 'multiselect', default: [], group: '运限', options: LUNAR_MONTH_OPTIONS },
+		{ name: 'liuriSel', label: '流日(农历日1–30，可多选，锚定首个上层；当月是小月则三十不出)', type: 'multiselect', default: [], group: '运限', options: ZIWEI_LUNAR_DAY_OPTIONS },
+		{ name: 'liushiSel', label: '流时(时辰序0–11子起，可多选，锚定首个上层)', type: 'multiselect', default: [], group: '运限', options: SHICHEN_OPTIONS },
 
 		// 传本/排盘开关(本地引擎):任一非默认 → buildZiweiSnapshotForParams 临时覆盖 ZWEngineOptions 并以本地引擎重排盘+重算格局,
 		// 使挂载/导出快照与该盘传本设置一致;全默认(缺省·被 pruneOptionsToNonDefault 剪掉不进 record)=回退全局单例=现状逐字节一致。
@@ -625,7 +626,7 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 		{ name: 'brightnessSource', label: '星曜亮度', type: 'select', default: 'zi_jian', globalCurrent: ()=>ziweiGlobalValue('brightnessSource'), group: '传本', options: ZW_BRIGHTNESS_SOURCE_OPTIONS },
 		// 亮度=自定义时的随盘亮度表(JSON,形状 {"星":{"支":"档"}};档=庙旺得地利平闲不陷)。
 		// 留空=custom 档回落本机编辑器所存表;builder 端 normalizeBrightnessCustomTable 校验,坏值不注入。
-		{ name: 'brightnessCustomTable', label: '自定义亮度表(JSON,配合亮度=自定义)', type: 'text', default: '', group: '传本', showWhen: (d)=>d.brightnessSource === 'custom',
+		{ name: 'brightnessCustomTable', label: '自定义亮度表(JSON，配合亮度=自定义)', type: 'text', default: '', group: '传本', showWhen: (d)=>d.brightnessSource === 'custom',
 			placeholder: '{"紫微":{"子":"平","丑":"庙"},...} 留空=用本机表' },
 		{ name: 'lifeMasterBy', label: '命主取法', type: 'select', default: 'ming_branch', globalCurrent: ()=>ziweiGlobalValue('lifeMasterBy'), group: '传本', options: ZW_LIFE_MASTER_BY_OPTIONS },
 		{ name: 'changshengStart', label: '长生十二神', type: 'select', default: 'shui_tu', globalCurrent: ()=>ziweiGlobalValue('changshengStart'), group: '传本', options: ZW_CHANGSHENG_START_OPTIONS },
@@ -653,7 +654,7 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 		{ name: 'flowLuanXi', label: '流鸾流喜(运限流曜)', type: 'switch', default: 0, globalCurrent: ()=>ziweiGlobalValue('flowLuanXi'), group: '流派叠层', options: ON_OFF, normalize: ZW_SWITCH01 },
 		{ name: 'flowHuoLing', label: '流火流铃(运限流曜)', type: 'switch', default: 0, globalCurrent: ()=>ziweiGlobalValue('flowHuoLing'), group: '流派叠层', options: ON_OFF, normalize: ZW_SWITCH01 },
 		{ name: 'flowShenshaOnChart', label: '流年神煞上盘(将前/岁前随流年)', type: 'switch', default: 0, globalCurrent: ()=>ziweiGlobalValue('flowShenshaOnChart'), group: '流派叠层', options: ON_OFF, normalize: ZW_SWITCH01 },
-		{ name: 'taiSuiRelatives', label: '太岁关系人(支[:角色[:性别]],如 午:母:female 子)', type: 'text', default: '', globalCurrent: ()=>ziweiGlobalValue('taiSuiRelatives'), group: '流派叠层', showWhen: (d)=>(`${d.taiSuiRuGua}` === '1' || d.taiSuiRuGua === true),   /* 需开紫云太岁入卦 */
+		{ name: 'taiSuiRelatives', label: '太岁关系人(支[:角色[:性别]]，如 午:母:female 子)', type: 'text', default: '', globalCurrent: ()=>ziweiGlobalValue('taiSuiRelatives'), group: '流派叠层', showWhen: (d)=>(`${d.taiSuiRuGua}` === '1' || d.taiSuiRuGua === true),   /* 需开紫云太岁入卦 */
 			// text→[{branch,role,sex}] 归一(与 live UI 同结构):否则 buildZiweiOverlayLines/taiSuiRuGua 的 Array.isArray 判死、挂载侧太岁入卦段静默丢失。
 			// 文法扩展 `支[:角色[:性别]]`;裸支向后兼容(role/sex 空)。
 			normalize: (v)=>{ if(Array.isArray(v)){ return v; } const bs = `${v == null ? '' : v}`.split(/[,，\s]+/).map((x)=>x.trim()).filter(Boolean); return bs.map((tok)=>{ const seg = tok.split(/[:：]/); return { branch: seg[0], role: seg[1] || '', sex: seg[2] || '' }; }); } },
@@ -769,10 +770,23 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 			{ value: 'true', label: '真交点（默认）' },
 			{ value: 'mean', label: '平交点' },
 		] },
-		{ name: 'spiritQuadrant', label: '灵名字母·象限', type: 'select', default: 1, pageStoreBound: true, globalCurrent: ()=>storedPageSetting('horosa.zhufang.settings.v1', 'spiritQuadrant', [1, 2, 3]), options: [
+		{ name: 'spiritQuadrant', label: '灵名字母·取哪四宫的宫头主星', type: 'select', default: 1, pageStoreBound: true, globalCurrent: ()=>storedPageSetting('horosa.zhufang.settings.v1', 'spiritQuadrant', [1, 2, 3]), options: [
 			{ value: 1, label: '1 · 4 · 7 · 10 宫（默认）' },
 			{ value: 2, label: '2 · 5 · 8 · 11 宫' },
 			{ value: 3, label: '3 · 6 · 9 · 12 宫' },
+		] },
+	] },
+	// 姓名学:纯前端按命盘的姓名 / 性别重算;齿轮与姓名页左栏「选项」同两项,缺省跟姓名页保存值
+	// 字段名带 xingming 前缀(记录键平铺,detail 这类短名会与别的技法相撞)
+	// 姓名事盘把存下那一刻的两项口径存在 payload.options(surnameMode / detail):挂载基线平铺键缺席时取它,齿轮显示的就是这条存下的口径
+	xingming: { kind: 'record', recordPayloadKeys: [['xingmingSurnameMode', 'surnameMode'], ['xingmingDetail', 'detail']], fields: [
+		{ name: 'xingmingSurnameMode', label: '复姓识别', type: 'select', default: 'auto', pageStoreBound: true, globalCurrent: ()=>storedPageSetting('horosa.xingming.settings.v1', 'surnameMode', ['auto', 'single']), options: [
+			{ value: 'auto', label: '自动认《百家姓》复姓（默认）' },
+			{ value: 'single', label: '一律按单姓' },
+		] },
+		{ name: 'xingmingDetail', label: '释义', type: 'select', default: 'brief', pageStoreBound: true, globalCurrent: ()=>storedPageSetting('horosa.xingming.settings.v1', 'detail', ['brief', 'full']), options: [
+			{ value: 'brief', label: '简要（默认）' },
+			{ value: 'full', label: '详细（附吉凶依据与特别数）' },
 		] },
 	] },
 	// 东亚诸术:纯前端按出生资料重算(易卦星盘另取本命盘);齿轮与页面左栏同两项
@@ -791,11 +805,9 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 		{ name: 'dongyaFlowYear', label: '流年(留空 = 今年)', type: 'number', default: '', min: 1, max: 9999, group: '流年', placeholder: '空 → 今年', blankFollowsBaseline: true },
 	] },
 	yizhangjing: { kind: 'record', fields: [
-		// 一掌经只用时支不用时干:「晚子时·时柱进次日」在本技法无产物差异(差分闸 40 次零差分),撤下;日界(日柱→神煞合参层)与时间算法保留。
-		// 日界只进「神煞合参层」(一掌经本体只用时支):合参层关时隐藏、不计数不下发
-		...TIME_FIELDS_WITH_MEAN.filter((f)=>f.name !== 'lateZiHourUseNextDay').map((f)=>(f.name === 'after23NewDay'
-			? { ...f, label: '日界（日柱换日;仅神煞合参层）', showWhen: (d)=>(d.shenshaLayer === true || `${d.shenshaLayer}` === '1') }
-			: f)),
+		// 一掌经只用时支不用时干:「晚子时·时柱进次日」在本技法无产物差异(差分闸 40 次零差分),撤下;日界(农历日 → 日宫、时宫;神煞合参的日柱)与时间算法保留。
+		// 日界:23 点以后出生的,农历日进不进次日(日宫、时宫跟着变),神煞合参的日柱也用它
+		...TIME_FIELDS_WITH_MEAN.filter((f)=>f.name !== 'lateZiHourUseNextDay'),
 		{ name: 'shunniRule', label: '顺逆规则', type: 'select', default: 'yangNanYinNv', group: '排盘分歧', options: [
 			{ value: 'yangNanYinNv', label: '阳男阴女（默认）' },
 			{ value: 'menShunNvNi', label: '男顺女逆' },
@@ -936,7 +948,7 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 		{ name: 'school', label: '流派', type: 'select', default: 'main', group: '起课', options: [
 			{ value: 'main', label: '主流六宫（默认）' }, { value: 'dao', label: '道门九宫' },
 		] },
-		{ name: 'showOneThree', label: '一↔三(跨传关系行;古籍无定论,只列关系)', type: 'switch', options: ON_OFF, default: true, group: '判读',
+		{ name: 'showOneThree', label: '一↔三(跨传关系行；古籍无定论，只列关系)', type: 'switch', options: ON_OFF, default: true, group: '判读',
 			normalize: (v)=>(v === true || v === 1 || v === '1'), showWhen: (d)=>d.school === 'dao' },
 	] },
 	// 小成图:卦(起卦所出)=冻结值,起卦法/配数流派皆不登(重配=伪造卦);用宫可重排推演。
@@ -956,7 +968,7 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 		// 原写「留空=不列流月」,但 builder 是 `o.liuYueMonth || 1`(与右栏同源:未选即按正月),
 		// 留空与选「1月」逐字同产 —— 「不列」这一档在本技法根本不可表达。按实况改文案(输出零变化)。
 		{ name: 'liuYueMonth', label: '流月(留空=按正月)', type: 'select', default: '', group: '推演', options: [
-			{ value: '', label: '正月（默认·与右栏同源,未选即按正月）' },
+			{ value: '', label: '正月（默认·与右栏同源，未选即按正月）' },
 			...FEIGONG_LIU_YUE_MONTH_NAMES.map((m, i)=>({ value: i + 1, label: `${m}月` })),   // 档名与右栏流月下拉同
 		] },
 		{ name: 'koujing', label: '河魁口径', type: 'select', default: 'zheng', group: '推演', options: [
@@ -1005,9 +1017,9 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 	// localScopeHint:助手改技法本地设置时的作用范围 —— 七政页每个实例只在头一次打开时补一次空(ensureGuolaoDefaults;主 Tab 切走不卸载),
 	// 打开时是「坚七政」样式则不补,切到别的样式后左栏字段头一次有变化(换盘、改时间地点或改左栏任一项)时补到那时的盘上
 	guolao: { kind: 'localStorage', fields: GUOLAO_FIELDS,
-		localScopeHint: '只在本次运行头一次打开七政页时补一次(打开时星盘样式若是「坚七政」,改为切到别的样式后、左栏头一次有变化时补到那时的盘上 —— 换盘、改时间地点或改左栏任一项都算):那张盘未载入记录、该项仍为出厂值才补上;此后新开的盘、当前已载入的盘都不变,重开软件后再补(改当前盘请用户在七政页左栏选;AI 分析口径用 facet=mount)',
+		localScopeHint: '只在本次运行头一次打开七政页时补一次(打开时星盘样式若是「坚七政」，改为切到别的样式后、左栏头一次有变化时补到那时的盘上 —— 换盘、改时间地点或改左栏任一项都算)：那张盘未载入记录、该项仍为出厂值才补上；此后新开的盘、当前已载入的盘都不变，重开软件后再补(改当前盘请用户在七政页左栏选；AI 分析口径用 facet=mount)',
 		// 审批卡与写入回包给用户看的同义句(不写参数名、不用「请用户…」)
-		localScopeHintForUser: '生效时机:本次打开软件后第一次进入七政页时,对还没载入记录、这一项仍是默认值的盘补上(进页时星盘样式若是「坚七政」,则在切到别的样式后、左栏第一次有变化时补上 —— 换盘、改时间地点或改左栏任一项都算);之后新开的盘和已载入的盘不受影响,下次重开软件再进七政页时再补。要改当前这张盘,请在七政页左栏选;只想改 AI 分析用的设置,请到 AI 分析的「挂载设置」' },
+		localScopeHintForUser: '生效时机：本次打开软件后第一次进入七政页时，对还没载入记录、这一项仍是默认值的盘补上(进页时星盘样式若是「坚七政」，则在切到别的样式后、左栏第一次有变化时补上 —— 换盘、改时间地点或改左栏任一项都算)；之后新开的盘和已载入的盘不受影响，下次重开软件再进七政页时再补。要改当前这张盘，请在七政页左栏选；只想改 AI 分析用的设置，请到 AI 分析的「挂载设置」' },
 
 	// ---- D 类 / 无重算：只暴露内容勾选 ----
 	// 换流派像页面 UranianDialMain.changeSchool 一样套该派预设(中点 / 个人点容许度、六宫框、严格因子集);选回「随全局」四项回随全局。
@@ -1039,17 +1051,17 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 		] },
 	] },
 	// 老黄历:纯日期确定复算,无齿轮
-	huangli: { kind: 'sectionsOnly', reason: '老黄历按起课日期确定复算,无可调参数;内容勾选照常。' },
+	huangli: { kind: 'sectionsOnly', reason: '老黄历按起课日期确定复算，无可调参数；内容勾选照常。' },
 	// 黄历择日:日课判定同 huangli 零参数;择吉三段随宿主快照槽实时产出,内容勾选照常。
-	huanglizeri: { kind: 'sectionsOnly', reason: '黄历择日日课零可调参数;择吉配置/条件/命中随快照实时产出。' },
+	huanglizeri: { kind: 'sectionsOnly', reason: '黄历择日日课零可调参数；择吉配置/条件/命中随快照实时产出。' },
 	// 八字择日:盘面口径随宿主工作台(与主八字页同枚举),快照槽实时产出;挂载复算不适用。
-	bazizeri: { kind: 'sectionsOnly', reason: '八字择日盘面口径由择日工作台冻结,快照(八字全文+择时三段)实时产出;内容勾选照常。' },
-	taiyizeri: { kind: 'sectionsOnly', reason: '太乙择日盘面口径由择日工作台冻结,快照(太乙全文+择时三段)实时产出;内容勾选照常。' },
-	ziweizeri: { kind: 'sectionsOnly', reason: '紫微择日盘面口径由择日工作台冻结,快照(紫微全文+择时三段)实时产出;内容勾选照常。' },
-	liurengzeri: { kind: 'sectionsOnly', reason: '六壬择日盘面口径由择日工作台冻结,快照(六壬全文+择时三段)实时产出;内容勾选照常。' },
-	sanshizeri: { kind: 'sectionsOnly', reason: '三式择日盘面口径由择日工作台冻结,快照(三式合一全文+择时三段)实时产出;内容勾选照常。' },
-	qizhengzeri: { kind: 'sectionsOnly', reason: '七政择日盘面口径由择日工作台冻结,快照(七政全文+择时三段)实时产出;内容勾选照常。' },
-	indiazeri: { kind: 'sectionsOnly', reason: '印度择日盘面口径由择日工作台冻结,快照(印占全文+择时三段)实时产出;内容勾选照常。' },
+	bazizeri: { kind: 'sectionsOnly', reason: '八字择日盘面口径由择日工作台冻结，快照(八字全文+择时三段)实时产出；内容勾选照常。' },
+	taiyizeri: { kind: 'sectionsOnly', reason: '太乙择日盘面口径由择日工作台冻结，快照(太乙全文+择时三段)实时产出；内容勾选照常。' },
+	ziweizeri: { kind: 'sectionsOnly', reason: '紫微择日盘面口径由择日工作台冻结，快照(紫微全文+择时三段)实时产出；内容勾选照常。' },
+	liurengzeri: { kind: 'sectionsOnly', reason: '六壬择日盘面口径由择日工作台冻结，快照(六壬全文+择时三段)实时产出；内容勾选照常。' },
+	sanshizeri: { kind: 'sectionsOnly', reason: '三式择日盘面口径由择日工作台冻结，快照(三式合一全文+择时三段)实时产出；内容勾选照常。' },
+	qizhengzeri: { kind: 'sectionsOnly', reason: '七政择日盘面口径由择日工作台冻结，快照(七政全文+择时三段)实时产出；内容勾选照常。' },
+	indiazeri: { kind: 'sectionsOnly', reason: '印度择日盘面口径由择日工作台冻结，快照(印占全文+择时三段)实时产出；内容勾选照常。' },
 	// 通书择日:齿轮落 payload.tongshu(regenerate 读 {...defaults, ...p.tongshu} —— 该读点此前无任何写入方)
 	// 缺省 = 通书页保存的设置(页面起断读的就是它;重算的底同源,见 regenCase 'tongshu')—— 此前缺省恒董公 / 嫁娶,页面改过流派的用户 AI 按另一派断
 	tongshu: { kind: 'payload', optionsPath: 'tongshu', group: '通书择日', fields: [
@@ -1109,20 +1121,20 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 			out.school = value;
 			return out;
 		},
-		emptyHint: '卦象与动爻取自已存起卦结果、恒不重起;以下皆为判读口径。' },
+		emptyHint: '卦象与动爻取自已存起卦结果、恒不重起；以下皆为判读口径。' },
 	tongshefa: { kind: 'sectionsOnly', reason: '统摄法基于已起卦象的确定性结果，仅可调纳入内容、不可重算。' },
 	// 已存的世俗盘事盘照旧直读存档快照;按起课时间起 / 拨了下面的设置时现算(aiAnalysisContext/regenMundane,正文与页面同一个构建函数)
 	// 基线:存档层在盘壳 extra(页面存为事盘与 AI 建档同形),展平成齿轮字段名,顶层齿轮键压存档 —— 与重算同一份展平
-	mundane: { kind: 'payload', optionsPath: '', baselineSource: (payload)=>flattenMundaneStored(payload), emptyHint: '世俗盘按问事时刻定起盘时刻:入宫盘取当年(或指定年份)的节气入宫时刻;新满月 / 日月食取问事之前最近的一次;地区盘取所选地区的建置时刻(不选 = 本盘时间地点即建置);行星周期与世运卜卦就用问事时刻;恒星派入境 / 吠陀世运取当年(或指定年份)的恒星入境时刻。问事时刻:AI 建的世俗盘事盘起课时间存成了事件时刻,原来问事的那一刻另存(事盘编辑里可见);页面存的、或之后改过起课时间的,问事时刻就是起课时间。', fields: [
+	mundane: { kind: 'payload', optionsPath: '', baselineSource: (payload)=>flattenMundaneStored(payload), emptyHint: '世俗盘按问事时刻定起盘时刻：入宫盘取当年(或指定年份)的节气入宫时刻；新满月 / 日月食取问事之前最近的一次；地区盘取所选地区的建置时刻(不选 = 本盘时间地点即建置)；行星周期与世运卜卦就用问事时刻；恒星派入境 / 吠陀世运取当年(或指定年份)的恒星入境时刻。问事时刻：AI 建的世俗盘事盘起课时间存成了事件时刻，原来问事的那一刻另存(事盘编辑里可见)；页面存的、或之后改过起课时间的，问事时刻就是起课时间。', fields: [
 		{ name: 'mundaneType', label: '盘种', type: 'select', default: 'ingress', group: '世俗盘', options: [
 			{ value: 'ingress', label: '入宫盘' }, { value: 'newmoon', label: '新月图' }, { value: 'fullmoon', label: '满月图' }, { value: 'solecl', label: '日食图' }, { value: 'lunecl', label: '月食图' },
 			{ value: 'region', label: '地区盘' }, { value: 'cycles', label: '行星周期' }, { value: 'solunar', label: '恒星派入境' }, { value: 'vedicmundane', label: '吠陀世运' }, { value: 'mundanehorary', label: '世运卜卦' },
 		] },
 		{ name: 'ingressTerm', label: '入宫节气', type: 'select', default: '春分', group: '世俗盘', options: ['春分', '夏至', '秋分', '冬至'].map((v)=>({ value: v, label: v })), showWhen: (d)=>(d.mundaneType || 'ingress') === 'ingress' },
-		{ name: 'ingressYear', label: '年份(空 = 起课那年;AI 建的事盘按问事那年)', type: 'number', default: '', min: -12999, max: 16799, step: 1, group: '世俗盘', showWhen: (d)=>['ingress', 'solunar', 'vedicmundane'].indexOf(d.mundaneType || 'ingress') >= 0 },
+		{ name: 'ingressYear', label: '年份(空 = 起课那年；AI 建的事盘按问事那年)', type: 'number', default: '', min: -12999, max: 16799, step: 1, group: '世俗盘', showWhen: (d)=>['ingress', 'solunar', 'vedicmundane'].indexOf(d.mundaneType || 'ingress') >= 0 },
 		{ name: 'regionKey', label: '地区', type: 'select', default: '', group: '世俗盘', showWhen: (d)=>d.mundaneType === 'region', options: [{ value: '', label: '本盘时间地点即建置' }].concat(Object.keys(REGION_CHARTS).map((k)=>({ value: k, label: REGION_CHARTS[k].cn }))) },
 		{ name: 'regionCandidate', label: '建置时刻候选', type: 'select', default: 'a', group: '世俗盘', showWhen: (d)=>d.mundaneType === 'region' && !!d.regionKey, options: [{ value: 'a', label: '首候选(最通行)' }, { value: 'b', label: '候选 b' }, { value: 'c', label: '候选 c' }] },
-		{ name: 'regionTargetYear', label: '推运目标年(空 = 起课那年,AI 建的事盘按问事那年;起课时间就是建置时刻或本盘即建置时取今年)', type: 'number', default: '', min: -12999, max: 16799, step: 1, group: '世俗盘', showWhen: (d)=>d.mundaneType === 'region' },
+		{ name: 'regionTargetYear', label: '推运目标年(空 = 起课那年，AI 建的事盘按问事那年；起课时间就是建置时刻或本盘即建置时取今年)', type: 'number', default: '', min: -12999, max: 16799, step: 1, group: '世俗盘', showWhen: (d)=>d.mundaneType === 'region' },
 		{ name: 'solunarType', label: '入境盘种', type: 'select', default: 'capsolar', group: '世俗盘', showWhen: (d)=>d.mundaneType === 'solunar', options: SOLUNAR_TYPES.map((t)=>({ value: t.key, label: t.cn })) },
 		{ name: 'vedicEvent', label: '入境盘', type: 'select', default: 'ingress_0', group: '世俗盘', showWhen: (d)=>d.mundaneType === 'vedicmundane', options: [{ value: 'ingress_0', label: '梅沙入境(年度主盘)' }, { value: 'ingress_90', label: '夏季盘' }, { value: 'ingress_180', label: '秋季盘' }, { value: 'ingress_270', label: '冬季盘' }] },
 		{ name: 'mhKind', label: '问题类型', type: 'select', default: 'war', group: '世俗盘', showWhen: (d)=>d.mundaneType === 'mundanehorary', options: MUNDANE_HORARY_KINDS.map((k)=>({ value: k.key, label: k.cn })) },
@@ -1130,14 +1142,15 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 			options: MUNDANE_RULESETS.map((r)=>({ value: r.key, label: r.label })) },
 	] },
 	// 分至:起课时间源按时点那一年现算二分二至四盘;没有可调设置(宫制等随记录)
-	jieqi: { kind: 'payload', optionsPath: '', fields: [], emptyHint: '分至按起课时间那一年起二分二至四盘与二十四节气,没有可调设置。' },
-	tianxing: { kind: 'sectionsOnly', reason: '天星择日按存档快照直读(征象搜索结果为一次性产物,不按时间复算);要改条件请在择日页重搜后重存。' },
-	qimenzeri: { kind: 'sectionsOnly', reason: '奇门择日按存档快照直读(找局结果为一次性产物,不按时间复算);要改条件/参数请在择日页重找后重存。' },
+	jieqi: { kind: 'payload', optionsPath: '', fields: [], emptyHint: '分至按起课时间那一年起二分二至四盘与二十四节气，没有可调设置。' },
+	tianxing: { kind: 'sectionsOnly', reason: '天星择日按存档快照直读(征象搜索结果为一次性产物，不按时间复算)；要改条件请在择日页重搜后重存。' },
+	qimenzeri: { kind: 'sectionsOnly', reason: '奇门择日按存档快照直读(找局结果为一次性产物，不按时间复算)；要改条件/参数请在择日页重找后重存。' },
 	// auxchart 页面键在挂载链会被映射成子 tab 技法键(aiExport auxchartMap 同构),此处条目永不命中
 	// —— 曾挂着一条孤儿 sectionsOnly(挂载链未接),删除以免误导。
 	// 报数/揲蓍 等确定性起卦术（均已在 CASE_TYPE_OPTIONS 可存为事盘 + saveModuleAISnapshot 存模块快照）：
 	// 此前可存事盘却挂不上，补登记 sectionsOnly（挂载走缓存、不重算），与 sixyao/tongshefa/mundane 同范式。
-	// 注：otherbu(骰子,随机)/fengshui(风水)/jieqi(节气盘) 暂不在 CASE_TYPE_OPTIONS（无事盘存储），不在此补挂载——见 windows/AGENTS 交接。
+	// 注：otherbu(骰子,随机)/jieqi(节气盘) 暂不在 CASE_TYPE_OPTIONS（无事盘存储），不在此补挂载——见 windows/AGENTS 交接。
+	fengshui: { kind: 'sectionsOnly', reason: '风水按存下时的正文直读；要改坐向、换一派看法，请在风水页改好后存回这一条。' },
 	// 起课时间挂载补全后,4 个数算技法 builder 收 opts → 可按用户挂载设置真重算:
 	// taixuan/jingjue: seed 覆盖时间派生; wuzhao: mode/number/manual; shenyishu: hourSource/manualHour/seasonSource/manualSeason。
 	// 默认值与各 Main.js state.* 同 → 不改时与现状字节级一致(守「默认即现状」)。
@@ -1188,7 +1201,7 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 		{ name: 'quesitedHouse', label: '所问宫', type: 'select', default: '', blankFollowsBaseline: true, group: '判读',
 			options: [{ value: '', label: '随档/问类预设（默认）' }, ...GEO_QUESITED_HOUSE_OPTIONS.map((o)=>({ value: o.v, label: `第 ${o.v} 宫 · ${o.label}` }))] },
 		{ name: 'turnTo', label: '转宫(以某宫为新命宫)', type: 'select', default: '', group: '判读',
-			options: [{ value: '', label: '不转(本命起,默认)' }, ...GEO_TURN_HOUSE_LABELS.map((lb, i)=>({ value: i + 1, label: `第 ${i + 1} 宫 · ${lb}` }))] },
+			options: [{ value: '', label: '不转(本命起，默认)' }, ...GEO_TURN_HOUSE_LABELS.map((lb, i)=>({ value: i + 1, label: `第 ${i + 1} 宫 · ${lb}` }))] },
 		// 另起行星地占盘四键(页面左栏同名四项,地占快照 buildGeomancySnapshotForFields 已读):''=随档;此前只在页面设置 → 无头起盘改不到。
 		// 后三项只在「起」时有用(页面同):showWhen 跟实际是否起盘(存档 true 或齿轮选 1)
 		{ name: 'planetaryChart', label: '另起行星地占盘', type: 'select', default: '', blankFollowsBaseline: true, group: '行星地占盘', options: [
@@ -1206,7 +1219,7 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 	] },
 	// 灵棋经:卦(棋数)=冻结值不登(重掷=伪造一个用户没见过的卦);注家显示/课断/断诗/问类
 	// 皆判读显示层,''=随档(三态 select,免 switch 默认值静默覆盖档内口径)。
-	lingqi: { kind: 'payload', optionsPath: 'options', group: '灵棋经', emptyHint: '棋势取自已存起卦结果、恒不重掷;以下皆为判读显示口径。', fields: [
+	lingqi: { kind: 'payload', optionsPath: 'options', group: '灵棋经', emptyHint: '棋势取自已存起卦结果、恒不重掷；以下皆为判读显示口径。', fields: [
 		// 注家四项:齿轮文字与页面左栏芯片同一份(简称 + 悬停全名;lingqiZhuChipLabel / lingqiZhuChipTitle 单源)
 		...LINGQI_ZHU_META.map((zm)=>({ name: `zhu_${zm.key}`, label: lingqiZhuChipLabel(zm), title: lingqiZhuChipTitle(zm), type: 'select', default: '', blankFollowsBaseline: true, group: '注家', options: [
 			{ value: '', label: '随档（默认）' }, { value: 1, label: '显示' }, { value: 0, label: '隐藏' },
@@ -1221,6 +1234,15 @@ export const TECHNIQUE_SETTINGS_SCHEMA = {
 			{ value: '', label: '随档（默认）' }, { value: 'general', label: '通用' }, { value: 'career', label: '仕途' },
 			{ value: 'wealth', label: '求财' }, { value: 'marriage', label: '婚姻' }, { value: 'health', label: '疾病' },
 			{ value: 'travel', label: '行人' }, { value: 'lawsuit', label: '官讼' }, { value: 'home', label: '家宅' },
+		] },
+	] },
+	// 灵签:签谱 + 签号 + 求签经过 = 冻结值不登(重求 = 伪造一支用户没求过的签);显示项 / 问类皆判读显示层,''=随档。
+	lingqian: { kind: 'payload', optionsPath: 'options', group: '灵签', emptyHint: '签取自已存求签结果、恒不重求；以下皆为显示与判读口径。', fields: [
+		...Object.keys(LINGQIAN_VISIBLE_LABELS).map((k)=>({ name: `show_${k}`, label: LINGQIAN_VISIBLE_LABELS[k], type: 'select', default: '', blankFollowsBaseline: true, group: '显示项', options: [
+			{ value: '', label: '随档（默认）' }, { value: 1, label: '显示' }, { value: 0, label: '隐藏' },
+		] })),
+		{ name: 'category', label: '问类', type: 'select', default: '', blankFollowsBaseline: true, group: '判读', options: [
+			{ value: '', label: '随档（默认）' }, ...LINGQIAN_CATEGORY_OPTIONS.map((o)=>({ value: o.value, label: o.label })),
 		] },
 	] },
 	// 🔴 塔罗旧定性同上:牌面只由 deckId/spreadType/seed 决定(存档写死 manual+seed),
@@ -1293,17 +1315,17 @@ const PROGRESSION_EMPTY_KEYS = [
 
 // 星历 / 回归轴 / 多重回归:区间、起始年与年数、星体与回数此前只是页面上的查询输入,挂载与外部智能体只能拿到
 // 「今日起 90 天」「今年起 12 年」「土木月交各 5 回」这一份。现在是挂载设置(都留缺省 = 与此前逐字相同)。
-TECHNIQUE_SETTINGS_SCHEMA.ephemeris = { kind: 'record', emptyHint: '星历按区间列入座 / 留逆 / 朔望弦 / 食相与行运触发;两项都留空 = 今日起 90 天。', fields: [
+TECHNIQUE_SETTINGS_SCHEMA.ephemeris = { kind: 'record', emptyHint: '星历按区间列入座 / 留逆 / 朔望弦 / 食相与行运触发；两项都留空 = 今日起 90 天。', fields: [
 	{ name: 'ephStartDate', label: '起始日期(空=今日)', type: 'date', default: '', group: '区间' },
 	{ name: 'ephEndDate', label: '结束日期(空=起始日后 90 天)', type: 'date', default: '', group: '区间' },
 ] };
 
-TECHNIQUE_SETTINGS_SCHEMA.returntimeline = { kind: 'record', emptyHint: '回归轴列逐年的太阳返照与首个月亮返照;都留缺省 = 今年起 12 年。', fields: [
+TECHNIQUE_SETTINGS_SCHEMA.returntimeline = { kind: 'record', emptyHint: '回归轴列逐年的太阳返照与首个月亮返照；都留缺省 = 今年起 12 年。', fields: [
 	{ name: 'rtStartYear', label: '起始年(空=今年)', type: 'number', default: '', min: -12999, max: 16799, step: 1, group: '区间', placeholder: '如 2030' },
 	{ name: 'rtCount', label: '年数 (1-40)', type: 'number', default: 12, min: 1, max: 40, step: 1, group: '区间' },
 ] };
 
-TECHNIQUE_SETTINGS_SCHEMA.extrareturns = { kind: 'record', emptyHint: '列出各星回到本命黄经的日期;缺省 = 土星 / 木星 / 月交三体各 5 回。', fields: [
+TECHNIQUE_SETTINGS_SCHEMA.extrareturns = { kind: 'record', emptyHint: '列出各星回到本命黄经的日期；缺省 = 土星 / 木星 / 月交三体各 5 回。', fields: [
 	{ name: 'erBodies', label: '星体', type: 'multiselect', default: EXTRA_RETURN_SNAPSHOT_BODIES.slice(), group: '多重回归', options: EXTRA_RETURN_BODY_OPTIONS },
 	{ name: 'erCount', label: '回数', type: 'select', default: EXTRA_RETURN_SNAPSHOT_COUNT, group: '多重回归', options: EXTRA_RETURN_COUNT_OPTIONS.map((n)=>({ value: n, label: `${n} 回` })) },
 ] };

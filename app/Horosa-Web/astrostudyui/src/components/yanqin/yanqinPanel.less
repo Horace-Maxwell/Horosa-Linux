@@ -158,7 +158,6 @@
 		font-size: var(--horosa-fs-body);
 		color: @yq-text;
 		margin: 2px 0 6px;
-		&::before { content: ""; width: 3px; height: 13px; border-radius: 2px; background: @yq-accent; }
 	}
 
 	// —— key/value ——
@@ -189,14 +188,13 @@
 		gap: 8px;
 		padding: 4px 8px;
 		margin: 3px 0;
-		border-left: 3px solid @yq-border;
-		border-radius: 0 6px 6px 0;
+		border-radius: 6px;
 		background: var(--horosa-panel-soft, rgba(255, 255, 255, 0.02));
 		.yq-chuan-label { color: @yq-muted; font-size: 11.5px; min-width: 92px; }
 		.yq-chuan-val { font-weight: 700; font-size: var(--horosa-fs-body-lg); }
 	}
-	.yq-chuan.is-me { border-left-color: var(--horosa-jade, #4c9a6a); }
-	.yq-chuan.is-they { border-left-color: var(--horosa-cinnabar, #c0392b); }
+	.yq-sanchuan .yq-chuan.is-me .yq-chuan-label { color: var(--horosa-jade, #4c9a6a); }
+	.yq-sanchuan .yq-chuan.is-they .yq-chuan-label { color: var(--horosa-cinnabar, #c0392b); }
 
 	// —— 锁泊 ——
 	.yq-suobo-row { margin-bottom: 8px; }
@@ -237,7 +235,7 @@
 		border: none;
 		cursor: pointer;
 		padding: 2px 0;
-		color: var(--horosa-accent, #b8860b);
+		color: var(--horosa-gold-ink);
 		font-size: var(--horosa-fs-small);
 		&:hover { text-decoration: underline; }
 	}
@@ -288,6 +286,20 @@
 	}
 }
 
+/* 英文:十二宫字位按词宽给小签(不压到邻格);七元一行七个长名排不下 → 表头与格子一起排成四格一行 */
+:root[data-horosa-script='en'] .yq-ziwei-row .yq-ziwei-cell { width: auto; padding: 0 8px; }
+:root[data-horosa-script='en'] .horosa-workspace-shell .yq-yuan-table table {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(60px, 1fr));
+
+	colgroup { display: none; }
+	thead, tbody, tr { display: contents; }
+	th, td { min-width: 0; }
+	thead th:nth-child(n + 5) { order: 2; }
+	tbody td { order: 1; }
+	tbody td:nth-child(n + 5) { order: 3; }
+}
+
 // WP-21 宿曜三九
 .yanqin-branch-panel {
 	.yq-chip-row-simple { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0; }
@@ -297,7 +309,7 @@
 		border-radius: 6px;
 		background: var(--horosa-surface-sunken, rgba(120,120,120,0.08));
 		font-size: var(--horosa-fs-small);
-		b { font-size: var(--horosa-fs-body-lg); color: var(--horosa-accent, #b8860b); }
+		b { font-size: var(--horosa-fs-body-lg); color: var(--horosa-gold-ink); }
 	}
 }
 

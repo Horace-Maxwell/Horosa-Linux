@@ -27,10 +27,10 @@ export function undoChatMount(action, undo){
 	const p = (undo && undo.payload) || {};
 	const ui = getWorkspaceUi() || {};
 	if(typeof ui.getChatMount !== 'function' || typeof ui.setChatTechniques !== 'function' || typeof ui.setChatPartner !== 'function' || typeof ui.selectSource !== 'function'){
-		return { ok: false, code: 'E_BRIDGE_UNAVAILABLE', message: 'AI 分析页没有打开:打开 AI 分析页后再撤销' };
+		return { ok: false, code: 'E_BRIDGE_UNAVAILABLE', message: 'AI 分析页没有打开：打开 AI 分析页后再撤销' };
 	}
 	const now = ui.getChatMount() || {};
-	if(!sameMount(now, p.after)){ return { ok: false, code: 'E_UNDO_RECORD_CHANGED', message: '对话挂载在助手改动后已被改过,不自动撤销' }; }
+	if(!sameMount(now, p.after)){ return { ok: false, code: 'E_UNDO_RECORD_CHANGED', message: '对话挂载在助手改动后已被改过，不自动撤销' }; }
 	applyMount(ui, p.after, p.before || {});
 	return { ok: true, data: { restoredTo: p.before || {} } };
 }
@@ -46,7 +46,7 @@ ensureChatMountUndo();
 function planChatMount(args, ctx){
 	const ui = ctxUi(ctx);
 	if(typeof ui.getChatMount !== 'function' || typeof ui.setChatTechniques !== 'function' || typeof ui.setChatPartner !== 'function' || typeof ui.selectSource !== 'function'){
-		return { result: { ok: false, code: 'E_BRIDGE_UNAVAILABLE', message: 'AI 分析页没有打开(对话挂载归那一页管);可先用 navigate_to_technique 切到 aianalysis' } };
+		return { result: { ok: false, code: 'E_BRIDGE_UNAVAILABLE', message: 'AI 分析页没有打开(对话挂载归那一页管)；可先用 navigate_to_technique 切到 aianalysis' } };
 	}
 	if(args.recordId === undefined && args.partnerRecordId === undefined && args.techniques === undefined){
 		return { result: { ok: false, code: 'E_ARGS_INVALID', message: 'recordId / partnerRecordId / techniques 至少给一个' } };
@@ -72,12 +72,12 @@ function planChatMount(args, ctx){
 	let techniques = Array.isArray(before.techniques) ? before.techniques.slice() : [];
 	const options = source ? (listAnalysisTechniqueOptions(source) || []) : [];
 	if(args.techniques !== undefined){
-		if(!source){ return { result: { ok: false, code: 'E_ARGS_INVALID', message: '还没有挂载本人档案,先给 recordId' } }; }
+		if(!source){ return { result: { ok: false, code: 'E_ARGS_INVALID', message: '还没有挂载本人档案，先给 recordId' } }; }
 		const allowed = options.map((o)=>o && o.value).filter(Boolean);
 		const want = [];
 		args.techniques.forEach((k)=>{ const t = `${k || ''}`.trim(); if(t && want.indexOf(t) < 0){ want.push(t); } });
 		const bad = want.filter((k)=>allowed.indexOf(k) < 0);
-		if(bad.length){ return { result: { ok: false, code: 'E_TECHNIQUE_NOT_ALLOWED', message: `这张档案挂不了:${bad.join('、')};可挂:${allowed.join(' ')}` } }; }
+		if(bad.length){ return { result: { ok: false, code: 'E_TECHNIQUE_NOT_ALLOWED', message: `这张档案挂不了：${bad.join('、')}；可挂：${allowed.join(' ')}` } }; }
 		techniques = want;
 	}
 	const after = { sourceId, partnerId, techniques };
@@ -85,13 +85,13 @@ function planChatMount(args, ctx){
 	return { ui, before, after, source, partner, options, changed };
 }
 // 无变化的回包(data.changed:false = 注册表的「无变化」约定:不弹审批、不进账本)
-function unchangedOf(plan){ return { ok: true, data: { ...plan.after, changed: false }, summary: '挂载未变', message: '挂载已经是这样,无需改动' }; }
+function unchangedOf(plan){ return { ok: true, data: { ...plan.after, changed: false }, summary: '挂载未变', message: '挂载已经是这样，无需改动' }; }
 // 审批卡上的挂载(中文:档案标题 / 合盘对方 / 技法名)
 function mountText(m, options){
 	const title = (id)=>{ if(!id){ return '无'; } const s = findAnalysisSourceById(id); return s && s.title ? `${s.title}` : `${id}`.slice(0, 40); };
 	const techLabel = (k)=>{ const o = (options || []).find((x)=>x && x.value === k); return o && o.label ? `${o.label}` : `${k}`; };
 	const list = Array.isArray(m && m.techniques) ? m.techniques : [];
-	return `本人:${title(m && m.sourceId)}\n合盘对方:${m && m.partnerId ? title(m.partnerId) : '无'}\n挂载技法:${list.length ? list.map(techLabel).join('、') : '(一个都不挂)'}`;
+	return `本人：${title(m && m.sourceId)}\n合盘对方：${m && m.partnerId ? title(m.partnerId) : '无'}\n挂载技法：${list.length ? list.map(techLabel).join('、') : '(一个都不挂)'}`;
 }
 
 export default {
@@ -104,13 +104,13 @@ export default {
 		type: 'object', required: ['sourceId', 'partnerId', 'techniques', 'changed'],
 		properties: { sourceId: { type: 'string' }, partnerId: { type: 'string' }, techniques: { type: 'array', items: { type: 'string' } }, changed: { type: 'boolean' } },
 	},
-	description: `设定 AI 对话的挂载:本人档案(recordId)、合盘对方(partnerRecordId;空串 = 取消合盘)、挂载哪些技法(techniques,整组替换)。挂载会跨会话保留,按写入记入动作账本,可一键撤销回改之前的挂载;不改任何档案;只在 AI 分析页打开时可用。${GUIDE}:用户说「挂上八字和紫微 / 和 B 合盘 / 换成看 A 的盘」时调用;技法键见 cast_technique 的说明或 get_current_context。`,
+	description: `设定 AI 对话的挂载：本人档案(recordId)、合盘对方(partnerRecordId；空串 = 取消合盘)、挂载哪些技法(techniques，整组替换)。挂载会跨会话保留，按写入记入动作账本，可一键撤销回改之前的挂载；不改任何档案；只在 AI 分析页打开时可用。${GUIDE}：用户说「挂上八字和紫微 / 和 B 合盘 / 换成看 A 的盘」时调用；技法键见 cast_technique 的说明或 get_current_context。`,
 	inputSchema: {
 		type: 'object', additionalProperties: false,
 		properties: {
-			recordId: { type: 'string', pattern: RECORD_ID_PATTERN, maxLength: 80, description: '本人档案 id(可选;不给 = 不换本人)' },
-			partnerRecordId: { type: 'string', maxLength: 80, description: '合盘对方命盘 id(可选;空串 = 取消合盘;本人与对方都须是命盘)' },
-			techniques: { type: 'array', maxItems: CHAT_MOUNT_TECHNIQUES_MAX, items: { type: 'string', minLength: 1, maxLength: 32 }, description: '挂载技法键(整组替换;空数组 = 一个都不挂)' },
+			recordId: { type: 'string', pattern: RECORD_ID_PATTERN, maxLength: 80, description: '本人档案 id(可选；不给 = 不换本人)' },
+			partnerRecordId: { type: 'string', maxLength: 80, description: '合盘对方命盘 id(可选；空串 = 取消合盘；本人与对方都须是命盘)' },
+			techniques: { type: 'array', maxItems: CHAT_MOUNT_TECHNIQUES_MAX, items: { type: 'string', minLength: 1, maxLength: 32 }, description: '挂载技法键(整组替换；空数组 = 一个都不挂)' },
 		},
 	},
 	// 写前预览:改前 / 改后挂载(中文名)
@@ -135,7 +135,7 @@ export default {
 		const label = `${source ? source.title : '无'}${after.partnerId ? ' × 对方' : ''} · ${after.techniques.length} 项技法`;
 		const actionId = ctx && ctx.actionId;
 		if(actionId){ spotlight({ label: `AI 已设挂载 ${label}`, undo: ()=>undoAction(actionId) }); }   // 提示条的「撤销」走同一笔账本撤销
-		return { ok: true, data: { ...after, changed: true }, summary: `挂载 ${label}`, message: `已设对话挂载:${label}(可在动作条撤销)`,
+		return { ok: true, data: { ...after, changed: true }, summary: `挂载 ${label}`, message: `已设对话挂载：${label}(可在动作条撤销)`,
 			undo: { kind: CHAT_MOUNT_UNDO_KIND, payload: { before: { sourceId: `${before.sourceId || ''}`, partnerId: `${before.partnerId || ''}`, techniques: Array.isArray(before.techniques) ? before.techniques.slice() : [] }, after } } };
 	},
 };

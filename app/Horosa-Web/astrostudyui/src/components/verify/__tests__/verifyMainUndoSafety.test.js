@@ -28,7 +28,7 @@ const openMore = async (re)=>{ click(host.querySelector('.verify-icon-btn.is-mor
 describe('🔴 撤销只增不删', ()=>{
 	test('「新建」之后锁定并跑出结论:⌘Z 不撤(说清楚为什么),这条连同结果都在', async ()=>{
 		await render();
-		click(btn(host, /^新建一条断语$/)); await flush();
+		click(btn(host, /^只存下，先不验$/)); await flush();
 		const made = listClaims()[0];
 		const lk = lockClaim(made.id).entry; saveClaimRun(made.id, fullRun(lk.claim, 'holds')); await flush();
 		act(()=>{ document.body.focus(); });
@@ -40,7 +40,7 @@ describe('🔴 撤销只增不删', ()=>{
 	});
 	test('「新建」后没动过:⌘Z = 进回收站(提示看得见),⇧⌘Z 放回', async ()=>{
 		await render();
-		click(btn(host, /^新建一条断语$/)); await flush();
+		click(btn(host, /^只存下，先不验$/)); await flush();
 		const made = listClaims()[0];
 		act(()=>{ document.body.focus(); });
 		key('z', { metaKey: true }); await flush(2);
@@ -76,7 +76,7 @@ describe('🔴 撤销只增不删', ()=>{
 describe('自动存与自动起名', ()=>{
 	test('没锁定的断语改了停手才写盘;写全判据时自动起的名字,⌘Z 一起撤回「新的断语」', async ()=>{
 		await render();
-		click(btn(host, /^新建一条断语$/)); await flush();
+		click(btn(host, /^只存下，先不验$/)); await flush();
 		const made = listClaims()[0];
 		expect(made.title).toBe('新的断语');
 		await openMore(/以命题文件编辑/);
@@ -208,15 +208,15 @@ describe('回收站满了的撤销 / 重做、导入同一条并入、排除只�
 	test('🔴 撤销「新建」要进回收站、回收站满了:先问(同删除的说法);取消什么都不动、这一步还能再撤;确认才挤掉最早的那条', async ()=>{
 		fillTrash(TRASH_MAX);
 		await render();
-		click(btn(host, /^新建一条断语$/)); await flush();
+		click(btn(host, /^只存下，先不验$/)); await flush();
 		const made = listClaims().find((x)=>!/^vX/.test(x.id));
 		act(()=>{ document.body.focus(); });
 		key('z', { metaKey: true }); await flush(2);
 		let box = lastConfirm();
 		expect(box && box.textContent).toMatch(/回收站已满/);
 		expect(box.textContent).toMatch(/旧的0/);
-		// 标题里嵌着的名字自带直角引号:里面那层用『』,问号用全角
-		expect(box.querySelector('.ant-modal-confirm-title').textContent).toMatch(/^撤销「新建『[^「」]+』」？$/);
+		// 标题两句各占一个节点(问句 + 那一步的名称),名称里的直角引号只有一层
+		expect(box.querySelector('.ant-modal-confirm-title').textContent).toMatch(/^撤销这一步？ 新建「[^「」]+」$/);
 		click(btn(box, /^取消$/)); await wait(30);
 		expect(listClaims().some((x)=>x.id === made.id)).toBe(true);
 		expect(listTrash().some((x)=>x.id === 'vX0')).toBe(true);
@@ -284,7 +284,7 @@ describe('回收站满了的撤销 / 重做、导入同一条并入、排除只�
 		expect(window.localStorage.getItem(VERIFY_CLAIMS_KEY)).toBe(raw0);
 		expect(listClaims()[0].importedAt).toBeUndefined();
 		expect(host.querySelector('.verify-imported')).toBe(null);
-		expect(host.querySelector('[role="status"]').textContent).toMatch(/没有带来新的运行或旧版留档,没有变化/);
+		expect(host.querySelector('[role="status"]').textContent).toMatch(/没有带来新的运行或旧版留档，没有变化/);
 	});
 	test('🔴 并入提示按实际带来的写;「导入」徽标是按钮,说明经 aria-describedby 给读屏、点开可见', async ()=>{
 		const a = lockClaim(saveClaim({ title: '本机这条', claim: filled('伤官') }).entry.id).entry;
@@ -326,9 +326,9 @@ describe('回收站满了的撤销 / 重做、导入同一条并入、排除只�
 		expect(got).toMatch(/含 1 次运行记录/);
 		expect(got).not.toMatch(/0 份/);
 		expect(got).not.toMatch(/旧版留档/);
-		expect(got).toMatch(/「⋯ → 导入凭据 \/ 命题文件 \/ 整条断语…」可放回/);
+		expect(got).toMatch(/可经「⋯ → 导入凭据 \/ 命题文件 \/ 整条断语…」放回。/);
 	});
-	test('导入同一条选「另建一份副本」:多一条「(导入)」,本机那条不动', async ()=>{
+	test('导入同一条选「另建一份副本」:多一条「（导入）」,本机那条不动', async ()=>{
 		const a = saveClaim({ title: '本机这条', claim: filled('伤官') }).entry;
 		await render();
 		pickFile(JSON.stringify({ format: 'horosa-verify-claim', version: 1, entry: { ...a, title: '文件里的' } }));
@@ -337,7 +337,7 @@ describe('回收站满了的撤销 / 重做、导入同一条并入、排除只�
 		click(btn(modal, /^另建一份副本$/)); await wait(30);
 		expect(listClaims()).toHaveLength(2);
 		expect(listClaims().find((x)=>x.id === a.id).title).toBe('本机这条');
-		expect(listClaims().find((x)=>x.id !== a.id).title).toMatch(/文件里的\(导入\)/);
+		expect(listClaims().find((x)=>x.id !== a.id).title).toMatch(/文件里的（导入）/);
 	});
 	test('🔴 排除资料有误的例:命题说明只写编号(进命题指纹、随文件带走),留档理由写「编号(名字)」', async ()=>{
 		const base = filled('伤官');
@@ -352,8 +352,8 @@ describe('回收站满了的撤销 / 重做、导入同一条并入、排除只�
 		setText(document.getElementById('verify-ex-reason'), '出生时刻有两说'); await flush();
 		click(btn(Array.from(document.querySelectorAll('.ant-modal')).find((m)=>/资料有误/.test(m.textContent)), /^排除$/)); await flush(2);
 		const now = listClaims()[0];
-		expect(now.claim.description).toBe('排除 p1:出生时刻有两说');
-		expect(now.versions[0].reason).toBe('排除 p1(张三):出生时刻有两说');
+		expect(now.claim.description).toBe('排除 p1：出生时刻有两说');
+		expect(now.versions[0].reason).toBe('排除 p1(张三)：出生时刻有两说');
 	});
 	test('导出提示按每次运行的标记分开写原因(不在这台电脑上的就写不在,不一概写读不出来)', async ()=>{
 		const e = lockClaim(saveClaim({ title: '甲', claim: filled('伤官') }).entry.id).entry;
@@ -369,7 +369,7 @@ describe('回收站满了的撤销 / 重做、导入同一条并入、排除只�
 		const got = text();
 		said.mockRestore();
 		expect(saved.length).toBe(1);
-		expect(got).toMatch(/1 次运行没带上逐例明细\(1 次不在这台电脑上\)/);
+		expect(got).toMatch(/其中 1 次运行没带上逐例明细，文件里只有那几次的裁决与计数。,1 次不在这台电脑上。/);
 		expect(got).not.toMatch(/读不出来/);
 	});
 });

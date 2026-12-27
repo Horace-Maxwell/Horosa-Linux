@@ -25,7 +25,7 @@ class IndiaTripatakiChart extends Component {
 		if(!tri || !tri.byCenter){
 			return (
 				<div className="horosa-india-dasha-empty">
-					三旗盘为按需计算(12 次逐月过运)——在左栏「中栏盘面」选「三旗盘 Tri-patākī」后显示   {/* 此前文案指向右栏「年度」页并不存在的开关 */}
+					三旗盘还在算
 				</div>
 			);
 		}
@@ -98,8 +98,7 @@ class IndiaTripatakiChart extends Component {
 					})}
 				</div>
 				<div className="horosa-india-tripataki-note">
-					月界:{tri.monthBasis === 'equal12' ? '年首起每 1/12 回归年(权威未定义月界,如实标注)' : tri.monthBasis}
-					· 半旗 = 吉位被 Vedha 遮(计入「遮」不计吉)
+					{`月界：${tri.monthBasis === 'equal12' ? '年首起每 1/12 回归年' : tri.monthBasis} · 半旗 = 吉位被 Vedha 遮(计入「遮」不计吉)`}
 				</div>
 			</div>
 		);

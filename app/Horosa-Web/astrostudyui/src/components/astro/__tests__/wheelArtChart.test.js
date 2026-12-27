@@ -406,7 +406,7 @@ describe('WP-9 盘式变体包接线锁', ()=>{
 		const src = read('../AstroChartCircle.js');
 		// 盘心字画在不旋转的根上:svg 根,或盘位太小时那层只等比缩放的 fit 组(fitChartRoot 的变换里不许有 rotate)
 		expect(src.includes('this.drawCenterExtras(fit.root, chartObj, orgx, orgy, flags)')).toBe(true);
-		const fitAt = src.indexOf('fitChartRoot(svg, orgx, orgy, radius){');
+		const fitAt = src.indexOf('fitChartRoot(svg, orgx, orgy, radius, always){');
 		const fitFn = src.slice(fitAt, src.indexOf('\n\t}', fitAt));
 		expect(fitFn).toMatch(/scale\(\$\{k\}\)/);
 		expect(fitFn).not.toMatch(/rotate/);

@@ -130,3 +130,55 @@ def test_station_direction_for_every_planet_over_a_year():
         after = swisseph.calc_ut(row['jd'] + 3.0, ids[row['body']], swisseph.FLG_SWIEPH | swisseph.FLG_SPEED)[0][3]
         assert (after > 0) == (row['direction'] == 'Direct'), row['body']
 
+
+
+def test_transits_to_a_sidereal_chart_are_compared_in_the_same_zodiac():
+    """行运点与本命点的夹角同黄道无关:出生当月(岁差还没走开)恒星盘与回归盘的命中逐条相同,时刻只差几分钟以内;
+    三十二年后,恒星盘的命中比回归盘晚「岁差走过的那一点」(太阳约半天)。"""
+    base = {'date': '1988/03/03', 'time': '05:20:00', 'zone': '+08:00', 'lat': '31n14', 'lon': '121e28', 'hsys': 1,
+            'tradition': False, 'predictive': False}
+    points = ['Sun', 'Moon', 'Mars', 'Jupiter', 'Saturn', 'Asc', 'MC']
+
+    def hits(zodiacal, start, days, planets):
+        rows = astroextra.calc_transit_aspects(dict(base, zodiacal=zodiacal, siderealAyanamsa='lahiri'), start, start + days, '+08:00',
+                                               planets, points, [0, 60, 90, 120, 180])
+        return {(r['transitBody'], r['natalPoint'], r['aspect'], i): r['jd'] for i, r in enumerate(rows)}
+
+    birth = 2447223.0
+    trop, sid = hits(0, birth, 27, ['Sun', 'Moon', 'Mars']), hits(1, birth, 27, ['Sun', 'Moon', 'Mars'])
+    assert len(trop) > 40 and set(trop) == set(sid)
+    assert max(abs(trop[k] - sid[k]) for k in trop) < 0.01
+    later = 2458911.0
+    trop, sid = hits(0, later, 60, ['Sun']), hits(1, later, 60, ['Sun'])
+    both = [k for k in trop if k in sid]
+    assert len(both) >= 5
+    assert all(0.3 < sid[k] - trop[k] < 0.6 for k in both)
+
+
+def test_blocks_a_page_does_not_read_can_be_left_out():
+    """includeTransits / includeDaily 给 False:那两块空着、不去算,其余各表与截断标记一字不差;不给 = 全套。"""
+    base = {'date': '2026/06/23', 'time': '12:00:00', 'zone': '+08:00', 'startDate': '2026/06/23', 'endDate': '2026/09/23',
+            'lat': 0, 'lon': 0, 'gpsLat': 0, 'gpsLon': 0}
+    full = astroextra.build_ephemeris(dict(base))
+    lean = astroextra.build_ephemeris(dict(base, includeTransits=False, includeDaily=False))
+    assert full['dailyPositions'] and full['transitAspects']
+    assert lean['dailyPositions'] == [] and lean['transitAspects'] == []
+    assert list(full) == list(lean)
+    for key in set(full) - {'params', 'dailyPositions', 'transitAspects'}:
+        assert full[key] == lean[key], key
+    for key in set(full['params']['limits']) - {'transitTotal', 'transitTruncated'}:
+        assert full['params']['limits'][key] == lean['params']['limits'][key], key
+
+
+def test_only_the_named_tables_are_calculated():
+    """tables 点了名的几张与全套里的逐项相同,没点名的空着;键一个不少。"""
+    base = {'date': '2026/06/23', 'time': '12:00:00', 'zone': '+08:00', 'startDate': '2026/06/23', 'endDate': '2026/09/23',
+            'lat': '31n14', 'lon': '121e28', 'gpsLat': 31.23, 'gpsLon': 121.47}
+    full = astroextra.build_ephemeris(dict(base))
+    names = [k for k in full if k != 'params']
+    assert all(full[k] for k in names), [k for k in names if not full[k]]
+    for only in (['dailyPositions'], ['lunarPhases', 'eclipses'], ['riseSet'], ['ingresses', 'stations', 'heliacal', 'phenomena', 'transitAspects']):
+        lean = astroextra.build_ephemeris(dict(base, tables=only))
+        assert list(lean) == list(full)
+        for key in names:
+            assert lean[key] == (full[key] if key in only else []), (only, key)

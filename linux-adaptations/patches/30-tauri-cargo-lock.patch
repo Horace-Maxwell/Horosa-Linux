@@ -1,10 +1,20 @@
 diff --git a/Horosa_Desktop_Installer/src-tauri/Cargo.lock b/Horosa_Desktop_Installer/src-tauri/Cargo.lock
 --- a/Horosa_Desktop_Installer/src-tauri/Cargo.lock
 +++ b/Horosa_Desktop_Installer/src-tauri/Cargo.lock
-@@ -1651,6 +1651,7 @@
+@@ -1637,6 +1637,8 @@
+  "base64 0.22.1",
+  "block2",
+  "flate2",
++ "gtk",
++ "javascriptcore-rs",
+  "libc",
+  "mime_guess",
+  "objc2",
+@@ -1652,6 +1654,8 @@
   "tiny_http",
   "urlencoding",
   "walkdir",
++ "webkit2gtk",
 + "zbus",
   "zip",
  ]

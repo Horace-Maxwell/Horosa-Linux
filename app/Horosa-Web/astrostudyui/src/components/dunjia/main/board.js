@@ -4,7 +4,8 @@
 import { visualFloorRatio } from '../../../utils/zoomDomain';
 import { Popover } from 'antd';
 import { XQStageEmpty } from '../../xq-ui';
-import { buildQimenXiangTipObj, formatQimenDocLineToHtml } from '../QimenXiangDoc';
+import CastStart from '../../common/CastStart';
+import { buildQimenXiangTipObj, formatQimenDocLineToHtml, qimenDocI18nScope } from '../QimenXiangDoc';
 import DunJiaBoard from '../DunJiaBoard';
 import { clamp } from '../qimenPageShared';
 import { createDeferredResizeObserver } from '../../../utils/deferredResizeObserver';
@@ -43,12 +44,18 @@ export const boardMethods = {
 		}
 	},
 
+	// 盘自己报上来的真实高(没缩放前)。只差几像素的不理:中文档就是设计高,逐像素不变
+	noteBoardHeight(h){
+		const next = h > DUNJIA_BOARD_BASE_HEIGHT + 12 ? Math.ceil(h) : DUNJIA_BOARD_BASE_HEIGHT;
+		if(Math.abs((this.state.boardHeight || DUNJIA_BOARD_BASE_HEIGHT) - next) >= 2){ this.setState({ boardHeight: next }); }
+	},
+
 	calcBoardScale(){
 		const viewH = this.state.viewportHeight || 900;
 		const availW = this.state.leftBoardWidth > 0 ? (this.state.leftBoardWidth - 22) : DUNJIA_BOARD_BASE_WIDTH;
 		const availH = this.state.leftBoardHeight > 0 ? (this.state.leftBoardHeight - 12) : (viewH - 96);
 		const widthScale = availW / DUNJIA_BOARD_BASE_WIDTH;
-		const heightScale = availH / DUNJIA_BOARD_BASE_HEIGHT;
+		const heightScale = availH / (this.state.boardHeight || DUNJIA_BOARD_BASE_HEIGHT);
 		// 遁甲盘直接铺在中心栏里，缩放以实际容器高宽为准，不再预留旧卡片外框空间。
 		let rawScale = Math.min(widthScale, heightScale);
 		if(!Number.isFinite(rawScale) || rawScale <= 0){
@@ -60,13 +67,21 @@ export const boardMethods = {
 		return clamp(rawScale, visualFloorRatio(DUNJIA_SCALE_MIN), DUNJIA_SCALE_MAX);
 	},
 
+	// 盘的缩放比例是不是由栏宽说了算(高够、宽不够):盘面字下限只会加宽工作区,高度说了算时加宽也长不大,不让它参与
+	boardScaleWidthBound(){
+		const viewH = this.state.viewportHeight || 900;
+		const availW = this.state.leftBoardWidth > 0 ? (this.state.leftBoardWidth - 22) : DUNJIA_BOARD_BASE_WIDTH;
+		const availH = this.state.leftBoardHeight > 0 ? (this.state.leftBoardHeight - 12) : (viewH - 96);
+		return (availW / DUNJIA_BOARD_BASE_WIDTH) <= (availH / (this.state.boardHeight || DUNJIA_BOARD_BASE_HEIGHT));
+	},
+
 	renderQimenDocPopover(tipObj){
 		if(!tipObj){
 			return null;
 		}
 		const blocks = Array.isArray(tipObj.blocks) ? tipObj.blocks : [];
 		return (
-			<div style={{ maxWidth: 560, maxHeight: 460, overflowY: 'auto', paddingRight: 4 }}>
+			<div data-horosa-i18n={qimenDocI18nScope('dunjia')} style={{ maxWidth: 560, maxHeight: 460, overflowY: 'auto', paddingRight: 4 }}>
 				<div style={{ fontSize: 17, lineHeight: '24px', fontWeight: 700, color: 'var(--horosa-text, #1f1f1f)' }}>
 					{tipObj.title}
 				</div>
@@ -124,7 +139,7 @@ export const boardMethods = {
 	renderBoard(){
 		const pan = this.state.pan;
 		if(!this.state.hasPlotted){
-			return <XQStageEmpty>点击左侧“起盘”后显示遁甲盘</XQStageEmpty>;
+			return <CastStart title="奇门遁甲" board="gong9" action="起盘" disabled={this.state.loading} onStart={this.clickPlot} alt={this.props.showQuickDock === false ? null : '此刻起局'} onAlt={()=>this.clickPlotNow()} />;
 		}
 		if(!pan){
 			return <XQStageEmpty>暂无遁甲盘数据</XQStageEmpty>;
@@ -132,6 +147,6 @@ export const boardMethods = {
 		// 盘面九宫×~45 Popover + 表头悬浮抽进 <DunJiaBoard>(sCU 按 pan/boardScale 守门),父无关 setState 不再重建整盘。
 		// 渲染内容与原内联实现逐字一致(byte-perfect),仅多一层纯透传组件;kill-switch=chartSCU 关。
 		// 盘下「十二建星」按钮与左栏同一键(showJianChu):改值走 onOptionChange(落盘 + 重排),盘随 pan.jianChu 出 / 收外环
-		return <DunJiaBoard pan={pan} boardScale={this.calcBoardScale()} onToggleJianChu={()=>this.onOptionChange('showJianChu', !(this.state.options && this.state.options.showJianChu))} />;
+		return <DunJiaBoard pan={pan} boardScale={this.calcBoardScale()} boardWidthBound={this.boardScaleWidthBound()} boardHeight={this.state.boardHeight} onNaturalHeight={this.noteBoardHeight} onToggleJianChu={()=>this.onOptionChange('showJianChu', !(this.state.options && this.state.options.showJianChu))} />;
 	},
 };

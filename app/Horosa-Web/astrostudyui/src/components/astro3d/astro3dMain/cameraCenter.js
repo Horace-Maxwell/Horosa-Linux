@@ -7,6 +7,8 @@ import { sph } from '../sphMath';
 import { shortestArcDelta, easeInOutCubic } from '../morphMath';
 import PlanetocentricMode from '../PlanetocentricMode';
 import * as AstroHelper from '../../astro/AstroHelper';
+import { equatorToEcliptic } from './skyFrames';
+import { cross, unit, stageCentre } from '../../projection/camera';
 import { CAM_DIST_RATIO_DEFAULT, CAM_DIST_RATIO_MIN } from './sceneConst';
 
 export const cameraCenterMethods = {
@@ -27,18 +29,49 @@ export const cameraCenterMethods = {
 		return Math.min(this.maxCamDistRatio, Math.max(CAM_DIST_RATIO_MIN, n));
 	},
 
+	/** 取景距离:竖长画布按宽度再退远一点,左右两端的四轴标签不出画 */
 	camDistance(){
-		return this.normalizeCamDistance(this.chartOpt['摄像机与球心距离']) * this.radius;
+		const aspect = this.width / this.height;
+		const upright = this.chartOpt['天顶朝上'] ? 1.12 : 1;   // 立起来时黄道盘近乎竖直,上下要多留一点
+		return this.normalizeCamDistance(this.chartOpt['摄像机与球心距离']) * this.radius * upright / Math.min(1, aspect * 0.97);
+	},
+
+	/** 视角跟着黄道走(用户指定了黄道经度);否则跟着盘面走,上升点恒在左 */
+	cameraFollowsZodiac(){
+		const v = this.chartOpt['摄像机天球经度'];
+		return v !== null && v !== undefined && !this.chartOpt['天顶朝上'];
+	},
+
+	/** 镜头此刻停在黄经几度(没指定过时,滑杆按它显示) */
+	cameraLongitude(){ return ((-this.groupRotationDeg() % 360) + 360) % 360; },
+
+	/** 黄道坐标方向 → 场景世界里的经纬(组旋转 + 「天顶朝上」的外层架都算进去) */
+	worldLonLat(lon, lat){
+		const p = sph(lon, lat, 1);
+		const v = new THREE.Vector3(p.x, p.y, p.z);
+		if(this.group){ v.applyQuaternion(this.group.quaternion); }
+		if(this.frame){ v.applyQuaternion(this.frame.quaternion); }
+		return { lon: ((Math.atan2(-v.z, v.x) * 180 / Math.PI) + 360) % 360, lat: Math.asin(Math.max(-1, Math.min(1, v.y))) * 180 / Math.PI };
 	},
 
 	setupCameraPos(){
-		let r = this.camDistance();
-		let lon = this.chartOpt['摄像机天球经度'];
-		let lat = this.chartOpt['摄像机天球纬度'];
-		const p = sph(Number(lon) + this.groupRotationDeg(), lat, r);
+		const lat = Number(this.chartOpt['摄像机天球纬度']) || 0;
+		const set = this.chartOpt['摄像机天球经度'], own = set !== null && set !== undefined;
+		const lon = this.cameraFollowsZodiac() ? Number(set) + this.groupRotationDeg() : (own ? this.worldLonLat(Number(set), 0).lon : 0);
+		const p = sph(lon, Math.max(-89.9, Math.min(89.9, lat)), this.camDistance());
 		this.camera.position.set(p.x, p.y, p.z);
 		this.camera.lookAt(this.scene.position);
 		this.camera.updateProjectionMatrix();
+	},
+
+	/** 「天顶朝上」:整座仪器立起来,地平成水平面(南在后、东在左,上升点仍在左);否则黄道为水平面 */
+	updateTilt(){
+		if(!this.frame){ return; }
+		if(this.chartOpt['天顶朝上'] && this.horizonGroup){
+			this.frame.quaternion.copy(this.group.quaternion).multiply(this.horizonGroup.quaternion).invert();
+		}else{
+			this.frame.quaternion.identity();
+		}
 	},
 
 	// 组旋转角变化 Δ(度)时把相机绕黄极同步转 Δ:用户当前视角相对盘面(黄道经度)不变(相机随盘面同框架)。
@@ -56,23 +89,30 @@ export const cameraCenterMethods = {
 		this.camera.lookAt(this.scene.position);
 	},
 
-	// —— WS-1 相机预设+缓动飞行(手写 rAF 缓动,本仓范式不引 gsap) ——
-	// 场景为黄道坐标系(Y=黄道北极);北天极按黄赤交角摆(WS-2 接当日真 eps 前取均值)。
-	// 出生地地平(天顶方向)依赖 chartObj 的 ASC:取 asc.lon 方向的地平上方视角。
+	// —— 视角预设 + 缓动飞行(手写 rAF 缓动) ——
 	getCameraPresets(){
 		const asc = this.chartObj && AstroHelper.getObject(this.chartObj, 'Asc');
+		const frame = this.skyFrame;
+		const at = (lon, lat, name)=>({ ...this.worldLonLat(lon, lat), name });
 		const presets = {
-			vernal: { lon: 0, lat: 0, name: '春分点' },
-			northPole: { lon: 90, lat: 66.56, name: '北天极' },
-			eclipticPole: { lon: 0, lat: 89.9, name: '黄道极' },
+			tilt: { lon: 0, lat: 34, name: '斜看' },
+			flat: { lon: 0, lat: 89.9, name: '平面盘', far: 1.16 },
+			side: { lon: 0, lat: 4, name: '侧看' },
 		};
 		if(asc && asc.lon !== undefined){
-			presets.horizonAsc = { lon: asc.lon, lat: 15, name: '出生地地平' };
+			presets.asc = at(asc.lon, 0, '上升点');
+			presets.horizonAsc = at(asc.lon, 15, '出生地地平');
+		}
+		presets.eclipticPole = at(0, 89.9, '黄道极');
+		if(frame){
+			const pole = equatorToEcliptic(0, 90, frame.eps);
+			presets.northPole = at(pole.lon - frame.shift, pole.lat, '北天极');
+			presets.vernal = at(-frame.shift, 0, '春分点');
 		}
 		return presets;
 	},
 
-	/** 相机球面缓动飞行:lon 最短弧 + lat 线性 + 距离 log 插值;flag 无关(纯交互增强) */
+	/** 相机球面缓动飞行:经度走最短弧,纬度线性,距离按对数插值 */
 	flyToPreset(key){
 		const preset = this.getCameraPresets()[key];
 		if(!preset){
@@ -81,9 +121,8 @@ export const cameraCenterMethods = {
 		const cur = this.camera.position;
 		const curR = cur.length();
 		const curLat = Math.asin(cur.y / (curR || 1)) * 180 / Math.PI;
-		const rot = this.groupRotationDeg();   // 黄道经度 ↔ 世界经度 换算
-		const curLon = ((Math.atan2(-cur.z, cur.x) * 180 / Math.PI) - rot + 720) % 360;
-		const dstR = this.camDistance();
+		const curLon = ((Math.atan2(-cur.z, cur.x) * 180 / Math.PI) + 360) % 360;
+		const dstR = this.camDistance() * (preset.far || 1);
 		let dLon = shortestArcDelta(curLon, preset.lon);   // 最短弧(与滑移补间同源公式)
 		const t0 = performance.now();
 		const dur = 1200;
@@ -98,7 +137,7 @@ export const cameraCenterMethods = {
 			const lon = curLon + dLon * e;
 			const lat = curLat + (preset.lat - curLat) * e;
 			const r = Math.exp(Math.log(curR) + (Math.log(dstR) - Math.log(curR)) * e);
-			const p = sph(lon + this.groupRotationDeg(), lat, r);
+			const p = sph(lon, Math.max(-89.9, Math.min(89.9, lat)), r);
 			this.camera.position.set(p.x, p.y, p.z);
 			this.camera.lookAt(this.scene.position);
 			if(t < 1){
@@ -120,7 +159,7 @@ export const cameraCenterMethods = {
 		controls.enableDamping = true;
 		controls.dampingFactor = 0.08;
 		controls.enableZoom = true;    //是否可以缩放
-		controls.minDistance = 0.1;   //设置相机距离原点的最近距离
+		controls.minDistance = this.radius * 0.25;   //设置相机距离原点的最近距离
 		controls.maxDistance = this.radius * this.maxCamDistRatio;  //设置相机距离原点的最远距离
 		controls.enablePan = true;   //是否开启右键拖拽
 
@@ -232,6 +271,7 @@ export const cameraCenterMethods = {
 			this.pctrMode = mode;
 			this.chartMode = center;
 			this.group.visible = false;   // 本命组退场(幂等;回 geo 时恢复)
+			this.applyBackground();
 
 			// 旧覆盖组:天体即时退场(视觉连续性由新组同位起飞接管),线短淡出后整组清
 			if(oldPctr){
@@ -282,6 +322,7 @@ export const cameraCenterMethods = {
 				// 双重打断到空场(如回飞途中再点地心):被杀旧场的帧预算旗标就地收回
 				this._centerTweenActive = false;
 				this.group.visible = true;
+				this.applyBackground();
 				this.wake(2);
 				return;
 			}
@@ -333,6 +374,7 @@ export const cameraCenterMethods = {
 					this._pctrRetiring = null;
 				}
 				this.group.visible = true;
+				this.applyBackground();
 				this.wake(2);
 			});
 		}
@@ -417,5 +459,25 @@ export const cameraCenterMethods = {
 			this._pctrRetiring.dispose();
 			this._pctrRetiring = null;
 		}
+	},
+
+	/** 眼前这座天球此刻的镜头与星体,换成黄道坐标交给「化成盘」的动画(components/projection)。没画好、或中心不在地球 → null */
+	projectionScene(box){
+		const objs = this.chartObj && this.chartObj.chart && this.chartObj.chart.objects, at = (id)=>{ const o = (objs || []).find((x)=>x.id === id); return o && Number.isFinite(o.lon) ? o.lon : null; };
+		const asc = at('Asc'), mc = at('MC');
+		if(this.disposed || !this.renderer || !this.group || !this.camera || this.chartMode !== 'geo' || asc === null || mc === null){ return null; }
+		this.camera.updateMatrixWorld(); this.group.updateWorldMatrix(true, false);
+		const back = this.group.getWorldQuaternion(new THREE.Quaternion()).invert(), axes = [0, 1, 2].map(()=>new THREE.Vector3());
+		// 场景里 y 朝黄极、−z 朝黄经 90°(sphMath);换回 (春分点, 黄经 90°, 黄极)
+		const ecl = (v)=>[v.x, -v.z, v.y], turned = (v)=>ecl(v.clone().applyQuaternion(back));
+		this.camera.matrixWorld.extractBasis(...axes);
+		const far = this.camera.position.length() / this.radius, focal = this.height / 2 / Math.tan(this.camera.fov * Math.PI / 360);
+		const zenith = this.horizonGroup ? ecl(new THREE.Vector3(0, 1, 0).applyQuaternion(this.horizonGroup.quaternion)) : [0, 0, 1], m = sph(mc, 0, 1);
+		const [x, y] = stageCentre(this.renderer.domElement, box, this.width, this.height), stars = [];
+		this.starGroups().forEach((g)=>{ if(g.visible){ g.children.forEach((c)=>{ if(c.planet){ const mag = Array.isArray(c.planet.mag) ? Number(c.planet.mag[0]) : Number(c.planet.mag); stars.push([unit(ecl(c.position)), Number.isFinite(mag) ? mag : 3]); } }); } });
+		return {
+			cam: { frame: [turned(axes[0]), turned(axes[1]), turned(axes[2]).map((v)=>-v)], k: 1 / far, scale: focal / (far + 1), x, y }, indoors: true, stars, lines: [], asc, mc, zenith, east: cross(zenith, ecl(m)),
+			bodies: objs.filter((o)=>Number.isFinite(o.lon) && !['Asc', 'Desc', 'MC', 'IC'].includes(o.id) && (!this.planetDisp || !this.planetDisp.size || this.planetDisp.has(o.id))).map((o)=>({ id: o.id, lon: o.lon, lat: Number(o.lat) || 0 })),
+		};
 	},
 };

@@ -2,10 +2,10 @@
 // 从 PDSphereEngine.js 按职责拆出(门面保留原导入路径与对外导出;读源码的检查读「子模块 + 门面」全集,见 scripts/source-sets.json)。
 import * as THREE from 'three';
 
-// 主题色(黑底天球,与 Astro3D ChartBackgroud 同底色系)
+// 主题色(藏青近黑底天球,场景底与整块页底同一个颜色)
 // export=纯加法:语义色键契约由 smoke 测试看守(ecliptic 键缺失曾致刻度线静默白色)。
 export const PD_COLOR = {
-	background: 0x000000,
+	background: 0x05080f,
 	grid: 0x24405e,            // 赤经时圈/赤纬圈细线
 	equator: 0x3f6f9e,         // 天赤道(稍亮)
 	horizon: 0x59a86c,         // 地平圈
@@ -26,6 +26,9 @@ export const PD_LEVELS = {
 	virtualShown: 0.22,  // 虚点 toggle 全显模式透明度(原 0.9 满球灰点噪音;选中行涉及点显影高亮不受此限)
 	starfieldMax: 0.5,   // 程序化星空背景单点最大透明度(装饰层,永不与数据层抢焦点)
 };
+
+// 标注贴图共用的写法:字周围一圈底色柔边(圈线从字背后穿过时在字边断开),贴图字号与屏幕字号接近,边才清楚
+export const PD_LABEL_INK = { halo: '#05080f', px: 72, scope: 'direction' };
 
 export const TWO_PI = Math.PI * 2;
 

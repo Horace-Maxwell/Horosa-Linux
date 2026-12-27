@@ -123,7 +123,7 @@ export {
 	PAIR_BAZI_UNAVAILABLE_NOTE, getPairChineseTexts, __resetPairChineseCacheForTests,
 	getPairSynastryText, __resetPairSynastryCacheForTests, buildRelativeSnapshotForRecords,
 } from './aiAnalysisContext/pair';
-export { regenerateCaseTechniqueSnapshot, mergeLiuyaoGearSettings, buildCaseFieldsForRecord, buildSixyaoCaseFromLines } from './aiAnalysisContext/regenCase';
+export { regenerateCaseTechniqueSnapshot, mergeLiuyaoGearSettings, buildCaseFieldsForRecord, buildSixyaoCaseFromLines, buildSixyaoCaseByMeihua } from './aiAnalysisContext/regenCase';
 export {
 	buildChartBaziParams, buildChartZiweiParamsForRecord, buildChartZiweiParams, mountDraftContextFor,
 	heluoSolarTermForDate,

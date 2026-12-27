@@ -1,10 +1,11 @@
-// 「进阶」页:AI 助手高级能力总控。
-// 只做编排与总览:把 AIAnalysisMain 传进来的设置卡(chatAssist.settingsPanels,按 key 识别)与行动能力面板(无 key 的那一个)
-// 摆进固定版位;顶部 hero 汇总各能力的实时状态(策略预设 / 模型路由 / 个人口径 / 记忆条数 / 行动能力),胶囊可点=跳到该分区。
-// 版式:hero → [左侧分区导轨 | 卡片网格];导轨只在宽档显示;宽度档由 ResizeObserver 量根节点写到 data-adv-w(narrow/medium/wide,
-//        8px 滞回;没量到=空串交 @media 兜底)。纪律:打开本页不写任何键——所有读数只订阅,不改动;导轨/折叠状态也不持久化。
+// 「进阶」页:AI 助手高级能力的设置页。
+// 只做编排与总览:把 AIAnalysisMain 传进来的设置面板(chatAssist.settingsPanels,按 key 识别)与行动能力面板(无 key 的那一个)
+// 按固定顺序排成一页;左侧分类栏每类带实时状态(策略预设 / 模型路由 / 个人口径 / 记忆条数 / 行动能力),点一下 = 跳到该类。
+// 版式:宽 = [分类栏 | 设置行 | 右栏(当前项说明 / 编辑面板)];中 = [分类栏 | 设置行],编辑面板落到行下面;窄 = 分类栏横排在顶上。
+//        宽度档由 ResizeObserver 量根节点写到 data-adv-w(narrow/medium/wide,8px 滞回;没量到=空串交 @media 兜底)。
+// 纪律:打开本页不写任何键——所有读数只订阅,不改动;搜索词与选中项也不持久化。
 import React from 'react';
-import XQIcon from '../../xq-icons';
+import { Button } from 'antd';
 import styles from './advanced.less';
 import { readContextPolicy, subscribeContextPolicy, contextPolicyPresetName, hasStoredContextPolicy } from '../../../utils/aiChatHistory';
 import { readModelRoutes, subscribeModelRoutes, hasAnyRoute, readRouteOptions, subscribeRouteOptions, hasAnyRouteOption, readRouteProfiles, subscribeRouteProfiles } from '../../../utils/aiModelRouting';
@@ -13,15 +14,16 @@ import { listMemories, subscribeMemory } from '../../../utils/aiChat/memory';
 import { isAgentEnabled, subscribeAgentPrefs } from '../../../utils/aiAgent/prefs';
 import { isSystemOneEnabled, subscribeSystemOnePrefs } from '../../../utils/systemOne/prefs';
 import { ADV_SECTION_IDS } from './AdvCard';
-import AdvSectionNav, { jumpToSection } from './AdvSectionNav';
+import AdvSectionNav, { findScrollParent } from './AdvSectionNav';
+import { AdvPageContext } from './advContext';
 import useElementWidth from './useElementWidth';
 import { skillsOf, BUILTIN_SKILLS } from '../../../utils/aiChat/skills';
 
 const PRESET_LABEL = { legacy: '不裁', window: '窗口', economy: '经济', custom: '自定义' };
-// 版位:按 key 落格;顺序即页面顺序(策略 | 对比 → 路由(整宽)→ 口径 | 技能 → 决策层(整宽)→ 行动能力(整宽,末尾))。未列入的 key 追加到末尾,无 key 的元素落到 agent 槽。
+// 顺序即页面顺序。未列入的 key 追加到末尾,无 key 的元素落到行动能力槽(最后)。
 const SLOTS = ['context-policy', 'best-of', 'model-routes', 'persona-memory', 'skill-packs', 'systemone'];
-// 宽度档阈值(根节点 CSS px;缩放档下自然折算):<narrow 单列;≥wide 才出导轨。8px 滞回防抖。
-export const ADV_WIDTH_BANDS = { narrow: 860, wide: 1080, hysteresis: 8 };
+// 宽度档阈值(根节点 CSS px;缩放档下自然折算):<narrow 分类栏横排;≥wide 出右栏。8px 滞回防抖。
+export const ADV_WIDTH_BANDS = { narrow: 760, wide: 1120, hysteresis: 8 };
 export const ADV_SECTIONS = [
 	{ id: ADV_SECTION_IDS.context, label: '上下文策略', icon: 'history' },
 	{ id: ADV_SECTION_IDS.bestof, label: '多模型对比', icon: 'composite' },
@@ -29,7 +31,7 @@ export const ADV_SECTIONS = [
 	{ id: ADV_SECTION_IDS.persona, label: '口径与记忆', icon: 'user' },
 	{ id: ADV_SECTION_IDS.skills, label: '技能包', icon: 'tools' },
 	{ id: ADV_SECTION_IDS.systemone, label: '决策层(实验)', icon: 'target' },
-	{ id: ADV_SECTION_IDS.agent, label: '行动能力', icon: 'quickAi', danger: true },
+	{ id: ADV_SECTION_IDS.agent, label: '行动能力', icon: 'quickAi' },
 ];
 const AGENT_SUBSECTIONS = [
 	{ id: ADV_SECTION_IDS.agentMcp, label: '本机 MCP 服务' },
@@ -56,14 +58,9 @@ function keyOf(el){
 	return i >= 0 ? k.slice(i + 1) : '';
 }
 
-function Pill({ on, target, onJump, pillKey, children }){
-	const go = ()=>{ if(target && typeof onJump === 'function'){ onJump(target); } };
-	return (
-		<span className={[styles.pill, on ? styles.pillOn : ''].filter(Boolean).join(' ')} role="button" tabIndex={0} data-adv-jump={target || undefined} data-adv-pill={pillKey || undefined}
-			onClick={go} onKeyDown={(e)=>{ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } }}>
-			<span className={styles.pillDot} />{children}
-		</span>
-	);
+// 分类栏里的状态小字(在分类按钮里面,点它 = 点那一类)
+function Pill({ on, target, pillKey, children }){
+	return <span className={[styles.navStatus, on ? styles.navStatusOn : ''].filter(Boolean).join(' ')} data-adv-jump={target} data-adv-pill={pillKey}>{children}</span>;
 }
 
 // personaInjecting:由 useChatAssist 按当前挂载源合成四层后给出(全局空、分层有字也算注入中);未传时回落只看全局文本
@@ -99,49 +96,72 @@ export default function AdvancedPane({ children, personaInjecting }){
 	const bandRef = React.useRef('');
 	const band = widthBand(width, bandRef.current);
 	bandRef.current = band;
-	const sections = React.useMemo(()=>ADV_SECTIONS.map((s)=>(s.id === ADV_SECTION_IDS.agent ? { ...s, badge: agentOn ? '开' : '', children: agentOn ? AGENT_SUBSECTIONS : [] } : s)), [agentOn]);
-	const jump = React.useCallback((id)=>jumpToSection(rootRef.current, id), []);
+	const [query, setQuery] = React.useState('');
+	const [hits, setHits] = React.useState({});       // 搜索中:分类 id → 命中行数
+	const [subStatus, setSubStatus] = React.useState({});   // 各分类自己上报的状态 { text, on, tone }
+	const onHits = React.useCallback((id, n)=>setHits((prev)=>{ const v = n === null ? undefined : n; return prev[id] === v ? prev : { ...prev, [id]: v }; }), []);
+	const onStatus = React.useCallback((id, s)=>setSubStatus((prev)=>{ const c = prev[id]; return c && c.text === s.text && c.on === s.on && c.tone === s.tone ? prev : { ...prev, [id]: s }; }), []);
+	const page = React.useMemo(()=>({ query, band, onHits, onStatus }), [query, band, onHits, onStatus]);
+	// 换搜索词 = 看另一份清单:回到顶上
+	const onQuery = React.useCallback((q)=>{
+		setQuery(q);
+		const sp = rootRef.current ? findScrollParent(rootRef.current) : null;
+		if(sp){ sp.scrollTop = 0; }
+	}, []);
 
-	const byKey = {};
-	const extras = [];
-	const agent = [];   // 无 key 的元素全部渲染(按传入顺序落到行动能力槽),一个都不吞
-	React.Children.toArray(children).forEach((el)=>{
-		if(!React.isValidElement(el)){ return; }
-		const k = keyOf(el);
-		if(SLOTS.indexOf(k) >= 0){ byKey[k] = el; }
-		else if(k){ extras.push(el); }
-		else{ agent.push(el); }
-	});
-	const ordered = SLOTS.map((k)=>byKey[k]).filter(Boolean).concat(extras);
-	// 技能包胶囊:真值取技能包卡自己收到的 bundles(与卡内计数同源);此前六分区只有五枚胶囊,窄窗(无导轨)技能包卡零快速入口
-	const skillCount = (()=>{ try{ const el = byKey['skill-packs']; return el && el.props ? skillsOf(el.props.bundles).length : 0; }catch(e){ return 0; } })();
+	// 面板清单只随传进来的 children 变:搜索 / 状态上报引起的本页重画不连带重画各面板
+	const { ordered, agent, skillCount } = React.useMemo(()=>{
+		const byKey = {};
+		const extras = [];
+		const rest = [];   // 无 key 的元素全部渲染(按传入顺序落到行动能力槽),一个都不吞
+		React.Children.toArray(children).forEach((el)=>{
+			if(!React.isValidElement(el)){ return; }
+			const k = keyOf(el);
+			if(SLOTS.indexOf(k) >= 0){ byKey[k] = el; }
+			else if(k){ extras.push(el); }
+			else{ rest.push(el); }
+		});
+		// 技能包状态:真值取技能包面板自己收到的 bundles(与面板内计数同源)
+		let skills = 0;
+		try{ const el = byKey['skill-packs']; skills = el && el.props ? skillsOf(el.props.bundles).length : 0; }catch(e){ skills = 0; }
+		return { ordered: SLOTS.map((k)=>byKey[k]).filter(Boolean).concat(extras), agent: rest, skillCount: skills };
+	}, [children]);
+	const S = ADV_SECTION_IDS;
+	const reported = (id)=>(subStatus[id] ? <span className={[styles.navStatus, subStatus[id].on ? styles.navStatusOn : '', subStatus[id].tone === 'warn' ? styles.navStatusWarn : ''].filter(Boolean).join(' ')}>{subStatus[id].text}</span> : null);
+	const status = {
+		[S.context]: <Pill on={ctxStored} target={S.context} pillKey="context">{PRESET_LABEL[preset] || preset}</Pill>,
+		[S.bestof]: reported(S.bestof),
+		[S.routes]: <Pill on={routed} target={S.routes} pillKey="routes">{routed ? '已设置' : '跟随当前'}</Pill>,
+		[S.persona]: (
+			<>
+				<Pill on={personaOn} target={S.persona} pillKey="persona">{personaOn ? '注入中' : '未注入'}</Pill>
+				<Pill on={memoryCount > 0} target={S.persona} pillKey="memory">{`记忆 ${memoryCount} 条`}</Pill>
+			</>
+		),
+		[S.skills]: <Pill on={skillCount > 0} target={S.skills} pillKey="skills">{skillCount > 0 ? `${skillCount} 个` : `内置 ${BUILTIN_SKILLS.length}`}</Pill>,
+		[S.systemone]: <Pill on={systemOneOn} target={S.systemone} pillKey="systemone">{systemOneOn ? '开' : '关'}</Pill>,
+		[S.agent]: <Pill on={agentOn} target={S.agent} pillKey="agent">{agentOn ? '开' : '关'}</Pill>,
+	};
+	const sections = ADV_SECTIONS.map((s)=>({ ...s, status: status[s.id], children: s.id === S.agent ? AGENT_SUBSECTIONS.map((c)=>({ ...c, status: reported(c.id) })) : [] }));
+	const searching = query.trim().length > 0;
+	const noHit = searching && !Object.keys(hits).some((id)=>hits[id] > 0);
 
 	return (
-		<div className={styles.pane} data-advanced-pane="1" data-adv-w={band} ref={rootRef}>
-			<div className={styles.hero}>
-				<div className={styles.heroText}>
-					<div className={styles.heroTitle}><span className={styles.heroMark}><XQIcon name="sliders" /></span>进阶</div>
-					<div className={styles.heroSub}>AI 助手的高级能力总控:每轮发多少上下文、哪一步用哪个模型、你的口径与记忆、可复用的技能包,以及让它替你动手的行动能力。所有旋钮缺省即现状,改了随时可恢复;点下方胶囊直达该分区。</div>
-				</div>
-				<div className={styles.pills} data-advanced-pills="1">
-					<Pill on={ctxStored} target={ADV_SECTION_IDS.context} onJump={jump} pillKey="context">上下文 · {PRESET_LABEL[preset] || preset}</Pill>
-					<Pill on={routed} target={ADV_SECTION_IDS.routes} onJump={jump} pillKey="routes">模型路由 · {routed ? '已设置' : '跟随当前'}</Pill>
-					<Pill on={personaOn} target={ADV_SECTION_IDS.persona} onJump={jump} pillKey="persona">口径 · {personaOn ? '注入中' : '未注入'}</Pill>
-					<Pill on={memoryCount > 0} target={ADV_SECTION_IDS.persona} onJump={jump} pillKey="memory">记忆 · {memoryCount} 条</Pill>
-					<Pill on={skillCount > 0} target={ADV_SECTION_IDS.skills} onJump={jump} pillKey="skills">技能包 · {skillCount > 0 ? `${skillCount} 个` : `内置 ${BUILTIN_SKILLS.length}`}</Pill>
-					<Pill on={systemOneOn} target={ADV_SECTION_IDS.systemone} onJump={jump} pillKey="systemone">决策层 · {systemOneOn ? '开' : '关'}</Pill>
-					<Pill on={agentOn} target={ADV_SECTION_IDS.agent} onJump={jump} pillKey="agent">行动能力 · {agentOn ? '开' : '关'}</Pill>
-				</div>
-			</div>
-			<div className={styles.layout}>
-				<AdvSectionNav sections={sections} rootRef={rootRef} />
-				<div className={styles.content}>
-					<div className={styles.grid} data-advanced-grid="1">
-						{ordered}
-						{agent}
+		<AdvPageContext.Provider value={page}>
+			<div className={styles.pane} data-advanced-pane="1" data-adv-w={band} ref={rootRef}>
+				<div className={styles.layout}>
+					<div className={styles.navCol} data-advanced-pills="1">
+						<AdvSectionNav sections={sections} rootRef={rootRef} query={query} onQuery={onQuery} hits={hits} />
+					</div>
+					<div className={styles.content}>
+						{noHit ? <div className={styles.noHit}><span>没有这个设置</span><Button size="small" onClick={()=>onQuery('')}>清除搜索</Button></div> : null}
+						<div className={styles.grid} data-advanced-grid="1">
+							{ordered}
+							{agent}
+						</div>
 					</div>
 				</div>
 			</div>
-		</div>
+		</AdvPageContext.Provider>
 	);
 }

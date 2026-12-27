@@ -161,4 +161,26 @@ describe('scheduleDataWarmGroup', ()=>{
 		await flushAll();
 		expect(ran).toEqual(['boom', 'b']);
 	});
+
+	it('主限天球排进开机后的空闲预热,且等首张盘画完;星运页自己那一次也等', ()=>{
+		const fs = require('fs'), path = require('path'), read = (f)=>fs.readFileSync(path.resolve(__dirname, '../../', f), 'utf8');
+		expect(read('utils/idleWarmQueue.js')).toMatch(/navKey: 'direction', load: \(\) => afterFirstChart\(\)\.then\(\(\) => import\([^)]*astro3d\/AstroPDSphere'\)\)/);
+		const page = require('./helpers/sourceSet').readSource(path.resolve(__dirname, '../../components/direction/AstroDirectMain.js'));
+		expect(page).toMatch(/afterFirstChart\(\)\.then\(\(\)=>\{ if\(!left\)\{ cancelWarm = idleWarm\(AstroPDSphere/);
+		expect(page).not.toMatch(/^import AstroPDSphere from/m);
+	});
+
+	it("算得久的数据任务:用户动手就停下(交回 'later'),歇下来接着算;换了盘不再接", async ()=>{
+		const ran = [];
+		let stops = 0;
+		const long = (stale)=>{ ran.push('long'); if(!stops){ stops += 1; window.dispatchEvent(new Event('keydown')); return Promise.resolve(stale() ? 'later' : 'no'); } return Promise.resolve(stale() ? 'later' : undefined); };
+		scheduleDataWarmGroup('盘一', [{ name: 'long', task: long }, { name: 'next', task: ()=>{ ran.push('next'); return Promise.resolve(); } }]);
+		await flushAll();
+		expect(ran).toEqual(['long', 'long', 'next']);
+		// 停在半路时换了盘:旧盘那一条不再接着跑
+		ran.length = 0; stops = 0;
+		scheduleDataWarmGroup('盘二', [{ name: 'long', task: ()=>{ ran.push('旧'); scheduleDataWarmGroup('盘三', [{ name: 'n', task: ()=>{ ran.push('新'); return Promise.resolve(); } }]); return Promise.resolve('later'); } }]);
+		await flushAll();
+		expect(ran).toEqual(['旧', '新']);
+	});
 });

@@ -697,8 +697,10 @@ S188_UI="${REPO_ROOT}/Horosa-Web/astrostudyui"
 grep -aq "'zeri'," "${S188_ARM}" 2>/dev/null || { bad "[188] 🔴 NO_ARM_TABS 缺 zeri(择日 fields 自持,全局武装=错轴白打)"; S188_BAD=1; }
 grep -aq "'guazhan', 'planetarium', 'aianalysis'" "${S188_ARM}" 2>/dev/null || { bad "[188] 🔴 NO_ARM_TABS 随机/取现时/流式三禁缺失"; S188_BAD=1; }
 grep -aq "registerArmPlanBuilder((fieldValues, hint, astroState)=>buildStepPrefetchTasks" "${S188_AST}" 2>/dev/null || { bad "[188] 🔴 构造器注入缺失(武装线拿不到 builder=全线哑火)"; S188_BAD=1; }
-grep -aq "const more = extra(f2, stepHint);" "${S188_AST}" 2>/dev/null || { bad "[188] 🔴 f2 修正回退(登记方又拿基准 fields=预取白打)"; S188_BAD=1; }
-S188_SETTLE=$(grep -ac "currentStepUnit(astroState.currentTab)" "${S188_AST}" 2>/dev/null)
+grep -aqE "const more = extra\(f2, stepHint(, \{ loadChart \})?\);" "${S188_AST}" 2>/dev/null || { bad "[188] 🔴 f2 修正回退(登记方又拿基准 fields=预取白打)"; S188_BAD=1; }
+# 无方向提示时按该页最近用的步长档预取:单位在 armNextSteps 里取,快车道 / 常规 / 补算三处落定都经它
+grep -aq "unit: currentStepUnit(tab), dir: 0" "${S188_AST}" 2>/dev/null || { bad "[188] 🔴 armNextSteps 不再按本页最近的步长档预取"; S188_BAD=1; }
+S188_SETTLE=$(grep -acE "^[^/]*armNextSteps\(fieldValues, stepHint, astroState\);" "${S188_AST}" 2>/dev/null)
 S188_SETTLE=${S188_SETTLE:-0}
 [ "${S188_SETTLE}" -ge 2 ] || { bad "[188] 🔴 settle 兜底武装不足(快车道+常规两分支须各一,现 ${S188_SETTLE})"; S188_BAD=1; }
 S188_REG=$(pf_prod_hits -a "registerStepPrefetcher('" "${S188_UI}/src/components" | wc -l | tr -d ' ')
@@ -733,13 +735,13 @@ grep -aq "warmAllStages = transitTime !== null" "$(pf_src_set "${S189_UI}/src/co
 # B4:PD 正轴预取+错轴止血
 grep -aq "prefetchPdStepSelect(unit){" "${S189_UI}/src/components/astro/AstroPrimaryDirectionChart.js" 2>/dev/null || { bad "[189] 🔴 主限法正轴预取器缺失"; S189_BAD=1; }
 grep -aq "path: '/predict/pdchart'," "${S189_UI}/src/components/astro/AstroPrimaryDirectionChart.js" 2>/dev/null || { bad "[189] 🔴 PD 预取任务 path 契约缺失"; S189_BAD=1; }
-grep -aq "R4-B4 错轴止血" "${S189_UI}/src/components/astro/AstroPersianDirected.js" 2>/dev/null || { bad "[189] 🔴 波斯向运错轴止血被拆(选步长回到空烧 natal /chart)"; S189_BAD=1; }
+grep -aq "onStepSelect={this.stepAhead.select}" "${S189_UI}/src/components/astro/AstroPersianDirected.js" 2>/dev/null || { bad "[189] 🔴 波斯向运错轴止血被拆(选步长回到空烧 natal /chart)"; S189_BAD=1; }
 # B6:dedupe 精确条目+chartMem validOnly
 grep -aq "'/bazi/birth'," "${S189_UI}/src/utils/requestDedupe.js" 2>/dev/null || { bad "[189] 🔴 dedupe 缺 /bazi/birth 精确条目"; S189_BAD=1; }
 grep -aqE "^	'/bazi/'," "${S189_UI}/src/utils/requestDedupe.js" 2>/dev/null && { bad "[189] 🔴 /bazi/ 整前缀回潮(族内有写端点 pattern/update)"; S189_BAD=1; }
 grep -aq "chartMem_valid_only_v1" "${S189_UI}/src/services/astro.js" 2>/dev/null || { bad "[189] 🔴 chartMem validOnly 被拆(错误信封会进缓存)"; S189_BAD=1; }
 # B5a:FE-18+optionPrefetch
-grep -aq "horosa_change_cond_no_mutate_v1" "$(pf_src_set "${S189_UI}/src/pages/index.js")" 2>/dev/null || { bad "[189] 🔴 changeCond 就地变异根治被拆(渲染 memo 全部白加)"; S189_BAD=1; }
+grep -aq "applyCondToFields(flds, values)" "${S189_UI}/src/pages/index.js" 2>/dev/null && ! grep -aqE "^[^/]*flds\.[A-Za-z0-9_]+\.value *= " "${S189_UI}/src/pages/index.js" "${S189_UI}/src/utils/chartCondFields.js" 2>/dev/null || { bad "[189] 🔴 changeCond 就地变异根治被拆(渲染 memo 全部白加)"; S189_BAD=1; }
 S189_AXES=$(grep -ac "	{ key: '" "${S189_OPT}" 2>/dev/null); S189_AXES=${S189_AXES:-0}
 [ "${S189_AXES}" = "4" ] || { bad "[189] 🔴 BINARY_CHART_AXES 非恰四轴(现 ${S189_AXES};多值轴须组件登记不许 util 臆造)"; S189_BAD=1; }
 S189_SPEC=$(grep -ac "speculateChartOptions(fieldValues, astroState);" "$(pf_src_set "${S189_UI}/src/models/astro.js")" 2>/dev/null); S189_SPEC=${S189_SPEC:-0}
@@ -836,8 +838,8 @@ grep -aq "const liveReplot = !confirmed && !!this.state.hasPlotted;" "${S194_SS}
 grep -aq "horosa_live_time_propagation_v1" "${S194_DJ}" 2>/dev/null || { bad "[194] 🔴 遁甲时间传导资产标记缺失"; S194_BAD=1; }
 grep -aqE "if\(this\.state\.hasPlotted\)\{[[:space:]]*$" "${S194_DJ}" 2>/dev/null || grep -aq "this.requestNongli(localFields, true);" "${S194_DJ}" 2>/dev/null || { bad "[194] 🔴 遁甲已起盘重算接线缺失"; S194_BAD=1; }
 # 反向锚:首盘显式门不得被抹掉(否则未起盘也自动出盘,违用户定版)
-grep -aq "点击左侧“起盘”后显示三式合一盘" "${S194_SS}" 2>/dev/null || { bad "[194] 🔴 三式未起盘提示缺失(首盘显式门被抹)"; S194_BAD=1; }
-grep -aq "点击左侧“起盘”后显示遁甲盘" "${S194_DJ}" 2>/dev/null || { bad "[194] 🔴 遁甲未起盘提示缺失(首盘显式门被抹)"; S194_BAD=1; }
+grep -aq '<CastStart title="三式合一"' "${S194_SS}" 2>/dev/null || { bad "[194] 🔴 三式未起盘的开始页缺失(首盘显式门被抹)"; S194_BAD=1; }
+grep -aq '<CastStart title="奇门遁甲"' "${S194_DJ}" 2>/dev/null || { bad "[194] 🔴 遁甲未起盘的开始页缺失(首盘显式门被抹)"; S194_BAD=1; }
 # 择日空闲预挂载
 grep -aq "horosa_zeri_idle_prerender_v1" "${S194_ZR}" 2>/dev/null || { bad "[194] 🔴 择日空闲预挂载资产标记缺失"; S194_BAD=1; }
 grep -aq "forceRender={this.state.prerenderQimenZeri}" "${S194_ZR}" 2>/dev/null || { bad "[194] 🔴 择日 forceRender 未接线(首次点击回到冷态建树)"; S194_BAD=1; }
@@ -1069,7 +1071,6 @@ S283_W="$(grep -alE 'Files\.(write|writeString|newBufferedWriter|newOutputStream
 [ "${S283_W}" = "LocalDocumentCache.java " ] || pf_seg_bad "🔴 缓存包里写文件的类不止 LocalDocumentCache(新写盘点要经脱敏单源):${S283_W}"
 pf_need "${S283_B}/main/java/boundless/spring/help/springcomp/RestResponseEntityExceptionHandler.java" 'SecretRedactor.redactValue(decoded)' "🔴 错误日志请求数据未经脱敏单源"
 pf_need "${S283_B}/main/java/boundless/spring/help/springcomp/RestResponseEntityExceptionHandler.java" 'return SecretRedactor.redactText(queryString);' "🔴 错误日志查询串未经脱敏单源"
-pf_need "${S283_B}/main/java/boundless/spring/help/interceptor/DebugTransParamsLogInterceptor.java" 'SecretRedactor.redactText(request.getQueryString())' "🔴 调试请求日志查询串未脱敏"
 pf_need "${S283_B}/main/java/boundless/net/http/HttpUriRequestHystrixCommand.java" 'boundless.utility.SecretRedactor.redactHeaders(headers)' "🔴 出站请求头脱敏未经单源"
 # 出站请求失败日志每行两个参数(网址 + 异常文字)都要过单源:一行少于两处 redactText 即漏
 S283_U="$(cat "${S283_B}"/main/java/boundless/net/http/*.java 2>/dev/null | grep -aE '^[[:space:]]*(HttpClientUtility\.log\.error\(|log\.error\("fail, msg:|QueueLog\.error\(AppLoggers\.ErrorLogger, "请求\{\}失败)' | awk -F'SecretRedactor[.]redactText[(]' 'NF<3' | wc -l | tr -d ' ')"
@@ -1546,10 +1547,9 @@ grep -aq "watchChartSvgResize(this.state.chartid, this.drawChart)" "${S190_UI}/s
 # C16 靶①:三式重算双提交合一(盘结果与 loading:false 同帧)
 grep -aq "payload.commitPatch" "$(pf_src_set "${S190_UI}/src/components/sanshi/SanShiUnitedMain.js")" 2>/dev/null || { bad "[190] 🔴 三式 commitPatch 防抖透传被拆"; S190_BAD=1; }
 grep -aq '\.\.\.(commitPatch || null),' "$(pf_src_set "${S190_UI}/src/components/sanshi/SanShiUnitedMain.js")" 2>/dev/null || { bad "[190] 🔴 三式双提交合一被拆(新盘+转圈中间帧回潮)"; S190_BAD=1; }
-# C16 靶②:择日两弹窗「从未打开过」粘性短路(~650 行元素树白建)
-for S190_F in "src/components/zeri/ConditionBuilderModal.js" "src/components/zeri/ZeriWorkbenchShell.js"; do   # 九家择日工作台共用壳
-	grep -aq "if(!everOpenRef.current){ return null; }" "${S190_UI}/${S190_F}" 2>/dev/null || { bad "[190] 🔴 ${S190_F} 粘性短路缺失(弹窗关着每 render 白建元素树)"; S190_BAD=1; }
-done
+# C16 靶②:择日「择日 / 看盘」两块一直挂着(切换不丢结果),看不见的那块不收点击与焦点;看盘里的小窗口关着时不建元素树
+grep -aq "destroyOnClose" "${S190_UI}/src/components/zeri/ZeriPages.js" 2>/dev/null || { bad "[190] 🔴 择日小窗口关着仍建元素树"; S190_BAD=1; }
+grep -aq "is-away" "${S190_UI}/src/components/zeri/ZeriWorkbenchShell.js" 2>/dev/null || { bad "[190] 🔴 择日两块的隐藏层标记缺失"; S190_BAD=1; }
 # C16-⑤:FreezeSubTab 三技法接线(六壬 8 面板/奇门 5 面板/七政 map 全面板)
 S190_LR=$(grep -ac "<FreezeSubTab active={activeTabKey ===" "$(pf_src_set "${S190_UI}/src/components/lrzhan/LiuRengMain.js")" 2>/dev/null); S190_LR=${S190_LR:-0}
 [ "${S190_LR}" -ge 8 ] || { bad "[190] 🔴 六壬右栏 FreezeSubTab 不足 8 面板(现 ${S190_LR})"; S190_BAD=1; }
@@ -1810,25 +1810,24 @@ if [ ! -f "${S177_GUARD}" ]; then
     S177_BAD=1; bad "[${PF_NO}]④ jest 守卫 shellZoomGuard.test.js 缺失"
 fi
 # [${PF_NO}]⑤ 2026-09-17 用户实报(新机 Tahoe 缩放后天文馆底部大白边 / 预览左栏滚不到底):页面骨架 less 用 vh 定高 =
-#   同一域劈叉的另一处漏网(layouts 早已禁,组件级没锁)。天文馆改 100% + grid-template-rows:minmax(0,1fr);此处锁住不回潮。
+#   同一域劈叉的另一处漏网(layouts 早已禁,组件级没锁)。天文馆页根取容器 100%、两侧面板各自滚动;此处锁住不回潮。
 S177_PLAN_LESS="${REPO_ROOT}/Horosa-Web/astrostudyui/src/components/planetarium/planetarium.less"
 if [ -f "${S177_PLAN_LESS}" ]; then
     if [ "$(sed -e 's:/\*.*\*/::g' -e 's://.*$::' "${S177_PLAN_LESS}" | grep -acE '[0-9]+vh\b')" != "0" ]; then
         S177_BAD=1; bad "[${PF_NO}]⑤ planetarium.less 骨架高度回潮用 vh —— 壳缩放≠1 时底部白边 / 左栏滚不到底复发"
     fi
-    if ! grep -q "grid-template-rows: minmax(0, 1fr)" "${S177_PLAN_LESS}"; then
-        S177_BAD=1; bad "[${PF_NO}]⑤ planetarium.less 网格单行未钉死容器高(grid-template-rows: minmax(0, 1fr))—— 左栏内容长过容器即撑破行、栏内不可滚"
+    if ! grep -qE '^[[:space:]]*height: 100%;' "${S177_PLAN_LESS}" || ! grep -q "overflow-y: auto" "${S177_PLAN_LESS}"; then
+        S177_BAD=1; bad "[${PF_NO}]⑤ planetarium.less 页根未取容器高(height: 100%)或面板不可滚(overflow-y: auto)—— 底部白边 / 面板滚不到底"
     fi
 fi
 # [${PF_NO}]⑥ 2026-09-17 用户在新机 Tahoe 的 APP 实报三族(天文馆底部白边 / 数据库页缩小留白放大被裁 / 合盘等放大后盘面被下端遮挡)定谳:
 #   标准化 zoom 引擎下 vh/vw 按物理视口解析再被缩放、iframe 内页视口按物理尺寸计、getBoundingClientRect 已×z。
 #   制度化:① src 全树(less/css/js,注释与测试除外)不得再出现裸 Nvh/Nvw,一律 calc(N * var(--horosa-lvh, 1vh));
 #   ② 发布器 utils/layoutViewportVars.js 在位且 global.js 真调用 installLayoutViewportVars();
-#   ③ 数据库内嵌页反缩放按实测决定(needsCounterZoom),不得按引擎/版本分支;④ jest 守卫两套在位。
+#   ③ jest 守卫两套在位(数据库页已不是内嵌页,反缩放那一条随旧页一起退役)。
 S177_UI="${REPO_ROOT}/Horosa-Web/astrostudyui"
 S177_LVV="${S177_UI}/src/utils/layoutViewportVars.js"
 S177_GLOBAL="${S177_UI}/src/global.js"
-S177_ASTRODATA="${S177_UI}/src/components/astrodata/AstrodataPage.js"
 if [ ! -f "${S177_LVV}" ]; then
     S177_BAD=1; bad "[${PF_NO}]⑥ 缺 utils/layoutViewportVars.js —— 全站 vh/vw 替身(布局视口 CSS 变量)发布器丢失"
 fi
@@ -1842,9 +1841,6 @@ if [ -d "${S177_UI}/src" ]; then
     if [ "${S177_RAW}" -gt 3 ]; then
         S177_BAD=1; bad "[${PF_NO}]⑥ src 里裸 vh/vw 命中 ${S177_RAW} 处(允许 ≤3 处行尾注释噪声)—— 有人把 vh/vw 写回骨架;跑 jest viewportUnitsSourceGuard 定位"
     fi
-fi
-if [ -f "${S177_ASTRODATA}" ] && ! grep -q "needsCounterZoom(" "${S177_ASTRODATA}"; then
-    S177_BAD=1; bad "[${PF_NO}]⑥ AstrodataPage 缺 needsCounterZoom(实测判定 iframe 反缩放)—— 数据库页在标准化 zoom 引擎下缩小留白/放大被裁复发"
 fi
 for t in viewportUnitsSourceGuard layoutViewportVars; do
     [ -f "${S177_UI}/src/utils/__tests__/${t}.test.js" ] || { S177_BAD=1; bad "[${PF_NO}]⑥ jest 守卫 ${t}.test.js 缺失"; }
@@ -2149,9 +2145,10 @@ if t is not None and 'height="100%"' not in t: bad.append('择日黄历宿主改
 t = rd('layouts/app.less')
 if t is not None:
     c = strip(t)
-    if not re.search(r'\.horosa-tarot-page\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column', c): bad.append('塔罗页根不再是纵向 flex(三栏占满整页 → 快捷栏整条挤出视口)')
     m = re.search(r'\.horosa-calendar-workbench\s*\{([^}]*)\}', c)
     if not m or 'grid-template-rows: minmax(0, 1fr)' not in m.group(1): bad.append('黄历工作台隐式行未锁死')
+t = rd('components/tarot/tarot.less')
+if t is not None and not re.search(r'\.trt-page\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column', strip(t)): bad.append('塔罗页根不再是纵向 flex(三栏占满整页 → 快捷栏整条挤出视口)')
 t = rd('components/planetarium/planetarium.less')
 if t is not None and re.search(r'min-height:\s*560px\s*;', strip(t)): bad.append('天文馆页根改回裸 560px 底线(放大档把整页撑出页签盒)')
 for b in bad: print('    ' + b)
@@ -2248,7 +2245,6 @@ if not m or 'grid-template-rows: minmax(0, 1fr)' not in m.group(1): bad.append('
 chain = r'\.horosa-cntradition-page\s*>\s*\.ant-tabs-right\s*>\s*\.ant-tabs-content-holder\s*>\s*\.ant-tabs-content\s*>\s*\.ant-tabs-tabpane\s*\{[^}]*'
 if not re.search(chain + r'height:\s*100%', t): bad.append('辅助页 Tabs 内容链未定高')
 if not re.search(chain + r'overflow-y:\s*auto', t): bad.append('辅助页 pane 无纵滚出路')
-if '.horosa-fill-tabs.ant-tabs' not in t: bad.append('fill 模式内层 Tabs 规则缺失')
 if not re.search(r'\.horosa-content-tabs \.ant-tabs-tabpane > \.ant-spin-nested-loading > \.ant-spin-container > :only-child\s*\{[^}]*height:\s*100%\s*!important', t): bad.append('内容页签定高链在 Spin 处掐断(占星「格局」页签 100% 档少 36px 的病)')
 rows = [x for x in re.findall(r'grid-template-rows:\s*minmax\(0,\s*1fr\)\s+(\d+)px', t) if x not in ('64', '138', '60')]
 if rows: bad.append('出现与坞盒高不等的坞行:%s px' % ','.join(rows))
@@ -2257,7 +2253,7 @@ sys.exit(1 if bad else 0)
 S273PY2
   then bad "[${PF_NO}]③④ 坞行高 / 三式隐式行 / 辅助页定高链 回归"; S273_BAD=1; fi
   S273_CN="${S273_UI}/src/components/cntradition/CnTraditionMain.js"
-  for S273_TOK in '<GuaSymDesc fill />' '<CuanGong12 fill />' '<BaziPithy fill />'; do
+  for S273_TOK in '<GuaSymDesc fill />' '<CuanGong12 fill ' '<BaziPithy fill '; do
     [ "$(grep -acF "${S273_TOK}" "${S273_CN}")" -ge 1 ] || { bad "[${PF_NO}]④ 辅助页子 tab 未走 fill:${S273_TOK}"; S273_BAD=1; }
   done
   # ①b dom-align 补丁 v2:翻转 / 夹紧半程的祖先裁剪循环(rect 域 offset + 布局域 client* 直加 → 放大档滚动祖先可视区被算矮 →

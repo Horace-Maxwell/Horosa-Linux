@@ -12,9 +12,9 @@ const PAT = {
 test('页面与快照同一份写法(旧导入路径照用)', ()=>{
 	expect(panelOpToText).toBe(opToText);
 	expect(patternConditionLines(PAT)).toEqual([
-		'成局条件(需同时满足):紫微、天府同宫;命宫坐 寅、申 宫',
-		'破格条件(未触发):命宫或对宫逢 擎羊、陀罗',
-		'出处:紫微斗数全书',
+		'成局条件(需同时满足)：紫微、天府同宫；命宫坐 寅、申 宫',
+		'破格条件(未触发)：命宫或对宫逢 擎羊、陀罗',
+		'出处：紫微斗数全书',
 	]);
 	expect(patternConditionLines({ ...PAT, logic: 'OR', broken: true })[0]).toContain('满足其一即可');
 	expect(patternConditionLines({ name: 'x' })).toEqual([]);
@@ -24,6 +24,6 @@ test('快照 [命中格局] 每个格局后跟条件说明', ()=>{
 	const txt = buildZiWeiSnapshotText({}, { chart: null, patterns: [PAT] });
 	const seg = `${txt}`.split('[命中格局]')[1] || '';
 	expect(seg).toContain('紫府同宫（富贵）：主富贵');
-	expect(seg).toContain('  成局条件(需同时满足):紫微、天府同宫');
+	expect(seg).toContain('  成局条件(需同时满足)：紫微、天府同宫');
 	expect(seg).toContain('  破格条件(未触发)');
 });

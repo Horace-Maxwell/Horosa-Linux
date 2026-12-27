@@ -2,6 +2,7 @@
 // 纯前端派生,嵌本命「古典」tab;读 chartObj.chart.houses + objects[].house;不改主盘。中性表述。
 import { Component } from 'react';
 import { astroSymbol, SmallTable, signCnName as sn } from './AstroExtraCommon';
+import Hint from '../common/Hint';
 import { chartIdOfKey } from '../../utils/dispositorChain';
 // 派生核心 deriveDerivedHouseRows 住 utils/astroClassicalDerived 单源(AI 快照 [古典·派生宫转宫] 段同引)。
 import { deriveDerivedHouseRows } from '../../utils/astroClassicalDerived';
@@ -20,6 +21,7 @@ class AstroDerivedHouses extends Component {
 			<div className="horosa-classical-card-title">
 				<span className="horosa-classical-zh">派生宫 · 转宫</span>
 				<span className="horosa-classical-en horosa-en-gloss">Derived Houses</span>
+				<Hint>选中的那一宫当第 1 宫，数出十二宫话题(如以田宅 4 宫为命=父母之事盘)</Hint>
 			</div>
 		);
 	}
@@ -50,11 +52,8 @@ class AstroDerivedHouses extends Component {
 						</button>
 					))}
 				</div>
-				<div style={{ fontSize: 12, color: 'var(--horosa-muted,#999)', marginBottom: 4 }}>
-					以原第 {base} 宫为第 1 宫,派生十二宫话题(如以田宅 4 宫为命=父母之事盘)。
-					{isWhole ? '' : '　※ 转宫为整宫制技法,当前非整宫制下仅作话题参考。'}
-				</div>
-				<SmallTable
+				{isWhole ? null : <div style={{ fontSize: 12, color: 'var(--horosa-muted,#999)', marginBottom: 4 }}>转宫为整宫制技法，当前非整宫制下仅作话题参考</div>}
+				<SmallTable i18nScope="narrowhead astrochart"
 					rowKey={(r) => r.k}
 					rows={rows}
 					columns={[

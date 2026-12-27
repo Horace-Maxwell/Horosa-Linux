@@ -1,24 +1,19 @@
 // 变换盘:把本命盘按某种规则换算出一张新盘,照常用盘面绘制。后端 /astroextra/transformchart。
 import { Component } from 'react';
 
-import { XQSegmented, XQSelect as Select, XQSwitch as Switch, XQSpin } from '../xq-ui';
-import AstroChart from '../astro/AstroChart';
+import { XQSegmented, XQSelect, XQSideNote, XQSideSection, XQState, XQTabs } from '../xq-ui';
+import { sideSectionIcon } from '../../constants/sideSectionIcons';
 import * as Constants from '../../utils/constants';
-import * as AstroText from '../../constants/AstroText';
-import { unwrapResult, fmtNum, chartParams, chartRequestKey, SmallTable, parkLoadFailure, clearLoadFailure, loadParked, LOAD_RETRY_PARK_MS, requestDerived } from '../astro/AstroExtraCommon';
-import { ProgPageShell, WheelSplit, SidePanelHead, SideSection, ControlCol, ControlGrid, FillCard, LoadFailNote, EmptyWheel, MUTED } from '../astro/progPageLayout';
+import { unwrapResult, fmtNum, chartParams, chartRequestKey, parkLoadFailure, clearLoadFailure, loadParked, LOAD_RETRY_PARK_MS, requestDerived } from '../astro/AstroExtraCommon';
 import { natalSourceKey, pickKeyedDerived } from '../../utils/derivedChartSource';
 import { saveDerivedAstroSnapshot } from '../../utils/derivedAstroSnapshot';
 import { clearModuleAISnapshot } from '../../utils/moduleAiSnapshot';
-import { AUX_TABLE_CLASS, pointCell, lonCell, shiftCell, groupRowStyle } from './auxTableCells';
+import { Card, Field, Pane, SwitchRow } from '../germany/GermanyKit';
+import HoldFrame, { chartPerson } from '../comp/HoldFrame';
+import AuxLabShell, { LabWheel } from './AuxLabShell';
+import { registerLab } from './labStepPrefetch';
+import { LabTable, groupRowClass, lonCell, planetName, pointCell, pointList, shiftCell, stackCell } from './auxTableCells';
 import { TRANSFORM_GROUPS, TRANSFORM_HOUSES, TRANSFORM_PAGE_SETTINGS, TRANSFORM_PLANETS, transformKindDef, transformSnapshotChart, transformSnapshotLines } from '../../utils/transformCharts';
-
-const planetName = (id)=>(AstroText.AstroMsgCN && AstroText.AstroMsgCN[id]) || id;
-const planetList = (list)=>((list || []).length ? <span style={{ whiteSpace: 'normal' }}>{list.map((id, i)=><span key={id} style={{ marginRight: i < list.length - 1 ? 8 : 0, display: 'inline-block' }}>{pointCell(id)}</span>)}</span> : <span className="horosa-aux-muted">—</span>);
-const rulerText = (id, retro)=>(id ? <span style={{ whiteSpace: 'nowrap' }}>{pointCell(id)}{retro ? <span className="horosa-aux-muted" style={{ marginLeft: 6 }}>/ {planetName(retro)} 逆</span> : null}</span> : <span className="horosa-aux-muted">—</span>);
-
-// 辅盘页签面板是 flex 容器,Spin 不撑满就按内容收缩,右边会留白
-const FILL_PANE = { flex: '1 1 auto', minWidth: 0, width: '100%' };
 
 class AstroTransformLab extends Component {
 	constructor(props){
@@ -27,9 +22,9 @@ class AstroTransformLab extends Component {
 		this.load = this.load.bind(this);
 	}
 
-	componentDidMount(){ this._mounted = true; this.load(); }
+	componentDidMount(){ this._mounted = true; this._offLab = registerLab('transformchart', { path: '/astroextra/transformchart', bodyOf: (chart)=>this.requestBody(chart) }); this.load(); }
 
-	componentWillUnmount(){ this._mounted = false; clearTimeout(this._retryTimer); }
+	componentWillUnmount(){ this._mounted = false; this._offLab(); clearTimeout(this._retryTimer); }
 
 	componentDidUpdate(){
 		const key = this.requestKey();
@@ -58,6 +53,11 @@ class AstroTransformLab extends Component {
 		this.setState(patch);
 	}
 
+	// chart = 主盘回包:真发请求与步进预取用同一个函数出请求体
+	requestBody(chart){
+		return { ...chartParams(chart), ...this.requestOptions() };
+	}
+
 	async load(){
 		if(!this.props.value){ return; }
 		this._loadSeq = (this._loadSeq || 0) + 1;
@@ -66,11 +66,10 @@ class AstroTransformLab extends Component {
 		const resultSig = natalSourceKey(this.props.value);
 		const { fields } = this.props;   // 快照 meta 要和这次请求的盘对应,不能等回包时再读
 		const settings = { kind: this.state.kind, planet: this.state.planet, shift: this.state.shift, house: this.state.house, variant: this.state.variant };
-		const requestOptions = this.requestOptions();
 		this.setState({ loading: true });
 		try{
 			const data = await requestDerived(`${Constants.ServerRoot}/astroextra/transformchart`, {
-				body: JSON.stringify({ ...chartParams(this.props.value), ...requestOptions }),
+				body: JSON.stringify(this.requestBody(this.props.value)),
 				timeoutMs: 60000,   // 高纬的受孕盘、人格盘要起两张盘,极圈内一张就要十几秒
 				silent: true,
 			});
@@ -99,53 +98,38 @@ class AstroTransformLab extends Component {
 		return pickKeyedDerived(this.state.result, this.state.resultSig, natalSourceKey(this.props.value));
 	}
 
-	renderHead(result){
-		const def = transformKindDef(this.state.kind);
-		const options = def.options || [];
+	renderSettings(result, pending){
+		const { kind, planet, shift, house, variant } = this.state;
+		const def = transformKindDef(kind);
+		const has = (name)=>(def.options || []).indexOf(name) >= 0;
 		return (
-			<SidePanelHead title="变换盘" sub={def.label} desc={def.desc}>
-				<SideSection title="变换设置">
-					<ControlGrid>
-						<ControlCol label="变换" span={24}>
-							<Select size="small" style={{ width: '100%' }} value={this.state.kind} onChange={(kind)=>this.change({ kind })} dropdownMatchSelectWidth={false}
-								options={TRANSFORM_GROUPS.map((group)=>({ label: group.label, options: group.kinds.map((item)=>({ value: item.value, label: item.label })) }))} />
-						</ControlCol>
-						{options.indexOf('planet') >= 0 ? (
-							<ControlCol label="基准星">
-								<Select size="small" style={{ width: '100%' }} value={this.state.planet} onChange={(planet)=>this.change({ planet })}
-									options={TRANSFORM_PLANETS.map((id)=>({ value: id, label: planetName(id) }))} />
-							</ControlCol>
-						) : null}
-						{options.indexOf('shift') >= 0 ? (
-							<ControlCol label="宫位同转">
-								{/* 与旁边下拉框同高同框:开关 + 当前状态一句话,整框可点 */}
-								<div className={`horosa-aux-switch-field${this.state.shift ? ' is-on' : ''}`} role="presentation" onClick={()=>this.change({ shift: !this.state.shift })}>
-									<span className="horosa-aux-switch-text">{this.state.shift ? '宫位随之旋转' : '宫位保持本命'}</span>
-									<Switch size="small" checked={!!this.state.shift} onClick={(_v, e)=>{ if(e){ e.stopPropagation(); } }} onChange={(shift)=>this.change({ shift })} />
-								</div>
-							</ControlCol>
-						) : null}
-						{options.indexOf('variant') >= 0 ? (
-							<ControlCol label="口径">
-								<Select size="small" style={{ width: '100%' }} value={this.state.variant} onChange={(variant)=>this.change({ variant })}
-									options={[{ value: 'improved', label: '改进' }, { value: 'classic', label: '经典' }]} />
-							</ControlCol>
-						) : null}
-						{options.indexOf('house') >= 0 ? (
-							<ControlCol label="对应本命宫头">
-								<Select size="small" style={{ width: '100%' }} value={this.state.house} onChange={(house)=>this.change({ house })}
-									options={TRANSFORM_HOUSES.map((n)=>({ value: n, label: `第 ${n} 宫` }))} />
-							</ControlCol>
-						) : null}
-					</ControlGrid>
-					{result && result.moment ? <div style={{ ...MUTED, fontSize: 12 }}>起盘时刻 {result.moment}</div> : null}
-					{result && result.chart ? (
-						<div style={{ marginTop: 8 }}>
-							<XQSegmented value={this.tableView(result)} options={this.viewOptions(result)} onChange={(e)=>this.change({ view: e.target.value })} />
-						</div>
-					) : null}
-				</SideSection>
-			</SidePanelHead>
+			<XQSideSection iconName={sideSectionIcon('chartStyle')} title="变换" className="horosa-side-input-section">
+				<XQSideNote>{def.desc}</XQSideNote>
+				<Field label="怎么变">
+					<XQSelect size="small" style={{ width: '100%' }} aria-label="怎么变" value={kind} onChange={(v)=>this.change({ kind: v })} dropdownMatchSelectWidth={false}
+						options={TRANSFORM_GROUPS.map((group)=>({ label: group.label, options: group.kinds.map((item)=>({ value: item.value, label: item.label })) }))} />
+				</Field>
+				{has('planet') ? (
+					<Field label="基准星">
+						<XQSelect size="small" style={{ width: '100%' }} aria-label="基准星" value={planet} onChange={(v)=>this.change({ planet: v })}
+							options={TRANSFORM_PLANETS.map((id)=>({ value: id, label: planetName(id) }))} />
+					</Field>
+				) : null}
+				{has('house') ? (
+					<Field label="对应本命宫头">
+						<XQSelect size="small" style={{ width: '100%' }} aria-label="对应本命宫头" value={house} onChange={(v)=>this.change({ house: v })}
+							options={TRANSFORM_HOUSES.map((n)=>({ value: n, label: `第 ${n} 宫` }))} />
+					</Field>
+				) : null}
+				{has('variant') ? (
+					<Field label="口径">
+						<XQSegmented aria-label="口径" value={variant} onChange={(e)=>this.change({ variant: e.target.value })}
+							options={[{ value: 'improved', label: '改进' }, { value: 'classic', label: '经典' }]} />
+					</Field>
+				) : null}
+				{has('shift') ? <SwitchRow label="宫位跟着转" checked={!!shift} onChange={(v)=>this.change({ shift: v })} /> : null}
+				<HoldFrame ready={!!(result && result.moment)} pending={pending} who={chartPerson(this.props.value)}>{result && result.moment ? <div className="xq-ger-fact"><span>起盘时刻</span><b>{result.moment}</b></div> : null}</HoldFrame>
+			</XQSideSection>
 		);
 	}
 
@@ -160,88 +144,90 @@ class AstroTransformLab extends Component {
 		return options;
 	}
 
-	renderTables(result){
-		const view = this.tableView(result);
+	renderTable(view, result){
 		if(view === 'vertical'){
 			return (
-				<FillCard grow title="赤纬相同的两解" extra="出黄道带的星没有解">
-					<SmallTable fill scrollClassName={AUX_TABLE_CLASS} rows={result.vertical} rowKey={(row)=>row.id}
-						columns={[
-							{ key: 'id', title: '星', render: (v)=>pointCell(v) },
-							{ key: 'declination', title: '赤纬', align: 'right', width: 84, render: (v)=>`${Number(v) < 0 ? '−' : '+'}${fmtNum(Math.abs(Number(v)))}°` },
-							{ key: 'first', title: '解一', align: 'right', width: 96, render: (v, row)=>(row.outside ? <span className="horosa-aux-muted">出黄道带</span> : lonCell(v, true)) },
-							{ key: 'second', title: '解二', align: 'right', width: 96, render: (v, row)=>(row.outside ? <span className="horosa-aux-muted">—</span> : lonCell(v, true)) },
-						]} />
-				</FillCard>
+				<Card title="赤纬相同的两解" hint="出了黄道带的星没有解。">
+					<LabTable rows={result.vertical} columns={[
+						{ key: 'id', title: '星', render: (v)=>pointCell(v) },
+						{ key: 'declination', title: '赤纬', align: 'right', width: 72, render: (v)=>`${Number(v) < 0 ? '−' : '+'}${fmtNum(Math.abs(Number(v)))}°` },
+						{ key: 'first', title: '解一', align: 'right', width: 84, render: (v, row)=>(row.outside ? <span className="xq-aux-muted">无解</span> : lonCell(v, true)) },
+						{ key: 'second', title: '解二', align: 'right', width: 84, render: (v, row)=>(row.outside ? <span className="xq-aux-muted">—</span> : lonCell(v, true)) },
+					]} />
+				</Card>
 			);
 		}
 		if(view === 'rulers'){
+			const ruler = (id, retro)=>pointList([id, retro].filter(Boolean), !!retro);
+			const houseNo = (v)=><span className={`xq-ger-house${v % 3 === 1 ? ' is-corner' : ''}`}>{v}</span>;
 			return (
-				<FillCard grow title="现代宫主" extra="按本命盘算。主星看宫头所在座,共主看宫序对应的座,次共主看跨入的下一座">
-					<SmallTable fill scrollClassName={AUX_TABLE_CLASS} rows={result.rulers || []} rowKey={(row)=>row.house}
-						columns={[
-							{ key: 'house', title: '宫', align: 'right', width: 40, render: (v)=><span className="horosa-aux-house">{v}</span> },
-							{ key: 'ruler', title: '主星', render: (v, row)=>rulerText(v, row.rulerRetro) },
-							{ key: 'coRuler', title: '共主', render: (v, row)=>rulerText(v, row.coRulerRetro) },
-							{ key: 'nextRuler', title: '次共主', render: (v, row)=>rulerText(v, row.nextRulerRetro) },
-							{ key: 'inside', title: '宫内星', render: (v)=>planetList(v) },
-							{ key: 'nearCusp', title: '宫头前 3°', render: (v)=>planetList(v) },
+				<>
+					<Card title="现代宫主" hint="按本命盘算。主星看宫头所在座，共主看宫序对应的座，次共主看跨入的下一座。">
+						<LabTable rows={result.rulers} rowKey="house" columns={[
+							{ key: 'house', title: '宫', width: 42, render: houseNo },
+							{ key: 'ruler', title: '主星', render: (v, row)=>ruler(v, row.rulerRetro) },
+							{ key: 'coRuler', title: '共主', render: (v, row)=>ruler(v, row.coRulerRetro) },
+							{ key: 'nextRuler', title: '次共主', render: (v, row)=>ruler(v, row.nextRulerRetro) },
 						]} />
-				</FillCard>
+					</Card>
+					<Card title="宫内星">
+						<LabTable rows={result.rulers} rowKey="house" columns={[
+							{ key: 'house', title: '宫', width: 42, render: houseNo },
+							{ key: 'inside', title: '落在宫里', render: (v)=>pointList(v) },
+							{ key: 'nearCusp', title: '宫头前 3°', render: (v)=>pointList(v) },
+						]} />
+					</Card>
+				</>
 			);
 		}
 		if(view === 'golden'){
 			const start = (transformKindDef(this.state.kind).options || []).indexOf('planet') >= 0 ? planetName(this.state.planet) : '白羊 0°';
 			return (
-				<FillCard grow title="黄金分割点" extra={`按本命盘算。从${start}量;落点 1° 内的星`}>
-					<SmallTable fill scrollClassName={AUX_TABLE_CLASS} rows={result.golden || []} rowKey={(row, i)=>i}
-						columns={[
-							{ key: 'lon', title: '黄经', align: 'right', width: 96, render: (v)=>lonCell(v, true) },
-							{ key: 'ratio', title: '比例', align: 'right', width: 64, render: (v)=>fmtNum(v, 3) },
-							{ key: 'extra', title: '四分投影', align: 'right', width: 72, render: (v)=><span className="horosa-aux-muted">{`+${Number(v)}°`}</span> },
-							{ key: 'near', title: '落点的星', render: (v)=>planetList(v) },
-						]} />
-				</FillCard>
+				<Card title="黄金分割点" extra={start} hint="按本命盘算；落点 1° 以内的星才列出来。">
+					<LabTable rows={(result.golden || []).map((row, i)=>({ ...row, key: i }))} rowKey="key" columns={[
+						{ key: 'lon', title: '黄经', width: 80, render: (v)=>lonCell(v, true) },
+						{ key: 'ratio', title: '比例', align: 'right', width: 54, render: (v)=>fmtNum(v, 3) },
+						{ key: 'extra', title: '四分投影', align: 'right', width: 70, render: (v)=>`+${Number(v)}°` },
+						{ key: 'near', title: '落点的星', render: (v)=>pointList(v) },
+					]} />
+				</Card>
 			);
 		}
+		const rows = result.positions || [];
 		return (
-			<FillCard grow title="变换前后位置" extra="悬停看十进制黄经 · 分组:行星 / 小行星与虚点 / 四轴">
-				<SmallTable fill scrollClassName={AUX_TABLE_CLASS} rows={result.positions || []} rowKey={(row)=>row.id} rowStyle={groupRowStyle(result.positions || [])}
-					columns={[
-						{ key: 'id', title: '点', render: (v)=>pointCell(v) },
-						{ key: 'natalLon', title: '本命', align: 'right', width: 96, render: (v)=>lonCell(v) },
-						{ key: 'lon', title: '变换后', align: 'right', width: 96, render: (v)=>lonCell(v, true) },
-						{ key: 'shift', title: '位移', align: 'right', width: 84, render: (_v, row)=>shiftCell(row.natalLon, row.lon) },
-					]} />
-			</FillCard>
+			<Card title="变换前后位置">
+				<LabTable rows={rows} rowClassName={groupRowClass(rows)} columns={[
+					{ key: 'id', title: '点', render: (v)=>pointCell(v) },
+					{ key: 'natalLon', title: '本命', align: 'right', width: 90, ja: 68, en: 84, render: (v)=>lonCell(v) },
+					{ key: 'lon', title: '变换后', align: 'right', width: 96, ja: 112, en: 106, render: (v, row)=>stackCell(lonCell(v, true), shiftCell(row.natalLon, row.lon), true) },
+				]} />
+			</Card>
 		);
 	}
 
-	renderWheel(result, size, h){
-		if(!result || !result.chart){
-			return <EmptyWheel text={result && result.momentFailed ? '这张盘算不出这个时刻,高纬的受孕盘常有这种情况' : '起盘后显示变换盘'} />;
-		}
+	renderTables(result){
+		const view = this.tableView(result);
 		return (
-			<AstroChart value={result.chart} width={size} height={h} chartStyle={this.props.chartStyle} wheelArt={this.props.wheelArt}
-				chartDisplay={this.props.chartDisplay} planetDisplay={this.props.planetDisplay} lotsDisplay={this.props.lotsDisplay} showAstroMeaning={this.props.showAstroMeaning} />
+			<XQTabs className="horosa-inspector-tabs horosa-content-tabs xq-ger-tabs" size="small" activeKey={view} onChange={(v)=>this.change({ view: v })}>
+				{this.viewOptions(result).map((o)=><XQTabs.TabPane tab={o.label} key={o.value}><Pane>{o.value === view ? this.renderTable(view, result) : null}</Pane></XQTabs.TabPane>)}
+			</XQTabs>
 		);
 	}
 
 	render(){
 		const shown = this.shownResult();
-		const height = this.props.height ? this.props.height - 10 : 700;
 		// 这次选项的请求失败了:不能把上一种变换的盘留在新标题下
 		const failed = !!this.state.loadError && this.state.requestKey !== this.requestKey();
+		const ready = !failed && shown && shown.chart;
+		const none = !failed && shown && shown.momentFailed;   // 高纬的受孕盘常找不到合用的时刻
+		const retry = ()=>{ clearLoadFailure(this); this.load(); };
 		return (
-			<div style={FILL_PANE}>
-				<XQSpin spinning={this.state.loading && !shown}>
-					<ProgPageShell height={height} updating={this.state.loading && !!shown}>
-						<WheelSplit head={this.renderHead(shown)} renderWheel={(size, h)=>(failed ? <LoadFailNote /> : this.renderWheel(shown, size, h))}>
-							{!failed && shown && shown.chart ? this.renderTables(shown) : null}
-						</WheelSplit>
-					</ProgPageShell>
-				</XQSpin>
-			</div>
+			<AuxLabShell title="变换盘设置" lab={this.props} ready={!!ready} pending={!failed && !shown} settings={this.renderSettings(failed ? null : shown, !failed && !shown)} right={ready ? this.renderTables(shown) : null}>
+				{ready ? <LabWheel chart={shown.chart} wheelArt={this.props.wheelArt} lab={this.props} /> : (
+					<XQState subject="变换盘" status={failed ? 'error' : (this.state.loading ? 'loading' : 'empty')} error={this.state.loadError} onRetry={retry}
+						title={none && !this.state.loading ? '这张盘找不到合用的时刻，纬度高的受孕盘常会这样' : undefined} />
+				)}
+			</AuxLabShell>
 		);
 	}
 }

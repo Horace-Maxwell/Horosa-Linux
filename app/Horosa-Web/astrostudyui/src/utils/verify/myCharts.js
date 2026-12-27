@@ -8,13 +8,14 @@ import { listLocalCharts, listLocalChartTags } from '../localcharts';
 import { FATE_EVENT_GROUPS, readAllFateAnswers } from '../localdeeplearn';
 import '../subjectFacts';   // 命主实况模块载入时登记「事件·」字段的来源(有才登记)
 import { sampleEventTypes, sampleEventIndex } from './sampleEvents';
+import { parseGroupTags } from '../localRecordStore/recordShape';
 
 export const FACT_PREFIX = '实况·';
 export const EVENT_PREFIX = '事件·';
 export const MY_CHARTS_MAX = 2000;
 
 const str = (v)=>(v === null || v === undefined ? '' : `${v}`);
-const tagsOf = (rec)=>{ try{ const g = JSON.parse(rec.group || '[]'); return Array.isArray(g) ? g.map((x)=>`${x}`) : []; }catch(e){ return []; } };
+const tagsOf = (rec)=>parseGroupTags(rec && rec.group);   // 与记录库同一出处(裸字符串标签也认)
 
 // 事件的类型表与「某人的事件」:取登记的来源(没登记就不出「事件·」字段)
 const eventTypes = ()=>sampleEventTypes();
@@ -25,7 +26,7 @@ export function myChartFieldCatalog(){
 	const facts = FATE_EVENT_GROUPS.map((g)=>({ label: `命主实况 · ${g.title}`, options: Object.keys(g.events || {}).map((id)=>({ value: `${FACT_PREFIX}${g.events[id].label}`, label: g.events[id].label, numeric: g.events[id].type === 1 })) }));
 	const ev = eventTypes();
 	const groups = [];
-	ev.forEach((e)=>{ let g = groups.find((x)=>x.label === e.group); if(!g){ g = { label: `人生事件 · ${e.group}`, raw: e.group, options: [] }; groups.push(g); } g.options.push({ value: `${EVENT_PREFIX}${e.label}`, label: e.label }); });
+	ev.forEach((e)=>{ let g = groups.find((x)=>x.raw === e.group); if(!g){ g = { label: `人生事件 · ${e.group}`, raw: e.group, options: [] }; groups.push(g); } g.options.push({ value: `${EVENT_PREFIX}${e.label}`, label: e.label }); });
 	return { facts, events: groups, tags: listLocalChartTags() };
 }
 
@@ -66,7 +67,7 @@ export function chartToCase(rec, n, ctx){
 	// 没选类型的事件说不清是哪一类:不拿它判「有 / 没有」(只记进「事件记录」)
 	const typed = evs.filter((e)=>e.typeKey);
 	types.forEach((t)=>{ fields[`${EVENT_PREFIX}${t.label}`] = typed.length ? (typed.some((e)=>e.typeKey === t.key) ? 'yes' : 'no') : ''; });
-	fields['事件记录'] = evs.map((e)=>`${e.date} ${e.title}${e.note ? `(${e.note})` : ''}`).join(';');
+	fields['事件记录'] = evs.map((e)=>`${e.date} ${e.title}${e.note ? `(${e.note})` : ''}`).join('；');
 	return { key: fields.id || `m${n}`, n, fields, categories: tagsOf(rec), events: [] };
 }
 

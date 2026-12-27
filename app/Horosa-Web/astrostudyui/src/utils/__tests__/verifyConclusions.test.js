@@ -11,6 +11,7 @@ import * as K from '../../../headless/verifyKernel';
 import { listClaims, saveClaim, saveClaimRun, removeClaim, claimFingerprint, earlierDifferentVerdict } from '../verify/verifyStore';
 import { castFailures, castBlocked, castFailureReason, claimVerdict, claimVerdictText, claimFilterKey, runConclusive, statementForKind, rateCondition, rateNeedsReview, sentenceNames, claimShapeError, draftFromQuote, withExcludedMany, excludedKeys, COMMON_EVENT_TYPES, ALL_EVENT_TYPES, eventTypeHits, SAMPLE_PRESETS } from '../verify/claimDraft';
 import { predPhrase, wordsToRegex, autoClaimTitle, claimPhrases } from '../verify/claimText';
+import { occupation } from '../verify/claimCatalog';
 import { nullAcceptance, levelText } from '../verify/verifyStats';
 import { certificateIntegrity, runFromCertificate } from '../verify/certMatch';
 import { rememberDraft, recallDraft, __resetDraftsForTests, DRAFTS_MAX, emptyHistory, historyPush, historyUndo, historyRedo } from '../verify/draftHistory';
@@ -71,23 +72,23 @@ describe('盘没起出来:不给结论、不存', ()=>{
 	test('🔴 结果页:整批失败 → 一块说明写技法、人数、原因(不当警报,由页上的播报区念一次),不出裁决;部分失败 → 提醒这些人没算进', ()=>{
 		const blocked = renderToStaticMarkup(<VerifyResults run={{ at: 1, mode: 'app', cases: 0, statements: [assocStatement({ verdict: 'insufficient' })], cellStats: blockedStats }} techName={(k)=>(k === 'bazi' ? '八字' : k)} unsaved />);
 		expect(blocked).not.toContain('role="alert"');   // 盘一换就重挂的结果区不当警报读;这次没结论由页上的播报区念一次
-		expect(blocked).toContain('<h3>这次没有结论:盘没起出来</h3>');
+		expect(blocked).toContain('<h3>这次没有结论：盘没起出来</h3>');
 		expect(blocked).toContain('八字');
 		expect(blocked).toContain('60 人一个都没起出盘');
 		expect(blocked).toContain('起盘工具没载入');
 		expect(blocked).toContain('也没有存');
 		expect(blocked).not.toContain('还判不了');
-		expect(blocked).not.toContain('显著支持');
+		expect(blocked).not.toContain('>支持<');
 		const some = renderToStaticMarkup(<VerifyResults run={{ at: 1, mode: 'app', cases: 50, statements: [assocStatement()], cellStats: { bazi: { ok: 50, failed: 10, codes: { E_CAST_BACKEND_FAILED: 10 } } } }} />);
-		expect(some).toContain('有 10 人没起出盘(本机计算服务没起出盘)');
+		expect(some).toContain('有 10 人没起出盘（本机计算服务没起出盘）');
 		expect(some).toContain('没算进下面的计数');
-		expect(some).toContain('显著支持');
+		expect(some).toContain('支持');
 	});
 });
 
 describe('只跑了一部分人:不作结论', ()=>{
 	const ent = (lastRun)=>({ lastRun: { statements: [{ kind: 'association', verdict: 'holds', params: { alpha: '0.05' } }], ...lastRun } });
-	test('试跑 / 中途停下 / 没跑全 = partial;断语库筛选把「未见反例」与「显著支持」分开', ()=>{
+	test('试跑 / 中途停下 / 没跑全 = partial;断语库筛选把「没碰到反例」与「支持」分开', ()=>{
 		expect(claimVerdict(ent({ trial: true }))).toBe('partial');
 		expect(claimVerdict(ent({ aborted: true }))).toBe('partial');
 		expect(claimVerdict(ent({ capped: { want: 'all', ran: 2000 } }))).toBe('partial');
@@ -101,11 +102,11 @@ describe('只跑了一部分人:不作结论', ()=>{
 		const s = libraryStats([ent({}), ent({ trial: true }), ent({ aborted: true }), { lastRun: null }]);
 		expect(s).toEqual({ tested: 1, holds: 1, expected: 0.05, fromVersions: 0, fromTrash: 0 });
 	});
-	test('🔴 结果页:试跑只给「未跑完 · 不作结论」与判据计数,不出显著支持', ()=>{
+	test('🔴 结果页:试跑只给「未跑完 · 不作结论」与判据计数,不出支持', ()=>{
 		const html = renderToStaticMarkup(<VerifyResults run={{ at: 1, mode: 'app', cases: 60, trial: true, statements: [assocStatement()], definitions: [{ name: '条件', yes: 20, no: 40, unknown: 0 }] }} />);
 		expect(html).toContain('未跑完 · 不作结论');
 		expect(html).toContain('判据有没有写准');
-		expect(html).not.toContain('显著支持');
+		expect(html).not.toContain('>支持<');
 		expect(html).not.toContain('统计细节');
 	});
 });
@@ -137,13 +138,13 @@ describe('「占几成」= 有条件的人里结果占几成', ()=>{
 		expect(rateNeedsReview({ kind: 'rate', feature: '前件', p0: '1/2' })).toBe(true);
 		expect(rateNeedsReview({ kind: 'rate', feature: '结果', where: '条件', p0: '1/2' })).toBe(false);
 	});
-	test('排除写进 where 时与条件合在一起;一次排几例、理由带名字;已排除的不重复', ()=>{
+	test('排除写进 where 时与条件合在一起；一次排几例、理由带名字;已排除的不重复', ()=>{
 		const claim = fieldClaim({ statements: [{ id: 's1', kind: 'rate', where: '条件', feature: '结果', p0: '1/2' }] });
 		const c1 = withExcludedMany(claim, ['c1', 'c2', 'c1'], '出生时刻有两说', (k)=>({ c1: '张三' }[k] || ''));
 		expect(excludedKeys(c1)).toEqual(['c1', 'c2']);
 		expect(c1.statements[0].where).toEqual({ all: ['条件', { not: '排除的例' }] });
 		expect(rateCondition(c1.statements[0])).toBe('条件');
-		expect(c1.description).toBe('排除 c1(张三)、c2:出生时刻有两说');
+		expect(c1.description).toBe('排除 c1(张三)、c2：出生时刻有两说');
 		expect(withExcludedMany(c1, ['c2'], '再来').description).toBe(c1.description);
 		expect(()=>K.compileClaim(c1)).not.toThrow();
 	});
@@ -169,7 +170,7 @@ describe('浅色带与门槛的符号', ()=>{
 		expect(levelText(0.99)).toBe('99%');
 		expect(levelText(0.995)).toBe('99.5%');
 	});
-	test('🔴 Holm 按顺序已停:p 不大于本档门槛,写「≤ 门槛」并说明;不显著的写「>」', ()=>{
+	test('🔴 Holm 按顺序已停:p 不大于本档门槛，写「≤ 门槛」并说明;不显著的写「>」', ()=>{
 		const st = assocStatement({ verdict: 'not_supported', significant: false, p: '4.0000000e-03', threshold: '5.0000000e-03' });
 		const stopped = renderToStaticMarkup(<VerifyResults run={{ at: 1, mode: 'app', cases: 60, statements: [st], hints: { s1: { sequentialStop: true } }, correction: 'holm' }} />);
 		expect(stopped).toContain('≤ 门槛');
@@ -177,11 +178,11 @@ describe('浅色带与门槛的符号', ()=>{
 		const plain = renderToStaticMarkup(<VerifyResults run={{ at: 1, mode: 'app', cases: 60, statements: [assocStatement({ verdict: 'not_supported', significant: false, p: '2.0000000e-02' })] }} />);
 		expect(plain).toContain('&gt; 门槛');
 	});
-	test('白话用判据短语、不写「反而」;判不出的人数写出来;分组森林图里一组能比就不整组略去(读屏有等价表)', ()=>{
+	test('白话用判据短语、不写「反而」;判不出的人数写出来；分组森林图里一组能比就不整组略去(读屏有等价表)', ()=>{
 		const forest = [{ key: 'all', family: 'all', label: '全部', estimable: true, rr: 1.5, lo: 1, hi: 2, n: 60 }, { key: 'male', family: 'gender', label: '男', estimable: true, rr: 1.4, lo: 0.9, hi: 2.1, n: 30 }, { key: 'female', family: 'gender', label: '女', estimable: false, reason: 'group', n: 30 }];
 		const html = renderToStaticMarkup(<VerifyResults run={{ at: 1, mode: 'app', cases: 60, statements: [assocStatement({ verdict: 'not_supported', significant: false, p: '0.5', rateWithFeature: '0.2', rateWithoutFeature: '0.4', unknown: 5 })], extras: { forest: { s1: forest } } }} phrases={{ s1: { cond: '八字 · 含「伤官」', result: '生平有「离婚」' } }} />);
-		expect(html).toContain('有八字 · 含「伤官」的人里,生平有「离婚」的占 20.0%;没有的人里占 40.0%');
-		expect(html).toContain('方向与书上说的相反');
+		expect(html).toContain('有八字 · 含「伤官」的人里，生平有「离婚」的占 20.0%；没有的人里占 40.0%');
+		expect(html).toContain('方向与断语说的相反');
 		expect(html).not.toContain('反而');
 		expect(html).toContain('另有 5 人判不出');
 		expect(html).toContain('性别 · 男');
@@ -203,6 +204,18 @@ describe('判据写法与命题形状', ()=>{
 		expect(p.test({ fields: { summary: 'loves c++ code' } })).toBe(true);
 		expect(p.test({ fields: { summary: 'axb' } })).toBe(false);
 		expect(predPhrase(spec, []).text).toBe('简介里含「C++」或「a.b」');
+	});
+	test('命题文件里写的任意式子不拆成假词:照实说是写好的式子;几个词(含转义符号)照旧列出来', ()=>{
+		expect(predPhrase({ field: 'summary', regex: 'act(or|ress)' }, []).text).toBe('简介合写好的式子');
+		expect(predPhrase({ field: 'summary', regex: '\\bsinger\\b' }, []).text).toBe('简介合写好的式子');
+		expect(predPhrase({ field: 'summary', regex: 'singer|rock band' }, []).empty).toBe(false);
+		expect(predPhrase({ field: '标签', regex: wordsToRegex('甲 乙', true) }, []).text).toBe('标签是「甲」或「乙」');
+		expect(predPhrase({ field: '备注', regex: '甲.*乙' }, []).text).toBe('备注合写好的式子');
+	});
+	test('选器里写的是哪一行,句子里说的是哪种人:「足球」→「足球运动员」', ()=>{
+		expect(predPhrase(occupation('football'), []).text).toBe('足球运动员');
+		expect(predPhrase(occupation('historian'), []).text).toBe('史学家或考古学家');
+		expect(predPhrase(occupation('actor'), []).text).toBe('演员');
 	});
 	test('命题形状与命令行同一套检查:不认识的顶层键 / cases 键、缺此刻、人数不是正整数', ()=>{
 		expect(claimShapeError(fieldClaim())).toBe('');

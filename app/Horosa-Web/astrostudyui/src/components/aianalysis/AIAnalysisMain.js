@@ -7,7 +7,6 @@
 import React from 'react';
 import { Alert, Form, Upload, message } from 'antd';
 import 'mustache';
-import moment from 'moment';
 import 'ajv';
 import 'ajv-formats';
 import '../../utils/reportMarkdownNormalize';
@@ -38,7 +37,7 @@ import { loadAIExportSettings, getAIExportEffectiveSectionsForTechnique, listAIE
 import * as Constants from '../../utils/constants';
 import { MATERIAL_ACCEPT_ATTR } from '../../utils/aiAnalysisMaterial';   // 导入白名单 + 抽取上限/截断标注单源
 import { requestAIAnalysisChat } from '../../services/aianalysis';
-import { base64ToBlob, blobToBase64, downloadTextFile, withUtf8Bom, exportConversationBundle, saveBlobToBrowser } from '../../utils/aiAnalysisExport';
+import { base64ToBlob, downloadTextFile, exportConversationBundle, saveBlobToBrowser } from '../../utils/aiAnalysisExport';
 import { resolveEmbeddingTargetFromPrefs } from '../../utils/aiAnalysisRag';
 import {
 	filterTechniqueKeysBySource,
@@ -51,16 +50,17 @@ import { buildProviderFormValues } from './main/providerForm';
 import { resolveReferenceItems } from './main/chatHelpers';
 import { buildTemplatePreview } from './main/templates';
 import { formatTimepointNow } from './main/sourceContext';
+import { useHistoryContentHits } from './historyContentSearch';
 import { notifySaveResult, SECONDARY_TABS, SECONDARY_TAB_ITEMS } from './main/pageConst';
 import { startNewConversation as startNewConversationImpl, retrieveMaterialContext as retrieveMaterialContextImpl, generateAndApplyAutoTitle as generateAndApplyAutoTitleImpl, streamReply as streamReplyImpl, buildResolvedPromptImpl as buildResolvedPromptImplImpl, handlePickImages as handlePickImagesImpl, handleExampleClick as handleExampleClickImpl, countUndoableActions as countUndoableActionsImpl, handleRegenerateLastReply as handleRegenerateLastReplyImpl, handleRegenerateMessage as handleRegenerateMessageImpl, handleSaveQuickDraftAsSource as handleSaveQuickDraftAsSourceImpl, handleEditMessageAndBranch as handleEditMessageAndBranchImpl, handleEditLastUserAndBranch as handleEditLastUserAndBranchImpl } from './main/chatFlow';
 import { handleDeleteConversation as handleDeleteConversationImpl, handleDuplicateConversation as handleDuplicateConversationImpl, handleRenameConversation as handleRenameConversationImpl, exportConversation as exportConversationImpl, restoreWorkspaceBackup as restoreWorkspaceBackupImpl, handleRestoreWorkspaceBackup as handleRestoreWorkspaceBackupImpl, handleBackupRestoreInputChange as handleBackupRestoreInputChangeImpl, pruneConversationRefs as pruneConversationRefsImpl } from './main/conversationActions';
-import { openMaterialEditor as openMaterialEditorImpl, saveMaterialForm as saveMaterialFormImpl, saveImportedMaterial as saveImportedMaterialImpl, handleImportFileLike as handleImportFileLikeImpl, importFileLikeList as importFileLikeListImpl, handleUploadMaterial as handleUploadMaterialImpl, handleCreateFolder as handleCreateFolderImpl, handleRenameFolder as handleRenameFolderImpl, handleDeleteFolder as handleDeleteFolderImpl, ingestFiles as ingestFilesImpl, handleDesktopFilePick as handleDesktopFilePickImpl, handleDesktopFolderImport as handleDesktopFolderImportImpl, handleDesktopFileInputChange as handleDesktopFileInputChangeImpl, handleDesktopFolderInputChange as handleDesktopFolderInputChangeImpl, deleteMaterial as deleteMaterialImpl, handleReplaceMaterial as handleReplaceMaterialImpl, dedupeMaterials as dedupeMaterialsImpl } from './main/materialActions';
+import { openMaterialEditor as openMaterialEditorImpl, saveMaterialForm as saveMaterialFormImpl, saveImportedMaterial as saveImportedMaterialImpl, handleImportFileLike as handleImportFileLikeImpl, importFileLikeList as importFileLikeListImpl, handleCreateFolder as handleCreateFolderImpl, handleRenameFolder as handleRenameFolderImpl, handleDeleteFolder as handleDeleteFolderImpl, ingestFiles as ingestFilesImpl, handleDesktopFilePick as handleDesktopFilePickImpl, handleDesktopFolderImport as handleDesktopFolderImportImpl, handleDesktopFileInputChange as handleDesktopFileInputChangeImpl, handleDesktopFolderInputChange as handleDesktopFolderInputChangeImpl, deleteMaterial as deleteMaterialImpl, handleReplaceMaterial as handleReplaceMaterialImpl, dedupeMaterials as dedupeMaterialsImpl } from './main/materialActions';
 import { openTemplateEditor as openTemplateEditorImpl, saveTemplateForm as saveTemplateFormImpl, deleteTemplate as deleteTemplateImpl, rollbackTemplateVersion as rollbackTemplateVersionImpl, openBundleEditor as openBundleEditorImpl, saveBundleForm as saveBundleFormImpl, saveProviderForm as saveProviderFormImpl, deleteProvider as deleteProviderImpl, setProviderAsCurrent as setProviderAsCurrentImpl, runProviderDiagnostics as runProviderDiagnosticsImpl, testProfileChat as testProfileChatImpl } from './main/templateProviderActions';
 import { renderConnChip as renderConnChipImpl, openTechniqueSettings as openTechniqueSettingsImpl, applyTechniqueSettings as applyTechniqueSettingsImpl, saveTechniqueAsDefault as saveTechniqueAsDefaultImpl, resetTechniqueSettings as resetTechniqueSettingsImpl, persistAIExportSettings as persistAIExportSettingsImpl, togglePlanetInfoForTech as togglePlanetInfoForTechImpl, renderTechniqueSettingsDrawer as renderTechniqueSettingsDrawerImpl, renderMountDrawer as renderMountDrawerImpl, renderContextBanner as renderContextBannerImpl } from './main/mountViews';
 import { renderLandingExamples as renderLandingExamplesImpl, renderLandingSetup as renderLandingSetupImpl, renderComposerContextRow as renderComposerContextRowImpl, renderComposer as renderComposerImpl, renderAnalysisPane as renderAnalysisPaneImpl } from './main/analysisView';
 import { diffLines as diffLinesImpl, renderTemplateVersionDiff as renderTemplateVersionDiffImpl, renderHistoryPane as renderHistoryPaneImpl, renderMaterialsPane as renderMaterialsPaneImpl, renderTemplatesPane as renderTemplatesPaneImpl, renderAdvancedPane as renderAdvancedPaneImpl, renderSettingsPane as renderSettingsPaneImpl } from './main/sideViews';
 import { computeActiveSource as computeActiveSourceImpl, computePartnerSource as computePartnerSourceImpl, computeSourceOptions as computeSourceOptionsImpl, computeEffectiveTechniqueOptions as computeEffectiveTechniqueOptionsImpl, computePartnerEffectiveTechniqueOptions as computePartnerEffectiveTechniqueOptionsImpl, computeModelOptions as computeModelOptionsImpl, computeEmbeddingOptions as computeEmbeddingOptionsImpl, computeActiveProviderProfile as computeActiveProviderProfileImpl, computeParamPopover as computeParamPopoverImpl, computeReferenceOptions as computeReferenceOptionsImpl, computeFilteredConversations as computeFilteredConversationsImpl, computeFilteredMaterials as computeFilteredMaterialsImpl, computeFilteredTemplates as computeFilteredTemplatesImpl, computeFilteredProfiles as computeFilteredProfilesImpl } from './main/derivedState';
-import { pruneHiddenHistorySelection as pruneHiddenHistorySelectionImpl, syncContextActiveKeys as syncContextActiveKeysImpl, loadWorkspaceCb as loadWorkspaceCbImpl, resolveSourceContext as resolveSourceContextImpl, syncTechniqueSelectionToSource as syncTechniqueSelectionToSourceImpl, applyPendingBundleTechniques as applyPendingBundleTechniquesImpl, buildTechniqueContexts as buildTechniqueContextsImpl, buildPartnerCasePremise as buildPartnerCasePremiseImpl, buildPartnerTechniqueContexts as buildPartnerTechniqueContextsImpl, buildCnPairCompare as buildCnPairCompareImpl, buildWesternPairData as buildWesternPairDataImpl, guardModelSelection as guardModelSelectionImpl, followChatScroll as followChatScrollImpl, watchChatScrollPause as watchChatScrollPauseImpl, delegateCodeCopy as delegateCodeCopyImpl, applyProviderPresetToFormCb as applyProviderPresetToFormCbImpl, watchStoreHealth as watchStoreHealthImpl, notifySettingNotSaved as notifySettingNotSavedImpl, reloadOnStoreRecovered as reloadOnStoreRecoveredImpl } from './main/pageEffects';
+import { watchProviderProfiles as watchProviderProfilesImpl, pruneHiddenHistorySelection as pruneHiddenHistorySelectionImpl, syncContextActiveKeys as syncContextActiveKeysImpl, loadWorkspaceCb as loadWorkspaceCbImpl, resolveSourceContext as resolveSourceContextImpl, syncTechniqueSelectionToSource as syncTechniqueSelectionToSourceImpl, applyPendingBundleTechniques as applyPendingBundleTechniquesImpl, buildTechniqueContexts as buildTechniqueContextsImpl, buildPartnerCasePremise as buildPartnerCasePremiseImpl, buildPartnerTechniqueContexts as buildPartnerTechniqueContextsImpl, buildCnPairCompare as buildCnPairCompareImpl, buildWesternPairData as buildWesternPairDataImpl, guardModelSelection as guardModelSelectionImpl, followChatScroll as followChatScrollImpl, watchChatScrollPause as watchChatScrollPauseImpl, delegateCodeCopy as delegateCodeCopyImpl, applyProviderPresetToFormCb as applyProviderPresetToFormCbImpl, watchStoreHealth as watchStoreHealthImpl, notifySettingNotSaved as notifySettingNotSavedImpl, reloadOnStoreRecovered as reloadOnStoreRecoveredImpl } from './main/pageEffects';
 import { renderMaterialModal as renderMaterialModalImpl, renderTemplateModal as renderTemplateModalImpl, renderBundlePreviewModal as renderBundlePreviewModalImpl, renderFolderDrawer as renderFolderDrawerImpl, renderBundleModal as renderBundleModalImpl, renderProviderSwitchModal as renderProviderSwitchModalImpl, renderProviderModal as renderProviderModalImpl, renderTemplatePreviewDrawer as renderTemplatePreviewDrawerImpl } from './main/dialogs';
 import { openConversation as openConversationImpl, ensureConversationRecord as ensureConversationRecordImpl, updateConversationMeta as updateConversationMetaImpl, handleSend as handleSendImpl, applyBundle as applyBundleImpl, handleBranchFromMessage as handleBranchFromMessageImpl } from './main/conversationFlow';
 import { exportWorkspaceBackupInner as exportWorkspaceBackupInnerImpl, pruneBundleRefs as pruneBundleRefsImpl, fetchModelsAndEmbeddings as fetchModelsAndEmbeddingsImpl } from './main/workspaceActions';
@@ -331,7 +331,8 @@ function AIAnalysisMain(props){
 		return (messages || []).filter((item)=>item && item.role !== 'system_hidden');
 	}, [messages]);
 
-	const filteredConversations = React.useMemo((...args)=>computeFilteredConversationsImpl({ historyKeyword, conversations, historyFilter }, ...args), [conversations, historyKeyword, historyFilter]);
+	const historyContentHits = useHistoryContentHits(conversations, historyKeyword);
+	const filteredConversations = React.useMemo((...args)=>computeFilteredConversationsImpl({ historyKeyword, conversations, historyFilter, contentHits: historyContentHits }, ...args), [conversations, historyKeyword, historyFilter, historyContentHits]);
 
 	// 勾选集只在点勾选框时由表格回调修剪 —— 改筛选 / 输关键词 / 批量归档后行从视图消失,
 	// 勾选还在,批量钮照样可点并作用于**看不见的会话**(筛选结果为空时表格根本没挂载,「批量删除」依旧可点)。
@@ -360,7 +361,7 @@ function AIAnalysisMain(props){
 				status: sourceContext && sourceContext.content ? 'ready' : 'pending',
 				// 源全文也过「纳入内容」:显式全清与「读取中」分开提示。
 				emptyHint: sourceContext && sourceContext.sectionsCleared
-					? '该技法所有分段已在「纳入内容」中取消,案例前提未挂载任何内容;重新勾选即可恢复。'
+					? '该技法所有分段已在「纳入内容」中取消，案例前提未挂载任何内容；重新勾选即可恢复。'
 					: '将自动读取案例快照',
 			});
 		}
@@ -386,11 +387,11 @@ function AIAnalysisMain(props){
 				status: item.status || (item.content ? 'ready' : 'missing'),
 				// 显式全清(纳入内容一段未勾)与「快照缺失」分开提示,勿误导用户去排查排盘。
 				emptyHint: item.sectionsCleared
-					? '该技法所有分段已在「纳入内容」中取消,未挂载任何内容;到挂载设置重新勾选即可恢复。'
+					? '该技法所有分段已在「纳入内容」中取消，未挂载任何内容；到挂载设置重新勾选即可恢复。'
 					: (item.status === 'missing'
 						? '当前未找到该技法可用快照，未挂载该技法内容。'
 						: (item.status === 'error'
-							? '按挂载设置重算该技法快照失败，本次未挂载该技法内容;可调整设置重试或恢复默认。'
+							? '按挂载设置重算该技法快照失败，本次未挂载该技法内容；可调整设置重试或恢复默认。'
 							: '正在按已存案例/命盘数据自动补生成快照。')),
 			});
 		});
@@ -403,7 +404,7 @@ function AIAnalysisMain(props){
 				meta: partnerSourceContext && partnerSourceContext.meta ? partnerSourceContext.meta : null,
 				status: partnerSourceContext && partnerSourceContext.content ? 'ready' : 'pending',
 				emptyHint: partnerSourceContext && partnerSourceContext.sectionsCleared
-					? '该技法所有分段已在「纳入内容」中取消,案例前提未挂载任何内容;重新勾选即可恢复。'
+					? '该技法所有分段已在「纳入内容」中取消，案例前提未挂载任何内容；重新勾选即可恢复。'
 					: '将自动读取对方命盘快照',
 				partner: true,
 			});
@@ -416,11 +417,11 @@ function AIAnalysisMain(props){
 					meta: item.meta || null,
 					status: item.status || (item.content ? 'ready' : 'missing'),
 					emptyHint: item.sectionsCleared
-						? '该技法所有分段已在「纳入内容」中取消,未挂载任何内容;到挂载设置重新勾选即可恢复。'
+						? '该技法所有分段已在「纳入内容」中取消，未挂载任何内容；到挂载设置重新勾选即可恢复。'
 						: (item.status === 'missing'
 							? '当前未找到对方命盘该技法的可用快照，未挂载该技法内容。'
 							: (item.status === 'error'
-								? '按挂载设置重算对方命盘该技法快照失败，本次未挂载该技法内容;可调整设置重试或恢复默认。'
+								? '按挂载设置重算对方命盘该技法快照失败，本次未挂载该技法内容；可调整设置重试或恢复默认。'
 								: '正在按对方命盘数据自动补生成快照。')),
 					partner: true,
 				});
@@ -439,7 +440,7 @@ function AIAnalysisMain(props){
 					type: '合盘',
 					content: partnerSynastry.content || '',
 					status: partnerSynastry.status || (partnerSynastry.content ? 'ready' : 'missing'),
-					emptyHint: partnerSynastry.status === 'pending' ? '正在按两张盘现算比较盘 / 组合盘 / 影响盘…' : '西洋合盘数据为空或生成失败,本次只按两张盘各自的挂载内容分析。',
+					emptyHint: partnerSynastry.status === 'pending' ? '正在按两张盘现算比较盘 / 组合盘 / 影响盘…' : '西洋合盘数据为空或生成失败，本次只按两张盘各自的挂载内容分析。',
 					partner: true,
 				});
 			}
@@ -679,6 +680,7 @@ function AIAnalysisMain(props){
 	// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, ...args), [partnerSource, activeSource, activeTechniqueKeys, mountSettingsNonce, effectiveTechniqueOptionsSig, partnerEffectiveTechniqueOptionsSig]);
 
+	React.useEffect(()=>watchProviderProfilesImpl({ setProviderProfiles }), []);
 	React.useEffect((...args)=>guardModelSelectionImpl({ modelOptions, modelSelection, setModelSelection }, ...args), [modelOptions, modelSelection]);
 
 	React.useEffect((...args)=>followChatScrollImpl({ chatLogRef, autoFollow }, ...args), [visibleMessages, autoFollow]);
@@ -853,9 +855,9 @@ function AIAnalysisMain(props){
 		try{
 			const before = await countStoreRecords(AI_ANALYSIS_STORES.contextCache);
 			await clearStore(AI_ANALYSIS_STORES.contextCache);
-			message.success(`已清理 ${before} 条上下文缓存,下次挂载按当前存档重建`);
+			message.success(`已清理 ${before} 条上下文缓存，下次挂载按当前存档重建`);
 		}catch(e){
-			message.error(`清理失败:${e && e.message ? e.message : e}`);
+			message.error(`清理失败：${e && e.message ? e.message : e}`);
 		}
 	}
 
@@ -865,7 +867,7 @@ function AIAnalysisMain(props){
 			await exportWorkspaceBackupInner();
 		}catch(e){
 			console.warn('[ai backup] export failed', e);
-			message.error(`导出备份失败:${(e && e.message) || e}`);
+			message.error(`导出备份失败：${(e && e.message) || e}`);
 		}
 	}
 	function exportWorkspaceBackupInner(...args){ return exportWorkspaceBackupInnerImpl(...args); }   // 实现在 ./main/workspaceActions.js
@@ -924,7 +926,6 @@ function AIAnalysisMain(props){
 		return `${prefix}：${text}`;
 	}
 
-	function handleUploadMaterial(...args){ return handleUploadMaterialImpl({ handleImportFileLike }, ...args); }   // 实现在 ./main/materialActions.js
 
 	function handleCreateFolder(...args){ return handleCreateFolderImpl({ folderDraftName, setMaterialFolders, setFolderDraftName }, ...args); }   // 实现在 ./main/materialActions.js
 	function handleRenameFolder(...args){ return handleRenameFolderImpl({ setMaterialFolders }, ...args); }   // 实现在 ./main/materialActions.js
@@ -1046,7 +1047,7 @@ function AIAnalysisMain(props){
 
 	function runProviderDiagnostics(...args){ return runProviderDiagnosticsImpl({ setProviderProfiles }, ...args); }   // 实现在 ./main/templateProviderActions.js
 
-	function testProfileChat(...args){ return testProfileChatImpl({ setConnState }, ...args); }   // 实现在 ./main/templateProviderActions.js
+	function testProfileChat(...args){ return testProfileChatImpl({ setConnState, setProviderProfiles }, ...args); }   // 实现在 ./main/templateProviderActions.js
 
 	function countUndoableActions(...args){ return countUndoableActionsImpl(...args); }   // 实现在 ./main/chatFlow.js
 
@@ -1285,7 +1286,7 @@ function AIAnalysisMain(props){
 					type="warning"
 					showIcon
 					style={{ margin: '8px 12px 0' }}
-					message={storeHealth.reason === 'version' ? 'AI 工作区数据库由更新版本创建,当前版本无法打开:本次以内存模式运行,关闭即丢;升级软件后自动恢复。' : 'AI 工作区数据库暂时打不开:先以内存模式运行,稍后会自动重试;重新打开后,这段时间新建的内容会并回数据库。一直打不开时请重启软件或检查磁盘 / 隐私设置。'}
+					message={storeHealth.reason === 'version' ? 'AI 工作区数据库由更新版本创建，当前版本无法打开：本次以内存模式运行，关闭即丢；升级软件后自动恢复。' : 'AI 工作区数据库暂时打不开：先以内存模式运行，稍后会自动重试；重新打开后，这段时间新建的内容会并回数据库。一直打不开时请重启软件或检查磁盘 / 隐私设置。'}
 					description={storeHealth.message ? <span style={{ fontSize: 11, wordBreak: 'break-all' }}>{storeHealth.message}</span> : null}
 				/>
 			) : null}
@@ -1319,6 +1320,7 @@ function AIAnalysisMain(props){
 			    wave2 未到位时资料/历史 pane 顶部各自细提示(deepLoading)。绝不回包全页。 */}
 			<Tabs
 					className={styles.workspaceTabs}
+					freezePanes={false} /* 各页内容由本页状态直接拼出、互相牵连(对话里发起、资料页上弹窗):每次都一起渲 */
 					tabPosition="right"
 					activeKey={innerTab}
 					onChange={setInnerTab}

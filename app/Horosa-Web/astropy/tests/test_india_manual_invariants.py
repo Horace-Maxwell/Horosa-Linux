@@ -162,3 +162,30 @@ def test_default_keys_unchanged_regression_anchor():
     assert [r['karakaLabel'] for r in jm['charaKarakas']][:2] == ['AK', 'AmK']
     nd = eng.nadi()
     assert len(nd['d150']) == 9
+
+
+def _tri(votes_wanted):
+    """按想要的三票直接给出三对法结果(只替换这一段,其余照真盘算)。"""
+    best = max(votes_wanted.values())
+    lead = [k for k, n in votes_wanted.items() if n == best]
+    return {'available': True, 'votes': votes_wanted, 'majority': lead[0] if len(lead) == 1 else 'madhya'}
+
+
+def test_tri_pair_years_follow_the_majority_band():
+    """三对法寿数与「三票多数」同一档:两票短寿不能给出中寿的年数;三票各异按中档。"""
+    eng = JyotishEngine(_kernel())
+    want = [({'purna': 0, 'madhya': 1, 'alpa': 2}, 36), ({'purna': 1, 'madhya': 0, 'alpa': 2}, 36),
+            ({'purna': 1, 'madhya': 2, 'alpa': 0}, 72), ({'purna': 2, 'madhya': 0, 'alpa': 1}, 108),
+            ({'purna': 3, 'madhya': 0, 'alpa': 0}, 120), ({'purna': 0, 'madhya': 0, 'alpa': 3}, 32),
+            ({'purna': 1, 'madhya': 1, 'alpa': 1}, 64)]
+    for votes, years in want:
+        eng._jaimini_ayur_tri_pair = lambda v=votes: _tri(v)
+        assert eng.ayurdaya_final()['triPairYears'] == years, votes
+
+
+def test_long_life_band_reads_the_same_everywhere():
+    """长寿一档在三对法与寿命档里写同一个范围。"""
+    eng = JyotishEngine(_kernel())
+    import inspect
+    src = inspect.getsource(type(eng)._jaimini_ayur_tri_pair)
+    assert '约64-120' in src and '64-100' not in src

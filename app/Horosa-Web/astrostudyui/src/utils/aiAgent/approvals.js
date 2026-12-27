@@ -36,7 +36,7 @@ export async function buildApprovalPreview(def, args, ctx){
 		]);
 		if(!p || typeof p !== 'object'){ return null; }
 		const reject = p.reject && typeof p.reject === 'object' && p.reject.code ? { code: `${p.reject.code}`, message: `${p.reject.message || ''}` } : null;   // 工具自报执行必拒(如设置无变化)
-		return { title: `${p.title || ''}`.slice(0, 120), before: `${p.before || ''}`.slice(0, APPROVAL_PREVIEW_MAX_CHARS), after: `${p.after || ''}`.slice(0, APPROVAL_PREVIEW_MAX_CHARS), ...(reject ? { reject } : {}) };
+		return { title: `${p.title || ''}`.slice(0, 120), before: `${p.before || ''}`.slice(0, APPROVAL_PREVIEW_MAX_CHARS), after: `${p.after || ''}`.slice(0, APPROVAL_PREVIEW_MAX_CHARS), ...(Array.isArray(p.fields) ? { fields: p.fields.slice(0, 40) } : {}), ...(reject ? { reject } : {}) };
 	}catch(e){
 		return null;
 	}finally{

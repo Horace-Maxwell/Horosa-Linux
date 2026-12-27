@@ -97,13 +97,13 @@ describe('内容类提案的人工审阅看得到全文', ()=>{
 		const p = { kind: 'persona-text', changes: { text }, before: { text: '旧口径一共九个字。' } };
 		expect(proposalContentText(p)).toBe(text);
 		expect(proposalContentText(p).endsWith(tail)).toBe(true);
-		expect(proposalContentNote(p)).toBe(`共 ${Array.from(text).length} 字;采纳后整段替换现有的个人口径(9 字)`);
-		expect(proposalContentNote({ kind: 'persona-text', changes: { text: '新' }, before: { text: '' } })).toBe('共 1 字;现在没有个人口径,采纳后写入');
+		expect(proposalContentNote(p)).toBe(`共 ${Array.from(text).length} 字；采纳后整段替换现有的个人口径(9 字)`);
+		expect(proposalContentNote({ kind: 'persona-text', changes: { text: '新' }, before: { text: '' } })).toBe('共 1 字；现在没有个人口径，采纳后写入');
 		const tpl = { kind: 'template-new', changes: { instructionText: 'x'.repeat(900) } };
 		expect(proposalContentText(tpl)).toHaveLength(900);
 		expect(proposalContentNote(tpl)).toBe('共 900 字');
 		const sk = { kind: 'skill-new', changes: { skill: { triggers: ['a', 'b'], promptTemplate: 'y'.repeat(700) } } };
-		expect(proposalContentText(sk)).toBe(`触发词:/a /b\n${'y'.repeat(700)}`);
+		expect(proposalContentText(sk)).toBe(`触发词：/a /b\n${'y'.repeat(700)}`);
 		// 卡片渲染的就是这份全文(读源:没有再套截断)
 		const src = fs.readFileSync(path.join(__dirname, '../../components/aianalysis/TaskCenterPanel.js'), 'utf8');
 		expect(src).toMatch(/data-proposal-content="1"[^\n]*\{proposalContentText\(p\)\}/);

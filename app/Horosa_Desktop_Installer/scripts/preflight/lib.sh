@@ -99,7 +99,7 @@ unset _PF_MK
 # 桌面壳 src-tauri/src 下:main.rs(入口 / 模块声明 / Builder 装配与命令注册)+ 按职责拆出的模块 + 三个测试文件,原先全在 main.rs 一份里。
 #   按下面的固定顺序拼成一份临时文件;原先 grep main.rs 的检查改读这一份,判定口径不变(内容就是原先 main.rs 的内容)。
 #   另外五个独立子模块(终端命令 / 本机服务三件 / REST)向来各自成文件、由检查直接点名读,不在其中。
-PF_SHELL_RS_FILES="main.rs edition.rs config.rs app_state.rs shell_init.rs ui_launcher.rs ui_windows.rs ui_menu.rs shell_text.rs notify.rs diagnostics.rs agent_bridge.rs asset_review.rs storage.rs desktop_io.rs ai_files.rs runtime_paths.rs runtime_health.rs runtime_prewarm.rs runtime_slots.rs runtime_archive.rs runtime_components.rs runtime_install.rs updater_manifest.rs updater_download.rs updater_events.rs updater_check.rs updater_staged.rs updater_helper.rs static_server.rs services.rs bootstrap.rs ledger.rs bridge_acl_tests.rs tests.rs shell_guard_tests.rs"
+PF_SHELL_RS_FILES="main.rs edition.rs config.rs app_state.rs shell_init.rs ui_launcher.rs ui_windows.rs ui_menu.rs shell_text.rs notify.rs diagnostics.rs agent_bridge.rs asset_review.rs storage.rs report_pdf.rs desktop_io.rs ai_files.rs runtime_paths.rs runtime_health.rs runtime_prewarm.rs runtime_slots.rs runtime_archive.rs runtime_components.rs runtime_install.rs updater_manifest.rs updater_download.rs updater_events.rs updater_check.rs updater_staged.rs updater_helper.rs static_server.rs services.rs bootstrap.rs ledger.rs bridge_acl_tests.rs tests.rs shell_guard_tests.rs"
 PF_SHELL_RS_STANDALONE="horosa_cli.rs mcp_client.rs mcp_server.rs mcp_stdio.rs rest_api.rs"
 # pf_shell_rs [仓根]:打印拼好的临时文件路径(缺省本仓)。本仓那份本轮只拼一次(放在本轮独占的 PF_TMP 里,旁边记着它拼自哪个根,
 #   复用前核对);别的根(另一仓、判别力自证的临时根)每次现拼。

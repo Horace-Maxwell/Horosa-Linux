@@ -1,0 +1,542 @@
+// 数算九门:中栏一门一页,内容排在一张张「表」里(格与格只隔一道细线);右栏原有页签 + 条文库。
+// 类名一律 shus- 开头,ui 令牌取色取字号。本文件不赋值引入,写的就是全局类名。
+@line: 1px solid var(--horosa-border-soft, var(--horosa-border));
+
+.shus-plain() {
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: inherit;
+	cursor: pointer;
+}
+.shus-focus() {
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 2px; }
+}
+/* 一行的底色向两边各伸出 8px:字与小标题、细线齐左,底色又不贴着字 */
+.shus-lit() { background: var(--horosa-accent-soft); box-shadow: -8px 0 0 var(--horosa-accent-soft), 8px 0 0 var(--horosa-accent-soft); }
+
+/* 宿主:中栏整块交给本页,不再居中一只盘 */
+.horosa-workspace-shell .horosa-kinastro-module-shusuan .horosa-kinastro-board-host {
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+}
+.horosa-workspace-shell .horosa-kinastro-module-shusuan .horosa-kinastro-board-host > * { margin: 0; }
+.horosa-workspace-shell .horosa-kinastro-module-shusuan .horosa-huangji-info-panel {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	overflow: hidden;
+}
+
+/* 门名最长五个字:两边留白收一点,别顶到右缘 */
+.horosa-workspace-shell .horosa-kinastro-module-shusuan .horosa-kinastro-technique-rail button { padding-right: 6px; padding-left: 8px; }
+
+/* ── 中栏骨架 ── */
+.shus-stage {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	height: 100%;
+	min-width: 0;
+	color: var(--horosa-text);
+}
+.shus-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 10px 24px;
+	padding: 14px ~"max(24px, calc((100% - var(--shus-w)) / 2 + 24px))" 0;
+	border-bottom: @line;
+}
+.shus-head-text { min-width: 0; padding-bottom: 14px; }
+.shus-head h2 {
+	margin: 0;
+	color: var(--horosa-text);
+	font-size: var(--horosa-fs-title-lg);
+	font-weight: 600;
+	line-height: 1.4;
+	small { margin-left: 14px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-title-sm); font-weight: 400; letter-spacing: 0; }
+}
+.shus-who {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 12px;
+	margin-top: 2px;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+}
+.shus-num { font-variant-numeric: tabular-nums; }
+
+.shus-views { display: flex; flex-wrap: wrap; gap: 0 22px; margin-bottom: -1px; }
+.shus-view {
+	.shus-plain();
+	.shus-focus();
+	padding: 8px 2px 12px;
+	border-bottom: 2px solid transparent;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body-lg);
+	white-space: nowrap;
+	transition: color 140ms;
+	&:hover { color: var(--horosa-text); }
+	&.is-active { border-bottom-color: var(--horosa-accent); color: var(--horosa-text); }
+}
+.shus-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.shus-body {
+	width: 100%;
+	max-width: var(--shus-w);
+	margin: 0 auto;
+	padding: 18px 24px 48px;
+	> * + * { margin-top: 14px; }
+}
+.shus-quiet { color: var(--horosa-muted); font-size: var(--horosa-fs-body); line-height: 1.7; }
+p.shus-quiet { margin: 0 0 10px; }
+/* ── 大字条文 ── */
+.shus-hero { text-align: center; }
+.shus-kicker {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: center;
+	gap: 2px 14px;
+	margin-bottom: 18px;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+}
+.shus-no {
+	color: var(--horosa-accent-strong);
+	font-size: var(--horosa-fs-title-sm);
+	font-weight: 500;
+	letter-spacing: 0.08em;
+}
+.shus-verse {
+	margin: 0;
+	font-size: var(--horosa-fs-hero);
+	font-weight: 500;
+	letter-spacing: 0.05em;
+	line-height: 1.75;
+	.shus-clause { display: block; text-wrap: balance; }
+	.shus-punct { margin-right: -1em; }
+	&.is-short { font-size: var(--horosa-fs-hero-lg); line-height: 1.6; }
+	&.is-long { font-size: var(--horosa-fs-display); line-height: 1.8; }
+	&.is-missing {
+		color: var(--horosa-muted);
+		font-family: inherit;
+		font-size: var(--horosa-fs-title-sm);
+		font-weight: 400;
+		letter-spacing: 0;
+	}
+}
+.shus-verse-note {
+	margin: 14px 0 0;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-title-sm);
+	line-height: 1.8;
+}
+.shus-acts {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 4px 20px;
+	margin-top: 22px;
+}
+.shus-back {
+	display: flex;
+	align-items: center;
+	justify-content: space-between; column-gap: 10px;
+	margin: -12px 0 36px;
+	svg { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
+}
+.shus-back-step { display: flex; gap: 16px; }
+
+/* ── 表:外圈一道细边,格与格之间一道细线 ── */
+.shus-stage { --shus-w: 1180px; }
+.shus-grid {
+	display: grid;
+	overflow: hidden;
+	border: @line;
+	border-radius: 10px;
+	background: var(--horosa-panel-soft);
+	&.is-c1 { grid-template-columns: minmax(0, 1fr); }
+	&.is-c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	&.is-c3 { grid-template-columns: repeat(3, minmax(~"min(120px, 30%)", 1fr)); }
+	&.is-c4 { grid-template-columns: repeat(4, minmax(~"min(96px, 22%)", 1fr)); }
+}
+.shus-cell {
+	min-width: 0;
+	margin: 0 -1px -1px 0;
+	padding: 10px 14px 11px;
+	border-right: @line;
+	border-bottom: @line;
+	p { margin: 4px 0 0; font-size: var(--horosa-fs-body-lg); line-height: 1.75; overflow-wrap: break-word; }
+	p:empty { display: none; }
+	> em { display: block; margin-top: 3px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); font-style: normal; line-height: 1.6; }
+	.shus-clause.is-bare { margin-right: 0.5em; }
+	&.is-big p { font-size: var(--horosa-fs-title-sm); line-height: 1.85; }
+	.shus-acts { justify-content: flex-start; gap: 2px 16px; margin-top: 8px; }
+}
+.shus-cell-label { display: block; color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); line-height: 1.6; }
+.shus-cell-value {
+	display: block;
+	margin-top: 1px;
+	font-size: var(--horosa-fs-title-sm);
+	font-weight: 600;
+	line-height: 1.5;
+	overflow-wrap: break-word;
+	i, em { margin-left: 8px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); font-style: normal; font-weight: 400; font-variant-numeric: tabular-nums; }
+}
+.shus-cell-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 8px;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-small);
+	line-height: 1.6;
+	b { color: var(--horosa-accent-strong); font-size: var(--horosa-fs-body); font-weight: 600; }
+	i { margin-left: auto; font-style: normal; font-variant-numeric: tabular-nums; }
+}
+/* 四柱:一字一色,照五行 */
+.shus-cell.is-pillar {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding-bottom: 12px;
+	strong { font-size: var(--horosa-fs-hero); font-weight: 600; letter-spacing: 0.06em; line-height: 1.4; }
+	i { font-style: normal; }
+}
+.shus-digits {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(~"min(64px, 22%)", 1fr));
+	margin-top: 6px;
+	text-align: center;
+	span, em { display: block; color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); font-style: normal; line-height: 1.6; }
+	strong { font-size: var(--horosa-fs-title-lg); font-weight: 600; line-height: 1.5; font-variant-numeric: tabular-nums; }
+}
+.shus-gua-name { display: block; margin-bottom: 10px; font-size: var(--horosa-fs-title); font-weight: 600; }
+
+/* ── 名目与数值 ── */
+.shus-facts {
+	margin: 0;
+	> div {
+		display: grid;
+		grid-template-columns: minmax(~"min(96px, 40%)", 148px) minmax(0, 1fr);
+		gap: 4px 20px;
+		padding: 5px 0;
+		border-bottom: @line;
+		&:last-child { border-bottom: 0; }
+	}
+	dt { color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); font-weight: 400; line-height: 1.7; overflow-wrap: break-word; }
+	dd { margin: 0; font-size: var(--horosa-fs-body-lg); line-height: 1.7; overflow-wrap: break-word; }
+	dd b { font-weight: 500; }
+	dd em { display: block; color: var(--horosa-muted); font-size: var(--horosa-fs-body); font-style: normal; }
+	&.is-wide {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		column-gap: 36px;
+		> div { border-bottom: @line; }
+	}
+	& + .shus-facts { border-top: @line; }
+}
+
+/* ── 分段 ── */
+.shus-body > .shus-sec { margin-top: 28px; }
+.shus-sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
+.shus-sec h3 {
+	margin: 0;
+	color: var(--horosa-text);
+	font-size: var(--horosa-fs-title-sm);
+	font-weight: 600;
+	line-height: 1.6;
+}
+.shus-sec-note { margin: 0 0 12px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); line-height: 1.8; text-wrap: pretty; }
+
+/* ── 考刻 ── */
+.shus-ke-state {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 2px 8px;
+	margin-bottom: 8px;
+	font-size: var(--horosa-fs-body-lg);
+	b { color: var(--horosa-accent-strong); font-weight: 500; }
+	.xq-text-action { margin-left: 8px; }
+}
+.shus-ke-list { margin-top: 18px; transition: opacity 160ms; &.is-busy { opacity: 0.55; } }
+.shus-ke-row {
+	display: grid;
+	grid-template-columns: 116px minmax(0, 1fr) 104px;
+	gap: 8px 22px;
+	padding: 18px 0;
+	border-top: @line;
+	&:last-child { border-bottom: @line; }
+	&.is-chosen { .shus-lit(); }
+	&.is-empty { padding: 10px 0; }
+}
+.shus-ke-name {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+	> b { color: var(--horosa-text); font-size: var(--horosa-fs-title); font-weight: 500; }
+	em { font-style: normal; }
+	em.is-best { color: var(--horosa-accent-strong); }
+}
+.shus-ke-count { b { margin-right: 6px; color: var(--horosa-text); font-weight: 500; } }
+.shus-ke-cells { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; }
+.shus-ke-cells > :only-child { grid-column: ~"1 / -1"; }
+.shus-ke-cell { display: flex; flex-direction: column; min-width: 0; &.is-out .shus-ke-text { color: var(--horosa-muted); text-decoration: line-through; text-decoration-color: var(--horosa-border-strong); } }
+.shus-ke-topic { display: flex; flex-wrap: wrap; gap: 0 8px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); }
+.shus-ke-text { margin: 0; font-size: var(--horosa-fs-title-sm); line-height: 1.8; .shus-clause.is-bare { margin-right: 0.5em; } }
+.shus-ke-mark {
+	display: flex;
+	align-items: center;
+	margin-top: 6px;
+	i { margin-left: 10px; color: var(--horosa-muted); font-size: var(--horosa-fs-body); font-style: normal; font-variant-numeric: tabular-nums; }
+}
+.shus-mark {
+	.shus-plain();
+	.shus-focus();
+	position: relative;
+	min-width: 44px;
+	padding: 2px 10px;
+	border: 1px solid var(--horosa-border);
+	border-radius: 6px 0 0 6px;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.6;
+	text-align: center;
+	transition: border-color 140ms, color 140ms, background 140ms;
+	& + .shus-mark { margin-left: -1px; border-radius: 0 6px 6px 0; }
+	&:hover { color: var(--horosa-text); }
+	&.is-on { z-index: 1; border-color: var(--horosa-accent); background: var(--horosa-accent-soft); color: var(--horosa-accent-strong); }
+	&.is-no.is-on { border-color: var(--horosa-border-strong); background: var(--horosa-panel-soft); color: var(--horosa-text); }
+}
+.shus-ke-act { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; text-align: right; .xq-text-action { white-space: normal; text-align: right; } }
+.shus-ke-on { color: var(--horosa-accent-strong); font-size: var(--horosa-fs-body); line-height: 28px; }
+
+
+/* ── 各门自己的图 ── */
+.shus-kegan {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(~"max(60px, 12%)", 1fr));
+	margin: 14px 0;
+	border-top: @line;
+	border-bottom: @line;
+	text-align: center;
+	> div { padding: 10px 2px; }
+	.is-active { background: var(--horosa-accent-soft); strong { color: var(--horosa-accent-strong); } }
+	span { display: block; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); }
+	strong { font-size: var(--horosa-fs-title); font-weight: 500; }
+}
+.shus-guaroll {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 20px 26px;
+	margin: 16px 0 20px;
+	> div { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 40px; }
+	span { font-size: var(--horosa-fs-body-lg); }
+}
+.shus-gua {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	width: 32px;
+	i { display: flex; justify-content: space-between; width: 100%; height: 3px; }
+	.is-yang { background: var(--horosa-text); }
+	.is-yin b { width: 43%; height: 100%; background: var(--horosa-text); }
+	.is-yuan.is-yang, .is-yuan.is-yin b { background: var(--horosa-accent); }
+	&.is-big { gap: 11px; width: 104px; i { height: 7px; } }
+}
+.shus-order {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px 28px;
+	margin: 10px 0 0;
+	padding: 0;
+	list-style: none;
+	counter-reset: shus-order;
+	li { display: flex; align-items: baseline; gap: 8px; counter-increment: shus-order; }
+	li::before { content: counter(shus-order); color: var(--horosa-accent-strong); font-size: var(--horosa-fs-title-sm); }
+	b { font-size: var(--horosa-fs-title-sm); font-weight: 500; }
+	span { color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); }
+}
+.shus-steps {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	counter-reset: shus-step;
+	li {
+		display: grid;
+		grid-template-columns: 18px 104px minmax(0, 1fr) minmax(0, 0.55fr) minmax(56px, auto);
+		gap: 2px 12px;
+		align-items: baseline;
+		padding: 5px 0;
+		border-bottom: @line;
+		font-size: var(--horosa-fs-body);
+		line-height: 1.7;
+		counter-increment: shus-step;
+	}
+	li::before { content: counter(shus-step); color: var(--horosa-accent-strong); font-variant-numeric: tabular-nums; }
+	b { font-weight: 600; }
+	em { color: var(--horosa-muted); font-style: normal; text-align: right; }
+	strong { grid-column: 5; font-weight: 600; text-align: right; }
+}
+.shus-stage.is-narrow .shus-steps li { grid-template-columns: 18px 84px minmax(0, 1fr) auto; em { grid-row: 2; grid-column: 3; text-align: left; } strong { grid-row: 1; grid-column: 4; } }
+
+/* ── 零碎 ── */
+.shus-gap { margin-top: 26px; }
+p.shus-gap { margin-top: 18px; }
+.shus-hit { color: var(--horosa-accent-strong); font-weight: 500; }
+.shus-pair-head { display: flex; gap: 10px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); b { color: var(--horosa-accent-strong); font-weight: 400; font-variant-numeric: tabular-nums; } }
+/* ── 河洛:先天后天两卦 ── */
+.shus-yaos {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	max-width: 300px;
+	> div { display: grid; grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr); gap: 14px; align-items: center; min-height: 28px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); }
+	> div > :first-child { text-align: right; }
+	> div > :last-child { text-align: left; }
+	em { color: var(--horosa-text); font-style: normal; }
+	i { display: flex; justify-content: space-between; width: 100%; height: 7px; }
+	.is-yang { background: var(--horosa-text); }
+	.is-yin b { width: 43%; height: 100%; background: var(--horosa-text); }
+	.is-yuan { color: var(--horosa-accent-strong); em { color: inherit; } .is-yang, .is-yin b { background: var(--horosa-accent); } }
+}
+.shus-tags { display: flex; flex-wrap: wrap; gap: 0 16px; .is-bad { color: var(--horosa-text-soft); } }
+
+/* ── 正传五派 ── */
+.shus-threegua {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 28px 64px;
+	margin-bottom: 26px;
+	> div { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+	span { color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); }
+	strong, strong span { color: var(--horosa-text); font-size: var(--horosa-fs-title-lg); font-weight: 500; }
+}
+.shus-seven {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(~"max(72px, 13%)", 1fr));
+	border-top: @line;
+	border-bottom: @line;
+	text-align: center;
+	> div { padding: 14px 4px; }
+	span { display: block; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); }
+	strong { display: block; font-size: var(--horosa-fs-heading); font-weight: 500; line-height: 1.5; }
+	b { color: var(--horosa-accent-strong); font-size: var(--horosa-fs-body-lg); font-weight: 400; }
+}
+.shus-table {
+	width: 100%;
+	margin-top: 8px;
+	border-collapse: collapse;
+	table-layout: fixed;
+	text-align: center;
+	th { padding: 8px 2px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); font-weight: 400; &.is-on { color: var(--horosa-accent-strong); } }
+	td { padding: 8px 2px; font-size: var(--horosa-fs-title-sm); &.is-hit { background: var(--horosa-accent-soft); color: var(--horosa-accent-strong); } }
+	tr { border-bottom: @line; }
+}
+
+/* ── 右栏:页签条在上,每页自己滚;条文库列表在里头滚 ── */
+.horosa-workspace-shell .horosa-huangji-info-panel .shus-right-tabs {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+	> .ant-tabs-content-holder { flex: 1; min-height: 0; overflow: hidden; }
+	> .ant-tabs-content-holder > .ant-tabs-content { height: 100%; }
+	> .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane { height: 100%; overflow: hidden; }
+}
+.shus-right-pane {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	min-height: 0;
+	&.is-scroll { display: block; overflow-y: auto; }
+}
+.shus-detail {
+	.shus-sec { margin-top: 18px; }
+	.shus-sec:first-child { margin-top: 4px; }
+	.shus-sec h3 { font-size: var(--horosa-fs-title-sm); }
+	.shus-facts > div { grid-template-columns: minmax(~"min(72px, 40%)", 104px) minmax(0, 1fr); gap: 2px 14px; padding: 4px 0; }
+	.shus-facts dd { font-size: var(--horosa-fs-body); }
+}
+.shus-lib { display: flex; flex: 1; flex-direction: column; gap: 12px; min-height: 0; }
+.shus-lib-tools {
+	display: flex;
+	align-items: stretch;
+	gap: 8px;
+	> :first-child { flex: 1; min-width: 0; height: 36px; padding-top: 0; padding-bottom: 0; }
+	.ant-select { flex: 0 0 96px; }
+}
+/* 全站输入框内芯 36 高,外框连边也是 36:裁进框里,别盖住下边线 */
+.shus-lib-tools > .ant-input-affix-wrapper { align-items: center; overflow: hidden; }
+.horosa-workspace-shell .shus-lib-tools > .ant-input-affix-wrapper > input.ant-input { padding: 0; }
+.shus-lib-cats {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 14px;
+	button {
+		.shus-plain();
+		.shus-focus();
+		padding: 2px 0;
+		border-bottom: 1px solid transparent;
+		color: var(--horosa-text-soft);
+		font-size: var(--horosa-fs-body);
+		&:hover { color: var(--horosa-text); }
+		&.is-active { border-bottom-color: var(--horosa-accent); color: var(--horosa-accent-strong); }
+	}
+}
+.shus-lib-count { color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); b { color: var(--horosa-text); font-weight: 500; font-variant-numeric: tabular-nums; } }
+.shus-lib-list {
+	flex: 1;
+	min-height: 0;
+	margin: 0 -6px;
+	padding: 0 6px;
+	overflow-y: auto;
+	list-style: none;
+	li { border-bottom: @line; }
+	li:first-child { border-top: @line; }
+	button {
+		.shus-plain();
+		.shus-focus();
+		display: grid;
+		grid-template-columns: 56px minmax(0, 1fr);
+		gap: 0 12px;
+		width: 100%;
+		padding: 10px 0;
+		&:focus-visible { outline-offset: -2px; }
+		&:hover, &.is-active { background: var(--horosa-accent-soft); box-shadow: -6px 0 0 var(--horosa-accent-soft), 6px 0 0 var(--horosa-accent-soft); }
+	}
+}
+.shus-lib-no { grid-row: ~"1 / span 2"; color: var(--horosa-accent-strong); font-size: var(--horosa-fs-body); font-variant-numeric: tabular-nums; line-height: 1.75; }
+.shus-lib-text { grid-column: 2; font-size: var(--horosa-fs-body-lg); line-height: 1.75; }
+.shus-lib-sub { grid-column: 2; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); line-height: 1.6; }
+.shus-lib-empty { padding: 24px 0; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); line-height: 1.8; }
+.shus-lib-pager { display: flex; align-items: center; justify-content: space-between; column-gap: 10px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); }
+
+
+.shus-nowrap { white-space: nowrap; }
+.shus-line { display: block; }
+:root[data-horosa-script='en'] .shus-threegua { gap: 28px 32px; }
+:root[data-horosa-script='en'] .shus-yaos > div { grid-template-columns: minmax(0, 1.9fr) 84px minmax(0, 1fr); min-height: 40px; line-height: 1.35; }
+/* ── 窄中栏:三列并两列,链条竖过来 ── */
+.shus-stage.is-narrow {
+	.shus-head { padding: 14px 18px 0; }
+	.shus-body { padding: 28px 18px 56px; }
+	.shus-ke-row { grid-template-columns: 96px minmax(0, 1fr); .shus-ke-act { grid-column: 2; flex-direction: row; align-items: center; gap: 16px; text-align: left; .xq-button { width: auto; } } }
+	.shus-ke-cells { grid-template-columns: minmax(0, 1fr); }
+	.shus-facts.is-wide { grid-template-columns: minmax(0, 1fr); }
+	.shus-grid.is-c3, .shus-grid.is-c4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.shus-grid.is-c2 { grid-template-columns: minmax(0, 1fr); }
+	&.shus-stage .shus-yaos > div { grid-template-columns: minmax(0, 1.5fr) 52px minmax(0, 1fr); gap: 8px; min-height: 36px; > :last-child { white-space: nowrap; } }
+}
+// 英文爻名长,窄处两卦上下排
+:root[data-horosa-script='en'] .shus-stage.is-narrow {
+	&.shus-stage .shus-yaos > div { grid-template-columns: minmax(0, 1.9fr) 84px minmax(0, 1fr); gap: 14px; }
+}

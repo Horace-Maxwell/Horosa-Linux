@@ -17,11 +17,11 @@ export function agentAbilityCopy(defs){
 	const rest = writes.filter((d)=>WRITE_ORDER.indexOf(d.category || 'query') < 0).map((d)=>toolLabel(d.name));
 	if(rest.length){ groups.push(rest); }
 	const parts = groups.map((g)=>g.join(' / '));
-	if(uiReads.length){ parts.push(`${uiReads.map((d)=>toolLabel(d.name)).join(' / ')}(界面动作,不落盘)`); }
+	if(uiReads.length){ parts.push(`${uiReads.map((d)=>toolLabel(d.name)).join(' / ')}(界面动作，不落盘)`); }
 	const exempt = writes.filter((d)=>Object.prototype.hasOwnProperty.call(UNDO_EXEMPT, d.name)).map((d)=>toolLabel(d.name));
 	// 任务类(目标 / 定时)缺省立即开跑,「撤销」只对尚未开跑的有效 → 文案如实
 	const undoPart = (exempt.length ? `除「${exempt.join('、')}」外每个写入都可在对话里一键撤销` : '每个写入都可在对话里一键撤销') + `（目标任务 / 定时任务缺省立即开跑，只有尚未开跑的可撤销${TASK_SWITCH_NOTE}）`;
-	return `AI 可在你明确要求时${parts.join('、')};所有写入只增不删,${undoPart}`;
+	return `AI 可在你明确要求时${parts.join('、')}；所有写入只增不删，${undoPart}`;
 }
 
 // 本机 MCP 服务首开确认文案同样从目录派生(只取对 origin=mcp 开放的工具):此前手写只列「新增命盘/事盘、无头起盘与读取快照」
@@ -37,9 +37,9 @@ export function mcpConfirmCopy(defs){
 	const uiReads = list.filter((d)=>d.level === 'read' && d.category === 'ui').map((d)=>toolLabel(d.name));
 	const outbound = list.filter((d)=>d.category === 'external').map((d)=>toolLabel(d.name));
 	if(uiReads.length){ parts.push(`${uiReads.join(' / ')}(切换界面)`); }
-	if(outbound.length){ parts.push(`${outbound.join(' / ')}(出网,须先开对应开关)`); }
+	if(outbound.length){ parts.push(`${outbound.join(' / ')}(出网，须先开对应开关)`); }
 	const exempt = writes.filter((d)=>Object.prototype.hasOwnProperty.call(UNDO_EXEMPT, d.name)).map((d)=>toolLabel(d.name));
 	const undoPart = exempt.length ? `除「${exempt.join('、')}」外每个写入都可撤销` : '每个写入都可撤销';
-	const can = parts.length ? `读取快照与无头起盘,并可${parts.join('、')}` : '读取快照与无头起盘';
-	return `开启后,本机上的外部程序(如 Codex / Claude Code)可通过星阙${can};所有写入只增不删,每个动作记入助手动作账本,${undoPart}。外部客户端另有独立审批档(下方「外部客户端策略」,缺省全自动直接执行),应用内的审批档与类别档不约束它(「按工具名禁用」仍生效)。仅监听本机回环地址,凭令牌访问。`;
+	const can = parts.length ? `读取快照与无头起盘，并可${parts.join('、')}` : '读取快照与无头起盘';
+	return `开启后，本机上的外部程序(如 Codex / Claude Code)可通过星阙${can}；所有写入只增不删，每个动作记入助手动作账本，${undoPart}。外部客户端另有独立审批档(下方「外部客户端策略」，缺省全自动直接执行)，应用内的审批档与类别档不约束它(「按工具名禁用」仍生效)。仅监听本机回环地址，凭令牌访问。`;
 }

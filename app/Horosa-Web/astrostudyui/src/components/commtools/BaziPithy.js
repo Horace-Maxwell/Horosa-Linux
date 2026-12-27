@@ -1,192 +1,116 @@
-import { Component } from 'react';
-import { Row, Col, Divider } from 'antd';
-import { randomStr } from '../../utils/helper';
+// 八字规则:左边目录,中间口诀分栏铺开,右边当前命盘的四柱加三垣用得上哪几句;能搜。小工具抽屉与「辅助」页共用这一份。
+import { useEffect, useMemo, useRef, useState } from 'react';
 import request from '../../utils/request';
 import * as Constants from '../../utils/constants';
-import {Gan, Zi} from '../../msg/bazimsg';
-import { twoTextOneLine } from '../../utils/helper';
-import styles from '../../css/styles.less';
-// 口诀原文:英文档保持原文(各 ul 挂 EN_KEEP_CLASS;分节标题照常翻译)
-import { EN_KEEP_CLASS } from '../../utils/scriptMode';
+import { XQSpin } from '../xq-ui';
+import useBoxWidth from '../../utils/useBoxWidth';
+// 「清浊」一节是《滴天髓》原文,英文界面保持原文(挂 EN_KEEP_CLASS);其余口诀照常翻译
+import { EN_KEEP_CLASS, matchesUserQuery } from '../../utils/scriptMode';
+import { pointerLocalRatio } from '../../utils/zoomDomain';
+import { CopyButton, GanZhi, ToolActions, UseChartButton } from './parts';
+import { elementOf } from './calc/pillars';
+import { applies, countChars, pithySections } from './calc/pithy';
+import { useChartPillars, useLiveChartPillars } from './useChartPillars';
+import { isOnScreen, useOwnExport } from '../../utils/pageOwnExport';
+import { pithyDoc } from './sheetExport';
+import './commtools.less';
 
-import { getLayoutViewportHeight } from '../../utils/shellZoom';   // 版面尺寸一律读布局域(壳缩放下 documentElement.client* 恒为物理域)
-export default class BaziPithy extends Component{
-	constructor(props) {
-		super(props);
+const COLS = [['year', '年柱'], ['month', '月柱'], ['day', '日柱'], ['time', '时柱'], ['tai', '胎元'], ['ming', '命宫'], ['shen', '身宫']];
+const itemText = (x)=>(x.cells ? x.cells.join('，') : x.text);
 
-        this.state = {
-            pithy: null,
-        }
-
-        this.requestPithy = this.requestPithy.bind(this);
-        this.genDom = this.genDom.bind(this);
-        this.genCol = this.genCol.bind(this);
-    }
-
-	async requestPithy(){
-		let params = {}
-
-		const data = await request(`${Constants.ServerRoot}/common/pithy`, {
-			body: JSON.stringify(params),
-		});
-		if(!data){ return; }   // 空载荷守卫:request() 吞错 resolve undefined(网络层失败),此次不更新、重试即恢复
-		const result = data[Constants.ResultKey]
-
-		const st = {
-			pithy: result.pithy,
+export default function BaziPithy({ fields, fill }){
+	const [pithy, setPithy] = useState(null);
+	const [failed, setFailed] = useState(false);
+	const [again, setAgain] = useState(0);
+	const [q, setQ] = useState('');
+	const [on, setOn] = useState('');
+	const asked = useChartPillars(fields);
+	const [askedBazi, setAskedBazi] = useState(null);
+	const live = useLiveChartPillars(fields, !!fill);   // 辅助页上跟着当前命盘走;抽屉里点「用当前命盘」才对
+	const bazi = fill ? live.bazi : askedBazi;
+	const four = bazi && bazi.fourColumns;
+	const counts = useMemo(()=>(four ? countChars(four) : null), [four]);
+	const [box, w] = useBoxWidth();
+	const list = useRef(null);
+	useEffect(()=>{
+		let cancelled = false;
+		const load = async ()=>{
+			const data = await request(`${Constants.ServerRoot}/common/pithy`, { body: '{}' }).catch(()=>null);
+			if(cancelled){ return; }
+			const res = data && data[Constants.ResultKey];
+			setPithy((res && res.pithy) || null);
+			setFailed(!res || !res.pithy);
 		};
-
-		this.setState(st);
+		load();
+		return ()=>{ cancelled = true; };
+	}, [again]);
+	const all = useMemo(()=>pithySections(pithy), [pithy]);
+	const query = q.trim();
+	const shown = query ? all.map((s)=>({ ...s, items: s.items.filter((x)=>matchesUserQuery(`${s.title} ${x.head || ''} ${itemText(x)}`, query)) })).filter((s)=>s.items.length) : all;
+	useEffect(()=>{ if(list.current){ list.current.scrollTop = 0; } setOn(''); }, [query]);
+	const jump = (id)=>{
+		const el = list.current.querySelector(`[data-sec="${id}"]`);
+		if(el){
+			const box = list.current.getBoundingClientRect();
+			list.current.scrollTop += (el.getBoundingClientRect().top - box.top) * pointerLocalRatio(list.current, box).ky - 12;
+			el.classList.remove('is-found'); void el.offsetWidth; el.classList.add('is-found');
+		}
+		setOn(id);
+	};
+	const fromChart = ()=>asked.load((c)=>setAskedBazi(c.bazi || null));
+	const mine = counts ? all.filter((s)=>['gan', 'zhi', 'gan4'].indexOf(s.kind) >= 0).reduce((a, s)=>a.concat(s.items.filter((x)=>applies(s.kind, x.head, counts))), []) : [];
+	useOwnExport('cntradition', (c)=>(fill && pithy && isOnScreen(list.current) ? pithyDoc(c, { sections: shown, columns: four ? COLS.filter(([k])=>four[k] && four[k].ganzi).map(([k, label])=>[label, four[k].ganzi]) : [], mine }) : null));
+	const text = ()=>shown.map((s)=>`${s.title}\n${s.items.map(itemText).join('\n')}`).join('\n\n');
+	if(!pithy){
+		return <div data-horosa-i18n="commtools cntradition" className={`ctl-pithy-wait${fill ? ' is-fill' : ''}`}>{failed ? <p className="ctl-empty">没取到口诀。<button type="button" className="ctl-link" onClick={()=>{ setFailed(false); setAgain((n)=>n + 1); }}>再试一次</button></p> : <div className="ctl-busy"><XQSpin size="small" /></div>}</div>;
 	}
-
-    genCol(key, ary, howmanylines){
-        if(ary === undefined || ary === null || ary.length === 0){
-            return null;
-        }
-        let lines = twoTextOneLine(ary, howmanylines);
-        let lis = lines.map((line, idx)=>{
-            return (<li key={idx}>{line}</li>)
-        })
-
-        let col = (
-            <Col span={8} key={randomStr(8)}>
-                <Divider orientation='left'>{key}</Divider>
-                <ul className={EN_KEEP_CLASS}>
-                    {lis}
-                </ul>
-            </Col>
-        )
-
-        return col;
-    }
-
-    genDom(){
-        let res = null;
-        if(this.state.pithy === null){
-            return res;
-        }
-
-        let pithy = this.state.pithy;
-        let colword3 = [];
-        let colword4 = [];
-        for(let i=0; i<10; i++){
-            let gan = Gan[i];
-            let li = (
-                <li key={`s2-${i}`}>{pithy['三字诀'][gan]}</li>
-            );
-            colword3.push(li);
-
-            let li4 = (
-                <li key={`s3-${i}`}>{pithy['四字诀'][gan]}</li>
-            )
-            colword4.push(li4);
-        }
-
-        let colword3zi = [];
-        for(let i=0; i<12; i++){
-            let zi = Zi[i];
-            let li = (
-                <li key={`s4-${i}`}>{pithy['三字诀'][zi]}</li>
-            );
-            colword3zi.push(li);
-        }
-
-        let nayin = [];
-        for(let key in pithy['纳音断运']){
-            let li = (
-                <li key={`s5-${key}`}>{pithy['纳音断运'][key]}</li>
-            )
-            nayin.push(li);
-        }
-
-        let wxdom = [];
-        for(let key in pithy['五行颠倒']){
-            let ary = pithy['五行颠倒'][key];
-
-            let li = (
-                <li key={`s6-${key}`}>{ary.join('，')}</li>
-            )
-            wxdom.push(li);
-        }
-
-        let cols = [];
-        for(let key in pithy['从格']){
-            let ary = pithy['从格'][key];
-            let col = this.genCol(key, ary);
-            if(col){
-                cols.push(col);
-            }
-        } 
-
-        
-        for(let key in pithy){
-            if(key === '三字诀' || key === '四字诀' || key === '纳音断运' || key === '五行颠倒' || key === '从格'){
-                continue;
-            }
-
-            let col = null;
-            if(key === '子息' || key === '格局' || key === '顺逆' || key === '清浊'){
-                col = this.genCol(key, pithy[key], 2);
-            }else{
-                col = this.genCol(key, pithy[key], 1);
-            }
-            cols.push(col);
-        }
-
-        res = (
-            <Row gutter={6}>
-                <Col span={8}>
-                    <Divider orientation='left'>四柱加三垣</Divider>
-                    <ul className={EN_KEEP_CLASS}>{colword3}</ul>
-                </Col>
-                <Col span={5}>
-                    <Divider orientation='left'>四柱加三垣</Divider>
-                    <ul className={EN_KEEP_CLASS}>{colword3zi}</ul>
-                </Col>
-                <Col span={5}>
-                    <Divider orientation='left'>四柱加三垣</Divider>
-                    <ul className={EN_KEEP_CLASS}>{colword4}</ul>
-                </Col>
-                <Col span={6}>
-                    <Divider orientation='left'>日柱纳音见大运地支</Divider>
-                    <ul className={EN_KEEP_CLASS}>{nayin}</ul>
-                </Col>
-                <Col span={24}>
-                    <Divider orientation='left'>五行颠倒</Divider>
-                    <ul className={EN_KEEP_CLASS}>{wxdom}</ul>
-                </Col>
-                {cols}
-            </Row>
-        )
-
-        return res;
-    }
-
-    componentDidMount(){
-        this.requestPithy();
-    }
-
-    render(){
-		// fill = 充满父容器(父级定高链);不传则保留原 px 路径(其它宿主零回归)。病理见 gua/GuaSym.js 同名注。
-		let height = this.props.height ? this.props.height : getLayoutViewportHeight();
-		let style = this.props.fill ? {
-			height: '100%',
-			minHeight: 0,
-			boxSizing: 'border-box',
-			overflowY:'auto',
-			overflowX:'hidden',
-		} : {
-			height: (height-200) + 'px',
-			overflowY:'auto', 
-			overflowX:'hidden',
-		};
-
-        let dom = this.genDom();
-
-        return (
-            <div className={styles.scrollbar} style={style}>
-                {dom}
-            </div>
-        )
-    }
+	const groups = Array.from(new Set(shown.map((s)=>s.group)));
+	const many = counts ? Object.keys(counts).filter((c)=>counts[c] >= 2).sort((a, b)=>counts[b] - counts[a]) : [];
+	const mineBox = four || asked.note ? (
+		<aside className="ctl-pithy-mine">
+			{asked.note && !fill ? <p className="ctl-note">{asked.note}</p> : null}
+			{four ? (
+				<>
+					<h4>四柱加三垣</h4>
+					<dl>{COLS.filter(([k])=>four[k] && four[k].ganzi).map(([k, label])=><div key={k}><dt>{label}</dt><dd><GanZhi gz={four[k].ganzi} /></dd></div>)}</dl>
+					{many.length ? <p className="ctl-pithy-many">{many.map((c)=><span key={c}><b className={`ctl-el-${elementOf(c)}`}>{c}</b>{`${counts[c]} 个`}</span>)}</p> : null}
+					<h4>用得上的口诀</h4>
+					{mine.length ? <ul>{mine.map((x)=><li key={x.text}><b className={`ctl-el-${elementOf(x.head)}`}>{x.head}</b><span>{x.text}</span></li>)}</ul> : <p className="ctl-quiet">没有哪个字出现三次</p>}
+				</>
+			) : null}
+		</aside>
+	) : null;
+	const section = (s)=>(
+		<section key={s.id} data-sec={s.id} className={`is-${s.kind}`}>
+			<h3>{s.title}{s.sub ? <small>{s.sub}</small> : null}</h3>
+			{s.kind === 'flip' ? (
+				<table><tbody>{s.items.map((x, i)=><tr key={i} className={x.head ? '' : 'is-sum'}>{x.cells.map((c)=><td key={c}>{x.head ? <><span className={`ctl-el-${elementOf(x.head)}`}>{c.charAt(0)}</span>{c.slice(1)}</> : c}</td>)}</tr>)}</tbody></table>
+			) : (
+				<ul className={s.id === '清浊' ? EN_KEEP_CLASS : undefined}>{s.items.map((x, i)=><li key={i} className={counts && applies(s.kind, x.head, counts) ? 'is-mine' : ''}>{x.head ? <b className={`ctl-el-${elementOf(x.head)}`}>{x.head}</b> : null}<span>{x.text}</span></li>)}</ul>
+			)}
+		</section>
+	);
+	return (
+		<div data-horosa-i18n="commtools cntradition" className={`ctl-pithy${fill ? ' is-fill' : ''}${w && w < 860 ? ' is-stack' : ''}`} ref={box}>
+			<div className="ctl-pithy-bar">
+				<input type="text" className="ctl-q" value={q} placeholder="搜口诀" aria-label="搜口诀" onChange={(e)=>setQ(e.target.value)} />
+				<ToolActions>
+					{fields && !fill ? <UseChartButton fields={fields} onUse={fromChart} /> : null}
+					<CopyButton text={text} label={query ? '复制搜到的' : '复制全部'} />
+				</ToolActions>
+			</div>
+			<div className={`ctl-pithy-cols${mineBox ? ' has-mine' : ''}`}>
+				<nav className="ctl-pithy-nav" aria-label="目录">
+					{groups.map((g)=>(
+						<div key={g}><h4>{g}</h4>{shown.filter((s)=>s.group === g).map((s)=><button key={s.id} type="button" aria-current={on === s.id} onClick={()=>jump(s.id)}>{s.title}</button>)}</div>
+					))}
+				</nav>
+				<div className="ctl-pithy-text" ref={list}>
+					{groups.map((g)=><div key={g} className="ctl-pithy-group"><h2>{g}</h2><div>{shown.filter((s)=>s.group === g).map(section)}</div></div>)}
+					{shown.length ? null : <p className="ctl-empty">没有搜到。</p>}
+				</div>
+				{mineBox}
+			</div>
+		</div>
+	);
 }

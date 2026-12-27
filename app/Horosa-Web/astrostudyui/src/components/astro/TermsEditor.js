@@ -63,7 +63,7 @@ export default class TermsEditor extends React.Component {
 			}else{
 				// 桌面壳无原生 prompt(兜底路径也不能用)——把文本放进导入弹层展示,用户可手动全选复制。
 				this.setState({ importOpen: true, importText: text });
-				message.warning('复制失败:已把 JSON 显示在下方文本框,请手动复制');
+				message.warning('复制失败：已把 JSON 显示在下方文本框，请手动复制');
 			}
 		}catch(e){ message.error('导出失败'); }
 	}
@@ -86,7 +86,7 @@ export default class TermsEditor extends React.Component {
 	save = () => {
 		const { day, night } = this.state;
 		if(!validateTermsTable(day) || (night && !validateTermsTable(night))){
-			message.error('存在合计 ≠30° 的星座行,请先修正');
+			message.error('存在合计 ≠30° 的星座行，请先修正');
 			return;
 		}
 		if(!saveCustomTerms(day, night)){
@@ -166,7 +166,7 @@ export default class TermsEditor extends React.Component {
 					<XQButton type="primary" onClick={this.save}>保存并生效</XQButton>
 				</div>
 				<div className="horosa-field-hint" style={{ marginTop: 6 }}>
-					每座 5 界宽度合计须为 30°；保存后在「界系」选「自定义界表」档生效，随排盘全站透传。
+					每座 5 界宽度合计须为 30°；保存后在「界系」选「自定义界表」才生效
 				</div>
 				<XQModal open={this.state.importOpen} onCancel={() => this.setState({ importOpen: false })}
 					title="导入界表 JSON" width={520} footer={null}>

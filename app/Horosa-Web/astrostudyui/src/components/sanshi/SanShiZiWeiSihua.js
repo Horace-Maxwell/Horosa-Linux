@@ -211,7 +211,7 @@ export default class SanShiZiWeiSihua extends Component {
 					</div>
 				))}
 				<div style={{ fontSize: 11, color: 'var(--horosa-text-soft, #8a8f99)', marginTop: 4, lineHeight: 1.6 }}>
-					四化随当前紫微流派（{ZWConst.zwSihuaSchoolLabel(ZWConst.ZWSchool ? ZWConst.ZWSchool.school : 'beipai')}）取表；按起课时间排盘。
+					四化表：{ZWConst.zwSihuaSchoolLabel(ZWConst.ZWSchool ? ZWConst.ZWSchool.school : 'beipai')}
 				</div>
 			</div>
 		);

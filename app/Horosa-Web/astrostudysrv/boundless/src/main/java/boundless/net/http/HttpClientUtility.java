@@ -1201,21 +1201,4 @@ public class HttpClientUtility {
 		}
 		return map;
 	}
-
-	public static void main(String[] args){
-		String res = httpPut("http://localhost:8080/ehcache-server-1.0.0/rest/cachtestxxx");
-		System.out.println(res);
-
-		Map map = new HashMap();
-		map.put("test", "test value");
-		int code = httpPut("http://localhost:8080/ehcache-server-1.0.0/rest/cachtestxxx/test", map);
-		System.out.println(code);
-
-		Object obj = getObject("http://localhost:8080/ehcache-server-1.0.0/rest/cachtestxxx/test");
-		System.out.println(obj);
-
-		res = getString("http://localhost:8080/ehcache-server-1.0.0/rest/");
-		System.out.println(res);
-	}
-
 }

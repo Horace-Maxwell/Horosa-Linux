@@ -1,4 +1,6 @@
 import React from 'react';
+import HansText from '../common/HansText';
+import { hansShown } from '../../utils/hansDisplay';
 import { safeLocalStorageSet } from '../../utils/safeStorage';
 import { Input } from 'antd';
 import { XQEmpty, XQSpin } from '../xq-ui';
@@ -104,7 +106,7 @@ export default class XuanShiEvents extends React.Component {
 		if (this.state.detailLoading || !d.title) {
 			if (!d._err) { return <div className="xuanshi-center"><XQSpin tip="载入事件…" /></div>; }
 		}
-		if (d._err) { return <div className="xuanshi-center"><XQEmpty description={`载入失败:${d._err}`} /></div>; }
+		if (d._err) { return <div className="xuanshi-center"><XQEmpty description={`载入失败：${d._err}`} /></div>; }
 		const md = (val) => marked.parse(collapseSoftBreaks(String(val)), { gfm: true, breaks: false });
 		// 段落框:原文(ink·纯文本)/白话(gold·md)/解读(vermilion·md)
 		const fieldBox = (label, val, variant, isMd) => (val ? (
@@ -126,7 +128,7 @@ export default class XuanShiEvents extends React.Component {
 					{arr.map((r) => (
 						<li key={r.event_id} style={{ marginBottom: 6 }}>
 							<span className="xuanshi-link" style={{ fontSize: 13, lineHeight: 1.45 }} {...pressable(() => this.openDetail(r.event_id))}>{r.title || r.event_id}</span>
-							{r.history ? <div className="xuanshi-stat-sub" style={{ fontSize: 11 }}>《{r.history}》{r.volume_no ? `卷${r.volume_no}` : ''}</div> : null}
+							{r.history ? <div className="xuanshi-stat-sub" style={{ fontSize: 11 }}>《<HansText>{r.history}</HansText>》{r.volume_no ? `卷${r.volume_no}` : ''}</div> : null}
 						</li>
 					))}
 				</ul>
@@ -140,14 +142,14 @@ export default class XuanShiEvents extends React.Component {
 					<span className="xuanshi-crumb-sep">/</span>
 					<span className="xuanshi-crumb" {...pressable(() => this.backToList({ tradition: d.tradition || '' }))}>{d.tradition || '正史'}</span>
 					{d.dynasty ? <><span className="xuanshi-crumb-sep">/</span><span className="xuanshi-crumb" {...pressable(() => this.backToList({ tradition: d.tradition || '', dynasty: d.dynasty }))}>{d.dynasty}</span></> : null}
-					{d.history ? <><span className="xuanshi-crumb-sep">/</span><span style={{ color: 'var(--ink-soft)' }}>《{d.history}》</span></> : null}
+					{d.history ? <><span className="xuanshi-crumb-sep">/</span><span style={{ color: 'var(--ink-soft)' }}>《<HansText>{d.history}</HansText>》</span></> : null}
 				</div>
 
 				{/* 头部 chips */}
 				<div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
 					<span className={`xuanshi-chip ${isYezai ? 'is-vermilion' : 'is-gold'}`}>{d.tradition || '正史'}</span>
 					{d.dynasty ? <span className="xuanshi-chip is-ink">{d.dynasty}</span> : null}
-					{d.history ? <span className="xuanshi-chip is-ink">《{d.history}》{d.volume_no ? `卷${d.volume_no}` : ''}</span> : null}
+					{d.history ? <span className="xuanshi-chip is-ink">《<HansText>{d.history}</HansText>》{d.volume_no ? `卷${d.volume_no}` : ''}</span> : null}
 					{d.period ? <span className="xuanshi-chip">{d.period}</span> : null}
 					{techs.slice(0, 3).map((t) => <span className="xuanshi-chip is-jade" key={t}>{t}</span>)}
 					{d.evidence === '高' ? <span className="xuanshi-chip is-gold">高证据</span> : (d.evidence ? <span className="xuanshi-chip">证据 {d.evidence}</span> : null)}
@@ -216,7 +218,7 @@ export default class XuanShiEvents extends React.Component {
 						{(sameDyn.length || sameHist.length) ? (
 							<div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid var(--line)', display: 'flex', flexWrap: 'wrap', gap: 24 }}>
 								{relList(`同朝代 · ${d.dynasty || ''}`, sameDyn)}
-								{relList(`《${d.history || ''}》同史`, sameHist)}
+								{relList(`《${hansShown(d.history || '')}》同史`, sameHist)}
 							</div>
 						) : null}
 					</div>
@@ -239,7 +241,7 @@ export default class XuanShiEvents extends React.Component {
 						<div className="xuanshi-meta-card">
 							<div className="xuanshi-meta-label">元信息</div>
 							{d.event_id ? <div className="xuanshi-meta-row"><span className="k">事件 ID</span><span style={{ fontVariantNumeric: 'tabular-nums' }}>{d.event_id}</span></div> : null}
-							{d.history ? <div className="xuanshi-meta-row"><span className="k">史书</span>《{d.history}》</div> : null}
+							{d.history ? <div className="xuanshi-meta-row"><span className="k">史书</span>《<HansText>{d.history}</HansText>》</div> : null}
 							{d.volume_no ? <div className="xuanshi-meta-row"><span className="k">卷次</span>{d.volume_no}</div> : null}
 							{d.region ? <div className="xuanshi-meta-row"><span className="k">地域</span>{d.region}</div> : null}
 							{d.evidence ? <div className="xuanshi-meta-row"><span className="k">证据强度</span>{d.evidence}</div> : null}
@@ -292,16 +294,12 @@ export default class XuanShiEvents extends React.Component {
 				</div>
 
 				{/* Hero + 统计 + 引导 */}
-				<h1 className="xuanshi-display is-hero" style={{ fontSize: 'clamp(26px,calc(3.4 * var(--horosa-lvw, 1vw)),38px)' }}>玄学万象</h1>
-				<div className="xuanshi-stat-sub" style={{ marginTop: 8, fontSize: 13 }}>
-					<b style={{ color: 'var(--vermilion)' }}>{(stats.total || total || 0).toLocaleString()}</b> 条事件
-					· <b style={{ color: 'var(--jade)' }}>{(stats.translated || 0).toLocaleString()}</b> 条已译白话
+				<h1 className="xuanshi-display is-hero">玄学万象</h1>
+				<div className="xuanshi-stat-sub" style={{ margin: '8px 0 16px', fontSize: 13 }}>
+					<b style={{ color: 'var(--vermilion)' }}>{(stats.total || total || 0).toLocaleString()}</b> 条事件{' · '}<b style={{ color: 'var(--jade)' }}>{(stats.translated || 0).toLocaleString()}</b> 条已译白话
 					{isYezai
 						? <> · 跨 <b>{stats.dynasties || 0}</b> 类语料 · <b>{stats.histories || 0}</b> 部典籍</>
 						: <> · 跨 <b>{stats.dynasties || 0}</b> 朝代 · <b>{stats.histories || 0}</b> 部正史</>}
-				</div>
-				<div className="xuanshi-section-sub" style={{ margin: '10px 0 18px' }}>
-					占卜 · 占梦 · 相术 · 星占 · 道术 · 僧术 · 堪舆 · 六壬 · 遁甲 · 神霄。<span style={{ color: 'var(--vermilion)' }}>点条目查看详细。</span>
 				</div>
 
 				{/* 传统切换 + 旁注 */}
@@ -329,12 +327,12 @@ export default class XuanShiEvents extends React.Component {
 
 				{/* 当前朝代的史书 / 典籍细分 */}
 				{selDynObj && selDynObj.histories && selDynObj.histories.length > 1 ? (
-					<div className="xuanshi-facet-row" style={{ gridTemplateColumns: 'auto 1fr', marginBottom: 14, paddingLeft: 10, borderLeft: '2px solid var(--line-soft)' }}>
+					<div className="xuanshi-facet-row" style={{ gridTemplateColumns: 'auto 1fr', marginBottom: 14 }}>
 						<span className="xuanshi-facet-key" style={{ textAlign: 'left', paddingTop: 5 }}>{isYezai ? '典籍' : '史书'}</span>
 						<div className="xuanshi-facet-chips">
 							<span className={`chip${!history ? ' chip-jade' : ''}`} style={{ cursor: 'pointer' }} {...pressable(() => this.setFilter({ history: '' }))}>全部 · {selDynObj.count}</span>
 							{selDynObj.histories.slice(0, subCap).map((h) => (
-								<span key={h.name} className={`chip${history === h.name ? ' chip-jade' : ''}`} style={{ cursor: 'pointer' }} {...pressable(() => this.setFilter({ history: h.name }))}>《{h.name}》· {h.count}</span>
+								<span key={h.name} className={`chip${history === h.name ? ' chip-jade' : ''}`} style={{ cursor: 'pointer' }} {...pressable(() => this.setFilter({ history: h.name }))}>《<HansText>{h.name}</HansText>》· {h.count}</span>
 							))}
 							{selDynObj.histories.length > subCap ? <span className="xuanshi-stat-sub">…等 {selDynObj.histories.length} 部(用搜索框检索其余)</span> : null}
 						</div>
@@ -353,14 +351,14 @@ export default class XuanShiEvents extends React.Component {
 					<span className="xuanshi-stat-sub" style={{ fontSize: 12.5 }}>
 						共 <b style={{ color: 'var(--ink)' }}>{(total || 0).toLocaleString()}</b> 条 · <b style={{ color: 'var(--ink)' }}>{tradition}玄学</b>
 						{dynasty ? <> · {isYezai ? '语料「' : '朝代「'}<b style={{ color: 'var(--ink)' }}>{dynasty}</b>」</> : null}
-						{history ? <> · {isYezai ? '典籍《' : '史书《'}<b style={{ color: 'var(--ink)' }}>{history}</b>》</> : null}
+						{history ? <> · {isYezai ? '典籍《' : '史书《'}<b style={{ color: 'var(--ink)' }}><HansText>{history}</HansText></b>》</> : null}
 						{this.state.q ? <> · 搜索「<b style={{ color: 'var(--ink)' }}>{this.state.q}</b>」</> : null}
 					</span>
 					<div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
 						<div className="xuanshi-density">
-							<span className={`xuanshi-density-btn${density === 'compact' ? ' is-active' : ''}`} title="密:仅标题与朝代" {...pressable(() => this.setDensity('compact'))}>密</span>
-							<span className={`xuanshi-density-btn${density === 'medium' ? ' is-active' : ''}`} title="中:含两行白话摘要" {...pressable(() => this.setDensity('medium'))}>中</span>
-							<span className={`xuanshi-density-btn${density === 'spacious' ? ' is-active' : ''}`} title="摘:白话译文完整展开" {...pressable(() => this.setDensity('spacious'))}>摘</span>
+							<span className={`xuanshi-density-btn${density === 'compact' ? ' is-active' : ''}`} title="密：仅标题与朝代" {...pressable(() => this.setDensity('compact'))}>密</span>
+							<span className={`xuanshi-density-btn${density === 'medium' ? ' is-active' : ''}`} title="中：含两行白话摘要" {...pressable(() => this.setDensity('medium'))}>中</span>
+							<span className={`xuanshi-density-btn${density === 'spacious' ? ' is-active' : ''}`} title="摘：白话译文完整展开" {...pressable(() => this.setDensity('spacious'))}>摘</span>
 						</div>
 						{pages > 1 ? <span className="xuanshi-stat-sub" style={{ fontSize: 12 }}>第 <b style={{ color: 'var(--ink)' }}>{page}</b>{` / ${pages} 页`}</span> : null}
 					</div>
@@ -368,14 +366,14 @@ export default class XuanShiEvents extends React.Component {
 
 				{/* 事件列表(密度感知) */}
 				{loading ? <div className="xuanshi-center"><XQSpin tip="检索…" /></div> : err ? (
-					<div className="xuanshi-center"><XQEmpty description={`载入失败:${err}`} /><span className="xuanshi-link" {...pressable(() => this.load())}>重试</span></div>
+					<div className="xuanshi-center"><XQEmpty description={`载入失败：${err}`} /><span className="xuanshi-link" {...pressable(() => this.load())}>重试</span></div>
 				) : !items.length ? <div className="xuanshi-center"><XQEmpty description="未找到符合条件的事件" /></div> : (
 					<div className={`xuanshi-evlist is-${density}`}>
 						{items.map((e) => (
 							<div className="xuanshi-evrow" key={e.event_id} {...pressable(() => this.openDetail(e.event_id))}>
 								<div className="xuanshi-evrow-chips">
 									{e.dynasty ? <span className={`chip chip-dyn chip-dyn-${dynClass(e.dynasty)}`}>{e.dynasty}</span> : null}
-									{e.history ? <span className="xuanshi-chip is-ink">《{e.history}》{e.volume_no ? `卷${e.volume_no}` : ''}</span> : null}
+									{e.history ? <span className="xuanshi-chip is-ink">《<HansText>{e.history}</HansText>》{e.volume_no ? `卷${e.volume_no}` : ''}</span> : null}
 									{e.period ? <span className="xuanshi-chip">{e.period}</span> : null}
 									{splitList(e.techniques)[0] ? <span className="xuanshi-chip is-jade">{splitList(e.techniques)[0]}</span> : null}
 									{e.evidence === '高' ? <span className="xuanshi-chip is-gold">高证据</span> : null}
@@ -384,10 +382,10 @@ export default class XuanShiEvents extends React.Component {
 								<div className="xuanshi-evrow-title">
 									<span className="xuanshi-evrow-dot" aria-hidden="true" />
 									{e.title || '—'}
-									{e.history ? <span className="xuanshi-evrow-src">《{e.history}》{e.volume_no ? `卷${e.volume_no}` : ''}</span> : null}
+									{e.history ? <span className="xuanshi-evrow-src">《<HansText>{e.history}</HansText>》{e.volume_no ? `卷${e.volume_no}` : ''}</span> : null}
 								</div>
 								{(e.modern_text || e.original_text) ? (
-									<p className={`xuanshi-evrow-sum${e.modern_text ? '' : ' horosa-script-classic'}`}>{e.modern_text ? collapseSoftBreaks(e.modern_text) : `${(e.original_text || '').slice(0, 200)}…`}</p>
+									<p className={`xuanshi-evrow-sum${e.modern_text ? '' : ' horosa-script-classic'}`}>{e.modern_text ? collapseSoftBreaks(e.modern_text) : e.original_text}</p>
 								) : null}
 							</div>
 						))}

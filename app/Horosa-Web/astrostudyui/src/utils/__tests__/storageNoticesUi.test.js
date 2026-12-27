@@ -12,7 +12,7 @@ import { act } from 'react-dom/test-utils';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { batchRemoveConfirmTitle, batchRemoveUnkeptNote } from '../../components/user/recordListText';
+import { batchRemoveConfirmTitle, batchRemoveDoneSentences } from '../../components/user/recordListText';
 import DeletedLogPanel, { readDeletedLogEntries, filterDeletedLogEntries } from '../../components/user/DeletedLogPanel';
 import LocalStoreHealthBanner, { memoryNoticeText, corruptResetNoticeText, unkeptNoticeText, AHEAD_PAUSED_NOTE, CLEARED_SECURITY_NOTE } from '../../components/common/LocalStoreHealthBanner';
 import MultiInstanceNotice from '../../components/common/MultiInstanceNotice';
@@ -53,8 +53,10 @@ describe('① 批量删除确认框', ()=>{
 		expect(batchRemoveConfirmTitle(30, 200, 200, 490, DELETED_LOG_CAP)).toContain('会有 20 条最早删的记录被永久删除');
 	});
 	it('删掉却没留底的条数写进完成提示', ()=>{
-		expect(batchRemoveUnkeptNote(0)).toBe('');
-		expect(batchRemoveUnkeptNote(3)).toContain('其中 3 条因本地存储空间不足没能留进回收站或删除日志');
+		expect(batchRemoveDoneSentences(5, 0, 0)).toEqual(['已删除 5 条。']);
+		const all = batchRemoveDoneSentences(5, 2, 3);
+		expect(all).toHaveLength(3);
+		expect(all[2]).toContain('其中 3 条因本地存储空间不足没能留进回收站或删除日志');
 	});
 	it('删除日志条数(命盘 + 事盘合计)', ()=>{
 		window.localStorage.setItem(LOG, JSON.stringify([{ store: 'chart', record: { cid: 'a' } }, { store: 'case', record: { cid: 'b' } }]));

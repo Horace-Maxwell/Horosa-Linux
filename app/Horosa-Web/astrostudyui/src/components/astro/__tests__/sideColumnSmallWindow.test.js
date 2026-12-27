@@ -63,9 +63,10 @@ describe('右栏整列可滚(兜底)', ()=>{
 		expect(SRC).toMatch(/const bodyMinHeight = sideBodyMinHeight\(scrollBody \? \[\] : cards, bodyMin\);/);
 		expect(SRC).toMatch(/minHeight: bodyMinHeight, marginTop: PAGE_GAP/);
 	});
-	it('波斯向运把两张自滚表的下限合计报给右栏', ()=>{
+	it('波斯向运两张应期表都是表卡(下限由表卡自己报,页面不再另写一个数)', ()=>{
 		const { jsxElements } = require('../../../utils/__tests__/helpers/jsxProps');
 		const persian = fs.readFileSync(path.resolve(__dirname, '..', 'AstroPersianDirected.js'), 'utf8');
-		expect(jsxElements(persian, 'SideColumn').map((e)=>e.bodyMin)).toContain('nearbyHits.length ? 460 : 380');
+		expect(jsxElements(persian, 'FillCard').length).toBe(2);
+		expect(jsxElements(persian, 'SideColumn').map((e)=>e.bodyMin)).toEqual([undefined]);
 	});
 });

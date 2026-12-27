@@ -86,9 +86,7 @@ class AstroThemaMundi extends Component{
 				</div>
 				{open ? (
 					<div style={{ marginTop: 8 }}>
-						<div style={{ color: MUTED, fontSize: 12, marginBottom: 4 }}>
-							希腊化占星范式盘:上升 15°巨蟹,七政各居本垣中点 15°。非天文实算,示尊贵/相位/宫位语义之第一性原理。
-						</div>
+						<div style={{ color: MUTED, fontSize: 12, marginBottom: 4 }}>上升 15°巨蟹，七政各居本垣中点 15°；非天文实算</div>
 						<ThemaWheel size={300} />
 						<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px,1fr))', gap: 4, fontSize: 12, margin: '6px 0' }}>
 							{positions.map((p)=>(

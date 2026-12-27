@@ -19,7 +19,7 @@ beforeEach(async ()=>{
 });
 afterEach(()=>{ __resetGoalRunnerForTests(); });
 
-it('键归一:缺省 0 且键不存在;1..3 夹紧;0/非法=删键', ()=>{
+it('键归一：缺省 0 且键不存在;1..3 夹紧;0/非法=删键', ()=>{
 	expect(getGoalParallel()).toBe(0);
 	expect(window.localStorage.getItem(AGENT_GOAL_PARALLEL_KEY)).toBe(null);
 	expect(setGoalParallel(9)).toBe(3);
@@ -44,7 +44,7 @@ it('上限 1:第二条保持 queued、零请求;第一条结束后自动接力;�
 	expect(rb.status).toBe('queued');
 	expect(isGoalLoopRunning(b.id)).toBe(false);
 	expect(streamB).not.toHaveBeenCalled();
-	expect(rb.log.some((l)=>l.text.indexOf('排队:并行上限') === 0)).toBe(true);
+	expect(rb.log.some((l)=>l.text.indexOf('排队：并行上限') === 0)).toBe(true);
 	release();
 	const ra = await pa;
 	expect(ra.status).toBe('done');

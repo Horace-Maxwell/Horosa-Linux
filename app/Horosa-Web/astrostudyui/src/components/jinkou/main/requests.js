@@ -1,7 +1,6 @@
 // 金口诀页 · 取数:神煞 / 运年参数与请求、本命年干支
 // 从 JinKouMain.js 按职责拆出的 JinKouMain 方法:this 仍是 JinKouMain 实例,门面里 mixinMethods(JinKouMain, …) 原样挂回原型(与写在类里等价)。
 // 读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
-import { Modal } from 'antd';
 import * as Constants from '../../../utils/constants';
 import request from '../../../utils/request';
 import * as LRConst from '../../liureng/LRConst';
@@ -15,8 +14,9 @@ import { castIsDiurnal } from '../../../utils/castDiurnal';
 import { getBirthGanzhiLocalCache, getLiurengRunyearLocalCache, setBirthGanzhiLocalCache, setLiurengRunyearLocalCache } from '../../../utils/localCalcCache';
 import { defaultAfter23NewDay, defaultLateZiHourUseNextDay } from '../../../utils/dayBoundary';
 import { resolveAfter23NewDay } from '../../../utils/dayBoundaryResolve';
-import { buildBirthFields, extractGanZi, resolveGuaYearGanZi, MaleRunYearList, FemaleRunYearList, calcRunYearLocal, getSolarYearFromField, getAppliedBirth } from './runYear';
+import { buildBirthFields, extractGanZi, resolveGuaYearGanZi, runYearOfAge, runYearByDates, calcRunYearLocal, getSolarYearFromField, getAppliedBirth, birthAfterCast } from './runYear';
 import { clonePlain, buildCacheKey, pushCache } from './pageState';
+import { minuteKeyOf } from '../../../utils/dateStrSafe';
 
 export const requestMethods = {
 	genRunYearParams(){
@@ -66,7 +66,7 @@ export const requestMethods = {
 		if(!chart || !direct || !ln || !chart.nongli){ return chart; }
 		const a = chart.nongli.clockTime;
 		const b = ln.clockTime;
-		if(a && b && `${a}`.slice(0, 16) !== `${b}`.slice(0, 16)){ return chart; }
+		if(a && b && minuteKeyOf(a) !== minuteKeyOf(b)){ return chart; }
 		const m = this._jkChartMemo;
 		if(m && m.chart === chart && m.ln === ln){ return m.out; }
 		const out = { ...chart, nongli: { ...chart.nongli, ...ln } };
@@ -281,31 +281,14 @@ export const requestMethods = {
 		const params = this.genRunYearParams();
 		const birthSolarYear = getSolarYearFromField(birthFields.date);
 		const guaSolarYear = getSolarYearFromField(fields.date);
-		// 带符号天文年比较(公元前 3044 早于公元前 3040):绝不能用 abs 年,BC 侧会反向误判
-		if(Number.isFinite(birthSolarYear) && Number.isFinite(guaSolarYear) && birthSolarYear > guaSolarYear){
-			Modal.error({
-				title: '出生年份必须小于卜卦年份',
-			});
-			return;
-		}
+		// 排不出行年:不弹窗,清掉上一课的值、按没有行年重存快照;那一格写明缘由,其余照排
+		const noRunYear = ()=>this.setState({ runyear: null }, ()=>{
+			this.saveJinKouSnapshot(null, this.state.liureng, null, this.state.wuxing, this.state.guireng, this.state.diFen);
+		});
+		if(birthAfterCast(birthFields, fields)){ noRunYear(); return; }
 		const genderVal = birthFields && birthFields.gender ? birthFields.gender.value : 1;
-		let fallbackRunYear = null;
-		if(Number.isFinite(birthSolarYear) && Number.isFinite(guaSolarYear) && guaSolarYear >= birthSolarYear){
-			const age = guaSolarYear - birthSolarYear;
-			const ageCycle = ((age % 60) + 60) % 60;
-			const yearList = `${genderVal}` === '0' ? FemaleRunYearList : MaleRunYearList;
-			fallbackRunYear = {
-				age: age,
-				ageCycle: ageCycle,
-				year: yearList[ageCycle] || '',
-			};
-		}
-		if(!params.guaYearGanZi && !fallbackRunYear){
-			Modal.error({
-				title: '无法识别卜卦年份干支，请先排盘后再试',
-			});
-			return;
-		}
+		const fallbackRunYear = runYearByDates(birthFields, fields);   // 后端没回来 / 不可用时按两边日期推
+		if(!params.guaYearGanZi && !fallbackRunYear){ noRunYear(); return; }
 
 		let result = fallbackRunYear ? { ...fallbackRunYear } : {};
 		const runyearKey = buildCacheKey(params);
@@ -363,13 +346,7 @@ export const requestMethods = {
 			if(!localRunYear && serverRes.age !== undefined && serverRes.age !== null){
 				const age = Number(serverRes.age);
 				if(Number.isFinite(age)){
-					const ageCycle = ((age % 60) + 60) % 60;
-					const yearList = `${genderVal}` === '0' ? FemaleRunYearList : MaleRunYearList;
-					localRunYear = {
-						age: age,
-						ageCycle: ageCycle,
-						year: yearList[ageCycle] || serverRes.year || '',
-					};
+					localRunYear = runYearOfAge(age, genderVal);
 				}
 			}
 			if(localRunYear){

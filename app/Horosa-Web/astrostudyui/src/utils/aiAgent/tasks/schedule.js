@@ -103,12 +103,12 @@ export function buildScheduledPrompt(spec, now, opts){
 	const ymd = dateStamp(d);
 	const noSource = !!(opts && opts.hasSource === false);
 	if(s.kind === 'daily-brief'){
-		if(noSource){ return `【每日简报 ${ymd}】本任务未挂载命盘(或所挂档案已删除):请只按今天(${ymd})的通用天象(行星动态、月相、宜与忌)给一页简报,3-6 条要点,每条一句话,不要假设任何个人命盘;末尾一行「以上仅供参考」。`; }
-		return `【每日简报 ${ymd}】请基于挂载的命盘与所选技法,给出今天(${ymd})的一页简报:整体状态、宜与忌、需要留意的事,3-6 条要点,每条一句话;末尾一行「以上仅供参考」。`;
+		if(noSource){ return `【每日简报 ${ymd}】本任务未挂载命盘(或所挂档案已删除)：请只按今天(${ymd})的通用天象(行星动态、月相、宜与忌)给一页简报，3-6 条要点，每条一句话，不要假设任何个人命盘；末尾一行「以上仅供参考」。`; }
+		return `【每日简报 ${ymd}】请基于挂载的命盘与所选技法，给出今天(${ymd})的一页简报：整体状态、宜与忌、需要留意的事，3-6 条要点，每条一句话；末尾一行「以上仅供参考」。`;
 	}
 	if(s.kind === 'monthly-fortune'){
-		if(noSource){ return `【月运 ${d.getFullYear()} 年 ${d.getMonth() + 1} 月】本任务未挂载命盘(或所挂档案已删除):请只按本月(${d.getFullYear()}-${pad(d.getMonth() + 1)})的通用天象走势(行星入座/逆行/朔望/食)分事业/财运/感情/健康各 1-2 条,不要假设任何个人命盘;末尾给出本月最需留意的一件事。`; }
-		return `【月运 ${d.getFullYear()} 年 ${d.getMonth() + 1} 月】请基于挂载的命盘与所选技法,分析本月(${d.getFullYear()}-${pad(d.getMonth() + 1)})的走势:事业/财运/感情/健康各 1-2 条并标注依据;末尾给出本月最需留意的一件事。`;
+		if(noSource){ return `【月运 ${d.getFullYear()} 年 ${d.getMonth() + 1} 月】本任务未挂载命盘(或所挂档案已删除)：请只按本月(${d.getFullYear()}-${pad(d.getMonth() + 1)})的通用天象走势(行星入座/逆行/朔望/食)分事业/财运/感情/健康各 1-2 条，不要假设任何个人命盘；末尾给出本月最需留意的一件事。`; }
+		return `【月运 ${d.getFullYear()} 年 ${d.getMonth() + 1} 月】请基于挂载的命盘与所选技法，分析本月(${d.getFullYear()}-${pad(d.getMonth() + 1)})的走势：事业/财运/感情/健康各 1-2 条并标注依据；末尾给出本月最需留意的一件事。`;
 	}
 	return `${s.prompt || ''}`.trim() || `【定时提示 ${ymd}】请结合挂载的命盘(若有)给出今天的一句提示。`;
 }

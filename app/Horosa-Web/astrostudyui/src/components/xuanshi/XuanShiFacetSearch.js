@@ -1,4 +1,5 @@
 import React from 'react';
+import HansText from '../common/HansText';
 import { fetchFacets } from '../../services/xuanshi';
 
 // 首页多维检索 —— 对齐标准版首页「检索」模块:
@@ -161,7 +162,7 @@ export default class XuanShiFacetSearch extends React.Component {
 								className={`xuanshi-fchip${active ? ' is-active' : ''}${zero ? ' is-zero' : ''}`}
 								onClick={() => (isEvidence ? this.setEvidence(o.name) : this.toggle(dim, o.name))}
 							>
-								<span className="xuanshi-fchip-label">{lbl}</span>
+								<span className="xuanshi-fchip-label"><HansText>{lbl}</HansText></span>
 								<span className="xuanshi-fchip-n">{o.count}</span>
 							</button>
 						);
@@ -180,7 +181,7 @@ export default class XuanShiFacetSearch extends React.Component {
 				<div style={{ marginBottom: 14 }}>
 					<h2 className="xuanshi-display is-h2" style={{ margin: 0 }}>检索</h2>
 					<div className="xuanshi-stat-sub" style={{ marginTop: 4, fontSize: 12.5 }}>
-						正史玄学 <b>{(zs.count || 0).toLocaleString()}</b> 条 · 野载玄学 <b>{(ye.count || 0).toLocaleString()}</b> 条 · 多维检索 · 典籍原文中钻取。
+						正史玄学 <b>{(zs.count || 0).toLocaleString()}</b> 条 · 野载玄学 <b>{(ye.count || 0).toLocaleString()}</b> 条
 					</div>
 				</div>
 
@@ -241,7 +242,7 @@ export default class XuanShiFacetSearch extends React.Component {
 				</div>
 
 				{/* 示例 */}
-				<div className="xuanshi-examples">
+				<div className="xuanshi-examples" data-export-skip="">
 					<span className="xuanshi-examples-label">示例</span>
 					{EXAMPLES.map((ex) => (
 						<button type="button" key={ex.label} className="xuanshi-example" onClick={() => this.preset(ex.cfg)}>{ex.label}</button>

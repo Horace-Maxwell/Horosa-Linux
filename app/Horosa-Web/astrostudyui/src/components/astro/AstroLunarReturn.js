@@ -5,10 +5,9 @@ import AstroChart from './AstroChart';
 import AstroDoubleChart from './AstroDoubleChart';
 import AstroDirectionForm from './AstroDirectionForm';
 import { pointName } from '../../utils/directedFigures';
-import { SideColumn, SidePanelHead, AspectTable, WheelSplit, FillCard } from './progPageLayout';
+import { SideColumn, SidePanelHead, AspectTable, WheelSplit, FillCard, ControlCol } from './progPageLayout';
 import * as AstroConst from '../../constants/AstroConst';
 import * as AstroText from '../../constants/AstroText';
-import * as AstroHelper from './AstroHelper';
 import request from '../../utils/request';
 import * as Constants from '../../utils/constants';
 import { convertToArray} from '../../utils/helper';
@@ -23,8 +22,27 @@ import { silentTechniquePanelsEnabled } from '../../utils/perfFlags';
 import { natalClassicalParams, transitOrbDefault, followTransitOrb } from './AstroExtraCommon';
 import { pruneStaleClassicalParams } from '../../utils/classicalChartGlobals';
 import { DIRECTION_PAGE_SETTINGS } from '../../utils/directionPageSettings';
+import { createOwnAxisPrefetch } from '../../utils/ownAxisStepPrefetch';
 
 const Option = Select.Option;
+
+// 表单给的值 + 页面现有参数 → 请求体;真提交与步进预取同一个函数出
+function stepParams(base, values){
+	let params = {
+		...base
+	};
+	params.datetime = values.datetime.format('YYYY-MM-DD HH:mm:ss');
+	params.dirLat = values.lat;
+	params.dirLon = values.lon;
+	// 表单无 zone 项:「提交」沿用 state 里上一次响应写回的旧时区,改时区后自动请求在途时点提交
+	// → 序号守卫只认后发请求,旧时区胜出、盘面与下拉一起回退。改为与自动请求同源:取所选日期时间自带的时区。
+	const dtZone = values.datetime && (values.datetime.zone || (values.datetime.time && values.datetime.time.zone));
+	if(values.zone || dtZone){
+		params.dirZone = values.zone || dtZone;
+	}
+
+	return params;
+}
 
 class AstroLunarReturn extends Component{
 
@@ -34,6 +52,13 @@ class AstroLunarReturn extends Component{
 		this.unmounted = false;
 
 		this.submit = this.submit.bind(this);
+		// 本页自己的时间轴:步进后先备好前后几步(请求体与 submit 同一个函数出)
+		this.stepAhead = createOwnAxisPrefetch(()=>({
+			datetime: this.state.params.datetime,
+			path: '/predict/lunarreturn',
+			taskAt: (dt)=>(this.props.value && this._valuesOf ? stepParams(this.state.params, this._valuesOf(dt, dt.ad)) : null),
+		}));
+		this.selectStep = this.selectStep.bind(this);
 		this.fieldsChanged = this.fieldsChanged.bind(this);
 		this.requestDirection = this.requestDirection.bind(this);
 		this.genNatalParams = this.genNatalParams.bind(this);
@@ -120,7 +145,7 @@ class AstroLunarReturn extends Component{
 		return (
 			<span>
 				<span style={{fontFamily: AstroConst.AstroFont}}>{one.label}</span>
-				{one.info ? <span style={{fontFamily: AstroConst.NormalFont}}>{`(${one.info})`}</span> : null}
+				{one.info ? <span style={{fontFamily: AstroConst.TextFont}}>{`(${one.info})`}</span> : null}
 			</span>
 		);
 	}
@@ -222,23 +247,18 @@ class AstroLunarReturn extends Component{
 		this.setState(st, ()=>{
 			const chartValue = chartValueAtRequest;
 			saveModuleAISnapshotLazy('lunarreturn', ()=>buildPredictiveSnapshotText(chartValue, st.params, result, 'lunarreturn'), this.snapshotMeta());
+			this.stepAhead.settled();
 		});
 	}
 
-	submit(values){
-		let params = {
-			...this.state.params
-		};
-		params.datetime = values.datetime.format('YYYY-MM-DD HH:mm:ss');
-		params.dirLat = values.lat;
-		params.dirLon = values.lon;
-		// 表单无 zone 项:「提交」沿用 state 里上一次响应写回的旧时区,改时区后自动请求在途时点提交
-		// → 序号守卫只认后发请求,旧时区胜出、盘面与下拉一起回退。改为与自动请求同源:取所选日期时间自带的时区。
-		const dtZone = values.datetime && (values.datetime.zone || (values.datetime.time && values.datetime.time.zone));
-		if(values.zone || dtZone){
-			params.dirZone = values.zone || dtZone;
-		}
+	selectStep(unit, { valuesOf }){
+		this._valuesOf = valuesOf;
+		this.stepAhead.select(unit);
+	}
 
+	submit(values, from){
+		if(from){ this._valuesOf = from.valuesOf; this.stepAhead.note(from.step); }
+		const params = stepParams(this.state.params, values);
 		this.requestDirection(params);
 	}
 
@@ -426,12 +446,6 @@ class AstroLunarReturn extends Component{
 
 
 		let height = this.props.height ? this.props.height : 760;
-		let style = {
-			height: (height-20) + 'px',
-			overflowY:'auto', 
-			overflowX:'hidden',
-		};
-		let chartHeight = height - 50;
 		// 「第二返照」只在当月有两次月返时才有:选了它再翻到只有一次的月份,显示退回对应的返照盘 / 对比盘(此前整块空白、下拉仍挂着第二返照);
 		// 选择本身保留在 state 里,翻回有第二返照的月份时照旧显示它
 		const wantView = this.state.chartView || 'singlechart';
@@ -499,7 +513,7 @@ class AstroLunarReturn extends Component{
 							{/* 右栏与星运其它带盘页同一个件:固定头(时间与设置,不随滚动)+ 下半整体滚动;顶部留安全距离 */}
 							<SideColumn style={{ height: '100%' }} head={(
 								<div>
-									<SidePanelHead title="月亮返照" desc="月亮回到本命黄经的时刻起盘,每月一盘;地点可改为当时所在地。" />
+									<SidePanelHead title="月亮返照" desc="月亮回到本命黄经的时刻起盘，每月一盘；地点可改为当时所在地。" />
 									<Row>
 										<Col span={24}>
 											<AstroDirectionForm {...fields}
@@ -510,8 +524,7 @@ class AstroLunarReturn extends Component{
 												ignoreNodeRetrograde={true}
 												extraControls={(
 												<React.Fragment>
-												<Col span={12}>
-													<div className="horosa-balbillus-label">显示</div>
+												<ControlCol label="显示">
 													<Select value={chartView} onChange={(v)=>this.setState({ chartView: v })} style={{ width: '100%' }}>
 														<Option value="singlechart">返照盘</Option>
 														<Option value="nautalchart">原命盘</Option>
@@ -519,26 +532,26 @@ class AstroLunarReturn extends Component{
 														{secRChart ? <Option value="secsinglechart">第二返照盘</Option> : null}
 														{secChartObj ? <Option value="secdoublechart">第二返照对比盘</Option> : null}
 													</Select>
-												</Col>
-												<Col span={12} title={['doublechart', 'secdoublechart'].indexOf(chartView) >= 0 ? undefined : '只在「对比盘」「第二返照对比盘」视图里生效'}>
-														<div className="horosa-balbillus-label">内外盘</div>
+												</ControlCol>
+												<ControlCol label="内外盘" title={['doublechart', 'secdoublechart'].indexOf(chartView) >= 0 ? undefined : '只在「对比盘」「第二返照对比盘」视图里生效'}>
 														{/* 内外圈只在对比盘(双圈)里画得出来;单盘视图下置灰,免得拨了没反应 */}
 														<Select value={this.state.inverse} onChange={this.changeDblChartType} disabled={['doublechart', 'secdoublechart'].indexOf(chartView) < 0} style={{width: "100%"}}>
 															<Option value={true}>返照盘在内盘</Option>
 															<Option value={false}>原命盘在内盘</Option>
 														</Select>
-													</Col>
+													</ControlCol>
 												</React.Fragment>
 											)}
 												onFieldsChange={this.fieldsChanged}
 												onSubmit={this.submit}
+												onStepSelect={this.selectStep}
 											/>
 										</Col>
 									</Row>
 								</div>
 							)}>
 								<FillCard grow title="相位">
-									<AspectTable chart={this.shownDirChart()} moverTitle="返照星" renderPoint={(id, side)=>(<span style={{ whiteSpace: 'nowrap' }}>{this.renderPlanetLabel(side === 'dir' ? this.shownDirChart() : this.props.value, id)} {pointName(id)}</span>)} />
+									<AspectTable chart={this.shownDirChart()} moverTitle="返照星" renderPoint={(id, side)=>(<span>{this.renderPlanetLabel(side === 'dir' ? this.shownDirChart() : this.props.value, id)} {pointName(id)}</span>)} />
 								</FillCard>
 							</SideColumn>
 					</React.Fragment>

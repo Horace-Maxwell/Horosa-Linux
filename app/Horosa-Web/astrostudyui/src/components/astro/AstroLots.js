@@ -52,7 +52,7 @@ class AstroLots extends Component{
 		const titleNode = (
 			<span>
 				{hasSymbol ? <span style={{fontFamily: AstroConst.AstroFont}}>{symbol}</span> : null}
-				<span style={{fontFamily: AstroConst.NormalFont}}>{`(${label})`}</span>
+				<span style={{fontFamily: AstroConst.TextFont}}>{`(${label})`}</span>
 			</span>
 		);
 		return this.withLotMeaning(titleNode, objid);
@@ -111,7 +111,7 @@ class AstroLots extends Component{
 							}}>
 							<Row gutter={12}>
 								<Col span={titleSpan}>落座</Col>
-								<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+								<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 										<div>
 											<span>{signdeg[0] + 'º'}</span>
 											{this.withSignMeaning((
@@ -126,17 +126,17 @@ class AstroLots extends Component{
 								</Row>
 								<Row gutter={12}>
 									<Col span={titleSpan}>落宫</Col>
-									<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+									<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 										{this.withHouseMeaning((
 											<span data-horosa-i18n="housenum">{AstroText.AstroMsg[obj.house]}</span>
 										), obj.house)}
 									</Col>
 								</Row>
 							{
-								stars && (
+								stars && stars.length > 0 && (
 									<Row gutter={12}>
 										<Col span={titleSpan}>汇合恒星</Col>
-										<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+										<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 											{starsDom}
 										</Col>
 									</Row>	

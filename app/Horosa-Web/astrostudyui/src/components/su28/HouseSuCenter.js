@@ -1,11 +1,8 @@
-import * as d3 from 'd3';
 import { leapPrefix } from '../../utils/lunarText';
-import * as AstroConst from '../../constants/AstroConst';
-import * as Su28Helper from './Su28Helper';
 import HouseSu from './HouseSu';
 import { fillTextFromStroke, drawPath} from '../graph/GraphHelper';
-import {randomStr, genHtml} from '../../utils/helper';
 import { isUiEnglish } from '../../utils/uiEnglish';
+import { BOARD_PROSE_ATTR } from '../../utils/scriptModeScope';
 import { formatZoneLabel } from '../../utils/zoneText';   // 时区一律 UTC±HH:MM
 
 class HouseSuCenter extends HouseSu{
@@ -43,7 +40,7 @@ class HouseSuCenter extends HouseSu{
 		let bazi = nongli.bazi;
 		let leap = leapPrefix(nongli);
 		let nonglistr = `${nongli.year}年${leap}${nongli.month}${nongli.day}${nongli.time.substr(1)}时`;
-		let baziganzi = `${bazi.year.ganzi},${bazi.month.ganzi},${bazi.day.ganzi},${bazi.time.ganzi}时`;
+		let baziganzi = `${bazi.year.ganzi} ${bazi.month.ganzi} ${bazi.day.ganzi} ${bazi.time.ganzi}时`;
 		let realtm = nongli.birth.split(' ');
 		let data = [
 			'时区：' + (formatZoneLabel(this.fields.zone.value) || this.fields.zone.value),
@@ -51,8 +48,8 @@ class HouseSuCenter extends HouseSu{
 			'纬度：' + this.fields.lat.value,
 			'真太阳日：' + realtm[0],
 			'真太阳时：' + realtm[1],
-			'农历:' + nonglistr,
-			'四柱:' + baziganzi,
+			'农历：' + nonglistr,
+			'四柱：' + baziganzi,
 		];
 		const en = isUiEnglish();
 		if(en){
@@ -100,6 +97,7 @@ class HouseSuCenter extends HouseSu{
 		for(let i=0; i<data.length; i++){
 			let txt = data[i];
 			txtgrp[i] = txtsvg.append('text')
+				.attr(BOARD_PROSE_ATTR, '')	// 盘心的起盘资料是整行说明,日文界面照常译(時区 → タイムゾーン、農暦 → 旧暦)
 				.attr("dominant-baseline","middle")
 				.attr("text-anchor", "left")
 				.attr('font-weight', 100)

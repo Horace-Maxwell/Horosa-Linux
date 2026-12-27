@@ -76,16 +76,4 @@ public class SerialCalculatePool {
 	public static void shutdown(){
 		executor.shutdownNow();
 	}
-	
-    public static void main(String[] args){
-    	for(int i=0; i<10; i++){
-    		Integer cnt = new Integer(i);
-    		SerialCalculatePool.queueUserWorkItem(cnt, (obj)->{
-    			System.out.println("thread-" + obj);
-    		}, (e)->{
-    			System.out.println(e.getMessage());
-    		});
-    	}
-    }
-
 }

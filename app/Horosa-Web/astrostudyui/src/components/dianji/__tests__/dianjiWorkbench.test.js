@@ -1,4 +1,4 @@
-// 典籍阅读器 = 工作台:右栏五页(实体 · 笔记 · 引用 · 书内检索 · 本书)、底边状态栏、选中工具条上直接有「复制带出处」。
+// 典籍阅读器 = 工作台:右栏六页(实体 · 笔记 · AI · 引用 · 书内检索 · 本书)、底边状态栏、选中工具条上直接有「复制带出处」。
 // 守:实体一词一行(按名录并、各处定位键与正文标注同一种写法)· 被引按段汇总(同一条引文只记一次)·
 // 换成工作台版式时旧状态里当时缺省的「右栏收起 / 停在本书」改按新缺省、读者挑过的照旧 · 哪种书有哪几页 · 分页条键盘。
 import React from 'react';
@@ -85,15 +85,16 @@ describe('引用页', ()=>{
 });
 
 describe('右栏有哪几页', ()=>{
-	test('五页的键与存储里的一致;影印本只有「本书」,自己加的书没有书内检索', ()=>{
+	test('六页的键与存储里的一致;影印本只有「本书」,自己加的书没有书内检索', ()=>{
 		expect(SIDE_TABS).toEqual(DIANJI_SIDE_TABS);
-		expect(sideTabsFor({ layout: 'columns' }, false).map((t)=>t.label)).toEqual(['实体', '笔记', '引用', '书内检索', '本书']);
+		expect(sideTabsFor({ layout: 'columns' }, false).map((t)=>t.label)).toEqual(['实体', '笔记', 'AI', '引用', '书内检索', '本书']);
 		expect(sideTabsFor({ layout: 'scan' }, false).map((t)=>t.key)).toEqual(['about']);
-		expect(sideTabsFor({ layout: 'flow' }, true).map((t)=>t.key)).toEqual(['ent', 'marks', 'cite', 'about']);
+		expect(sideTabsFor({ layout: 'flow' }, true).map((t)=>t.key)).toEqual(['ent', 'marks', 'ai', 'cite', 'about']);
 	});
 	test('阅读层说明一处写:状态栏的短句与「本书」页的长句出自同一张表', ()=>{
-		expect(readingLayoutOf({ layout: 'columns' }).short).toBe('句读:机器初步');
-		expect(readingLayoutOf({ layout: 'flow' }).short).toBe('句读:来源自带');
+		expect(readingLayoutOf({ layout: 'columns' }).short).toBe('句读：机器初步');
+		expect(readingLayoutOf({ layout: 'flow' }).short).toBe('句读：来源自带');
+		expect(readingLayoutOf({ layout: 'columns', readingStatus: 'source-unpunctuated' }).short).toBe('句读：白文未加');   // 没加标点的书不说成机器加的
 		expect(readingLayoutOf({ layout: 'columns' }).long).toContain('不改字');
 		expect(readingLayoutOf({}, true).short).toBe('自己加的书');
 		expect(readingLayoutOf(null)).toBe(null);
@@ -124,7 +125,7 @@ describe('分页条', ()=>{
 		expect($$('[role="tab"]').map((b)=>b.tabIndex)).toEqual([0, -1, -1]);
 		expect($$('[role="tab"]').map((b)=>b.firstChild.textContent)).toEqual(['甲', '乙', '丙']);
 		expect($$('[role="tab"] .dianji-tab-n').map((i)=>[i.textContent, i.getAttribute('aria-hidden')])).toEqual([['3', 'true'], ['99+', 'true']]);
-		expect($$('[role="tab"]')[1].textContent).toContain(',120 条');      // 读屏念的是真实条数
+		expect($$('[role="tab"]')[1].textContent).toContain('，120 条');      // 读屏念的是真实条数
 		expect($$('[role="tab"]').map((b)=>b.getAttribute('aria-controls'))).toEqual(['t-page-a', null, null]);   // 只有选中的那页画出来,没选中的不指向不存在的面板
 		const ev = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true });
 		act(()=>{ $('[role="tab"]').dispatchEvent(ev); });
@@ -149,8 +150,8 @@ describe('选中工具条', ()=>{
 		expect(copied).toBe(1);
 		expect($('button[aria-haspopup="menu"][aria-label^="更多"]')).toBeFalsy();
 		bar({ text: '羊刃' });
-		expect($('button[aria-label^="更多"]').getAttribute('aria-label')).toBe('更多:加进词表');
+		expect($('button[aria-label^="更多"]').getAttribute('aria-label')).toBe('更多：加进词表');
 		bar({ text: '羊刃', existing: { id: 'n1', color: 'y', note: '', tags: [] } });
-		expect($('button[aria-label^="更多"]').getAttribute('aria-label')).toBe('更多:加进词表、删除批注');
+		expect($('button[aria-label^="更多"]').getAttribute('aria-label')).toBe('更多：加进词表、删除批注');
 	});
 });

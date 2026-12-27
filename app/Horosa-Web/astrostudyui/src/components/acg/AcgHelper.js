@@ -29,6 +29,11 @@ function linesFor(bodies){
 	return lines;
 }
 
+// 日月水金火木土天海冥 × 四角(40 项):线太多看不清时一键收窄到这些
+export function getPlanetLines(){
+	return linesFor([AstroConst.SUN, AstroConst.MOON, AstroConst.MERCURY, AstroConst.VENUS, AstroConst.MARS, AstroConst.JUPITER, AstroConst.SATURN, AstroConst.URANUS, AstroConst.NEPTUNE, AstroConst.PLUTO]);
+}
+
 export function getAllLines(){
 	return linesFor(AstroLines);
 }

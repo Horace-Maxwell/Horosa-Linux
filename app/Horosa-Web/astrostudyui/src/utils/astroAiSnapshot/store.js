@@ -7,6 +7,7 @@ import { buildDerivedHousesSnapshotLines, buildKlimataSnapshotLines, buildEminen
 import { buildEgyptSectionLines } from '../../components/astro/AstroEgypt';   // [埃及历]段本盘派生(纯函数;已验证无环:AstroEgypt 不回 import 本文件)
 import { egyptSchoolFromFields, currentEgyptSchool } from '../../divination/data/egyptianSchools';   // 埃及流派口径(record 随盘键优先,回落全局)
 import { scheduleStorageWrite } from '../deferredStorage';
+import { ayanKeyPart } from '../customCalibreStores';
 import { lazySnapshotBuildEnabled } from '../perfFlags';
 import { pickFresherSnapshot } from '../snapshotSlotRead';
 import { normalizeAiExportText, fieldValue, resolveOnlyRulerExaltReception, classicalGlobalValueSafe, ASTRO_SNAPSHOT_FORMAT_VERSION } from './format';
@@ -62,7 +63,7 @@ export function createAstroSnapshotSignature(chartObj, fields, options = {}){
 	// 恒星黄道 ayanāṃśa（raw key，如 'raman'）：zodiacal 仅区分 回归/恒星，无法分辨 47 个 ayanāṃśa →
 	// 必入签名，否则换 ayanāṃśa 后 hasMatchingSavedAstroSnapshot 误判旧快照可复用（Lahiri 快照套到 Raman 盘）。
 	// 追加在末位：旧签名无 parts[9] → 解码为 '' → 匹配守卫跳过 → 旧快照行为逐字不变（向后兼容）。
-	const siderealAyanamsa = params.siderealAyanamsa || fieldValue(fields, 'siderealAyanamsa') || '';
+	const siderealAyanamsa = ayanKeyPart(params.siderealAyanamsa || fieldValue(fields, 'siderealAyanamsa') || '', (k)=>(params[k] !== undefined ? params[k] : fieldValue(fields, k)));
 	// 宫制/黄道**数字位**追加(parts[10]/parts[11]):parts[5]/[6] 是后端 echo 文本
 	// (如 'Alcabitius'),与 record 数字值无可靠映射(前端表还有 Alcabitus 拼写差)——不可比对。
 	// 数字位来源=本次排盘的 fields 实值,与 record 同数轴 → hasMatchingSavedAstroSnapshot 精确
@@ -136,7 +137,7 @@ export function buildAstroSnapshotContent(chartObj, fields, options = {}){
 	// 保证同一命例重开,本段不随「后来改过的全局设置」静默漂移(与其余古典键随盘保真同口径)。
 	const egyptLines = buildEgyptSectionLines(chartObj, egyptSchoolFromFields(fields) || currentEgyptSchool());
 	if(egyptLines.length){ sections.push(buildSectionText('埃及历', egyptLines)); }
-	sections.push(buildSectionText('寿命格局', buildLifespanSection(chartObj)));
+	if(!chartObj.chart.positionsOnly){ sections.push(buildSectionText('寿命格局', buildLifespanSection(chartObj))); }   // 寿命按一个人的本命盘论,组合盘不出
 	sections.push(buildSectionText('可能性', buildPossibilitySection(chartObj)));
 	const joined = sections.filter(Boolean).join('\n\n').trim();
 	// [MU parity] headerless:嵌入到父段(如合盘的[合成图盘]、节气的[春分3D盘])之下时,把本函数产的

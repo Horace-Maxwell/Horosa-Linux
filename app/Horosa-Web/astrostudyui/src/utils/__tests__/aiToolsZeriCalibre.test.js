@@ -110,7 +110,7 @@ describe('本次指定的工作台参数(options)', ()=>{
 		expect(alt.data.appliedOptions).toEqual({ after23NewDay: 0 });
 		expect(alt.data.ignoredOptions.map((x)=>x.key).sort()).toEqual(['nope', 'timeAlg']);
 		expect(alt.data.ignoredOptions.find((x)=>x.key === 'timeAlg').allowed).toEqual([0, 3, 1]);
-		expect(alt.data.calibre).toContain('本次指定:换日=24点算第二天');
+		expect(alt.data.calibre).toContain('本次指定：换日=24点算第二天');
 		expect(JSON.stringify(alt.data.intervals)).not.toBe(JSON.stringify(base.data.intervals));   // 23 点换日与 24 点换日,乙日的区间不同
 		expect(base.data.appliedOptions).toBeUndefined();
 	});

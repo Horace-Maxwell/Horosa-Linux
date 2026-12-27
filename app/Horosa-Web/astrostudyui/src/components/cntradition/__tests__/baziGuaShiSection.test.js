@@ -10,11 +10,11 @@ test('[卦释] 段在 [干支合冲] 之后、[大运] 之前;胎元 + 四柱各
 	expect(i).toBeLessThan(s.indexOf('[大运]'));
 	const seg = s.slice(i, s.indexOf('[大运]')).trim().split('\n').slice(1);
 	expect(seg.map((l)=>l.split(' ')[0])).toEqual(['胎元', '年柱', '月柱', '日柱', '时柱']);
-	seg.forEach((l)=>expect(l).toMatch(/^\S+ \S\S:本卦 \S+ · 互卦 \S+ · 旁通 \S+$/));
+	seg.forEach((l)=>expect(l).toMatch(/^\S+ \S\S：本卦 \S+ · 互卦 \S+ · 旁通 \S+$/));
 });
 
 test('金标:庚午 = 震上离下「雷火丰」,互卦「泽风大过」,旁通「风水涣」', async ()=>{
 	const s = await buildBaziSnapshotForParams({ ...BASE, school: 'zonghe' });
 	const row = s.split('\n').find((l)=>l.startsWith('年柱 '));
-	expect(row).toBe('年柱 庚午:本卦 雷火丰 · 互卦 泽风大过 · 旁通 风水涣');
+	expect(row).toBe('年柱 庚午：本卦 雷火丰 · 互卦 泽风大过 · 旁通 风水涣');
 });

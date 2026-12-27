@@ -1,0 +1,121 @@
+// 推运方法选择器(PdMethodPicker):触发钮 + 小窗里一行一项。颜色全走全站令牌;
+// 恒暗的主限天球把同一批令牌在自己那一块与浮层上重定义成暗色(见 astro3d/pdSphere.less),这里不分主题写。
+.pdm-trigger {
+	display: inline-flex;
+	align-items: center;
+	gap: 16px;
+	max-width: 100%;
+	min-height: 34px;
+	padding: 4px 12px;
+	border: 1px solid var(--horosa-border-strong);
+	border-radius: 8px;
+	background: var(--horosa-accent-soft);
+	color: var(--horosa-text);
+	font-family: var(--horosa-font-ui);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.5;
+	text-align: left;
+	cursor: pointer;
+}
+.pdm-trigger:hover {
+	border-color: var(--horosa-accent);
+}
+.pdm-trigger:focus-visible {
+	outline: var(--horosa-focus-outline);
+	outline-offset: 2px;
+}
+.pdm-trigger-pair {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 7px;
+	min-width: 0;
+}
+.pdm-trigger-pair + .pdm-trigger-pair {
+	padding-left: 16px;
+	border-left: 1px solid var(--horosa-border);
+}
+.pdm-trigger-key {
+	flex: none;
+	color: var(--horosa-muted);
+	font-size: var(--horosa-fs-small);
+}
+.pdm-trigger-val {
+	min-width: 0;
+	font-weight: 600;
+}
+.pdm-trigger-caret {
+	flex: none;
+	width: 7px;
+	height: 7px;
+	margin: -4px 2px 0 0;
+	border: solid var(--horosa-accent);
+	border-width: 0 1.5px 1.5px 0;
+	transform: rotate(45deg);
+}
+.pdm-trigger.is-busy .pdm-trigger-caret {
+	margin-top: 0;
+	border-width: 1.5px;
+	border-radius: 50%;
+	animation: pdmBusy 1s ease-in-out infinite alternate;
+}
+
+.pdm-panel {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 14px 20px;
+	max-width: 100%;
+	color: var(--horosa-text);
+	font-family: var(--horosa-font-ui);
+	font-size: var(--horosa-fs-body);
+}
+.pdm-main {
+	box-sizing: border-box;
+	flex: 0 1 344px;
+	min-width: 0;
+}
+// 右半边:应星 / 迫星扩展与取点设置,一条细线隔开;窗口窄了整块落到下面
+.pdm-ext {
+	box-sizing: border-box;
+	flex: 1 1 540px;
+	min-width: 0;
+	padding-left: 20px;
+	border-left: 1px solid var(--horosa-border);
+}
+.pdm-row {
+	display: grid;
+	grid-template-columns: 72px minmax(0, 1fr);
+	align-items: center;
+	column-gap: 10px;
+	min-height: 32px;
+}
+.pdm-row + .pdm-row {
+	margin-top: 4px;
+}
+.pdm-row-label {
+	color: var(--horosa-text-soft);
+	line-height: 1.35;
+}
+/* 日文的行名长(ディレクション、ハウスシステム):名目一列放宽,词不从中间断开 */
+:root[data-horosa-script='ja'] .pdm-row {
+	grid-template-columns: 98px minmax(0, 1fr);
+}
+.pdm-row-control {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 12px;
+	min-width: 0;
+}
+.pdm-row-control > .ant-select {
+	flex: 1 1 0;
+	min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.pdm-trigger.is-busy .pdm-trigger-caret { animation: none; }
+}
+
+@keyframes pdmBusy {
+	from { opacity: 0.35; }
+	to { opacity: 1; }
+}

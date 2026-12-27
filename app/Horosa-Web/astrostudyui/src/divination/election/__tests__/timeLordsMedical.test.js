@@ -17,7 +17,7 @@ describe('WP-7 时主推运纯函数', () => {
 		expect(profectionHouse(36)).toBe(1);
 	});
 
-	it('Firdaria 75 年表:昼盘自日起,夜盘自月起,边界正确', () => {
+	it('Firdaria 75 年表:昼盘自日起,夜盘自月起，边界正确', () => {
 		expect(firdariaAt(0, true)).toEqual({ lord: 'sun', years: 10, from: 0, to: 10 });
 		expect(firdariaAt(9, true).lord).toBe('sun');
 		expect(firdariaAt(10, true)).toEqual({ lord: 'venus', years: 8, from: 10, to: 18 });
@@ -37,8 +37,8 @@ describe('WP-7 时主推运纯函数', () => {
 	it('本命合参输出时主推运段(fixture 自身作本命,年龄 0)', () => {
 		const j = runElection(buildMockResult(), 'marriage', require('../../engine/chartFacts').buildFacts(buildMockResult()));
 		const texts = j.natal.notes.map((n) => n.text).join('\n');
-		expect(texts).toContain('小限（Profection）:0 岁行第 1 宫');
-		expect(texts).toContain('法达（Firdaria）大运:太阳（0–10 岁');
+		expect(texts).toContain('小限（Profection）：0 岁行第 1 宫');
+		expect(texts).toContain('法达（Firdaria）大运：太阳（0–10 岁');
 		expect(texts).toContain('黄道释放（ZR）自福点 L1:巨蟹 期（0.0–24.6 岁');   // 巨蟹 25 个释放年(360 日)= 24.6 岁
 	});
 
@@ -53,7 +53,7 @@ describe('WP-7 时主推运纯函数', () => {
 		expect(facts.houses[1].ruler).toBe('mars');
 		expect(facts.houses[4].ruler).toBe('moon');
 		const j = runElection(buildMockResult(), 'marriage', facts);
-		expect(j.natal.notes.map((n) => n.text).join('\n')).toContain('小限（Profection）:0 岁行第 1 宫,年主星 火星');
+		expect(j.natal.notes.map((n) => n.text).join('\n')).toContain('小限（Profection）：0 岁行第 1 宫，年主星 火星');
 	});
 });
 

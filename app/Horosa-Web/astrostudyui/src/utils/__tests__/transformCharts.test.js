@@ -45,14 +45,14 @@ describe('快照正文', ()=>{
 			kind: 'superimposed', chart: {}, positions: [{ id: 'Sun', natalLon: 54.07, lon: 10.5 }], vertical: [{ id: 'Moon', outside: true }],
 		}, { planet: 'Moon', shift: true, house: 3 }, names);
 		expect(lines[0]).toBe('[变换盘]');
-		expect(lines.join('\n')).toContain('基准星:月亮');
-		expect(lines.join('\n')).toContain('宫位:随之旋转');
-		expect(lines.join('\n')).toContain('太阳:本命黄经 54.07° → 10.50°');
-		expect(lines.join('\n')).toContain('出黄道带:月亮');
+		expect(lines.join('\n')).toContain('基准星：月亮');
+		expect(lines.join('\n')).toContain('宫位：随之旋转');
+		expect(lines.join('\n')).toContain('太阳：本命黄经 54.07° → 10.50°');
+		expect(lines.join('\n')).toContain('出黄道带：月亮');
 		expect(lines.join('\n')).not.toContain('宫头');
 		const inverted = transformSnapshotLines({ kind: 'inverted', chart: {}, positions: [] }, { planet: 'Moon', shift: true, house: 3 }, names).join('\n');
 		expect(inverted).not.toContain('基准星');
-		expect(inverted).not.toContain('宫位:');
+		expect(inverted).not.toContain('宫位：');
 	});
 	it('变换盘:算不出盘时不留空段', ()=>{
 		expect(transformSnapshotLines({ kind: 'persona', momentFailed: true }, {}, names)).toEqual([]);
@@ -65,11 +65,11 @@ describe('快照正文', ()=>{
 			around: [{ id: 'Sun', last: { date: '1990-05-14', fromName: '白羊' }, next: { date: '1990-06-21', toName: '双子' } }],
 		}, names).join('\n');
 		expect(lines).toContain('[黄道制]');
-		expect(lines).toContain('黄道版本:十三星座 · 甲本');
+		expect(lines).toContain('黄道版本：十三星座 · 甲本');
 		expect(lines).toContain('太阳:回归黄经 54.07° · 金牛 0.79° · 星座 金牛 · 银河黄道 狮子 27.37°');
 		expect(lines).toContain('星座 乌鸦(黄道外)');
-		expect(lines).toContain('太阳 下次换星座:1990-06-21 入双子');
-		expect(lines).toContain('太阳 上次换星座:1990-05-14 自白羊');
+		expect(lines).toContain('太阳 下次换星座：1990-06-21 入双子');
+		expect(lines).toContain('太阳 上次换星座：1990-05-14 自白羊');
 	});
 });
 
@@ -148,9 +148,9 @@ describe('宫主和黄金分割进快照', ()=>{
 			rulers: [{ house: 1, ruler: 'Mars', coRuler: 'Mars', nextRuler: null, inside: ['Sun'] }],
 			golden: [{ lon: 137.51, ratio: 0.382, near: ['Moon'] }, { lon: 1, ratio: 0.618, near: [] }],
 		}, {}, (id)=>id).join('\n');
-		expect(lines).toContain('Sun 赤纬 10.00°:两解 25.00° / 155.00°');
-		expect(lines).toContain('本命第 1 宫现代宫主:主星 Mars,共主 Mars,宫内 Sun');
-		expect(lines).toContain('黄金分割点 137.51°(比例 0.382):Moon');
+		expect(lines).toContain('Sun 赤纬 10.00°：两解 25.00° / 155.00°');
+		expect(lines).toContain('本命第 1 宫现代宫主：主星 Mars，共主 Mars，宫内 Sun');
+		expect(lines).toContain('黄金分割点 137.51°(比例 0.382)：Moon');
 		expect(lines).not.toContain('1.00°');
 	});
 });
@@ -174,13 +174,13 @@ describe('快照写明坐标口径', ()=>{
 			kind: 'inverted', chart: {}, positions: [],
 			rulers: [{ house: 2, ruler: 'Mars', rulerRetro: 'Pluto', coRuler: 'Venus', nearCusp: ['Moon'] }],
 		}, {}, (id)=>id).join('\n');
-		expect(lines).toContain('主星 Mars/Pluto逆,共主 Venus,宫头前 3° Moon');
+		expect(lines).toContain('主星 Mars/Pluto逆，共主 Venus，宫头前 3° Moon');
 	});
 });
 
 describe('近日点 / 远日点盘的太阳说明', ()=>{
 	// 引擎取的是地球日心远日点(近日点盘)/ 近日点(远日点盘)的黄经 = 地球过近日点 / 远日点时太阳的地心黄经,与地球近日点方向相反
-	it('说明写成「地球过近日点时太阳的地心黄经」,不写「地球近日点方向」', ()=>{
+	it('说明写成「地球过近日点时太阳的地心黄经」，不写「地球近日点方向」', ()=>{
 		expect(ENGINE).toMatch(/return row\[3 if index == 2 else 2\]\[0\]/);
 		const peri = transformKindDef('perihelion');
 		const aph = transformKindDef('aphelion');
@@ -192,7 +192,7 @@ describe('近日点 / 远日点盘的太阳说明', ()=>{
 });
 
 describe('黄道制表:88 星座列头', ()=>{
-	it('「星座」列标明是 88 星座(名用天文译名,如人马),免得与「本版本」列的射手混读', ()=>{
+	it('「星座」列标明是 88 星座(名用天文译名，如人马),免得与「本版本」列的射手混读', ()=>{
 		const src = fs.readFileSync(path.join(__dirname, '../../components/auxchart/AstroZodiacLab.js'), 'utf8');
 		expect(src).toMatch(/key: 'conName', title: <span[^>]*>88 星座<\/span>/);
 	});

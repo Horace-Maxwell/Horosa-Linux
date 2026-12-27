@@ -16,10 +16,9 @@ export function landingTitle(opts){
 	return `${landingGreetingPrefix(o.hour)}，${o.hasSource ? '想问些什么？' : '想看哪张盘？'}`;
 }
 
-// 标题下的一行说明:缺模型时先说缺什么;挂了案例就报案例名
+// 标题下的一行:有模型又挂了案例就报案例名,其余时候不出这一行(缺什么下面三张卡各自写着)
 export function landingHint(opts){
 	const o = opts || {};
-	if(!o.hasModel){ return '接好模型、选好案例，就能开始。'; }
 	const title = `${o.sourceTitle || ''}`.trim();
-	return title ? `已挂上「${title}」，直接问。` : '选好案例，直接问。';
+	return o.hasModel && title ? `已挂上「${title}」` : '';
 }

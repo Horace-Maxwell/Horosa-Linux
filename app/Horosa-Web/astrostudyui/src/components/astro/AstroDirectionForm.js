@@ -1,11 +1,11 @@
 import React from 'react';
-import { useEffect } from 'react';
 import { Form, Row, Col,   } from 'antd';
+import YesNo from '../common/YesNo';
 import { preventEnterPress } from '../../utils/helper';
 import LatInput from './LatInput';
 import LonInput from './LonInput';
 import CompactTimeField, { dateTimeOf } from '../comp/CompactTimeField';
-import { SideSection } from './progPageLayout';
+import { SideSection, ControlCol, ControlGrid } from './progPageLayout';
 import GeoCoordModal from '../amap/GeoCoordModal';
 import * as AstroHelper from '../astro/AstroHelper';
 import DateTime from '../comp/DateTime';
@@ -65,18 +65,22 @@ export default function AstroDirectionForm(props){
 		}
 	}
 
+	// 某一时刻提交给宿主的那组值;步进预取也用它,预取的请求体才与真点逐字相同
+	function valuesOf(time, ad){
+		return {
+			datetime: time,
+			lat: props.lat.value,
+			lon: props.lon.value,
+			gpsLat: props.gpsLat ? props.gpsLat.value : null,
+			gpsLon: props.gpsLon ? props.gpsLon.value : null,
+			ad: ad,
+			zone: time.zone,
+		};
+	}
+
 	function afterChanged(dt){
 		if(props.onSubmit){
-			let values = {
-				datetime: dt.time,
-				lat: props.lat.value,
-				lon: props.lon.value,
-				gpsLat: props.gpsLat ? props.gpsLat.value : null,
-				gpsLon: props.gpsLon ? props.gpsLon.value : null,
-				ad: dt.ad,
-				zone: dt.time.zone,
-			};
-			props.onSubmit(values);
+			props.onSubmit(valuesOf(dt.time, dt.ad), { step: dt.step, valuesOf });
 		}		
 	}
 
@@ -120,8 +124,6 @@ export default function AstroDirectionForm(props){
 		needNodeRetrograde = false;
 	}
 
-	// 设置栅格两格一行:容许度在格数为奇数时补成整行;extraControls 可以是 Fragment 里放好几格
-	const extraCount = !props.extraControls ? 0 : (props.extraControls.type === React.Fragment ? React.Children.count(props.extraControls.props.children) : 1);
 	let startD = props.startDate ? props.startDate.value : new DateTime();
 	let dt = startD.clone();
 	dt.addDate(1);
@@ -151,30 +153,27 @@ export default function AstroDirectionForm(props){
 							needZone={props.needZone}
 							startTime={dt}
 							onAfterChanged={afterChanged}
-							onStepSelect={props.onStepSelect || (()=>{ /* R4-B4 错轴止血:本表单被七个推运
+							onStepSelect={props.onStepSelect ? ((unit)=>props.onStepSelect(unit, { valuesOf })) : (()=>{ /* R4-B4 错轴止血:本表单被七个推运
 								子页(法达/小限/日返/月返/太阳弧…)共用,时间轴=各自推运时刻,全局选步长
 								handler 预取 natal /chart 是错轴空烧;缺省空函数屏蔽,宿主可传正轴预取器。 */ })}
 						/>
 					</FormItem>
 				</SideSection>
 				<SideSection title={props.settingsTitle || '设置'}>
-					<Row gutter={12}>
+					{/* extraControls = 宿主页自己的几格(ControlCol,可包在 Fragment 里);落单的最后一格由栅格改成同一行占满宽 */}
+					<ControlGrid>
 						{props.extraControls || null}
-						{
-							needNodeRetrograde && (
-								<Col span={12}>
-									<div className="horosa-balbillus-label">南北交逆移</div>
-									<FormItem name='nodeRetrograde' noStyle>
-										<Select style={{ width: '100%' }}>
-											<Option value={true}>是</Option>
-											<Option value={false}>否</Option>
-										</Select>
-									</FormItem>
-								</Col>
-							)
-						}
-						<Col span={(extraCount + (needNodeRetrograde ? 1 : 0)) % 2 === 1 ? 12 : 24}>
-							<div className="horosa-balbillus-label">交角容许度(行运星与本命星)</div>
+						{needNodeRetrograde ? (
+							<ControlCol label="南北交逆移">
+								<FormItem name='nodeRetrograde' noStyle>
+									<Select style={{ width: '100%' }}>
+										<Option value={true}><YesNo on /></Option>
+										<Option value={false}><YesNo /></Option>
+									</Select>
+								</FormItem>
+							</ControlCol>
+						) : null}
+						<ControlCol label="相位容许度" title="行运星与本命星的交角差在这个度数以内才算成相位">
 							<FormItem name='asporb' noStyle>
 								<Select style={{ width: '100%' }}>
 									{/* 「双星容许度相加除以2」(-1)只在返照 / 小限那条 getAspects 路径上成立;
@@ -183,8 +182,8 @@ export default function AstroDirectionForm(props){
 									{directionAsporbOptions(!!props.hideMeanOrb).map((o)=><Option key={`${o.value}`} value={o.value}>{o.label}</Option>)}
 								</Select>
 							</FormItem>
-						</Col>
-					</Row>
+						</ControlCol>
+					</ControlGrid>
 					{
 						geo && (
 							<div style={{ marginTop: 10 }}>

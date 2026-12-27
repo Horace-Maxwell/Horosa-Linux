@@ -55,7 +55,9 @@ class SpaceTimePanel extends Component{
 	render(){
 		const fields = this.props.fields || {};
 		const value = this.props.value || buildDateTimeFromFields(fields);
-		const timeText = this.props.timeText || formatSpaceTime(fields, '---- -- -- --:--:--');
+		// onlyYear:这一页只有年份管用(节气盘里的宿盘),时间块只出年、步进只走年
+		const onlyYear = !!this.props.onlyYear;
+		const timeText = this.props.timeText || (onlyYear ? undefined : formatSpaceTime(fields, '---- -- -- --:--:--'));
 		const locationName = this.props.locationName || fieldValue(fields, 'pos', '未命名地点') || '未命名地点';
 		const lon = fieldValue(fields, 'lon', '');
 		const lat = fieldValue(fields, 'lat', '');
@@ -75,10 +77,11 @@ class SpaceTimePanel extends Component{
 					onChange={this.onTimeChange}
 					timeHook={this.props.timeHook}
 					needZone={needZone}
+					onlyYear={onlyYear}
 					onStepSelect={this.props.onStepSelect}
 					confirmOnAdjust={this.props.confirmOnAdjust}
 					label={compact ? null : undefined}
-					hint={compact ? null : undefined}
+					hint={compact || onlyYear ? null : undefined}
 					noAdjust={compact}
 				/>
 				{showLocation ? (

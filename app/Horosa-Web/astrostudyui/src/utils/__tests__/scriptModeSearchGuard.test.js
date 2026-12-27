@@ -11,7 +11,7 @@ const parser = require('@babel/parser');
 const { facadeOf, isSourceSetPart, sourceSetFiles } = require('./helpers/sourceSet');
 
 const SRC = path.resolve(__dirname, '../..');
-const SINGLE_SOURCE_RE = /\b(scriptFilterBy|scriptFilterOption|matchesUserQuery|scriptMatchKey)\b/;
+const SINGLE_SOURCE_RE = /\b(scriptFilterBy|scriptFilterOption|matchesUserQuery|matchesOptionQuery|scriptMatchKey)\b/;
 
 function walk(dir, out){
 	fs.readdirSync(dir).forEach((f)=>{

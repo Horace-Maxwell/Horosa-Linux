@@ -1,4 +1,3 @@
-import * as d3 from 'd3';
 import * as AstroConst from '../../constants/AstroConst';
 import {randomStr, isNumber} from '../../utils/helper';
 import { drawTextH} from './GraphHelper';

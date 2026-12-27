@@ -25,19 +25,19 @@ linux-adaptations/
 
 ## files/ 里的两类特殊文件
 
-- **上游的生成物,Linux 重新生成过的**:`files/Horosa_Desktop_Installer/web/shell_hant_table.js`、`shell_en_table.js`
+- **上游的生成物,Linux 重新生成过的**:`files/Horosa_Desktop_Installer/web/shell_hant_table.js`、`shell_en_table.js`、`shell_ja_table.js`
   (壳自带三页的繁体字表与英文表)。它们在上游也有,但内容是从源码里的中文生成的;文案层改了源码,字表就得按改后的源码重生成
   (命令见仓根 `AGENTS.md` 铁律 10)。放在 files/ 里 = 同步后先用上一版的顶着,构建时 jest 核对不过就提醒重生成。
 - **安装环节的本地化资源**:`src-tauri/linux/horosa.desktop.hbs`(桌面入口,中英名称)、
   `src-tauri/linux/com.horacedong.horosa.metainfo.xml`(软件中心读的 AppStream 元数据)、
-  `src-tauri/linux_strings.json`(壳层 Linux 专属原生文案,简 / 繁 / 英)、`web/lang_switch.js`(启动页的语言切换)。
+  `src-tauri/linux_strings.json`(壳层 Linux 专属原生文案,简 / 繁 / 英 / 日)、`web/lang_switch.js`(启动页的语言切换)。
   `bash packaging/check_install_metadata.sh` 核对它们。
 
 ## 文案层(wording.py)
 
 上游界面里有一批只对 Mac 成立的说法:快捷键写 ⌘Z、「在 Finder 中显示」、「这台 Mac」、「系统钥匙串」、`.pkg`、`~/Library/…`。
 它们散在几十个前端源文件、桌面壳三页和三张对照表里(英文界面的对照表以简体原文为键),一处一个补丁每次同步都会冲突。
-所以这类改动不做成补丁,而是一张规则表:`wording.py` 对范围内的文件做纯文本替换,**同一条规则同时改源文、对照表的键和简 / 繁 / 英三种语言的值**,
+所以这类改动不做成补丁,而是一张规则表:`wording.py` 对范围内的文件做纯文本替换,**同一条规则同时改源文、对照表的键和简 / 繁 / 英 / 日四种语言的值**,
 键值始终对得上;新上游带来同样的说法时自动跟着改。
 
 - 规则在 `wording_rules.json`:`{"re": [正则, 替换]}`(快捷键写法,与语言无关)、`{"hans": [原文, 新文], "hant": [...]}`、`{"en": [原文, 新文]}`。

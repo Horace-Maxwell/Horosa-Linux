@@ -2,6 +2,7 @@
 import React, { useMemo, useState } from 'react';
 import { Modal, List, Tag } from 'antd';
 import { XQSegmented, XQSwitch } from '../xq-ui';
+import Hint from '../common/Hint';
 import { buildYearAuspicious } from './yearAuspicious';
 import { EVENT_CATEGORIES } from './tongshuData';
 
@@ -27,7 +28,7 @@ export default function YearAuspiciousPanel({ year, visible, onPick, onClose }) 
 
 	return (
 		<Modal data-agent-ok="1"
-			title={`${year} 年度黄道吉日榜`}
+			title={<>{`${year} 年度黄道吉日榜`}<Hint>按「宜事项 + 建除吉位 + 黄道 + 吉神 − 关键凶煞」评分排序</Hint></>}
 			open={visible}
 			onCancel={onClose}
 			footer={null}
@@ -68,7 +69,6 @@ export default function YearAuspiciousPanel({ year, visible, onPick, onClose }) 
 					)}
 				/>
 			</div>
-			<div className='horosa-year-auspicious-note'>吉日据本地历算引擎按「宜事项 + 建除吉位 + 黄道 + 吉神 − 关键凶煞」评分排序；点击某日回填老黄历查看完整日课。</div>
 		</Modal>
 	);
 }

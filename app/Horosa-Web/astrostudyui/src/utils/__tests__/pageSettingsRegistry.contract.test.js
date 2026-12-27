@@ -8,17 +8,6 @@ const { readSource } = require('./helpers/sourceSet');   // 拆成子模块的�
 
 const SRC = path.resolve(__dirname, '..', '..');
 
-// 本合同要真 require 各页面模块(对着活的 schema 对象查)。天文馆那个文件顶层就 new BABYLON.Color3()(取自 window.BABYLON),
-// 在 node / jsdom 里先给一个最小桩,它才加载得起来(同 planetariumSkyReadout.test.js 的做法;对其它页无影响)。
-(function installBabylonStub(){
-	class V3 { constructor(x, y, z){ this.x = x; this.y = y; this.z = z; } length(){ return Math.sqrt(this.x * this.x + this.y * this.y + this.z * this.z); } normalize(){ const l = this.length() || 1; return new V3(this.x / l, this.y / l, this.z / l); } clone(){ return new V3(this.x, this.y, this.z); } scale(k){ return new V3(this.x * k, this.y * k, this.z * k); } }
-	const B = { Color3: function(r, g, b){ this.r = r; this.g = g; this.b = b; }, Color4: function(r, g, b, a){ this.r = r; this.g = g; this.b = b; this.a = a; }, Vector3: V3 };
-	B.Color3.White = ()=>new B.Color3(1, 1, 1);
-	B.Vector3.Zero = ()=>new V3(0, 0, 0);
-	if(typeof window !== 'undefined' && !window.BABYLON){ window.BABYLON = B; }
-	if(!global.BABYLON){ global.BABYLON = B; }
-})();
-
 function read(rel){
 	return readSource(path.join(SRC, rel));
 }
@@ -50,6 +39,14 @@ function schemaKeysOf(src, storageKey){
 		}
 	}
 	return keys;
+}
+
+// 盘壳的亲手改动接到了落盘:直接写 (patch)=>X.save(patch),或经本页一个处理函数、函数体里落盘
+function shellSaved(src, exportName){
+	if(new RegExp(`onUserFieldChange=\\{\\(patch\\)=>${exportName}\\.save\\(patch\\)\\}`).test(src)){ return true; }
+	const via = /onUserFieldChange=\{this\.([A-Za-z0-9_]+)\}/.exec(src);
+	const body = via ? new RegExp(`\\n\\t${via[1]}(?: = )?\\(patch\\)(?:=>)?\\{([\\s\\S]*?)\\n\\t\\}`).exec(src) : null;
+	return !!body && body[1].indexOf(`${exportName}.save(patch)`) >= 0;
 }
 
 // 页面里「用户可改的选项键」全集。剥掉注释再扫,免得注释里的示例代码进分母。
@@ -104,6 +101,14 @@ function changeableKeysOf(src, changeVia, stateAlias){
 			const kr = /(?:^|,|\n)\s*([A-Za-z_][A-Za-z0-9_]*)\s*:/g; let km;
 			while((km = kr.exec(seg))){ out.add(km[1]); }
 		}
+	}else if(changeVia === 'changePatch'){
+		// 每项改动都经页面自己的 this.change({ 键: 值 })(既改 state 又落盘)
+		const re = /this\.change\(\{\s*([A-Za-z0-9_]+)\s*:/g; let m;
+		while((m = re.exec(code))){ out.add(m[1]); }
+	}else if(changeVia === 'saveKey'){
+		// 函数组件的页:每项改动都经同一个落盘入口 save('键', 值)
+		const re = /\bsave\(\s*'([A-Za-z0-9_]+)'/g; let m;
+		while((m = re.exec(code))){ out.add(m[1]); }
 	}else if(changeVia === 'extraKey'){
 		// setExtra({ a: …, b: … }):取对象字面量第一层的键(按花括号配平切块;嵌套对象里的键不算)。
 		// 页面自己包的落盘入口 userSetExtra(setExtra, { … }) 同样算(世俗盘的设置项全走它:不认它 = 那一页新加的设置键
@@ -192,7 +197,7 @@ describe('技法页排盘设置登记表合同', ()=>{
 
 			it('凡用盘壳的页,黄道 / 宫制的亲手改动都接到了落盘', ()=>{
 				if(src.indexOf('<DivinationChartShell') < 0){ return; }
-				expect(new RegExp(`onUserFieldChange=\\{\\(patch\\)=>${entry.exportName}\\.save\\(patch\\)\\}`).test(src)).toBe(true);
+				expect(shellSaved(src, entry.exportName)).toBe(true);
 				['zodiacal', 'siderealAyanamsa', 'hsys'].forEach((k)=>expect(entry.fields).toContain(k));
 			});
 
@@ -214,7 +219,7 @@ describe('技法页排盘设置登记表合同', ()=>{
 				}
 				if(entry.changeVia === 'shellOnly'){
 					// 页面自己没有可改选项:口径只有盘壳的黄道 / 宫制 → 查它确实把壳的回调接到了落盘
-					expect(new RegExp(`onUserFieldChange=\\{\\(patch\\)=>${entry.exportName}\\.save\\(patch\\)\\}`).test(src)).toBe(true);
+					expect(shellSaved(src, entry.exportName)).toBe(true);
 					return;
 				}
 				const alias = entry.keyAliases || {};

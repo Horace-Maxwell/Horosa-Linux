@@ -6,16 +6,17 @@
 	// ① 位最前:当前盘 / 当前这一课。两行:名字(粗) / 出生或起课时刻(小、次要色),右侧一枚 ▾
 	:root .horosa-workspace-shell .horosa-bottom-quick-dock .horosa-quick-current {
 		display: flex;
-		flex: 0 1 196px;
+		flex: 0 1 216px;
 		align-items: center;
-		gap: 6px;
+		gap: 10px;
 		box-sizing: border-box;
-		width: 196px;
+		width: 216px;
 		min-width: 120px;
 		height: 52px;
-		padding: 4px 8px 4px 12px;
-		border: 1px solid var(--horosa-border);
-		border-radius: 6px;
+		margin-right: 6px;
+		padding: 4px 8px;
+		border: 1px solid transparent;
+		border-radius: 8px;
 		background: transparent;
 		color: var(--horosa-text);
 		text-align: left;
@@ -30,6 +31,24 @@
 		outline: var(--horosa-focus-outline);
 		outline-offset: var(--horosa-focus-offset);
 	}
+	// 名字的第一个字(还没存的是一枚图标):一眼认出现在是谁的盘
+	.horosa-quick-avatar {
+		display: grid;
+		place-items: center;
+		flex: none;
+		box-sizing: border-box;
+		width: 34px;
+		height: 34px;
+		border: 1px solid var(--horosa-border-strong);
+		border-radius: 50%;
+		color: var(--horosa-accent-strong);
+		font-size: var(--horosa-fs-title-sm);
+		line-height: 1;
+	}
+	.horosa-quick-current.is-unsaved .horosa-quick-avatar {
+		border-style: dashed;
+		color: var(--horosa-muted);
+	}
 	.horosa-quick-current-text {
 		display: grid;
 		flex: 1 1 auto;
@@ -37,21 +56,34 @@
 		min-width: 0;
 	}
 	.horosa-quick-current-name {
-		overflow: hidden;
+		min-width: 0;
+		overflow-wrap: break-word;
 		font-size: var(--horosa-fs-body);
 		font-weight: 650;
 		line-height: 1.25;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 	.horosa-quick-current-meta {
-		overflow: hidden;
+		min-width: 0;
+		overflow-wrap: break-word;
 		color: var(--horosa-muted);
 		font-size: var(--horosa-fs-caption);
 		font-variant-numeric: tabular-nums;
 		line-height: 1.2;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+	}
+	// 时辰不详的盘:第二行用提醒色,与普通时间分得开
+	.horosa-quick-current.is-notime .horosa-quick-current-meta {
+		color: var(--horosa-warn, var(--horosa-accent));
+	}
+	.horosa-quick-hour-row {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 10px;
+	}
+	.horosa-quick-hour.is-on,
+	.horosa-quick-hour.is-on .horosa-quick-recent-meta {
+		color: var(--horosa-gold-ink);
+		font-weight: 650;
 	}
 	.horosa-quick-current.is-unsaved .horosa-quick-current-name {
 		color: var(--horosa-text-soft);
@@ -63,7 +95,7 @@
 		width: 72px;
 		min-width: 72px;
 		padding: 4px 8px;
-		.horosa-quick-current-meta, .horosa-quick-current-caret { display: none; }
+		.horosa-quick-current-meta, .horosa-quick-current-caret, .horosa-quick-avatar { display: none; }
 	}
 	.horosa-quick-current-caret {
 		flex: none;
@@ -72,6 +104,7 @@
 	}
 
 	// 「当前盘 ▾」菜单里的最近打开:名字 + 时间两行
+	.horosa-quick-menu .ant-dropdown-menu-item-group-title { color: var(--horosa-muted); font-size: var(--horosa-fs-small); }
 	.horosa-quick-recent-menu .ant-dropdown-menu {
 		min-width: 232px;
 		max-width: 320px;
@@ -82,9 +115,8 @@
 		min-width: 0;
 	}
 	.horosa-quick-recent-name {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		min-width: 0;
+		overflow-wrap: break-word;
 	}
 	.horosa-quick-recent-meta {
 		color: var(--horosa-muted);
@@ -95,11 +127,11 @@
 	// 停用的底栏按钮(没盘时的「存为事盘」等):看得出不可用 —— 去饱和、次要色、普通指针、悬停不亮(桌面控件的通行规范:不可用的控件呈暗淡外观)
 	:root .horosa-workspace-shell .horosa-bottom-quick-dock .horosa-bottom-quick-button.horosa-bottom-quick-button:disabled,
 	:root .horosa-workspace-shell .horosa-bottom-quick-dock .horosa-bottom-quick-button.horosa-bottom-quick-button:disabled:hover {   /* 类名写两遍:压过后面主按钮(is-primary)的金底规则 */
-		border-color: var(--horosa-border);
+		border-color: transparent;
 		background: transparent;
-		color: var(--horosa-muted);
+		color: var(--horosa-text-disabled);
 		cursor: default;
-		filter: grayscale(1);
+		.horosa-bottom-quick-icon { color: inherit; }
 	}
 
 	// 常用里「当前页」那一项:与本法里的选中态同一种亮法(不可点,位置不跳)
@@ -107,12 +139,16 @@
 		cursor: default;
 	}
 
-	// 「添加常用」:没放常用时一枚虚线钮(说清这里能放东西);放了之后收成窄的「自定义」。
+	// 「添加常用」:没放常用时写「添加常用」(说清这里能放东西);放了之后收成窄的「自定义」。
 	//   多一个类名:压过 05c 亮色主题里按钮的实底与字色(同权重时它在后面)
 	:root .horosa-workspace-shell .horosa-bottom-quick-dock .horosa-bottom-quick-button.horosa-quick-customize {
-		border-style: dashed;
+		border-color: transparent;
 		background: transparent;
 		color: var(--horosa-muted);
+	}
+	:root .horosa-workspace-shell .horosa-bottom-quick-dock .horosa-bottom-quick-button.horosa-quick-customize .horosa-bottom-quick-icon {
+		color: var(--horosa-muted);
+		font-size: var(--horosa-fs-title);
 	}
 	:root .horosa-workspace-shell .horosa-bottom-quick-dock .horosa-bottom-quick-button.horosa-quick-customize.is-compact {
 		flex: 0 1 64px;
@@ -121,8 +157,15 @@
 		border-color: transparent;
 		background: transparent;
 	}
+	// 英文「Customize」/ 日文名比 64px 宽:按字宽来,一个词不拆成两行
+	:root:is([data-horosa-script='en'], [data-horosa-script='ja']) .horosa-workspace-shell .horosa-bottom-quick-dock .horosa-bottom-quick-button.horosa-quick-customize.is-compact {
+		flex: 0 0 auto;
+		width: auto;
+		min-width: 64px;
+	}
 	:root .horosa-workspace-shell .horosa-bottom-quick-dock .horosa-bottom-quick-button.horosa-quick-customize:hover {
-		border-color: var(--horosa-border-strong);
+		border-color: transparent;
+		background: var(--horosa-accent-soft);
 		color: var(--horosa-accent-strong);
 	}
 
@@ -176,11 +219,9 @@
 		color: var(--horosa-accent-strong);
 	}
 	.quick-dock-customize-name {
+		overflow-wrap: break-word;
 		flex: 1 1 auto;
 		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 	.quick-dock-customize-empty {
 		margin: 0;

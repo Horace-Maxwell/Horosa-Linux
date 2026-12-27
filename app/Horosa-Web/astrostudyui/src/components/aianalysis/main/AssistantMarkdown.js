@@ -36,5 +36,5 @@ export const AssistantMarkdown = React.memo(function AssistantMarkdown({ content
 		el.addEventListener('click', onCiteClick);
 		return ()=>el.removeEventListener('click', onCiteClick);
 	}, []);
-	return <div ref={ref} className={className} dangerouslySetInnerHTML={{ __html: html }} />;
+	return <div ref={ref} className={className} data-horosa-own="" dangerouslySetInnerHTML={{ __html: html }} />;
 });

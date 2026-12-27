@@ -14,13 +14,7 @@
 	gap: 18px;
 	height: 100%;
 	min-height: 0;
-	padding: 18px 22px;
-	border-radius: 12px;
-	border: 1px solid rgba(216, 173, 99, 0.28);
-	background:
-		radial-gradient(120% 90% at 50% 0%, rgba(216, 173, 99, 0.07), transparent 55%),
-		linear-gradient(180deg, rgba(19, 34, 48, 0.92), rgba(9, 18, 28, 0.96));
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), inset 0 0 42px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.25);
+	padding: clamp(12px, calc(1.6 * var(--horosa-lvw, 1vw)), 22px);
 	overflow-y: auto;
 }
 /* 未起卦:次级字色 + 虚线框表达「待起」;不再整颗 .6 透明(金字乘透明后 2.1:1)。
@@ -162,10 +156,8 @@
 	flex-direction: column;
 	align-items: center;
 	gap: 7px;
-	padding: 16px 16px 13px;
-	border-radius: 12px;
-	border: 1px solid rgba(216, 173, 99, 0.3);
-	background: linear-gradient(180deg, rgba(216, 173, 99, 0.09), rgba(216, 173, 99, 0.02));
+	padding: 16px 16px 6px;
+	border-top: 1px solid var(--horosa-huangji-line);
 }
 .horosa-lingqi-result-main {
 	display: flex;
@@ -226,7 +218,7 @@
 	code {
 		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 		font-size: var(--horosa-fs-caption);
-		color: var(--horosa-gold, #d8ad63);
+		color: var(--horosa-gold-ink);
 		word-break: break-all;
 		line-height: 1.5;
 	}
@@ -324,7 +316,7 @@
 	justify-content: center;
 	font-size: 13.5px;
 	font-weight: 700;
-	color: var(--horosa-gold, #d8ad63);
+	color: var(--horosa-gold-ink);
 	border: 1px solid rgba(216, 173, 99, 0.35);
 	border-radius: 6px;
 	background: rgba(216, 173, 99, 0.08);
@@ -355,7 +347,7 @@
 	margin-top: 8px;
 	font-size: var(--horosa-fs-small);
 	color: rgba(239, 228, 210, 0.7);
-	em { font-style: normal; margin-left: 8px; color: var(--horosa-gold, #d8ad63); }
+	em { font-style: normal; margin-left: 8px; color: var(--horosa-gold-ink); }
 }
 .horosa-lingqi-timelines { font-size: var(--horosa-fs-small); line-height: 1.95; color: rgba(239, 228, 210, 0.8); }
 // 繇辞与诗
@@ -364,8 +356,6 @@
 	line-height: 2.05;
 	color: rgba(239, 228, 210, 0.95);
 	letter-spacing: 0.8px;
-	padding-left: 11px;
-	border-left: 3px solid rgba(216, 173, 99, 0.45);
 }
 .horosa-lingqi-verse {
 	font-size: 13.5px;
@@ -404,8 +394,8 @@
 	letter-spacing: 0.5px;
 }
 // 仪轨
-.horosa-lingqi-rite-item { margin-bottom: 9px; padding-left: 10px; border-left: 2px solid rgba(216, 173, 99, 0.3); }
-.horosa-lingqi-rite-item b { display: block; font-size: 12.5px; color: var(--horosa-gold, #d8ad63); margin-bottom: 2px; letter-spacing: 1px; }
+.horosa-lingqi-rite-item { margin-bottom: 9px; }
+.horosa-lingqi-rite-item b { display: block; font-size: 12.5px; color: var(--horosa-gold-ink); margin-bottom: 2px; letter-spacing: 1px; }
 .horosa-lingqi-rite-item p { margin: 0; font-size: 12.5px; line-height: 1.9; }
 .horosa-lingqi-rite-item em { font-style: normal; margin-left: 4px; color: var(--horosa-huangji-muted, var(--horosa-text-secondary)); }
 .horosa-lingqi-rite-zhu { margin-top: 6px; font-size: var(--horosa-fs-small); line-height: 1.85; color: var(--horosa-huangji-muted, var(--horosa-text-secondary)); }
@@ -441,16 +431,9 @@
 
 // ── 亮色主题 ──
 :root[data-horosa-appearance='light'] {
-	.horosa-lingqi-board {
-		border-color: rgba(154, 106, 37, 0.3);
-		background:
-			radial-gradient(120% 90% at 50% 0%, rgba(154, 106, 37, 0.05), transparent 55%),
-			linear-gradient(180deg, #f7f2e7, #efe7d6);
-		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 0 34px rgba(154, 106, 37, 0.07), 0 4px 14px rgba(20, 30, 50, 0.08);
-	}
 	.horosa-lingqi-layer { border-color: rgba(154, 106, 37, 0.16); background: rgba(255, 255, 255, 0.35); }
 	.horosa-lingqi-layer-label {
-		b { color: var(--horosa-gold, #9a6a25); }
+		b { color: var(--horosa-gold-ink); }
 		em { color: var(--horosa-huangji-muted, var(--horosa-text-secondary)); }
 		span { color: rgba(74, 63, 48, 0.8); border-color: rgba(154, 106, 37, 0.28); }
 	}
@@ -472,14 +455,13 @@
 		box-shadow: inset 0 3px 5px rgba(255, 255, 255, 0.5), inset 0 -4px 8px rgba(74, 63, 48, 0.25), 0 4px 9px rgba(20, 30, 50, 0.14);
 	}
 	.horosa-lingqi-chip.is-ghost .horosa-lingqi-chip-face.is-front { border-color: rgba(154, 106, 37, 0.55); background: radial-gradient(circle at 50% 50%, rgba(154, 106, 37, 0.06), transparent 70%); box-shadow: none; color: rgba(154, 106, 37, 0.3); }
-	.horosa-lingqi-result-band { border-color: rgba(154, 106, 37, 0.3); background: linear-gradient(180deg, rgba(154, 106, 37, 0.07), rgba(154, 106, 37, 0.015)); }
 	.horosa-lingqi-result-ordinal { color: var(--horosa-huangji-muted, var(--horosa-text-secondary)); }
 	.horosa-lingqi-result-xiang { color: rgba(42, 47, 58, 0.85); }
 	.horosa-lingqi-result-sub { color: var(--horosa-huangji-muted, var(--horosa-text-secondary)); }
 	.horosa-lingqi-empty-hint { color: var(--horosa-huangji-muted, var(--horosa-text-secondary)); }
 	.horosa-lingqi-wu-inline { color: #b5493a; }
 	.horosa-lingqi-wu-tag { color: #b5493a; background: rgba(191, 60, 54, 0.07); border-color: rgba(191, 60, 54, 0.35); }
-	.horosa-lingqi-origin-tag { color: #4a7d4a; background: rgba(61, 143, 116, 0.08); border-color: rgba(61, 143, 116, 0.35); }
+	.horosa-lingqi-origin-tag { color: var(--horosa-jx-ji); background: rgba(61, 143, 116, 0.08); border-color: rgba(61, 143, 116, 0.35); }
 	.horosa-lingqi-seed-hint {
 		border-color: rgba(154, 106, 37, 0.3);
 		background: rgba(154, 106, 37, 0.05);
@@ -500,17 +482,16 @@
 	.horosa-lingqi-sancai-xing { color: rgba(74, 63, 48, 0.8); }
 	.horosa-lingqi-sancai-xing.is-x1, .horosa-lingqi-sancai-xing.is-x3 { color: #7a541c; }
 	.horosa-lingqi-sancai-xing.is-x2, .horosa-lingqi-sancai-xing.is-x4 { color: #3a6ea5; }
-	.horosa-lingqi-rel.is-ou { color: #4a7d4a; }
+	.horosa-lingqi-rel.is-ou { color: var(--horosa-jx-ji); }
 	.horosa-lingqi-rel.is-di { color: #b5493a; }
 	.horosa-lingqi-yy { color: rgba(74, 63, 48, 0.75); }
 	.horosa-lingqi-timelines { color: rgba(42, 47, 58, 0.82); }
-	.horosa-lingqi-yao-text { color: rgba(42, 47, 58, 0.95); border-left-color: rgba(154, 106, 37, 0.5); }
+	.horosa-lingqi-yao-text { color: rgba(42, 47, 58, 0.95); }
 	.horosa-lingqi-verse { color: rgba(42, 47, 58, 0.92); }
 	.horosa-lingqi-missing { color: var(--horosa-huangji-muted, var(--horosa-text-secondary)); }
 	.horosa-lingqi-mark { background: rgba(154, 106, 37, 0.16); color: #7a541c; }
-	.horosa-lingqi-zhu-avatar { background: linear-gradient(180deg, #b98432, #9a6a25); color: #fff; }
+	.horosa-lingqi-zhu-avatar { background: linear-gradient(180deg, var(--horosa-ziwei-chip-sel-top), var(--horosa-ziwei-chip-sel-bottom)); color: var(--horosa-ziwei-chip-sel-fg); }
 	.horosa-lingqi-zhu-era { color: var(--horosa-huangji-muted, var(--horosa-text-secondary)); }
-	.horosa-lingqi-rite-item { border-left-color: rgba(154, 106, 37, 0.35); }
 	.horosa-lingqi-rite-item em { color: var(--horosa-huangji-muted, var(--horosa-text-secondary)); }
 	.horosa-lingqi-rite-zhu { color: rgba(74, 63, 48, 0.7); }
 }

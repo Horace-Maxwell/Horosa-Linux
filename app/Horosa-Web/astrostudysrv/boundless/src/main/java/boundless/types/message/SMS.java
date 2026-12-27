@@ -95,21 +95,4 @@ public class SMS extends Messager {
 		}
 		reset();
 	}
-	
-	public static void main(String[] args){
-		String url = "http://web.cr6868.com/asmx/smsservice.aspx";
-		KeyValuePair<String, String>[] params = new KeyValuePair[]{
-				new KeyValuePair<String, String>("name", "18350136677"),
-				new KeyValuePair<String, String>("pwd", "6F0ACA02F2BB8783C7F266F0168A"),
-				new KeyValuePair<String, String>("mobile", "13328682559"),
-				new KeyValuePair<String, String>("type", "pt"),
-				new KeyValuePair<String, String>("sign", "【五维发展】"),
-				new KeyValuePair<String, String>("content", "短信验证码为:1234，请勿将验证码提供给他人。")
-			};
-		
-		System.out.println(ConvertUtility.getValueAsString(params));
-		String res = HttpClientUtility.httpPost(url, params);
-		System.out.println("result of sending sms:" + res);
-	}
-
 }

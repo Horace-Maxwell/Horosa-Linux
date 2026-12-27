@@ -75,7 +75,7 @@ class AstroCompare extends Component{
 		let height = this.props.height ? this.props.height : 760;
 		// 两张盘都排出来才画双盘;否则中栏正中给一句提示(与影响盘 / 马克斯盘同款)
 		const canRender = !!(resobj.outer && resobj.inner);
-		const empty = <RelativeStageEmpty height={height - 40}>选好星盘 A 与星盘 B 并排盘后显示比较盘</RelativeStageEmpty>;
+		const empty = <RelativeStageEmpty height={height - 40}>还没排盘</RelativeStageEmpty>;
 
 		return (
 			<div style={{ height: height }}>

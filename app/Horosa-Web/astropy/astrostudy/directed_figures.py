@@ -85,11 +85,6 @@ def angles_at_armc(armc, phi, eps):
     return norm360(ascmc[0]), norm360(ascmc[1])
 
 
-def mc_from_armc(armc, eps):
-    """天顶黄经 = 赤经中天在黄道上的投影(纬度无关)。"""
-    return norm360(math.degrees(math.atan2(math.sin(math.radians(armc)), math.cos(math.radians(armc)) * math.cos(math.radians(eps)))))
-
-
 # ---------------------------------------------------------------------------
 # Placidus 世俗时位(时)
 # ---------------------------------------------------------------------------
@@ -660,7 +655,8 @@ def build_michon(data):
     cusps = equal_cusps_centered(frame['points']['Asc']['lon']) if equal else frame['cusps']
     ayan = michon_ayanamsa(frame['jd'])
     sups, inters = michon_tables(lons, orb, swap, cusps)
-    planets = [{'id': n, 'lon': v['lon'], 'sidLon': norm360(v['lon'] - ayan)} for n, v in frame['points'].items() if n in MODERN_RULERS]
+    turn = ayan + swisseph.calc_ut(frame['jd'], swisseph.ECL_NUT)[0][2]   # 本命黄经含章动,换到恒星黄道要一起减掉
+    planets = [{'id': n, 'lon': v['lon'], 'sidLon': norm360(v['lon'] - turn)} for n, v in frame['points'].items() if n in MODERN_RULERS]
     out = _common_head(frame)
     out.update({'technique': 'michon', 'orb': orb, 'swapMercuryVenus': swap, 'equalHouses': equal, 'ayanamsa': ayan,
                 'cusps': cusps, 'planets': planets, 'superpositions': sups, 'interactions': inters})

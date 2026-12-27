@@ -51,13 +51,10 @@ describe('闰月月名自带「闰」的同类判据', ()=>{
 		expect(ziweiBirthYearOf({ birth: '2034-01-25 10:00:00', yearGan: '癸', yearZi: '丑', nongli: { month: '腊月' } })).toBe(2033);
 		expect(ziweiBirthYearOf({ birth: '2034-03-01 10:00:00', yearGan: '甲', yearZi: '寅', nongli: { month: '正月' } })).toBe(2034);
 	});
-	test('日期换算点日历格:闰月读出「农历闰六月…」', ()=>{
-		const DateCalc = require('../../components/commtools/DateCalc').default;
-		const DateTime = require('../../components/comp/DateTime').default;
-		const inst = new DateCalc({});
-		inst.state = { ...(inst.state || {}), destDate: new DateTime(), dateSelected: { birth: '2025-07-30 00:00:00', month: '六月', dayInt: '初六', leap: true } };
-		expect(inst.genResultDom()).toContain('农历闰六月初六');
-		inst.state = { ...inst.state, dateSelected: { birth: '2025-06-30 00:00:00', month: '六月', dayInt: '初六', leap: false } };
-		expect(inst.genResultDom()).toContain('农历六月初六');
+	test('日期计算的农历一行:闰月读出「农历闰六月…」,两种来源都只写一个「闰」', ()=>{
+		const { lunarText } = require('../../components/commtools/calc/dayText');
+		expect(lunarText({ month: '六月', day: '初六', dayInt: 6, leap: true })).toBe('农历闰六月初六');
+		expect(lunarText({ month: '闰六月', day: '初六', dayInt: 6, leap: true })).toBe('农历闰六月初六');
+		expect(lunarText({ month: '六月', day: '初六', dayInt: 6, leap: false })).toBe('农历六月初六');
 	});
 });

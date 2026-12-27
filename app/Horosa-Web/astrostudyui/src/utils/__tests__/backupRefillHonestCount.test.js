@@ -74,7 +74,9 @@ describe('全量恢复补正文的计数照实', ()=>{
 		const row = rowOf(rows);
 		expect(row.detail).not.toMatch(/用同一文件的正文补上/);
 		expect(row.filledOnWriteBooks).toBeUndefined();
-		expect(row.detail).toMatch(/失败 1 条/);
+		// 有没写进的:这一行整体算没成(结果窗标红、不清「出过事」标记),并说明可能的原因
+		expect(row.ok).toBe(false);
+		expect(row.detail).toMatch(/1 条没有写进（可能是存储空间不足）/);
 		expect(await st.getStoreRecord('materials', 'material_A')).toBe(null);
 	});
 });

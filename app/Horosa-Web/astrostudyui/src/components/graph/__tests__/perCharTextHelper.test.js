@@ -152,7 +152,7 @@ function findPerCharWordSites(text){
 			|| (a.type === 'JSXAttribute' && a.name && a.name.name === 'data-hant-word'));
 		const v = (n)=>{
 			if(n !== fnNode && FN.test(n.type)){ scan(n, pure, derived); return; }
-			if(n.type === 'CallExpression' && n.callee.type === 'Identifier' && PER_CHAR_DRAWERS[n.callee.name]){
+			if(n.type === 'CallExpression' && n.callee.type === 'Identifier' && Object.prototype.hasOwnProperty.call(PER_CHAR_DRAWERS, n.callee.name)){	// 源码里有直接调 toString(…) 之类同名函数的
 				const [di, wi] = PER_CHAR_DRAWERS[n.callee.name];
 				const a = n.arguments[di];
 				const w = n.arguments[wi];

@@ -6,7 +6,7 @@ import {
 } from '../mundaneCycles';
 
 describe('世俗周期表设置', ()=>{
-	test('十四张表,键与后端一致', ()=>{
+	test('十四张表，键与后端一致', ()=>{
 		expect(MUNDANE_CYCLE_TABLES).toHaveLength(14);
 		const py = fs.readFileSync(path.resolve(__dirname, '../../../../astropy/astrostudy/mundane_cycles.py'), 'utf8');
 		const line = /TABLES = \(([^)]*)\)/.exec(py)[1];
@@ -145,7 +145,7 @@ describe('世俗周期表续表', ()=>{
 			{ date: '2025-04-02 10:00:00', promissor: 'Mars', aspect: 90, side: 'S', significator: 'Sun', arc: 13.2, converse: true },
 		] });
 		expect(dirs).toContain('时间键：Naibod');
-		expect(dirs).toContain('2025-04-02 火 90°左 → 日(弧 13.20°,逆向)');
+		expect(dirs).toContain('2025-04-02 火 90°左 → 日(弧 13.20°，逆向)');
 		expect(dirs).not.toContain('→ 水');
 		expect(dirs).not.toContain('行略');
 		const many = buildMundaneCycleText({ table: 'directions', targetYear: 2025, mpdKey: 'Ptolemy', rows: Array.from({ length: 40 }, (_, i)=>({
@@ -174,10 +174,10 @@ describe('世俗周期表口径补全', ()=>{
 		expect(mundaneCycleRequestFields({ cycleTable: 'weather', weatherMonths: 6, cycleVariant: 'classic' })).toEqual({ table: 'weather', weatherMonths: 6, variant: 'classic' });
 		const row = { date: '2036-03-12 09:09:00', kind: 'new', lon: 1, angle: 'MC', angleRuler: 'Venus', lord: { planet: 'Mercury', sign: 0, conditions: ['ELONG'] } };
 		expect(buildMundaneCycleText({ table: 'weather', variant: 'improved', rows: [row] })).toContain(`算法：${WEATHER_VARIANT_NOTES.improved}`);
-		expect(buildMundaneCycleText({ table: 'weather', variant: 'classic', rows: [row] })).toContain('算法：经典:近最大距角按常数(水星 27.8°、金星 47.8°)');
+		expect(buildMundaneCycleText({ table: 'weather', variant: 'classic', rows: [row] })).toContain('算法：经典：近最大距角按常数(水星 27.8°、金星 47.8°)');
 	});
 
-	test('接口没回带的年长、周期年表起点,按这次请求写进快照', ()=>{
+	test('接口没回带的年长、周期年表起点，按这次请求写进快照', ()=>{
 		const turns = buildMundaneCycleText({ table: 'turns', flood: 'a', rows: [{ date: '2000-01-01', sign: 3, lord: 'Saturn' }] }, { table: 'turns', flood: 'a', cycleYear: 'solar' });
 		expect(turns).toContain('年长：回归年');
 		const fird = buildMundaneCycleText({ table: 'firdaria', level: 'big', rows: [{ date: '2000-01-01', sign: 0, years: 11 }] }, { cycleYear: 'world' });
@@ -195,7 +195,7 @@ describe('世俗周期表口径补全', ()=>{
 		expect(Object.keys(WORLD_YEAR_COLUMN_NOTES)).toHaveLength(20);
 	});
 
-	test('同表改选项:加载中标出「重算中」,不再只在无表时转圈', ()=>{
+	test('同表改选项:加载中标出「重算中」，不再只在无表时转圈', ()=>{
 		const src = fs.readFileSync(path.resolve(__dirname, '../../components/mundane/MundaneCycleTables.js'), 'utf8');
 		expect(src).not.toContain('spinning={this.state.loading && !shown}');
 		expect(src).toContain('按新选项重算中');

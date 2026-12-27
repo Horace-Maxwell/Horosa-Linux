@@ -62,7 +62,7 @@ export default function SixtyFourGuaCircle({ deg = null, heShiOf = null, size = 
 		const [x1, y1] = polar(cx, cy, rYao - (isGua ? R * 0.035 : R * 0.016), a);
 		const [x2, y2] = polar(cx, cy, rYao, a);
 		yaoTicks.push(<line key={i} x1={x1} y1={y1} x2={x2} y2={y2}
-			stroke={isGua ? 'var(--fs-gold,#c0883a)' : 'var(--fs-grid,rgba(127,140,170,.4))'} strokeWidth={isGua ? 0.9 : 0.45} />);
+			stroke={isGua ? 'var(--fs-gold)' : 'var(--fs-grid)'} strokeWidth={isGua ? 0.9 : 0.45} />);
 	}
 
 	// 合十弦：命中卦与其合十对卦连线（heShiOf 给定卦名时画）。
@@ -74,8 +74,8 @@ export default function SixtyFourGuaCircle({ deg = null, heShiOf = null, size = 
 			const [x2, y2] = polar(cx, cy, rHexIn - 4, mate.center);
 			chord = (
 				<g>
-					<line x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--fs-gold,#c0883a)" strokeWidth={1.3} strokeDasharray="5 4" opacity={0.85} />
-					<circle cx={x2} cy={y2} r={3} fill="var(--fs-gold,#c0883a)" />
+					<line x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--fs-gold)" strokeWidth={1.3} strokeDasharray="5 4" opacity={0.85} />
+					<circle cx={x2} cy={y2} r={3} fill="var(--fs-gold)" />
 				</g>
 			);
 		}
@@ -83,24 +83,24 @@ export default function SixtyFourGuaCircle({ deg = null, heShiOf = null, size = 
 
 	return (
 		<svg role="group" aria-label="六十四卦圆图" viewBox={`0 0 ${size} ${size}`} width="100%" style={{ maxWidth: size, display: 'block' }} className="horosa-fs-gua64circle">
-			<circle cx={cx} cy={cy} r={R} fill="var(--horosa-surface,rgba(127,140,170,.045))" />
+			<circle cx={cx} cy={cy} r={R} fill="var(--horosa-surface)" />
 			{/* 八宫底色（先天八卦各辖三山 45°） */}
 			{['乾', '兑', '离', '震', '巽', '坎', '艮', '坤'].map((g, i)=>{
 				const cell = GUA64_CIRCLE.find((c)=>c.sector === g);
 				if (!cell) { return null; }
 				return (
 					<path key={g} d={sectorPath(cx, cy, rHexIn - 2, rNameOut, norm(cell.sectorDeg - 22.5), norm(cell.sectorDeg + 22.5))}
-						fill={i % 2 ? 'var(--fs-tile,rgba(127,140,170,.06))' : 'transparent'} stroke="var(--fs-grid,rgba(127,140,170,.28))" strokeWidth={0.7} />
+						fill={i % 2 ? 'var(--fs-tile)' : 'transparent'} stroke="var(--fs-grid)" strokeWidth={0.7} />
 				);
 			})}
 			{yaoTicks}
 			{GUA64_CIRCLE.map((g)=>{
 				const hot = hitGua && g.name === hitGua.name;
 				const mate = heShiOf && g.name === heShiOf;
-				const color = hot ? 'var(--fs-gold,#b8862f)' : (mate ? 'var(--fs-accent,#2f7df1)' : 'var(--fs-text,#8b93a5)');
+				const color = hot ? 'var(--fs-gold)' : (mate ? 'var(--fs-gold)' : 'var(--fs-text)');
 				return (
 					<g key={g.name}>
-						{hot ? <path d={sectorPath(cx, cy, rHexIn - 2, rNameOut, g.deg0, g.deg1)} fill="var(--fs-xiang,rgba(216,173,99,.28))" stroke="var(--fs-gold,#c0883a)" strokeWidth={1} /> : null}
+						{hot ? <path d={sectorPath(cx, cy, rHexIn - 2, rNameOut, g.deg0, g.deg1)} fill="var(--fs-xiang)" stroke="var(--fs-gold)" strokeWidth={1} /> : null}
 						<MiniHex cx={cx} cy={cy} rIn={rHexIn} rOut={rHexOut} deg={g.center} yao={hexYao(g.lower, g.upper)} color={color} w={hexW} hot={!!hot} />
 						<RadialText cx={cx} cy={cy} rIn={rNameIn} rOut={rNameOut} deg={g.center} text={g.name}
 							fs={hot ? nameFs + 1 : nameFs} fill={color} weight={hot ? 800 : 520} />
@@ -108,20 +108,20 @@ export default function SixtyFourGuaCircle({ deg = null, heShiOf = null, size = 
 				);
 			})}
 			{chord}
-			<circle cx={cx} cy={cy} r={rYao} fill="var(--horosa-surface-raised,rgba(255,255,255,.55))" stroke="var(--fs-grid,rgba(127,140,170,.24))" strokeWidth={0.9} />
-			<circle cx={cx} cy={cy} r={R} fill="none" stroke="var(--fs-gold,#c0883a)" strokeWidth={1.5} strokeOpacity={0.6} />
+			<circle cx={cx} cy={cy} r={rYao} fill="var(--horosa-surface-raised)" stroke="var(--fs-grid)" strokeWidth={0.9} />
+			<circle cx={cx} cy={cy} r={R} fill="none" stroke="var(--fs-gold)" strokeWidth={1.5} strokeOpacity={0.6} />
 			{/* 中心读数 */}
 			{hitGua ? (
 				<g>
-					<text x={cx} y={cy - size * 0.062} fontSize={Math.round(size * 0.026)} textAnchor="middle" fill="var(--fs-muted,#9aa)">向首 {d.toFixed(2)}°</text>
-					<text x={cx} y={cy - size * 0.018} fontSize={Math.round(size * 0.045)} textAnchor="middle" fontWeight={800} fill="var(--fs-gold,#b8862f)">{hitGua.name}</text>
-					<text x={cx} y={cy + size * 0.028} fontSize={Math.round(size * 0.026)} textAnchor="middle" fill="var(--fs-text,#999)">{hitGua.upper}上 · {hitGua.lower}下（先天 {GUA8_XIANTIAN_NUM[hitGua.lower]}·{GUA8_XIANTIAN_NUM[hitGua.upper]}）</text>
-					<text x={cx} y={cy + size * 0.066} fontSize={Math.round(size * 0.023)} textAnchor="middle" fill="var(--fs-muted,#9aa)">每卦 5.625° · 每爻 0.9375°</text>
+					<text x={cx} y={cy - size * 0.062} fontSize={Math.round(size * 0.026)} textAnchor="middle" fill="var(--fs-muted)">向首 {d.toFixed(2)}°</text>
+					<text x={cx} y={cy - size * 0.018} fontSize={Math.round(size * 0.045)} textAnchor="middle" fontWeight={800} fill="var(--fs-gold)">{hitGua.name}</text>
+					<text x={cx} y={cy + size * 0.028} fontSize={Math.round(size * 0.026)} textAnchor="middle" fill="var(--fs-text)">{hitGua.upper}上 · {hitGua.lower}下（先天 {GUA8_XIANTIAN_NUM[hitGua.lower]}·{GUA8_XIANTIAN_NUM[hitGua.upper]}）</text>
+					<text x={cx} y={cy + size * 0.066} fontSize={Math.round(size * 0.023)} textAnchor="middle" fill="var(--fs-muted)">每卦 5.625° · 每爻 0.9375°</text>
 				</g>
 			) : (
 				<g>
-					<text x={cx} y={cy - size * 0.012} fontSize={Math.round(size * 0.034)} textAnchor="middle" fontWeight={720} fill="var(--fs-text,#aaa)">六十四卦圆图</text>
-					<text x={cx} y={cy + size * 0.028} fontSize={Math.round(size * 0.024)} textAnchor="middle" fill="var(--fs-muted,#9aa)">填向首度数以落卦落爻</text>
+					<text x={cx} y={cy - size * 0.012} fontSize={Math.round(size * 0.034)} textAnchor="middle" fontWeight={720} fill="var(--fs-text)">六十四卦圆图</text>
+					<text x={cx} y={cy + size * 0.028} fontSize={Math.round(size * 0.024)} textAnchor="middle" fill="var(--fs-muted)">填向首度数以落卦落爻</text>
 				</g>
 			)}
 		</svg>

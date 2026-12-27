@@ -621,6 +621,7 @@ class TransformChart:
                 elif custom_houses and self.result['local']:
                     house.hsysDerived = BASE_HOUSE_MODE
         self._freeze(diurnal, horizon)
+        self.perchart._coordsOfNatal = not self.result['physical']
         self.perchart.reinit()
 
 

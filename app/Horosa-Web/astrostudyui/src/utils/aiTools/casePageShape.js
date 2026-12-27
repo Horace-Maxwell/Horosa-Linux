@@ -9,12 +9,13 @@
 // 幂等:整形两次 = 整形一次。顶层没有某个齿轮键(已整形过 / 页面存的)时以存档层(extra / options / settings)现有的值为准,
 // 不回退出厂缺省 —— 开机补整形据此判「早先的档」(整形会改东西的才算),已是页面形状、只缺记号的再整形也不改一个字。
 import { mundaneCastTimeOf } from '../mundaneCastTime';
+import { eclipseTypeCn } from '../../divination/mundane/eclipseTypes';
 import { getTechniqueSettingsSchema } from '../techniqueMountSettings';
 import { HORARY_JUDGE_EMPTY, isElectionNatalNone, horarySchoolOrDefault, mundaneStoredYearKey } from '../techniqueMountSettings/divinationFields';
 import { HORARY_PARAM_SPEC, horaryBackendFields } from '../../divination/horary/horarySchools';
 import { ELECTION_PARAM_SPEC } from '../../divination/election/electionParams';
 import { schoolOf as westernSchoolOf } from '../../divination/election/westernSchools';
-import { parseDateParts, datePartOf, formatSignedDate } from '../dateStrSafe';
+import { parseDateParts, datePartOf, formatSignedDate, minuteKeyOf } from '../dateStrSafe';
 
 const blank = (v)=>v === undefined || v === null || v === '';
 const own = (o, k)=>!!o && Object.prototype.hasOwnProperty.call(o, k);
@@ -102,7 +103,7 @@ async function electionShape(payload, frozen, record, deps){
 	// 病始日期 → 危象日参照(页面「病始日期」同一取法:当日正午同地点起盘取月黄经,存 { date, moonLon });要本机计算服务
 	if(!blank(frozen.crisisDate)){
 		const base = await electionCrisisBaseAt(electionChartRecord({ ...record, payload: next }, next), `${frozen.crisisDate}`, deps && deps.fetchChartResult);
-		if(base === null){ return { ok: false, code: 'E_CAST_BACKEND_FAILED', message: '择日「病始日期」要按那天正午起盘取月亮位置(需本机计算服务在线),这次没取到,事盘未建', retryable: true }; }
+		if(base === null){ return { ok: false, code: 'E_CAST_BACKEND_FAILED', message: '择日「病始日期」要按那天正午起盘取月亮位置(需本机计算服务在线)，这次没取到，事盘未建', retryable: true }; }
 		if(base){ extra.crisisBase = base; }
 	}
 	return { ok: true, payload: next };
@@ -216,7 +217,7 @@ function mundaneEventLabel(type, ex){
 	const e = ex || {};
 	if(type === 'ingress' && e.ingressTerm){ return `${label} · ${e.ingressTerm}`; }
 	if(type === 'region' && e.regionCn){ return `${label} · ${e.regionCn}`; }
-	if((type === 'solecl' || type === 'lunecl') && e.eclipseTypeText){ return `${label} · ${e.eclipseTypeText}`; }
+	if((type === 'solecl' || type === 'lunecl') && e.eclipseTypeText){ return `${label} · ${eclipseTypeCn(e.eclipseTypeText)}`; }
 	return label;
 }
 async function mundaneShape(payload, frozen, record){
@@ -232,7 +233,7 @@ async function mundaneShape(payload, frozen, record){
 		const { allRegions } = await import('../../divination/data/regionCharts');
 		let known = false;
 		try{ known = !!(allRegions() || {})[regionKey]; }catch(_e){ known = false; }
-		if(!known){ return { ok: false, code: 'E_ARGS_INVALID', message: `世俗盘地区「${regionKey}」不在预置 / 自定义地区里,事盘未建`, retryable: false }; }
+		if(!known){ return { ok: false, code: 'E_ARGS_INVALID', message: `世俗盘地区「${regionKey}」不在预置 / 自定义地区里，事盘未建`, retryable: false }; }
 	}
 	const extra = { ...sx, mundaneType: type, regionKey };
 	['ingressTerm', 'solunarType', 'mhKind', 'mundaneRuleset'].forEach((k)=>{ if(!blank(frozen[k])){ extra[k] = frozen[k]; } });
@@ -258,10 +259,10 @@ async function mundaneShape(payload, frozen, record){
 	const { resolveMundaneMoment } = await import('../aiAnalysisContext/regenMundane');
 	let rm = null;
 	try{ rm = await resolveMundaneMoment(record, shaped); }catch(e){ rm = null; }
-	if(!rm){ return { ok: false, code: 'E_CAST_BACKEND_FAILED', message: '世俗盘的起盘时刻没取到(入宫 / 新满月 / 日月食 / 入境时刻要本机计算服务在线),事盘未建(可重试)', retryable: true }; }
+	if(!rm){ return { ok: false, code: 'E_CAST_BACKEND_FAILED', message: '世俗盘的起盘时刻没取到(入宫 / 新满月 / 日月食 / 入境时刻要本机计算服务在线)，事盘未建(可重试)', retryable: true }; }
 	const recordPatch = {};
 	const cur = castMomentOf(record && record.divTime);
-	if(rm.moment && rm.moment !== cur && rm.moment.slice(0, 16) !== cur.slice(0, 16)){ recordPatch.divTime = rm.moment; }
+	if(rm.moment && rm.moment !== cur && minuteKeyOf(rm.moment) !== minuteKeyOf(cur)){ recordPatch.divTime = rm.moment; }
 	if(rm.chartGeo && rm.chartGeo !== rm.geo){
 		Object.assign(recordPatch, { zone: rm.chartGeo.zone, lat: rm.chartGeo.lat, lon: rm.chartGeo.lon, gpsLat: rm.chartGeo.gpsLat, gpsLon: rm.chartGeo.gpsLon });
 		if(rm.chartGeo.pos){ recordPatch.pos = rm.chartGeo.pos; }

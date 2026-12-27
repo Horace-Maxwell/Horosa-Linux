@@ -2,14 +2,13 @@
 //   分不清是拼错了名字还是开关没开。桌面写面板与开关名;无头模式写终端命令(无头没有的开关如实说只在桌面 App 里有)。
 //   开关本身永远只由用户本人改 —— 这里只出文字,不提供任何改开关的途径。
 const SWITCHES = {
-	headless: { cli: 'headless-analysis', desk: '「外部智能体」面板的「无头分析出口(run_analysis)」' },
-	privateRead: { cli: 'private-read', desk: '「外部智能体」面板的「私人内容可读」' },
+	headless: { cli: 'headless-analysis', desk: '「本机 MCP 服务」面板的「无头分析出口(run_analysis)」' },
+	privateRead: { cli: 'private-read', desk: '「本机 MCP 服务」面板的「私人内容可读」' },
 	webFetch: { cli: 'web-fetch', desk: '「联网检索」面板的「网页读取」' },
 	webSearch: { cli: null, desk: '「联网检索」面板的总开关' },
 	goal: { cli: 'goal-tasks', desk: '「AI 助手行动能力」面板的「目标任务」' },
 	scheduler: { cli: 'scheduler', desk: '「AI 助手行动能力」面板的「定时任务」' },
 };
-export const SWITCH_HINT_KEYS = Object.freeze(Object.keys(SWITCHES));
 export function isHeadlessRuntime(){ return typeof globalThis !== 'undefined' && !!globalThis.__HOROSA_HEADLESS_STORE__; }
 // keys:都要开(all,缺省)或任开其一(any)
 export function switchHintText(keys, mode){
@@ -21,7 +20,7 @@ export function switchHintText(keys, mode){
 		if(mode === 'any' ? cli.length : cli.length === list.length){
 			return `要用须用户本人在终端执行 ${cli.map((s)=>`./horosa config ${s.cli} on`).join(joiner)}`;
 		}
-		return `无头模式没有这个开关;要用须在星阙桌面 App 里打开 ${list.map((s)=>s.desk).join(joiner)}`;
+		return `无头模式没有这个开关；要用须在星阙桌面 App 里打开 ${list.map((s)=>s.desk).join(joiner)}`;
 	}
 	return `要用须用户在星阙「进阶」里打开 ${list.map((s)=>s.desk).join(joiner)}`;
 }

@@ -91,7 +91,7 @@ describe('择日评分分布回归(真盘 84 时刻·:8899 在线才跑)', () =>
 			if(!R || !R.chart) return;
 			const g = runElection(R, 'general_day', null, null, { westSchool: 'modern_main' });
 			const m = runElection(R, 'marriage', null, null, { westSchool: 'modern_main' });
-			// 分数构成含 topic 模块(徵象星/用事宫随 topic 变),不断言全等;断言两者都产出合法档位。
+			// 分数构成含 topic 模块(征象星/用事宫随 topic 变),不断言全等;断言两者都产出合法档位。
 			expect(['excellent', 'good', 'fair', 'poor', 'disqualified']).toContain(g.overall.grade);
 			expect(['excellent', 'good', 'fair', 'poor', 'disqualified']).toContain(m.overall.grade);
 		});

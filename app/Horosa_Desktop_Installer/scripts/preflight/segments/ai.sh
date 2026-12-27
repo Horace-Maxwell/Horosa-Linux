@@ -458,7 +458,7 @@ pf_need "${S255_UI}/utils/aiAgent/prefs.js" "export const AGENT_TOOL_POLICY_KEY 
 pf_need "${S255_UI}/utils/aiAgent/prefs.js" "export const AGENT_APPROVAL_CATEGORIES = TOOL_CATEGORIES.slice();" "审批类别未取自目录类别单源(interactive 分叉)"
 pf_need "${S255_UI}/utils/aiAgent/approvalPolicy.js" "export function isToolDenied(" "approvalPolicy 缺 isToolDenied"
 pf_need "${S255_UI}/utils/aiAgent/runtime.js" "toolPolicy.deny.indexOf(t.name) < 0" "runtime manifest 未剔 deny 工具"
-pf_need "${S255_UI}/utils/aiAgent/runtime.js" "已被用户禁用,未执行" "runtime deny 拒绝文案缺失"
+pf_need "${S255_UI}/utils/aiAgent/runtime.js" "已被用户禁用，未执行" "runtime deny 拒绝文案缺失"
 pf_need "${S255_C}/AgentAbilityPanel.js" 'data-tool-policy="deny"' "能力面板缺按工具名禁用多选"
 # ③ diff 预览:纯 diff + 预览组件 + 运行时超时随审批 + 三件工具 preview
 pf_need "${S255_UI}/utils/aiChat/textDiff.js" "export function diffHunks(" "textDiff 缺 diffHunks"
@@ -607,7 +607,7 @@ pf_need "$(pf_shell_rs_prod)" "Command::new(path)" "通知脚本须零 shell 直
 pf_need "$(pf_shell_rs_prod)" "pub const NOTIFY_HOOK_TIMEOUT_MS: u64 = 10_000;" "通知脚本超时不是 10s"
 pf_need "$(pf_shell_rs_prod)" "notify_hook_run_command," "main.rs 未登记通知脚本命令"
 pf_need "${S256_UI}/utils/aiAgent/automation/actions.js" "'notify-script'" "动作表缺 notify-script"
-pf_need "${S256_C}/ExternalAgentPanel.js" "Modal.confirm({ title: '启用通知脚本钩?'" "通知脚本钩首次启用缺确认"
+pf_need "${S256_C}/ExternalAgentPanel.js" "Modal.confirm({ title: '启用通知脚本钩？'" "通知脚本钩首次启用缺确认"
 # 四把新键两表登记
 for k in horosa.ai.tools.webFetch.enabled horosa.ai.tools.headless.enabled horosa.ai.tasks.goal.parallel horosa.ai.chat.routeProfiles.v1; do
   pf_need "${S256_UI}/utils/storageKeyRegistry.js" "key: '${k}'" "注册表缺 ${k}"
@@ -820,8 +820,8 @@ Horosa_Desktop_Installer/src-tauri/src/main.rs|mcp_server::apply_rest_enabled(&s
 Horosa_Desktop_Installer/src-tauri/src/main.rs|mcp_server_set_rest_enabled_command,
 Horosa-Web/astrostudyui/src/utils/aiAnalysisDesktop.js|invokeOptional('mcp_server_set_rest_enabled_command', { enabled: !!enabled })
 Horosa-Web/astrostudyui/src/components/aianalysis/ExternalAgentPanel.js|data-mcp-rest-switch="1"
-Horosa-Web/astrostudyui/src/components/aianalysis/ExternalAgentPanel.js|disabled={!status.available || !enabled || busy} loading={busy} onChange={onToggleRest}
-Horosa-Web/astrostudyui/src/components/aianalysis/ExternalAgentPanel.js|Modal.confirm({ title: '开启本机 REST 接口?'
+Horosa-Web/astrostudyui/src/components/aianalysis/ExternalAgentPanel.js|disabled={!status.available || !enabled || busy || undefined} loading={busy} onChange={onToggleRest}
+Horosa-Web/astrostudyui/src/components/aianalysis/ExternalAgentPanel.js|Modal.confirm({ title: '开启本机 REST 接口？'
 Horosa-Web/astrostudyui/src/utils/__tests__/aiToolsRestPanel.test.js|点开先弹确认;确认后才调壳命令
 S317_EOF
 }
@@ -870,8 +870,8 @@ Horosa_Desktop_Installer/src-tauri/src/horosa_cli.rs|let mut meta = json!({ "cli
 Horosa_Desktop_Installer/src-tauri/src/horosa_cli.rs|"method": "notifications/cancelled"
 Horosa_Desktop_Installer/src-tauri/src/horosa_cli.rs|conn.cancel(&id);
 Horosa_Desktop_Installer/src-tauri/src/horosa_cli.rs|INTERRUPTED.store(true, Ordering::SeqCst);
-Horosa_Desktop_Installer/src-tauri/src/horosa_cli.rs|已存在且不是星阙写的,不覆盖
-Horosa_Desktop_Installer/src-tauri/src/horosa_cli.rs|不是星阙写的,不删
+Horosa_Desktop_Installer/src-tauri/src/horosa_cli.rs|已存在且不是星阙写的，不覆盖
+Horosa_Desktop_Installer/src-tauri/src/horosa_cli.rs|不是星阙写的，不删
 Horosa_Desktop_Installer/src-tauri/src/horosa_cli.rs|fn shim_install_refuses_foreign_and_round_trips()
 Horosa_Desktop_Installer/src-tauri/src/mcp_server.rs|fn cli_progress_lines_and_ctrl_c_cancels_the_call_in_the_page()
 Horosa_Desktop_Installer/src-tauri/src/mcp_server.rs|fn cli_end_to_end_status_tools_call_read_prompts_and_bad_token()
@@ -901,7 +901,7 @@ s318_ok=1
 s318_order "${s318_tmp}" | pipe_has -F '终端命令分流须在建窗口之前' || s318_ok=0
 sed -i '' 's/            conn.cancel(&id);/            let _ = \&id;/' "${s318_tmp}/Horosa_Desktop_Installer/src-tauri/src/horosa_cli.rs" 2>/dev/null
 s318_scan "${s318_tmp}" | pipe_has -F 'horosa_cli.rs「conn.cancel(&id);' || s318_ok=0
-sed -i '' 's/已存在且不是星阙写的,不覆盖/已存在/' "${s318_tmp}/Horosa_Desktop_Installer/src-tauri/src/horosa_cli.rs" 2>/dev/null
+sed -i '' 's/已存在且不是星阙写的，不覆盖/已存在/' "${s318_tmp}/Horosa_Desktop_Installer/src-tauri/src/horosa_cli.rs" 2>/dev/null
 s318_scan "${s318_tmp}" | pipe_has -F '已存在且不是星阙写的' || s318_ok=0
 rm -rf "${s318_tmp}"
 [ "${s318_ok}" = "1" ] || { bad "[${PF_NO}]② 判别力自证失败(原样不全过,或分流挪到建窗口之后 / 去掉取消通知 / 垫片去掉拒外来后没报出)"; S318_BAD=1; }
@@ -989,7 +989,7 @@ Horosa-Web/astrostudyui/headless/test/verify.test.js|只有正文不同(换了�
 Horosa-Web/astrostudyui/headless/test/verify.test.js|入口脚本用到的本目录文件都在随包清单里
 scripts/linux/Dockerfile|if [ "${1:-}" = "verify" ]; then tool=./horosa-verify; shift; fi
 docs/HEADLESS.md|## 命题验证
-Horosa-Web/astropy/astrostudy/astroextra_parts/ephemeris.py|def station_moment(body, lo, hi):
+Horosa-Web/astropy/astrostudy/astroextra_parts/ephemeris.py|def station_moment(body, lo, hi, to_minute=False):
 Horosa-Web/astropy/astrostudy/astroextra_parts/ephemeris.py|hit_jd = round(found[0] * 1440.0) / 1440.0      # 取到分钟
 Horosa-Web/astropy/tests/test_station_moment.py|def test_the_same_event_reads_the_same_whatever_the_scan_start():
 Horosa-Web/astrostudyui/headless/batch.js|const source = timepoint ? { kind: 'timepoint', divTime: birth } : { kind: 'natal', birth };
@@ -1073,7 +1073,7 @@ s320_scan(){
   pf_scan_table "$1" <<'S320_EOF'
 Horosa-Web/astrostudyui/src/utils/astrodata/celebrityDb.js|if(params && params.length){ stmt.bind(params); }
 Horosa-Web/astrostudyui/src/utils/astrodata/celebrityDb.js|const hook = typeof globalThis !== 'undefined' ? globalThis.__HOROSA_ASTRODATA_LOADER__ : null;
-Horosa-Web/astrostudyui/src/utils/astrodata/celebrityDb.js|Astro-Databank(Astrodienst AG),仅供非商业占星研究
+Horosa-Web/astrostudyui/src/utils/astrodata/celebrityDb.js|Astro-Databank(Astrodienst AG)，仅供非商业占星研究
 Horosa-Web/astrostudyui/src/utils/aiTools/tools/celebrities.js|const dup = findCelebrityChart(
 Horosa-Web/astrostudyui/src/utils/astrodata/celebrityDedupe.js|export function findCelebrityChart(
 Horosa-Web/astrostudyui/src/components/astrodata/AstrodataPage.js|const existing = findCelebrityChart({ id: d.chart.cid, name: d.chart.name, birth: d.chart.birth });
@@ -1295,13 +1295,13 @@ Horosa-Web/astrostudyui/src/components/aianalysis/AIAnalysisMain.js|const SECOND
 Horosa-Web/astrostudyui/src/components/aianalysis/AIAnalysisMain.js|innerTab, innerTabs: SECONDARY_TAB_ITEMS,
 Horosa-Web/astrostudyui/src/utils/__tests__/aiToolsExternalRecords.test.js|任一张写后被改过 → 一张都不还原
 Horosa-Web/astrostudyui/src/utils/aiTools/divinationCast.js|export const INPUT_CASTABLE = ['liuyao', 'xiaoliuren', 'lingqi', 'tongshefa', 'xiaochengtu', 'feigong',
-Horosa-Web/astrostudyui/src/utils/aiTools/divinationCast.js|if(typeof r.snapshot !== 'string' || !r.snapshot.trim()){ return { ok: false, code: 'E_CAST_FAILED', message: '成卦了但没产出快照正文,未建事盘' }; }
+Horosa-Web/astrostudyui/src/utils/aiTools/divinationCast.js|if(typeof r.snapshot !== 'string' || !r.snapshot.trim()){ return { ok: false, code: 'E_CAST_FAILED', message: '成卦了但没产出快照正文，未建事盘' }; }
 Horosa-Web/astrostudyui/src/utils/aiTools/tools/castDivinationCase.js|const payload = { module: spec.module, version: spec.version, savedAt: new Date().toISOString(), fieldSnapshot: caseFieldSnapshot(fieldsLike), createdBy: 'ai-assistant', ...built.body, snapshot: built.snapshot,
 Horosa-Web/astrostudyui/src/utils/aiTools/tools/castDivinationCase.js|undo: { kind: 'trash-record', payload: { store: 'case', cid: saved.cid } },
 Horosa-Web/astrostudyui/src/utils/aiTools/tools/createCaseRecord.js|export async function resolveCaseTimePlace(args, assumptions){
 Horosa-Web/astrostudyui/src/utils/aiTools/tools/createCaseRecord.js|export function persistCaseRecord(toolName, values, args, ctx, assumptions){
 Horosa-Web/astrostudyui/src/components/guazhan/GuaZhanMain.js|export function buildLinesGua(lines, moving, nongli){
-Horosa-Web/astrostudyui/src/utils/aiAnalysisContext.js|export async function buildSixyaoCaseFromLines(record, lines, moving){
+Horosa-Web/astrostudyui/src/utils/aiAnalysisContext.js|export async function buildSixyaoCaseFromLines(record, lines, moving, extra){
 Horosa-Web/astrostudyui/src/utils/aiTools/index.js|listDivinationCastsTool, castDivinationCaseTool,
 Horosa-Web/astrostudyui/src/utils/__tests__/aiToolsExternalCast.test.js|cast_technique 读回的就是这份快照
 Horosa-Web/astrostudyui/src/utils/aiTools/settingsFacets.js|export const SETTING_FACETS = ['chart', 'mount', 'app', 'classical', 'technique', 'page'];
@@ -1359,7 +1359,7 @@ Horosa-Web/astrostudyui/src/utils/aiAgent/proposals.js|export const PROPOSALS_PE
 Horosa-Web/astrostudyui/src/utils/aiAgent/proposals.js|const conflictFields = Object.keys(p.before).filter(
 Horosa-Web/astrostudyui/src/utils/aiAgent/proposals.js|if(moved.length){ return { ok: false, code: 'E_UNDO_RECORD_CHANGED',
 Horosa-Web/astrostudyui/src/utils/aiTools/tools/proposeRecord.js|const r = addProposal({ kind: 'record-edit',
-Horosa-Web/astrostudyui/src/utils/aiTools/catalog.js|propose_record_edit: '只挂提案、不改档案;
+Horosa-Web/astrostudyui/src/utils/aiTools/catalog.js|propose_record_edit: '只挂提案、不改档案；
 Horosa-Web/astrostudyui/src/utils/aiTools/index.js|proposeRecordEditTool, proposeRecordArchiveTool, proposeRecordUnlinkTool, proposeRecordRestoreTool, listProposalsTool,
 Horosa-Web/astrostudyui/src/components/aianalysis/TaskCenterPanel.js|data-proposal-accept="1"
 Horosa-Web/astrostudyui/src/components/aianalysis/TaskCenterPanel.js|data-proposal-revert="1"
@@ -1822,8 +1822,7 @@ for f in AdvSectionNav.js useElementWidth.js AdvancedPane.js AdvCard.js; do [ -f
 pf_once "${S257_C}/chat/AdvancedPane.js" 'data-advanced-grid="1"' "进阶页网格锚不是恰一处"
 pf_once "${S257_C}/chat/AdvSectionNav.js" 'data-advanced-nav="1"' "导轨锚不是恰一处"
 pf_once "${S257_C}/chat/ChatModelRoutesPanel.js" 'data-route-grid-head="1"' "路由表表头锚不是恰一处"
-pf_once "${S257_C}/AgentAbilityPanel.js" 'data-agent-collapse="1"' "行动能力折叠区锚不是恰一处"
-[ "$(pf_code -q "${S257_C}/AgentAbilityPanel.js" | grep -acF -- "<Collapse.Panel forceRender key=")" = "5" ] || { bad "[${PF_NO}] 折叠区五子面板须全部 forceRender(锚点常驻)"; S257_BAD=1; }
+pf_none "${S257_C}/AgentAbilityPanel.js" "<Collapse" "行动能力的子面板直接摊在页上,不许再收进折叠条(锚点要常驻)"
 pf_none "${S257_C}/chat/AdvSectionNav.js" "<a " "导轨不得用 <a>(桌面构建走 hash 路由,href=# 会改写路由)"
 pf_need "${S257_C}/chat/AdvancedPane.js" "useElementWidth(rootRef)" "宽度档未走 ResizeObserver 量根节点"
 pf_need "${S257_C}/chat/AdvCard.js" "export const ADV_SECTION_IDS" "AdvCard 缺分区锚 id 表"

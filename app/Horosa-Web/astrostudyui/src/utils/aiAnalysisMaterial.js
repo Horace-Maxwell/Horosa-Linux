@@ -1,25 +1,7 @@
 import { extractMaterialContent } from '../services/aianalysis';
+import { decodeTextSmart } from './decodeText';
 
-// txt/md 编码识别:此前 FileReader.readAsText 无编码参数恒 UTF-8 → GBK/GB18030 文稿入库即乱码
-// (textHash/searchText/RAG 切块全量继承)。现:BOM 优先 → UTF-8 严格解码 → 失败回落 GB18030(浏览器 TextDecoder
-// 支持;环境不支持时再退 UTF-8 宽松)。合法 UTF-8 文件字节不变(零回归)。
-export function decodeTextSmart(arrayBuffer){
-	const bytes = arrayBuffer instanceof Uint8Array ? arrayBuffer : new Uint8Array(arrayBuffer || new ArrayBuffer(0));
-	const tryDecode = (label, fatal)=>{
-		try{
-			return new TextDecoder(label, { fatal: !!fatal }).decode(bytes);
-		}catch(e){ return null; }
-	};
-	if(bytes.length >= 2){
-		if(bytes[0] === 0xFF && bytes[1] === 0xFE){ const t = tryDecode('utf-16le', false); if(t !== null){ return { text: t, encoding: 'utf-16le' }; } }
-		if(bytes[0] === 0xFE && bytes[1] === 0xFF){ const t = tryDecode('utf-16be', false); if(t !== null){ return { text: t, encoding: 'utf-16be' }; } }
-	}
-	const utf8 = tryDecode('utf-8', true);
-	if(utf8 !== null){ return { text: utf8, encoding: 'utf-8' }; }
-	const gb = tryDecode('gb18030', false);
-	if(gb !== null){ return { text: gb, encoding: 'gb18030' }; }
-	return { text: tryDecode('utf-8', false) || '', encoding: 'utf-8-lossy' };
-}
+export { decodeTextSmart };
 
 // signal(可选):中途取消 —— 读到一半就停(FileReader.abort),回 AbortError
 export function abortError(){ const e = new Error('aborted'); e.name = 'AbortError'; return e; }

@@ -10,16 +10,16 @@ export const COMPACT_INPUT_MAX_CHARS = 24000;
 export const COMPACT_SUMMARY_MAX_CHARS = 4000;
 export const COMPACT_MIN_MESSAGES = 4;
 export const COMPACT_SYSTEM = [
-	'你是对话压缩器。把下面这段命理分析对话压成一段摘要,供后续对话作为「之前的对话摘要」使用。',
+	'你是对话压缩器。把下面这段命理分析对话压成一段摘要，供后续对话作为「之前的对话摘要」使用。',
 	'必须保留:① 关键判断与结论(含依据要点)② 命主事实(生辰/地点/关系/已确认的信息)③ 用户的约束与偏好(流派/口径/不要做什么)④ 未决问题 ⑤ 已经做过的动作(建档/改设置等)。',
-	'去掉:寒暄、重复、过程性措辞。用要点式,不超过 600 字;不要编造对话里没有的内容;不要输出前言后语。',
+	'去掉：寒暄、重复、过程性措辞。用要点式，不超过 600 字；不要编造对话里没有的内容；不要输出前言后语。',
 ].join('\n');
 
 // /compact <指令>:用户附加要求(≤300 字)追加在固定压缩规则之后——优先满足,但不得违背保留清单;空指令 = 与 COMPACT_SYSTEM 逐字相同(缺省零变化)
 export const COMPACT_INSTRUCTION_MAX = 300;
 export function buildCompactSystem(instruction){
 	const ins = `${instruction || ''}`.replace(/\s+/g, ' ').trim().slice(0, COMPACT_INSTRUCTION_MAX);
-	return ins ? `${COMPACT_SYSTEM}\n用户对这次压缩的附加要求(优先满足,但不得违背上面的保留清单):${ins}` : COMPACT_SYSTEM;
+	return ins ? `${COMPACT_SYSTEM}\n用户对这次压缩的附加要求(优先满足，但不得违背上面的保留清单)：${ins}` : COMPACT_SYSTEM;
 }
 
 function hash32(str){

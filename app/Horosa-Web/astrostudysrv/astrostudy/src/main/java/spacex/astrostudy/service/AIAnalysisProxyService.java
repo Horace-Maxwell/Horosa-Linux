@@ -2930,7 +2930,7 @@ public class AIAnalysisProxyService {
 			try {
 				u = m.group(1) + IDN.toASCII(m.group(2), IDN.ALLOW_UNASSIGNED) + m.group(3);
 			}catch(IllegalArgumentException idnEx) {
-				throw new ErrorCodeException(580023, "接口地址不合法:域名无法识别,请检查 Base URL");
+				throw new ErrorCodeException(580023, "接口地址不合法：域名无法识别，请检查 Base URL");
 			}
 		}
 		URI uri;
@@ -2941,12 +2941,12 @@ public class AIAnalysisProxyService {
 			int at = UpstreamUrlText.firstIllegalChar(u);
 			if(at < 0) { at = e.getIndex(); }
 			throw new ErrorCodeException(580023, at >= 0
-				? String.format("接口地址不合法(第 %d 个字符处:%s),请检查 Base URL 里有没有空格、全角符号或多余字符", at + 1, UpstreamUrlText.describeChar(u, at))
-				: "接口地址不合法,请检查 Base URL");
+				? String.format("接口地址不合法(第 %d 个字符处：%s)，请检查 Base URL 里有没有空格、全角符号或多余字符", at + 1, UpstreamUrlText.describeChar(u, at))
+				: "接口地址不合法，请检查 Base URL");
 		}
 		String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
 		if(!("http".equals(scheme) || "https".equals(scheme)) || StringUtility.isNullOrEmpty(uri.getHost())) {
-			throw new ErrorCodeException(580023, "接口地址不合法:需要 http:// 或 https:// 开头、带主机名的地址,请检查 Base URL");
+			throw new ErrorCodeException(580023, "接口地址不合法：需要 http:// 或 https:// 开头、带主机名的地址，请检查 Base URL");
 		}
 		return uri;
 	}

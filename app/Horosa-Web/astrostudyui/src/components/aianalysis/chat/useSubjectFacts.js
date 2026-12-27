@@ -25,12 +25,12 @@ export function subjectFactsContextItem(preview, title){
 	}
 	return {
 		key: SUBJECT_FACTS_OFF_KEY,
-		title: `此盘有${SUBJECT_FACTS_TITLE} ${facts.count} 项,未发送`,
+		title: `此盘有${SUBJECT_FACTS_TITLE} ${facts.count} 项，未发送`,
 		type: '实况',
 		content: '',
 		status: 'off',
 		muted: true,
-		emptyHint: '默认不发给 AI。点右侧「发送」后,这张命盘之后的每次对话都带上;随时可以再点「不发送」。',
+		emptyHint: '默认不发给 AI。点右侧「发送」后，这张命盘之后的每次对话都带上；随时可以再点「不发送」。',
 		subjectFacts: { cid: p.cid, enabled: false, count: facts.count },
 	};
 }

@@ -47,11 +47,6 @@ public class RandomUtility {
         return chance > 1 ? true : chance < 0 ? false : randomFloat() <= chance;
     }
 
-//    public static boolean chance(int chance)
-//    {
-//    	Random rand = new Random(holdrand);
-//        return chance >= 10000 ? true : rand.nextInt(10000) <= chance;
-//    }
     
     public static float randomFloat()
     {
@@ -277,14 +272,6 @@ public class RandomUtility {
     	String str = String.format("%d.%s", n, prec);
     	BigDecimal decimal = new BigDecimal(str);
     	return decimal.doubleValue();
-    }
-    
-    public static void main(String[] args){
-    	Random rand = new Random(System.nanoTime());
-    	double n = randomDouble(200, rand);
-    	System.out.println(n);
-    	String str = randomClearString(8);
-    	System.out.println(str);
     }
     
     

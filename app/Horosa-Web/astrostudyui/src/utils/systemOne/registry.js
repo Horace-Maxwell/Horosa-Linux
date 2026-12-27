@@ -24,8 +24,6 @@ const ALL = [].concat(CHAT_POINTS, AGENT_POINTS, MEMORY_POINTS, MATERIAL_POINTS,
 const BY_ID = {};
 ALL.forEach((p)=>{ BY_ID[p.id] = p; });
 
-export const SYSTEMONE_POINTS = ALL.slice();
-
 export function listPoints(){
 	return ALL.slice();
 }

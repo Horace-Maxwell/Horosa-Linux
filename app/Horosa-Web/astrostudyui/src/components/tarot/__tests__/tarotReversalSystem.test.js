@@ -147,7 +147,7 @@ describe('逆位密度诊断 + 单张逆位占卜', () => {
 		const off = buildReading('rws', 'first_reversal', seed, { reversals: false });
 		expect(off.draws.length).toBe(0);
 		expect(off.firstReversal.error).toBeTruthy();
-		expect(buildReadingText(r)).toContain('单张逆位占卜:翻至第');
+		expect(buildReadingText(r)).toContain('单张逆位占卜：翻至第');
 	});
 });
 

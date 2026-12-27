@@ -21,7 +21,7 @@ describe('拆成子模块的大文件 · 登记表合同', ()=>{
 			'components/astro/IndiaChart.js', 'components/astro/IndiaChartMain.js', 'components/astro3d/Astro3D.js', 'components/astro3d/PDSphereEngine.js', 'components/direction/AstroDirectMain.js',
 			'components/dunjia/DunJiaCalc.js', 'components/dunjia/DunJiaMain.js', 'components/fengshui/LiqiWorkspace.js', 'components/fengshui/fengshuiEngine.js', 'components/geomancy/GeomancyMain.js',
 			'components/guazhan/GuaZhanMain.js', 'components/guolao/GuoLaoChartMain.js', 'components/guolao/GuoLaoMoiraWheel.js', 'components/jieqi/JieQiChartsMain.js', 'components/jinkou/JinKouCalc.js',
-			'components/jinkou/JinKouMain.js', 'components/kinastro/KinAstroMain.js', 'components/lrzhan/LiuRengMain.js', 'components/mundane/MundaneMain.js', 'components/planetarium/PlanetariumBabylon.js',
+			'components/jinkou/JinKouMain.js', 'components/kinastro/KinAstroMain.js', 'components/lrzhan/LiuRengMain.js', 'components/mundane/MundaneMain.js',
 			'components/sanshi/SanShiUnitedMain.js', 'components/tarot/TarotMain.js', 'components/tongshefa/TongSheFaMain.js', 'components/xq-ui/styles.less', 'components/ziwei/ZiWeiMain.js',
 			'constants/AstroConst.js', 'layouts/app.less', 'models/astro.js', 'models/user.js', 'pages/index.js', 'utils/aiAnalysisContext.js', 'utils/aiAnalysisStore.js', 'utils/aiExport.js', 'utils/astroAiSnapshot.js', 'utils/baziLunarLocal.js', 'utils/localRecordStore.js', 'utils/scriptConvert/enCatalog.js',
 			'utils/techniqueMountSettings.js', 'utils/unifiedBackup.js',
@@ -49,9 +49,6 @@ describe('拆成子模块的大文件 · 登记表合同', ()=>{
 	it('🔴 登记表不嵌套:没有一个门面又是别的门面的子模块(各读法都只认「一个门面 + 一层子模块」,嵌套会让上级全集漏读)', ()=>{
 		const members = new Set(Object.values(SOURCE_SETS).flatMap((set)=>set.files.map((f)=>`${set.dir}/${f}`)));
 		expect(Object.keys(SOURCE_SETS).filter((rel)=>members.has(rel))).toEqual([]);
-		// 门面本身已是别的门面子模块时,拆出来的类方法子文件登记进上级集合(例:天文馆渲染器)
-		const planet = SOURCE_SETS['components/planetarium/PlanetariumBabylon.js'];
-		expect(planet.files.indexOf('rendererScene.js')).toBeLessThan(planet.files.indexOf('PlanetariumRenderer.js'));
 	});
 
 	it('未登记的文件:sourceSetFiles 只含它自己,readSource 与 fs 原样读一致', ()=>{
@@ -386,7 +383,6 @@ describe('读源码的测试 · 写法合同(全集读法不许被绕过 / 截�
 		'utils/__tests__/resizeObserverDeferred.test.js': '全树逐文件找尺寸观察回调的同步量取,门面名只在按文件登记的豁免表里(回调在组件类里)',
 		'utils/__tests__/requestSeqOwnershipContract.test.js': '全树逐文件找请求代次的归属,门面名只在按文件登记的豁免表里(代次在组件类里)',
 		'utils/__tests__/scriptLayerBoundary.test.js': '把 aiAnalysisContext/ 与 aiExport/ 两个子模块目录整个走一遍再加上门面,逐文件判 import',
-		'utils/__tests__/scriptModeCanvasHosts.test.js': '全树逐文件找画布宿主,门面名只在「宿主 → 由谁触发重画」的登记表里',
 	};
 	it('🔴 全仓 __tests__:写着登记门面名、用 readFileSync 读文件的测试都按全集读(全树逐文件走查的逐个登记)', ()=>{
 		const SELF = path.join(__dirname, 'sourceSetManifest.test.js');

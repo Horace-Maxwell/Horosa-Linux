@@ -1,8 +1,13 @@
-// AI 助手·择日方案与最近择时:读各择日页「保存方案 / 载入方案▾ / 最近择时」同一份存储(schemeStore 各流派实例),只读。
+// AI 助手·择日方案与最近择时:读各择日页「保存方案 / 载入方案 / 最近择时」同一份存储(schemeStore 各流派实例),只读。
 // 方案里的条件树可直接作 search_election(天星)/ search_zeri(各流派)的 conditions 复用;保存 / 改名 / 删除留在页面里由用户做。
 import { GUIDE, pageOf, OFFSET_PROP } from './_shared';
 import { SCHEME_MAX, sameSchemeIdentity, schemeIdentityName } from '../../../divination/zeri/schemeIdentity';
 import { QIZHENG_ZERI_LEGACY_SAVED } from '../../../divination/zeri/zeriPageCalibre';
+import { agentTreeOfPage, pageConfigOfAgent } from '../../../divination/zeri/agentTree';
+import { compileAgentTree, compileAgentTreeWith, geoOf } from './searchElection';
+import { loadZeriSchool, loadZeriParamFields, applyZeriOptions } from '../zeriSchools';
+import { geoPairToRecordFields } from '../normalize/geoCompass';
+import { resolveZone } from '../normalize/zone';
 
 export const ZERI_SCHEME_SCHOOLS = ['tianxing', 'huangli', 'bazi', 'ziwei', 'liureng', 'taiyi', 'qimen', 'qizheng', 'india', 'sanshi'];
 async function storeOf(school){
@@ -34,7 +39,7 @@ const notReplayableOf = (config)=>{
 const rowOptions = (config, school)=>{
 	const op = optionsOf(config, school);
 	const nr = notReplayableOf(config);
-	return { ...(op ? { options: op } : {}), ...(nr ? { optionsNotReplayable: nr, optionsNote: `页面口径 ${nr.join('、')} 交不回 search_zeri,用这套条件重扫时按出厂口径` } : {}) };
+	return { ...(op ? { options: op } : {}), ...(nr ? { optionsNotReplayable: nr, optionsNote: `页面口径 ${nr.join('、')} 交不回 search_zeri，用这套条件重扫时按出厂口径` } : {}) };
 };
 const natalOf = (config)=>{
 	const c = config && typeof config === 'object' ? config : {};
@@ -46,11 +51,17 @@ const natalOf = (config)=>{
 	if(label){ out.label = label; }
 	return Object.keys(out).length ? out : undefined;
 };
-const brief = (cfg)=>{
-	const c = cfg && typeof cfg === 'object' ? cfg : {};
-	const inner = c.cfg && typeof c.cfg === 'object' ? c.cfg : c;
+// 起止 / 地点 / 盘面口径:键名与 search_election / search_zeri 的入参相同,可原样交回(天星平铺在一层,其余各派地点住 geo)
+const brief = (config)=>{
+	const c = config && typeof config === 'object' ? config : {};
+	const range = c.cfg && typeof c.cfg === 'object' ? c.cfg : c;
+	const geo = c.geo && typeof c.geo === 'object' ? c.geo : range;
 	const out = {};
-	['start', 'end', 'startDate', 'endDate', 'place', 'pos', 'zone', 'gpsLat', 'gpsLon', 'hsys', 'zodiacal', 'siderealAyanamsa'].forEach((k)=>{ if(inner[k] !== undefined && inner[k] !== null && inner[k] !== ''){ out[k] = inner[k]; } });
+	const at = (d, t)=>`${d}`.replace(/\//g, '-') + (t ? ` ${`${t}`.slice(0, 5)}` : '');
+	if(range.startDate){ out.start = at(range.startDate, range.startTime); }else if(range.start){ out.start = range.start; }
+	if(range.endDate){ out.end = at(range.endDate, range.endTime); }else if(range.end){ out.end = range.end; }
+	['pos', 'zone', 'gpsLat', 'gpsLon'].forEach((k)=>{ if(geo[k] !== undefined && geo[k] !== null && geo[k] !== ''){ out[k] = geo[k]; } });
+	['hsys', 'zodiacal', 'siderealAyanamsa'].forEach((k)=>{ if(range[k] !== undefined && range[k] !== null && range[k] !== ''){ out[k] = range[k]; } });
 	return out;
 };
 
@@ -60,9 +71,9 @@ export default {
 	category: 'query',
 	undoKind: 'none',
 	origins: ['in-app', 'mcp'],
-	description: `列某个择日页用户保存的方案与最近择时(与择日页「载入方案▾ / 最近择时」同一份):方案名、保存时间、条件树、起止与地点等口径摘要。条件树可直接作 search_election(school=tianxing)/ search_zeri 的 conditions 复用;保存 / 改名 / 删除方案请用户在择日页里做。${GUIDE}:用户说「按我上次那个方案再搜一遍」时调用。`,
+	description: `列某个择日页用户保存的方案与最近择时(与择日页「载入方案 / 最近择时」同一份)：方案名、保存时间、条件树、起止与地点等口径摘要。conditions 与 calibre 里的 start / end / gpsLat / gpsLon / zone 等可原样作 search_election(school=tianxing)/ search_zeri 的入参复用；保存 / 改名 / 删除方案请用户在择日页里做。${GUIDE}：用户说「按我上次那个方案再搜一遍」时调用。`,
 	inputSchema: { type: 'object', additionalProperties: false, required: ['school'], properties: {
-		school: { type: 'string', enum: ZERI_SCHEME_SCHOOLS, description: 'tianxing = 天星择日;其余 = 各流派择日页' },
+		school: { type: 'string', enum: ZERI_SCHEME_SCHOOLS, description: 'tianxing = 天星择日；其余 = 各流派择日页' },
 		history: { type: 'boolean', default: true, description: '同时列最近择时(搜索历史)' },
 		limit: { type: 'integer', minimum: 1, maximum: 50, default: 20 },
 		offset: OFFSET_PROP,
@@ -71,20 +82,55 @@ export default {
 		total: { type: 'integer' }, nextOffset: { type: ['integer', 'null'] }, historyTotal: { type: 'integer' }, historyNextOffset: { type: ['integer', 'null'] } } },
 	async run(args){
 		const st = await storeOf(args.school);
-		if(!st){ return { ok: false, code: 'E_ARGS_INVALID', message: `没有这个择日页的方案存储:${args.school}` }; }
+		if(!st){ return { ok: false, code: 'E_ARGS_INVALID', message: `没有这个择日页的方案存储：${args.school}` }; }
 		const limit = args.limit || 20;
 		// 方案与最近择时用同一个 offset 各翻各的(两张表各回各的总数与下一页)
 		const sp = pageOf(st.listSchemes() || [], limit, args.offset);
-		const schemes = sp.rows.map((s)=>({ id: s.id, name: s.name, savedAt: s.savedAt, conditions: s.tree || null, calibre: brief(s.config), ...rowOptions(s.config, args.school), ...(natalOf(s.config) ? { natal: natalOf(s.config) } : {}) }));
+		const schemes = sp.rows.map((s)=>({ id: s.id, name: s.name, savedAt: s.savedAt, conditions: s.tree ? agentTreeOfPage(s.tree) : null, calibre: brief(s.config), ...rowOptions(s.config, args.school), ...(natalOf(s.config) ? { natal: natalOf(s.config) } : {}) }));
 		const hp = args.history === false ? null : pageOf(st.listHistory() || [], limit, args.offset);
-		const history = hp ? hp.rows.map((h)=>({ at: h.at, conditions: h.tree || null, calibre: brief(h.config), ...rowOptions(h.config, args.school), ...(natalOf(h.config) ? { natal: natalOf(h.config) } : {}) })) : undefined;
+		const history = hp ? hp.rows.map((h)=>({ at: h.at, conditions: h.tree ? agentTreeOfPage(h.tree) : null, calibre: brief(h.config), ...rowOptions(h.config, args.school), ...(natalOf(h.config) ? { natal: natalOf(h.config) } : {}) })) : undefined;
 		return { ok: true, data: { school: args.school, schemes, total: sp.total, offset: sp.offset, nextOffset: sp.nextOffset, ...(history ? { history, historyTotal: hp.total, historyNextOffset: hp.nextOffset } : {}) },
 			summary: `方案 ${schemes.length}/共 ${sp.total} 个${history ? ` · 最近择时 ${history.length}/共 ${hp.total} 次` : ''}` };
 	},
 };
 
+// 外部给的口径 → 该择日页方案的配置形状(载入时页面直接认得):起止、地点(地名离线解析,经纬度两种写法都带上)、工作台参数。
+// 没写的项不进方案,载入时留页面当前的
+async function schemeConfigOf(school, sch, calibre){
+	const c = calibre && typeof calibre === 'object' && !Array.isArray(calibre) ? calibre : {};
+	const notes = [];
+	let autoZone = false;
+	const inner = {};
+	['start', 'end', 'startDate', 'startTime', 'endDate', 'endTime', 'zone', 'hsys', 'zodiacal', 'siderealAyanamsa'].forEach((k)=>{ if(c[k] !== undefined && c[k] !== null && c[k] !== ''){ inner[k] = c[k]; } });
+	const probe = pageConfigOfAgent(inner, true);
+	if(['start', 'end'].some((k)=>inner[k] !== undefined && !probe[`${k}Date`])){ return { error: { ok: false, code: 'E_ARGS_INVALID', message: 'calibre 的 start / end 需写成 YYYY-MM-DD 或 YYYY-MM-DD HH:mm' } }; }
+	const needsPlace = school === 'tianxing' || !!(sch && sch.needsPlace);
+	const hasPoint = c.gpsLat !== undefined && c.gpsLon !== undefined;
+	if(!needsPlace){ delete inner.zone; }   // 按日选的流派不看时区
+	if(needsPlace && (c.place || hasPoint)){
+		const g = await geoOf(hasPoint ? { gpsLat: c.gpsLat, gpsLon: c.gpsLon } : { place: c.place }, probe.startDate || '');
+		if(g.error){ return { error: g.error }; }
+		Object.assign(inner, geoPairToRecordFields(g.gpsLat, g.gpsLon), { pos: `${c.pos || g.pos || c.place || ''}` });
+		if(!inner.zone){ autoZone = true; inner.zone = resolveZone({ gpsLat: g.gpsLat, gpsLon: g.gpsLon, dateStr: probe.startDate || '' }).zone || '+08:00'; }
+	}
+	const config = pageConfigOfAgent(inner, school === 'tianxing');
+	if(autoZone){ (config.geo || config).zoneAuto = true; }   // 没指定时区:载入后按地点与起始日自动求
+	if(config.cfg && sch && sch.granularity === 'day'){ delete config.cfg.startTime; delete config.cfg.endTime; }
+	if(c.options && typeof c.options === 'object' && Object.keys(c.options).length){
+		const fields = sch ? await loadZeriParamFields(school) : null;
+		if(!fields){ notes.push('这一流派没有工作台参数，options 未存'); }
+		else{
+			const base = typeof sch.defaults === 'function' ? sch.defaults() : {};
+			const r = applyZeriOptions(fields, base, c.options);
+			config.options = typeof sch.afterOptions === 'function' ? sch.afterOptions(r.options, r.applied) : r.options;
+			r.ignored.forEach((x)=>notes.push(`options.${x.key} 未存：${x.reason || ''}`));
+		}
+	}
+	return { config, notes };
+}
+
 // 把一套择日条件存成方案(与择日页「保存方案」同一份存储):只新增 —— 页面上同名再存是覆盖,这里同名即拒;方案已满也拒(页面满了会挤掉最旧的)。
-// 存下的方案用户在择日页「载入方案▾」里能直接用;改名 / 删除留给用户在页面里做。
+// 存下的方案用户在择日页「载入方案」里能直接用;改名 / 删除留给用户在页面里做。
 export const SAVE_SCHEME_MAX_CHARS = 30000;
 export const saveZeriSchemeTool = {
 	name: 'save_zeri_scheme',
@@ -93,35 +139,38 @@ export const saveZeriSchemeTool = {
 	undoKind: 'none',
 	origins: ['in-app', 'mcp'],
 	outputSchema: { type: 'object', required: ['id', 'name', 'school'], properties: { id: { type: 'string' }, name: { type: 'string' }, school: { type: 'string' }, total: { type: 'integer' } } },
-	description: `把一套择日条件存成某个择日页的方案(与择日页「保存方案」同一份,用户之后在「载入方案▾」里可直接用):给方案名与条件树(与 search_election / search_zeri 的 conditions 同一结构),可带起止、地点等口径。只新增:已有同名方案时不覆盖(换个名字),方案已满时不挤掉旧的。${GUIDE}:用户说「把这套条件存成方案」时调用。`,
+	description: `把一套择日条件存成某个择日页的方案(与择日页「保存方案」同一份，用户之后在「载入方案」里可直接用)：给方案名与条件树(与 search_election / search_zeri 的 conditions 同一结构)，可带起止、地点等口径。只新增：已有同名方案时不覆盖(换个名字)，方案已满时不挤掉旧的。${GUIDE}：用户说「把这套条件存成方案」时调用。`,
 	inputSchema: { type: 'object', additionalProperties: false, required: ['school', 'name', 'conditions'], properties: {
-		school: { type: 'string', enum: ZERI_SCHEME_SCHOOLS, description: 'tianxing = 天星择日;其余 = 各流派择日页' },
+		school: { type: 'string', enum: ZERI_SCHEME_SCHOOLS, description: 'tianxing = 天星择日；其余 = 各流派择日页' },
 		name: { type: 'string', minLength: 1, maxLength: 40 },
-		conditions: { type: 'object', additionalProperties: true, description: '条件树(与 search_election / search_zeri 的 conditions 同;list_election_conditions / list_zeri_conditions 查可用的条件类)' },
-		calibre: { type: 'object', additionalProperties: true, description: '口径(可选):start / end 起止、place / pos 地点、zone、gpsLat / gpsLon、hsys、zodiacal、siderealAyanamsa —— 与 list_zeri_schemes 回的 calibre 同名' },
+		conditions: { type: 'object', additionalProperties: true, description: '条件树(与 search_election / search_zeri 的 conditions 同；list_election_conditions / list_zeri_conditions 查可用的条件类)' },
+		calibre: { type: 'object', additionalProperties: true, description: '口径(可选)：start / end 起止(YYYY-MM-DD 或 YYYY-MM-DD HH:mm)、place 地名 或 gpsLat + gpsLon(可带 pos 名字)、zone、options 工作台参数(同 search_zeri)；天星另有 hsys、zodiacal、siderealAyanamsa —— 与 list_zeri_schemes 回的 calibre 同名' },
 	} },
-	preview(args){ return { title: `存成择日方案:${args.name}`, before: '', after: `${args.school} · 条件树 ${JSON.stringify(args.conditions || {}).length} 字符` }; },
+	preview(args){ return { title: `存成择日方案：${args.name}`, before: '', after: `${args.school} · 条件树 ${JSON.stringify(args.conditions || {}).length} 字符` }; },
 	async run(args){
 		const st = await storeOf(args.school);
-		if(!st || typeof st.saveScheme !== 'function'){ return { ok: false, code: 'E_ARGS_INVALID', message: `没有这个择日页的方案存储:${args.school}` }; }
+		if(!st || typeof st.saveScheme !== 'function'){ return { ok: false, code: 'E_ARGS_INVALID', message: `没有这个择日页的方案存储：${args.school}` }; }
 		const name = schemeIdentityName(args.name);
 		if(!name){ return { ok: false, code: 'E_ARGS_INVALID', message: '方案名不能为空' }; }
 		const tree = args.conditions;
 		if(!tree || typeof tree !== 'object' || Array.isArray(tree)){ return { ok: false, code: 'E_ARGS_INVALID', message: 'conditions 要是一棵条件树(对象)' }; }
+		// 与搜索同一套校验,存成页面的树(只写了与缺省不同的参数也补全);条件类写错当场报,不存一个打不开的方案
+		let ui;
+		const sch = args.school === 'tianxing' ? null : await loadZeriSchool(args.school);
+		try{ ({ ui } = sch ? compileAgentTreeWith(sch.registry, sch.compile, tree, 'list_zeri_conditions') : compileAgentTree(tree)); }
+		catch(e){ return { ok: false, code: 'E_ARGS_INVALID', message: `条件树无效：${e && e.message ? e.message : e}` }; }
 		let size = 0;
 		try{ size = JSON.stringify(tree).length + JSON.stringify(args.calibre || {}).length; }catch(e){ size = SAVE_SCHEME_MAX_CHARS + 1; }
-		if(size > SAVE_SCHEME_MAX_CHARS){ return { ok: false, code: 'E_ARGS_INVALID', message: `方案太大(${size} 字符,上限 ${SAVE_SCHEME_MAX_CHARS})` }; }
+		if(size > SAVE_SCHEME_MAX_CHARS){ return { ok: false, code: 'E_ARGS_INVALID', message: `方案太大(${size} 字符，上限 ${SAVE_SCHEME_MAX_CHARS})` }; }
 		const cur = st.listSchemes() || [];
-		if(cur.some((x)=>sameSchemeIdentity(x, { name }))){ return { ok: false, code: 'E_ARGS_INVALID', message: `已有同名方案「${name}」:换个名字(这里只新增,不覆盖已有的)` }; }
-		if(cur.length >= SCHEME_MAX){ return { ok: false, code: 'E_LIMIT', message: `这个择日页的方案已满(${SCHEME_MAX} 个):请用户先在择日页删掉不用的` }; }
-		// 口径只收认识的那几项,写进方案的 cfg(载入时页面把它叠在当前设置上;没写的项不动)
-		const c = args.calibre && typeof args.calibre === 'object' ? args.calibre : {};
-		const cfg = {};
-		['start', 'end', 'startDate', 'endDate', 'place', 'pos', 'zone', 'gpsLat', 'gpsLon', 'hsys', 'zodiacal', 'siderealAyanamsa'].forEach((k)=>{ if(c[k] !== undefined && c[k] !== null && c[k] !== ''){ cfg[k] = c[k]; } });
-		const r = st.saveScheme(name, Object.keys(cfg).length ? { cfg } : {}, tree);
-		if(!r || !r.ok){ return { ok: false, code: 'E_STORE_QUOTA', message: `方案没存上:${(r && r.msg) || ''}` }; }
+		if(cur.some((x)=>sameSchemeIdentity(x, { name }))){ return { ok: false, code: 'E_ARGS_INVALID', message: `已有同名方案「${name}」：换个名字(这里只新增，不覆盖已有的)` }; }
+		if(cur.length >= SCHEME_MAX){ return { ok: false, code: 'E_LIMIT', message: `这个择日页的方案已满(${SCHEME_MAX} 个)：请用户先在择日页删掉不用的` }; }
+		const cal = await schemeConfigOf(args.school, sch, args.calibre);
+		if(cal.error){ return cal.error; }
+		const r = st.saveScheme(name, cal.config, ui);
+		if(!r || !r.ok){ return { ok: false, code: 'E_STORE_QUOTA', message: `方案没存上：${(r && r.msg) || ''}` }; }
 		const after = st.listSchemes() || [];
-		if(!after.some((x)=>x && x.id === r.id)){ return { ok: false, code: 'E_STORE_QUOTA', message: '本地存储写不进,方案没存上' }; }
-		return { ok: true, data: { id: r.id, name, school: args.school, total: after.length }, summary: `择日方案「${name}」`, message: `已存成择日方案「${name}」(在择日页「载入方案▾」里可用;不要的在择日页删)`, undo: { kind: 'none' } };
+		if(!after.some((x)=>x && x.id === r.id)){ return { ok: false, code: 'E_STORE_QUOTA', message: '本地存储写不进，方案没存上' }; }
+		return { ok: true, data: { id: r.id, name, school: args.school, total: after.length }, ...(cal.notes.length ? { assumptions: cal.notes } : {}), summary: `择日方案「${name}」`, message: `已存成择日方案「${name}」(在择日页「载入方案」里可用；不要的在择日页删)`, undo: { kind: 'none' } };
 	},
 };

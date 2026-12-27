@@ -50,7 +50,7 @@ describe('穿界时刻进快照', ()=>{
 
 	test('段头写明所选的星、事件、范围,表四列', ()=>{
 		const text = buildTransitEventLines(entry([ROW(1)])).join('\n');
-		expect(text).toContain('起始 2026/11/08,范围 一年,星 火星,事件 入星座;共 1 条');
+		expect(text).toContain('起始 2026/11/08，范围 一年，星 火星，事件 入星座；共 1 条');
 		expect(text).toContain('岁差 Lahiri');
 		expect(text).toContain('| 时刻 | 星 | 进入 | 座主 |');
 		expect(text).toContain('| 2026-11-08 10:20 | 火 | 巨蟹 | 敌 |');
@@ -120,7 +120,7 @@ describe('穿界时刻进快照', ()=>{
 		const usePage = await appendIndiaTransitSection('[起盘信息]\na', fields);
 		expect(request).not.toHaveBeenCalled();   // 齿轮缺省本身带值,也照样用页面那张
 		expect(usePage).toContain('[穿界时刻]');
-		expect(usePage).toContain('星 七星,事件 入星座');
+		expect(usePage).toContain('星 七星，事件 入星座');
 		// 齿轮要的是入足:页面那张(入星座)不能顶替,按所选现取
 		request.mockResolvedValueOnce({ Result: { rows: [ROW(3)], total: 1 } });
 		const refetched = await appendIndiaTransitSection('[起盘信息]\na', { ...fields, indiaTransitKind: { value: 'pada' } });
@@ -148,7 +148,7 @@ describe('穿界时刻进快照', ()=>{
 		inst.componentDidUpdate();
 		const slot = indiaTransitSnapshotFor(indiaTransitBirthSig(params));
 		expect(slot && slot.transitKind).toBe('sign');
-		expect(buildTransitEventLines(slot).join('\n')).toContain('范围 90 天,星 七星,事件 入星座');
+		expect(buildTransitEventLines(slot).join('\n')).toContain('范围 90 天，星 七星，事件 入星座');
 		expect(seen).toContain('indiachart');
 		inst.state = { ...inst.state, transitKind: 'pada' };
 		request.mockReturnValueOnce(new Promise(()=>{}));
@@ -201,7 +201,7 @@ describe('西占 Dirah 经典档', ()=>{
 	});
 	test('全同写一句', ()=>{
 		const text = buildExtraTableLines({ ...base, dirahWesternClassic: base.dirahWestern }).join('\n');
-		expect(text).toContain('Dirah 西占版(经典口径):与上表逐项相同');
+		expect(text).toContain('Dirah 西占版(经典口径)：与上表逐项相同');
 	});
 });
 
@@ -246,8 +246,8 @@ describe('八重合 Dosha', ()=>{
 		const result = { ...KOOTA, doshas: [{ koota: 'Nadi', present: true, cancel: ['sameSignDifferentNakshatra'] }, { koota: 'Bhakoot', present: true, cancel: [] }] };
 		expect(ashtakootaDoshas(result).map((d)=>d.label)).toEqual(['Nadi Dosha(脉)', 'Bhakoot Dosha(星座距)']);
 		const text = buildAshtakootaLines(result).join('\n');
-		expect(text).toContain('有 Nadi Dosha(脉)(该项 0 分);满足化解条件:两人月亮同座不同宿');
-		expect(text).toContain('有 Bhakoot Dosha(星座距)(该项 0 分);没有满足本页列出的化解条件');
+		expect(text).toContain('有 Nadi Dosha(脉)(该项 0 分)；满足化解条件：两人月亮同座不同宿');
+		expect(text).toContain('有 Bhakoot Dosha(星座距)(该项 0 分)；没有满足本页列出的化解条件');
 		expect(text).toContain('分数照原样');
 	});
 	test('两项都不为 0 写一句;老回包没有 doshas 不出这行', ()=>{
@@ -307,7 +307,7 @@ describe('八重合男方:挂载跟页面所选', ()=>{
 	});
 });
 
-describe('穿界表三项跨会话保留(此前只记在组件与宿主内存里,重开软件 / 备份恢复都回到七星 · 入星座 · 90 天)', ()=>{
+describe('穿界表三项跨会话保留(此前只记在组件与宿主内存里，重开软件 / 备份恢复都回到七星 · 入星座 · 90 天)', ()=>{
 	test('改了落盘,读回改过的值;非法值回缺省;无头复算与页面同一份保存值', ()=>{
 		const { savedTransitSelection } = require('../indiaExtraTables');
 		INDIA_TABLE_SETTINGS.save({ transitPlanet: 'Moon', transitKind: 'nakshatra', transitDays: 366 });

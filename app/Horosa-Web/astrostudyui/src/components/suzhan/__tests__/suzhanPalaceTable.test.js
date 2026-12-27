@@ -23,6 +23,6 @@ it('12 宫各占一支、不重不缺;命宫(上升所在赤经段)为第 1 宫;
 	const zis = rows.map((r)=>r.slice(2, 3));
 	expect(new Set(zis).size).toBe(12);
 	expect(rows[0]).toMatch(/^\| 酉—大梁—金牛座—第1宫/);
-	expect(rows[1]).toMatch(/^\| 申—实沉—双子座—第2宫 \| 觜 \| 日/);
+	expect(rows[1]).toMatch(/^\| 申—实沈—双子座—第2宫 \| 觜 \| 日/);
 	expect(rows.find((r)=>/天秤座/.test(r))).toMatch(/角 \| 月/);
 });

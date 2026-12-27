@@ -1,7 +1,7 @@
 // 流派立场对照表 · 制度化哨兵。
 // 🔴 这张表不是文案而是**制度**：每一条都对应代码里一处真实的「并陈不合并」实现。
 //    本测把「表里登记的」与「代码里实际做到的」对拍，防止表与实现脱节（表说并陈、代码却合并了）。
-import { STANCE_ROWS, STANCE_LAWS, STANCE_NOTE } from '../fengshuiStanceData';
+import { STANCE_ROWS, STANCE_RULE } from '../fengshuiStanceData';
 import { SCHOOL_CN } from '../LiqiWorkspace';
 import { LIQI_SCHOOL_IMPL } from '../liqi/registry';
 import { SHUILONG_WUXING, SHUIXUE_HOUKONG } from '../fengshuiShuilongData';
@@ -26,15 +26,15 @@ describe('表本身完整', ()=>{
 			expect(keys.has(r.key)).toBe(false); keys.add(r.key);
 		});
 	});
-	it('四条铁律在册，且首条即「只述分歧不判对错」', ()=>{
-		expect(STANCE_LAWS).toHaveLength(4);
-		expect(STANCE_LAWS[0]).toMatch(/只述分歧，不判对错/);
-		expect(STANCE_LAWS[1]).toMatch(/既有实现零改/);
-		expect(STANCE_LAWS[2]).toMatch(/不自造规则/);
-		expect(STANCE_NOTE).toMatch(/两说并陈/);
+	it('记法一句在册：只述分歧不判对错、不另造规则', ()=>{
+		expect(STANCE_RULE).toMatch(/只述分歧，不判对错/);
+		expect(STANCE_RULE).toMatch(/不另造规则/);
+	});
+	it('屏幕上的字不带内部代号与过程话', ()=>{
+		expect(JSON.stringify(STANCE_ROWS)+STANCE_RULE).not.toMatch(/零改|一字未改|本判据未改|在数据里|随器|落地|opt-in|改 ge/);
 	});
 	it('🔴 出处只写公有古籍名或中性称谓——不得出现现代书名/作者/册次/页码之痕迹', ()=>{
-		const all = JSON.stringify(STANCE_ROWS) + STANCE_LAWS.join('') + STANCE_NOTE;
+		const all = JSON.stringify(STANCE_ROWS) + STANCE_RULE;
 		[/第\s*\d+\s*页/, /[《〈][^》〉]{0,20}(讲义|手册|教程|居住时空|和谐家居)/, /著|编著|主编/, /§\s*\d/].forEach((re)=>{
 			expect(all).not.toMatch(re);
 		});
@@ -114,15 +114,10 @@ describe('🔴 表里登记的「并陈」在代码里真的并陈（表与实�
 describe('每条 how 都要说清「怎么落地」，不能只是口号', ()=>{
 	// 「怎么落地」只认这几种具体机制之一：并陈同屏 / 独立流派 / 开关切档 / 既有零改 /
 	// 据实标注（不判、照录、写明理由）。空喊「已处理」不算。
-	const MECHANISM = /并陈|并存|并列|独立|切档|开关|零改|一字未改|不改|未改|据实标出|写明理由|不判|照录|标出存疑|未擅改|opt-in/;
+	const MECHANISM = /并陈|并存|并列|独立|切换|切档|开关|只在选|不改|不判|照录|写明|标出存疑|以.{1,8}为准/;
 	it('每条 how 至少落到一种具体机制上，不能只是口号', ()=>{
 		STANCE_ROWS.forEach((r)=>{
 			expect(`${r.key}: ${r.how}`).toMatch(MECHANISM);
-		});
-	});
-	it('凡宣称「零改／不改本判」者，同条必点名被保护的对象', ()=>{
-		STANCE_ROWS.filter((r)=>/零改|一字未改|不改/.test(r.how)).forEach((r)=>{
-			expect(r.how.length).toBeGreaterThan(20);
 		});
 	});
 });

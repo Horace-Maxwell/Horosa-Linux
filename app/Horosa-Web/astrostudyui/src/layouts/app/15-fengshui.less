@@ -1,391 +1,511 @@
-// 全站样式 · 风水纳气盘。
+// 全站样式 · 风水。
 // 由 layouts/app.less 按原顺序 @import(顺序即层叠次序);新规则要包在本文件的 :global { } 里。
+// 版面:.fsd-* —— 三栏面板 + 右侧竖排 + 底栏,左栏的字段、结论、九宫盘、叠图、解读小件;
+// 户型图两法的工具条、标记栏、开始页与逐处判断也在这里。颜色一律走 --horosa-* 令牌,盘面 SVG 用本页的 --fs-*。
 
-/* ── 风水纳气盘（React 重写，去 iframe；明暗用 --horosa-* 变量） ── */
 :global {
+/* ── 壳 ── */
 .horosa-fengshui-app {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    /* 建立高度收束:令 height:100% 稳定解析、内部 flex 列(理气工作区)被约束到可视高而非撑到内容高
-       (否则多选项派如三合/形势左栏溢出被 tabpane overflow:hidden 裁掉、末项不可达)。 */
-    overflow: hidden;
-    color: var(--horosa-text, #1f1f1f);
-    background: var(--horosa-bg, #fff);
-}
-.horosa-fengshui-quickbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--horosa-border-soft, rgba(148,163,184,.28));
-    position: relative;
-}
-.horosa-fengshui-quickbar .horosa-fengshui-status {
-    margin-left: auto;
-    font-size: var(--horosa-fs-small);
-    color: var(--horosa-text-soft, #999);
-    max-width: 46%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.horosa-fengshui-layout {
-    flex: 1;
-    min-height: 0;
-    margin: 0 !important;
-    align-items: stretch;
-}
-.horosa-fengshui-side {
-    height: 100%;
-    min-height: 0;
-    overflow: auto;
-    padding-top: 4px;
-    border-right: 1px solid var(--horosa-border-soft, rgba(148,163,184,.28));
-}
-/* 选择栏(基础/纳气盘/标注/导出)原贴左边框,与下方卡片(距边 16px)错位;给 tab 头加左右内边距,
-   与卡片对齐、留出安全距离。 */
-.horosa-fengshui-side .ant-tabs > .ant-tabs-nav {
-    /* 留白用 margin 不用 padding:条自身带水平 padding 时,页签溢出后选中页签会被「…」钮那侧裁掉等量宽度 */
-    margin: 0 14px 6px;
-    padding: 0;
-}
-/* 工作区 tab(画布/判定/要点)同样贴左,给安全距离。 */
-.horosa-fengshui-workspace-tabs > .ant-tabs-nav {
-    margin-left: 12px;
-    margin-right: 12px;
-    padding: 0;
-}
-.horosa-fengshui-workspace {
-    height: 100%;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-}
-.horosa-fengshui-workspace-tabs {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-}
-.horosa-fengshui-workspace-tabs > .ant-tabs-content-holder {
-    flex: 1;
-    min-height: 0;
-}
-.horosa-fengshui-workspace-tabs > .ant-tabs-content-holder > .ant-tabs-content {
-    height: 100%;
-}
-.horosa-fengshui-workspace-tabs .ant-tabs-tabpane-active {
-    height: 100%;
-    min-height: 0;
-}
-.horosa-fengshui-canvas-wrap {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-}
-.horosa-fengshui-canvas-host {
-    flex: 1;
-    min-height: 0;
-    position: relative;
-    background: var(--horosa-panel-soft, rgba(148,163,184,.12));
-    border: 1px solid var(--horosa-border-soft, rgba(148,163,184,.28));
-    border-radius: 8px;
-    overflow: hidden;
-}
-.horosa-fengshui-canvas {
-    display: block;
-    position: absolute;
-    inset: 0;
-}
-.horosa-fengshui-canvas-hint {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--horosa-text-soft, #999);
-    pointer-events: none;
-}
-.horosa-fengshui-canvas-toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    flex-wrap: wrap;
-    padding: 6px 10px 10px;
-}
-.horosa-fengshui-legend {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    font-size: var(--horosa-fs-small);
-    color: var(--horosa-text-secondary, #888);
-}
-.horosa-fengshui-legend span { display: inline-flex; align-items: center; gap: 4px; }
-.horosa-fengshui-legend .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
-.horosa-fengshui-legend .dot.wind { background: rgb(180, 30, 30); }
-.horosa-fengshui-legend .dot.water { background: rgb(20, 30, 100); }
-.horosa-fengshui-canvas-actions { display: flex; gap: 6px; align-items: center; }
-.horosa-fengshui-zoom { font-size: var(--horosa-fs-small); color: var(--horosa-text-secondary, #888); min-width: 42px; text-align: center; }
-// [观象左栏统一] 风水卡对齐七政金标(原中性灰蓝 rgba(148,163,184,.28)/8radius/14padding →
-//   金丝 hairline/6radius/10 11padding/中性面),卡标题字号/字重对齐 xq-side-section-title。
-.horosa-fengshui-card {
-    background: rgba(255, 255, 255, 0.018);
-    border: 1px solid rgba(215, 173, 105, 0.16);
-    border-radius: 6px;
-    padding: 10px 11px;
-    margin: 8px 10px 10px;
-}
-:root[data-horosa-appearance='light'] .horosa-fengshui-card {
-    border-color: var(--horosa-border);
-    background: var(--horosa-surface-solid);
-}
-.horosa-fengshui-card-title { font-weight: 650; font-size: var(--horosa-fs-small); margin-bottom: 10px; color: var(--horosa-text, #1f1f1f); letter-spacing: .2px; }
-.horosa-fengshui-field { margin-bottom: 14px; }
-.horosa-fengshui-field > label { display: block; font-size: var(--horosa-fs-small); line-height: 1.6; color: var(--horosa-text-secondary, #888); margin-bottom: 6px; }
-.horosa-fengshui-dual { display: flex; gap: 8px; align-items: center; }
-.horosa-fengshui-btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
-.horosa-fengshui-stats { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-size: var(--horosa-fs-small); color: var(--horosa-text-secondary, #888); }
-.horosa-fengshui-stats strong { color: var(--horosa-text, #1f1f1f); }
-.horosa-fengshui-helper { font-size: var(--horosa-fs-small); line-height: 1.6; color: var(--horosa-text-soft, #999); margin-top: 8px; }
-.horosa-fengshui-inline-val { color: var(--horosa-text-soft, #999); font-weight: 400; }
-.horosa-fengshui-judge { padding: 8px; height: 100%; overflow-y: auto; }
-.horosa-fengshui-filterbar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
-.horosa-fengshui-marker-list { display: flex; flex-direction: column; gap: 6px; }
-.horosa-fengshui-marker-row {
-    display: grid;
-    grid-template-columns: 1fr auto auto auto;
-    gap: 8px;
-    align-items: center;
-    padding: 6px 8px;
-    border: 1px solid var(--horosa-border-soft, rgba(148,163,184,.28));
-    border-radius: 8px;
-    cursor: pointer;
-}
-.horosa-fengshui-marker-row.active { border-color: var(--horosa-accent, #c9a86a); }
-.horosa-fengshui-marker-chip { display: flex; align-items: center; gap: 6px; }
-.horosa-fengshui-chip-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
-.horosa-fengshui-marker-meta { font-size: var(--horosa-fs-small); color: var(--horosa-text-secondary, #888); }
-.horosa-fengshui-marker-status { font-size: var(--horosa-fs-small); }
-.horosa-fengshui-marker-status.ok { color: var(--fs-good, #2e9e6b); }
-.horosa-fengshui-marker-status.warn { color: var(--fs-bad, #d0584a); }
-.horosa-fengshui-summary { margin-top: 10px; font-size: var(--horosa-fs-small); color: var(--horosa-text-secondary, #888); }
-.horosa-fengshui-tips { padding-left: 18px; margin: 0; }
-.horosa-fengshui-tips li { margin-bottom: 6px; color: var(--horosa-text-secondary, #888); }
-/* 模式切换居中 + 盘面样式 + 判定升级 + 成員/卦象（风水增强） */
-.horosa-fengshui-quickbar-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; justify-content: center; z-index: 2; }
-.horosa-fengshui-quickbar-center .xq-segmented { width: 240px; min-width: 240px; }
-.horosa-fengshui-score-row { display: flex; gap: 10px; align-items: stretch; margin-bottom: 10px; }
-.horosa-fengshui-score-ring { width: 66px; height: 66px; border-radius: 50%; flex: 0 0 66px; display: flex; align-items: center; justify-content: center; --fs-ring: var(--horosa-gold, #c0883a); --fs-ring-track: var(--horosa-border-soft, rgba(148,163,184,.25)); }
-.horosa-fengshui-score-ring .ring-inner { width: 52px; height: 52px; border-radius: 50%; background: var(--horosa-surface-raised, #fff); display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.horosa-fengshui-score-ring .num { font-size: 19px; font-weight: 800; line-height: 1; color: var(--fs-ring); }
-.horosa-fengshui-score-box { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 0 0 auto; }
-.horosa-fengshui-score-box .lbl { font-size: var(--horosa-fs-caption); color: var(--horosa-text-secondary, #888); margin-top: 1px; }
-.horosa-fengshui-score-ring.grade-\5409 { --fs-ring: var(--horosa-gold, #c0883a); }
-.horosa-fengshui-score-ring.grade-\5e73 { --fs-ring: var(--fs-info, #1497a8); }
-.horosa-fengshui-score-ring.grade-\6149 { --fs-ring: var(--horosa-danger, #cf1322); }
-.horosa-fengshui-dragon-card { flex: 1; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--horosa-border-soft, rgba(148,163,184,.28)); background: var(--horosa-surface-solid, rgba(255,255,255,.02)); }
-.horosa-fengshui-dragon-card .dt-head { font-size: var(--horosa-fs-body); font-weight: 700; color: var(--horosa-gold, #c0883a); }
-.horosa-fengshui-dragon-card .dt-text { font-size: var(--horosa-fs-small); color: var(--horosa-text-secondary, #888); margin-top: 3px; line-height: 1.5; }
-.horosa-fengshui-dragon-card.hint .dt-head { color: var(--horosa-text-secondary, #888); }
-.horosa-fengshui-harm-line { font-size: var(--horosa-fs-small); color: var(--horosa-danger, #cf1322); margin-top: 4px; line-height: 1.5; }
-.horosa-fengshui-marker-main { display: flex; align-items: center; gap: 8px; }
-.horosa-fengshui-nudge { display: inline-flex; align-items: center; gap: 2px; font-size: var(--horosa-fs-small); color: var(--horosa-text-secondary, #888); .ant-btn { min-width: 26px; padding: 0 5px; } }
-.horosa-fengshui-marker-actions { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
-.horosa-fengshui-probe-list { margin-top: 10px; }
-.horosa-fengshui-probe-item { font-size: var(--horosa-fs-small); color: var(--horosa-text-secondary, #888); line-height: 1.7; }
-.horosa-fengshui-member-row { padding: 8px; border: 1px solid var(--horosa-border-soft, rgba(148,163,184,.24)); border-radius: 8px; margin-bottom: 8px; }
-.horosa-fengshui-member-line { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
-.horosa-fengshui-member-mini { font-size: var(--horosa-fs-small); color: var(--horosa-text-secondary, #888); }
-.horosa-fengshui-member-preview { font-size: var(--horosa-fs-small); font-weight: 600; color: var(--horosa-gold, #c0883a); }
-.horosa-fengshui-bagua-list { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
-.horosa-fengshui-bagua-card { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--horosa-border, rgba(76,98,134,.16)); border-left-width: 3px; background: var(--horosa-surface-solid, rgba(255,255,255,.02)); }
-.horosa-fengshui-bagua-card.cat-auspicious { border-left-color: var(--horosa-gold, #c0883a); }
-.horosa-fengshui-bagua-card.cat-mild { border-left-color: var(--fs-info, #1497a8); }
-.horosa-fengshui-bagua-card.cat-neutral { border-left-color: var(--fs-neutral, #8a8f95); }
-.horosa-fengshui-bagua-card.cat-caution { border-left-color: var(--horosa-danger, #cf1322); }
-.horosa-fengshui-bagua-card .bg-head { font-size: var(--horosa-fs-body-lg); color: var(--horosa-text, #222); }
-.horosa-fengshui-bagua-card .bg-tag { font-size: var(--horosa-fs-caption); color: var(--horosa-text-secondary, #888); }
-.horosa-fengshui-bagua-card .bg-compose { font-size: var(--horosa-fs-small); color: var(--horosa-text-secondary, #888); margin: 4px 0; }
-.horosa-fengshui-bagua-card .bg-row { font-size: var(--horosa-fs-small); line-height: 1.6; color: var(--horosa-text-soft, #555); margin-top: 2px; }
-.horosa-fengshui-bagua-card .bg-row b { color: var(--horosa-gold, #c0883a); margin-right: 4px; font-weight: 600; }
-.horosa-fengshui-bagua-card .bg-timing { font-size: var(--horosa-fs-small); margin-top: 5px; color: var(--fs-info, #1497a8); }
-.horosa-fengshui-bagua-card .bg-footer { font-size: var(--horosa-fs-caption); color: var(--horosa-text-secondary, #888); margin-top: 5px; }
-.horosa-fengshui-tips-collapse { margin: 6px 0; }
-/* 八卦阳宅成熟重构：极简左栏调色板 + 卦象卡 + 四类象 + 暗黑修复 */
-.horosa-fengshui-side-single { height: 100%; overflow-y: auto; }
-.horosa-fengshui-help { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; margin-left: 5px; border-radius: 50%; font-size: var(--horosa-fs-caption); line-height: 1; cursor: help; background: var(--horosa-border-soft, rgba(148,163,184,.3)); color: var(--horosa-text-soft, #666); vertical-align: middle; }
-.horosa-fengshui-palette { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; }
-.horosa-fengshui-chip { appearance: none; cursor: pointer; font-size: var(--horosa-fs-small); padding: 4px 11px; border-radius: 14px; border: 1px solid var(--horosa-border-soft, rgba(148,163,184,.3)); background: var(--horosa-surface-solid, rgba(255,255,255,.02)); color: var(--horosa-text-soft, #555); transition: all .15s ease; }
-.horosa-fengshui-chip:hover:not(:disabled) { border-color: var(--chip, var(--horosa-gold, #c0883a)); color: var(--horosa-text, #222); }
-/* 选中片 = 标记色板实底(定色,两主题同值)+ 白字;色板每色压白字 ≥ 3:1(最浅 #c0883a 3.1)。没给 --chip 时回落定色青铜 #9a6a25(白字 4.7),不回落随主题变浅的金 */
-.horosa-fengshui-chip.active { border-color: var(--chip, #9a6a25); color: #fff; background: var(--chip, #9a6a25); box-shadow: 0 1px 6px rgba(0,0,0,.18); }
-.horosa-fengshui-chip:disabled { opacity: .45; cursor: not-allowed; }
-.horosa-fengshui-section-title { font-size: var(--horosa-fs-body); font-weight: 700; color: var(--horosa-text, #222); margin: 12px 8px 6px; }
-.horosa-fengshui-empty-hint { font-size: var(--horosa-fs-small); color: var(--horosa-text-secondary, #888); padding: 16px 8px; text-align: center; line-height: 1.6; }
-.horosa-fengshui-bagua-wrap { padding: 4px 2px 10px; height: 100%; overflow-y: auto; }
-.horosa-fengshui-marker-name { font-size: var(--horosa-fs-body); color: var(--horosa-text, #222); font-weight: 600; }
-.horosa-fengshui-marker-meta { font-size: var(--horosa-fs-small); color: var(--horosa-text-secondary, #888); }
-.horosa-fengshui-pill { margin-left: auto; font-size: var(--horosa-fs-caption); padding: 1px 8px; border-radius: 10px; white-space: nowrap; }
-.horosa-fengshui-pill.ok { background: var(--fs-info-soft, rgba(20,151,168,.14)); color: var(--fs-info, #1497a8); }
-.horosa-fengshui-pill.warn { background: rgba(207,19,34,.12); color: var(--horosa-danger, #cf1322); }
-.horosa-fengshui-hex-stack { display: flex; flex-direction: column; gap: 3px; margin: 7px 0; padding: 7px 9px; border-radius: 7px; background: var(--horosa-panel-soft, rgba(127,127,127,.06)); }
-.horosa-fengshui-hex-stack .hx-line { display: flex; align-items: center; gap: 8px; }
-.horosa-fengshui-hex-stack .hx-key { font-size: var(--horosa-fs-caption); color: var(--horosa-text-secondary, #888); width: 46px; }
-.horosa-fengshui-hex-stack .hx-gua { font-size: 17px; font-weight: 800; color: var(--horosa-gold, #c0883a); width: 22px; text-align: center; }
-.horosa-fengshui-hex-stack .hx-sub { font-size: var(--horosa-fs-small); color: var(--horosa-text-soft, #555); }
-.horosa-fengshui-bagua-card .bg-badges { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 6px; }
-.horosa-fengshui-bagua-card .bg-badge { font-size: var(--horosa-fs-caption); padding: 1px 8px; border-radius: 10px; background: var(--horosa-panel-soft, rgba(127,127,127,.1)); color: var(--horosa-text-soft, #555); }
-.horosa-fengshui-bagua-card .bg-badge.time { background: var(--fs-info-soft, rgba(20,151,168,.14)); color: var(--fs-info, #1497a8); }
-.horosa-fengshui-bagua-card .bg-badge.up { background: rgba(192,136,58,.16); color: var(--horosa-gold, #c0883a); }
-.horosa-fengshui-bagua-card .bg-badge.down { background: rgba(207,19,34,.12); color: var(--horosa-danger, #cf1322); }
-.horosa-fengshui-bagua-card .bg-badge.same { background: rgba(192,136,58,.16); color: var(--horosa-gold, #c0883a); font-weight: 600; }
-.horosa-fengshui-bagua-card .bg-foot-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
-.horosa-fengshui-feature-list { display: flex; flex-direction: column; gap: 7px; padding: 0 8px 10px; }
-.horosa-fengshui-feature-row { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--horosa-border, rgba(76,98,134,.16)); border-left-width: 3px; background: var(--horosa-surface-solid, rgba(255,255,255,.02)); }
-.horosa-fengshui-feature-row.cat-auspicious { border-left-color: var(--horosa-gold, #c0883a); }
-.horosa-fengshui-feature-row.cat-neutral { border-left-color: var(--fs-neutral, #8a8f95); }
-.horosa-fengshui-feature-row.cat-caution { border-left-color: var(--horosa-danger, #cf1322); }
-.horosa-fengshui-feature-row .ft-main { display: flex; align-items: center; gap: 8px; }
-.horosa-fengshui-feature-row .ft-main > :last-child { margin-left: auto; }
-.horosa-fengshui-feature-row .ft-name { font-size: var(--horosa-fs-body); font-weight: 600; color: var(--horosa-text, #222); }
-.horosa-fengshui-feature-row .ft-meta { font-size: var(--horosa-fs-small); color: var(--horosa-text-secondary, #888); }
-.horosa-fengshui-feature-row .ft-text { font-size: var(--horosa-fs-small); line-height: 1.6; color: var(--horosa-text-soft, #555); margin-top: 5px; }
-/* 暗黑修复：使用要点等折叠头/内容用变量色（antd ghost 默认色在暗底几乎隐形）*/
-.horosa-fengshui-tips-collapse .ant-collapse-header { color: var(--horosa-text-soft, #555) !important; padding: 6px 0 6px 18px !important; font-size: var(--horosa-fs-small); }
-.horosa-fengshui-tips-collapse .ant-collapse-header .ant-collapse-arrow { color: var(--horosa-text-secondary, #888) !important; }
-.horosa-fengshui-tips-collapse .ant-collapse-content { background: transparent !important; border: none !important; }
-.horosa-fengshui-tips-collapse .ant-collapse-content-box { padding: 2px 0 6px 18px !important; }
-/* ── 理气起盘派（八宅/玄空/三合/金锁/乾坤/紫白）工作区 + SVG 盘面令牌 ── */
-.horosa-fengshui-app {
-	--fs-good: var(--horosa-jx-ji, #1f8a4c);
-	--fs-bad: var(--horosa-jx-xiong, #c0392b);
-	/* 观象 P2:补齐语义色三件(信息青/中性灰/信息软底),消散点裸色;暗黑档在下方同步提亮。 */
-	--fs-info: #1497a8;
-	--fs-info-soft: rgba(20,151,168,.14);
-	--fs-neutral: #8a8f95;
-	--fs-text: var(--horosa-text, #222);
-	--fs-muted: var(--horosa-muted, #888);
-	--fs-grid: var(--horosa-border, rgba(148,163,184,.28));
-	--fs-cell: var(--horosa-panel-soft, rgba(127,140,170,.05));
-	--fs-tile: rgba(127,140,170,.10);
-	--fs-cell-hot: var(--horosa-accent-soft, rgba(216,173,99,.14));
-	--fs-good-soft: rgba(31,138,76,.13);
-	--fs-bad-soft: rgba(192,57,43,.12);
-	--fs-accent: var(--horosa-accent, #c0883a);
-	--fs-gold: var(--horosa-gold, #c0883a);
-	--fs-zuo: rgba(47,125,241,.18); /* 数据色(风水坐山方位标识,暗色亦为蓝),不随主题金化 */
-	--fs-xiang: var(--horosa-gold-soft, rgba(216,173,99,.20));
-	/* 罗经/线法/圆图 环格底色（语义三档，比 -soft 更淡，多环叠加不糊） */
+	/* 建立高度收束:令 height:100% 稳定解析、内部 flex 列被约束到可视高而非撑到内容高(否则左右栏末项被 tabpane 裁掉、滚不到) */
+	--fs-good: var(--horosa-jx-ji);
+	--fs-bad: var(--horosa-jx-xiong);
+	/* 气位(红)、水位(蓝):这一法自己的两色 */
+	--fs-wind: #ab3527;
+	--fs-water: #265a99;
+	--fs-text: var(--horosa-text);
+	--fs-muted: var(--horosa-muted);
+	--fs-grid: var(--horosa-border);
+	--fs-tile: rgba(107,92,66,.055);
+	--fs-gold: var(--horosa-gold);
+	--fs-zuo: var(--horosa-accent-soft);
+	--fs-xiang: var(--horosa-gold-soft);
+	/* 罗经 / 线法 / 圆图环格底色(语义三档,多环叠加不糊) */
 	--fs-good-bg: rgba(31,138,76,.15);
 	--fs-bad-bg: rgba(192,57,43,.14);
 	--fs-gold-bg: rgba(184,134,47,.13);
+	--fs-good-line: rgba(31,138,76,.5);
+	--fs-bad-line: rgba(192,57,43,.5);
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 1080px;
+	min-height: 0;
+	overflow: hidden;
+	color: var(--horosa-text);
 }
-:root:not([data-horosa-appearance='light']) .horosa-fengshui-app { --fs-good: #4cc985; --fs-bad: #ef6d63; --fs-info: #3fb9c9; --fs-info-soft: rgba(63,185,201,.16); --fs-neutral: #9aa0a6; --fs-tile: rgba(231,189,117,.05); --fs-zuo: rgba(120,170,255,.24); --fs-good-bg: rgba(76,201,133,.16); --fs-bad-bg: rgba(239,109,99,.16); --fs-gold-bg: rgba(231,189,117,.13); }
-.horosa-fengshui-liqi-quickhint { font-size: var(--horosa-fs-small); color: var(--horosa-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
-/* 左栏 244→300:理气各派的左栏塞的是三选项按钮组与长标签(如「赖公(人盘中针)」),
-   244px 下按钮组要折成三行、下拉标签也挤。户型图阳宅两法不走本 grid,不受影响。 */
-/* 三栏下限带「栅格自身宽 %」:放大档栏宽只剩九百来 px 时三栏定值之和(300 + 300 + 356 + 间距)比栅格宽,整块被 overflow:hidden 裁掉右栏一截、
-   中栏盘面也加不了宽(盘面最小字下限加的宽先被溢出吃掉、判成定死);常规宽度三栏仍是 300 / 余宽 / 356,逐像素不变。 */
-.horosa-fengshui-liqi { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: ~"minmax(min(300px, 30%), 300px) minmax(min(300px, 30%), 1fr) minmax(min(356px, 34%), 356px)"; gap: 12px; padding: 12px 14px 16px; overflow: hidden; }
-/* 左 · 排盘参数卡 */
-.horosa-fengshui-liqi-params { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 13px; padding: 15px 13px; border: 1px solid var(--horosa-border); border-radius: 12px; background: var(--horosa-surface-raised); box-shadow: 0 1px 4px rgba(0,0,0,.05); align-content: flex-start; }
-.horosa-fengshui-liqi-field { display: flex; flex-direction: column; gap: 6px; }
-.horosa-fengshui-liqi-field > span { font-size: 11.5px; font-weight: 600; letter-spacing: .02em; color: var(--horosa-muted); }
-.horosa-fengshui-liqi-field .xq-select, .horosa-fengshui-liqi-field .xq-segmented { width: 100%; }
-.horosa-fengshui-liqi-field .ant-input-number { width: 100%; }
+:root:not([data-horosa-appearance='light']) .horosa-fengshui-app { --fs-wind: #f08b7e; --fs-water: #8db9ec; --fs-tile: rgba(231,189,117,.05); --fs-good-bg: rgba(76,201,133,.16); --fs-bad-bg: rgba(239,109,99,.16); --fs-gold-bg: rgba(231,189,117,.13); --fs-good-line: rgba(76,201,133,.45); --fs-bad-line: rgba(239,109,99,.45); }
+.fsd-body { display: flex; flex: 1 1 auto; min-height: 0; padding-top: 4px; }
+.fsd-main { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; }
+.fsd-app > .fsd-dock { flex: none; width: 100%; min-width: 0; }
+
+/* ── 右侧竖排:二十种看法分六组,一屏放下 ── */
+.fsd-rail.ant-tabs { flex: none; height: 100%; min-height: 0; }
+.fsd-rail.ant-tabs > .ant-tabs-content-holder { display: none; }
+.fsd-rail.ant-tabs > .ant-tabs-nav {
+	--horosa-rail-tint: var(--horosa-nav-bg);
+	width: 104px;
+	height: 100%;
+	min-height: 0;
+	margin: 0;
+	padding: 6px 0;
+	border-left: 1px solid var(--horosa-border);
+	background: var(--horosa-rail-tint);
+}
+.fsd-rail.xq-tabs-rail.ant-tabs-right > .xq-tab-rail > .xq-tab-rail-wrap > .ant-tabs-nav-list { height: 100%; padding-bottom: 0; }
+/* 窗口矮时每行先让出空白(最少留 23px),再不够才滚动 */
+.fsd-rail.xq-tabs-rail.ant-tabs > .ant-tabs-nav .ant-tabs-tab { flex: 0 1 29px; min-height: 25px; padding: 2px 8px; font-size: var(--horosa-fs-body); line-height: 1.35; }
+.fsd-rail.xq-tabs-rail.ant-tabs > .ant-tabs-nav .ant-tabs-tab-active { background: var(--horosa-accent-soft); }
+.fsd-rail.xq-tabs-rail.ant-tabs > .ant-tabs-nav .ant-tabs-tab-disabled { flex: 0 1 28px; align-items: flex-end; min-height: 19px; margin: 0; padding: 0 8px 1px; background: none; cursor: default; }
+.fsd-rail.xq-tabs-rail.ant-tabs > .ant-tabs-nav .ant-tabs-tab-disabled:first-child { flex-basis: 19px; }
+.fsd-rail .fsd-rail-group { color: var(--horosa-muted); font-size: var(--horosa-fs-caption); letter-spacing: .06em; }
+.fsd-rail .fsd-rail-item { display: block; overflow-wrap: break-word; white-space: normal; }
+/* 英文 / 日文:名字长,竖排放宽一档、行高照中文收紧,二十种仍在一屏里 */
+:root:is([data-horosa-script='en'], [data-horosa-script='ja']) .horosa-workspace-shell .fsd-rail.xq-tabs-rail.ant-tabs.ant-tabs-right > .ant-tabs-nav { width: 164px; }
+:root:is([data-horosa-script='en'], [data-horosa-script='ja']) .horosa-workspace-shell .fsd-rail.xq-tabs-rail.ant-tabs.ant-tabs-right > .ant-tabs-nav .ant-tabs-tab { flex: none; min-height: 26px; padding: 2px 8px; }
+:root:is([data-horosa-script='en'], [data-horosa-script='ja']) .horosa-workspace-shell .fsd-rail.xq-tabs-rail.ant-tabs.ant-tabs-right > .ant-tabs-nav .ant-tabs-tab-disabled { min-height: 0; padding: 7px 8px 0; }
+
+/* ── 三栏 ── */
+/* 三栏下限带「栅格自身宽 %」:放大档栏宽只剩九百来 px 时三栏定值之和比栅格宽,整块会被裁掉右栏一截;常规宽度三栏是 300 / 余宽 / 356 */
+.horosa-fengshui-liqi { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: ~"minmax(min(300px, 30%), 300px) minmax(min(300px, 30%), 1fr) minmax(min(356px, 34%), 356px)"; gap: 4px; padding: 0 4px 0 0; overflow: hidden; }
+.fsd-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: ~"minmax(min(300px, 30%), 300px) minmax(min(300px, 30%), 1fr) minmax(min(356px, 34%), 356px)"; grid-template-rows: minmax(0, 1fr); gap: 4px; padding: 0 4px 0 0; overflow: hidden; }
+.fsd-panel { box-sizing: border-box; min-width: 0; min-height: 0; border: 1px solid var(--horosa-border); border-radius: 6px; background: var(--horosa-surface); }
+.fsd-left { display: flex; flex-direction: column; gap: 10px; padding: 12px; overflow-y: auto; }
+.fsd-left > * { flex: none; }
+.fsd-left input::placeholder { color: var(--horosa-muted); }
+.fsd-center { display: flex; flex-direction: column; overflow: hidden; }
+.fsd-right { display: flex; flex-direction: column; overflow: hidden; }
+
+/* ── 左栏的字段 ── */
+.fsd-fields { display: flex; flex-direction: column; gap: 8px; }
+.fsd-field { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: center; gap: 2px 8px; border-radius: 6px; }
+.fsd-field.is-stacked { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.fsd-field-label { color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); line-height: 1.45; }
+.fsd-field-body { min-width: 0; }
+.fsd-field-body .ant-select, .fsd-field-body .ant-input-number, .fsd-field-body .xq-segmented { width: 100%; }
+.fsd-field-hint { grid-column: 2; color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); line-height: 1.5; }
+.fsd-field.is-stacked .fsd-field-hint { grid-column: 1; }
+/* 从中栏的话里点过来的那一项:亮一下告诉人在哪 */
+.fsd-field.is-called { outline: 2px solid var(--horosa-accent); outline-offset: 4px; }
+.fsd-axis { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto auto; align-items: center; gap: 6px; }
+.fsd-axis > i { color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); font-style: normal; }
+/* 英文里「山」「向」两个词太长,上面的名目已经说了先坐后向,这里不再写 */
+:root[data-horosa-script='en'] .fsd-axis { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+:root[data-horosa-script='en'] .fsd-axis > i { display: none; }
+.fsd-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.fsd-under { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin-top: 5px; font-size: var(--horosa-fs-small); line-height: 1.5; }
+.fsd-person { display: inline-flex; flex-wrap: wrap; gap: 2px 12px; min-width: 0; }
+.fsd-dim { color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); line-height: 1.55; }
+.fsd-check { min-width: 0; font-size: var(--horosa-fs-body); line-height: 1.5; }
+.fsd-check .ant-checkbox-wrapper { display: flex; align-items: flex-start; white-space: normal; }
+.fsd-check .ant-checkbox-wrapper > span:last-child { min-width: 0; overflow-wrap: break-word; }
+.fsd-subhead { margin-top: 4px; color: var(--horosa-accent-strong); font-size: var(--horosa-fs-small); font-weight: 600; }
+.fsd-group { display: flex; flex-direction: column; gap: 6px; }
+.horosa-settings-popover-panel.fsd-pop { width: 320px; }
+.horosa-settings-popover-panel.fsd-pop-dial { width: auto; }
+.fsd-link { padding: 0; border: 0; background: none; color: var(--horosa-accent-strong); font: inherit; font-size: var(--horosa-fs-small); line-height: 1.5; text-align: left; cursor: pointer; }
+.fsd-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.fsd-link:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 2px; border-radius: 3px; }
+.fsd-link.is-line { display: block; }
 // 日期块:全站时间组件自带的块间距在这里不要(本栏的字段间距由网格给)
 .horosa-fengshui-liqi-date .horosa-compact-time { margin: 0; }
-/* 中 · 盘面舞台 */
-.horosa-fengshui-liqi-chart { min-height: 0; display: flex; align-items: flex-start; justify-content: center; overflow: auto; padding: 8px 6px; }
-/* 理气盘 SVG 文字去描边:上层 stroke 经 SVG 继承泄漏到 <text>(字体外暗色描边)→ 逐盘重置无描边 + fill 优先;瓦片/环线 path 自带 stroke 属性不受影响。 */
+.fsd-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+:root[data-horosa-script='en'] .fsd-chips { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+.fsd-chip { min-width: 0; max-width: 100%; padding: 4px 8px; border: 1px solid var(--horosa-border); border-radius: 8px; background: none; color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); line-height: 1.5; overflow-wrap: break-word; cursor: pointer; }
+.fsd-chip:hover { border-color: var(--horosa-border-strong); color: var(--horosa-text); }
+.fsd-chip.is-on { border-color: var(--horosa-accent); background: var(--horosa-accent-soft); color: var(--horosa-accent-strong); font-weight: 600; }
+.fsd-chip:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 2px; }
+/* 八方实况:一方一行 */
+.fsd-octants { display: flex; flex-direction: column; gap: 6px; }
+.fsd-octant { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; gap: 8px; }
+.fsd-octant-name { display: flex; align-items: baseline; justify-content: space-between; column-gap: 10px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); }
+.fsd-octants.is-wide .fsd-octant { grid-template-columns: 76px minmax(0, 1fr); }
+:root[data-horosa-script='en'] .fsd-octants .fsd-octant { grid-template-columns: 104px minmax(0, 1fr); }
+:root[data-horosa-script='en'] .fsd-octants .fsd-octant-name { flex-wrap: wrap; justify-content: flex-start; gap: 0 6px; }
+.fsd-octant-name b { font-weight: 500; }
+.fsd-octant-name i { color: var(--horosa-muted); font-size: var(--horosa-fs-small); font-style: normal; }
+.fsd-octant.is-set .fsd-octant-name b, .fsd-octant.is-hover .fsd-octant-name b { color: var(--horosa-accent-strong); }
+.fsd-octant .ant-select, .fsd-octant .xq-segmented { width: 100%; }
+
+/* ── 中栏:结论 ── */
+.fsd-headline { flex: none; padding: 18px 24px 12px; }
+.fsd-headline p { margin: 0; }
+.fsd-eyebrow { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); line-height: 1.6; }
+.fsd-title { margin: 2px 0 0; color: var(--horosa-text); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title); font-weight: 700; line-height: 1.35; text-wrap: balance; }
+/* 几句并排的结论:在句与句之间换行,一句不拆开 */
+.fsd-phrase { display: inline-block; }
+.fsd-title.is-mono { font-family: var(--horosa-font-ui); font-weight: 600; font-variant-numeric: tabular-nums; }
+.fsd-title.is-good { color: var(--fs-good); }
+.fsd-title.is-bad { color: var(--fs-bad); }
+.fsd-headline .fsd-lead { max-width: 640px; margin-top: 6px; color: var(--horosa-text); font-size: var(--horosa-fs-body-lg); line-height: 1.7; text-wrap: pretty; }
+.fsd-headline .fsd-lead.is-more { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 2px; color: var(--horosa-text-soft); }
+.fsd-lead .fsd-link { font-size: var(--horosa-fs-body-lg); }
+.fsd-lead .is-good { color: var(--fs-good); }
+.fsd-lead .is-bad { color: var(--fs-bad); }
+.fsd-headline .fsd-tags { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; font-size: var(--horosa-fs-body); line-height: 1.6; }
+.fsd-tag { color: var(--horosa-text-soft); }
+.fsd-tag.is-good { color: var(--fs-good); }
+.fsd-tag.is-bad { color: var(--fs-bad); }
+
+/* ── 中栏:盘 ── */
+.fsd-stage { display: flex; flex: 1 1 auto; min-height: 0; padding: 4px 16px 12px; overflow: auto; }
+.fsd-stage.is-free { padding: 4px 24px 20px; }
+.fsd-stage > * { margin: auto; }
+.fsd-stage-inner { display: flex; flex-direction: column; align-items: center; gap: 18px; width: 100%; min-width: 0; margin: auto; }
+.fsd-stage-sub { align-self: stretch; margin: 0; color: var(--horosa-text); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title-sm); font-weight: 500; }
+.fsd-stage-sub small { margin-left: 10px; color: var(--horosa-text-soft); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-small); }
+/* 中栏出两件以上时竖排(主盘在上、副图在下) */
+.horosa-fengshui-chart-stack { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; min-width: 0; }
+.fsd-fit { max-width: 100%; }
+.fsd-stagebar .xq-segmented.ant-radio-group { flex: 0 0 auto; width: auto; }
+.fsd-legend { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); }
+.fsd-legend i { font-style: normal; }
+.fsd-legend .is-wang { color: var(--horosa-accent-strong); }
+.fsd-legend .is-good { color: var(--fs-good); }
+.fsd-stagebar { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; padding: 10px 16px 12px; border-top: 1px solid var(--horosa-border); }
+.fsd-stagebar-item { display: inline-flex; align-items: center; gap: 8px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); }
+
+/* 九宫盘:外圈二十四山,里面九格;吉凶只用字色与一道细边 */
+.fsd-figure { flex: none; }
+.fsd-board { position: relative; flex: none; border: 1px solid var(--horosa-border-strong); border-radius: 8px; }
+.fsd-shan { position: absolute; display: flex; align-items: center; gap: 2px; transform: translate(-50%, -50%); color: var(--horosa-muted); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-body-lg); line-height: 1; }
+.fsd-shan b { font-weight: 500; }
+.fsd-shan i { font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-caption); font-style: normal; }
+.fsd-shan.is-axis { flex-direction: column; color: var(--horosa-accent-strong); }
+.fsd-shan.is-axis b { font-weight: 700; }
+.fsd-board-cells { position: absolute; inset: var(--fsd-band); display: grid; grid-template-rows: repeat(3, minmax(~"min(40px, 33%)", 1fr)); grid-template-columns: repeat(3, minmax(~"min(40px, 33%)", 1fr)); border: solid var(--horosa-border); border-width: 1px 0 0 1px; }
+.fsd-cell { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 24px 6px 8px; border: solid var(--horosa-border); border-width: 0 1px 1px 0; border-radius: 0; background: none; color: var(--horosa-text); font: inherit; text-align: center; }
+button.fsd-cell { cursor: pointer; }
+.fsd-cell.is-center { background: var(--horosa-panel-soft); }
+.fsd-cell.is-good { box-shadow: inset 0 0 0 1px var(--fs-good-line); }
+.fsd-cell.is-bad { box-shadow: inset 0 0 0 1px var(--fs-bad-line); }
+button.fsd-cell:hover, .fsd-cell.is-hover { background: var(--horosa-accent-soft); }
+.fsd-figure:not([data-figure-taking]) .fsd-cell.is-picked { z-index: 1; background: var(--horosa-accent-soft); box-shadow: inset 0 0 0 2px var(--horosa-accent); }
+.fsd-cell:focus-visible { z-index: 2; outline: var(--horosa-focus-outline); outline-offset: -4px; }
+.fsd-cell-dir { position: absolute; top: 7px; left: 9px; display: flex; align-items: baseline; gap: 5px; font-size: var(--horosa-fs-body); line-height: 1.2; }
+.fsd-cell-dir b { color: var(--horosa-text-soft); font-weight: 500; }
+.fsd-cell-dir i { color: var(--horosa-muted); font-size: var(--horosa-fs-small); font-style: normal; }
+.fsd-cell-axis { position: absolute; top: 7px; right: 9px; color: var(--horosa-accent-strong); font-size: var(--horosa-fs-small); line-height: 1.3; }
+.fsd-cell-main { display: flex; align-items: baseline; justify-content: center; gap: 14px; font-family: var(--horosa-font-ui); font-size: ~"clamp(20px, calc(var(--fsd-cell) * 0.22), 44px)"; line-height: 1.1; }
+.fsd-cell-main.is-small { font-size: ~"clamp(15px, calc(var(--fsd-cell) * 0.135), 26px)"; }
+:root[data-horosa-script='en'] .fsd-board .fsd-cell-main.is-word { font-size: ~"clamp(16px, calc(var(--fsd-cell) * 0.155), 30px)"; }
+.fsd-cell-main b { font-weight: 600; }
+.fsd-cell-word { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; overflow-wrap: break-word; }
+.fsd-cell-word i { color: var(--horosa-muted); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-caption); font-style: normal; line-height: 1; }
+.fsd-cell-word.is-wang b { color: var(--horosa-accent-strong); }
+.fsd-cell-word.is-dim b { color: var(--horosa-text-soft); font-weight: 500; }
+.fsd-cell-word.is-good b { color: var(--fs-good); }
+.fsd-cell-word.is-bad b { color: var(--fs-bad); }
+.fsd-cell-sub { color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); line-height: 1.35; }
+.fsd-cell-line { color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); line-height: 1.35; }
+.fsd-cell-line.is-good { color: var(--fs-good); }
+.fsd-cell-line.is-bad { color: var(--fs-bad); }
+.fsd-cell-notes { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.fsd-cell-notes.is-many { flex-flow: row wrap; align-items: baseline; justify-content: center; gap: 0 8px; }
+.fsd-cell-notes.is-many .fsd-cell-sub { flex: 0 0 100%; text-align: center; }
+/* 一方占了四五样:盘小(窗口矮)时收紧行距与字号,不顶到左上角的方位字 */
+.fsd-cell-notes.is-many { margin-top: -3px; }
+.fsd-cell-notes.is-many > :is(.fsd-cell-line, .fsd-cell-sub) { font-size: ~"clamp(var(--horosa-fs-caption), calc(var(--fsd-cell) * 0.09), var(--horosa-fs-small))"; line-height: 1.2; }
+.fsd-cell-notes:empty { display: none; }
+/* 窗口窄、盘小的时候:运、年并成一行,上下两边的坐向字横排,免得顶到框线上 */
+.fsd-board.is-tight .fsd-cell { gap: 3px; }
+.fsd-board.is-tight .fsd-cell-notes { gap: 1px; }
+.fsd-board.is-tight .is-pair + .fsd-cell-notes { flex-flow: row wrap; align-items: baseline; justify-content: center; gap: 0 8px; }
+.fsd-board.is-tight .fsd-shan.is-axis.is-flat { flex-direction: row; }
+:root[data-horosa-script='en'] .fsd-board.is-tight .fsd-shan { font-size: var(--horosa-fs-small); }
+:root[data-horosa-script='en'] .fsd-board.is-tight .fsd-shan.is-axis i, :root[data-horosa-script='en'] .fsd-board.is-tight .fsd-cell-axis { display: none; }
+:root[data-horosa-script='en'] .fsd-board.is-tight .fsd-cell-dir.is-axis b { color: var(--horosa-accent-strong); }
+
+/* 叠在户型图上:屋里只淡染吉凶,字牌挂在外墙外面 */
+.fsd-plan { position: relative; flex: none; }
+.fsd-plan > img { position: absolute; display: block; border-radius: 6px; }
+:root:not([data-horosa-appearance='light']) .fsd-plan > img { filter: brightness(.86) sepia(.28); }
+.fsd-plan-layer { position: absolute; display: block; overflow: visible; }
+.fsd-plan-part { fill: var(--horosa-accent); fill-opacity: 0; stroke: #a87a36; stroke-width: 1.2px; }
+.fsd-plan-part.is-good { fill: #1f8a4c; fill-opacity: ~"calc(var(--fsd-alpha) * 0.36)"; }
+.fsd-plan-part.is-bad { fill: #c0392b; fill-opacity: ~"calc(var(--fsd-alpha) * 0.32)"; }
+.fsd-plan-part.is-hover { stroke-width: 2.6px; }
+.fsd-figure:not([data-figure-taking]) .fsd-plan-part.is-picked { stroke: #8a5a16; stroke-width: 3.4px; }
+.fsd-plan-tag { position: absolute; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; box-sizing: border-box; width: max-content; min-width: 58px; max-width: 132px; padding: 5px 9px 6px; border: 1px solid var(--horosa-border); border-radius: 8px; background: var(--horosa-surface-solid); color: var(--horosa-text); font: inherit; line-height: 1.25; text-align: center; cursor: pointer; }
+.fsd-plan-tag:hover, .fsd-plan-tag.is-hover { border-color: var(--horosa-accent); }
+.fsd-figure:not([data-figure-taking]) .fsd-plan-tag.is-picked { border-color: var(--horosa-accent); box-shadow: 0 0 0 1px var(--horosa-accent); }
+.fsd-plan-tag:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 2px; }
+.fsd-plan-tag.is-center { min-width: 0; transform: translate(-50%, -50%); pointer-events: none; }
+.fsd-plan-tag .fsd-cell-main { gap: 8px; font-size: var(--horosa-fs-title); }
+.fsd-plan-tag .fsd-cell-main.is-small, .fsd-plan-tag.is-center .fsd-cell-main { font-size: var(--horosa-fs-subtitle); }
+.fsd-plan-tag .fsd-cell-word { flex-direction: row; align-items: baseline; gap: 2px; }
+.fsd-plan-tag .fsd-cell-sub { font-size: var(--horosa-fs-small); }
+.fsd-plan-dir { color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); }
+.fsd-plan-mark { position: absolute; z-index: 1; display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 5px; transform: translate(-50%, -50%); border: 1px solid #fff; border-radius: 999px; background: var(--chip, #9a6a25); color: #fff; font-size: var(--horosa-fs-caption); font-style: normal; line-height: 1; white-space: nowrap; pointer-events: none; }
+.fsd-stage-tip { display: flex; flex: none; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 12px; margin: 0; padding: 0 16px 8px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); line-height: 1.6; }
+.fsd-stage-tip .fsd-link { font-size: var(--horosa-fs-body); }
+.fsd-start { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 420px; margin: auto; padding: 24px; text-align: center; }
+.fsd-start h3 { margin: 0; color: var(--horosa-text); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-heading); font-weight: 500; text-wrap: balance; }
+.fsd-start p { margin: 0 0 6px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body-lg); line-height: 1.7; text-wrap: balance; }
+
+/* 二十四山小罗盘(左栏坐向旁弹出) */
+.fsd-dial { width: 320px; margin: 0 auto; }
+.fsd-dial svg { display: block; overflow: visible; touch-action: none; user-select: none; -webkit-user-select: none; }
+.fsd-dial-shan { cursor: pointer; outline: none; }
+.fsd-dial-shan path { fill: none; stroke: var(--horosa-border); pointer-events: all; }
+.fsd-dial-shan text { fill: var(--horosa-text); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-subtitle); pointer-events: none; }
+.fsd-dial-shan:hover path { fill: var(--horosa-accent-soft); }
+.fsd-dial-shan.is-on path { fill: var(--horosa-accent-soft); stroke: var(--horosa-accent); }
+.fsd-dial-shan.is-on text, .fsd-dial-shan.is-back text { fill: var(--horosa-accent-strong); font-weight: 700; }
+.fsd-dial-dir { fill: var(--horosa-muted); font-size: var(--horosa-fs-small); }
+.fsd-dial-core { fill: var(--horosa-panel-soft); stroke: var(--horosa-border); }
+.fsd-dial-needle { stroke: var(--horosa-accent); stroke-width: 3; pointer-events: none; }
+.fsd-dial-track { fill: none; stroke: var(--horosa-border); pointer-events: none; }
+.fsd-dial-knob { cursor: grab; outline: none; }
+.fsd-dial-knob circle { fill: var(--horosa-accent); stroke: var(--horosa-surface-solid); stroke-width: 2; }
+.fsd-dial .fsd-dial-knob:focus-visible, .fsd-dial .fsd-dial-shan:focus-visible { outline: none; }
+.fsd-dial-knob:focus-visible circle { stroke: var(--horosa-text); }
+.fsd-dial-read { fill: var(--horosa-text); font-size: var(--horosa-fs-title-lg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.fsd-dial-sub { fill: var(--horosa-text-soft); font-size: var(--horosa-fs-small); }
+
+/* 逐项分数(形势、水龙) */
+.fsd-scores { display: flex; flex-wrap: wrap; align-self: stretch; gap: 10px 30px; margin: 0; }
+.fsd-score { min-width: 40px; }
+.fsd-score dt { color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); font-weight: 400; line-height: 1.5; }
+.fsd-score dd { margin: 0; color: var(--horosa-text); font-size: var(--horosa-fs-title-lg); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.fsd-score.is-good dd { color: var(--fs-good); }
+.fsd-score.is-bad dd { color: var(--fs-bad); }
+.fsd-cards { width: 100%; }
+.fsd-cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 10px; }
+.fsd-pick { display: flex; flex-direction: column; gap: 3px; padding: 9px 12px; border: 1px solid var(--horosa-border); border-radius: 8px; background: none; color: var(--horosa-text); font: inherit; text-align: left; cursor: pointer; }
+.fsd-pick b { font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title-sm); font-weight: 600; }
+.fsd-pick span { color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); line-height: 1.5; text-wrap: balance; word-break: keep-all; overflow-wrap: break-word; }
+.fsd-pick:hover { border-color: var(--horosa-border-strong); background: var(--horosa-panel-soft); }
+.fsd-pick.is-on { border-color: var(--horosa-accent); background: var(--horosa-accent-soft); }
+.fsd-pick.is-on.is-good b { color: var(--fs-good); }
+.fsd-pick.is-on.is-bad b { color: var(--fs-bad); }
+.fsd-pick:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 2px; }
+
+/* ── 右栏:解读 ── */
+.fsd-right > .fsd-read-tabs.ant-tabs { flex: none; padding: 8px 18px 0; }
+.fsd-read-tabs.ant-tabs > .ant-tabs-nav { margin: 0; }
+.fsd-read-tabs.ant-tabs > .ant-tabs-content-holder { display: none; }
+.fsd-read-body { flex: 1 1 auto; min-height: 0; padding: 14px 18px 24px; overflow-y: auto; }
+.fsd-card { margin: 0 0 20px; }
+.fsd-card-title { margin: 0 0 6px; color: var(--horosa-text); font-size: var(--horosa-fs-body-lg); font-weight: 600; line-height: 1.5; text-wrap: balance; }
+.fsd-row { display: grid; grid-template-columns: ~"minmax(80px, max-content) minmax(0, 1fr)"; align-items: baseline; gap: 0 14px; margin: 0 -8px; padding: 4px 8px; border-radius: 6px; font-size: var(--horosa-fs-body); line-height: 1.65; }
+/* 一张卡片里的值对齐到同一条线:名字最长的那一行定宽窄 */
+@supports (grid-template-columns: subgrid) {
+	.fsd-card { display: grid; grid-template-columns: ~"minmax(80px, max-content) minmax(0, 1fr)"; column-gap: 14px; }
+	.fsd-card > * { grid-column: ~"1 / -1"; min-width: 0; }
+	.fsd-card > .fsd-row:not(.is-long) { grid-template-columns: subgrid; }
+}
+.fsd-row.is-long { grid-template-columns: minmax(0, 1fr); padding: 5px 8px; }
+.fsd-row-k { color: var(--horosa-text-soft); }
+.fsd-row.is-long .fsd-row-k { color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); line-height: 1.5; }
+.fsd-row.is-long .fsd-row-k.is-good { color: var(--fs-good); }
+.fsd-row.is-long .fsd-row-k.is-bad { color: var(--fs-bad); }
+.fsd-row-v { min-width: 0; color: var(--horosa-text); overflow-wrap: break-word; }
+.fsd-row-v.is-good { color: var(--fs-good); }
+.fsd-row-v.is-bad { color: var(--fs-bad); }
+.fsd-row.is-sub { padding-left: 22px; }
+.fsd-row.is-linked { cursor: pointer; }
+.fsd-row.is-linked:hover, .fsd-row.is-hover { background: var(--horosa-accent-soft); }
+.fsd-row.is-linked:focus-visible { outline: var(--horosa-focus-outline); outline-offset: -2px; }
+.fsd-note { margin: 0 0 14px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); line-height: 1.75; }
+.fsd-card .fsd-note { margin: 6px 0 2px; }
+.fsd-quote { margin: 0 0 12px; padding: 10px 14px; border-radius: 8px; background: var(--horosa-panel-soft); }
+.fsd-quote h5 { margin: 0 0 4px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); font-weight: 600; line-height: 1.5; }
+.fsd-quote blockquote { margin: 0; color: var(--horosa-text); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-subtitle); line-height: 1.85; }
+.fsd-quote p { margin: 6px 0 0; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); line-height: 1.7; }
+.fsd-quote figcaption { margin-top: 4px; color: var(--horosa-muted); font-size: var(--horosa-fs-small); }
+.fsd-now { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; color: var(--horosa-accent-strong); }
+.fsd-palace-head { margin: 0 0 14px; }
+.fsd-palace-head h3 { display: flex; align-items: baseline; gap: 8px; margin: 0; color: var(--horosa-text); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-heading); font-weight: 500; line-height: 1.4; }
+.fsd-palace-head h3 i { color: var(--horosa-text-soft); font-size: var(--horosa-fs-title-sm); font-style: normal; }
+.fsd-palace-head h3 em { margin-left: auto; color: var(--horosa-accent-strong); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-small); font-style: normal; }
+.fsd-palace-head p { margin: 2px 0 0; color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); }
+/* 右栏行内动作(几何自动检测「采纳此条」) */
+.fsd-adopt { margin-bottom: 8px; }
+.horosa-fengshui-liqi-adopt { margin: 2px 0 4px; padding: 3px 12px; border: 1px solid var(--horosa-border-strong); border-radius: 7px; background: none; color: var(--horosa-accent-strong); font-size: var(--horosa-fs-small); line-height: 1.6; cursor: pointer; }
+.horosa-fengshui-liqi-adopt:hover { background: var(--horosa-accent-soft); }
+.horosa-fengshui-liqi-adopt:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 2px; }
+
+/* ── 盘面 SVG ── */
+/* 文字去描边:上层 stroke 经 SVG 继承泄漏到 <text> → 逐盘重置无描边 + fill 优先;瓦片 / 环线 path 自带 stroke 属性不受影响 */
 .horosa-fengshui-app svg text { stroke: none; paint-order: fill; }
-/* 右 · 断事卡 */
-.horosa-fengshui-liqi-panel { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; padding-right: 3px; }
-.horosa-fengshui-liqi-card { padding: 12px 14px 13px; border-radius: 12px; border: 1px solid var(--horosa-border); background: var(--horosa-surface-raised); box-shadow: 0 1px 4px rgba(0,0,0,.05); }
-.horosa-fengshui-liqi-card-title { display: flex; align-items: center; gap: 7px; font-size: var(--horosa-fs-body); font-weight: 720; letter-spacing: .01em; color: var(--horosa-gold); margin: 0 0 9px; padding-bottom: 8px; border-bottom: 1px solid var(--horosa-border); }
-.horosa-fengshui-liqi-card-title::before { content: ''; width: 3px; height: 13px; border-radius: 2px; background: var(--horosa-gold); flex: 0 0 auto; }
-.horosa-fengshui-liqi-row { display: grid; grid-template-columns: minmax(60px, auto) 1fr; align-items: baseline; gap: 5px 12px; font-size: var(--horosa-fs-small); line-height: 1.6; padding: 5px 0; border-top: 1px solid var(--horosa-border); }
-.horosa-fengshui-liqi-row:first-of-type { border-top: 0; padding-top: 1px; }
-.horosa-fengshui-liqi-row > span { color: var(--horosa-muted); font-weight: 500; }
-.horosa-fengshui-liqi-row > strong { color: var(--horosa-text); font-weight: 640; text-align: right; overflow-wrap: break-word; overflow-wrap: anywhere; }
-.horosa-fengshui-liqi-row > strong.is-good { color: var(--fs-good); }
-.horosa-fengshui-liqi-row > strong.is-warn { color: var(--fs-bad); }
-.horosa-fengshui-liqi-note { font-size: var(--horosa-fs-small); line-height: 1.65; color: var(--horosa-text-soft); padding: 2px 0; }
-/* 右栏行内动作（几何自动检测「采纳此条」）——自造类名必须同步落样式，否则是裸文本。 */
-.horosa-fengshui-liqi-adopt { display: inline-block; margin: 3px 0 1px; padding: 3px 9px; font-size: 11.5px; font-weight: 600;
-	color: var(--horosa-gold); background: var(--horosa-panel-soft); border: 1px solid var(--horosa-border); border-radius: 7px;
-	cursor: pointer; transition: border-color .15s ease, color .15s ease; }
-.horosa-fengshui-liqi-adopt:hover { border-color: var(--horosa-gold); color: var(--horosa-text); }
-/* 左栏分组小标题（拨砂/九水位/门主灶/形势各纲） */
-.horosa-fengshui-liqi-subhead { font-size: var(--horosa-fs-caption); font-weight: 720; letter-spacing: .04em; color: var(--horosa-gold); margin: 5px 0 -3px; padding-bottom: 4px; border-bottom: 1px dashed var(--horosa-border); }
-/* 峦头 五诀评分盘（中栏，非 SVG） */
-.horosa-fengshui-xingshi-board { width: 100%; max-width: 460px; display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 24px 12px; }
-.horosa-fengshui-xingshi-total { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 150px; height: 150px; border-radius: 50%; justify-content: center; border: 3px solid var(--fs-grid, rgba(127,140,170,.3)); background: var(--fs-tile, rgba(127,140,170,.06)); }
-.horosa-fengshui-xingshi-total.is-good { border-color: var(--fs-good, #2e9c5a); }
-.horosa-fengshui-xingshi-total.is-warn { border-color: var(--fs-bad, #c0392b); }
-.horosa-fengshui-xingshi-total .xt-num { font-size: 40px; font-weight: 800; color: var(--horosa-text); line-height: 1; }
-.horosa-fengshui-xingshi-total .xt-lbl { font-size: var(--horosa-fs-small); color: var(--horosa-muted); text-align: center; padding: 0 8px; }
-.horosa-fengshui-xingshi-bars { width: 100%; display: flex; flex-direction: column; gap: 8px; }
-.horosa-fengshui-xingshi-bar { display: flex; align-items: center; justify-content: space-between; padding: 9px 16px; border-radius: 10px; border: 1px solid var(--horosa-border); background: var(--horosa-surface-raised); }
-.horosa-fengshui-xingshi-bar .xb-key { font-size: var(--horosa-fs-body-lg); font-weight: 700; color: var(--horosa-text); }
-.horosa-fengshui-xingshi-bar .xb-score { font-size: var(--horosa-fs-subtitle); font-weight: 800; color: var(--horosa-muted); }
-.horosa-fengshui-xingshi-bar .xb-score.is-good { color: var(--fs-good, #2e9c5a); }
-.horosa-fengshui-xingshi-bar .xb-score.is-warn { color: var(--fs-bad, #c0392b); }
-/* 综合罗经 / 线法环 / 六十四卦圆图（中栏 SVG 三件） */
 .horosa-fs-luopan, .horosa-fs-xianfa, .horosa-fs-gua64circle { margin: 0 auto; }
 .horosa-fs-luopan { user-select: none; -webkit-user-select: none; }
+.horosa-fs-luopan:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 2px; border-radius: 50%; }
 .horosa-fs-luopan text, .horosa-fs-xianfa text, .horosa-fs-gua64circle text { pointer-events: none; }
-/* 中栏多件竖排容器：.horosa-fengshui-liqi-chart 本身是 row flex（单盘居中），
-   出两件以上时必须套本容器改竖排，否则主盘与副图/图库并排挤成两栏。 */
-.horosa-fengshui-chart-stack { width: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 0; }
-/* 八方盘量测盒:宽度撑满中栏(盘按它与「到视口底的余高」取小,吃满横向空白);
-   盒本身不设高度——高度由盘决定,反过来量它就成了循环依赖。 */
-.horosa-fs-disk-box { width: 100%; min-width: 0; display: flex; justify-content: center; }
-/* 中栏叠加副图（三合线法环 / 大卦并列双卦） */
-.horosa-fengshui-chart-sub { width: 100%; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--horosa-border); display: flex; justify-content: center; }
-/* 罗经层可见性开关（左栏芯片） */
-.horosa-fengshui-layer-toggles { display: flex; flex-wrap: wrap; gap: 5px; }
-.horosa-fs-layer-chip { flex: 0 1 auto; max-width: 100%; padding: 4px 8px; border-radius: 999px; border: 1px solid var(--horosa-border); background: var(--horosa-panel-soft); color: var(--horosa-muted); font-size: var(--horosa-fs-caption); line-height: 1.35; cursor: pointer; transition: background .15s ease, color .15s ease, border-color .15s ease; overflow-wrap: break-word; overflow-wrap: anywhere; }
-.horosa-fs-layer-chip:hover { border-color: var(--horosa-border-strong); color: var(--horosa-text); }
-.horosa-fs-layer-chip.is-on { background: var(--horosa-gold-soft, rgba(216,173,99,.2)); border-color: var(--horosa-gold); color: var(--horosa-gold); font-weight: 700; }
-.horosa-fengshui-layer-quick { display: flex; gap: 6px; }
-.horosa-fengshui-layer-quick > button { flex: 1 1 0; padding: 5px 0; border-radius: 8px; border: 1px solid var(--horosa-border); background: var(--horosa-surface-raised); color: var(--horosa-muted); font-size: 11.5px; cursor: pointer; }
-.horosa-fengshui-layer-quick > button:hover { border-color: var(--horosa-border-strong); color: var(--horosa-text); }
-/* 玄空六法 条目板（中栏，盘下方；右栏另有逐条详解卡） */
-.horosa-fengshui-liufa-board { width: 100%; max-width: 620px; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--horosa-border); display: grid; grid-template-columns: repeat(auto-fit, minmax(178px, 1fr)); gap: 8px; }
-.horosa-fs-liufa-item { padding: 9px 11px 10px; border-radius: 10px; border: 1px solid var(--horosa-border); background: var(--horosa-surface-raised); border-left-width: 3px; border-left-color: var(--horosa-border-strong); }
-.horosa-fs-liufa-item.is-good { border-left-color: var(--fs-good); }
-.horosa-fs-liufa-item.is-warn { border-left-color: var(--fs-bad); }
-.horosa-fs-liufa-item .lf-name { font-size: 12.5px; font-weight: 720; color: var(--horosa-text); margin-bottom: 3px; }
-.horosa-fs-liufa-item.is-good .lf-name { color: var(--fs-good); }
-.horosa-fs-liufa-item.is-warn .lf-name { color: var(--fs-bad); }
-.horosa-fs-liufa-item .lf-verdict { font-size: 11.5px; line-height: 1.5; color: var(--horosa-text-soft); overflow-wrap: break-word; overflow-wrap: anywhere; }
-.horosa-fs-liufa-sum { grid-column: ~"1 / -1"; padding: 8px 12px; border-radius: 10px; text-align: center; font-size: 12.5px; font-weight: 700; border: 1px solid var(--horosa-border); background: var(--horosa-panel-soft); color: var(--horosa-text); }
-.horosa-fs-liufa-sum.is-good { border-color: var(--fs-good); color: var(--fs-good); }
-.horosa-fs-liufa-sum.is-warn { border-color: var(--fs-bad); color: var(--fs-bad); }
-/* 造命四纲分组（右栏） */
-.horosa-fengshui-liqi-subgroup { margin-top: 4px; }
-.horosa-fengshui-liqi-subgroup .horosa-fengshui-liqi-row:first-of-type { border-top: 0; }
-/* 形势形体图库（中栏，图库即选择器） */
-.horosa-fengshui-form-gallery { width: 100%; max-width: 680px; display: flex; flex-direction: column; gap: 18px; padding: 10px 4px 6px; }
-.horosa-fs-form-group { display: flex; flex-direction: column; gap: 9px; }
-.horosa-fs-form-title { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; font-weight: 720; color: var(--horosa-gold); padding-bottom: 6px; border-bottom: 1px solid var(--horosa-border); }
-.horosa-fs-form-title > span { font-size: var(--horosa-fs-caption); font-weight: 500; color: var(--horosa-muted); }
-.horosa-fs-form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
-.horosa-fs-form-card { display: flex; flex-direction: column; gap: 4px; padding: 8px 7px 9px; border-radius: 10px; border: 1px solid var(--horosa-border); background: var(--horosa-surface-raised); cursor: pointer; text-align: center; transition: border-color .15s ease, box-shadow .15s ease, background .15s ease; }
-.horosa-fs-form-card:hover { border-color: var(--horosa-border-strong); box-shadow: 0 2px 8px rgba(0,0,0,.07); }
-.horosa-fs-form-card.is-active { border-color: var(--horosa-gold); background: var(--horosa-gold-soft, rgba(216,173,99,.14)); box-shadow: 0 0 0 1px var(--horosa-gold) inset; }
+/* 形势形体图库(图库即选择器) */
+.horosa-fengshui-form-gallery { display: flex; flex-direction: column; gap: 22px; width: 100%; padding: 4px 0; }
+.horosa-fs-form-group { display: flex; flex-direction: column; gap: 10px; }
+.horosa-fs-form-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; color: var(--horosa-text); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title-sm); font-weight: 500; }
+.horosa-fs-form-title > span { color: var(--horosa-text-soft); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-small); }
+.horosa-fs-form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 8px; }
+.horosa-fs-form-card { display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 9px; border: 1px solid var(--horosa-border); border-radius: 8px; background: none; color: var(--horosa-text); font: inherit; text-align: center; cursor: pointer; }
+.horosa-fs-form-card:hover { border-color: var(--horosa-border-strong); background: var(--horosa-panel-soft); }
+.horosa-fs-form-card.is-active { border-color: var(--horosa-accent); background: var(--horosa-accent-soft); }
+.horosa-fs-form-card:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 2px; }
 .horosa-fs-form-fig { width: 100%; }
-.horosa-fs-form-name { font-size: 12.5px; font-weight: 700; color: var(--horosa-text); }
-.horosa-fs-form-card.is-active .horosa-fs-form-name { color: var(--horosa-gold); }
-.horosa-fs-form-sub { font-size: 10.5px; line-height: 1.4; color: var(--horosa-muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.horosa-fs-form-note { font-size: 11.5px; color: var(--horosa-text-soft); padding-top: 4px; border-top: 1px dashed var(--horosa-border); }
+.horosa-fs-form-name { color: var(--horosa-text); font-size: var(--horosa-fs-body); font-weight: 600; }
+.horosa-fs-form-card.is-active .horosa-fs-form-name { color: var(--horosa-accent-strong); }
+.horosa-fs-form-sub { color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); line-height: 1.45; }
+.horosa-fs-form-note { color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); line-height: 1.6; }
+
+/* ── 户型图两法(纳气、八卦阳宅)── */
+/* 左栏:滑块一行、四选一、图的名字与大小 */
+.fsd-slide { display: grid; grid-template-columns: 74px minmax(0, 1fr) 44px; align-items: center; gap: 2px 8px; }
+.fsd-slide.is-num { grid-template-columns: 74px minmax(0, 1fr) 76px; }
+.fsd-slide .ant-slider { margin: 6px 6px; }
+.fsd-slide-val { color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); font-variant-numeric: tabular-nums; text-align: right; }
+.fsd-quad { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+.fsd-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.fsd-link:disabled { color: var(--horosa-text-disabled); text-decoration: none; cursor: default; }
+.fsd-planfile { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.fsd-planfile b { color: var(--horosa-text); font-size: var(--horosa-fs-body); font-weight: 500; line-height: 1.5; overflow-wrap: break-word; }
+.fsd-planfile > span { display: flex; flex-wrap: wrap; gap: 0 12px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); }
+/* 中栏:画布铺满,工具浮在上面 */
+.fsd-headline-acts { float: right; display: flex; align-items: center; gap: 8px; margin: -2px -8px 6px 16px; }
+.fsd-plancanvas { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; border-top: 1px solid var(--horosa-border); }
+.horosa-fengshui-canvas-host { position: relative; flex: 1 1 auto; min-height: 0; background: var(--horosa-panel-soft); overflow: hidden; }
+.horosa-fengshui-canvas { position: absolute; inset: 0; display: block; }
+.fsd-toolbar { position: absolute; top: 12px; left: 50%; z-index: 3; display: flex; align-items: center; gap: 2px; max-width: calc(100% - 16px); padding: 4px; transform: translateX(-50%); border: 1px solid var(--horosa-border-strong); border-radius: 10px; background: var(--horosa-surface-solid); box-shadow: 0 4px 14px rgba(0,0,0,.14); }
+.fsd-tool { display: inline-flex; flex: none; align-items: center; gap: 5px; height: 32px; padding: 0 9px 0 7px; border: 0; border-radius: 7px; background: none; color: var(--horosa-text); font: inherit; font-size: var(--horosa-fs-body); line-height: 1; white-space: nowrap; cursor: pointer; }
+.fsd-tool.is-bare { justify-content: center; width: 32px; padding: 0; color: var(--horosa-text-soft); }
+.fsd-tool:hover { background: var(--horosa-panel-soft); color: var(--horosa-text); }
+.fsd-tool.is-on { background: var(--horosa-accent-soft); color: var(--horosa-accent-strong); }
+.fsd-toolbar .fsd-tool:disabled { border: 0; background: none; color: var(--horosa-text-disabled); cursor: default; }
+.fsd-tool:focus-visible { outline: var(--horosa-focus-outline); outline-offset: -1px; }
+.fsd-ico { flex: none; display: block; }
+.fsd-tool-gap { flex: none; width: 1px; height: 18px; margin: 0 4px; background: var(--horosa-border); }
+.fsd-toolbar.is-snug .fsd-tool.is-bare { width: 28px; }
+.fsd-toolbar.is-snug .fsd-tool-gap { margin: 0 1px; }
+.fsd-toolbar.is-tiny .fsd-tool-zoom { display: none; }
+.fsd-tool-zoom { min-width: 42px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); font-variant-numeric: tabular-nums; text-align: center; }
+.fsd-palette { position: absolute; top: 64px; bottom: 12px; left: 12px; z-index: 2; display: flex; flex-direction: column; box-sizing: border-box; width: 172px; height: max-content; max-height: calc(100% - 76px); border: 1px solid var(--horosa-border); border-radius: 10px; background: var(--horosa-surface-solid); box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+.fsd-palette.is-over { max-height: calc(100% - 130px); }
+.fsd-palette > header { display: flex; flex: none; align-items: center; justify-content: space-between; column-gap: 10px; padding: 7px 6px 3px 12px; }
+.fsd-palette > header b { color: var(--horosa-text); font-size: var(--horosa-fs-body-lg); font-weight: 600; }
+.fsd-palette-list { flex: 1 1 auto; min-height: 0; padding: 0 12px 8px; overflow-y: auto; }
+.fsd-palette-list h4 { margin: 8px 0 5px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); font-weight: 400; line-height: 1.4; }
+.fsd-palette-list section:first-child h4 { margin-top: 0; }
+.fsd-palette-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.fsd-palette > footer { display: flex; flex: none; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; padding: 7px 12px 9px; border-top: 1px solid var(--horosa-border); }
+.horosa-fengshui-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 4px 9px 4px 7px; border: 1px solid var(--horosa-border); border-radius: 7px; background: none; color: var(--horosa-text); font: inherit; font-size: var(--horosa-fs-small); line-height: 1.35; text-align: left; cursor: pointer; }
+.horosa-fengshui-chip > i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--chip, #9a6a25); }
+.horosa-fengshui-chip:hover { border-color: var(--horosa-border-strong); background: var(--horosa-panel-soft); }
+/* 选中片 = 标记色板实底(定色,两主题同值)+ 白字;色板每色压白字 ≥ 3:1(最浅 #c0883a 3.1)。没给 --chip 时回落定色青铜 #9a6a25(白字 4.7),不回落随主题变浅的金 */
+.horosa-fengshui-chip.active { border-color: var(--chip, #9a6a25); color: #fff; background: var(--chip, #9a6a25); }
+.horosa-fengshui-chip.active > i { background: #fff; }
+.horosa-fengshui-chip:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 1px; }
+.fsd-hint-row { position: absolute; right: 0; bottom: 14px; left: 0; z-index: 2; display: flex; justify-content: center; box-sizing: border-box; padding: 0 14px; pointer-events: none; }
+.fsd-hint { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 14px; margin: 0; padding: 7px 16px; border: 1px solid var(--horosa-accent); border-radius: 10px; background: var(--horosa-surface-solid); color: var(--horosa-text); font-size: var(--horosa-fs-body-lg); line-height: 1.5; box-shadow: 0 4px 14px rgba(0,0,0,.14); pointer-events: auto; }
+.fsd-hint .fsd-link { font-size: var(--horosa-fs-body); }
+.fsd-hint.is-done { border-color: var(--horosa-border); font-size: var(--horosa-fs-body); }
+/* 开始页 */
+.fsd-plan-start { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; padding: 14px 18px 10px; }
+.fsd-drop { position: relative; display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px 16px; box-sizing: border-box; padding: 12px 16px; border: 1.5px dashed var(--horosa-border-strong); border-radius: 10px; }
+.fsd-drop:hover { border-color: var(--horosa-accent); }
+.fsd-drop-hit { position: absolute; inset: 0; cursor: pointer; }
+.fsd-drop > svg { flex: none; width: 22px; height: 22px; color: var(--horosa-gold-ink); pointer-events: none; }
+.fsd-drop h3 { flex: 1 1 200px; margin: 0; color: var(--horosa-text); font-size: var(--horosa-fs-body-lg); font-weight: 500; line-height: 1.5; pointer-events: none; }
+.fsd-drop .xq-button, .fsd-drop .fsd-link { position: relative; }
+/* 整张盘:哪里是哪里 */
+.fsd-disc-over { position: absolute; inset: 0; z-index: 2; display: flex; padding: 10px 18px; background: var(--horosa-surface-solid); }
+.fsd-whole { display: flex; flex: 1 1 0; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+.fsd-whole-scroll { flex: 1 1 0; min-height: 0; overflow: auto; }
+.fsd-whole-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 24px; min-height: 100%; }
+.fsd-whole-in.is-wide { flex-wrap: nowrap; }
+.fsd-disc { flex: none; display: block; }
+.fsd-whole-side { flex: 0 1 212px; min-width: 200px; }
+.fsd-whole-side .fsd-card { margin: 0; }
+.fsd-whole-bar { display: flex; flex: none; justify-content: center; }
+.fsd-whole-bar > * { flex: 0 1 340px; max-width: 340px; }
+.fsd-disc text { font-family: var(--horosa-font-ui); fill: var(--horosa-text); }
+.fsd-disc-ground { fill: var(--horosa-surface); stroke: var(--horosa-border-strong); stroke-width: 1.4; }
+.fsd-disc-tick { fill: none; stroke: var(--horosa-text-soft); stroke-width: 1.1; }
+.fsd-disc text.fsd-disc-deg { fill: var(--horosa-text-soft); font-size: 15px; font-variant-numeric: tabular-nums; }
+.fsd-disc-shan path { fill: none; stroke: var(--horosa-border); stroke-width: 1; }
+.fsd-disc-shan text { font-size: 19px; }
+.fsd-disc-shan.is-zuo path, .fsd-disc-shan.is-xiang path { fill: var(--horosa-accent-soft); }
+.fsd-disc-shan.is-zuo text, .fsd-disc-shan.is-xiang text { fill: var(--horosa-accent-strong); font-weight: 700; }
+.fsd-disc-part { --tone: var(--horosa-accent); --tone-ink: var(--horosa-gold-ink); cursor: pointer; outline: none; }
+.fsd-disc-part.is-wind { --tone: var(--fs-wind); --tone-ink: var(--fs-wind); }
+.fsd-disc-part.is-water { --tone: var(--fs-water); --tone-ink: var(--fs-water); }
+.fsd-disc-part.is-yin { --tone: var(--fs-water); --tone-ink: var(--fs-water); }
+.fsd-disc-part path { fill: var(--tone); fill-opacity: .13; stroke: var(--horosa-border-strong); stroke-width: 1.2; transition: fill-opacity .15s ease; }
+.fsd-disc-part:hover path { fill-opacity: .22; }
+.fsd-disc-part.is-on path { fill-opacity: .32; stroke: var(--horosa-accent); stroke-width: 2.4; }
+.fsd-disc-part:focus-visible path { fill-opacity: .32; stroke: var(--horosa-accent); stroke-width: 2.4; }
+.fsd-disc text.fsd-disc-dir { font-size: 22px; font-weight: 600; }
+.fsd-disc text.fsd-disc-gua { fill: var(--horosa-text); font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fsd-disc text.fsd-disc-kind { fill: var(--tone-ink); font-size: 19px; font-weight: 600; }
+.fsd-disc-core { fill: var(--horosa-surface-solid); stroke: var(--horosa-border-strong); stroke-width: 1.4; }
+.fsd-disc text.fsd-disc-title { font-size: 25px; font-weight: 600; }
+.fsd-disc text.fsd-disc-sub { fill: var(--horosa-text-soft); font-size: 17px; }
+/* 右栏顶上的评分 */
+.fsd-scorebox { display: flex; align-items: center; gap: 14px; margin: 2px 0 14px; padding: 12px 14px; border: 1px solid var(--horosa-border); border-radius: 8px; background: var(--horosa-surface); }
+.fsd-scorebox h4 { display: flex; flex-wrap: wrap; gap: 0 8px; margin: 0; color: var(--horosa-text); font-size: var(--horosa-fs-body-lg); font-weight: 600; line-height: 1.5; }
+.fsd-scorebox p { margin: 2px 0 0; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); line-height: 1.6; text-wrap: pretty; }
+.fsd-scorebox .is-good { color: var(--fs-good); }
+.fsd-scorebox .is-bad { color: var(--fs-bad); }
+.fsd-ring { position: relative; flex: none; width: 76px; color: var(--horosa-text-soft); text-align: center; }
+.fsd-ring.is-good { color: var(--fs-good); }
+.fsd-ring.is-mid { color: var(--horosa-gold-ink); }
+.fsd-ring.is-bad { color: var(--fs-bad); }
+.fsd-ring svg { display: block; fill: none; stroke-width: 7; }
+.fsd-ring .is-track { stroke: var(--horosa-border); }
+.fsd-ring .is-arc { stroke: currentColor; stroke-linecap: round; }
+.fsd-ring > span { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 76px; height: 76px; }
+.fsd-ring b { color: var(--horosa-text); font-size: 22px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.fsd-ring i { font-size: var(--horosa-fs-small); font-style: normal; font-weight: 600; line-height: 1.3; }
+.fsd-ring .is-below { display: block; margin-top: 2px; }
+/* 拖着文件进来 */
+.fsd-main { position: relative; }
+.fsd-drop-veil { position: absolute; inset: 0 4px 0 0; z-index: 20; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--horosa-accent); border-radius: 8px; background: var(--horosa-surface-solid); pointer-events: none; }
+.fsd-drop-veil b { color: var(--horosa-text); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title); font-weight: 700; }
+/* 右栏:一处标记一行,点开才出挪动与删除 */
+.fsd-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.fsd-filters .fsd-chip { display: inline-flex; align-items: baseline; gap: 5px; }
+.fsd-filters small { font-size: var(--horosa-fs-caption); font-variant-numeric: tabular-nums; }
+.fsd-marks { margin: 0 0 20px; padding: 0; list-style: none; }
+.fsd-card > .fsd-marks { margin: 0; }
+.fsd-mark { border-bottom: 1px solid var(--horosa-border); }
+.fsd-mark:last-child { border-bottom: 0; }
+.fsd-mark-line { display: grid; grid-template-columns: 10px minmax(0, auto) minmax(0, 1fr) auto; align-items: baseline; gap: 0 9px; box-sizing: border-box; width: calc(100% + 16px); margin: 0 -8px; padding: 8px; border: 0; border-radius: 6px; background: none; color: var(--horosa-text); font: inherit; font-size: var(--horosa-fs-body); line-height: 1.5; text-align: left; cursor: pointer; }
+.fsd-mark-line:hover, .fsd-mark.is-on > .fsd-mark-line { background: var(--horosa-accent-soft); }
+.fsd-mark-line:focus-visible { outline: var(--horosa-focus-outline); outline-offset: -2px; }
+.fsd-mark-line > i { align-self: center; width: 9px; height: 9px; border-radius: 50%; }
+.fsd-mark-line > b { font-weight: 600; }
+.fsd-mark-where { display: flex; flex-wrap: wrap; gap: 0 8px; min-width: 0; color: var(--horosa-text-soft); }
+.fsd-mark-where .is-wind { color: var(--fs-wind); }
+.fsd-mark-where .is-water { color: var(--fs-water); }
+.fsd-mark-verdict { flex: none; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); font-style: normal; }
+.fsd-mark-verdict.is-good { color: var(--fs-good); }
+.fsd-mark-verdict.is-bad { color: var(--fs-bad); font-weight: 600; }
+.fsd-mark-text { margin: 0; padding: 0 0 9px 19px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); line-height: 1.65; }
+.fsd-mark-body { padding: 2px 0 10px 19px; }
+.fsd-mark-body p { margin: 2px 0 6px; color: var(--horosa-text); font-size: var(--horosa-fs-body); line-height: 1.6; }
+.fsd-mark-body p.is-bad { color: var(--fs-bad); }
+.fsd-mark-body p.is-bad b { margin-right: 8px; font-weight: 600; }
+.fsd-mark-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.fsd-nudge { display: inline-flex; gap: 2px; }
+.fsd-nudge .ant-btn { min-width: 28px; padding: 0 4px; }
+.fsd-list { margin: 0; padding: 0 0 0 18px; color: var(--horosa-text); font-size: var(--horosa-fs-body); line-height: 1.7; }
+.fsd-list li { margin: 0 0 6px; }
+.fsd-list li::marker { color: var(--horosa-muted); }
+/* 每个人一张:卦画、得什么卦、怎么断 */
+.fsd-mark, .fsd-member { scroll-margin: 14px 0; }
+.fsd-member { padding: 0 0 18px; border-bottom: 1px solid var(--horosa-border); }
+.fsd-member:last-child { border-bottom: 0; }
+.fsd-member-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 0 14px; box-sizing: border-box; width: calc(100% + 16px); margin: 0 -8px 6px; padding: 8px; border: 0; border-radius: 8px; background: none; color: var(--horosa-text); font: inherit; text-align: left; cursor: pointer; }
+.fsd-member-head:hover, .fsd-member.is-on > .fsd-member-head { background: var(--horosa-accent-soft); }
+.fsd-member-head:focus-visible { outline: var(--horosa-focus-outline); outline-offset: -2px; }
+.fsd-member-head b { display: block; font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title); font-weight: 600; line-height: 1.4; }
+.fsd-member-head small { display: flex; flex-wrap: wrap; gap: 0 12px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); line-height: 1.5; }
+.fsd-hex { display: block; fill: none; stroke: var(--horosa-accent); stroke-width: 4; }
+.fsd-member > .fsd-dim { margin: 6px 0 0; }
 @media (max-width: 1280px) {
-	.horosa-fengshui-liqi { grid-template-columns: 268px minmax(260px, 1fr); grid-auto-rows: min-content; overflow-y: auto; }
-	.horosa-fengshui-liqi-panel { grid-column: ~"1 / -1"; max-height: 360px; }
-	.horosa-fs-form-grid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+	.horosa-fengshui-liqi, .fsd-grid { grid-template-columns: 264px minmax(300px, 1fr) 300px; }
+	.fsd-headline { padding: 14px 16px 10px; }
+	.fsd-stage.is-free { padding: 4px 16px 20px; }
+	.fsd-octant { grid-template-columns: 42px minmax(0, 1fr); gap: 6px; }
+	.fsd-octant .xq-segmented .ant-radio-button-wrapper { font-size: var(--horosa-fs-small); }
 }
 }

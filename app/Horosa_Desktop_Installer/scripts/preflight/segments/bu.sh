@@ -197,16 +197,14 @@ for f in user/ChartData.js user/CaseData.js comp/ChartFormData.js; do pf_need "$
 pf_need "${S260_UI}/components/user/CaseData.js" "起课时间：" "起课表单标签未改名"
 pf_none "${S260_UI}/components/user/CaseData.js" "起课事件：" "起课表单旧标签残留"
 pf_need "${S260_UI}/components/help/AstroHelpDoc.js" "双击" "占星帮助未写快输"
-pf_need "${S260_UI}/components/comp/QuickTimeField.js" "export class QuickTimeText" "单行时间文本共享件缺 QuickTimeText"
-pf_need "${S260_UI}/components/planetarium/PlanetariumBabylon.js" "<QuickTimeText" "天文馆时间行未接 QuickTimeText"
-pf_none "${S260_UI}/components/planetarium/PlanetariumBabylon.js" "<div ref={this._timeDisplayRef}" "天文馆仍有手写时间行"
+pf_need "${S260_UI}/components/planetarium/PlanetariumPage.js" "<TimeFieldTrigger" "天文馆时间行未接共享触发件(双击键入会断)"
 pf_need "${S260_UI}/components/xq-ui/index.js" "export function QuickDigitsHost" "xq-ui 缺数字快输宿主"
 pf_need "${S260_UI}/components/xq-ui/index.js" "export const XQTimePicker = React.forwardRef(" "xq-ui 缺 XQTimePicker(转 ref 的统一件)"
 pf_need "${S260_UI}/utils/quickDateTimeDigits.js" "export function parseQuickDigitsForFormat(" "解析单源缺按 format 切位"
 S260_RAW="$(grep -rlE --include='*.js' "import[[:space:]]*\{[^}]*(DatePicker|TimePicker)[^}]*\}[[:space:]]*from[[:space:]]*'antd'" "${S260_UI}/components" 2>/dev/null | grep -v "xq-ui/index.js" | grep -v "__tests__" || true)"
 [ -z "${S260_RAW}" ] || { bad "[${PF_NO}] 组件层仍直接引 antd DatePicker/TimePicker(绕过数字快输宿主): ${S260_RAW}"; S260_BAD=1; }
 pf_need "${S260_UI}/components/help/PlanetariumHelpDoc.js" "双击" "天文馆帮助未写快输"
-for f in utils/__tests__/quickDateTimeDigits components/comp/__tests__/quickTimeFieldTrigger components/comp/__tests__/spaceTimePanelQuickEntry utils/__tests__/recordFormsQuickTime components/comp/__tests__/quickTimeFieldWiring components/comp/__tests__/quickTimeText components/xq-ui/__tests__/xqPickerQuickDigits; do
+for f in utils/__tests__/quickDateTimeDigits components/comp/__tests__/quickTimeFieldTrigger components/comp/__tests__/spaceTimePanelQuickEntry utils/__tests__/recordFormsQuickTime components/comp/__tests__/quickTimeFieldWiring components/xq-ui/__tests__/xqPickerQuickDigits; do
   [ -f "${S260_UI}/${f}.test.js" ] || { bad "[${PF_NO}] 回归锁 ${f}.test.js 缺失"; S260_BAD=1; }
 done
 [ "${S260_BAD}" = "0" ] && ok "[${PF_NO}] 快捷数字时间录入接线锁"
@@ -220,7 +218,6 @@ for S286_F in "components/xuanshi/__tests__/xuanshiLoaderSeq.test.js" "component
   [ -s "${S286_UI}/${S286_F}" ] || { bad "[${PF_NO}] 🔴 缺 ${S286_F}"; S286_BAD=1; }
 done
 grep -q "this._dynSeq" "${S286_UI}/components/xuanshi/XuanShiStories.js" 2>/dev/null || { bad "[${PF_NO}] 🔴 故事专题朝代选项未用独立序号(与列表共用 = 首开永远「载入…」)"; S286_BAD=1; }
-grep -q "this._microSeq" "${S286_UI}/components/xuanshi/XuanShiCelestial.js" 2>/dev/null || { bad "[${PF_NO}] 🔴 星象大典年代明细未用独立序号"; S286_BAD=1; }
 grep -q "currentVerses()" "${S286_UI}/components/shusuan/ZhengChuanMain.js" 2>/dev/null && grep -q "versesFor" "${S286_UI}/components/shusuan/ZhengChuanMain.js" 2>/dev/null || { bad "[${PF_NO}] 🔴 神数正传条文库未按派归属管理"; S286_BAD=1; }
 S286_N=0
 for S286_C in guolao/GuoLaoChartMain taiyi/TaiYiMain babylon/BabylonMain astro/AstroDecennials germany/UranianDialMain germany/UranianGraphicEphemeris germany/UranianHouseFrames huangji/HuangJiMain jingjue/JingJueMain shenyishu/ShenYiShuMain taixuan/TaiXuanMain wuzhao/WuZhaoMain kinastro/KinAstroMain; do
@@ -566,15 +563,14 @@ grep -qE "got\.indexOf\(SANHE_MID\[k\]\) >= 0" "${S61_FS}/zeriDeep.js" 2>/dev/nu
 #   这张表不是文案而是**制度**：登记「谁与谁分歧、分歧在哪、本模块怎么落地」，
 #   并由 golden 把「表里登记的」与「代码里实际做到的」逐条对拍（防止表说并陈、代码却合并了）。
 [ -f "${S61_FS}/fengshuiStanceData.js" ] || { bad "[61] 缺流派立场对照表 fengshuiStanceData.js"; S61_BAD=1; }
-for k in STANCE_ROWS STANCE_LAWS STANCE_NOTE; do
+for k in STANCE_ROWS STANCE_RULE; do
   grep -qE "export const ${k}" "${S61_FS}/fengshuiStanceData.js" 2>/dev/null || { bad "[61] 立场表缺 ${k}"; S61_BAD=1; }
 done
 S61_STN="$(grep -oE "^\t\tkey: '[A-Za-z0-9]+'," "${S61_FS}/fengshuiStanceData.js" 2>/dev/null | wc -l | tr -d ' ')"
 [ "${S61_STN}" -ge "13" ] 2>/dev/null || { bad "[61] 立场表条目不足 13(实为 ${S61_STN})"; S61_BAD=1; }
-# 🔴 四条铁律逐条在册（少一条即制度被架空）
-grep -qE "^\t'只述分歧，不判对错" "${S61_FS}/fengshuiStanceData.js" 2>/dev/null || { bad "[61] 立场表缺「只述分歧不判对错」铁律"; S61_BAD=1; }
-grep -qE "^\t'既有实现零改" "${S61_FS}/fengshuiStanceData.js" 2>/dev/null || { bad "[61] 立场表缺「既有实现零改」铁律"; S61_BAD=1; }
-grep -qE "^\t'传本未给判据者不自造规则" "${S61_FS}/fengshuiStanceData.js" 2>/dev/null || { bad "[61] 立场表缺「不自造规则」铁律"; S61_BAD=1; }
+# 🔴 记法一句在册(屏幕上写的);「既有实现零改」等维护规矩写在同文件头注释,不上屏
+grep -qE "STANCE_RULE = '只述分歧，不判对错.*不另造规则" "${S61_FS}/fengshuiStanceData.js" 2>/dev/null || { bad "[61] 立场表记法缺「只述分歧不判对错 / 不另造规则」"; S61_BAD=1; }
+grep -qE "^//   2\. 既有实现零改" "${S61_FS}/fengshuiStanceData.js" 2>/dev/null || { bad "[61] 立场表头注释缺「既有实现零改」"; S61_BAD=1; }
 # 🔴 立场表须进帮助页（只放在代码里等于没对用户说）
 grep -qE "\{STANCE_ROWS\.map\(\(r\)=>kv\(" "${REPO_ROOT}/Horosa-Web/astrostudyui/src/components/help/FengshuiHelpDoc.js" 2>/dev/null || { bad "[61] 立场对照表未进帮助页"; S61_BAD=1; }
 [ -f "${S61_FS}/__tests__/fengshuiStance.test.js" ] || { bad "[61] 缺立场表与实现对拍 golden"; S61_BAD=1; }
@@ -648,7 +644,7 @@ if grep -qE "nx\[[^]]*\] *= *\(?nx\[|Object\.keys\(d\.suggested\)\.forEach" "${S
 grep -qE "r\.geoScan \? card\(" "${S61_FS}/liqi/zhaiduanSchool.js" 2>/dev/null || { bad "[61] 宅断右栏未出几何检测卡"; S61_BAD=1; }
 grep -qE "horosa-fengshui-liqi-adopt" "${S61_FS}/liqi/zhaiduanSchool.js" 2>/dev/null || { bad "[61] 缺「采纳此条」控件"; S61_BAD=1; }
 grep -qE "^\.horosa-fengshui-liqi-adopt \{" "$(pf_src_set "${REPO_ROOT}/Horosa-Web/astrostudyui/src/layouts/app.less")" 2>/dev/null || { bad "[61] 采纳控件类名无 CSS 定义(裸文本)"; S61_BAD=1; }
-grep -qE "impl\.Panel result=\{result\} ui=\{\{ card, row \}\} p=\{regP\} patch=\{regPatch\}" "${S61_LW}" 2>/dev/null || { bad "[61] 右栏未拿到 p/patch(采纳按钮成死按钮)"; S61_BAD=1; }
+grep -qE "impl\.Panel\(\{ result, ui: [A-Za-z]+, p: regP, patch: regPatch \}\)" "${S61_LW}" 2>/dev/null || { bad "[61] 右栏未拿到 p/patch(采纳按钮成死按钮)"; S61_BAD=1; }
 grep -qE "geo=\{this\.engine \? this\.engine\.buildNeijuGeoInput\(\) : null\}" "${S61_FS}/FengShuiMain.js" 2>/dev/null || { bad "[61] FengShuiMain 未把画布几何传给理气工作区"; S61_BAD=1; }
 # 🔴 AI 快照必须把「待核」与已确认分行并标未经人工确认，否则报告会当成已定之事
 grep -qE "未经人工确认，不可作已定之事" "${S61_FS}/liqi/zhaiduanSchool.js" 2>/dev/null || { bad "[61] AI 快照未标机器建议为待核(会被写成已定之事)"; S61_BAD=1; }

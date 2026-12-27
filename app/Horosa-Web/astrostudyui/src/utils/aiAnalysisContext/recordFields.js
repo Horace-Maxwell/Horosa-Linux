@@ -4,7 +4,7 @@ import DateTime from '../../components/comp/DateTime';
 import { parseCaseDivTimeParts } from '../caseDivTime';
 import { defaultAfter23NewDay, defaultLateZiHourUseNextDay } from '../dayBoundary';
 import { chartDayBoundary } from '../dayBoundaryResolve';
-import { recordMissingOr } from '../recordFieldsRestore';
+import { recordMissingOr, withSharedFieldsBaseline } from '../recordFieldsRestore';
 import { recordPlaceGroupOrDefault } from '../kentangCaseSave';
 import { newChartSeedRecordMissingValue } from '../newChartSeeds';
 import { classicalGlobalValue, classicalBackendOverridesFromFields, chartOrbOverridesFromFields, chartOrbSignature } from '../classicalChartGlobals';
@@ -18,7 +18,6 @@ import { normalizePdType, PD_EXTRA_SETTING_KEYS, pdExtraRequestParams } from '..
 import { saveModuleAISnapshot } from '../moduleAiSnapshot';
 import { readGlobalSetupField } from '../globalSetupStore';
 
-import { GUOLAO_RECORD_FACTORY_DEFAULTS } from '../../components/guolao/GuoLaoChartStyle';   // 覆盖作用域
 import { DEFAULT_PD_ASPECTS } from './catalog';
 import { normalizeTechniqueKey } from './techniqueKey';
 import { buildSourceSignature } from './snapshotMatch';
@@ -104,7 +103,8 @@ export function buildFieldObject(record){
 	const birth = parseBirthString(birthText, record.zone);
 	// 地点整组取(与载入事盘同一出口):坏档换默认坐标整组,不再按键各取各的拼出半组
 	const place = recordPlaceGroupOrDefault(record);
-	return {
+	// 缺席的键共用一张 schema 初值表(整张只生成一次)
+	return withSharedFieldsBaseline(()=>({
 		cid: { value: record.cid || null },
 		ad: { value: birth.ad },
 		date: { value: birth.clone().startOf('date') },
@@ -317,7 +317,7 @@ export function buildFieldObject(record){
 			return acc;
 		}, {}),
 		group: { value: normalizeTags(record.group) },
-	};
+	}));
 }
 
 export function fieldParams(fields){

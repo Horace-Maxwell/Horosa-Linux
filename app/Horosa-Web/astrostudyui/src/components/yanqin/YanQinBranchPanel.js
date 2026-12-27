@@ -22,16 +22,16 @@ import YanQinChart from './YanQinChart';
 import {
 	ZHIRI_JIXIONG, SISHI_YIJI, SISHI_COLS, SUOBO_POSITIONS, SUOBO_DETAIL, QIZHENG_CHANGSHENG,
 	FENLEI_ZHAN, ZHANDUAN_ZONGZE, TUNDAN_GE, TUNDAN_JUE_12ZHI, THIRTYSIX_XIHAO,
-	KEYING_MIAOJUE, KEYING_PENDING,
+	KEYING_MIAOJUE,
 } from './yanqinData';
 import './yanqinPanel.less';
 import { parseDateParts } from '../../utils/dateStrSafe';
 import { isLunarJsYearReliable } from '../../utils/lunarDomainGuard';
 import { deriveNongliUniversalSync, subscribeRemoteNongli } from '../../utils/divinationTimeDraft';
+import { WUXING_COLOR } from '../../constants/wuxingColors';
 
 const { TabPane } = Tabs;
 // 五行 / 吉凶 / 得地色:既当字色又当药丸实底(药丸字 = on-solid),一律用明暗成对的主题语义色(主题合同逐对算过对比度)
-const WUXING_COLOR = { 木: 'var(--horosa-bazi-wood)', 火: 'var(--horosa-bazi-fire)', 土: 'var(--horosa-bazi-earth)', 金: 'var(--horosa-bazi-metal)', 水: 'var(--horosa-bazi-water)' };
 const NATURE_COLOR = { 大吉: 'var(--horosa-grade-excellent)', 吉: 'var(--horosa-jx-ji)', 半吉: 'var(--horosa-jx-he)', '半吉半凶': 'var(--horosa-jx-other)', 凶: 'var(--horosa-jx-xiong)', 大凶: 'var(--horosa-danger)' };
 const TONE_COLOR = { best: 'var(--horosa-grade-excellent)', good: 'var(--horosa-jx-ji)', mid: 'var(--horosa-jx-other)', bad: 'var(--horosa-jx-xiong)', worst: 'var(--horosa-danger)' };
 const TONE_LABEL = { best: '极得地·大化吉', good: '得地·吉', mid: '平/视禽而定', bad: '失位·凶弱', worst: '极凶' };
@@ -50,12 +50,12 @@ function resolveMaleFlag(propGender, fieldGender) {
 }
 
 const TOUTAI_DUAN = {
-	凤凰: '至尊之禽。男主显贵、女主端淑;一生清高、近贵得名。', 狮子: '男人多福寿,女人珠满箱。威重有权,宜掌印持柄。',
-	孔雀: '女人多艳丽,男人作朝臣。文采风流、近华近贵。', 金鸡: '女人从夫义,男人多廉节。勤谨守分、衣禄无亏。',
-	白鸽: '男子为僧道,女子诵心经。清虚淡泊、近释道缘。', 鸳鸯: '主和合姻缘、夫妻偕老;情厚而重义。',
-	仙鹤: '清贵高寿、超然出尘;宜艺宜隐。', 白鹿: '禄养丰足、林泉之福;性柔得安。',
-	燕子: '勤而善营、往来得利;主迁动。', 朱雀: '口才文明、亦防口舌是非。',
-	双雁: '主信义、远行有成;伴侣相随。', 鸿雁: '志高远行、音信往来;漂泊中得名。',
+	凤凰: '至尊之禽。男主显贵、女主端淑；一生清高、近贵得名。', 狮子: '男人多福寿，女人珠满箱。威重有权，宜掌印持柄。',
+	孔雀: '女人多艳丽，男人作朝臣。文采风流、近华近贵。', 金鸡: '女人从夫义，男人多廉节。勤谨守分、衣禄无亏。',
+	白鸽: '男子为僧道，女子诵心经。清虚淡泊、近释道缘。', 鸳鸯: '主和合姻缘、夫妻偕老；情厚而重义。',
+	仙鹤: '清贵高寿、超然出尘；宜艺宜隐。', 白鹿: '禄养丰足、林泉之福；性柔得安。',
+	燕子: '勤而善营、往来得利；主迁动。', 朱雀: '口才文明、亦防口舌是非。',
+	双雁: '主信义、远行有成；伴侣相随。', 鸿雁: '志高远行、音信往来；漂泊中得名。',
 };
 
 function chip(label, mansion) {
@@ -151,7 +151,7 @@ export default class YanQinBranchPanel extends Component {
 		);
 	}
 
-	renderNoTime() { return <div className="yq-card yq-note">请先在左栏填好出生 / 目标时间(演法诸法取左栏时间起算);流派与高级开关也在左栏「演法设置」。</div>; }
+	renderNoTime() { return <div className="yq-card yq-note">还没有时间</div>; }
 
 	renderQiqin(ft) {
 		const cast = this.cast(ft);
@@ -176,13 +176,13 @@ export default class YanQinBranchPanel extends Component {
 				</div>
 				<div className="yq-card">
 					<div className="yq-sec">起禽推导</div>
-					<div className="yq-kv">① <span className="k">日禽</span>:周历机制(锚 1996-01-28 甲子虚日鼠周日)→ <b>{cast.dayQin.name}</b>。</div>
-					<div className="yq-kv">② <span className="k">元将</span>:七元甲子 420 日 → <b>{cast.yuan}元{cast.jiang}将</b>。</div>
-					<div className="yq-kv">③ <span className="k">时禽</span>:元元相轮 {R_RING.join('→')} {cast.ziStart ? <span>子时起 <b>{cast.ziStart.name}</b> →</span> : null} <b>{cast.hourQin.name}</b>。</div>
-					<div className="yq-kv">④ <span className="k">翻禽</span>:当日盘读时禽→日禽落点 → <b>{cast.fanQin.name}</b>。</div>
-					<div className="yq-kv">⑤ <span className="k">四季旺</span>:日禽{cast.dayQin.name[0]}宿旺于 <b style={{ color: 'var(--horosa-accent,#b8860b)' }}>{seasonOfMansionHead(cast.dayQin.name[0]) || '—'}</b>(得时令则强、失令则弱)。</div>
-					<div className="yq-sec" style={{ marginTop: 10 }}>日禽定局 · {cast.ganzhi}行</div>
-					<XQTable size="small" pagination={false}
+					<div className="yq-kv">① <span className="k">日禽</span>：周历机制(锚 1996-01-28 甲子虚日鼠周日)→ <b>{cast.dayQin.name}</b>。</div>
+					<div className="yq-kv">② <span className="k">元将</span>：七元甲子 420 日 → <b>{cast.yuan}元{cast.jiang}将</b>。</div>
+					<div className="yq-kv">③ <span className="k">时禽</span>：元元相轮 {R_RING.map((x, i) => <React.Fragment key={x}>{i ? '→' : ''}<span data-horosa-i18n="xiu">{x}</span></React.Fragment>)} {cast.ziStart ? <span>子时起 <b>{cast.ziStart.name}</b> →</span> : null} <b>{cast.hourQin.name}</b>。</div>
+					<div className="yq-kv">④ <span className="k">翻禽</span>：当日盘读时禽→日禽落点 → <b>{cast.fanQin.name}</b>。</div>
+					<div className="yq-kv">⑤ <span className="k">四季旺</span>：日禽<span data-horosa-i18n="xiu">{cast.dayQin.name[0]}</span>宿旺于 <b style={{ color: 'var(--horosa-accent,#b8860b)' }}>{seasonOfMansionHead(cast.dayQin.name[0]) || '—'}</b>(得时令则强、失令则弱)。</div>
+					<div className="yq-sec" style={{ marginTop: 10 }}>日禽定局 · <span data-horosa-i18n="yqrow mingother">{`${cast.ganzhi}行`}</span></div>
+					<XQTable size="small" pagination={false} className="yq-yuan-table"
 						dataSource={[{ key: 'r', ...row.reduce((o, v, i) => { o['e' + i] = v; return o; }, {}) }]}
 						columns={[1, 2, 3, 4, 5, 6, 7].map((e, i) => ({ title: e + '元', dataIndex: 'e' + i, render: (t) => <span style={{ fontWeight: cast.yuan === e ? 700 : 400, color: cast.yuan === e ? 'var(--horosa-accent,#b8860b)' : 'inherit' }}>{t}</span> }))} />
 				</div>
@@ -221,16 +221,16 @@ export default class YanQinBranchPanel extends Component {
 					<div className="yq-divider" />
 					<div className="yq-chip-row">{chip('年禽', cast.yearQin)}{chip('日禽', cast.dayQin)}{chip('时禽', cast.hourQin)}{chip('翻禽', cast.fanQin)}</div>
 					<div className="yq-divider" />
-					<div className="yq-kv">禽课:我 <b>{me ? me.name : '—'}</b> / 彼 <b>{they ? they.name : '—'}</b> → <b className="yq-verdict" style={{ color: keColor }}>{ke}</b></div>
+					<div className="yq-kv">禽课：我 <b>{me ? me.name : '—'}</b> / 彼 <b>{they ? they.name : '—'}</b> → <b className="yq-verdict" style={{ color: keColor }}>{ke}</b></div>
 					<div className="yq-note">{r.note}(须宿吉 ＋ 我得地克彼 双吉为上课)</div>
 					<div className="yq-divider" />
-					<div className="yq-kv">诸吉神叠加:黄黑道 <b style={{ color: hd.huang ? TONE_COLOR.good : TONE_COLOR.worst }}>{hd.shen}</b>({hd.huang ? '黄道吉' : '黑道凶'})　建除 <b style={{ color: jc.good ? TONE_COLOR.good : 'inherit' }}>{jc.shen}</b>{jc.good ? '(择吉常用)' : ''}</div>
-					<div className="yq-note">(三奇紫白需飞星,较重,本期未叠·待深化。)</div>
+					<div className="yq-kv">诸吉神叠加：黄黑道 <b data-horosa-i18n="calendar" style={{ color: hd.huang ? TONE_COLOR.good : TONE_COLOR.worst }}>{hd.shen}</b>({hd.huang ? '黄道吉' : '黑道凶'})　建除 <b data-horosa-i18n="jianchu mingother" style={{ color: jc.good ? TONE_COLOR.good : 'inherit' }}>{jc.shen}</b>{jc.good ? '(择吉常用)' : ''}</div>
+					<div className="yq-note">三奇紫白未计入</div>
 				</div>
 				<Tabs defaultActiveKey="verse" size="small">
 					<TabPane tab="值日吉凶歌" key="verse">
 						<div className="yq-verse">{di.verse || '—'}</div>
-						<div className="yq-yiji"><span className="yq-yi">宜</span> {di.yi || '—'}　<span className="yq-ji">忌</span> {di.ji || '—'}</div>
+						<div className="yq-yiji"><span className="yq-yi" data-horosa-i18n="jianchu mingother">宜</span> {di.yi || '—'}　<span className="yq-ji" data-horosa-i18n="jianchu mingother">忌</span> {di.ji || '—'}</div>
 					</TabPane>
 					<TabPane tab="四事项" key="sishi">
 						<XQTable size="small" pagination={false}
@@ -238,14 +238,14 @@ export default class YanQinBranchPanel extends Component {
 							columns={[{ title: '事项', dataIndex: 'item' }, { title: cast.dayQin.name, dataIndex: 'val' }]} />
 					</TabPane>
 					<TabPane tab="婚课" key="hun">
-						<div className="yq-kv"><b>婚课</b>:男家问以体(时禽)为男;女家问以天禽(翻禽)为男、地禽为女。两禽比和/相生、我得地为和合吉;相克(尤彼克我)主刑克。</div>
+						<div className="yq-kv"><b>婚课</b>：男家问以体(时禽)为男；女家问以天禽(翻禽)为男、地禽为女。两禽比和/相生、我得地为和合吉；相克(尤彼克我)主刑克。</div>
 						<div className="yq-note" style={{ marginTop: 6 }}>上等婚课＝吉宿值日 ＋ 吉时之时禽与翻禽「我得地克彼/比和」 ＋ 黄道吉神 ＋ 建除定/成。</div>
 					</TabPane>
 					<TabPane tab="克应·应兆" key="keying">
 						{keying
 							? <div className="yq-verse">{keying}</div>
-							: <div className="yq-note">{cast.dayQin.name[0]}宿克应妙诀源头截断→待纸本核({KEYING_PENDING.join('')}后十宿)。</div>}
-						<div className="yq-note" style={{ marginTop: 4 }}>克应妙诀断「占时应何兆」(来人/风云/声响/禽兽),区别于值日造作吉凶歌。</div>
+							: <div className="yq-note" data-horosa-i18n="xiu mingother">{`${cast.dayQin.name[0]}宿的克应妙诀没有收录。`}</div>}
+						<div className="yq-note" style={{ marginTop: 4 }}>克应妙诀断「占时应何兆」(来人/风云/声响/禽兽)，区别于值日造作吉凶歌。</div>
 					</TabPane>
 				</Tabs>
 			</div>
@@ -265,9 +265,9 @@ export default class YanQinBranchPanel extends Component {
 		const res = { meWin: '我克彼 → 我胜(吉)', theyWin: '彼克我 → 我负(凶)', meSheng: '我生彼 → 我泄', theySheng: '彼生我 → 我受助', peace: '比和 → 和/相持' }[j];
 		const resColor = (res.indexOf('吉') >= 0 || res.indexOf('胜') >= 0) ? TONE_COLOR.good : ((res.indexOf('凶') >= 0 || res.indexOf('负') >= 0) ? TONE_COLOR.worst : 'inherit');
 		let caution = '';
-		if (shiClass === 'qiucai') { caution = '空拳求财反断:以「用(彼)禽旺相、克体(我)」为得财之象。'; }
-		else if (shiClass === 'jibing') { caution = '占病:地禽=病人,天禽=病症;地克天→病愈,天克地→难愈。'; }
-		else if (shiClass === 'hunyin') { caution = '占婚:男问以体为男;女问以天禽为男、地禽为女。'; }
+		if (shiClass === 'qiucai') { caution = '空拳求财反断：以「用(彼)禽旺相、克体(我)」为得财之象。'; }
+		else if (shiClass === 'jibing') { caution = '占病：地禽=病人，天禽=病症；地克天→病愈，天克地→难愈。'; }
+		else if (shiClass === 'hunyin') { caution = '占婚：男问以体为男；女问以天禽为男、地禽为女。'; }
 		const fl = FENLEI_ZHAN.find((x) => x.key === shiClass) || FENLEI_ZHAN[0];
 		const meSb = suoboOf(me, hb); const theySb = suoboOf(they, hb);
 		const isMe = (key) => r.me === key; const isThey = (key) => r.they === key;
@@ -293,7 +293,7 @@ export default class YanQinBranchPanel extends Component {
 					</div>
 					<div className="yq-divider" />
 					<div className="yq-kv">我(体) <b>{me ? me.name : '—'}</b>　彼(用) <b>{they ? they.name : '—'}</b></div>
-					<div className="yq-kv">判:<b className="yq-verdict" style={{ color: resColor }}>{res}</b> <span className="yq-note">{r.note}</span></div>
+					<div className="yq-kv">判：<b className="yq-verdict" style={{ color: resColor }}>{res}</b> <span className="yq-note">{r.note}</span></div>
 					{caution ? <div className="yq-caution">⚠ {caution}</div> : null}
 					{sansuoNote ? <div className="yq-note" style={{ marginTop: 2 }}>{sansuoNote}</div> : null}
 				</div>
@@ -302,11 +302,11 @@ export default class YanQinBranchPanel extends Component {
 						{[{ l: '我禽', m: me, sb: meSb }, { l: '彼禽', m: they, sb: theySb }].map(({ l, m, sb }) => (
 							<div className="yq-suobo-row" key={l}>
 								<b>{l} {m ? m.name : '—'}</b>
-								{sb ? <span className="yq-suobo-pos" style={{ color: TONE_COLOR[sb.tone] }}>落「{sb.pos}」· {TONE_LABEL[sb.tone]}</span> : ' · —'}
+								{sb ? <span className="yq-suobo-pos" style={{ color: TONE_COLOR[sb.tone] }}>落「<span data-horosa-i18n="yqword">{sb.pos}</span>」· <span>{TONE_LABEL[sb.tone]}</span></span> : ' · —'}
 								{sb ? <div className="yq-note">{sb.text}</div> : null}
 							</div>
 						))}
-						<div className="yq-note" style={{ borderTop: '1px solid var(--horosa-border,rgba(120,120,120,0.2))', paddingTop: 4 }}>落天/风/月/水多得地化吉;刀位最凶。我得地、彼失位为吉。</div>
+						<div className="yq-note" style={{ borderTop: '1px solid var(--horosa-border,rgba(120,120,120,0.2))', paddingTop: 4 }}>落天/风/月/水多得地化吉；刀位最凶。我得地、彼失位为吉。</div>
 					</TabPane>
 					<TabPane tab="分类占" key="fenlei">
 						<XQSelect size="small" style={{ width: 130, marginBottom: 6 }} value={shiClass} onChange={(v) => this.setState({ shiClass: v })}
@@ -315,12 +315,12 @@ export default class YanQinBranchPanel extends Component {
 						<div className="yq-kv">{fl.text}</div>
 					</TabPane>
 					<TabPane tab="应期·总则" key="zongze">
-						<div className="yq-kv"><b>应期</b>:以所克之禽/用神之禽所值地支、宿次定应期月日。</div>
+						<div className="yq-kv"><b>应期</b>：以所克之禽/用神之禽所值地支、宿次定应期月日。</div>
 						<div className="yq-kv yq-note" style={{ marginTop: 6 }}>{ZHANDUAN_ZONGZE}</div>
 					</TabPane>
 					<TabPane tab="吞啖相战" key="tundan">
-						<div className="yq-kv"><b>占时 {DIZHI[hb]} 位</b>相战:{TUNDAN_JUE_12ZHI[DIZHI[hb]] || '—'}</div>
-						<div className="yq-kv">该位化境:{THIRTYSIX_XIHAO[DIZHI[hb]] ? `${THIRTYSIX_XIHAO[DIZHI[hb]].place}境 · ${THIRTYSIX_XIHAO[DIZHI[hb]].qin.join('/')}` : '—'}</div>
+						<div className="yq-kv"><b>占时 {DIZHI[hb]} 位</b>相战：{TUNDAN_JUE_12ZHI[DIZHI[hb]] || '—'}</div>
+						<div className="yq-kv">该位化境：<span>{THIRTYSIX_XIHAO[DIZHI[hb]] ? `${THIRTYSIX_XIHAO[DIZHI[hb]].place}境 · ${THIRTYSIX_XIHAO[DIZHI[hb]].qin.join('/')}` : '—'}</span></div>
 						<div className="yq-divider" />
 						<div className="yq-sec">吞啖相战歌(禽性生克·动物相制)</div>
 						{TUNDAN_GE.map((line, i) => <div className="yq-note" key={i}>{line}</div>)}
@@ -339,21 +339,21 @@ export default class YanQinBranchPanel extends Component {
 				{this.renderInfoBar(ft)}
 				<div className="yq-card">
 					<div className="yq-hero">
-						<div className="yq-meta">投胎度数 · 农历 {MONTHS[lunarMonth - 1]}月 {DIZHI[ft.hourBranch]}时 · {ft.gender ? '男' : '女'}命</div>
+						<div className="yq-meta">投胎度数 · 农历 <span>{`${MONTHS[lunarMonth - 1]}月`}</span> <span>{`${DIZHI[ft.hourBranch]}时`}</span> · <span>{ft.gender ? '男命' : '女命'}</span></div>
 						<div className="yq-hero-name yq-sm" style={{ color: 'var(--horosa-accent, #b8860b)' }}>{bird}</div>
 					</div>
 					<div className="yq-divider" />
-					<div className="yq-kv">{TOUTAI_DUAN[bird] || '⚠️ 此禽逐字命运分段待校《三世演禽》全本。'}</div>
-					<div className="yq-note" style={{ marginTop: 4 }}>(取左栏出生时间自动换算农历月;月按农历朔望月。投胎度数 = 农历月令与时辰之差。)</div>
+					<div className="yq-kv">{TOUTAI_DUAN[bird] || '这一禽的命运分段没有收录。'}</div>
+					<div className="yq-note" style={{ marginTop: 4 }}>(取左栏出生时间自动换算农历月；月按农历朔望月。投胎度数 = 农历月令与时辰之差。)</div>
 				</div>
 				<div className="yq-card">
 					<div className="yq-sec">演禽十二宫字位(六吉六凶 · 参考)</div>
 					<div className="yq-ziwei-row">
 						{YANQIN_12GONG_ZIWEI.map((z) => (
-							<span key={z.zi} className="yq-ziwei-cell" style={{ color: z.ji ? TONE_COLOR.good : TONE_COLOR.worst }}>{z.zi}</span>
+							<span key={z.zi} className="yq-ziwei-cell" data-horosa-i18n="yqword" style={{ color: z.ji ? TONE_COLOR.good : TONE_COLOR.worst }}>{z.zi}</span>
 						))}
 					</div>
-					<div className="yq-note">贵文印权福寿为吉、劫伤孤空暗刑为凶(非紫微式固定宫神)。身命胎主星「落何字位」古籍未给精确锚点→待纸本,此处仅列字位表。</div>
+					<div className="yq-note">贵文印权福寿为吉、劫伤孤空暗刑为凶(非紫微式固定宫神)。身、命、胎主星落在哪个字位，古籍没有明说，这里只列字位表。</div>
 				</div>
 			</div>
 		);
@@ -383,10 +383,10 @@ export default class YanQinBranchPanel extends Component {
 						<XQTable size="small" pagination={false}
 							dataSource={yue.map((r) => ({ key: r.yao, yao: r.yao + '曜', ...r.cells.reduce((o, v, i) => { o['m' + i] = v; return o; }, {}) }))}
 							columns={[{ title: '年禽曜', dataIndex: 'yao', width: 52 }]
-								.concat(MONTHS.map((m, i) => ({ title: m, dataIndex: 'm' + i })))} />
+								.concat(MONTHS.map((m, i) => ({ title: <span data-horosa-i18n="yqmon">{m}</span>, dataIndex: 'm' + i })))} />
 					</TabPane>
 					<TabPane tab="年禽三元" key="nian">
-						<div className="yq-note" style={{ marginBottom: 4 }}>上元1864 / 中元1924 / 下元1984,一年一宿(当前 {cur.year || '—'} 高亮)。</div>
+						<div className="yq-note" style={{ marginBottom: 4 }}>上元1864 / 中元1924 / 下元1984，一年一宿(当前 {cur.year || '—'} 高亮)。</div>
 						<div className="yq-nianqin-grid">
 							{nian.map((n) => (
 								<span className="yq-nianqin-cell" key={n.year} style={hi(n.year === cur.year)}>
@@ -424,7 +424,8 @@ export default class YanQinBranchPanel extends Component {
 						<span className="yq-arc-sep">→</span>
 						<span className="yq-arc-node" style={{ color: cast.fanQin ? WUXING_COLOR[YAO_TO_WUXING[cast.fanQin.yao]] : 'inherit' }}>{cast.fanQin ? cast.fanQin.name : '—'}</span>
 					</div>
-					<div className="yq-note">初传日禽(共用) → 中传时禽 → 末传翻禽;我 / 彼按左栏「演法设置 · 我/彼归属」:{r.note}。我 <b>{me ? me.name : '—'}</b> / 彼 <b>{they ? they.name : '—'}</b>。</div>
+					<div className="yq-note">初传日禽(共用) → 中传时禽 → 末传翻禽；我 / 彼按左栏「演法设置 · 我/彼归属」：<span>{r.note}</span></div>
+					<div className="yq-note">我 <b>{me ? me.name : '—'}</b> / 彼 <b>{they ? they.name : '—'}</b></div>
 				</div>
 			</div>
 		);
@@ -449,21 +450,21 @@ export default class YanQinBranchPanel extends Component {
 			<div>
 				<div className="yq-card">
 					<div className="yq-sec">拆字演禽(八门)· 独立起盘</div>
-					<div className="yq-kv">报数:<XQInputNumber size="small" min={1} value={chaiziNum} onChange={(v) => this.setChaizi({ chaiziNum: v || 1 })} style={{ width: 80, marginLeft: 6 }} /></div>
-					<div className="yq-kv">笔顺(逗号分隔):<Input size="small" value={chaiziStrokes} onChange={(e) => this.setChaizi({ chaiziStrokes: e.target.value })} style={{ width: 180, marginLeft: 6 }} /></div>
-					<div className="yq-note">笔画配政:{Object.values(STROKE_LABELS).join('、')}</div>
+					<div className="yq-kv">报数：<XQInputNumber size="small" min={1} value={chaiziNum} onChange={(v) => this.setChaizi({ chaiziNum: v || 1 })} style={{ width: 80, marginLeft: 6 }} /></div>
+					<div className="yq-kv">笔顺(逗号分隔)：<Input size="small" value={chaiziStrokes} onChange={(e) => this.setChaizi({ chaiziStrokes: e.target.value })} style={{ width: 180, marginLeft: 6 }} /></div>
+					<div className="yq-note">笔画配政：{Object.values(STROKE_LABELS).join('、')}</div>
 					<div className="yq-divider" />
 					<div className="yq-chip-row">
 						{chip('遇星(彼)', r.yuXing)}{chip('主星(我)', r.zhuXing)}
 					</div>
-					<div className="yq-kv">流星(过程):{r.liuXing.length ? r.liuXing.map((x) => x.name).join(' → ') : '—'}</div>
-					<div className="yq-note">断:主星=我/体、遇星=彼/用、日禽=彼我共用、流星=过程;看三星五行生克 + 禽性吞啖锁泊格局。</div>
+					<div className="yq-kv">流星(过程)：{r.liuXing.length ? r.liuXing.map((x) => x.name).join(' → ') : '—'}</div>
+					<div className="yq-note">断：主星=我/体、遇星=彼/用、日禽=彼我共用、流星=过程；看三星五行生克 + 禽性吞啖锁泊格局。</div>
 				</div>
 				<div className="yq-card">
 					<div className="yq-sec">八门(事类方向 · 吉凶加权)</div>
 					<XQTable size="small" pagination={false}
 						dataSource={BAMEN.map((b) => ({ key: b.name, men: b.name, ji: b.ji, use: b.use }))}
-						columns={[{ title: '门', dataIndex: 'men', width: 40 }, { title: '吉凶', dataIndex: 'ji', width: 44 }, { title: '事类', dataIndex: 'use' }]} />
+						columns={[{ title: '门', dataIndex: 'men', width: 40, render: (t) => <span data-horosa-i18n="yqword">{t}</span> }, { title: '吉凶', dataIndex: 'ji', width: 44 }, { title: '事类', dataIndex: 'use' }]} />
 				</div>
 			</div>
 		);
@@ -474,28 +475,28 @@ export default class YanQinBranchPanel extends Component {
 		const { xiuyaoMing, xiuyaoOther } = this.state;
 		const sj = sanjiu(xiuyaoMing);
 		const xx = xiangXing(xiuyaoMing, xiuyaoOther);
-		const opts = XIUYAO_27.map((h) => ({ value: h, label: h }));
+		const opts = XIUYAO_27.map((h) => ({ value: h, label: <span data-horosa-i18n="xiu">{h}</span> }));
 		return (
 			<div>
 				<div className="yq-card">
 					<div className="yq-sec">宿曜道 · 三九秘法(27 宿去牛)</div>
-					<div className="yq-kv">本命宿:<XQSelect size="small" style={{ width: 90, marginLeft: 6 }} value={xiuyaoMing} onChange={(v) => this.setXiuyao({ xiuyaoMing: v })} options={opts} /></div>
+					<div className="yq-kv">本命宿：<XQSelect size="small" style={{ width: 90, marginLeft: 6 }} value={xiuyaoMing} onChange={(v) => this.setXiuyao({ xiuyaoMing: v })} options={opts} /></div>
 					<div className="yq-divider" />
 					{sj ? (
 						<div className="yq-chip-row-simple">
-							<span className="yq-xiuyao-cell">命 <b>{sj.ming}</b></span>
-							<span className="yq-xiuyao-cell">业(前世) <b>{sj.ye}</b></span>
-							<span className="yq-xiuyao-cell">胎(来世) <b>{sj.tai}</b></span>
+							<span className="yq-xiuyao-cell">命 <b data-horosa-i18n="xiu">{sj.ming}</b></span>
+							<span className="yq-xiuyao-cell">业(前世) <b data-horosa-i18n="xiu">{sj.ye}</b></span>
+							<span className="yq-xiuyao-cell">胎(来世) <b data-horosa-i18n="xiu">{sj.tai}</b></span>
 						</div>
 					) : null}
-					<div className="yq-note">三九:本命宿为「命」,每 9 宿取一 → 第 9 宿=业、第 18 宿=胎,三段各 9 宿覆盖 27(三世因缘)。</div>
+					<div className="yq-note">三九：本命宿为「命」，每 9 宿取一 → 第 9 宿=业、第 18 宿=胎，三段各 9 宿覆盖 27(三世因缘)。</div>
 				</div>
 				<div className="yq-card">
 					<div className="yq-sec">人际相性(729 通)</div>
-					<div className="yq-kv">对方本命宿:<XQSelect size="small" style={{ width: 90, marginLeft: 6 }} value={xiuyaoOther} onChange={(v) => this.setXiuyao({ xiuyaoOther: v })} options={opts} /></div>
-					<div className="yq-kv">相性:{xx ? <b>{xx.key ? `${xx.key}(${xx.meaning})` : xx.meaning}</b> : '—'}</div>
-					<div className="yq-note">十一字:{Object.entries(XIANGXING_MEANING).map(([k, v]) => `${k}=${v}`).join('、')}</div>
-					<div className="yq-note">(本命宿=旧历月朔日之宿顺数生日数;朔日值宿锚表待纸本,此处由用户指定本命宿。)</div>
+					<div className="yq-kv">对方本命宿：<XQSelect size="small" style={{ width: 90, marginLeft: 6 }} value={xiuyaoOther} onChange={(v) => this.setXiuyao({ xiuyaoOther: v })} options={opts} /></div>
+					<div className="yq-kv">相性：{xx ? <b>{xx.key ? `${xx.key}(${xx.meaning})` : xx.meaning}</b> : '—'}</div>
+					<div className="yq-note">十一字：<span>{Object.entries(XIANGXING_MEANING).map(([k, v]) => `${k}=${v}`).join('、')}</span></div>
+					<div className="yq-note">(本命宿=旧历月朔日之宿顺数生日数；这里由你指定本命宿。)</div>
 				</div>
 			</div>
 		);

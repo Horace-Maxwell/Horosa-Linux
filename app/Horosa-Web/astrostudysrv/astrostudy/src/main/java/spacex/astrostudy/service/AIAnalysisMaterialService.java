@@ -46,11 +46,11 @@ public class AIAnalysisMaterialService {
 		}
 		// 体积上限先于解码(此前无界:Base64.decode 无界、PDF 页数无界、zip 炸弹阈值未配、无超时;前端 50 MB 只是可跳过的软提示)
 		if(base64Data.length() > MAX_BASE64_CHARS) {
-			throw new ErrorCodeException(580103, "资料过大:超过 " + (MAX_DECODED_BYTES / (1024 * 1024)) + " MB 上限");
+			throw new ErrorCodeException(580103, "资料过大：超过 " + (MAX_DECODED_BYTES / (1024 * 1024)) + " MB 上限");
 		}
 		byte[] bytes = Base64.getDecoder().decode(base64Data);
 		if(bytes.length > MAX_DECODED_BYTES) {
-			throw new ErrorCodeException(580103, "资料过大:超过 " + (MAX_DECODED_BYTES / (1024 * 1024)) + " MB 上限");
+			throw new ErrorCodeException(580103, "资料过大：超过 " + (MAX_DECODED_BYTES / (1024 * 1024)) + " MB 上限");
 		}
 		String ext = lowerExt(fileName);
 		if(StringUtility.isNullOrEmpty(mimeType)) {

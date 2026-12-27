@@ -16,7 +16,6 @@ export function rememberDraft(id, draft){
 	while(DRAFTS.size > DRAFTS_MAX){ DRAFTS.delete(DRAFTS.keys().next().value); }
 }
 export function recallDraft(id){ return (id && DRAFTS.get(id)) || null; }
-export function forgetDraft(id){ if(id){ DRAFTS.delete(id); } }
 export function __resetDraftsForTests(){ DRAFTS.clear(); }
 
 export const emptyHistory = ()=>({ past: [], future: [] });

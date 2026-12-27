@@ -40,6 +40,7 @@ import { SU28_MODE_GROUPS } from '../../components/guolao/guolaoData';
 // 卦象/figure/牌面恒冻结(payload.gua / seedMode:manual+seed),判读口径重算恒安全。
 const SECTIONS_ONLY = ['tongshefa',   // (恒驻成员 tongshefa 须与常量同行;世俗盘可按起课时间现算,不在此列)
 	'astrochart_like',   // 派生盘聚合键=辅盘页模块快照只读
+	'fengshui',   // 一套房子存成的事盘:读存下时的正文
 	'huangli',
 	'huanglizeri', // 黄历择日:日课零可调参数(与 huangli 同理),择吉三段随快照实时产出
 	'bazizeri', // 八字择日:口径随工作台冻结,快照实时产出
@@ -307,7 +308,7 @@ describe('本轮缺漏修复——每技法选项与主页面对齐(防"对不�
 		expect(isMountFieldVisible(f('ziwei', 'ziweiXiaoxianYinyang'), { liunianSel: '2024' })).toBe(true);
 		expect(isMountFieldVisible(f('ziwei', 'taiSuiRelatives'), { taiSuiRuGua: 0 })).toBe(false);
 		expect(isMountFieldVisible(f('ziwei', 'taiSuiRelatives'), { taiSuiRuGua: 1 })).toBe(true);
-		expect(isMountFieldVisible(f('yizhangjing', 'after23NewDay'), { shenshaLayer: 0 })).toBe(false);
+		expect(isMountFieldVisible(f('yizhangjing', 'after23NewDay'), { shenshaLayer: 0 })).toBe(true);   // 日界还管农历日(日宫、时宫),不只管神煞合参
 		expect(isMountFieldVisible(f('guice', 'jiGongMode'), { qiguaShu: 'xiantian' })).toBe(false);
 		expect(isMountFieldVisible(f('guice', 'jiGongMode'), { qiguaShu: 'houtian' })).toBe(true);
 		expect(isMountFieldVisible(f('tongshu', 'liexiuUse'), { school: 'donggong' })).toBe(false);

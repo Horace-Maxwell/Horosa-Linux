@@ -23,9 +23,14 @@ export default class FengShuiEngine {
 
 		this.img = new Image();
 		this.imgLoaded = false;
+		this.planName = '';        // 图的文件名;planBlank = 练手用的空白方格
+		this.planBlank = false;
+		this.loadSeq = 0;
 		this.scale = 1;
 		this.viewScale = 1;
 		this.viewOffset = { x: 0, y: 0 };
+		this.inset = null;         // 画面四边给浮着的工具条留的地方
+		this.moved = false;        // 自己放大 / 挪动过视图:不再替他摆正
 
 		this.rect = { x: 0, y: 0, w: 0, h: 0, rotation: 0, active: false };
 		this.mode = 'none';
@@ -59,7 +64,7 @@ export default class FengShuiEngine {
 		this.skinImages = {}; // src -> HTMLImageElement 缓存
 		this.facingMarkerId = null; // 正在标灶口朝向的灶台标记
 
-		this.status = '请上传户型图开始。';
+		this.status = '';
 
 		this.historyStack = [];
 		this.redoStack = [];
@@ -69,9 +74,11 @@ export default class FengShuiEngine {
 		this._onMouseDown = this._onMouseDown.bind(this);
 		this._onMouseMove = this._onMouseMove.bind(this);
 		this._onMouseUp = this._onMouseUp.bind(this);
+		this._onWheel = this._onWheel.bind(this);
 
 		canvas.addEventListener('mousedown', this._onMouseDown);
 		canvas.addEventListener('mousemove', this._onMouseMove);
+		canvas.addEventListener('wheel', this._onWheel, { passive: false });
 		window.addEventListener('mouseup', this._onMouseUp);
 
 		this.initHistory();
@@ -81,7 +88,11 @@ export default class FengShuiEngine {
 	destroy() {
 		this.canvas.removeEventListener('mousedown', this._onMouseDown);
 		this.canvas.removeEventListener('mousemove', this._onMouseMove);
+		this.canvas.removeEventListener('wheel', this._onWheel);
 		window.removeEventListener('mouseup', this._onMouseUp);
+		this.stopGlide();
+		this.loadSeq += 1;   // 还没解出来的图不再放上来
+		this.onChange = () => {};   // 罗盘图片可能这时才到:页面已经不在,不再回报
 		if (this.historyTimer) clearTimeout(this.historyTimer);
 	}
 }

@@ -154,10 +154,10 @@ function guardRegisteredKey(key){
 	}
 	const env = typeof process !== 'undefined' && process.env ? process.env.NODE_ENV : '';
 	if(env === 'test'){
-		throw new Error(`[storageKeyRegistry] 未登记存储键:${key} —— 先到 storageKeyRegistry.js 分类登记。kind 决策树:用户亲手创建的内容→user-data;设置/偏好→settings;可再生缓存→cache;设备绑定(设备本身的迁移标志/窗口尺寸/性能旗标)→device-local(守着随备份走的数据的迁移标志→settings)。标错 cache=用户数据被排除备份外(丢数据),拿不准就标 settings(多带无害)。详见 docs/数据管理规范 §2`);
+		throw new Error(`[storageKeyRegistry] 未登记存储键：${key} —— 先到 storageKeyRegistry.js 分类登记。kind 决策树：用户亲手创建的内容→user-data；设置/偏好→settings；可再生缓存→cache；设备绑定(设备本身的迁移标志/窗口尺寸/性能旗标)→device-local(守着随备份走的数据的迁移标志→settings)。标错 cache=用户数据被排除备份外(丢数据)，拿不准就标 settings(多带无害)。详见 docs/数据管理规范 §2`);
 	}
 	if(env === 'development'){
-		console.error(`[storageKeyRegistry] 未登记存储键:${key}(不入备份面)——去 storageKeyRegistry.js 登记,kind 决策树见文件头`);
+		console.error(`[storageKeyRegistry] 未登记存储键：${key}(不入备份面)——去 storageKeyRegistry.js 登记，kind 决策树见文件头`);
 	}
 }
 
@@ -237,12 +237,12 @@ export function archiveCorruptStorageValue(key, raw, opts = {}){
 	}
 }
 
-// 用户数据键期望的值形状(由注册表 restoreMerge.shape 推导:array = 数组;map / fields / max = 纯对象;没声明 = 不判)
+// 用户数据键期望的值形状(由注册表 restoreMerge.shape 推导:array = 数组;map / fields / max / single = 纯对象;没声明 = 不判)
 function expectedShapeOf(key){
 	const e = classifyStorageKey(key);
 	const sh = e && e.restoreMerge && e.restoreMerge.shape;
 	if(sh === 'array'){ return 'array'; }
-	if(sh === 'map' || sh === 'fields' || sh === 'max'){ return 'object'; }
+	if(sh === 'map' || sh === 'fields' || sh === 'max' || sh === 'single'){ return 'object'; }
 	return '';
 }
 function shapeMatches(shape, v){

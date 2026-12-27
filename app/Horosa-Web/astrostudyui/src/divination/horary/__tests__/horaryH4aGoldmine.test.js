@@ -92,11 +92,11 @@ describe('H4a⑥ 快照两新段', () => {
 		expect(snap).toContain('[月亮实测相位]');
 		expect(snap).toMatch(/月亮本座终局相位/);
 		// 「后端实测」行:此盘 Moon 紧密相位全为三王 → includeOuter 档才产该行(七政档正确不产)
-		expect(snap).not.toMatch(/后端实测紧密相位/);
+		expect(snap).not.toMatch(/星历实测紧密相位/);
 		__resetHoraryMemoForTest();
 		const j2 = runHorary(freshReal(), 'general', { includeOuter: true });
 		const snap2 = buildHorarySnapshot(j2, r.chart);
-		expect(snap2).toMatch(/后端实测紧密相位/);
+		expect(snap2).toMatch(/星历实测紧密相位（由近到远）：/);
 		const { AI_EXPORT_PRESET_SECTIONS } = require('../../../utils/aiExport');
 		expect(AI_EXPORT_PRESET_SECTIONS.horary).toContain('围攻详断');
 		expect(AI_EXPORT_PRESET_SECTIONS.horary).toContain('月亮实测相位');

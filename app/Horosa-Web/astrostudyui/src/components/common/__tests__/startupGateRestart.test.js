@@ -2,7 +2,7 @@ import { runStartupRestart, describeStartupRestartOutcome } from '../StartupGate
 
 // 启动等待页「重启后端」:与横幅 / 状态灯 / 排盘失败弹窗走同一个入口(先轻量重启),
 // 启动流程还在进行时如实提示「还在启动,稍候」,不再点了没有任何反应。
-const BUSY = '启动/修复/更新流程正在进行,请稍候片刻再试';
+const BUSY = '启动/修复/更新流程正在进行，请稍候片刻再试';
 
 describe('启动等待页「重启后端」', () => {
 	test('先走轻量重启命令,不直接调全量修复', async () => {

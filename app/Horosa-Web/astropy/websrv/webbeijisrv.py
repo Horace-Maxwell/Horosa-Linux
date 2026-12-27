@@ -79,7 +79,7 @@ def _search_rows(search):
     rows = []
     lookup = search.get("lookup") or {}
     if lookup:
-        rows.append(row(f"代碼 {lookup.get('code')}", lookup.get("verse")))
+        rows.append(row(f"代码 {lookup.get('code')}", lookup.get("verse")))
     keyword = clean_text(search.get("keyword"))
     results = search.get("results") or []
     if keyword:
@@ -125,6 +125,7 @@ def _build_sections(pan):
                 row("条文库", beiji.get("verseCount")),
                 row("查询数", len(queries)),
                 row("大运数", len(dayun)),
+                row("大运起法", "年柱起，每步十年"),
                 row("列号", beiji.get("colIndex")),
             ],
         },

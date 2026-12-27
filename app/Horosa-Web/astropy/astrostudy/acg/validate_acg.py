@@ -303,15 +303,17 @@ def check_helio(data, label):
 
 def check_sidereal(data, label):
     """ Sidereal 恒星黄道读数(ayanamsa='lahiri'):sidLon == norm360(tropLon − ayan),
-    ayan 用 swe.get_ayanamsa_ut 独立反验;物理线(MC)与 tropical 完全一致(仅标注不动几何);
+    ayan 由星历表直接给的恒星黄经太阳反求(独立反验);物理线(MC)与 tropical 完全一致(仅标注不动几何);
     默认(无 ayanamsa)sidLon/ayanVal=None 零回归。 """
     trop = ACGraph(data).compute()
     assert trop['meta']['ayanVal'] is None and trop['planets'][const.SUN]['sidLon'] is None, 'ayanamsa 默认应关(零回归)'
     acg = ACGraph(dict(data, ayanamsa='lahiri'))
     res = acg.compute()
     jd = acg.jd
+    tropSun = swisseph.calc_ut(jd, swisseph.SUN, swisseph.FLG_SWIEPH)[0][0]
     swisseph.set_sid_mode(swisseph.SIDM_LAHIRI, 0, 0)
-    ayan = float(swisseph.get_ayanamsa_ut(jd))
+    sidSun = swisseph.calc_ut(jd, swisseph.SUN, swisseph.FLG_SWIEPH | swisseph.FLG_SIDEREAL)[0][0]
+    ayan = (tropSun - sidSun) % 360.0
     worst = 0.0
     mcdev = 0.0
     for pid in MAIN:

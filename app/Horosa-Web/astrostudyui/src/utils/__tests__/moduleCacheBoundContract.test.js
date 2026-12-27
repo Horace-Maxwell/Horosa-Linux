@@ -13,13 +13,18 @@ const SRC = path.join(__dirname, '..', '..');
 
 // 「文件|变量」→ 键域为什么有限
 const EXEMPT = {
+	'components/help/TermGlossary.js|jaHas': '键 = 手册的主页签名(有限)',
 	'components/astro3d/labelSprite.js|glowTexCache': '键 = 光点颜色 × 核心比例,取自盘面配色表与主题(有限)',
+	'components/astro3d/Astro3D.js|matcaps': '一共三张：亮、暗两种铜色与一张珠光',
+	'utils/astrodata/celebrityPillars.js|JU_MEMO': '键 = 年干 × 地支，一共 120 个',
 	'services/_requestCache.js|registry': '键 = 代码里登记的请求命名空间;每个命名空间的条目另有 max 上限',
+	'components/aianalysis/AIAnalysisMain.js|checkSeq': '键 = 用户建的接口与它的模型名,每键只存一个序号',
 	'utils/aiAnalysisStore.js|MEMORY_DB': '无 IndexedDB 时的内存替身库,键 = 库名(代码登记);各库条目走与 IndexedDB 相同的淘汰',
 	'utils/aiTools/ledger.js|undoHandlers': '键 = 代码里登记的撤销种类',
 	'utils/aiTools/zeriSchools.js|cache': '键 = 择日流派名(有限枚举)',
 	'utils/moduleAiSnapshot.js|SNAPSHOT_VERSION': '键 = 快照槽名(技法模块名,有限枚举)',
 	'components/common/quickDockTargets.js|DETACHED': '键 = 事盘类型(有限枚举),每类只留一条',
+	'components/dianji/reader/DianJiAskPanel.js|KEPT': '键 = 书号(书库与自己导入的书),每本只留一份没问出去的草稿与所带的盘',
 	'utils/idleWarmQueue.js|DATA_WARM_REGISTRY': '键 = 代码里登记的预热任务名',
 	'utils/processCacheRegistry.js|REGISTRY': '键 = 代码里登记的缓存名(各模块载入时登记一次)',
 	'utils/scriptConvert/hantConverter.js|tradCache': '键 = 单个汉字,上限 = 字库大小',

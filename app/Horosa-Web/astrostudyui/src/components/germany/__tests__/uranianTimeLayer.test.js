@@ -25,5 +25,5 @@ test('挂载 schema:时间层五项缺省空(随全局),盘基 / 太阳弧档与
 		expect(x.default).toBe('');
 	});
 	expect(f.find((x)=>x.name === 'dialBase').options.map((o)=>o.value)).toEqual(['', 90, 45, 22.5, 11.25]);
-	expect(f.find((x)=>x.name === 'saKey').options.map((o)=>o.value)).toEqual(['', 'naibod', 'oneDeg', 'cardan']);
+	expect(f.find((x)=>x.name === 'saKey').options.map((o)=>o.value)).toEqual(['', 'naibod', 'true', 'oneDeg', 'cardan']);
 });

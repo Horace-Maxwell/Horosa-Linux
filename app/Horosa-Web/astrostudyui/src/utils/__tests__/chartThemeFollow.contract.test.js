@@ -15,10 +15,10 @@ const SRC = path.resolve(__dirname, '..', '..');
 const COMPONENTS = path.join(SRC, 'components');
 // 豁免(理由必须仍成立:本测试会验证豁免文件确实不含 watchChartAppearance,且理由里点名的特征仍在)
 const ALLOW = {
-	'components/planetarium/PlanetariumBabylon.js': { why: '天文馆是纯天文星空,配色不随界面主题(不读调色板 / 主题属性);2D 画布只是离屏量名牌字宽(measureCtx),不作画', needle: 'measureCtx = canvas.getContext(' },
 	'components/lrzhan/LiuRengMain.js': { why: 'new ChuangChart 只用来算三传(owner:null,不 draw 到 svg);页面 DOM 走 CSS 变量', needle: 'owner: null' },
 	'components/sanshi/SanShiUnitedMain.js': { why: 'new ChuangChart 只用来算三传(owner:null,不 draw 到 svg);页面 DOM 走 CSS 变量', needle: 'owner: null' },
 	'components/xuanshi/XuanShiPersons.js': { why: 'd3 力导图颜色全走 var(--horosa-*)(SVG 属性随 CSS 变量即时变色,无烘焙)', needle: 'var(--horosa' },
+	'components/planetarium/PlanetariumParts.js': { why: '2D 画布只量照片有多亮(离屏 40×40,不作画);界面颜色走 CSS 变量', needle: 'getImageData(' },
 	'components/common/QuickDockBar.js': { why: '2D 画布只量按钮文字宽(离屏,不作画);底栏配色走 CSS 变量', needle: 'measureText(' },
 	'components/fengshui/FengShuiMain.js': { why: '风水画布只在用户户型图之上作画(引擎 drawAll 无图即返回),墨色按照片对比度定、不随界面主题;画布宿主底色走 CSS 变量', needle: 'new FengShuiEngine(canvas' },
 };

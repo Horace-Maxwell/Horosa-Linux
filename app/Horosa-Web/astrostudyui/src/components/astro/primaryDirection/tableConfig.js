@@ -8,7 +8,6 @@
 // vs 共享 v15,同一个坑踩了第二次。改成 import 后物理上不可能再漂移。
 export const DEFAULT_PD_METHOD = 'core_alchabitius';
 export const DEFAULT_PD_TIME_KEY = 'Ptolemy';
-const DEFAULT_PD_TYPE = 0;
 // 🔴 方位法白名单同样只 import,不在此另写一份 —— 与上面 PD_SYNC_REV 同型的坑:
 // 这里曾手抄一份 13 项数组,与 utils/primaryDirectionSync.js 的 export 并行存在。两份"目前
 // 内容一致"只是因为改名时恰好两处都改到了,下一次就未必。白名单的语义(全收以免旧存盘

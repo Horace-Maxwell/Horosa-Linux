@@ -29,10 +29,16 @@ const EXEMPT = {
 	'utils/pageScreenshot.js': '页面截图:就是要截「屏幕上看到的」(界面繁体就是繁体)',
 	'components/acg/AcgD3Map.js': '热力图像素层(不含文字)',
 	'components/astro3d/PDSphereEngine.js': 'WebGL 帧给页面截图用(同页面截图口径)',
+	'components/acg/globe/GlobeEngine.js': 'WebGL 帧给页面截图用(同页面截图口径)',
+	'components/planetarium/sky/SkyEngine.js': 'WebGL 帧给页面截图用(同页面截图口径)',
 	'utils/scriptMode.js': '单源件本身(注释里提到这些名字)',
+	'utils/aiExport/report/chartFigure.js': '导出文档里的盘图:与交互盘面网页同口径,存「此刻看到的」(量整幅用的副本挂在不转换的容器里)',
+	'components/fengshui/fengshuiEngine.js': '户型图上的盘面与报告:跟界面语言走,盘上的字由 paintScene 换、报告的字先由 sayReport 换好再画',
+	'components/fengshui/desk/exportKit.js': '理气看法的盘面与报告:跟界面语言走,字先由 sayText 换好再画;中栏大图照此刻看到的取',
+	'utils/chartHtmlExport.js': '交互盘面网页:与页面截图同口径,存「此刻看到的」(界面繁体 / 英文就是繁体 / 英文;盘上的画布与图片转内嵌图)',
 };
 // 已知导出点(防正则静默失效)
-const KNOWN_EXPORTERS = ['utils/aiExport.js', 'components/fengshui/fengshuiEngine.js'];   // 拆成子模块的按门面名记(导出出口在 aiExport/output.js、风水引擎导出在 engine/exportCards.js)
+const KNOWN_EXPORTERS = ['utils/aiExport.js'];   // 拆成子模块的按门面名记(导出出口在 aiExport/output.js)
 
 function walk(dir, out){
 	fs.readdirSync(dir).forEach((f)=>{
@@ -217,7 +223,7 @@ describe('AI 导出栅格 PDF:界面繁体时截到的仍是简体原文', () =>
 	});
 });
 
-describe('风水导出(图片 / 报告 PNG / 报告 PDF):界面繁体时画的字是简体', () => {
+describe('风水导出(盘面图片 / 整份报告长图 / 打印):跟界面语言走', () => {
 	function FakeCtx(){ this.drawn = []; }
 	FakeCtx.prototype.fillText = function(t){ this.drawn.push(t); };
 	FakeCtx.prototype.strokeText = function(t){ this.drawn.push(t); };
@@ -225,17 +231,19 @@ describe('风水导出(图片 / 报告 PNG / 报告 PDF):界面繁体时画的�
 	beforeAll(() => { window.CanvasRenderingContext2D = FakeCtx; });
 	afterAll(() => { __resetScriptModeForTest(); delete window.CanvasRenderingContext2D; });
 
-	it.each([['exportPng', 'renderCompositeCanvas'], ['exportReportPng', 'buildReportCanvas'], ['exportReportPdf', 'buildReportCanvas']])('%s', async (entry, builder) => {
+	it.each([['exportPng', 'renderCompositeCanvas'], ['exportReportPng', 'buildReportCanvas'], ['printReport', 'buildReportCanvas']])('%s', async (entry, builder) => {
 		__resetScriptModeForTest();
-		__setConverterForTest((s)=>`${s}`.replace(/盘/g, '盤'));
+		__setConverterForTest((s)=>`${s}`.replace(/盘/g, '盤').replace(/纳/g, '納').replace(/气/g, '氣').replace(/报/g, '報'));
 		await applyScriptMode(SCRIPT_HANT);
 		const eng = Object.create(FengShuiEngine.prototype);
 		eng.techMode = 'naqi';
 		const ctx = new FakeCtx();
+		const names = [];
 		eng[builder] = ()=>{ ctx.fillText('纳气盘', 0, 0); return { toDataURL: ()=>'data:image/png;base64,' }; };
-		eng.downloadDataUrl = ()=>{};
+		eng.downloadDataUrl = (name)=>{ names.push(name); };
 		const openSpy = jest.spyOn(window, 'open').mockImplementation(()=>null);
 		try{ await eng[entry](); }finally{ openSpy.mockRestore(); }
-		expect(ctx.drawn).toEqual(['纳气盘']);
+		expect(ctx.drawn).toEqual(['納氣盤']);
+		names.forEach((n)=>expect(n).toMatch(/^納氣盤-/));
 	});
 });

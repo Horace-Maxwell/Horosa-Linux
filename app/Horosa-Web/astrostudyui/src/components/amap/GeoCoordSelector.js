@@ -9,25 +9,35 @@ import { dstAwareZoneAt } from '../../utils/timezone';
 import { formatLonDms, formatLatDms } from '../astro/AstroHelper';
 import CITIES from '../../data/cities.json';
 import CITY_TRAD_SIMP from '../../data/cityTradSimpMap.json';
-import { enrichCity, toCityItem, searchCities } from './cityMatch';
+import { enrichCity, toCityItem, searchCities, searchCitiesForPicker } from './cityMatch';
 import { placeNameEn } from './cityEnglish';
-import { isUiEnglish, subscribeUiScript } from '../../utils/uiEnglish';
+import { isUiEnglish, isUiPhraseMode, subscribeUiScript } from '../../utils/uiEnglish';
+import { currentScriptMode, EN_KEEP_CLASS, scriptMatchKey, UI_JA } from '../../utils/scriptMode';
 import styles from './GeoCoordSelector.less';
 import { datePartOf } from '../../utils/dateStrSafe';
+import { zoneOffsetsWith, zoneOptionLabel } from '../../utils/zoneOptions';
 
 const { Option } = Select;
 
-// 固定 UTC 偏移选项(照搬 DateTimeSelector.genZone,含半区 +05:30 等)。
-const ZONE_OPTIONS = [
-	['+00:00', '东0区'], ['+01:00', '东1区'], ['+02:00', '东2区'], ['+03:00', '东3区'],
-	['+04:00', '东4区'], ['+04:30', '东4.5'], ['+05:00', '东5区'], ['+05:30', '东5.5'],
-	['+06:00', '东6区'], ['+07:00', '东7区'], ['+08:00', '东8区'], ['+09:00', '东9区'],
-	['+10:00', '东10'], ['+11:00', '东11'], ['+12:00', '东12'],
-	['-01:00', '西1区'], ['-02:00', '西2区'], ['-03:00', '西3区'], ['-04:00', '西4区'],
-	['-05:00', '西5区'], ['-05:30', '西5.5'], ['-06:00', '西6区'], ['-07:00', '西7区'],
-	['-07:30', '西7.5'], ['-08:00', '西8区'], ['-09:00', '西9区'], ['-10:00', '西10'],
-	['-11:00', '西11'],
-];
+// 大库里外国城市的所属只有两个字母的国家代码(US):写成当前界面语言的国名;台港澳照小库的写法
+const CN_PARTS = { CN: '中国', TW: '中国·台湾', HK: '中国·香港', MO: '中国·澳门' };
+const COUNTRY_LANG = { en: 'en', ja: 'ja', hant: 'zh-Hant', hans: 'zh-Hans' };
+const countryCache = {};
+function countryName(code){
+	if(CN_PARTS[code]){ return CN_PARTS[code]; }
+	const lang = COUNTRY_LANG[currentScriptMode()] || 'zh-Hans';
+	const key = `${lang}:${code}`;
+	if(!countryCache[key]){
+		try{ countryCache[key] = new Intl.DisplayNames(lang, { type: 'region' }).of(code) || code; }
+		catch(e){ countryCache[key] = code; }
+	}
+	return countryCache[key];
+}
+
+const roughPos = (c)=>`${Math.abs(c.lat).toFixed(1)}°${c.lat < 0 ? 'S' : 'N'} ${Math.abs(c.lng).toFixed(1)}°${c.lng < 0 ? 'W' : 'E'}`;
+
+// 手输框里的经纬度:小数到第五位(约一米),再多那一格装不下、看起来像被切掉
+const coordText = (v)=>(v === undefined || v === null || v === '' || !Number.isFinite(Number(v)) ? '' : `${+Number(v).toFixed(5)}`);
 
 // 成熟 atlas 地点选择：左栏「城市快搜 + 手输经纬」+ 右栏「高德地图选点/地名搜索」，
 // 顶部实时显示当前 GPS 经纬度 + 依经纬度+日期自动推算的时区（含夏令时）。城市库离线可用，地图需联网。
@@ -45,8 +55,8 @@ class GeoCoordSelector extends Component{
 			cityQuery: '',         // 防抖后用于过滤的值
 			fullCities: null,      // 懒加载的大库(数组),未加载/失败为 null
 			zoneOverride: null,    // 用户手动选的时区偏移(null = 跟随自动推断)
-			manualLat: props.gpsLat !== undefined && props.gpsLat !== null ? `${props.gpsLat}` : '',
-			manualLng: props.gpsLng !== undefined && props.gpsLng !== null ? `${props.gpsLng}` : '',
+			manualLat: coordText(props.gpsLat),
+			manualLng: coordText(props.gpsLng),
 		};
 		this._debounceTimer = null;
 		this.handleMapCreated = this.handleMapCreated.bind(this);
@@ -66,7 +76,7 @@ class GeoCoordSelector extends Component{
 		import('../../data/citiesFull.json')
 			.then((mod)=>{
 				const arr = mod && mod.default ? mod.default : mod;
-				if(Array.isArray(arr)){
+				if(!this._gone && Array.isArray(arr)){
 					this.setState({ fullCities: arr });
 				}
 			})
@@ -74,6 +84,7 @@ class GeoCoordSelector extends Component{
 	}
 
 	componentWillUnmount(){
+		this._gone = true;   // 城市库与地图插件都是后到的:窗已经关了就不再写状态
 		if(this._offUiScript){ this._offUiScript(); }
 		if(this._debounceTimer){
 			clearTimeout(this._debounceTimer);
@@ -120,7 +131,7 @@ class GeoCoordSelector extends Component{
 			return;
 		}
 		const gcj = gpsToGcj02(lat, lng);
-		this.setState({ manualLat: `${lat}`, manualLng: `${lng}` });
+		this.setState({ manualLat: coordText(lat), manualLng: coordText(lng) });
 		if(this.props.onChange){
 			this.props.onChange(this.withZone({ lat: gcj.lat, lng: gcj.lon, gpsLat: lat, gpsLng: lng, name: name || '' }));
 		}
@@ -150,7 +161,7 @@ class GeoCoordSelector extends Component{
 	}
 
 	handleMapCreated(map){
-		if(this.state.autoSearch){
+		if(this._gone || this.state.autoSearch){
 			return;
 		}
 		map.on('click', this.handleMapClick);
@@ -160,6 +171,7 @@ class GeoCoordSelector extends Component{
 			map.addControl(new BasicControl.Zoom({ position: 'lt', showZoomNum: false }));
 		});
 		map.plugin(['AMap.AutoComplete'], ()=>{
+			if(this._gone){ return; }
 			const auto = new window.AMap.AutoComplete({ input: this.state.autoCompleteInputId });
 			auto.on('select', this.handleSearchSelect);
 			this.setState({ map, autoSearch: auto });
@@ -216,7 +228,10 @@ class GeoCoordSelector extends Component{
 
 	// 城市检索委托给纯函数模块 cityMatch(便于单测):简繁折叠 + 简体名 + 拼音/首字母 + 英文 + 地区,四档评分。
 	filteredCities(){
-		const raw = `${this.state.cityQuery || ''}`.trim();
+		// 日文界面列表里显示的是日本字形(広州 / 横浜 / 〜県),照屏幕输入的也是日本字形:先折回简体再查
+		// (城市库只有简体名 + 繁体折叠表;繁体档的输入由折叠表认)
+		const typed = `${this.state.cityQuery || ''}`.trim();
+		const raw = currentScriptMode() === UI_JA ? `${scriptMatchKey(typed) || typed}` : typed;
 		// 无关键词:仅显示内置小库常用城市(即时,无需等大库)。
 		if(!raw){
 			return CITIES.map((c)=>toCityItem(enrichCity(c)));
@@ -225,16 +240,64 @@ class GeoCoordSelector extends Component{
 		if(Array.isArray(this.state.fullCities)){
 			lists.push(this.state.fullCities);
 		}
-		return searchCities(raw, lists, CITY_TRAD_SIMP, 80);
+		if(currentScriptMode() === UI_JA && /[\u3040-\u30ff]/.test(typed)){
+			return this.searchByJaKana(typed, lists);
+		}
+		return searchCitiesForPicker(raw, lists, CITY_TRAD_SIMP, 80);
+	}
+
+	// 日文档列表里外国地名 / 国名显示成片假名(纽约 → ニューヨーク、美国 → アメリカ),照屏幕输入的是片假名:
+	// 反查日文对照得原文,再按原文检索(地区名同样命中该国城市);对照模块与日文界面同一分块,首次用到时按需取
+	searchByJaKana(typed, lists){
+		if(!this._jaMod){
+			this.loadJaMod();
+			return [];
+		}
+		const seen = new Set();
+		const out = [];
+		// 只收城市名 / 地区名(两个库里出现过的);全站对照里别的术语不参与
+		if(!this._placeNames || this._placeNamesFor !== lists.length){
+			const names = new Set();
+			lists.forEach((list)=>(list || []).forEach((x)=>{
+				if(!x){ return; }
+				const n = x.n !== undefined ? x.n : x.name;
+				const r = x.r !== undefined ? x.r : x.region;
+				if(n){ names.add(`${n}`); }
+				if(r){ names.add(`${r}`); }
+			}));
+			this._placeNames = names;
+			this._placeNamesFor = lists.length;
+		}
+		(this._jaMod.jaPhraseSources(typed, 12, (k)=>this._placeNames.has(k)) || []).forEach((src)=>{
+			searchCities(src, lists, CITY_TRAD_SIMP, 80).forEach((c)=>{
+				const key = `${c.name}-${c.lat}-${c.lng}`;
+				if(!seen.has(key) && out.length < 80){ seen.add(key); out.push(c); }
+			});
+		});
+		return out;
 	}
 
 	// 英文界面里显示的地名 / 所属地区;其余界面照原样。选中后传出去的仍是原地名
 	cityLabel(c){
-		return isUiEnglish() ? placeNameEn(c.name, c.en, c.py) : c.name;
+		if(isUiEnglish()){ return placeNameEn(c.name, c.en, c.py); }
+		// 日文档:外国城市(带英文名)日文对照里没有片假名的,显示英文名(此前显示中文音译「費城 / 布拉格」);
+		// 有片假名的显示原词,由显示层换成片假名。中国城市照原名(汉字地名日文照写)
+		if(currentScriptMode() === UI_JA && c.en && !/^(中国|中华|日本|JP$|韩国|KR$)/.test(c.region || '')){
+			if(!this._jaMod){ this.loadJaMod(); return c.en; }
+			return this._jaMod.jaPhraseHasKana(c.name) ? c.name : c.en;
+		}
+		return c.name;
+	}
+
+	loadJaMod(){
+		if(this._jaMod || this._jaModLoading){ return; }
+		this._jaModLoading = import(/* webpackChunkName: "ui-ja" */ '../../utils/scriptConvert/jaConverter')
+			.then((m)=>{ this._jaMod = m; this.forceUpdate(); })
+			.catch(()=>{ this._jaModLoading = null; });
 	}
 
 	regionLabel(region){
-		const r = region || '';
+		const r = /^[A-Z]{2}$/.test(region || '') ? countryName(region) : (region || '');
 		if(!isUiEnglish() || !Array.isArray(this.state.fullCities)){ return r; }
 		if(!this._regionPy){
 			this._regionPy = {};
@@ -274,7 +337,7 @@ class GeoCoordSelector extends Component{
 					: <span className={styles.tzNone}>时区</span>}
 				{info && info.dst && !isManual ? <span className={styles.tzDst}>夏令时</span> : null}
 				{info && info.advisory === 'cn-unified' && !isManual ? (
-					<span className={styles.tzDst} title="中国大陆统一按法定北京时间;出生记录若按当地惯用时间(新疆时间),可切 +06:00">
+					<span className={styles.tzDst} title="中国大陆统一按法定北京时间；出生记录若按当地惯用时间(新疆时间)，可切 +06:00">
 						官方 +08:00 · 当地惯用 +06:00
 						<a onClick={()=>this.onZoneChange('+06:00')} style={{ marginLeft: 4 }}>按当地</a>
 					</span>
@@ -286,9 +349,7 @@ class GeoCoordSelector extends Component{
 					placeholder="时区"
 					onChange={this.onZoneChange}
 				>
-					{ZONE_OPTIONS.map(([v, label])=>(
-						<Option key={v} value={v}>{`UTC${v} ${label}`}</Option>
-					))}
+					{zoneOffsetsWith(selectVal).map((v)=><Option key={v} value={v}>{isUiPhraseMode() ? `UTC${v}` : `UTC${v} ${zoneOptionLabel(v)}`}</Option>)}
 				</Select>
 				<Button
 					size="small"
@@ -309,6 +370,9 @@ class GeoCoordSelector extends Component{
 			this.state.map.setCenter(pos);
 		}
 		const cities = this.filteredCities();
+		// 同名同国的好几个(美国就有五个 Newark):补上大致经纬度才分得开
+		const same = {};
+		cities.forEach((c)=>{ const k = `${c.name}|${c.region}`; same[k] = (same[k] || 0) + 1; });
 
 		return (
 			<div className={styles.atlas}>
@@ -326,7 +390,7 @@ class GeoCoordSelector extends Component{
 						<Input
 							allowClear
 							value={this.state.cityKeyword}
-							placeholder="搜城市（简繁 / 拼音 / 首字母 / 英文 / 地区）"
+							placeholder={currentScriptMode() === UI_JA ? '城市名或英文' : '城市名、拼音或英文'}
 							onChange={this.onCityKeyword}
 						/>
 						<div className={styles.cityList}>
@@ -340,7 +404,7 @@ class GeoCoordSelector extends Component{
 									onClick={()=>this.applyGps(c.lat, c.lng, c.name)}
 								>
 									<span className={styles.cityName}>{this.cityLabel(c)}</span>
-									<span className={styles.cityRegion}>{this.regionLabel(c.region)}</span>
+									<span className={styles.cityRegion}>{this.regionLabel(c.region)}{same[`${c.name}|${c.region}`] > 1 ? <small className={EN_KEEP_CLASS}>{roughPos(c)}</small> : null}</span>
 								</button>
 							))}
 						</div>
@@ -349,12 +413,16 @@ class GeoCoordSelector extends Component{
 							<Input
 								value={this.state.manualLng}
 								placeholder="经度"
+								aria-label="经度"
+								title="经度"
 								onChange={(e)=>this.setState({ manualLng: e.target.value })}
 								onPressEnter={this.onManualApply}
 							/>
 							<Input
 								value={this.state.manualLat}
 								placeholder="纬度"
+								aria-label="纬度"
+								title="纬度"
 								onChange={(e)=>this.setState({ manualLat: e.target.value })}
 								onPressEnter={this.onManualApply}
 							/>

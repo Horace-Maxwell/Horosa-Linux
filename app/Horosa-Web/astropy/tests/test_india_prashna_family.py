@@ -272,15 +272,21 @@ def test_rectify_performance_sentinel():
     """🔴 性能哨兵:481 候选 + 8 事件 < 500ms。防将来把 Tier1 精算路径改回
     逐候选建全盘(那会劣化到 ~6.6s)。"""
     from websrv.webindiasrv import rectify_core
-    events = [{'kind': k, 'date': '2020-06-%02d' % (5 + i)} for i, k in enumerate(
-        ['marriage', 'career', 'wealth', 'children', 'illness', 'travel',
-         'marriage', 'career'])]
-    t0 = time.time()
-    r = rectify_core(dict(BASE, rectifyWindowMinutes=120, rectifyStepSeconds=30,
-                          rectifyEvents=events))
-    elapsed = (time.time() - t0) * 1000.0
-    assert r['candidates'] == 481
-    assert elapsed < 500.0, f'{elapsed:.0f}ms 超性能红线'
+    # 量的是墙钟:机器正忙时单次可能翻倍,所以最多量三次(每次换事件日期,不吃缓存)、取最快;逐候选建全盘要六秒多,三次都过不了
+    best = None
+    for k in range(3):
+        events = [{'kind': kind, 'date': '2020-%02d-%02d' % (6 + k, 5 + i)} for i, kind in enumerate(
+            ['marriage', 'career', 'wealth', 'children', 'illness', 'travel',
+             'marriage', 'career'])]
+        t0 = time.time()
+        r = rectify_core(dict(BASE, rectifyWindowMinutes=120, rectifyStepSeconds=30,
+                              rectifyEvents=events))
+        elapsed = (time.time() - t0) * 1000.0
+        assert r['candidates'] == 481
+        best = elapsed if best is None else min(best, elapsed)
+        if best < 500.0:
+            break
+    assert best < 500.0, f'{best:.0f}ms 超性能红线'
     assert r['top'] and r['runs']['lagnaSubLord']
     assert r['resolution']['narrowestSubDeg'] == round(2.0 / 3.0, 4)
 

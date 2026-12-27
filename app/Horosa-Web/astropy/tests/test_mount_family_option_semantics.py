@@ -86,7 +86,7 @@ _LABEL_SIDM = {
     'Lahiri VP285': 'SIDM_LAHIRI_VP285', 'Raman': 'SIDM_RAMAN', 'Krishnamurti / KP': 'SIDM_KRISHNAMURTI',
     'KP-Senthilathiban (VP291)': 'SIDM_KRISHNAMURTI_VP291', 'Yukteshwar': 'SIDM_YUKTESHWAR', 'J.N. Bhasin': 'SIDM_JN_BHASIN',
     'Usha/Shashi': 'SIDM_USHASHASHI', 'De Luce': 'SIDM_DELUCE', 'True Citra（角宿真星）': 'SIDM_TRUE_CITRA',
-    'True Revati（娄宿真星）': 'SIDM_TRUE_REVATI', 'True Pushya / 普舍亚': 'SIDM_TRUE_PUSHYA', 'True Mula（Chandra Hari）': 'SIDM_TRUE_MULA',
+    'True Revati（奎宿真星）': 'SIDM_TRUE_REVATI', 'True Pushya / 普舍亚': 'SIDM_TRUE_PUSHYA', 'True Mula（Chandra Hari）': 'SIDM_TRUE_MULA',
     'Vedic / Sheoran': 'SIDM_TRUE_SHEORAN', 'SS Citra': 'SIDM_SS_CITRA', 'SS Revati': 'SIDM_SS_REVATI',
     'Surya Siddhanta': 'SIDM_SURYASIDDHANTA', 'Surya Siddhanta（mean Sun）': 'SIDM_SURYASIDDHANTA_MSUN', 'Aryabhata': 'SIDM_ARYABHATA',
     'Aryabhata（mean Sun）': 'SIDM_ARYABHATA_MSUN', 'Aryabhata 522': 'SIDM_ARYABHATA_522', 'Fagan/Bradley': 'SIDM_FAGAN_BRADLEY',

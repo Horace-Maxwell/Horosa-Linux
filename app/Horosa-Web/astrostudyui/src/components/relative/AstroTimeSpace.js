@@ -43,7 +43,7 @@ class AstroTimeSpace extends Component{
 			fields = paramsToFields(resobj.params, this.props.fields);
 		}
 		if(!resobj){
-			return <RelativeStageEmpty height={height}>选好星盘 A 与星盘 B 并排盘后显示时空中点盘</RelativeStageEmpty>;
+			return <RelativeStageEmpty height={height}>还没排盘</RelativeStageEmpty>;
 		}
 
 		return (

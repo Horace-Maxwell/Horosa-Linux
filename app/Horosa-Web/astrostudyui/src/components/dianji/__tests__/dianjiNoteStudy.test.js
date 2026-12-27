@@ -25,7 +25,7 @@ describe('就地问 AI', ()=>{
 	});
 	test('问题文字:预设的照选中工具条同一问法;自己问的写明问的是哪几个字;没写就是空(不发)', ()=>{
 		expect(inPlaceQuestion('explain', '脫胎要火')).toBe(DIANJI_ASK_QUESTIONS.find((q)=>q.key === 'explain').text('「脫胎要火」'));
-		expect(inPlaceQuestion('free', '脫胎要火', '  火指什么  ')).toBe('关于「脫胎要火」:火指什么');
+		expect(inPlaceQuestion('free', '脫胎要火', '  火指什么  ')).toBe('关于「脫胎要火」：火指什么');
 		expect(inPlaceQuestion('free', '脫胎要火', '   ')).toBe('');
 		expect(inPlaceQuestion('free', 'x', 'a'.repeat(900)).length).toBeLessThan(520);
 	});
@@ -80,12 +80,12 @@ describe('就地问 AI', ()=>{
 		expect(inPlaceQuoteChecks('「甲木参天,脱胎要火」', { paragraph: PARA, para: 1, texts: TEXTS })[0].ok).toBe(false);
 		expect(inPlaceQuoteChecks('「甲木参天,脱胎要火」', { paragraph: PARA, para: 1, texts: TEXTS, fold })[0].ok).toBe(true);
 	});
-	test('没选模型:不发请求,回 no_model,提示去 AI 分析选', async ()=>{
+	test('没选模型:不发请求,回 no_model,提示没有可用的模型', async ()=>{
 		const request = jest.fn();
 		const r = await askInPlace({ paragraph: PARA, exact: '脫胎要火', question: 'Q' }, { resolve: async ()=>null, request });
 		expect(r).toMatchObject({ ok: false, error: 'no_model' });
 		expect(request).not.toHaveBeenCalled();
-		expect(inPlaceErrorText('no_model')).toContain('AI分析');
+		expect(inPlaceErrorText('no_model')).toContain('没有可用的模型');
 	});
 	test('问一次:用解析出的模型、记账类别是「典籍就地问」、带超时与取消信号;回答附核对', async ()=>{
 		const request = jest.fn(async ()=>({ ok: true, content: ' 「脫胎要火」:木要火才发。 ', model: 'm-1' }));
@@ -182,7 +182,7 @@ const flush = ()=>act(async ()=>{ await Promise.resolve(); await Promise.resolve
 
 const note = (id, exact, extra)=>({ id, book: 'b1', chapter: 0, title: '滴天髓', chapterTitle: '天干', color: 'yellow', note: '', tags: [], anchor: exact ? { exact, para: 1, start: 5, end: 9 } : null, updatedAt: 1, ...extra });
 const mkStudy = (over)=>({
-	claimFor: ()=>null, chapterClaims: ()=>[], claimNote: jest.fn(()=>({ ok: true })), openClaim: jest.fn(), copy: jest.fn(), askElsewhere: jest.fn(), saveAnswer: jest.fn(),
+	claimFor: ()=>null, chapterClaims: ()=>[], claimNote: jest.fn(()=>({ ok: true })), openClaim: jest.fn(), copy: jest.fn(), askElsewhere: jest.fn(), askNote: jest.fn(), saveAnswer: jest.fn(),
 	ask: jest.fn(async ()=>({ ok: true, answer: '「脫胎要火」:木要火才发。\n\n第二段。', model: 'm-1', checks: [{ text: '脫胎要火', ok: true, para: 1 }, { text: '木生于亥', ok: false, para: -1 }], question: 'Q', label: '第 2 段', labels: ['篇名', '第 2 段', '第 3 段'] })),
 	...over,
 });
@@ -208,7 +208,7 @@ describe('笔记卡上的研读', ()=>{
 		expect(host.querySelector('.dianji-study [aria-label="怎么问"]')).toBeTruthy();
 		expect(host.querySelector('.dianji-study-crumb').textContent).toBe('《滴天髓》 天干 · 第 2 段');
 		click(radios[2]);
-		typeIn(host.querySelector('input[aria-label="条件:盘面里含的词"]'), '七杀 羊刃');
+		typeIn(host.querySelector('input[aria-label="条件：盘面里含的词"]'), '七杀 羊刃');
 		click(btn('存成断语'));
 		expect(study.claimNote).toHaveBeenCalledWith(expect.objectContaining({ id: 'n1' }), 'rate', true, { technique: 'bazi', contains: '七杀 羊刃', eventType: '', sample: SAMPLE_PRESETS[0].key });
 		expect($$('.dianji-study').length).toBe(0);
@@ -247,7 +247,7 @@ describe('笔记卡上的研读', ()=>{
 		const study = mkStudy({ ask: jest.fn(async ()=>({ ok: false, error: 'no_model' })) });
 		renderPanel({ notes: [note('n1', '脫胎要火')], study });
 		click(btn('拿去验证'));
-		typeIn(host.querySelector('input[aria-label="条件:盘面里含的词"]'), '七杀');
+		typeIn(host.querySelector('input[aria-label="条件：盘面里含的词"]'), '七杀');
 		click($$('.dianji-study input[type="radio"]')[1]);
 		click(btn('问 AI 帮我拆'));
 		await act(async ()=>{ await new Promise((r)=>setTimeout(r, 0)); });
@@ -260,19 +260,19 @@ describe('笔记卡上的研读', ()=>{
 		click(host.querySelector('[aria-label="收起问 AI"]'));
 		await act(async ()=>{ await new Promise((r)=>setTimeout(r, 0)); });
 		expect(host.querySelector('[aria-label="起一条断语"]')).toBeTruthy();
-		expect(host.querySelector('input[aria-label="条件:盘面里含的词"]').value).toBe('七杀');
+		expect(host.querySelector('input[aria-label="条件：盘面里含的词"]').value).toBe('七杀');
 		expect($$('.dianji-study input[type="radio"]')[1].checked).toBe(true);
 		expect(document.activeElement.getAttribute('data-study')).toBe('split');
 		// 收起表单 = 不要了:再打开是空的
 		click(host.querySelector('[aria-label="收起起断语"]'));
 		click(btn('拿去验证'));
-		expect(host.querySelector('input[aria-label="条件:盘面里含的词"]').value).toBe('');
+		expect(host.querySelector('input[aria-label="条件：盘面里含的词"]').value).toBe('');
 		// 从研读行再点一次「拿去验证」收起,同样不留
-		typeIn(host.querySelector('input[aria-label="条件:盘面里含的词"]'), '羊刃');
+		typeIn(host.querySelector('input[aria-label="条件：盘面里含的词"]'), '羊刃');
 		click(btn('拿去验证'));
 		expect(host.querySelector('[aria-label="起一条断语"]')).toBe(null);
 		click(btn('拿去验证'));
-		expect(host.querySelector('input[aria-label="条件:盘面里含的词"]').value).toBe('');
+		expect(host.querySelector('input[aria-label="条件：盘面里含的词"]').value).toBe('');
 	});
 	test('「焦点给选中的问法」只用一次:卡被筛掉再露出、问答面板重新挂上时不把焦点拉过去', async ()=>{
 		const study = mkStudy({ ask: jest.fn(async ()=>({ ok: false, error: 'no_model' })) });
@@ -334,7 +334,7 @@ describe('笔记卡上的研读', ()=>{
 		expect(notesExportNaming(BOOK, 1, '通神論', 'chapter')).toEqual({ name: '滴天髓-六親論-笔记.md', title: '《滴天髓》六親論 笔记' });
 		expect(notesExportNaming(BOOK, 0, '', 'chapter').name).toBe('滴天髓-通神論-笔记.md');
 		expect(notesExportNaming(BOOK, 0, '', 'book')).toEqual({ name: '滴天髓-笔记.md', title: '《滴天髓》笔记' });
-		expect(notesExportNaming(BOOK, 0, '', 'filtered').name).toBe('滴天髓-笔记(筛出的).md');
+		expect(notesExportNaming(BOOK, 0, '', 'filtered').name).toBe('滴天髓-笔记（筛出的）.md');
 		// 卷目里没有这一卷:用已载入的这一卷卷名;文件名去掉不能用的符号
 		expect(notesExportNaming({ title: 'a/b', chapters: [] }, 0, '卷:一', 'chapter').name).toBe('ab-卷一-笔记.md');
 	});
@@ -545,7 +545,7 @@ describe('就地回答', ()=>{
 		expect(study.ask).toHaveBeenCalledTimes(1);
 		expect($$('.dianji-study-ans p').length).toBe(2);
 	});
-	test('问什么换成另一种:点上面的问题条(只在就地能答的三种之间换);要命盘 / 全库的到 AI 分析问', async ()=>{
+	test('问什么换成另一种:点上面的问题条(只在就地能答的三种之间换);要命盘 / 全库的到右栏「AI」页里答', async ()=>{
 		const study = mkStudy();
 		const sw = [];
 		act(()=>{ ReactDOM.render(<NoteAskPanel n={note('n1', '脫胎要火')} study={study} qkey="explain" autoAsk={nextAskNonce()} onClose={()=>{}} onSwitch={(k)=>sw.push(k)} />, host); });
@@ -557,7 +557,7 @@ describe('就地回答', ()=>{
 		click(chips[1]);
 		expect(sw).toEqual(['claim']);
 		click(btn('各书怎么说'));
-		expect(study.askElsewhere).toHaveBeenCalledWith(expect.objectContaining({ id: 'n1' }), 'compare');
+		expect(study.askNote).toHaveBeenCalledWith(expect.objectContaining({ id: 'n1' }), 'compare');
 	});
 	test('自己问:写好了再点「问」才发', async ()=>{
 		const study = mkStudy();
@@ -566,10 +566,10 @@ describe('就地回答', ()=>{
 		expect(study.ask).not.toHaveBeenCalled();
 		expect(btnExact('问').disabled).toBe(true);
 	});
-	test('没选模型:说清楚并给「去 AI 分析配模型」;原处找不到:说找不到、不给重问', async ()=>{
+	test('没选模型:说清楚并给「选模型」;原处找不到:说找不到、不给重问', async ()=>{
 		act(()=>{ ReactDOM.render(<NoteAskPanel n={note('n1', '脫胎要火')} study={mkStudy({ ask: async ()=>({ ok: false, error: 'no_model' }) })} qkey="explain" autoAsk={nextAskNonce()} onClose={()=>{}} />, host); });
 		await flush();
-		expect(btn('去「AI分析」配模型')).toBeTruthy();
+		expect(btn('选模型')).toBeTruthy();
 		expect(btn('再问一次')).toBeFalsy();
 		act(()=>{ ReactDOM.unmountComponentAtNode(host); });
 		act(()=>{ ReactDOM.render(<NoteAskPanel n={note('n2', '脫胎要火')} study={mkStudy({ ask: async ()=>({ ok: false, error: 'lost' }) })} qkey="explain" autoAsk={nextAskNonce()} onClose={()=>{}} />, host); });

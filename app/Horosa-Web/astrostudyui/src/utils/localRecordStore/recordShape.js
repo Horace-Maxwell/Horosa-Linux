@@ -26,13 +26,15 @@ export function nowStr(){
 	return `${y}-${m}-${d} ${hh}:${mm}:${ss}`;
 }
 
-// 标签(group 字段)解析:JSON 数组串 → 数组;裸字符串 → [它];空 → []。与 listTags 聚合同源口径。
+// 标签(group 字段)解析:JSON 数组串 → 数组;裸字符串(外来 NDJSON 写 "group":"家人")→ [它];
+// 像 JSON 却解析不了的(以 [ / { 起头的坏串)当坏数据,不当一个标签;空 → []。与 listTags 聚合同源口径。
 export function parseGroupTags(group){
 	if(group === undefined || group === null || group === ''){ return []; }
 	if(group instanceof Array){ return group.map((t)=>`${t}`.trim()).filter(Boolean); }
 	if(typeof group === 'string'){
 		const parsed = safeParseJson(group, null);
 		if(parsed instanceof Array){ return parsed.map((t)=>`${t}`.trim()).filter(Boolean); }
+		if(/^\s*[[{]/.test(group)){ return []; }
 		return group.trim() ? [group.trim()] : [];
 	}
 	return [`${group}`];
@@ -94,8 +96,11 @@ export const RECORD_BOOKKEEPING_KEYS = Object.freeze(['updateTime', 'schemaVersi
 export const RECORD_LINK_KEYS = Object.freeze(['journal', 'relations', 'celebrityId', 'aiOrigin']);
 // 事盘的断语与结果(问事类别 / 当时的断语 / 结果与应期,见 utils/caseOutcome.js):回访记录,不影响起盘
 export const RECORD_VERDICT_KEYS = Object.freeze(['askCategory', 'judgment', 'outcome', 'castEditedAfterOutcome', 'verdictCopyOf']);
+// 只给某一技法页读、不进左栏也不影响任何起盘的随盘资料(姓名页逐字选的繁体 / 手填笔画 / 比名候选,见 components/xingming/xingmingSnapshot)
+export const RECORD_TECHNIQUE_NOTE_KEYS = Object.freeze(['xingming']);
 export const RECORD_NON_CAST_FIELDS = Object.freeze(Array.from(new Set([
 	...RECORD_DISPLAY_FIELDS, ...RECORD_MANAGEMENT_KEYS, ...RECORD_BOOKKEEPING_KEYS, ...RECORD_LINK_KEYS, ...RECORD_VERDICT_KEYS,
+	...RECORD_TECHNIQUE_NOTE_KEYS,
 ])));
 // fields = 改了哪些键;没给(整条替换 / 并回 / 恢复,拿不到逐键差异)→ 影响
 export function recordChangeAffectsCast(fields){

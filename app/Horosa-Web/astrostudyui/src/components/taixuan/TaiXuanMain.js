@@ -1,3 +1,4 @@
+import { answerNothing } from '../../utils/moduleSnapshotRefresh';
 import QuickDockBar from '../common/QuickDockBar';
 import { claimTrigger, settleTrigger } from '../../utils/singleTrigger';   // 双触发收敛
 import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
@@ -7,12 +8,12 @@ import { message } from 'antd';
 import DateTime from '../comp/DateTime';
 import SpaceTimePanel, { buildDateTimeFromFields, formatSpaceTime } from '../comp/SpaceTimePanel';
 import { subscribeRemoteNongli, geoPatchFromRec } from '../../utils/divinationTimeDraft';
-import XQIcon from '../xq-icons';
 import { XQButton as Button, XQTabs as Tabs, XQSideSection, XQInput, XQSpin, XQSideNote } from '../xq-ui';
 import { saveModuleAISnapshotLazy, saveModuleAISnapshot, clearModuleAISnapshot } from '../../utils/moduleAiSnapshot';
 import { rareSafeDeep } from '../../utils/rareChars';
 import { castSourceKey, castFailureKeeps } from '../../utils/derivedChartSource';
 import { EN_KEEP_CLASS } from '../../utils/scriptMode';
+import HansText from '../common/HansText';
 import { postKentang } from '../../services/kentangPost';
 import { openKentangCaseDrawer, getKentangSavedCasePayload } from '../../utils/kentangCaseSave';
 import { formatHumanValue } from '../../utils/humanReadableFields';
@@ -232,6 +233,7 @@ class TaiXuanMain extends Component{
 		}
 		const pan = this.state ? this.state.pan : null;
 		if(!pan){
+			answerNothing(evt);
 			return;
 		}
 		let text = '';
@@ -453,8 +455,7 @@ class TaiXuanMain extends Component{
 								onChange={(e)=>{ const bad = manualSeedInputProblem(e.target.value); if(bad){ message.warning(bad); return; } this.setState({ seed: parseManualSeedInput(e.target.value, 999999999) }); }} />
 						</label>
 					</div>
-					<XQSideNote>太玄筮法本为随机揲筮。每次「重起」都当场取系统的真随机数来揲筮，并把这段真随机记录存进本盘（同一记录再起结果相同）；也可以在「起筮种子」框手填一个数字，得到可重复的一盘。</XQSideNote>
-					{this.seedIsTimeDerived() ? <div className="horosa-taixuan-note">「起筮种子」框里现在是按起课时间推出的数（AI 按起课时间建事盘用的就是它），与 AI 分析读到的是同一盘；点「重起」换成真随机后，就与 AI 分析读到的不是同一盘了。</div> : null}
+					<XQSideNote>太玄筮法本为随机揲筮。每次「重起」都当场取系统的真随机数来揲筮，并把这段真随机记录存进本盘（同一记录再起结果相同）；也可以在「起筮种子」框手填一个数字，得到可重复的一盘。{this.seedIsTimeDerived() ? '现在框里是按起课时间推出的数，与 AI 分析读到的是同一盘；点「重起」换成真随机后就不是同一盘了。' : ''}</XQSideNote>
 				</XQSideSection>
 				<div className="horosa-huangji-action-row">
 					<Button type="primary" onClick={this.clickPlot}>起盘</Button>
@@ -469,12 +470,18 @@ class TaiXuanMain extends Component{
 		const places = tx.fourPlaces || [];
 		return (
 			<div className="horosa-taixuan-line-stack">
-				{places.map((item)=>(
-					<div className="horosa-taixuan-line-row" key={item.key}>
-						<span>{item.label}</span>
-						<strong>{item.symbol || '—'}</strong>
-					</div>
-				))}
+				{places.map((item)=>{
+					// 一画、两断、三断:画成实条,不用等宽方块字拼(字高随字体走,四行对不齐)
+					const n = Number(item.value);
+					return (
+						<div className="horosa-taixuan-line-row" key={item.key}>
+							<span>{item.label}</span>
+							{n >= 1 && n <= 3
+								? <strong className="horosa-taixuan-bar">{Array.from({ length: n }, (x, i)=><i key={i} />)}</strong>
+								: <strong>{item.symbol || '—'}</strong>}
+						</div>
+					);
+				})}
 			</div>
 		);
 	}
@@ -495,7 +502,7 @@ class TaiXuanMain extends Component{
 			{ label: '时柱', value: gz.hour },
 		];
 		return (
-			<div className="horosa-taixuan-board" ref={ownedBoxSizeRef(this, 'board', narrowBoardVars)}>
+			<div data-horosa-export-root="taixuan" data-figure-fluid="flow" className="horosa-taixuan-board" ref={ownedBoxSizeRef(this, 'board', narrowBoardVars)}>
 				<div className="horosa-huangji-board-header">
 					<div>
 						<h2 className="horosa-taixuan-title">太玄筮法</h2>
@@ -503,11 +510,11 @@ class TaiXuanMain extends Component{
 					<div className="horosa-huangji-board-time">{`${fmtValue(pan.dateStr)} ${fmtValue(pan.hour)}时`}</div>
 				</div>
 				<div className="horosa-huangji-meta-grid horosa-taixuan-meta-grid">
-					<div><span>首</span><strong data-horosa-i18n='txhead cnyibu'>{fmtValue(tx.gua && tx.gua.name)}</strong></div>
+					<div><span>首</span><strong data-horosa-i18n='txhead cnyibu'><HansText>{fmtValue(tx.gua && tx.gua.name)}</HansText></strong></div>
 					<div><span>起筮时段</span><strong>{fmtValue(tx.period)}</strong></div>
 					<div><span data-horosa-i18n='txlabel cnyibu'>玄首</span><strong>{fmtValue(xh.number)}，{fmtValue(xh.relation)}</strong></div>
-					<div><span>星宿</span><strong>{fmtValue(tx.starLodge && tx.starLodge.text)}</strong></div>
-					<div><span>方州部家</span><strong>{fmtValue(tx.head)}</strong></div>
+					<div><span>星宿</span><strong><HansText>{fmtValue(tx.starLodge && tx.starLodge.text)}</HansText></strong></div>
+					<div><span>方州部家</span><strong><HansText>{fmtValue(tx.head)}</HansText></strong></div>
 					<div><span>休咎</span><strong>{fmtValue(xh.judgment)}</strong></div>
 					<div><span>占 / 玄赞</span><strong>{fmtValue(tx.zhanNumber)} / {fmtValue(xh.xuanZan)}</strong></div>
 					<div><span>冬至起算</span><strong>{winter.date ? `${fmtValue(winter.date)}，${fmtValue(winter.days)}日` : '—'}</strong></div>
@@ -560,7 +567,7 @@ class TaiXuanMain extends Component{
 				{(section.rows || []).map((row, idx)=>(
 					<div className="horosa-huangji-info-row" key={`${section.title}_${row.label}_${idx}`}>
 						<span data-horosa-i18n={section.title === '玄首' ? 'txlabel cnyibu' : undefined}>{row.label}</span>
-						<strong className={section.title === '表' ? EN_KEEP_CLASS : undefined} data-horosa-i18n={row.label === '首' ? 'txhead cnyibu' : undefined}>{fmtValue(row.value)}</strong>
+						<strong className={section.title === '表' ? EN_KEEP_CLASS : undefined} data-horosa-i18n={row.label === '首' ? 'txhead cnyibu' : undefined}>{section.title === '表' || row.label === '首辞' ? fmtValue(row.value) : <HansText>{fmtValue(row.value)}</HansText>}</strong>
 					</div>
 				))}
 			</div>

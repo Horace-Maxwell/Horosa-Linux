@@ -3,9 +3,13 @@
 //    slot 分支保留供命盘侧宿主/将来嵌入。
 // 🔴 课是【冻结值】:起课(三数所出)一经起出即不可重起,改流派重排判读、绝不重起课。
 // 🔴 中栏为抽象宫位结构图(六宫环/九宫格),绝不画拟人手掌——掌诀原文以文字目呈现。
+import { answerNothing } from '../../utils/moduleSnapshotRefresh';
 import React, { Component, createRef } from 'react';
 import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
 import { XQSideSection, XQSwitch as Switch, XQSegmented, XQInput as Input, XQInputNumber as InputNumber, XQButton as Button } from '../xq-ui';
+import XQSnapshotText from '../xq-ui/XQSnapshotText';
+import { renderWholeTabBar } from '../xq-ui/wholeTabs';
+import CastStart from '../common/CastStart';
 import { Tabs } from 'antd';
 import { qiKe, teLi } from './core/xiaoliurenKe';
 import {
@@ -37,15 +41,15 @@ export function buildXiaoLiuRenSnapshotText(ke, askEvent, snapOpts){
 	const a = ke.analysis || {};
 	const out = [];
 	out.push('[问事]');
-	out.push(askEvent ? `所问:${askEvent}` : '(未录问事)');
+	out.push(askEvent ? `所问：${askEvent}` : '(未录问事)');
 	out.push('');
 	out.push('[起课]');
 	((snapOpts && snapOpts.timeLines) || []).forEach((l)=>out.push(l));
 	// 三数来源必须留痕:同一组三数既可由占时农历月日时得,也可全手录 —— 快照不标,
 	// AI 与载档后的人都无从分辨(存档也另带 numsFrom,载回不丢)。缺 numsFrom 的旧档不标,不臆断。
 	const numsFrom = snapOpts && snapOpts.numsFrom;
-	const fromTxt = numsFrom === 'time' ? ',取自占时' : (numsFrom === 'manual' ? ',手录' : '');
-	out.push(`流派:${ke.school === 'dao' ? '道门九宫' : '主流六宫'};三数:${(ke.nums || []).join('、')}(月/日/时${fromTxt},作一顺数自大安起)`);
+	const fromTxt = numsFrom === 'time' ? '，取自占时' : (numsFrom === 'manual' ? '，手录' : '');
+	out.push(`流派：${ke.school === 'dao' ? '道门九宫' : '主流六宫'}；三数：${(ke.nums || []).join('、')}(月/日/时${fromTxt}，作一顺数自大安起)`);
 	out.push('');
 	out.push('[三传]');
 	ke.chuan.forEach((c, i)=>{
@@ -59,7 +63,7 @@ export function buildXiaoLiuRenSnapshotText(ke, askEvent, snapOpts){
 		out.push('主流六宫不调取五行生克(判读以各宫吉凶直断)。');
 	}else if((a.pairs || []).length){
 		a.pairs.forEach((p)=>{ out.push(`${p.relText} → ${p.duan || p.rel}`); });
-		if(a.across && !(snapOpts && snapOpts.showOneThree === false)){ out.push(`一↔三:${a.across.rel}(${ACROSS_NOTE})`); }
+		if(a.across && !(snapOpts && snapOpts.showOneThree === false)){ out.push(`一↔三：${a.across.rel}(${ACROSS_NOTE})`); }
 	}else{
 		out.push('相邻两传无生克(比和或无关)。');
 	}
@@ -76,9 +80,9 @@ export function buildXiaoLiuRenSnapshotText(ke, askEvent, snapOpts){
 	out.push('[化解]');
 	const bj = (a.baiJie || []);
 	if(bj.length){ bj.forEach((b)=>{ out.push(`${b.victim}被${b.aggressor}克 → 拜${b.bai}化解`); }); }
-	else{ out.push('本课无被克之传,无需拜解。'); }
+	else{ out.push('本课无被克之传，无需拜解。'); }
 	const tl = teLi(ke.chuan);
-	if(tl.length){ out.push(...tl.map((t)=>`特例:${t.text}`)); }
+	if(tl.length){ out.push(...tl.map((t)=>`特例：${t.text}`)); }
 	return out.join('\n').trim();
 }
 
@@ -92,7 +96,7 @@ export function buildXiaoLiuRenSnapshotForCase(payload, opts){
 		const ke = qiKe({ m: nums[0], d: nums[1], h: nums[2], school });
 		const showOneThree = (opts && opts.showOneThree != null) ? opts.showOneThree
 			: ((p.options && p.options.showOneThree != null) ? p.options.showOneThree : true);
-		return ke ? buildXiaoLiuRenSnapshotText(ke, p.askEvent || '', { showOneThree }) : '';
+		return ke ? buildXiaoLiuRenSnapshotText(ke, p.askEvent || '', { showOneThree, numsFrom: p.numsFrom || (p.options && p.options.numsFrom), timeLines: opts && opts.timeLines }) : '';
 	}catch(e){ return ''; }
 }
 
@@ -137,7 +141,8 @@ class XiaoLiuRenMain extends Component {
 		});
 		if(typeof window !== 'undefined'){
 			this._onSnapRefresh = (evt)=>{
-				if(!evt || !evt.detail || evt.detail.module !== 'xiaoliuren' || !this.state.ke){ return; }
+				if(!evt || !evt.detail || evt.detail.module !== 'xiaoliuren'){ return; }
+				if(!this.state.ke){ answerNothing(evt); return; }
 				// timeLines 必带(与 saveSnap/feigong/xiaochengtu 同构):此前第三参
 				// 裸 settings → refresh 版无起卦时间/农历/四柱,反把 saveSnap 的完整版覆盖掉。
 				const t = buildXiaoLiuRenSnapshotText(this.state.ke, this.state.inputs.askEvent, { ...this.state.settings, numsFrom: this.state.numsFrom, timeLines: buildQiKeTimeLines(this.activeFields()) });
@@ -225,13 +230,13 @@ class XiaoLiuRenMain extends Component {
 		if(inputs.useTime){
 			const c = this.ctx();
 			m = c.lunarMonth; d = c.lunarDay; h = c.hourNum;
-			if(!m || !d || !h){ clearModuleAISnapshot('xiaoliuren'); return this.setState({ error: '排盘未出农历月日时 —— 请先起盘,或改手动三数', ke: null }); }
+			if(!m || !d || !h){ clearModuleAISnapshot('xiaoliuren'); return this.setState({ error: '排盘未出农历月日时 —— 请先起盘，或改手动三数', ke: null }); }
 		}else{
 			m = inputs.m; d = inputs.d; h = inputs.h;
-			if(!m || !d || !h){ clearModuleAISnapshot('xiaoliuren'); return this.setState({ error: '请录入三数(月/日/时,均 ≥1)', ke: null }); }
+			if(!m || !d || !h){ clearModuleAISnapshot('xiaoliuren'); return this.setState({ error: '请录入三数(月/日/时，均 ≥1)', ke: null }); }
 		}
 		const ke = qiKe({ m, d, h, school: settings.school });
-		if(!ke){ clearModuleAISnapshot('xiaoliuren'); return this.setState({ error: '三数非法,不可起课', ke: null }); }
+		if(!ke){ clearModuleAISnapshot('xiaoliuren'); return this.setState({ error: '三数非法，不可起课', ke: null }); }
 		// 起课当下记下三数来源(占时/手录),随快照与存档走;载档只重排、不改此来因。
 		this.setState({ ke, error: '', numsFrom: inputs.useTime ? 'time' : 'manual' }, ()=>this.saveSnap());
 	}
@@ -311,7 +316,7 @@ class XiaoLiuRenMain extends Component {
 				{this.field('流派', <XQSegmented value={settings.school} onChange={(e)=>this.setSchool(e.target.value)}
 					options={[{ value: 'main', label: '主流六宫' }, { value: 'dao', label: '道门九宫' }]}/>)}
 				{/* 一↔三 跨传关系仅道门九宫消费;主流六宫下无处生效,隐藏免死开关观感。 */}
-				{settings.school === 'dao' ? this.field('一↔三', <Switch size="small" checked={settings.showOneThree !== false} onChange={(v)=>this.setSetting('showOneThree', v)}/>, '跨传关系行(文档无定论,仅列关系)', true) : null}
+				{settings.school === 'dao' ? this.field('一↔三', <Switch size="small" checked={settings.showOneThree !== false} onChange={(v)=>this.setSetting('showOneThree', v)}/>, '跨传关系行(文档无定论，仅列关系)', true) : null}
 				{this.field('取数', <Switch size="small" checked={inputs.useTime} onChange={(v)=>this.setState({ inputs: { ...inputs, useTime: v } })}/>, inputs.useTime ? `按占时(农历${c.lunarMonth || '?'}月${c.lunarDay || '?'}日·${c.hourZhi || '?'}时)` : '手动三数', true)}
 				{!inputs.useTime ? this.field('三数', (
 					<div style={{ display: 'flex', gap: 6 }}>
@@ -320,7 +325,7 @@ class XiaoLiuRenMain extends Component {
 						<InputNumber size="small" min={1} style={{ flex: 1 }} placeholder="时" value={inputs.h} onChange={(v)=>this.setState({ inputs: { ...inputs, h: v } })}/>
 					</div>
 				)) : null}
-				{this.field('问事', <Input size="small" placeholder="所占何事(入快照)" value={inputs.askEvent} onChange={(e)=>this.setState({ inputs: { ...inputs, askEvent: e.target.value } })}/>)}
+				{this.field('问事', <Input size="small" placeholder="想问什么事，会随事盘存下" value={inputs.askEvent} onChange={(e)=>this.setState({ inputs: { ...inputs, askEvent: e.target.value } })}/>)}
 				<Button type="primary" size="small" block onClick={()=>this.doQiKe()} style={{ marginTop: 2 }}>起课</Button>
 				{this.state.error ? <div className="horosa-guice-error">{this.state.error}</div> : null}
 			</div>
@@ -344,11 +349,11 @@ class XiaoLiuRenMain extends Component {
 				<div className="horosa-cnx-board-header">
 					<div>
 						<div className="horosa-cnx-board-title">{ke.school === 'dao' ? '道门九宫' : '主流六宫'}</div>
-						<div className="horosa-cnx-board-kicker">三数 {ke.nums.join('、')} · 自大安作一顺数</div>
+						<div className="horosa-cnx-board-kicker">三数 {ke.nums.join('、')}</div>
 					</div>
 					<span className="horosa-cnx-board-badge">{['一', '二', '三'].map((z, i)=>`${z}传${order[i]}`).join(' · ')}</span>
 				</div>
-				<div className={`horosa-cnx-grid is-cols-${cols}`} data-rows={ke.school === 'dao' ? 3 : 2}>
+				<div data-horosa-export-root="xiaoliuren" className={`horosa-cnx-grid is-cols-${cols}`} data-rows={ke.school === 'dao' ? 3 : 2}>
 					{ring.map((name)=>{
 						const nine = DAO_NINE[name];
 						const hits = posOf(name);
@@ -400,7 +405,7 @@ class XiaoLiuRenMain extends Component {
 		const { settings } = this.state;
 		const a = (ke && ke.analysis) || {};
 		const tl = ke ? teLi(ke.chuan) : [];
-		const isDao = ke && ke.school === 'dao';
+		const isDao = (ke ? ke.school : settings.school) === 'dao';
 		// 拆今传本九神含义原文(逐字保真,仅结构化呈现):名 / 三关键词 / 简断·详断 / 拜解。
 		const parseYi = (name)=>{
 			const nine = DAO_NINE[name] || {};
@@ -437,16 +442,16 @@ class XiaoLiuRenMain extends Component {
 				</div>
 			);
 		};
-		const wait = (t)=><div className="horosa-cnx-wait">{t}</div>;
 		const row = (k, v, i)=>(
 			<div key={`${k}|${i || 0}`} className="horosa-cnx-item">
 				<span className="horosa-cnx-item-k">{k}</span><span className="horosa-cnx-item-v">{v}</span>
 			</div>
 		);
+		const blank = (ks)=>ks.map((k, i)=>row(k, '—', i));   // 没起时照样列出各行的名目
 		return (
-			<Tabs size="small" className="horosa-xlr-aux horosa-cnx-aux">
+			<Tabs renderTabBar={renderWholeTabBar} size="small" className="horosa-xlr-aux horosa-cnx-aux">
 				<TabPane tab="直断" key="duan">
-					{!ke ? wait('左栏「起课」后显示三传断语。') : <>
+					{!ke ? blank(['一传', '二传', '三传']) : <>
 					{ke.chuan.map((c, i)=>palaceCard(c, { key: `chuan${i}`, seq: i + 1, role: STAGE_ROLES[i] }))}
 					{tl.map((t, i)=>(
 						<div key={`te${i}`} className="horosa-cnx-vcard is-te">
@@ -457,28 +462,26 @@ class XiaoLiuRenMain extends Component {
 					</>}
 				</TabPane>
 				<TabPane tab="生克" key="shengke">
-					{!ke ? wait('起课后显示相邻两传生克。') : ke.school !== 'dao' ? <div className="horosa-cnx-note">主流六宫不调取五行生克(以各宫吉凶直断)。</div> : (
+					{!ke ? blank(['一传对二传', '二传对三传']) : ke.school !== 'dao' ? <div className="horosa-cnx-note">主流六宫不看五行生克</div> : (
 						<>
-							{(a.pairs || []).length ? a.pairs.map((p, i)=>row(p.relText, p.duan || p.rel, i)) : <div className="horosa-cnx-note">相邻两传无生克。</div>}
+							{(a.pairs || []).length ? a.pairs.map((p, i)=>row(p.relText, p.duan || p.rel, i)) : <div className="horosa-cnx-note">相邻两传无生克</div>}
 							{a.across && settings.showOneThree !== false ? row('一↔三', `${a.across.rel} —— ${ACROSS_NOTE}`) : null}
 							<div className="horosa-cnx-note horosa-cnx-note-foot">{TONG_SHEN_NOTE}</div>
 						</>
 					)}
 				</TabPane>
 				<TabPane tab="化解" key="huajie">
-					{!ke ? wait('起课后显示被克之传与拜解。') : ((a.baiJie || []).length ? a.baiJie.map((b, i)=>row(`${b.victim}被${b.aggressor}克`, `拜 ${b.bai} 化解`, i)) : <div className="horosa-cnx-note">本课无被克之传,无需拜解。</div>)}
+					{!ke ? blank(['被克之传']) : ((a.baiJie || []).length ? a.baiJie.map((b, i)=>row(`${b.victim}被${b.aggressor}克`, `拜 ${b.bai} 化解`, i)) : <div className="horosa-cnx-note">本课无被克之传</div>)}
 					<div className="horosa-cnx-baitable-title">五行受克 · 拜解一览</div>
 					<div className="horosa-cnx-baitable">{Object.keys(BAI_JIE).map((k)=><div key={k} className="horosa-cnx-baitable-row"><span>{k}</span><i>拜</i><b>{BAI_JIE[k]}</b></div>)}</div>
 				</TabPane>
 				<TabPane tab="九神" key="jiushen">
-					{!ke ? wait('起课后显示九神/六宫。') : <>
 					{(isDao ? DAO_RING : MAIN_RING).map((n)=>palaceCard(n, { key: `nine${n}` }))}
 					{isDao ? <div className="horosa-cnx-note horosa-cnx-note-foot">{BING_FU_DISCREPANCY_NOTE}</div> : null}
-					</>}
 				</TabPane>
 				<TabPane tab="法诀" key="fa">
-					<pre className="horosa-cnx-pre">{(this.state.settings.school === 'dao') ? DAO_FA_TEXT : MAIN_FA_TEXT}</pre>
-					<pre className="horosa-cnx-pre horosa-cnx-pre-soft">{SAN_JIE_TEXT}</pre>
+					<XQSnapshotText className="horosa-cnx-pre" text={(this.state.settings.school === 'dao') ? DAO_FA_TEXT : MAIN_FA_TEXT} />
+					<XQSnapshotText className="horosa-cnx-pre horosa-cnx-pre-soft" text={SAN_JIE_TEXT} />
 				</TabPane>
 			</Tabs>
 		);
@@ -487,7 +490,7 @@ class XiaoLiuRenMain extends Component {
 	render(){
 		const slot = this.props.slot;
 		const ke = this.state.ke;
-		const empty = <div className="horosa-huangji-empty">{this.state.error || '请录三数或按占时起课'}</div>;
+		const empty = <CastStart title="小六壬" board="gong6" action="起课" error={this.state.error} onStart={()=>this.doQiKe()} />;
 		if(slot === 'controls'){ return this.renderControls(); }
 		if(slot === 'center' || slot === 'aux'){
 			if(!ke){ return empty; }

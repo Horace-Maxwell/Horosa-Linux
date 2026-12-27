@@ -9,6 +9,7 @@ import * as Constants from '../../utils/constants';
 import { unwrapResult, fmtDegree, chartParams, chartRequestKey, cardStyle, SmallTable, parkLoadFailure, clearLoadFailure, loadParked } from './AstroExtraCommon';
 import * as astroAiSnapshot from '../../utils/astroAiSnapshot';
 import { natalSourceKey, pickKeyedDerived } from '../../utils/derivedChartSource';
+import { keepRequestScope } from '../../utils/requestPriority';
 
 // 回归轴页上线为 AI 技法键 returntimeline:无头快照 builder(与页面同一 /astroextra/returns 请求)。
 const rtBirthHeaderLines = (c) => (typeof astroAiSnapshot.buildPredictiveBirthHeaderLines === 'function' ? astroAiSnapshot.buildPredictiveBirthHeaderLines(c) : []);
@@ -31,7 +32,7 @@ export async function buildReturnTimelineSnapshotText(chartObj, opts){
 	const lines = [];
 	lines.push(...rtBirthHeaderLines(chartObj));
 	lines.push('[太阳/月亮返照时间轴]');
-	lines.push(`区间：${o.startYear} 年起 ${o.count} 年（太阳返照 = 太阳回到本命度;首个月亮返照 = 该年首个月亮回本命度）`);
+	lines.push(`区间：${o.startYear} 年起 ${o.count} 年（太阳返照 = 太阳回到本命度；首个月亮返照 = 该年首个月亮回本命度）`);
 	lines.push('| 年份 | 太阳返照 | 首个月亮返照 | 太阳返照上升 | 月亮返照上升 |');
 	lines.push('| --- | --- | --- | --- | --- |');
 	rows.forEach((row)=>{
@@ -87,7 +88,7 @@ class AstroReturnTimeline extends Component{
 	ensureLoaded(){
 		const key = chartRequestKey(this.props.value, `returns|${this.state.startYear}|${this.state.count}`);
 		if(key && key !== this.state.requestKey && !this.state.loading && !loadParked(this, key)){
-			setTimeout(this.load, 0);
+			setTimeout(keepRequestScope(this.load), 0);
 		}
 	}
 
@@ -141,7 +142,7 @@ class AstroReturnTimeline extends Component{
 							回归轴<span className="horosa-balbillus-sub">太阳 / 月亮返照时间轴 · {Number(this.state.startYear)} – {Number(this.state.startYear) + Number(this.state.count) - 1} 年</span>
 						</div>
 						<XQSideNote>
-							逐年列出太阳返照的时刻、该年第一次月亮返照的时刻,以及两张返照盘各自的上升。改起始年或年数即重算。
+							逐年列出太阳返照的时刻、该年第一次月亮返照的时刻，以及两张返照盘各自的上升。改起始年或年数即重算。
 						</XQSideNote>
 						<Row gutter={12} className="horosa-balbillus-controls">
 							<Col span={6}>

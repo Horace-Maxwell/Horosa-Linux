@@ -54,6 +54,12 @@ describe('synthesize 判定器扩展', () => {
 		const s = synthesize(mk(['wands_queen', 'cups_knight', 'swords_king', 'pentacles_page']));
 		expect(s.modeCount).toEqual({ 本位: 1, 固定: 1, 变动: 1 });
 	});
+	test('宫廷三态随「宫廷牌的星座」:一座时国王固定、骑士变动', () => {
+		const kings = mk(['wands_king', 'cups_king', 'swords_king']);
+		expect(synthesize(kings, false, 'gd_span').modeCount).toEqual({ 本位: 0, 固定: 0, 变动: 3 });
+		expect(synthesize(kings, false, 'simple').modeCount).toEqual({ 本位: 0, 固定: 3, 变动: 0 });
+		expect(synthesize(mk(['wands_knight', 'cups_queen', 'pentacles_page']), false, 'simple').modeCount).toEqual({ 本位: 1, 固定: 0, 变动: 1 });
+	});
 });
 
 describe('现代行星注', () => {

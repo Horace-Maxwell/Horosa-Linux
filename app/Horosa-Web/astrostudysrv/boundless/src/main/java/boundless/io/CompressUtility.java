@@ -432,25 +432,4 @@ public class CompressUtility {
     	
     }
     
-    
-    public static void main(String[] args){
-    	try{
-//        	String org = RandomUtility.randomString(300);
-//        	String compress = compressToHexString(org);
-//        	String decompress = decompressFromHexString(compress);
-//        	
-//        	System.out.println(org);
-//        	System.out.println(compress);
-//        	System.out.println(decompress);
-    		
-//    		unzip("/file/tmp/theAutumn.apt", "/file/tmp/autumn/");
-    		
-//    		zip("/file/tmp/autumn/", "/file/tmp/test.apt");
-//    		unzip("/file/tmp/test.apt", "/file/tmp/test/");
-    		
-    	}catch(Exception e){
-    		e.printStackTrace();
-    	}
-    }
-    
 }

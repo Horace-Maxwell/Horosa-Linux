@@ -3,6 +3,7 @@
 // 读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
 import { Fragment } from 'react';
 import { XQSelect, XQButton, XQTabs, XQInputNumber, XQSpin } from '../../xq-ui';
+import Hint from '../../common/Hint';
 import { SIGNS } from '../../../divination/data/signs';
 import { GREAT_CONJ_TABLE } from '../../../divination/mundane/greatConjTable';
 import { CONJUNCTION_LAYERS, PARALLEL_TRIADS, computeConjunctionEras } from '../../../divination/mundane/conjunctionEras';
@@ -10,7 +11,7 @@ import { GREAT_YEAR_CONST, AGE_BOUNDARY_METHODS, AGE_CLAIMS, AGE_CLAIMS_RANGE, A
 import { rulesetConfig } from '../../../divination/mundane/ruleset';
 import MundaneCycleTables from '../MundaneCycleTables';
 import { pressable } from '../../../utils/pressable';
-import { SIGN_KEYS, ELEMENT_COLOR, pGlyph, sGlyph, CYCLE_PAIRS, CYCLE_ASPECTS, BARBAULT_SETS, BARBAULT_HARMONICS, currentYear, clampYear, yearLabel, computeAges } from './tables';
+import { SIGN_KEYS, ELEMENT_COLOR, ELEMENT_BAND, pGlyph, sGlyph, CYCLE_PAIRS, CYCLE_ASPECTS, BARBAULT_SETS, BARBAULT_HARMONICS, currentYear, clampYear, yearLabel, computeAges } from './tables';
 import { CARD, CARD_TITLE, MUNDANE_PAGE_SETTINGS } from './cards';
 const Option = XQSelect.Option;
 const TabPane = XQTabs.TabPane;
@@ -24,9 +25,9 @@ export const cycleCardMethods = {
 		const claimsOpen = !!this.state.gyClaimsOpen;
 		return (
 			<div style={CARD}>
-				<div style={CARD_TITLE}><span style={{ width: 3, height: 14, background: '#5e548e', borderRadius: 2, display: 'inline-block' }} />大年与时代</div>
+				<div style={CARD_TITLE}>大年与时代</div>
 				<div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginBottom: 8, lineHeight: '17px' }}>
-					岁差周期(大年)≈ {GREAT_YEAR_CONST.precessionYears.toLocaleString()} 年(常圆整 {GREAT_YEAR_CONST.roundedYears.toLocaleString()});柏拉图月(一个时代)≈ {GREAT_YEAR_CONST.platonicMonthYears.join('–')} 年;春分点以约 {GREAT_YEAR_CONST.rateArcsecPerYear}″/年西退。{AGE_SEQUENCE_NOTE}
+					岁差周期(大年)≈ {GREAT_YEAR_CONST.precessionYears.toLocaleString()} 年(常圆整 {GREAT_YEAR_CONST.roundedYears.toLocaleString()})；柏拉图月(一个时代)≈ {GREAT_YEAR_CONST.platonicMonthYears.join('–')} 年；春分点以约 {GREAT_YEAR_CONST.rateArcsecPerYear}″/年西退。{AGE_SEQUENCE_NOTE}
 				</div>
 				<div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
 					<span style={{ fontSize: 11.5, color: 'var(--horosa-text-secondary)' }}>差值体系</span>
@@ -38,10 +39,10 @@ export const cycleCardMethods = {
 				<div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--horosa-hue-purple)', marginBottom: 2 }}>
 					{nowYear} 年春分点 · 恒星{r.signCn} {r.degInSign.toFixed(2)}° → 当前为{r.currentAgeCn}
 				</div>
-				<div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginBottom: 8 }}>差值 {r.ayanamsa.toFixed(3)}°(锚点线性近似);{r.equalBoundaryYear ? `按等分 30° 口径,春分点退入宝瓶约在 ${r.equalBoundaryYear} 年。` : '春分点已入宝瓶区间。'}</div>
-				<div style={{ fontSize: 11.5, fontWeight: 600, opacity: 0.7, margin: '4px 0 4px' }}>时代边界三法</div>
+				<div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginBottom: 8 }}>差值 {r.ayanamsa.toFixed(3)}°(锚点线性近似)；{r.equalBoundaryYear ? `按等分 30° 口径，春分点退入宝瓶约在 ${r.equalBoundaryYear} 年。` : '春分点已入宝瓶区间。'}</div>
+				<div style={{ fontSize: 11.5, fontWeight: 600, opacity: 0.7, margin: '4px 0 4px' }}>时代边界三法<Hint>{TIDAL_NOTE}</Hint></div>
 				{AGE_BOUNDARY_METHODS.map((m) => (
-					<div key={m.key} style={{ padding: '6px 9px', marginBottom: 5, borderRadius: 7, background: 'rgba(94,84,142,0.06)', borderLeft: '3px solid #5e548e' }}>
+					<div key={m.key} style={{ padding: '6px 9px', marginBottom: 5, borderRadius: 7, background: 'rgba(94,84,142,0.06)' }}>
 						<div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
 							<span style={{ fontSize: 12, fontWeight: 700 }}>{m.cn}</span>
 							<span style={{ marginLeft: 'auto', fontSize: 11.5, fontWeight: 600, color: 'var(--horosa-hue-purple)', textAlign: 'right' }}>{m.boundary}</span>
@@ -63,7 +64,6 @@ export const cycleCardMethods = {
 						</div>
 					) : null}
 				</div>
-				<div style={{ fontSize: 10.5, color: 'var(--horosa-text-secondary)', marginTop: 8, lineHeight: '15px' }}>{TIDAL_NOTE}</div>
 			</div>
 		);
 	},
@@ -74,22 +74,24 @@ export const cycleCardMethods = {
 		const isAges = this.state.gcMode !== 'flat' && this.state.gcResults && this.state.gcResults.length;
 		const eras = isAges ? computeConjunctionEras(this.state.gcResults) : null;
 		const KIND_META = {
-			stable_shift: { cn: '变迁', color: 'var(--horosa-accent-strong)' },
-			precursor: { cn: '变迁前奏', color: 'var(--horosa-hue-orange)' },
-			oscillation: { cn: '过渡振荡', color: 'var(--horosa-text-secondary)' },
-			greatest: { cn: '大变迁·回火', color: 'var(--horosa-jx-xiong, #c0392b)' },
+			stable_shift: { color: 'var(--horosa-accent-strong)' },
+			precursor: { color: 'var(--horosa-hue-orange)' },
+			oscillation: { color: 'var(--horosa-text-secondary)' },
+			greatest: { color: 'var(--horosa-jx-xiong, #c0392b)' },
 		};
 		const span = eras && eras.segments.length ? (eras.segments[eras.segments.length - 1].to - eras.segments[0].from) || 1 : 1;
 		return (
 			<div style={CARD}>
-				<div style={CARD_TITLE}><span style={{ width: 3, height: 14, background: '#b8860b', borderRadius: 2, display: 'inline-block' }} />历史会合分期</div>
-				<div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginBottom: 8, lineHeight: '17px' }}>木土会合按尺度三层为历史分期:约 20 年一会(君王兴替)、约 240 年换元素(变迁——教派律法王朝转移)、约 960 年走遍四元素回火(帝国兴亡级)。元素轮转 火→土→风→水。</div>
+				<div style={CARD_TITLE}>历史会合分期<Hint>
+					<p>木土会合按尺度三层为历史分期：约 20 年一会(君王兴替)、约 240 年换元素(变迁——教派律法王朝转移)、约 960 年走遍四元素回火(帝国兴亡级)。元素轮转 火→土→风→水。</p>
+					<p>变迁期两元素间振荡数十年属正常，以稳定进入新元素为标志。</p>
+				</Hint></div>
 				{eras && eras.segments.length ? (
 					<Fragment>
 						<div style={{ display: 'flex', height: 16, borderRadius: 4, overflow: 'hidden', marginBottom: 4 }}>
 							{eras.segments.map((s, i) => (
 								<div key={i} title={`${s.elementCn}象 ${yearLabel(s.from)}–${yearLabel(s.to)}`}
-									style={{ flex: `${Math.max(s.to - s.from, span * 0.02)} 0 0`, background: ELEMENT_COLOR[s.element], opacity: 0.82, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 9.5, whiteSpace: 'nowrap' }}>
+									style={{ flex: `${Math.max(s.to - s.from, span * 0.02)} 0 0`, background: ELEMENT_BAND[s.element], opacity: 0.82, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 9.5, whiteSpace: 'nowrap' }}>
 									{(s.to - s.from) / span > 0.12 ? `${s.elementCn} ${yearLabel(s.from)}–` : ''}
 								</div>
 							))}
@@ -99,12 +101,12 @@ export const cycleCardMethods = {
 								<div key={m.year} style={{ display: 'flex', gap: 6 }}>
 									<span style={{ width: 44, color: 'var(--horosa-text-secondary)' }}>{yearLabel(m.year)}</span>
 									<span style={{ color: ELEMENT_COLOR[m.element] }}>→ {m.elementCn}象</span>
-									<span style={{ color: KIND_META[m.kind].color, fontWeight: m.kind === 'greatest' ? 700 : 500 }}>{KIND_META[m.kind].cn}</span>
+									<span style={{ color: KIND_META[m.kind].color, fontWeight: m.kind === 'greatest' ? 700 : 500 }}>{m.kindCn}</span>
 								</div>
 							))}
 						</div>
 					</Fragment>
-				) : <div style={{ fontSize: 11.5, color: 'var(--horosa-text-secondary)', marginBottom: 8 }}>先在上方「木土纪元」计算一段年区间,此处自动按元素分期并标变迁点(变迁期两元素间振荡数十年属正常,以稳定进入新元素为标志)。</div>}
+				) : <div style={{ fontSize: 11.5, color: 'var(--horosa-text-secondary)', marginBottom: 8 }}>还没算木土纪元</div>}
 				<div style={{ fontSize: 11.5, fontWeight: 600, opacity: 0.7, margin: '4px 0 2px' }}>三层周期（名义 ↔ 天文实测并列）</div>
 				{CONJUNCTION_LAYERS.map((l) => (
 					<div key={l.key} style={{ display: 'flex', gap: 6, fontSize: 11.5, padding: '2px 0', borderTop: '1px solid rgba(128,128,128,0.05)' }}>
@@ -123,7 +125,7 @@ export const cycleCardMethods = {
 				))}
 				<div style={{ marginTop: 8, paddingTop: 6, borderTop: '1px dashed rgba(128,128,128,0.15)' }}>
 					<div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-						<span style={{ fontSize: 11.5, fontWeight: 600, opacity: 0.7 }}>土火合于巨蟹（约 30 年一遇 · 主大灾/战）</span>
+						<span style={{ fontSize: 11.5, fontWeight: 600, opacity: 0.7 }}>土火合于巨蟹（约 30 年一遇 · 主大灾/战）<Hint>命中年之前的白羊入境盘列高级主管盘(与主管盘层级联动)。</Hint></span>
 						<XQButton size="small" disabled={this.state.msLoading} onClick={() => this.computeMarsSaturnCancer()}>{this.state.msLoading ? '计算中…' : '计算命中年'}</XQButton>
 					</div>
 					{this.state.msErr ? <div style={{ fontSize: 11, color: 'var(--horosa-jx-xiong, #c0392b)' }}>{this.state.msErr}</div> : null}
@@ -131,7 +133,6 @@ export const cycleCardMethods = {
 						this.state.msCancerRows.length ? (
 							<div style={{ fontSize: 11.5, lineHeight: '18px' }}>
 								{this.state.msCancerRows.map((r, i) => (<span key={i} style={{ marginRight: 10 }}>{yearLabel(r.year)}{r.month ? `-${String(r.month).padStart(2, '0')}` : ''}</span>))}
-								<div style={{ fontSize: 10.5, color: 'var(--horosa-text-secondary)', marginTop: 2 }}>命中年之前的白羊入境盘列高级主管盘(与主管盘层级联动)。</div>
 							</div>
 						) : <div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)' }}>该年段内无土火合于巨蟹。</div>
 					) : null}
@@ -145,7 +146,7 @@ export const cycleCardMethods = {
 		const open = !!this.state.gcRefOpen;
 		return (
 			<div style={{ marginTop: 8, borderTop: '1px dashed rgba(128,128,128,0.15)', paddingTop: 6 }}>
-				<div style={{ fontSize: 11.5, cursor: 'pointer', color: '#2c7fb8', userSelect: 'none' }}
+				<div style={{ fontSize: 11.5, cursor: 'pointer', color: 'var(--horosa-link)', userSelect: 'none' }}
 					{...pressable(() => this.setState({ gcRefOpen: !open }))}>{open ? '▾' : '▸'} 参考纪年表（1603–2100 · 静态对照）</div>
 				{open ? (
 					<div style={{ maxHeight: 240, overflowY: 'auto', marginTop: 4 }}>
@@ -159,7 +160,6 @@ export const cycleCardMethods = {
 								</div>
 							);
 						})}
-						<div style={{ fontSize: 10, color: 'var(--horosa-text-secondary)', marginTop: 3 }}>静态参考,以上方实时星历精算为准;变迁期两元素间振荡属正常,以稳定进入新元素为标志。</div>
 					</div>
 				) : null}
 			</div>
@@ -182,18 +182,17 @@ export const cycleCardMethods = {
 		const pairHidden = !visPairs.some((p) => p.key === this.state.gcPair);
 		const effPair = pairHidden ? 'jupiter-saturn' : this.state.gcPair;
 		const pairCn = (CYCLE_PAIRS.find((p) => p.key === effPair) || {}).cn || '木土';
-		const aspCn = this.state.gcAspect === 180 ? '对分' : '合相';
 		return (
 			<div style={cardStyle}>
-				<div style={CARD_TITLE}><span style={{ width: 3, height: 14, background: '#2c7fb8', borderRadius: 2, display: 'inline-block' }} />行星周期 · {isFlat ? `${pairCn}` : '木土大合相·时代纪元'}</div>
-				<div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginBottom: 10, lineHeight: '17px' }}>慢星周期标记时代脉动。木土合每约 20 年一会、约 200 年轮转一象（大三合）；其余慢星对的合/冲亦为重大历史节点（如土冥、天海循环）。</div>
+				<div style={CARD_TITLE}>行星周期 · {isFlat ? `${pairCn}` : '木土大合相·时代纪元'}<Hint>
+					<p>慢星周期标记时代脉动。木土合每约 20 年一会、约 200 年轮转一象（大三合）；其余慢星对的合/冲亦为重大历史节点（如土冥、天海循环）。</p>
+					{isFlat ? null : <p>三重合相分列；「过渡」= 该次合相落入下一象，预示大转换。参考纪年表是静态对照，以星历精算为准。</p>}
+					{cfgGc.showOuterCycles === false ? <p>古典体系仅列七曜内星对；外行星周期见现代/Barbault 规则集</p> : null}
+				</Hint></div>
 				<div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
 					<XQSelect size="small" style={{ width: 158 }} value={effPair} onChange={(v) => this.setState({ gcPair: v })}>
 						{visPairs.map((p) => (<Option key={p.key} value={p.key}>{p.cn}</Option>))}
 					</XQSelect>
-					{cfgGc.showOuterCycles === false ? (
-						<span style={{ fontSize: 10.5, color: 'var(--horosa-text-secondary)', alignSelf: 'center' }}>古典体系仅列七曜内星对;外行星周期见现代/Barbault 规则集</span>
-					) : null}
 					<XQSelect size="small" style={{ width: 104 }} value={this.state.gcAspect} onChange={(v) => this.setState({ gcAspect: v })}>
 						{CYCLE_ASPECTS.map((a) => (<Option key={a.v} value={a.v}>{a.cn}</Option>))}
 					</XQSelect>
@@ -220,25 +219,25 @@ export const cycleCardMethods = {
 									const sk = SIGN_KEYS[c.sign];
 									const sg = SIGNS[sk] || {};
 									return (
-										<div key={i} {...pressable(() => this.castConjunction(c))} title="点击按此会合精确时刻起事件盘" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 0', fontSize: 12.5, borderTop: i ? '1px solid rgba(128,128,128,0.06)' : 'none', cursor: 'pointer' }}>
+										<div key={i} {...pressable(() => this.castConjunction(c))} title="点击按此会合精确时刻起事件盘" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '4px 0', fontSize: 12.5, borderTop: i ? '1px solid rgba(128,128,128,0.06)' : 'none', cursor: 'pointer' }}>
 											<span style={{ color: 'var(--horosa-text-secondary)', width: 86, whiteSpace: 'nowrap' }}>{yearLabel(c.year)}-{String(c.month).padStart(2, '0')}</span>
 											<span style={{ flex: 1, whiteSpace: 'nowrap' }}><span style={{ color: ELEMENT_COLOR[sg.element], marginRight: 4 }}>{sGlyph(sk)}</span>{sg.cn || ''}</span>
 											<span style={{ width: 46, textAlign: 'right', color: 'var(--horosa-text-secondary)' }}>{c.lon != null ? `${(c.lon % 30).toFixed(1)}°` : ''}<span style={{ marginLeft: 5, color: 'var(--horosa-text-secondary)' }}>›</span></span>
 										</div>
 									);
 								})}
-								<div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginTop: 4 }}>{pairCn} · {total} 次{aspCn}（swisseph 精算）· 点击任一行按其精确时刻起会合事件盘。</div>
+								<div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginTop: 4 }}>{this.state.gcAspect === 180 ? `共 ${total} 次对分` : `共 ${total} 次合相`}</div>
 							</div>
-						) : (<div style={{ fontSize: 12, color: 'var(--horosa-text-secondary)', padding: '6px 0' }}>设定年段与星对、相位后点「计算」，列出该区间全部{aspCn}时刻。</div>)
+						) : (<div style={{ fontSize: 12, color: 'var(--horosa-text-secondary)', padding: '6px 0' }}>还没计算</div>)
 					) : (
 						ages && ages.length ? (
 							<div style={listStyle}>
 								{ages.map((a, i) => this.renderAge(a, i))}
-								<div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginTop: 4 }}>{ages.length} 个时代 · {total} 次合相（swisseph 精算，含三重合相分列；「过渡」= 该次合相落入下一象，预示大转换）· 点击任一会合行起其事件盘。</div>
+								<div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginTop: 4 }}>{ages.length} 个时代 · {total} 次合相</div>
 								{this.renderGreatConjRefTable()}
 							</div>
 						) : (
-							<div style={{ fontSize: 12, color: 'var(--horosa-text-secondary)', padding: '6px 0' }}>设定年段后点「计算」，按星历精算木土合相并归入各时代（座 / 度 / 象 / 主强落）。{this.renderGreatConjRefTable()}</div>
+							<div style={{ fontSize: 12, color: 'var(--horosa-text-secondary)', padding: '6px 0' }}>还没计算{this.renderGreatConjRefTable()}</div>
 						)
 					)}
 				</XQSpin>
@@ -251,7 +250,10 @@ export const cycleCardMethods = {
 		const cfg = rulesetConfig((extra || {}).mundaneRuleset);
 		const ACC = '#8e44ad';
 		const head = (
-			<div style={CARD_TITLE}><span style={{ width: 3, height: 14, background: ACC, borderRadius: 2, display: 'inline-block' }} />Barbault 行星周期指数</div>
+			<div style={CARD_TITLE}>Barbault 行星周期指数{cfg.showBarbault ? <Hint>
+				<p>取慢星两两黄经角距之和成「聚散」曲线：<b style={{ color: 'var(--horosa-jx-xiong, #c0392b)' }}>低谷</b>（行星聚集，→0）多应危机、战乱；<b style={{ color: 'var(--horosa-jx-ji)' }}>高峰</b>（行星四散）多应扩张、繁荣。史上 1914、1939–45 两次大战即与深谷吻合。</p>
+				<p>跨度 ≤160 年逐季、更长逐年；上限 300 年</p>
+			</Hint> : null}</div>
 		);
 		if(!cfg.showBarbault){
 			return (
@@ -268,7 +270,6 @@ export const cycleCardMethods = {
 		const maxIndex = (d && d.maxIndex) || (set.planets.length * (set.planets.length - 1) / 2 * 180);
 		const controls = (
 			<div>
-				<div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginBottom: 10, lineHeight: '17px' }}>取慢星两两黄经角距之和成「聚散」曲线：<b style={{ color: 'var(--horosa-jx-xiong, #c0392b)' }}>低谷</b>（行星聚集，→0）多应危机、战乱；<b style={{ color: 'var(--horosa-jx-ji)' }}>高峰</b>（行星四散，→{Math.round(maxIndex)}°）多应扩张、繁荣。史上 1914、1939–45 两次大战即与深谷吻合。</div>
 				<div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap', alignItems: 'center' }}>
 					<XQSelect size="small" style={{ width: 196 }} value={this.state.bbSet} onChange={(v) => { MUNDANE_PAGE_SETTINGS.save({ bbSet: v }); this.setState({ bbSet: v }); }}>
 						{BARBAULT_SETS.map((s) => (<Option key={s.key} value={s.key}>{s.cn}</Option>))}
@@ -288,7 +289,7 @@ export const cycleCardMethods = {
 		);
 		let body;
 		if(!pts.length){
-			body = <div style={{ fontSize: 12, color: 'var(--horosa-text-secondary)', padding: '6px 0' }}>设定慢星组合与年段后点「绘制」，生成行星聚散指数曲线（跨度 ≤160 年逐季、更长逐年；上限 300 年）。</div>;
+			body = <div style={{ fontSize: 12, color: 'var(--horosa-text-secondary)', padding: '6px 0' }}>还没绘制</div>;
 		}else{
 			const W = 640, H = 226, padL = 46, padR = 14, padT = 14, padB = 28;
 			const plotW = W - padL - padR, plotH = H - padT - padB;
@@ -339,7 +340,7 @@ export const cycleCardMethods = {
 						<span><span style={{ color: 'var(--horosa-jx-xiong, #c0392b)', fontWeight: 700 }}>最深谷</span> {tickLabel(gmin)} · 聚集</span>
 						<span><span style={{ color: 'var(--horosa-jx-ji)', fontWeight: 700 }}>最高峰</span> {tickLabel(gmax)} · 四散</span>
 					</div>
-					<div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginTop: 4 }}>{set.cn.replace(/（[^）]*）/g, '')} · {pts.length} 点 · 满刻度 {Math.round(maxIndex)}°（swisseph 精算，地心黄经）。</div>
+					<div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', marginTop: 4 }}>{set.cn.replace(/（[^）]*）/g, '')} · {pts.length} 点 · 满刻度 {Math.round(maxIndex)}°（地心黄经）。</div>
 				</div>
 			);
 		}
@@ -400,7 +401,7 @@ export const cycleCardMethods = {
 					{(type === 'newmoon' || type === 'fullmoon') ? this.renderLunationCard(chart, extra, type) : null}
 					{(type === 'solecl' || type === 'lunecl') ? this.renderEclipseCard(chart, extra, type) : null}
 					{(type === 'solecl' || type === 'lunecl') ? this.renderSarosCard(chart) : null}
-					{(type === 'solecl' || type === 'lunecl') ? this.renderOmenologyCard(chart) : null}
+					{(type === 'solecl' || type === 'lunecl') ? this.renderOmenologyCard(chart, type) : null}
 					{type === 'region' ? this.renderRegionCard(chart, extra) : null}
 					{type === 'region' ? this.renderRectificationCard(chart) : null}
 					{(type === 'ingress' || type === 'newmoon' || type === 'fullmoon') ? this.renderWeatherCard(chart, extra) : null}
@@ -426,7 +427,7 @@ export const cycleCardMethods = {
 					const content = this.mundaneTabContent(t.value, chart, extra, type);
 					return (
 						<TabPane tab={t.label} key={t.value}>
-							<div style={{ fontSize: 13 }}>{content || <div style={{ fontSize: 12, color: 'var(--horosa-text-secondary)', padding: '8px 2px' }}>暂无内容,请先排盘。</div>}</div>
+							<div style={{ fontSize: 13 }}>{content || <div style={{ fontSize: 12, color: 'var(--horosa-text-secondary)', padding: '8px 2px' }}>还没排盘</div>}</div>
 						</TabPane>
 					);
 				})}

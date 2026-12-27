@@ -56,7 +56,7 @@ import { buildPrimaryDirChartSnapshotText } from './primaryDirection';
 import { buildPredictivePeriodSnapshot, runBuilderScan, annotateCaseTimeAsChartBase } from './regenPredictive';
 import { normalizeTechniqueKey } from './techniqueKey';
 import { isCacheSnapshotConfidentMatch } from './snapshotMatch';
-import { toSlashDate, parseDateParts, formatSignedDate } from '../dateStrSafe';
+import { toSlashDate, parseDateParts, formatSignedDate, minuteKeyOf } from '../dateStrSafe';
 
 // opts.throwOnError:默认路径重算遇后端不可达此前一律 catch → '' 静默成 missing(只有覆盖路径给 error);调用方传 true 即可拿到真因
 // 七政无头构参:宿度制缺席回退全局现值(与页面 guolaoSu28ModeFromFields 同口径;导出供合同测试锁)。
@@ -82,7 +82,7 @@ export function buildAstroLikeContext(source, key, label){
 	});
 	const content = parts.join('\n\n');
 	const hint = content ? '' : (stale.length
-		? '辅盘页所存派生盘不属本命主,请在辅盘页以本命主重新出盘'
+		? '辅盘页所存派生盘不属本命主，请在辅盘页以本命主重新出盘'
 		: '请先在辅盘页出十三分盘/十二分盘/调波盘/龙盘/重置盘/变换盘/黄道制(出盘即自动存快照)');
 	return {
 		key,
@@ -106,7 +106,7 @@ export function buildAstroLikeSingleContext(source, key, label, paramsMatch){
 	const hint = matched ? '' : (sameSubject
 		? `辅盘页所存${name}的参数与这次要的不同`
 		: (content
-			? `辅盘页所存${name}不属本命主,请在辅盘页以本命主重新出盘`
+			? `辅盘页所存${name}不属本命主，请在辅盘页以本命主重新出盘`
 			: `请先在辅盘页出${name}(出盘即自动存快照)`));
 	return {
 		key,
@@ -124,8 +124,7 @@ export function relativeSnapshotMatchesRecord(meta, record){
 	const a = `${m.chartABirth || ''}`.trim(), b = `${m.chartBBirth || ''}`.trim();
 	const mine = `${(record && record.birth) || ''}`.trim();
 	if(!mine || (!a && !b)){ return null; }
-	const key = (t)=>t.slice(0, 16);
-	return key(mine) === key(a) || key(mine) === key(b);
+	return minuteKeyOf(mine) === minuteKeyOf(a) || minuteKeyOf(mine) === minuteKeyOf(b);
 }
 
 export function suzhanFieldsForRecord(record){
@@ -498,7 +497,7 @@ export async function regenerateChartTechniqueSnapshot(record, key, opts){
 			if(record.transitAt !== undefined && record.transitAt !== null && `${record.transitAt}`.trim() !== ''){ gOv.transitAt = `${record.transitAt}`.trim(); }
 			if(record.showDiffList !== undefined && record.showDiffList !== null && record.showDiffList !== ''){ gOv.showDiffList = (record.showDiffList === 1 || record.showDiffList === '1' || record.showDiffList === true); }
 			if(record.diffTargetAge !== undefined && record.diffTargetAge !== null && record.diffTargetAge !== '' && Number.isFinite(Number(record.diffTargetAge))){ gOv.diffTargetAge = Number(record.diffTargetAge); }
-			if(['naibod', 'oneDeg', 'cardan'].indexOf(record.saKey) >= 0){ gOv.saKey = record.saKey; }
+			if(['naibod', 'true', 'oneDeg', 'cardan'].indexOf(record.saKey) >= 0){ gOv.saKey = record.saKey; }
 			if([90, 45, 22.5, 11.25].indexOf(Number(record.dialBase)) >= 0 && record.dialBase !== '' && record.dialBase !== null){ gOv.dialBase = Number(record.dialBase); }
 			// 图形星历区间(起止都给才出段;合法性在构建器里判)
 			['ephemStart', 'ephemEnd'].forEach((k)=>{ if(record[k] !== undefined && record[k] !== null && `${record[k]}`.trim() !== ''){ gOv[k] = `${record[k]}`.trim(); } });
@@ -568,6 +567,13 @@ export async function regenerateChartTechniqueSnapshot(record, key, opts){
 			const zfSettings = { mayanCorrelation: Number(record.mayanCorrelation) || 584283, hdTrueNode: record.hdTrueNode, spiritQuadrant: Number(record.spiritQuadrant) || 1 };
 			const zfRemote = await fetchZhufangRemote(zfParams, zfSettings);
 			return zhufangSnapshotLines(localZhufangModel(zfParams, zfSettings), zfRemote, zfSettings).join('\n');
+		}
+		case 'xingming': {
+			// 姓名学(其他/命):纯前端按命盘的姓名 / 性别 + 记录里逐字选的繁体 / 手填笔画 / 比名候选重算(与姓名页同一份快照正文)
+			// 两个口径字段记录缺键时已由入口 fillPageBoundDefaults 按姓名页保存值补上;笔画表随动态加载,不进挂载主链
+			const xm = await import('../../components/xingming/xingmingSnapshot');
+			const xmSettings = { surnameMode: record.xingmingSurnameMode === 'single' ? 'single' : 'auto', detail: record.xingmingDetail === 'full' ? 'full' : 'brief' };
+			return xm.buildXingmingSnapshotText(xm.xingmingInputFromRecord(record, xmSettings), xmSettings);
 		}
 		case 'yizhangjing':
 			// 一掌经（其他/命）：纯前端；挂载齿轮可调十项流派开关 → record.* → opts（未改回秘传默认）。

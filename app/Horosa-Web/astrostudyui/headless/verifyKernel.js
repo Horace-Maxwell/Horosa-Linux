@@ -108,7 +108,7 @@ function parseRational(text, what){
 	if(m){ num = BigInt(m[1]); den = BigInt(m[2]); }
 	else{
 		m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(s);
-		if(!m){ fail(`${what || '数值'}「${text}」要写成十进制小数或分数(如 0.01、1.2、1/20),并用字符串写,不要用科学计数法`); }
+		if(!m){ fail(`${what || '数值'}「${text}」要写成十进制小数或分数(如 0.01、1.2、1/20)，并用字符串写，不要用科学计数法`); }
 		const frac = m[3] || '';
 		num = BigInt(`${m[2]}${frac}`) * (m[1] ? -1n : 1n);
 		den = bpow(10n, frac.length);
@@ -277,17 +277,17 @@ function lineExcerpt(text, pos, len){
 function compilePredicate(spec, defs, where, seen){
 	const at = where || '判据';
 	if(typeof spec === 'string'){
-		if(!defs || !Object.prototype.hasOwnProperty.call(defs, spec)){ fail(`${at}:没有名为「${spec}」的判据(define 里没定义)`); }
+		if(!defs || !Object.prototype.hasOwnProperty.call(defs, spec)){ fail(`${at}：没有名为「${spec}」的判据(define 里没定义)`); }
 		const chain = seen || [];
-		if(chain.indexOf(spec) >= 0){ fail(`${at}:判据「${spec}」绕回了自己(${chain.concat(spec).join(' → ')})`); }
+		if(chain.indexOf(spec) >= 0){ fail(`${at}：判据「${spec}」绕回了自己(${chain.concat(spec).join(' → ')})`); }
 		return compilePredicate(defs[spec], defs, `define.${spec}`, chain.concat(spec));
 	}
-	if(!spec || typeof spec !== 'object' || Array.isArray(spec)){ fail(`${at}:判据要写成对象,或 define 里的名字`); }
+	if(!spec || typeof spec !== 'object' || Array.isArray(spec)){ fail(`${at}：判据要写成对象，或 define 里的名字`); }
 	const kinds = PRED_KEYS.filter((k)=>Object.prototype.hasOwnProperty.call(spec, k));
-	if(kinds.length !== 1){ fail(`${at}:一个判据只能是 ${PRED_KEYS.join(' / ')} 其中一种(这里有 ${kinds.length ? kinds.join('、') : '零种'})`); }
+	if(kinds.length !== 1){ fail(`${at}：一个判据只能是 ${PRED_KEYS.join(' / ')} 其中一种(这里有 ${kinds.length ? kinds.join('、') : '零种'})`); }
 	const kind = kinds[0];
 	const techniques = new Set();
-	const only = (allowed)=>{ Object.keys(spec).forEach((k)=>{ if(allowed.indexOf(k) < 0){ fail(`${at}:不认识的键「${k}」(这种判据只认 ${allowed.join(' / ')})`); } }); };
+	const only = (allowed)=>{ Object.keys(spec).forEach((k)=>{ if(allowed.indexOf(k) < 0){ fail(`${at}：不认识的键「${k}」(这种判据只认 ${allowed.join(' / ')})`); } }); };
 	if(kind === 'const'){ only(['const']); if(typeof spec.const !== 'boolean'){ fail(`${at}:const 要 true / false`); } return { test: ()=>spec.const, techniques }; }
 	if(kind === 'ref'){ only(['ref']); return compilePredicate(`${spec.ref}`, defs, at, seen); }
 	if(kind === 'not'){
@@ -315,7 +315,7 @@ function compilePredicate(spec, defs, where, seen){
 		if(typeof spec.technique !== 'string' || !spec.technique){ fail(`${at}:technique 要技法键`); }
 		techniques.add(spec.technique);
 		const modes = ['contains', 'regex', 'number'].filter((k)=>spec[k] !== undefined);
-		if(modes.length !== 1){ fail(`${at}:看技法正文的判据要 contains / regex / number 三选一`); }
+		if(modes.length !== 1){ fail(`${at}：看技法正文的判据要 contains / regex / number 三选一`); }
 		if(spec.section !== undefined && (typeof spec.section !== 'string' || !spec.section)){ fail(`${at}:section 要段名(按段名里含这几个字找)`); }
 		let match; let locate = ()=>'';
 		if(spec.contains !== undefined){
@@ -434,17 +434,17 @@ function posInt(v, dflt, what){
 // 校验并编译一条命题;返回 { id, kind, title, evaluate(cases) → 结果(不含裁决里与校正有关的部分), techniques }
 function compileStatement(st, defs, index){
 	const at = `statements[${index}]`;
-	if(!st || typeof st !== 'object' || Array.isArray(st)){ fail(`${at}:要写成对象`); }
+	if(!st || typeof st !== 'object' || Array.isArray(st)){ fail(`${at}：要写成对象`); }
 	const id = st.id === undefined ? `s${index + 1}` : `${st.id}`;
 	if(!/^[A-Za-z0-9_.\-一-鿿]{1,60}$/.test(id)){ fail(`${at}:id「${id}」只能用字母、数字、汉字、_ . -(1–60 个)`); }
 	if(KINDS.indexOf(st.kind) < 0){ fail(`${at}:kind 只认 ${KINDS.join(' / ')}`); }
 	const allow = { implication: ['id', 'kind', 'title', 'where', 'if', 'then', 'minSupport'],
 		association: ['id', 'kind', 'title', 'where', 'feature', 'label', 'alternative', 'alpha', 'minCases', 'minSupport', 'minLift'],
 		rate: ['id', 'kind', 'title', 'where', 'feature', 'p0', 'alternative', 'alpha', 'minCases'] }[st.kind];
-	Object.keys(st).forEach((k)=>{ if(allow.indexOf(k) < 0){ fail(`${at}:不认识的键「${k}」(${st.kind} 只认 ${allow.join(' / ')})`); } });
+	Object.keys(st).forEach((k)=>{ if(allow.indexOf(k) < 0){ fail(`${at}：不认识的键「${k}」(${st.kind} 只认 ${allow.join(' / ')})`); } });
 	const techniques = new Set();
 	const pred = (key, required)=>{
-		if(st[key] === undefined){ if(required){ fail(`${at}:缺 ${key}`); } return null; }
+		if(st[key] === undefined){ if(required){ fail(`${at}：缺 ${key}`); } return null; }
 		const p = compilePredicate(st[key], defs, `${at}.${key}`);
 		p.techniques.forEach((t)=>techniques.add(t));
 		return p;
@@ -480,7 +480,7 @@ function compileStatement(st, defs, index){
 	const alternative = st.alternative === undefined ? (st.kind === 'association' ? 'greater' : 'two-sided') : st.alternative;
 	if(ALTS.indexOf(alternative) < 0){ fail(`${at}:alternative 只认 ${ALTS.join(' / ')}`); }
 	const alphaText = st.alpha === undefined ? '0.01' : st.alpha;
-	if(typeof alphaText !== 'string'){ fail(`${at}:alpha 要用字符串写(如 "0.01"),免得小数在不同地方读成不同的值`); }
+	if(typeof alphaText !== 'string'){ fail(`${at}:alpha 要用字符串写(如 "0.01")，免得小数在不同地方读成不同的值`); }
 	const alpha = parseRational(alphaText, `${at}.alpha`);
 	if(alpha[0] <= 0n || ratCmp(alpha[0], alpha[1], 1n, 1n) >= 0){ fail(`${at}:alpha 要在 0 与 1 之间`); }
 	const minCases = posInt(st.minCases, 30, `${at}.minCases`);
@@ -545,7 +545,7 @@ function associationFromCounts(judge, a, b, c2, d){
 	// 「至少要几例」看的是检验方向上那一格:更高看 a(有前件且结果是);双侧时任一方向够数即可(强负相关 a 可以是 0);
 	// 更低不设(结果是的格本来就该少)。
 	// 「更高」而实际是有条件的一组更少(a/(a+b) < c/(c+d)):不按 a 够不够判「还判不了」—— a 少正是反方向的证据
-	//   (0/100 对 50/200 是很强的反方向证据,不是「人不够」),照常检验(结论是看不出关系,界面写明方向相反)
+	//   (0/100 对 50/200 是很强的反方向证据,不是「人不够」),照常检验(结论是没有看出差别,界面写明方向相反)
 	const opposite = BigInt(a) * BigInt(c2 + d) < BigInt(c2) * BigInt(a + b);
 	if(alternative === 'greater' && a < minSupport && !opposite){ insufficient = true; }
 	if(alternative === 'two-sided' && a < minSupport && c2 < minSupport){ insufficient = true; }

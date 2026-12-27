@@ -5,7 +5,6 @@ import { classicalBackendOverridesFromFields } from '../../utils/classicalChartG
 import AstroChartMain from '../astro/AstroChartMain';
 import request from '../../utils/request';
 import * as Constants from '../../utils/constants';
-import { randomStr, } from '../../utils/helper';
 import '../../css/styles.less';
 import { defaultAfter23NewDay, defaultLateZiHourUseNextDay } from '../../utils/dayBoundary';
 import { registerProcessCache } from '../../utils/processCacheRegistry';

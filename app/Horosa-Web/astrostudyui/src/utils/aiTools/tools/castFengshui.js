@@ -45,14 +45,14 @@ export const castFengshuiTool = {
 	undoKind: 'none',
 	origins: ['in-app', 'mcp'],
 	timeoutMs: 30000,
-	description: `风水理气起局:按流派(玄空飞星 / 八宅 / 三合水法 / 紫白 / 金锁玉关 / 玄空大卦 / 综合罗经 / 阳宅判断 …共 18 派)排一局,返回与风水页理气工作台同一份正文。`
-		+ `params 与页面左栏同形,缺的取页面初值;不给 params 时先用 showDefaults:true 看该派全部参数与初值。${GUIDE}:用户要看某宅某派的理气格局时调用。`,
+	description: `风水理气起局：按流派(玄空飞星 / 八宅 / 三合水法 / 紫白 / 金锁玉关 / 玄空大卦 / 综合罗经 / 阳宅判断 …共 18 派)排一局，返回与风水页理气工作台同一份正文。`
+		+ `params 与页面左栏同形，缺的取页面初值；不给 params 时先用 showDefaults:true 看该派全部参数与初值。${GUIDE}：用户要看某宅某派的理气格局时调用。`,
 	inputSchema: {
 		type: 'object', additionalProperties: false, required: ['school'],
 		properties: {
 			school: { type: 'string', enum: FENGSHUI_SCHOOLS, description: 'bazhai 八宅 / xuankong 玄空飞星 / sanhe 三合水法 / jinsuo 金锁玉关 / qiankun 乾坤国宝 / zibai 紫白飞星 / fuxing 辅星水法 / jingyin 净阴净阳 / dagua 玄空大卦 / xingshi 形势峦头 / zeri 择日 / liufa 玄空六法 / mingli 命理派 / luopan 综合罗经 / daxuankong 大玄空 / shuilong 水龙平洋 / huasha 改造化煞 / zhaiduan 阳宅判断' },
 			params: { type: 'object', description: "该派参数(与页面左栏同形)。如玄空 { yun:9, xiangShan:'午', year:2026 };八宅 { zuoGua:'坎', ming:{ year:1990, isMale:true } };大玄空 / 水龙 / 化煞 / 阳宅判断 直接给该派自己的键" },
-			showDefaults: { type: 'boolean', default: false, description: '只返回该派可填的参数与初值,不起局' },
+			showDefaults: { type: 'boolean', default: false, description: '只返回该派可填的参数与初值，不起局' },
 			maxChars: { type: 'integer', minimum: 200, maximum: 60000 },
 		},
 	},
@@ -79,17 +79,21 @@ export const castFengshuiTool = {
 			const m = mergeLiqiState(base, params);
 			unknown = m.unknown.concat(Object.keys(params).filter((k)=>(k in base) && keys.indexOf(k) < 0));
 			state = m.state;
+			// 只给了月日、没给年:按今年(日历年)算,不取流年(元旦到立春之间流年还是去年)
+			const thisYear = new Date().getFullYear();
+			if(params.year === undefined && state.zbDate && state.zbDate.m && state.zbDate.d){ state = { ...state, year: thisYear }; }
+			if(state.zr && state.zr.m && state.zr.d && !(isPlain(params.zr) && params.zr.year !== undefined)){ state = { ...state, zr: { ...state.zr, year: thisYear } }; }
 		}
 		let r;
 		try{ r = W.computeLiqi(school, state, { geo: null }); }catch(e){
-			return { ok: false, code: 'E_ARGS_INVALID', message: `${label}起局失败:${e && e.message ? e.message : e}。先用 showDefaults:true 看参数形状` };
+			return { ok: false, code: 'E_ARGS_INVALID', message: `${label}起局失败：${e && e.message ? e.message : e}。先用 showDefaults:true 看参数形状` };
 		}
 		if(!r || r.available === false){
 			const hint = (W.LIQI_UNAVAILABLE_HINT && (W.LIQI_UNAVAILABLE_HINT[school] || W.LIQI_UNAVAILABLE_HINT.default)) || '参数不全';
-			return { ok: false, code: 'E_ARGS_INVALID', message: `${label}参数不全:${hint.replace(/在左栏/g, '在 params 里')}`, data: { school, available: false } };
+			return { ok: false, code: 'E_ARGS_INVALID', message: `${label}参数不全：${hint.replace(/在左栏/g, '在 params 里')}`, data: { school, available: false } };
 		}
 		let content = `${W.buildSnapshot(school, r) || ''}`.trim();
-		if(args.maxChars && content.length > args.maxChars){ content = `${content.slice(0, args.maxChars)}\n…(已截断,调大 maxChars 看全文)`; }
+		if(args.maxChars && content.length > args.maxChars){ content = `${content.slice(0, args.maxChars)}\n…(已截断，调大 maxChars 看全文)`; }
 		const data = { school, available: true, content };
 		if(unknown.length){ data.ignoredParams = unknown; }
 		return { ok: true, data, summary: `风水·${label} 起局` };

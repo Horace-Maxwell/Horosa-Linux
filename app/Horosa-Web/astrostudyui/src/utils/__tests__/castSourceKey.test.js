@@ -113,3 +113,19 @@ describe('起课昼夜 castIsDiurnal', ()=>{
 		expect(castIsDiurnal(null, fieldsAt('2026-10-25 12:00:00', { zone: 'abc', dateZone: undefined }))).toBe(null);
 	});
 });
+
+describe('占星「区分判定」的档位不带进起课', ()=>{
+	const wrap = (chart)=>({ params: { birth: '2026-12-22 06:10:00', zone: '+08:00', lon: '121e28', lat: '31n14' }, chart });
+	const f = { date: '2026-12-22', time: '06:10:00', zone: '+08:00', lon: '121e28', lat: '31n14' };
+	it('🔴 底盘按 5° 缓冲判成昼、真地平是夜:起课拿到的是夜;同一张底盘每次给同一份', ()=>{
+		const w = wrap({ isDiurnal: true, isDiurnalGeo: false, objects: [1] });
+		const got = castChartFor(w, f);
+		expect(got.chart).toEqual({ isDiurnal: false, isDiurnalGeo: false, objects: [1] });
+		expect(castChartFor(w, f)).toBe(got);
+		expect(w.chart.isDiurnal).toBe(true);
+	});
+	it('没带真地平那一项:原样给回', ()=>{
+		const w = wrap({ isDiurnal: true });
+		expect(castChartFor(w, f)).toBe(w);
+	});
+});

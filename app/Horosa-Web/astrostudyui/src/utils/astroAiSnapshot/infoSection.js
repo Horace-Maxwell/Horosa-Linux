@@ -3,6 +3,7 @@
 import { classicalBackendOverridesFromFields } from '../classicalChartGlobals';   // 签名末位+口径自陈共用请求体单源(无环:classicalChartGlobals 只依赖 safeStorage)
 import { buildTimeBasisLine } from '../timeBasisLine';
 import * as AstroConst from '../../constants/AstroConst';
+import { resolveAfter23NewDay, resolveLateZiHourUseNextDay } from '../dayBoundaryResolve';
 import { derivedWholeSignLabelOf, polarMcOf, POLAR_MC_NOTE, rulerOfSign } from '../wholeSignRulers';   // [Windows #79] 宫主派生单源(与 AstroDispositor 同函数;整宫/分宫两表口径分离)
 import { fieldValue, msg, PLANET_HOUSE_INFO_NOTE, lonToSignDegree, msgWithHouse, formatSignDegree, formatRetrogradeText, resolveOnlyRulerExaltReception, round3, keepReceptionLine, ruleshipText, keepMutualLine, aspectText, asNameList } from './format';
 import { getObjectsMapPure as getObjectsMap } from '../fortuneChartPrimitives';   // 盘面原语单源
@@ -104,6 +105,19 @@ export function buildClassicalCalibreLine(fields){
 	return `古典口径（非默认项）：${parts.join('；')}。`;
 }
 
+// 上升 / 天顶的准确度数:整宫、等宫一类宫头不落在四轴上,宫头表里读不出来 → 单独写一行;
+// 第一宫头就是上升、第十宫头就是天顶的宫制不重复写。
+export function axisDegreeLine(chart, objectMap){
+	const houses = (chart && chart.houses) || [];
+	const cuspOf = (id)=>{ const h = houses.find((x)=>x && x.id === id); return h ? h.lon : null; };
+	const off = (a, b)=>{ if(!Number.isFinite(a) || !Number.isFinite(b)){ return 0; } const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
+	const asc = objectMap.Asc;
+	const mc = objectMap.MC;
+	if(!asc || !mc || !asc.sign || !mc.sign){ return ''; }
+	if(off(asc.lon, cuspOf('House1')) < 0.01 && off(mc.lon, cuspOf('House10')) < 0.01){ return ''; }
+	return `四轴：上升 ${formatSignDegree(asc.sign, asc.signlon)}，天顶 ${formatSignDegree(mc.sign, mc.signlon)}`;
+}
+
 export function buildBaseInfoLines(chartObj, fields, options){
 	const lines = [];
 	const chart = chartObj && chartObj.chart ? chartObj.chart : {};
@@ -112,28 +126,35 @@ export function buildBaseInfoLines(chartObj, fields, options){
 	const lat = fieldValue(fields, 'lat') || params.lat || '';
 	const zone = params.zone !== undefined && params.zone !== null ? params.zone : fieldValue(fields, 'zone');
 
-	if(lon || lat){
+	// 组合盘:各点是两盘的中点,没有自己的时刻、地点与四柱(参数回显的是第一个人的,不能写成这张盘的)
+	const still = !!chart.positionsOnly;
+	if(still){
+		lines.push('两盘同名各点取中点合成，没有自己的出生时刻与地点。');
+		lines.push(chart.isDiurnal ? '日生盘' : '夜生盘');
+	}
+	if(!still && (lon || lat)){
 		lines.push(`经度：${lon}， 纬度：${lat}`);
 	}
-	if(params.birth){
+	if(!still && params.birth){
 		lines.push(params.birth + (chart.dayofweek ? ` ${chart.dayofweek}` : ''));
 	}
-	if(zone !== undefined && zone !== null){
+	if(!still && zone !== undefined && zone !== null){
 		lines.push(`时区：${zone} ，${chart.isDiurnal ? '日生盘' : '夜生盘'}`);
 	}
 	if(chart.nongli && chart.nongli.birth){
 		lines.push(`真太阳时：${chart.nongli.birth}`);
 	}
 	// 跨技法时间基准自声明:星盘按输入钟面时刻与时区换算世界时起盘(上一行真太阳时仅为八字口径参考)
-	if(options && options.withTimeBasis){
-		lines.push(buildTimeBasisLine({ timeAlg: 1, lateZiHourUseNextDay: fieldValue(fields, 'lateZiHourUseNextDay'), after23NewDay: fieldValue(fields, 'after23NewDay') }));
-	}
-	// 用户拍板·v2.2.1: AI 必须明确知道排盘按哪种规则计算,否则可能用错语义解读四柱。
+	// 换日 / 晚子时:本盘没写就用全局现值(与发请求时同一口径),两行说明取同一个值
 	const after23 = fieldValue(fields, 'after23NewDay');
 	const lateZi = fieldValue(fields, 'lateZiHourUseNextDay');
-	if(after23 !== undefined || lateZi !== undefined){
-		const a23 = after23 === 0 || after23 === '0' || after23 === false ? 0 : 1;
-		const lzh = lateZi === 0 || lateZi === '0' || lateZi === false ? 0 : 1;
+	const a23 = resolveAfter23NewDay(after23);
+	const lzh = resolveLateZiHourUseNextDay(lateZi);
+	if(!still && options && options.withTimeBasis){
+		lines.push(buildTimeBasisLine({ timeAlg: 1, lateZiHourUseNextDay: lzh, after23NewDay: a23 }));
+	}
+	// 用户拍板·v2.2.1: AI 必须明确知道排盘按哪种规则计算,否则可能用错语义解读四柱。
+	if(!still && (after23 !== undefined || lateZi !== undefined)){
 		const dayLabel = a23 === 1 ? '23点算第二天(日柱进位次日)' : '24点算第二天(日柱守今、24点才换日柱)';
 		const hourLabel = lzh === 1 ? '晚子时按次日日柱计算(时干用次日日干起子时)' : '晚子时按当日柱计算(时干用今日日干起子时)';
 		lines.push(`排盘规则：日柱开关【${dayLabel}】+ 时柱开关【${hourLabel}】。本盘四柱按此规则计算。`);
@@ -151,6 +172,8 @@ export function buildBaseInfoLines(chartObj, fields, options){
 		const zodiacalTxt = zodiacal ? AstroConst.zodiacalDisplayText(zodiacal, ayanKey) : msg(zodiacal);
 		lines.push(`${zodiacalTxt}，${msg(hsys)}`);
 	}
+	const axes = axisDegreeLine(chart, getObjectsMap(chartObj));
+	if(axes){ lines.push(axes); }
 	// 极区天顶徽记(与盘面信息卡同一标记 houses[].polarMc):AI 须知 MC 取的是上中天交点、可能与 10 宫头不同。
 	if(polarMcOf(chart)){
 		lines.push(POLAR_MC_NOTE);

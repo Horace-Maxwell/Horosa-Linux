@@ -78,8 +78,10 @@ describe('三式择日:每个下拉的值都是原始值,且落在自己的选�
 
 describe('奇门择日:下拉取值走 selectValue,不碰原型', ()=>{
 	test('参数下拉的 value 走九家共用的取值出口(selectValue 优先)', ()=>{
-		const shell = fs.readFileSync(path.join(ZERI_DIR, 'ZeriWorkbenchShell.js'), 'utf8');
-		expect(shell).toContain('value={workbenchParamValue(f, opts)}');
+		const calibre = fs.readFileSync(path.join(ZERI_DIR, 'ZeriCalibre.js'), 'utf8');
+		expect(calibre).toContain('const value = workbenchParamValue(f, opts);');
+		const selects = require('../../../utils/__tests__/helpers/jsxProps').jsxNodes(calibre, 'XQSelect');
+		expect(selects.map((e)=>e.attrs.value)).toEqual(['value']);   // 下拉不许绕过取值出口直接读(输入框照存值)
 		const { workbenchParamValue } = require('../ZeriWorkbenchShell');
 		const qiju = QIMEN_WORKBENCH_PARAM_FIELDS.find((f)=>f.key === 'qijuMethod');
 		expect(workbenchParamValue(qiju, { paiPanType: 3, qijuMethod: 'zhirun' })).toBe(qiju.selectValue({ paiPanType: 3, qijuMethod: 'zhirun' }));

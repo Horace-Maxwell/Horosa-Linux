@@ -8,6 +8,7 @@ import {
 	YS129_START_OPTIONS, YS129_SECT_START, YS129_ORDERS, YS129_YEAR_TYPES, YS129_SUB_RULES,
 } from '../../utils/yearSystem129';
 import { symbolWithMeaning } from './AstroExtraCommon';
+import { shortOptionLabel } from '../../utils/shortOptionLabel';
 import { appendPlanetHouseInfoById, splitPlanetHouseInfoText } from '../../utils/planetHouseInfo';
 import { XQSelect as Select, XQSideNote } from '../xq-ui';
 import styles from '../../css/styles.less';
@@ -98,10 +99,10 @@ class AstroYearSystem129 extends Component{
 			<span className={`horosa-balbillus-node horosa-balbillus-node--l${level}`}>
 				<span className="bb-planet">
 					{symbolWithMeaning(planet, this.props.showAstroMeaning)}
-					<span className="bb-name" style={{ fontFamily: AstroConst.NormalFont }}>{cn}{house ? `(${house})` : ''}</span>
+					<span className="bb-name" data-horosa-i18n='astropt direction' style={{ fontFamily: AstroConst.TextFont }}>{cn}{house ? `(${house})` : ''}</span>
 				</span>
 				<span className="bb-date">{date || '-'}</span>
-				<span className="bb-dur" style={{ fontFamily: AstroConst.NormalFont }}>{years.toFixed(2)} 年</span>
+				<span className="bb-dur" style={{ fontFamily: AstroConst.TextFont }}>{years.toFixed(2)} 年</span>
 			</span>
 		);
 	}
@@ -113,12 +114,12 @@ class AstroYearSystem129 extends Component{
 
 	render(){
 		const planetLabel = (p) => {
-			if(p === YS129_SECT_START){ return <span style={{ fontFamily: AstroConst.NormalFont }}>{yearSystem129StartLabel(p)}</span>; }
+			if(p === YS129_SECT_START){ return <span style={{ fontFamily: AstroConst.TextFont }}>{yearSystem129StartLabel(p)}</span>; }
 			const glyph = AstroText.AstroMsg[p];
 			return (
 				<span>
 					{glyph ? <span style={{ fontFamily: AstroConst.AstroFont }}>{glyph}</span> : null}
-					<span style={{ fontFamily: AstroConst.NormalFont }}> {yearSystem129StartLabel(p)}</span>
+					<span data-horosa-i18n='astropt direction' style={{ fontFamily: AstroConst.TextFont }}> {yearSystem129StartLabel(p)}</span>
 				</span>
 			);
 		};
@@ -147,8 +148,8 @@ class AstroYearSystem129 extends Component{
 						</Col>
 						<Col span={6}>
 							<div className="horosa-balbillus-label">次序</div>
-							<Select value={this.state.ys129Order} onChange={(v) => this.changeOpt('ys129Order', v)} style={{ width: '100%' }}>
-								{Object.keys(YS129_ORDERS).map((k) => <Option value={k} key={k}>{YS129_ORDERS[k]}</Option>)}
+							<Select value={this.state.ys129Order} optionLabelProp="label" onChange={(v) => this.changeOpt('ys129Order', v)} style={{ width: '100%' }}>
+								{Object.keys(YS129_ORDERS).map((k) => <Option value={k} key={k} label={shortOptionLabel(YS129_ORDERS[k])}>{YS129_ORDERS[k]}</Option>)}
 							</Select>
 						</Col>
 						<Col span={6}>
@@ -159,8 +160,8 @@ class AstroYearSystem129 extends Component{
 						</Col>
 						<Col span={6}>
 							<div className="horosa-balbillus-label">子限铺法</div>
-							<Select value={this.state.ys129SubRule} onChange={(v) => this.changeOpt('ys129SubRule', v)} style={{ width: '100%' }}>
-								{Object.keys(YS129_SUB_RULES).map((k) => <Option value={k} key={k}>{YS129_SUB_RULES[k]}</Option>)}
+							<Select value={this.state.ys129SubRule} optionLabelProp="label" onChange={(v) => this.changeOpt('ys129SubRule', v)} style={{ width: '100%' }}>
+								{Object.keys(YS129_SUB_RULES).map((k) => <Option value={k} key={k} label={shortOptionLabel(YS129_SUB_RULES[k])}>{YS129_SUB_RULES[k]}</Option>)}
 							</Select>
 						</Col>
 					</Row>

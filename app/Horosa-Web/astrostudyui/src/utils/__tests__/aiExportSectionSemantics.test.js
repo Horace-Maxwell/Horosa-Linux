@@ -289,14 +289,14 @@ describe('分宫制宫神星表 union 迁移(九个西占键)', ()=>{
 		expect(normalizeAIExportSettings({ version: 57, sections: { astrochart: ['起盘信息'] } }).sections.sanshiunited).toBeUndefined();
 		// 下一窗:量化盘「赤纬接触」独立段(自汉堡段拆出);只补已自定义过量化盘的用户,显式全清仍是全清,v59 起不再重跑
 		// (v58 存档同时吃到 v59 窗与 v60 窗:赤纬接触 + 中点坐标 / 公式求解)
-		expect(normalizeAIExportSettings({ version: 58, sections: { germany: ['中点', '六宫框落宫'] } }).sections.germany).toEqual(['中点', '六宫框落宫', '赤纬接触', '中点坐标', '公式求解', '行运接触', '图形星历']);   // 再进 v67 / v68 窗补「行运接触」「图形星历」
+		expect(normalizeAIExportSettings({ version: 58, sections: { germany: ['中点', '六宫框落宫'] } }).sections.germany).toEqual(['中点', '六宫框落宫', '赤纬接触', '中点坐标', '公式求解', '行运接触', '图形星历', '叠盘接触', '次限推运接触']);   // 再进 v67 / v68 / v73 窗补「行运接触」「图形星历」与叠盘两段
 		expect(normalizeAIExportSettings({ version: 58, sections: { germany: [] } }).sections.germany).toEqual([]);
 		expect(normalizeAIExportSettings({ version: 58, sections: { astrochart: ['起盘信息'] } }).sections.germany).toBeUndefined();
 		expect(CUR).toBeGreaterThanOrEqual(59);
 		// 再下一窗:量化盘「中点坐标」「公式求解」两新段;v59 存档只补这两段,显式全清仍是全清,v60 起不再重跑
-		expect(normalizeAIExportSettings({ version: 59, sections: { germany: ['中点'] } }).sections.germany).toEqual(['中点', '中点坐标', '公式求解', '行运接触', '图形星历']);   // 逐窗累加:v67 / v68 窗补「行运接触」「图形星历」
+		expect(normalizeAIExportSettings({ version: 59, sections: { germany: ['中点'] } }).sections.germany).toEqual(['中点', '中点坐标', '公式求解', '行运接触', '图形星历', '叠盘接触', '次限推运接触']);   // 逐窗累加:v67 / v68 窗补「行运接触」「图形星历」
 		expect(normalizeAIExportSettings({ version: 59, sections: { germany: [] } }).sections.germany).toEqual([]);
-		expect(normalizeAIExportSettings({ version: 60, sections: { germany: ['中点'] } }).sections.germany).toEqual(['中点', '行运接触', '图形星历']);   // v60 窗不再重跑,只吃到 v67 / v68 窗
+		expect(normalizeAIExportSettings({ version: 60, sections: { germany: ['中点'] } }).sections.germany).toEqual(['中点', '行运接触', '图形星历', '叠盘接触', '次限推运接触']);   // v60 窗不再重跑,只吃到 v67 / v68 / v73 窗
 		expect(CUR).toBeGreaterThanOrEqual(60);
 		expect(normalizeAIExportSettings({ version: CUR, sections: { germany: ['中点'] } }).sections.germany).toEqual(['中点']);
 		const g = AI_EXPORT_PRESET_SECTIONS.germany;
@@ -359,5 +359,30 @@ describe('节气盘分键/整键导出语义', ()=>{
 		const body = src.slice(i, i + 900);
 		expect(body.indexOf("requestModuleSnapshotRefresh('jieqi')")).toBeGreaterThan(0);
 		expect(body.indexOf("requestModuleSnapshotRefresh('jieqi')")).toBeLessThan(body.indexOf("requestModuleSnapshotRefresh('jieqi_current')"));
+	});
+});
+
+describe('v72 六爻梅花三段', ()=>{
+	const THREE = ['梅花体用', '梅花断语', '梅花应期'];
+	it('预设尾部三段、缺省开;v71 存档自定义过六爻的补上,清空的不动,v72 起取消就是取消', ()=>{
+		const { AI_EXPORT_PRESET_SECTIONS, AI_EXPORT_SECTION_MIGRATION_VERSION } = require('../aiExport/presets');
+		const { getAIExportDefaultOffSet } = require('../aiExport');
+		expect(AI_EXPORT_PRESET_SECTIONS.sixyao.slice(-3)).toEqual(THREE);
+		THREE.forEach((x)=>expect(Array.from(getAIExportDefaultOffSet('sixyao'))).not.toContain(x));
+		expect(AI_EXPORT_SETTINGS_VERSION).toBeGreaterThanOrEqual(72);
+		expect(AI_EXPORT_SECTION_MIGRATION_VERSION).toBe(44);
+		expect(normalizeAIExportSettings({ version: 71, sections: { sixyao: ['卦象'] } }).sections.sixyao).toEqual(['卦象', ...THREE]);
+		expect(normalizeAIExportSettings({ version: 71, sections: { sixyao: [] } }).sections.sixyao).toEqual([]);
+		expect(normalizeAIExportSettings({ version: 72, sections: { sixyao: ['卦象'] } }).sections.sixyao).toEqual(['卦象']);
+		expect(normalizeAIExportSettings({ version: 71, sections: { ziwei: ['宫位总览'] } }).sections.sixyao).toBeUndefined();
+	});
+	it('导出的字面改写不改坏新段里的爻名与古文', ()=>{
+		const { buildGuaSnapshotText } = require('../../components/guazhan/main/snapshot');
+		const { DOMAIN_REPLACERS } = require('../aiExport/presets');
+		const t = buildGuaSnapshotText({}, { yao: [1, 0, 1, 1, 0, 1].map((v, i)=>({ value: v, change: i === 0 || i === 5 })), currentGua: 47, nongli: { dayGanZi: '甲子', monthGanZi: '丙寅', time: '丙寅' }, cast: { fa: 'coins', shi: 3 } });
+		const seg = t.slice(t.indexOf('[梅花体用]'));
+		const out = DOMAIN_REPLACERS.sixyao.reduce((x, r)=>x.replace(r.regex, r.value), seg);
+		expect(out).toContain('初九');
+		expect(out.replace(/第一爻|第六爻/g, '')).toBe(seg.replace(/初爻|上爻/g, ''));
 	});
 });

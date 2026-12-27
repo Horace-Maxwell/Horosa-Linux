@@ -77,7 +77,7 @@ export function buildDoctorReport(inputs){
 	push('contextPolicy', '上下文策略', `${i.contextPolicy || 'legacy'}`, 'info');
 	// 后台失败
 	const bg = Array.isArray(i.bgFailures) ? i.bgFailures : [];
-	push('bgFailures', '后台链失败', bg.length ? `${bg.length} 条;最近:${`${bg[0].tag || ''} ${bg[0].message || ''}`.trim().slice(0, 120)}` : '0 条', bg.length ? 'warn' : 'ok');
+	push('bgFailures', '后台链失败', bg.length ? `${bg.length} 条；最近：${`${bg[0].tag || ''} ${bg[0].message || ''}`.trim().slice(0, 120)}` : '0 条', bg.length ? 'warn' : 'ok');
 	const worst = rows.some((r)=>r.level === 'bad') ? 'bad' : (rows.some((r)=>r.level === 'warn') ? 'warn' : 'ok');
 	const text = [`星阙 AI 助手诊断 · ${new Date(parseDateTimeMs(now)).toISOString()}`].concat(rows.map((r)=>`[${r.level}] ${r.label}:${r.value}`)).join('\n');
 	return { rows, worst, text };

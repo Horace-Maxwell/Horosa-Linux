@@ -19,11 +19,18 @@
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from astrostudy.india.kp_system import (
-    kp_249_table, kp_subdivide, kp_levels, cuspal_sublords, significators,
-    DASHA_ORDER, DASHA_YEARS, DASHA_TOTAL, SIGN_LORDS)
+    kp_249_table,
+    kp_levels,
+    cuspal_sublords,
+    significators,
+    DASHA_ORDER,
+    DASHA_YEARS,
+    DASHA_TOTAL,
+    SIGN_LORDS,
+)
 
 # ── 键名统一:chart 对象用 'North Node'/'South Node',KP 表用 'Rahu'/'Ketu' ──
 NODE_KEY_MAP = {'North Node': 'Rahu', 'South Node': 'Ketu'}
@@ -236,7 +243,7 @@ def judge_matter(matter, primary_csl_houses, primary_house=None):
         return {'available': False, 'reason': 'unknown_matter'}
     if matter == 'general' or not grp['houses']:
         return {'available': True, 'matter': matter, 'label': grp['label'],
-                'verdict': 'undetermined', 'chain': ['通用问事不设宫组,不作成否裁决'],
+                'verdict': 'undetermined', 'chain': ['通用问事不设宫组，不作成否裁决'],
                 'primaryHouse': primary_house or grp['primary']}
     houses = set(grp['houses'])
     neg = set(grp['negation'])
@@ -245,23 +252,23 @@ def judge_matter(matter, primary_csl_houses, primary_house=None):
     neg_hit = sorted(neg & sig)
     chain = []
     ph = primary_house or grp['primary']
-    chain.append('主判宫 = 第 %d 宫(%s;可手改)' % (ph, grp['label']))
+    chain.append('主判宫 = 第 %d 宫(%s；可手改)' % (ph, grp['label']))
     chain.append('该宫 CSL 指示宫 = %s' % (sorted(sig) if sig else '无'))
     chain.append('事项宫组 %s → 命中 %s' % (sorted(houses), hit if hit else '无'))
     if neg:
         chain.append('阻碍宫组 %s → 命中 %s' % (sorted(neg), neg_hit if neg_hit else '无'))
     if hit and not neg_hit:
         verdict = 'favorable'
-        chain.append('结论:成(命中事项宫组且无阻碍)')
+        chain.append('结论：成(命中事项宫组且无阻碍)')
     elif hit and neg_hit:
         verdict = 'mixed'
-        chain.append('结论:成中有碍(事项与阻碍宫组同时命中)')
+        chain.append('结论：成中有碍(事项与阻碍宫组同时命中)')
     elif neg_hit:
         verdict = 'unfavorable'
-        chain.append('结论:不成(仅命中阻碍宫组)')
+        chain.append('结论：不成(仅命中阻碍宫组)')
     else:
         verdict = 'unfavorable'
-        chain.append('结论:不成(未命中事项宫组)')
+        chain.append('结论：不成(未命中事项宫组)')
     return {'available': True, 'matter': matter, 'label': grp['label'],
             'houses': sorted(houses), 'negation': sorted(neg), 'primaryHouse': ph,
             'hit': hit, 'negationHit': neg_hit, 'verdict': verdict, 'chain': chain}
@@ -391,7 +398,7 @@ def assemble_kp_horary(number, matter, cusps, cusp_mode, planet_lons, question_d
             by_tier = {t: sorted(hit_set & set(v)) for t, v in tiers.items() if hit_set & set(v)}
             if by_tier:
                 judgement['hitByTier'] = by_tier
-                judgement['chain'].append('命中来源(强度 A>B>C>D):%s' % (
+                judgement['chain'].append('命中来源(强度 A>B>C>D)：%s' % (
                     '、'.join('%s=%s' % (t, by_tier[t]) for t in ('A', 'B', 'C', 'D') if t in by_tier)))
     # 应期
     path = horary_vimshottari_path(planet_lons.get('Moon'), question_dt, year_days)

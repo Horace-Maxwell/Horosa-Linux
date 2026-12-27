@@ -71,7 +71,7 @@
     .horosa-workspace-shell .horosa-bazi-summary-style-button.is-active {
         border-color: var(--horosa-astro-line-strong);
         background: rgba(231, 189, 117, 0.10);
-        color: var(--horosa-astro-gold);
+        color: var(--horosa-gold-ink);
     }
 
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-bazi-summary-style-button {
@@ -84,273 +84,11 @@
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-bazi-summary-style-button.is-active {
         border-color: var(--horosa-gold);
         background: rgba(184, 137, 63, 0.11);
-        color: var(--horosa-gold);
+        color: var(--horosa-gold-ink);
     }
 
     .horosa-workspace-shell .horosa-bazi-summary a {
         color: var(--horosa-accent-strong);
-    }
-
-    .horosa-workspace-shell .horosa-bazi-pillar-card {
-        min-height: 100%;
-        padding: 14px 10px;
-        border: 1px solid var(--horosa-border);
-        border-radius: var(--horosa-radius);
-        background:
-            linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 58%),
-            var(--horosa-panel-soft);
-        color: var(--horosa-text);
-        transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
-    }
-
-    :root[data-horosa-appearance='dark'] .horosa-workspace-shell .horosa-bazi-pillar-card {
-        background:
-            linear-gradient(180deg, rgba(216, 173, 99, 0.10), rgba(216, 173, 99, 0.03) 70%),
-            var(--horosa-panel-soft);
-    }
-
-    .horosa-workspace-shell .horosa-bazi-day-master-card {
-        border-color: var(--horosa-gold);
-        box-shadow: inset 0 0 0 1px rgba(216, 173, 99, 0.18), 0 14px 34px rgba(184, 137, 63, 0.12);
-    }
-
-    :root[data-horosa-appearance='dark'] .horosa-workspace-shell .horosa-bazi-day-master-card {
-        background:
-            radial-gradient(circle at 50% 0%, rgba(216, 173, 99, 0.20), transparent 42%),
-            linear-gradient(180deg, rgba(216, 173, 99, 0.12), rgba(216, 173, 99, 0.04) 76%),
-            var(--horosa-panel-soft);
-        box-shadow: inset 0 0 0 1px rgba(216, 173, 99, 0.24), 0 18px 38px rgba(0, 0, 0, 0.28);
-    }
-
-    .horosa-workspace-shell .horosa-bazi-four-pillars {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        min-width: 0;
-    }
-
-    .horosa-workspace-shell .horosa-bazi-core-grid {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 10px;
-        min-width: 0;
-    }
-
-    .horosa-workspace-shell .horosa-bazi-core-pillar-card {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: space-between;
-        min-height: 315px;
-        padding: 18px 12px 16px;
-        text-align: center;
-    }
-
-    .horosa-workspace-shell .horosa-bazi-pillar-title {
-        color: var(--horosa-text);
-        font-size: var(--horosa-fs-title);
-        font-weight: 760;
-        line-height: 1.2;
-    }
-
-    .horosa-workspace-shell .horosa-bazi-pillar-meta,
-    .horosa-workspace-shell .horosa-bazi-pillar-foot {
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
-        min-height: 42px;
-        color: var(--horosa-text-soft);
-        font-size: var(--horosa-fs-body);
-        font-weight: 600;
-        line-height: 1.35;
-    }
-
-    .horosa-workspace-shell .horosa-bazi-pillar-foot {
-        width: 100%;
-        min-height: 64px;
-        padding: 9px 10px 8px;
-        border: 1px solid rgba(216, 173, 99, 0.14);
-        border-radius: 8px;
-        background: rgba(216, 173, 99, 0.045);
-        align-items: center;
-        justify-content: flex-end;
-        color: var(--horosa-muted);
-        font-size: var(--horosa-fs-small);
-        font-family: inherit;
-        text-align: center;
-    }
-
-    .horosa-workspace-shell button.horosa-bazi-pillar-foot {
-        cursor: pointer;
-        transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
-    }
-
-    .horosa-workspace-shell button.horosa-bazi-pillar-foot:hover,
-    .horosa-workspace-shell button.horosa-bazi-pillar-foot:focus {
-        border-color: rgba(216, 173, 99, 0.44);
-        background: rgba(216, 173, 99, 0.11);
-        color: var(--horosa-text-soft);
-        outline: none;
-    }
-
-    .horosa-workspace-shell .horosa-bazi-pillar-foot span {
-        display: block;
-        overflow: hidden;
-        max-width: 100%;
-        text-overflow: ellipsis;
-        white-space: normal;
-    }
-
-    .horosa-workspace-shell .horosa-bazi-pillar-foot em {
-        display: block;
-        margin-top: 2px;
-        color: var(--horosa-accent-strong);
-        font-size: var(--horosa-fs-caption);
-        font-style: normal;
-        font-weight: 700;
-        opacity: 0.82;
-    }
-
-    .horosa-workspace-shell .horosa-bazi-core-glyphs {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 7px;
-        width: 86px;
-        min-height: 142px;
-        margin: 13px 0;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
-        box-shadow: none;
-    }
-
-    .horosa-workspace-shell .horosa-bazi-core-glyphs span {
-        display: block;
-        font-size: 58px;
-        font-weight: 760;
-        line-height: 0.95;
-        text-shadow: 0 8px 26px rgba(0, 0, 0, 0.14);
-    }
-
-    .horosa-workspace-shell .horosa-bazi-day-master-card .horosa-bazi-core-glyphs {
-        background: transparent;
-        box-shadow: none;
-    }
-
-    .horosa-workspace-shell .horosa-bazi-aux-grid {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 10px;
-        padding-top: 2px;
-    }
-
-    .horosa-workspace-shell .horosa-bazi-aux-chip {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        width: 100%;
-        min-height: 58px;
-        padding: 10px 14px;
-        border: 1px solid rgba(216, 173, 99, 0.18);
-        border-radius: 8px;
-        background:
-            linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 70%),
-            var(--horosa-panel-soft);
-        color: var(--horosa-text);
-        cursor: pointer;
-        box-shadow: none;
-        transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease;
-    }
-
-    .horosa-workspace-shell .horosa-bazi-aux-chip:hover,
-    .horosa-workspace-shell .horosa-bazi-aux-chip:focus {
-        border-color: var(--horosa-gold);
-        background: var(--horosa-gold-soft);
-        outline: none;
-        transform: translateY(-1px);
-    }
-
-    .horosa-workspace-shell .horosa-bazi-aux-chip span {
-        color: var(--horosa-text-soft);
-        font-size: var(--horosa-fs-body);
-        font-weight: 700;
-    }
-
-    .horosa-workspace-shell .horosa-bazi-aux-chip strong {
-        min-width: 0;
-        overflow: hidden;
-        color: var(--horosa-accent-strong);
-        font-size: var(--horosa-fs-subtitle);
-        font-weight: 780;
-        line-height: 1.2;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .horosa-bazi-detail-popover {
-        max-width: 280px;
-    }
-
-    .horosa-bazi-detail-popover .ant-popover-inner {
-        border-color: var(--horosa-border-strong);
-        background: var(--horosa-surface-raised);
-        color: var(--horosa-text);
-    }
-
-    .horosa-bazi-detail-popover .ant-popover-inner-content {
-        padding: 12px;
-        color: var(--horosa-text);
-    }
-
-    .horosa-bazi-detail-card {
-        min-width: 210px;
-        color: var(--horosa-text);
-    }
-
-    .horosa-bazi-pillar-detail-card {
-        min-width: 190px;
-        color: var(--horosa-text);
-        text-align: center;
-    }
-
-    .horosa-bazi-pillar-detail-title {
-        margin-bottom: 8px;
-        color: var(--horosa-accent-strong);
-        font-size: var(--horosa-fs-body-lg);
-        font-weight: 760;
-        line-height: 1.25;
-    }
-
-    .horosa-bazi-pillar-detail-row {
-        padding: 3px 0;
-        color: var(--horosa-text-soft);
-        font-size: var(--horosa-fs-body);
-        font-weight: 650;
-        line-height: 1.35;
-        white-space: nowrap;
-    }
-
-    .horosa-bazi-detail-card .ant-row,
-    .horosa-bazi-detail-card .ant-col,
-    .horosa-bazi-detail-card span {
-        color: inherit;
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-bazi-core-glyphs {
-        background: transparent;
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-bazi-aux-chip {
-        border-color: var(--horosa-border);
-        background: var(--horosa-surface-solid);
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-bazi-pillar-foot {
-        border-color: var(--horosa-border);
-        background: rgba(184, 137, 63, 0.045);
     }
 
     .horosa-workspace-shell .horosa-bazi-scroll {
@@ -583,11 +321,11 @@
 
     .horosa-workspace-shell .horosa-bazi-fine-school-name {
         font-weight: 800;
-        color: var(--horosa-accent);
+        color: var(--horosa-gold-ink);
     }
 
     .horosa-workspace-shell .horosa-bazi-fine-school-xi {
-        color: var(--horosa-accent);
+        color: var(--horosa-gold-ink);
     }
 
     .horosa-workspace-shell .horosa-bazi-fine-school-ji {
@@ -601,6 +339,12 @@
         color: var(--horosa-text-secondary);
     }
 
+    // 时辰不详:时柱(恒为最后一列)变淡,只留表头「不详」二字是清楚的
+    .horosa-workspace-shell .horosa-bazi-fine-chart.is-time-unknown .horosa-bazi-fine-row:not(.horosa-bazi-fine-header) > .horosa-bazi-fine-cell:last-child,
+    .horosa-workspace-shell .horosa-bazi-anc-tr:not(.horosa-bazi-anc-headrow) > .horosa-bazi-anc-td.is-time-unknown {
+        opacity: 0.38;
+    }
+
     .horosa-workspace-shell .horosa-bazi-fine-role-tag {
         font-style: normal;
         font-size: var(--horosa-fs-micro);
@@ -612,7 +356,7 @@
     }
 
     .horosa-workspace-shell .horosa-bazi-fine-role-tag.is-zhu {
-        color: var(--horosa-accent);
+        color: var(--horosa-gold-ink);
         border: 1px solid color-mix(in srgb, var(--horosa-accent) 45%, transparent); @supports not (color: color-mix(in srgb, red, red)) { border: 1px solid rgba(var(--horosa-accent-rgb), 0.45); }
     }
 
@@ -628,7 +372,7 @@
         padding: 0 5px;
         margin-right: 5px;
         border-radius: 7px;
-        color: var(--horosa-accent);
+        color: var(--horosa-gold-ink);
         border: 1px solid color-mix(in srgb, var(--horosa-accent) 45%, transparent); @supports not (color: color-mix(in srgb, red, red)) { border: 1px solid rgba(var(--horosa-accent-rgb), 0.45); }
         background: color-mix(in srgb, var(--horosa-accent) 9%, transparent); @supports not (color: color-mix(in srgb, red, red)) { background: rgba(var(--horosa-accent-rgb), 0.09); }
     }
@@ -693,11 +437,11 @@
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.13);
     }
 
-    /* 五行实底药丸:字走 on-solid(暗色五行色是浅亮色,白字只有 2:1) */
+    /* 五行实底药丸:字走 on-solid(暗色五行色是浅亮色,白字只有 2:1);金在亮色下用深一档的橙,白字才清楚 */
     .horosa-workspace-shell .horosa-bazi-fine-relation-fire span { background: var(--horosa-bazi-fire); color: var(--horosa-on-solid, #fff); }
     .horosa-workspace-shell .horosa-bazi-fine-relation-water span { background: var(--horosa-bazi-water); color: var(--horosa-on-solid, #fff); }
     .horosa-workspace-shell .horosa-bazi-fine-relation-wood span { background: var(--horosa-bazi-wood); color: var(--horosa-on-solid, #fff); }
-    .horosa-workspace-shell .horosa-bazi-fine-relation-metal span { background: var(--horosa-bazi-metal); color: var(--horosa-on-solid, #fff); }
+    .horosa-workspace-shell .horosa-bazi-fine-relation-metal span { background: var(--horosa-wx-metal-ink); color: var(--horosa-on-solid, #fff); }
     .horosa-workspace-shell .horosa-bazi-fine-relation-earth span { background: var(--horosa-bazi-earth); color: var(--horosa-on-solid, #fff); }
     .horosa-workspace-shell .horosa-bazi-fine-relation-clash span { background: rgba(142, 148, 158, 0.22); color: var(--horosa-text); }
     .horosa-workspace-shell .horosa-bazi-fine-relation-xing span { background: rgba(214, 138, 58, 0.24); color: var(--horosa-text); }
@@ -789,7 +533,7 @@
     }
 
     .horosa-workspace-shell .horosa-bazi-scroll .ant-divider-inner-text {
-        color: var(--horosa-gold);
+        color: var(--horosa-gold-ink);
     }
 
     .horosa-workspace-shell .horosa-bazi-main-direction-card {
@@ -1071,6 +815,7 @@
 
     .horosa-workspace-shell .horosa-bazi-flow-panel-compact .horosa-bazi-flow-pillar b,
     .horosa-workspace-shell .horosa-bazi-flow-panel-compact .horosa-bazi-flow-label-only b {
+        --horosa-bazi-metal: var(--horosa-wx-metal-ink);   /* 紧凑档是小字:金行取深一档(暗色两者同值) */
         font-size: var(--horosa-fs-body);
         line-height: 0.96;
     }
@@ -1087,11 +832,11 @@
     }
 
     .horosa-workspace-shell .horosa-bazi-flow-foot {
+        min-width: 0;
+        overflow-wrap: break-word;
         margin-top: 6px;
-        overflow: hidden;
         color: var(--horosa-text-secondary);
         font-size: var(--horosa-fs-caption);
-        text-overflow: ellipsis;
     }
 
     .horosa-workspace-shell .horosa-bazi-flow-panel-compact .horosa-bazi-flow-foot {

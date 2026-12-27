@@ -175,7 +175,7 @@ class PanchangaMixin:
                         'isPanchaka': rem in PANCHAKA_TYPES,
                         'type': PANCHAKA_TYPES.get(rem, (None, None))[0],
                         'typeLabel': PANCHAKA_TYPES.get(rem, (None, '无忌(吉)'))[1],
-                        'note': '(Tithi+Vara+Nakshatra+Lagna)%9(Vara 周日=1,吠陀日);余1死/2火/4王/6盗/8病为忌,余0/3/5/7吉。',
+                        'note': '(Tithi+Vara+Nakshatra+Lagna)%9(Vara 周日=1，吠陀日)；余1死/2火/4王/6盗/8病为忌，余0/3/5/7吉。',
                     }
             except Exception:
                 result['panchaka'] = None
@@ -186,7 +186,7 @@ class PanchangaMixin:
             result['abhijit'] = {
                 'muhurtaIndex': 8,
                 'auspicious': abhijit_auspicious(weekday),
-                'note': '第 8 昼须臾(正午前后)通用大吉、破诸障;周三除外。',
+                'note': '第 8 昼须臾(正午前后)通用大吉、破诸障；周三除外。',
             }
             return result
         except Exception as exc:

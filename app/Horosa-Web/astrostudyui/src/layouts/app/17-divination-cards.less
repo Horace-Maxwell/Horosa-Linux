@@ -24,8 +24,7 @@
 	/* 「/100」:继承分数色(评级语义色)整体再乘 .55 → 暗底 1.9:1;改走次级字色、不叠透明度 */
 	.horosa-divi-score small { font-size: var(--horosa-fs-body); font-weight: 400; color: var(--horosa-muted); }
 	.horosa-divi-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 9px; }
-	.horosa-divi-two { display: flex; gap: 10px; }
-	.horosa-divi-two > div { flex: 1; min-width: 0; }
+
 	.horosa-divi-barrow { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
 	/* 固定 120px 装不下最长项「命度/上升（第三考量）」(需 124px);因 overflow:visible,溢出的字不是被裁
 	   而是压到右侧数值条上。min-width 起底 + 允许按内容伸展,短标签仍对齐在 128px 处。 */
@@ -33,7 +32,7 @@
 	.horosa-divi-barrow .num { width: 24px; text-align: right; font-size: var(--horosa-fs-small); flex-shrink: 0; color: var(--horosa-text-secondary, #6b7280); }
 	.horosa-divi-bar { flex: 1; height: 8px; border-radius: 4px; background: var(--horosa-border-soft, rgba(148,163,184,.22)); overflow: hidden; }
 	.horosa-divi-bar > i { display: block; height: 100%; border-radius: 4px; }
-	.horosa-divi-note { font-size: var(--horosa-fs-small); line-height: 1.65; opacity: .75; padding: 9px 11px; background: var(--horosa-surface, rgba(148,163,184,.07)); border-radius: 8px; margin-top: 6px; }
+	.horosa-divi-note { font-size: var(--horosa-fs-small); line-height: 1.65; color: var(--horosa-text-secondary); padding: 9px 11px; background: var(--horosa-surface, rgba(148,163,184,.07)); border-radius: 8px; margin-top: 6px; }
 	.horosa-divi-kv { font-size: 12.5px; line-height: 1.85; color: var(--horosa-text, inherit); }
 	.horosa-divi-kv b { font-weight: 600; }
 	.horosa-divi-muted { font-size: var(--horosa-fs-small); color: var(--horosa-text-secondary); margin-top: 6px; }
@@ -70,14 +69,7 @@
 	/* 世俗盘左栏控件：清爽统一 */
 	.horosa-mundane-row-label { width: 50px; flex: 0 0 50px; color: var(--horosa-text-secondary); }
 	.horosa-mundane-left .horosa-field-label.sub { font-size: 11.5px; color: var(--horosa-text-secondary); margin: 10px 0 4px; font-weight: 600; }
-	.horosa-mundane-moment {
-		display: flex; flex-direction: column; gap: 2px;
-		margin-top: 10px; padding: 8px 11px; border-radius: 8px;
-		background: var(--horosa-accent-soft, rgba(184,134,11,.08));
-		border: 1px solid var(--horosa-border-soft, rgba(184,134,11,.18));
-	}
-	.horosa-mundane-moment .lbl { font-size: 10.5px; color: var(--horosa-text-secondary); }
-	.horosa-mundane-moment .val { font-size: 12.5px; font-weight: 600; letter-spacing: .02em; }
+
 	.horosa-mundane-controls { margin-top: 4px; }
 	.horosa-mundane-hint { font-size: 11.5px; color: var(--horosa-text-secondary); line-height: 1.55; margin-top: 8px; padding: 7px 9px; background: var(--horosa-surface, rgba(148,163,184,.07)); border-radius: 7px; }
 	.horosa-mundane-err { font-size: var(--horosa-fs-caption); color: var(--horosa-cinnabar, #c0392b); margin-top: 8px; }
@@ -95,35 +87,25 @@
 	.horosa-mundane-scanlist .row:hover { background: var(--horosa-surface, rgba(148,163,184,.08)); }
 	.horosa-mundane-scanlist .row.active { background: var(--horosa-accent-soft, rgba(184,134,11,.14)); font-weight: 600; }
 	.horosa-mundane-scanlist .row .t { white-space: nowrap; }
-	.horosa-mundane-scanlist .row .s { opacity: .85; white-space: nowrap; }
+	.horosa-mundane-scanlist .row .s { color: var(--horosa-text-soft); white-space: nowrap; }
 	.horosa-mundane-scanlist .row .s em { font-style: normal; color: var(--horosa-text-secondary); margin-left: 4px; }
 	.horosa-mundane-regionform { margin-top: 8px; display: flex; flex-direction: column; gap: 7px; }
 	.horosa-mundane-regionform .row2 { display: flex; gap: 6px; }
 	.horosa-mundane-regionform .row2 > * { flex: 1; min-width: 0; }
-	.horosa-mundane-steps { margin: 0 0 4px; padding-left: 18px; font-size: var(--horosa-fs-caption); opacity: .72; line-height: 1.75; }
+	.horosa-mundane-steps { margin: 0 0 4px; padding-left: 18px; font-size: var(--horosa-fs-caption); color: var(--horosa-text-secondary); line-height: 1.75; }
 	.horosa-mundane-steps li { margin-bottom: 1px; }
-	.horosa-mundane-steps b { color: var(--horosa-accent, #b8860b); font-weight: 600; }
-	/* 世俗/卜卦/择日 左栏：加宽列宽（245→300+），并杜绝横向滚动（长日食扫描行/选择器不再撑出滑动条）。仅作用于三个占卜页，不影响本命盘。 */
-	/* 🔴 前缀 .horosa-workspace-shell 不是装饰:辅盘族规则(app.less «辅盘子盘右栏加宽» 一节)特异度 (0,4,0),
-	   若这里只有 (0,3,0),卜卦/择日/世俗**在辅盘内**时左栏会被那条通则压成 285px 上限,
-	   长复选框标签当场被 ellipsis 截成「问题真…」、三档「时空中点」挤成两行。
-	   提到 (0,4,0) 且源码序在后 → 这三页的左栏宽度由本条独占裁定。改动前先量左栏实宽。 */
-	.horosa-workspace-shell .horosa-astro-no-bottom-dock.horosa-mundane-page .horosa-astro-redesign-grid,
-	.horosa-workspace-shell .horosa-astro-no-bottom-dock.horosa-horary-page .horosa-astro-redesign-grid,
-	.horosa-workspace-shell .horosa-astro-no-bottom-dock.horosa-election-page .horosa-astro-redesign-grid {
-		/* 右栏与占星主页签同量级(此前 20vw/350 上限,判读表被挤到看不清);
-		   中列 minmax(0,1fr) 无硬下限,窄屏自动让位,不会撞 grid 的 overflow:hidden。 */
-		grid-template-columns: clamp(~"min(300px, 33%)", calc(19 * var(--horosa-lvw, 1vw)), 348px) minmax(0, 1fr) clamp(~"min(320px, 35%)", calc(24 * var(--horosa-lvw, 1vw)), 400px) !important;
-	}
+	.horosa-mundane-steps b { color: var(--horosa-gold-ink); font-weight: 600; }
+	/* 世俗/卜卦/择日 左栏:杜绝横向滚动(长日食扫描行/选择器不再撑出滑动条)。栏宽由辅盘宿主统一给(05b-astro-layout 的 --horosa-col-left)。 */
 	.horosa-mundane-page .horosa-astro-input-panel,
 	.horosa-horary-page .horosa-astro-input-panel,
 	.horosa-election-page .horosa-astro-input-panel { overflow-x: hidden; }
 	.horosa-mundane-left { min-width: 0; }
 	.horosa-mundane-scanlist .row .t,
-	.horosa-mundane-scanlist .row .s { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+	.horosa-mundane-scanlist .row .s { overflow-wrap: break-word; min-width: 0; }
 	/* 卜卦/择日/世俗 左栏所有动作按钮：控件尺寸档 lg(40px)、控件圆角、悬浮反馈。时间微调行 + 图标按钮用 xs 档保持紧凑。 */
+	:root:is([data-horosa-script='en'], [data-horosa-script='ja']) .horosa-astro-input-panel { --horosa-side-btn-h: auto; }   // 名目折成三行时按钮跟着长高,上下不裁
 	.horosa-astro-input-panel .ant-btn.ant-btn-sm {
-		height: var(--horosa-control-height-lg) !important;
+		height: var(--horosa-side-btn-h, var(--horosa-control-height-lg)) !important;
 		min-height: var(--horosa-control-height-lg);
 		border-radius: var(--horosa-control-radius);
 		font-size: var(--horosa-fs-body);
@@ -137,7 +119,7 @@
 	}
 	.horosa-astro-input-panel .ant-btn.ant-btn-sm:hover {
 		border-color: var(--horosa-accent, #b8860b);
-		color: var(--horosa-accent, #b8860b);
+		color: var(--horosa-gold-ink);
 	}
 	/* 时间微调行(此刻/确定/四分钟) + 图标按钮(±)：保持紧凑，不随上面变高 */
 	.horosa-astro-input-panel .horosa-time-adjust-inline .ant-btn.ant-btn-sm,
@@ -187,9 +169,9 @@
 	.horosa-divi-flag { display: flex; gap: 8px; align-items: flex-start; padding: 7px 2px; border-bottom: 1px dashed var(--horosa-border-soft, rgba(148,163,184,.16)); }
 	.horosa-divi-flag:last-child { border-bottom: none; }
 	.horosa-divi-flag .msg { flex: 1; font-size: 12.5px; line-height: 1.6; color: var(--horosa-text, inherit); }
-	.horosa-divi-legend { font-size: 11.5px; line-height: 1.65; opacity: .72; margin-bottom: 8px; padding: 7px 9px; background: var(--horosa-surface, rgba(148,163,184,.07)); border-radius: 7px; }
+	.horosa-divi-legend { font-size: 11.5px; line-height: 1.65; color: var(--horosa-text-secondary); margin-bottom: 8px; padding: 7px 9px; background: var(--horosa-surface, rgba(148,163,184,.07)); border-radius: 7px; }
 	.horosa-divi-verdict-big { font-size: var(--horosa-fs-subtitle); font-weight: 700; padding: 11px 13px; border-radius: 10px; margin-bottom: 10px; border: 1px solid var(--horosa-border-soft, rgba(148,163,184,.26)); }
-	.horosa-divi-verdict-big .sub { font-size: var(--horosa-fs-small); font-weight: 400; opacity: .8; margin-top: 4px; line-height: 1.55; }
+	.horosa-divi-verdict-big .sub { font-size: var(--horosa-fs-small); font-weight: 400; color: var(--horosa-text-soft); margin-top: 4px; line-height: 1.55; }
 	.horosa-divi-verdict-big.lean-yes { background: rgba(47,158,111,.12); border-color: rgba(47,158,111,.4); }
 	.horosa-divi-verdict-big.lean-no { background: rgba(207,91,69,.12); border-color: rgba(207,91,69,.4); }
 	.horosa-divi-verdict-big.lean-even { background: rgba(210,160,31,.12); border-color: rgba(210,160,31,.4); }
@@ -233,7 +215,7 @@
 	}
 	.horosa-dst-indicator.is-dst .horosa-dst-state {
 		background: var(--horosa-gold-soft, rgba(154, 106, 37, 0.16));
-		color: var(--horosa-gold, #9a6a25);
+		color: var(--horosa-gold-ink);
 	}
 	.horosa-dst-indicator .horosa-dst-offset {
 		font-weight: 600;
@@ -254,7 +236,7 @@
 		border-radius: 8px;
 		font-weight: 600;
 		cursor: pointer;
-		color: var(--horosa-accent, #9a6a25);
+		color: var(--horosa-gold-ink);
 		background: var(--horosa-accent-soft, rgba(154, 106, 37, 0.12));
 		transition: background 0.15s ease, color 0.15s ease;
 	}

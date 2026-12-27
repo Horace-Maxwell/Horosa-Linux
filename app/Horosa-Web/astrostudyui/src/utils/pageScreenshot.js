@@ -6,13 +6,14 @@
 // 铁律:**截图失败/降级恒返 null,绝不 throw、绝不阻断导出**——调用方对 null 一律「不附图继续导出」。
 // 守卫(照抄 aiExport.exportPdf 与命盘图捕获实战经验,机制注释见各处):
 //   ① 尺寸守卫:目标单边(CSS×pixelRatio)≤ MAX_EDGE(8000,远低于 canvas 32767 硬上限),超则自动降倍率;
-//   ② WebGL 降级:html-to-image 拿不到 WebGL framebuffer(天文馆 babylonjs/3D 星盘 three.js 会截成黑/空),
+//   ② WebGL 降级:html-to-image 拿不到 WebGL framebuffer(天文馆 / 3D 星盘会截成黑/空),
 //      检测到即整体放弃(返 null)——检测用 data-engine 属性 + getContext('2d') 探针(已有 webgl 上下文的
 //      canvas 取 2d 恒返 null 且不改变其上下文;零上下文的裸 canvas 会被建 2d,无害);
 //   ③ 墨迹守卫:全白/全空渲染不当成功(逻辑同 aiExport.canvasHasInk,因 aiExport 反向 import 本文件,
 //      为避环此处持有轻量副本,阈值同款);
 //   ④ 串行锁+超时:同刻只跑一张,30s 兜底放行(仿命盘图捕获 withCaptureLock 修正版语义)。
 
+import { currentScriptMode } from './scriptMode';
 const MAX_EDGE = 8000;            // 设备px 目标单边上限(canvas 硬上限 32767,大图内存/耗时也要控)
 const MIN_TARGET_SIZE = 160;      // 目标容器最小边(CSS px),小于视为没找到有效面板
 const JPEG_QUALITY = 0.85;
@@ -37,6 +38,19 @@ function arrayBufferToBase64(buf){
 		binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
 	}
 	return (typeof btoa === 'function') ? btoa(binary) : Buffer.from(binary, 'binary').toString('base64');
+}
+
+// 截图 / 交互盘面网页用的字体样式:同源符号字体(下面那份,缓存)+ 日文 / 繁体档时的当地字形别名(宋体 / 楷体等写死的字体名
+// 换成系统当地字体;local() 不内联文件,也不进缓存 —— 换档即变)。截图是 SVG 当图片画、导出网页是独立文档,主文档上挂的别名样式都管不到
+export async function screenshotFontEmbedCssForMode(){
+	let base = '';
+	try{ base = await buildScreenshotFontEmbedCSS(); }catch(e){ base = ''; }
+	const lang = currentScriptMode();
+	if(lang !== 'ja' && lang !== 'hant'){ return base; }
+	try{
+		const m = await import('./scriptConvert/scriptFonts');
+		return `${base}${base ? '\n' : ''}${m.scriptFontCss(lang)}`;
+	}catch(e){ return base; }
 }
 
 // 收全部同源 @font-face(带真实字体文件 URL、非 data: 的),fetch+校验+base64 内联。导出便于单测。
@@ -284,7 +298,7 @@ export async function capturePageScreenshot(options = {}){
 			// 又让符号字体的「字母→glyph」在截图里成真符号(否则回退裸字母 A/B/C/D…)。
 			// 取不到(异常/无匹配)→ 退回 skipFonts:true(不 hang,退化为裸字母但绝不阻断导出)。
 			let embedFontCss = '';
-			try{ embedFontCss = await buildScreenshotFontEmbedCSS(); }catch(e){ embedFontCss = ''; }
+			try{ embedFontCss = await screenshotFontEmbedCssForMode(); }catch(e){ embedFontCss = ''; }
 			const fontOpts = embedFontCss ? { fontEmbedCSS: embedFontCss } : { skipFonts: true };
 			const canvas = await toCanvas(target, {
 				pixelRatio,
@@ -304,7 +318,7 @@ export async function capturePageScreenshot(options = {}){
 			}
 			return { dataUrl, width: canvas.width, height: canvas.height };
 		}catch(e){
-			console.warn('[pageScreenshot] 截图失败(导出继续,不附图):', e && e.message);
+			console.warn('[pageScreenshot] 截图失败(导出继续，不附图)：', e && e.message);
 			return null;
 		}
 	});
@@ -317,10 +331,10 @@ export async function capturePageScreenshotForExport(options = {}){
 		return { shot: null, note: '' };
 	}
 	if(shot.degraded){
-		return { shot: null, note: shot.reason === 'webgl' ? '当前页面含 3D 实时画面,截图不支持,已略过附图。' : '' };
+		return { shot: null, note: shot.reason === 'webgl' ? '当前页面含 3D 实时画面，截图不支持，已略过附图。' : '' };
 	}
 	if(shot.engineFrame){
-		return { shot, note: '已附 3D 视图当前帧(文字面板不含在内)。' };
+		return { shot, note: '已附 3D 视图当前帧（文字面板不含在内）。' };
 	}
 	return { shot, note: '' };
 }

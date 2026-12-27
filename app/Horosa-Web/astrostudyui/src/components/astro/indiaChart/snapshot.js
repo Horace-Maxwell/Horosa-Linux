@@ -30,18 +30,27 @@ export function replaceIndiaCalibreLine(baseInfoLines, calibreLine){
 	return lines;
 }
 
+// 印占盘不算西占的必然尊贵(回包里每颗星都是空表),公用的行星表会把空表读成「游走」;尊贵另见「星曜状态」。
+function withoutEmptyDignity(chartObj){
+	const objects = chartObj.chart.objects;
+	if(!Array.isArray(objects)){ return chartObj; }
+	return { ...chartObj, chart: { ...chartObj.chart, objects: objects.map((o)=>(o && Array.isArray(o.selfDignity) && !o.selfDignity.length ? { ...o, selfDignity: null } : o)) } };
+}
+// 只有小标题、没有一行内容的段不出
+const hasRows = (lines)=>lines.some((l)=>`${l || ''}`.trim() && !/^(◆|无数据$)/.test(`${l}`.trim()));
+
 export function buildIndiaSnapshotText(chartObj, fields, chartnum, hook){
 	if(!chartObj || !chartObj.chart){
 		return '';
 	}
 	const fractal = resolveIndiaFractal(chartnum, hook);
 	const label = resolveIndiaLabel(fractal, hook);
-	const astroText = buildAstroSnapshotContent(chartObj, fields) || '';
+	const astroText = buildAstroSnapshotContent(withoutEmptyDignity(chartObj), fields) || '';
 	const sections = splitSections(astroText);
 	const baseInfo = replaceIndiaCalibreLine(sections['起盘信息'] || [], indiaCalibreLine(fields));
 	const houseCusps = sections['宫位宫头'] || [];
 	const starsAndPoints = sections['星与虚点'] || [];
-	const info = sections['信息'] || [];
+	const info = (sections['信息'] || []).length ? replaceIndiaCalibreLine(sections['信息'], indiaCalibreLine(fields)) : [];
 	const aspects = sections['相位'] || [];
 	const planets = sections['行星'] || [];
 	const lots = sections['希腊点'] || [];
@@ -76,10 +85,10 @@ export function buildIndiaSnapshotText(chartObj, fields, chartnum, hook){
 	]);
 	ensureSection(lines, '星盘信息', starInfo);
 	ensureSection(lines, '信息', info);
-	ensureSection(lines, '相位', aspects);
+	if(hasRows(aspects)){ ensureSection(lines, '相位', aspects); }
 	ensureSection(lines, '行星', planets);
 	ensureSection(lines, '希腊点', lots);
-	ensureSection(lines, '可能性', possibility);
+	if(hasRows(possibility)){ ensureSection(lines, '可能性', possibility); }
 	const dataSections = buildIndiaSnapshotDataSections(chartObj, fields);
 	Object.keys(dataSections).forEach((title)=>{
 		ensureSection(lines, title, dataSections[title]);

@@ -22,11 +22,11 @@ export const PLANET_HOUSE_INFO_NOTE = '说明：行星名后括号中的 nR 为�
 // hasMatchingSavedAstroSnapshot 以此拒绝整份复用旧格式快照(最坏多算一次);身份签名(createAstroSnapshotSignature)不动。
 export const ASTRO_SNAPSHOT_FORMAT_VERSION = 2;
 
-export const WHOLE_SIGN_RULERS_HEAD = '◆ 整宫制宫主表(wholeSignRulers)';
+export const WHOLE_SIGN_RULERS_HEAD = '◆ 整宫制宫主表';
 
 export const RULER_CALIBRE_LINE = '判读口径：宫主/主宰一律按整宫制（自上升星座起算，与[起盘信息]行星后的 nR 宫主标记同源，见下表）；行星力量、角/续/果与实际落宫按当前分宫制衡量，见[分宫制宫神星表]段。';
 
-export const HOUSE_SYSTEM_RULERS_COLLAPSED = '当前分宫制即整宫制：宫神星表与[主宰星链]段「◆ 整宫制宫主表(wholeSignRulers)」逐行相同，不再重复列出。';
+export const HOUSE_SYSTEM_RULERS_COLLAPSED = '当前分宫制即整宫制：宫神星表与[主宰星链]段「◆ 整宫制宫主表」逐行相同，不再重复列出。';
 
 function isEncodedToken(text){
 	return /^[A-Za-z0-9${}]$/.test((text || '').trim());
@@ -230,6 +230,7 @@ export function formatSpeed(obj){
 	if(!obj){
 		return '';
 	}
+	if(!Number.isFinite(obj.lonspeed)){ return ''; }   // 有的点不带速度
 	let speed = `${round3(obj.lonspeed)}度`;
 	if(obj.lonspeed < 0){
 		speed += '；逆行';

@@ -13,8 +13,10 @@ const JUDGE = /^(responseCacheable|responseHasBusinessError)$/;
 
 // 「文件|缓存|写入的值」→ 理由
 const NOT_NETWORK_RESULT = {
-	'components/cntradition/BaZi.js|baziMem|clonePlain(localResult)': '本地引擎算出的结果,不是后端回包',
-	'components/cntradition/BaZi.js|baziDirectMem|clonePlain(localResult)': '本地引擎算出的结果,不是后端回包',
+	'components/cntradition/BaZi.js|baziLocalMem|hit': '本地引擎算出的结果,不是后端回包',
+	'utils/lunarSharedTables.js|years|yearTable': '农历库算出的年表,不是后端回包',
+	'utils/lunarSharedTables.js|instants|null': '年表里的时刻先登记在册,还没有值',
+	'utils/lunarSharedTables.js|instants|solar': '农历库算出的公历时刻,不是后端回包',
 	'utils/preciseCalcBridge.js|nongliMem|localHit': '本机缓存命中(写入本机缓存时已判过)',
 	'utils/preciseCalcBridge.js|nongliMem|softFallback': '本地兜底算出的结果',
 	'utils/preciseCalcBridge.js|nongliMem|fallback': '本地兜底算出的结果',

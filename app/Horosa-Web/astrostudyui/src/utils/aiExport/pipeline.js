@@ -1,5 +1,6 @@
 // AI 导出 · 编排:候选键与兜底键、按键取内容、拼载荷、当前页导出(供工具调用)、截图附加、导出主流程。
 // 由 utils/aiExport.js 门面统一对外导出。
+import { natalExtraOf } from './report/natalExtra';
 import { getStore } from '../storageutil';
 import { copyTextSmart } from '../clipboardText';
 import request from '../request';
@@ -14,16 +15,16 @@ import { capturePageScreenshotForExport } from '../pageScreenshot';
 import { isAstroLikeExportKey, AI_EXPORT_TECHNIQUES } from './presets';
 import {
 	uniqueArray, extractSectionTitles, getAIExportFormatPreference, isAIExportScreenshotEnabled, isAIExportLegendEnabled,
-	isAIExportSubjectFactsEnabled, snapshotModuleKeyByContextKey, isJieQiSplitSettingKey,
+	isAIExportSubjectFactsEnabled, snapshotModuleKeyByContextKey, isJieQiSplitSettingKey, getAIExportLevelForTechnique, normalizeAIExportPrefs, getPlanetInfoSettingByTechnique, pageHasNothing,
 } from './settingsModel';
 import {
-	stripForbiddenSections, isUserSectionsExplicitlyCleared, applyUserSectionFilterByContext, applyPlanetInfoFilterByContext,
+	splitContentSections, stripForbiddenSections, isUserSectionsExplicitlyCleared, applyUserSectionFilterByContext, applyPlanetInfoFilterByContext,
 } from './sectionFilter';
 import {
 	resolveActiveContext, resolveContextByAstroState, withStoreContextFallback,
 	detectJieQiSettingKeyByCurrentSnapshot, detectJieQiSettingKeyByScope, resolveExportContextForPayload,
 } from './contextResolve';
-import { buildSubjectFactsExportSection } from './settingsGroups';
+import { buildSubjectFactsExportSection, subjectFactsExportAllowed, loadAIExportSettings } from './settingsGroups';
 import {
 	extractAstroContent, extractSixYaoContent, extractLiuRengContent, extractJinKouContent, extractQiMenContent,
 	extractSanShiUnitedContent, extractTongSheFaContent, extractTaiYiContent, extractGermanyContent,
@@ -36,8 +37,16 @@ import {
 import { normalizeText, applyAstroMeaningFilterByContext } from './meaning';
 import { normalizeExportKey, isPredictiveExportKey, getTechniqueLabelByKey } from './exportKeys';
 import {
-	safeFileName, formatDateTime, formatStamp, _pdfExportedViaPrint, _pdfExportedViaVector, exportPdf, exportTxt, exportWord, exportDocx,
+	safeFileName, formatDateTime, formatStamp, _pdfExportedViaPrint, _pdfExportedViaVector, exportPdf, exportTxt, exportMd, exportWord, exportDocx,
 } from './output';
+import { runReportExport, reportMarkdownOf } from './docExport';
+import { exportPageMark } from './pageMark';
+import { ANALYSIS_CHART_TECHNIQUES } from '../aiAnalysisContext/catalog';
+import { birthTimeUnknownNote, fieldsShowUnknownTime } from '../birthTimeKnown';
+import { readOwnExport } from '../pageOwnExport';
+import { withFullZeriRows } from '../zeriSnapshotPrefs';
+import { requestModuleSnapshotRefreshSync } from '../moduleSnapshotRefresh';
+import { waitForCastRequests } from '../requestActivity';
 
 function isStrictSpecificExportKey(key){
 	const val = normalizeExportKey(key);
@@ -48,23 +57,6 @@ function isStrictSpecificExportKey(key){
 		return false;
 	}
 	return AI_EXPORT_TECHNIQUES.some((item)=>item.key === val);
-}
-
-function isAstroFamilyExportKey(key){
-	const val = normalizeExportKey(key);
-	if(!val){
-		return false;
-	}
-	if(isPredictiveExportKey(val)){
-		return true;
-	}
-	return val === 'astrochart'
-		|| isAstroLikeExportKey(val)
-		|| val === 'indiachart'
-		|| val === 'relative'
-		|| val === 'germany'
-		|| val === 'jieqi'
-		|| val === 'guolao';
 }
 
 function getCandidateExportKeys(context){
@@ -274,13 +266,30 @@ function getRescueExportKeys(context, fallbackStateContext, triedKeys){
 	return keys;
 }
 
+// 命盘的出生日期与地点:有几门的快照不写,「此刻」要靠它定虚岁
+function birthOf(fields){
+	const at = fields && fields.date && fields.date.value;
+	if(!at || typeof at.format !== 'function'){ return undefined; }
+	const val = (k)=>(fields[k] && fields[k].value !== undefined && fields[k].value !== null ? `${fields[k].value}` : '');
+	return { date: at.format('YYYY-MM-DD'), time: fields.time && fields.time.value && fields.time.value.format ? fields.time.value.format('HH:mm') : '', zone: val('zone'), place: val('pos'), gender: val('gender') };
+}
+
 // 「简单模块」预测技法：内容来自前端保存的模块快照(saveModuleAISnapshot)而非预测后端 payload。
 // 路由与自检共用此单一真值表 —— 防「登记进 predictive 却漏配 extractContentByKey 路由」(extrareturns 曾正是漏此条 → AI导出/挂载拿不到多重回归快照)。
 // 择日页内嵌宿主各自的快照槽(奇门择日走下方卜卦 / 择日同路分支)
 export const AI_EXPORT_ZERI_SCOPE_KEYS = ['huanglizeri', 'bazizeri', 'taiyizeri', 'ziweizeri', 'liurengzeri', 'sanshizeri', 'qizhengzeri', 'indiazeri'];
 export const AI_EXPORT_SIMPLE_MODULE_KEYS = ['planetaryages', 'ephemeris', 'returntimeline', 'prenatalsyzygy', 'prog', 'vedicprog', 'jaynesprog', 'planetaryarc', 'persiandirected', 'yearsystem129', 'balbillus', 'triplicityrulers', 'keypoints', 'lunationphase', 'extrareturns', 'neroman', 'bezzafigure', 'jayprofection', 'michon', 'timelords'];
 
-async function extractContentByKey(exportKey, context){
+// 择日(含天星):完整档把找到的时刻一段不少地列出、逐条核对也全附;精选档按设置里的上限。
+// 取完再请页面按平时的上限存一次,页面的快照(AI 挂载读它)不因导出变长
+async function extractZeriContent(slot, full){
+	if(!full){ return extractSimpleModuleContent(slot); }
+	const text = await withFullZeriRows(()=>extractSimpleModuleContent(slot));
+	try{ requestModuleSnapshotRefreshSync(slot); }catch(e){ /* 页面不在场:下次应答时自会重存 */ }
+	return text;
+}
+
+async function extractContentByKey(exportKey, context, full){
 	if(exportKey === 'astrochart' || isAstroLikeExportKey(exportKey) || exportKey === 'indiachart'){
 		return extractAstroContent(context);
 	}
@@ -291,8 +300,8 @@ async function extractContentByKey(exportKey, context){
 		return extractJieQiContent(context);
 	}
 	if(exportKey === 'guice' || exportKey === 'xiaoliuren' || exportKey === 'xiaochengtu' || exportKey === 'feigong'
-		|| exportKey === 'geomancy' || exportKey === 'tarot' || exportKey === 'lingqi'
-		|| exportKey === 'babylon' || exportKey === 'dongya' || exportKey === 'zhufang'
+		|| exportKey === 'geomancy' || exportKey === 'tarot' || exportKey === 'lingqi' || exportKey === 'lingqian'
+		|| exportKey === 'babylon' || exportKey === 'dongya' || exportKey === 'zhufang' || exportKey === 'xingming'
 	){
 		// 皇极轨策/小六壬/小成图/飞宫/天文地占/塔罗:与卜卦/择日同路 —— 读 saveModuleAISnapshot 存的模块快照
 		// (geomancy/tarot 此前无分支 → 落 extractGenericContent 且 generic 亦无其 case → 导出恒空,X1 审计抓出补齐)。
@@ -307,14 +316,15 @@ async function extractContentByKey(exportKey, context){
 	if(AI_EXPORT_ZERI_SCOPE_KEYS.indexOf(exportKey) >= 0){
 		// 择日内嵌宿主:读本宿主快照槽(母技法全文 + 择日三段,母组件经 composeAiSnapshot 存入 scope 槽)。
 		// 此前这八个键在本分派里没有分支 → 落 extractGenericContent(也没有)→ 导出恒报「当前页面没有可导出文本」。
-		return extractSimpleModuleContent(snapshotModuleKeyByContextKey(exportKey));
+		return extractZeriContent(snapshotModuleKeyByContextKey(exportKey), full);
 	}
 	if(exportKey === 'huangli' || exportKey === 'tongshu'){
 		// 黄历子 tab 独立导出:两键 preset/挂载早有,extractContentByKey 曾无分支(恒 ''=
 		// 设置面可勾恒无效);内容取各自子源模块快照(与挂载 regenerateCaseTechniqueSnapshot 同域)。
 		return extractSimpleModuleContent(exportKey === 'huangli' ? 'calendar-huangli' : 'calendar-tongshu');
 	}
-	if(exportKey === 'horary' || exportKey === 'election' || exportKey === 'mundane' || exportKey === 'tianxing' || exportKey === 'qimenzeri'){
+	if(exportKey === 'tianxing' || exportKey === 'qimenzeri'){ return extractZeriContent(exportKey, full); }
+	if(exportKey === 'horary' || exportKey === 'election' || exportKey === 'mundane'){
 		// 卜卦/择日:读 saveModuleAISnapshot 存的模块快照;世俗:走 refresh-event(DivinationChartShell 写 detail.snapshotText)。
 		// extractSimpleModuleContent 先派发 refresh-event 再回落 cached,三者统一覆盖(此前缺分支 → 落 generic / 被辅盘默认串成量化盘)。
 		return extractSimpleModuleContent(exportKey);
@@ -495,34 +505,65 @@ async function fetchChartDetailsSectionForExport(){
 	}
 }
 
+// 不是盘的页(典籍、天文馆……):导出页面自己的内容;还没有内容就说先做哪一步,不拿命盘顶替
+async function buildOwnPagePayload(){
+	const st = getStore();
+	const own = await readOwnExport(st && st.astro ? st.astro.currentTab : '');
+	if(!own){ return null; }
+	const now = new Date();
+	const filenameBase = `horosa_${safeFileName(own.title)}_${formatStamp(now)}`;
+	if(own.empty){ return { tech: own.title, content: '', text: '', filenameBase, emptyMessage: own.empty, exportKey: own.key, reportSpec: null }; }
+	const v2 = getAIExportFormatPreference() === 'v2';
+	const head = (v2 ? ['格式: horosa-ai-export/2'] : []).concat([`页面: ${own.title}`, `导出时间: ${formatDateTime(now)}`, '', '========== 内容开始 ==========']).join('\n');
+	return {
+		tech: own.title, content: own.text, text: `${head}\n${own.text}\n========== 内容结束 ==========`, filenameBase, exportKey: own.key, clearedByUser: false,
+		reportSpec: v2 ? { key: own.key, title: own.title, level: 'full', now, doc: own.doc, rawText: own.text, text: own.text, notes: '', appendix: '', headNotes: [], extra: {}, subject: '', prefs: normalizeAIExportPrefs(loadAIExportSettings().prefs) } : null,
+	};
+}
+
+// 这门技法的页在场、答了「还没起课」
+const nothingCast = (key)=>[key, snapshotModuleKeyByContextKey(key), key === 'sixyao' ? 'guazhan' : ''].some((k)=>!!k && pageHasNothing(k));
+
+// opts.use:'copy' 复制给 AI / 'file' 导出成文件,各用各的内容档(见 getAIExportLevelForTechnique);
 // opts.omitSubjectFacts:外部客户端读「当前页正文」时不附命主实况(私人内容只经「私人内容可读」那条路给)
 async function buildPayload(opts){
+	// 刚换了一位命主 / 改了时刻、新盘还在路上:等它回来再取,正文、题头、盘图才是同一个人的
+	await waitForCastRequests();
+	const own = await buildOwnPagePayload();
+	if(own){ return own; }
 	const context = resolveExportContextForPayload(withStoreContextFallback(resolveActiveContext()));
 	const exportKey = normalizeExportKey(context.key);
 	const now = new Date();
+	const startedOn = exportPageMark();
 
 	let content = '';
 	let usedExportKey = exportKey;
 	const fallbackStateContext = resolveContextByAstroState();
 	const fallbackStateKey = normalizeExportKey(fallbackStateContext && fallbackStateContext.key ? fallbackStateContext.key : '');
 	const candidateKeys = getCandidateExportKeys(context);
+	const use = opts && opts.use === 'file' ? 'file' : 'copy';
+	const wantFull = (key)=>getAIExportLevelForTechnique(key, undefined, use) === 'full';
+	let bare = false;
+	const triedAsIs = new Set();   // 已按同一份上下文取过、取不到的,不再原样取第二遍
 
 	for(let i=0; i<candidateKeys.length; i++){
 		const key = candidateKeys[i];
+		if(!(fallbackStateKey && key === fallbackStateKey)){ triedAsIs.add(key); }
 		const candidateContext = (fallbackStateKey && key === fallbackStateKey)
 			? { ...context, ...fallbackStateContext }
 			: context;
-		const txt = await extractContentByKey(key, candidateContext);
+		const txt = await extractContentByKey(key, candidateContext, wantFull(key));
 		if(txt && `${txt}`.trim()){
 			content = txt;
 			usedExportKey = key;
 			break;
 		}
+		if(nothingCast(key)){ bare = true; usedExportKey = key; break; }   // 眼前这一页还没起:不拿别的技法顶替
 	}
-	if(!content){
-		content = await extractContentByKey(usedExportKey, context);
+	if(!content && !bare && !triedAsIs.has(usedExportKey)){
+		content = await extractContentByKey(usedExportKey, context, wantFull(usedExportKey));
 	}
-	if(!`${content || ''}`.trim()){
+	if(!bare && !`${content || ''}`.trim()){
 		const tried = new Set(candidateKeys.map((key)=>normalizeExportKey(key)).filter(Boolean));
 		const rescueKeys = getRescueExportKeys(context, fallbackStateContext, tried);
 		for(let i=0; i<rescueKeys.length; i++){
@@ -531,7 +572,7 @@ async function buildPayload(opts){
 				? { ...context, ...fallbackStateContext }
 				: context;
 			// eslint-disable-next-line no-await-in-loop
-			const txt = await extractContentByKey(key, candidateContext);
+			const txt = await extractContentByKey(key, candidateContext, wantFull(key));
 			if(txt && `${txt}`.trim()){
 				content = txt;
 				usedExportKey = key;
@@ -570,7 +611,12 @@ async function buildPayload(opts){
 	}
 	const exportFormat = getAIExportFormatPreference();
 	const rawSnapshotContent = stripForbiddenSections(content, usedExportKey);
-	content = applyUserSectionFilterByContext(rawSnapshotContent, usedExportKey);
+	// 精选 / 完整不看分段勾选;自定义(与旧版式)按勾选
+	const exportSettings = loadAIExportSettings();
+	const level = getAIExportLevelForTechnique(usedExportKey, exportSettings, use);
+	content = exportFormat === 'v2' && level !== 'custom'
+		? (level === 'full' ? rawSnapshotContent : applyUserSectionFilterByContext(rawSnapshotContent, usedExportKey, { ...exportSettings, sections: {} }))
+		: applyUserSectionFilterByContext(rawSnapshotContent, usedExportKey, exportSettings);
 	let planetSettingKey = usedExportKey;
 	if(usedExportKey === 'jieqi' || isJieQiSplitSettingKey(usedExportKey)){
 		planetSettingKey = isJieQiSplitSettingKey(usedExportKey)
@@ -579,12 +625,16 @@ async function buildPayload(opts){
 	}
 	content = applyPlanetInfoFilterByContext(content, planetSettingKey);
 	const normalizeDomain = isKentangRawExportKey(usedExportKey) ? 'kentang_raw' : context.domain;
+	// 勾中的是快照里的段名:归一会改掉几个段名,先记下来(两种写法都认)
+	const pickedTitles = extractSectionTitles(content);
 	content = normalizeText(content, normalizeDomain, exportFormat);
+	const beforeNotes = content;
 	content = applyAstroMeaningFilterByContext(content, planetSettingKey)
 		.replace(/\n{3,}/g, '\n\n')
 		.trim();
 	// 显式全清 → 不进兜底(用户刚取消的内容不得被复活);链异常才回退原文。
-	if(!content && rawSnapshotContent && !isUserSectionsExplicitlyCleared(usedExportKey)){
+	const clearedByUser = (exportFormat !== 'v2' || level === 'custom') && isUserSectionsExplicitlyCleared(usedExportKey);
+	if(!content && rawSnapshotContent && !clearedByUser){
 		// 兜底：设置过滤链条异常时，回退到计算快照原文，避免“无可导出文本”误报。
 		content = applyAstroMeaningFilterByContext(normalizeText(rawSnapshotContent, normalizeDomain, exportFormat), planetSettingKey)
 			.replace(/\n{3,}/g, '\n\n')
@@ -593,11 +643,18 @@ async function buildPayload(opts){
 	// 导出范围统计(先于 [图例] 追加,图例属附注不计入):让 AI/读者知道内容是否被「AI导出设置」裁剪过。
 	const totalSectionCount = extractSectionTitles(rawSnapshotContent).length;
 	const keptSectionCount = extractSectionTitles(content).length;
+	const sectionContent = content;
+	// 开了注释:专门版式把这些注释段放在文末(通用版式里它们已跟在各段后面)
+	const plainTitles = extractSectionTitles(beforeNotes);
+	const notes = content === beforeNotes ? '' : (splitContentSections(content) || [])
+		.filter((sec)=>/(释义|注释)$/.test(`${sec.title || ''}`) && plainTitles.indexOf(sec.title) < 0).map((sec)=>sec.lines.join('\n')).join('\n\n');
+	const appendix = [];
 	// 「附命主实况」:段筛选与范围统计之后追加(不吃段勾选、不计入导出范围;不进 builder / 挂载 / 储存);缺省关 = 字节不变
 	if(content && !(opts && opts.omitSubjectFacts) && isAIExportSubjectFactsEnabled()){
 		const sfSection = buildSubjectFactsExportSection(usedExportKey);
 		if(sfSection){
 			content = `${content}\n\n${sfSection}`;
+			appendix.push(sfSection);
 		}
 	}
 	// [图例] 段(payload 层拼装,不进 builder/挂载/储存;注册表空 → 天然无输出)。
@@ -605,6 +662,7 @@ async function buildPayload(opts){
 		const legendSection = buildAIExportLegendSection(usedExportKey);
 		if(legendSection){
 			content = `${content}\n\n${legendSection}`;
+			appendix.push(legendSection);
 		}
 	}
 	const displayName = getTechniqueLabelByKey(usedExportKey) || context.displayName || '当前技术';
@@ -626,6 +684,7 @@ async function buildPayload(opts){
 	// 元数据头(纯增行,v1 头逐字不变):格式版本锚 + 导出范围(防"AI 不知道内容被裁剪");
 	// 盘主/生辰不进头(正文 [起盘信息] 已有,跨段去重原则)。
 	const headerLines = [];
+	const headNotes = [];
 	if(exportFormat === 'v2'){
 		headerLines.push('格式: horosa-ai-export/2');
 	}
@@ -637,6 +696,12 @@ async function buildPayload(opts){
 		headerLines.push(`导出范围: ${keptSectionCount}/${totalSectionCount} 段${keptSectionCount < totalSectionCount ? '（部分段未纳入，可在「AI导出设置」调整）' : '（未裁剪）'}`);
 	}
 	headerLines.push('说明: 当前激活技术面板专属导出；符号已转为AI可识别文本。');
+	if(ANALYSIS_CHART_TECHNIQUES.indexOf(usedExportKey) >= 0 && fieldsShowUnknownTime(dayRuleFields, st && st.user ? st.user.currentChart : null)){
+		const shownTime = dayRuleFields.time && dayRuleFields.time.value;
+		const unknownNote = birthTimeUnknownNote(shownTime && shownTime.format ? shownTime.format('YYYY-MM-DD HH:mm:ss') : '');
+		headerLines.push(`生辰: ${unknownNote}`);
+		headNotes.push({ k: '生辰', v: unknownNote });
+	}
 	// 头行「排盘规则」取当前导出技法的实际口径:①正文自带换日 / 日界口径(奇门 / 太乙 / 三式 / 紫微等左栏各自设置)→
 	// 头行指向正文,不再按共享 fields 另写一套(此前头写「23点」正文写「24点」自相矛盾);②不涉日柱的西占等导出不写此行。
 	const bodyHasOwnDayRule = /(^|\n)\s*换日[:：]|日界点?[:：]|晚子时[:：]/.test(content);
@@ -654,17 +719,27 @@ async function buildPayload(opts){
 		content,
 		text,
 		filenameBase,
+		...(bare ? { emptyMessage: '先起出这一页的盘' } : {}),
 		// 供 runAIExport 区分「页面没算出结果」与「用户在 AI导出设置里把本技法分段全清空」两种空内容。
-		clearedByUser: !content && !!rawSnapshotContent && isUserSectionsExplicitlyCleared(usedExportKey),
+		clearedByUser: !content && !!rawSnapshotContent && clearedByUser,
 		exportKey: usedExportKey,
+		// 排成文档用的原料(见 ./report);旧版式(v1)不排
+		reportSpec: exportFormat === 'v2' ? {
+			key: usedExportKey, title: displayName, level, now,
+			rawText: rawSnapshotContent, text: sectionContent, picked: level === 'custom' ? Array.from(new Set(pickedTitles.concat(plainTitles))) : undefined, page: startedOn, notes, appendix: appendix.join('\n\n'), headNotes,
+			extra: { ...getPlanetInfoSettingByTechnique(exportSettings, planetSettingKey), ...(st && st.astro && st.astro.currentTab === 'direction' && st.astro.currentSubTab === 'primarydirsphere' ? { sphere: true } : {}), ...(subjectFactsExportAllowed(usedExportKey) ? { birth: birthOf(dayRuleFields), natal: natalExtraOf(st && st.astro && st.astro.chartObj, (birthOf(dayRuleFields) || {}).date) } : {}) },
+			subject: subjectFactsExportAllowed(usedExportKey) && dayRuleFields && dayRuleFields.name && dayRuleFields.name.value ? `${dayRuleFields.name.value}`.trim() : '',
+			prefs: normalizeAIExportPrefs(exportSettings.prefs),
+		} : null,
 	};
 }
 
 // 外部 AI 读「当前页面的 AI 导出正文」(read_current_page):与「AI导出」按钮同一份 payload(同一过滤链 / 段设置 / 导出头),
-//   只取文本 —— 不落盘、不进剪贴板、不截图。
+//   只取文本 —— 不落盘、不进剪贴板、不截图。markdown = 点「复制」得到的那一份(按界面语言排好);text = 快照原文(旧版式 / 核对用)。
 export async function buildCurrentPageExportForTool(){
 	const p = await buildPayload({ omitSubjectFacts: true });
-	return { technique: p.tech, exportKey: p.exportKey, content: p.content || '', text: p.text || '', clearedByUser: !!p.clearedByUser };
+	const markdown = p.content ? await reportMarkdownOf(p.reportSpec) : '';
+	return { technique: p.tech, exportKey: p.exportKey, content: p.content || '', text: p.text || '', clearedByUser: !!p.clearedByUser, ...(markdown ? { markdown } : {}), ...(p.emptyMessage ? { emptyMessage: p.emptyMessage } : {}) };
 }
 
 // Word/PDF 动作前按设置抓「当前页面截图」(三栏整页)。失败/降级恒 null——绝不阻断导出;
@@ -674,13 +749,13 @@ export async function buildCurrentPageExportForTool(){
 // toast 直接亮出所复制盘的时刻,新旧一眼可辨。键优先级:会随改盘变动的时刻行优先——
 // 推运时间(推运族目标时刻)>起课时间(卜类)>日期/时间(命盘起盘信息);出生时间仅最后兜底
 // (YB 补厚后推运快照首段是 [本命盘配置] 含出生时间,平铺首匹配会恒显不变的出生时刻,失去分辨力——独立复核咬出)。
-function chartMomentSuffix(content){
+function chartMoment(content){
 	const txt = `${content || ''}`;
 	const keys = ['推运时间', '起课时间', '日期', '时间', '出生时间'];
 	for(let i = 0; i < keys.length; i += 1){
 		const m = txt.match(new RegExp(`^${keys[i]}：([^\n]+)$`, 'm'));
 		if(m && m[1] && `${m[1]}`.trim()){
-			return `（盘面时间 ${m[1].trim()}）`;
+			return m[1].trim();
 		}
 	}
 	return '';
@@ -720,21 +795,26 @@ async function exportWordByFormat(payload){
 
 export async function runAIExport(action){
 	try{
-		const payload = await buildPayload();
+		const payload = await buildPayload({ use: action === 'copy' ? 'copy' : 'file' });
+		// 「全部」一次既复制又存文件:两边的档不同就各排一份
+		if(action === 'all' && payload.reportSpec && getAIExportLevelForTechnique(payload.exportKey) !== payload.reportSpec.level){ payload.copySpec = (await buildPayload({ use: 'copy' })).reportSpec; }
 		const pure = (payload.content || '').replace(/\s/g, '');
 		if(!pure){
 			// 显式全清是合法设置,但导出报「没有可导出文本」会被误读成页面没算出结果 → 分开说。
 			if(payload.clearedByUser){
-				return { ok: false, message: `本技法的导出分段已在「AI导出设置」里全部取消勾选,故无内容可导出;去设置里勾回需要的段即可（${payload.tech || ''}）。` };
+				return { ok: false, message: `本技法的导出分段已在「AI导出设置」里全部取消勾选，故无内容可导出；去设置里勾回需要的段即可（${payload.tech || ''}）。` };
 			}
-			return { ok: false, message: '当前页面没有可导出文本。' };
+			return { ok: false, message: payload.emptyMessage || '当前页面没有可导出文本。' };
 		}
+		// 新版式:排成文档按界面语言交付;排不出来(异常)才落到下面的旧路
+		const done = await runReportExport(action, payload, chartMoment(payload.content));
+		if(done){ return done; }
 		const shotNote = await attachScreenshotIfEnabled(payload, action);
-		const shotSuffix = shotNote ? `（${shotNote}）` : '';
+		const shotSuffix = shotNote || '';   // 本身是一整句,接在后面
 
 		if(action === 'copy'){
 			const ok = await copyTextSmart(payload.text);
-			if(ok){ return { ok: true, message: `AI纯文字已复制。${chartMomentSuffix(payload.content)}` }; }
+			if(ok){ const at = chartMoment(payload.content); return { ok: true, message: at ? `已复制到剪贴板（盘面时间 ${at}）。` : '已复制到剪贴板。' }; }
 			// 剪贴板不可用(桌面 webview / 非聚焦 / 安全上下文)→ 自动导出 TXT,用户必有产物。取消 / 失败如实报。
 			const rt = await exportTxt(payload);
 			if(rt && rt.cancelled){ return { ok: false, message: '剪贴板不可用，改为导出 TXT，但已取消保存。' }; }
@@ -746,6 +826,12 @@ export async function runAIExport(action){
 			if(rt && rt.cancelled){ return { ok: false, message: '已取消保存。' }; }
 			if(!(rt && rt.ok)){ return { ok: false, message: `TXT 保存失败：${(rt && rt.error) || '未知错误'}` }; }
 			return { ok: true, message: `TXT 已导出。${rt.path ? `（${rt.path}）` : ''}` };
+		}
+		if(action === 'md'){
+			const rt = await exportMd(payload);
+			if(rt && rt.cancelled){ return { ok: false, message: '已取消保存。' }; }
+			if(!(rt && rt.ok)){ return { ok: false, message: `Markdown 保存失败：${(rt && rt.error) || '未知错误'}` }; }
+			return { ok: true, message: `Markdown 已导出。${rt.path ? `（${rt.path}）` : ''}` };
 		}
 		if(action === 'word'){
 			const word = await exportWordByFormat(payload);
@@ -781,8 +867,8 @@ export async function runAIExport(action){
 			if(pdfOk === 'cancelled'){ return { ok: false, message: `已导出 TXT / ${word.label}；PDF 已取消保存。` }; }
 			const got = (rtAll && rtAll.ok ? ['TXT'] : []).concat(word.ok ? [word.label] : []).concat(pdfOk ? ['PDF'] : []);
 			let message = `已导出 ${got.join(' / ')}${copied ? '，并复制到剪贴板' : ''}。`;
-			if(!copied){ message += '（剪贴板不可用，全文已在 TXT 内）'; }
-			if(!pdfOk){ message += '（PDF 生成失败，可用 Word）'; }
+			if(!copied){ message += '剪贴板不可用，全文已在 TXT 内。'; }
+			if(!pdfOk){ message += 'PDF 生成失败，可用 Word。'; }
 			if(shotSuffix){ message += shotSuffix; }
 			return { ok: true, message };
 		}

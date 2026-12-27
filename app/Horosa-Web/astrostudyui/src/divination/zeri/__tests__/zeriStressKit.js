@@ -1,10 +1,11 @@
 // [择日压测公共件] qimenZeriStress 校验器范式的技法无关抽象(测试专用 helper,非生产码)。
 // 中心不变量:scan 的区间覆盖 ≡ 独立逐点真值(直接 computePanAt+evaluateTree,完全绕开
 // 扫描器的折叠/递归分解/边界代码路径)——「找完结果和查找的对不上」在此必现形。
-// 每行另断:良构(排序/不重叠/界内/分钟对齐/时长自洽)+边界四探针(起点真/终点前一分钟真/
-// 两端外一分钟要么邻行覆盖要么必假)+行内同盘探针(行内随机分钟 plateKey ≡ 行首 plateKey,
+// 每行另断:良构(排序/不重叠/界内/整秒对齐/时长自洽)+边界四探针(起点真/终点前一秒真/
+// 两端外一秒要么邻行覆盖要么必假)+行内同盘探针(行内取两刻 plateKey ≡ 行首 plateKey,
 // 抓「pass→pass 换盘未分行」型欠分裂——紫微 anchorMD 病即此型)。
 const MIN = 60e3;
+const SEC = 1e3;
 
 const pad2 = (n)=>(n < 10 ? `0${n}` : `${n}`);
 
@@ -37,7 +38,7 @@ export function makeZeriStressKit({
 		const d = new Date(ms + offsetMin * MIN);
 		return {
 			date: `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`,
-			time: `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:00`,
+			time: `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}`,
 		};
 	}
 	const panCache = new Map();
@@ -63,14 +64,14 @@ export function makeZeriStressKit({
 		const compiled = compileTree(uiRoot);
 		const res = await scan({ cfg, geoParams: geo, options, tree: compiled });
 		const t0 = wallMs(cfg.startDate, cfg.startTime);
-		const t1 = wallMs(cfg.endDate, cfg.endTime);
+		const t1 = wallMs(cfg.endDate, cfg.endTime) + (cfg.endTime === '23:59' ? MIN : 0);	// 「23:59」= 到这一天完
 		const mismatches = [];
 		let prevEnd = -Infinity;
 		res.intervals.forEach((r)=>{
 			if(!(r.endMs > r.startMs)){ mismatches.push(`空行/倒挂 ${r.start}`); }
 			if(!(r.startMs >= prevEnd)){ mismatches.push(`重叠/乱序 ${r.start}`); }
 			if(r.startMs < t0 || r.endMs > t1){ mismatches.push(`越窗 ${r.start}`); }
-			if((r.startMs - t0) % MIN !== 0 || (r.endMs - t0) % MIN !== 0){ mismatches.push(`非分钟对齐 ${r.start}`); }
+			if((r.startMs - t0) % SEC !== 0 || (r.endMs - t0) % SEC !== 0){ mismatches.push(`不在整秒上 ${r.start}`); }
 			if(r.durationMin !== Math.round((r.endMs - r.startMs) / MIN)){ mismatches.push(`时长不自洽 ${r.start}`); }
 			prevEnd = r.endMs;
 		});
@@ -85,18 +86,18 @@ export function makeZeriStressKit({
 		if(!(opts && opts.skipProbes)){
 			res.intervals.forEach((r)=>{
 				if(!passAt(r.startMs, compiled, options)){ mismatches.push(`行起点非真 ${r.start}`); }
-				if(!passAt(Math.max(r.startMs, r.endMs - MIN), compiled, options)){ mismatches.push(`行终点前一分钟非真 ${r.end}`); }
-				const before = r.startMs - MIN;
+				if(!passAt(Math.max(r.startMs, r.endMs - SEC), compiled, options)){ mismatches.push(`行终点前一秒非真 ${r.end}`); }
+				const before = r.startMs - SEC;
 				if(before >= t0 && !covered(res.intervals, before) && passAt(before, compiled, options)){
-					mismatches.push(`行起点外一分钟漏收 ${r.start}`);
+					mismatches.push(`行起点外一秒漏收 ${r.start}`);
 				}
 				const after = r.endMs;
 				if(after < t1 && !covered(res.intervals, after) && passAt(after, compiled, options)){
-					mismatches.push(`行终点外一分钟漏收 ${r.end}`);
+					mismatches.push(`行终点外一秒漏收 ${r.end}`);
 				}
 				// 行内同盘探针:行中点+黄金分割点的 plateKey 必须与行首同(欠分裂显影)。
 				// mask 与引擎同源同树计算——掩码家探针比掩码 key;行内点 pass 必真
-				// (pass 边界由引擎分钟级分解保证;此探针网「时辰中段翻 pass 而采样漏」缺口)。
+				// (pass 边界由引擎逐秒分解保证;此探针网「时辰中段翻 pass 而采样漏」缺口)。
 				if(plateKeyOf && r.endMs - r.startMs > 2 * MIN){
 					const headPan = cachedPanAt(r.startMs, options);
 					if(headPan){
@@ -106,7 +107,7 @@ export function makeZeriStressKit({
 						}
 						const headKey = plateKeyOf(headPan, mask);
 						[0.5, 0.618].forEach((f)=>{
-							const ms = r.startMs + Math.floor(((r.endMs - r.startMs) * f) / MIN) * MIN;
+							const ms = r.startMs + Math.floor(((r.endMs - r.startMs) * f) / SEC) * SEC;
 							const pan = cachedPanAt(ms, options);
 							if(pan && plateKeyOf(pan, mask) !== headKey){
 								mismatches.push(`行内换盘未分行 ${r.start}~${r.end} @${msWall(ms).time}`);

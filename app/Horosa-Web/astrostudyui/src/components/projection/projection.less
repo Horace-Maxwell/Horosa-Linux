@@ -1,0 +1,9 @@
+// 天空化成平面盘的动画层:盖在页面上,点一下就跳到结果
+.horosa-projection {
+	position: fixed;
+	inset: 0;
+	z-index: var(--horosa-z-pinned-panel);
+	pointer-events: none;
+
+	canvas { position: absolute; display: block; pointer-events: auto; cursor: pointer; }
+}

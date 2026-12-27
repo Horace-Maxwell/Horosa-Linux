@@ -119,15 +119,15 @@ const ERROR_RESPONSES = [
 	['405', '方法不对(看 Allow 响应头)'],
 	['409', '请求被取消(error.code:CANCELLED)'],
 	['413', '请求体过大(error.code:PAYLOAD_TOO_LARGE)'],
-	['422', '工具执行失败(error.code 见错误码表,error.retryable / error.hint 说明能否重试、下一步做什么)'],
+	['422', '工具执行失败(error.code 见错误码表，error.retryable / error.hint 说明能否重试、下一步做什么)'],
 	['429', '超出调用 / 写入上限(看 Retry-After 响应头与 error.retryAfterMs)'],
 	['500', '服务内部错误(error.code:INTERNAL)'],
-	['503', '页面未就绪 / 服务重启中(error.code:NOT_READY / RELOADED;看 error.data.retryAfterMs)'],
-	['504', '工具执行超时(error.code:TIMEOUT / E_TOOL_TIMEOUT;缩小范围或加大 X-Horosa-Timeout-Ms 后再试)'],
+	['503', '页面未就绪 / 服务重启中(error.code:NOT_READY / RELOADED；看 error.data.retryAfterMs)'],
+	['504', '工具执行超时(error.code:TIMEOUT / E_TOOL_TIMEOUT；缩小范围或加大 X-Horosa-Timeout-Ms 后再试)'],
 ];
 const ERROR_DETAIL_SCHEMA = { type: 'object', required: ['code'], properties: {
 	code: { type: 'string', description: '工具错误码(E_*)或 REST 码(INVALID_PARAMS / NOT_FOUND / …)' }, message: { type: ['string', 'null'] }, retryable: { type: 'boolean' }, hint: { type: 'string' }, retryAfterMs: { type: 'integer' },
-	rpcCode: { type: 'integer', description: '协议层原数字码(-326xx / -320xx),只在协议层错误时有' }, data: { type: 'object' } } };
+	rpcCode: { type: 'integer', description: '协议层原数字码(-326xx / -320xx)，只在协议层错误时有' }, data: { type: 'object' } } };
 const ERROR_SCHEMA = { type: 'object', required: ['ok', 'error'], properties: { ok: { type: 'boolean', const: false }, text: { type: 'string' }, data: { type: 'object' }, error: { $ref: '#/components/schemas/ErrorDetail' } } };
 function errorResponses(skip){
 	const out = {};
@@ -141,7 +141,7 @@ function queryParamsOf(inputSchema){
 	return Object.keys(props).map((k)=>({ name: k, in: 'query', required: req.indexOf(k) >= 0, schema: props[k], ...(typeof props[k].description === 'string' ? { description: props[k].description } : {}) }));
 }
 const TEXT_PARAM = { name: 'text', in: 'query', required: false, schema: { type: 'string', enum: ['0'] }, description: '0 = 成功且有 data 时不再附 text(正文与 data 是同一份结果的两种写法)' };
-const TIMEOUT_PARAM = { name: TIMEOUT_HEADER, in: 'header', required: false, schema: { type: 'integer', minimum: 1000, maximum: 1800000 }, description: '本次调用的超时预算(毫秒;缺省按工具声明,没声明的 120000)' };
+const TIMEOUT_PARAM = { name: TIMEOUT_HEADER, in: 'header', required: false, schema: { type: 'integer', minimum: 1000, maximum: 1800000 }, description: '本次调用的超时预算(毫秒；缺省按工具声明，没声明的 120000)' };
 
 function openApiDoc(tools, version){
 	const paths = {};
@@ -156,7 +156,7 @@ function openApiDoc(tools, version){
 			TEXT_PARAM, TIMEOUT_PARAM,
 		];
 		// 幂等键只对写入类有意义(读类重复调用本来就不改任何东西)
-		if(t.level === 'additive'){ parameters.push({ name: 'Idempotency-Key', in: 'header', required: false, schema: { type: 'string', maxLength: 200 }, description: '写入类:同一个键重试回放第一次的结果、不重复写(同键换参数被拒;1..200 字,超长 = 400)' }); }
+		if(t.level === 'additive'){ parameters.push({ name: 'Idempotency-Key', in: 'header', required: false, schema: { type: 'string', maxLength: 200 }, description: '写入类：同一个键重试回放第一次的结果、不重复写(同键换参数被拒；1..200 字，超长 = 400)' }); }
 		paths[`/tools/${t.name}`] = { post: {
 			operationId: t.name, summary: typeof t.title === 'string' ? t.title : t.name, description: typeof t.description === 'string' ? t.description : '',
 			parameters,
@@ -180,7 +180,7 @@ function openApiDoc(tools, version){
 	paths['/prompts/{name}'] = { post: { operationId: 'getPrompt', parameters: [{ name: 'name', in: 'path', required: true, schema: { type: 'string' } }], requestBody: { required: false, content: { 'application/json': { schema: { type: 'object' } } } }, responses: { 200: { description: '提示消息' }, ...errorResponses(['409', '422', '429', '504']) } } };
 	return {
 		openapi: '3.1.0',
-		info: { title: '星阙 Horosa 本机接口', version: `${version || 'dev'}`, description: '与本机 MCP 同一服务、同一令牌(Authorization: Bearer)、同一套工具;只接受本机回环地址。写入类工具受「外部客户端策略」管(审批 / 上限)。' },
+		info: { title: '星阙 Horosa 本机接口', version: `${version || 'dev'}`, description: '与本机 MCP 同一服务、同一令牌(Authorization: Bearer)、同一套工具；只接受本机回环地址。写入类工具受「外部客户端策略」管(审批 / 上限)。' },
 		servers: [{ url: REST_PREFIX }],
 		security: [{ bearer: [] }],
 		components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } }, schemas: { Error: ERROR_SCHEMA, ErrorDetail: ERROR_DETAIL_SCHEMA } },

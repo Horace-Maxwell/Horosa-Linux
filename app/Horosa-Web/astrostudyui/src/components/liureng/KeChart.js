@@ -3,6 +3,7 @@ import * as LRConst from './LRConst';
 import {randomStr, creatTooltip,} from '../../utils/helper';
 import { drawTextH, drawTextV} from '../graph/GraphHelper';
 import { buildLiuRengHouseTipObj, buildLiuRengShenTipObj, } from './LRShenJiangDoc';
+import { bindLiuRengStemTip, buildLiuRengStemTipObj } from './LRStemDoc';
 
 
 class KeChart {
@@ -135,6 +136,18 @@ class KeChart {
 				.attr('stroke-width', 0)
 				.style('pointer-events', 'all');
 			creatTooltip(this.divTooltip, zhiHot, zhiTip, null, true, true);
+		}
+		// 一课下位是日干:下半格另铺热区出天干说明(其余三课下位是地支,没有天干说明)
+		if(this.divTooltip && buildLiuRengStemTipObj(data[2])){
+			const ganHot = this.svg.append('rect')
+				.attr('x', x1)
+				.attr('y', y1 + h / 2)
+				.attr('width', w)
+				.attr('height', h / 2)
+				.attr('fill', 'rgba(0,0,0,0.001)')
+				.attr('stroke', 'none')
+				.style('pointer-events', 'all');
+			bindLiuRengStemTip(this.divTooltip, ganHot, data[2]);
 		}
 
 	}

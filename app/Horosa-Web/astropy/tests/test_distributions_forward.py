@@ -139,3 +139,28 @@ def test_span_option_limits_table(span):
     assert st['distYears'] == span
     assert all(r['startYears'] < span for r in rows) and all(p['startYears'] < span for p in partners)
     assert rows[-1]['startYears'] + rows[-1]['years'] >= span - 1e-3
+
+
+@pytest.mark.parametrize('variant', [0, 1, 2])
+def test_turned_chart_bound_across_zero_aries(variant):
+    """恒星盘:界整体转过一个岁差角,有一界横跨真黄经 0°;起点落在哪儿都算得出,而且处处等于「先转回去再算」的那一界。"""
+    turn = -23.72
+    st = {'distYears': 60, 'distMethod': 'qisma'}
+    plain = D.terms_list(variant)
+    for k in range(0, 3600, 7):
+        lon = k / 10.0 + 0.003
+        rows, _ = D.compute(lon, [], st, PHI, 23.44, variant, label_turn=turn)
+        label = (lon + turn) % 360.0
+        want = next(b for b in plain if b[2] <= label < b[3])
+        assert (rows[0]['ruler'], rows[0]['signIdx']) == (want[0], want[1])
+        assert abs(rows[0]['d1'] - (want[3] - label)) < 1e-9
+        for a, b in zip(rows, rows[1:]):
+            assert abs(a['d1'] - b['d0']) < 1e-9 and b['d1'] > b['d0']
+
+
+def test_sidereal_chart_with_ascendant_just_past_zero_aries():
+    for t in ('00:48:00', '00:54:00'):
+        p = {'date': '1990/06/15', 'time': t, 'zone': '+08:00', 'lat': '39n54', 'lon': '116e24', 'predictive': True, 'zodiacal': 1}
+        rows = PerChart(p).getPredict().getDistributions()
+        assert len(rows) > 15 and rows[0]['startYears'] == 0.0
+        assert all(b['startYears'] > a['startYears'] for a, b in zip(rows, rows[1:]))

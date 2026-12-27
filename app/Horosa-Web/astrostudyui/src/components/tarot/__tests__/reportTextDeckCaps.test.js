@@ -26,7 +26,7 @@ describe('buildReadingText × deck.caps 门控', () => {
 		expect(off).toContain('[定局]');
 		expect(off).not.toMatch(/设置:[^\n]*变体/);
 	});
-	test('扑克 / 西比拉(cartomancy 读法):无变体能力 → 不写「变体」,但保留 [定局]', () => {
+	test('扑克 / 西比拉(cartomancy 读法):无变体能力 → 不写「变体」，但保留 [定局]', () => {
 		['cartomancy', 'sibilla'].forEach((id) => {
 			const d = getDeck(id);
 			expect(d.caps.variant).toBe(false);
@@ -49,7 +49,7 @@ describe('塔罗快照标注', () => {
 		expect(t).toContain('(中位加权,score ');
 		expect(t).not.toContain('weighted_center');
 		expect(t).toMatch(/相邻串:.+×/);
-		expect(t).toMatch(/桥接\(首尾\):/);
+		expect(t).toMatch(/桥接\(首尾\)[:：]/);
 		expect(t).not.toContain('澄清牌:');
 		const t2 = buildReadingText(r, '测试', { clarifier: true });
 		expect(t2).toContain('澄清牌:');

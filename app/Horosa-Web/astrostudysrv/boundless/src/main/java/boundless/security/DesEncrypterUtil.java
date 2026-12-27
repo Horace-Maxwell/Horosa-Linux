@@ -31,20 +31,8 @@ public class DesEncrypterUtil {
 		DesEncrypter de = new DesEncrypter();
 		return de.decrypt(str);
 		}catch (Exception e) {
-			//javax.crypto.IllegalBlockSizeException: Input length must be multiple of 8 when decrypting with padded cipher
-			//return null;
 			DesEncrypter de = new DesEncrypter();
 			return de.decrypt(str);
 		}
-	}	
-	public static void main(String args[]) {
-
-		String strPassword = DesEncrypterUtil.encrypt("系统管理员");
-		System.out.println(strPassword);
-		//System.out.println(DesEncrypterUtil.decrypt(strPassword));
-		System.out.println(DesEncrypterUtil.decrypt("F3Xgx0r3wv8="));
-
-
-
 	}
 }

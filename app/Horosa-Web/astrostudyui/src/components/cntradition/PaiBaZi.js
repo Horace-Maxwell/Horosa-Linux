@@ -1,4 +1,5 @@
 import React, { Component } from 'react';
+import { jieqiDeltaText } from '../../utils/jieqiDelta';
 import { leapPrefix } from '../../utils/lunarText';
 import { safeLocalStorageSet } from '../../utils/safeStorage';
 import { Row, Col, Divider } from 'antd';
@@ -8,8 +9,12 @@ import BaZiAncientChart from './BaZiAncientChart';
 import { BaZiMsg } from '../../msg/bazimsg';
 import { randomStr,} from '../../utils/helper';
 import styles from '../../css/styles.less';
+import { getStore } from '../../utils/storageutil';
+import { fieldsShowUnknownTime } from '../../utils/birthTimeKnown';
 
 export const BAZI_CHART_STYLE_KEY = 'baziChartStyle';
+
+const SUMMARY_ITEM = { display: 'inline-block', marginRight: 10 };
 
 class PaiBaZi extends Component{
 	constructor(props) {
@@ -128,6 +133,8 @@ class PaiBaZi extends Component{
 		const isFine = chartStyle === 'fine';
 		const isAncient = chartStyle === 'ancient';
 		const showStyleSwitch = this.props.showStyleSwitch !== false;
+		const st = getStore();
+		const timeUnknown = fieldsShowUnknownTime(fields, st && st.user ? st.user.currentChart : null);
 		const measuredHeight = typeof height === 'number' ? `${height - (showStyleSwitch ? 100 : 8)}px` : height;
 		let style = {
 			height: measuredHeight,
@@ -140,7 +147,6 @@ class PaiBaZi extends Component{
 		let realtm = null;
 		let chef = null;
 		let jiedelta = null;
-		let extraLine = null;
 		if(rec.nongli){
 			let leap = leapPrefix(rec.nongli);
 			nongli = `${rec.nongli.year}年${leap}${rec.nongli.month}${rec.nongli.day}`;
@@ -150,21 +156,16 @@ class PaiBaZi extends Component{
 			const clockTm = rec.nongli.clockTime || formClock || rec.nongli.birth || '';
 			const solarTm = rec.nongli.solarTime || rec.nongli.birth || '';
 			// 三段各自不可内断:窄容器/极端长年份时在词组边界整段换行,不再把「真太阳时」拦腰割裂
-			realtm = [`钟表时间:${clockTm}`, `真太阳时:${solarTm}`, `计算基准:${timeAlgNames[timeAlgVal] || '真太阳时'}`];   // 「钟表时间」不与时间算法里的「直接时间」一档同名
+			realtm = [`钟表时间：${clockTm}`, `真太阳时：${solarTm}`, `计算基准：${timeAlgNames[timeAlgVal] || '真太阳时'}`];   // 「钟表时间」不与时间算法里的「直接时间」一档同名
 			chef = rec.nongli.chef || '';
-			jiedelta = rec.nongli.jiedelta || '';
+			jiedelta = jieqiDeltaText(rec.nongli);
 		}
 
 		let tiaohou = null;
 		if(rec.tiaohou && rec.tiaohou.length){
 			tiaohou = '调候：' + rec.tiaohou.join('，');
 		}
-		const detailParts = [jiedelta, chef].filter(Boolean);
-		extraLine = detailParts.length ? detailParts.join('，') : '';
-		if(extraLine && chef){
-			extraLine += '；';
-		}
-		extraLine = [extraLine, tiaohou].filter(Boolean).join(' ');
+		const extraLine = [[jiedelta, chef].filter(Boolean).join('，'), tiaohou].filter(Boolean);
 
 		let dirdoms = this.genDirDom(rec.direction, rec.directTime);
 		return (
@@ -180,21 +181,21 @@ class PaiBaZi extends Component{
 						<Col span={24}>
 							<div className="horosa-bazi-summary-inner">
 								<div className="horosa-bazi-summary-copy">
+							{/* 各项整块换行:英文的历日比中文长,拆在行尾会和下一项连着读 */}
 							<span style={{fontSize: 16, fontWeight: 'bold'}}>{BaZiMsg[rec.gender]}</span>&nbsp;
-							<span>{name}</span>&nbsp;
-							<span>农历:</span>
-						<span>{nongli}</span>&nbsp;
+							<span style={SUMMARY_ITEM}>{name}</span>
+							<span style={SUMMARY_ITEM}>{`农历：${nongli || ''}`}</span>
 						{Array.isArray(realtm) ? realtm.map((seg)=>(
-							<span key={seg} style={{whiteSpace: 'nowrap', marginRight: 8, display: 'inline-block'}}>{seg}</span>
+							<span key={seg} style={{ ...SUMMARY_ITEM, whiteSpace: 'nowrap' }}>{seg}</span>
 						)) : <span>{realtm}</span>}<br />
-						<span>{extraLine}</span>
+						{extraLine.map((seg)=><span key={seg} style={SUMMARY_ITEM}>{seg}</span>)}
 								</div>
 								{this.renderStyleButtons(chartStyle)}
 							</div>
 						</Col>
 					</Row>
 				{isAncient ? (
-					<BaZiAncientChart value={rec} fields={fields}
+					<BaZiAncientChart value={rec} fields={fields} timeUnknown={timeUnknown}
 						school={(this.props.baziOpt && this.props.baziOpt.school) || 'zonghe'}
 						showSchoolMarks={!(this.props.baziOpt && this.props.baziOpt.showSchoolMarks === false)}
 						showShenSha={!(this.props.baziOpt && this.props.baziOpt.showShenSha === false)}
@@ -203,6 +204,7 @@ class PaiBaZi extends Component{
 				) : (
 					<BaZiFineChart
 						value={rec}
+						timeUnknown={timeUnknown}
 						fields={fields}
 						mode={isFine ? 'fine' : 'simple'}
 						flowSelection={this.props.flowSelection}

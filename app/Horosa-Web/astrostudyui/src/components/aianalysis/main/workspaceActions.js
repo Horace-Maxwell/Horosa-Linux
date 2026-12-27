@@ -2,12 +2,12 @@
 // 从 AIAnalysisMain.js 按职责拆出的 AIAnalysisMain 内层函数 / Hook 回调体 / 渲染树片段:原文原样,用到的局部名字经第一个参数显式传入;
 // 门面原位置换成调用它的包装 / 箭头 / 表达式,调用那一刻取值传入(与闭包读到的是同一份)。读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
 import { message } from 'antd';
-import { AI_ANALYSIS_SCHEMA_VERSION, AI_ANALYSIS_STORES, AI_BACKUP_EXCLUDED_STORES, listStoreRecords, putStoreRecord } from '../../../utils/aiAnalysisStore';
+import { AI_ANALYSIS_SCHEMA_VERSION, AI_ANALYSIS_STORES, AI_BACKUP_EXCLUDED_STORES, getStoreRecord, listStoreRecords, putStoreRecord } from '../../../utils/aiAnalysisStore';
 import { isSecretStore, redactSecretRecord } from '../../../utils/aiSecretStores';
 import { fetchProviderModels } from '../../../services/aianalysis';
 import { exportWorkspaceBackupBlob, saveBlobToBrowser } from '../../../utils/aiAnalysisExport';
 import { getProviderProtocolFamily } from '../../../utils/aiAnalysisProviders';
-import { uniqueTextList, ensureServiceResponse, normalizeProviderResultModels, sortByUpdatedDesc } from './providerForm';
+import { uniqueTextList, ensureServiceResponse, normalizeProviderResultModels, sortByUpdatedDesc, sameConnection, scrubSecrets } from './providerForm';
 import { notifySaveResult } from './pageConst';
 
 export async function exportWorkspaceBackupInner(){
@@ -68,7 +68,27 @@ export async function pruneBundleRefs({ bundles, setBundles }, { materialId, tem
 	return saved.length;
 }
 
+// 同一件事(检查某个接口、试某个模型、拉某个接口的模型)连点几次:只认最后一次。回一个判据:true = 后面又点过了
+const checkSeq = new Map();
+export function latestOnly(key){
+	const seq = (checkSeq.get(key) || 0) + 1;
+	checkSeq.set(key, seq);
+	return ()=>checkSeq.get(key) !== seq;
+}
+
+// 检查接口、拉模型要等好几秒,这中间用户可能换了密钥或把它删了:写之前重新读库里那份再并进去。
+// 已删掉的不写(不让它冒回来);连接参数换过的、后面又点过一次的,这次的结果作废。写成了回那份记录,否则回 null
+export async function patchProviderProfile({ setProviderProfiles }, tested, part, isStale){
+	const cur = await getStoreRecord(AI_ANALYSIS_STORES.providerProfiles, tested.id);
+	if(isStale() || !cur || !sameConnection(cur, tested)){ return null; }
+	const saved = await putStoreRecord(AI_ANALYSIS_STORES.providerProfiles, { ...cur, updatedAt: new Date().toISOString(), ...part(cur) }, 'provider');
+	if(isStale()){ return null; }
+	setProviderProfiles((prev)=>sortByUpdatedDesc(prev.map((item)=>item.id === saved.id ? saved : item)));
+	return saved;
+}
+
 export async function fetchModelsAndEmbeddings({ setProviderProfiles }, profile){
+	const isStale = latestOnly(`models:${profile.id}`);
 	try{
 		const rsp = ensureServiceResponse(await fetchProviderModels({
 			providerType: profile.providerType,
@@ -78,17 +98,16 @@ export async function fetchModelsAndEmbeddings({ setProviderProfiles }, profile)
 		}), '拉取模型列表失败');
 		const result = rsp && rsp.Result ? rsp.Result : {};
 		const normalized = normalizeProviderResultModels(result, profile.providerType, false);
-		const saved = await putStoreRecord(AI_ANALYSIS_STORES.providerProfiles, {
-			...profile,
-			updatedAt: new Date().toISOString(),
-			protocolFamily: getProviderProtocolFamily(profile.providerType),
+		const saved = await patchProviderProfile({ setProviderProfiles }, profile, (cur)=>({
+			protocolFamily: getProviderProtocolFamily(cur.providerType),
 			availableModels: normalized.models,
-			chatModelIds: uniqueTextList((profile.chatModelIds || []).concat(normalized.chatModels)),
-			embeddingModelIds: uniqueTextList((profile.embeddingModelIds || []).concat(normalized.embeddingModels)),
-		}, 'provider');
-		setProviderProfiles((prev)=>sortByUpdatedDesc(prev.map((item)=>item.id === saved.id ? saved : item)));
+			chatModelIds: uniqueTextList((cur.chatModelIds || []).concat(normalized.chatModels)),
+			embeddingModelIds: uniqueTextList((cur.embeddingModelIds || []).concat(normalized.embeddingModels)),
+		}), isStale);
+		if(!saved){ return; }
 		message.success(`已拉取 ${normalized.chatModels.length} 个聊天模型${normalized.embeddingModels.length ? `，${normalized.embeddingModels.length} 个 Embedding 模型` : ''}`);
 	}catch(e){
-		message.error(e && e.message ? `拉取模型列表失败：${e.message}` : '拉取模型列表失败');
+		if(isStale()){ return; }
+		message.error(e && e.message ? `拉取模型列表失败：${scrubSecrets(e.message, profile)}` : '拉取模型列表失败');
 	}
 }

@@ -434,6 +434,20 @@ class PerPredict:
 
     def __init__(self, perchart):
         self.perchart = perchart
+        self._natalBlock = None
+
+    def _natalChartBlock(self):
+        """太阳弧 / 行星弧 / 波斯向运回包里附的本命盘:与目标时刻无关,同一请求里只排一次(一串时刻时逐个复用)。"""
+        if self._natalBlock is None:
+            self._natalBlock = {
+                'chart': self.perchart.getChartOnlyObj(),
+                'aspects': {
+                    'normalAsp': self.perchart.getAspects(),
+                    'immediateAsp': self.perchart.getImmediateAspects(),
+                    'signAsp': self.perchart.getSignAspects()
+                }
+            }
+        return self._natalBlock
 
     def getAspects(self, pChart, asporb=-1):
         natalObjs = [obj for obj in self.perchart.chart.objects]
@@ -480,35 +494,46 @@ class PerPredict:
             res.append(asp)
         return res
 
-    # —— 南半球读法 × 主限法 / 界推运 ——
+    # —— 南半球读法、恒星黄道 × 主限法 / 界推运 ——
     def _pdLabelTurn(self):
-        """本盘的星座标签相对真黄经转了多少度:普通盘 0;南半球读法的盘换回真黄经来算时是 180(见 _pdTrue)。"""
+        """本盘的星座标签相对真黄经转了多少度:普通盘 0;南半球读法 180,恒星黄道 −岁差(换回真黄经来算时才有,见 _pdTrue)。"""
         return float(getattr(self.perchart, 'pdLabelTurn', 0.0) or 0.0)
 
     def _pdTrue(self):
-        """主限法与界推运算的是天球上的弧,只认真位置。南半球读法把全盘黄经整体 +180°(只换星座标签,天上的位置没动);
-        直接拿标签黄经去换赤道坐标、配真实的天顶赤经与地理纬度,算出来的是另一片天。
-        这里换回真黄经的盘(同一份请求,去掉南半球读法)再算,返回那张盘上的 PerPredict;普通盘返回 None,原路照走。
-        与星座标签有关的只有界:界点仍按标签星座取,落在真黄经 = 标签黄经 − 180°(_pdTermBoundaries 等处认 pdLabelTurn)。
-        相位点、映点对整体转 180° 是协变的,不用另管。"""
+        """主限法与界推运算的是天球上的弧,只认真位置。两种盘上的黄经不是真黄经:南半球读法把全盘整体 +180°(只换星座标签),
+        恒星黄道整体减一个岁差;天上的位置都没动。直接拿标签黄经去换赤道坐标、配真实的天顶赤经与地理纬度,算出来的是另一片天
+        (恒星盘会差出二十几度)。这里换回真黄经的盘(同一份请求,回归黄道、去掉南半球读法)再算,返回那张盘上的 PerPredict;
+        普通盘返回 None,原路照走。
+        与星座标签有关的只有界:界点仍按标签星座取,落在真黄经 = 标签黄经 − 转角(_pdTermBoundaries 等处认 pdLabelTurn)。
+        映点、赤纬平行说的是「赤纬相同」,按真二至点取。"""
         if hasattr(self, '_pdTrueCache'):
             return self._pdTrueCache
         twin = None
         chart = getattr(self.perchart, 'chart', None)
         data = getattr(self.perchart, 'data', None)
-        if getattr(chart, 'halfTurned', False) and isinstance(data, dict):
+        half = bool(getattr(chart, 'halfTurned', False))
+        sidereal = getattr(self.perchart, 'zodiacal', const.TROPICAL) == const.SIDEREAL
+        if (half or sidereal) and isinstance(data, dict):
+            turn = 180.0 if half else 0.0
             tdata = copy.deepcopy(data)
             tdata['southchart'] = False
+            if sidereal:
+                with chart._siderealContext():
+                    turn = (turn - swe.tropicalOffset(chart.date.jd, chart.flags)) % 360.0
+                tdata['zodiacal'] = 0
+                for key in ('guolaoZhengSidereal', 'doubingSu28'):   # 这两项会把盘再定回恒星黄道
+                    tdata.pop(key, None)
             pc = self.perchart.__class__(tdata)
-            pc.pdLabelTurn = 180.0
-            pc.chart.labelTurn = 180.0
+            pc.pdLabelTurn = turn
+            pc.chart.labelTurn = turn
             twin = PerPredict(pc)
+            twin._pdTrueCache = None
         self._pdTrueCache = twin
         return twin
 
     def _pdTermBoundaries(self):
-        """界点表 [(界主, 星座序, 黄经)]:界系随盘。南半球读法换回真黄经算时,界按标签星座取 ——
-        标签黄经 L 的界点在真黄经 L − 180°(界主与星座名不变)。普通盘原表直出。"""
+        """界点表 [(界主, 星座序, 黄经)]:界系随盘。换回真黄经算时(南半球读法 / 恒星黄道),界按标签星座取 ——
+        标签黄经 L 的界点在真黄经 L − 转角(界主与星座名不变)。普通盘原表直出。"""
         from astrostudy import pd_engine as _pde
         rows = _pde.term_boundaries(getattr(self.perchart, 'termsVariant', 0))
         turn = self._pdLabelTurn()
@@ -547,7 +572,7 @@ class PerPredict:
         from astrostudy.astroextra_parts.common import date_time_from_jd
         _t = self._pdTrue()
         if _t is not None:
-            # 南半球读法:路程与上升时间按真黄经算,界按标签星座取;回显的黄经换回标签
+            # 南半球读法 / 恒星黄道:路程与上升时间按真黄经算,界按标签星座取;回显的黄经换回标签
             res = _t.getDistributions()
             self._distSettings, self._distPartners = _t.getDistributionsMeta()
             return res
@@ -919,7 +944,7 @@ class PerPredict:
                 from flatlib.dignities import essential
                 ho = chart.get(hyleg['name']) if hyleg['name'] != 'Syzygy' else None
                 if turn:
-                    # 南半球读法:选定走的是真位置与真宫位,尊贵(界主 / 庙旺 / 三分 / 外观)按标签星座取
+                    # 南半球读法 / 恒星黄道:选定走的是真位置与真宫位,尊贵(界主 / 庙旺 / 三分 / 外观)按标签星座取
                     _lab = (float(hyleg['lon']) + turn) % 360.0
                     h_sign, h_signlon = const.LIST_SIGNS[int(_lab // 30) % 12], _lab % 30.0
                 elif ho is not None:
@@ -1811,15 +1836,6 @@ class PerPredict:
             payload['type'] = obj.type
         return payload
 
-    def _pdChartNormalizeLon(self, lon, jd):
-        value = angle.norm(float(lon))
-        if getattr(self.perchart, 'zodiacal', const.TROPICAL) == const.SIDEREAL:
-            try:
-                value = angle.norm(value - float(swisseph.get_ayanamsa_ut(float(jd))))
-            except Exception:
-                return value
-        return value
-
     def _pdChartEqCoords(self, lon, lat, obliquity):
         eq = swisseph.cotrans([float(lon), float(lat), 1.0], -float(obliquity))
         return float(eq[0]), float(eq[1])
@@ -1839,8 +1855,8 @@ class PerPredict:
             return None, None
         return self._pdChartEqCoords(lon, lat, obliquity)
 
-    def _pdChartSetLonLat(self, payload, lon, lat, ra=None, decl=None, jd=None):
-        value = self._pdChartNormalizeLon(lon, jd if jd is not None else self.perchart.chart.date.jd)
+    def _pdChartSetLonLat(self, payload, lon, lat, ra=None, decl=None):
+        value = angle.norm(float(lon))
         payload['lon'] = value
         payload['lat'] = float(lat)
         if ra is not None:
@@ -1881,7 +1897,7 @@ class PerPredict:
             return payload
         directed_ra = angle.norm(float(ra) + float(arc))
         lon, lat = self._pdChartEqToEcl(directed_ra, decl, obliquity)
-        return self._pdChartSetLonLat(payload, lon, lat, ra=directed_ra, decl=decl, jd=chart.date.jd)
+        return self._pdChartSetLonLat(payload, lon, lat, ra=directed_ra, decl=decl)
 
     def _pdChartHouseSystem(self, pd_method):
         """解析主限法盘所用宫制:定局 frame 维单独决定(_PD_FRAME_HSYS);
@@ -1902,9 +1918,7 @@ class PerPredict:
     def _pdChartBuildAnglesAndHouses(self, chart, arc, obliquity, pd_method=None):
         lat = self._coreParseCoord(getattr(self.perchart, 'lat', 0.0))
         lon = self._coreParseCoord(getattr(self.perchart, 'lon', 0.0))
-        flag = 0
-        if getattr(self.perchart, 'zodiacal', const.TROPICAL) == const.SIDEREAL:
-            flag = swisseph.FLG_SIDEREAL
+        flag = 0   # 恒星黄道的盘到这里已换回真黄经(见 _pdTrue),只取天顶赤经
         hsys_const = self._pdChartHouseSystem(pd_method)
         swhsys = swe.SWE_HOUSESYS[hsys_const]
         try:
@@ -1926,8 +1940,8 @@ class PerPredict:
         hlist = tuple(hlist) + (hlist[0],)
         houses = []
         for i in range(12):
-            house_lon = self._pdChartNormalizeLon(hlist[i], chart.date.jd)
-            next_lon = self._pdChartNormalizeLon(hlist[i + 1], chart.date.jd)
+            house_lon = angle.norm(float(hlist[i]))
+            next_lon = angle.norm(float(hlist[i + 1]))
             ra, decl = self._pdChartEqCoords(hlist[i], 0.0, obliquity)
             houses.append({
                 'hsys': hsys_const,
@@ -1940,8 +1954,8 @@ class PerPredict:
                 'signlon': house_lon % 30.0,
             })
 
-        asc_lon = self._pdChartNormalizeLon(dir_ascmc[0], chart.date.jd)
-        mc_lon = self._pdChartNormalizeLon(dir_ascmc[1], chart.date.jd)
+        asc_lon = angle.norm(float(dir_ascmc[0]))
+        mc_lon = angle.norm(float(dir_ascmc[1]))
         desc_lon = angle.norm(asc_lon + 180.0)
         ic_lon = angle.norm(mc_lon + 180.0)
         # ASC/DESC/MC/IC 皆位于黄道（黄纬=0），赤经赤纬一律按各自黄经真算，与上面 houses 口径完全一致。
@@ -1949,13 +1963,13 @@ class PerPredict:
         # 且原 ASC 赤经直取 dir_ascmc[4]（equatorial ascendant，非黄道升点赤经）亦口径不符——一并归正。
         ang_lat = 0.0
         asc_ra, asc_decl = self._pdChartEqCoords(asc_lon, ang_lat, obliquity)
-        asc = self._pdChartSetLonLat({'id': const.ASC, 'type': 'Generic'}, asc_lon, ang_lat, ra=asc_ra, decl=asc_decl, jd=chart.date.jd)
+        asc = self._pdChartSetLonLat({'id': const.ASC, 'type': 'Generic'}, asc_lon, ang_lat, ra=asc_ra, decl=asc_decl)
         desc_ra, desc_decl = self._pdChartEqCoords(desc_lon, ang_lat, obliquity)
-        desc = self._pdChartSetLonLat({'id': const.DESC, 'type': 'Generic'}, desc_lon, ang_lat, ra=desc_ra, decl=desc_decl, jd=chart.date.jd)
+        desc = self._pdChartSetLonLat({'id': const.DESC, 'type': 'Generic'}, desc_lon, ang_lat, ra=desc_ra, decl=desc_decl)
         mc_ra, mc_decl = self._pdChartEqCoords(mc_lon, ang_lat, obliquity)
-        mc = self._pdChartSetLonLat({'id': const.MC, 'type': 'Generic'}, mc_lon, ang_lat, ra=mc_ra, decl=mc_decl, jd=chart.date.jd)
+        mc = self._pdChartSetLonLat({'id': const.MC, 'type': 'Generic'}, mc_lon, ang_lat, ra=mc_ra, decl=mc_decl)
         ic_ra, ic_decl = self._pdChartEqCoords(ic_lon, ang_lat, obliquity)
-        ic = self._pdChartSetLonLat({'id': const.IC, 'type': 'Generic'}, ic_lon, ang_lat, ra=ic_ra, decl=ic_decl, jd=chart.date.jd)
+        ic = self._pdChartSetLonLat({'id': const.IC, 'type': 'Generic'}, ic_lon, ang_lat, ra=ic_ra, decl=ic_decl)
         angles = {
             const.ASC: asc,
             const.DESC: desc,
@@ -1968,7 +1982,7 @@ class PerPredict:
         zone = zone if zone is not None else self.perchart.zone
         _t = self._pdTrue()
         if _t is not None:
-            # 南半球读法:搬点在真黄经的盘上做,搬完把黄经换回标签;各点的本命标注(落座尊贵等)仍取本盘(标签)上的
+            # 南半球读法 / 恒星黄道:搬点在真黄经的盘上做,搬完把黄经换回标签;各点的本命标注(落座尊贵等)仍取本盘(标签)上的
             res = _t.getPrimaryDirectionChartByDate(datetime_text, zone, converse)
             if not isinstance(res, dict) or 'chart' not in res:
                 return res
@@ -3475,14 +3489,7 @@ class PerPredict:
                 'objects': objs,
                 'aspects': chart['aspects']
             },
-            'natalChart': {
-                'chart': self.perchart.getChartOnlyObj(),
-                'aspects': {
-                    'normalAsp': self.perchart.getAspects(),
-                    'immediateAsp': self.perchart.getImmediateAspects(),
-                    'signAsp': self.perchart.getSignAspects()
-                }
-            },
+            'natalChart': self._natalChartBlock(),
             'lots': self.perchart.getPars(chart['chart'])
         }
         return obj
@@ -3521,14 +3528,7 @@ class PerPredict:
                 'objects': objs,
                 'aspects': chart['aspects']
             },
-            'natalChart': {
-                'chart': self.perchart.getChartOnlyObj(),
-                'aspects': {
-                    'normalAsp': self.perchart.getAspects(),
-                    'immediateAsp': self.perchart.getImmediateAspects(),
-                    'signAsp': self.perchart.getSignAspects()
-                }
-            },
+            'natalChart': self._natalChartBlock(),
             'lots': self.perchart.getPars(chart['chart'])
         }
         return obj
@@ -3554,14 +3554,7 @@ class PerPredict:
                 'objects': objs,
                 'aspects': res['aspects']
             },
-            'natalChart': {
-                'chart': self.perchart.getChartOnlyObj(),
-                'aspects': {
-                    'normalAsp': self.perchart.getAspects(),
-                    'immediateAsp': self.perchart.getImmediateAspects(),
-                    'signAsp': self.perchart.getSignAspects()
-                }
-            },
+            'natalChart': self._natalChartBlock(),
             'lots': self.perchart.getPars(res['chart'])
         }
         return obj
@@ -3579,12 +3572,6 @@ class PerPredict:
         planetobj = self.perchart.chart.get(planet)
         siglon = planetobj.signlon
         newlon = helper.getSignLon(sign) + siglon
-        hidx = 0
-        for hobj in self.perchart.chart.houses:
-            # 宫位跨 0° 白羊点时(lon+size>360)线性比较永不命中 → 用宫首相对弧判定
-            if (newlon - hobj.lon) % 360 <= hobj.size:
-                hidx = int(hobj.id[5:7]) - 1
-                break
 
         objs = set()
         objs.add(planet)
@@ -3616,8 +3603,12 @@ class PerPredict:
 
         perchart = self.perchart.clone(objlist, const.HOUSES_WHOLE_SIGN, False)
 
-        housedelta = hidx - house
-        delta = housedelta * 30 + 360
+        # 掷出的星要落在掷出的宫:整盘(四轴与宫头)一起转,转多少由「这颗星在目标宫里的位置 = 它在原宫里的位置」定。
+        # 整宫、等宫各宫一样大,转的就是 30° 的整数倍;各宫大小不一的宫制按两宫宽度折算 —— 只按 30° 的倍数转,星会差出一宫
+        old = perchart.chart.houses.getHouseByLon(newlon)
+        aim = perchart.chart.getHouse('House{0}'.format(int(house) % 12 + 1))
+        ahead = (newlon - old.lon + 180) % 360 - 180
+        delta = (newlon - ahead * aim.size / old.size - aim.lon) % 360
 
         asc = perchart.chart.getAngle(const.ASC)
         mc = perchart.chart.getAngle(const.MC)
@@ -3631,6 +3622,11 @@ class PerPredict:
 
         for hobj in perchart.chart.houses:
             hobj.relocate((hobj.lon + delta) % 360)
+        if not aim.inHouse(newlon):
+            # 折算后恰好擦过宫界(宫头前几度算作下一宫的规矩):把星摆到目标宫正中
+            more = (newlon - aim.size / 2 - aim.lon) % 360
+            for pt in list(perchart.chart.houses) + [asc, mc, desc, ic]:
+                pt.relocate((pt.lon + more) % 360)
 
         planetobj = perchart.chart.getObject(planet)
         planetobj.relocate(newlon)
@@ -3639,6 +3635,7 @@ class PerPredict:
         for pt, lat in ((asc, 0.0), (mc, 0.0), (desc, 0.0), (ic, 0.0), (planetobj, getattr(planetobj, 'lat', 0.0) or 0.0)):
             pt.ra, pt.decl = perchart._cuspEquatorial(pt.lon, lat)
 
+        perchart.houseCust = None   # 宫头已经转到位:福点整宫制重算时会按没转过的福点把十二宫再铺一遍
         perchart.markRelocated()
         perchart.reinit()
         return perchart
@@ -3925,7 +3922,7 @@ class PerPredict:
                  epsMean(引擎内部换算用 mean ε)/ jd / pdMethod / pdTimeKey。"""
         _t = self._pdTrue()
         if _t is not None:
-            # 南半球读法:天球上画的是真位置(与表格同一次计算);labelTurn 告诉前端星座标签相对真黄经转了多少度
+            # 南半球读法 / 恒星黄道:天球上画的是真位置(与表格同一次计算);labelTurn 告诉前端星座标签相对真黄经转了多少度
             res = _t.getPrimaryDirection3D()
             if isinstance(res, dict):
                 res['labelTurn'] = _t._pdLabelTurn()

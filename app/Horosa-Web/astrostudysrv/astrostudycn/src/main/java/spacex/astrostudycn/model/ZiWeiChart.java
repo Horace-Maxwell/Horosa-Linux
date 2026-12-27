@@ -583,23 +583,4 @@ public class ZiWeiChart {
 			this.houses[idx].addSmallDirection(i + 1);
 		}
 	}
-	
-	public static void main(String[] args) {
-		String zone = "+08:00";
-		String lon = "119e18";
-		String lat = "26n06";
-		String date = "1976-10-01 01:50";
-		date = "2019-05-10 15:46";
-		date = "1985-02-13 22:38:00";
-//		lon = "120e18";
-		
-		int ad = 1;
-		if(date.startsWith("-")) {
-			ad = -1;
-		}
-		ZiWeiChart chart = new ZiWeiChart(ad, BaZiGender.Female, date, zone, lon, lat, false, null);
-		
-		String json = JsonUtility.encodePretty(chart);
-		System.out.println(json);
-	}
 }

@@ -32,18 +32,18 @@ VARIANT_SPECS = {
     'vedhaBlockers': {
         'values': ('all', 'exclude_nodes'),
         'default': 'all',
-        'affects': 'Vedha 遮蔽者集合:罗睺/计都是否作遮蔽者(各家不一;默认计入=既有口径零回归)',
+        'affects': 'Vedha 遮蔽者集合：罗睺/计都是否作遮蔽者(各家不一；默认计入=既有口径零回归)',
     },
     # ── Kalachakra ─────────────────────────────────────────────
     'kalachakraCycle': {
         'values': ('carry', 'repeat', 'same_nak_carry', 'reset'),
         'default': 'carry',
-        'affects': 'paramayus 用尽后的周期换接法;进位绝不跨 savya/apasavya 组',
+        'affects': 'paramayus 用尽后的周期换接法；进位绝不跨 savya/apasavya 组',
     },
     'kalachakraApplicability': {
         'values': ('universal', 'navamsa_stronger'),
         'default': 'universal',
-        'affects': '是否仅当月亮 navamsa 强于 rasi 才启用 Kalachakra(仅标注,不禁算)',
+        'affects': '是否仅当月亮 navamsa 强于 rasi 才启用 Kalachakra(仅标注，不禁算)',
     },
     # ── Jaimini 座运族 ─────────────────────────────────────────
     'charaDirection': {
@@ -66,13 +66,13 @@ VARIANT_SPECS = {
     'rasiAntarFirst': {
         'values': ('dasa_sign_first', 'dasa_sign_last'),
         'default': 'dasa_sign_first',     # 现状:中运自大运座本身起
-        'affects': '座运中运(AD)首座:大运座先 vs 大运座末(次座起)',
+        'affects': '座运中运(AD)首座：大运座先 vs 大运座末(次座起)',
     },
     'rasiAntarSplit': {
         'values': ('proportional', 'equal'),
         'default': 'proportional',        # 现状:按各 AD 座自身期长占比分割
         'doc_default': 'equal',           # 文档默认:等分
-        'affects': 'Chara 座运中运期长分割(前端显示层消费;引擎座序/主期不受影响):比例制 vs 12 等分',
+        'affects': 'Chara 座运中运期长分割(前端显示层消费；引擎座序/主期不受影响)：比例制 vs 12 等分',
     },
     'chakraDayStart': {
         'values': ('bphs', 'reversed'),
@@ -83,7 +83,7 @@ VARIANT_SPECS = {
     'naisargikaOrder': {
         'values': ('fixed_natural', 'kendra_strength'),
         'default': 'fixed_natural',       # 现状:固定成熟序(月火水金木日土)
-        'affects': 'Naisargika 主运排序:固定自然序 vs kendra 强度序',
+        'affects': 'Naisargika 主运排序：固定自然序 vs kendra 强度序',
     },
     # ── Ayurdaya(寿命)─────────────────────────────────────────
     'nisargayuHarana': {
@@ -118,7 +118,7 @@ VARIANT_SPECS = {
     'ayurdayaMethod': {
         'values': ('auto', 'pindayu', 'nisargayu', 'amsayu'),
         'default': 'auto',
-        'affects': '寿命法选定:auto=按 Lagna/日/月最强自动;或手动指定一法',
+        'affects': '寿命法选定：auto=按 Lagna/日/月最强自动；或手动指定一法',
     },
     # ── 年盘(Varshaphala)───────────────────────────────────────
     'annualNakYearBasis': {
@@ -141,19 +141,19 @@ VARIANT_SPECS = {
     'haddaScheme': {
         'values': ('egyptian', 'equal6'),
         'default': 'egyptian',            # 现状:埃及界(不等分)
-        'affects': 'Hadda(界主)分法:埃及界 vs 等 6° 五分',
+        'affects': 'Hadda(界主)分法：埃及界 vs 等 6° 五分',
     },
     # ── 行星状态(Avasthā)─────────────────────────────────────
     'deeptadiKhala': {
         'values': ('malefic_sign', 'debilitation'),
         'default': 'malefic_sign',        # 现状:落恶曜之座 → Khala、落陷 / 中性 → Dīna
-        'affects': 'Dīptādi 情态 Khala / Dīna 归属:落恶曜之座为 Khala(缺省)vs 落陷为 Khala、中性座为 Dīna(BPHS 通行)',
+        'affects': 'Dīptādi 情态 Khala / Dīna 归属：落恶曜之座为 Khala(缺省)vs 落陷为 Khala、中性座为 Dīna(BPHS 通行)',
     },
     # ── 新增座运变体 ────────────────────────────────────────────
     'varnadaPeriodRule': {
         'values': ('count_to_lord', 'equal_nine'),
         'default': 'count_to_lord',
-        'affects': 'Varnada 大运期长:数到座主(Chara 式) vs 恒 9 年(两本分歧)',
+        'affects': 'Varnada 大运期长：数到座主(Chara 式) vs 恒 9 年(两本分歧)',
     },
 }
 

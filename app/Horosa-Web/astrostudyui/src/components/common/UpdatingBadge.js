@@ -3,12 +3,14 @@
 // 用法:后台重取中且有旧盘可显时,盘容器(须 position:relative/absolute 上下文)角落显示;
 // 非阻塞、不盖盘、不挡操作(pointerEvents:none)。替代满屏 Spin 压暗。
 // 首次加载(无旧盘)不用它 —— 走各盘自身的占位。
+// 等过半秒才现身:一眨眼就好的重排不闪字(入场动画是全站共用的 horosa-updating-in,11b-guazhan-cast.less)。
 // 样式:CSS 变量双主题自适配,与印占 IndiaChartMain 的角标逐像素同款(单一来源,勿再各抄一份)。
 import React from 'react';
 
 export default function UpdatingBadge({ text }){
 	return (
-		<div style={{
+		<div role="status" style={{
+			animation: 'horosa-updating-in 0.16s ease 0.5s both',
 			position: 'absolute', top: 10, right: 14, zIndex: 6,
 			fontSize: 11.5, lineHeight: '18px',
 			color: 'var(--horosa-text-secondary, rgba(180,184,196,0.92))',

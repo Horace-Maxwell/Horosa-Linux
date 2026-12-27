@@ -660,6 +660,7 @@ export function resolveContextByAstroState(){
 			feigong: { key: 'feigong', displayName: '飞宫小奇门' },
 			// 灵棋经不带 domain:快照由前端引擎(lingqiSnapshot)构成,无须后端原文符号替换器(照轨策)。
 			lingqi: { key: 'lingqi', displayName: '灵棋经' },
+			lingqian: { key: 'lingqian', displayName: '灵签' },
 		};
 		switch(topTab){
 		case 'astrochart':
@@ -736,6 +737,9 @@ export function resolveContextByAstroState(){
 			if(mingTech === 'zhufang'){
 				return KINASTRO_EXPORT_CONTEXTS.zhufang;
 			}
+			if(mingTech === 'xingming'){
+				return KINASTRO_EXPORT_CONTEXTS.xingming;
+			}
 			// 演禽页签在命·其他内激活时 runtime 技法=xianqin,此前只认一掌经、其余回策天 → 导出拿到策天盘。
 			if(mingTech === 'xianqin'){
 				return KINASTRO_EXPORT_CONTEXTS.xianqin;
@@ -780,7 +784,7 @@ export function resolveContextByAstroState(){
 			return { key: 'tianxing', displayName: '天星择日' };
 		case 'calendar': {
 			// 按当前子 tab 分流:老黄历/通书 → 独立键(preset/挂载早有,导出链曾不可达=两键
-			// 设置面可勾恒无效);农历主 tab 与日子馆仍走 calendar 聚合(rizi 无独立 preset 键)。
+			// 设置面可勾恒无效);农历与日子馆走 calendar(rizi 无独立 preset 键)。
 			const calTab = getRuntimeCalendarTab();
 			if(calTab === 'huangli'){
 				return { key: 'huangli', displayName: '老黄历' };
@@ -788,7 +792,8 @@ export function resolveContextByAstroState(){
 			if(calTab === 'tongshu'){
 				return { key: 'tongshu', displayName: '通书择日' };
 			}
-			return { key: 'calendar', displayName: '黄历' };
+			// 日子馆导出自己这一页(当事人、吉日榜、所选吉日);农历页仍把看过的几页合成一份
+			return calTab === 'rizi' ? { key: 'calendar', displayName: '日子馆', page: 'rizi' } : { key: 'calendar', displayName: '黄历' };
 		}
 		default:
 			return null;
@@ -898,6 +903,7 @@ const KINASTRO_EXPORT_CONTEXTS = {
 	yizhangjing: { key: 'yizhangjing', displayName: '一掌经' },
 	dongya: { key: 'dongya', displayName: '东亚诸术' },   // 原生·模块快照(前端本地计算)
 	zhufang: { key: 'zhufang', displayName: '诸方杂术' },   // 原生·模块快照(人类图 / 灵名走后端)
+	xingming: { key: 'xingming', displayName: '姓名学' },   // 原生·模块快照(前端本地计算)
 };
 
 function getRuntimeKinAstroTechnique(group){

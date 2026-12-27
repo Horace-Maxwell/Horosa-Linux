@@ -2,11 +2,12 @@
 // 从 JinKouMain.js 按职责拆出的 JinKouMain 方法:this 仍是 JinKouMain 实例,门面里 mixinMethods(JinKouMain, …) 原样挂回原型(与写在类里等价)。
 // 读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
 import JinKouRelationMini from '../JinKouRelationMini';
+import { jieqiDeltaText } from '../../../utils/jieqiDelta';
 import { JINKOU_BASHE_DOC, JINKOU_SIXIANG_SHU_COLS, JINKOU_SIXIANG_SHU_NOTES, JINKOU_SIXIANG_WUXING_COLS, JINKOU_SIXIANG_WUXING_NOTES } from '../JinKouDoc';
 import { JINKOU_FUWEN, JINKOU_FUWEN_NOTE } from '../JinKouFuwen';
-import { XQTabs as Tabs, XQClamp, XQSideNote } from '../../xq-ui';
+import { XQTabs as Tabs, XQSideNote } from '../../xq-ui';
 import XQIcon from '../../xq-icons';
-import { deriveBenMingFromRunYear, deriveXuSuiFromRunYear } from './runYear';
+import { deriveBenMingFromRunYear, deriveXuSuiFromRunYear, birthAfterCast, resolveDisplayRunYear, getAppliedBirth } from './runYear';
 import { fmtValue } from './snapshot';
 import { zhangShengKeyLabel, zhangShengKeyShort } from '../../liureng/LRZhangSheng';
 const TabPane = Tabs.TabPane;
@@ -85,7 +86,7 @@ export const rightPanelMethods = {
 			['时间', backend.timeStr || (params ? params.time : '')],
 			['真太阳时', backend.realSunTime || (this.state.liureng && this.state.liureng.nongli ? this.state.liureng.nongli.birth : '')],
 			['时间基准', this.state.timeBasis === 'trueSolar' ? '真太阳时' : '直接时间'],
-			['节气', backend.jiedelta || (this.state.liureng && this.state.liureng.nongli ? this.state.liureng.nongli.jiedelta : '')],
+			['节气', jieqiDeltaText(this.state.liureng && this.state.liureng.nongli) || backend.jiedelta || ''],
 			['四柱', `${fmtValue(ganzhi.year)} ${fmtValue(ganzhi.month)} ${fmtValue(ganzhi.day)} ${fmtValue(ganzhi.time)}`],
 			['地分/月将/占时', `${fmtValue(backend.difen || top.diFen)} / ${fmtValue(backend.yuejiang || jinkouData.yuejiang)} / ${fmtValue(backend.zhanshi || jinkouData.timeZi)}`],
 			['空亡/四大空亡', `${fmtValue(top.xunKong)} / ${fmtValue(backend.siDaKong || top.siDaKong)}`],
@@ -98,11 +99,11 @@ export const rightPanelMethods = {
 			['昼夜', `${jinkouData.isDay ? '昼占' : '夜占'}（${fmtValue(jinkouData.dayBasisText)}）`],
 			['十二长生', `${zhangShengKeyLabel(this.state.wuxing)}${this.state.wuxing === '土' ? `（${this.state.soilChangSheng === 'yin' ? '火土同宫·寅' : '水土同宫·申'}）` : ''}`],
 			// 专题起式所用的属相/虚岁是派生值,写在此处便于核对(错了就是出生档填错)
-			['本命属相/虚岁', `${deriveBenMingFromRunYear(this.state.runyear) || '—'} / ${deriveXuSuiFromRunYear(this.state.runyear) === '' ? '—' : `${deriveXuSuiFromRunYear(this.state.runyear)}岁`}`],
+			['本命属相/虚岁', `${deriveBenMingFromRunYear(displayRunYear) || '—'} / ${deriveXuSuiFromRunYear(displayRunYear) === '' ? '—' : `${deriveXuSuiFromRunYear(displayRunYear)}岁`}`],
 			// age 为 0（出生当年起课）是合法值,不能用 || 兜底——否则真 0 岁被显示成「—岁」。
 			['行年', displayRunYear
 				? `${displayRunYear.year || '—'} / ${Number.isFinite(Number(displayRunYear.age)) ? `${Number(displayRunYear.age)}岁` : '—'}`
-				: '—'],
+				: (birthAfterCast(appliedBirth, chartFields) ? '出生晚于起课' : '—')],
 			['性别', `${gender}` === '0' ? '女' : (`${gender}` === '1' ? '男' : '未知')],
 		];
 		return rows.map(([label, value])=>(
@@ -127,13 +128,13 @@ export const rightPanelMethods = {
 							<strong>贵神 · {gs.name}</strong>
 							{gs.shiti ? <em className="horosa-jinkou-note-tag">{gs.shiti}</em> : null}
 						</span>
-						<XQClamp className="horosa-jinkou-note-desc" lines={4}>{gs.renwu ? `人物：${gs.renwu}。` : ''}{gs.desc}</XQClamp>
+						<div className="horosa-jinkou-note-desc">{gs.renwu ? `人物：${gs.renwu}。` : ''}{gs.desc}</div>
 					</div>
 				) : null}
 				{yj ? (
 					<div className="horosa-jinkou-note-row is-muted">
 						<span className="horosa-jinkou-note-head"><strong>将神 · {yj.name}</strong></span>
-						<XQClamp className="horosa-jinkou-note-desc" lines={4}>{yj.desc}</XQClamp>
+						<div className="horosa-jinkou-note-desc">{yj.desc}</div>
 					</div>
 				) : null}
 			</section>
@@ -167,7 +168,7 @@ export const rightPanelMethods = {
 							<strong>{it.name}</strong>
 							<em className="horosa-jinkou-note-tag">{it.zhi}{it.hit ? ' · 入课' : ''}</em>
 						</span>
-						<XQClamp className="horosa-jinkou-note-desc" lines={4}>{it.text}</XQClamp>
+						<div className="horosa-jinkou-note-desc">{it.text}</div>
 					</div>
 				))}
 			</section>
@@ -181,7 +182,7 @@ export const rightPanelMethods = {
 				{JINKOU_BASHE_DOC.map((s)=>(
 					<div className="horosa-jinkou-note-row is-muted" key={`bashe_${s.step}`}>
 						<span className="horosa-jinkou-note-head"><strong>{s.step}. {s.title}</strong></span>
-						<XQClamp className="horosa-jinkou-note-desc" lines={4}>{s.detail}</XQClamp>
+						<div className="horosa-jinkou-note-desc">{s.detail}</div>
 					</div>
 				))}
 			</section>
@@ -233,7 +234,7 @@ export const rightPanelMethods = {
 				{row.items && row.items.length ? row.items.map((it, idx)=>(
 					<div className={`horosa-jinkou-note-row is-${this.jxTone(it.jx)}`} key={`${row.label}_${idx}`}>
 						<span className="horosa-jinkou-note-head"><strong>{it.name}</strong></span>
-						{it.desc ? <XQClamp className="horosa-jinkou-note-desc" lines={4}>{it.desc}</XQClamp> : null}
+						{it.desc ? <div className="horosa-jinkou-note-desc">{it.desc}</div> : null}
 					</div>
 				)) : <span className="horosa-jinkou-note-desc">无</span>}
 			</div>
@@ -278,7 +279,7 @@ export const rightPanelMethods = {
 							<strong>{m.fa}</strong>
 							{m.when ? <em className="horosa-jinkou-note-tag">{m.when}</em> : null}
 						</span>
-						<XQClamp className="horosa-jinkou-note-desc" lines={4}>{m.text}</XQClamp>
+						<div className="horosa-jinkou-note-desc">{m.text}</div>
 					</div>
 				))}
 			</section>
@@ -326,7 +327,7 @@ export const rightPanelMethods = {
 				{geju.map((g, i)=>(
 					<div className={`horosa-jinkou-note-row is-${this.jxTone(g.jx)}`} key={`geju_${i}`}>
 						<span className="horosa-jinkou-note-head"><strong>{g.name}</strong></span>
-						<XQClamp className="horosa-jinkou-note-desc" lines={4}>{g.text}</XQClamp>
+						<div className="horosa-jinkou-note-desc">{g.text}</div>
 					</div>
 				))}
 			</section>
@@ -347,13 +348,13 @@ export const rightPanelMethods = {
 						<span className="horosa-jinkou-note-head">
 							<em className="horosa-jinkou-note-tag">{r.from}{r.rel}{r.to}</em>
 						</span>
-						{r.text ? <XQClamp className="horosa-jinkou-note-desc" lines={4}>{r.text}</XQClamp> : null}
+						{r.text ? <div className="horosa-jinkou-note-desc">{r.text}</div> : null}
 					</div>
 				))}
 				{bihe.map((b, idx)=>(
 					<div className="horosa-jinkou-note-row is-muted" key={`bihe_${idx}`}>
 						<span className="horosa-jinkou-note-head"><strong>{b.name}</strong></span>
-						<XQClamp className="horosa-jinkou-note-desc" lines={4}>{b.text}</XQClamp>
+						<div className="horosa-jinkou-note-desc">{b.text}</div>
 					</div>
 				))}
 			</div>
@@ -376,7 +377,7 @@ export const rightPanelMethods = {
 						</div>
 						{c.texts.map((t, idx)=>(
 							<div className="horosa-jinkou-note-row is-muted" key={`cat_${idx}`}>
-								<XQClamp className="horosa-jinkou-note-desc" lines={4}>{t}</XQClamp>
+								<div className="horosa-jinkou-note-desc">{t}</div>
 							</div>
 						))}
 					</section>
@@ -396,7 +397,7 @@ export const rightPanelMethods = {
 						{brs.map((b, idx)=>(
 							<div className={`horosa-jinkou-note-row is-${typeTone(b.type)}`} key={`br_${idx}`}>
 								<span className="horosa-jinkou-note-head"><strong>{b.aLabel}{b.a} {b.type} {b.bLabel}{b.b}</strong></span>
-								{b.desc ? <XQClamp className="horosa-jinkou-note-desc" lines={4}>{b.desc}</XQClamp> : null}
+								{b.desc ? <div className="horosa-jinkou-note-desc">{b.desc}</div> : null}
 							</div>
 						))}
 					</div>
@@ -429,12 +430,16 @@ export const rightPanelMethods = {
 	// 左栏「专题起式」段脚注：把自动派生的属相/虚岁写出来，用户一眼能核对派生对不对；
 	// 出生档未填时明说「先填出生时间」，而不是让专题页干瞪眼说「需填属相」。
 	renderBenMingHint(){
-		const benMing = deriveBenMingFromRunYear(this.state.runyear);
-		const xuSui = deriveXuSuiFromRunYear(this.state.runyear);
+		const birth = getAppliedBirth(this.state);
+		const cast = this.state.calcFields || this.props.fields;
+		if(birthAfterCast(birth, cast)){ return '出生晚于起课'; }
+		const runyear = resolveDisplayRunYear(this.state.runyear, birth, cast);
+		const benMing = deriveBenMingFromRunYear(runyear);
+		const xuSui = deriveXuSuiFromRunYear(runyear);
 		if(!benMing && xuSui === ''){
-			return '本命属相与行年虚岁自「问测人出生时间」自动取；尚未取到生年干支，请先在下方填写出生时间并确认。';
+			return '还没填问测人出生时间，本命属相与行年虚岁取不到';
 		}
-		const gz = this.state.runyear && this.state.runyear.birthGanZi ? this.state.runyear.birthGanZi : '';
+		const gz = runyear && runyear.birthGanZi ? runyear.birthGanZi : '';
 		return `本命属相 ${benMing || '—'}${gz ? `（生年 ${gz}）` : ''}、行年虚岁 ${xuSui === '' ? '—' : `${xuSui}`}`;
 	},
 
@@ -453,7 +458,6 @@ export const rightPanelMethods = {
 				{!topic && !shiJian && !xn ? (
 					<div className="horosa-jinkou-warn-banner is-hint">
 						<strong>未选专题</strong>
-						<span>在左栏「专题起式」选定专题、测年月日或填行年虚岁，此处即出派生课与断诀；下方二遁与次客法恒随主课产出。</span>
 					</div>
 				) : null}
 				{topic ? (
@@ -533,7 +537,7 @@ export const rightPanelMethods = {
 						{yiXing ? (
 							<div className="horosa-jinkou-note-row is-muted">
 								<span className="horosa-jinkou-note-name">移星换将</span>
-								<XQClamp className="horosa-jinkou-note-desc" lines={4}>{`${yiXing.note}　→ 前日干 ${yiXing.prevDayGan}、后日干 ${yiXing.nextDayGan}`}</XQClamp>
+								<div className="horosa-jinkou-note-desc">{`${yiXing.note}　→ 前日干 ${yiXing.prevDayGan}、后日干 ${yiXing.nextDayGan}`}</div>
 							</div>
 						) : null}
 					</section>
@@ -543,7 +547,7 @@ export const rightPanelMethods = {
 						<div className="horosa-jinkou-section-card__title">金口诀行年 · 旬法</div>
 						<div className="horosa-jinkou-info-row"><span>{`${xn.gender}·${xn.age}岁`}</span><strong>{`行年 ${xn.ganZhi}（${xn.zhi}）`}</strong></div>
 						<div className="horosa-jinkou-info-row"><span>{`生年 ${xn.birthGanZi}·${xn.xunHead}旬`}</span><strong>{`一岁起 ${xn.startGanZi}`}</strong></div>
-						{xn.ge ? <div className="horosa-jinkou-note-row is-muted"><span className="horosa-jinkou-note-name">灾福歌</span><XQClamp className="horosa-jinkou-note-desc" lines={4}>{xn.ge}</XQClamp></div> : null}
+						{xn.ge ? <div className="horosa-jinkou-note-row is-muted"><span className="horosa-jinkou-note-name">灾福歌</span><div className="horosa-jinkou-note-desc">{xn.ge}</div></div> : null}
 						<div className="horosa-jinkou-topic-note">{xn.note}</div>
 					</section>
 				) : null}
@@ -703,8 +707,8 @@ export const rightPanelMethods = {
 				<div className="horosa-jinkou-section-card__title">方位神煞</div>
 				{list.map((it)=>(
 					<div className={`horosa-jinkou-note-row is-${this.jxTone(it.jx)}`} key={`fw_${it.name}`}>
-						<span className="horosa-jinkou-note-name">{`${it.name} · ${it.gua}（${it.fang}）`}</span>
-						<XQClamp className="horosa-jinkou-note-desc" lines={4}>{it.text}</XQClamp>
+						<span className="horosa-jinkou-note-head"><strong><span data-horosa-i18n="calendar">{it.name}</span>{' · '}<span data-horosa-i18n="guasym">{it.gua}</span>{'（'}<span>{it.fang}</span>{'）'}</strong></span>
+						<div className="horosa-jinkou-note-desc">{it.text}</div>
 					</div>
 				))}
 			</section>

@@ -17,10 +17,11 @@ import datetime as _dt
 import math
 
 import swisseph
+from flatlib.ephem import eph as _eph
 
 from astrostudy.election_scan import (
     _jd_from, _norm360, norm_intervals, iv_and, iv_or, iv_not, iv_xor,
-    true_intervals, date_time_from_jd, _sidereal_offset,
+    true_intervals, cut_intervals, value_change_points, date_time_from_jd, _sidereal_offset, second_rows, FLIP_TOL,
 )
 from astrostudy.astroextra_parts.common import zone_value
 from astrostudy.election_scan_kernel import GROUP_TYPES, make_validate, make_tree_evaluator, zone_days as _zone_days
@@ -84,7 +85,6 @@ class IndiaScanContext(object):
         node_type = str(data.get('nodeType') or 'mean').lower()
         self.node_swe = swisseph.TRUE_NODE if node_type == 'true' else swisseph.MEAN_NODE
         self._moments = {}
-        self._ayan_cache = {}
         self._sunrise_cache = {}
         self.eval_points = 0
         # natal(本命组条件:Tara/Chandra Bala):{moonNak: 1..27, moonSign: 0..11}
@@ -93,12 +93,7 @@ class IndiaScanContext(object):
         self.natal_moon_sign = int(natal.get('moonSign') if natal.get('moonSign') is not None else -1)
 
     def ayan(self, jd):
-        key = int(jd)
-        v = self._ayan_cache.get(key)
-        if v is None:
-            v = _sidereal_offset(self.ayan_key, jd)
-            self._ayan_cache[key] = v
-        return v
+        return _sidereal_offset(self.ayan_key, jd)
 
     def moment(self, jd):
         m = self._moments.get(jd)
@@ -138,26 +133,15 @@ class IndiaScanContext(object):
         return (rise, set_, next_rise)
 
     def _sun_event(self, y, m, d, is_rise):
-        """标准日出/落方程(zenith 90.833°;返回该当地日事件的 jd)。极圈退化:钟表 06/18 时。"""
-        n0 = int((swisseph.julday(y, m, d, 12.0, swisseph.GREG_CAL) - swisseph.julday(y, 1, 1, 12.0, swisseph.GREG_CAL))) + 1
-        gamma = 2.0 * math.pi / 365.0 * (n0 - 1)
-        decl = (0.006918 - 0.399912 * math.cos(gamma) + 0.070257 * math.sin(gamma)
-                - 0.006758 * math.cos(2 * gamma) + 0.000907 * math.sin(2 * gamma)
-                - 0.002697 * math.cos(3 * gamma) + 0.00148 * math.sin(3 * gamma))
-        eot = 229.18 * (0.000075 + 0.001868 * math.cos(gamma) - 0.032077 * math.sin(gamma)
-                        - 0.014615 * math.cos(2 * gamma) - 0.040849 * math.sin(2 * gamma))
-        latr = math.radians(self.lat)
-        zen = math.radians(90.833)
-        cosh = (math.cos(zen) - math.sin(latr) * math.sin(decl)) / (math.cos(latr) * math.cos(decl))
-        zone_h = self._zone_hours()
-        if cosh <= -1 or cosh >= 1:
-            hh = 6.0 if is_rise else 18.0
-        else:
-            ha = math.degrees(math.acos(cosh))
-            noon_min = 720.0 - 4.0 * (self.lon - zone_h * 15.0) - eot
-            hh = (noon_min + (-ha if is_rise else ha) * 4.0) / 60.0
+        """当地那一天 0 点以后第一次日出 / 日落的 jd —— 与印占主盘同一个函数(星历表、上缘、含大气折射)。
+        极圈那几天没有升落:退回钟表 06 / 18 时。"""
         base = _greg_local_jd((y, m, d), 0.0, self.zone)
-        return base + hh / 24.0
+        rise = _eph.nextSunrise(base, self.lat, self.lon)          # 没有升落时回 0
+        if 0.0 < rise - base < 1.0:
+            hit = rise if is_rise else _eph.nextSunset(rise, self.lat, self.lon)
+            if 0.0 < hit - base < 2.0:
+                return hit
+        return base + (6.0 if is_rise else 18.0) / 24.0
 
     def _zone_hours(self):
         txt = str(self.zone or '+08:00')
@@ -428,31 +412,6 @@ def _eval_hora_vedic(params, ctx, domain):
 PANCHAKA_TYPES = {k: v[0] for k, v in _PANCHAKA_TYPES.items()}
 
 
-def _value_change_points(fn, jd0, jd1, step, iters=40):
-    """分段常值函数 fn(jd) 的换值点:按 step 粗扫相邻异值格 → 二分(单个分量在自身步长内至多换一次)。"""
-    out = []
-    n = max(1, int((jd1 - jd0) / step))   # segment-ok: 采样步数(时间),非段界取序
-    d0, v0 = jd0, fn(jd0)
-    for i in range(1, n + 2):
-        d1 = min(jd0 + i * step, jd1)
-        if d1 <= d0:
-            break
-        v1 = fn(d1)
-        if v1 != v0:
-            a, b = d0, d1
-            for _ in range(iters):
-                mid = 0.5 * (a + b)
-                if fn(mid) == v0:
-                    a = mid
-                else:
-                    b = mid
-            out.append(0.5 * (a + b))
-        d0, v0 = d1, v1
-        if d1 >= jd1:
-            break
-    return out
-
-
 def _eval_panchaka(params, ctx, domain):
     """[W8] Panchaka 五忌(与主盘同一公式 primitives.panchaka_remainder:(tithi+vara+nak+lagna)%9,vara 周日=1)。
     mode=avoid(默认)=避开五忌段;mode=free=取无忌段同义;values 可细选忌种(留空=全部五忌)。
@@ -465,10 +424,10 @@ def _eval_panchaka(params, ctx, domain):
         m = ctx.moment(jd)
         return panchaka_remainder(m.tithi(), m.vara(), m.nak('Moon'), m.asc_sign() + 1)
     pts = set()
-    pts.update(_value_change_points(lambda jd: ctx.moment(jd).tithi(), a, b, _STEP_MOON))
-    pts.update(_value_change_points(lambda jd: ctx.moment(jd).nak('Moon'), a, b, _STEP_MOON))
-    pts.update(_value_change_points(lambda jd: ctx.moment(jd).vara(), a, b, 2.0 / 24.0))
-    pts.update(_value_change_points(lambda jd: ctx.moment(jd).asc_sign(), a, b, _asc_step(ctx.lat)))
+    pts.update(value_change_points(lambda jd: ctx.moment(jd).tithi(), a, b, _STEP_MOON))
+    pts.update(value_change_points(lambda jd: ctx.moment(jd).nak('Moon'), a, b, _STEP_MOON))
+    pts.update(value_change_points(lambda jd: ctx.moment(jd).vara(), a, b, 2.0 / 24.0))
+    pts.update(value_change_points(lambda jd: ctx.moment(jd).asc_sign(), a, b, _asc_step(ctx.lat)))
     edges = [a] + sorted(p for p in pts if a < p < b) + [b]
     ivs = []
     for i in range(len(edges) - 1):
@@ -512,7 +471,10 @@ def _eval_bhava_from_lagna(params, ctx, domain):
         m = ctx.moment(jd)
         h = ((m.sign(body) - m.asc_sign()) % 12) + 1
         return h in wants
-    return true_intervals(pred, domain[0], domain[1], _asc_step(ctx.lat))
+    # 曜过座与上升过座可以只隔几分钟,中间那一小段是另一宫:两边的换座时刻各自求出,逐段判
+    cuts = value_change_points(lambda jd: ctx.moment(jd).asc_sign(), domain[0], domain[1], _asc_step(ctx.lat)) \
+        + value_change_points(lambda jd: ctx.moment(jd).sign(body), domain[0], domain[1], _step_for(body))
+    return cut_intervals(pred, domain[0], domain[1], cuts)
 
 
 def _eval_day_night_in(params, ctx, domain):
@@ -647,6 +609,9 @@ def scan(data):
     truncated = len(ivs) > MAX_INTERVALS
     if truncated:
         ivs = ivs[:MAX_INTERVALS]
+    if data.get('precision') == 'second':
+        return {'intervals': second_rows(ivs, zone, jd1), 'truncated': truncated,
+                'stats': {'evalPoints': ctx.eval_points, 'ayanamsa': ctx.ayan_key}}
     out = []
     for s, e in ivs:
         # 分钟向内对齐(qizheng 同修):start 秒位>0 进位整分,end 剁秒 floor,空行丢弃——

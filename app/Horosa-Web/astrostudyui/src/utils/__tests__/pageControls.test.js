@@ -56,6 +56,7 @@ describe('操作', ()=>{
 		['危险样式', '<button class="ant-btn-dangerous">继续</button>'], ['没有名字', '<button><svg></svg></button>'], ['密码框', '<input type="password" aria-label="口令">'],
 		['选文件框', '<input type="file" aria-label="照片">'], ['外部链接', '<a href="https://example.com">官网</a>'],
 		['确认框里的「确定」', '<div class="ant-popover ant-popconfirm"><button>确定</button></div>'], ['英文删除', '<button>Delete chart</button>'],
+		['清掉', '<button>清掉</button>'], ['删掉一条', '<button aria-label="删掉「结婚」">删掉</button>'],
 	])('拦住:%s', async (label, html)=>{
 		page(html);
 		const el = document.querySelector('#mainContent button, #mainContent input, #mainContent a');
@@ -152,5 +153,22 @@ describe('四件工具', ()=>{
 		open('aianalysis'); page('<button>发送</button>');
 		expect(await runTool('list_page_controls', {}, ctx)).toMatchObject({ ok: false, code: 'E_USER_ONLY' });
 		expect(await runTool('operate_page_control', { ref: 's1c1' }, ctx)).toMatchObject({ ok: false, code: 'E_USER_ONLY' });
+	});
+});
+
+describe('写明「不交给 AI」的一块', ()=>{
+	it('🔴 里面写了什么不报给 AI,按钮也点不了;外面的筛选条照常能去', async ()=>{
+		page('<div data-agent-deny="1"><textarea aria-label="我自己的理解">只给自己看的话</textarea><button id="s">存下</button></div><button>去掉搜索词</button><button>去掉这一条：唐</button><button>去掉筛选，在全库里找</button><button aria-label="去掉时代「唐」">×</button><button>全部去掉</button>');
+		const click = jest.fn(); document.getElementById('s').addEventListener('click', click);
+		const r = scanControls();
+		expect(JSON.stringify(r)).not.toContain('只给自己看的话');
+		expect(by(r, '存下').blocked).toBeTruthy();
+		expect((await operateControl(by(r, '存下').ref, undefined, { wait })).ok).toBe(false); expect(click).not.toHaveBeenCalled();
+		expect((await operateControl(by(r, '我自己的理解').ref, '改', { wait })).ok).toBe(false);
+		['去掉搜索词', '去掉这一条：唐', '去掉筛选，在全库里找', '去掉时代「唐」', '全部去掉'].forEach((n)=>expect(by(r, n).blocked).toBeUndefined());
+	});
+	it('塔罗「我自己的理解」那一块就标着', ()=>{
+		const src = require('fs').readFileSync(require('path').join(__dirname, '../../components/tarot/CardDetail.js'), 'utf8');
+		expect(/className="trt-mynote" data-agent-deny="1"/.test(src)).toBe(true);
 	});
 });

@@ -1,6 +1,6 @@
 // 数算六门 + 演禽 + 策天:后端 web<门>srv.py 产出的每一段都要在右栏页签映射(getTabSections / CETIAN_TAB_SECTIONS)或 INTERNAL 名单里有着落。
 // 曾漏:铁板「六亲佐证」(左栏六亲四项的回显)与「紫微安星」(名不以「宫」收尾);演禽后端「三星」改名「三星·元辰」并新增
-// 「大限」「流年小限」「神煞·待校」后页签映射没跟上 → 只进 AI 快照,屏上不见。
+// 「大限」「流年小限」「神煞」后页签映射没跟上 → 只进 AI 快照,屏上不见。
 import fs from 'fs';
 import path from 'path';
 const { readSource } = require('../../../utils/__tests__/helpers/sourceSet');   // 拆成子模块的门面按「子模块 + 门面」全集读(scripts/source-sets.json)
@@ -39,7 +39,7 @@ describe('数算各门后端段名都有页签收', () => {
 	});
 	test('演禽:星禽页收「三星·元辰」、运限页收大限 / 流年小限 / 神煞', () => {
 		expect(tabListOf('stars')).toContain('三星·元辰');
-		expect(tabListOf('xqYunxian')).toEqual(['大限', '流年小限', '神煞·待校']);
+		expect(tabListOf('xqYunxian')).toEqual(['大限', '流年小限', '神煞']);
 		expect(SRC).toMatch(/\{ key: 'xqYunxian', label: '运限' \}/);
 	});
 });

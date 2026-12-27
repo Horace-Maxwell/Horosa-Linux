@@ -13,6 +13,7 @@ import { TAIYI_SCHOOL_OPTIONS, normalizeTaiyiSchool } from '../../taiyi/core/tai
 import { QimenOverlayFields, JianChuField } from '../../dunjia/QimenOverlayControls';
 import { zeriLockProps } from '../../../divination/zeri/zeriPageCalibre';
 import { ASC_RA_MODE_OPTIONS } from '../../../utils/ascRaMode';
+import { shortOptionLabel } from '../../../utils/shortOptionLabel';
 import { GAME_TYPE_OPTIONS, TIME_ALG_OPTIONS, SEX_OPTIONS, GUIRENG_OPTIONS, LR_YUEJIANG_OPTIONS, LR_FENZHOUYE_OPTIONS, LR_SEHAI_METHOD_OPTIONS, LR_SEHAI_BOUNDARY_OPTIONS, LR_SHIRUKE_OPTIONS, LR_YEAR_SHENSHA_OPTIONS, LR_YINYANG_SYSTEM_OPTIONS, LR_TUWANG_OPTIONS, QIMEN_FENGJU_OPTIONS, SANSHI_PAGE_SETTINGS, DAY_SWITCH_OPTIONS } from './options';
 import { normalizeTimeAlg } from './format';
 const { Option, OptGroup } = Select;
@@ -74,7 +75,7 @@ export const inputPanelMethods = {
 							</Select>
 						</label>
 						<label className="horosa-sanshi-select-field">
-							<span>排盘</span>
+							<span data-horosa-i18n='qmfield'>排盘</span>
 							<Select size="small" value={opt.paiPanType} onChange={(v)=>this.onOptionChange('paiPanType', v)}>
 								{PAIPAN_OPTIONS.map((item)=><Option key={item.value} value={item.value}>{item.label}</Option>)}
 							</Select>
@@ -149,7 +150,7 @@ export const inputPanelMethods = {
 						    此前这里恒列 5 档且非时家整个禁用 → 年/月/日/刻家选不到「阴盘」(独立页可选),
 						    且在时家选了阴盘再切年家会锁死在阴盘、报数定局继续生效却退不出去。 */}
 						<label className="horosa-sanshi-select-field">
-							<span>起局</span>
+							<span data-horosa-i18n='qmfield'>起局</span>
 							<Select size="small" value={qijuMethodSelectValue(opt.paiPanType, opt.qijuMethod)} onChange={(v)=>this.onOptionChange('qijuMethod', v)} onSelect={(v)=>{ if(v === qijuMethodSelectValue(opt.paiPanType, opt.qijuMethod) && v !== opt.qijuMethod){ this.onOptionChange('qijuMethod', v); } }} dropdownMatchSelectWidth={false}>
 								{qijuMethodOptionsFor(opt.paiPanType).map((item)=><Option key={item.value} value={item.value}>{item.label}</Option>)}
 							</Select>
@@ -162,7 +163,7 @@ export const inputPanelMethods = {
 									inputMode="numeric"
 									value={opt.shuziReportNumber || ''}
 									onChange={(e)=>this.onOptionChange('shuziReportNumber', e.target.value)}
-									placeholder="阴盘起局:输入报数(各位求和÷9定局,余0作9)"
+									placeholder="阴盘起局：输入报数(各位求和÷9定局，余0作9)"
 									style={{ width: '100%', padding: '4px 8px', borderRadius: 6, border: '1px solid var(--horosa-border, rgba(255,255,255,0.18))', background: 'transparent', color: 'var(--horosa-text, inherit)' }}
 								/>
 							</label>
@@ -244,7 +245,7 @@ export const inputPanelMethods = {
 						{/* 三式缺口补齐:月家起局(此前只活在死面板)/盘类/相关人员——与独立页同语义 */}
 						{opt.paiPanType === 1 ? (
 							<label className="horosa-sanshi-select-field">
-								<span>月家起局</span>
+								<span data-horosa-i18n='qmfield'>月家起局</span>
 								<Select size="small" value={opt.yueJiaQiJuType} optionLabelProp="label" onChange={(v)=>this.onOptionChange('yueJiaQiJuType', v)} dropdownMatchSelectWidth={false}>
 									{YUEJIA_QIJU_OPTIONS.map((item)=><Option key={`yjqj_${item.value}`} value={item.value} label={item.short || item.label}>{item.label}</Option>)}
 								</Select>
@@ -252,7 +253,7 @@ export const inputPanelMethods = {
 						) : null}
 						<label className="horosa-sanshi-select-field">
 							<span>八神取神</span>
-							<Select size="small" value={opt.godsPreset || 'baihu_xuanwu'} disabled={!godsPresetApplies(opt)} title={godsPresetApplies(opt) ? undefined : '飞盘 / 神层取飞的九神按飞布本身取神,八神取神不起作用'} onChange={(v)=>this.onOptionChange('godsPreset', v)} dropdownMatchSelectWidth={false}>
+							<Select size="small" value={opt.godsPreset || 'baihu_xuanwu'} disabled={!godsPresetApplies(opt)} title={godsPresetApplies(opt) ? undefined : '飞盘 / 神层取飞的九神按飞布本身取神，八神取神不起作用'} onChange={(v)=>this.onOptionChange('godsPreset', v)} dropdownMatchSelectWidth={false}>
 								{GODS_PRESET_OPTIONS.map((item)=><Option key={`gp_${item.value}`} value={item.value}>{item.label}</Option>)}
 							</Select>
 						</label>
@@ -392,7 +393,7 @@ export const inputPanelMethods = {
 								type="text"
 								value={opt.faRelatedPeople || ''}
 								onChange={(e)=>this.onOptionChange('faRelatedPeople', e.target.value)}
-								placeholder="生年天干(如 甲,丙):必护天干用"
+								placeholder="生年天干(如 甲，丙)：必护天干用"
 								style={{ width: '100%', padding: '4px 8px', borderRadius: 6, border: '1px solid var(--horosa-border, rgba(255,255,255,0.18))', background: 'transparent', color: 'var(--horosa-text, inherit)' }}
 							/>
 						</label>
@@ -421,8 +422,8 @@ export const inputPanelMethods = {
 						{/* 年月计交界 / 日计积日:与独立太乙页同源两项(三式同步) */}
 						<label className="horosa-sanshi-select-field" title="年计、月计的积数随四柱（立春换年、交节换月）还是按农历（正月初一换年、农历月）；五福、游神、阳九、百六同用这一年">
 							<span>年月计交界</span>
-							<Select size="small" dropdownMatchSelectWidth={false} value={opt.taiyiYearBound || 'pillar'} onChange={(v)=>this.onOptionChange('taiyiYearBound', v)}>
-								{TAIYI_YEAR_BOUND_OPTIONS.map((item)=><Option key={`ty_yb_${item.value}`} value={item.value}>{item.label}</Option>)}
+							<Select size="small" dropdownMatchSelectWidth={false} value={opt.taiyiYearBound || 'pillar'} optionLabelProp="label" onChange={(v)=>this.onOptionChange('taiyiYearBound', v)}>
+								{TAIYI_YEAR_BOUND_OPTIONS.map((item)=><Option key={`ty_yb_${item.value}`} value={item.value} label={shortOptionLabel(item.label)}>{item.label}</Option>)}
 							</Select>
 						</label>
 						<label className="horosa-sanshi-select-field" title="日计积日：与日辰同步（统宗、淘金歌取金镜积日）或各派原常数（统宗、金镜、淘金歌照原常数推）；太乙局两档都以书中实例为锚">
@@ -440,16 +441,16 @@ export const inputPanelMethods = {
 						<label className="horosa-sanshi-select-field" title={zeriLockProps(this.props.zeriLocked, 'gameTheory', opt.gameTheory === 1 ? 1 : 0, this._zeriRestoredLocks).title}>
 							<span>博弈</span>
 							<Select size="small" value={opt.gameTheory === 1 ? 1 : 0} onChange={(v)=>this.onOptionChange('gameTheory', v)} disabled={!!zeriLockProps(this.props.zeriLocked, 'gameTheory', opt.gameTheory === 1 ? 1 : 0, this._zeriRestoredLocks).disabled}>
-								<Option value={0}>关闭</Option>
-								<Option value={1}>开启</Option>
+								<Option value={0}><span data-horosa-i18n='onoff'>关闭</span></Option>
+								<Option value={1}><span data-horosa-i18n='onoff'>开启</span></Option>
 							</Select>
 						</label>
 						{/* 流派五轴与独立太乙页同(三式同步) */}
-						{[['jishen', '计神方向'], ['wenchang', '文昌重留'], ['keJianChen', '客算间辰'], ['sanji', '三基起宫'], ['youshen', '游神方向']].map(([k, label])=>(
-							<label className="horosa-sanshi-select-field" key={`ty-school-${k}`}>
+						{[['jishen', '计神方向'], ['wenchang', '文昌重留'], ['keJianChen', '客算间辰'], ['sanji', '三基'], ['youshen', '大游']].map(([k, label])=>(
+							<label className="horosa-sanshi-select-field" key={`ty-school-${k}`} data-horosa-i18n="taiyi">
 								<span>{label}</span>
-								<Select size="small" dropdownMatchSelectWidth={false} value={(opt.taiyiSchool || {})[k] || 'default'} onChange={(v)=>this.onOptionChange('taiyiSchool', { ...normalizeTaiyiSchool(opt.taiyiSchool), [k]: v }, { subKey: k })}>
-									{TAIYI_SCHOOL_OPTIONS[k].map((it)=><Option key={it.value} value={it.value}>{it.label}</Option>)}
+								<Select size="small" dropdownMatchSelectWidth={false} value={(opt.taiyiSchool || {})[k] || 'default'} optionLabelProp="label" onChange={(v)=>this.onOptionChange('taiyiSchool', { ...normalizeTaiyiSchool(opt.taiyiSchool), [k]: v }, { subKey: k })}>
+									{TAIYI_SCHOOL_OPTIONS[k].map((it)=><Option key={it.value} value={it.value} label={shortOptionLabel(it.label)}>{it.label}</Option>)}
 								</Select>
 							</label>
 						))}
@@ -496,7 +497,7 @@ export const inputPanelMethods = {
 								{LR_YEAR_SHENSHA_OPTIONS.map((item)=><Option key={item.value} value={item.value}>{item.label}</Option>)}
 							</Select>
 						</label>
-						<label className="horosa-sanshi-select-field" title={Number(opt.guireng) !== 0 ? '星历阳阴系只在贵人体系=六壬法贵人时生效;当前贵人体系下两档恒同' : undefined}>
+						<label className="horosa-sanshi-select-field" title={Number(opt.guireng) !== 0 ? '星历阳阴系只在贵人体系=六壬法贵人时生效；当前贵人体系下两档恒同' : undefined}>
 							<span>昼夜阳阴归属</span>
 							{/* 与独立六壬页同律置灰 */}
 							<Select size="small" dropdownMatchSelectWidth={false} disabled={Number(opt.guireng) !== 0} value={opt.yinyangSystem || 'danmu'} onChange={(v)=>this.onOptionChange('yinyangSystem', v)}>

@@ -1,9 +1,7 @@
 import * as d3 from 'd3';
 import * as AstroConst from '../../constants/AstroConst';
 import * as SZConst from '../suzhan/SZConst';
-import {randomStr,} from '../../utils/helper';
 import Su28ChartCircle from '../su28/Su28ChartCircle';
-import * as AstroText from '../../constants/AstroText';
 import { fillTextFromStroke, appendPerCharText } from '../graph/GraphHelper';
 
 class SZTaiYiChartCircle extends Su28ChartCircle{

@@ -65,6 +65,18 @@ describe('「清空全部口径」钮(clearPersona + clearPersonaLayers 接线)'
 	const PersonaMemoryPanel = require('../../components/aianalysis/chat/PersonaMemoryPanel').default;
 	const { writePersonaLayer, readPersonaLayers } = require('../aiChat/personaLayers');
 	const flush = ()=>new Promise((r)=>setTimeout(r, 20));
+	it('写到一半去拨旁边的开关:没保存的字还在;存储里的字真变了才换', async ()=>{
+		writePersona({ enabled: true, text: '口径甲' });
+		const host = document.createElement('div'); document.body.appendChild(host);
+		await act(async ()=>{ ReactDOM.render(React.createElement(PersonaMemoryPanel, { activeSource: null, activeConversation: null, selectedTechniqueKeys: [] }), host); await flush(); });
+		const box = ()=>host.querySelector('textarea[data-persona-text="1"]');
+		await act(async ()=>{ Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(box(), '写到一半'); box().dispatchEvent(new Event('input', { bubbles: true })); await flush(); });
+		await act(async ()=>{ host.querySelector('[data-persona-memory-inject="1"]').click(); await flush(); });
+		expect(box().value).toBe('写到一半');
+		await act(async ()=>{ writePersona({ text: '别处改的' }); await flush(); });
+		expect(box().value).toBe('别处改的');
+		act(()=>{ ReactDOM.unmountComponentAtNode(host); }); host.remove();
+	});
 	it('确认 ⇒ 全局与分层口径键都删;取消 ⇒ 键不动', async ()=>{
 		writePersona({ enabled: true, text: '口径甲' });
 		writePersonaLayer('subject', 'cid-1', '命主层乙');

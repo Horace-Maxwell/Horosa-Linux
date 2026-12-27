@@ -2,7 +2,6 @@ import { Component } from 'react';
 import { Row, Col, Divider, } from 'antd';
 import * as AstroConst from '../../constants/AstroConst';
 import * as AstroText from '../../constants/AstroText';
-import * as AstroHelper from '../astro/AstroHelper';
 import { randomStr} from '../../utils/helper'
 import { appendPlanetHouseInfoById, splitPlanetHouseInfoText, } from '../../utils/planetHouseInfo';
 import { buildMeaningTipByCategory, buildAspectMeaningTip, } from '../astro/AstroMeaningData';
@@ -34,7 +33,7 @@ class AspectInfo extends Component{
 			const labelNode = (
 				<span>
 					<span style={{fontFamily: AstroConst.AstroFont}}>{one.label}</span>
-					{one.info ? <span style={{fontFamily: AstroConst.NormalFont}}>{`(${one.info})`}</span> : null}
+					{one.info ? <span style={{fontFamily: AstroConst.TextFont}}>{`(${one.info})`}</span> : null}
 				</span>
 			);
 			return wrapWithMeaning(labelNode, this.showMeaning(), buildMeaningTipByCategory('planet', id));
@@ -77,7 +76,7 @@ class AspectInfo extends Component{
 								}
 							</span>
 							<span>{this.renderLabel(natalLabel, natalId)}&nbsp;</span>
-							<span style={{fontFamily: AstroConst.NormalFont}}>
+							<span style={{fontFamily: AstroConst.TextFont}}>
 								误差{Math.round(natalObj.delta * 1000)/1000}
 							</span>
 					</div>
@@ -93,7 +92,7 @@ class AspectInfo extends Component{
 				let domtitle = (
 					<Col key={i} span={12}>
 						<div>
-							<span style={{fontFamily: AstroConst.NormalFont}}>{title}&nbsp;</span>
+							<span style={{fontFamily: AstroConst.TextFont}}>{title}&nbsp;</span>
 							<span>{this.renderLabel(directLabel, objId)}</span>
 						</div>
 						{coldivs}
@@ -154,7 +153,7 @@ class AspectInfo extends Component{
 
 		let height = this.props.height ? this.props.height : '100%';
 		let style = {
-			height: (height-130) + 'px',
+			height: (height-40) + 'px',   // 页签栏以下整段都给它,底边与同组其他页的右栏平齐
 			overflowY:'auto', 
 			overflowX:'hidden',
 		};

@@ -21,11 +21,6 @@
         box-shadow: inset 0 0 0 1px var(--horosa-border-strong);
     }
 
-    .horosa-workspace-shell .horosa-bazi-analysis-panel,
-    .horosa-workspace-shell .horosa-ziwei-analysis-panel {
-        padding: 12px;
-    }
-
     .horosa-workspace-shell .horosa-cntradition-page > .ant-tabs-right {
         height: 100%;
         min-height: 0;
@@ -47,29 +42,6 @@
     .horosa-workspace-shell .horosa-cntradition-page > .ant-tabs-right > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane {
         box-sizing: border-box;
         padding: 10px 12px;
-        overflow-x: hidden;
-        overflow-y: auto;
-    }
-
-    /* fill 模式的内层 top Tabs(十二串宫「说明 / 查询」等):导航定高、内容链铺满、pane 自滚。 */
-    .horosa-workspace-shell .horosa-fill-tabs.ant-tabs {
-        display: flex;
-        flex-direction: column;
-        min-height: 0;
-    }
-    .horosa-workspace-shell .horosa-fill-tabs.ant-tabs > .ant-tabs-nav {
-        flex: none;
-    }
-    .horosa-workspace-shell .horosa-fill-tabs.ant-tabs > .ant-tabs-content-holder {
-        flex: 1 1 0;
-        min-height: 0;
-    }
-    .horosa-workspace-shell .horosa-fill-tabs.ant-tabs > .ant-tabs-content-holder > .ant-tabs-content,
-    .horosa-workspace-shell .horosa-fill-tabs.ant-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane {
-        height: 100%;
-        min-height: 0;
-    }
-    .horosa-workspace-shell .horosa-fill-tabs.ant-tabs > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane {
         overflow-x: hidden;
         overflow-y: auto;
     }
@@ -129,17 +101,11 @@
     }
 
     .horosa-workspace-shell .horosa-cntradition-page > .ant-tabs-right > .ant-tabs-nav .ant-tabs-tab {
-        min-height: 36px;
-        margin: 2px 0;
-        padding: 0 10px;
-        border-radius: 7px;
+        min-height: 40px;
     }
 
     .horosa-workspace-shell .horosa-cnyibu-page > .ant-tabs-right > .ant-tabs-nav .ant-tabs-tab {
-        min-height: 34px;
-        margin: 2px 0;
-        padding: 0 8px;
-        border-radius: 7px;
+        min-height: 38px;
         font-size: var(--horosa-fs-body-lg);
         white-space: nowrap;
     }
@@ -156,92 +122,26 @@
         min-width: 980px;
     }
 
-    .horosa-workspace-shell .horosa-dice-page {
-        height: 100%;
-        min-width: 980px;
-        color: var(--horosa-text);
-    }
-
-    .horosa-workspace-shell .horosa-dice-layout {
-        height: 100%;
-    }
-
-    .horosa-workspace-shell .horosa-dice-chart-panel > .ant-tabs,
-    .horosa-workspace-shell .horosa-dice-inspector-panel > div {
-        overflow: hidden;
-        border: 1px solid var(--horosa-border);
-        border-radius: var(--horosa-radius);
-        background: var(--horosa-panel-bg);
-        box-shadow: var(--horosa-small-shadow);
-    }
-
-    .horosa-workspace-shell .horosa-dice-chart-panel > .ant-tabs {
-        padding: 8px 10px 0;
-    }
-
-    .horosa-workspace-shell .horosa-dice-inspector-panel > div {
-        padding: 12px;
-    }
-
-    .horosa-workspace-shell .horosa-dice-inspector-panel .ant-divider {
-        color: var(--horosa-text-soft);
-        border-top-color: var(--horosa-border);
-    }
-
-    /* ── 黄历右侧竖排 tab：卡片胶囊式（calendar-tabs 仅本模块，高特指盖过共享 tab 样式）── */
     .horosa-workspace-shell .horosa-calendar-page .horosa-calendar-tabs.ant-tabs-right {
         height: 100%;
     }
-    .horosa-workspace-shell .horosa-calendar-page .horosa-calendar-tabs.ant-tabs-right > .ant-tabs-nav {
+    .horosa-workspace-shell .horosa-calendar-page > .ant-tabs-right > .ant-tabs-nav {
+        --horosa-rail-tint: var(--horosa-nav-bg);
         width: 108px;
-        padding: 14px 10px;
+        padding: 10px 5px;
         border-left: 1px solid var(--horosa-border);
-        background: linear-gradient(200deg, var(--horosa-panel-soft), transparent 70%);
+        background: var(--horosa-rail-tint);
     }
-    .horosa-workspace-shell .horosa-calendar-page .horosa-calendar-tabs.ant-tabs-right > .ant-tabs-nav .ant-tabs-nav-list {
-        gap: 8px;
-    }
-    .horosa-workspace-shell .horosa-calendar-page .horosa-calendar-tabs.ant-tabs-right .ant-tabs-tab {
-        min-height: 48px;
-        margin: 0 !important;
-        padding: 0 12px !important;
-        justify-content: center;
-        border: 1px solid var(--horosa-border);
-        border-radius: 11px;
-        background: var(--horosa-panel-soft);
-        transition: border-color 180ms ease, background 180ms ease, transform 180ms ease, box-shadow 180ms ease;
-    }
-    .horosa-workspace-shell .horosa-calendar-page .horosa-calendar-tabs.ant-tabs-right .ant-tabs-tab:hover {
-        border-color: var(--horosa-border-strong);
-        background: var(--horosa-surface-raised);
-        transform: translateX(-2px);
-    }
-    .horosa-workspace-shell .horosa-calendar-page .horosa-calendar-tabs.ant-tabs-right .ant-tabs-tab .ant-tabs-tab-btn {
-        white-space: nowrap;
+    .horosa-workspace-shell .horosa-calendar-page > .ant-tabs-right > .ant-tabs-nav .ant-tabs-tab {
+        min-height: 38px;
         font-size: var(--horosa-fs-body-lg);
-        font-weight: 600;
-        letter-spacing: 1.5px;
-        color: var(--horosa-text-soft) !important;
-        transition: color 180ms ease;
+        white-space: nowrap;
     }
-    .horosa-workspace-shell .horosa-calendar-page .horosa-calendar-tabs.ant-tabs-right .ant-tabs-tab:hover .ant-tabs-tab-btn {
-        color: var(--horosa-text) !important;
+    .horosa-workspace-shell .horosa-calendar-page > .ant-tabs-right > .ant-tabs-nav .ant-tabs-tab-active {
+        background: var(--horosa-accent-soft);
     }
-    .horosa-workspace-shell .horosa-calendar-page .horosa-calendar-tabs.ant-tabs-right .ant-tabs-tab-active {
-        border-color: var(--horosa-accent);
-        background:
-            linear-gradient(135deg, var(--horosa-accent-soft), transparent),
-            var(--horosa-accent-soft);
-        box-shadow: 0 4px 14px -6px var(--horosa-accent);
-    }
-    .horosa-workspace-shell .horosa-calendar-page .horosa-calendar-tabs.ant-tabs-right .ant-tabs-tab-active .ant-tabs-tab-btn {
-        color: var(--horosa-accent-strong) !important;
-        font-weight: 800;
-    }
-    /* 胶囊态取代墨条 */
-    .horosa-workspace-shell .horosa-calendar-page .horosa-calendar-tabs.ant-tabs-right .ant-tabs-ink-bar {
-        display: none;
-    }
+    /* 左右留白与卜 · 其他一致 */
+    .horosa-workspace-shell .horosa-calendar-page > .ant-tabs-right > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane { padding: 10px 12px; }
     /* 内容链逐层撑满页面高度（消除工作台下方空白，各 tab 内部再自行滚动） */
     .horosa-workspace-shell .horosa-calendar-page .horosa-calendar-tabs.ant-tabs-right > .ant-tabs-content-holder,
     .horosa-workspace-shell .horosa-calendar-page .horosa-calendar-tabs.ant-tabs-right > .ant-tabs-content-holder > .ant-tabs-content,
@@ -260,50 +160,62 @@
         overflow: hidden;
     }
 
-    .horosa-workspace-shell .horosa-jieqi-page > .ant-row {
-        flex: 0 0 auto;
-        min-width: 0;
-        margin-right: 0 !important;
-        margin-left: 0 !important;
-    }
-
-    .horosa-workspace-shell .horosa-jieqi-page > .ant-row > .ant-col {
-        min-width: 0;
-    }
-
     .horosa-workspace-shell .horosa-jieqi-toolbar {
-        width: 100%;
-        padding: 4px 8px 6px;
-        justify-content: flex-start;
-        align-items: center;
-    }
-
-    .horosa-workspace-shell .horosa-jieqi-toolbar > .ant-col {
         display: flex;
+        flex: 0 0 auto;
+        flex-wrap: wrap;
         align-items: center;
-        justify-content: flex-start;
+        gap: 6px 8px;
+        padding: 8px 12px 2px;
     }
 
-    .horosa-workspace-shell .horosa-jieqi-toolbar .ant-select-selector,
-    .horosa-workspace-shell .horosa-jieqi-toolbar .ant-input,
-    .horosa-workspace-shell .horosa-jieqi-toolbar .ant-btn {
+    .horosa-workspace-shell .horosa-jieqi-toolbar-year { width: 190px; }
+    .horosa-workspace-shell .horosa-jieqi-toolbar-year .xq-datetime-grid > .ant-col > .ant-row > .ant-col { padding-bottom: 0; }
+    .horosa-workspace-shell .horosa-jieqi-toolbar-select.ant-select { width: 176px; }
+
+    .horosa-workspace-shell .horosa-jieqi-toolbar-geo {
+        color: var(--horosa-text-soft);
+        font-size: var(--horosa-fs-small);
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* 二十四节气:卡片铺满中间,一屏看全年;有盘的四个可点。--jieqi-k = 字随卡片放大的倍数(JieqiYearGrid.gridFit 算) */
+    .horosa-workspace-shell .horosa-jieqi-fill { height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; }
+    .horosa-workspace-shell .horosa-jieqi-grid {
+        display: grid;
+        box-sizing: border-box;
+        grid-template-columns: repeat(auto-fill, minmax(~"min(100%, 216px)", 1fr));
+        grid-auto-rows: minmax(118px, auto);
+        gap: 10px;
+        padding: 4px 12px 12px;
+    }
+    .horosa-workspace-shell .horosa-jieqi-grid.is-fill { height: 100%; grid-auto-rows: minmax(0, 1fr); }
+    .horosa-workspace-shell .horosa-jieqi-card {
         display: flex;
-        align-items: center;
+        flex-direction: column;
+        gap: calc(4px * var(--jieqi-k, 1));
+        min-width: 0;
+        padding: calc(11px * var(--jieqi-k, 1)) calc(14px * var(--jieqi-k, 1));
+        border: 1px solid var(--horosa-border);
+        border-radius: 8px;
+        background: var(--horosa-panel-bg);
     }
-
-    .horosa-workspace-shell .horosa-jieqi-toolbar .ant-select-selection-item,
-    .horosa-workspace-shell .horosa-jieqi-toolbar .ant-select-selection-placeholder {
-        display: flex;
-        align-items: center;
-        line-height: 1;
-    }
-
-    .horosa-workspace-shell .horosa-jieqi-toolbar > .ant-col:last-child > span {
-        display: block;
-        width: 100%;
-        text-align: left;
-        line-height: 32px;
-    }
+    .horosa-workspace-shell .horosa-jieqi-card.is-openable { cursor: pointer; transition: border-color 140ms ease, background 140ms ease; }
+    .horosa-workspace-shell .horosa-jieqi-card.is-openable:hover { border-color: var(--horosa-border-strong); background: var(--horosa-surface-raised); }
+    .horosa-workspace-shell .horosa-jieqi-card.is-current { border-color: var(--horosa-accent); background: var(--horosa-accent-soft); }
+    .horosa-workspace-shell .horosa-jieqi-card-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
+    .horosa-workspace-shell .horosa-jieqi-card-name { font-family: var(--horosa-font-ui); font-size: calc(var(--horosa-fs-heading) * var(--jieqi-k, 1)); font-weight: 600; line-height: 1.25; color: var(--horosa-text); }
+    .horosa-workspace-shell .horosa-jieqi-card-now { font-size: calc(var(--horosa-fs-small) * var(--jieqi-k, 1)); font-weight: 600; color: var(--horosa-accent-strong); }
+    .horosa-workspace-shell .horosa-jieqi-card-open { margin-left: auto; font-size: calc(var(--horosa-fs-small) * var(--jieqi-k, 1)); color: var(--horosa-accent-strong); }
+    .horosa-workspace-shell .horosa-jieqi-card-time { font-size: calc(var(--horosa-fs-small) * var(--jieqi-k, 1)); color: var(--horosa-text-soft); font-variant-numeric: tabular-nums; }
+    .horosa-workspace-shell .horosa-jieqi-pillars { display: grid; grid-template-columns: repeat(auto-fit, minmax(38px, 1fr)); gap: 6px; margin-top: auto; padding-top: 6px; }
+    .horosa-workspace-shell .horosa-jieqi-pillars > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .horosa-workspace-shell .horosa-jieqi-pillars i { display: none; }
+    .horosa-workspace-shell .horosa-jieqi-pillars b { font-size: calc(var(--horosa-fs-subtitle) * var(--jieqi-k, 1)); font-weight: 600; line-height: 1.3; color: var(--horosa-text); }
+    /* 卡片高有余:干上支下竖着写,字也大一档 */
+    .horosa-workspace-shell .horosa-jieqi-grid.is-tall .horosa-jieqi-pillars b { width: 1em; font-size: calc(var(--horosa-fs-heading) * var(--jieqi-k, 1)); line-height: 1.15; word-break: break-all; }
+    .horosa-workspace-shell .horosa-jieqi-grid.is-tall .horosa-jieqi-pillars > div { gap: 4px; }
+    .horosa-workspace-shell .horosa-jieqi-pillars span { font-size: calc(var(--horosa-fs-caption) * var(--jieqi-k, 1)); line-height: 1.35; color: var(--horosa-muted); }
 
     .horosa-workspace-shell .horosa-jieqi-page > .ant-tabs-right {
         flex: 1 1 auto;
@@ -366,24 +278,9 @@
         min-width: 0;
     }
 
-    .horosa-workspace-shell .horosa-jieqi-quick-actions {
-        grid-template-columns: repeat(13, minmax(64px, 1fr));
-        gap: 4px;
-    }
-
-    .horosa-workspace-shell .horosa-jieqi-quick-button {
-        height: 52px;
-        padding-right: 3px;
-        padding-left: 3px;
-    }
-
-    .horosa-workspace-shell .horosa-jieqi-quick-button .horosa-bottom-quick-icon {
-        font-size: 22px;
-    }
-
     .horosa-workspace-shell .horosa-calendar-workbench {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 300px; /* 中列零底、侧栏下限 min(定值, N·视口宽, 栅格自身宽 29% / 32%):布局宽不够时按比例收窄而不是从右侧裁掉;栅格嵌在别的宿主里(卜 · 其他、辅盘)时视口宽会高估可用宽,由栅格自身宽那一项兜住 */
+        grid-template-columns: minmax(0, 1fr) var(--horosa-col-right, clamp(~"min(300px, 32%)", calc(22.5 * var(--horosa-lvw, 1vw)), 380px)); /* 右栏与通书择日 / 日子馆同宽:换页签时那条边不动;嵌进择日页时照宿主的栏宽 */
         /* 唯一一行显式钉死为容器高(同六壬 / 太乙 / 三式栅格):不写时隐式 auto 行按最高子项定尺,右侧详情栏内容一长,两栏一起长出容器被裁。 */
         grid-template-rows: minmax(0, 1fr);
         gap: 14px;
@@ -412,10 +309,17 @@
     }
 
     .horosa-workspace-shell .horosa-calendar-control-strip {
-        padding: 8px;
-        border: 1px solid var(--horosa-border);
-        border-radius: 8px;
-        background: var(--horosa-panel-soft);
+        padding: 0;
+    }
+
+    .horosa-workspace-shell .horosa-calendar-export.ant-btn {
+        width: 100%;
+        height: auto;
+        min-height: 32px;
+        margin-top: 8px;
+        padding: 4px 10px;
+        line-height: 1.4;
+        white-space: normal;
     }
 
     .horosa-workspace-shell .horosa-calendar-detail-panel .ant-divider {
@@ -456,20 +360,33 @@
         min-height: 0;
     }
 
-    .horosa-workspace-shell .horosa-calendar-title {
+    .horosa-workspace-shell .horosa-calendar-head {
         display: flex;
         align-items: center;
-        justify-content: flex-start;
-        min-height: 44px;
-        padding: 0 18px;
-        border: 1px solid var(--horosa-border);
-        border-radius: 8px;
-        background:
-            linear-gradient(180deg, rgba(255, 255, 255, 0.10), transparent),
-            var(--horosa-calendar-heading-bg);
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 36px;
+        padding: 0 2px;
+    }
+
+    .horosa-workspace-shell .horosa-calendar-title {
         color: var(--horosa-text);
-        font-size: 21px;
-        font-weight: 700;
+        font-family: var(--horosa-font-ui);
+        font-size: var(--horosa-fs-display);
+        font-weight: 600;
+        line-height: 1.2;
+        font-variant-numeric: lining-nums;
+    }
+
+    .horosa-workspace-shell .horosa-calendar-steps {
+        display: flex;
+        gap: 6px;
+    }
+
+    .horosa-workspace-shell .horosa-calendar-step.ant-btn {
+        width: 28px;
+        padding: 0;
+        font-size: var(--horosa-fs-title-sm);
         line-height: 1;
     }
 
@@ -484,13 +401,10 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        min-height: 34px;
-        border: 1px solid var(--horosa-border);
-        border-radius: 7px;
-        background: var(--horosa-panel-soft);
+        min-height: 26px;
         color: var(--horosa-text-soft);
-        font-size: var(--horosa-fs-body-lg);
-        font-weight: 700;
+        font-size: var(--horosa-fs-body);
+        font-weight: 600;
     }
 
     .horosa-workspace-shell .horosa-calendar-grid {
@@ -568,8 +482,9 @@
     .horosa-workspace-shell .horosa-hl-cell-wutu.is-bad { color: var(--horosa-jx-xiong); }
     .horosa-workspace-shell .horosa-hl-cell-yi,
     .horosa-workspace-shell .horosa-hl-cell-ji {
+        min-width: 0;
+        overflow-wrap: break-word;
         max-width: 100%; padding: 0 4px; font-size: calc(11px * var(--hl-cell-scale, 1)); line-height: 1.4;
-        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     .horosa-workspace-shell .horosa-hl-cell-yi { color: var(--horosa-jx-ji); }
     .horosa-workspace-shell .horosa-hl-cell-ji { color: var(--horosa-jx-xiong); }
@@ -694,7 +609,17 @@
     .horosa-workspace-shell .horosa-nongli-board .horosa-lunar-date-card > .ant-row:nth-of-type(2) span { font-size: calc(14px * var(--hl-cell-scale, 1)) !important; font-weight: 600; }
     .horosa-workspace-shell .horosa-nongli-cellrich { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 3px; line-height: 1.25; }
     .horosa-workspace-shell .horosa-nl-cell-gz { font-size: calc(15px * var(--hl-cell-scale, 1)); font-weight: 800; letter-spacing: calc(3px * var(--hl-cell-scale, 1)); }
-    .horosa-workspace-shell .horosa-nl-cell-jieqi { font-size: calc(11px * var(--hl-cell-scale, 1)); color: var(--horosa-jx-other); font-weight: 600; white-space: nowrap; }
+    .horosa-workspace-shell .horosa-nl-cell-moon { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; font-size: ~"max(9px, calc(11px * var(--hl-cell-scale, 1)))"; color: var(--horosa-text-soft); white-space: nowrap; }
+    .horosa-workspace-shell .horosa-nl-cell-moon > i { flex: 0 0 auto; box-sizing: border-box; width: 9px; height: 9px; border: 1px solid currentColor; border-radius: 50%; }
+    /* 亮的一半填色、暗的一半留空:深底上填前景色,浅底上反过来(填色 = 暗面),两种主题里望都是亮的那颗 */
+    .horosa-workspace-shell .horosa-nl-cell-moon > i.is-full { background: currentColor; }
+    .horosa-workspace-shell .horosa-nl-cell-moon > i.is-first { background: linear-gradient(90deg, transparent 50%, currentColor 50%); }
+    .horosa-workspace-shell .horosa-nl-cell-moon > i.is-last { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-nl-cell-moon > i.is-full { background: transparent; }
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-nl-cell-moon > i.is-new { background: currentColor; }
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-nl-cell-moon > i.is-first { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-nl-cell-moon > i.is-last { background: linear-gradient(90deg, transparent 50%, currentColor 50%); }
+    .horosa-workspace-shell .horosa-nl-cell-jieqi { font-size: ~"max(9px, calc(11px * var(--hl-cell-scale, 1)))"; color: var(--horosa-jx-other); font-weight: 600; white-space: nowrap; }
 
     /* ── 老黄历：今日日课卡（右栏） ── */
     .horosa-workspace-shell .horosa-huangli-card {
@@ -707,16 +632,12 @@
     .horosa-workspace-shell .horosa-huangli-head {
         display: flex;
         flex-direction: column;
-        gap: 4px;
-        padding: 10px 12px;
-        border: 1px solid var(--horosa-border);
-        border-radius: 8px;
-        background:
-            linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent),
-            var(--horosa-calendar-heading-bg);
+        gap: 6px;
+        padding: 2px 0 12px;
+        border-bottom: 1px solid var(--horosa-border);
     }
-    .horosa-workspace-shell .horosa-huangli-head-solar { font-size: var(--horosa-fs-subtitle); font-weight: 700; }
-    .horosa-workspace-shell .horosa-huangli-head-lunar { color: var(--horosa-text-soft); }
+    .horosa-workspace-shell .horosa-huangli-head-solar { font-size: var(--horosa-fs-body); color: var(--horosa-text-soft); }
+    .horosa-workspace-shell .horosa-huangli-head-lunar { font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-heading); font-weight: 600; line-height: 1.3; color: var(--horosa-text); }
     .horosa-workspace-shell .horosa-huangli-head-gz,
     .horosa-workspace-shell .horosa-huangli-head-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
     .horosa-workspace-shell .horosa-huangli-gz {
@@ -733,30 +654,27 @@
         border: 1px solid var(--horosa-border); border-radius: 8px; overflow: hidden; background: var(--horosa-panel-soft);
     }
     .horosa-workspace-shell .horosa-huangli-yiji-head {
-        padding: 4px 8px; font-weight: 700; color: var(--horosa-on-solid, #fff); text-align: center;
+        padding: 8px 10px 0; font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-heading); font-weight: 600; line-height: 1.2;
     }
-    .horosa-workspace-shell .horosa-huangli-yiji-col.is-yi .horosa-huangli-yiji-head { background: var(--horosa-jx-ji); }
-    .horosa-workspace-shell .horosa-huangli-yiji-col.is-ji .horosa-huangli-yiji-head { background: var(--horosa-jx-xiong); }
-    .horosa-workspace-shell .horosa-huangli-yiji-body { padding: 8px; line-height: 1.7; min-height: 44px; }
+    .horosa-workspace-shell .horosa-huangli-yiji-col.is-yi .horosa-huangli-yiji-head { color: var(--horosa-jx-ji); }
+    .horosa-workspace-shell .horosa-huangli-yiji-col.is-ji .horosa-huangli-yiji-head { color: var(--horosa-jx-xiong); }
+    .horosa-workspace-shell .horosa-huangli-yiji-body { padding: 4px 10px 9px; line-height: 1.7; min-height: 44px; }
     // 宜忌事项逐项成词:整词不折行(窄栏 / 浮窗里「祈福」「入宅」不再从中间断开),词间距 = 原全角空格
     .horosa-workspace-shell .horosa-huangli-yiji-item { display: inline-block; white-space: nowrap; margin-right: 1em; }
 
-    .horosa-workspace-shell .horosa-huangli-section {
-        border: 1px solid var(--horosa-border); border-radius: 8px; overflow: hidden;
-    }
-    .horosa-workspace-shell .horosa-huangli-section-title {
-        padding: 5px 10px; font-weight: 700; font-size: var(--horosa-fs-small);
-        background: var(--horosa-panel-soft); color: var(--horosa-text-soft);
-        border-bottom: 1px solid var(--horosa-border);
-    }
-    .horosa-workspace-shell .horosa-huangli-section-body { padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+    .horosa-workspace-shell .horosa-huangli-section + .horosa-huangli-section { padding-top: 10px; border-top: 1px solid var(--horosa-border); }
+    .horosa-workspace-shell .horosa-huangli-section-title { padding-bottom: 4px; font-weight: 600; font-size: var(--horosa-fs-body); color: var(--horosa-text); }
+    .horosa-workspace-shell .horosa-huangli-section-body { display: flex; flex-direction: column; gap: 4px; }
 
     .horosa-workspace-shell .horosa-huangli-kv { display: flex; gap: 8px; align-items: baseline; }
-    .horosa-workspace-shell .horosa-huangli-kv-label { flex: 0 0 52px; color: var(--horosa-muted); font-size: var(--horosa-fs-small); }
+    .horosa-workspace-shell .horosa-huangli-kv-label { flex: 0 0 62px; color: var(--horosa-muted); font-size: var(--horosa-fs-small); }
     .horosa-workspace-shell .horosa-huangli-kv-value { flex: 1; min-width: 0; }
     .horosa-workspace-shell .horosa-huangli-kv-value.is-good { color: var(--horosa-jx-ji); }
     .horosa-workspace-shell .horosa-huangli-kv-value.is-bad { color: var(--horosa-jx-xiong); }
     .horosa-workspace-shell .horosa-huangli-kv-value.is-neutral { color: var(--horosa-text); }
+    .horosa-workspace-shell .horosa-huangli-kv-value.is-mark { color: var(--horosa-jx-other); font-weight: 600; font-variant-numeric: tabular-nums; }
+    .horosa-workspace-shell .horosa-huangli-kv-value.is-mark > span { white-space: nowrap; }
+    .horosa-workspace-shell .horosa-nongli-gua { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: start; margin-top: 6px; line-height: 1.6; }
 
     .horosa-workspace-shell .horosa-huangli-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
     .horosa-workspace-shell .horosa-huangli-tag {
@@ -788,8 +706,7 @@
     .horosa-workspace-shell .horosa-huangli-time-yi { color: var(--horosa-text-soft); }
 
     .horosa-workspace-shell .horosa-huangli-inline { display: flex; flex-wrap: wrap; gap: 12px; color: var(--horosa-text-soft); }
-    .horosa-workspace-shell .horosa-huangli-divider { margin: 8px 0; border-top-color: var(--horosa-border); }
-    .horosa-workspace-shell .horosa-huangli-note { color: var(--horosa-muted); font-size: var(--horosa-fs-small); line-height: 1.55; }
+
     .horosa-workspace-shell .horosa-huangli-yearbtn { margin-top: 8px; }
 
     /* ── 年度吉日榜（Modal 门户在 workspace-shell 外，选择器不带 shell 前缀；--horosa-* 变量在 :root 全局可用）── */
@@ -803,7 +720,7 @@
     .horosa-ya-solar { font-weight: 700; color: var(--horosa-text); }
     .horosa-ya-week, .horosa-ya-lunar { color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); }
     .horosa-year-auspicious-reasons { display: flex; flex-wrap: wrap; gap: 4px; }
-    .horosa-year-auspicious-note { margin-top: 10px; color: var(--horosa-muted); font-size: var(--horosa-fs-small); line-height: 1.5; }
+
     .horosa-year-auspicious-modal .horosa-huangli-tag,
     .horosa-year-auspicious-modal .horosa-huangli-gz {
         margin: 0; padding: 0 7px; border-radius: 5px; font-size: var(--horosa-fs-small);
@@ -816,24 +733,9 @@
     /* ── 通书择日：三栏工作台 ── */
     .horosa-workspace-shell .horosa-tongshu-workbench {
         display: grid;
-        grid-template-columns: 366px minmax(240px, 1fr) minmax(330px, 400px);
-        gap: 12px;
+        grid-template-columns: 366px minmax(240px, 1fr) clamp(~"min(300px, 32%)", calc(22.5 * var(--horosa-lvw, 1vw)), 380px);
+        gap: 14px;
         min-height: 0;
-    }
-    /* 左栏 DateTimeSelector：保持一行四个（用户偏好），左栏加宽到 344px 使其不省略；紧凑内距 + 不裁字 */
-    .horosa-workspace-shell .horosa-tongshu-left .ant-select-single .ant-select-selector,
-    .horosa-workspace-shell .horosa-rizi-controls .ant-select-single .ant-select-selector {
-        padding-left: 6px;
-        padding-right: 2px;
-    }
-    .horosa-workspace-shell .horosa-tongshu-left .ant-select-selection-item,
-    .horosa-workspace-shell .horosa-rizi-controls .ant-select-selection-item {
-        padding-right: 12px;
-        text-overflow: clip;
-    }
-    .horosa-workspace-shell .horosa-tongshu-left .ant-select-arrow,
-    .horosa-workspace-shell .horosa-rizi-controls .ant-select-arrow {
-        right: 4px;
     }
     .horosa-workspace-shell .horosa-tongshu-left,
     .horosa-workspace-shell .horosa-tongshu-mid,
@@ -913,7 +815,7 @@
         color: var(--horosa-text); opacity: 1; font-weight: 600;
         background: var(--horosa-accent-soft); border-radius: 5px; padding: 1px 5px; margin: 1px -5px;
     }
-    .horosa-workspace-shell .horosa-tongshu-star-field.is-active .horosa-tongshu-star-key { color: var(--horosa-accent); }
+    .horosa-workspace-shell .horosa-tongshu-star-field.is-active .horosa-tongshu-star-key { color: var(--horosa-gold-ink); }
     .horosa-workspace-shell .horosa-tongshu-star-key { display: inline-block; min-width: 34px; color: var(--horosa-jx-other); font-weight: 600; }
 
     /* 天元乌兔 */
@@ -957,7 +859,7 @@
     .horosa-workspace-shell .horosa-rizi-ranking-head { font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .horosa-workspace-shell .horosa-rizi-ranking-actions { display: inline-flex; align-items: center; gap: 12px; font-weight: 400; }
     .horosa-workspace-shell .horosa-rizi-showall {
-        cursor: pointer; color: var(--horosa-accent); font-size: var(--horosa-fs-small); font-weight: 600;
+        cursor: pointer; color: var(--horosa-gold-ink); font-size: var(--horosa-fs-small); font-weight: 600;
         padding: 2px 8px; border: 1px solid var(--horosa-accent); border-radius: 999px; white-space: nowrap;
     }
     .horosa-workspace-shell .horosa-rizi-showall:hover { background: var(--horosa-accent-soft); }
@@ -995,7 +897,7 @@
     :root[data-horosa-appearance='dark'] .horosa-workspace-shell .xq-chart-renderer {
         background:
             radial-gradient(circle at 50% 45%, rgba(216, 173, 99, 0.04), transparent 45%),
-            transparent !important;
+            var(--horosa-chart-ground) !important;   // 盘底藏青,见 22c-chart-ground
     }
 
     .horosa-workspace-shell .xq-chart-renderer text {
@@ -1027,7 +929,7 @@
     :root[data-horosa-appearance='dark'] .horosa-workspace-shell .xq-chart-renderer-india {
         background:
             radial-gradient(circle at 50% 46%, rgba(216, 173, 99, 0.04), transparent 42%),
-            transparent !important;
+            var(--horosa-chart-ground) !important;
     }
 
     :root[data-horosa-appearance='dark'] .horosa-workspace-shell .xq-india-board {

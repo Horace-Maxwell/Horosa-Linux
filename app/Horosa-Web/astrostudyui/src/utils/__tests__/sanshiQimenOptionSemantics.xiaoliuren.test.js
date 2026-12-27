@@ -29,7 +29,7 @@ describe('小六壬挂载齿轮', ()=>{
 				expect(merged.options.school).toBe(v);
 				const text = await regenerateCaseTechniqueSnapshot(rec, 'xiaoliuren', merged);
 				expect(`${v}:${nums}:${chuanOf(text).join('')}`).toBe(`${v}:${nums}:${qiaZhi(v === 'dao' ? DAO : MAIN, nums).join('')}`);
-				expect(text).toContain(`流派:${v === 'dao' ? '道门九宫' : '主流六宫'}`);
+				expect(text).toContain(`流派：${v === 'dao' ? '道门九宫' : '主流六宫'}`);
 			}
 		}
 	});
@@ -38,8 +38,8 @@ describe('小六壬挂载齿轮', ()=>{
 			const merged = TMS.mergeOptionsIntoPayload({ nums: [5, 23, 11], options: { school: 'dao', showOneThree: !v } }, 'xiaoliuren', { showOneThree: v });
 			expect(merged.options.showOneThree).toBe(!!v);
 			const text = await regenerateCaseTechniqueSnapshot(rec, 'xiaoliuren', merged);
-			const line = `${text}`.split('\n').find((l)=>l.indexOf('一↔三:') === 0);
-			if(v){ expect(`${line}`.indexOf('一↔三:生(')).toBe(0); }else{ expect(line).toBeUndefined(); }
+			const line = `${text}`.split('\n').find((l)=>l.indexOf('一↔三：') === 0);
+			if(v){ expect(`${line}`.indexOf('一↔三：生(')).toBe(0); }else{ expect(line).toBeUndefined(); }
 		}
 	});
 });

@@ -1,3 +1,5 @@
+import { answerNothing } from '../../utils/moduleSnapshotRefresh';
+import HansText from '../common/HansText';
 import { lockDayBoundary, dayBoundaryLockHeld } from '../../utils/dayBoundaryLock';
 import { Component, createRef } from 'react';
 import { claimTrigger, settleTrigger, identityOf } from '../../utils/singleTrigger';   // 双触发收敛
@@ -6,8 +8,6 @@ import { XQButton as Button, XQSelect as Select, XQTabs as Tabs, XQSideNote, XQS
 import { saveModuleAISnapshotLazy, saveModuleAISnapshot } from '../../utils/moduleAiSnapshot';
 import { loadFreshModuleAISnapshot } from '../../utils/moduleSnapshotRefresh';
 import { fetchPreciseNongli } from '../../utils/preciseCalcBridge';
-import GeoCoordModal from '../amap/GeoCoordModal';
-import PlusMinusTime from '../astro/PlusMinusTime';
 import DateTime from '../comp/DateTime';
 import QuickDockBar from '../common/QuickDockBar';
 import SpaceTimePanel from '../comp/SpaceTimePanel';
@@ -15,10 +15,11 @@ import { sideSectionIcon } from '../../constants/sideSectionIcons';
 import { convertLatToStr, convertLonToStr } from '../astro/AstroHelper';
 import { geoNameFieldPatch } from '../../utils/geoName';
 import { resolveGeoZone } from '../../utils/timezone';
-import XQIcon from '../xq-icons';
 import { computeTaiyiShuli, shuliTone } from './core/taiyiShuli';
 import { computeGeju } from './core/taiyiGeju';
 import TaiyiBoardSvg, { TAIYI_FONT } from './TaiyiBoardSvg';
+import TaiyiSchoolNotes from './TaiyiSchoolNotes';
+import { shortOptionLabel } from '../../utils/shortOptionLabel';
 import { computeVictory, computeFenye, computeShenSuan, computeTaisuiAlias, activeDoorJixiong, computeEhui, computeSanyuan, computeLimitYun, computeShiJing, computeWuziyuan, computeHeShen } from './core/taiyiDuanfa';
 import { computeTaiyiNayin } from './core/taiyiNayin';
 import { applyTaiyiSchool, DEFAULT_TAIYI_SCHOOL, TAIYI_SCHOOL_OPTIONS, normalizeTaiyiSchool, dunOfKook } from './core/taiyiSchool';
@@ -425,6 +426,7 @@ class TaiYiMain extends Component {
 		}
 		const pan = this.state ? this.state.pan : null;
 		if(!pan){
+			if(!this.props.techniqueScope){ answerNothing(evt); }
 			return;
 		}
 		let snapshotText = `${buildTaiyiSnapshotText(pan) || ''}`.trim();
@@ -908,9 +910,9 @@ class TaiYiMain extends Component {
 			// 地支 + 命/身 徽(右上角)
 			const badge = isMing && isShen ? '命身' : (isMing ? '命' : (isShen ? '身' : ''));
 			els.push(<text key={`lb-z-${zhi}`} x={x + cell - 10} y={y + 26} textAnchor="end" dominantBaseline="middle" fill={badge ? gold : 'var(--horosa-text-secondary, #8a8a8a)'} stroke="none" fontSize="14" fontFamily={TAIYI_FONT}>{zhi}{badge ? `·${badge}` : ''}</text>);
-			// 落神(左列竖排,每神一行,fontSize 12,至多 5 行不溢格)
-			items.slice(0, 5).forEach((it, ii) => {
-				els.push(<text key={`lb-s-${zhi}-${ii}`} x={x + 12} y={y + 60 + ii * 20} textAnchor="start" dominantBaseline="middle" fill="var(--horosa-text-soft, #9a8f78)" stroke="none" fontSize="12" fontFamily={TAIYI_FONT}>{String(it).slice(0, 4)}</text>);
+			// 落神(竖排,每神一行,一列 5 行;多出来的另起一列,全部写出)
+			items.forEach((it, ii) => {
+				els.push(<text key={`lb-s-${zhi}-${ii}`} x={x + 12 + Math.floor(ii / 5) * 56} y={y + 60 + (ii % 5) * 20} textAnchor="start" dominantBaseline="middle" fill="var(--horosa-text-soft, #9a8f78)" stroke="none" fontSize="12" fontFamily={TAIYI_FONT}>{String(it)}</text>);
 			});
 			// 飛祿/飛馬/黑符 徽(格底右下角,彩色小药丸;字是实底配字 —— 金底 on-accent、其余 on-solid,不写死白)
 			const mk = [];
@@ -994,8 +996,8 @@ class TaiYiMain extends Component {
 							<span>{isLifeStyle ? '命法性别' : '性别'}</span>
 							<Select dropdownMatchSelectWidth={false} dropdownClassName="horosa-taiyi-field-dropdown" value={isLifeStyle ? (opt.sex === '女' ? 0 : 1) : (fields.gender ? fields.gender.value : 1)} onChange={this.onGenderChange}>
 								{!isLifeStyle && <Option value={-1}>未知</Option>}
-								<Option value={0}>女</Option>
-								<Option value={1}>男</Option>
+								<Option value={0}><span data-horosa-i18n="gender">女</span></Option>
+								<Option value={1}><span data-horosa-i18n="gender">男</span></Option>
 							</Select>
 						</label>
 						<label className="horosa-taiyi-select-field" title={zeriLockProps(this.props.zeriLocked, 'style', opt.style, this._zeriRestoredLocks).title}>
@@ -1021,7 +1023,7 @@ class TaiYiMain extends Component {
 							<label className="horosa-taiyi-select-field" title={zeriLockProps(this.props.zeriLocked, 'gameTheory', opt.gameTheory, this._zeriRestoredLocks).title}>
 								<span>博弈</span>
 								<Select dropdownMatchSelectWidth={false} dropdownClassName="horosa-taiyi-field-dropdown" value={opt.gameTheory} onChange={(v) => this.onOptionChange('gameTheory', v)} disabled={!!zeriLockProps(this.props.zeriLocked, 'gameTheory', opt.gameTheory, this._zeriRestoredLocks).disabled}>
-									{GAME_THEORY_OPTIONS.map((item) => <Option key={item.value} value={item.value}>{item.label}</Option>)}
+									{GAME_THEORY_OPTIONS.map((item) => <Option key={item.value} value={item.value}><span data-horosa-i18n='onoff'>{item.label}</span></Option>)}
 								</Select>
 							</label>
 						)}
@@ -1037,7 +1039,7 @@ class TaiYiMain extends Component {
 
 				{!isLifeStyle && (
 					<XQSideSection iconName="taiyi" title="流派设置" storageKey="taiyi.school" className="horosa-taiyi-input-section">
-						<XQSideNote>默认＝从盘，不改原盘；改文昌重留 / 计神方向 / 客算间辰任一项时，主客算改按古法几何逐宫重算（始击随文昌、计神重推）；三基、游神只改所涉神煞的落处</XQSideNote>
+						<XQSideNote>默认＝从盘，不改原盘；改文昌重留 / 计神方向 / 客算间辰任一项时，主客算改按古法几何逐宫重算（始击随文昌、计神重推）；三基、大游只改各自的落处</XQSideNote>
 						<div className="horosa-taiyi-select-grid">
 							{/* 古法公式(积年常数派)归流派设置分组;命法style下前面已隐藏本整段 */}
 							<label className="horosa-taiyi-select-field">
@@ -1049,8 +1051,8 @@ class TaiYiMain extends Component {
 							{/* 年月计交界 / 日计积日:改积数(局数),计算服务与本地引擎同口径 */}
 							<label className="horosa-taiyi-select-field" title="年计、月计的积数随四柱（立春换年、交节换月）还是按农历（正月初一换年、农历月）；五福、游神、阳九、百六同用这一年">
 								<span>年月计交界</span>
-								<Select dropdownMatchSelectWidth={false} dropdownClassName="horosa-taiyi-field-dropdown" value={opt.yearBound || 'pillar'} onChange={(v) => this.onOptionChange('yearBound', v)}>
-									{YEAR_BOUND_OPTIONS.map((item) => <Option key={item.value} value={item.value}>{item.label}</Option>)}
+								<Select dropdownMatchSelectWidth={false} dropdownClassName="horosa-taiyi-field-dropdown" value={opt.yearBound || 'pillar'} optionLabelProp="label" onChange={(v) => this.onOptionChange('yearBound', v)}>
+									{YEAR_BOUND_OPTIONS.map((item) => <Option key={item.value} value={item.value} label={shortOptionLabel(item.label)}>{item.label}</Option>)}
 								</Select>
 							</label>
 							<label className="horosa-taiyi-select-field" title="日计积日：与日辰同步（统宗、淘金歌取金镜积日）或各派原常数（统宗、金镜、淘金歌照原常数推）；太乙局两档都以书中实例为锚">
@@ -1059,13 +1061,13 @@ class TaiYiMain extends Component {
 									{DAY_CONST_OPTIONS.map((item) => <Option key={item.value} value={item.value}>{item.label}</Option>)}
 								</Select>
 							</label>
-							{[['jishen', '计神方向'], ['wenchang', '文昌重留'], ['keJianChen', '客算间辰'], ['sanji', '三基起宫'], ['youshen', '游神方向']].map(([k, label]) => {
+							{[['jishen', '计神方向'], ['wenchang', '文昌重留'], ['keJianChen', '客算间辰'], ['sanji', '三基'], ['youshen', '大游']].map(([k, label]) => {
 								const active = ((opt.school || {})[k] || 'default') !== 'default';
 								return (
 									<label className="horosa-taiyi-select-field" key={`school-${k}`}>
 										<span>{label}</span>
-										<Select dropdownMatchSelectWidth={false} dropdownClassName="horosa-taiyi-field-dropdown" value={(opt.school || {})[k] || 'default'} onChange={(v) => this.onOptionChange('school', { ...normalizeTaiyiSchool(opt.school), [k]: v }, { subKey: k })} style={active ? { fontWeight: 600 } : undefined}>
-											{TAIYI_SCHOOL_OPTIONS[k].map((it) => <Option key={it.value} value={it.value}>{it.label}</Option>)}
+										<Select dropdownMatchSelectWidth={false} dropdownClassName="horosa-taiyi-field-dropdown" value={(opt.school || {})[k] || 'default'} optionLabelProp="label" onChange={(v) => this.onOptionChange('school', { ...normalizeTaiyiSchool(opt.school), [k]: v }, { subKey: k })} style={active ? { fontWeight: 600 } : undefined}>
+											{TAIYI_SCHOOL_OPTIONS[k].map((it) => <Option key={it.value} value={it.value} label={shortOptionLabel(it.label)}>{it.label}</Option>)}
 										</Select>
 									</label>
 								);
@@ -1155,9 +1157,9 @@ class TaiYiMain extends Component {
 				['古法出处', panOptions.methodSource || getMethodSource(opt.tn)],
 				['年月计交界', panOptions.yearBoundLabel || (YEAR_BOUND_OPTIONS.find((o)=>o.value === (opt.yearBound || 'pillar')) || {}).label],
 				...((opt.style === 2) ? [['日计积日', panOptions.dayConstLabel || (DAY_CONST_OPTIONS.find((o)=>o.value === (opt.dayConst || 'sync')) || {}).label]] : []),
-				['博弈', panOptions.gameTheoryLabel || (opt.gameTheory === 1 ? '开启' : '关闭')],
+				['博弈', <span data-horosa-i18n='onoff'>{panOptions.gameTheoryLabel || (opt.gameTheory === 1 ? '开启' : '关闭')}</span>],
 				['局式', pan ? (pan.kook && pan.kook.text ? pan.kook.text : '—') : '—'],
-				['流派', pan && pan._schoolNote ? (<span style={{ color: 'var(--horosa-astro-blue, #7fa8d8)' }} title="左栏「流派设置」非默认;被覆盖神煞与主客算据古法重算">{pan._schoolNote}</span>) : '默认(从盘)'],
+				['流派', <TaiyiSchoolNotes pan={pan} />],
 			] });
 			sections.push({ title: '三算·胜负·格局', rows: [
 				['主算', pan ? calCell(pan.homeCal, shuli && shuli.home) : '—'],
@@ -1187,7 +1189,7 @@ class TaiYiMain extends Component {
 				['文昌', pan ? pan.skyeyes : '—'],
 				['始击', pan ? pan.sf : '—'],
 				['纳音', pan && nayin ? `${nayin.pillar}柱 ${nayin.ganzhi}·${nayin.nayin}` : '—'],
-				['分野', pan && fenye && fenye.taiyi ? `太乙临${fenye.taiyi.gong}${fenye.taiyi.gua}·${fenye.taiyi.zhou}(${fenye.taiyi.men}·${fenye.taiyi.qi})·${fenye.taiyi.omen}${fenye.shiji ? `;始击临${fenye.shiji.gong}${fenye.shiji.gua}·${fenye.shiji.zhou}` : ''}` : '—'],
+				['分野', pan && fenye && fenye.taiyi ? `太乙临${fenye.taiyi.gong}${fenye.taiyi.gua}·${fenye.taiyi.zhou}(${fenye.taiyi.men}·${fenye.taiyi.qi})·${fenye.taiyi.omen}${fenye.shiji ? `；始击临${fenye.shiji.gong}${fenye.shiji.gua}·${fenye.shiji.zhou}` : ''}` : '—'],
 				['太岁', pan ? `${pan.taishui || '—'}${taisuiAlias ? `(${taisuiAlias})` : ''}` : '—'],
 				['合神', pan ? `${pan.hegod || '—'}${heshen && heshen.he ? `(六合${heshen.he})` : ''}` : '—'],
 				['计神', pan ? pan.jigod : '—'],
@@ -1207,6 +1209,7 @@ class TaiYiMain extends Component {
 				['四神/天乙/地乙', pan ? `${pan.fgd || '—'}/${pan.skyyi || '—'}/${pan.earthyi || '—'}` : '—'],
 				['直符/飞符', pan ? `${pan.zhifu || '—'}/${pan.flyfu || '—'}` : '—'],
 				['五福/帝符/太尊', pan ? `${pan.wufuPalace || '—'}/${pan.kingfu || '—'}/${pan.taijun || '—'}` : '—'],
+				['天皇/天时/五行', pan ? `${pan.tianhuang || '—'}/${pan.tianshi || '—'}/${pan.wuxing || '—'}` : '—'],
 			] });
 			if (pan && shijing) {
 				// 十精(今义):二目 + 八将,有序 10 项。角色着色:目=金、将=蓝、基=中性。
@@ -1230,7 +1233,7 @@ class TaiYiMain extends Component {
 				{sec.rows.map(([label, value]) => (
 					<div className="horosa-taiyi-info-row" key={label}>
 						<span>{label}</span>
-						<strong>{value}</strong>
+						<strong><HansText>{value}</HansText></strong>
 					</div>
 				))}
 			</div>
@@ -1313,11 +1316,11 @@ class TaiYiMain extends Component {
 		}
 		return filtered.map((section) => (
 			<div className="horosa-taiyi-info-card horosa-taiyi-section-card" key={section.title}>
-				<div className="horosa-taiyi-info-heading">{section.title}</div>
+				<div className="horosa-taiyi-info-heading"><HansText>{section.title}</HansText></div>
 				{(section.rows || []).map((row) => (
 					<div className="horosa-taiyi-info-row" key={`${section.title}_${row.label}`}>
-						<span>{row.label}</span>
-						<strong>{this.formatDisplayValue(row.value)}</strong>
+						<span><HansText>{row.label}</HansText></span>
+						<strong><HansText>{this.formatDisplayValue(row.value)}</HansText></strong>
 					</div>
 				))}
 			</div>
@@ -1325,7 +1328,6 @@ class TaiYiMain extends Component {
 	}
 
 	renderRightPanel() {
-		const pan = this.state.pan;
 		const showLifeTab = this.hasSectionTitles(['命法', '命宫行限']);
 		const showDoorsTab = this.hasSectionTitles(['八门与宿曜']);
 		const showRulingsTab = this.hasSectionTitles(['断法', '七大兵法', '博弈']);

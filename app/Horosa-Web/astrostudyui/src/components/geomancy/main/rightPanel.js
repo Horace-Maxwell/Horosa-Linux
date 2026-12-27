@@ -4,7 +4,7 @@
 import React from 'react';
 import { XQTabs as Tabs } from '../../xq-ui';
 import { AstroFont } from '../../../constants/AstroConst';
-import { figureAltName, signGlyph, GRANULAR_FIELDS, CATALOG_DOMAINS, questionTypeText, ZODIAC_SYSTEM_OPTIONS, COURT_VERDICT_ZH, TONE_CLASS_ZH, VALIDITY_RULES_ZH, STABILITY_ZH, PARITY_VIEW_ZH, QUADRANT_SYSTEM_ZH, fmtDegMin } from './tables';
+import { figureAltName, signGlyph, GRANULAR_FIELDS, CATALOG_DOMAINS, questionTypeText, ZODIAC_SYSTEM_OPTIONS, COURT_VERDICT_ZH, TONE_CLASS_ZH, VALIDITY_RULES_ZH, STABILITY_ZH, PARITY_VIEW_ZH, QUADRANT_SYSTEM_ZH, fmtDegMin, elementName } from './tables';
 const { TabPane } = Tabs;
 
 export const rightPanelMethods = {
@@ -25,7 +25,7 @@ export const rightPanelMethods = {
 					<strong>{fig.nameZh || fig.nameEn}
 						{figureAltName(fig) ? <span className="horosa-geomancy-figure-alt">{figureAltName(fig)}</span> : null}
 					</strong>
-					<em>{[fig.planetZh, fig.elementZh, fig.signZh].filter(Boolean).join(' · ')}</em>
+					<em>{[fig.planetZh, elementName(fig.elementZh), fig.signZh].filter(Boolean).join(' · ')}</em>
 					{fig.keywordsZh ? <small>{fig.keywordsZh}</small> : null}
 				</div>
 			</div>
@@ -43,7 +43,7 @@ export const rightPanelMethods = {
 				<div className="horosa-geomancy-card">
 					<div className="horosa-geomancy-card-title">边界声明</div>
 					<div className="horosa-geomancy-odu-notice">
-						{r.culturalNotice || '独立圣传体系,与地占仅十六个四行二元图形外形同构。此处仅作结构与比特对照,不套用地占含义、不构成该体系之占断。'}
+						{r.culturalNotice || '独立圣传体系，与地占仅十六个四行二元图形外形同构。此处仅作结构与比特对照，不套用地占含义、不构成该体系之占断。'}
 					</div>
 					{ifa.label ? (
 						<div className="horosa-geomancy-summary">
@@ -52,12 +52,18 @@ export const rightPanelMethods = {
 							<div className="horosa-geomancy-summary-row"><span>左列</span><strong>{`${(ifa.left || {}).odu_name || '—'} → ${(ifa.left || {}).figure || '—'}`}</strong></div>
 						</div>
 					) : null}
-					{/* 区块内之注一律用 note-hint:tech-hint 是技法行释义专用类,
-					    混用会破坏「技法每行恰一句释义」的计数不变量 */}
-					<div className="horosa-geomancy-note-hint">
-						本模式不出地占之判定、解读技法与十二宫断语;欲作地占判读请在左栏另择流派。
-						中栏「结构对照盘」可见两列记号与十六主形之比特对照。
-					</div>
+				</div>
+			</div>
+		);
+	},
+
+	// 还没起盘:照样列出各行的名目
+	renderBlankCard(title, labels){
+		return (
+			<div className="horosa-geomancy-card" key={title}>
+				<div className="horosa-geomancy-card-title">{title}</div>
+				<div className="horosa-geomancy-summary">
+					{labels.map((k)=><div className="horosa-geomancy-summary-row" key={k}><span>{k}</span><strong>—</strong></div>)}
 				</div>
 			</div>
 		);
@@ -65,10 +71,16 @@ export const rightPanelMethods = {
 
 	renderReading(){
 		const result = this.state.result;
-		if(!result){ return <div className="horosa-huangji-empty">暂无地占数据</div>; }
+		if(!result){
+			return (
+				<div className="horosa-geomancy-reading">
+					{this.renderBlankCard('本占概要', ['问题', '问类', '上升', '主宫'])}
+					{this.renderBlankCard('判定图形', ['判官', '调和者', '命主'])}
+				</div>
+			);
+		}
 		const r = result.reading || {};
 		if(r.structuralOnly){ return this.renderStructuralNotice(r); }
-		const houses = r.houses || [];
 		// 读取范围真门控:L0 仅判官 / L1 +解读技法 / L2 盾牌全局(中栏恒在,解读同 L1) /
 		// L3 +十二宫(默认,字节不变) / L4 = L3 并标注占星定局体系(黄道体系选择器所出,不臆造新层)。
 		const depth = ({ L0: 0, L1: 1, L2: 2, L3: 3, L4: 4 })[this.state.readingScope];
@@ -79,7 +91,7 @@ export const rightPanelMethods = {
 				{r.haltedOnFirstMother ? (
 					<div className="horosa-geomancy-card" style={{ borderColor: 'var(--horosa-danger, #cf1322)' }}>
 						<div className="horosa-geomancy-card-title" style={{ color: 'var(--horosa-danger, #cf1322)' }}>⚠ 首母中止</div>
-						<div style={{ fontSize: 12.5, lineHeight: 1.6 }}>首母落 Rubeus/Cauda 之属——依所选传本传统,此占应中止、另择时再占;以下判读仅作参考。</div>
+						<div style={{ fontSize: 12.5, lineHeight: 1.6 }}>首母落 Rubeus/Cauda 之属——依所选传本传统，此占应中止、另择时再占；以下判读仅作参考。</div>
 					</div>
 				) : null}
 				<div className="horosa-geomancy-card">
@@ -102,8 +114,8 @@ export const rightPanelMethods = {
 					    引擎早已回传该事实,但界面从不说 —— 用户只会以为「调和者取法」这开关坏了。今如实说明。 */}
 					{((r.settings || {}).reconciler_modes_coincide) ? (
 						<div className="horosa-geomancy-coincide-note">
-							调和者取法二式此盘同值:顺铺下宫一所盛正是首母,故「判官⊕首母」与「判官⊕问者指示星」恒等。
-							转宫后问者指示星随之易主,二式即分野。
+							调和者取法二式此盘同值：顺铺下宫一所盛正是首母，故「判官⊕首母」与「判官⊕问者指示星」恒等。
+							转宫后问者指示星随之易主，二式即分野。
 						</div>
 					) : null}
 				</div>
@@ -135,43 +147,38 @@ export const rightPanelMethods = {
 							<div style={{ fontSize: 12.5, lineHeight: 1.6 }}>
 								上升 <strong>{isReal ? (er.sign_zh || '—') : (r.ascendantSignZh || '—')}</strong>
 								{isReal ? <strong>{` ${fmtDegMin(er.asc_deg_in_sign)}`}</strong> : null}
-								(取法:{ascWay}
+								(取法：{ascWay}
 								{isReal ? '' : (er.figure ? ` · ${er.figure}` : '')}
-								{isReal ? '' : `,按「${zsysZh}」得其星座`});
+								{isReal ? '' : `，按「${zsysZh}」得其星座`})；
 								{isReal
-									? '十二宫按真实宫头度数分,见下各行星座与宫头度数。'
-									: '十二宫自上升起按黄道顺铺,见下各行星座列。'}
+									? '十二宫按真实宫头度数分，见下各行星座与宫头度数。'
+									: '十二宫自上升起按黄道顺铺，见下各行星座列。'}
 							</div>
 							{isReal ? (
 								<div className="horosa-geomancy-note-hint">
 									已按左栏所选时地起真实星历盘
 									{er.quadrant_system
 										? `(象限分宫用${QUADRANT_SYSTEM_ZH[er.quadrant_system] || er.quadrant_system})`
-										: '(整宫制:各宫头为其星座之零度)'}
-									{rc && typeof rc.mc_lon === 'number' ? `;中天黄经 ${rc.mc_lon.toFixed(2)}°` : ''}。
-									⚠️ 此式非传本之法 —— 传本盘式之上升取自图形、不起真实星盘,故此为可选之第四式。
+										: '(整宫制：各宫头为其星座之零度)'}
+									{rc && typeof rc.mc_lon === 'number' ? `；中天黄经 ${rc.mc_lon.toFixed(2)}°` : ''}。
+									⚠️ 此式非传本之法 —— 传本盘式之上升取自图形、不起真实星盘，故此为可选之第四式。
 								</div>
 							) : null}
 							{(st.real_chart_requested && st.real_chart_available === false) ? (
 								<div className="horosa-geomancy-note-hint">
 									⚠️ 已选「据所选时地起真实上升」{projReal ? `与「${projWay}」` : ''},
-									然左栏时地不全(须日期与经纬俱备)或星历不可用,
+									然左栏时地不全(须日期与经纬俱备)或星历不可用，
 									故已如实回落图形取法{projReal ? '与占星定局甲' : ''}。
 								</div>
 							) : null}
 							{er.degenerate_to_whole_sign ? (
 								<div style={{ fontSize: 12, lineHeight: 1.6, marginTop: 6, opacity: 0.75 }}>
-									{er.note || '地占定局只出上升星座而无度数,象限分宫须有宫头度数,故此处退化为整宫制'}。
+									{er.note || '地占定局只出上升星座而无度数，象限分宫须有宫头度数，故此处退化为整宫制'}。
 								</div>
 							) : null}
 						</div>
 					);
 				})() : null}
-				{lvl < 3 ? (
-					<div className="horosa-geomancy-card">
-						<div style={{ fontSize: 12, opacity: 0.7 }}>读取范围 {this.state.readingScope}:更深层(解读技法/十二宫)已按档隐藏,切至 L3/L4 展开全部。</div>
-					</div>
-				) : null}
 			</div>
 		);
 	},
@@ -191,7 +198,7 @@ export const rightPanelMethods = {
 	// 一屏塞十几张卡,长到要滚很久才看得完,判读时来回找。
 	renderJudgementTab(){
 		const result = this.state.result;
-		if(!result){ return <div className="horosa-huangji-empty">暂无地占数据,请先起盘</div>; }
+		if(!result){ return <div className="horosa-huangji-empty">还没起盘</div>; }
 		const r = result.reading || {};
 		if(r.structuralOnly){ return this.renderStructuralNotice(r); }
 		const depth = ({ L0: 0, L1: 1, L2: 2, L3: 3, L4: 4 })[this.state.readingScope];
@@ -201,7 +208,7 @@ export const rightPanelMethods = {
 				<div className="horosa-geomancy-reading">
 					<div className="horosa-geomancy-card">
 						<div style={{ fontSize: 12, opacity: 0.75, lineHeight: 1.6 }}>
-							读取范围 {this.state.readingScope} 只出判官一图,解读技法按档隐藏 —— 切至 L1 以上即展开。
+							读取范围 {this.state.readingScope} 只出判官一图
 						</div>
 					</div>
 				</div>
@@ -213,7 +220,13 @@ export const rightPanelMethods = {
 	// [十二宫 tab] 图形入宫 · 断语。独立成 tab(十二行断语很长,与判断混排会互相埋没)。
 	renderHousesTab(){
 		const result = this.state.result;
-		if(!result){ return <div className="horosa-huangji-empty">暂无地占数据,请先起盘</div>; }
+		if(!result){
+			return (
+				<div className="horosa-geomancy-reading">
+					{this.renderBlankCard('十二宫（图形入宫 · 断语）', ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'].map((n)=>`第${n}宫`))}
+				</div>
+			);
+		}
 		const r = result.reading || {};
 		if(r.structuralOnly){ return this.renderStructuralNotice(r); }
 		const houses = r.houses || [];
@@ -224,7 +237,7 @@ export const rightPanelMethods = {
 				<div className="horosa-geomancy-reading">
 					<div className="horosa-geomancy-card">
 						<div style={{ fontSize: 12, opacity: 0.75, lineHeight: 1.6 }}>
-							读取范围 {this.state.readingScope} 不铺十二宫 —— 切至 L3/L4 即展开图形入宫与逐宫断语。
+							读取范围 {this.state.readingScope} 不铺十二宫
 						</div>
 					</div>
 				</div>
@@ -237,13 +250,13 @@ export const rightPanelMethods = {
 					{/* 入宫式非顺铺时如实交代:四正入宫者四果宫为对位两图之和,近世式为固定置换 */}
 					{((r.settings || {}).house_placement === 'angular') ? (
 						<div className="horosa-geomancy-coincide-note">
-							四正入宫式:四母入一/十/七/四宫、四女入十一/二/八/五宫,
+							四正入宫式：四母入一/十/七/四宫、四女入十一/二/八/五宫，
 							三·六·九·十二四果宫所盛为对位两图相加之<strong>合成卦</strong>(非盾面原图)。
 						</div>
 					) : null}
 					{((r.settings || {}).house_placement === 'golden_dawn') ? (
 						<div className="horosa-geomancy-coincide-note">
-							近世学派置换入宫:十二图按固定置换入宫(盾位一→十宫、盾位二→一宫……),非顺铺。
+							近世学派置换入宫：十二图按固定置换入宫(盾位一→十宫、盾位二→一宫……)，非顺铺。
 						</div>
 					) : null}
 					<div className="horosa-geomancy-house-list">
@@ -317,7 +330,7 @@ export const rightPanelMethods = {
 			<details className="horosa-geomancy-odu-table">
 				<summary>十六图 ↔ 十六主形 · 线形对照</summary>
 				<div className="horosa-geomancy-odu-notice">
-					独立圣传体系,与地占仅十六个四行二元图形外形同构。此处仅作结构与比特对照,
+					独立圣传体系，与地占仅十六个四行二元图形外形同构。此处仅作结构与比特对照，
 					不套用地占含义、不构成该体系之占断。
 				</div>
 				<div className="horosa-geomancy-odu-grid">
@@ -362,7 +375,7 @@ export const rightPanelMethods = {
 			// 传本解卦六步之首:先看一宫定卦盘是否有效
 			['验卦盘有效', vaHits.length
 				? vaHits.map((x)=>VALIDITY_RULES_ZH[x.code] || x.code).join('；')
-				: (va ? '五则皆过,卦盘可判' : '—'), !!va && !vaHits.length],
+				: (va ? '五则皆过，卦盘可判' : '—'), !!va && !vaHits.length],
 			['定主题之宫', `问类主宫 第 ${r.primaryHouse || '—'} 宫`, !!r.primaryHouse],
 			['取两指示星', `问者 第 ${r.querentHouse || 1} 宫 · 所问 第 ${r.primaryHouse || '—'} 宫`, true],
 			// 传本第二步:法庭三角总断吉凶方向
@@ -400,7 +413,7 @@ export const rightPanelMethods = {
 
 	renderFigureCatalog(){
 		const figures = (this.state.result && this.state.result.figures) || [];
-		if(!figures.length){ return <div className="horosa-huangji-empty">起盘后显示 16 图形目录</div>; }
+		if(!figures.length){ return <div className="horosa-huangji-empty">还没起盘</div>; }
 		return (
 			<div className="horosa-geomancy-catalog-wrap">
 			{this.renderOduTable(figures)}
@@ -409,8 +422,8 @@ export const rightPanelMethods = {
 					const tone = { good: '吉', bad: '凶', neutral: '中' }[f.tone] || '';
 					// 传本吉凶口径(tone_book)与本仓固有口径(tone)六图相异 —— 两口径并显,不相覆盖
 					const toneBook = { good: '吉', bad: '凶', neutral: '中', weak_good: '弱吉' }[f.toneBook] || '';
-					const line2 = [f.planetZh, f.elementZh, f.signZh].filter(Boolean).join(' · ');
-					const line3 = [f.elementOuterZh ? `外元素${f.elementOuterZh}` : '', f.bodyPart ? `身体${f.bodyPart}` : '', f.color || ''].filter(Boolean).join(' · ');
+					const line2 = [f.planetZh, elementName(f.elementZh), f.signZh].filter(Boolean).join(' · ');
+					const line3 = [f.elementOuterZh ? `外元素${elementName(f.elementOuterZh)}` : '', f.bodyPart ? `身体${f.bodyPart}` : '', f.color || ''].filter(Boolean).join(' · ');
 					// 传本对应系统:稳定性三联(稳慢长/变快短)+ 奇偶主客观 + 卡巴拉源质 + 身体详表
 					const zt = f.zodiacTriple || {};
 					const line4 = [
@@ -429,7 +442,7 @@ export const rightPanelMethods = {
 							{line2 ? <small>{line2}</small> : null}
 							{line3 ? <small className="horosa-geomancy-catalog-astro">{line3}</small> : null}
 							{line4 ? <small className="horosa-geomancy-catalog-corr">{line4}</small> : null}
-							{f.bodyDetailZh ? <small className="horosa-geomancy-catalog-body">{`身体详:${f.bodyDetailZh}`}</small> : null}
+							{f.bodyDetailZh ? <small className="horosa-geomancy-catalog-body">{`身体详：${f.bodyDetailZh}`}</small> : null}
 							{f.keywordsZh ? <small>{f.keywordsZh}</small> : null}
 							{/* 传本逐卦意象(整段):卦名之外另有物象与情境之喻,为解卦取象所本 */}
 							{f.imageryZh ? (
@@ -471,7 +484,7 @@ export const rightPanelMethods = {
 							{(f.isPalindrome || (f.activeElements && f.activeElements.count >= 0)) ? (
 								<small className="horosa-geomancy-catalog-struct">
 									{[f.isPalindrome ? '自逆转' : '',
-										f.activeElements ? `在场:${(f.activeElements.zh || []).join('') || '无'}` : ''].filter(Boolean).join('　')}
+										f.activeElements ? `在场：${(f.activeElements.zh || []).join('') || '无'}` : ''].filter(Boolean).join('　')}
 								</small>
 							) : null}
 							{(f.number || f.directionCompass) ? (
@@ -482,20 +495,20 @@ export const rightPanelMethods = {
 							) : null}
 							{/* 图形关系六式(传本明言「与解卦无关,只为理解十六卦之内在关系」)*/}
 							{(f.oppositeOf || f.reverseOf || f.inverseOf || f.converseOf || f.rotateOf) ? (
-								<small className="horosa-geomancy-catalog-rel" title="与解卦无关,只为理解十六卦之内在关系">
-									{[f.oppositeOf ? `对:${f.oppositeOf}` : '',
-										f.reverseOf ? `倒:${f.reverseOf}` : '',
-										f.inverseOf ? `逆:${f.inverseOf}` : '',
-										f.converseOf ? `倒逆:${f.converseOf}` : '',
-										f.rotateOf ? `减:${f.rotateOf}` : ''].filter(Boolean).join('　')}
+								<small className="horosa-geomancy-catalog-rel" title="与解卦无关，只为理解十六卦之内在关系">
+									{[f.oppositeOf ? `对：${f.oppositeOf}` : '',
+										f.reverseOf ? `倒：${f.reverseOf}` : '',
+										f.inverseOf ? `逆：${f.inverseOf}` : '',
+										f.converseOf ? `倒逆：${f.converseOf}` : '',
+										f.rotateOf ? `减：${f.rotateOf}` : ''].filter(Boolean).join('　')}
 								</small>
 							) : null}
 							{(f.nameArabic || f.nameGreek || f.nameHebrew || f.nameYoruba || f.odu) ? (
 								<small className="horosa-geomancy-catalog-alt">
-									{[f.nameArabic ? `阿:${f.nameArabic}` : '', f.nameArabicScript ? `(${f.nameArabicScript})` : '',
-										f.nameGreek ? `希:${f.nameGreek}` : '', f.nameHebrew ? `伯:${f.nameHebrew}` : '',
-										f.nameYoruba ? `约:${f.nameYoruba}` : '',
-										f.odu ? `主形:${f.odu.name}` : ''].filter(Boolean).join('　')}
+									{[f.nameArabic ? `阿：${f.nameArabic}` : '', f.nameArabicScript ? `(${f.nameArabicScript})` : '',
+										f.nameGreek ? `希：${f.nameGreek}` : '', f.nameHebrew ? `伯：${f.nameHebrew}` : '',
+										f.nameYoruba ? `约：${f.nameYoruba}` : '',
+										f.odu ? `主形：${f.odu.name}` : ''].filter(Boolean).join('　')}
 								</small>
 							) : null}
 						</div>

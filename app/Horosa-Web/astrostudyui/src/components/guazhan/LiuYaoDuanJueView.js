@@ -4,6 +4,7 @@ import React from 'react';
 import { DIZHI, TIANGAN, ZHI_YINYANG, CHANGSHENG_START, CHANGSHENG_START_ALT } from '../gua/LiuYaoConst';   // 火土同宫表
 import { LiuYaoRiYueView, LiuYaoShenShaExView, LiuYaoYueLiuShenView } from './LiuYaoBoard';
 import { MANGPAI_SHIKAN } from '../gua/liuyaoReference';
+import { isUiEnglish, isUiLongLabels, useUiScriptMode } from '../../utils/uiEnglish';
 
 const C = {
 	text: 'var(--horosa-astro-text, #efe4d2)', muted: 'var(--horosa-astro-muted, #928b82)',
@@ -49,6 +50,13 @@ function Row({ k, v }){
 			<div style={{ flex: 1 }}>{v}</div>
 		</div>
 	);
+}
+// 用神名「兄弟子：」:英文 / 日文界面六亲与支分开译,连写时对不上译表
+function YongName({ yao }){
+	useUiScriptMode();
+	return isUiLongLabels()
+		? <><span>{yao.liuqin}</span> <span data-horosa-i18n="bazi">{yao.zhi}</span>{isUiEnglish() ? ': ' : '：'}</>
+		: <>{`${yao.liuqin}${yao.zhi}：`}</>;
 }
 const Hit = ({ children, tone }) => (
 	<span style={{ display: 'inline-block', margin: '2px 6px 2px 0', padding: '1px 8px', borderRadius: 10, fontSize: 12, background: C.accentSoft, color: tone === 'bad' ? C.danger : tone === 'good' ? C.jade : C.accent }}>{children}</span>
@@ -101,7 +109,7 @@ function ShiKanCard({ analysis }){
 }
 
 export default function LiuYaoDuanJueView({ analysis, ctx }){
-	if(!analysis){ return <div style={{ color: C.muted, fontSize: 13 }}>请先起卦。</div>; }
+	if(!analysis){ return <div style={{ color: C.muted, fontSize: 13 }}>还没起卦</div>; }
 	const s = analysis.settings || {};
 	const env = analysis.env || {};
 	const dj = analysis.duanJue;
@@ -136,7 +144,7 @@ export default function LiuYaoDuanJueView({ analysis, ctx }){
 				</div>
 				{analysis.nayinDay ? <Row k="日辰纳音" v={`${analysis.nayinDay.name}(${analysis.nayinDay.wuxing})`} /> : null}
 				{luma ? <Row k={`日干禄马生旺墓(${mode === 'ziping' ? '分阴阳' : '古法'})`} v={`禄${luma.lu || '—'}·马${luma.ma || '—'}·生${luma.swm.长生}·旺${luma.swm.帝旺}·墓${luma.swm.墓}`} /> : null}
-				{yongYao && yongSwm ? <Row k="用神禄马生旺墓" v={`${yongYao.liuqin}${yongYao.zhi}:禄${yongLu || (yongSwm ? DIZHI[(DIZHI.indexOf((tuMode === 'fire' ? CHANGSHENG_START_ALT : CHANGSHENG_START)[yongYao.wuxing]) + 3) % 12] : '—')}·马${YIMA[yongYao.zhi] || '—'}·生${yongSwm.长生}·旺${yongSwm.帝旺}·墓${yongSwm.墓}`} /> : null}
+				{yongYao && yongSwm ? <Row k="用神禄马生旺墓" v={<><YongName yao={yongYao} />{`禄${yongLu || (yongSwm ? DIZHI[(DIZHI.indexOf((tuMode === 'fire' ? CHANGSHENG_START_ALT : CHANGSHENG_START)[yongYao.wuxing]) + 3) % 12] : '—')}·马${YIMA[yongYao.zhi] || '—'}·生${yongSwm.长生}·旺${yongSwm.帝旺}·墓${yongSwm.墓}`}</>} /> : null}
 				{analysis.shiShen ? <Row k={`世身(${analysis.shiShen.mode === 'lichunfeng' ? '亥子起' : '子午起'})`} v={`第${analysis.shiShen.pos}爻 ${analysis.shiShen.zhi}${analysis.shiShen.wuxing}${analysis.shiShen.liuqin}`} /> : null}
 			</Card>
 			{/* 日月引动/扩展神煞/月建六神 三卡=LiuYaoBoard 导出组件,概览与断诀共用同一渲染(防口径分叉) */}
@@ -146,17 +154,17 @@ export default function LiuYaoDuanJueView({ analysis, ctx }){
 			<ShiKanCard analysis={analysis} />
 			{dj ? (
 				<Card title="通例命中">
-					{dj.anDong.length ? <div><Hit tone="good">暗动</Hit>{dj.anDong.map((p) => `第${p}爻`).join('、')}(静而旺相被日冲,能生克他爻)</div> : null}
+					{dj.anDong.length ? <div><Hit tone="good">暗动</Hit>{dj.anDong.map((p) => `第${p}爻`).join('、')}(静而旺相被日冲，能生克他爻)</div> : null}
 					{dj.chongSan.length ? <div><Hit tone="bad">日破冲散</Hit>{dj.chongSan.map((p) => `第${p}爻`).join('、')}</div> : null}
-					{dj.jueSheng.map((j, i) => <div key={i}><Hit tone="good">绝处逢生</Hit>{`第${j.pos}爻${j.liuqin},动爻${j.savers.join('/')}生之`}</div>)}
-					{dj.heChong.map((j, i) => <div key={i}><Hit>合处逢冲</Hit>{`第${j.pos}爻${j.liuqin}被日${j.by}:${j.duan}`}</div>)}
+					{dj.jueSheng.map((j, i) => <div key={i}><Hit tone="good">绝处逢生</Hit>{`第${j.pos}爻${j.liuqin}，动爻${j.savers.join('/')}生之`}</div>)}
+					{dj.heChong.map((j, i) => <div key={i}><Hit>合处逢冲</Hit>{`第${j.pos}爻${j.liuqin}被日${j.by}：${j.duan}`}</div>)}
 					{dj.suiGuan ? <div><Hit tone="bad">{dj.suiGuan.hits.map((h) => h.kind).join('·')}</Hit>{dj.suiGuan.duan}</div> : null}
 					{dj.zhuGui ? <div><Hit tone="bad">助鬼伤身</Hit>{dj.zhuGui.duan}</div> : null}
 					{dj.wuGui ? <div><Hit>无鬼无气</Hit>{dj.wuGui.duan}</div> : null}
 					{dj.mieMo ? <div><Hit tone="bad">四卦{dj.mieMo.kind}例</Hit>{dj.mieMo.duan}({dj.mieMo.season})</div> : null}
 					{dj.chengGang.length ? <div><Hit>承刚</Hit>{dj.chengGang.map((p) => `第${p}爻`).join('、')}(阴居阳下)</div> : null}
 					{dj.xieQi.map((x, i) => <div key={i}><Hit>泄气</Hit>{`第${x.pos}爻${x.duan}`}</div>)}
-					{!dj.anDong.length && !dj.chongSan.length && !dj.jueSheng.length && !dj.heChong.length && !dj.suiGuan && !dj.zhuGui && !dj.wuGui && !dj.mieMo && !dj.chengGang.length && !dj.xieQi.length ? <span style={{ color: C.muted }}>本盘无通例命中。</span> : null}
+					{!dj.anDong.length && !dj.chongSan.length && !dj.jueSheng.length && !dj.heChong.length && !dj.suiGuan && !dj.zhuGui && !dj.wuGui && !dj.mieMo && !dj.chengGang.length && !dj.xieQi.length ? <span style={{ color: C.muted }}>没有命中的通例</span> : null}
 				</Card>
 			) : null}
 			{dj && dj.suiJinFu && dj.suiJinFu.length ? (
@@ -181,7 +189,7 @@ export default function LiuYaoDuanJueView({ analysis, ctx }){
 			{dj && dj.jinSuoShi ? (
 				<Card title="金锁八要素(世爻)">
 					{dj.jinSuoShi.map((e) => <Hit key={e.k} tone={e.on ? (('刑冲克墓空'.indexOf(e.k) >= 0) ? 'bad' : 'good') : undefined}>{e.k}{e.on ? '✓' : '—'}</Hit>)}
-					<div style={{ color: C.muted, fontSize: 12, marginTop: 4 }}>德合刑冲克旺墓空:明其向背则休咎自分。</div>
+					<div style={{ color: C.muted, fontSize: 12, marginTop: 4 }}>德合刑冲克旺墓空：明其向背则休咎自分。</div>
 				</Card>
 			) : null}
 			{dj && dj.xinpaiShi ? (
@@ -212,7 +220,7 @@ export default function LiuYaoDuanJueView({ analysis, ctx }){
 						<Card title={`升降(${gf.shengJiang.zhongqi})`}>
 							<Row k={gf.shengJiang.upYao.name} v={`第${gf.shengJiang.upYao.pos}爻(${gf.shengJiang.upYao.zhi})${gf.shengJiang.upMatch ? '·得度' : '·阴阳反度(主退损)'}`} />
 							<Row k={gf.shengJiang.downYao.name} v={`第${gf.shengJiang.downYao.pos}爻(${gf.shengJiang.downYao.zhi})`} />
-							{gf.shengJiang.keSheng ? <div style={{ color: C.danger }}>动爻(第{gf.shengJiang.keSheng.fromPos}爻)克升爻,应{gf.shengJiang.keSheng.atZhi}月凶。</div> : null}
+							{gf.shengJiang.keSheng ? <div style={{ color: C.danger }}>动爻(第{gf.shengJiang.keSheng.fromPos}爻)克升爻，应{gf.shengJiang.keSheng.atZhi}月凶。</div> : null}
 						</Card>
 					) : null}
 					{gf.sixteenPos ? (
@@ -229,20 +237,20 @@ export default function LiuYaoDuanJueView({ analysis, ctx }){
 					{gf.zhiFu ? (
 						<Card title="直符四建">
 							{gf.zhiFu.perFu.map((f) => <div key={f.name}>{f.jian}<b style={{ color: C.accent }}>{f.name}</b>({f.zhi}{f.wuxing}) {f.yaoPos.length ? `临第${f.yaoPos.join('/')}爻` : '不上卦'}</div>)}
-							{gf.zhiFu.noneOn ? <div style={{ color: C.danger, fontSize: 12 }}>四直皆不上卦:所为先聚后相抛。</div> : null}
+							{gf.zhiFu.noneOn ? <div style={{ color: C.danger, fontSize: 12 }}>四直皆不上卦：所为先聚后相抛。</div> : null}
 						</Card>
 					) : null}
 					{gf.sanXian ? (
 						<Card title="三限荣枯(前后各十五年)">
 							{gf.sanXian.seg.map((sg) => <div key={sg.pos} style={{ fontSize: 12 }}>{sg.side}·第{sg.pos}爻 {sg.zhi}{sg.wuxing}{sg.liuqin} 管 {sg.years} 年{sg.moving ? '·动' : ''}</div>)}
-							{gf.sanXian.bianSeg ? <div style={{ color: C.muted, fontSize: 12, marginTop: 4 }}>之卦:{gf.sanXian.bianSeg.map((b) => `${b.pos}爻${b.zhi}(${b.zhu})`).join('、')}</div> : null}
-							<div style={{ marginTop: 4, fontSize: 12 }}>流年({gf.sanXian.shiYang ? '阳世顺行' : '阴世逆行'}):{gf.sanXian.liuNian.map((n) => `${n.year}年${n.zhi}`).join('、')}…</div>
+							{gf.sanXian.bianSeg ? <div style={{ color: C.muted, fontSize: 12, marginTop: 4 }}>之卦：{gf.sanXian.bianSeg.map((b) => `${b.pos}爻${b.zhi}(${b.zhu})`).join('、')}</div> : null}
+							<div style={{ marginTop: 4, fontSize: 12 }}>流年({gf.sanXian.shiYang ? '阳世顺行' : '阴世逆行'})：{gf.sanXian.liuNian.map((n) => `${n.year}年${n.zhi}`).join('、')}…</div>
 						</Card>
 					) : null}
 					{gf.baJie ? (
 						<Card title={`八节卦气(${gf.baJie.jie})`}>
 							<div style={{ fontSize: 12 }}>{Object.keys(gf.baJie.map).map((k) => `${k}${gf.baJie.map[k]}`).join('　')}</div>
-							{gf.baJie.neiTai ? <div style={{ marginTop: 4 }}>内卦气:<b style={{ color: C.accent }}>{gf.baJie.neiTai.state || '—'}</b>{gf.baJie.neiTai.isTai ? '(内胎之象)' : ''}</div> : null}
+							{gf.baJie.neiTai ? <div style={{ marginTop: 4 }}>内卦气：<b style={{ color: C.accent }}>{gf.baJie.neiTai.state || '—'}</b>{gf.baJie.neiTai.isTai ? '(内胎之象)' : ''}</div> : null}
 						</Card>
 					) : null}
 					{gf.pastFuture ? (

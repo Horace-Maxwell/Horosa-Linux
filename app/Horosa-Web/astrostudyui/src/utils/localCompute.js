@@ -64,10 +64,6 @@ export function localComputeActive(){
 	return strictMode || routes.size > 0;
 }
 
-export function localComputeRoutes(){
-	return Array.from(routes.keys());
-}
-
 export const LOCAL_COMPUTE_UNAVAILABLE = 'local.compute.unavailable';
 
 function unavailableHandler(path){

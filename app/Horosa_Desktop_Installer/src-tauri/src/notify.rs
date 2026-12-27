@@ -216,12 +216,12 @@ fn validate_notify_hook_path_with_roots(
         return Err("文件不可执行(chmod +x)".to_string());
     }
     if mode & 0o002 != 0 {
-        return Err("文件对所有人可写,拒绝(chmod o-w)".to_string());
+        return Err("文件对所有人可写，拒绝(chmod o-w)".to_string());
     }
     if let Some(dir) = canon.parent() {
         if let Ok(dm) = fs::metadata(dir) {
             if dm.permissions().mode() & 0o002 != 0 && dm.permissions().mode() & 0o1000 == 0 {
-                return Err("所在目录对所有人可写,拒绝".to_string());
+                return Err("所在目录对所有人可写，拒绝".to_string());
             }
         }
     }
@@ -463,7 +463,7 @@ mod notify_hook_tests {
         let seen = fs::read_to_string(&out).unwrap();
         assert_eq!(
             seen, r#"{"title":"t","a b":"$(rm -rf /) ; x"}"#,
-            "载荷原样作为唯一参数,零 shell 展开"
+            "载荷原样作为唯一参数，零 shell 展开"
         );
         let slow = root.join("slow.sh");
         fs::write(&slow, "#!/bin/sh\nsleep 30\n").unwrap();

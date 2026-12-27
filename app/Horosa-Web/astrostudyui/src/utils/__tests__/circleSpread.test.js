@@ -1,7 +1,7 @@
 // 圆周字形避让单源:各圆盘主图共用。
 import fs from 'fs';
 import path from 'path';
-import { spreadAngles } from '../circleSpread';
+import { spreadAngles, tangentHalf, stackOutsideLabels } from '../circleSpread';
 
 const { importsName } = require('./helpers/importSpecs');   // 按 AST 读 import
 
@@ -30,5 +30,21 @@ describe('spreadAngles', ()=>{
 		expect(importsName(read('components/auxchart/ZodiacRing.js'), { name: 'spreadAngles', from: '../../utils/circleSpread' })).toBe(true);
 		expect(importsName(michon, { name: 'spreadAngles', from: '../../utils/circleSpread' })).toBe(true);
 		expect(michon).not.toMatch(/function spread\(/);
+	});
+});
+
+describe('圈上字框与圈外名字', ()=>{
+	test('切线方向的半长:左右两侧占高,上下两头占宽', ()=>{
+		expect(tangentHalf(0, 0, 10, 4)).toBeCloseTo(10);
+		expect(tangentHalf(Math.PI / 2, 0, 10, 4)).toBeCloseTo(4);
+		expect(tangentHalf(0, Math.PI / 2, 10, 4)).toBeCloseTo(4);
+	});
+	test('挨得近的名字上下错开,往离中线远的一边让;不相叠的不动', ()=>{
+		const dy = stackOutsideLabels([{ x: -268, y: -31, w: 30, right: false }, { x: -268, y: -35, w: 30, right: false }, { x: -270, y: 3, w: 30, right: false }, { x: 268, y: -34, w: 30, right: true }], 12);
+		expect(dy[0]).toBe(0);
+		expect(dy[1]).toBeCloseTo(-8);
+		expect(dy.slice(2)).toEqual([0, 0]);
+		const low = stackOutsideLabels([{ x: 100, y: 200, w: 30, right: true }, { x: 104, y: 201, w: 30, right: true }, { x: 108, y: 202, w: 30, right: true }], 12);
+		expect(low.map((d, i)=>200 + i + d)).toEqual([200, 212, 224]);
 	});
 });

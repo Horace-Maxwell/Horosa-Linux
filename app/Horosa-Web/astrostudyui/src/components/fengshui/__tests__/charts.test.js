@@ -27,6 +27,22 @@ describe('风水 SVG 盘面 冒烟', ()=>{
 		const sh = sanhe({ shuiKou: '戌', waterFlow: 'leftToRight' });
 		expect(TwentyFourShanRing({ ring: sh.ring, zuoShan: '子', xiangShan: '午' }).type).toBe('svg');
 	});
+	it('长生环:中文一座山写一次;英文双山合写一次、写成两行,并带着原字供导出换回', async ()=>{
+		const SM = require('../../../utils/scriptMode');
+		const { toEn } = require('../../../utils/scriptConvert/enConverter');
+		const { ring } = sanhe({ shuiKou: '戌', waterFlow: 'leftToRight' });
+		const el = <TwentyFourShanRing ring={ring} zuoShan="子" xiangShan="午" />;
+		const zh = renderToStaticMarkup(el);
+		expect(zh.match(/帝旺/g)).toHaveLength(2);
+		expect(zh).not.toContain('data-fsd-zh');
+		SM.__resetScriptModeForTest();
+		SM.__setEnConverterForTest(toEn);
+		await SM.applyScriptMode(SM.UI_EN);
+		const en = renderToStaticMarkup(el);
+		SM.__resetScriptModeForTest();
+		expect(en.match(/data-fsd-zh="[^"]+"/g)).toHaveLength(12);
+		expect(en.replace(/data-fsd-zh="[^"]+"/g, '')).not.toContain('帝旺');
+	});
 });
 
 // 第二批四图表（含 hooks，须走 SSR 渲染，不能当纯函数直调）。
@@ -52,15 +68,17 @@ describe('风水 SVG 盘面 冒烟 · 第二批', ()=>{
 	// 🔴 格内文本收敛(用户实报改造化煞页「文字超出框架」):SVG <text> 既不换行也不截断,
 	// 一长就画出格子压到隔壁宫。两条金标:①超长单串必被截断加省略号;②并列多项传数组时
 	// 各占一行、逐行完整不截(挤成一行会丢尾字,实测「理·先后天火煞」丢过「火煞」)。
-	it('EightPalaceDisk 格内长文本:单串截断 / 数组分行不丢字', ()=>{
+	it('EightPalaceDisk 格内长文本一字不丢:单串缩字号写全 / 数组分行', ()=>{
 		const long = '理·阴神满地／理·先后天火煞／理·斗牛煞／理·黄入贪狼';
 		const one = R(<EightPalaceDisk palaces={[{ gong: 1, gua: '坎', primary: '3', secondary: long }]} centerLabel="化煞" size={324} />);
-		expect(one).toContain('…');
-		expect(one).not.toContain(long);
+		expect(one).not.toContain('…');
+		expect(one).toContain(long);
 		const two = R(<EightPalaceDisk palaces={[{ gong: 1, gua: '坎', primary: '2', secondary: ['理·阴神满地', '理·先后天火煞'] }]} centerLabel="化煞" size={324} />);
 		expect(two).toContain('理·阴神满地');
 		expect(two).toContain('理·先后天火煞');
 		expect(two).not.toContain('…');
+		const three = R(<EightPalaceDisk palaces={[{ gong: 1, gua: '坎', primary: '2', secondary: ['甲煞', '乙煞', '丙煞'] }]} centerLabel="化煞" size={324} />);
+		['甲煞', '乙煞', '丙煞'].forEach((x)=>expect(three).toContain(x));
 	});
 
 	// 量不到容器(SSR/jsdom 无布局)时必须回落传入的 size —— 绝不因量不到画成 0。

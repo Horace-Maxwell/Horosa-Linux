@@ -1,0 +1,19 @@
+diff --git a/Horosa-Web/astrostudyui/src/utils/aiExport/docExport.js b/Horosa-Web/astrostudyui/src/utils/aiExport/docExport.js
+--- a/Horosa-Web/astrostudyui/src/utils/aiExport/docExport.js
++++ b/Horosa-Web/astrostudyui/src/utils/aiExport/docExport.js
+@@ -35,9 +35,12 @@
+ 		txt: ()=>save('txt', d.reportText(r), 'text/plain;charset=utf-8'),
+ 		md: ()=>save('md', d.reportMarkdown(r), 'text/markdown;charset=utf-8'),
+ 		word: async ()=>save('docx', new Blob([await d.reportDocx(r, opts)], { type: DOCX }), DOCX),
+-		pdf: async ()=>(d.canRenderReportPdf()
+-			? save('pdf', await d.reportPdf(r, opts), 'application/pdf')
+-			: exportPdfSections({ tech: r.doc.title, text: d.reportSectionText(r), content: d.reportSectionText(r), filenameBase: base })),
++		pdf: async ()=>{
++			// 系统缺打印组件等排不出来时,退回页面里自己画的那一版
++			const pdf = d.canRenderReportPdf() ? await d.reportPdf(r, opts).catch((e)=>{ console.error('[aiExport] 系统排版失败,改用页面内导出:', e); return null; }) : null;
++			return pdf ? save('pdf', pdf, 'application/pdf')
++				: exportPdfSections({ tech: r.doc.title, text: d.reportSectionText(r), content: d.reportSectionText(r), filenameBase: base });
++		},
+ 	};
+ 	const LABEL = { txt: 'TXT', md: 'Markdown', word: 'Word', pdf: 'PDF' };
+ 	const attempt = async (k)=>{

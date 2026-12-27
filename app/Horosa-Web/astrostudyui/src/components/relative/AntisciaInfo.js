@@ -2,21 +2,12 @@ import { Component } from 'react';
 import { Row, Col, Divider, } from 'antd';
 import * as AstroConst from '../../constants/AstroConst';
 import * as AstroText from '../../constants/AstroText';
-import * as AstroHelper from '../astro/AstroHelper';
 import { randomStr} from '../../utils/helper'
 import { appendPlanetHouseInfoById, splitPlanetHouseInfoText, } from '../../utils/planetHouseInfo';
 import { buildMeaningTipByCategory, } from '../astro/AstroMeaningData';
 import { isMeaningEnabled, wrapWithMeaning, } from '../astro/AstroMeaningPopover';
 import styles from '../../css/styles.less';
 
-const LIST_POINTS = [
-    AstroConst.ASC, AstroConst.MC, AstroConst.DESC, AstroConst.IC,
-	AstroConst.SUN, AstroConst.MOON, AstroConst.MERCURY, AstroConst.VENUS, 
-	AstroConst.MARS, AstroConst.JUPITER, AstroConst.SATURN, 
-	AstroConst.URANUS, AstroConst.NEPTUNE, AstroConst.PLUTO, 
-	AstroConst.CHIRON, AstroConst.NORTH_NODE, AstroConst.SOUTH_NODE, 
-	AstroConst.DARKMOON, AstroConst.PURPLE_CLOUDS, AstroConst.SYZYGY, AstroConst.PARS_FORTUNA
-]
 
 let pars = new Set()
 let planets = new Set()
@@ -43,7 +34,7 @@ class AntisciaInfo extends Component{
 			const labelNode = (
 				<span>
 					<span style={{fontFamily: AstroConst.AstroFont}}>{one.label}</span>
-					{one.info ? <span style={{fontFamily: AstroConst.NormalFont}}>{`(${one.info})`}</span> : null}
+					{one.info ? <span style={{fontFamily: AstroConst.TextFont}}>{`(${one.info})`}</span> : null}
 				</span>
 			);
 			return wrapWithMeaning(labelNode, this.showMeaning(), buildMeaningTipByCategory('planet', id));
@@ -75,11 +66,11 @@ class AntisciaInfo extends Component{
 			);
 				let dom = (
 					<div key={`s2-${idx}`} style={{fontFamily: AstroConst.AstroFont}}>
-						<span style={{fontFamily: AstroConst.NormalFont}}>{title}&nbsp;</span>
+						<span style={{fontFamily: AstroConst.TextFont}}>{title}&nbsp;</span>
 						{this.renderLabel(labelA, obj.idA)}<span data-horosa-i18n="aspinfo">&nbsp;与&nbsp;</span>
-						<span style={{fontFamily: AstroConst.NormalFont}}>{innerTitle}&nbsp;</span>
+						<span style={{fontFamily: AstroConst.TextFont}}>{innerTitle}&nbsp;</span>
 						{this.renderLabel(labelB, obj.idB)}<span data-horosa-i18n="aspattail">&nbsp;成映点&nbsp;</span>
-						<span style={{fontFamily: AstroConst.NormalFont}}>误差{Math.round(obj.delta * 1000) / 1000}</span>
+						<span style={{fontFamily: AstroConst.TextFont}}>误差{Math.round(obj.delta * 1000) / 1000}</span>
 					</div>
 				);
 			divs.push(dom);
@@ -104,11 +95,11 @@ class AntisciaInfo extends Component{
 			);
 				let dom = (
 					<div key={`s4-${idx}`} style={{fontFamily: AstroConst.AstroFont}}>
-						<span style={{fontFamily: AstroConst.NormalFont}}>{title}&nbsp;</span>
+						<span style={{fontFamily: AstroConst.TextFont}}>{title}&nbsp;</span>
 						{this.renderLabel(labelA, obj.idA)}<span data-horosa-i18n="aspinfo">&nbsp;与&nbsp;</span>
-						<span style={{fontFamily: AstroConst.NormalFont}}>{innerTitle}&nbsp;</span>
+						<span style={{fontFamily: AstroConst.TextFont}}>{innerTitle}&nbsp;</span>
 						{this.renderLabel(labelB, obj.idB)}<span data-horosa-i18n="aspattail">&nbsp;成反映点&nbsp;</span>
-						<span style={{fontFamily: AstroConst.NormalFont}}>误差{Math.round(obj.delta * 1000) / 1000}</span>
+						<span style={{fontFamily: AstroConst.TextFont}}>误差{Math.round(obj.delta * 1000) / 1000}</span>
 					</div>
 				);
 			divs.push(dom);
@@ -144,7 +135,7 @@ class AntisciaInfo extends Component{
 
 		let height = this.props.height ? this.props.height : '100%';
 		let style = {
-			height: (height-130) + 'px',
+			height: (height-40) + 'px',   // 页签栏以下整段都给它,底边与同组其他页的右栏平齐
 			overflowY:'auto', 
 			overflowX:'hidden',
 		};

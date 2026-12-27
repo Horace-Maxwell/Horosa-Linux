@@ -3,6 +3,7 @@ from datetime import datetime
 
 import cherrypy
 import jsonpickle
+import swisseph as swe
 
 from websrv.helper import enable_crossdomain
 from astrostudy import clock
@@ -24,7 +25,6 @@ from websrv.kentang.kinastro_common import (
     format_timezone_label,
     timezone_to_float,
     civil_ymd_valid,
-    vendor_civil_date,
     vendor_civil_ymd,
     vendor_greg_ymd,
 )
@@ -32,7 +32,7 @@ from websrv.kentang.kinastro_common import (
 
 ensure_kinastro_path()
 
-from astro.qizheng.calculator import compute_chart  # noqa: E402
+from astro.qizheng.calculator import _get_hour_branch, compute_chart  # noqa: E402
 from astro.qizheng.constants import (  # noqa: E402
     EARTHLY_BRANCHES,
     TWENTY_EIGHT_MANSIONS_ANCIENT,
@@ -40,7 +40,8 @@ from astro.qizheng.constants import (  # noqa: E402
     ZODIAC_SIGN_ELEMENTS,
 )
 from astro.qizheng.ming_gong_interp import get_li_ming_text, get_planet_in_ming_text  # noqa: E402
-from astro.qizheng.qizheng_electional import ACTIVITY_TYPES, find_auspicious_dates  # noqa: E402
+from astrostudy.civil_calendar import astro_year
+from astrostudy.qizheng_day_rating import ACTIVITY_TYPES, rate_dates  # noqa: E402
 from astro.qizheng.qizheng_dasha import compute_dasha  # noqa: E402
 from astro.qizheng.qizheng_transit import compute_transit, compute_transit_now  # noqa: E402
 from astro.qizheng.shensha import compute_shensha, get_bazi_stems_branches  # noqa: E402
@@ -309,9 +310,9 @@ def _transit_to_dict(result):
 def _electional_to_dict(result):
     data = json_safe(result)
     dates = []
-    for item in data.get("rated_dates", [])[:30]:
+    for item in data.get("rated_dates", []):
         dates.append(display_safe({
-            "date": vendor_civil_date(item.get("date")),
+            "date": item.get("date"),
             "weekday": item.get("weekday"),
             "stemBranch": item.get("stem_branch"),
             "score": item.get("score"),
@@ -323,11 +324,11 @@ def _electional_to_dict(result):
     criteria = data.get("criteria") or "general"
     activity = ACTIVITY_TYPES.get(criteria, ACTIVITY_TYPES["general"])
     return display_safe({
-        "startDate": vendor_civil_date(data.get("start_date")),
-        "endDate": vendor_civil_date(data.get("end_date")),
+        "startDate": data.get("start_date"),
+        "endDate": data.get("end_date"),
         "criteria": criteria,
         "criteriaName": activity.get("cn"),
-        "bestDate": vendor_civil_date(data.get("best_date")),
+        "bestDate": data.get("best_date"),
         "ratedDates": dates,
     })
 
@@ -396,7 +397,7 @@ def _build_sections(pan):
                     "星次": item.get("signChinese"),
                     "宫头": item.get("cuspText"),
                     "星曜": [p.get("name") for p in item.get("planets", [])],
-                    "神煞": item.get("shensha", [])[:8],
+                    "神煞": item.get("shensha", []),
                 })
                 for item in qz.get("houses", [])
             ],
@@ -456,7 +457,7 @@ def _build_sections(pan):
                         "宜": item.get("suitableFor"),
                         "忌": item.get("avoid"),
                     })
-                    for item in electional.get("ratedDates", [])[:12]
+                    for item in electional.get("ratedDates", [])
                 ],
             ],
         })
@@ -488,7 +489,7 @@ def _build_sections(pan):
             "title": "张果断语",
             "rows": [
                 row(f"{item.get('star')}临{item.get('branch')}", f"{item.get('reading_type') or item.get('readingType')}｜{item.get('description')}")
-                for item in qz.get("zhangguo", {}).get("readings", [])[:24]
+                for item in qz.get("zhangguo", {}).get("readings", [])
             ],
         })
     if qz.get("mingGong", {}).get("items"):
@@ -524,13 +525,35 @@ class QiZhengKinSrv:
             return jsonpickle.encode({"ResultCode": -1, "Result": "qizheng kinastro calculation failed"}, unpicklable=False)
 
 
+def _hour_clock(data, julian_day, lon, timezone_value, dt):
+    """定时辰用的钟:返回 (相对钟表时刻移动的天数, 时, 分)。
+
+    与主盘四柱同一口径:缺省按真太阳时(经度时差 + 均时差);「直接时间」「春分定卯时」按钟表。
+    星曜、上升用的始终是绝对时刻,不受这里影响。
+    """
+    if to_int(data.get("timeAlg"), 0) in (1, 2):
+        return 0.0, dt.hour, dt.minute
+    shift = lon / 360.0 - timezone_value / 24.0 + float(swe.time_equ(julian_day))
+    minutes = int((dt.hour * 60 + dt.minute + dt.second / 60.0 + shift * 1440.0) // 1) % 1440
+    return shift, minutes // 60, minutes % 60
+
+
+def _pillar_year(greg_year, greg_month, solar_month):
+    """年柱所属的年(天文年):立春换年。立春前(子月、丑月)的一、二月仍属上一年。
+
+    vendor 直接拿公历年起年柱,每年一月到立春之间年柱、月柱都会多算一年;公元前的历史纪年也差一年,
+    所以这里用换算过的格里历天文年。
+    """
+    return greg_year - 1 if greg_month <= 2 and solar_month in (11, 12) else greg_year
+
+
 def compute_qizheng_kin_pan(data):
     """请求体 → 七政四余(kinastro 引擎)整盘。HTTP 入口与测试共用。"""
     dt = parse_datetime(data)
     timezone_value = timezone_to_float(data.get("zone") or data.get("timezone"), 8.0)
     lat = coord_to_float(data.get("gpsLat") or data.get("lat"), 0.0)
     lon = coord_to_float(data.get("gpsLon") or data.get("lon"), 0.0)
-    location_name = clean_text(data.get("pos") or data.get("locationName") or data.get("location"), "星阙地点")
+    location_name = clean_text(data.get("pos") or data.get("locationName") or data.get("location"), "未命名地点")
     gender_value = _gender_vendor(data.get("gender"))
     date_text, time_text = _fmt_time(data, dt)
 
@@ -553,42 +576,46 @@ def compute_qizheng_kin_pan(data):
     #   after23NewDay=0「24点算第二天」=23時仍守今(jd 不變)
     # v2.2.1 第二全局开关 lateZi(hour_gan_use_next_day):
     #   lateZi=1(默认): 時柱跨日按"次日日干"起子時(=庚子,與 lunar.js Exact 一致)
-    #   lateZi=0: 時柱跟日柱一致(同一 cdate 的日干起子時)
+    #   lateZi=0: 時柱用當日(鐘面那一天)日干起子時,與日柱是否進位無關
     # 仅 hour==23 时两开关生效,其它 23 小时一律 NO-OP。
     _db = day_boundary_of(data)
     after23 = _db["after23NewDay"]
     late_zi = _db["lateZiHourUseNextDay"]
-    jd_for_day = chart.julian_day + (1.0 if dt.hour == 23 and after23 else 0.0)
-    if dt.hour == 23:
+    hour_shift, solar_hour, solar_minute = _hour_clock(data, chart.julian_day, lon, timezone_value, dt)
+    hour_branch = _get_hour_branch(solar_hour, solar_minute)
+    jd_solar = chart.julian_day + hour_shift
+    jd_for_day = jd_solar + (1.0 if solar_hour == 23 and after23 else 0.0)
+    if solar_hour == 23:
         if late_zi:
             # lateZi=1: 时柱用次日日干起子时
-            jd_for_hour = chart.julian_day + 1.0
+            jd_for_hour = jd_solar + 1.0
         else:
-            # lateZi=0: 时柱跟日柱一致
-            jd_for_hour = jd_for_day
+            # lateZi=0: 时柱用当日(钟面那一天)日干起子时;23 点换日时日柱已进次日,时柱不跟
+            jd_for_hour = jd_solar
     else:
-        jd_for_hour = chart.julian_day
+        jd_for_hour = jd_solar
+    pillar_year = _pillar_year(birth_gy, birth_gm, chart.solar_month)
     shensha = compute_shensha(
-        dt.year,
+        pillar_year,
         chart.solar_month,
         jd_for_day,
-        chart.hour_branch,
+        hour_branch,
         timezone_value,
         chart.ming_gong_branch,
     )
     # 八字四柱:日柱用 jd_for_day,時柱用 jd_for_hour(獨立計算)。
     bazi_day_part = get_bazi_stems_branches(
-        dt.year,
+        pillar_year,
         chart.solar_month,
         jd_for_day,
-        chart.hour_branch,
+        hour_branch,
         timezone_value,
     )
     bazi_hour_part = get_bazi_stems_branches(
-        dt.year,
+        pillar_year,
         chart.solar_month,
         jd_for_hour,
-        chart.hour_branch,
+        hour_branch,
         timezone_value,
     )
     # 覆蓋時柱: 用 jd_for_hour 算出的 hour_stem/hour_pillar 替換。
@@ -603,17 +630,10 @@ def compute_qizheng_kin_pan(data):
     if electional_criteria not in ACTIVITY_TYPES:
         electional_criteria = "general"
     es_y, es_m, es_d = _parse_civil_ymd(data.get("qizhengKinElectionalStartDate") or data.get("electionalStartDate"), (dt.year, dt.month, dt.day))
-    el_sy, el_sm, el_sd = vendor_greg_ymd(es_y, es_m, es_d)
-    el_ey, el_em, el_ed = vendor_greg_ymd(es_y, es_m, es_d, add_days=electional_days - 1)
-    electional = find_auspicious_dates(
-        el_sy,
-        el_sm,
-        el_sd,
-        el_ey,
-        el_em,
-        el_ed,
-        timezone=timezone_value,
-        criteria=electional_criteria,
+    # 逐日打分按《协纪辨方书》月表取神煞(astrostudy/qizheng_day_rating);禄神取本命年干
+    electional = rate_dates(
+        (astro_year(es_y), es_m, es_d), electional_days,
+        timezone=timezone_value, criteria=electional_criteria, natal_stem=str(bazi_day_part.get("year_pillar") or "")[:1] or None,   # year_stem 是 0–9 的序号,表按天干字查
     )
 
     transit_mode = clean_text(data.get("qizhengKinTransitMode") or data.get("transitMode"), "none")
@@ -666,8 +686,8 @@ def compute_qizheng_kin_pan(data):
             "liming": chart.liming_lon,
             "limingText": _fmt_degree(chart.liming_lon),
             "solarMonth": chart.solar_month,
-            "hourBranch": chart.hour_branch,
-            "hourBranchName": EARTHLY_BRANCHES[chart.hour_branch],
+            "hourBranch": hour_branch,
+            "hourBranchName": EARTHLY_BRANCHES[hour_branch],
             "mingGongBranch": chart.ming_gong_branch,
             "mingGongBranchName": ming_branch_name,
         }),

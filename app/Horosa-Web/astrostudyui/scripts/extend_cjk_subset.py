@@ -15,6 +15,9 @@
 用法:
     python3 scripts/extend_cjk_subset.py --regular <NotoSansCJKsc-Regular.otf> --bold <NotoSansCJKsc-Bold.otf>
     python3 scripts/extend_cjk_subset.py --list            只列出要补的字(不要源字体,不改文件)
+    python3 scripts/extend_cjk_subset.py --japanese <NotoSansJP-Regular.ttf> <NotoSansJP 可变字体或 Bold.ttf>
+        补日本用字(JIS X 0208 两级汉字 + 常用汉字 + 日文对照表里出现的字;日本字形取 Noto Sans JP,同为 OFL-1.1、度量相同):
+        导出的 PDF 可以是日文,「働・込・扱・枠」这类日本才用的字缺了,日文 PDF 里就是方框
 不给源字体时从 Noto 官方仓库下载到临时目录(OFL-1.1,允许再分发与嵌入;见 THIRD_PARTY_NOTICES.md)。
 补完后重跑 `npm run build:pdf-glyph-fallback`(对照表按字体重算),再跑 aiExportPdfVector 一组测试。
 """
@@ -22,6 +25,7 @@
 import argparse
 import json
 import os
+import re
 import sys
 import tempfile
 import unicodedata
@@ -52,6 +56,19 @@ TEXT_EXT = (".js", ".jsx", ".json", ".py", ".txt", ".csv", ".tsv", ".md", ".java
 SKIP_DIR = {"node_modules", "__tests__", "__pycache__", "dist", "dist-file", ".umi", ".umi-production", "target",
             "tests", "test", ".git", "swefiles", "fonts", "build", ".horosa-cache"}
 MAX_FILE_BYTES = 60 * 1024 * 1024
+# 与语料守卫 pdfFontCorpusCoverage.test.js 同口径:英文 / 日文对照表与繁 → 简逐字表只管界面显示、不进导出,
+# 只作正则区间端点出现的码位不是正文用字 —— 两类都不补
+# 拼音对照表(字 → 读音)只供按拼音搜,同样不印
+EN_TABLES = re.compile(r"(?:scriptConvert[\\/](?:(?:en|ja)[\\/][^\\/]+\.json|enT2s\.js)|data[\\/]pinyinChars\.json)$")
+RANGE_SENTINELS = {0x4DBF, 0x9FFF}
+# 姓名学的康熙笔画表按用户输入的字查,印出来的是用户自己的姓名;拆字说明会写出部首字,所以这个文件只取部首字那一行
+STROKE_TABLE = re.compile(r"components[\\/]xingming[\\/]data[\\/]kangxiStrokes\.js$")
+RADICAL_LINE = re.compile(r"^export const RADICAL_CHARS = .*$", re.M)
+JA_TABLES = os.path.join(UI_ROOT, "src", "utils", "scriptConvert", "ja")
+# 2010 年新增的常用汉字(塡・剝・頰 几个不在 JIS X 0208,单列)
+JOYO_2010 = ("挨曖宛嵐畏萎椅彙茨咽淫唄鬱怨媛艶旺岡臆俺苛牙瓦楷潰諧崖蓋骸柿顎葛釜鎌韓玩伎亀毀畿臼嗅巾僅錦惧串窟熊詣憬稽隙桁拳鍵舷股虎錮"
+             "勾梗喉乞傲駒頃痕沙挫采塞埼柵刹拶斬恣摯餌鹿叱嫉腫呪袖羞蹴憧拭尻芯腎須裾凄醒脊戚煎羨腺詮箋膳狙遡曽爽痩踪捉遜汰唾堆戴誰旦綻緻酎貼嘲捗椎爪鶴諦"
+             "溺塡妬賭藤瞳栃頓貪丼那奈梨謎鍋匂虹捻罵剝箸氾汎阪斑眉膝肘阜訃蔽餅璧蔑哺蜂貌頰睦勃昧枕蜜冥麺冶弥闇喩湧妖瘍沃拉辣藍璃慄侶瞭瑠呂賂弄籠麓脇")
 MAX_ERR = 1.0          # cu2qu 允许误差(与 Bold 子集同)
 
 
@@ -79,15 +96,20 @@ def scan_missing(have, fallback):
                 if not fn.lower().endswith(TEXT_EXT):
                     continue
                 p = os.path.join(dp, fn)
+                if EN_TABLES.search(p):
+                    continue
                 try:
                     if os.path.getsize(p) > MAX_FILE_BYTES:
                         continue
                     text = open(p, encoding="utf-8", errors="ignore").read()
                 except OSError:
                     continue
+                if STROKE_TABLE.search(p):
+                    m = RADICAL_LINE.search(text)
+                    text = m.group(0) if m else ""
                 for ch in set(text):
                     cp = ord(ch)
-                    if not is_bmp_han(cp) or cp in have or ch in fallback:
+                    if not is_bmp_han(cp) or cp in RANGE_SENTINELS or cp in have or ch in fallback:
                         continue
                     nk = unicodedata.normalize("NFKC", ch)
                     if nk != ch and all(ord(c) in have for c in nk):
@@ -96,6 +118,39 @@ def scan_missing(have, fallback):
                     if len(files) < 3:
                         files.append(os.path.relpath(p, WEB_ROOT))
     return found
+
+
+def japanese_codepoints():
+    """日本用字:JIS X 0208 两级汉字 + 2010 年新增常用汉字 + 日文对照表里出现的、日本写得出的基本平面汉字"""
+    want = {ord(c) for c in JOYO_2010}
+    for row in range(16, 85):          # 第 16 ~ 47 区 = 第一水准,48 ~ 84 区 = 第二水准(辻褄、躊躇、贅沢 这类常用词的字在第二水准)
+        for cell in range(1, 95):
+            try:
+                want.add(ord(bytes([0xA0 + row, 0xA0 + cell]).decode("euc_jp")))
+            except UnicodeDecodeError:
+                continue
+    for fn in sorted(os.listdir(JA_TABLES)):
+        if fn.endswith(".json") and fn != "kanji.json":
+            for ch in set(open(os.path.join(JA_TABLES, fn), encoding="utf-8").read()):
+                try:
+                    ch.encode("cp932")
+                except UnicodeEncodeError:
+                    continue
+                if is_bmp_han(ord(ch)):
+                    want.add(ord(ch))
+    return want
+
+
+def weight_instance(path, wght, tmp):
+    """可变字体取一档字重,存成静态字体;本来就是静态的原样返回"""
+    font = TTFont(path)
+    if "fvar" not in font:
+        font.close()
+        return path
+    from fontTools.varLib import instancer
+    dst = os.path.join(tmp, "wght-%d.ttf" % wght)
+    instancer.instantiateVariableFont(font, {"wght": wght}).save(dst)
+    return dst
 
 
 def quadratic_glyphs(src_path, cps):
@@ -114,6 +169,7 @@ def quadratic_glyphs(src_path, cps):
     sub.subset(font)
     cmap = font.getBestCmap()
     glyph_set = font.getGlyphSet()
+    from_cff = "CFF " in font          # CFF 与 glyf 的轮廓方向相反;源字体已是 glyf 的不倒
     hmtx = font["hmtx"]
     out = {}
     for cp in sorted(cps):
@@ -121,7 +177,7 @@ def quadratic_glyphs(src_path, cps):
         if not name:
             continue
         pen = TTGlyphPen(glyph_set)
-        glyph_set[name].draw(Cu2QuPen(pen, MAX_ERR, reverse_direction=True))
+        glyph_set[name].draw(Cu2QuPen(pen, MAX_ERR, reverse_direction=from_cff))
         g = pen.glyph()
         g.recalcBounds(None)
         data = g.compile(None)
@@ -180,9 +236,10 @@ def source_font(given, weight, tmp):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--regular", default="", help="NotoSansCJKsc-Regular.otf 的路径")
-    ap.add_argument("--bold", default="", help="NotoSansCJKsc-Bold.otf 的路径")
+    ap.add_argument("--regular", default="", help="NotoSansCJKsc-Regular.otf 的路径(Noto Sans SC 可变字体也行)")
+    ap.add_argument("--bold", default="", help="NotoSansCJKsc-Bold.otf 的路径(Noto Sans SC 可变字体也行)")
     ap.add_argument("--list", action="store_true", help="只列出要补的字,不改文件")
+    ap.add_argument("--japanese", nargs=2, metavar=("REGULAR", "BOLD"), default=None, help="补日本用字:Noto Sans JP 的常规体与粗体(可变字体也行)")
     args = ap.parse_args()
 
     have = codepoints_of(REGULAR)
@@ -190,7 +247,9 @@ def main():
         sys.exit("❌ 两份子集的码位集合已经不一致,先用 build_cjk_bold_subset.py 重出 Bold")
     fallback = json.load(open(FALLBACK, encoding="utf-8"))
     missing = scan_missing(have, fallback)
-    print("字体码位 %d;语料里接不住的基本平面汉字 %d 个" % (len(have), len(missing)))
+    if args.japanese:
+        missing = {chr(cp): ["(日本用字)"] for cp in japanese_codepoints() - have}
+    print("字体码位 %d;要补的基本平面汉字 %d 个" % (len(have), len(missing)))
     if args.list or not missing:
         for ch in sorted(missing):
             print("  U+%04X %s  %s" % (ord(ch), ch, missing[ch][0]))
@@ -199,8 +258,11 @@ def main():
         return
 
     with tempfile.TemporaryDirectory(prefix="horosa-cjk-src-") as tmp:
-        src_r = source_font(args.regular, "Regular", tmp)
-        src_b = source_font(args.bold, "Bold", tmp)
+        if args.japanese:
+            src_r, src_b = weight_instance(args.japanese[0], 400, tmp), weight_instance(args.japanese[1], 700, tmp)
+        else:
+            src_r = weight_instance(source_font(args.regular, "Regular", tmp), 400, tmp)
+            src_b = weight_instance(source_font(args.bold, "Bold", tmp), 700, tmp)
         want = {ord(ch) for ch in missing}
         gr = quadratic_glyphs(src_r, want)
         gb = quadratic_glyphs(src_b, want)

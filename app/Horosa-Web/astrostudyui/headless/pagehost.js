@@ -60,4 +60,4 @@ async function main(){
 	process.once('SIGINT', stop);
 }
 
-main().catch((e)=>{ process.stderr.write(`[horosa] 页面宿主起不来:${e && e.stack ? e.stack : e}\n`); process.exit(1); });
+main().catch((e)=>{ process.stderr.write(`[horosa] 页面宿主起不来：${e && e.stack ? e.stack : e}\n`); process.exit(1); });

@@ -1,692 +1,464 @@
-// 3D 星盘 · 盘面网格与文字:地球显隐、圆与刻度、宫 / 星座 / 经纬度 / 行星 / 相位文字、行星与相位网格、轴线与宫位
+// 3D 星盘 · 盘面网格:黄道盘、经纬网、宫位、星体与名牌、相位线、四轴、地平 / 赤道 / 子午 / 卯酉圈
 // 从 Astro3D.js 按职责拆出的 Astro3D 方法:this 仍是 Astro3D 实例,门面里 mixinMethods(Astro3D, …) 原样挂回原型(与写在类里等价)。
 // 读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
 import * as THREE from 'three';
-import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry';
+import { Line2 } from 'three/examples/jsm/lines/Line2';
+import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry';
+import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial';
 import * as AstroConst from '../../../constants/AstroConst';
-import { astro3dSpriteLabelsEnabled } from '../../../utils/perfFlags';
-import { sph } from '../sphMath';
-import { makeTextSprite, makeStarSprite } from '../labelSprite';
 import * as AstroText from '../../../constants/AstroText';
 import * as AstroHelper from '../../astro/AstroHelper';
-import { getPosOffset } from './bodyScale';
-import { SUN_INTENSITY_DEFAULT, colorToHex } from './sceneConst';
+import { lineAspectsOf } from '../../../utils/aspectLines';
+import { sph } from '../sphMath';
+import { makeTextSprite, makeStarSprite, makeBadgeSprite } from '../labelSprite';
+import { SUN_INTENSITY_DEFAULT, STYLE_PLAIN, colorToHex, ringOf, styleOf } from './sceneConst';
+import { signColor, aspectColor, planetColor, brassMatcap, beadMatcap } from './skyPalette';
+import { equatorPoint, spreadLabels } from './skyFrames';
+import { horizonQuaternion } from './globe';
+
+const D = Math.PI / 180;
+const ANGLES = [AstroConst.ASC, AstroConst.DESC, AstroConst.MC, AstroConst.IC];
+const ANGLE_TEXT = { [AstroConst.ASC]: 'Asc', [AstroConst.DESC]: 'Dsc', [AstroConst.MC]: 'MC', [AstroConst.IC]: 'IC' };
+
+function circlePoints(at, n = 180){
+	const out = [];
+	for(let i = 0; i <= n; i += 1){ const p = at((360 * i) / n); out.push(p.x, p.y, p.z); }
+	return out;
+}
 
 export const chartMeshMethods = {
-	hideEarthAxes(){
-		if(this.chartOpt['地球自转轴']){
-			let found = false;
-			this.earthGroup.children.map((item, idx)=>{
-				if(item === this.earthAxes){
-					found = true;
-				}
-			});
-			if(!found){
-				this.earthGroup.add(this.earthAxes);
-			}
-		}else{
-			this.earthGroup.remove(this.earthAxes);
-		}
-	},
+	// 随画布放大而放大的尺寸单位(名牌、星点、环的粗细)
+	unit(){ return Math.min(1.7, Math.max(0.72, this.radius / 430)); },
 
-	hideEarth(){
-		if((this.chartDispNum & AstroConst.CHART_3D_EARTH) !== AstroConst.CHART_3D_EARTH ||
-			this.earthMesh === undefined || this.earthMesh === null){
-			return;
-		}
-		if(this.chartOpt['隐藏地球']){
-			this.earthGroup.remove(this.earthMesh);
-		}else{
-			let found = false;
-			this.earthGroup.children.map((item, idx)=>{
-				if(item === this.earthMesh){
-					found = true;
-				}
-			});
-			if(!found){
-				this.earthGroup.add(this.earthMesh);
-			}
-		}
-	},
+	plain(){ return styleOf(this.chartOpt) === STYLE_PLAIN; },
+	ring(){ return ringOf(styleOf(this.chartOpt)); },
 
-	hideEarthPlanets(){
-		if(this.chartOpt['隐藏地球附近星体']){
-			this.planetEarthMap.forEach((mesh)=>{
-				this.skyGroup.remove(mesh);
-			})
-		}else{
-			this.planetEarthMap.forEach((mesh)=>{
-				this.skyGroup.add(mesh);
-			})
-		}
-	},
+	lineColor(){ return this.chartOpt['天球线条颜色'] || this.pal.line; },
+	textColor(){ return this.chartOpt['文本颜色'] || this.pal.text; },
 
-	genEarth(){
-		if(this.earthAxes === undefined || this.earthAxes === null){
-			let r = this.radius + 100;
-			let vec1 = new THREE.Vector3(0, r, 0);
-			let vec2 = new THREE.Vector3(0, -r, 0);
-			let dir = new THREE.Vector3().subVectors(vec1, vec2).normalize();
-			let length = r*2;
-			let hLen = 15;
-			let hWid = 5;
-			let hex = AstroConst.Astro3DColor.AxesColor;
-			this.earthAxes = new THREE.ArrowHelper(dir, vec2, length, hex, hLen, hWid);
-		}
-
-		if((this.chartDispNum & AstroConst.CHART_3D_EARTH) !== AstroConst.CHART_3D_EARTH){
-			return;
-		}
-
-		let name = 'Earth';
-		if(this.chartOpt['有云地球']){
-			name = 'EarthCloud';
-		}
-		let mesh = this.planetMeshMap.get(name);
-		if(mesh){
-			let tmp = this.earthMesh;
-			if(tmp){
-				this.earthGroup.remove(tmp);
-			}
-			let r = this.chartOpt['地球半径'];
-			this.earthMesh = mesh.clone();
-			this.earthMesh.position.set(0, 0, 0);
-			let ratio = r / mesh.geometry.boundingBox.max.y;
-			this.earthMesh.scale.set(ratio, ratio, ratio);
-
-			let mc = AstroHelper.getObject(this.chartObj, AstroConst.MC);
-			let gpslon = this.chartObj.params.gpsLon;
-			if(gpslon === undefined || gpslon === null){
-				gpslon = this.fields.gpsLon.value;
-			}
-			let delta = mc.lon - gpslon;
-			this.earthMesh.rotateY(delta * Math.PI / 180);
-			// WS-1b:记建盘自转角(补间以此为基准反解姿态;_vDelta 为补间中间态)
-			this.earthMesh.userData._mcDelta = delta;
-
-			this.earthGroup.add(this.earthMesh);
-			if(tmp){
-				tmp.geometry.dispose();
-				tmp.material.dispose();
-			}
-		}
-
-	},
-
-	genFullCircle(radius, color){
-		let circle = new THREE.EllipseCurve(0, 0, radius, radius,
-			0, 2*Math.PI, false, 0);
-		let points = circle.getPoints(50);
-		let geometry = new THREE.BufferGeometry().setFromPoints( points );
-		let material = new THREE.LineBasicMaterial( { color : color } );
-		let line = new THREE.Line(geometry, material);
+	/** 有粗细的连线(像素宽,不随远近变细) */
+	fatLine(flat, color, width, opacity = 1){
+		const geometry = new LineGeometry();
+		geometry.setPositions(flat);
+		const material = new LineMaterial({ color: new THREE.Color(color), linewidth: width, transparent: true, opacity, depthWrite: false });
+		material.fog = true;
+		const line = new Line2(geometry, material);
+		line.computeLineDistances();
+		material.userData.base = opacity;
 		return line;
 	},
 
-	genCircle(radius, color, degree){
-		let circle = null;
-		let points = null;
-		if(degree !== undefined && degree !== null){
-			if(degree % 30 === 0){
-				circle = new THREE.EllipseCurve(0, 0, radius, radius,
-					0, 2*Math.PI, false, 0);
-				points = circle.getPoints(50);
-			}else if(degree % 10 === 0){
-				circle = new THREE.EllipseCurve(0, 0, radius, radius,
-					-1.5*Math.PI/180, 1.5*Math.PI/180, false, 0);
-				points = circle.getPoints(3);
-			}else if(degree % 5 === 0){
-				circle = new THREE.EllipseCurve(0, 0, radius, radius,
-					-1*Math.PI/180, 1*Math.PI/180, false, 0);
-				points = circle.getPoints(3);
-			}else{
-				circle = new THREE.EllipseCurve(0, 0, radius, radius,
-					-0.5*Math.PI/180, 0.5*Math.PI/180, false, 0);
-					points = circle.getPoints(3);
-			}
-		}else{
-			circle = new THREE.EllipseCurve(0, 0, radius, radius,
-				0, 2*Math.PI, false, 0);
-			points = circle.getPoints(50);
-		}
-		let geometry = new THREE.BufferGeometry().setFromPoints( points );
-		let material = new THREE.LineBasicMaterial( { color : color } );
-		let line = new THREE.Line(geometry, material);
-		return line;
+	thinLine(verts, color, opacity){
+		const geometry = new THREE.BufferGeometry();
+		geometry.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+		const material = new THREE.LineBasicMaterial({ color: new THREE.Color(color), transparent: true, opacity, depthWrite: false });
+		material.userData.base = opacity;
+		return new THREE.LineSegments(geometry, material);
 	},
 
-	genDegree(radius, color, degree){
-		let circle = null;
-		let points = null;
-		if(degree !== undefined && degree !== null){
-			if(degree % 10 === 0){
-				circle = new THREE.EllipseCurve(0, 0, radius, radius,
-					-1.5*Math.PI/180, 1.5*Math.PI/180, false, 0);
-				points = circle.getPoints(3);
-			}else if(degree % 5 === 0){
-				circle = new THREE.EllipseCurve(0, 0, radius, radius,
-					-1*Math.PI/180, 1*Math.PI/180, false, 0);
-				points = circle.getPoints(3);
-			}else{
-				circle = new THREE.EllipseCurve(0, 0, radius, radius,
-					-0.5*Math.PI/180, 0.5*Math.PI/180, false, 0);
-					points = circle.getPoints(3);
-			}
-		}else{
-			circle = new THREE.EllipseCurve(0, 0, radius, radius,
-				0, 2*Math.PI, false, 0);
-			points = circle.getPoints(50);
-		}
-		let geometry = new THREE.BufferGeometry().setFromPoints( points );
-		let material = new THREE.LineBasicMaterial( { color : color } );
-		let line = new THREE.Line(geometry, material);
-		return line;
-	},
-
-	genText(text, size){
-		let cl = this.chartOpt['文本颜色'];
-		let sz = 5;
-		if(size){
-			sz = size;
-		}
-		if(astro3dSpriteLabelsEnabled()){
-			// worldSize×1.5:TextGeometry 的 size 是字面高,sprite 含行高留白,系数对齐观感
-			return makeTextSprite(text, { worldSize: sz * 1.5, color: cl, minLuma: 0.55 });
-		}
-		let txtGeom = new TextGeometry(text, {
-			font: this.normalFont,
-			size: sz,
-			height: 1,
-			curveSegments: 12,
-			bevelEnabled: false,
-			bevelThickness: 0.1,
-			bevelSize: 0,
-			bevelOffset: 0,
-			bevelSegments: 0
-		});
-
-		var material = new THREE.MeshBasicMaterial( { color: cl } );
-		material.mtype = 'TextMesh';
-		var mesh = new THREE.Mesh(txtGeom,  material);
+	brassRing(radius, tube){
+		const mesh = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 14, 240), this.brassMaterial());
+		mesh.rotation.x = Math.PI / 2;
 		return mesh;
 	},
 
-	genHouseText(text){
-		let cl = this.chartOpt['文本颜色'];
-		if(astro3dSpriteLabelsEnabled()){
-			return makeTextSprite(text, { worldSize: 15 * 1.5, color: cl, minLuma: 0.55 });
-		}
-		let txtGeom = new TextGeometry(text, {
-			font: this.normalFont,
-			size: 15,
-			height: 1,
-			curveSegments: 12,
-			bevelEnabled: false,
-			bevelThickness: 0.1,
-			bevelSize: 0,
-			bevelOffset: 0,
-			bevelSegments: 0
-		});
-
-		var material = new THREE.MeshBasicMaterial( { color: cl } );
-		material.mtype = 'TextMesh';
-		var mesh = new THREE.Mesh(txtGeom, material);
-		return mesh;
+	brassMaterial(){
+		return new THREE.MeshMatcapMaterial({ matcap: brassMatcap(this.pal) });
 	},
 
-	genSignText(degree){
-		let idx = Math.floor(degree / 30);
-		let sig = AstroConst.LIST_SIGNS[idx];
-		let text = AstroText.AstroMsg[sig];
-		let color = AstroConst.Astro3DColor[sig];
-		if(astro3dSpriteLabelsEnabled()){
-			// 星座字形走 ywastrochart 网页字体(与 2D 盘同源;ensureAstroFont 已在 init 预热)
-			return makeTextSprite(text, { worldSize: 20 * 1.5, color: color, fontFamily: 'ywastrochart', minLuma: 0.6, glow: true });
-		}
-		let txtGeom = new TextGeometry(text, {
-			font: this.chartFont,
-			size: 20,
-			height: 1,
-			curveSegments: 12,
-			bevelEnabled: false,
-			bevelThickness: 0.1,
-			bevelSize: 0,
-			bevelOffset: 0,
-			bevelSegments: 0
-		});
-
-		var mesh = new THREE.Mesh(txtGeom, new THREE.MeshBasicMaterial( { color: color } ) );
-		return mesh;
+	// 汉字名牌(恒星、方位、圈名)整句换成当前界面的说法;scope = 译表分区(二十八宿用宿名那一份)。度数与星曜字形不换
+	text(str, size, color, family, scope = 'astrochart3D'){
+		const sprite = makeTextSprite(str, { worldSize: size * this.unit(), color, fontFamily: family, scope: /[㐀-鿿]/.test(str) ? scope : undefined });
+		sprite.material.depthWrite = false;
+		sprite.renderOrder = 4;
+		return this.steady(sprite);
 	},
 
-	initLonLine(R, color, needSig){
-		// WS-0 几何合并:旧实现 360 度×(1 Group+1 Line) = 720+ 场景对象、360 draw call
-		// (sky+earth 两套即 700+),是 draw call 数百的主源。改为顶点预旋转到位后合入单
-		// BufferGeometry → 1 个 LineSegments = 1 draw call;渲染结果逐像素等价
-		// (旧路径:EllipseCurve XY 面小弧 + grp.rotateY(i°) ≡ sph(i, ±half, R) 直算)。
-		// 文字/星座符号保留独立对象(每 15° 一个,数量少;朝向等价:同轴 rotY 可加,
-		// 原「父 rotY(i)∘子 rotY(90°)」= 单对象 rotY(90°+i°))。
-		let group = new THREE.Group();
-		const verts = [];
-		const N_SEG = 3;
+	initSkyBall(){
+		const R = this.radius;
+		// 天球没有球面:只有圈和线,看得穿
+		this.initRealCircles();
+		this.initGraticule(R);
+		this.initWheel(R);
+		this.initHouses(R);
+		this.initPlanets(R, this.planetMap, false);
+		this.initAspects();
+		this.initAxesLines();
+	},
+
+	/** 经纬网:黄纬每 30° 一圈、黄经每 30° 一条,极淡,只给球一点骨架 */
+	initGraticule(R){
+		if(!this.chartOpt['经纬网']){ return; }
+		const v = [];
+		const seg = (a, b)=>{ v.push(a.x, a.y, a.z, b.x, b.y, b.z); };
+		[-60, -30, 0, 30, 60].forEach((lat)=>{
+			for(let i = 0; i < 360; i += 3){ seg(sph(i, lat, R), sph(i + 3, lat, R)); }
+		});
+		for(let lon = 0; lon < 360; lon += 30){
+			for(let lat = -87; lat < 87; lat += 3){ seg(sph(lon, lat, R), sph(lon, lat + 3, R)); }
+		}
+		const mesh = this.thinLine(v, this.lineColor(), this.pal.dark ? 0.17 : 0.24);
+		mesh.name = 'lonTicksMerged';
+		this.skyGroup.add(mesh);
+	},
+
+	/** 外圈黄道盘:与平面盘同一套读法 —— 逐度刻度、十二星座分格与元素底色、两道黄铜环 */
+	initWheel(R){
+		this.wheelGroup = null;
+		if(!this.chartOpt['黄道盘']){ return; }
+		const g = new THREE.Group();
+		g.name = 'wheel';
+		this.wheelGroup = g;
+		if(this.plain()){ this.initPlainWheel(g, R); this.skyGroup.add(g); return; }
+		const RING = this.ring();
+		const u = this.unit();
+		const flat = (mesh)=>{ mesh.rotation.x = -Math.PI / 2; return mesh; };
+		const plate = flat(new THREE.Mesh(new THREE.RingGeometry(R * RING.inner, R * RING.outer, 240), new THREE.MeshBasicMaterial({ color: new THREE.Color(this.pal.plate), transparent: true, opacity: this.pal.plateAlpha, side: THREE.DoubleSide, depthWrite: false })));
+		plate.renderOrder = -2;
+		g.add(plate);
+		const div = [], ticks = [];
+		const seg = (arr, lon, a, b)=>{ const p = sph(lon, 0, R * a), q = sph(lon, 0, R * b); arr.push(p.x, p.y, p.z, q.x, q.y, q.z); };
+		for(let i = 0; i < 12; i += 1){
+			const color = signColor(this.pal, i);
+			const cell = flat(new THREE.Mesh(new THREE.RingGeometry(R * RING.inner, R * RING.outer, 24, 1, i * 30 * D, 30 * D), new THREE.MeshBasicMaterial({ color: new THREE.Color(color), transparent: true, opacity: this.pal.tintAlpha, side: THREE.DoubleSide, depthWrite: false })));
+			cell.renderOrder = -1;
+			g.add(cell);
+			seg(div, i * 30, RING.inner, RING.outer);
+			const glyph = this.text(AstroText.AstroMsg[AstroConst.LIST_SIGNS[i]], 40, color, 'ywastrochart');
+			const p = sph(i * 30 + 15, 0, R * (RING.inner + RING.outer) / 2);
+			glyph.position.set(p.x, p.y, p.z);
+			g.add(glyph);
+		}
 		for(let i = 0; i < 360; i += 1){
-			// 刻度长短与旧 genDegree 同档:10°=±1.5°,5°=±1°,其余 ±0.5°(needSig=false 的
-			// 纬网变体旧走 genCircle 全圆 —— 全仓实调仅 needSig=true 一处,统一走刻度弧)
-			const half = i % 10 === 0 ? 1.5 : (i % 5 === 0 ? 1 : 0.5);
-			let prev = null;
-			for(let k = 0; k <= N_SEG; k += 1){
-				const lat = -half + (2 * half * k) / N_SEG;
-				const p = sph(i, lat, R);
-				if(prev){
-					verts.push(prev.x, prev.y, prev.z, p.x, p.y, p.z);
-				}
-				prev = p;
-			}
+			const len = i % 10 === 0 ? 1 : (i % 5 === 0 ? 0.7 : 0.4);
+			seg(ticks, i, RING.inner - (RING.inner - RING.tick) * len, RING.inner);
 		}
-		const geom = new THREE.BufferGeometry();
-		geom.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-		const merged = new THREE.LineSegments(geom, new THREE.LineBasicMaterial({ color: color }));
-		merged.name = 'lonTicksMerged';
-		group.add(merged);
+		this.ringNumbers(g, (t)=>sph(t, 0, R * (RING.tick - 0.03)), this.pal.muted, 15);
+		g.add(this.thinLine(div, this.pal.brass, 0.7));
+		g.add(this.thinLine(ticks, this.pal.brass, this.pal.dark ? 0.55 : 0.7));
+		g.add(this.brassRing(R * RING.inner, 1.5 * u));
+		g.add(this.brassRing(R * RING.outer, 2.3 * u));
+		this.skyGroup.add(g);
+	},
 
+	/** 圈上的度数:黄道每 15° 一个(黄经)、赤道每 10° 一个(赤经),贴着刻度放,被名牌压住时退淡 */
+	ringNumbers(parent, at, color, size, step = 15){
+		for(let t = 0; t < 360; t += step){
+			const s = this.text(`${t}°`, size, color), p = at(t);
+			s.name = 'ringNumber';
+			s.position.set(p.x, p.y, p.z);
+			parent.add(s);
+		}
+	},
+
+	/** 简洁画法的黄道圈:两道细线夹十二星座,逐度刻度贴在里圈上,不铺底色 */
+	initPlainWheel(g, R){
+		const ring = this.ring(), color = this.lineColor();
+		const circle = (k)=>{ const v = []; for(let i = 0; i <= 240; i += 1){ const p = sph(i * 1.5, 0, R * k); v.push(p.x, p.y, p.z); } return v; };
+		g.add(this.fatLine(circle(ring.inner), color, 1.3, 0.8));
+		g.add(this.fatLine(circle(ring.outer), color, 1, 0.5));
+		const div = [], ticks = [];
+		const seg = (arr, lon, a, b)=>{ const p = sph(lon, 0, R * a), q = sph(lon, 0, R * b); arr.push(p.x, p.y, p.z, q.x, q.y, q.z); };
+		for(let i = 0; i < 12; i += 1){
+			seg(div, i * 30, ring.inner, ring.outer);
+			const glyph = this.text(AstroText.AstroMsg[AstroConst.LIST_SIGNS[i]], 27, this.pal.brass, 'ywastrochart');
+			const p = sph(i * 30 + 15, 0, R * (ring.tick + ring.outer) / 2);
+			glyph.position.set(p.x, p.y, p.z);
+			g.add(glyph);
+		}
 		for(let i = 0; i < 360; i += 1){
-			if(i % 15 === 0){
-				let txt = i + 'º';
-				let degtxt = this.genText(txt, 3);
-				const p = sph(i, 0, R);
-				degtxt.position.set(p.x, p.y, p.z);
-				degtxt.rotateY(Math.PI / 2 + i * Math.PI / 180);
-				group.add(degtxt);
-			}else if(needSig && i > 0 && (i + 1) % 15 === 0 && (i + 1) % 30 !== 0){
-				let degtxt = this.genSignText(i);
-				const p = sph(i, -5, R);
-				degtxt.position.set(p.x, p.y, p.z);
-				degtxt.rotateY(Math.PI / 2 + i * Math.PI / 180);
-				group.add(degtxt);
-			}
+			if(i % 30){ seg(ticks, i, ring.inner, ring.inner + (ring.tick - ring.inner) * (i % 10 === 0 ? 1.3 : (i % 5 === 0 ? 0.9 : 0.5))); }
 		}
-		return group;
+		this.ringNumbers(g, (t)=>sph(t, 0, R * (ring.inner - 0.045)), this.pal.muted, 15);
+		g.add(this.thinLine(div, color, 0.5));
+		g.add(this.thinLine(ticks, color, 0.42));
 	},
 
-	genLatDegText(group, r, y, deg, dirtxt){
-		for(let i=0; i<12; i++){
-			let rad = 30 * i * Math.PI / 180;
-			let degtxt = this.genText(deg+dirtxt, 2);
-			let cx = r * Math.cos(rad);
-			let cz = -r * Math.sin(rad);
-			degtxt.position.set(cx, y, cz);
-			degtxt.rotateY((30 * i + 90) * Math.PI/180);
-			group.add(degtxt);
+	/** 宫位:每个宫头一条从黄道北极到南极的半圈,盘面上一小段分格线,宫号落在宫中间 */
+	initHouses(R){
+		// 宫轴组挂名引用 + 每宫记建盘经度(补间同旋按差值转组;终帧交账整组重建)
+		if(this.houseGroup && this.houseGroup.parent){
+			this.houseGroup.parent.remove(this.houseGroup);
+			this.disposeGroupDeep(this.houseGroup);
+		}
+		const group = new THREE.Group();
+		this.houseGroup = group;
+		this.skyGroup.add(group);
+		if(!this.chartOpt['宫位线']){ return; }
+		const houses = this.chartObj.chart.houses, plain = this.plain(), RING = this.ring();
+		for(let i = 0; i < houses.length; i += 1){
+			const house = houses[i];
+			const grp = new THREE.Group();
+			const lon = house.lon;
+			const num = Number(house.id.substr(5));
+			const angular = num === 1 || num === 4 || num === 7 || num === 10;
+			grp.userData._houseId = house.id;
+			grp.userData._builtLon = lon;
+			const arc = [];
+			for(let lat = -90; lat <= 90; lat += 3){ const p = sph(lon, lat, R); arc.push(p.x, p.y, p.z); }
+			grp.add(this.fatLine(arc, this.lineColor(), plain ? 1 : (angular ? 1.7 : 1), plain ? (angular ? 0.62 : 0.34) : (angular ? 0.75 : 0.42)));
+			const a = sph(lon, 0, R * (plain ? 0.9 : 0.82)), b = sph(lon, 0, R * RING.inner);
+			grp.add(this.fatLine([a.x, a.y, a.z, b.x, b.y, b.z], this.lineColor(), angular ? 1.7 : 1, angular ? 0.8 : 0.45));
+			const label = this.text(String(num), plain ? 19 : 23, this.pal.muted);
+			const p = sph(lon + house.size / 2, 0, R * 0.88);
+			label.position.set(p.x, p.y, p.z);
+			grp.add(label);
+			group.add(grp);
 		}
 	},
 
-	initLatLine(R, color, isSky){
-		let group = new THREE.Group();
-		let sz = 1;
-		if(isSky){
-			if((this.chartDispNum & AstroConst.CHART_3D_SKYBALL_LATLINE) === AstroConst.CHART_3D_SKYBALL_LATLINE){
-				sz = 9;
-			}
-		}else{
-			if((this.chartDispNum & AstroConst.CHART_3D_EARTH_LATLINE) === AstroConst.CHART_3D_EARTH_LATLINE){
-				sz = 9;
-			}
-		}
+	// —— 星体 ——
 
-		for(let i=0; i<sz; i++){
-			let deg = i * 90 / sz
-			let y = R * Math.sin(deg * Math.PI / 180);
-			let r = R * Math.cos(deg * Math.PI / 180);
-			let lat = this.genFullCircle(r, color);
-			lat.rotateX(90 * Math.PI / 180);
-			lat.position.set(0, y, 0);
-			group.add(lat);
-
-			if(i > 0){
-				this.genLatDegText(group, r, y, deg, 'N');
-
-				lat = this.genCircle(r, color);
-				lat.rotateX(90 * Math.PI / 180);
-				lat.position.set(0, -y, 0);
-				group.add(lat);
-
-				this.genLatDegText(group, r, -y, deg, 'S');
-			}
-		}
-
-		let asc = AstroHelper.getObject(this.chartObj, AstroConst.ASC);
-		let desc = AstroHelper.getObject(this.chartObj, AstroConst.DESC);
-		let mc = AstroHelper.getObject(this.chartObj, AstroConst.MC);
-		let ic = AstroHelper.getObject(this.chartObj, AstroConst.IC);   // 曾误取 MC → IC 纬圈判据恒假、永不绘制
-		let ary = [asc.decl, mc.decl];
-		let eps = 0.00027;
-		if(isSky){
-			ary = [asc.lat, mc.lat];
-			if((this.chartDispNum & AstroConst.CHART_3D_SKYBALL_LATLINE) === AstroConst.CHART_3D_SKYBALL_LATLINE){
-				if(Math.abs(asc.lat - desc.lat) > eps){
-					ary.push(desc.lat);
-				}
-				if(Math.abs(mc.lat - ic.lat) > eps){
-					ary.push(ic.lat);
-				}
-				ary.forEach((deg)=>{
-					let y = R * Math.sin(deg * Math.PI / 180);
-					let r = R * Math.cos(deg * Math.PI / 180);
-					let lat = this.genFullCircle(r, color);
-					lat.rotateX(90 * Math.PI / 180);
-					lat.position.set(0, y, 0);
-					group.add(lat);
-				})
-			}
-		}else{
-			if((this.chartDispNum & AstroConst.CHART_3D_EARTH_LATLINE) === AstroConst.CHART_3D_EARTH_LATLINE){
-				if(Math.abs(asc.decl - desc.decl) > eps){
-					ary.push(desc.decl);
-				}
-				if(Math.abs(mc.decl - ic.decl) > eps){
-					ary.push(ic.decl);
-				}
-				ary.forEach((deg)=>{
-					let y = R * Math.sin(deg * Math.PI / 180);
-					let r = R * Math.cos(deg * Math.PI / 180);
-					let lat = this.genFullCircle(r, color);
-					lat.rotateX(90 * Math.PI / 180);
-					lat.position.set(0, y, 0);
-					group.add(lat);
-				})
-			}
-		}
-
-		return group;
+	/** 名牌错位表(按将要显示的星体算一次) */
+	labelSpots(){
+		const objs = this.chartObj.chart.objects.filter((o)=>this.planetDisp.has(o.id) && !(this.axesShown() && ANGLES.indexOf(o.id) >= 0));
+		return spreadLabels(objs.map((o)=>({ id: o.id, lon: o.lon })), 8);
 	},
 
-	genPlanetText(planetid, text, color, size){
-		let sz = 16;
-		if(size){
-			sz = size;
+	/** 给一颗星穿上外观:星体小球 + 光晕、到黄道面的垂线(看得出黄纬)、错位的名牌与引线 */
+	dressPlanet(grp, planet, spot, near){
+		grp.children.slice().forEach((c)=>{ this.disposeGroupDeep(c); grp.remove(c); });
+		const u = this.unit();
+		const bySign = (this.chartDispNum & AstroConst.CHART_PLANETCOLORWITHSIGN) === AstroConst.CHART_PLANETCOLORWITHSIGN;
+		const color = planetColor(this.pal, planet, bySign);
+		const angle = ANGLES.indexOf(planet.id) >= 0;
+		const isSun = planet.id === AstroConst.SUN, isMoon = planet.id === AstroConst.MOON;
+		const glyph = AstroText.AstroMsg[planet.id] || planet.id;
+		if(near){
+			const dot = makeStarSprite(color, 9 * u, 0.42, !this.pal.dark);
+			grp.add(dot);
+			const tag = this.text(glyph, 14, color, 'ywastrochart');
+			tag.position.set(0, 10 * u, 0);
+			grp.add(tag);
+			return grp;
 		}
-		if((this.chartDispNum & AstroConst.CHART_3D_PLANET_SYM) !== AstroConst.CHART_3D_PLANET_SYM){
-			let mesh = this.planetMeshMap.get(planetid);
-			if(mesh){
-				return mesh.clone();
-			}
-			// 模型缺位回退落到下方 glyph sprite —— 用户定案:行星=glyph 符号本体
-			// (与 2D 盘同认知,不加点/晕/名牌三件套);太阳独享淡金晕(光源意象)。
-		}
-		// sprite flag 开(默认)=billboard 占星字形:亮度下限抬升(深色行星色黑底可读)+
-		// 同色柔光两遍(自发光观感);关=旧 TextGeometry 立体字。
-		if(astro3dSpriteLabelsEnabled()){
-			const glyph = makeTextSprite(text, { worldSize: sz * 1.6, color, fontFamily: 'ywastrochart', minLuma: 0.62, glow: true });
-			if(planetid === AstroConst.SUN){
-				const grp = new THREE.Group();
-				const halo = makeStarSprite('#ffdf9e', sz * 3.6, 0.1);
+		const r = this.radius * Math.cos(planet.lat * D);
+		if(!angle){
+			const plain = this.plain();
+			const size = (isSun ? 7.5 : (isMoon ? 6 : 4.4)) * u * (plain ? 0.72 : 1);
+			const orb = new THREE.Mesh(new THREE.SphereGeometry(size, 24, 16), plain ? new THREE.MeshBasicMaterial({ color: new THREE.Color(color) }) : isSun
+				? new THREE.MeshBasicMaterial({ color: new THREE.Color(this.pal.polar) })
+				: new THREE.MeshMatcapMaterial({ matcap: beadMatcap(), color: new THREE.Color(color) }));
+			grp.add(orb);
+			const halo = makeStarSprite(isSun ? this.pal.polar : color, size * (isSun ? 9 : 5.2), 0.12, !this.pal.dark);
+			halo.material.opacity = plain ? 0 : (this.pal.dark ? 0.75 : 0.22);
+			halo.visible = !plain;
+			if(isSun){
 				halo.name = 'SunHalo';
-				// [接线转正] 太阳晕透明度受「太阳光强度」驱动(0-10,默认 6.5 = 现观感 1.0 封顶不回归)
-				const _si = Number(this.chartOpt['太阳光强度']);
-				if(halo.material && Number.isFinite(_si)){ halo.material.opacity = Math.max(0, Math.min(1, _si / SUN_INTENSITY_DEFAULT)); }
-				// 建盘同时应用「太阳光颜色」色调(此前只运行时改才生效)
-				{ const _sc = this.chartOpt['太阳光颜色']; if(halo.material && _sc !== undefined && _sc !== null){ try{ halo.material.color.setHex(colorToHex(_sc)); }catch(e){ /* 非法色值忽略 */ } } }
-				grp.add(halo);
-				grp.add(glyph);
-				return grp;
+				halo.material.userData.base = halo.material.opacity;
+				this.tintSunHalo(halo);
 			}
-			return glyph;
+			grp.add(halo);
+			if(!plain && Math.abs(planet.lat) > 0.25){
+				const drop = -this.radius * Math.sin(planet.lat * D);
+				grp.add(this.thinLine([0, 0, 0, 0, drop, 0], color, 0.5));
+				const foot = new THREE.Mesh(new THREE.CircleGeometry(2.2 * u, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(color), transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
+				foot.rotation.x = -Math.PI / 2;
+				foot.position.y = drop;
+				grp.add(foot);
+			}
 		}
-
-		let txtGeom = new TextGeometry(text, {
-			font: this.chartFont,
-			size: sz,
-			height: 1,
-			curveSegments: 12,
-			bevelEnabled: false,
-			bevelThickness: 0.1,
-			bevelSize: 0,
-			bevelOffset: 0,
-			bevelSegments: 0
+		const s = spot || { dLon: 0, level: 0 };
+		const dx = r * Math.sin(s.dLon * D), dz = r * (Math.cos(s.dLon * D) - 1);
+		const turn = s.dLon * D;   // 错位后的名牌朝圆心收时的方向
+		const h = ((angle ? 26 : 34) + s.level * 44) * u;
+		const stem = this.thinLine([0, 0, 0, 0, 0, 0], color, 0.42);
+		grp.add(stem);
+		const glyphOnly = (this.chartDispNum & AstroConst.CHART_GLYPH_ONLY) === AstroConst.CHART_GLYPH_ONLY;
+		const deg = AstroHelper.splitDegree(planet.signlon);
+		const retro = !angle && planet.lonspeed < 0 && planet.id !== AstroConst.NORTH_NODE && planet.id !== AstroConst.SOUTH_NODE;
+		const badge = makeBadgeSprite({
+			glyph, note: glyphOnly ? '' : `${deg[0]}°${String(deg[1]).padStart(2, '0')}′`, mark: retro ? AstroText.AstroMsg.Retrograde || '' : '',
+			color, noteColor: this.textColor(), markColor: this.pal.fire, worldSize: 60 * u,
 		});
-
-		let mesh = new THREE.Mesh(txtGeom, new THREE.MeshBasicMaterial( { color: color } ) );
-		return mesh;
-	},
-
-	genAspectText(asp){
-		let text = AstroText.AstroMsg['Asp' + asp];
-		let color = AstroConst.Astro3DColor.TextStroke;
-		if(text === undefined || text === null){
-			text = asp + '';
-		}
-		// sprite flag 开(默认):相位符号 billboard 恒可读(立体字侧视=白条);关=旧观感
-		if(astro3dSpriteLabelsEnabled()){
-			return makeTextSprite(text, { worldSize: 14, color, fontFamily: 'ywastrochart', minLuma: 0.6 });
-		}
-
-		let txtGeom = new TextGeometry(text, {
-			font: this.chartFont,
-			size: 12,
-			height: 1,
-			curveSegments: 12,
-			bevelEnabled: false,
-			bevelThickness: 0.1,
-			bevelSize: 0,
-			bevelOffset: 0,
-			bevelSegments: 0
-		});
-
-		var mesh = new THREE.Mesh(txtGeom, new THREE.MeshBasicMaterial( { color: color } ) );
-		return mesh;
-	},
-
-	genPlanetMesh(planet, size){
-		let txt = AstroText.AstroMsg[planet.id];
-		let color = AstroConst.Astro3DColor[planet.id];
-		if(color === undefined || color === null){
-			color = AstroConst.Astro3DColor.PlanetStroke;
-		}
-		if((this.chartDispNum & AstroConst.CHART_PLANETCOLORWITHSIGN) === AstroConst.CHART_PLANETCOLORWITHSIGN){
-			color = AstroConst.Astro3DColor[planet.sign];
-		}
-		let mesh = this.genPlanetText(planet.id, txt, color, size);
-
-		return mesh;
-	},
-
-	genAspect(planetA, planetB, asp){
-		let meshA = this.planetMap.get(planetA.id);
-		let meshB = this.planetMap.get(planetB.id);
-		if(meshA === undefined || meshA === null || meshB === undefined || meshB === null){
-			return null;
-		}
-
-		let vecA = meshA.position.clone();
-		let vecB = meshB.position.clone();
-		let pnts = [vecA, vecB];
-		let geometry = new THREE.BufferGeometry();
-		geometry.setFromPoints(pnts)
-
-		let color = AstroConst.Astro3DColor['Asp' + asp];
-		if(color === undefined || color === null){
-			color = AstroConst.Astro3DColor.PlanetStroke;
-		}
-		let material = new THREE.LineBasicMaterial( { color: color } );
-		let line = new THREE.Line( geometry, material );
-		let asptxt = this.genAspectText(asp);
-		let midVec = vecA.clone();
-		midVec.add(vecB);
-		midVec.divideScalar(2);
-		asptxt.position.set(midVec.x, midVec.y, midVec.z);
-
-		let grp = new THREE.Group();
-		grp.add(line);
-		grp.add(asptxt);
-
+		grp.userData.tag = { badge, stem, dx, dz, h, turn, level: s.level };
+		badge.renderOrder = 6;
+		badge.material.fog = false;   // 名牌不随远近变淡,背面的星也读得清
+		grp.add(this.steady(badge));
+		this.placeLabel(grp, this._flat || 0);
 		return grp;
 	},
 
-	initAspect(planetA, aspect){
-		let appl = aspect.Applicative;
-		let sep = aspect.Separative;
-		let aspary = aspect.Exact.map((elm)=>{
-			return elm;
+	// 太阳光两档的可见效果:日晕明暗与色调
+	tintSunHalo(halo){
+		const k = Number(this.chartOpt['太阳光强度']);
+		if(Number.isFinite(k)){ halo.material.opacity = (halo.material.userData.base || 1) * Math.max(0, Math.min(1, k / SUN_INTENSITY_DEFAULT)); }
+		halo.material.color.setHex(colorToHex(this.chartOpt['太阳光颜色']) || 0xffffff);
+	},
+
+	initPlanets(R, planetmap, near){
+		const spots = near ? {} : this.labelSpots();
+		this.chartObj.chart.objects.forEach((planet)=>{
+			if(!this.planetDisp.has(planet.id)){ return; }
+			if(ANGLES.indexOf(planet.id) >= 0 && (near || this.axesShown())){ return; }
+			const grp = new THREE.Group();
+			const p = sph(planet.lon, planet.lat, R);
+			grp.position.set(p.x, p.y, p.z);
+			grp.rotateY((planet.lon + 90) * D);   // 本地 +Z 朝外、+X 朝黄经增加、+Y 朝北
+			grp.planet = planet;
+			grp.name = planet.id;
+			this.dressPlanet(grp, planet, spots[planet.id], near);
+			planetmap.set(planet.id, grp);
+			this.skyGroup.add(grp);
 		});
-		for(let idx=0; idx<sep.length; idx++){
-			aspary.push(sep[idx]);
-		}
-		for(let idx=0; idx<appl.length; idx++){
-			aspary.push(appl[idx]);
-		}
-		let needThreePlanetAspLines = (this.chartDispNum & AstroConst.CHART_THREEPLANETASP) === AstroConst.CHART_THREEPLANETASP;
+	},
 
-		for(let i=0; i<aspary.length; i++){
-			let item = aspary[i];
-			if(!this.planetDisp.has(item.id)){
-				continue;
-			}
-			let planetB = AstroHelper.getObject(this.chartObj, item.id);
-			if(planetB === undefined || planetB === null
-				|| (needThreePlanetAspLines === false && AstroConst.THREE_PLANETS.has(planetA.id)
-					&& AstroConst.THREE_PLANETS.has(planetB.id))){
-				continue;
-			}
+	/** 换时间落定后按新盘重画名牌(度数、错位、垂线都变了) */
+	relabelPlanets(){
+		const spots = this.labelSpots();
+		this.planetMap.forEach((grp, id)=>{ if(grp.planet){ this.dressPlanet(grp, grp.planet, spots[id], false); } });
+	},
 
-			let mesh = this.genAspect(planetA, planetB, item.asp);
-			if(mesh){
-				this.aspectGroup.add(mesh);
-			}
-		}
+	// —— 相位 ——
 
+	initAspect(planetA, aspect, seen){
+		const list = lineAspectsOf(this.chartObj, planetA.id, aspect);
+		const three = (this.chartDispNum & AstroConst.CHART_THREEPLANETASP) === AstroConst.CHART_THREEPLANETASP;
+		list.forEach((item)=>{
+			if(!this.planetDisp.has(item.id)){ return; }
+			if(!three && AstroConst.THREE_PLANETS.has(planetA.id) && AstroConst.THREE_PLANETS.has(item.id)){ return; }
+			const key = [planetA.id, item.id].sort().join('|') + `|${item.asp}`;   // 两颗星各列一次,只画一条
+			if(seen.has(key)){ return; }
+			const a = this.planetMap.get(planetA.id), b = this.planetMap.get(item.id);
+			if(!a || !b){ return; }
+			seen.add(key);
+			const orb = Number(item.orb);
+			const tight = Number.isFinite(orb) ? Math.max(0, 1 - Math.abs(orb) / 9) : 0.5;   // 越准越亮越粗
+			const color = aspectColor(this.pal, item.asp);
+			const grp = new THREE.Group();
+			grp.userData.pair = [planetA.id, item.id];
+			grp.add(this.fatLine([a.position.x, a.position.y, a.position.z, b.position.x, b.position.y, b.position.z], color, this.plain() ? 1 + tight * 0.5 : 1 + tight * 1.3, this.plain() ? 0.24 + tight * 0.42 : 0.34 + tight * 0.5));
+			const mark = this.text(AstroText.AstroMsg['Asp' + item.asp] || String(item.asp), 21, color, 'ywastrochart');
+			mark.name = 'aspectMark';
+			mark.position.copy(a.position).add(b.position).multiplyScalar(0.5);
+			if(Number(item.asp) === 0){ mark.position.y -= 17 * this.unit(); }                 // 两颗挨在一起:符号放到它们下面,不压着星
+			mark.material.userData.base = 1;
+			grp.add(mark);
+			this.aspectGroup.add(grp);
+		});
 	},
 
 	initAspects(){
-		// WS-1b:相位线独立成组(补间需整组撤换+终帧重建淡入;仍挂 skyGroup 下,渲染层级不变)
+		// 相位线独立成组(补间需整组撤换 + 终帧重建淡入;仍挂 skyGroup 下)
 		if(this.aspectGroup && this.aspectGroup.parent === this.skyGroup){
-			this.disposeGroupDeep(this.aspectGroup);
-			this.aspectGroup.children = [];
+			this.clearAspects();
 		}else{
 			this.aspectGroup = new THREE.Group();
 			this.skyGroup.add(this.aspectGroup);
 		}
-		if((this.chartDispNum & AstroConst.CHART_ASP_LINES) !== AstroConst.CHART_ASP_LINES){
-			return;
-		}
-
-		for(let key in this.chartObj.aspects.normalAsp){
-			if(!this.planetDisp.has(key)){
-				continue;
-			}
-			let aspect = this.chartObj.aspects.normalAsp[key];
-			let planetA = AstroHelper.getObject(this.chartObj, key);
-			if(planetA === undefined || planetA === null){
-				continue;
-			}
-			this.initAspect(planetA, aspect);
-		}
+		if((this.chartDispNum & AstroConst.CHART_ASP_LINES) !== AstroConst.CHART_ASP_LINES){ return; }
+		const table = (this.chartObj.aspects && this.chartObj.aspects.normalAsp) || {};
+		const seen = new Set();
+		Object.keys(table).forEach((key)=>{
+			if(!this.planetDisp.has(key)){ return; }
+			const planetA = AstroHelper.getObject(this.chartObj, key);
+			if(planetA){ this.initAspect(planetA, table[key], seen); }
+		});
+		this.applyFocus();
 	},
 
-	initPlanets(R, planetmap, size){
-		let planets = this.chartObj.chart.objects;
-		for(let i=0; i<planets.length; i++){
-			let planet = planets[i];
-			if(!this.planetDisp.has(planet.id)){
-				continue;
-			}
-
-			let r = R + getPosOffset(planet.id);
-			let mesh = this.genPlanetMesh(planet, size);
-			let y = r * Math.sin(planet.lat * Math.PI / 180);
-			let tmpR = r * Math.cos(planet.lat * Math.PI / 180);
-			let x = tmpR * Math.cos(planet.lon * Math.PI / 180);
-			let z = -tmpR * Math.sin(planet.lon * Math.PI / 180);
-			mesh.position.set(x, y, z);
-			mesh.rotateY((planet.lon+90) * Math.PI / 180);
-
-			mesh.planet = planet;
-			mesh.name = planet.id;
-
-			planetmap.set(planet.id, mesh);
-			this.skyGroup.add(mesh);
-		}
+	/** 点中一颗星:只留它的相位线,其余压暗;点空处恢复 */
+	applyFocus(){
+		if(!this.aspectGroup){ return; }
+		const id = this.focusId;
+		this.aspectGroup.children.forEach((grp)=>{
+			const on = !id || (grp.userData.pair || []).indexOf(id) >= 0;
+			grp.traverse((o)=>{ if(o.material){ const base = o.material.userData.base || 1; o.material.transparent = true; o.material.opacity = on ? (id ? Math.min(1, base * 1.25) : base) : base * 0.1; } });
+		});
 	},
+
+	// —— 四轴 ——
+
+	axesShown(){ return (this.chartDispNum & AstroConst.CHART_ANGLELINE) === AstroConst.CHART_ANGLELINE; },
 
 	initAxesLines(){
-		// WS-1b:四轴箭头独立成组(仍挂 skyGroup 下,渲染层级不变;终帧交账整组重建)
 		if(this.axesGroup && this.axesGroup.parent){
 			this.axesGroup.parent.remove(this.axesGroup);
 			this.disposeGroupDeep(this.axesGroup);
 		}
 		this.axesGroup = new THREE.Group();
 		this.skyGroup.add(this.axesGroup);
-		if((this.chartDispNum & AstroConst.CHART_ANGLELINE) !== AstroConst.CHART_ANGLELINE){
-			return;
-		}
-
-		let angle = [AstroConst.ASC, AstroConst.DESC, AstroConst.MC, AstroConst.IC];
-		let angVecs = angle.map((item, idx)=>{
-			let r = this.radius + getPosOffset(item);
-			let planet = AstroHelper.getObject(this.chartObj, item);
-
-			let y = r * Math.sin(planet.lat * Math.PI / 180);
-			let tmpR = r * Math.cos(planet.lat * Math.PI / 180);
-			let x = tmpR * Math.cos(planet.lon * Math.PI / 180);
-			let z = -tmpR * Math.sin(planet.lon * Math.PI / 180);
-
-			let vec = new THREE.Vector3(x, y, z);
-			return vec;
+		if(!this.axesShown()){ return; }
+		const u = this.unit(), plain = this.plain();
+		const at = {};
+		ANGLES.forEach((id)=>{
+			const o = AstroHelper.getObject(this.chartObj, id);
+			if(!o || !Number.isFinite(o.lon)){ return; }
+			const p = sph(o.lon, 0, this.radius * this.ring().axis);
+			at[id] = new THREE.Vector3(p.x, p.y, p.z);
+			const deg = AstroHelper.splitDegree(o.signlon);
+			const tag = makeBadgeSprite({
+				plain: true, glyph: ANGLE_TEXT[id], note: `${deg[0]}°${String(deg[1]).padStart(2, '0')}′`,
+				color: this.chartOpt['文本颜色'] || this.pal.brass, noteColor: this.pal.muted, worldSize: 52 * u,
+			});
+			tag.renderOrder = 6;
+			tag.position.copy(at[id]).multiplyScalar(1.055);
+			tag.material.fog = false;
+			this.axesGroup.add(this.steady(tag));
 		});
-
-		let dir1 = new THREE.Vector3().subVectors(angVecs[0], angVecs[1]);
-		let dir2 = new THREE.Vector3().subVectors(angVecs[2], angVecs[3]);
-		dir1.normalize();
-		dir2.normalize();
-
-		let len1 = angVecs[0].distanceTo(angVecs[1]);
-		let len2 = angVecs[2].distanceTo(angVecs[3]);
-		let hLen = 15;
-		let hWid = 5;
-		let hex = AstroConst.Astro3DColor.AxesColor;
-		let arrow1 = new THREE.ArrowHelper(dir1, angVecs[1], len1, hex, hLen, hWid);
-		this.axesGroup.add(arrow1);
-
-		let arrow2 = new THREE.ArrowHelper(dir2, angVecs[3], len2, hex, hLen, hWid);
-		this.axesGroup.add(arrow2);
-
+		const rod = (a, b, w)=>{
+			if(!a || !b){ return; }
+			if(plain){ this.axesGroup.add(this.fatLine([a.x, a.y, a.z, b.x, b.y, b.z], this.pal.brass, w > u ? 1.4 : 1, w > u ? 0.7 : 0.5)); return; }
+			const dir = new THREE.Vector3().subVectors(b, a);
+			const mesh = new THREE.Mesh(new THREE.CylinderGeometry(w, w, dir.length(), 10, 1), this.brassMaterial());
+			mesh.position.copy(a).add(b).multiplyScalar(0.5);
+			mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+			this.axesGroup.add(mesh);
+		};
+		rod(at[AstroConst.ASC], at[AstroConst.DESC], 1.15 * u);
+		rod(at[AstroConst.MC], at[AstroConst.IC], 0.8 * u);
 	},
 
-	initHouses(r, color){
-		// WS-1b:宫轴组挂名引用 + 每宫记建盘经度(补间同旋按差值转组;终帧交账整组重建)
-		if(this.houseGroup && this.houseGroup.parent){
-			this.houseGroup.parent.remove(this.houseGroup);
-			this.disposeGroupDeep(this.houseGroup);
+	// —— 真实天球上的几大圈 ——
+	// 赤道随黄道固定;地平 / 子午 / 卯酉画在「北—天顶—东」坐标架里,换时间只转这副架子(补间也只插值它的姿态)
+
+	initRealCircles(){
+		[this.realGroup, this.horizonGroup].forEach((g)=>{
+			if(g && g.parent){ g.parent.remove(g); this.disposeGroupDeep(g); }
+		});
+		this.realGroup = new THREE.Group();
+		this.horizonGroup = null;
+		this.skyGroup.add(this.realGroup);
+		const frame = this.frameOf(this.chartObj, this.fields);
+		this.skyFrame = frame;
+		if(!frame){ return; }
+		const R = this.radius;
+		const tag = (parent, str, p, color, size)=>{ const s = this.text(str, size || 16, color); s.position.set(p.x, p.y, p.z); parent.add(s); };
+		if(this.chartOpt['赤道圈']){
+			this.realGroup.add(this.fatLine(circlePoints((t)=>equatorPoint(frame, t, 0, R)), this.pal.equator, this.plain() ? 1.2 : 1.6, 0.75));
+			// 逐度刻度(赤经):10° 长、5° 中、其余短,南北各一半
+			const ticks = [];
+			for(let t = 0; t < 360; t += 1){
+				const half = t % 10 === 0 ? 1.7 : (t % 5 === 0 ? 1.1 : 0.55);
+				const p = equatorPoint(frame, t, -half, R), q = equatorPoint(frame, t, half, R);
+				ticks.push(p.x, p.y, p.z, q.x, q.y, q.z);
+			}
+			this.realGroup.add(this.thinLine(ticks, this.pal.equator, 0.6));
+			this.ringNumbers(this.realGroup, (t)=>equatorPoint(frame, t, 4.2, R), this.pal.equator, 15, 10);
+			tag(this.realGroup, '赤道', equatorPoint(frame, frame.ramc + 38, -6, R * 1.02), this.pal.equator, 17);
 		}
-		let group = new THREE.Group();
-		let houses = this.chartObj.chart.houses;
-		for(let i=0; i<houses.length; i++){
-			let house = houses[i];
-			let grp = new THREE.Group();
-			let deg = house.lon;
-			grp.userData._houseId = house.id;
-			grp.userData._builtLon = deg;
-			let lon = this.genFullCircle(r, color);
-			lon.rotateY(deg * Math.PI / 180);
-			grp.add(lon);
-
-			let txtdeg = deg + house.size / 2;
-			let txt = house.id.substr(5);
-			let htxt = this.genHouseText(txt);
-			let txtr = r - 30;
-
-			let y = txtr * Math.sin(30 * Math.PI / 180);
-			let tmpR = txtr * Math.cos(30 * Math.PI / 180);
-			let x = tmpR * Math.cos(txtdeg * Math.PI / 180);
-			let z = -tmpR * Math.sin(txtdeg * Math.PI / 180);
-
-			htxt.position.set(x, y, z);
-			htxt.rotateY((txtdeg+90) * Math.PI / 180);
-			grp.add(htxt);
-
-			group.add(grp);
+		if(frame.lat === null){ return; }
+		const g = new THREE.Group();
+		g.quaternion.copy(horizonQuaternion(frame));
+		this.horizonGroup = g;
+		this.skyGroup.add(g);
+		const c = (t)=>Math.cos(t * D) * R, s = (t)=>Math.sin(t * D) * R;
+		const at = (x, y, z)=>({ x: x * R, y: y * R, z: z * R });
+		if(this.chartOpt['地平圈']){
+			g.add(this.fatLine(circlePoints((t)=>({ x: c(t), y: 0, z: s(t) })), this.pal.horizon, 1.8, 0.85));
+			tag(g, '正北', at(1.05, 0, 0), this.pal.horizon, 17);
+			tag(g, '正南', at(-1.05, 0, 0), this.pal.horizon, 17);
+			tag(g, '正东', at(0, 0, 1.05), this.pal.horizon, 17);
+			tag(g, '正西', at(0, 0, -1.05), this.pal.horizon, 17);
+			tag(g, '天顶方向', at(0, 1.1, 0), this.pal.horizon);
 		}
-
-		this.houseGroup = group;
-		this.skyGroup.add(group);
+		if(this.chartOpt['子午圈']){
+			g.add(this.fatLine(circlePoints((t)=>({ x: c(t), y: s(t), z: 0 })), this.pal.meridian, 1.5, 0.75));
+			tag(g, '子午圈', at(0.72, 0.76, 0), this.pal.meridian, 14);
+		}
+		if(this.chartOpt['卯酉圈']){
+			g.add(this.fatLine(circlePoints((t)=>({ x: 0, y: s(t), z: c(t) })), this.pal.vertical, 1.5, 0.75));
+			tag(g, '卯酉圈', at(0, 0.76, 0.72), this.pal.vertical, 14);
+		}
 	},
 };

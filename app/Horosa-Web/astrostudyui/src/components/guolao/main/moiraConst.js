@@ -82,20 +82,6 @@ export const MOIRA_RULER_BY_SIGN = {
 	Aquarius: AstroConst.SATURN,
 	Pisces: AstroConst.JUPITER,
 };
-const MOIRA_EXILE_BY_SIGN = {
-	Aries: AstroConst.VENUS,
-	Taurus: AstroConst.MARS,
-	Gemini: AstroConst.JUPITER,
-	Cancer: AstroConst.SATURN,
-	Leo: AstroConst.SATURN,
-	Virgo: AstroConst.JUPITER,
-	Libra: AstroConst.MARS,
-	Scorpio: AstroConst.VENUS,
-	Sagittarius: AstroConst.MERCURY,
-	Capricorn: AstroConst.MOON,
-	Aquarius: AstroConst.SUN,
-	Pisces: AstroConst.MERCURY,
-};
 export const MOIRA_OVERCOMING = {
 	日: '月',
 	月: '日',

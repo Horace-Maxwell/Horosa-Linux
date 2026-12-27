@@ -113,21 +113,21 @@ describe('S4 边界窗', ()=>{
 		const leaf = newLiurengLeaf('shensha_at');
 		await kit.scanAndSweep('S4·lichun·shensha', { ...newLiurengGroup('all'), children: [leaf] }, {}, WIN_LICHUN);
 	});
-	it('S4·跨公历年·行年入传(候选年现算修复面:两年段行年支确不同)', async ()=>{
+	it('S4·行年入传:跨公历年不翻、跨立春才翻(与六壬页同一数法)', async ()=>{
 		const mk = ()=>{
 			const leaf = newLiurengLeaf('bm_in_chuan');
 			leaf.params = { ...leaf.params, who: 'xingnian', mode: 'in' };
 			return { ...newLiurengGroup('all'), children: [leaf] };
 		};
 		await kit.scanAndSweep('S4·newyear·xingnian', mk(), {}, WIN_NEWYEAR);
-		// 判别自证:2026 vs 2027 行年支必不同(虚岁+1 → 支进一位)
-		const p26 = computeLiurengScanPan(GEO, {}, '2026-12-31', '13:00:00');
-		const p27 = computeLiurengScanPan(GEO, {}, '2027-01-01', '13:00:00');
-		p26._natal = NATAL; p26._candY = 2026;
-		p27._natal = NATAL; p27._candY = 2027;
+		await kit.scanAndSweep('S4·lichun·xingnian', mk(), {}, WIN_LICHUN);
 		const { makeLiurengZeriEvalCtx } = require('../liurengZeriConditionTypes');
-		const x26 = makeLiurengZeriEvalCtx(p26).xingnian();
-		const x27 = makeLiurengZeriEvalCtx(p27).xingnian();
-		expect(x26).not.toBe(x27);
+		const at = (day)=>{
+			const pan = computeLiurengScanPan(GEO, {}, day, '13:00:00');
+			pan._natal = NATAL; pan._candY = Number(day.slice(0, 4)); pan._candDay = day;
+			return makeLiurengZeriEvalCtx(pan).xingnian();
+		};
+		expect(at('2027-01-01')).toBe(at('2026-12-31'));
+		expect(at('2027-02-05')).not.toBe(at('2027-02-02'));
 	});
 });

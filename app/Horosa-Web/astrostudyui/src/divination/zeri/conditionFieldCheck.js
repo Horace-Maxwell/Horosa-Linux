@@ -14,7 +14,7 @@ export function emptyNumberFieldError(spec, params){
 		if(typeof f.showIf === 'function' && !f.showIf(p)){ continue; }
 		const v = p[f.key];
 		if(v === '' || v === null || v === undefined || !Number.isFinite(Number(v))){
-			return `「${f.label || f.key}」不能留空:留空会按 0 或内置默认值求值,请填入数字`;
+			return `「${f.label || f.key}」不能留空：留空会按 0 或内置默认值求值，请填入数字`;
 		}
 	}
 	return '';

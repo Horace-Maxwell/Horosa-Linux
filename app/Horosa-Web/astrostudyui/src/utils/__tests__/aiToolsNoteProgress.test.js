@@ -23,7 +23,7 @@ it('runTool:归一状态、封顶 20 条、不进账本、summary 带 进度 x/y
 	const r = await runTool('note_progress', { items: [{ text: '先看八字', status: 'done' }, { text: '再看紫微', status: 'doing' }, { text: '综合' }] }, { origin: 'in-app' });
 	expect(r.ok).toBe(true);
 	expect(r.data.items).toEqual([{ text: '先看八字', status: 'done' }, { text: '再看紫微', status: 'doing' }, { text: '综合', status: 'todo' }]);
-	expect(r.summary).toBe('进度 1/3:再看紫微');
+	expect(r.summary).toBe('进度 1/3：再看紫微');
 	expect(listActions().length).toBe(0);
 	const big = await runTool('note_progress', { items: Array.from({ length: PROGRESS_MAX_ITEMS + 5 }, (_, i)=>({ text: `第 ${i} 步` })) }, { origin: 'in-app' });
 	expect(big.ok).toBe(false);   // schema maxItems:超出即 E_ARGS_INVALID,不悄悄截

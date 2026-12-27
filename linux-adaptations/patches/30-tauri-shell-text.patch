@@ -1,0 +1,25 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/src/shell_text.rs b/Horosa_Desktop_Installer/src-tauri/src/shell_text.rs
+--- a/Horosa_Desktop_Installer/src-tauri/src/shell_text.rs
++++ b/Horosa_Desktop_Installer/src-tauri/src/shell_text.rs
+@@ -291,6 +291,7 @@
+ 
+ /// 这台电脑上是否用过本应用:应用数据目录里有东西,或系统网页视图已为本应用存过数据
+ /// (页面的本地设置在那里)。判不准时宁可当「用过」—— 结果只是维持简体(改动前的行为)。
++#[cfg(not(target_os = "linux"))]
+ fn has_prior_app_state(app: &AppHandle) -> bool {
+     let non_empty = |d: PathBuf| {
+         fs::read_dir(d)
+@@ -372,7 +373,12 @@
+     out
+ }
+ 
+-#[cfg(not(target_os = "macos"))]
++#[cfg(target_os = "linux")]
++pub(crate) fn system_preferred_languages() -> Vec<String> {
++    crate::platform::system_languages()
++}
++
++#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+ pub(crate) fn system_preferred_languages() -> Vec<String> {
+     Vec::new()
+ }

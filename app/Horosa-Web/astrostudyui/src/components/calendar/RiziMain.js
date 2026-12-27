@@ -1,4 +1,5 @@
 import React, { Component } from 'react';
+import ReactDOM from 'react-dom';
 import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
 import { Tag } from 'antd';
 import DateTime from '../comp/DateTime';
@@ -6,6 +7,8 @@ import RiziControls from './RiziControls';
 import HuangLiDayCard from './HuangLiDayCard';
 import { buildHuangliDay } from './huangliDay';
 import { personBazi, buildPersonalizedDates } from './riziEngine';
+import { isYearScanReady } from './yearAuspicious';
+import { riziWarmDirectEnabled } from '../../utils/perfFlags';
 import { buildRiziSnapshotText } from './riziSnapshot';
 import { saveModuleAISnapshot } from '../../utils/moduleAiSnapshot';
 import { parseDateParts } from '../../utils/dateStrSafe';
@@ -58,8 +61,10 @@ class RiziMain extends Component {
 
 	// 全年扫描（buildPersonalizedDates）冷启约 730ms 同步阻塞主线程 → 首次点日子馆/换年卡死点击。
 	// 改：先 setState 显「计算中」令 tab 即时切换、控件即时响应，再于下一宏任务跑重算（防抖：连点只算最后一次）。
+	// 这一年逐日算过了(换事项 / 换命主 / 切回看过的年份):剩下的只是评分排序,当场出榜,不垫「计算中」。
 	deferRecompute() {
-		if (this._recomputeTimer) { clearTimeout(this._recomputeTimer); }
+		if (this._recomputeTimer) { clearTimeout(this._recomputeTimer); this._recomputeTimer = null; }
+		if (riziWarmDirectEnabled() && isYearScanReady(this.state.year)) { this.recompute(); return; }
 		if (!this.state.computing) { this.setState({ computing: true }); }
 		this._recomputeTimer = setTimeout(()=>{
 			this._recomputeTimer = null;
@@ -130,6 +135,11 @@ class RiziMain extends Component {
 	handleSnapshotRefreshRequest(evt) {
 		const moduleName = evt && evt.detail ? evt.detail.module : '';
 		if (moduleName !== MODULE) { return; }
+		// 榜还没排出来就来要正文(刚点进来就导出):当场排完再写
+		if (!this.state.result) {
+			if (this._recomputeTimer) { clearTimeout(this._recomputeTimer); this._recomputeTimer = null; }
+			ReactDOM.flushSync(()=>this.recompute());
+		}
 		const text = this.saveAISnapshot();
 		if (text && evt && evt.detail && typeof evt.detail === 'object') { evt.detail.snapshotText = text; }
 	}
@@ -147,7 +157,7 @@ class RiziMain extends Component {
 		const result = this.state.result;
 		const list = (result && result.list) || [];
 		if (this.state.computing && !list.length) { return <div className='horosa-empty-hint'>正在计算全年吉日…</div>; }
-		if (!list.length) { return <div className='horosa-empty-hint'>请输入当事人生辰，或本年该事项无合适吉日</div>; }
+		if (!list.length) { return <div className='horosa-empty-hint'>这一年没有合适的吉日</div>; }
 		const total = result.count || list.length;
 		return (
 			<div className='horosa-rizi-ranking'>

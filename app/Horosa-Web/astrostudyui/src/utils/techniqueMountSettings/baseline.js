@@ -1,7 +1,7 @@
 // 取 schema、字段现状默认与生效基线(记录 / 事盘 payload / 全局存储三处读回)
 // 从 techniqueMountSettings.js 按职责拆出(门面保留原导入路径与对外导出;读源码的检查读「子模块 + 门面」全集,见 scripts/source-sets.json)。
 import { ZIWEI_RECORD_SETTINGS, recordHasZiweiSettingsGen, ziweiRecordWithDefaults } from '../ziweiRecordSettings';
-import { recordHasCaptureMark, RECORD_FIELDS_RESTORE_MANIFEST, RECORD_MISSING_IDENTITY_KEYS, recordMissingValue } from '../recordFieldsRestore';
+import { recordHasCaptureMark, RECORD_FIELDS_RESTORE_MANIFEST, RECORD_MISSING_IDENTITY_KEYS, recordMissingValue, withSharedFieldsBaseline } from '../recordFieldsRestore';
 import { GUOLAO_RECORD_FACTORY_DEFAULTS } from '../../components/guolao/GuoLaoChartStyle';
 import { DIRECTION_PAGE_BOUND_FIELDS, TECHNIQUE_SETTINGS_SCHEMA } from './schema';
 
@@ -233,6 +233,9 @@ export function scrubForeignFlatValues(techKey, record){
 const RECORD_MISSING_MANIFEST_KEYS = new Set(RECORD_FIELDS_RESTORE_MANIFEST.map((m)=>m.key).filter((k)=>RECORD_MISSING_IDENTITY_KEYS.indexOf(k) < 0));
 
 export function effectiveMountBaseline(key, record){
+	return withSharedFieldsBaseline(()=>mountBaselineOf(key, record));
+}
+function mountBaselineOf(key, record){
 	const schema = getTechniqueSettingsSchema(key);
 	const out = {};
 	if(!schema || !Array.isArray(schema.fields)){
@@ -326,9 +329,12 @@ export function fillRecordPayloadKeys(schema, src){
 	}catch(_e){ po = null; }
 	if(!po){ return src; }
 	const merged = { ...src };
-	schema.recordPayloadKeys.forEach((k)=>{
+	// 一项写成 [平铺键, 存档键] 时两边名字不同(姓名事盘存 options.surnameMode,挂载平铺键是 xingmingSurnameMode)
+	schema.recordPayloadKeys.forEach((entry)=>{
+		const k = Array.isArray(entry) ? entry[0] : entry;
+		const from = Array.isArray(entry) ? entry[1] : entry;
 		const missing = merged[k] === undefined || merged[k] === null || merged[k] === '';
-		if(missing && po[k] !== undefined && po[k] !== null && po[k] !== ''){ merged[k] = po[k]; }
+		if(missing && po[from] !== undefined && po[from] !== null && po[from] !== ''){ merged[k] = po[from]; }
 	});
 	return merged;
 }

@@ -15,8 +15,6 @@ abstract class LiqObject {
     private static volatile boolean nativeAvailable = false;
 
     static {
-        // libimagequant.jnilib or libimagequant.so must be in java.library.path
-//        System.loadLibrary("imagequant");
         try {
 			NativeUtils.loadLibraryFromJar("/org/pngquant/libimagequant.jnilib");
 			nativeAvailable = true;

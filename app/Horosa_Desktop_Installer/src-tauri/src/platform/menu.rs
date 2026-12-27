@@ -9,17 +9,10 @@ pub(crate) const MENU_PLATFORM_FULLSCREEN: &str = "platform_fullscreen";
 
 /// 应用菜单的标题。macOS 由系统按应用名显示;Linux 的菜单栏画在窗口里,跟着界面显示语言走。
 pub(crate) fn app_menu_title() -> String {
-    app_menu_title_for(shell_script())
-}
-
-pub(crate) fn app_menu_title_for(script: ShellScript) -> String {
     if cfg!(target_os = "macos") {
-        return APP_NAME.to_string();
-    }
-    match script {
-        ShellScript::En => "Horosa".to_string(),
-        ShellScript::Hant => "星闕".to_string(),
-        ShellScript::Hans => APP_NAME.to_string(),
+        APP_NAME.to_string()
+    } else {
+        main_window_title()
     }
 }
 

@@ -1630,12 +1630,15 @@ checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
 name = "horosa-desktop-installer"
-version = "3.17.0"
+version = "3.18.0"
 dependencies = [
  "anyhow",
  "arboard",
  "base64 0.22.1",
+ "block2",
  "flate2",
+ "gtk",
+ "javascriptcore-rs",
  "libc",
  "mime_guess",
  "objc2",
@@ -1651,6 +1654,7 @@ dependencies = [
  "tiny_http",
  "urlencoding",
  "walkdir",
+ "webkit2gtk",
  "zbus",
  "zip",
 ]

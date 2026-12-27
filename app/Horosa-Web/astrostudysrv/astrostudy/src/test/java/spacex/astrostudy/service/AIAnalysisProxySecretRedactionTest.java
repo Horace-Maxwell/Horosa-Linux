@@ -169,7 +169,7 @@ public class AIAnalysisProxySecretRedactionTest {
 			AIAnalysisProxyService.toUpstreamUri("https://my proxy.example.com/v1?key=" + KEY);
 			fail("应报错");
 		}catch(ErrorCodeException e) {
-			assertTrue(e.getMessage(), e.getMessage().contains("第 11 个字符处:空白字符 U+0020"));
+			assertTrue(e.getMessage(), e.getMessage().contains("第 11 个字符处：空白字符 U+0020"));
 			assertFalse(e.getMessage(), e.getMessage().contains(KEY) || e.getMessage().contains("example"));
 		}
 		assertEquals("xn--mnq481g.example.com", AIAnalysisProxyService.toUpstreamUri("https://代理.example.com/v1").getHost());

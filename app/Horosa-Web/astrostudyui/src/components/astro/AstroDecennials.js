@@ -2,6 +2,7 @@ import { Component } from 'react';
 import { claimTrigger, identityOf } from '../../utils/singleTrigger';   // 双触发收敛
 import { Row, Col, Tree } from 'antd';
 import AstroChart from './AstroChart';
+import PeriodTreeRow from './PeriodTreeRow';
 import { ProgPageShell, WheelSplit, SidePanelHead, SideSection, FillCard } from './progPageLayout';
 import * as AstroConst from '../../constants/AstroConst';
 import * as AstroText from '../../constants/AstroText';
@@ -31,6 +32,7 @@ import { isMeaningEnabled, wrapWithMeaning, } from './AstroMeaningPopover';
 import styles from '../../css/styles.less';
 import { XQSelect as Select } from '../xq-ui';
 import { natalClassicalParams } from './AstroExtraCommon';
+import Hint from '../common/Hint';
 import { DIRECTION_PAGE_SETTINGS } from '../../utils/directionPageSettings';
 
 const { Option } = Select;
@@ -58,13 +60,6 @@ const AI_MODE_ITEMS = [
 		value: AI_MODE_L4_IN_L3,
 		label: '输出某个L3下全部L4（时主星+时间）',
 	},
-];
-
-const LEVEL_COLORS = [
-	'var(--horosa-direction-level-1, #275fc7)',
-	'var(--horosa-direction-level-2, #c72d22)',
-	'var(--horosa-direction-level-3, #237a45)',
-	'var(--horosa-direction-level-4, #805526)',
 ];
 
 function safeIdx(idx, len){
@@ -622,7 +617,7 @@ class AstroDecennials extends Component{
 		const node = (
 			<span>
 				<span style={{ fontFamily: AstroConst.AstroFont }}>{AstroText.AstroMsg[planet]}&nbsp;</span>
-				<span style={{ fontFamily: AstroConst.NormalFont }}>{getDecennialPlanetShortName(planet)}</span>
+				<span data-horosa-i18n='astropt direction'>{getDecennialPlanetShortName(planet)}</span>
 			</span>
 		);
 		return wrapWithMeaning(node, this.showMeaning(), buildMeaningTipByCategory('planet', planet));
@@ -630,30 +625,15 @@ class AstroDecennials extends Component{
 
 	genTreeNodes(list){
 		return (Array.isArray(list) ? list : []).map((item)=>{
-			const displayText = getDecennialDisplayText(item, this.state.settings.calendarType);
 			const nominalHint = getDecennialNominalHint(item, this.state.settings.calendarType);
-			const titleStyle = {
-				color: LEVEL_COLORS[item.level - 1] || LEVEL_COLORS[0],
-				padding: '2px 6px',
-				borderRadius: 4,
-				background: item.active ? 'var(--horosa-accent-soft, #fff3bf)' : 'transparent',
-				fontWeight: item.active ? 600 : 400,
-				wordBreak: 'break-word',
-			};
 			const title = (
-				<div style={titleStyle}>
-					<span>
-						<span style={{ fontFamily: AstroConst.NormalFont }}>{`L${item.level} `}</span>
-						{this.renderPlanetToken(item.planet)}
-						{item.active ? <span style={{ fontFamily: AstroConst.NormalFont }}>{' 当前'}</span> : null}
-					</span>
-					<span style={{ fontFamily: AstroConst.NormalFont }}>{` ${item.date || displayText}`}</span>
-					{nominalHint ? (
-						<div style={{ fontFamily: AstroConst.NormalFont, fontSize: 12, color: 'var(--horosa-muted, #666)', marginTop: 2 }}>
-							{`名义：${nominalHint}`}
-						</div>
-					) : null}
-				</div>
+				<PeriodTreeRow
+					level={item.level}
+					name={this.renderPlanetToken(item.planet)}
+					range={item.date || getDecennialDisplayText(item, this.state.settings.calendarType)}
+					current={!!item.active}
+					hint={nominalHint ? `名义：${nominalHint}` : null}
+				/>
 			);
 			return (
 				<TreeNode key={item.key} title={title}>
@@ -714,7 +694,6 @@ class AstroDecennials extends Component{
 	}
 
 	genSettingsDom(){
-		const resolved = this.state.timelineMeta.resolvedStartPlanet || AstroConst.SUN;
 		const startOptions = [
 			{ value: DECENNIAL_START_MODE_SECT_LIGHT, label: '得时光体（昼日夜月）' },
 			...DECENNIAL_TRADITIONAL_PLANETS.map((planet)=>({
@@ -742,11 +721,10 @@ class AstroDecennials extends Component{
 				</Col>
 
 				<Col span={24} style={{ marginBottom: 8 }}>
-					<div className="horosa-balbillus-label">日限体系</div>
-					<Select value={this.state.settings.dayMethod} style={{ width: '100%' }} onChange={this.changeDayMethod} aria-describedby="horosa-decennials-daymethod-hint">
+					<div className="horosa-balbillus-label">日限体系<Hint>只改第 3 层（日限）怎么切</Hint></div>
+					<Select value={this.state.settings.dayMethod} style={{ width: '100%' }} onChange={this.changeDayMethod}>
 						{DECENNIALS_DAY_METHODS.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
 					</Select>
-					<div className="horosa-balbillus-hint" id="horosa-decennials-daymethod-hint">只改第 3 层（日限）怎么切。下方大运树点开第 2 层前的箭头、展开到第 3 层，才看得到差别。</div>
 				</Col>
 
 				<Col span={24} style={{ marginBottom: 8 }}>
@@ -763,16 +741,13 @@ class AstroDecennials extends Component{
 	render(){
 		const height = this.props.height ? this.props.height : 760;
 		const resolved = this.state.timelineMeta.resolvedStartPlanet || AstroConst.SUN;
-		const calendarNote = this.state.settings.calendarType === DECENNIAL_CALENDAR_TRADITIONAL
-			? '显示具体日期(下附文档名义区间)'
-			: `显示:${getDecennialCalendarLabel(this.state.settings.calendarType)}`;
 		// 与星运其它带盘页同一套(progPageLayout):左整列是盘;右栏固定头 = 标题行 + 设置 + AI 输出选择,下面大运树一张卡铺到底
 		return (
 			<ProgPageShell height={height - 10}>
 				<WheelSplit
 					head={(
-						<SidePanelHead title="十年大运" sub={`当前起运 ${getDecennialPlanetLongName(resolved)} · ${calendarNote}`}
-							desc="Decennials:自起运主星起,七星依次各掌一段(L1),每段内再按同一次序细分 L2 / L3 / L4;起运主星缺省取得时光体(昼生太阳、夜生月亮)。">
+						<SidePanelHead title="十年大运" sub={`当前起运 ${getDecennialPlanetLongName(resolved)}`}
+							desc="Decennials:自起运主星起，七星依次各掌一段(L1)，每段内再按同一次序细分 L2 / L3 / L4；起运主星缺省取得时光体(昼生太阳、夜生月亮)。">
 							<SideSection title="十年大运设置">{this.genSettingsDom()}</SideSection>
 							<SideSection title="AI 输出选择">{this.genAIOutputDom()}</SideSection>
 						</SidePanelHead>
@@ -789,11 +764,11 @@ class AstroDecennials extends Component{
 						/>
 					)}
 				>
-					<FillCard grow title="大运树" extra={`基于${getDecennialPlanetShortName(resolved)}起运 · 点箭头展开下一层`}>
+					<FillCard grow title="大运树" extra={`基于${getDecennialPlanetShortName(resolved)}起运`}>
 						{/* 与表盒同一个类:右栏量完整内容高时按树本身算 */}
 						<div className={`${styles.scrollbar} horosa-small-table-scroll horosa-direction-tree-scroll horosa-decennials-tree-scroll`} style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
 							<Tree
-								className="horosa-direction-tree horosa-decennials-tree"
+								className="horosa-direction-tree horosa-decennials-tree" blockNode
 								expandedKeys={this.state.expandedKeys}
 								onExpand={this.changeExpandedKeys}
 								selectable={false}

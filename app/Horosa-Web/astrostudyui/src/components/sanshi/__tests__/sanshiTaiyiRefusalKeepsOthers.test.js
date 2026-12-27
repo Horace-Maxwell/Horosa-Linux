@@ -29,7 +29,7 @@ import { buildSanShiUnitedSnapshotText } from '../main/snapshot';
 import { cachedKentangFetch } from '../../../utils/kentangCache';
 import { postKentang } from '../../../services/kentangPost';
 
-const REASON = '太乙局的日计积日从公元 423 年 12 月 19 日(当年冬至前后)起算,这一天在它之前、书里没有积日';
+const REASON = '太乙局的日计积日从公元 423 年 12 月 19 日(当年冬至前后)起算，这一天在它之前、书里没有积日';
 const flush = async ()=>{ for(let i = 0; i < 30; i += 1){ await Promise.resolve(); } };
 
 function buildFields(text, tag){

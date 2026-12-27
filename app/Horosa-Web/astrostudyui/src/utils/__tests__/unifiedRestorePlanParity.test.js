@@ -47,6 +47,27 @@ describe('预览 ≡ 执行', ()=>{
 		sectionKeys.forEach((k)=>expect(row(res, k)).toBeTruthy());
 	});
 
+	it('🔴 本机回收站满着、备份又把其中几条带回库里:预览写的「超出上限」条数与结果相同', async ()=>{
+		const now = Date.now();
+		const at = (ms)=>{ const d = new Date(now - ms); const p = (n)=>`${n}`.padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
+		const rec = (cid, ms)=>({ cid, name: cid, birth: '1990-01-01 08:00:00', zone: '+08:00', updateTime: at(ms) });
+		const H = 3600 * 1000;
+		// 本机回收站 200 条全满;其中 3 条的新一版在备份的命盘里 → 恢复时这 3 条让位,腾出 3 格
+		const trash = Array.from({ length: 200 }, (_, i)=>({ ...rec(`t-${i}`, 30 * H), deletedAt: at((i + 2) * 60000 + 20 * H) }));
+		window.localStorage.setItem('horosa.localCharts.trash.v1', JSON.stringify(trash));
+		const charts = { format: 'horosa-local-charts', version: 1, charts: [0, 1, 2].map((i)=>({ ...rec(`t-${i}`, H), birth: `199${i}-05-05 08:00:00` })) };
+		const extra = Array.from({ length: 5 }, (_, i)=>({ ...rec(`b-${i}`, 40 * H), deletedAt: at((i + 2) * 60000) }));
+		const m = { format: 'horosa-unified-backup', version: UNIFIED_BACKUP_VERSION, charts, trash: { charts: JSON.stringify(extra) } };
+		m.checksums = buildManifestChecksums(m);
+		const before = row(previewUnifiedRestore(m), 'trash.charts').detail;
+		const res = await restoreUnifiedBackup(m);
+		const count = (t)=>(`${t}`.match(/\d+/g) || []).join();
+		expect(listLocalCharts().map((r)=>r.cid).sort()).toEqual(['t-0', 't-1', 't-2']);
+		expect(listLocalChartsTrash()).toHaveLength(200);
+		expect(count(before)).toBe('2');   // 上限 200:让位后剩 197 条,包里 5 条进得去 3 条
+		expect(count(row(res, 'trash.charts').detail)).toBe(count(before));
+	});
+
 	it('校验和不符的单把设置键:预览与执行都跳过这一键', async ()=>{
 		const m = seedAndBuild();
 		m.raw = { ...m.raw, 'horosa.liuyao.settings.v1': '{"a":2}' };

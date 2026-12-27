@@ -3,8 +3,9 @@
 import { saveBlobSmart } from '../../utils/fileSave';
 import { ZERI_GATE_CN } from '../../divination/zeri/zeriExplainText';
 import { pad2 } from './zeriHostUtils';
+import { csvText } from '../../utils/csvCell';
 import { toDateOrNull } from '../../utils/dateTimeParse';
-import { civilJdnOfDateStr } from '../../utils/dateStrSafe';
+import { civilJdnOfDateStr, parseDateParts } from '../../utils/dateStrSafe';
 
 // 存文本文件:桌面壳走保存桥选目录,浏览器走 <a download>;结果交给调用方用 announceSave 提示。
 export function downloadText(text, filename, mime){
@@ -17,15 +18,9 @@ export function downloadJson(text, filename){
 }
 
 // 结果表导出 CSV(RFC 4180:含逗号 / 引号 / 换行的格加双引号、内部引号成对);前置 BOM,表格软件按 UTF-8 认中文。
-// 以 = + - @ 制表符 回车 换行(及全角 ＝ ＋ － ＠)开头的文字格前加单引号(OWASP「CSV Injection」页的建议):表格软件否则把它当公式算 ——
-// 公元前日期「-0500-01-01」会被算成一个数,别人做的条件名也可能借此执行公式。纯数字格(序号 / 时长)不动
+// 以 = + - @ 开头的文字格前加单引号(单源 utils/csvCell):公元前日期「-0500-01-01」否则会被表格软件算成一个数。纯数字格(序号 / 时长)不动
 export function toCsv(header, rows){
-	const cell = (v)=>{
-		const raw = `${v === undefined || v === null ? '' : v}`;
-		const t = typeof v === 'number' ? raw : (/^[=+\-@\t\r\n＝＋－＠]/.test(raw) ? `'${raw}` : raw);
-		return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-	};
-	return `\ufeff${[header, ...rows].map((r)=>r.map(cell).join(',')).join('\r\n')}\r\n`;
+	return `\ufeff${[header, ...rows].map((r)=>r.map(csvText).join(',')).join('\r\n')}\r\n`;
 }
 
 export const JOINER_OPTIONS = [
@@ -90,15 +85,15 @@ export function treeRunProblem(tree, types, fieldCheck){
 		if(msg || !node){ return; }
 		if(node.kind === 'group' || Array.isArray(node.children)){
 			const kids = node.children || [];
-			if(depth > 0 && !kids.length){ msg = '存在空的条件分组:选中该组添加条件,或删除该组'; return; }
+			if(depth > 0 && !kids.length){ msg = '存在空的条件分组：选中该组添加条件，或删除该组'; return; }
 			kids.forEach((c)=>walk(c, depth + 1));
 			return;
 		}
 		const spec = types ? types[node.type] : null;
-		if(!spec){ msg = `未知条件类型:${node.type}`; return; }
+		if(!spec){ msg = `未知条件类型：${node.type}`; return; }
 		const params = node.params || {};
 		const bad = (typeof fieldCheck === 'function' ? fieldCheck(spec, params) : '') || (spec.validate ? spec.validate(params) : '');
-		if(bad){ msg = `「${spec.label}」条件:${bad}`; }
+		if(bad){ msg = `「${spec.label}」条件：${bad}`; }
 	};
 	walk(tree, 0);
 	return msg;
@@ -113,8 +108,44 @@ export function rangeProblem(cfg, dayGrain){
 	const a = civilJdnOfDateStr(c.startDate);
 	const b = civilJdnOfDateStr(c.endDate);
 	if(!Number.isFinite(a) || !Number.isFinite(b)){ return ''; }
-	if(b !== a){ return b < a ? '时间范围无效:结束须晚于起始' : ''; }
+	if(b !== a){ return b < a ? '时间范围无效：结束须晚于起始' : ''; }
 	if(dayGrain){ return ''; }
 	const hm = (t, dflt)=>`${t || dflt}`.slice(0, 5).padStart(5, '0');
-	return hm(c.endTime, '23:59') <= hm(c.startTime, '00:00') ? '时间范围无效:结束须晚于起始' : '';
+	return hm(c.endTime, '23:59') <= hm(c.startTime, '00:00') ? '时间范围无效：结束须晚于起始' : '';
 }
+
+// 排得出盘的年份:本地七家只到公元 1–9999 年(school.continuous = 走星历的三家,公元前也行);
+// school.sunriseTypes = 按当地日出划分的条件,公元前算不出日出,用不得
+export function eraProblem(cfg, school, leaves){
+	const years = [cfg && cfg.startDate, cfg && cfg.endDate].map((d)=>(parseDateParts(d) || {}).year).filter((y)=>Number.isFinite(y));
+	if(!school.continuous){
+		return years.some((y)=>y < 1 || y > 9999) ? '时间范围超出可排的年份(公元 1–9999 年)' : '';
+	}
+	if(!school.sunriseTypes || !years.some((y)=>y < 1)){ return ''; }
+	const used = [...new Set((leaves || []).map((l)=>l.type).filter((t)=>school.sunriseTypes.includes(t)))];
+	return used.length ? `公元前算不出当地日出，按日出划分的条件不可用：${used.map((t)=>((school.types || {})[t] || {}).label || t).join('、')}` : '';
+}
+
+// ── 条件树的编辑动作(纯函数;path = children 索引链,根 = [])──
+export const isGroupNode = (n)=>!!n && (n.kind === 'group' || Array.isArray(n.children));
+
+// 加进某一组的末尾;多条一起加时第一条接在已有条件后面
+export function appendAt(tree, path, nodes){
+	return mapAt(tree, path, (g)=>({ ...g, children: [...(g.children || []), ...nodes] }));
+}
+// 同一组里上移 / 下移一位。连接词跟着「位置」走:首行没有连接词,挪到首行的那条不丢它原来的,换下来的那条接上缺省的「并且」
+export function moveBy(tree, path, delta){
+	if(!path.length){ return tree; }
+	const parent = path.slice(0, -1);
+	const i = path[path.length - 1];
+	return mapAt(tree, parent, (g)=>{
+		const kids = g.children || [];
+		const j = i + delta;
+		if(j < 0 || j >= kids.length){ return g; }
+		const next = kids.slice();
+		const joiners = kids.map((c)=>c.joiner);
+		[next[i], next[j]] = [next[j], next[i]];
+		return { ...g, children: next.map((c, k)=>(c.joiner === joiners[k] || k === 0 ? c : { ...c, joiner: joiners[k] || 'all' })) };
+	});
+}
+export function pathKey(path){ return path.join('.'); }

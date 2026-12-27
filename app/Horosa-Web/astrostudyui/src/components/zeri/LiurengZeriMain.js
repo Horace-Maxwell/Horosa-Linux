@@ -9,30 +9,32 @@ import LiuRengMain from '../lrzhan/LiuRengMain';
 import LiurengZeriWorkbench, { liurengWorkbenchParamFields } from './LiurengZeriWorkbench';
 import { LIURENG_PAGE_SETTINGS } from '../lrzhan/main/castLayout';
 import { buildFullDefaults } from './zeriOptionDefaults';
-import ZeriHostEntry from './ZeriHostEntry';
-import { beginScanRun, scanRunIsCurrent, canonicalJson, restoreZeriWorkbenchFromCase, buildZeriCasePayload } from './zeriCaseRestore';
+import { beginScanRun, scanRunIsCurrent, canonicalJson, partialMark, brokenScanState, restoreZeriWorkbenchFromCase, buildZeriCasePayload } from './zeriCaseRestore';
 import DateTime from '../comp/DateTime';
 import { parseYearFromDateStr } from '../../utils/dateStrSafe';
-import { newLiurengLeaf, newLiurengGroup, compileLiurengTree } from '../../divination/zeri/liurengZeriConditionTypes';
+import { newLiurengGroup, compileLiurengTree } from '../../divination/zeri/liurengZeriConditionTypes';
 import { scanLiureng, explainLiurengAt, computeLiurengScanPan } from '../../divination/zeri/liurengZeriScanEngine';
 import { buildLiurengZeriSnapshotExtra } from '../../divination/zeri/liurengZeriSnapshot';
 import { liurengZeriSchemeStore } from '../../divination/zeri/schemeStore';
 import { buildLrChartLite } from '../../divination/zeri/liurengLocal';
-import { LIURENG_PAGE_SCAN_KEYS, LIURENG_ZERI_LOCKED, liurengWorkbenchToPage, lockedValuesOf, pickKeys, splitPageKeys } from '../../divination/zeri/zeriPageCalibre';
+import { LIURENG_PAGE_SCAN_KEYS, LIURENG_ZERI_LOCKED, liurengScanToPage, pickKeys, splitPageKeys } from '../../divination/zeri/zeriPageCalibre';
 import { fetchChart } from '../../services/astro';
 import { defaultAfter23NewDay, defaultLateZiHourUseNextDay } from '../../utils/dayBoundary';
 import { mergeEmbedPatch, withEmbedPatch, chartParamWithEmbedPatch } from '../../utils/scopedFieldsSink';
 import { castChartFor } from '../../utils/derivedChartSource';
-import { mkField, mkDT, zeriGeoFromPick, zeriInitialGeo, zeriGeoFromFields, zeriPlotZone } from './zeriHostUtils';
+import { mkField, mkDT, zeriGeoFromPick, zeriInitialGeo, zeriGeoFromFields, zeriPlotZone, embedMomentMoved, zeriBoardHeight, saveBoardCase, rowMoment } from './zeriHostUtils';
+import { renderZeriEntry } from './ZeriEntry';
+import { absorbFieldCalibre, dropCalibreFromPatch, pageCalibreOf, takePageCalibre, pushPageCalibre, markBoardPlotted, showBoard } from './zeriCalibreSync';
 import { zeriNatalInputDefault, normalizeSavedNatal } from './zeriNatal';
 import { leadingYearOf } from '../../utils/dateStrSafe';
 
+// 一条条件都没有:「择日」左栏先给现成的问法
 function initialTree(){
-	return { ...newLiurengGroup('all'), children: [newLiurengLeaf('ke_name')] };
+	return { ...newLiurengGroup('all'), children: [] };
 }
 
 // 解析本命(工作台「用事人本命」区):四柱 lite 取本命年支+行年支(男一岁起寅顺行,
-// 女一岁起申逆行,虚岁=候选年-生年+1;与主六壬页行年口径同族)。
+// 女一岁起申逆行,按候选时刻的年支数、立春换年;与主六壬页同一数法)。
 export function resolveNatal({ date, time, zone, gender }){
 	try{
 		const r = buildLrChartLite({ zone: zone || '+08:00' }, {}, date, time || '12:00:00');
@@ -42,16 +44,15 @@ export function resolveNatal({ date, time, zone, gender }){
 		if(!mingZhi){ return null; }
 		const bornYear = leadingYearOf(date);
 		const male = gender !== 0;
-		// 🔴 行年是**候选时刻年**的函数(虚岁=候选年-生年+1),不在此预算——扫描窗最长
-		// 1830 天≈5 个行年,按「点击扫描时的系统年」冻结=跨年样本整支错位(审查实抓)。
-		// natal 只带 bornYear/male,行年由求值 ctx.xingnian() 按 pan 候选年现算。
+		// 🔴 行年是**候选时刻**的函数,不在此预算——扫描窗最长 1830 天≈5 个行年,按「点击扫描时的系统年」冻结=跨年样本整支错位。
+		// natal 只带生辰与性别,行年由求值 ctx.xingnian() 按候选时刻现算。
 		return {
 			mingZhi,
 			bornYear,
 			male,
 			// 解析所用的生辰随本命一起冻结(存案 / 方案照存):点结果行时回写内嵌六壬页的卜卦人出生,盘面行年与扫描判的是同一个人
 			birth: { date: `${date}`, time: time || '12:00:00', zone: zone || '+08:00', gender: male ? 1 : 0 },
-			label: `本命${mingZhi} · 行年随候选年推(男寅顺女申逆)`,
+			label: `本命${mingZhi} · 行年随候选年推（男寅顺女申逆）`,
 		};
 	}catch(e){
 		return null;
@@ -96,7 +97,8 @@ export default class LiurengZeriMain extends Component{
 		super(props);
 		const { geo: geo0, today, nowText } = zeriInitialGeo(props.fields);   // 起始地点跟主盘(没有 = 北京),此刻按该地时区(不是本机钟面)
 		this.state = {
-			searchOpen: false,
+			searchOpen: true,	// 「择日」在前;false = 看盘
+			casePick: '',	// 载入事盘带来的点选时刻(盘由内嵌页复原,宿主起盘时刻不动)
 			embedPatch: {},	// 内嵌页左栏亲手改的字段:只进本宿主,不写主盘(见 utils/scopedFieldsSink)
 			embedRev: 0,
 			pickText: nowText,	// 当前起盘时刻(左栏入口板块显示;pick 改它)
@@ -131,7 +133,11 @@ export default class LiurengZeriMain extends Component{
 		this._scanNatalInput = null;
 		this._scanUiJson = '';
 		this.openSearch = this.openSearch.bind(this);
-		this.renderLeftExtra = this.renderLeftExtra.bind(this);
+		this.showBoard = this.showBoard.bind(this);
+		this.readPageCalibre = this.readPageCalibre.bind(this);
+		this.boardPage = null;
+		this.captureBoard = (page)=>{ this.boardPage = page; };
+		this.saveFromBoard = ()=>saveBoardCase(this.boardPage);
 		this.runSearch = this.runSearch.bind(this);
 		this.cancelScan = this.cancelScan.bind(this);
 		this.onPickInterval = this.onPickInterval.bind(this);
@@ -146,6 +152,8 @@ export default class LiurengZeriMain extends Component{
 	}
 
 	componentDidMount(){
+		this._pageCalibre = pageCalibreOf(this.readPageCalibre(), 'liureng');
+		markBoardPlotted(this);
 		// 初排当前时刻(主六壬页由全局命盘链供 value;宿主自管同形链)
 		this.requestChartAndPlot();
 		this.restoreWorkbench();
@@ -161,11 +169,12 @@ export default class LiurengZeriMain extends Component{
 		restoreZeriWorkbenchFromCase(this, 'liurengzeri', { workbenchOnly: true });
 	}
 
-	// 存为事盘时随内嵌页的存档一起写工作台(条件 / 结果 / 扫描冻结的口径);点选时刻与覆盖层随内嵌页自己的存档
+	// 存为事盘时随内嵌页的存档一起写工作台(条件 / 结果 / 扫描冻结的口径);盘与覆盖层随内嵌页自己的存档,
+	// 点选的是哪一行(pickText)照写:重开时看盘那一条靠它认行(载入只交给 casePick,不动起盘时刻)
 	casePayloadExtra(){
 		const zeri = buildZeriCasePayload(this, null);
 		delete zeri.embedPatch;
-		delete zeri.pickText;
+		if(this.state.casePick){ zeri.pickText = this.state.casePick; }
 		return { zeri };
 	}
 
@@ -185,6 +194,7 @@ export default class LiurengZeriMain extends Component{
 	// startPaiPanByFields 需 value.chart,缺则静默不排,真机实抓)。
 	// opts.chartOnly:只取底盘交给内嵌页(hook.setChart),不起课 —— 载入存案时课由存档复原
 	requestChartAndPlot(frozen, opts){
+		markBoardPlotted(this);
 		const chartOnly = !!(opts && opts.chartOnly);
 		this._plotFrozen = !!frozen;   // 记下底板口径:内嵌页之后改字段按同一底板重排
 		if(frozen){ this._plotBaseKey = JSON.stringify([this.state.pickText, this.state.geo, this.state.options]); }
@@ -243,16 +253,15 @@ export default class LiurengZeriMain extends Component{
 	openSearch(){
 		this.setState({ searchOpen: true });
 	}
-
-	// [布局改造] 左栏入口板块(经 LiuRengMain renderLeftExtra 插槽进其左栏最顶;顶条方案废除——
-	// 用户反馈横条占整行,照天星「征象搜索」左栏形制)。
-	renderLeftExtra(){
-		return (
-			<ZeriHostEntry
-				label="六壬择日"
-				onOpen={this.openSearch}
-			/>
-		);
+	// 内嵌页自己持有的口径(当前值)
+	readPageCalibre(){
+		const h = this.liurengHook; return h && typeof h.getCastOptions === 'function' ? h.getCastOptions() : null;
+	}
+	// 切去看盘:「择日」里改过口径 / 地点的,先把口径写进内嵌页、再按新的排一次
+	showBoard(){
+		showBoard(this, ()=>{
+			this.applyWorkbenchCalibre(this._plotFrozen ? null : this.state.options).then(()=>{ if(!this.unmounted){ this.replotEmbedded(); } });
+		});
 	}
 
 	onGeoChange(rec){
@@ -361,7 +370,7 @@ export default class LiurengZeriMain extends Component{
 				// 取消:已扫出的部分结果留着,但标明只是部分(表头 / 存案 / 快照都写「只扫到 某刻」,不冒充完整结果)
 				this.setState({ scanning: false, progress: null, results: this.state.results || [], cancelled: { at: this._scanAt || '' } });
 			}else{
-				this.setState({ scanning: false, progress: null, scanErr: (e && e.message) || '择时失败' });
+				this.setState({ scanning: false, progress: null, scanErr: (e && e.message) || '择时失败', ...brokenScanState(this) });
 			}
 		}
 	}
@@ -374,12 +383,11 @@ export default class LiurengZeriMain extends Component{
 
 	// 点击结果行:pick 时刻改 fields 全链重排(BaZi 标准链),关工作台看盘。
 	onPickInterval(row, which){
-		const raw = (which === 'end' ? (row.pickEnd || row.end) : (row.pick || row.start)) || row.start;
-		const text = raw.length === 16 ? `${raw}:00` : raw;
+		const text = rowMoment(row, which);
 		// 冻结标记与底板键在 setState 之前置好:这一次渲染就把冻结 fields 交给内嵌页(回调里的起盘再置一次,同值)
 		this._plotFrozen = true;
 		this._plotBaseKey = JSON.stringify([text, this.state.geo, this.state.options]);
-		this.setState({ pickText: text, searchOpen: false, embedPatch: {}, embedRev: (this.state.embedRev || 0) + 1 }, ()=>{
+		this.setState({ pickText: text, casePick: '', searchOpen: false, embedPatch: {}, embedRev: (this.state.embedRev || 0) + 1 }, ()=>{
 			// 先回写工作台口径到六壬页起课选项,再拉底盘起课:显示盘/母快照=扫描判定口径。
 			this.applyWorkbenchCalibre().then(()=>this.requestChartAndPlot(true));
 		});
@@ -404,7 +412,7 @@ export default class LiurengZeriMain extends Component{
 			// 回写后按新口径重排内嵌盘(与左栏亲手改同效:左栏显示的口径 = 盘)
 			Promise.resolve(h.applyCastFields(page)).then(()=>{ if(!this.unmounted){ this.replotEmbedded(); } });
 		}
-		this.setState({ options: rest });
+		this.setState((s)=>({ options: rest, embedPatch: dropCalibreFromPatch(s.embedPatch, 'liureng') }));
 	}
 
 	// 按当前底板重排内嵌盘
@@ -412,7 +420,7 @@ export default class LiurengZeriMain extends Component{
 
 	onPageCalibreChange(){
 		if(this.unmounted){ return; }
-		this.setState((s)=>({ pageCalibreRev: (s.pageCalibreRev || 0) + 1 }));
+		takePageCalibre(this, 'liureng', this.readPageCalibre);
 	}
 
 	// 扫描口径 = 工作台三键(贵人 / 月将 / 阴阳系)+ 内嵌六壬页当前的分昼夜 / 涉害三键(zeriPageCalibre 单源):
@@ -432,16 +440,17 @@ export default class LiurengZeriMain extends Component{
 
 	// 扫描口径 → 六壬页(hook.applyCastFields):工作台三键按页面键名(zeriPageCalibre.liurengWorkbenchToPage)、
 	// 页面四键按冻结值、起课法回写锁定值(正时正将)。母组件未挂 hook 时静默(旧行为)。
-	applyWorkbenchCalibre(){
-		const o = this._scanOptions || this.state.options || {};
-		const partial = { ...liurengWorkbenchToPage(o), ...pickKeys(o, LIURENG_PAGE_SCAN_KEYS), ...lockedValuesOf(LIURENG_ZERI_LOCKED) };
+	// live 给了 = 按这一份活值写(切去看盘);缺省 = 扫描冻结的
+	applyWorkbenchCalibre(live){
+		const o = live || this._scanOptions || this.state.options || {};
+		const partial = liurengScanToPage(o);
 		const h = this.liurengHook;
 		const jobs = [];
 		if(h && typeof h.applyCastFields === 'function' && Object.keys(partial).length){ jobs.push(h.applyCastFields(partial)); }
 		// 逐盘输入:有用事人本命时,卜卦人出生 / 性别随本命回写(zeriPageCalibre.LIURENG_PER_CHART_INPUTS);没填本命不动
 		const birth = natalBirthFieldsOf(this._scanUiJson ? this._scanNatal : this.state.natal, this._scanUiJson ? this._scanNatalInput : this.state.natalInput);
 		if(birth && h && typeof h.applyBirth === 'function'){ jobs.push(h.applyBirth(birth)); }
-		return Promise.all(jobs);
+		return pushPageCalibre(this, 'liureng', this.readPageCalibre, ()=>Promise.all(jobs));
 	}
 
 	// 同步引擎直算(快照前 N 行判读树与工作台「详情▼」同源);explainRow 保持 Promise 形给工作台。
@@ -450,7 +459,7 @@ export default class LiurengZeriMain extends Component{
 			geoParams: this.buildGeoParams(this._scanGeo || this.state.geo),
 			options: { ...(this._scanOptions || this.state.options || {}), _natal: this._scanNatal },
 			tree: this._scanTree,
-			t: row.pick || `${row.start}:00`,
+			t: rowMoment(row),
 		});
 	}
 
@@ -467,7 +476,7 @@ export default class LiurengZeriMain extends Component{
 				tree: this._scanUiTree || this.state.tree,	// 冻结树:与命中行同源(活树曾致条件描述≠结果,复审 F5)
 				results: this.state.results,
 				truncated: this.state.truncated,
-				cancelled: this.state.cancelled,
+				cancelled: partialMark(this),
 				explainAt: (row)=>this.explainRowSync(row),   // 前 N 行判读树(全局可配)
 			});
 			return extra ? `${baseText ? `${baseText}\n\n` : ''}${extra}` : baseText;
@@ -506,7 +515,11 @@ export default class LiurengZeriMain extends Component{
 	// 内嵌页左栏亲手改的字段(时间 / 地点 / 性别 / 时间算法 …)只进本宿主的覆盖层,绝不写主盘(见 utils/scopedFieldsSink);
 	// 点选择时结果起盘 / 载入存案时清空
 	onEmbedFieldsChange(patch, meta){
-		this.setState((s)=>({ embedPatch: mergeEmbedPatch(s.embedPatch, patch, meta), embedRev: (s.embedRev || 0) + 1 }), ()=>{
+		// 改的是口径 → 「择日」那一套跟着变;盘仍叠在原来的底板上(底板键按新口径重记,不算工作台改动)
+		const options = meta && meta.replace ? this.state.options : absorbFieldCalibre(this.state.options, patch, 'liureng');
+		if(this._plotFrozen && options !== this.state.options){ this._plotBaseKey = JSON.stringify([this.state.pickText, this.state.geo, options]); }
+		this.setState((s)=>({ options, embedPatch: mergeEmbedPatch(s.embedPatch, patch, meta), embedRev: (s.embedRev || 0) + 1 }), ()=>{
+			markBoardPlotted(this);
 			if(this.unmounted){ return; }
 			// 载入存案(覆盖层整个换成存案时刻、课由存档复原):按存案时刻只换底盘(代际号同时作废在途的初排 ——
 			// 首次挂载时宿主初排按择日页当前时刻,回来会按当前时刻重新起课、把存档的课盖掉)
@@ -521,29 +534,37 @@ export default class LiurengZeriMain extends Component{
 		if(this._plotFrozen && this._plotBaseKey !== JSON.stringify([this.state.pickText, this.state.geo, this.state.options])){ this._plotFrozen = false; }
 		const embedFields = this.buildFields(!!this._plotFrozen);
 		const resultsStale = !!(this._scanUiJson && this.currentUiJson() !== this._scanUiJson);
+		const board = (
+			<div style={{ flex: 1, minHeight: 0 }}>
+				<LiuRengMain
+					renderLeftExtra={renderZeriEntry}
+					ref={this.captureBoard}
+					onPageCalibreChange={this.onPageCalibreChange}   /* 内嵌页口径变了 → 重算「结果已过期」 */
+					value={castChartFor(this.state.chartValue, embedFields)}   /* 底盘只在与内嵌页起课时刻地点一致时交下去(取失败 / 在途时是上一刻的) */
+					fields={embedFields}
+					hook={this.liurengHook}
+					height={zeriBoardHeight(this.props.height)}
+					techniqueScope="liurengzeri"
+					casePayloadExtra={this.casePayloadExtra}   /* 存为事盘带上工作台 */
+					zeriLocked={LIURENG_ZERI_LOCKED}   /* 扫描只按正时正将起课:内嵌页起课法置灰 */
+					dispatch={this.props.dispatch}   /* 存档钮此前在宿主内是死钮 */
+					onScopedFieldsChange={this.onEmbedFieldsChange}
+					composeAiSnapshot={this.composeAiSnapshot}
+				/>
+			</div>
+		);
 		return (
-			// rail tabpane flex 宿主显式撑满(奇门/黄历同律)。
+			// rail tabpane flex 宿主显式撑满;整页(择日 / 看盘)由共用壳画,内嵌页是它的「看盘」那一层
 			<div className="horosa-zeri-liureng-host" style={{ height: '100%', width: '100%', flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-				{/* 内嵌整页:英文界面按来源页取分区(与该技法自己那页同一套译法) */}
-				<div style={{ flex: 1, minHeight: 0 }} data-horosa-i18n='liureng zeri'>
-					<LiuRengMain
-						onPageCalibreChange={this.onPageCalibreChange}   /* 内嵌页口径变了 → 重算「结果已过期」 */
-						value={castChartFor(this.state.chartValue, embedFields)}   /* 底盘只在与内嵌页起课时刻地点一致时交下去(取失败 / 在途时是上一刻的) */
-						fields={embedFields}
-						hook={this.liurengHook}
-						height={this.props.height ? this.props.height - 40 : undefined}
-						techniqueScope="liurengzeri"
-						casePayloadExtra={this.casePayloadExtra}   /* 存为事盘带上工作台 */
-						zeriLocked={LIURENG_ZERI_LOCKED}   /* 扫描只按正时正将起课:内嵌页起课法置灰 */
-						dispatch={this.props.dispatch}   /* 存档钮此前在宿主内是死钮 */
-						onScopedFieldsChange={this.onEmbedFieldsChange}
-						composeAiSnapshot={this.composeAiSnapshot}
-						renderLeftExtra={this.renderLeftExtra}
-					/>
-				</div>
 				<LiurengZeriWorkbench
+					board={board}
 					open={this.state.searchOpen}
-					onClose={()=>this.setState({ searchOpen: false })}
+					onOpenFind={this.openSearch}
+					onClose={this.showBoard}
+					onSave={this.props.dispatch ? this.saveFromBoard : undefined}
+					pickText={this.state.casePick || this.state.pickText}
+					boardMoved={embedMomentMoved(this.state.embedPatch, this.state.casePick || this.state.pickText, this._scanGeo || this.state.geo)}
+					frozenCfg={this._scanCfg}
 					cfg={this.state.cfg}
 					onCfgChange={(cfg)=>this.setState({ cfg })}
 					geo={this.state.geo}
@@ -553,6 +574,7 @@ export default class LiurengZeriMain extends Component{
 					onOptionsChange={this.onWorkbenchOptionsChange}
 					optionDefaults={liurengZeriFullDefaultOptions}
 					getSchemeOptions={()=>this.effectiveScanOptions()}   /* 方案连内嵌页的页面口径键一起存 */
+					pageFactory={LIURENG_PAGE_SETTINGS.defaults()}   /* 内嵌页自己那几项口径的出厂值:「口径」旁边只写改过的 */
 					natal={this.state.natal}
 					natalInput={this.state.natalInput}
 					onNatalInputChange={(natalInput)=>this.setState({ natalInput })}

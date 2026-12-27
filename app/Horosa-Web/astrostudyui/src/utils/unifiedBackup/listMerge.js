@@ -34,6 +34,18 @@ export function reidDuplicateIds(list){
 const RESTORE_NORMALIZERS = Object.freeze({ reidDuplicateIds });
 export const RESTORE_NORMALIZER_NAMES = Object.freeze(Object.keys(RESTORE_NORMALIZERS));
 
+// 「一件东西」(shape: 'single')本机算不算空着:空着才取备份里的
+const HOUSE_BLANK = { xiang: '午', deg: '', moveYear: '', yun: '', zhai: 'yang', zhuYear: '', zhuMale: true, zhuName: '', flowYear: '' };
+const RESTORE_BLANKS = Object.freeze({
+	// 风水那套房子:坐向、年份、命主都还是出厂的样子(与 fengshui/desk/houseModel 的 HOUSE_DEFAULT 同,用例锁),各法的选项也没动过(写的时候记在 touched)
+	fengshuiHouse: (v)=>!v || !v.house || ((!v.params || v.touched === false) && Object.keys(HOUSE_BLANK).every((k)=>v.house[k] === undefined || v.house[k] === HOUSE_BLANK[k])),
+	fengshuiPlan: (v)=>!v || !v.image,
+	// 今日牌:本机抽的比备份里的早,就算过期
+	tarotDaily: (v, incoming)=>!v || !v.d || (!!incoming && `${incoming.d || ''}` > `${v.d}`),
+});
+export const RESTORE_BLANK_NAMES = Object.freeze(Object.keys(RESTORE_BLANKS));
+export function localIsBlank(name, local, incoming){ const f = RESTORE_BLANKS[name]; return f ? !!f(local, incoming) : !local; }
+
 // 规格的身份:id 为字段名数组 = 一组身份字段;为数组的数组 = 几组身份任一组相同即「同一条」
 // (择日方案:id 相同(改过名)或名字相同(同名再存换了新 id)都算同一条)。身份值去首尾空白再比(各 store 写入时同样 trim)
 export function restoreMergeIdentities(spec){

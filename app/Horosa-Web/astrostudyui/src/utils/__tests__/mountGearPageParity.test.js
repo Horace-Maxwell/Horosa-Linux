@@ -5,6 +5,7 @@ import {
 	flattenHoraryStored, HORARY_JUDGE_EMPTY, effectiveMountBaseline, pruneOptionsToNonDefault,
 } from '../techniqueMountSettings';
 import { clampTiebanKe } from '../tiebanFrameworkLocal';
+import { hansShown } from '../hansDisplay';
 import fs from 'fs';
 import path from 'path';
 const { readSource, sourceSetFiles } = require('./helpers/sourceSet');   // 拆成子模块的大文件按「门面 + 子模块」全集读,其余文件原样读
@@ -31,7 +32,7 @@ describe('档位:页面藏起的档不列,现值所在档照列', ()=>{
 		const ssStyle = fieldOf('sanshiunited', 'taiyiStyle');
 		expect(vals(mountFieldOptions(ssStyle, {}, 3))).not.toContain(5);
 	});
-	test('六爻流派:「自定义」与不单列的旧流派只在现值是它时出现(带显示名,不露键名)', ()=>{
+	test('六爻流派：「自定义」与不单列的旧流派只在现值是它时出现(带显示名,不露键名)', ()=>{
 		const f = fieldOf('sixyao', 'school');
 		expect(vals(mountFieldOptions(f, {}, 'default'))).not.toContain('custom');
 		expect(vals(mountFieldOptions(f, {}, 'default'))).not.toContain('bushi');
@@ -39,7 +40,7 @@ describe('档位:页面藏起的档不列,现值所在档照列', ()=>{
 		expect(withBushi.find((o)=>o.value === 'bushi').label).toMatch(/卜筮正宗/);
 		expect(mountFieldOptions(f, {}, 'custom').find((o)=>o.value === 'custom').label).toBe('自定义');
 	});
-	test('🔴 奇门起局法随排盘体例:非时家刻家只有「本家默认 / 阴盘」,存的节气法回显为本家默认', ()=>{
+	test('🔴 奇门起局法随排盘体例:非时家刻家只有「本家默认 / 阴盘」，存的节气法回显为本家默认', ()=>{
 		const f = fieldOf('qimen', 'qijuMethod');
 		expect(vals(mountFieldOptions(f, { paiPanType: 3 }, 'chaibu'))).toEqual(['zhirun', 'chaibu', 'maoshan', 'wurun', 'shuzi', 'yinpan_time']);
 		expect(vals(mountFieldOptions(f, { paiPanType: 4 }, 'chaibu'))).toEqual(['zhirun', 'chaibu', 'maoshan', 'wurun', 'shuzi']);
@@ -51,7 +52,7 @@ describe('档位:页面藏起的档不列,现值所在档照列', ()=>{
 		expect(f.displayValue('chaibu', { paiPanType: 0 })).toBe('zhirun');
 		expect(f.displayValue('shuzi', { paiPanType: 0 })).toBe('shuzi');
 	});
-	test('铁板考刻刻位随刻制;地占补起盘后的两派;皇极方位含「中」', ()=>{
+	test('铁板考刻刻位随刻制;地占补起盘后的两派；皇极方位含「中」', ()=>{
 		const ke = fieldOf('tieban', 'tiebanKe');
 		expect(vals(mountFieldOptions(ke, { tiebanKeSystem: 'qing8' }, 1))).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
 		expect(vals(mountFieldOptions(ke, { tiebanKeSystem: 'dou12' }, 1)).length).toBe(12);
@@ -111,7 +112,7 @@ describe('页面已撤 / 页面没有的项:只在存档已是它时列出(照�
 			expect(visible('astrochart', n, { [n]: 1 })).toBe(true);
 		});
 	});
-	test('🔴 皇极「不算心易」、金口诀星占 / 遁甲法贵神:只在存档已是它们时列', ()=>{
+	test('🔴 皇极「不算心易」、金口诀星占 / 遁甲法贵神：只在存档已是它们时列', ()=>{
 		const xy = fieldOf('huangji', 'xinyiMethod');
 		expect(vals(mountFieldOptions(xy, {}, 'datetime'))).not.toContain('none');
 		expect(vals(mountFieldOptions(xy, {}, 'none'))).toContain('none');
@@ -131,7 +132,7 @@ describe('页面已撤 / 页面没有的项:只在存档已是它时列出(照�
 
 describe('卜卦换流派:判读覆盖回随流派,「问谁的事 / 问者性别」保留(页面 / 齿轮 / 重算三处同一函数)', ()=>{
 	const { keepQuestionScoped, HORARY_QUESTION_SCOPED_KEYS } = require('../../divination/horary/horarySchools');
-	test('🔴 spec 标了这两项;helper 只留它们', ()=>{
+	test('🔴 spec 标了这两项；helper 只留它们', ()=>{
 		expect(HORARY_QUESTION_SCOPED_KEYS.sort()).toEqual(['personScope', 'querentGender']);
 		expect(keepQuestionScoped({ personScope: 'spouse', querentGender: 'male', moonPromotion: 'apply' })).toEqual({ personScope: 'spouse', querentGender: 'male' });
 	});
@@ -238,7 +239,7 @@ describe('归一 / 旧值迁移', ()=>{
 		expect(fieldOf('ziwei', 'timeAlg').normalize(3)).toBe(0);
 		['zhengchuan', 'canping', 'heluo', 'yizhangjing'].forEach((k)=>{ expect(vals(fieldOf(k, 'timeAlg').options)).toContain(3); });
 	});
-	test('七政行运法:有「钉死古度限度法」档(空档 = 随七政页)', ()=>{
+	test('七政行运法：有「钉死古度限度法」档(空档 = 随七政页)', ()=>{
 		expect(vals(fieldOf('guolao', 'guolaoMinorLimitType').options)).toEqual(expect.arrayContaining(['', 'gudu']));
 	});
 });
@@ -344,7 +345,7 @@ describe('文字与页面同(齿轮 / 奇门页 / 三式合一页 / 择日工作
 		expect(labels('taiyi')).toMatchObject({ gameTheory: '博弈', sex: '命法性别', after23NewDay: '换日' });
 		expect(labels('sanshiunited')).toMatchObject({ timeAlg: '时间算法', after23NewDay: '日界', guireng: '贵人体系', yinyangSystem: '昼夜阳阴归属' });
 		// 两张页面互相一致(三式同步):月家起局 / 暗支(随暗干) / 贵人体系 / 昼夜阳阴归属
-		expect(src('components/dunjia/DunJiaMain.js')).toMatch(/<span>月家起局<\/span>/);
+		expect(src('components/dunjia/DunJiaMain.js')).toMatch(/<span[^>]*>月家起局<\/span>/);
 		const ss = src('components/sanshi/SanShiUnitedMain.js');
 		expect(ss).toMatch(/<span>暗支\(随暗干\)<\/span>/);
 		expect(ss).toMatch(/<span>贵人体系<\/span>/);
@@ -417,7 +418,7 @@ describe('命理类文字与页面同', ()=>{
 			.reduce((acc, f)=>acc.concat((f.options || []).filter((o)=>o.value !== '').map((o)=>o.label)), []);
 		expect(pageLabels.join()).not.toMatch(/（默认）|（经度|（大衍）|（黄道）/);
 	});
-	test('策天:显示开关齿轮名 = 左栏勾选名;右栏「设置」页签与左栏同一份开关表(不再写「书法仅亮度可调」)', ()=>{
+	test('策天：显示开关齿轮名 = 左栏勾选名;右栏「设置」页签与左栏同一份开关表(不再写「书法仅亮度可调」)', ()=>{
 		const { cetianDisplayToggles } = require('../../components/kinastro/KinAstroMain');
 		const gear = Object.fromEntries(getTechniqueSettingsSchema('cetian').fields.map((f)=>[f.name, f.label]));
 		[...cetianDisplayToggles('book'), ...cetianDisplayToggles('kentang')].forEach(([key, label])=>{
@@ -449,7 +450,7 @@ describe('命理类文字与页面同', ()=>{
 		const py = fs.readFileSync(path.join(__dirname, '..', '..', '..', '..', 'vendor', 'kinwangji', 'kinwangji', 'classics.py'), 'utf8');
 		const titles = {};
 		py.replace(/"(\w+)":\s*\{\s*"file":[^}]*?"title":\s*"([^"]+)"/g, (m, k, t)=>{ titles[k] = t; return m; });
-		fieldOf('huangji', 'classicKey').options.forEach((o)=>expect(o.label).toBe(titles[o.value]));
+		fieldOf('huangji', 'classicKey').options.forEach((o)=>expect(o.label).toBe(hansShown(titles[o.value])));
 		expect(src('components/ziwei/ZiWeiInput.js')).not.toContain('（现状）');
 		expect(fieldOf('ziwei', 'ziweiXiaoxianYinyang').options.map((o)=>o.label)).toEqual(['男顺女逆（默认）', '阳男阴女顺（阴男阳女逆）']);
 	});
@@ -622,7 +623,7 @@ describe('塔罗存档设置(payload.options.settings)进齿轮基线', ()=>{
 });
 
 describe('奇门命盘结构(设置在 payload.qimen.options)', ()=>{
-	test('齿轮基线读命盘结构里的奇门设置;重算把齿轮覆盖叠在其上(此前基线读不到、覆盖被忽略)', ()=>{
+	test('齿轮基线读命盘结构里的奇门设置；重算把齿轮覆盖叠在其上(此前基线读不到、覆盖被忽略)', ()=>{
 		const schema = getTechniqueSettingsSchema('qimen');
 		const b = schema.baselineSource({ qimen: { options: { school: '飞盘', paiPanType: 3 } } });
 		expect(b.school).toBe('飞盘');
@@ -689,8 +690,8 @@ describe('进快照的页面项,齿轮都有、缺省 = 页面保存值', ()=>{
 		const pillars = { year: '甲子', month: '丙寅', day: '戊辰', hour: '庚申' };
 		expect(buildTiebanFrameworkSnapshot(buildTiebanFramework(pillars, {}))).not.toMatch(/双胞胎|过房/);
 		const txt = buildTiebanFrameworkSnapshot(buildTiebanFramework(pillars, { twinFen: 'zhong', guofang: true }));
-		expect(txt).toContain('双胞胎:中分');
-		expect(txt).toContain('过房 / 养子:是');
+		expect(txt).toContain('双胞胎：中分');
+		expect(txt).toContain('过房 / 养子：是');
 	});
 	test('通书:齿轮缺省 = 通书页保存的流派 / 用事;重算以同一份为底', async ()=>{
 		const { saveTongshuSettings } = require('../../components/calendar/tongshuStore');
@@ -711,7 +712,7 @@ describe('进快照的页面项,齿轮都有、缺省 = 页面保存值', ()=>{
 describe('皇极轨策齿轮有流派:换派套该派开关组(与页面「流派预设」同一张表),改单项偏离预设标自定义', ()=>{
 	const { applyTechniqueDraftChange, composeTechniqueDraft, adjustedMountBaseline, mergeOptionsIntoPayload } = require('../techniqueMountSettings');
 	const { applyPreset, GUICE_SCHOOL_OPTIONS } = require('../../components/guice/guiceSchools');
-	test('档位 = 页面流派预设;「自定义」只在现值是它时列出', ()=>{
+	test('档位 = 页面流派预设；「自定义」只在现值是它时列出', ()=>{
 		const f = fieldOf('guice', 'school');
 		expect(vals(mountFieldOptions(f, { school: 'default' })).sort()).toEqual(GUICE_SCHOOL_OPTIONS.map((o)=>o.value).sort());
 		expect(vals(mountFieldOptions(f, { school: 'custom' }))).toContain('custom');
@@ -827,7 +828,7 @@ describe('塔罗「显示进阶对应」关着时,变体 / 现代行星注 / 宫
 	const ON = [
 		['显式开(缺省牌组)', { deckId: 'rws', settings: { showCorrespondences: true } }],
 		['缺键 + 牌组缺省开(托特,变体 B)', { deckId: 'thoth', settings: {} }],
-		['缺键 + 牌组缺省开(金色黎明,带元素尊位)', { deckId: 'golden_dawn', settings: { dignities: false } }],
+		['缺键 + 牌组缺省开(金色黎明，带元素尊位)', { deckId: 'golden_dawn', settings: { dignities: false } }],
 	];
 	test.each(OFF)('关着:%s → 四项都不显示;拨了也剪掉、不并进存档', (_n, options)=>{
 		const rec = recOf(options);

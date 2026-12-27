@@ -6,6 +6,7 @@ import * as Constants from '../../utils/constants';
 import { unwrapResult, astroSymbol, fmtNum, paramsRequestKey, cardStyle, SmallTable } from '../astro/AstroExtraCommon';
 import UpdatingBadge from '../common/UpdatingBadge';
 import { silentTechniquePanelsEnabled } from '../../utils/perfFlags';
+import { keepRequestScope } from '../../utils/requestPriority';
 
 class AstroRelativeScore extends Component{
 	constructor(props){
@@ -37,7 +38,7 @@ class AstroRelativeScore extends Component{
 	ensureLoaded(){
 		const key = paramsRequestKey(this.props.params);
 		if(key && key !== this.state.requestKey && !this.state.loading){
-			setTimeout(this.load, 0);
+			setTimeout(keepRequestScope(this.load), 0);
 		}
 	}
 
@@ -81,9 +82,9 @@ class AstroRelativeScore extends Component{
 				<SmallTable
 					rows={rows || []}
 					columns={[
-						{key: 'a', title: 'A', render: (v)=>astroSymbol(v)},
+						{key: 'b', title: 'A', render: (v)=>astroSymbol(v)},          // 引擎回包的 b = 星盘 A 的星、a = 星盘 B 的星
 						{key: 'aspect', title: '相位', render: (v)=>`${fmtNum(v, 0)}°`},
-						{key: 'b', title: 'B', render: (v)=>astroSymbol(v)},
+						{key: 'a', title: 'B', render: (v)=>astroSymbol(v)},
 						{key: 'orb', title: '误差', render: (v)=>fmtNum(v, 3)},
 						{key: 'impact', title: '权重', render: (v)=>fmtNum(v, 2)},
 					]}

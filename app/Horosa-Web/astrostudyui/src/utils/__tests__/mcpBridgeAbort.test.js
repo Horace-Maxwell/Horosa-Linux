@@ -78,7 +78,7 @@ it('🔴 超时而途中已经落下东西:回包带名目与编号、写明用�
 	const env = JSON.parse(r.result.content[0].text);
 	expect(env.code).toBe('E_TOOL_TIMEOUT');
 	expect(env.retryable).toBe(false);
-	expect(env.message).toContain('已经建好:长文 doc-42');
+	expect(env.message).toContain('已经建好：长文 doc-42');
 	expect(env.hint).toContain('用 read_doc 按编号接着看'); expect(env.hint).toContain('不要原样重发');
 	expect(env.data).toEqual({ landed: [{ label: '长文', id: 'doc-42', readWith: 'read_doc' }] });
 	// 没落下东西:回包与此前相同(没有 data、不提「已经建好」)
@@ -97,7 +97,7 @@ it('途中落下东西的回包整形(纯函数):只动超时 / 取消;成功与
 	const t = { ok: false, code: 'E_TOOL_TIMEOUT', message: '工具执行超时(3s)' };
 	expect(withLandedOnTimeout(t, [])).toBe(t);
 	const out = withLandedOnTimeout({ ...t, data: { keep: 1 } }, landed);
-	expect(out.message).toBe('工具执行超时(3s);已经建好:甲 a1、乙 b2、丙 c3');
+	expect(out.message).toBe('工具执行超时(3s)；已经建好：甲 a1、乙 b2、丙 c3');
 	expect(out.hint).toContain('用 get_x 按编号接着看');
 	expect(out.data).toEqual({ keep: 1, landed });
 	expect(withLandedOnTimeout({ ok: false, code: 'E_CANCELLED', message: '已取消' }, landed).retryable).toBe(false);

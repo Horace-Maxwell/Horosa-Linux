@@ -5,6 +5,7 @@
 import React from 'react';
 import { Input, message } from 'antd';
 import { XQModal, XQButton, XQInputNumber } from '../xq-ui';
+import Hint from '../common/Hint';
 import { AYAN_MAX_SLOTS, loadCustomAyanamsa, saveCustomAyanamsa, approxAyanAt } from '../../utils/customCalibreStores';
 
 const J2000 = 2451545.0;
@@ -34,7 +35,7 @@ export default class CustomAyanamsaManager extends React.Component {
 		const numVal = (value === null || value === undefined || `${value}` === '') ? null : Number(value);
 		// 清空「当前槽」的历元参=排盘将静默回落 Lahiri(N6 闸只拦「设为当前」,编辑路径绕过)——即时警告。
 		if(numVal === null && field !== 'name' && this.state.current === idx){
-			message.warning('当前槽历元被清空:该参缺失时排盘将回落 Lahiri,请补全或另设当前槽');
+			message.warning('当前槽历元被清空：该参缺失时排盘将回落 Lahiri，请补全或另设当前槽');
 		}
 		const slots = this.state.slots.map((s, i) => (i === idx ? { ...s, [field]: field === 'name' ? `${value}` : numVal } : s));
 		this.persist({ slots });
@@ -56,7 +57,7 @@ export default class CustomAyanamsaManager extends React.Component {
 			<XQModal data-agent-ok="1" open={open} onCancel={onClose} title="自定义恒星黄道（岁差历元槽位）" width={640} footer={null}>
 				<div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
 					{slots.length === 0 ? (
-						<div className="horosa-field-hint">尚无槽位。「新增槽位」后填参考历元(儒略日 JD)与该历元的 ayanamsa 度值。</div>
+						<div className="horosa-field-hint">还没有槽位</div>
 					) : slots.map((s, i) => (
 						<div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap',
 							padding: '5px 8px', borderRadius: 6,
@@ -74,7 +75,7 @@ export default class CustomAyanamsaManager extends React.Component {
 								onClick={() => {
 									// 未填历元两参的槽设为当前=后端静默回落 Lahiri 且 UI 零提示——先校验。
 									if(current !== i && !(Number.isFinite(s.t0) && s.t0 > 0 && Number.isFinite(s.deg))){
-										message.warning('请先填写历元 JD(>0)与 ayanamsa 度值,再设为当前');
+										message.warning('请先填写历元 JD(>0)与 ayanamsa 度值，再设为当前');
 										return;
 									}
 									this.persist({ current: current === i ? null : i });
@@ -86,10 +87,11 @@ export default class CustomAyanamsaManager extends React.Component {
 					))}
 					<div>
 						<XQButton size="small" onClick={() => this.addSlot()}>新增槽位</XQButton>
+						<Hint>设为当前后，左栏「黄道」选「自定义（历元槽位）」就按它排盘；没有设当前的，按 Lahiri 排。</Hint>
 					</div>
 					{cur ? (
 						<div style={{ marginTop: 6, padding: '6px 8px', borderRadius: 6, background: 'var(--horosa-panel-soft)' }}>
-							<div style={{ fontSize: 12, marginBottom: 4 }}>换算器（近似 · 50.29″/年;排盘走 Swiss Ephemeris 精确模型）</div>
+							<div style={{ fontSize: 12, marginBottom: 4 }}>换算器（近似，按每年 50.29″；排盘用精确模型）</div>
 							<span style={{ fontSize: 12, opacity: 0.75, marginRight: 6 }}>目标 JD</span>
 							<XQInputNumber size="small" style={{ width: 130 }} value={calcJd} precision={1}
 								onChange={(v) => this.setState({ calcJd: Number(v) || J2000 })} />
@@ -99,7 +101,6 @@ export default class CustomAyanamsaManager extends React.Component {
 						</div>
 					) : null}
 					<div className="horosa-field-hint">
-						设为当前后，左栏「黄道」下拉选「恒星黄道 · 自定义」即按该槽历元排盘；未设当前时该档回落 Lahiri。
 						{this.props.fieldsPinned ? '本盘随盘带历元（来自载入的命盘）：改槽或换当前槽会把新历元写回本盘并重排。' : '当前已选自定义档时，改槽即重排。'}
 					</div>
 				</div>

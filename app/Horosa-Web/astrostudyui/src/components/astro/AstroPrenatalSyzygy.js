@@ -209,9 +209,9 @@ class AstroPrenatalSyzygy extends Component{
 		const rows = ORDER.map((id)=>byId[id]).filter((o)=>o && o.sign !== undefined);
 		const houseNo = (h)=>{ const n = `${h || ''}`.replace(/\D/g, ''); return n ? `${n} 宫` : '—'; };
 		return (
-			<FillCard grow title="朔望盘位置" extra="左图那一刻各星的座度、宫位与逆行">
+			<FillCard grow title="朔望盘位置">
 				<SmallTable fill rows={rows} rowKey={(o)=>o.id} columns={[
-					{ key: 'id', title: '点', width: '30%', render: (v)=><span style={{ whiteSpace: 'nowrap' }}><span style={{ display: 'inline-block', width: 16, textAlign: 'center', whiteSpace: 'nowrap' }}>{symbolWithMeaning(v, this.props.showAstroMeaning)}</span> {(AstroText.AstroTxtMsg && AstroText.AstroTxtMsg[v]) || v}</span> },
+					{ key: 'id', title: '点', width: '30%', render: (v)=><span data-horosa-i18n='astropt direction' style={{ whiteSpace: 'nowrap' }}><span style={{ display: 'inline-block', width: 16, textAlign: 'center', whiteSpace: 'nowrap' }}>{symbolWithMeaning(v, this.props.showAstroMeaning)}</span> {(AstroText.AstroTxtMsg && AstroText.AstroTxtMsg[v]) || v}</span> },
 					{ key: 'sign', title: '位置', width: '34%', render: (_v, o)=><span style={{ whiteSpace: 'nowrap' }}>{fmtDegree(o)}</span> },
 					{ key: 'house', title: '宫', width: '18%', render: (v)=>houseNo(v) },
 					{ key: 'lonspeed', title: '逆行', render: (v)=>(Number(v) < 0 ? '逆' : '—') },
@@ -262,7 +262,7 @@ class AstroPrenatalSyzygy extends Component{
 			<XQSpin spinning={this.state.loading && !shown}>
 				<ProgPageShell height={height - 10} updating={this.state.loading && shown}>
 					<WheelSplit
-						head={<SidePanelHead title="产前朔望" sub={s && s.type ? `${SYZYGY_TYPE_CN[s.type] || s.type} · ${s.datetime || ''}` : ''} desc="出生前最近的一次朔(新月)或望(满月);左图为那一刻的完整星盘。朔取日月合相度,望取当时在地平之上的发光体所在度,作为取度。" />}
+						head={<SidePanelHead title="产前朔望" sub={s && s.type ? `${SYZYGY_TYPE_CN[s.type] || s.type} · ${s.datetime || ''}` : ''} desc="出生前最近的一次朔(新月)或望(满月)；左图为那一刻的完整星盘。朔取日月合相度，望取当时在地平之上的发光体所在度，作为取度。" />}
 						renderWheel={(size, h)=>this.renderChart(h)}
 					>
 						{this.renderSummary()}

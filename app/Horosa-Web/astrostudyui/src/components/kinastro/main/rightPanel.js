@@ -9,13 +9,22 @@ import YiZhangJingMain from '../../yizhangjing/YiZhangJingMain';
 import YanQinBranchPanel from '../../yanqin/YanQinBranchPanel';
 import renderCetianSectionList from '../CetianSections';
 import QuickDockBar from '../../common/QuickDockBar';
-import { XQTabs as Tabs, XQSwitch as Switch, XQSpin, XQSideNote } from '../../xq-ui';
+import { XQTabs as Tabs, XQSwitch as Switch, XQSpin } from '../../xq-ui';
+import XQSnapshotText from '../../xq-ui/XQSnapshotText';
 import { INTERNAL_SECTION_TITLES, CETIAN_TAB_SECTIONS } from './config';
-import { fmtValue, guaNameScope, buildSnapshotText, sectionByTitle } from './snapshot';
+import { fmtValue, buildSnapshotText, sectionByTitle } from './snapshot';
+import { rowPieces, rowScopes } from './rowPieces';
 import { formatGeoRowValue } from './ziweiChart';
 import { cetianDisplayToggles } from './settings';
 import { ZhengChuanMain } from './lazyPanels';
+import { EN_KEEP_CLASS } from '../../../utils/scriptMode';
+import { hansShown } from '../../../utils/hansDisplay';
 const { TabPane } = Tabs;
+// 神数各派的条文正文、策天星解(古籍原文):英文档照样显示原文,不按句拆译
+const VERSE_ROW = (title, label)=>/^(基础条文|完整条文|条文|主条文|足本条文)$/.test(`${label}`)
+	|| (title === '完整条文' && /断语$/.test(`${label}`))
+	|| title === '星解与运限歌'   // 策天移语本:星解、运限歌原文
+	|| (title === '宫部条文' && / · /.test(`${label}`));
 
 export const rightPanelMethods = {
 	renderRows(sections){
@@ -25,13 +34,17 @@ export const rightPanelMethods = {
 		}
 		return list.map((section)=>(
 			<div className="horosa-huangji-info-card" key={section.title}>
-				<div className="horosa-huangji-info-heading">{section.title}</div>
-				{(section.rows || []).map((item, idx)=>(
-					<div className="horosa-huangji-info-row" key={`${section.title}_${item.label}_${idx}`}>
-						<span>{item.label}</span>
-						<strong data-horosa-i18n={guaNameScope(item.label)}>{fmtValue(formatGeoRowValue(item.label, item.value))}</strong>
-					</div>
-				))}
+				<div className="horosa-huangji-info-heading">{hansShown(section.title)}</div>
+				{(section.rows || []).map((item, idx)=>{
+					const scope = rowScopes(section.title, item.label);
+					const pieces = rowPieces(item.label, hansShown(fmtValue(formatGeoRowValue(item.label, item.value))));
+					return (
+						<div className="horosa-huangji-info-row" key={`${section.title}_${item.label}_${idx}`}>
+							<span data-horosa-i18n={scope.label}>{hansShown(item.label)}</span>
+							<strong className={VERSE_ROW(section.title, item.label) ? EN_KEEP_CLASS : undefined} data-horosa-i18n={scope.value}>{pieces.length > 1 ? pieces.map((p, i)=><span key={i}>{p}</span>) : pieces[0]}</strong>
+						</div>
+					);
+				})}
 			</div>
 		));
 	},
@@ -140,8 +153,8 @@ export const rightPanelMethods = {
 			return sectionByTitle(sections, ['三星', '三星·元辰', '衍生星', '二十八宿禽']);
 		}
 		if(tabKey === 'xqYunxian'){
-			// 演禽系统A禄命:大限 / 流年小限 / 孤辰寡宿(神煞·待校)——后端新增后页签映射曾没跟上,只进 AI 快照、屏上不见
-			return sectionByTitle(sections, ['大限', '流年小限', '神煞·待校']);
+			// 演禽系统A禄命:大限 / 流年小限 / 孤辰寡宿(神煞)——后端新增后页签映射曾没跟上,只进 AI 快照、屏上不见
+			return sectionByTitle(sections, ['大限', '流年小限', '神煞']);
 		}
 		if(tabKey === 'swallow'){
 			return sectionByTitle(sections, ['吞啖合战', '情性与格局']);
@@ -184,11 +197,11 @@ export const rightPanelMethods = {
 							{textKeys.map((key)=>{
 								const doc = texts[key] || {};
 								return (
-									<Collapse.Panel header={doc.title || key} key={key}>
+									<Collapse.Panel header={hansShown(doc.title || key)} key={key}>
 										{(doc.sections || []).map((sec, idx)=>(
 											<div className="horosa-cetian-text-section" key={`${key}_${idx}`}>
-												{sec.subtitle ? <div className="horosa-cetian-text-subtitle">{sec.subtitle}</div> : null}
-												<pre className="horosa-cetian-text-body">{sec.body}</pre>
+												{sec.subtitle ? <div className="horosa-cetian-text-subtitle">{hansShown(sec.subtitle)}</div> : null}
+												<pre className="horosa-cetian-text-body">{hansShown(sec.body)}</pre>
 											</div>
 										))}
 									</Collapse.Panel>
@@ -225,29 +238,29 @@ export const rightPanelMethods = {
 				<div className="horosa-cetian-toggle-list">
 					{cetianDisplayToggles(this.state.cetianMethod).map(toggle)}
 				</div>
-				<XQSideNote>算法（书法 / 原法）、农历、正曜等在左栏选择；此处与左栏的显示勾选是同一组开关，随所选算法变化。</XQSideNote>
 			</div>
 		);
 	},
 
 	renderRightPanel(){
 		if(this.config.serviceKey === 'canping'){
-			return <div className="horosa-huangji-section-list"><CanPingMain slot="aux" fields={this.props.fields} gender={this.state.gender} method={this.state.canpingMethod} opts={this.buildCanpingOpts()} /></div>;
+			return this.renderShuSuanRight(<CanPingMain slot="aux" fields={this.props.fields} gender={this.state.gender} method={this.state.canpingMethod} opts={this.buildCanpingOpts()} />);
 		}
 		if(this.config.serviceKey === 'heluo'){
-			return <div className="horosa-huangji-section-list"><HeLuoMain slot="aux" fields={this.props.fields} gender={this.state.gender} quHuaGong={this.state.heluoQuHuaGong} opts={this.buildHeluoOpts()} /></div>;
+			return this.renderShuSuanRight(<HeLuoMain slot="aux" fields={this.props.fields} gender={this.state.gender} quHuaGong={this.state.heluoQuHuaGong} opts={this.buildHeluoOpts()} />);
 		}
 		if(this.config.serviceKey === 'zhengchuan'){
-			return <div className="horosa-huangji-section-list">
-					<Suspense fallback={<div className="horosa-zhengchuan-loading"><XQSpin size="small" /> 载入中</div>}>
-						<ZhengChuanMain slot="aux" fields={this.props.fields} gender={this.state.gender} opts={this.buildZhengChuanOpts()} onOwnHourZhi={this.onZcOwnHourZhi} />
-					</Suspense>
-				</div>;
+			return this.renderShuSuanRight(<Suspense fallback={<div className="horosa-zhengchuan-loading"><XQSpin size="small" /> 载入中</div>}>
+					<ZhengChuanMain slot="aux" fields={this.props.fields} gender={this.state.gender} opts={this.buildZhengChuanOpts()} onOwnHourZhi={this.onZcOwnHourZhi} />
+				</Suspense>);
+		}
+		if(this.isShuSuan()){
+			return this.renderShuSuanRight();
 		}
 		if(this.config.serviceKey === 'yizhangjing'){
 			return <div className="horosa-huangji-section-list"><YiZhangJingMain slot="aux" fields={this.props.fields} gender={this.state.gender} opts={this.buildYizhangjingOpts()} activeTab={this.state.yizhangjingTab || 'overview'} onTabChange={this.setYizhangjingTab} /></div>;
 		}
-		const snapshot = (()=>{ const base = buildSnapshotText(this.state.pan); const suffix = this.tiebanFrameworkSuffix(this.state.pan); return suffix ? `${base}\n\n${suffix}` : base; })();
+		const snapshot = buildSnapshotText(this.state.pan);
 		const visibleTabs = this.config.tabs.filter((item)=>{
 			if(item.key === 'yanfa'){
 				return this.config.serviceKey === 'xianqin';
@@ -265,9 +278,6 @@ export const rightPanelMethods = {
 			if(item.key === 'settings'){
 				return this.config.serviceKey === 'cetian';
 			}
-			if(item.key === 'framework'){
-				return this.config.serviceKey === 'tieban' && !!this.state.pan;
-			}
 			return this.getTabSections(item.key).length > 0;
 		});
 		const activeKey = visibleTabs.some((item)=>item.key === this.state.rightPanelTab)
@@ -278,7 +288,7 @@ export const rightPanelMethods = {
 				{visibleTabs.map((item)=>(
 					<TabPane tab={item.label} key={item.key}>
 						{item.key === 'snapshot' ? (
-							<pre className="horosa-huangji-snapshot">{snapshot}</pre>
+							<XQSnapshotText className="horosa-huangji-snapshot" text={snapshot} />
 						) : item.key === 'classics' ? (
 							<div className="horosa-huangji-section-list">{this.renderClassics()}</div>
 						) : item.key === 'settings' ? (
@@ -287,8 +297,6 @@ export const rightPanelMethods = {
 							this.renderCetianZiliao()
 						) : item.key === 'yanfa' ? (
 							<div className="horosa-huangji-section-list"><YanQinBranchPanel fields={this.props.fields} gender={this.state.gender} /></div>
-						) : item.key === 'framework' ? (
-							<div className="horosa-huangji-section-list">{this.renderTiebanFrameworkTab()}</div>
 						) : this.config.serviceKey === 'cetian' ? (
 							<div className="horosa-huangji-section-list">{renderCetianSectionList(this.getTabSections(item.key), this.state.pan, (secs)=>this.renderRows(secs))}</div>
 						) : (

@@ -4,10 +4,9 @@ import { classicalBackendOverridesFromFields, chartOrbOverridesFromFields } from
 import { userAyanParamsFrom } from '../../utils/customCalibreStores';   // 自定义恒星黄道历元两参
 import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
 import { Row, Col, } from 'antd';
-import { XQButton as Button, XQSearch as Search, XQTabs as Tabs } from '../xq-ui';
-import ChartSearchModal from './ChartSearchModal'
+import { XQTabs as Tabs } from '../xq-ui';
 import { registerWorkspaceUi } from '../../utils/aiTools/workspaceBridge';
-import { RELATIVE_SUBTABS, rememberSubTab } from '../../constants/SubTabRegistry';
+import { RELATIVE_SUBTABS, recallSubTab, rememberSubTab } from '../../constants/SubTabRegistry';
 import AstroCompare from '../relative/AstroCompare'
 import AstroComposite from '../relative/AstroComposite'
 import AstroSynastry from '../relative/AstroSynastry'
@@ -18,16 +17,21 @@ import AstroAshtakoota from '../relative/AstroAshtakoota'
 import { buildAshtakootaLines, maleSideOf } from '../../utils/indiaExtraTables';
 import * as Constants from '../../utils/constants';
 import request from '../../utils/request';
-import * as AstroText from '../../constants/AstroText';
+import { registerStepPrefetcher, unregisterStepPrefetcher } from '../../utils/stepPrefetch';
+import { prefetchPost } from '../../utils/ownAxisStepPrefetch';
 import * as AstroConst from '../../constants/AstroConst';
 import { astroMsgText as msg } from './AstroHelper';
 import { buildAstroSnapshotContent, } from '../../utils/astroAiSnapshot';
 import { clearModuleAISnapshot, saveModuleAISnapshot, } from '../../utils/moduleAiSnapshot';
+import { answerNothing } from '../../utils/moduleSnapshotRefresh';
+import { castOf, rememberCast } from '../../utils/castPair';
 import UpdatingBadge from '../common/UpdatingBadge';
 import { silentTechniquePanelsEnabled } from '../../utils/perfFlags';
 import { recordSeedsForFieldWrite } from '../../utils/newChartSeeds';
 import { createDeferredResizeObserver } from '../../utils/deferredResizeObserver';
 import { getLocalChart } from '../../utils/localcharts';
+import RelativePairBar from '../relative/RelativePairBar';
+import RelativePairStage from '../relative/RelativePairStage';
 import QuickDockBar from '../common/QuickDockBar';
 
 const TabPane = Tabs.TabPane;
@@ -154,7 +158,7 @@ export function buildRelativeSnapshotText(comp){
 		const actualHsys = (comp.currentTab === 'Composite' || comp.currentTab === 'TimeSpace') && res.compositeHouseNote && res.params
 			&& res.params.hsys !== undefined && `${res.params.hsys}` !== `${comp.params.hsys}` ? res.params.hsys : undefined;
 		lines.push(actualHsys !== undefined
-			? `宫制：所选 ${hsysTxt},本盘实际 ${AstroConst.HouseSys[`${actualHsys}`] || actualHsys}`
+			? `宫制：所选 ${hsysTxt}，本盘实际 ${AstroConst.HouseSys[`${actualHsys}`] || actualHsys}`
 			: `宫制：${hsysTxt}`);
 		lines.push(`黄道：${zodTxt}`);
 		// AI 双盘挂载:与合盘页一个左栏管两盘同 —— 两盘统一按星盘A(本人)的口径起;B 的单盘段按 B 自己的口径
@@ -224,7 +228,7 @@ export function buildRelativeSnapshotText(comp){
 		lines.push('[关系量化]');
 		lines.push(`契合分数：${res.score !== undefined && res.score !== null ? res.score : '-'}（0–100，50 为中性；越高越顺畅，越低张力越大）`);
 		const pushScoreAsps = (title, list)=>{
-			const arr = (list || []).slice(0, 12);
+			const arr = list || [];
 			if(arr.length === 0){
 				return;
 			}
@@ -233,7 +237,7 @@ export function buildRelativeSnapshotText(comp){
 			lines.push('| 星A | 星B | 相位 | 权重 | 误差 |');
 			lines.push('| --- | --- | --- | --- | --- |');
 			arr.forEach((it)=>{
-				lines.push(`| ${msg(it.a)} | ${msg(it.b)} | ${aspectText(it.aspect)} | ${round3(it.impact)} | ${round3(it.orb)} |`);
+				lines.push(`| ${msg(it.b)} | ${msg(it.a)} | ${aspectText(it.aspect)} | ${round3(it.impact)} | ${round3(it.orb)} |`);
 			});
 		};
 		pushScoreAsps('顺畅连接', res.highlights);
@@ -287,9 +291,10 @@ class AstroRelative extends Component{
 
 	constructor(props) {
 		super(props);
+		const currentTab = recallSubTab('relativechart', RELATIVE_SUBTABS, props.currentSubTab);
 		this.state = {
-			currentTab: 'Comp',
-			currentRelative: 0,
+			currentTab,
+			currentRelative: 0,   // 下面按 currentTab 取:打开就停在组合盘时,第一次请求也得要组合盘
 			chartA: null,
 			chartB: null,
 			hook: {
@@ -338,13 +343,17 @@ class AstroRelative extends Component{
 
 			},
 		}
+		this.state.currentRelative = this.state.hook[currentTab].relative;
 
 		this.changeTab = this.changeTab.bind(this);
 		this.selectChartA = this.selectChartA.bind(this);
 		this.selectChartB = this.selectChartB.bind(this);
 		this.clickDoChart = this.clickDoChart.bind(this);
+		this.choosePair = this.choosePair.bind(this);
+		this.swapPair = this.swapPair.bind(this);
 		this.doChart = this.doChart.bind(this);
 		this.genParams = this.genParams.bind(this);
+		this.settingTasks = this.settingTasks.bind(this);
 		this.saveRelativeSnapshot = this.saveRelativeSnapshot.bind(this);
 		this.handleSnapshotRefreshRequest = this.handleSnapshotRefreshRequest.bind(this);
 		this.handleRelativeOnChange = this.handleRelativeOnChange.bind(this);
@@ -377,6 +386,7 @@ class AstroRelative extends Component{
 	}
 
 	componentDidMount(){
+		registerStepPrefetcher('relativechart', this.settingTasks);
 		this._mounted = true;
 		this.prefillChartA();
 		// 挂载即回写子页签(与星运页同律):导航层切到合盘时 recallSubTab 才不会沿用辅盘的 germanytech。
@@ -422,6 +432,7 @@ class AstroRelative extends Component{
 
 	componentWillUnmount(){
 		this._mounted = false;
+		unregisterStepPrefetcher('relativechart', this.settingTasks);
 		if(typeof this._unregisterAgentUi === 'function'){ try{ this._unregisterAgentUi(); }catch(e){ /* noop */ } this._unregisterAgentUi = null; }
 		if(this.chartRowObserver){
 			this.chartRowObserver.disconnect();
@@ -430,6 +441,13 @@ class AstroRelative extends Component{
 		if(typeof window !== 'undefined' && window.removeEventListener){
 			window.removeEventListener('horosa:refresh-module-snapshot', this.handleSnapshotRefreshRequest);
 		}
+	}
+
+	// 合盘不随主盘时刻变:只有口径变了(停在黄道 / 宫制 / 流派某一项上)才有东西可先取
+	settingTasks(fields){
+		const body = this.state.currentTab === 'Ashtakoota' ? null : this.genParams(fields);
+		if(!body || JSON.stringify(body) === JSON.stringify(this.genParams())){ return []; }
+		return [{ name: 'relative', path: '/modern/relative', run: ()=>prefetchPost('/modern/relative', body) }];
 	}
 
 	// 子盘左栏「黄道/分宫制/恒星 ayanāṃśa / 流派预设」onChange:不能复用 changeCond(会先去 fetchByFields 拉一次本命盘,
@@ -483,6 +501,9 @@ class AstroRelative extends Component{
 
 	componentDidUpdate(prevProps, prevState){
 		const cidOf = (f)=>(f && f.cid && f.cid.value ? `${f.cid.value}` : '');
+		// 搜索 / AI 助手直达某一种合盘:切过去。不是本页的键(切主导航时换成别页的)不理
+		const sub = this.props.currentSubTab;
+		if(sub !== prevProps.currentSubTab && RELATIVE_SUBTABS.indexOf(sub) >= 0 && sub !== this.state.currentTab){ this.changeTab(sub); }
 		if(!this.state.chartA && cidOf(this.props.fields) && cidOf(this.props.fields) !== cidOf(prevProps.fields)){ this.prefillChartA(); }
 		if(
 			prevState.currentTab !== this.state.currentTab
@@ -511,6 +532,11 @@ class AstroRelative extends Component{
 		}
 	}
 
+	// 此刻选着的两张盘与起盘参数
+	pairNow(){
+		return { chartA: this.state.chartA, chartB: this.state.chartB, params: this.genParams() };
+	}
+
 	saveRelativeSnapshot(){
 		try{
 			const currentHook = this.state.hook && this.state.hook[this.state.currentTab]
@@ -522,13 +548,14 @@ class AstroRelative extends Component{
 				if(this.state.currentTab === 'Ashtakoota'){ clearModuleAISnapshot('relative'); }
 				return '';
 			}
-			const params = this.genParams() || {};
+			// 这份结果是哪两张盘合出来的:换了星盘 B、新结果没回来(或没取到)时,姓名与身份仍写原来那两位
+			const { chartA, chartB, params } = castOf(result, ()=>this.pairNow());
 			const snapshotText = buildRelativeSnapshotText({
 				currentTab: this.state.currentTab,
 				currentRelative: this.state.currentRelative,
-				chartA: this.state.chartA,
-				chartB: this.state.chartB,
-				params,
+				chartA,
+				chartB,
+				params: params || {},
 				result,
 			});
 			if(!snapshotText){
@@ -536,8 +563,8 @@ class AstroRelative extends Component{
 			}
 			// meta 带两盘身份(出生时刻·时区·经纬),AI 挂载据此核对当前命主 ∈ {A,B};此前只带名字,
 			// 命盘 X 挂「合盘」会拿到与 X 无关的 A/B 合盘。
-			const recA = this.state.chartA && this.state.chartA.record ? this.state.chartA.record : null;
-			const recB = this.state.chartB && this.state.chartB.record ? this.state.chartB.record : null;
+			const recA = chartA && chartA.record ? chartA.record : null;
+			const recB = chartB && chartB.record ? chartB.record : null;
 			saveModuleAISnapshot('relative', snapshotText, {
 				relation: this.state.currentTab,
 				chartA: recA ? recA.name : null,
@@ -558,10 +585,11 @@ class AstroRelative extends Component{
 		const snapshotText = this.saveRelativeSnapshot();
 		if(snapshotText && evt.detail && typeof evt.detail === 'object'){
 			evt.detail.snapshotText = snapshotText;
-		}
+		}else{ answerNothing(evt); }   // 这一页还没合出来:不拿别的子页 / 上一对的结果顶替
 	}
 
-	genParams(){
+	// fields 缺省用本页当前那份;停在某个设置上先取时传改过的那份,两边出同一个请求体
+	genParams(fields = this.props.fields){
 		if(this.state.chartA === null || this.state.chartB === null){
 			return null;
 		}
@@ -592,11 +620,11 @@ class AstroRelative extends Component{
 			relative: this.state.currentRelative
 		}
 
-		if(this.props.fields){
-			params.hsys = this.props.fields.hsys.value;
-			params.zodiacal = this.props.fields.zodiacal.value;
-			params.siderealAyanamsa = this.props.fields.siderealAyanamsa ? this.props.fields.siderealAyanamsa.value : '';
-			Object.assign(params, relativeClassicalParamsFromFields(this.props.fields));
+		if(fields){
+			params.hsys = fields.hsys.value;
+			params.zodiacal = fields.zodiacal.value;
+			params.siderealAyanamsa = fields.siderealAyanamsa ? fields.siderealAyanamsa.value : '';
+			Object.assign(params, relativeClassicalParamsFromFields(fields));
 		}
 
 		return params;
@@ -626,6 +654,7 @@ class AstroRelative extends Component{
 		// 先发的请求后到不能盖掉新页签或新星盘的结果)。与紫微 / 八字 / 印度同做法。
 		const seq = (this._relSeq = (this._relSeq || 0) + 1);
 		const sentTab = this.state.currentTab;
+		const pair = { chartA: this.state.chartA, chartB: this.state.chartB, params };
 		this.setState({ updating: true });
 		let data = null;
 		try{
@@ -647,7 +676,7 @@ class AstroRelative extends Component{
 			return;
 		}
 
-		const res = data[Constants.ResultKey];
+		const res = rememberCast(data[Constants.ResultKey], pair);
 
 		let hook = this.state.hook;
 		if(hook[sentTab]){
@@ -745,6 +774,18 @@ class AstroRelative extends Component{
 		}
 	}
 
+	choosePair(slot, rec){
+		if(slot === 'A'){ this.selectChartA(rec); }else{ this.selectChartB(rec); }
+	}
+
+	swapPair(){
+		const a = this.state.chartA && this.state.chartA.record;
+		const b = this.state.chartB && this.state.chartB.record;
+		if(!a || !b){ return; }
+		this.selectChartA({ ...b });
+		this.selectChartB({ ...a });
+	}
+
 	clickDoChart(){
 		this.doChart()
 	}
@@ -756,10 +797,11 @@ class AstroRelative extends Component{
 		const nm = (c)=>(c && c.record && c.record.name ? c.record.name : '');
 		const a = nm(this.state.chartA);
 		const b = nm(this.state.chartB);
-		const title = `${TAB_NAMES[tabKey] || '合盘'}${a || b ? ` · ${a || '星盘A'} × ${b || '星盘B'}` : ''}`;
+		const label = TAB_NAMES[tabKey] || '合盘';
+		const title = `${label}${a || b ? ` · ${a || '星盘A'} × ${b || '星盘B'}` : ''}`;
 		this._relCtx = this._relCtx || {};
 		if(!this._relCtx[tabKey] || this._relCtx[tabKey].title !== title){
-			this._relCtx[tabKey] = { title, kind: tabKey, onRecalc: ()=>this.clickDoChart() };
+			this._relCtx[tabKey] = { title, label, a, b, kind: tabKey, onRecalc: ()=>this.clickDoChart() };
 		}
 		return this._relCtx[tabKey];
 	}
@@ -776,43 +818,28 @@ class AstroRelative extends Component{
 			height = height - 50;
 		}
 
-		let chartAtxt = this.state.chartA ? this.state.chartA.txt : null;
-		let chartBtxt = this.state.chartB ? this.state.chartB.txt : null;
+		const recA = this.state.chartA ? this.state.chartA.record : null;
+		const recB = this.state.chartB ? this.state.chartB.record : null;
+		// 没选齐:每个子页的位置上都是两个圆与存过的命盘
+		const stage = !(recA && recB) ? ()=><RelativePairStage recordA={recA} recordB={recB} onPick={this.choosePair} /> : null;
 
 		let hook = this.state.hook;
 
 		return (
 			<div className="horosa-relative-page">
-				<Row gutter={12} data-agent-target="relative-pair">
-					<Col span={8}>
-						<ChartSearchModal onOk={this.selectChartA}>
-							<Search placeholder="星盘A" value={chartAtxt} onChange={(e)=>{}} />
-						</ChartSearchModal>
-					</Col>
-					<Col span={8}>
-						<ChartSearchModal onOk={this.selectChartB}>
-							<Search placeholder="星盘B" value={chartBtxt} onChange={(e)=>{}} />
-						</ChartSearchModal>
-					</Col>
-					<Col span={8} className="horosa-relative-action-col">
-						<Button onClick={this.clickDoChart}>排盘</Button>
-						{/* 空态:两张盘没选齐时一句提示,跟在「排盘」右侧的空位里(文流内、不占高度、不盖任何内容);各子盘右栏 / 盘位另有各自的就地空态 */}
-						{(!this.state.chartA || !this.state.chartB) ? (
-							<span className="horosa-empty-line horosa-relative-empty-hint" role="note">先选择星盘 A 与星盘 B,再点「排盘」</span>
-						) : null}
-					</Col>
-				</Row>
+				<RelativePairBar recordA={recA} recordB={recB} onPick={this.choosePair} onSwap={this.swapPair} onChart={this.clickDoChart} />
 				{/* position:relative=角标定位上下文;宿主收敛处统一发请求,故角标只挂盘容器一处、不进各子盘 */}
 				<Row className="horosa-relative-chart-row" style={{marginTop: 10, position: 'relative'}} ref={this.chartRowRef}>{/* 只有一列:不要栅格间距(右侧页签条才贴得到窗口右边) */}
 					<Col span={24}>
 						{this.state.updating && hook[this.state.currentTab] && hook[this.state.currentTab].result ? <UpdatingBadge /> : null}
 						<Tabs 
-							defaultActiveKey={this.state.currentTab} tabPosition='right'
+							activeKey={this.state.currentTab} tabPosition='right'
 							onChange={this.changeTab}
 							className="horosa-relative-tabs"
 							style={{ height: height }}
 						>
 							<TabPane tab="比较盘" key="Comp">
+								{stage ? stage() : (
 									<AstroCompare
 										value={hook.Comp.result}
 									height={height}
@@ -833,8 +860,10 @@ class AstroRelative extends Component{
 										aspects={this.props.aspects}
 										hook={hook.Comp}	
 									/>
+								)}
 							</TabPane>
 							<TabPane tab="组合盘" key="Composite">
+								{stage ? stage() : (
 									<AstroComposite 
 										relativeContext={this.relativeContextFor('Composite')}
 										wheelArt={this.props.wheelArt}
@@ -857,8 +886,10 @@ class AstroRelative extends Component{
 										aspects={this.props.aspects}
 										hook={hook.Composite}	
 									/>
+								)}
 							</TabPane>
 							<TabPane tab="影响盘" key="Synastry">
+								{stage ? stage() : (
 									<AstroSynastry 
 										relativeContext={this.relativeContextFor('Synastry')}
 										wheelArt={this.props.wheelArt}
@@ -881,8 +912,10 @@ class AstroRelative extends Component{
 										aspects={this.props.aspects}
 										hook={hook.Synastry}	
 									/>
+								)}
 							</TabPane>
 							<TabPane tab="时空中点盘" key="TimeSpace">
+								{stage ? stage() : (
 									<AstroTimeSpace 
 										relativeContext={this.relativeContextFor('TimeSpace')}
 										wheelArt={this.props.wheelArt}
@@ -905,8 +938,10 @@ class AstroRelative extends Component{
 										aspects={this.props.aspects}
 										hook={hook.TimeSpace}	
 									/>
+								)}
 							</TabPane>
 								<TabPane tab="马克斯盘" key="Marks">
+								{stage ? stage() : (
 										<AstroMarks 
 										relativeContext={this.relativeContextFor('Marks')}
 											wheelArt={this.props.wheelArt}
@@ -929,21 +964,26 @@ class AstroRelative extends Component{
 										aspects={this.props.aspects}
 										hook={hook.Marks}	
 										/>
+								)}
 								</TabPane>
 								<TabPane tab="关系量化" key="Score">
+								{stage ? stage() : (
 										<AstroRelativeScore
 											params={this.genParams()}
 											height={height}
-											onResult={(r)=>{ hook.Score.result = r; this.saveRelativeSnapshot(); }}
+											onResult={(r)=>{ hook.Score.result = rememberCast(r, this.pairNow()); this.saveRelativeSnapshot(); }}
 										/>
+								)}
 								</TabPane>
 								<TabPane tab="八重合" key="Ashtakoota">
+								{stage ? stage() : (
 										<AstroAshtakoota
 											params={this.genParams()}
 											height={height}
 											maleDefault={maleSideOf(this.state.chartA && this.state.chartA.record.gender, this.state.chartB && this.state.chartB.record.gender)}
-											onResult={(r)=>{ hook.Ashtakoota.result = r; this.saveRelativeSnapshot(); }}
+											onResult={(r)=>{ hook.Ashtakoota.result = rememberCast(r, this.pairNow()); this.saveRelativeSnapshot(); }}
 										/>
+								)}
 								</TabPane>
 
 							</Tabs>

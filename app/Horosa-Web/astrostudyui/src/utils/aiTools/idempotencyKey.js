@@ -10,4 +10,4 @@ export function normalizeIdempotencyKey(raw){
 	if(Array.from(k).length > IDEMPOTENCY_KEY_MAX){ return { key: '', error: 'too-long' }; }
 	return { key: k };
 }
-export const IDEMPOTENCY_KEY_ERROR_MESSAGE = `幂等键要 1..${IDEMPOTENCY_KEY_MAX} 个字(按字计,去首尾空白)`;
+export const IDEMPOTENCY_KEY_ERROR_MESSAGE = `幂等键要 1..${IDEMPOTENCY_KEY_MAX} 个字(按字计，去首尾空白)`;

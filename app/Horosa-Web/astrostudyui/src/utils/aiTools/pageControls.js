@@ -9,12 +9,14 @@ import { readOriginalText } from '../scriptMode';
 import { containsNeutral } from '../scriptNeutralMatch';
 import { openDialogs } from '../openDialogs';
 
-export const DENY_NAME_RE = /删|清空|清除|清理|移除|移出|移入回收站|回收站|彻底|恢复|还原|重置|复位|覆盖|替换|撤销|撤回|归档|放弃|丢弃|合并|注销|退出登录|断开|密钥|令牌|口令|密码|授权|允许|批准|采纳|放行|信任|同意|安装|更新|升级|导入|导出|备份|下载|上传|找回|放回|并回|并入|卸掉|卸载|解除|采信|拿掉|丢掉|以本机为准|购买|付款|打印|\b(delete|remove|clear|erase|reset|restore|revert|overwrite|replace|undo|archive|discard|merge|sign out|log ?out|api key|token|password|authori[sz]e|allow|approve|accept|trust|install|update|upgrade|import|export|back ?up|download|upload|buy|pay|print)\b/i;
+export const DENY_NAME_RE = /删|清空|清除|清理|移除|移出|移入回收站|回收站|彻底|恢复|还原|重置|复位|覆盖|替换|存回|写回|撤销|撤回|归档|放弃|丢弃|合并|注销|退出登录|断开|密钥|令牌|口令|密码|授权|允许|批准|采纳|放行|信任|同意|安装|更新|升级|导入|导出|备份|下载|上传|找回|放回|并回|并入|卸掉|卸载|解除|采信|拿掉|丢掉|清掉|撤掉|抹掉|删掉|扔掉|擦掉|以本机为准|购买|付款|打印|\b(delete|remove|clear|erase|reset|restore|revert|overwrite|replace|undo|archive|discard|merge|sign out|log ?out|api key|token|password|authori[sz]e|allow|approve|accept|trust|install|update|upgrade|import|export|back ?up|download|upload|buy|pay|print)\b/i;
 // 只写文件格式的按钮 = 导出(「图片 PNG」「Word」)
 const EXPORT_NAME_RE = /\b(PNG|JPG|SVG|PDF|CSV|JSON|TXT|ZIP|Word)\b/;
 // 名字里虽有上面的字、其实只是换显示或重算当前盘的:放行
 const ALLOW_NAME_RE = /^(重置盘|更新时间|恢复默认视角)$/;
-export const DENY_ZONE = '.ant-modal-confirm, .ant-popconfirm, .ant-popover-message, [role="alertdialog"], [data-agent-deny]';
+// 页面上写明「不交给 AI」的一块(标 data-agent-deny):控件照列,但点不了、填不了,里面写了什么也不报
+const PRIVATE_ZONE = '*[data-agent-deny]';
+export const DENY_ZONE = `.ant-modal-confirm, .ant-popconfirm, .ant-popover-message, [role="alertdialog"], ${PRIVATE_ZONE}`;
 const CONTROL_SEL = 'button, [role="button"], [role="tab"], [role="radio"], [role="checkbox"], [role="switch"], [role="menuitem"], [role="menuitemradio"], [role="option"], [role="combobox"], input, textarea, select, summary, a[href], .ant-select';
 const TEXT_INPUT = /^(|text|search|number|tel|email|url|date|time|datetime-local)$/i;
 const MAX_LIST = 400;
@@ -77,10 +79,12 @@ export function controlKind(el){
 export function controlState(el, kind){
 	const pressed = el.getAttribute('aria-pressed'); const expanded = el.getAttribute('aria-expanded');
 	const out = {};
+	if(el.closest(PRIVATE_ZONE)){ return out; }
 	if(kind === 'radio' || kind === 'checkbox'){ out.checked = el.tagName === 'INPUT' ? !!el.checked : el.getAttribute('aria-checked') === 'true'; }
 	else if(kind === 'switch'){ out.checked = el.getAttribute('aria-checked') === 'true'; }
 	else if(kind === 'tab' || kind === 'option'){ out.selected = el.getAttribute('aria-selected') === 'true'; }
-	else if(kind === 'select'){ out.value = squeeze(el.tagName === 'SELECT' ? (el.selectedOptions[0] || {}).textContent : originalText(el.querySelector('.ant-select-selection-item'))); }
+	// 原生下拉的选项字同样会被换成繁 / 英 / 日:读原文(与 antd 下拉一致)
+	else if(kind === 'select'){ out.value = squeeze(originalText(el.tagName === 'SELECT' ? el.selectedOptions[0] : el.querySelector('.ant-select-selection-item'))); }
 	else if(kind === 'text'){ out.value = `${el.value || ''}`.slice(0, 200); }
 	if(pressed !== null && pressed !== undefined){ out.pressed = pressed === 'true'; }
 	if(expanded !== null && expanded !== undefined && kind !== 'select'){ out.expanded = expanded === 'true'; }
@@ -91,10 +95,11 @@ const isDisabled = (el)=>!!(el.disabled || el.getAttribute('aria-disabled') === 
 const deniedWord = (t)=>DENY_NAME_RE.test(t) || EXPORT_NAME_RE.test(t);
 // 不许代点的理由(空串 = 可以)
 export function blockedReason(el, kind, name){
+	if(el.closest(PRIVATE_ZONE)){ return '这一块不交给 AI，要用户本人操作'; }
 	if(el.closest(DENY_ZONE)){ return '确认框要用户本人点'; }
 	if(kind === 'password' || kind === 'file' || kind === 'hidden'){ return '密码框与选文件框要用户本人操作'; }
 	if(kind === 'link' && !/^(#|javascript:)/i.test(el.getAttribute('href') || '')){ return '通往别处的链接要用户本人打开'; }
-	if(!name){ return '这个控件没有名字,不知道点下去是什么'; }
+	if(!name){ return '这个控件没有名字，不知道点下去是什么'; }
 	if(el.classList.contains('ant-btn-dangerous') || el.closest('.ant-btn-dangerous, .ant-dropdown-menu-item-danger')){ return '危险操作要用户本人点'; }
 	if(!ALLOW_NAME_RE.test(name) && deniedWord(`${name} ${readAttr(el, 'title')}`)){ return '删除、恢复、密钥、导入导出、装更新一类要用户本人点'; }
 	return '';
@@ -203,14 +208,14 @@ async function pickOption(el, want, wait){
 // 这个编号现在还能不能点:能 → { hit };不能 → { ok: false, code, message }。只看不动(审批预览也用它)
 export function checkControl(ref, value){
 	const hit = lastScan.get(`${ref}`);
-	if(!hit){ return { ok: false, code: 'E_ARGS_INVALID', message: '没有这个控件编号:先用 list_page_controls 列一遍再操作(每次列出后旧编号作废)' }; }
+	if(!hit){ return { ok: false, code: 'E_ARGS_INVALID', message: '没有这个控件编号：先用 list_page_controls 列一遍再操作(每次列出后旧编号作废)' }; }
 	const { el, kind, name } = hit;
-	if(!isShown(el) || controlName(el) !== name){ return { ok: false, code: 'E_ARGS_INVALID', message: `「${name}」已经不在眼前了(页面变了):重新列一遍再操作` }; }
+	if(!isShown(el) || controlName(el) !== name){ return { ok: false, code: 'E_ARGS_INVALID', message: `「${name}」已经不在眼前了(页面变了)：重新列一遍再操作` }; }
 	const { roots, userOnly, top } = controlRoots();
-	if(userOnly){ return { ok: false, code: 'E_USER_ONLY', message: `「${dialogTitle(top) || '眼前的窗口'}」要用户本人操作;关掉之后再继续` }; }
-	if(!roots.some((r)=>r.contains(el))){ return { ok: false, code: 'E_ARGS_INVALID', message: `「${name}」被打开的窗口挡住了:重新列一遍再操作` }; }
+	if(userOnly){ return { ok: false, code: 'E_USER_ONLY', message: `「${dialogTitle(top) || '眼前的窗口'}」要用户本人操作；关掉之后再继续` }; }
+	if(!roots.some((r)=>r.contains(el))){ return { ok: false, code: 'E_ARGS_INVALID', message: `「${name}」被打开的窗口挡住了：重新列一遍再操作` }; }
 	const blocked = blockedReason(el, kind, name);
-	if(blocked){ return { ok: false, code: 'E_USER_ONLY', message: `「${name || '(没有名字)'}」不能由 AI 点:${blocked}` }; }
+	if(blocked){ return { ok: false, code: 'E_USER_ONLY', message: `「${name || '(没有名字)'}」不能由 AI 点：${blocked}` }; }
 	if(isDisabled(el)){ return { ok: false, code: 'E_ARGS_INVALID', message: `「${name}」现在点不了(灰着)` }; }
 	// 选项里也可能有「清空 / 删除」(批量操作一类的下拉)
 	if(value !== undefined && value !== null && kind === 'select' && !ALLOW_NAME_RE.test(`${value}`.trim()) && deniedWord(`${value}`)){ return { ok: false, code: 'E_USER_ONLY', message: `选项「${value}」要用户本人选` }; }
@@ -239,16 +244,16 @@ export async function operateControl(ref, value, opts){
 	const before = controlState(el, kind);
 	const has = value !== undefined && value !== null;
 	if(kind === 'text'){
-		if(!has){ return { ok: false, code: 'E_ARGS_INVALID', message: `「${name}」是输入框,要给 value` }; }
+		if(!has){ return { ok: false, code: 'E_ARGS_INVALID', message: `「${name}」是输入框，要给 value` }; }
 		if(el.readOnly){ return { ok: false, code: 'E_ARGS_INVALID', message: `「${name}」是只读的` }; }
 		el.focus();
 		setNativeValue(el, `${value}`);
 		if(el.tagName === 'INPUT'){ el.blur(); }
 	}else if(kind === 'select'){
-		if(!has){ return { ok: false, code: 'E_ARGS_INVALID', message: `「${name}」是下拉,要给 value(选项上的字)` }; }
+		if(!has){ return { ok: false, code: 'E_ARGS_INVALID', message: `「${name}」是下拉，要给 value(选项上的字)` }; }
 		if(el.tagName === 'SELECT'){
-			const o = Array.from(el.options).find((x)=>squeeze(x.textContent) === `${value}`.trim());
-			if(!o){ return { ok: false, code: 'E_ARGS_INVALID', message: `「${name}」没有这个选项`, data: { options: Array.from(el.options).map((x)=>squeeze(x.textContent)).slice(0, 40) } }; }
+			const o = Array.from(el.options).find((x)=>squeeze(originalText(x)) === `${value}`.trim());
+			if(!o){ return { ok: false, code: 'E_ARGS_INVALID', message: `「${name}」没有这个选项`, data: { options: Array.from(el.options).map((x)=>squeeze(originalText(x))).slice(0, 40) } }; }
 			el.value = o.value; el.dispatchEvent(new Event('change', { bubbles: true }));
 		}else{
 			const r = await pickOption(el, `${value}`.trim(), wait);
@@ -267,4 +272,3 @@ export async function operateControl(ref, value, opts){
 	return { ok: true, el: still ? el : null, data: { name, kind, before, after, gone: !still, dialog: area === 'dialog' ? (dialogTitle(top) || '已打开一个窗口') : null, messages: currentToasts() } };
 }
 
-export function __resetPageControlsForTests(){ lastScan = new Map(); }

@@ -103,18 +103,47 @@ export function midpointTree(points, base, orb, opts){
 }
 
 // 防重叠字形避让(与全站星盘 desposeStars 同思路：挤在一起就把字形沿环顶开 + 连线指回真位)。
-// items: [{ displayAngle, ... }]；返回按角排序 + 每项附 glyphAngle(避让后画字形)，displayAngle 仍是真位(画小点)。
-export function spreadDialAngles(items, minGap){
+// items: [{ displayAngle, ... }]；每项附 glyphAngle(避让后画字形)，displayAngle 仍是真位(画小点)。
+// 从最空的那一段后面起排:0° 只是读数的起点,358° 与 1° 上的两颗要当成挨着的一串,不然跨过 0° 就叠在一起。
+// 缺省只往前顶;opts.center = 一串往两边匀开(离真位最近的摆法),引线短一半。
+export function spreadDialAngles(items, minGap, opts){
 	const norm = (x) => ((x % 360) + 360) % 360;
 	const sorted = items.map((it) => ({ ...it, displayAngle: norm(it.displayAngle) })).sort((a, b) => a.displayAngle - b.displayAngle);
-	let last = -Infinity;
-	for (let i = 0; i < sorted.length; i++){
-		let g = sorted[i].displayAngle;
-		if (g - last < minGap) g = last + minGap;
-		sorted[i].glyphAngle = g;
-		last = g;
+	const n = sorted.length;
+	if (!n) return sorted;
+	let start = 0, widest = -1;
+	for (let i = 0; i < n; i++){
+		const back = n === 1 ? 360 : norm(sorted[i].displayAngle - sorted[(i + n - 1) % n].displayAngle);
+		if (back > widest){ widest = back; start = i; }
 	}
-	return sorted;
+	const seq = sorted.slice(start).concat(sorted.slice(0, start));
+	const first = seq[0].displayAngle;
+	const at = seq.map((it) => first + norm(it.displayAngle - first));
+	const gap = Math.min(minGap, 360 / n);
+	if (opts && opts.center){
+		// 保序回归:每一串取平均偏移,串与串挨上了就并成一串
+		const runs = [];
+		at.forEach((a, i) => {
+			runs.push({ sum: a - i * gap, size: 1 });
+			while (runs.length > 1 && runs[runs.length - 2].sum / runs[runs.length - 2].size > runs[runs.length - 1].sum / runs[runs.length - 1].size){
+				const tail = runs.pop();
+				runs[runs.length - 1].sum += tail.sum;
+				runs[runs.length - 1].size += tail.size;
+			}
+		});
+		let i = 0;
+		runs.forEach((r) => { for (let k = 0; k < r.size; k++, i++) seq[i].glyphAngle = r.sum / r.size + i * gap; });
+		// 头尾两串各往外匀了一点,万一碰上了,整串按比例收进一圈
+		const span = seq[n - 1].glyphAngle - seq[0].glyphAngle, room = 360 - gap;
+		if (span > room && span > 0){
+			const mid = (seq[n - 1].glyphAngle + seq[0].glyphAngle) / 2;
+			seq.forEach((it) => { it.glyphAngle = mid + (it.glyphAngle - mid) * room / span; });
+		}
+		return seq;
+	}
+	let last = -Infinity;
+	at.forEach((a, i) => { last = Math.max(a, last + gap); seq[i].glyphAngle = last; });
+	return seq;
 }
 
 // ── 六宫框 定局法(House Frameworks)前端降级合成 ─────────────────────
@@ -326,7 +355,9 @@ const fold90 = (x) => { const v = ((x % 90) + 90) % 90; return (v <= TIE_EPS || 
 export function solarArcDirections(points, base, opts){
 	const o = opts || {};
 	// 三选一查表(naibod/oneDeg/cardan);未知键回退 naibod —— 对既有两键输入逐位等价。
+	// opts.yearsOf(可选):弧度数 → 岁数。真太阳弧每年走的度数不等,由调用方给换算函数;不给 = 按速率除。
 	const rate = SA_RATE[o.saKey] || SA_RATE.naibod;
+	const yearsOf = typeof o.yearsOf === 'function' ? o.yearsOf : (deg) => deg / rate;
 	const hasTarget = Number.isFinite(Number(o.targetAge));
 	const target = Number(o.targetAge);
 	const win = Number.isFinite(Number(o.win)) ? Number(o.win) : 1;
@@ -334,7 +365,7 @@ export function solarArcDirections(points, base, opts){
 	const out = [];
 	// 推一个接触:contactDeg(0..90,需推进的太阳弧度数)→ age,过 maxAge 截断;fold 标对侧折叠项。
 	const push = (a, b, arc, contactDeg, type, fold) => {
-		const age = contactDeg / rate;
+		const age = yearsOf(contactDeg);
 		if (maxAge != null && age > maxAge) return;
 		const row = { a, b, arc, age, type, due: hasTarget ? Math.abs(age - target) <= win : false };
 		if (fold) row.fold = fold;
@@ -406,6 +437,7 @@ export function crossContacts(pointsA, pointsB, base, orb){
 //   定向到该弧 → 与本命因子取 dialSeparation,落 orb 内即一次命中。这正是「轴推进到本命点」的校时硬证。
 // 参数:
 //   events  = [{label?, years}]  每个待校事件(years=发生时的周岁/弧年);非有限 years 跳过。
+//   rate 也可以是函数(周岁 → 弧度数):真太阳弧每年走的度数不等,一个速率表达不了。
 //   angles  = {mc?, asc?}        本命 MC/Asc 黄经(缺则该轴不参与);两轴各自定向后比对。
 //   natalPts= [{id,lon}]         本命因子集(命中目标)。
 //   base    = 盘基;orb = 容许度;rate = 度/年(默认 1.0=oneDeg,传 SA_RATE.naibod 用 Naibod)。
@@ -426,7 +458,8 @@ export function rectificationHits(events, angles, natalPts, base, orb, rate){
 		const years = Number(ev.years);
 		const label = (ev.label != null && `${ev.label}`.trim() !== '') ? `${ev.label}` : `${e}`;
 		if (!Number.isFinite(years)){ out.push({ event: label, arc: NaN, hits: [] }); continue; }
-		const arc = years * r;
+		const arc = typeof rate === 'function' ? Number(rate(years)) : years * r;
+		if (!Number.isFinite(arc)){ out.push({ event: label, arc: NaN, hits: [] }); continue; }
 		const hits = [];
 		for (let ax = 0; ax < axes.length; ax++){
 			const angName = axes[ax][0];
@@ -475,4 +508,72 @@ export function midpointHubs(points, base, orb, opts){
 		personalCount: personal ? tree[id].filter((r) => personal.has(r.a) || personal.has(r.b)).length : 0,
 	}));
 	return out.sort((x, y) => y.count - x.count || y.personalCount - x.personalCount || (x.id < y.id ? -1 : 1));
+}
+
+// ── 指针轴读数(近端 / 对端 / 横档)─────────────────────────────────────
+// 一根穿过盘心的指针在 base 盘上同时指着四处:
+//   近端 0        —— 与指针相差 0、base、2·base …(90° 盘 = 0 / 90 / 180)
+//   对端 base/2   —— 90° 盘 = 45 / 135
+//   横档 base/4、3·base/4 —— 与指针垂直的方向,90° 盘 = 22.5 / 67.5 …
+// 每条命中带 arm('near' | 'far' | 'cross');中点命中另带 dist = 两颗星各离指针几度(两边相等才叫对称,取两边平均)。
+// opts 同 cursorReadout,另加 opts.cross(横档)与 opts.far(缺省真)。同一组因子落在几处时只留最近的一处(盘基很小时各处会挨到一起)。
+export function signedDial(lon, cursorLon, base){
+	let d = norm360(lon - cursorLon) % base;
+	if (d > base / 2) d -= base;
+	return d;
+}
+export function axisReadout(points, cursorLon, base, orb, opts){
+	const o = opts || {};
+	const list = Array.isArray(points) ? points : [];
+	const arms = [['near', 0]];
+	if (o.far !== false) arms.push(['far', base / 2]);
+	if (o.cross) arms.push(['cross', base / 4], ['cross', base * 3 / 4]);
+	const lonOf = {};
+	list.forEach((p) => { lonOf[p.id] = Number(p.lon); });
+	const byKey = new Map();
+	arms.forEach(([arm, off]) => {
+		cursorReadout(list, norm360(cursorLon + off), base, orb, o).forEach((h) => {
+			const ids = h.kind === 'body' ? h.id : [h.a, h.b].slice().sort().join('+');
+			const key = `${h.kind}|${ids}`;
+			const prev = byKey.get(key);
+			if (prev && prev.sep <= h.sep) return;
+			const hit = { ...h, arm };
+			if (h.kind === 'mid'){
+				// 横档上的一对是关于「与指针垂直的那根轴」对称的,距离就量到那根轴
+				const axis = arm === 'cross' ? cursorLon + off : cursorLon;
+				hit.dist = (Math.abs(signedDial(lonOf[h.a], axis, base)) + Math.abs(signedDial(lonOf[h.b], axis, base))) / 2;
+			}
+			byKey.set(key, hit);
+		});
+	});
+	const order = { near: 0, far: 1, cross: 2 };
+	return tieSort(Array.from(byKey.values()), (h) => order[h.arm], (h) => h.sep);
+}
+
+// ── 盘上相位:两点在 base 盘上碰头(近端)或正对(对端)──────────────────
+// 90° 盘:近端 = 0 / 90 / 180,对端 = 45 / 135。aspect = 两点真实角距取整到 base/2 的整数倍(0..180)。
+// 含个人点的放宽到 opts.orbPersonal;opts.onlyPersonal 只留含个人点的。
+export function dialAspects(points, base, orb, opts){
+	const list = Array.isArray(points) ? points : [];
+	const personal = opts && opts.personal ? opts.personal : null;
+	const only = !!(opts && opts.onlyPersonal && personal);
+	const half = base / 2;
+	const out = [];
+	for (let i = 0; i < list.length; i++){
+		for (let j = i + 1; j < list.length; j++){
+			const A = list[i], B = list[j];
+			const hasPersonal = !!personal && (personal.has(A.id) || personal.has(B.id));
+			if (only && !hasPersonal) continue;
+			const lim = effOrb(orb, opts, A.id, B.id);
+			const near = dialSeparation(A.lon, B.lon, base);
+			const far = Math.abs(half - near);
+			const arm = near <= far ? 'near' : 'far';
+			const sep = Math.min(near, far);
+			if (sep > lim) continue;
+			let aspect = Math.round(arcOpening(A.lon, B.lon) / half) * half;
+			if (aspect > 180) aspect = 360 - aspect;
+			out.push({ a: A.id, b: B.id, aspect, arm, sep, hasPersonal });
+		}
+	}
+	return tieSort(out, (x) => x.sep);
 }

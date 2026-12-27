@@ -69,13 +69,13 @@ export function useChatReview(depsRef, { mainline } = {}){
 			const next = { ...latestOf(item.id, item), review, updatedAt: now() };
 			patchMessage(item.id, ()=>next);
 			try{ await saveConversationMessage(next); }catch(e){ /* 落库失败不阻断显示 */ }
-			if(!parsed){ message.warning('审阅结果无法解析,可再审一次'); }
+			if(!parsed){ message.warning('审阅结果无法解析，可再审一次'); }
 		}catch(e){
 			const err = e && e.message ? `${e.message}` : `${e}`;
 			const next = { ...latestOf(item.id, item), review: { verdict: '', issues: [], summary: '', status: 'error', error: err, at: now() }, updatedAt: now() };
 			patchMessage(item.id, ()=>next);
 			try{ await saveConversationMessage(next); }catch(e2){ /* noop */ }
-			message.error(`审阅失败:${err}`);
+			message.error(`审阅失败：${err}`);
 		}finally{ busyRef.current = ''; setBusy(''); }
 		return true;
 	}, [depsRef, currentModel, patchMessage, latestOf]);
@@ -86,7 +86,7 @@ export function useChatReview(depsRef, { mainline } = {}){
 		const rv = cur && cur.review;
 		if(!rv || !Array.isArray(rv.issues) || !rv.issues.length){ message.info('这条回答没有需要改正的批注'); return true; }
 		if(cur.supersededBy){ message.info('这条回答已经按审阅重写过了'); return true; }
-		if(d.sending || rewritingRef.current){ message.warning('正在生成,稍后再试'); return true; }
+		if(d.sending || rewritingRef.current){ message.warning('正在生成，稍后再试'); return true; }
 		const { profile, model } = currentModel();
 		const _buildPrompt2 = typeof d.buildResolvedPromptQuiet === 'function' ? d.buildResolvedPromptQuiet : d.buildResolvedPrompt;
 		if(!profile || !model || !d.activeConversation || typeof _buildPrompt2 !== 'function'){ message.warning('请先选择可用模型'); return true; }
@@ -150,7 +150,7 @@ export function useChatReview(depsRef, { mainline } = {}){
 		}catch(e){
 			const err = e && e.message ? `${e.message}` : `${e}`;
 			if(placeholder){ const failed = { ...latestOf(placeholder.id, placeholder), streamStatus: 'error', errorInfo: { message: err }, updatedAt: now() }; patchMessage(placeholder.id, ()=>failed); try{ await saveConversationMessage(failed); }catch(e2){ /* noop */ } }
-			message.error(`重写失败:${err}`);
+			message.error(`重写失败：${err}`);
 		}finally{ rewritingRef.current = ''; setRewriting(''); }
 		return true;
 	}, [depsRef, currentModel, patchMessage, latestOf, mainline]);

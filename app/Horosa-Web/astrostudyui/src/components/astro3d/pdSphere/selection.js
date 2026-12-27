@@ -1,4 +1,4 @@
-// 主限天球引擎 · 选中行:清除、迫星组转角、选中行的路径弧 / 应星高亮 / 卡片、头顶标签卡
+// 主限天球引擎 · 选中行:清除、迫星组转角、选中行的路径弧 / 应星高亮 / 名牌
 // 从 PDSphereEngine.js 按职责拆出的 PDSphereEngine 方法:this 仍是 PDSphereEngine 实例,门面里 mixinMethods(PDSphereEngine, …) 原样挂回原型(与写在类里等价)。
 // 读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
 import * as THREE from 'three';
@@ -6,8 +6,13 @@ import { sph } from '../sphMath';
 import { makeTextSprite, makeRingSprite } from '../labelSprite';
 import * as AstroText from '../../../constants/AstroText';
 import { unitOf, northPointOf, greatCircleThrough, eclipticPoleOf, effectiveEq, isConverseRow, promRotationRad, CIRCLE_KIND_RENDER, FRAME_HIGHLIGHT_TARGET, VIRTUAL_POINT_KINDS, declCircleGreatIntersect, declCirclePolylineHit, moverOfRow, sigEqOf } from '../pdSphereMath';
-import { PD_COLOR } from './sceneConst';
+import { PD_COLOR, PD_LABEL_INK } from './sceneConst';
+import { LABEL_RANK, tagLabel } from '../pdLabelDeclutter';
 import { pointGlyphOf, aspectDegOf, basePointIdOf } from './pointNames';
+
+// 选中行的一张字:底色柔边 + 避让登记(rank 重要度,em 屏幕字号)
+const inked = (text, opt, rank, em)=>tagLabel(makeTextSprite(text, { ...opt, ...PD_LABEL_INK }), rank, em);
+const AST = { fontFamily: 'ywastrochart' };
 
 export const selectionMethods = {
 	clearSelection(){
@@ -26,9 +31,9 @@ export const selectionMethods = {
 			// 还原迫星/应星点观感
 			(this._selection.restore || []).forEach((fn)=>fn());
 			this._selection = null;
+			this._syncAspectDots();
 		}
 		this._clearTrail();
-		this._removeLabelCard();
 		this._clearGroup(this.selGroup);
 		// 运动组整组清空+归零(其内全部为选中行资产,随选随建)
 		this._clearGroup(this.dirGroup);
@@ -165,28 +170,26 @@ export const selectionMethods = {
 		if(moverPt){
 			if(mover === 'sig'){
 				const sigGlyph = pointGlyphOf(sigBaseId, this._starBases);
-				marker = tintSprite(makeTextSprite(sigGlyph.text, {
-					worldSize: Math.max(8.5, R * 0.06), color: '#ffffff', glow: true,
-					...(sigGlyph.astroFont ? { fontFamily: 'ywastrochart' } : {}),
-				}));
+				marker = tintSprite(inked(sigGlyph.text, {
+					worldSize: Math.max(8.5, R * 0.06), color: '#ffffff', ...(sigGlyph.astroFont ? AST : {}),
+				}, LABEL_RANK.marker, sigGlyph.astroFont ? 22 : 15));
 			}else{
 				const bodyGlyph = pointGlyphOf(promBaseId, this._starBases);
 				if(promPt.kind === 'aspect' && bodyGlyph.astroFont && aspGlyphChar && aspRawDeg !== '0'){
-					marker = tintSprite(makeTextSprite(`${bodyGlyph.text}${aspGlyphChar}`, {
-						worldSize: Math.max(8.5, R * 0.06), color: '#ffffff', glow: true, fontFamily: 'ywastrochart',
-					}));
+					marker = tintSprite(inked(`${bodyGlyph.text}${aspGlyphChar}`, {
+						worldSize: Math.max(8.5, R * 0.06), color: '#ffffff', ...AST,
+					}, LABEL_RANK.marker, 21));
 				}else if(VIRTUAL_POINT_KINDS.has(promPt.kind) && promPt.kind !== 'aspect'){
 					const kindTxt = promPt.kind === 'term' ? '界' : (`${row.prom}`.indexOf('C_') === 0 ? '反映' : '映');
-					marker = makeTextSprite(`${cnNameOf(promBaseId)}·${kindTxt}`, {
-						worldSize: Math.max(6.5, R * 0.046), color: dirCss, glow: true,
-					});
+					marker = inked(`${cnNameOf(promBaseId)}·${kindTxt}`, {
+						worldSize: Math.max(6.5, R * 0.046), color: dirCss,
+					}, LABEL_RANK.marker, 14);
 				}else{
 					// 恒星迫星活动标同带 ★(与本体点一致);宫头/阿点由 pointGlyphOf 短标覆盖。
 					const isStarMv = promPt.kind === 'star';
-					marker = tintSprite(makeTextSprite(isStarMv ? `★${bodyGlyph.text}` : bodyGlyph.text, {
-						worldSize: isStarMv ? Math.max(7, R * 0.048) : Math.max(8.5, R * 0.06), color: '#ffffff', glow: true,
-						...(bodyGlyph.astroFont ? { fontFamily: 'ywastrochart' } : {}),
-					}));
+					marker = tintSprite(inked(isStarMv ? `★${bodyGlyph.text}` : bodyGlyph.text, {
+						worldSize: isStarMv ? Math.max(7, R * 0.048) : Math.max(8.5, R * 0.06), color: '#ffffff', ...(bodyGlyph.astroFont ? AST : {}),
+					}, LABEL_RANK.marker, bodyGlyph.astroFont ? 22 : 14));
 				}
 			}
 			if(marker){
@@ -211,9 +214,7 @@ export const selectionMethods = {
 					this.selGroup.add(tube);
 					pulseTargets.push({ material: tube.material, mode: 'emissive' });
 					// 线名标注:机器走赤道——名实相符(旧「黄道相位」贴赤道线=名实不符,用户实爆)
-					const lineTag = makeTextSprite('迫星相位点·赤经圈', {
-						worldSize: Math.max(6, R * 0.042), color: dirColor, glow: true,
-					});
+					const lineTag = inked('迫星相位点·赤经圈', { worldSize: Math.max(6, R * 0.042), color: dirColor }, LABEL_RANK.note, 13);
 					const ltp = sph(promEff.ra, Math.min(72, Math.max(-72, promEff.decl + 30)), R * 1.05);
 					lineTag.position.set(ltp.x, ltp.y, ltp.z);
 					this.selGroup.add(lineTag);
@@ -300,9 +301,9 @@ export const selectionMethods = {
 		if(promPt){
 			// 圈选环撤销(用户定案「参与相位的星体不用圈起来了」):glyph 本体+方向色染+标注卡已足辨识
 			const aspTxt = aspectDegOf(row.prom);
-			const promCard = makeTextSprite(`迫星·${cnNameOf(promBaseId)}${aspTxt ? `·${aspTxt}` : ''}`, {
-				worldSize: Math.max(7, R * 0.05), color: dirColor, glow: true,
-			});
+			const promCard = inked(`迫星·${cnNameOf(promBaseId)}${aspTxt ? `·${aspTxt}` : ''}`, {
+				worldSize: Math.max(7, R * 0.05), color: dirColor,
+			}, LABEL_RANK.pair, 14);
 			const pcp = sph(promEff.ra, Math.min(84, promEff.decl + 10), R * 1.1);
 			promCard.position.set(pcp.x, pcp.y, pcp.z);
 			promSideGrp.add(promCard);
@@ -310,13 +311,12 @@ export const selectionMethods = {
 			if(mover === 'sig'){
 				const bodyGlyphS = pointGlyphOf(promBaseId, this._starBases);
 				const aspPtMark = (promPt.kind === 'aspect' && bodyGlyphS.astroFont && aspGlyphChar && aspRawDeg !== '0')
-					? tintSprite(makeTextSprite(`${bodyGlyphS.text}${aspGlyphChar}`, {
-						worldSize: Math.max(8, R * 0.055), color: '#ffffff', glow: true, fontFamily: 'ywastrochart',
-					}))
-					: tintSprite(makeTextSprite(bodyGlyphS.text, {
-						worldSize: Math.max(8, R * 0.055), color: '#ffffff', glow: true,
-						...(bodyGlyphS.astroFont ? { fontFamily: 'ywastrochart' } : {}),
-					}));
+					? tintSprite(inked(`${bodyGlyphS.text}${aspGlyphChar}`, {
+						worldSize: Math.max(8, R * 0.055), color: '#ffffff', ...AST,
+					}, LABEL_RANK.marker, 20))
+					: tintSprite(inked(bodyGlyphS.text, {
+						worldSize: Math.max(8, R * 0.055), color: '#ffffff', ...(bodyGlyphS.astroFont ? AST : {}),
+					}, LABEL_RANK.marker, bodyGlyphS.astroFont ? 20 : 14));
 				const app = sph(promEff.ra, promEff.decl, R);
 				aspPtMark.position.set(app.x, app.y, app.z);
 				this.selGroup.add(aspPtMark);
@@ -327,12 +327,12 @@ export const selectionMethods = {
 				if(m >= 60){ m = 0; d += 1; } // 分四舍五入至 60 → 进位入度,免出现 …°60′
 				return `${v < 0 ? '-' : ''}${d}°${m < 10 ? '0' : ''}${m}′`;
 			};
-			// 南半球读法:球上画的是真位置,黄经读数与表、盘一样按读法转 labelTurn 度(普通盘 = 0)
+			// 南半球读法 / 恒星黄道:球上画的是真位置,黄经读数与表、盘一样转 labelTurn 度(普通盘 = 0)
 			const _labelTurn = Number(this.res && this.res.labelTurn) || 0;
 			const coordTxt = `λ=${_fmtDeg((((Number(promPt.lon) + _labelTurn) % 360) + 360) % 360)} β=${_fmtDeg(Number(promPt.lat) || 0)} · α=${_fmtDeg(promEff.ra)} δ=${_fmtDeg(promEff.decl)}`;
-			const coordCard = makeTextSprite(coordTxt, {
+			const coordCard = inked(coordTxt, {
 				worldSize: Math.max(5.2, R * 0.036), color: dirColor, minLuma: 0.55,
-			});
+			}, LABEL_RANK.coord, 12);
 			const ccp = sph(promEff.ra, Math.min(80, promEff.decl + 16), R * 1.1);
 			coordCard.position.set(ccp.x, ccp.y, ccp.z);
 			promSideGrp.add(coordCard);
@@ -375,10 +375,9 @@ export const selectionMethods = {
 					const bodyEq = effectiveEq(bodyPt, row.cat);
 					// 本体星 glyph 副本(白字+方向色染;略小于被引导点标)
 					const bodyGlyphB = pointGlyphOf(promBaseId, this._starBases);
-					const bodySprite = tintSprite(makeTextSprite(bodyGlyphB.text, {
-						worldSize: Math.max(7, R * 0.05), color: '#ffffff', glow: true,
-						...(bodyGlyphB.astroFont ? { fontFamily: 'ywastrochart' } : {}),
-					}));
+					const bodySprite = tintSprite(inked(bodyGlyphB.text, {
+						worldSize: Math.max(7, R * 0.05), color: '#ffffff', ...(bodyGlyphB.astroFont ? AST : {}),
+					}, LABEL_RANK.marker - 2, bodyGlyphB.astroFont ? 20 : 14));
 					const bpPos = sph(bodyEq.ra, bodyEq.decl, R);
 					bodySprite.position.set(bpPos.x, bpPos.y, bpPos.z);
 					promSideGrp.add(bodySprite);
@@ -398,9 +397,9 @@ export const selectionMethods = {
 						// 弦中点相位 glyph(用户定案「中间用相位glyph标识出来」;billboard 任意位置可读)
 						if(aspGlyphChar && aspRawDeg !== '0'){
 							const mv = tvA.clone().add(tvB).multiplyScalar(0.5);
-							const aspMid = tintSprite(makeTextSprite(`${aspGlyphChar}`, {
-								worldSize: Math.max(6.5, R * 0.048), color: '#ffffff', glow: true, fontFamily: 'ywastrochart',
-							}));
+							const aspMid = tintSprite(inked(`${aspGlyphChar}`, {
+								worldSize: Math.max(6.5, R * 0.048), color: '#ffffff', ...AST,
+							}, LABEL_RANK.coord + 4, 17));
 							aspMid.position.set(mv.x, mv.y, mv.z);
 							promSideGrp.add(aspMid);
 						}
@@ -410,9 +409,9 @@ export const selectionMethods = {
 		}
 		if(sigPt){
 			// 应星卡:mover='sig' 随动挂 dirGroup(跟着应星滑),否则静止 selGroup;坐标恒真纬。
-			const sigCard = makeTextSprite(`应星·${cnNameOf(sigBaseId)}`, {
-				worldSize: Math.max(7, R * 0.05), color: dirColor, glow: true,
-			});
+			const sigCard = inked(`应星·${cnNameOf(sigBaseId)}`, {
+				worldSize: Math.max(7, R * 0.05), color: dirColor,
+			}, LABEL_RANK.pair, 14);
 			const scp = sph(sigEqT.ra, Math.max(-84, sigEqT.decl - 10), R * 1.1);
 			sigCard.position.set(scp.x, scp.y, scp.z);
 			(mover === 'sig' ? this.dirGroup : this.selGroup).add(sigCard);
@@ -494,7 +493,7 @@ export const selectionMethods = {
 					}
 				}
 				const midV = ev.clone().add(staticAnchorV).multiplyScalar(0.5).normalize().multiplyScalar(R * 1.08);
-				const aspLabel = makeTextSprite(aspTxt2, { worldSize: Math.max(6.5, R * 0.048), color: dirColor, glow: true });
+				const aspLabel = inked(aspTxt2, { worldSize: Math.max(6.5, R * 0.048), color: dirColor }, LABEL_RANK.note, 13);
 				aspLabel.position.set(midV.x, midV.y, midV.z);
 				this.selGroup.add(aspLabel);
 				// 命中点标(选中即现,固定系):被引导点将抵达的位置圈命中点。
@@ -588,45 +587,11 @@ export const selectionMethods = {
 
 		this._selection = { idx, row, conv, mover, marker, pulseTargets, restore, extraSky, progressLine, pathSegs: PATH_SEGS,
 			rotTarget: promRotationRad(row) };   // 真位层进度分母(rotation.y/rotTarget = 播放进度 f)
+		this._syncAspectDots();
 		this._buildTrueMotionLayer(row, conv);
 		// 球心档下选中行新建的 sprite 资产补视距缩放(traverse 只补新面孔,已补的走 __vsBase 幂等)
 		if((this._spriteViewK || 1) !== 1){ this._setSpriteViewScale(this._spriteViewK); }
 		this.wake(3);
 		return { row, conv };
-	},
-
-	// —— 头顶标签卡:direct=金 / converse=青(labelSprite billboard,恒面向相机) ——
-	_showLabelCard(text, conv){
-		this._removeLabelCard();
-		if(!text){
-			return;
-		}
-		const sprite = makeTextSprite(text, {
-			worldSize: Math.max(9, this.radius * 0.07),
-			color: conv ? PD_COLOR.converse : PD_COLOR.direct,
-			glow: true,
-		});
-		sprite.position.set(0, this.radius * 1.24, 0);
-		this.selGroup.add(sprite);
-		this._labelCard = sprite;
-		// 播放 + 脉冲结束后自动撤卡(最长弧 4s + 脉冲 1.1s + 余量)
-		this._labelTimer = setTimeout(()=>{
-			this._removeLabelCard();
-			this.wake(1);
-		}, 6200);
-	},
-
-	_removeLabelCard(){
-		if(this._labelTimer){
-			clearTimeout(this._labelTimer);
-			this._labelTimer = null;
-		}
-		if(this._labelCard){
-			if(this._labelCard.parent){
-				this._labelCard.parent.remove(this._labelCard);
-			}
-			this._disposeObject(this._labelCard);
-			this._labelCard = null;
-		}
 	},
 };

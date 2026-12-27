@@ -1,5 +1,5 @@
 import {fetch} from 'dva';
-import * as forge from 'node-forge';
+import forge from './forgeLite';
 import { message } from 'antd';
 import * as Constants from './constants';
 import { isObject, } from './helper';
@@ -15,7 +15,8 @@ import { getLocalStorageSafe, safeStorageSetOn } from './safeStorage';
 // horosa_prefetch_runtime_whitelist_v1(R4-B1):预取作用域内的 URL 闸(纵深防御)。
 // 非预取作用域恒放行 —— 用户真实请求逐字节零行为变化。
 import { guardPrefetchUrl, isInPrefetchScope } from './stepPrefetch';
-import { tagRequestPriority } from './requestPriority';   // 后台预取请求带优先级头
+import { tagRequestPriority, isBackgroundRequest, isTaggedBackground, trackOwnedRequest } from './requestPriority';   // 后台预取请求带优先级头
+import { noteRequestStart, trackForegroundRequest } from './requestActivity';   // 在途请求计数(隐藏页签等眼前这页的请求回来再补齐;时间派发等上一张落定)
 // 本地计算通道:只在登记过路由的运行环境里生效;桌面版登记表为空,matchLocalComputeRoute 恒 null。
 import { matchLocalComputeRoute, runLocalCompute } from './localCompute';
 
@@ -480,6 +481,10 @@ function fetchWithTimeout(url, opts, timeoutMs){
 // 注:连接被拒表示请求未达后端,短退避(300/600ms)内复用同一已加密 body 仍在后端解密时限内,安全;
 //     超时不在重试之列(可能已到达、避免对非幂等场景双发——本封装本就只在 opts.retry 时重试)。
 async function fetchWithRetryConnRefused(url, opts, timeoutMs, retryCfg){
+	const requestDone = noteRequestStart(opts, url);
+	try{ return await fetchWithRetryConnRefusedCore(url, opts, timeoutMs, retryCfg); }finally{ requestDone(); }
+}
+async function fetchWithRetryConnRefusedCore(url, opts, timeoutMs, retryCfg){
 	const retries = retryCfg && retryCfg.retries != null ? retryCfg.retries : 0;
 	const backoff = (retryCfg && retryCfg.backoff) || [300, 600];
 	let lastErr = null;
@@ -556,7 +561,14 @@ export default async function request(url, options) {
     // 去重层的 runner 要等 L3 读(await)之后才调 requestCore,放在那里判定会读到已退出的作用域 ——
     // 可去重端点(/chart 等,恰是预取的主战场)就永远不带头。去重键只含 url + body、不含请求头,
     // 前台同参请求照旧复用在途的预取往返。
+    const background = isBackgroundRequest(options, isInPrefetchScope());
     options = tagRequestPriority(options, isInPrefetchScope());
+    const quiet = !!(options && (options.silent || options.disableLoading));
+    const run = dispatchRequest(url, options);
+    return background ? trackOwnedRequest(run, quiet) : trackForegroundRequest(run, url);
+}
+
+function dispatchRequest(url, options) {
     // 计算类幂等端点:同参进行中共享一次往返 + 30s 会话缓存(白名单内;返回深拷贝;
     // perfFlag horosa.perf.requestDedupe 可关)。白名单外 100% 走原路径零差异。
     // 去重层把同参请求并成一程:网络请求用这一程的共享取消信号(全部参与方都取消才取消),不用发起方自己的 signal。
@@ -595,7 +607,9 @@ async function requestCore(url, options) {
     // 非 early 模式同步 no-op;L1/L2/L3 缓存命中在 dedupedRequest 层先返回,不经此门。
     await waitForBackendBoot(url);
     const silent = !!(options && (options.silent || options.disableLoading));
-    if(dispatch && !silent){
+    // 「更新中…」只跟眼前这页走:后台请求(收起页签补齐 / 预取 / 预热)不点亮它,回来也不把别人点亮的灭掉
+    const busy = dispatch && !silent && !isTaggedBackground(options);
+    if(busy){
         dispatch({
             type: 'save',
             payload: {
@@ -660,9 +674,9 @@ async function requestCore(url, options) {
             if(e && e.code === 'crypto.v2'){
                 // 会话钥加密的响应解不开:rsahelper 已把本页降回旧信封(此后请求不再声明能力)。这不是端口 / 地址问题,
                 // 不触发再协商;服务端已处理过这次请求,不自动重放(写类端点重放会重复提交),提示重试即可。
-                err[Constants.ResultMessageKey] = '本地服务响应解密失败,已自动切换兼容模式,请重试。';
+                err[Constants.ResultMessageKey] = '本地服务响应解密失败，已自动切换兼容模式，请重试。';
             }else if(response.status === 200){
-                err[Constants.ResultMessageKey] = '本地服务响应异常(' + err.url + ' 返回了非本应用协议的内容,疑似端口被其它程序占用),已自动重新定位服务,请重试。';
+                err[Constants.ResultMessageKey] = '本地服务响应异常(' + err.url + ' 返回了非本应用协议的内容，疑似端口被其它程序占用)，已自动重新定位服务，请重试。';
                 err.horosaIdentitySuspect = true;
             }else{
                 err[Constants.ResultMessageKey] = '访问' + err.url + '错误。statusCode：' + err.status;
@@ -730,15 +744,15 @@ async function requestCore(url, options) {
 			console.warn('[request] silent failure', stripUrlQuery(url), failure.kind, failName, failMessage);
 		}
     }finally{
-        if(dispatch && !silent){
+        if(busy){
             dispatch({
                 type: 'save',
                 payload: {
                     loading: false,
                 }
             });
-            safeSetLocalItem('forceChange', '1');
         }
+        if(dispatch && !silent){ safeSetLocalItem('forceChange', '1'); }
     }
 
 }
@@ -800,7 +814,7 @@ export async function requestRaw(url, options) {
             }
             // 同 request:200 但取不出 body ≠ 不可达;标记交外层再协商,不误报「未就绪」。
             if(response.status === 200){
-                err[Constants.ResultMessageKey] = '本地服务响应异常(' + err.url + ' 返回了非本应用协议的内容,疑似端口被其它程序占用),已自动重新定位服务,请重试。';
+                err[Constants.ResultMessageKey] = '本地服务响应异常(' + err.url + ' 返回了非本应用协议的内容，疑似端口被其它程序占用)，已自动重新定位服务，请重试。';
                 err.horosaIdentitySuspect = true;
             }else{
                 err[Constants.ResultMessageKey] = '访问' + err.url + '错误。statusCode：' + err.status;

@@ -10,9 +10,8 @@ import { fetchPreciseJieqiYear } from '../../utils/preciseCalcBridge';
 import { buildFlowMonthsByYear, baziFlowYearOfDate } from '../../utils/baziLunarLocal';
 import { isLunarJsYearReliable } from '../../utils/lunarDomainGuard';
 import { baziAgeValue } from './baziAgeText';
+import { WUXING_COLOR_EN } from '../../constants/wuxingColors';
 
-const GANS = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
-const ZHIS = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
 const YANG_GANS = new Set(['甲', '丙', '戊', '庚', '壬']);
 const GAN_ELEMENT = {
 	甲: 'wood', 乙: 'wood',
@@ -20,13 +19,6 @@ const GAN_ELEMENT = {
 	戊: 'earth', 己: 'earth',
 	庚: 'metal', 辛: 'metal',
 	壬: 'water', 癸: 'water',
-};
-const ELEMENT_COLOR = {
-	wood: 'var(--horosa-bazi-wood)',
-	fire: 'var(--horosa-bazi-fire)',
-	earth: 'var(--horosa-bazi-earth)',
-	metal: 'var(--horosa-bazi-metal)',
-	water: 'var(--horosa-bazi-water)',
 };
 const ELEMENT_GENERATES = {
 	wood: 'fire',
@@ -92,7 +84,7 @@ function splitGanzi(ganzi){
 
 function elementColorByStem(stem){
 	const element = GAN_ELEMENT[stem];
-	return element ? ELEMENT_COLOR[element] : undefined;
+	return element ? WUXING_COLOR_EN[element] : undefined;
 }
 
 function elementColorByBranch(branch){

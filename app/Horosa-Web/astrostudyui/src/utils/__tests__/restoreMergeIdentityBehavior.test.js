@@ -18,6 +18,7 @@ import { pushSearchHistory } from '../../components/xuanshi/XuanShiDesk';
 import { touchDianjiRecent, listDianjiRecent, toggleDianjiMark, listDianjiMarks } from '../dianjiState';
 import { saveDianjiNote, listDianjiNotes } from '../dianjiNotes';
 import { saveUserTerm, listUserTerms } from '../dianjiEntities';
+import { saveAskPrefs, loadAskPrefs } from '../dianjiAskPrefs';
 import { saveClaim, listClaims, removeClaim, restoreFromTrash, listTrash, putDraft, listDrafts, recordSettingsSnapshot, getSettingsSnapshot } from '../verify/verifyStore';
 import { saveUserRegion } from '../../divination/data/regionCharts';
 import { saveLocalFateEvents } from '../localdeeplearn';
@@ -101,6 +102,14 @@ Object.assign(ADAPTERS, {
 		count: ()=>listUserTerms().filter((t)=>t.id === 'w-fixed').length,
 		version: ()=>listUserTerms().find((t)=>t.id === 'w-fixed').note,
 	},
+	'horosa.dianji.ask.v1': {
+		// 自己写的问法:同一身份 = 同一条 id;改了再存 = 改正文。其余设置本机有就保本机
+		fields: { prompts: {
+			write: (v)=>saveAskPrefs({ prompts: [{ id: 'q-fixed', label: '问法', text: v }] }),
+			count: ()=>loadAskPrefs().prompts.filter((x)=>x.id === 'q-fixed').length,
+			version: ()=>loadAskPrefs().prompts.find((x)=>x.id === 'q-fixed').text,
+		} },
+	},
 	'horosa.dianji.citeSeq.v1': {
 		// 单个计数(引文用到过的最大编号):恢复取较大者 —— 本机后来用到 7、备份里是 3,恢复后仍是 7(不回到 3,删掉的号不会再发出去)
 		write: (v)=>window.localStorage.setItem('horosa.dianji.citeSeq.v1', JSON.stringify({ hwm: v === 'old' ? 3 : 7 })),
@@ -156,7 +165,8 @@ Object.assign(ADAPTERS, {
 	},
 });
 
-const MERGE_KEYS = STORAGE_KEY_REGISTRY.filter((e)=>e.key && e.restoreMerge && typeof e.restoreMerge === 'object').map((e)=>e.key);
+// single(一件东西)没有「同一条」可言:它的合同在 restoreListMerge(本机有就留、空着才取、两把键一起取)
+const MERGE_KEYS = STORAGE_KEY_REGISTRY.filter((e)=>e.key && e.restoreMerge && e.restoreMerge.shape !== 'single' && typeof e.restoreMerge === 'object').map((e)=>e.key);
 const specOf = (k)=>STORAGE_KEY_REGISTRY.find((e)=>e.key === k).restoreMerge;
 
 beforeEach(()=>{ window.localStorage.clear(); delete window.__horosaXuanshiBM; });
@@ -198,6 +208,15 @@ describe('🔴 每把 restoreMerge 键:同一身份再写一次 → 恢复合并
 		expect([key, ad.count()]).toEqual([key, 1]);
 		expect(ad.version()).toBe('new');
 	});
+});
+
+it('🔴 典籍 AI 栏:恢复更早的备份,之后写的问法还在,备份里独有的补进来,设置保本机', ()=>{
+	saveAskPrefs({ length: 'short', prompts: [{ id: 'a', label: '旧', text: '旧问法' }] });
+	const backup = raw('horosa.dianji.ask.v1');
+	saveAskPrefs({ length: 'long', prompts: [{ id: 'b', label: '新', text: '新问法' }] });
+	expect(mergeListRaw('horosa.dianji.ask.v1', backup).status).toBe('ok');
+	const p = loadAskPrefs();
+	expect([p.length, p.prompts.map((x)=>x.id)]).toEqual(['long', ['b', 'a']]);
 });
 
 describe('择日方案:身份出自方案库单源', ()=>{

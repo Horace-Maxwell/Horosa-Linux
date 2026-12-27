@@ -44,7 +44,7 @@ describe('sky_at · 行星中心视角', ()=>{
 	const { signDegText, centerStateText } = require('../aiTools/tools/skyAt');
 	const ST = { center: 'mars', bodies: [{ id: 'Sun', lon: 291.6667, lat: -1.63, dist: 1.6176, speed: 0.4632 }, { id: 'Mercury', lon: 281.28, lat: -0.19, dist: 1.39, speed: -0.3453 }],
 		aspects: [{ a: 'Sun', b: 'Mercury', aspect: 0, orb: 10.39, applying: false }] };
-	test('黄经写成星座度数;逆行标出;相位写成中文名与入 / 离相', ()=>{
+	test('黄经写成星座度数;逆行标出；相位写成中文名与入 / 离相', ()=>{
 		expect(signDegText(291.6667)).toBe('摩羯 21°40′');
 		expect(signDegText(359.9999)).toBe('白羊 0°00′');    // 29°59.99′ 进位成下一个星座的 0°
 		expect(signDegText(29.9999)).toBe('金牛 0°00′');
@@ -54,7 +54,7 @@ describe('sky_at · 行星中心视角', ()=>{
 		expect(t).toContain('■ 火星心视角 · 2026-11-24 12:00:00');
 		expect(t).toContain('| 太阳 | 摩羯 21°40′(291.67°) | -1.63° | 1.6176 AU | 0.4632°/日 |');
 		expect(t).toContain('| 水星 | 摩羯 11°17′(281.28°) | -0.19° | 1.3900 AU | -0.3453°/日(逆) |');
-		expect(t).toContain('- 太阳 合 水星(差 10.39°,离相)');
+		expect(t).toContain('- 太阳 合 水星(差 10.39°，离相)');
 	});
 	test('center 不是地心:走 3D 星盘多中心同一接口;后端没回 → 可重试失败', async ()=>{
 		jest.resetModules();

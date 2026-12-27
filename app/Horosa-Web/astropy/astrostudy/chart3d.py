@@ -16,7 +16,6 @@
 astrostudy.pd_engine,与主限法 byte-perfect golden 零耦合(测试有源码级守卫)。
 """
 
-import math
 
 import swisseph
 

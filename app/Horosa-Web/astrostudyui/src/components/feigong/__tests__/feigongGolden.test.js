@@ -69,12 +69,12 @@ describe('金标② 八门落宫(书载布门例+局图)', () => {
 		expect(baMenMap('子').menGong['杜']).toBe(1);
 		expect(baMenMap('寅').menGong['景']).toBe(1);
 	});
-	test('书载布门全例:青龙在二宫(未申),休三生四伤九杜二景七死六惊一开八', () => {
+	test('书载布门全例:青龙在二宫(未申)，休三生四伤九杜二景七死六惊一开八', () => {
 		const m = baMenMap('未'); // 未→青龙二宫
 		expect(m.xiuMenGong).toBe(3);
 		expect(m.menGong).toEqual({ 休: 3, 生: 4, 伤: 9, 杜: 2, 景: 7, 死: 6, 惊: 1, 开: 8 });
 	});
-	test('青龙在四宫,跳过中宫,从六宫起休门(辰巳局)', () => {
+	test('青龙在四宫，跳过中宫,从六宫起休门(辰巳局)', () => {
 		expect(xiuMenGong('辰')).toBe(6);
 		expect(xiuMenGong('巳')).toBe(6);
 	});
@@ -100,7 +100,7 @@ describe('金标③ 乙酉日戌时佈局全图(古籍载例)', () => {
 });
 
 describe('金标④ 原神顺佈(起戌)', () => {
-	test('青龙起戌,顺行十二支,酉值勾陈(第十二位)', () => {
+	test('青龙起戌，顺行十二支,酉值勾陈(第十二位)', () => {
 		const m = yuanShenMap('戌');
 		expect(m['戌']).toBe('青龙');
 		expect(m['亥']).toBe('明堂');
@@ -111,12 +111,12 @@ describe('金标④ 原神顺佈(起戌)', () => {
 });
 
 describe('金标⑤ 定命宫法(古籍载例+按语外推)', () => {
-	test('二十三岁,减一得二十二,去十位用个位 → 二宫', () => {
+	test('二十三岁，减一得二十二，去十位用个位 → 二宫', () => {
 		const r = mingGong({ age: 23, gender: 'male' });
 		expect(r.gong).toBe(2);
 		expect(r.flags).toEqual([]);
 	});
-	test('三十五岁 → 值五宫,触发看戊(男)/己(女)所飞宫(卯局:戊七宫/己八宫)', () => {
+	test('三十五岁 → 值五宫，触发看戊(男)/己(女)所飞宫(卯局:戊七宫/己八宫)', () => {
 		const ju = buildJu({ zhi: '卯' });
 		const male = mingGong({ age: 35, gender: 'male', ju });
 		expect(male.zhiWu).toBe(true);
@@ -133,15 +133,15 @@ describe('金标⑤ 定命宫法(古籍载例+按语外推)', () => {
 		expect(r.gong).toBe(ju.tianGan.ganGong['己']);
 		expect(r.gong).toBe(6);
 	});
-	test('三十岁 → 个位为零,原典未载 → null 须手动', () => {
+	test('三十岁 → 个位为零，原典未载 → null 须手动', () => {
 		expect(mingGong({ age: 30 }).gong).toBeNull();
 	});
 	test('七十五岁 → 外推加四得七十九 → 九宫,标「按规律推断,原典未载」', () => {
 		const r = mingGong({ age: 75 });
 		expect(r.gong).toBe(9);
-		expect(r.flags.join('')).toMatch(/按规律推断,原典未载/);
+		expect(r.flags.join('')).toMatch(/按规律推断，原典未载/);
 	});
-	test('几岁档(1-9)减三,标「原典存疑」;数不及位 → null', () => {
+	test('几岁档(1-9)减三，标「原典存疑」;数不及位 → null', () => {
 		const r = mingGong({ age: 7 });
 		expect(r.gong).toBe(4);
 		expect(r.flags.join('')).toMatch(/原典存疑/);
@@ -170,7 +170,7 @@ describe('金标⑥ 求财局(戊寅年甲寅月壬辰日丁未时,古籍实例�
 		expect(zk.keGong).toBe(4);
 		expect(zk.text).toBe(TUI_DUAN[0]);
 	});
-	test('宫面聚合:巽四宫辖辰巳,门星神俱全', () => {
+	test('宫面聚合:巽四宫辖辰巳，门星神俱全', () => {
 		const g = gongDuan(ju, 4);
 		expect(g.gua).toBe('巽');
 		expect(g.zhis.map((z) => z.zhi)).toEqual(['辰', '巳']);
@@ -203,14 +203,14 @@ describe('骨架完备性与工具函数', () => {
 		expect(TUI_DUAN).toHaveLength(12);
 		expect(menDuan('休').ge).toMatch(/^公求相讲遇休门/);
 		expect(shenDuan('玄武').text).toBe('内小人盗贼暗害。忌词讼博戏。');
-		expect(xingDuan('危').text).toBe('名天罡,主男星。');
+		expect(xingDuan('危').text).toBe('名天罡，主男星。');
 		// 河魁口径:默认正传(收=河魁/开=贵人),异文(yi)两说互换。
 		expect(xingDuan('收').alias).toBe('河魁(女星)');
 		expect(xingDuan('开').alias).toBe('贵人');
-		expect(xingDuan('收').text).toBe('名河魁,主女星。有人助。');
+		expect(xingDuan('收').text).toBe('名河魁，主女星。有人助。');
 		expect(xingDuan('收', 'yi').alias).toBe('贵人');
 		expect(xingDuan('开', 'yi').alias).toBe('河魁(女星)');
-		expect(xingDuan('开', 'yi').text).toBe('名河魁,主女星。宜叙婚姻,行宴乐。');
+		expect(xingDuan('开', 'yi').text).toBe('名河魁，主女星。宜叙婚姻，行宴乐。');
 	});
 	test('起局支四模式:hour/manualZhi/manualNum/yearZhi', () => {
 		expect(resolveQiZhi({ mode: 'hour', hourZhi: '戌' })).toBe('戌');

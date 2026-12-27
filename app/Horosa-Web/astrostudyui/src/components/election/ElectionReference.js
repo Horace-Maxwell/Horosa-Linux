@@ -3,7 +3,7 @@
 // 全部由数据模块单一真值生成,零手抄;实务查阅用,不参与计算。
 import { Component } from 'react';
 import { Modal } from 'antd';
-import { XQTabs, XQButton, XQClamp } from '../xq-ui';
+import { XQTabs, XQButton } from '../xq-ui';
 import { EGYPTIAN_TERMS, PTOLEMAIC_TERMS, TETRABIBLOS_TERMS, FACES } from '../../divination/data/dignities';
 import { CHALDEAN_TERMS_DAY, CHALDEAN_TERMS_NIGHT, SIGN_EN } from '../../divination/data/hellenisticData';
 import { SIGNS, SIGN_ORDER } from '../../divination/data/signs';
@@ -114,7 +114,7 @@ class ElectionReference extends Component{
 									<tr key={sg}><td style={{ ...cellB, fontWeight: 600 }}>{SIGNS[sg].cn}</td>{FACES[sg].map((p, i) => <td key={i} style={cellB}>{cn(p)}</td>)}</tr>
 								))}</tbody>
 							</table>
-							<XQClamp className="horosa-divi-note" lines={3}>迦勒底降序 土→木→火→日→金→水→月，锚定火星主白羊 0–10；36÷7 有余 → 火星连主双鱼末面与白羊首面之接缝。</XQClamp>
+							<div className="horosa-divi-note">迦勒底降序 土→木→火→日→金→水→月，锚定火星主白羊 0–10；36÷7 有余 → 火星连主双鱼末面与白羊首面之接缝。</div>
 						</TabPane>
 						<TabPane tab="行星时 7×24" key="hours">
 							<div style={{ overflowX: 'auto' }}>
@@ -151,8 +151,8 @@ class ElectionReference extends Component{
 									<tbody>{FIXED_STARS.filter((s) => s.behenian).map((s) => (
 										<tr key={s.name_en}>
 											<td style={{ ...cellB, fontWeight: 600 }}>{s.name_cn}{s.royal ? `（四王者·${s.royal.watcher}）` : ''}</td>
-											<td style={cellB}>{s.behenian.gem || '待核'}</td>
-											<td style={cellB}>{s.behenian.herb || '待核'}</td>
+											<td style={cellB}>{s.behenian.gem || '—'}</td>
+											<td style={cellB}>{s.behenian.herb || '—'}</td>
 											<td style={cellB}>{s.behenian.use}</td>
 										</tr>
 									))}</tbody>

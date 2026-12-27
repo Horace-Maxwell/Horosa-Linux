@@ -8,6 +8,7 @@ import { normalizeGuolaoLifeMode } from '../GuoLaoChartStyle';
 import { clonePlain, hasGuolaoRiseSetFields } from './aspectsNodeMode';
 import { toSlashDate } from '../../../utils/dateStrSafe';
 import { registerProcessCache } from '../../../utils/processCacheRegistry';
+import { guolaoSharedChartEnabled } from '../../../utils/perfFlags';
 
 const GUOLAO_CACHE_MAX = 96;
 export const GUOLAO_SU28_CACHE_REV = 'guolao_moira_su28_v9_eqtropical7';
@@ -144,20 +145,23 @@ export function isChartObjSameNatal(chartObj, params){
 	return !!a.date && NATAL_IDENTITY_KEYS.every((k)=>a[k] === b[k]);
 }
 
+// options.shared:页面主链用 —— 拿到的就是缓存里那一份,只读,不许改(要改的走缺省:深拷贝一份给你)。
 export async function fetchGuolaoChartCached(params, options){
 	const opt = options || {};
+	const oneCopy = guolaoSharedChartEnabled();
+	const handOut = oneCopy && opt.shared === true ? (obj)=>obj : clonePlain;
 	const key = buildGuolaoKey(params);
 	const disableCache = opt.cache === false;
 	if(!disableCache && key && guolaoMem.has(key)){
 		const cached = guolaoMem.get(key);
 		if(hasGuolaoRiseSetFields(cached)){
-			return clonePlain(cached);
+			return handOut(cached);
 		}
 		guolaoMem.delete(key);
 	}
 	if(!disableCache && key && guolaoInflight.has(key)){
 		const inflight = await guolaoInflight.get(key);
-		return clonePlain(inflight);
+		return handOut(inflight);
 	}
 	const req = request(`${Constants.ServerRoot}/chart`, {
 		body: JSON.stringify(params),
@@ -165,7 +169,8 @@ export async function fetchGuolaoChartCached(params, options){
 	}).then((data)=>{
 		const result = data && data[Constants.ResultKey] ? data[Constants.ResultKey] : null;
 		if(!disableCache && key && result && responseCacheable(data)){   // 只缓存真成功的回包(业务错误 Result.err / 顶层 err 不进缓存,判据单一出处 resultEnvelope)
-			pushCache(guolaoMem, key, clonePlain(result));
+			// 请求层给每个调用方的都是单独一份,这里直接留下,不必再拷贝
+			pushCache(guolaoMem, key, oneCopy ? result : clonePlain(result));
 		}
 		return result;
 	}).finally(()=>{
@@ -177,7 +182,7 @@ export async function fetchGuolaoChartCached(params, options){
 		guolaoInflight.set(key, req);
 	}
 	const result = await req;
-	return clonePlain(result);
+	return handOut(result);
 }
 
 // 换命主时整组复位的派生盘(与构造时初值同形)

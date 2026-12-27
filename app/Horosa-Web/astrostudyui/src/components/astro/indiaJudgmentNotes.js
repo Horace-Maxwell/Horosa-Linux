@@ -42,7 +42,7 @@ const INDIA_JUDGMENT_NOTES = {
 				'Kendra-Trikoṇa Rāja Yoga：角宫主（1,4,7,10 之主）与三方主（1,5,9 之主）之间发生 同宫/互照/互换(parivartana) → 权位、成功。',
 				'Dharma-Karmādhipati Yoga：第9宫主 与 第10宫主 结合 → 最强 Rāja Yoga 之一。',
 				'Nīcabhaṅga Rāja Yoga（弱陷解除转贵）：弱陷星之「陷」被解 → 反成大贵。解除条件（满足其一）：弱陷星的陷宫主居 自/月之角宫；在该宫得旺之星居角宫；弱陷星与其调主(dispositor)同宫/互照；弱陷星在月/Lagna 之角宫且旺主同在。',
-				'Vipareīta Rāja Yoga（逆境生贵）：6/8/12 宫主落入 6/8/12（彼此）→ 意外崛起。三型：Harṣa(6主)、Sarala(8主)、Vimala(12主)。',
+				'Viparīta Rāja Yoga（逆境生贵）：6/8/12 宫主落入 6/8/12（彼此）→ 意外崛起。三型：Harṣa(6主)、Sarala(8主)、Vimala(12主)。',
 			],
 		},
 		{
@@ -70,7 +70,7 @@ const INDIA_JUDGMENT_NOTES = {
 		{
 			title: '含义提示',
 			lines: [
-				'Yoga 须看参与星的力量(Ṣaḍbala)、是否合日/受凶、所落分盘、所辖大运综合定「成色」与「应期」；孤立断语不可取。涉及健康、寿命、婚姻等敏感判断应留有余地、避免决定论。',
+				'Yoga 须看参与星的力量(Ṣaḍbala)、是否合日/受凶、所落分盘、所辖大运综合定「成色」与「应期」；孤立断语不可取。',
 			],
 		},
 	],

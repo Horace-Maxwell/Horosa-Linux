@@ -1,9 +1,10 @@
 // 盘面文字排布(竖排 / 环排 / 径向列)与度数、宿度、速度文字
 // 从 GuoLaoMoiraWheel.js 按职责拆出(门面保留原导入路径与对外导出;读源码的检查读「子模块 + 门面」全集,见 scripts/source-sets.json)。
 import React from 'react';   // 下面的 JSX 按旧式编译成 React.createElement(测试环境不自动补)
-import { perCharTextProps } from '../../../utils/scriptMode';
-import { point, tangentRotate, norm } from './geometry';
-import { BLACK, GREEN, HALF_STELLAR } from './constants';
+import { perCharTextProps, toDisplayScript } from '../../../utils/scriptMode';
+import { isUiEnglish } from '../../../utils/uiEnglish';
+import { point, tangentRotate, norm, radialLine } from './geometry';
+import { BLACK, GREEN, HALF_STELLAR, FULL_STELLAR } from './constants';
 
 // 多字沿圆弧分开排布(各字正立,择日盘 arcUprightText 同款):字距按半径换算弧角,
 // 下半圆字序翻转保证恒从左到右顺读——每字落在扇形中线附近,不越扇界。
@@ -112,6 +113,76 @@ export function horizontalRingText(text, radius, theta, opt = {}){
 		>
 			{text}
 		</text>
+	);
+}
+
+// 拼音写法相同的宿:尾、危、胃都是 Wei,毕、壁都是 Bi。英文档里它们带上度主一起写(尾火 → Wei-Fire、壁水 → Bi-Water),
+// 与右栏各表、盘心命度的写法一致;其余宿名、其余语言原样。
+const SAME_PINYIN = ['尾', '危', '胃', '毕', '壁'];
+export function mansionDisplayName(name){
+	return isUiEnglish() && SAME_PINYIN.indexOf(name) >= 0 ? FULL_STELLAR[HALF_STELLAR.indexOf(name)] : name;
+}
+// 「危 0°12′」这种「宿名 + 空格 + 度数」的整句,只换开头的宿名
+export function mansionDisplayText(text){
+	return `${text || ''}`.replace(/^(\S)(?=\s)/, (name)=>mansionDisplayName(name));
+}
+
+// 拉丁字宽估算(em)。盘面字体是宋体类,西文偏宽;只用来定字号与让线,宁可估宽一点
+export function latinTextEm(text){
+	return Array.from(`${text || ''}`).reduce((sum, ch)=>sum + (/[MW]/.test(ch) ? 0.95 : (/[ijltfrI'. ]/.test(ch) ? 0.36 : (/[A-Zmw]/.test(ch) ? 0.74 : 0.53))), 0);
+}
+
+// 英文档的宿名带。拉丁字比汉字长得多:沿圈横写(与宫名带同向),字号按这一宿占的弧长收;
+// 再窄也不小于 RING_MIN,多出来的宽度由两旁的宿名让:它们收一点字号、往外挪一点。被字盖到的宿界线在字的上下断开,线不从字里穿过。
+//   sectors = [{ name, start, span }](start 起始角、span 跨度,均为度;角度随序号递减)
+//   返回 { labels: [{ text, size, theta }], cut: (edgeTheta)=>是否要在字处断开 }
+const RING_MAX = 20;
+const RING_MIN = 14;
+const RING_PAD = 3;   // 字与宿界线之间留的空
+export function latinMansionLayout(sectors, radius){
+	const unit = radius * Math.PI / 180;
+	const n = sectors.length;
+	const clamp = (v)=>Math.max(RING_MIN, Math.min(RING_MAX, v));
+	const rows = sectors.map((s)=>{
+		const text = toDisplayScript(mansionDisplayName(s.name), 'guolao');
+		const em = Math.max(0.5, latinTextEm(text));
+		const arc = s.span * unit;
+		const size = clamp((arc - RING_PAD * 2) / em);
+		return { text, em, arc, size, over: Math.max(0, em * size + RING_PAD * 2 - arc) / 2, at: 0, mid: s.start - s.span / 2 };
+	});
+	rows.forEach((row, i)=>{
+		if(row.over > 0){ return; }
+		const prev = rows[(i + n - 1) % n].over;
+		const next = rows[(i + 1) % n].over;
+		row.size = clamp((row.arc - RING_PAD * 2 - prev - next) / row.em);
+		row.at = (prev - next) / 2;   // 往没有被占的那一边挪
+	});
+	// 仍挤在一起的(两个窄宿挨着)互相推开
+	for(let round = 0; round < 12; round++){
+		for(let i = 0; i < n; i++){
+			const a = rows[i];
+			const b = rows[(i + 1) % n];
+			const apart = (a.arc + b.arc) / 2 + b.at - a.at;
+			const need = (a.em * a.size + b.em * b.size) / 2 + RING_PAD;
+			if(apart < need){ a.at -= (need - apart) / 2; b.at += (need - apart) / 2; }
+		}
+	}
+	const labels = rows.map((row)=>({ text: row.text, size: row.size, theta: row.mid - row.at / unit }));
+	const cut = (edgeTheta)=>rows.some((row, i)=>{
+		const gap = Math.abs(((edgeTheta - labels[i].theta + 540) % 360 + 360) % 360 - 180) * unit;
+		return gap < row.em * row.size / 2 + 2;
+	});
+	return { labels, cut };
+}
+
+// 宿界线:不与字相碰 → 整条;相碰 → 只画字的上下两小段
+export function mansionEdgeLine(theta, inner, outer, broken, mid, half, opt){
+	if(!broken){ return radialLine(theta, inner, outer, opt); }
+	return (
+		<g>
+			{mid - half > inner ? radialLine(theta, inner, mid - half, opt) : null}
+			{outer > mid + half ? radialLine(theta, mid + half, outer, opt) : null}
+		</g>
 	);
 }
 
@@ -241,6 +312,28 @@ export function godColumnStep(count){
 		return {minStep: 1.8, maxStep: 2.7, arc: 27};
 	}
 	return {minStep: 2.7, maxStep: 5.1, arc: 25};
+}
+
+// 一宫神煞的列距与字号:平常按上面两张表;一宫太多、贴里那排字会叠到一起时,先把整宫 30° 用满,还放不下才缩字号。
+// gods 已按显示写法;inner / outer = 字所在的环带;dual = 奇偶分上下两层(同层相邻两列隔两个列距)
+const GOD_GLYPH_W = 0.94;   // 汉字实际占字号的宽
+export function godRingFit(gods, inner, outer, dual, fixedSize){
+	const n = gods.length;
+	const table = godColumnStep(n);
+	let size = fixedSize || godTextSize(n);
+	let step = n <= 1 ? 0 : Math.min(table.maxStep, table.arc / (n - 1));
+	if(n > 1){
+		const rows = Math.max(...gods.map((g)=>Array.from(cleanText(g)).length));
+		const per = dual ? 2 : 1;
+		const stack = (rows - 1) * size * 1.04;
+		const rIn = Math.min(outer - size * 0.5, (inner + outer + stack) / 2) - stack;
+		const need = size * GOD_GLYPH_W * 180 / Math.PI / rIn;
+		if(step * per < need){
+			step = Math.max(step, 30 / (n + 0.5));
+			size = Math.min(size, rIn * step * per * Math.PI / 180);   // 字与字之间留一丝缝
+		}
+	}
+	return { size, step };
 }
 
 export function signIndexFromDegree(degree){

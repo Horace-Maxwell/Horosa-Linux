@@ -462,6 +462,19 @@ describe('出厂口径走后端合并路径时,盘面附加层不丢', ()=>{
 		const plain = computeQimenScanPan(GEO, BASE, SEEDS, '2026-03-10', '10:30:00');
 		expect(pick(normalizeKinqimenData(backendOf(plain), plain, BASE, null))).toEqual([]);
 	});
+	it('计算服务给勾陈朱雀、只给节气名:合并后「神盘」一行与格子同名,超神时写出历法节气', ()=>{
+		const { buildDunJiaSnapshotText } = require('../DunJiaCalc');
+		const local = computeQimenScanPan(GEO, BASE, SEEDS, '2026-03-10', '10:30:00');
+		const served = backendOf(local);
+		served.selected.神 = Object.keys(served.selected.神).reduce((o, k)=>({ ...o, [k]: `${served.selected.神[k]}`.replace('虎', '勾').replace('玄', '雀') }), {});
+		served.selected.節氣 = '穀雨'; served.selected.排局 = '陽遁八局下元';
+		const pan = normalizeKinqimenData(served, { ...local, lifaJieqi: '清明', dingjuJieqi: '清明' }, BASE, null);
+		expect(pan.shenPanList).toEqual(local.shenPanList);
+		pan.cells.filter((c)=>c.god).forEach((c)=>expect(pan.shenPan[c.palaceNum]).toBe(c.god));
+		const t = buildDunJiaSnapshotText(pan);
+		expect(t).toContain('\n节气：谷雨下元\n');
+		expect(t).toContain('历法节气：清明（置闰超神，定局取谷雨）');
+	});
 });
 
 describe('推演用神宫落中五宫', ()=>{
@@ -510,5 +523,20 @@ describe('推演用神宫落中五宫', ()=>{
 		const t = buildDunJiaSnapshotText(panAt({ zhiShiType: 1 }));
 		expect(t).toMatch(/\n值使取法：.+\n/);
 		expect(buildDunJiaSnapshotText(panAt({ school: '飞盘', zhiShiType: 1 }))).not.toMatch(/值使取法/);
+	});
+});
+
+describe('奇门 / 太乙题头写出时区与经纬度', ()=>{
+	it('有就写,没有的项不写', ()=>{
+		const { placeOfFields } = require('../../../utils/fieldsDateTime');
+		const where = { zone: { value: '+08:00' }, lon: { value: '120e00' }, lat: { value: '30n00' } };
+		const head = buildDunJiaSnapshotText({ ...panAt(), place: placeOfFields(where) }).split('[盘型]')[0];
+		expect(head).toContain('\n时区：+08:00\n经纬度：120e00 30n00\n真太阳时：');
+		const { buildTaiyiSnapshotText, calcTaiyi } = require('../../taiyi/TaiYiCalc');
+		const val = (v)=>({ value: v });
+		const time = { date: val({ format: ()=>'2026-03-10' }), time: val({ format: ()=>'10:30:00' }), zone: val('+08:00') };
+		const pan = (extra)=>buildTaiyiSnapshotText(calcTaiyi({ ...time, ...extra }, null, { style: 3, tn: 0, sex: '男', timeBasis: 'direct', after23NewDay: 1, lateZiHourUseNextDay: 1, gameTheory: 0 }));
+		expect(pan({ lon: val('118e27'), lat: val('31n38') })).toContain('时区：+08:00\n经纬度：118e27 31n38\n');
+		expect(pan({})).not.toContain('经纬度');
 	});
 });

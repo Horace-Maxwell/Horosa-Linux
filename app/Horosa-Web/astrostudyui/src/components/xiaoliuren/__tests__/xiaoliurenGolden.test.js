@@ -8,7 +8,7 @@ import {
 import { sanChuan, analyze, qiKe, teLi } from '../core/xiaoliurenKe';
 
 describe('金标① 主流六宫载例:五月二十三日戌时(5,23,11)', () => {
-	test('三传 = [小吉, 速喜, 大安]', () => {
+	test('三传 = [小吉， 速喜, 大安]', () => {
 		const r = sanChuan({ m: 5, d: 23, h: 11, school: 'main' });
 		expect(r.chuan).toEqual(['小吉', '速喜', '大安']);
 	});
@@ -28,7 +28,7 @@ describe('金标② 道门九宫载例:五月二十三日戌时(5,23,11)', () =>
 		expect(r.chuan).toEqual(['小吉', '天德', '大安']);
 		expect(r.chuan.map((c) => DAO_NINE[c].gua + DAO_NINE[c].wuxing)).toEqual(['坎水', '乾金', '震木']);
 	});
-	test('一二阶段:天德金生小吉水(二生一)→ 贵人相助,生我,爱我,保护我', () => {
+	test('一二阶段:天德金生小吉水(二生一)→ 贵人相助，生我，爱我，保护我', () => {
 		const p = a.pairs[0];
 		expect(p.a.name).toBe('小吉');
 		expect(p.b.name).toBe('天德');
@@ -36,19 +36,19 @@ describe('金标② 道门九宫载例:五月二十三日戌时(5,23,11)', () =>
 		expect(p.relText).toBe('天德金生小吉水(2生1)');
 		expect(p.duan).toBe(SHENG_WO_DUAN);
 	});
-	test('二三阶段:天德克大安,金克木(二克三)→ 我克者为财,第三阶段为第二阶段之财', () => {
+	test('二三阶段:天德克大安，金克木(二克三)→ 我克者为财，第三阶段为第二阶段之财', () => {
 		const p = a.pairs[1];
 		expect(p.a.name).toBe('天德');
 		expect(p.b.name).toBe('大安');
 		expect(p.rel).toBe('克');
 		expect(p.relText).toBe('天德金克大安木(2克3)');
-		expect(p.duan).toBe(`${WO_KE_DUAN};第三阶段为第二阶段之财`);
+		expect(p.duan).toBe(`${WO_KE_DUAN}；第三阶段为第二阶段之财`);
 	});
 	test('一↔三仅列关系,注「文档无定论」', () => {
 		expect(a.across.rel).toBe('生'); // 小吉水生大安木,仅列关系
 		expect(a.across.note).toMatch(/文档无定论/);
 	});
-	test('拜解:被克之大安,可拜克方天德所对应之紫微', () => {
+	test('拜解:被克之大安，可拜克方天德所对应之紫微', () => {
 		expect(a.baiJie).toEqual([{ victim: '大安', aggressor: '天德', bai: '紫微' }]);
 	});
 });
@@ -73,7 +73,7 @@ describe('金标③ 环长边界', () => {
 });
 
 describe('金标④ 特例警语', () => {
-	test('两留连 → 「这事就算了,别折腾自己了」', () => {
+	test('两留连 → 「这事就算了，别折腾自己了」', () => {
 		const r = qiKe({ m: 2, d: 7, h: 3, school: 'main' }); // [留连,留连,赤口]
 		expect(r.chuan).toEqual(['留连', '留连', '赤口']);
 		expect(r.analysis.teLi.map((t) => t.key)).toContain('两留连');
@@ -86,7 +86,7 @@ describe('金标④ 特例警语', () => {
 	});
 	test('空亡入传 → 忌钱财、虚幻反吉警语', () => {
 		const hits = teLi(['空亡', '大安', '速喜']);
-		expect(hits.find((t) => t.key === '空亡').text).toMatch(/现实之事遇空亡很差,虚幻之事遇空亡很好/);
+		expect(hits.find((t) => t.key === '空亡').text).toMatch(/现实之事遇空亡很差，虚幻之事遇空亡很好/);
 	});
 });
 
@@ -106,7 +106,7 @@ describe('金标⑤ 道门九宫结构完备(文档表格逐项)', () => {
 		expect(DAO_NINE.桃花).toMatchObject({ gua: '艮', wuxing: '土', fangwei: '东北' });
 		expect(DAO_NINE.天德).toMatchObject({ gua: '乾', wuxing: '金', fangwei: '西北' });
 	});
-	test('掌位:主流六宫与道门九宫各按文档表格', () => {
+	test('掌位：主流六宫与道门九宫各按文档表格', () => {
 		expect(MAIN_PALM.大安).toEqual({ finger: '食指', jie: 1 });
 		expect(MAIN_PALM.留连).toEqual({ finger: '食指', jie: 3 });
 		expect(MAIN_PALM.空亡).toEqual({ finger: '中指', jie: 1 });
@@ -128,8 +128,8 @@ describe('金标⑤ 道门九宫结构完备(文档表格逐项)', () => {
 		expect(Object.keys(DAO_YI)).toHaveLength(9);
 		MAIN_RING.forEach((name) => expect(DAO_YI[name]).toBeTruthy());
 	});
-	test('病符歧异照录:题头「金·西南」,结构化从九宫表取土,并存注记', () => {
-		expect(DAO_YI.病符).toMatch(/^病符:金·西南/);
+	test('病符歧异照录:题头「金·西南」,结构化从九宫表取土，并存注记', () => {
+		expect(DAO_YI.病符).toMatch(/^病符：金·西南/);
 		expect(DAO_NINE.病符.wuxing).toBe('土');
 		expect(BING_FU_DISCREPANCY_NOTE).toMatch(/前后不一/);
 	});

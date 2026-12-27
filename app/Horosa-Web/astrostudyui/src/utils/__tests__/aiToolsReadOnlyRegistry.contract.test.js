@@ -38,7 +38,7 @@ it('两个消费方委托单源:编排视图不限来源、文案「子任务只
 	const o = orchView(r1);
 	expect(o.exportToolManifest({ origin: 'orchestrate' }).map((t)=>t.name).sort()).toEqual(['list_records', 'run_analysis']);
 	expect(r1.calls[0].manifest).toEqual({ origin: 'orchestrate' });
-	expect((await o.runTool('create_chart_record', {}, {})).message).toBe('子任务只读:拒绝执行 create_chart_record');
+	expect((await o.runTool('create_chart_record', {}, {})).message).toBe('子任务只读：拒绝执行 create_chart_record');
 	const r2 = fakeRegistry();
 	const h = headlessView(r2);
 	expect(h.exportToolManifest({}).map((t)=>t.name)).toEqual(['list_records']);

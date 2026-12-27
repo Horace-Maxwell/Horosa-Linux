@@ -220,7 +220,7 @@ class PlanetocentricMode {
 		);
 		grp.add(mesh);
 		grp.add(makeHaloSprite(color, isSun ? r * 7 : r * 3.4, isSun ? 0.95 : 0.5));
-		const label = makeTextSprite(BODY_NAME_CN[id] || id, { worldSize: 10, color: '#ffffff' });
+		const label = makeTextSprite(BODY_NAME_CN[id] || id, { worldSize: 10, color: '#ffffff', scope: 'planetarium' });
 		label.position.set(0, r + 12, 0);
 		grp.add(label);
 		if(id === 'Earth'){
@@ -266,6 +266,7 @@ class PlanetocentricMode {
 		const label = makeTextSprite(BODY_NAME_CN[id] || id, {
 			worldSize: 8.5,
 			color: isEarth ? '#ffd700' : '#ffffff',
+			scope: 'planetarium',
 		});
 		label.position.set(0, r + 9, 0);
 		grp.add(label);

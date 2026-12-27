@@ -1,6 +1,6 @@
 // 前端拆成子模块的大文件:检查器按「子模块 + 门面」全集读源码。
 //
-// AIAnalysisMain.js / aiExport.js / aiAnalysisContext.js / LiuRengMain.js / PlanetariumBabylon.js / IndiaChartMain.js / GuoLaoChartMain.js 原先各是一份大文件,
+// AIAnalysisMain.js / aiExport.js / aiAnalysisContext.js / LiuRengMain.js / IndiaChartMain.js / GuoLaoChartMain.js 原先各是一份大文件,
 // 现按职责拆进子目录,原路径留作门面(对外导入路径不变);全站样式 layouts/app.less 按区段拆进 layouts/app/。
 // 登记表单源 = Horosa-Web/astrostudyui/scripts/source-sets.json(jest 的 helpers/sourceSet.js、发布前自检的 pf_src_set 读同一份)。
 //   sourceSetFiles(全路径) —— 路径是某个 astrostudyui/src 下登记过的门面:返回 [子模块…(登记次序), 门面](登记表取该 astrostudyui 自己的那份);

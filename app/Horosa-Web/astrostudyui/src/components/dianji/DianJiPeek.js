@@ -51,13 +51,14 @@ export default function DianJiPeek({ open, at, onClose, onOpenFull, onAt, onInse
 		Promise.all([fetchDianjiBook(at.book), fetchDianjiChapter(at.book, at.chapter || 0, 'reading')]).then(([b, d])=>done(b, d)).catch(fail);
 	}, [at]);
 	React.useEffect(()=>{ if(open){ load(); } }, [open, load]);
-	// 落到那一段:取回正文后滚过去
+	// 落到那一段:正文框要等取回、且不在看搜索结果时才画出来,画出来才滚得动。offsetTop 以正文框为准(样式里给了 position: relative)
+	const reading = !busy && !hits && !err;
 	React.useEffect(()=>{
-		if(!data || !at || !Number.isInteger(at.paragraph) || !boxRef.current){ return undefined; }
+		if(!reading || !data || !at || !Number.isInteger(at.paragraph) || !boxRef.current){ return undefined; }
 		const target = peekParagraph(at, data.blocks);
 		const t = setTimeout(()=>{ const el = boxRef.current && boxRef.current.querySelector(`[data-peek-p="${target}"]`); if(el && boxRef.current){ boxRef.current.scrollTop = Math.max(0, el.offsetTop - 60); } }, 30);
 		return ()=>clearTimeout(t);
-	}, [data, at]);
+	}, [data, at, reading]);
 	const blocks = React.useMemo(()=>(data && Array.isArray(data.blocks) ? data.blocks : []), [data]);
 	const pages = React.useMemo(()=>blockPages(blocks, data && data.firstPage), [blocks, data]);
 	const nums = React.useMemo(()=>displayNumbers(blocks), [blocks]);   // 段号与阅读器、引文同一口径(篇名、题署、图不编号)
@@ -67,7 +68,7 @@ export default function DianJiPeek({ open, at, onClose, onOpenFull, onAt, onInse
 		if(!src){ return; }
 		const text = p >= 0 && blocks[p] ? `「${blockPlain(blocks[p])}」\n—— ${formatDianjiCitation(src, fmt)}` : formatDianjiCitation(src, fmt);
 		const ok = await copyTextSmart(text);
-		if(ok){ message.success('已复制(带出处)'); }else{ message.error('没能复制'); }
+		if(ok){ message.success('已复制（带出处）'); }else{ message.error('没能复制'); }
 	};
 	// 连着搜几次:只认最后一次的回包(先发后回的不盖掉后来的);清空搜索框也作废在途的
 	const searchSeq = React.useRef(0);
@@ -83,7 +84,7 @@ export default function DianJiPeek({ open, at, onClose, onOpenFull, onAt, onInse
 			const pe = el && el.closest ? el.closest('[data-peek-p]') : null;
 			if(pe && boxRef.current && boxRef.current.contains(pe)){ para = Number(pe.getAttribute('data-peek-p')); quote = selectionPlainWithin(pe).replace(/\s+/g, ''); }
 		}catch(e){ quote = ''; }
-		if(!(para >= 0) || !blocks[para]){ message.info('先在下面的原文里选几个字,或从回答里点开某一段'); return; }
+		if(!(para >= 0) || !blocks[para]){ message.info('先在下面的原文里选几个字，或从回答里点开某一段'); return; }
 		const paraText = blockPlain(blocks[para]);
 		onInsertQuote({ at: { book: book.id, mine: !!(at && at.mine), chapter: at ? at.chapter : 0, paragraph: para }, quote: (quote || paraText).slice(0, 300), paraText, no: nums[para] || para + 1,
 			src: { title: book.title, author: book.author, dynasty: book.dynasty, chapterTitle: data.title, sourceName: book.source ? book.source.name : '', mine: !!(at && at.mine) } });
@@ -98,7 +99,7 @@ export default function DianJiPeek({ open, at, onClose, onOpenFull, onAt, onInse
 	return (
 		<XQDrawer data-agent-ok="1" title="典籍" width={460} placement="right" open={!!open} onClose={onClose} mask={false} className="dianji-peek" destroyOnClose={false}>
 			<div className="dianji-peek-body">
-				<XQSearch allowClear placeholder="在典籍里找(繁简都认)" value={q} onChange={(e)=>{ setQ(e.target.value); if(!e.target.value){ searchSeq.current += 1; setHits(null); } }} onSearch={search} aria-label="在典籍里找" />
+				<XQSearch allowClear placeholder="在典籍里找（繁简都认）" value={q} onChange={(e)=>{ setQ(e.target.value); if(!e.target.value){ searchSeq.current += 1; setHits(null); } }} onSearch={search} aria-label="在典籍里找" />
 				{hits ? (
 					<ul className="dianji-peek-hits">
 						{!hits.hits.length ? <li className="dianji-side-hint">没有找到</li> : null}
@@ -117,11 +118,10 @@ export default function DianJiPeek({ open, at, onClose, onOpenFull, onAt, onInse
 						<div className="dianji-peek-acts">
 							<XQSegmented name="dianji-peek-fmt" aria-label="复制出处写法" value={fmt} options={DIANJI_CITE_FORMATS.map((k)=>({ value: k, label: DIANJI_CITE_FORMAT_LABELS[k] }))} onChange={(e)=>setFmt(e.target.value)} />
 							<XQButton size="small" onClick={copy}>复制这段带出处</XQButton>
-							{onInsertQuote ? <XQButton size="small" onClick={insertQuote} title="选中的字(没选就是定位的那一段)连同〔典N〕接到输入框末尾">引到输入框</XQButton> : null}
+							{onInsertQuote ? <XQButton size="small" onClick={insertQuote} title="选中的字（没选就是定位的那一段）连同〔典N〕接到输入框末尾">引到输入框</XQButton> : null}
 							<XQButton size="small" type="primary" onClick={()=>onOpenFull(at)}>在典籍里打开</XQButton>
 						</div>
 						{src ? <p className="dianji-peek-cite horosa-script-keep">{formatDianjiCitation(src, fmt)}</p> : null}
-						<p className="dianji-side-hint dianji-peek-tip">选中几个字点「引到输入框」(也可以直接拖进去),就能拿这段原文提问。</p>
 						<div className="dianji-peek-text horosa-script-keep" ref={boxRef}>
 							{blocks.map((b, i)=>(
 								<div key={i} data-peek-p={i} className={`dianji-peek-p${i === p ? ' is-target' : ''}`}><BlockView block={b} /></div>

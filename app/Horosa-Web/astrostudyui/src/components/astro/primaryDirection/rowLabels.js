@@ -4,56 +4,6 @@ import { parsePdStarPointId } from '../../../utils/primaryDirectionSync';
 import * as AstroConst from '../../../constants/AstroConst';
 
 export const PD_ASPECT_GLYPHS = { 0: '☌', 60: '✶', 90: '□', 120: '△', 180: '☍' };
-// 平行行第三段=物理轴名(MER 子午/HOR 地平;后端两路径统一,轴收敛后不再有 180/270)。
-// 数字键仅为旧档快照兼容:两后端域(MC=0 vs ASC=0)对数字异义,无法可靠回译轴名,
-// 故旧数字统一显示中性「平行轴·N°」而非臆断 MC/ASC。
-const PD_AXIS_LABEL = { MER: '子午轴', HOR: '地平轴' };
-
-// 迫星 ID → 类型标签(Aspect / Type 列)。ID 语法 <prefix>_<body>_<third>。
-function pdRowTypeLabel(promId){
-	const star = parsePdStarPointId(promId);
-	if(star){
-		if(star.head === 'D' || star.head === 'S'){
-			return `${PD_ASPECT_GLYPHS[star.deg] || ''} 恒星相位${star.deg}°（${star.head === 'D' ? '右' : '左'}）`;
-		}
-		return star.deg === 180 ? '☍ 恒星冲' : '恒星';
-	}
-	const parts = `${promId || ''}`.split('_');
-	const prefix = parts[0] || '';
-	const third = parts.length >= 3 ? parts[2] : '0';
-	const asp = Number(third);
-	if(prefix === 'N'){
-		if(Number.isFinite(asp) && asp === 180){ return '☍ 冲'; }
-		return '☌ 本体';
-	}
-	if(prefix === 'D' || prefix === 'S'){
-		const g = PD_ASPECT_GLYPHS[asp] || '';
-		return `${g} 相位${asp || ''}°（${prefix === 'D' ? '右' : '左'}）`;
-	}
-	if(prefix === 'A'){ return '映点'; }
-	if(prefix === 'C'){ return '反映点'; }
-	if(prefix === 'PD'){ return '赤纬平行'; }
-	if(prefix === 'PC'){ return '赤纬反平行'; }
-	if(prefix === 'MP'){ return `世界平行·${PD_AXIS_LABEL[third] || (Number.isFinite(asp) ? `平行轴${asp}°` : third)}`; }
-	if(prefix === 'RP'){ return `急动平行·${PD_AXIS_LABEL[third] || (Number.isFinite(asp) ? `平行轴${asp}°` : third)}`; }
-	if(prefix === 'T'){ return '界分界'; }
-	if(prefix === 'HC'){ return '宫始点'; }
-	if(prefix === 'FS'){ return '恒星'; }
-	if(prefix === 'LT'){ return '阿拉伯点'; }
-	return prefix || '—';
-}
-
-// 迫星行相位 glyph(融合进迫星列;合/冲走 N 前缀单点,60/90/120 走 D/S 双侧)
-function pdRowAspectGlyph(promId){
-	const parts = `${promId || ''}`.split('_');
-	const star = parsePdStarPointId(promId);
-	const prefix = star ? star.head : (parts[0] || '');
-	const asp = star ? star.deg : Number(parts.length >= 3 ? parts[2] : 0);
-	if(prefix === 'N' && asp === 0){ return '☌'; }
-	if(prefix === 'N' && asp === 180){ return '☍'; }
-	if((prefix === 'D' || prefix === 'S') && PD_ASPECT_GLYPHS[asp]){ return PD_ASPECT_GLYPHS[asp]; }
-	return '';
-}
 
 // 迫星列「相位/类型」筛选维(与星名筛选同列并存,value 前缀分流)
 export const PD_PROM_FILTER_EXTRA = [

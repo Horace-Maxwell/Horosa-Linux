@@ -1,0 +1,20 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/src/report_pdf.rs b/Horosa_Desktop_Installer/src-tauri/src/report_pdf.rs
+--- a/Horosa_Desktop_Installer/src-tauri/src/report_pdf.rs
++++ b/Horosa_Desktop_Installer/src-tauri/src/report_pdf.rs
+@@ -292,7 +292,15 @@
+             .await
+             .map_err(|e| e.to_string())?
+     }
+-    #[cfg(not(target_os = "macos"))]
++    #[cfg(target_os = "linux")]
++    {
++        tauri::async_runtime::spawn_blocking(move || {
++            crate::platform::render_report_pdf(&app, payload)
++        })
++        .await
++        .map_err(|e| e.to_string())?
++    }
++    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+     {
+         let _ = app;
+         Err("unsupported".into())

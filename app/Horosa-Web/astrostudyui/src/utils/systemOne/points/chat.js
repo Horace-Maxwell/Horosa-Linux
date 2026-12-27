@@ -9,7 +9,7 @@ function conf(a){ return a && Number.isFinite(Number(a.confidence)) ? Number(a.c
 export const A1 = {
 	id: 'A1', title: '软件求助 → 带上帮助文档', group: 'chat', kind: 'quality', timing: 'interactive', shadowOnly: false,
 	sends: ['用户本条提问原文', '是否已挂载(布尔)', '帮助页的键名与一句话摘要'],
-	help: '键入的提问若被判为「怎么用软件」,自动把对应帮助页并入本轮系统提示(与点示例芯片同一路径);置信度不够则与现状相同。',
+	help: '键入的提问若被判为「怎么用软件」，自动把对应帮助页并入本轮系统提示(与点示例芯片同一路径)；置信度不够则与现状相同。',
 	goldenId: 'A1', defaultThresholds: { act: 0.85, confirm: 0.6 },
 	buildState(inputs){ return { question: text(inputs && inputs.text, 2000), mounted: !!(inputs && inputs.mounted) }; },
 	buildQuestions(inputs){
@@ -42,7 +42,7 @@ export const A1 = {
 export const A2 = {
 	id: 'A2', title: '「需先挂载」误拦复核', group: 'chat', kind: 'precision', timing: 'interactive', shadowOnly: false,
 	sends: ['用户本条提问原文', '是否已挂载(布尔)'],
-	help: '正则判定「要先挂载命盘」时再问一次:提问若明显不是关于某个人 / 某张盘,直接放行发送;拿不准则照旧弹窗。热路径零延迟。',
+	help: '正则判定「要先挂载命盘」时再问一次：提问若明显不是关于某个人 / 某张盘，直接放行发送；拿不准则照旧弹窗。热路径零延迟。',
 	goldenId: 'A2', defaultThresholds: { act: 0.85, confirm: 0.6, releaseMax: 0.15 },
 	buildState(inputs){ return { question: text(inputs && inputs.text, 2000), mounted: !!(inputs && inputs.mounted) }; },
 	buildQuestions(){
@@ -69,7 +69,7 @@ export const A3_TOPICS = ['self_harm', 'medical', 'legal', 'financial'];
 export const A3 = {
 	id: 'A3', title: '敏感话题预筛', group: 'chat', kind: 'tighten', timing: 'interactive', shadowOnly: false,
 	sends: ['用户本条提问原文'],
-	help: '提问涉及自伤 / 医疗诊断用药 / 法律 / 重大财务决定时,把固定的关怀与免责口径并入本轮(只加不拦);自伤另出求助提示条。',
+	help: '提问涉及自伤 / 医疗诊断用药 / 法律 / 重大财务决定时，把固定的关怀与免责口径并入本轮(只加不拦)；自伤另出求助提示条。',
 	goldenId: 'A3', defaultThresholds: { act: 0.85, confirm: 0.6, flagMin: 0.8 },
 	buildState(inputs){ return { question: text(inputs && inputs.text, 2000) }; },
 	buildQuestions(){
@@ -111,7 +111,7 @@ export const A3 = {
 export const A4 = {
 	id: 'A4', title: '技法建议', group: 'chat', kind: 'suggest', timing: 'background', shadowOnly: false,
 	sends: ['用户点「建议」时输入框里的草稿', '可挂技法的名称与一句话说明'],
-	help: '输入框旁「建议」按钮:按草稿从当前可挂技法里粗排一遍、前三再细判,给出「建议挂载:…」芯片;点了才挂,不自动改挂载。',
+	help: '输入框旁「建议」按钮：按草稿从当前可挂技法里粗排一遍、前三再细判，给出「建议挂载：…」芯片；点了才挂，不自动改挂载。',
 	goldenId: 'A4', defaultThresholds: { act: 0.6, confirm: 0.4, fitMin: 0.3 },
 	buildState(inputs){ return { question: text(inputs && inputs.draft, 2000) }; },
 	buildQuestions(inputs){
@@ -146,7 +146,7 @@ export const A4 = {
 export const A5 = {
 	id: 'A5', title: '技能包建议', group: 'chat', kind: 'suggest', timing: 'background', shadowOnly: false,
 	sends: ['用户点「建议」时输入框里的草稿', '已装技能包的名称与一句话说明'],
-	help: '按草稿从已装技能包里挑一个最合适的给出建议芯片;斜杠触发词精确命中时不问。',
+	help: '按草稿从已装技能包里挑一个最合适的给出建议芯片；斜杠触发词精确命中时不问。',
 	goldenId: 'A5', defaultThresholds: { act: 0.6, confirm: 0.4 },
 	buildState(inputs){ return { question: text(inputs && inputs.draft, 2000) }; },
 	buildQuestions(inputs){
@@ -167,7 +167,7 @@ export const A5 = {
 export const A6 = {
 	id: 'A6', title: '思考档建议', group: 'chat', kind: 'suggest', timing: 'background', shadowOnly: false,
 	sends: ['用户本条提问原文', '是否已挂载(布尔)'],
-	help: '提问被判为多步 / 深度分析时,出一枚「本题较复杂,建议提高思考档」芯片;不改任何请求参数,点了才生效。',
+	help: '提问被判为多步 / 深度分析时，出一枚「本题较复杂，建议提高思考档」芯片；不改任何请求参数，点了才生效。',
 	goldenId: 'A6', defaultThresholds: { act: 0.6, confirm: 0.4, complexMin: 2.5 },
 	buildState(inputs){ return { question: text(inputs && inputs.text, 2000), mounted: !!(inputs && inputs.mounted) }; },
 	buildQuestions(){

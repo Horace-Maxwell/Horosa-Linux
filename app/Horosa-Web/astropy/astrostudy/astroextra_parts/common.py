@@ -229,7 +229,7 @@ def swe_lon_memo():
 
 
 def swe_lon(body, jd, center='geo', lat=0.0, lon=0.0, alt=0.0):
-    c = str(center or 'geo').lower()
+    c = 'geo' if center == 'geo' else str(center or 'geo').lower()
     topo = None
     memo = getattr(_SWE_LON_TL, 'memo', None)
     if c == 'topo':
@@ -247,7 +247,7 @@ def swe_lon(body, jd, center='geo', lat=0.0, lon=0.0, alt=0.0):
         if hit is not None:
             return hit
     xx, _ = swisseph.calc_ut(jd, PLANET_SWISS_IDS[body],
-                             swisseph.FLG_SWIEPH | swisseph.FLG_SPEED | center_flag(c))
+                             swisseph.FLG_SWIEPH | swisseph.FLG_SPEED | CENTER_FLAGS.get(c, 0))
     res = (norm360(xx[0]), xx[3], xx)
     if memo is not None:
         memo[key] = res

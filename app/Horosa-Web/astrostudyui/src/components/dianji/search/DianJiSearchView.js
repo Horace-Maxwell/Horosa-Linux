@@ -37,7 +37,13 @@ export function hitCitation(h){
 	return { book: `《${h.bookTitle}》`, where, who };
 }
 
-export default function DianJiSearchView({ catalog, state, keep, narrow, width = 0, onOpenHit, onOpenBook, onReadBook, onSearch }){
+// 出处一栏:卷名照原文写,「 · 原书 页号」是界面字(随界面语言)
+function HitWhere({ where }){
+	const at = `${where || ''}`.lastIndexOf(' · 原书 ');
+	return <span title={where}><span className="horosa-script-keep">{at < 0 ? where : where.slice(0, at)}</span>{at < 0 ? '' : where.slice(at)}</span>;
+}
+
+export default function DianJiSearchView({ catalog, state, keep, narrow, width = 0, onOpenHit, onOpenBook, onReadBook, onSearch, sideId = '' }){
 	const q = state.query.trim();
 	const saved = keep.current.search && keep.current.search.q === q ? keep.current.search : null;
 	// 从浮着的图谱里「以某词检索」换过来的:图谱照旧开着(接着在图上找),焦点进图谱;从书阁「正文里也有」点了某一本过来的:开出来就只看那一本
@@ -77,8 +83,9 @@ export default function DianJiSearchView({ catalog, state, keep, narrow, width =
 	wantTextsRef.current = wantTexts;
 	const req = (offset, texts)=>({ q, sort: opts.sort, bodyOnly: opts.bodyOnly, exact: opts.exact, categories: opts.categories, eras: opts.eras, books: opts.books, also: opts.also, texts: !offset && texts ? GRAPH_TEXTS : 0, offset, limit: SEARCH_PAGE, perBook: 1 });
 	const run = React.useCallback(()=>{
-		if(!q){ setRes(null); setHits([]); setErr(''); return; }
+		if(!q){ searchSeq.current += 1; setMore(false); setBusy(false); setRes(null); setHits([]); setErr(''); return; }
 		const mySeq = (searchSeq.current += 1);
+		setMore(false);   // 上一次「再列」还没回来:它的结果已经作废
 		setBusy(true); setErr(''); setTextsErr('');
 		searchDianji(req(0, wantTextsRef.current)).then((r)=>{
 			if(mySeq !== searchSeq.current){ return; }
@@ -135,8 +142,13 @@ export default function DianJiSearchView({ catalog, state, keep, narrow, width =
 		...opts.books.map((k)=>({ key: `b:${k}`, text: `《${bookTitle(k) || k}》`, keepScript: true, drop: ()=>toggle('books', k) })),
 		...opts.also.map((w)=>({ key: `a:${w}`, text: `同段还要有「${w}」`, keepScript: true, drop: ()=>set({ also: opts.also.filter((x)=>x !== w) }) })),
 	];
-	const status = !q ? '在左上角的搜索框里输入要找的词句' : busy && !res ? '正在找…' : res
-		? `${res.totalParas || 0} 段 · ${res.totalHits} 处 · ${res.bookHits} 本书 · 用时 ${res.elapsedMs} 毫秒${alsoWords.length ? ` · 同时按 ${alsoWords.map((x)=>`「${x}」`).join(' ')} 找` : ''}`
+	const status = !q ? '还没输入要找的词' : busy && !res ? '正在找…' : res
+		? (
+			<React.Fragment>
+				<span>{`${res.totalParas || 0} 段 · ${res.totalHits} 处 · ${res.bookHits} 本书 · 用时 ${res.elapsedMs} 毫秒`}</span>
+				{alsoWords.length ? <span className="dianji-search-also">也找了 <span className="horosa-script-keep">{alsoWords.map((x)=>`「${x}」`).join('')}</span></span> : null}
+			</React.Fragment>
+		)
 		: '';
 	return (
 		<div className="dianji-main dianji-search">
@@ -145,13 +157,13 @@ export default function DianJiSearchView({ catalog, state, keep, narrow, width =
 					<h1 className="dianji-h1">{q ? <React.Fragment>「<span className="horosa-script-keep">{q}</span>」</React.Fragment> : '全文检索'}</h1>
 					<div className="dianji-sub" role="status">{status}</div>
 				</div>
-				<XQSegmented name="dianji-search-tab" aria-label="检索结果:原文 / 书目" value={opts.tab} options={[{ value: 'text', label: `原文${res ? ` ${res.totalParas || 0}` : ''}` }, { value: 'books', label: `书目${res ? ` ${titleHits.length}` : ''}` }]} onChange={(e)=>set({ tab: e.target.value })} />
+				<XQSegmented name="dianji-search-tab" aria-label="检索结果：原文 / 书目" value={opts.tab} options={[{ value: 'text', label: `原文${res ? ` ${res.totalParas || 0}` : ''}` }, { value: 'books', label: `书目${res ? ` ${titleHits.length}` : ''}` }]} onChange={(e)=>set({ tab: e.target.value })} />
 			</header>
 			{opts.tab === 'text' ? (
 				<div className="dianji-search-tools" role="group" aria-label="检索选项">
 					<span className="dianji-search-sort"><span className="is-nowrap">排序</span><XQSegmented name="dianji-search-sort" aria-label="排序" value={opts.sort} options={SEARCH_SORTS} onChange={(e)=>set({ sort: e.target.value })} /></span>
-					<XQCheckbox className="dianji-check" checked={opts.bodyOnly} onChange={(e)=>set({ bodyOnly: e.target.checked })}>只搜正文(不搜小注)</XQCheckbox>
-					<XQCheckbox className="dianji-check" checked={opts.exact} onChange={(e)=>set({ exact: e.target.checked })}>只搜原字(不带简繁另一种写法)</XQCheckbox>
+					<XQCheckbox className="dianji-check" checked={opts.bodyOnly} onChange={(e)=>set({ bodyOnly: e.target.checked })}>只搜正文（不搜小注）</XQCheckbox>
+					<XQCheckbox className="dianji-check" checked={opts.exact} onChange={(e)=>set({ exact: e.target.checked })}>只搜原字（不带简繁另一种写法）</XQCheckbox>
 					{!dock && res && res.totalHits ? <XQButton ref={graphBtnRef} size="small" className="dianji-graph-toggle" aria-expanded={!!ui.graphOpen} onClick={()=>{ if(ui.graphOpen){ closeGraph(); }else{ focusGraph.current = true; patchUi({ graphOpen: true }); } }}>关系图谱</XQButton> : null}
 				</div>
 			) : null}
@@ -164,7 +176,7 @@ export default function DianJiSearchView({ catalog, state, keep, narrow, width =
 							{chips.map((c)=>(
 								<span key={c.key} className="dianji-search-chip">
 									<span className={c.keepScript ? 'horosa-script-keep' : undefined}>{rareSafeText(c.text)}</span>
-									<button type="button" onClick={c.drop} aria-label={`去掉:${c.text}`} title="去掉">×</button>
+									<button type="button" onClick={c.drop} aria-label={`去掉：${c.text}`} title="去掉">×</button>
 								</span>
 							))}
 							{chips.length > 1 ? <button type="button" className="dianji-link" onClick={()=>set({ categories: [], eras: [], books: [], also: [] })}>全部去掉</button> : null}
@@ -175,7 +187,7 @@ export default function DianJiSearchView({ catalog, state, keep, narrow, width =
 						<React.Fragment>
 							<h2 className="dianji-search-sec">书名或作者里有「{q}」</h2>
 							{!titleHits.length ? <p className="dianji-side-hint">没有书名或作者含这几个字的书。</p> : (
-								<ul className="dianji-hitbooks">{titleHits.map((b)=><li key={b.id}><button type="button" onClick={()=>onOpenBook(b.id)}><b className="horosa-script-keep">{b.title}</b><span><BookByline book={b} /></span><i>{b.category}</i></button></li>)}</ul>
+								<ul className="dianji-hitbooks">{titleHits.map((b)=><li key={b.id}><button type="button" data-dianji-book={b.id} className={b.id === sideId ? 'is-on' : undefined} aria-current={b.id === sideId ? 'true' : undefined} onClick={(e)=>onOpenBook(b.id, e.detail)}><b className="horosa-script-keep">{b.title}</b><span><BookByline book={b} /></span><i>{b.category}</i></button></li>)}</ul>
 							)}
 							{f.book.length ? <h2 className="dianji-search-sec">正文里出现「{q}」的书 <i>{f.book.length} 本</i></h2> : null}
 							<ul className="dianji-hitbooks">{f.book.map((b)=><li key={b.id}><button type="button" onClick={()=>set({ tab: 'text', books: [b.id] })}><b className="horosa-script-keep">{b.title}</b><span>{b.count} 段 · 只看这本</span></button></li>)}</ul>
@@ -183,17 +195,16 @@ export default function DianJiSearchView({ catalog, state, keep, narrow, width =
 					) : null}
 					{opts.tab === 'text' && !err && q && res && !res.totalHits && !busy ? (
 						<div className="dianji-empty">
-							<p>{nFilters || opts.also.length ? '在这次的范围里' : '全库'}没有「{q}」{opts.also.length ? `(还要同段有 ${opts.also.map((w)=>`「${w}」`).join('')})` : ''}。</p>
+							<p>{nFilters || opts.also.length ? '在这次的范围里' : '全库'}没有「{q}」{opts.also.length ? `（还要同段有 ${opts.also.map((w)=>`「${w}」`).join('')}）` : ''}。</p>
 							<ul>
 								{opts.also.length ? <li><button type="button" className="dianji-link" onClick={()=>set({ also: [] })}>不要求同段还有别的词</button></li> : null}
-								{nFilters ? <li><button type="button" className="dianji-link" onClick={()=>set({ categories: [], eras: [], books: [] })}>去掉筛选,在全库里找</button></li> : null}
+								{nFilters ? <li><button type="button" className="dianji-link" onClick={()=>set({ categories: [], eras: [], books: [] })}>去掉筛选，在全库里找</button></li> : null}
 								{opts.exact ? <li><button type="button" className="dianji-link" onClick={()=>set({ exact: false })}>连同简繁另一种写法一起找</button></li> : null}
 								{opts.bodyOnly ? <li><button type="button" className="dianji-link" onClick={()=>set({ bodyOnly: false })}>连小注一起找</button></li> : null}
-								<li>换一种写法试试(异体字、别称);两三个字的词比整句更容易找到。</li>
 							</ul>
 						</div>
 					) : null}
-					{opts.tab === 'text' && hits.length ? <h2 className="dianji-search-sec dianji-results-h">原文 <i>每段一条 · 点一条进书,落到那一段</i></h2> : null}
+					{opts.tab === 'text' && hits.length ? <h2 className="dianji-search-sec dianji-results-h">原文 <i>每段一条</i></h2> : null}
 					{opts.tab === 'text' ? (
 						<ol className="dianji-results">
 							{hits.map((h, i)=>{
@@ -202,7 +213,7 @@ export default function DianJiSearchView({ catalog, state, keep, narrow, width =
 									<li key={`${h.bookId}:${h.chapter}:${h.paragraph}:${i}`}>
 										<button type="button" className="dianji-result" data-dianji-book={h.bookId} data-dianji-hit={`${h.bookId}:${h.chapter}:${h.paragraph}`} onClick={()=>onOpenHit(h.bookId, h, highlight)}>
 											<span className="dianji-result-text horosa-script-keep">{h.before ? '…' : ''}{splitByQueries(tidy(`${h.before}${h.match}${h.after}`), highlight).map((x, k)=>(x.hit ? <mark key={k}>{rareSafeText(x.text)}</mark> : <React.Fragment key={k}>{rareSafeText(x.text)}</React.Fragment>))}{h.after ? '…' : ''}</span>
-											<span className="dianji-result-cite"><b className="horosa-script-keep" title={c.book}>{c.book}</b><span className="horosa-script-keep" title={c.where}>{c.where}</span>{c.who ? <span className="horosa-script-keep" title={c.who}>{c.who}</span> : null}{h.count > 1 ? <span>此段 {h.count} 处</span> : null}{h.inNote ? <em>注文</em> : null}{h.inHeading ? <em>篇名</em> : null}</span>
+											<span className="dianji-result-cite"><b className="horosa-script-keep" title={c.book}>{c.book}</b><HitWhere where={c.where} />{c.who ? <span className="horosa-script-keep" title={c.who}>{c.who}</span> : null}{h.count > 1 ? <span>此段 {h.count} 处</span> : null}{h.inNote ? <em>注文</em> : null}{h.inHeading ? <em>篇名</em> : null}</span>
 										</button>
 									</li>
 								);
@@ -210,7 +221,7 @@ export default function DianJiSearchView({ catalog, state, keep, narrow, width =
 						</ol>
 					) : null}
 					{opts.tab === 'text' && res && hits.length < (res.totalParas || 0) ? (
-						<div className="dianji-more"><XQButton onClick={loadMore} loading={more}>再列 {Math.min(SEARCH_PAGE, res.totalParas - hits.length)} 段(已列 {hits.length} / {res.totalParas})</XQButton></div>
+						<div className="dianji-more"><XQButton onClick={loadMore} loading={more}>再列 {Math.min(SEARCH_PAGE, res.totalParas - hits.length)} 段（已列 {hits.length} / {res.totalParas}）</XQButton></div>
 					) : null}
 				</div>
 				{showGraph ? (

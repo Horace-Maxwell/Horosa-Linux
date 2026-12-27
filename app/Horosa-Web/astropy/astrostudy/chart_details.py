@@ -12,6 +12,7 @@ import numpy
 import swisseph
 from flatlib import const
 from flatlib.dignities import essential, tables as dignity_tables
+from flatlib.object import House
 
 from astrostudy.astroextra import compute_planetary_hours
 from astrostudy.astroextra_parts.common import base_params
@@ -81,15 +82,17 @@ def house_of(lon, cusps):
 
 
 def house_ahead(lon, cusps, ahead=5.0):
-    """宫头提前 5° 算落宫。"""
+    """宫头提前 ahead 度算落宫(传统五度律 = 5)。"""
     return house_of(norm360(lon + ahead), cusps)
 
 
 class ChartView:
     """一张盘算细节表要用到的量。"""
 
-    # 落宫判据的宫头提前量:宫头前 5° 已算下一宫。整宫制(含福点整宫)宫即座,不提前。
-    ahead = 5.0
+    # 落宫判据的宫头提前量:随「行星落宫 · 宫头前移」设置,与盘面同一落宫;「经典」档照传统算表固定 5°(见 _details)。
+    # 整宫制(含福点整宫)宫即座,不提前。
+    ahead = 0.0
+    whole_sign = False
 
     def __init__(self, frame, faces):
         self.frame = frame
@@ -101,8 +104,8 @@ class ChartView:
         self.mc = points['MC']['lon']
         self.cusps = frame['cusps']
         chart = frame['perchart'].chart
-        if all(getattr(house, 'hsys', None) == const.HOUSES_WHOLE_SIGN for house in chart.houses):
-            self.ahead = 0.0
+        self.whole_sign = all(getattr(house, 'hsys', None) == const.HOUSES_WHOLE_SIGN for house in chart.houses)
+        self.ahead = 0.0 if self.whole_sign else max(0.0, -House._OFFSET)
         self.day = chart.isDiurnal()        # 极圈内太阳不一定有升落,不能只比上升
         self.node = chart.get(const.NORTH_NODE).lon
         self.fortune = norm360(chart.get(const.PARS_FORTUNA).lon)
@@ -1367,6 +1370,7 @@ def _details(data):
               'hylegDegree': moon_point if classic else prenatal.get('hylegDegree', moon_point), 'type': prenatal.get('type')}
     if classic:
         view.node = frame['points']['North Node']['lon']        # 经典档固定真交点
+        view.ahead = 0.0 if view.whole_sign else 5.0            # 经典档固定五度律
     dispositors = dispositor_rows(view)
     accidental = accidental_rows(view, classic)
     geniture = lord_of_geniture(accidental)

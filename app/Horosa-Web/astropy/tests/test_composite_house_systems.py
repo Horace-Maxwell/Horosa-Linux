@@ -149,3 +149,85 @@ def test_polar_fallback_checks_both_charts():
     # A 在极区同理,说明写星盘A
     res2 = _comp(3, POLAR, B)
     assert '星盘A' in res2.get('compositeHouseNote', '')
+
+
+def _house_at(res, lon):
+    """按宫头判落宫(与引擎同一个入宫判断)。"""
+    hs = [h for h in res['chart']['houses'] if h.inHouse(lon)]
+    return hs[0].id
+
+
+def test_lots_sit_in_the_houses_of_the_chart_they_are_drawn_in():
+    # 组合盘 / 影响盘 / 调波盘:点搬过、宫头也换过,落宫要按这张盘的宫头,不是第一个人本命盘的宫号
+    from astrostudy.modern.chartsynastry import ChartSynastry
+    from astrostudy.perchart import PerChart
+    from astrostudy.thirteenthchart import HarmonicChart
+    from astrostudy import helper
+    pa, pb = (astroextra.base_params(dict(x, hsys=1)) for x in (A, B))
+    both = ChartSynastry(dict(pa), dict(pb)).compute()
+    har = PerChart(dict(pa))
+    HarmonicChart(har, 5).apply()
+    for res in (_comp(1), both['inner'], both['outer'], helper.getChartObj(pa, har)):
+        assert len(res['lots']) > 3
+        for p in res['lots']:
+            assert p.house == _house_at(res, p.lon), p.id
+
+
+def test_composite_has_no_moment_of_its_own():
+    # 中点没有速度、黄纬、赤经赤纬、高度;也没有星期、日主星、时主星(此前全是第一个人的)
+    res = _comp(1)
+    assert res['chart']['positionsOnly'] is True
+    for key in ('dayerStar', 'timerStar', 'dayofweek', 'sunRiseTime', 'sunSetTime'):
+        assert res['chart'][key] is None
+    assert res['declParallel'] == {'parallel': [], 'contraParallel': {}}
+    for o in res['chart']['objects']:
+        for key in ('lat', 'lonspeed', 'ra', 'decl', 'altitudeTrue', 'azimuth', 'meanSpeed', 'movedir', 'outOfBounds', 'numberTrend'):
+            assert not hasattr(o, key), (o.id, key)
+    for one in res['aspects']['normalAsp'].values():
+        assert not one['Applicative'] and not one['Separative']
+
+
+def test_composite_moon_is_never_called_void():
+    """空亡要看月亮往哪走:中点没有速度,这一项整个不出现。"""
+    moon = [o for o in _comp(0)['chart']['objects'] if o.id == const.MOON][0]
+    assert not hasattr(moon, 'isVOC') and not hasattr(moon, 'vocModes')
+
+
+def test_feral_follows_the_positions_on_the_chart():
+    """野逸(与七政一个相位也没有)按盘上此刻的位置判,与同一张盘的相位表一致 —— 不拿搬点之前那张盘的相位来说。"""
+    seven = {const.SUN, const.MOON, const.MERCURY, const.VENUS, const.MARS, const.JUPITER, const.SATURN}
+    pairs = [(A, B), (dict(A, date='1979/03/25', time='02:08:00'), dict(A, date='2009/10/15', time='04:08:00')),
+             (dict(A, date='2009/05/24', time='11:50:00'), dict(A, date='1997/01/27', time='14:49:00'))]
+    seen = 0
+    for a, b in pairs:
+        res = _comp(0, a, b)
+        table = res['aspects']['normalAsp']
+        for o in res['chart']['objects']:
+            if o.id not in seven:
+                continue
+            near = {x['id'] for cat in ('Exact', 'Applicative', 'Separative', 'None') for x in table[o.id][cat] if x['asp'] in (0, 60, 90, 120, 180)} & seven
+            assert bool(getattr(o, 'feral', False)) == (not near), (a['date'], o.id, near)
+            seen += 1
+    assert seen == 21
+
+
+def test_overlay_carries_the_whole_planet_of_the_other_person():
+    from astrostudy.modern.chartsynastry import ChartSynastry
+    from astrostudy.perchart import PerChart
+    pa, pb = (astroextra.base_params(dict(x, hsys=1)) for x in (A, B))
+    both = ChartSynastry(dict(pa), dict(pb)).compute()
+    for res, own in ((both['inner'], PerChart(dict(pb))), (both['outer'], PerChart(dict(pa)))):
+        for o in res['chart']['objects']:
+            if not hasattr(o, 'lonspeed') or o.id in ('Asc', 'MC', 'Desc', 'IC'):
+                continue
+            src = own.chart.get(o.id)
+            for key in ('lon', 'lat', 'lonspeed', 'ra', 'decl', 'altitudeTrue', 'azimuth', 'apogeeDir', 'numberTrend', 'oobMode', 'outOfBounds'):
+                assert getattr(o, key, None) == getattr(src, key, None), (o.id, key)
+
+
+def test_mean_speeds_of_the_outer_bodies_are_real():
+    from flatlib import props
+    mean = props.object.meanMotion
+    for key, want in ((const.URANUS, 0.01177), (const.NEPTUNE, 0.00602), (const.PLUTO, 0.00401), (const.CHIRON, 0.0196), (const.CERES, 0.2141),
+                      (const.VESTA, 0.2715), (const.NORTH_NODE, -0.05295), (const.SOUTH_NODE, -0.05295), (const.DARKMOON, 0.1114)):
+        assert abs(mean[key] - want) < 0.0006, key

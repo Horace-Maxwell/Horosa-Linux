@@ -1,3 +1,4 @@
+import { answerNothing } from '../../utils/moduleSnapshotRefresh';
 import QuickDockBar from '../common/QuickDockBar';
 import { claimTrigger, settleTrigger, identityOf } from '../../utils/singleTrigger';   // 双触发收敛
 import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
@@ -8,8 +9,7 @@ import React, { Component } from 'react';
 import DateTime from '../comp/DateTime';
 import SpaceTimePanel, { buildDateTimeFromFields, formatSpaceTime } from '../comp/SpaceTimePanel';
 import { subscribeRemoteNongli, geoPatchFromRec } from '../../utils/divinationTimeDraft';
-import XQIcon from '../xq-icons';
-import { XQButton as Button, XQSelect as Select, XQTabs as Tabs, XQSideSection, SIDE_COLLAPSE_STORE_KEY, XQInputNumber, XQSpin, XQSideNote } from '../xq-ui';
+import { XQButton as Button, XQSelect as Select, XQTabs as Tabs, XQSideSection, SIDE_COLLAPSE_STORE_KEY, XQInputNumber, XQSpin, XQSideNote, XQSegmented } from '../xq-ui';
 import { safeJsonParseFromStorage, safeJsonStringifyToStorage } from '../../utils/safeStorage';
 import { definePageSettings } from '../../utils/pageSettingsStore';
 import { saveModuleAISnapshotLazy, saveModuleAISnapshot, clearModuleAISnapshot } from '../../utils/moduleAiSnapshot';
@@ -343,10 +343,10 @@ export async function buildWuZhaoSnapshotForFields(fields, opts){
 				if(replay){
 					const storedMode = calc.mode;
 					Object.keys(replay).forEach((k)=>{ if(k !== 'replayNote'){ calc[k] = replay[k]; } });
-					replayNote = `兆数取自存档原盘(${wuzhaoModeLabel(storedMode)}),${replay.replayNote};判读按当前挂载设置重算`;
+					replayNote = `兆数取自存档原盘(${wuzhaoModeLabel(storedMode)})，${replay.replayNote}；判读按当前挂载设置重算`;
 				}else{
 					// 此前静默回落:快照无任何提示,选「日干起盘」等档的用户看到的仍是干支起例而不知为何。
-					replayNote = `挂载无法复现随机起兆(所选「${wuzhaoModeLabel(calc.mode)}」需${calc.mode === 'qian' ? '关闭「每次起盘重掷」并填定六掷' : (calc.mode === 'dunhuang' ? '页面实掷,无手动复现途径' : '把「揲筮模式」设为手动复现并填分爻数')};存档亦无兆数)→ 已按干支起盘`;
+					replayNote = `挂载无法复现随机起兆(所选「${wuzhaoModeLabel(calc.mode)}」需${calc.mode === 'qian' ? '关闭「每次起盘重掷」并填定六掷' : (calc.mode === 'dunhuang' ? '页面实掷，无手动复现途径' : '把「揲筮模式」设为手动复现并填分爻数')}；存档亦无兆数)→ 已按干支起盘`;
 					calc.mode = 'ganzhi';
 				}
 			}
@@ -470,6 +470,7 @@ class WuZhaoMain extends Component{
 		}
 		const pan = this.state ? this.state.pan : null;
 		if(!pan){
+			answerNothing(evt);
 			return;
 		}
 		let text = '';
@@ -763,7 +764,7 @@ class WuZhaoMain extends Component{
 						size="small"
 						className="horosa-wuzhao-panel-toggle"
 						onClick={this.togglePanelWide}
-						title={this.state.panelWide ? '回到三栏（盘面与信息栏复现）' : '设置栏占满工作区，一屏看全全部档位'}
+						title={this.state.panelWide ? '回到三栏' : '设置栏占满工作区'}
 					>
 						{this.state.panelWide ? '回三栏' : '全宽'}
 					</Button>
@@ -784,7 +785,7 @@ class WuZhaoMain extends Component{
 								{MODE_OPTIONS.map((item)=><Option key={item.value} value={item.value}>{item.label}</Option>)}
 							</Select>
 						</label>
-						<label className="horosa-huangji-select-field">
+						<label className="horosa-huangji-select-field" title={this.state.mode !== 'ganzhi' ? '仅干支起盘参算' : undefined}>
 							<span>报数</span>
 							{/* 报数仅「干支起盘」参算(其余起兆法不吃 num);其余模式禁用免「改了触发随机重掷」假生效。
 							    max 收 9:后端 >9 即 mod9,曾致左栏显 45 而概览/AI 显 0 同屏矛盾。
@@ -816,7 +817,7 @@ class WuZhaoMain extends Component{
 					) : null}
 					{this.state.mode === 'ganzhi'
 						? <XQSideNote>报数取五为模：相差 5 的报数得同一盘（0≡5、1≡6、2≡7、3≡8、4≡9），十个取值实出五盘。</XQSideNote>
-						: <div className="horosa-wuzhao-split-note">本起盘方式不吃报数（仅干支起盘参算），故报数框置灰。</div>}
+						: null}
 				</XQSideSection>
 				{this.state.mode === 'qian' ? (
 					<XQSideSection iconName="quickComposite" title="掷钱六次" storageKey="wuzhao.qian" className="horosa-huangji-input-section">
@@ -917,7 +918,7 @@ class WuZhaoMain extends Component{
 							</Select>
 						</label>
 					</div>
-					<XQSideNote>类占门类只改右栏所示之门，不重排盘；年命支与性别用于行年、年立与官禄位诸法，不填则该类条目留空不臆断。</XQSideNote>
+					<XQSideNote>类占门类只改右栏所示之门，不重排盘；年命支与性别用于行年、年立与官禄位诸法，不填则该类条目留空。</XQSideNote>
 				</XQSideSection>
 				<div className="horosa-huangji-action-row">
 					<Button type="primary" onClick={this.clickPlot}>起盘</Button>
@@ -971,8 +972,13 @@ class WuZhaoMain extends Component{
 						<h2 className="horosa-wuzhao-title">五兆</h2>
 					</div>
 					<div className="horosa-wuzhao-view-switch">
-						<Button size="small" type={isBoard ? 'primary' : 'default'} onClick={()=>{ WUZHAO_PAGE_SETTINGS.save({ centerView: 'board' }); this.setState({ centerView: 'board' }); }}>兆图</Button>
-						<Button size="small" type={isBoard ? 'default' : 'primary'} onClick={()=>{ WUZHAO_PAGE_SETTINGS.save({ centerView: 'card' }); this.setState({ centerView: 'card' }); }}>卡片</Button>
+						<XQSegmented
+							size="small"
+							value={isBoard ? 'board' : 'card'}
+							onChange={(e)=>{ const v = e.target.value; WUZHAO_PAGE_SETTINGS.save({ centerView: v }); this.setState({ centerView: v }); }}
+							options={[{ value: 'board', label: '兆图' }, { value: 'card', label: '卡片' }]}
+							aria-label="看法"
+						/>
 					</div>
 					<div className="horosa-huangji-board-time">{`${fmtValue(pan.dateStr)} ${fmtValue(pan.timeStr)}`}</div>
 				</div>
@@ -1052,7 +1058,6 @@ class WuZhaoMain extends Component{
 			<div className="horosa-huangji-section-list">
 				<div className="horosa-wuzhao-men-hint">
 					当前门类：<strong>{activeMen}</strong>
-					<em>（在左栏「断法与类占 · 类占门类」切换）</em>
 				</div>
 				<div className="horosa-huangji-info-card">
 					<div className="horosa-huangji-info-heading">{activeMen}·本盘命中</div>

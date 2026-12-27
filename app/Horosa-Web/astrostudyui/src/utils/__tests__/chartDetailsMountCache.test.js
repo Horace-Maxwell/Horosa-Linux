@@ -34,7 +34,7 @@ describe('盘面细节进 AI 正文:部分相位与非黄经中点(审计缺口:
 	});
 	test('中点坐标选赤经时也写中点(此前整行不出)', ()=>{
 		const text = buildChartDetailsText({ ...base, midpoints: { coord: 'ra', rows: [{ a: 'Sun', b: 'Moon', midpoint: 123.456 }] } });
-		expect(text).toContain('中点(赤经,前 15 组):');
+		expect(text).toContain('中点(赤经，前 15 组)：');
 		expect(text).toContain('123.46°');
 	});
 });

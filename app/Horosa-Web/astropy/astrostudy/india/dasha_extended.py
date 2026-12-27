@@ -28,10 +28,7 @@ B. Chara 大运（Jaimini，权威口径变体）：12 连续星座；lagna 奇�
 from flatlib import const
 
 from astrostudy.nakshatra import NAKSHATRAS  # 27 宿(名, 中文, 宿主)
-from astrostudy.india.primitives import (
-    SIGNS, SIGN_INDEX, ODD_SIGNS, index_of, sign_at, offset_sign, quality,
-    SIGN_CN as _SIGN_LABEL,
-)
+from astrostudy.india.primitives import ODD_SIGNS, index_of, sign_at, quality, SIGN_CN as _SIGN_LABEL
 from astrostudy.india.rasi_dasha import (
     SIGN_LORDS, _stronger_lord, is_exalted_in, is_debilitated_in,
 )

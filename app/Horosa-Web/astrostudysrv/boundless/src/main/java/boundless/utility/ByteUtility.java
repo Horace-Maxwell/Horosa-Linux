@@ -425,19 +425,5 @@ public class ByteUtility {
 	    float[] result = new float[byteArray.length / BYTES_IN_FLOAT];
 	    ByteBuffer.wrap(byteArray).asFloatBuffer().get(result, 0, result.length);
 	    return result;
-	}	
-	public static void main(String[] args){
-		String str = "01026F6C3A";
-		byte[] res = toBytes("中文", "UTF-8", 64);
-		str = fromBytes(res, "UTF-8");
-		System.out.println(ConvertUtility.getValueAsString(res));
-		System.out.println(str);
-		System.out.println(isDecZero(0.0000000000001));
-		
-		String s = intToBinString(60, 6, ByteOrder.LITTLE_ENDIAN);
-		System.out.println(s);
-		
-		res = intToBytes(63, 4, ByteOrder.BIG_ENDIAN);
-		System.out.println(ConvertUtility.getValueAsString(res));
 	}
 }

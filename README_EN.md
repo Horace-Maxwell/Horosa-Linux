@@ -1,6 +1,6 @@
 <div align="center">
 
-[简体中文](README.md) · English
+[简体中文](README.md) · [繁體中文](README_ZH_HANT.md) · **English** · [日本語](README_JA.md)
 
 # Horosa · Linux Edition
 
@@ -14,7 +14,7 @@
 [![Build](https://img.shields.io/github/actions/workflow/status/Horace-Maxwell/Horosa-Linux/build-linux.yml?branch=main&style=for-the-badge&label=build)](https://github.com/Horace-Maxwell/Horosa-Linux/actions/workflows/build-linux.yml)
 
 [![AppImage · deb · rpm](https://img.shields.io/badge/package-AppImage%20%C2%B7%20deb%20%C2%B7%20rpm-1f6feb?style=flat-square)](https://github.com/Horace-Maxwell/Horosa-Linux/releases/latest)
-[![Upstream](https://img.shields.io/badge/upstream-macOS%20v3.17.0-8a8270?style=flat-square)](UPSTREAM.json)
+[![Upstream](https://img.shields.io/badge/upstream-macOS%20v3.18.0-8a8270?style=flat-square)](UPSTREAM.json)
 [![MCP](https://img.shields.io/badge/AI-MCP%20%C2%B7%20CLI%20%C2%B7%20REST-8a8270?style=flat-square)](#mcp)
 [![Stars](https://img.shields.io/github/stars/Horace-Maxwell/Horosa-Linux?style=flat-square)](https://github.com/Horace-Maxwell/Horosa-Linux/stargazers)
 
@@ -37,6 +37,7 @@
 9. [FAQ & Troubleshooting](#9-faq--troubleshooting)
 10. [License & Third-Party Notices](#10-license--third-party-notices)
 11. [Acknowledgements](#11-acknowledgements)
+12. [Documentation & Entry Points](#12-documentation--entry-points)
 
 ---
 
@@ -48,11 +49,21 @@ The goal: **stop hopping between a dozen single-purpose web chart calculators, a
 
 **This repository is the Linux distribution of Horosa.** It is the same source and the same version number as the [macOS edition](https://github.com/Horace-Maxwell/Horosa-MacOS), plus a Linux adaptation layer (system paths, port probing, notifications, file manager, menu bar and shortcuts, platform wording in the interface, runtime layout) and the packaging that produces the AppImage, deb, rpm and the Linux runtime.
 
-- **Current version**: 3.17.0 (runtime `3.17.0-runtime2`), tracking the macOS releases
+- **Current version**: 3.18.0 (runtime `3.18.0-runtime1`), tracking the macOS releases
 - **Platform**: Linux x86_64 and arm64 (aarch64), glibc 2.35+ (Ubuntu 22.04 / Debian 12 / Fedora 37 and newer), WebKitGTK 4.1
 - **Packages**: AppImage (any distribution) · deb (Ubuntu / Debian / Mint) · rpm (Fedora / openSUSE)
-- **Interface languages**: Simplified Chinese · Traditional Chinese · English (you choose during installation; otherwise it follows the system language; switch on the setup screen or in Settings)
+- **Interface languages**: English · Simplified Chinese · Traditional Chinese · Japanese
 - **License**: AGPL-3.0-only
+
+### Interface languages
+
+Horosa's interface is available in Simplified Chinese, Traditional Chinese, English and Japanese. Switch in **Settings** at the top of the page; the change applies immediately and is remembered.
+
+- **Choose while installing**: the one-line installer asks for a language first. If you open a package directly, the first launch follows the system language, and the buttons in the top-right corner of that screen change it at any time.
+- **Everything switches**: buttons, notes, chart labels, the right-hand tabs and the help manual, as well as the window menu bar, system dialogs, and the launch, Preferences and Diagnostics windows.
+- **Glyphs follow the language**: the same Chinese character is drawn differently in mainland China, Taiwan and Japan; each interface uses the local form when a matching font is installed.
+- **Terms follow the English literature**: each technique uses the names established in English books and scholarship (for example, the Eight Gates in Qimen and Taiyi, and the Four Prognostications in Liuren), with one rendering per term within a technique. The help manual includes a Chinese–English glossary.
+- **Sources stay in the original**: quotations from the classics, historical entries and personal names appear as written, and the masters' seals keep their Chinese characters.
 
 ### Screenshots
 
@@ -60,34 +71,34 @@ The goal: **stop hopping between a dozen single-purpose web chart calculators, a
 
 <table>
 <tr>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-astrology-workspace.png" alt="Astrology workspace" /><br/><sub><b>Astrology (Western natal chart)</b> — chart parameters and school presets on the left, the wheel canvas in the center, and Info / Aspects / Planets / Classical / Patterns tabs on the right.</sub></td>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-bazi-workspace.png" alt="Bazi workspace" /><br/><sub><b>Bazi</b> — simple / detailed / classical plates, five-element strength, pattern and useful god, monthly commander, with linked major luck / annual / monthly / daily periods.</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/en/astrology-dark.webp"><img src="app/docs/assets/screenshots/en/astrology-light.webp" alt="Astrology (Western natal chart)" /></picture><br/><sub><b>Astrology (Western natal chart)</b> — time, place and school presets on the left, the wheel in the centre, and Info / Aspects / Planets / Classical tabs on the right (more under ⋯), with a pattern overview of the chart ruler, mutual receptions and receptions.</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/en/bazi-dark.webp"><img src="app/docs/assets/screenshots/en/bazi-light.webp" alt="Bazi" /></picture><br/><sub><b>Bazi</b> — simple / detailed / classical plates with ten gods and hidden stems, five-element strength, structure and useful god; major luck, annual, monthly and daily periods linked layer by layer.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-vedic-vargas.png" alt="Vedic divisional charts" /><br/><sub><b>Vedic astrology</b> — D1–D60 divisional charts side by side, South / North / East Indian styles, Chitrapaksha ayanamsa, and Shashtiamsa dignities.</sub></td>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-primary-directions-sphere.png" alt="Primary directions sphere" /><br/><sub><b>Primary directions · celestial sphere</b> — ecliptic / equator / horizon / meridian / prime vertical rendered in 3D, with an event timeline that looks up table rows by age.</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/en/ziwei-dark.webp"><img src="app/docs/assets/screenshots/en/ziwei-light.webp" alt="Ziwei (Purple Star astrology)" /></picture><br/><sub><b>Ziwei (Purple Star astrology)</b> — the twelve-palace chart with Sihua flying lines; basic info, four pillars and major limits on the right, plus Periods, Patterns and Reference tabs.</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/en/vedic-dark.webp"><img src="app/docs/assets/screenshots/en/vedic-light.webp" alt="Vedic astrology (Jyotish)" /></picture><br/><sub><b>Vedic astrology (Jyotish)</b> — the chart in South Indian style (North and East Indian styles and D1–D60 divisional charts can be chosen), Vimshottari and other dashas level by level, with Varga / Panchanga / Dasha / Planets tabs (more under ⋯).</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-astrocartography.png" alt="Astrocartography" /><br/><sub><b>Astrocartography (ACG)</b> — planetary ASC / MC / DSC / IC lines projected on a world map, equidistant projection and switchable house systems.</sub></td>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-planetarium.png" alt="Planetarium" /><br/><sub><b>Planetarium</b> — ground-observer and celestial-sphere modes, real-time stars, obliquity, sidereal time, a Babylon.js 3D sky.</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/en/directions-dark.webp"><img src="app/docs/assets/screenshots/en/directions-light.webp" alt="Forecasting · primary directions" /></picture><br/><sub><b>Forecasting · primary directions</b> — method, arc, house system, time key and direct / converse in one toolbar; every direction listed with its age and date, and a right-hand column that reaches the 30-plus other timing techniques.</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/en/planetarium-dark.webp"><img src="app/docs/assets/screenshots/en/planetarium-light.webp" alt="Planetarium" /></picture><br/><sub><b>Planetarium</b> — ground-observer and celestial-sphere modes, a real-time sky with obliquity and sidereal time, and a body list with altitude and azimuth; click a body for its coordinates and rise / transit / set times.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-sanshi-workspace.png" alt="Sanshi United" /><br/><sub><b>Sanshi United</b> — Taiyi / Liuren / Qimen on one screen, the nine-palace plate with Overview / Taiyi / Liuren / Qimen / Ziwei Sihua tabs.</sub></td>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-qimen-workspace.png" alt="Qimen Dunjia" /><br/><sub><b>Qimen Dunjia</b> — hour-based rotating plate with intercalation, stars / doors / deities / stems in nine palaces, Overview / Shensha / Eight Palaces / Remedies / Useful-god tabs.</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/en/sanshi-dark.webp"><img src="app/docs/assets/screenshots/en/sanshi-light.webp" alt="San Shi United" /></picture><br/><sub><b>San Shi United</b> — Taiyi, Liuren and Qimen on one screen: the four lessons and three transmissions set inside the nine-palace plate, with Overview / Taiyi / Liuren / Qimen / Ziwei Sihua tabs.</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/en/qimen-dark.webp"><img src="app/docs/assets/screenshots/en/qimen-light.webp" alt="Qimen Dunjia" /></picture><br/><sub><b>Qimen Dunjia</b> — the hour-based rotating plate with intercalation; stars, doors, deities and stems in nine palaces; Overview / Shen Sha / Eight Palaces tabs on the right (more under ⋯).</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-liuren-workspace.png" alt="Da Liuren" /><br/><sub><b>Da Liuren</b> — three transmissions, four lessons and the twelve generals, with pattern / Bifa / judgement / imagery / Qizheng readings across schools.</sub></td>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-liuyao-workspace.png" alt="Liuyao Najia" /><br/><sub><b>Liuyao (Najia)</b> — original / changed / hidden / nuclear hexagrams, dynamic intervening lines by Shi-Ying position, with casting / verdicts / question types / hexagram texts.</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/en/liuren-dark.webp"><img src="app/docs/assets/screenshots/en/liuren-light.webp" alt="Da Liuren" /></picture><br/><sub><b>Da Liuren</b> — heaven and earth plates, four lessons, three transmissions and the twelve generals; Patterns / Info / Bi Fa / Reference tabs on the right (more under ⋯).</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/en/liuyao-dark.webp"><img src="app/docs/assets/screenshots/en/liuyao-light.webp" alt="Liuyao (Najia)" /></picture><br/><sub><b>Liuyao (Najia)</b> — cast by time, yarrow stalks, at random or by hand, among other methods; original / changed / hidden hexagrams with Shi-Ying, six relations and six beasts line by line; Overview / Hexagram Setup / Judgment tabs (more under ⋯).</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-geomancy-workspace.png" alt="Astrological geomancy" /><br/><sub><b>Astrological geomancy</b> — the sixteen figures in a shield chart: mothers / daughters / nieces / judge / reconciler, with planet-in-house readings.</sub></td>
-<td width="50%"><img src="app/docs/assets/screenshots/horosa-almanac-workspace.png" alt="Almanac" /><br/><sub><b>Almanac (Huangli / Tongshu)</b> — traditional suitable / unsuitable activities, duty deity and mansion, Pengzu taboos, auspicious and inauspicious spirits, clash directions, fetal-god position, and date selection.</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/en/classics-dark.webp"><img src="app/docs/assets/screenshots/en/classics-light.webp" alt="Classics" /></picture><br/><sub><b>Classics</b> — an offline library of 186 classical works on the arts, browsed by discipline, each with its period, author, completeness and base edition, shown as covers or a catalogue; search by title or full text.</sub></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/en/almanac-dark.webp"><img src="app/docs/assets/screenshots/en/almanac-light.webp" alt="Almanac" /></picture><br/><sub><b>Almanac</b> — a month grid with lunar dates, solar terms and day pillars, with Lunar Calendar, Traditional Almanac, Tong Shu date selection and Date Studio tabs.</sub></td>
 </tr>
 </table>
 
 <div align="center">
-<img src="app/docs/assets/screenshots/horosa-navigation-overlay.png" alt="Navigation overlay" width="900" />
-<p><em>Navigation overlay — charts & timing, Yi & Sanshi, and tool workbenches grouped together, with search and recents.</em></p>
+<picture><source media="(prefers-color-scheme: dark)" srcset="app/docs/assets/screenshots/en/navigation-dark.webp"><img src="app/docs/assets/screenshots/en/navigation-light.webp" alt="Navigation overlay" width="900" /></picture>
+<p><em>Navigation overlay — Charts & Forecasting, Yi & San Shi, and Tools grouped together, with search and recents.</em></p>
 </div>
 
 <sub>Screenshots were taken on macOS; the Linux edition has the same interface, with window decorations from your desktop environment.</sub>
@@ -99,7 +110,7 @@ The goal: **stop hopping between a dozen single-purpose web chart calculators, a
 | Layer | Technology | Notes |
 | --- | --- | --- |
 | Desktop shell | **Tauri 2 (Rust) + WebKitGTK 4.1** | Native shell: lifecycle / windows / runtime bootstrap / update checks / zoom persistence |
-| Frontend | **React 17 + UMI 3 + TypeScript / JS**, Ant Design | D3 chart drawing, Babylon.js / Three.js 3D, Plotly astro-maps, Monaco editor for AI export templates |
+| Frontend | **React 17 + UMI 3 + TypeScript / JS**, Ant Design | D3 chart drawing, Three.js 3D, ECharts maps |
 | Backend (business) | **Java 17 / Spring Boot 2.7** (multi-module Maven) | Core astrology and Chinese-method services; the runtime ships a jlink-trimmed JRE 17 with a CDS archive |
 | Backend (computation) | **Python 3.12** (python-build-standalone) | Wraps Swiss Ephemeris (`pyswisseph`) + flatlib (modified) + vendored traditional-method engines; CherryPy REST |
 
@@ -111,7 +122,7 @@ The shell starts the Java and Python backends from the runtime on dynamically al
 
 The navigation groups every module under three headings: **Fate (命)** — charts and timing, **Divination (卜)** — the Yi and the Three Formulae, and **Tools (工具)**. Module names map one-to-one onto the tabs inside the app.
 
-### Fate (命) · Charts and Timing
+### Fate (命) · Charts & Forecasting
 
 The strength of this layer is continuity: read a natal chart, walk it forward through time, then bring in a second person — all on the same surface.
 
@@ -123,10 +134,10 @@ The strength of this layer is continuity: read a natal chart, walk it forward th
 - **Bounds**: Egyptian (default) / Ptolemaic / Lilly. **Triplicities**: Dorothean (default) / Ptolemaic / Ptolemaic water variant.
 - **Classical parameters** (the "Classical" tab): sect, out-of-bounds, planetary joys, hayz, feral, lunar mansions, Thema Mundi, derived houses, eminence, klimata.
 - **Right-hand tabs**: Info / Aspects / Planets (+ Hellenistic Lots) / Classical / Possibilities / Patterns / Egyptian.
-- **3D chart** (Babylon.js, same data source as the 2D wheel), **astro-map / astrocartography (ACG)** with map point picking.
+- **3D chart** (Three.js, same data source as the 2D wheel), **astro-map / astrocartography (ACG)** with map point picking.
 - **AI / storage**: the bottom quick dock jumps to each timing technique; multiple snapshot types; save as a chart record, add notes.
 
-#### Timing (the directions hub)
+#### Forecasting (the directions hub)
 - **Primary directions**:
   - **Methods (arc algorithms)**: Ptolemy (semi-arc proportion, default) / Alcabitius / Meridian / Porphyry / Equal (ecliptic) / Equal (hour circle) / Placidus / Regiomontanus / Campanus / Topocentric / Morinus / Horizontal / Koch / Along-Ecliptic / Edmund Jones and more, each implemented from its geometric definition; where the two readings really differ, a method is offered as "(improved)" (strict spherical geometry, default) and "(classic)" (the traditional program convention).
   - **Direction types**: in zodiaco (default) / in mundo (each method's own mundane position, with mundane meridian / horizon parallels and rapt parallels) / field plane.
@@ -153,7 +164,7 @@ The strength of this layer is continuity: read a natal chart, walk it forward th
 #### Qizheng (Qizheng Siyu / Guolao)
 - The 28-mansion degree system + the seven governors (Sun, Moon, Mercury, Venus, Mars, Jupiter, Saturn) + the four remainders (Rahu / Ketu / Ziqi / Yuebei).
 - **Two engines**: Horosa's own / Kinastro (Qizheng). **Mansion degree systems**: true sidereal / classical tables / equatorial tropical.
-- Dignities, transformations, true / mean nodes, Yuebei true / mean apogee, exaltation degrees, time-telling star in true / mean / apparent solar time.
+- Dignities, transformations, true / mean nodes, Yuebei true / mean apogee, exaltation degrees, time-telling star by true solar time, mean solar time or clock time.
 - **Major limits**: Dongwei (co-rotation) / Yumao (classical progressive). Natal and annual Shensha. Three plate views (ring major-limit plate / curated plate / Qizheng diagram).
 
 #### Vedic astrology (Jyotish)
@@ -178,9 +189,9 @@ The strength of this layer is continuity: read a natal chart, walk it forward th
 
 ### Divination (卜) · The Yi and the Three Formulae
 
-The Yi and the Three Formulae are more than independent tabs: Sanshi United is a genuinely working integrated surface.
+The Yi and the Three Formulae are more than independent tabs: San Shi United is a genuinely working integrated surface.
 
-#### Sanshi United (the Three Formulae together)
+#### San Shi United (the Three Formulae together)
 - Qimen + Taiyi + Liuren presented on one surface, **same input, same result and same rich display** as each standalone page.
 - Quick tabs: Overview / Taiyi / Liuren / Qimen (right-hand rich display aligned with the standalone pages); every school option matches the standalone page (local Qimen plate methods of each lineage, monthly-formula plate setting, Taiyi time basis).
 
@@ -225,7 +236,7 @@ The Yi and the Three Formulae are more than independent tabs: Sanshi United is a
 - **Structured export**: filter sections by technique / tab; md / html / json / csv / pdf / docx.
 
 #### Planetarium
-- Real-time 3D sky on Babylon.js. **Pure astronomy**: it borrows only the house frame and applies no sidereal (precession) offset.
+- Real-time 3D sky on Three.js. **Pure astronomy**: it borrows only the house frame and applies no sidereal (precession) offset.
 - Sun, Moon, planets + lunar nodes + planetary tracks; Chinese asterisms (the 28 mansions in four symbols / the three enclosures / the Big Dipper / asterisms / the Milky Way, always on their real stars); the 88 Western constellations + IAU boundaries + star names; four coordinate grids (horizon / equatorial / ecliptic / mansion degrees); scale overlays; poles and the precession circle / the analemma; magnitude filter (1.0–6.5, default 4.0); click to read coordinates / angular-distance measurement / rise, transit and set times (Bennett atmospheric refraction).
 
 #### Almanac
@@ -256,7 +267,7 @@ The Yi and the Three Formulae are more than independent tabs: Sanshi United is a
 
 - **Local storage**: chart records and case records are saved locally (tags, snapshots, raw structured backend data), with JSON import / export and full state restore on reopen.
 - **Chart notes** (memo), the charting configuration drawer (aspect selection / orbs / displayed bodies / chart components / chart distribution), and a small-tools drawer.
-- **Command palette and shortcuts**: ⌘K opens a command palette that reaches every page, sub-page and main action; ⌘/ lists the keyboard shortcuts. The system menu uses the same command list.
+- **Command palette and shortcuts**: Ctrl+K opens a command palette that reaches every page, sub-page and main action; Ctrl+/ lists the keyboard shortcuts. The window menu uses the same command list.
 - **AI that works the current page** (with Agent Actions on in AI analysis): the assistant can switch pages, change options and cast a chart when you ask; anything that would replace what you are looking at asks first, according to the approval level you set. Deleting, restoring, keys, permissions, import / export and installing updates are left to you.
 - **Readable and reachable**: icon-only buttons are labelled, charts and canvases have text descriptions, the planetarium has a Body List, and pages can be used from the keyboard alone.
 
@@ -272,22 +283,23 @@ curl -fsSL https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/in
 
 The script detects the CPU architecture and distribution, downloads the matching package from [Releases](https://github.com/Horace-Maxwell/Horosa-Linux/releases/latest) (deb on Debian / Ubuntu, rpm on Fedora / openSUSE, AppImage everywhere else), verifies its SHA-256, and installs it.
 
-**It starts by asking for a language.** The first thing the script does is ask which language to use (English / 简体中文 / 繁體中文; the default is the system language, so pressing Enter is enough). From then on every message of the installation is in that language, and so is Horosa the first time it opens: both the screen that downloads the local runtime and the main window.
+**It starts by asking for a language.** The first thing the script does is ask which language to use (English / 简体中文 / 繁體中文 / 日本語; the default is the system language, so pressing Enter is enough). From then on every message of the installation is in that language, and so is Horosa the first time it opens: both the screen that downloads the local runtime and the main window.
 
 ```text
-Language · 语言 · 語言
+Language · 语言 · 語言 · 言語
   1) English
   2) 简体中文
   3) 繁體中文
-Enter 1, 2 or 3 · 输入 1、2 或 3 · 輸入 1、2 或 3 [1]:
+  4) 日本語
+Enter 1-4 · 输入 1-4 · 輸入 1-4 · 1-4 を入力 [1]:
 ```
 
 | To | Run |
 | --- | --- |
 | Install for the current user only, no administrator password (AppImage) | `curl -fsSL https://raw.githubusercontent.com/Horace-Maxwell/Horosa-Linux/main/install.sh \| sh -s -- --user` |
 | See what it would do without changing anything | `… \| sh -s -- --dry-run` |
-| Install a specific release | `… \| sh -s -- --version 3.17.0` |
-| Set the language without being asked | `… \| sh -s -- --lang en` (or `zh-CN`, `zh-TW`) |
+| Install a specific release | `… \| sh -s -- --version 3.18.0` |
+| Set the language without being asked | `… \| sh -s -- --lang en` (or `zh-CN`, `zh-TW`, `ja`) |
 | Ask nothing and follow the system language (scripts, CI) | `… \| sh -s -- -y` |
 | Uninstall (charts and settings are kept) | `… \| sh -s -- --uninstall` |
 | List all options | `… \| sh -s -- --help` |
@@ -297,11 +309,11 @@ Prefer not to pipe a script into sh? Download it with `curl -fsSLO https://raw.g
 **Language during setup:**
 
 - **Installed with the one-line command**: the language chosen at the start applies throughout: the installer's messages, the first-launch screen and the main window. On an account that already uses Horosa, the default offered is Horosa's current language; choosing another one switches it.
-- **Installed by double-clicking a deb / rpm / AppImage** (no install script involved): the **first launch** (the screen that downloads and installs the local runtime) follows the system interface language: Simplified Chinese systems get Simplified Chinese, Traditional Chinese systems (Taiwan, Hong Kong, Macau) get Traditional Chinese, everything else gets English. The lookup order is the usual one on Linux: `LANGUAGE` → `LC_ALL` → `LC_MESSAGES` → `LANG`.
-- That screen has **简体中文 / 繁體中文 / English** buttons in the top-right corner, so the language can be changed mid-setup; the choice carries into the main window. It can also be changed later in Settings.
+- **Installed by double-clicking a deb / rpm / AppImage** (no install script involved): the **first launch** (the screen that downloads and installs the local runtime) follows the system interface language: Simplified Chinese systems get Simplified Chinese, Traditional Chinese systems (Taiwan, Hong Kong, Macau) get Traditional Chinese, Japanese systems get Japanese, everything else gets English. The lookup order is the usual one on Linux: `LANGUAGE` → `LC_ALL` → `LC_MESSAGES` → `LANG`.
+- That screen has **简体中文 / 繁體中文 / English / 日本語** buttons in the top-right corner, so the language can be changed mid-setup; the choice carries into the main window. It can also be changed later in Settings.
 - Existing users keep their current language after upgrading.
-- The application-menu entry follows the system language too (Horosa, 星阙 or 星闕), and the description shown in GNOME Software and KDE Discover is available in English and Chinese.
-- To force a language at launch (for packaging tests): `HOROSA_LANG=en` (or `zh_CN`, `zh_TW`).
+- The application-menu entry follows the system language too (Horosa, 星阙 or 星闕), and the description shown in GNOME Software and KDE Discover is available in all four languages.
+- To force a language at launch (for packaging tests): `HOROSA_LANG=en` (or `zh_CN`, `zh_TW`, `ja`).
 
 <table>
 <tr>
@@ -367,9 +379,10 @@ Distributions not in the table (Mint, Pop!_OS, Manjaro, EndeavourOS, Zorin, Kali
 | API key storage | Keychain | System keyring (GNOME Keyring / KWallet); without a keyring service, unencrypted in the app data directory |
 | Shortcuts | ⌘-based | Ctrl-based: Command Palette Ctrl+K, New Ctrl+N, Save Ctrl+S, shortcut sheet Ctrl+/; hints in the interface and help are written the Ctrl way |
 | Menu bar | System menu bar | In-window menu bar; Quit Ctrl+Q, Close Window Ctrl+W, Full Screen F11; its title follows the interface language |
-| Platform wording | Finder, this Mac, System Settings | File manager, this computer; permission and path hints describe Linux (in all three languages) |
+| Platform wording | Finder, this Mac, System Settings | File manager, this computer; permission and path hints describe Linux (in all four languages) |
 | Classics plates / scan cache | `~/Library/Application Support/Horosa`, `~/Library/Caches/Horosa` | `~/.local/share/HorosaData`, `~/.cache/Horosa` (data that earlier versions wrote under `~/Library` is moved automatically) |
-| Chinese fonts | PingFang / Songti system fonts | Mapped automatically to the installed Simplified Chinese fonts (Noto CJK SC → Source Han → WenQuanYi) |
+| Chinese and Japanese fonts | PingFang / Songti system fonts | Mapped automatically to the installed fonts (Noto CJK → Source Han → WenQuanYi and others), with the local glyph forms for each interface language |
+| Report export to PDF | Laid out by the system web engine | Laid out by WebKitGTK; the text is vector, selectable and searchable too |
 | Quit / logout | Background services stop with the app | Same; SIGTERM from logout, shutdown or `kill` is handled as a normal quit |
 
 Features, chart results and import / export formats are identical to the macOS edition, so backups move freely between them.
@@ -397,7 +410,7 @@ The build is native only (no cross-compiling): on an arm64 machine the outputs a
 ## 7. Repository Layout & Following macOS Releases
 
 - `app/` — the complete source of a macOS release with the Linux adaptations applied (directly buildable); `UPSTREAM.json` records which tag.
-- `linux-adaptations/` — `files/` (new Linux-only files), `wording.py` (rule-based rewrite of Mac-only wording in all three interface languages), `patches/` (one patch per modified file), `apply.sh` (idempotent apply / `--check`), `sync_from_mac.sh <tag>` (replace `app/` wholesale and re-apply), `regen_patch.py`.
+- `linux-adaptations/` — `files/` (new Linux-only files), `wording.py` (rule-based rewrite of Mac-only wording in all four interface languages), `patches/` (one patch per modified file), `apply.sh` (idempotent apply / `--check`), `sync_from_mac.sh <tag>` (replace `app/` wholesale and re-apply), `regen_patch.py`.
 - `packaging/` — build scripts and the distribution smoke test (`smoke_test.sh`).
 
 Whether a patch is present is decided by whether it reverse-applies cleanly, not by marker strings, so a half-absorbed or half-applied patch fails loudly instead of being skipped. Maintenance rules for humans and AI agents: [AGENTS.md](AGENTS.md); mechanism details: [linux-adaptations/README.md](linux-adaptations/README.md).
@@ -421,7 +434,7 @@ Whether a patch is present is decided by whether it reverse-applies cleanly, not
 
 **Stuck at "preparing local components" on first launch?** It is downloading the ~650 MB runtime with resumable retries. If it keeps failing, export a diagnostics bundle from the menu.
 
-**How do I switch to English or Traditional Chinese?** In Settings (top right), choose the display language: Simplified, Traditional or English. The menu bar and system dialogs follow.
+**How do I change the interface language?** In Settings (top right), choose Simplified Chinese, Traditional Chinese, English or Japanese. The menu bar and system dialogs follow.
 
 **Chinese characters show as boxes?** No Chinese font is installed (Horosa tells you once). Install Noto CJK and reopen: `sudo apt install fonts-noto-cjk` (Ubuntu / Debian), `sudo dnf install google-noto-sans-cjk-fonts` (Fedora), `sudo pacman -S noto-fonts-cjk` (Arch), `sudo zypper install google-noto-sans-sc-fonts` (openSUSE).
 
@@ -433,7 +446,7 @@ WEBKIT_DISABLE_DMABUF_RENDERER=1 ./Horosa-Desktop-linux-x64.AppImage
 
 If that does not help, try `WEBKIT_DISABLE_COMPOSITING_MODE=1` (disables hardware compositing; 3D views get slower). Both switches only work around driver problems: on a machine that renders correctly (measured on Intel + NVIDIA hybrid graphics, GNOME Wayland) they are not faster and make window resizing choppier, so they are not on for every machine. Set `HOROSA_GPU_WORKAROUND=0` to turn the automatic switch off. Please [report](https://github.com/Horace-Maxwell/Horosa-Linux/issues) your GPU, distribution, desktop and result.
 
-**Chinese text looks Japanese, or switching tabs is slow?** Horosa maps the interface's PingFang / Songti fonts to the Simplified Chinese fonts installed on your system. With no Simplified Chinese font at all, WebKit falls back glyph by glyph, which is slow and may pick Japanese glyph forms. Install Noto CJK (`sudo apt install fonts-noto-cjk` on Ubuntu / Debian, `sudo dnf install google-noto-sans-cjk-fonts google-noto-serif-cjk-fonts` on Fedora).
+**Chinese text looks Japanese, or switching tabs is slow?** Horosa maps the interface's PingFang / Songti fonts to the Chinese fonts installed on your system, using mainland forms in the English and Simplified Chinese interfaces. With no Simplified Chinese font at all, WebKit falls back glyph by glyph, which is slow and may pick Japanese glyph forms. Install Noto CJK (`sudo apt install fonts-noto-cjk` on Ubuntu / Debian, `sudo dnf install google-noto-sans-cjk-fonts google-noto-serif-cjk-fonts` on Fedora).
 
 **Will updates remove my data?** No. Updates replace the program and the runtime only.
 
@@ -453,12 +466,23 @@ Horosa was originally created by **郑大哥**, with **荀爽-Herakleios** contr
 
 ---
 
+## 12. Documentation & Entry Points
+
+- How the Linux adaptation layer works: [linux-adaptations/README.md](linux-adaptations/README.md)
+- Maintenance rules (humans and AI agents): [AGENTS.md](AGENTS.md)
+- Upstream macOS edition: [Horosa-MacOS](https://github.com/Horace-Maxwell/Horosa-MacOS)
+- App source: `app/Horosa-Web/` — frontend `astrostudyui`, backends `astrostudysrv` and `astropy`, vendored engines `vendor`
+- Community documents: [CONTRIBUTING.md](app/CONTRIBUTING.md) · [SECURITY.md](app/SECURITY.md) · [SUPPORT.md](app/SUPPORT.md) · [CODE_OF_CONDUCT.md](app/CODE_OF_CONDUCT.md)
+
+---
+
 ## Other projects by the author
 
 - **[Horosa for macOS](https://github.com/Horace-Maxwell/Horosa-MacOS)**: the upstream of this repository
 - **[Horosa for Windows](https://github.com/Horace-Maxwell/Horosa-Windows)**: the same workstation for Windows
 - **[Horosa Skill](https://github.com/Horace-Maxwell/horosa-skill)**: the Horosa engines as an agent skill your AI can call (Linux supported)
 - **[Horosa for Apple Watch](https://apps.apple.com/app/id6812405168)**: almanac, Bazi, Da Liuren, Qimen and Liuyao computed offline on the watch
+- **[Horosa 3D for Meta Quest](https://github.com/Horace-Maxwell/Horosa-3D)**: the planetarium, 3D charts and the primary-directions sphere on a Meta Quest headset, computed on the device and usable offline
 - **[FactPack](https://github.com/Horace-Maxwell/factpack)** · **[UI-Studio](https://github.com/Horace-Maxwell/UI-Studio)**
 
 ---

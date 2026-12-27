@@ -8,7 +8,7 @@
         font-size: 10.5px;
         font-weight: 700;
         line-height: 16px;
-        color: var(--horosa-astro-gold);
+        color: var(--horosa-gold-ink);
         background: rgba(215, 173, 105, 0.14);
         border: 1px solid rgba(215, 173, 105, 0.32);
         border-radius: 8px;
@@ -73,7 +73,7 @@
     .horosa-india-maitri-cell {
         font-weight: 600;
         &.is-adhimitra { color: var(--horosa-on-accent); background: var(--horosa-astro-gold, #d7ad69); }
-        &.is-mitra     { color: var(--horosa-astro-gold, #d7ad69); background: rgba(215, 173, 105, 0.16); }
+        &.is-mitra     { color: var(--horosa-gold-ink); background: rgba(215, 173, 105, 0.16); }
         &.is-sama      { color: var(--horosa-astro-muted, #8fa0b9); background: rgba(127, 127, 127, 0.08); }
         &.is-satru     { color: var(--horosa-grade-poor); background: rgba(196, 122, 82, 0.14); }
         &.is-adhisatru { color: var(--horosa-on-solid); background: var(--horosa-grade-bad); }
@@ -91,23 +91,18 @@
         font-weight: 600;
         border-radius: 10px;
         &.is-adhimitra { color: var(--horosa-on-accent); background: var(--horosa-astro-gold, #d7ad69); }
-        &.is-mitra     { color: var(--horosa-astro-gold, #d7ad69); background: rgba(215, 173, 105, 0.16); }
+        &.is-mitra     { color: var(--horosa-gold-ink); background: rgba(215, 173, 105, 0.16); }
         &.is-sama      { color: var(--horosa-astro-muted, #8fa0b9); background: rgba(127, 127, 127, 0.10); }
         &.is-satru     { color: var(--horosa-grade-poor); background: rgba(196, 122, 82, 0.16); }
         &.is-adhisatru { color: var(--horosa-on-solid); background: var(--horosa-grade-bad); }
     }
-    .horosa-india-maitri-note {
-        font-size: var(--horosa-fs-caption);
-        color: var(--horosa-astro-muted, #8fa0b9);
-        opacity: 0.85;
-        line-height: 1.5;
-    }
+
     .horosa-india-shad-table {
         font-size: var(--horosa-fs-caption);
         width: 100%;
         th, td { padding: 3px 4px; }
         td { font-variant-numeric: tabular-nums; color: var(--horosa-astro-muted, #8fa0b9); text-align: center; }
-        td strong { color: var(--horosa-astro-gold, #d7ad69); }
+        td strong { color: var(--horosa-gold-ink); }
         // 行首标签列(分量名「七盘 Sapta」等)中英文换行,不横滑就能看全。
         tbody th {
             white-space: normal;
@@ -133,7 +128,7 @@
             max-width: none;
             color: var(--horosa-astro-muted, #8fa0b9);
         }
-        thead th.is-sum { color: var(--horosa-astro-gold, #d7ad69); }
+        thead th.is-sum { color: var(--horosa-gold-ink); }
         // 行首曜标签(日月火…1 字)居中、金色、窄列。
         tbody th {
             white-space: nowrap;
@@ -143,7 +138,7 @@
             width: 1.6em;
             font-size: var(--horosa-fs-caption);
             font-weight: 700;
-            color: var(--horosa-astro-gold, #d7ad69);
+            color: var(--horosa-gold-ink);
         }
         td { font-size: var(--horosa-fs-micro); }
     }
@@ -192,7 +187,7 @@
         margin-top: 4px;
     }
     // 凝量/福点/基础寿 强调数:金色加重。
-    .horosa-workspace-shell .horosa-india-emph { color: var(--horosa-gold); font-weight: 700; }
+    .horosa-workspace-shell .horosa-india-emph { color: var(--horosa-gold-ink); font-weight: 700; }
     // Sudarśana 当前循环年行:柔金底高亮。
     .horosa-workspace-shell .horosa-india-shad-table tr.is-current-year { background: var(--horosa-accent-soft); }
     // info-row 内吉/凶强调(Panchaka/Abhijit 等)。
@@ -259,12 +254,7 @@
         letter-spacing: 0;
         line-height: 1;
     }
-    // WP-N §1.6 显示方向开关行(逆时针/锁水瓶)。
-    .horosa-india-toggle-row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-    }
+
     // WP-E1 Vimśopaka 无连座吉位时的灰字注。
     .horosa-india-vimsopaka-none {
         color: var(--horosa-astro-muted, #8fa0b9);
@@ -273,7 +263,7 @@
     }
 
     .horosa-workspace-shell .horosa-india-flag-badge.is-good {
-        color: var(--horosa-astro-gold);
+        color: var(--horosa-gold-ink);
         background: rgba(215, 173, 105, 0.14);
         border-color: rgba(215, 173, 105, 0.34);
     }
@@ -287,26 +277,6 @@
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-india-flag-badge {
         background: rgba(0, 0, 0, 0.04);
         border-color: rgba(0, 0, 0, 0.12);
-    }
-
-    .horosa-workspace-shell .horosa-india-bar-track {
-        position: relative;
-        width: 100%;
-        min-width: 54px;
-        height: 6px;
-        margin-top: 3px;
-        border-radius: 999px;
-        background: rgba(215, 173, 105, 0.10);
-        overflow: hidden;
-    }
-
-    .horosa-workspace-shell .horosa-india-bar-fill {
-        position: absolute;
-        inset: 0 auto 0 0;
-        height: 100%;
-        border-radius: 999px;
-        background: linear-gradient(90deg, rgba(215, 173, 105, 0.5), var(--horosa-astro-gold));
-        transition: width 0.25s ease;
     }
 
     .horosa-workspace-shell .horosa-india-av-grid {
@@ -328,15 +298,14 @@
     }
 
     .horosa-workspace-shell .horosa-india-av-cell span {
-        overflow: hidden;
+        min-width: 0;
+        overflow-wrap: break-word;
         color: var(--horosa-astro-muted);
         font-size: var(--horosa-fs-small);
-        text-overflow: ellipsis;
-        white-space: nowrap;
     }
 
     .horosa-workspace-shell .horosa-india-av-cell strong {
-        color: var(--horosa-astro-gold);
+        color: var(--horosa-gold-ink);
         font-size: var(--horosa-fs-subtitle);
         line-height: 1.1;
     }
@@ -373,7 +342,7 @@
         justify-content: center;
         font-size: var(--horosa-fs-caption);
         font-weight: 700;
-        color: var(--horosa-astro-gold);
+        color: var(--horosa-gold-ink);
     }
 
     .horosa-workspace-shell .horosa-india-bav-cell {
@@ -394,7 +363,7 @@
 
     .horosa-workspace-shell .horosa-india-bav-cell.is-sav {
         font-weight: 700;
-        color: var(--horosa-astro-gold);
+        color: var(--horosa-gold-ink);
         background: rgba(215, 173, 105, 0.1);
     }
 
@@ -482,7 +451,7 @@
     }
     .horosa-workspace-shell .horosa-india-dasha-crumb:hover {
         background: rgba(231, 189, 117, 0.10);
-        color: var(--horosa-astro-gold);
+        color: var(--horosa-gold-ink);
     }
     .horosa-workspace-shell .horosa-india-dasha-crumb strong {
         font-size: var(--horosa-fs-body);
@@ -496,7 +465,7 @@
     }
     .horosa-workspace-shell .horosa-india-dasha-crumb.is-current {
         background: rgba(231, 189, 117, 0.14);
-        color: var(--horosa-astro-gold);
+        color: var(--horosa-gold-ink);
     }
     .horosa-workspace-shell .horosa-india-dasha-drill-head {
         display: flex;
@@ -508,7 +477,7 @@
         border-bottom: 1px solid rgba(215, 173, 105, 0.16);
     }
     .horosa-workspace-shell .horosa-india-dasha-drill-head span {
-        color: var(--horosa-astro-gold);
+        color: var(--horosa-gold-ink);
         font-size: var(--horosa-fs-body);
         font-weight: 700;
     }
@@ -563,7 +532,7 @@
         min-width: 0;
     }
     .horosa-workspace-shell .horosa-india-dasha-drill-lord strong {
-        color: var(--horosa-astro-gold);
+        color: var(--horosa-gold-ink);
         font-size: var(--horosa-fs-body-lg);
         font-weight: 760;
     }
@@ -607,112 +576,12 @@
         font-size: var(--horosa-fs-small);
     }
 
-    .horosa-workspace-shell .horosa-india-dasha-hover {
-        position: relative;
-    }
-
-    .horosa-workspace-shell .horosa-india-dasha-hover .horosa-india-dasha-subpanel {
-        position: absolute;
-        top: 50%;
-        right: calc(100% + 12px);
-        z-index: var(--horosa-z-pinned-panel);
-        display: none;
-        transform: translateY(-50%);
-    }
-
-    .horosa-workspace-shell .horosa-india-dasha-hover:hover .horosa-india-dasha-subpanel,
-    .horosa-workspace-shell .horosa-india-dasha-hover:focus-within .horosa-india-dasha-subpanel {
-        display: block;
-    }
-
-    .horosa-workspace-shell .horosa-india-dasha-item {
-        display: grid;
-        grid-template-columns: 72px minmax(0, 1fr);
-        gap: 8px;
-        align-items: center;
-        width: 100%;
-        min-width: 0;
-        padding: 9px 10px;
-        border: 1px solid rgba(215, 173, 105, 0.14);
-        border-radius: 6px;
-        background: rgba(255, 255, 255, 0.018);
-        cursor: pointer;
-        font: inherit;
-        text-align: left;
-        transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease;
-    }
-
-    /* :focus-visible 与 :hover 分写两条:不认 :focus-visible 的内核(Safari 15.4 以前)遇到同列表里的它会把整条连 :hover 一起丢掉。 */
-    .horosa-workspace-shell .horosa-india-dasha-item:hover {
-        border-color: rgba(231, 189, 117, 0.38);
-        background: rgba(231, 189, 117, 0.08);
-        outline: none;
-    }
-    .horosa-workspace-shell .horosa-india-dasha-item:focus-visible {
-        border-color: rgba(231, 189, 117, 0.38);
-        background: rgba(231, 189, 117, 0.08);
-        outline: none;
-    }
-
-    .horosa-workspace-shell .horosa-india-dasha-item.is-active {
-        border-color: rgba(231, 189, 117, 0.45);
-        background: rgba(231, 189, 117, 0.10);
-    }
-
-    .horosa-workspace-shell .horosa-india-dasha-item-main {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-        min-width: 0;
-    }
-
-    .horosa-workspace-shell .horosa-india-dasha-item-main strong {
-        color: var(--horosa-astro-gold);
-        font-size: var(--horosa-fs-subtitle);
-        font-weight: 760;
-        line-height: 1.1;
-    }
-
-    .horosa-workspace-shell .horosa-india-dasha-item-main span,
-    .horosa-workspace-shell .horosa-india-dasha-item-meta em {
-        color: var(--horosa-astro-muted);
-        font-size: var(--horosa-fs-small);
-        font-style: normal;
-        line-height: 1.25;
-    }
-
-    .horosa-workspace-shell .horosa-india-dasha-item-meta {
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
-        min-width: 0;
-        text-align: right;
-    }
-
-    .horosa-workspace-shell .horosa-india-dasha-item-meta span {
-        overflow: hidden;
-        color: var(--horosa-astro-text);
-        font-size: var(--horosa-fs-small);
-        font-weight: 650;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
     :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-india-dasha-panel {
         color: var(--horosa-text);
     }
 
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-india-dasha-empty,
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-india-dasha-item {
+    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-india-dasha-empty {
         border-color: var(--horosa-border);
         background: var(--horosa-surface-solid);
     }
 
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-india-dasha-item.is-active {
-        border-color: rgba(184, 137, 63, 0.38);
-        background: var(--horosa-gold-soft);
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-india-dasha-item-meta span {
-        color: var(--horosa-text);
-    }

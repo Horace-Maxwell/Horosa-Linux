@@ -1,7 +1,6 @@
 // divination/engine/conditions.js
 // 单星状态 → 统一结构 {key,value,polarity,weight,text_zh}（构建清单 §2.1）。
 import { PLANETS } from '../data/planets';
-import { angularDist } from './utils';
 
 function cn(key){ return (PLANETS[key] || {}).cn || key; }
 
@@ -87,8 +86,10 @@ export function planetCondition(key, facts, opts){
 			const dq = DQ[p.degreeQuality];
 			if(dq){ f.push({ key: 'degree_quality', value: p.degreeQuality, polarity: dq[0], weight: dq[0] === 'neutral' ? 0 : 1, text_zh: `${name} 落${dq[1]}` }); }
 		}
-		if(p.specialDegree){
-			f.push({ key: 'special_degree', value: p.specialDegree, polarity: 'neutral', weight: 0, text_zh: `${name} 临特殊度（${p.specialDegree}）` });
+		// 后端给的是 { pitted, azemene, fortune } 三个开关,写成度名(与右栏「特殊度数」同一套)
+		const degreeNames = p.specialDegree ? [['pitted', '陷度'], ['azemene', '慢病度'], ['fortune', '增福度']].filter((x) => p.specialDegree[x[0]]).map((x) => x[1]) : [];
+		if(degreeNames.length){
+			f.push({ key: 'special_degree', value: p.specialDegree, polarity: 'neutral', weight: 0, text_zh: `${name} 临特殊度（${degreeNames.join('、')}）` });
 		}
 		// 围荣(金木环护)/围耀(日月环护)正面证词——与凶围(isBesieged)互斥面,分桶读法恒不混
 		const { benignSurroundsOf } = require('./resultShapes');

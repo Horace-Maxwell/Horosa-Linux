@@ -10,7 +10,7 @@ import DateTime from '../components/comp/DateTime';
 import * as service from '../services/astro';
 import {randomStr,} from '../utils/helper';
 import { saveAstroAISnapshotLazy, } from '../utils/astroAiSnapshot';
-import { hookRafEnabled, fieldsFastCommitEnabled, prewarmRequestsEnabled, stepPrefetchArmEnabled, stepPrefetchDepth, mainChainAbortEnabled } from '../utils/perfFlags';
+import { hookRafEnabled, fieldsFastCommitEnabled, prewarmRequestsEnabled, stepPrefetchArmEnabled, stepPrefetchDepth, mainChainAbortEnabled, prefetchAfterNohookEnabled } from '../utils/perfFlags';
 import { submitStepPrefetch } from '../utils/stepPrefetch';
 // R4-B2(horosa_step_prefetch_arm_v1):「选步长即武装」——构造器经 registerArmPlanBuilder
 // 注入(utils 不反向 import models);settle 兜底武装的档位来自 reportStepUnit 的记录。
@@ -18,6 +18,8 @@ import { reportStepUnit, currentStepUnit, shouldArmForTab } from '../utils/stepP
 // R4-B5(horosa_option_prefetch_v1):选项 Hamming-1 投机 —— 构参注入同 arm,settle 尾空闲投机。
 import { registerOptionChartTaskBuilder, speculateChartOptions } from '../utils/optionPrefetch';
 import { perfBegin } from '../utils/perfMark';
+import { fetchRestoredChart, bootAnswerMaxAgeMs, BOOT_STALE_KEY } from '../utils/bootChartAnswer';
+import { fetchBootPythonChart } from '../utils/bootPythonChart';
 import { loadLocalFateEvents, saveLocalFateEvents, } from '../utils/localdeeplearn';
 import { applyRecordToFields } from '../utils/recordFieldsRestore';
 import { applyZiweiRecordSettings, restoreZiweiUserSeed, dropZiweiSessionTablesUnlessFor } from '../utils/ziweiRecordSettings';
@@ -31,6 +33,8 @@ export { buildStepPrefetchTasks as __buildStepPrefetchTasksForTest } from './ast
 
 // doHook rAF 合并用:未执行的上一帧任务句柄(latest-wins,见 *doHook)。
 let pendingHookFrame = null;
+let pendingHookTimer = null;
+const HOOK_FRAME_WAIT_MS = 200;
 // /chart 主链在途请求的 AbortController(模块级单例:新发先 abort 旧)。
 let chartMainAbortCtl = null;
 
@@ -50,11 +54,25 @@ registerOptionChartTaskBuilder((variantFields, astroState)=>{
 // 具名导出(仅供金标):键等性锁要机械验证「预取构出的 param ≡ 用户真点会发出的 param」,
 // 私有函数测不到 —— 导出不改任何运行时行为(dva 只吃 default)。
 
+// 主盘落定后预取相邻几步:有方向提示 = 按这次的步长与方向;没有 = 按本技法最近一次用的步长档前后各备几步
+// (初盘 / 确定 / 改设置 / 切回,「不选步长直接点 ±」的第一下也命中)。调用方负责 try —— 预取出错不碍主流程。
+function armNextSteps(fieldValues, stepHint, astroState){
+	const tab = astroState.currentTab;
+	if(stepHint){
+		reportStepUnit(tab, stepHint.unit);
+		submitStepPrefetch(buildStepPrefetchTasks(fieldValues, { ...stepHint, depth: stepPrefetchDepth() }, astroState));
+	}else if(stepPrefetchArmEnabled() && shouldArmForTab(tab)){
+		submitStepPrefetch(buildStepPrefetchTasks(fieldValues, { unit: currentStepUnit(tab), dir: 0, depth: stepPrefetchDepth() }, astroState));
+	}
+}
+
 const model = {
 	namespace: 'astro',
 	state:{
 		height: 660,
 		chartObj: null,
+		bootNowTicket: 0,  // 先画「此刻」盘那次取的提交代次(0 = 没先画)
+		bootEarly: null,   // 开机先画的首张盘 { chartObj, fields }:只供占星主页显示,正式结果一到即清
 		bootChartRestore: null,      // 温启恢复状态:null / 'pending' / 'done' / 'dropped' / 'failed'
 		bootFieldsApplied: false,    // checkUser 已在恢复期落过 fields(失败回落「此刻」由恢复方负责)
 		drawerVisible: closeAllDrawer('init'),
@@ -85,9 +103,6 @@ const model = {
 				fun: null
 			},
 			ziwei:{
-				fun: null
-			},
-			planetarium:{
 				fun: null
 			},
 			planetarium:{
@@ -200,6 +215,10 @@ const model = {
 			return { ...next, userFieldsRev: ((state && state.userFieldsRev) || 0) + 1 };
 		},
 
+		setBootEarly(state, { payload }){
+			return { ...state, bootEarly: payload };
+		},
+
 		save(state, {payload: values}){
 			// __stepHint 是「步进方向提示」瞬态字段,只供 fetchByFields
 			// 消费(其内已剥);个别宿主(紫微/八字/三式 syncFields)把 patch 原样 save ——
@@ -209,6 +228,7 @@ const model = {
 				values = { ...values, fields: cleanFields };
 			}
 			let st = { ...state, ...values, };
+			if(st.chartObj && st.bootEarly){ st.bootEarly = null; }   // 正式结果到了,先画的那份就丢掉
 			let tab = values.currentTab ? values.currentTab : state.currentTab;
 			let subtab = values.currentSubTab ? values.currentSubTab : state.currentSubTab;
 
@@ -376,7 +396,7 @@ const model = {
 			// 事盘编辑抽屉只认带 record 的派发(唯一派发方:事盘列表「编辑」恒带)。没带 record → 什么都不做:
 			// 不开抽屉、不关别的抽屉、不换当前事盘(此前抽屉照开、显示的是当前事盘的表单,与「没带 record 什么都不做」不符)
 			if(values && values.key === 'caseedit' && !values.record){
-				if(typeof console !== 'undefined' && console.warn){ console.warn('[astro/openDrawer] caseedit 需要 record,已忽略'); }
+				if(typeof console !== 'undefined' && console.warn){ console.warn('[astro/openDrawer] caseedit 需要 record，已忽略'); }
 				return;
 			}
 			let drawer = closeAllDrawer('*openDrawer');
@@ -612,7 +632,6 @@ const model = {
 				return f;
 			};
 			let fields = null;
-			const setF = (key, value)=>{ fields[key] = { ...(fields[key] || { name: [key] }), value }; };
 
 			let tm = new DateTime();
 			tm.parse(values.birth, 'YYYY-MM-DD HH:mm:ss');
@@ -624,11 +643,20 @@ const model = {
 			tm.setZone(values.zone);
 
 			fields = buildFields(state.fields);
-			const param = fieldsToParams(fields);
+			let param = fieldsToParams(fields);
 			const astroState = yield select((allState)=>allState.astro);
 			param.includePrimaryDirection = shouldIncludePrimaryDirection(astroState);
 			const bootUserRev = (state && state.userFieldsRev) || 0;
-			let rsp = yield call(service.fetchChart, param);
+			// memo×8：无条件覆盖语义（record 无备注 = 清空该备注），与还原键的条件语义不同，故不进 buildFields。
+			const withMemos = (f)=>{
+				const setF = (key)=>{ f[key] = { ...(f[key] || { name: [key] }), value: values[key] }; };
+				['memo74', 'memoBaZi', 'memoZiWei', 'memoAstro', 'memoGua', 'memoLiuReng', 'memoQiMeng', 'memoSuZhan'].forEach(setF);
+				return f;
+			};
+			if((values.bootRestore || state.bootEarly) && !state.chartObj){   // 后端没起齐时打开别的命盘,同样先画
+				yield put({ type: 'drawBootChartEarly', payload: { param, fields: withMemos({ ...fields }), ticket: commitTicket, maxAgeMs: values.bootRestore ? bootAnswerMaxAgeMs() : undefined } });
+			}
+			let rsp = values.bootRestore ? (yield call(fetchRestoredChart, param)) : (yield call(service.fetchChart, param));
 			if(values.bootRestore){
 				// 温启恢复:响应回来时用户若已先动手(已有盘提交 / 快车道代际已推进)→ 丢弃,latest-wins;
 				// 服务异常静默(恢复是优化不是功能,不弹错):标 failed,若 checkUser 已落过 fields 就由这里回落「此刻」,
@@ -645,7 +673,7 @@ const model = {
 					keepSessionFor(null);   // 回落「此刻」(新盘)
 					yield put({ type: 'save', payload: { bootChartRestore: 'failed' } });
 					if(now.bootFieldsApplied){
-						yield put({ type: 'nowChart', payload: { fields: now.fields, asNewChart: true } });   // 温启恢复失败回落的「此刻」盘 = 新盘
+						yield put({ type: 'nowChart', payload: { fields: now.fields, asNewChart: true, bootFirst: true } });   // 温启恢复失败回落的「此刻」盘 = 新盘
 					}
 					return;
 				}
@@ -656,7 +684,8 @@ const model = {
 					const param2 = fieldsToParams(fields);
 					param2.includePrimaryDirection = param.includePrimaryDirection;
 					if(JSON.stringify(param2) !== JSON.stringify(param)){
-						rsp = yield call(service.fetchChart, param2);
+						rsp = yield call(fetchRestoredChart, param2);
+						param = param2;
 						const again = yield select((s)=>s.astro);
 						if(again.chartObj !== state.chartObj || !chartCommitTicketLive(commitTicket) || ((again.userFieldsRev || 0) !== bootUserRev)){
 							keepSessionFor(again);
@@ -667,7 +696,7 @@ const model = {
 							keepSessionFor(null);
 							yield put({ type: 'save', payload: { bootChartRestore: 'failed' } });
 							if(again.bootFieldsApplied){
-								yield put({ type: 'nowChart', payload: { fields: again.fields, asNewChart: true } });
+								yield put({ type: 'nowChart', payload: { fields: again.fields, asNewChart: true, bootFirst: true } });
 							}
 							return;
 						}
@@ -688,20 +717,13 @@ const model = {
 			try{ applyZiweiRecordSettings(values); }catch(e){ /* 紫微设置还原失败不影响载入本身 */ }
 			if(values.__pendingCurrentChart){ yield put({ type: 'user/save', payload: { currentChart: values.__pendingCurrentChart } }); }
 			const Result = rsp.Result;
+			const staleShown = values.bootRestore && rsp[BOOT_STALE_KEY] !== undefined ? JSON.stringify(Result) : null;   // 开机先画的旧结果:画完要核对,留改动前的原样
 			Result.params.name = values.name;
 			Result.params.pos = values.pos;
 			Result.chartId = randomStr(8);
 			saveAstroAISnapshotLazy(Result, fields, { classicalDerived: true });   // 本命主盘快照带古典衍化四段(opt-in,嵌套消费方不带)
 
-			// memo×8：无条件覆盖语义（record 无备注 = 清空该备注），与还原键的条件语义不同，故留手工。
-			setF('memo74', values.memo74);
-			setF('memoBaZi', values.memoBaZi);
-			setF('memoZiWei', values.memoZiWei);
-			setF('memoAstro', values.memoAstro);
-			setF('memoGua', values.memoGua);
-			setF('memoLiuReng', values.memoLiuReng);
-			setF('memoQiMeng', values.memoQiMeng);
-			setF('memoSuZhan', values.memoSuZhan);
+			withMemos(fields);
 
 			let type = state.memoType;
 			// 换盘代次在提交这一刻按最新 state 加一(不沿用发请求前读到的值:两次提交才不会是同一代次)
@@ -766,6 +788,50 @@ const model = {
 					},
 				});
 			}
+			if(staleShown !== null){
+				yield put({ type: 'revalidateBootChart', payload: { param, shown: staleShown, ticket: commitTicket, name: values.name, pos: values.pos } });
+			}
+		},
+
+		// 开机第一张盘(上次那张盘在本机没有现成结果:换过运行时版本、缓存被清;或第一次打开的「此刻」盘):后端还在起、排盘引擎已经在听,
+		// 就先拿引擎的结果给占星主页画上(只放进 bootEarly,不碰 chartObj ——
+		// 存档 / AI / 导出 / 其他技法看到的仍是「还没有盘」)。正式结果一提交 chartObj,界面即改用正式的,这份随之丢掉。
+		*drawBootChartEarly({ payload }, { call, put, select }){
+			const idle = (s)=>!s.chartObj && (!s.currentTab || s.currentTab === 'astrochart') && chartCommitTicketLive(payload.ticket);
+			if(!idle(yield select((s)=>s.astro))){ return; }
+			const Result = yield call(fetchBootPythonChart, payload.param, payload.maxAgeMs);
+			if(!Result || !idle(yield select((s)=>s.astro))){ return; }
+			Result.chartId = randomStr(8);
+			Result.params.name = payload.fields.name ? payload.fields.name.value : null;
+			Result.params.pos = payload.fields.pos ? payload.fields.pos.value : null;
+			yield put({ type: 'setBootEarly', payload: { chartObj: Result, fields: payload.fields } });
+		},
+
+		// 没有上次那张盘可恢复、也没登录(起盘参数只看本机,此刻就定得下来):「此刻」盘要等登录检查回来才起,那之前先画引擎给的。
+		// 随后正式起的「此刻」盘用的是同一份字段,结果到了照样整份换掉。
+		*drawNowChartEarly(_, { put, select }){
+			const ticket = takeChartCommitTicket();
+			const st = yield select((s)=>s.astro);
+			const param = fieldsToParams(st.fields);
+			param.includePrimaryDirection = shouldIncludePrimaryDirection(st);
+			yield put({ type: 'save', payload: { bootNowTicket: ticket } });   // 登录检查回来时据此判用户是否已在这张盘上动过手
+			yield put({ type: 'drawBootChartEarly', payload: { param, fields: st.fields, ticket } });
+		},
+
+		// 开机先画的是几天前算好的结果:服务就绪后按同一组参数走正常请求核对一次。结果相同 = 什么都不动;
+		// 不同(取当下时刻作缺省的那几项)才换上。这期间换过盘 → 作废;取不到 → 保留已画的,不弹错(服务异常另有提示)。
+		*revalidateBootChart({ payload }, { call, put, select }){
+			const rsp = yield call(service.fetchChart, payload.param, { silent: true });
+			if(!chartCommitTicketLive(payload.ticket) || !isValidChartResponse(rsp) || !rsp.Result.params){ return; }
+			if(JSON.stringify(rsp.Result) === payload.shown){ return; }
+			const Result = rsp.Result;
+			Result.params.name = payload.name;
+			Result.params.pos = payload.pos;
+			Result.chartId = randomStr(8);
+			const state = yield select((s)=>s.astro);
+			saveAstroAISnapshotLazy(Result, state.fields, { classicalDerived: true });
+			yield put({ type: 'save', payload: { chartObj: Result } });
+			yield put({ type: 'doHook', payload: { chartObj: Result, fields: state.fields } });
 		},
 
 		*fetchByFields({ payload: values }, { call, put, select }){
@@ -814,6 +880,10 @@ const model = {
 			}
 			const astroState = yield select((state)=>state.astro);
 			param.includePrimaryDirection = shouldIncludePrimaryDirection(astroState);
+			// 步长档位在这里就记下:同一次步进常跟着第二次派发(不带方向提示、作废前一次),落定时照样按用户正在拨的档位预取
+			if(stepHint && prefetchAfterNohookEnabled()){
+				try{ reportStepUnit(astroState.currentTab, stepHint.unit); }catch(e){ /* 只是记档位 */ }
+			}
 			// 交互真尺:改动进入 → compute(响应/提交)→ commit(rAF 渲染近似)。
 			// 取消/失败路径不记(避免把 stale 响应算进延迟分布)。
 			const pm = perfBegin(astroState.currentTab || 'chart', stepHint ? `step:${stepHint.unit}` : 'fields');
@@ -851,6 +921,14 @@ const model = {
 			}else if(fastCommitOn && prewarmRequestsEnabled() && activeHook && typeof activeHook.prewarmRequests === 'function'){
 				// fire-and-forget:组件自述的预热函数(silent 请求),失败静默——正式请求照常兜底。
 				try{ activeHook.prewarmRequests(fld); }catch(e){ /* 预热失败无害 */ }
+			}
+
+			// 开机先画的那张还在屏上(后端没起齐)就改时间 / 改设置:字段当场跟上(连点才不会都从同一刻起算),盘也先画引擎给的。
+			// 在别的页改的:先画的那张已对不上,收起,回主页时等正式结果
+			if(!astroState.chartObj && astroState.bootEarly){
+				const onAstro = !astroState.currentTab || astroState.currentTab === 'astrochart';
+				yield put({ type: 'setBootEarly', payload: onAstro ? { ...astroState.bootEarly, fields: fld } : null });
+				yield put({ type: 'drawBootChartEarly', payload: { param, fields: fld, ticket: commitTicket } });
 			}
 
 			let rsp;
@@ -891,16 +969,7 @@ const model = {
 				});
 				// 武装/预取全是优化:整块 try —— 任何异常静默,绝不许碰快车道主流程。
 				try{
-					if(stepHint){
-						// settle 后预取「下一步」:用户已停手+主盘已回,天然错峰(风暴防护在调度器内)
-						reportStepUnit(astroState.currentTab, stepHint.unit);
-						submitStepPrefetch(buildStepPrefetchTasks(fieldValues, { ...stepHint, depth: stepPrefetchDepth() }, astroState));
-					}else if(stepPrefetchArmEnabled() && shouldArmForTab(astroState.currentTab)){
-						// R4-B2:无向 settle(初盘/确定/改设置/切回)也武装当前档位 ±depth ——
-						// 单位取该技法最近一次选择/步进的档位,不再硬编码 'm',
-						// 于是「不选步长直接点 ±」的第一下也命中。
-						submitStepPrefetch(buildStepPrefetchTasks(fieldValues, { unit: currentStepUnit(astroState.currentTab), dir: 0, depth: stepPrefetchDepth() }, astroState));
-					}
+					armNextSteps(fieldValues, stepHint, astroState);
 					// R4-B5(horosa_option_prefetch_v1):选项二值轴的 Hamming-1 变体走空闲通道(与步进泵分队)。
 					speculateChartOptions(fieldValues, astroState);
 				}catch(e){ /* optimization only — never surface */ }
@@ -916,6 +985,10 @@ const model = {
             });
 
 			if(values.nohook){
+				// 自己重算的页(三式合一 / 六壬等)同样按这次的步长备好下一步:它们的 /chart 走 nohook,不经下面那段
+				if(prefetchAfterNohookEnabled()){
+					try{ armNextSteps(fieldValues, stepHint, astroState); }catch(e){ /* optimization only — never surface */ }
+				}
 				return;
 			}
 
@@ -930,13 +1003,7 @@ const model = {
 
 			// 同快车道分支:优化整块 try,异常静默不碰主流程。
 			try{
-				if(stepHint){
-					reportStepUnit(astroState.currentTab, stepHint.unit);
-					submitStepPrefetch(buildStepPrefetchTasks(fieldValues, { ...stepHint, depth: stepPrefetchDepth() }, astroState));
-				}else if(stepPrefetchArmEnabled() && shouldArmForTab(astroState.currentTab)){
-					// R4-B2:无向 settle 也武装(同快车道分支)。
-					submitStepPrefetch(buildStepPrefetchTasks(fieldValues, { unit: currentStepUnit(astroState.currentTab), dir: 0, depth: stepPrefetchDepth() }, astroState));
-				}
+				armNextSteps(fieldValues, stepHint, astroState);
 				// R4-B5:选项 Hamming-1 投机(同快车道分支)。
 				speculateChartOptions(fieldValues, astroState);
 			}catch(e){ /* optimization only — never surface */ }
@@ -959,13 +1026,19 @@ const model = {
 				hooking(state.predictHook, state.currentTab, values.fields, values.chartObj);
 			};
 			if(hookRafEnabled() && typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function'){
+				// 窗口整个被挡住 / 最小化时系统不发帧(外部智能体这时也会换盘、读页面):到点还没等到帧就直接跑
 				if(pendingHookFrame !== null){
 					window.cancelAnimationFrame(pendingHookFrame);
+					clearTimeout(pendingHookTimer);
 				}
-				pendingHookFrame = window.requestAnimationFrame(()=>{
+				const run = ()=>{
+					window.cancelAnimationFrame(pendingHookFrame);
+					clearTimeout(pendingHookTimer);
 					pendingHookFrame = null;
 					runHooking();
-				});
+				};
+				pendingHookFrame = window.requestAnimationFrame(run);
+				pendingHookTimer = setTimeout(run, HOOK_FRAME_WAIT_MS);
 				return;
 			}
 			runHooking();
@@ -977,7 +1050,8 @@ const model = {
 		// 误点即丢盘。起此刻新盘仍走 nowChart 空 payload(「新命盘」按钮的语义)。
 		*recalcChart(_, { put, select }){
 			const st = yield select((s)=>s.astro);
-			yield put({ type: 'nowChart', payload: { fields: st && st.fields ? st.fields : undefined } });
+			const shown = st && !st.chartObj && st.bootEarly ? st.bootEarly.fields : (st && st.fields);   // 画面上是先画的那张开机盘 → 重算的就是它
+			yield put({ type: 'nowChart', payload: { fields: shown || undefined } });
 		},
 		*nowChart({ payload: values }, { call, put, select }){
 			const commitTicket = takeChartCommitTicket();   // 第一个 yield 之前取号(主盘提交代次)
@@ -1024,11 +1098,14 @@ const model = {
                 payload: {
 					fields: fields,
 					chartObj: Result,
-					drawerVisible: drawer,
-					baziCalibreOverride: {},            // 新命盘:八字本页覆盖层复位
-					_dayBoundaryRecordPinned: false,   // 新命盘:共享层不再钉住(跟随全局)
-					_after23BoundaryUserOverrode: false,   // 新命盘 / 此刻:上一张盘上亲手改的日界 / 晚子时锁不带过来
-					_lateZiHourUserOverrode: false,
+					// 开机第一张:之前没有别的盘,要清的都还是初始值;先画出来那会儿用户打开的抽屉、改的口径不能动
+					...(values.bootFirst ? {} : {
+						drawerVisible: drawer,
+						baziCalibreOverride: {},            // 新命盘:八字本页覆盖层复位
+						_dayBoundaryRecordPinned: false,   // 新命盘:共享层不再钉住(跟随全局)
+						_after23BoundaryUserOverrode: false,   // 新命盘 / 此刻:上一张盘上亲手改的日界 / 晚子时锁不带过来
+						_lateZiHourUserOverrode: false,
+					}),
 					chartEpoch: chartEpochNext,
                 },
             });
@@ -1090,7 +1167,7 @@ const model = {
 					Val40000: state.deeplearn.Val40000,
 				};
 				// 服务端 dlTrain 分支同上,收敛为本地唯一路径。写不进(存储满 / 原内容读不出又没能另存)如实提示
-				if(!saveLocalFateEvents(param)){ message.error('本机存储已满(或原有的命主实况读不出),没能保存这次填写'); }
+				if(!saveLocalFateEvents(param)){ message.error('本机存储已满(或原有的命主实况读不出)，没能保存这次填写'); }
 				else{ message.success('命主实况已保存'); }
 			}
 

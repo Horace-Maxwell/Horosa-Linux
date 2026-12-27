@@ -1,5 +1,5 @@
 """JyotishEngine 的大运族方法(由 jyotish_engine.py 整段搬出;JyotishEngine 类仍在 astrostudy.india.jyotish_engine,经继承取得)。"""
-from datetime import datetime, timedelta
+from datetime import timedelta
 from flatlib import const
 from flatlib.ephem import eph
 from astrostudy.india.yoga_engine import safe_get
@@ -371,7 +371,7 @@ class DashasMixin:
                 'label': 'Tara 大运(kendra 强度序 · Vimshottari 年表)',
                 'applicable': bool(kendra_occupied),
                 'applicabilityNote': '至少一行星在 kendra 时适用' if kendra_occupied
-                                     else 'kendra 无行星:条件未满足(仍可备览)',
+                                     else 'kendra 无行星：条件未满足(仍可备览)',
                 'totalYears': 120,
                 'yearLengthDays': self.dasha_year_days,
                 'orderPlanets': [x['planet'] for x in ordered],
@@ -451,7 +451,7 @@ class DashasMixin:
                 'seedSign': ak_obj.sign,
                 'yearLengthDays': YEAR,
                 'mahadashas': maha,
-                'note': '年=(数到所主之座−1)·自座12·庙旺±1·钳1-12;二轮=12−首轮(12 仍 12);双主取沿数向近者',
+                'note': '年=(数到所主之座−1)·自座12·庙旺±1·钳1-12；二轮=12−首轮(12 仍 12)；双主取沿数向近者',
             }
         except Exception:
             return {'available': False, 'reason': 'akkg_failed'}
@@ -527,7 +527,7 @@ class DashasMixin:
             _emit(ordered, 2, lambda en: max(0.0, MULA_VIMS_YEARS[en['planet']] - en['years']))
             return {'available': True, 'system': 'Mula', 'totalYears': 120, 'lagna': lagna,
                     'order': [e['planetCN'] for e in ordered], 'mahadashas': maha,
-                    'note': 'Mūla=Lagna Kendrādi Graha;期长由数到本三角座±庙旺得;二轮补足 120(Sārāvalī 系)。'}
+                    'note': 'Mūla=Lagna Kendrādi Graha；期长由数到本三角座±庙旺得；二轮补足 120(Sārāvalī 系)。'}
         except Exception as exc:
             return {'available': False, 'reason': str(exc)}
 
@@ -568,7 +568,7 @@ class DashasMixin:
                 'available': True, 'system': 'SudarshanaChakra', 'cycleYears': 12,
                 'currentYear': cur_year, 'rows': rows,
                 'wheels': {'SL': '太阳(灵)', 'CL': '月(心)', 'JL': '上升(身)'},
-                'note': '每宫 1 太阳年、12 年循环;三轮(日 SL/月 CL/升 JL)并读,全 3 合→最强。固定-Lagna 标准式。',
+                'note': '每宫 1 太阳年、12 年循环；三轮(日 SL/月 CL/升 JL)并读，全 3 合→最强。固定-Lagna 标准式。',
             }
         except Exception as exc:
             return {'available': False, 'reason': str(exc)}
@@ -762,10 +762,10 @@ class DashasMixin:
         return {
             'available': True, 'mode': 'varahamihira', 'totalYears': 120,
             'orderMode': order_mode,
-            'note': ('Varahamihira 成熟序(月→火→水→金→木→日→土);年龄段通行'
+            'note': ('Varahamihira 成熟序(月→火→水→金→木→日→土)；年龄段通行'
                      if order_mode == 'fixed_natural'
-                     else 'kendra 强度序(自月亮起,余曜按 kendra→panaphara→apoklima·组内宫距升序;年数不变)'),
-            'antardashaNote': '中运按相位加权(对望 1/7·四八位 1/4·强相更高),完整权值表待原典,暂不输出',
+                     else 'kendra 强度序(自月亮起，余曜按 kendra→panaphara→apoklima·组内宫距升序；年数不变)'),
+            'antardashaNote': '中运按相位加权(对望 1/7·四八位 1/4·强相更高)，完整权值表待原典，暂不输出',
             'periods': periods,
         }
 

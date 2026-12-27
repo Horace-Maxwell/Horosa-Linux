@@ -5,8 +5,11 @@
 import { listLocalCharts } from '../localcharts';
 import { nowStr } from '../localRecordStore';
 import { withNewChartDefaults } from '../newChartCapture';
+import { minuteKeyOf } from '../dateStrSafe';
+import { sameName } from '../nameFold';
+import { RODDEN_NO_TIME } from '../birthTimeKnown';
 
-export const CELEBRITY_NO_TIME_NOTE = '出生时辰未知,按正午 12:00 建档;上升 / 宫位不可用';
+export const CELEBRITY_NO_TIME_NOTE = '出生时辰未知，按正午 12:00 建档；上升 / 宫位不可用';
 // 名人库同编号重复导入时只刷新这些出生数据键
 export const CELEBRITY_REFRESH_KEYS = ['birth', 'zone', 'lat', 'lon', 'gpsLat', 'gpsLon', 'pos'];
 // 名人库页单独打开(不在软件里)时复制出的命盘 JSON,每条带这个标志:在命盘列表「导入」时按软件内「导入为命盘」处理
@@ -26,6 +29,7 @@ export function buildCelebrityChartValues(chart, { rodden, sourceUrl, hasTime } 
 	const given = `${v.memo || ''}`.trim();
 	const memo = celebrityMemo({ rodden, sourceUrl, hasTime: given ? undefined : hasTime });
 	v.memo = given && given !== memo ? `${memo}\n${given}` : memo;
+	if(hasTime === false && !v.rodden){ v.rodden = RODDEN_NO_TIME; }   // 盘面、列表与 AI 据此标「时辰不详」
 	if(Array.isArray(v.group)){ v.group = v.group.map((t)=>`${t}`.trim()).filter(Boolean); }
 	return withNewChartDefaults(v, { forStore: true });
 }
@@ -41,10 +45,9 @@ export function findCelebrityChart({ id, name, birth } = {}){
 		const linked = all.filter((r)=>r && r.celebrityId === sid);
 		if(linked.length){ return pickStable(linked); }
 	}
-	const nm = `${name || ''}`.trim();
-	const key = `${birth || ''}`.slice(0, 16);
-	if(!nm || !key){ return null; }
-	const same = all.filter((r)=>r && `${r.name || ''}`.trim() === nm && `${r.birth || ''}`.slice(0, 16) === key);
+	const key = minuteKeyOf(birth);
+	if(!key){ return null; }
+	const same = all.filter((r)=>r && minuteKeyOf(r.birth) === key && sameName(r.name, name));
 	return same.length ? pickStable(same) : null;
 }
 
@@ -89,7 +92,9 @@ export function prepareCelebrityChartsImport(payload){
 		}
 		// 分组去掉空项(评级为空时页面给的是空串,软件内加入同样滤掉)
 		if(Array.isArray(rest.group)){ rest.group = rest.group.map((t)=>`${t}`.trim()).filter(Boolean); }
-		charts.push(withNewChartDefaults(rest, { forStore: true }));
+		// 新建条目同样记成此刻(同软件内「加入命盘」):名人页复制出来的是「现在要加」的意思,
+		// 没有更新时间会被导入的删除闸当成「本机删除之前的旧数据」整条不收,删过的名人永远加不回来
+		charts.push(withNewChartDefaults({ ...rest, updateTime: nowStr() }, { forStore: true }));
 	});
 	return { payload: { ...payload, charts, total: charts.length }, skipped };
 }

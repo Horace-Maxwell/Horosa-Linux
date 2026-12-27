@@ -211,6 +211,38 @@ public class NongliHelper {
 		return String.format("%s%d-%02d-%02d", neg ? "-" : "", Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)), Integer.parseInt(m.group(4)));
 	}
 
+	/**
+	 * 合朔时刻只标在实朔当天。朔日表的初一按官方历书,少数月份(古历、1914–1928 年按北京地方时编算的历书)初一与实朔不在同一天,
+	 * 这时实朔自己的日期记在 moonDate;没有这个字段的月份实朔就在初一。实朔可能落在上个月的最后一天,而那个月与本月
+	 * 可能分在本年 / 次年两张表里(冬月→腊月之交),所以两张表都查一遍(每张十来个月)。
+	 */
+	/** 朔日表一格的初一在当地零点的日序(只比日期)。朔表里公元前的月份有时只在 ad 字段标负。 */
+	private static double monthStartNum(Map<String, Object> m, String zone) {
+		String dt = (String) m.get("date");
+		if(ConvertUtility.getValueAsInt(m.get("ad"), 1) < 0 && !dt.startsWith("-")) {
+			dt = "-" + dt;
+		}
+		return DateTimeUtility.getDateNum(dt + " 00:00:00", zone);
+	}
+
+	@SafeVarargs
+	static Map<String, Object> findMoonOnDate(String date, Map<String, Object>[]... tables) {
+		String key = civilDayKey(date, false);
+		for(Map<String, Object>[] months : tables) {
+			if(months == null) {
+				continue;
+			}
+			for(Map<String, Object> m : months) {
+				Object moonDate = m.get("moonDate");
+				String day = moonDate instanceof String ? (String) moonDate : (String) m.get("date");
+				if(civilDayKey(day, ConvertUtility.getValueAsInt(m.get("ad"), 1) < 0).equals(key)) {
+					return m;
+				}
+			}
+		}
+		return null;
+	}
+
 	private static final java.util.regex.Pattern CIVIL_DAY = java.util.regex.Pattern.compile("^(-?)(\\d{1,6})[-/](\\d{1,2})[-/](\\d{1,2})(?![\\d])");
 
 	private static JieqiYearData getJieqiYearData(String year, String zone, int ad, String lon, NongliBatchContext ctx) {
@@ -375,7 +407,8 @@ public class NongliHelper {
 	}
 
 	// 历法口径一变就升一格,升级后不再返回旧口径的缓存结果。cal2 = 时刻串秒数进位 / 农历随时间算法 / 交节精确时刻 / 北京农历表;cal3 = 置闰按日期定冬至所在月;cal4 = 年柱 / 月柱 / 起运 / 节气按出生的绝对时刻比交节(真太阳时只改日柱时柱)、八字卦释配卦表;cal5 = 农历加「当日 0 点当令节气」字段(公元前 / 万年以后的金口诀月将按中气换将要用);cal6 = 年柱与本历年立春本身比(上半年都比,不只一、二月)、农历年号从正月起换(公元前 3200 年以前立春漂到二月底以后);cal7 = 「当日交气」「合朔时刻」按年月日数值认日(公元前与公元 1000 年以前此前查不到,交节当天的当令节气整天停在上一气);cal8 = 冬月里过了小寒月柱改丑月、节气按相邻三年节气表合起来查(公元 999–1581 年 12 月下旬的小寒、远古公元前次年 1 月的冬至此前漏掉);cal9 = 人元司令每段最后一天不再算给上一位(节后第 N 天按 0 起的天数比段长)、玉堂夜贵辛干改午、节气卯时校正秒数按 JD 差换算。cal10 = 交节比较口径缺省回到「真太阳时 / 平太阳时档拿换算后的时刻比交节」(年柱、月柱、节气、节后天数随视时),按绝对时刻比改为八字页「交节比较」的另一档。
-	public static final String CALENDAR_CACHE_REV = "cal10";
+	// cal11 = 公元 1–9999 年农历月首照官方历书(与前端农历库同一份月表):古历与 1914–1928 年北京地方时的月份初一改了日期,八字与紫微的农历一致。
+	public static final String CALENDAR_CACHE_REV = "cal11";
 
 	// 农历编算用的标准时区(北京时间);逐日农历一律查这份朔日表。
 	private static final String NONGLI_TABLE_ZONE = "+08:00";
@@ -481,6 +514,19 @@ public class NongliHelper {
 			// (逐日查表只比日历日期,两边同一时区换算、时区相消)。东八区与原先逐字节相同;其他时区此前按当地时区求朔
 			// 得「当地农历」,与八字主盘 / 紫微本地路径(查北京农历表)可差一天。
 			Map<String, Object>[] months = getNongliMonths(year, NONGLI_TABLE_ZONE, ctx);
+			// 远古年份的一月上旬可能早于本年朔日表的第一格:那几天属于上一年表的最后一个月
+			String day = birth.split(" ")[0];
+			if(ad < 0 && !day.startsWith("-")) {
+				day = "-" + day;
+			}
+			if(monthStartNum(months[0], zone) > DateTimeUtility.getDateNum(day + " 00:00:00", zone) + 0.5) {
+				int prevy = ConvertUtility.getValueAsInt(year) - 1;
+				if(prevy == 0) {
+					prevy = -1;
+				}
+				int curad = ConvertUtility.getValueAsInt(year) < 0 ? -1 : 1;
+				return getNongli(ad, birth, zone, getNongliMonths(prevy + "", NONGLI_TABLE_ZONE, ctx), months, curad, lon, ctx, persistCache);
+			}
 			Map<String, Object>[] nextmonths = getNongliMonths(nexty + "", NONGLI_TABLE_ZONE, ctx);
 			return getNongli(ad, birth, zone, months, nextmonths, nextad, lon, ctx, persistCache);
 		}
@@ -633,7 +679,8 @@ public class NongliHelper {
 		
 			if(nongli.dayInt == 30) {
 				RealDate nextRealdate = JdnHelper.addOffset(realBirth, zone, 1);
-				NongLi nextnongli = getNongLi(orgad, nextRealdate.realDate, zone, lon, after23NewDay, directTime, ctx, persistCache);
+				// realBirth 已经换算成视时,往后看一天时不能再换算一次(偏东的地方除夕夜不到零点就会被推成初一)
+				NongLi nextnongli = getNongLi(orgad, nextRealdate.realDate, zone, lon, after23NewDay, true, ctx, persistCache);
 				if(nextnongli.dayInt == 2) {
 					nextnongli.dayInt = 1;
 					nextnongli.day = "初一";
@@ -641,6 +688,11 @@ public class NongliHelper {
 				nextnongli.birth = nongli.birth;
 				nextnongli.time = nongli.time;
 				nextnongli.date = nongli.date;
+				// 合朔时刻是这一天自己的(在实朔当天才有);次日那份的是次日的,不能带过来
+				nextnongli.moonTime = nongli.moonTime;
+				nextnongli.moonJdn = nongli.moonJdn;
+				nextnongli.jdn = nongli.jdn;
+				nextnongli.dayOfWeek = nongli.dayOfWeek;
 				// 交节相关字段(节气年、月柱、当日交气、当日 0 点当令节气、节后天数、司令、节序)都是这一天这一刻的,一并取当天那份
 				// (此前只拷 jiedelta:次日若交节,当日交气 / 月柱会错成次日的;当日 0 点当令节气又是当天的,两者一拼按钟表时刻比就错一气)
 				copyJieqiFields(nextnongli, nongli);
@@ -695,25 +747,32 @@ public class NongliHelper {
 				delta = dateNum - dtNum;
 				idx = i;				
 				if(delta < 30) {
-					if(delta >= 28 && i < months.length - 1) {
+					if(delta >= 28) {
+						// 出生日期是否已到下个月初一或之后:一律只比日历日期。朔日表的初一按官方历书(与前端农历库同一份),
+						// 古历与 1914–1928 年等少数月份初一与实朔不在同一天,拿朔的时刻比当地零点会差出一天;
+						// 其他时区朔日表按北京时间编算,拿时刻比也会随时差错位(纽约零点比北京朔早约 13 小时,除夕会被判成正月初一)。
+						// 下个月可能只有 28 天(改历之际,如公元 236 年腊月),所以是「已到或之后」而不只是「正是初一」;
+						// 本年表最后一格(冬月)的下个月在次年表里(次年表首格就是这个冬月),要跨表看,
+						// 否则十二月里的腊月初一先被算成「冬月三十」。
+						Map<String, Object>[] nextArr = months;
 						int k = i + 1;
-						map = months[k];
-						dt = (String) map.get("date");
-						dtAd = ConvertUtility.getValueAsInt(map.get("ad"), 1);
-						if(dtAd < 0 && !dt.startsWith("-")) {
-							dt = "-" + dt;
+						if(k >= months.length && months == thisMonths && nextYearMonths != null) {
+							nextArr = nextYearMonths;
+							k = 0;
+							while(k < nextArr.length && monthStartNum(nextArr[k], zone) < dtNum + 0.5) {
+								k++;
+							}
 						}
-						if(isNongliTableZone(zone)) {
-							// 东八区:原逻辑(下月朔的时刻比当地零点,等价于「下月初一的日期 = 出生日期」),逐字节不变
-							dtNum = ConvertUtility.getValueAsDouble(map.get("jdn"));
-						}else {
-							// 其他时区:朔日表按北京时间编算,只比日历日期(下月初一的北京日期 = 出生地日期);
-							// 拿朔的时刻比当地零点会随时差错位(纽约零点比北京朔早约 13 小时,除夕会被判成正月初一)
-							dtNum = DateTimeUtility.getDateNum(dt+" 00:00:00", zone);
-						}
-						delta = dateNum - dtNum;
-						if(Math.abs(delta) < 1) {
-							idx = k;
+						if(k < nextArr.length) {
+							double deltaNext = dateNum - monthStartNum(nextArr[k], zone);
+							if(deltaNext > -0.5) {
+								if(nextArr != months) {
+									months = nextArr;
+									ad = nextad;
+								}
+								idx = k;
+								delta = deltaNext;
+							}
 						}
 					}
 					break;
@@ -757,14 +816,15 @@ public class NongliHelper {
 			res.put("day", nongliday);
 			res.put("dayInt", dayInt);
 
-		if(civilDayKey(firstDt, ConvertUtility.getValueAsInt(map.get("ad"), 1) < 0).equals(civilDayKey(date, false))) {
+		Map<String, Object> moonMap = findMoonOnDate(date, thisMonths, nextYearMonths);
+		if(moonMap != null) {
 			// 朔的时刻取自北京时间编算的朔日表;出生地不在东八区时标明是北京时间(当地同一日期可能尚未到朔)。
-			Object moonTime = map.get("time");
+			Object moonTime = moonMap.get("time");
 			if(moonTime != null && !isNongliTableZone(zone)) {
 				moonTime = moonTime + "（北京时间）";
 			}
 			res.put("moonTime", moonTime);
-			res.put("moonJdn", map.get("jdn"));
+			res.put("moonJdn", moonMap.get("jdn"));
 		}
 		
 			// 节气按日期本身所在的年取(年份串已带公元前负号):ad 在上面可能被所查农历月的纪元覆盖,
@@ -830,43 +890,6 @@ public class NongliHelper {
 		}else {
 			res.put("nongli", nl.toMap());					
 		}
-	}
-	
-	
-	public static void main(String[] args) {
-		String date = "2012-06-18";
-		date = "1985-02-13 22:38:00";
-//		date = "0001-01-01";
-//		date = "1500-02-29";
-//		date = "1976-07-06";
-//		date = "1995-09-26";
-//		date = "1974-12-20";
-		date = "1975-09-05 04:34:21";
-		date = "1985-03-20 04:34:21";
-		date = "1500-02-20 12:34:21";
-		date = "1984-11-25 06:34:21";
-		date = "2020-11-07 12:00:00";
-		date = "2022-12-23 12:00:00";
-		date = "-5079-12-23 12:00:00";
-		date = "2023-06-02 13:02:03";
-
-		String zone = "+08:00";
-		String lon = "118e32";
-		String lat = "36n37";
-		lon = "119e18";
-		lat = "26n05";
-		
-		int ad = 1;
-		if(date.startsWith("-")) {
-			ad = -1;
-		}
-		
-		NongLi res = getNongLi(ad, date, zone, lon, false);
-		String json = JsonUtility.encodePretty(res);
-		System.out.println(json);
-		
-//		String lonstr = convertZoneToLon("-04:30");
-//		System.out.println(lonstr);
 	}
 	
 }

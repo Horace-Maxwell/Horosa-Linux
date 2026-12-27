@@ -304,7 +304,7 @@ describe('六爻流派下拉', () => {
 		global.React = React;   // 本页 JSX 走自动注入 React,单测里补上
 		const inst = makeInst();
 		inst.state = { ...inst.state, liuyaoSettings: applyPreset('bushi') };
-		const html = renderToStaticMarkup(<div>{inst.renderLiuyaoSettings()}</div>);
+		const html = renderToStaticMarkup(<div>{inst.renderAskSection()}</div>);
 		expect(html).toContain('卜筮正宗');
 		expect(html).not.toMatch(/>bushi</);
 	});

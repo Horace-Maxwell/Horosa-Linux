@@ -109,15 +109,30 @@ describe.each(HOSTS)('$name', (H)=>{
 		const el = findElement(host.render(), Wb);
 		expect(el).toBeTruthy();
 		expect(el.props.optionDefaults).toBe(fullOf(H));   // 宿主把自己的出厂完整缺省交给工作台
-		// 工作台 applyScheme 的同一调用(源码锚见下)
+		// 工作台载入方案时的同一调用(下面那条真点一遍)
 		el.props.onOptionsChange(withFullDefaults(el.props.optionDefaults, omit(f, key)), { source: 'scheme' });
 		expect(host.state[stateKey][key]).toEqual(legacyOf(H, key, f));
 	});
 
-	test('工作台载入方案经单源打底(源码锚)', ()=>{
-		const src = require('../../../utils/__tests__/helpers/zeriWorkbenchSource').readWorkbench(`${H.wb}.js`);   // 派文件 + 共用壳(applyScheme 在壳里)
-		expect(src).toContain("onOptionsChange(withFullDefaults(optionDefaults, rec.config.options), { source: 'scheme' })");
-		expect(src).toMatch(/options, onOptionsChange, optionDefaults,/);
+	test('工作台真载一遍:方案里缺哪个参数,交给宿主的那一份就在哪个键上回出厂值;会话里改过的不混进来', ()=>{
+		const { mountPage, pageProps } = require('./helpers/findPage');
+		const { school } = require('./helpers/zeriSchools').SCHOOLS_FOR_TEST.find((x)=>H.wb.toLowerCase().startsWith(x.key));
+		const f = full();
+		const session = fields.reduce((acc, fd)=>({ ...acc, [fd.key]: altValueOf(fd, f) }), { ...f });
+		const spy = jest.spyOn(school.store, 'listSchemes').mockReturnValue(fields.map((fd, i)=>({ id: `s${i}`, name: `缺${fd.key}`, savedAt: '2026-01-01T00:00:00Z', tree: { kind: 'group', children: [] }, config: { options: omit(f, fd.key) } })));
+		const p = pageProps({ options: session, optionDefaults: fullOf(H) });
+		const pg = mountPage(H.wb);
+		pg.render(p);
+		fields.forEach((fd, i)=>{
+			pg.openManager();
+			pg.click(pg.all('button', pg.host).filter((b)=>b.textContent === '载入条件')[i]);
+			const [sent, how] = p.onOptionsChange.mock.calls[i];
+			expect(how).toEqual({ source: 'scheme' });
+			expect([fd.key, sent[fd.key]]).toEqual([fd.key, legacyOf(H, fd.key, f)]);
+			expect(omit(sent, fd.key)).toEqual(omit(f, fd.key));
+		});
+		pg.unmount();
+		spy.mockRestore();
 	});
 });
 

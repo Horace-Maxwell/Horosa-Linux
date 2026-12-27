@@ -13,7 +13,7 @@ export const DIANJI_SCRIPT_VIEWS = Object.freeze([
 ]);
 export function normalizeScriptView(v){ return DIANJI_SCRIPT_VIEWS.some((x)=>x.value === v) ? v : 'orig'; }
 
-const HAN_RE = /[㐀-鿿豈-﫿]/;
+const HAN_RE = /[\u3400-\u9fff\uf900-\ufaff\u{20000}-\u{3FFFF}]/u;
 // 繁 → 简时护住的字:按这个字把整段切开、逐截换、再原样接回(不用私用区占位 —— 用户自己的书里本就可能有私用区字,占位会把它们变成「乾」)
 const KEEP_HANS = ['乾'];
 

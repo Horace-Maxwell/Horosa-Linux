@@ -25,8 +25,7 @@ describe('runSegmentedRemoteScan', ()=>{
 		});
 		expect(bodies[0].startDate).toBe('2026-08-31');
 		expect(bodies[0].endDate).toBe('2026-09-01');
-		expect(bodies[13].endDate).toBe('2027-09-29');
-		expect(bodies[13].endTime).toBe('23:59:59');
+		expect([bodies[13].endDate, bodies[13].endTime]).toEqual(['2027-09-30', '00:00:00']);   // 到 9 月 29 日那一天完
 	});
 
 	it('🔴 跨段界共点合并(分钟差 ≤1);不相邻不合并;pick 保首段', async ()=>{

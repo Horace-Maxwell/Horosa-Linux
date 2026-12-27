@@ -8,7 +8,7 @@ export const C1_BUCKETS = ['user', 'chart', 'global'];
 export const C1 = {
 	id: 'C1', title: '记忆候选复评', group: 'memory', kind: 'quality', timing: 'background', shadowOnly: false,
 	sends: ['被正则选中的那一句用户原话'],
-	help: '自动沉淀候选时,把正则选中的句子再问一次「是不是长期稳定的个人事实或偏好」并归类主体;不像的丢弃,像的带真实置信度进候选区;仍需你确认才入库。',
+	help: '自动沉淀候选时，把正则选中的句子再问一次「是不是长期稳定的个人事实或偏好」并归类主体；不像的丢弃，像的带真实置信度进候选区；仍需你确认才入库。',
 	goldenId: 'C1', defaultThresholds: { act: 0.85, confirm: 0.6, keepMin: 0.3 },
 	buildState(inputs){ return { sentence: text(inputs && inputs.sentence, 1000) }; },
 	buildQuestions(){

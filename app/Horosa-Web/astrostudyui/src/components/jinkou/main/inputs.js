@@ -6,7 +6,7 @@ import * as Constants from '../../../utils/constants';
 import request from '../../../utils/request';
 import { resolveZhangShengKey } from '../../liureng/LRZhangSheng';
 import DateTime from '../../comp/DateTime';
-import { buildJinKouData, fetchJinKouPan, normalizeKinjinkouData } from '../JinKouCalc';
+import { buildJinKouData, fetchJinKouPan, normalizeKinjinkouData, sameFourPositions } from '../JinKouCalc';
 import { resolveJinKouDiFen, normalizeZiFromText } from '../JinKouState';
 import { chartDrawGuardEnabled, stepPrefetchEnabled, kentangCacheEnabled, stepSelectPrefetchEnabled } from '../../../utils/perfFlags';
 import { deriveBenMingFromRunYear, deriveXuSuiFromRunYear, getAppliedBirth } from './runYear';
@@ -321,7 +321,7 @@ export const inputMethods = {
 			const panDay = backendPan && backendPan.ganzhi ? backendPan.ganzhi.day : '';
 			const lrDay = liureng && liureng.nongli ? liureng.nongli.dayGanZi : '';
 			const dayAligned = !panDay || !lrDay || `${panDay}` === `${lrDay}`;
-			result = (isDefault && dayAligned) ? normalizeKinjinkouData(backendPan, local) : local;
+			result = (isDefault && dayAligned && sameFourPositions(backendPan, local)) ? normalizeKinjinkouData(backendPan, local) : local;
 			if(isDefault && !dayAligned){
 				result.daySourceNote = `课时恰在换日处：两种算法的日柱不同（「${panDay}」日 / 「${lrDay}」日），已统一取「${lrDay}」日推算。`;
 			}
@@ -331,7 +331,7 @@ export const inputMethods = {
 				if(backendPan && Array.isArray(backendPan.plates) && backendPan.plates.length){
 					result.plates = backendPan.plates;
 				}else{
-					result.platesNote = '月将或占时未定，三盘环待起课后产出 —— 先以上方四位盘为准';
+					result.platesNote = '月将或占时未定，还没有三盘环';
 				}
 			}
 		}

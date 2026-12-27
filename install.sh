@@ -5,7 +5,7 @@
 #
 # What it does: detects CPU architecture and distribution, downloads the matching package from
 # GitHub Releases (deb / rpm / AppImage), verifies its SHA-256 against the release checksum file,
-# and installs it. In a terminal it first asks which language to use (English / 简体中文 / 繁體中文);
+# and installs it. In a terminal it first asks which language to use (English / 简体中文 / 繁體中文 / 日本語);
 # that choice is used for the rest of the installation and for Horosa itself when it first opens.
 # Without a terminal (CI, scripts) or with -y it does not ask and follows the system language.
 #
@@ -15,10 +15,10 @@
 # 写法约定(给维护者):
 #   · POSIX sh,不用 bash 专有语法(Debian / Ubuntu 的 sh 是 dash);shellcheck -s sh 通过。
 #   · 全部逻辑包在函数里、最后一行才调用:curl | sh 只下到一半时什么都不会执行。
-#   · 三种语言的文案各一个函数(msg_en / msg_zh_hans / msg_zh_hant),键名相同;加文案三处都要加
-#     (CI 的 install-script 任务核对三处键名一致)。
+#   · 四种语言的文案各一个函数(msg_en / msg_zh_hans / msg_zh_hant / msg_ja),键名相同;加文案四处都要加
+#     (CI 的 install-script 任务核对四处键名一致)。
 #   · 语言判定与桌面壳首启同一套规则(gettext 次序:LANGUAGE → LC_ALL → LC_MESSAGES → LANG)。
-#   · 选定的语言写进应用配置目录的 language_handoff,桌面壳下次启动时照办(见 platform/language.rs)。
+#   · 选定的语言写进共享目录的 installer-ui-language.txt,桌面壳下次启动时采用一次(见 shell_text.rs 的 apply_installer_ui_choice)。
 #   · 只依赖 coreutils 与下载器:不用 awk / sed / grep(openSUSE、Fedora 的最小容器里没有 awk)。
 
 set -eu
@@ -44,7 +44,7 @@ Options:
   --user                      Install the AppImage for the current user only
                               (no administrator password; same as --format appimage)
   --version X.Y.Z             Install a specific release (default: latest)
-  --lang zh-CN|zh-TW|en       Language for this installation and for Horosa when it
+  --lang zh-CN|zh-TW|en|ja    Language for this installation and for Horosa when it
                               first opens (default: you are asked; without a
                               terminal, the system language)
   -y, --yes                   Do not ask anything; follow the system language
@@ -60,7 +60,7 @@ NO_COLOR.'
   M_UNKNOWN_OPT="Unknown option: %s (try --help)"
   M_OPT_NEEDS_VALUE="Option %s needs a value"
   M_BAD_FORMAT="Unknown package type: %s (use deb, rpm or appimage)"
-  M_BAD_LANG="Unknown language: %s (use zh-CN, zh-TW or en)"
+  M_BAD_LANG="Unknown language: %s (use zh-CN, zh-TW, en or ja)"
   M_USER_NOT_ROOT="The AppImage is installed into your own account, not the administrator's. Run this again without sudo."
   M_NOT_LINUX="This installer is for Linux. For macOS see https://github.com/Horace-Maxwell/Horosa-MacOS"
   M_BAD_ARCH="Unsupported CPU architecture: %s (Horosa ships for x86_64 and arm64)"
@@ -90,6 +90,7 @@ NO_COLOR.'
   M_NAME_EN="English"
   M_NAME_HANS="Simplified Chinese"
   M_NAME_HANT="Traditional Chinese"
+  M_NAME_JA="Japanese"
   M_PATH_HINT="Note: %s is not on your PATH. Add it, or use the application menu."
   M_FONT_HINT="No Chinese font was found. Chart glyphs need one, for example: %s"
   M_DRY="[dry run] %s"
@@ -102,139 +103,209 @@ NO_COLOR.'
 
 msg_zh_hans() {
   M_TITLE="星阙安装程序"
-  M_HELP='用法:sh install.sh [选项]
+  M_HELP='用法：sh install.sh [选项]
 
-从 GitHub Releases 安装星阙 Linux 版。不带选项时自动为这台电脑挑合适的包:
-deb(Debian / Ubuntu / Mint)、rpm(Fedora / openSUSE),其余发行版(含 Arch)用 AppImage。
+从 GitHub Releases 安装星阙 Linux 版。不带选项时自动为这台电脑挑合适的包：
+deb（Debian / Ubuntu / Mint）、rpm（Fedora / openSUSE），其余发行版（含 Arch）用 AppImage。
 
-选项:
-  --format deb|rpm|appimage   指定包的类型,不自动判断
+选项：
+  --format deb|rpm|appimage   指定包的类型，不自动判断
   --user                      只为当前用户安装 AppImage
-                              (不需要管理员密码;等同于 --format appimage)
-  --version X.Y.Z             安装指定版本(默认:最新版)
-  --lang zh-CN|zh-TW|en       安装过程和星阙首次打开时用哪种语言
-                              (默认:开头会问你;没有终端时跟随系统语言)
-  -y, --yes                   什么都不问,跟随系统语言
-  --from 目录                 用已经下载到该目录的安装包(离线安装)
+                              （不需要管理员密码；等同于 --format appimage）
+  --version X.Y.Z             安装指定版本（默认：最新版）
+  --lang zh-CN|zh-TW|en|ja    安装过程和星阙首次打开时用哪种语言
+                              （默认：开头会问你；没有终端时跟随系统语言）
+  -y, --yes                   什么都不问，跟随系统语言
+  --from 目录                 用已经下载到该目录的安装包（离线安装）
   --base 网址                 从 Releases 页面的镜像下载
-  --dry-run                   只显示会做什么,不改动任何东西
-  --uninstall                 卸载星阙(命盘和设置会保留)
+  --dry-run                   只显示会做什么，不改动任何东西
+  --uninstall                 卸载星阙（命盘和设置会保留）
   -h, --help                  显示这段说明
 
-环境变量:HOROSA_LANG、HOROSA_VERSION、HOROSA_FORMAT、HOROSA_RELEASE_BASE、NO_COLOR。'
+环境变量：HOROSA_LANG、HOROSA_VERSION、HOROSA_FORMAT、HOROSA_RELEASE_BASE、NO_COLOR。'
   M_ERR="出错"
-  M_UNKNOWN_OPT="不认识的选项:%s(用 --help 查看说明)"
+  M_UNKNOWN_OPT="不认识的选项：%s（用 --help 查看说明）"
   M_OPT_NEEDS_VALUE="选项 %s 后面要跟一个值"
-  M_BAD_FORMAT="不认识的包类型:%s(可选 deb、rpm、appimage)"
-  M_BAD_LANG="不认识的语言:%s(可选 zh-CN、zh-TW、en)"
-  M_USER_NOT_ROOT="AppImage 装在你自己的账户里,不是管理员的账户。请去掉 sudo 再运行一次。"
+  M_BAD_FORMAT="不认识的包类型：%s（可选 deb、rpm、appimage）"
+  M_BAD_LANG="不认识的语言：%s（可选 zh-CN、zh-TW、en、ja）"
+  M_USER_NOT_ROOT="AppImage 装在你自己的账户里，不是管理员的账户。请去掉 sudo 再运行一次。"
   M_NOT_LINUX="这个脚本只用于 Linux。macOS 版见 https://github.com/Horace-Maxwell/Horosa-MacOS"
-  M_BAD_ARCH="不支持的处理器架构:%s(星阙提供 x86_64 和 arm64 两种)"
-  M_MUSL="这个系统用的是 musl libc(例如 Alpine)。星阙需要 glibc 2.%s 或更新。"
-  M_OLD_GLIBC="这个系统的 glibc 是 %s。星阙需要 glibc 2.%s 或更新(Ubuntu 22.04、Debian 12、Fedora 37 及之后的版本)。"
+  M_BAD_ARCH="不支持的处理器架构：%s（星阙提供 x86_64 和 arm64 两种）"
+  M_MUSL="这个系统用的是 musl libc（例如 Alpine）。星阙需要 glibc 2.%s 或更新。"
+  M_OLD_GLIBC="这个系统的 glibc 是 %s。星阙需要 glibc 2.%s 或更新（Ubuntu 22.04、Debian 12、Fedora 37 及之后的版本）。"
   M_NEED_DOWNLOADER="没有找到 curl 或 wget。请先装上其中一个再运行。"
-  M_NEED_SHA="没有找到 sha256sum(在 coreutils 包里),无法校验下载的文件。"
-  M_NEED_ROOT="安装 %s 包需要管理员权限,但没有找到 sudo 或 doas。请以 root 身份运行,或加 --user 只为当前用户安装 AppImage。"
-  M_SYSTEM="系统:%s · %s · glibc %s"
-  M_PLAN="将要安装:星阙 %s(%s)"
+  M_NEED_SHA="没有找到 sha256sum（在 coreutils 包里），无法校验下载的文件。"
+  M_NEED_ROOT="安装 %s 包需要管理员权限，但没有找到 sudo 或 doas。请以 root 身份运行，或加 --user 只为当前用户安装 AppImage。"
+  M_SYSTEM="系统：%s · %s · glibc %s"
+  M_PLAN="将要安装：星阙 %s（%s）"
   M_LATEST="最新版"
   M_DOWNLOADING="正在下载 %s"
-  M_DOWNLOAD_FAILED="下载失败:%s"
+  M_DOWNLOAD_FAILED="下载失败：%s"
   M_NOT_IN_DIR="%s 不在 %s 里"
   M_VERIFYING="正在校验文件"
   M_SUM_MISSING="校验和文件里没有 %s 这一项"
-  M_SUM_BAD="%s 的校验和对不上。文件损坏或被改动过,没有安装任何东西。"
+  M_SUM_BAD="%s 的校验和对不上。文件损坏或被改动过，没有安装任何东西。"
   M_SUM_OK="校验通过"
-  M_INSTALLING_PKG="正在用 %s 安装(可能会请你输入密码)"
+  M_INSTALLING_PKG="正在用 %s 安装（可能会请你输入密码）"
   M_INSTALLING_APPIMAGE="正在把 AppImage 安装到 %s"
   M_NO_PKG_TOOL="这个系统上没有找到能安装 %s 包的包管理器。"
   M_DONE="星阙已安装。"
-  M_LAUNCH_MENU="在应用菜单里搜索「星阙」打开,或运行:%s"
-  M_FIRST_RUN="第一次启动会下载排盘引擎(约 700 MB),界面跟随系统语言;在那一页就可以切换语言。"
-  M_FIRST_RUN_LANG="第一次启动会下载排盘引擎(约 700 MB)。界面会是%s;在那一页或者之后在应用里都可以再换。"
-  M_LANG_SET="语言:%s"
+  M_LAUNCH_MENU="在应用菜单里搜索「星阙」打开，或运行：%s"
+  M_FIRST_RUN="第一次启动会下载排盘引擎（约 700 MB），界面跟随系统语言；在那一页就可以切换语言。"
+  M_FIRST_RUN_LANG="第一次启动会下载排盘引擎（约 700 MB）。界面会是%s；在那一页或者之后在应用里都可以再换。"
+  M_LANG_SET="语言：%s"
   M_NAME_EN="英文"
   M_NAME_HANS="简体中文"
   M_NAME_HANT="繁体中文"
-  M_PATH_HINT="提示:%s 不在 PATH 里。把它加进 PATH,或从应用菜单打开。"
-  M_FONT_HINT="没有找到中文字体。盘面上的汉字需要中文字体,例如:%s"
+  M_NAME_JA="日文"
+  M_PATH_HINT="提示：%s 不在 PATH 里。把它加进 PATH，或从应用菜单打开。"
+  M_FONT_HINT="没有找到中文字体。盘面上的汉字需要中文字体，例如：%s"
   M_DRY="[演练] %s"
-  M_DRY_DONE="演练结束,没有下载或改动任何东西。"
-  M_UNINSTALLING="正在卸载星阙(%s)"
-  M_UNINSTALL_NONE="没有发现已安装的星阙(既没有安装包,也没有本脚本装的 AppImage)。"
+  M_DRY_DONE="演练结束，没有下载或改动任何东西。"
+  M_UNINSTALLING="正在卸载星阙（%s）"
+  M_UNINSTALL_NONE="没有发现已安装的星阙（既没有安装包，也没有本脚本装的 AppImage）。"
   M_UNINSTALL_DONE="星阙已卸载。"
-  M_DATA_KEPT="命盘、设置和已下载的排盘引擎都保留着。要一并删除,请手动删掉:"
+  M_DATA_KEPT="命盘、设置和已下载的排盘引擎都保留着。要一并删除，请手动删掉："
 }
 
 msg_zh_hant() {
   M_TITLE="星闕安裝程式"
-  M_HELP='用法:sh install.sh [選項]
+  M_HELP='用法：sh install.sh [選項]
 
-從 GitHub Releases 安裝星闕 Linux 版。不帶選項時自動為這台電腦挑合適的套件:
-deb(Debian / Ubuntu / Mint)、rpm(Fedora / openSUSE),其餘發行版(含 Arch)用 AppImage。
+從 GitHub Releases 安裝星闕 Linux 版。不帶選項時自動為這台電腦挑合適的套件：
+deb（Debian / Ubuntu / Mint）、rpm（Fedora / openSUSE），其餘發行版（含 Arch）用 AppImage。
 
-選項:
-  --format deb|rpm|appimage   指定套件類型,不自動判斷
+選項：
+  --format deb|rpm|appimage   指定套件類型，不自動判斷
   --user                      只為目前使用者安裝 AppImage
-                              (不需要管理員密碼;等同於 --format appimage)
-  --version X.Y.Z             安裝指定版本(預設:最新版)
-  --lang zh-CN|zh-TW|en       安裝過程和星闕首次開啟時用哪種語言
-                              (預設:開頭會問你;沒有終端機時跟隨系統語言)
-  -y, --yes                   什麼都不問,跟隨系統語言
-  --from 目錄                 使用已經下載到該目錄的安裝檔(離線安裝)
+                              （不需要管理員密碼；等同於 --format appimage）
+  --version X.Y.Z             安裝指定版本（預設：最新版）
+  --lang zh-CN|zh-TW|en|ja    安裝過程和星闕首次開啟時用哪種語言
+                              （預設：開頭會問你；沒有終端機時跟隨系統語言）
+  -y, --yes                   什麼都不問，跟隨系統語言
+  --from 目錄                 使用已經下載到該目錄的安裝檔（離線安裝）
   --base 網址                 從 Releases 頁面的鏡像下載
-  --dry-run                   只顯示會做什麼,不變更任何東西
-  --uninstall                 移除星闕(命盤和設定會保留)
+  --dry-run                   只顯示會做什麼，不變更任何東西
+  --uninstall                 移除星闕（命盤和設定會保留）
   -h, --help                  顯示這段說明
 
-環境變數:HOROSA_LANG、HOROSA_VERSION、HOROSA_FORMAT、HOROSA_RELEASE_BASE、NO_COLOR。'
+環境變數：HOROSA_LANG、HOROSA_VERSION、HOROSA_FORMAT、HOROSA_RELEASE_BASE、NO_COLOR。'
   M_ERR="錯誤"
-  M_UNKNOWN_OPT="不認得的選項:%s(用 --help 查看說明)"
+  M_UNKNOWN_OPT="不認得的選項：%s（用 --help 查看說明）"
   M_OPT_NEEDS_VALUE="選項 %s 後面要接一個值"
-  M_BAD_FORMAT="不認得的套件類型:%s(可選 deb、rpm、appimage)"
-  M_BAD_LANG="不認得的語言:%s(可選 zh-CN、zh-TW、en)"
-  M_USER_NOT_ROOT="AppImage 裝在你自己的帳戶裡,不是管理員的帳戶。請去掉 sudo 再執行一次。"
+  M_BAD_FORMAT="不認得的套件類型：%s（可選 deb、rpm、appimage）"
+  M_BAD_LANG="不認得的語言：%s（可選 zh-CN、zh-TW、en、ja）"
+  M_USER_NOT_ROOT="AppImage 裝在你自己的帳戶裡，不是管理員的帳戶。請去掉 sudo 再執行一次。"
   M_NOT_LINUX="這個腳本只用於 Linux。macOS 版見 https://github.com/Horace-Maxwell/Horosa-MacOS"
-  M_BAD_ARCH="不支援的處理器架構:%s(星闕提供 x86_64 和 arm64 兩種)"
-  M_MUSL="這個系統用的是 musl libc(例如 Alpine)。星闕需要 glibc 2.%s 或更新。"
-  M_OLD_GLIBC="這個系統的 glibc 是 %s。星闕需要 glibc 2.%s 或更新(Ubuntu 22.04、Debian 12、Fedora 37 及之後的版本)。"
+  M_BAD_ARCH="不支援的處理器架構：%s（星闕提供 x86_64 和 arm64 兩種）"
+  M_MUSL="這個系統用的是 musl libc（例如 Alpine）。星闕需要 glibc 2.%s 或更新。"
+  M_OLD_GLIBC="這個系統的 glibc 是 %s。星闕需要 glibc 2.%s 或更新（Ubuntu 22.04、Debian 12、Fedora 37 及之後的版本）。"
   M_NEED_DOWNLOADER="找不到 curl 或 wget。請先裝上其中一個再執行。"
-  M_NEED_SHA="找不到 sha256sum(在 coreutils 套件裡),無法驗證下載的檔案。"
-  M_NEED_ROOT="安裝 %s 套件需要管理員權限,但找不到 sudo 或 doas。請以 root 身分執行,或加 --user 只為目前使用者安裝 AppImage。"
-  M_SYSTEM="系統:%s · %s · glibc %s"
-  M_PLAN="將要安裝:星闕 %s(%s)"
+  M_NEED_SHA="找不到 sha256sum（在 coreutils 套件裡），無法驗證下載的檔案。"
+  M_NEED_ROOT="安裝 %s 套件需要管理員權限，但找不到 sudo 或 doas。請以 root 身分執行，或加 --user 只為目前使用者安裝 AppImage。"
+  M_SYSTEM="系統：%s · %s · glibc %s"
+  M_PLAN="將要安裝：星闕 %s（%s）"
   M_LATEST="最新版"
   M_DOWNLOADING="正在下載 %s"
-  M_DOWNLOAD_FAILED="下載失敗:%s"
+  M_DOWNLOAD_FAILED="下載失敗：%s"
   M_NOT_IN_DIR="%s 不在 %s 裡"
   M_VERIFYING="正在驗證檔案"
   M_SUM_MISSING="校驗碼檔案裡沒有 %s 這一項"
-  M_SUM_BAD="%s 的校驗碼不符。檔案損壞或被改動過,沒有安裝任何東西。"
+  M_SUM_BAD="%s 的校驗碼不符。檔案損壞或被改動過，沒有安裝任何東西。"
   M_SUM_OK="驗證通過"
-  M_INSTALLING_PKG="正在用 %s 安裝(可能會請你輸入密碼)"
+  M_INSTALLING_PKG="正在用 %s 安裝（可能會請你輸入密碼）"
   M_INSTALLING_APPIMAGE="正在把 AppImage 安裝到 %s"
   M_NO_PKG_TOOL="這個系統上找不到能安裝 %s 套件的套件管理程式。"
   M_DONE="星闕已安裝。"
-  M_LAUNCH_MENU="在應用程式選單裡搜尋「星闕」開啟,或執行:%s"
-  M_FIRST_RUN="第一次啟動會下載排盤引擎(約 700 MB),介面跟隨系統語言;在那一頁就可以切換語言。"
-  M_FIRST_RUN_LANG="第一次啟動會下載排盤引擎(約 700 MB)。介面會是%s;在那一頁或者之後在應用程式裡都可以再換。"
-  M_LANG_SET="語言:%s"
+  M_LAUNCH_MENU="在應用程式選單裡搜尋「星闕」開啟，或執行：%s"
+  M_FIRST_RUN="第一次啟動會下載排盤引擎（約 700 MB），介面跟隨系統語言；在那一頁就可以切換語言。"
+  M_FIRST_RUN_LANG="第一次啟動會下載排盤引擎（約 700 MB）。介面會是%s；在那一頁或者之後在應用程式裡都可以再換。"
+  M_LANG_SET="語言：%s"
   M_NAME_EN="英文"
   M_NAME_HANS="簡體中文"
   M_NAME_HANT="繁體中文"
-  M_PATH_HINT="提示:%s 不在 PATH 裡。把它加進 PATH,或從應用程式選單開啟。"
-  M_FONT_HINT="找不到中文字型。盤面上的漢字需要中文字型,例如:%s"
+  M_NAME_JA="日文"
+  M_PATH_HINT="提示：%s 不在 PATH 裡。把它加進 PATH，或從應用程式選單開啟。"
+  M_FONT_HINT="找不到中文字型。盤面上的漢字需要中文字型，例如：%s"
   M_DRY="[演練] %s"
-  M_DRY_DONE="演練結束,沒有下載或變更任何東西。"
-  M_UNINSTALLING="正在移除星闕(%s)"
-  M_UNINSTALL_NONE="沒有發現已安裝的星闕(既沒有套件,也沒有本腳本裝的 AppImage)。"
+  M_DRY_DONE="演練結束，沒有下載或變更任何東西。"
+  M_UNINSTALLING="正在移除星闕（%s）"
+  M_UNINSTALL_NONE="沒有發現已安裝的星闕（既沒有套件，也沒有本腳本裝的 AppImage）。"
   M_UNINSTALL_DONE="星闕已移除。"
-  M_DATA_KEPT="命盤、設定和已下載的排盤引擎都保留著。要一併刪除,請手動刪掉:"
+  M_DATA_KEPT="命盤、設定和已下載的排盤引擎都保留著。要一併刪除，請手動刪掉："
+}
+
+msg_ja() {
+  M_TITLE="星闕（Horosa）インストーラー"
+  M_HELP='使い方：sh install.sh [オプション]
+
+GitHub Releases から Linux 版の星闕（Horosa）をインストールします。オプションを付けなければ、
+このコンピュータに合うパッケージを自動で選びます。deb（Debian / Ubuntu / Mint）、
+rpm（Fedora / openSUSE）、それ以外（Arch を含む）は AppImage です。
+
+オプション：
+  --format deb|rpm|appimage   パッケージの種類を指定する（自動判定しない）
+  --user                      現在のユーザーだけに AppImage をインストールする
+                              （管理者パスワードは不要。--format appimage と同じ）
+  --version X.Y.Z             指定したバージョンを入れる（既定：最新版）
+  --lang zh-CN|zh-TW|en|ja    インストール中と、星闕を初めて開くときの言語
+                              （既定：最初に質問する。端末がなければシステムの言語）
+  -y, --yes                   何も質問せず、システムの言語に従う
+  --from フォルダー           ダウンロード済みのファイルを使う（オフライン）
+  --base URL                  Releases ページのミラーからダウンロードする
+  --dry-run                   何をするかだけを表示し、何も変更しない
+  --uninstall                 星闕を削除する（出生図と設定は残る）
+  -h, --help                  この説明を表示する
+
+環境変数：HOROSA_LANG、HOROSA_VERSION、HOROSA_FORMAT、HOROSA_RELEASE_BASE、NO_COLOR。'
+  M_ERR="エラー"
+  M_UNKNOWN_OPT="不明なオプションです：%s（--help で説明を表示）"
+  M_OPT_NEEDS_VALUE="オプション %s には値が必要です"
+  M_BAD_FORMAT="不明なパッケージの種類です：%s（deb、rpm、appimage のいずれか）"
+  M_BAD_LANG="不明な言語です：%s（zh-CN、zh-TW、en、ja のいずれか）"
+  M_USER_NOT_ROOT="AppImage は管理者ではなく、ご自身のアカウントに入れます。sudo を付けずにもう一度実行してください。"
+  M_NOT_LINUX="このスクリプトは Linux 専用です。macOS 版は https://github.com/Horace-Maxwell/Horosa-MacOS をご覧ください"
+  M_BAD_ARCH="対応していない CPU アーキテクチャです：%s（x86_64 と arm64 に対応）"
+  M_MUSL="このシステムは musl libc を使っています（Alpine など）。星闕には glibc 2.%s 以降が必要です。"
+  M_OLD_GLIBC="このシステムの glibc は %s です。星闕には glibc 2.%s 以降が必要です（Ubuntu 22.04、Debian 12、Fedora 37 以降）。"
+  M_NEED_DOWNLOADER="curl も wget も見つかりません。どちらかをインストールしてから、もう一度実行してください。"
+  M_NEED_SHA="sha256sum が見つからないため（coreutils パッケージに含まれます）、ダウンロードしたファイルを検証できません。"
+  M_NEED_ROOT="%s パッケージのインストールには管理者権限が必要ですが、sudo も doas も見つかりません。root で実行するか、--user を付けて AppImage を自分のアカウントだけに入れてください。"
+  M_SYSTEM="システム：%s · %s · glibc %s"
+  M_PLAN="インストールするもの：星闕 %s（%s）"
+  M_LATEST="最新版"
+  M_DOWNLOADING="%s をダウンロードしています"
+  M_DOWNLOAD_FAILED="ダウンロードに失敗しました：%s"
+  M_NOT_IN_DIR="%s が %s にありません"
+  M_VERIFYING="ファイルを検証しています"
+  M_SUM_MISSING="チェックサムのファイルに %s がありません"
+  M_SUM_BAD="%s のチェックサムが一致しません。ファイルが壊れているか、改変されています。何もインストールしていません。"
+  M_SUM_OK="検証に成功しました"
+  M_INSTALLING_PKG="%s でインストールしています（パスワードを求められることがあります）"
+  M_INSTALLING_APPIMAGE="AppImage を %s にインストールしています"
+  M_NO_PKG_TOOL="%s パッケージを扱えるパッケージマネージャーが見つかりません。"
+  M_DONE="星闕をインストールしました。"
+  M_LAUNCH_MENU="アプリケーションメニューで「Horosa」を検索して開くか、次を実行してください：%s"
+  M_FIRST_RUN="初回起動時に計算エンジン（約 700 MB）をダウンロードします。表示言語はシステムに従い、その画面で切り替えられます。"
+  M_FIRST_RUN_LANG="初回起動時に計算エンジン（約 700 MB）をダウンロードします。表示言語は%sです。その画面でも、後からアプリの中でも変更できます。"
+  M_LANG_SET="言語：%s"
+  M_NAME_EN="英語"
+  M_NAME_HANS="簡体字中国語"
+  M_NAME_HANT="繁体字中国語"
+  M_NAME_JA="日本語"
+  M_PATH_HINT="ヒント：%s が PATH にありません。PATH に追加するか、アプリケーションメニューから開いてください。"
+  M_FONT_HINT="中国語フォントが見つかりません。盤面の漢字の表示に必要です。例：%s"
+  M_DRY="[予行] %s"
+  M_DRY_DONE="予行を終わりました。ダウンロードも変更もしていません。"
+  M_UNINSTALLING="星闕を削除しています（%s）"
+  M_UNINSTALL_NONE="インストール済みの星闕が見つかりません（パッケージも、このスクリプトで入れた AppImage もありません）。"
+  M_UNINSTALL_DONE="星闕を削除しました。"
+  M_DATA_KEPT="出生図、設定、ダウンロード済みの計算エンジンは残してあります。まとめて消すときは、次を手動で削除してください："
 }
 
 # ───────────────────────────── language ─────────────────────────────
 
-# One locale name → hans / hant / en / "" (not recognised). Accepts POSIX (zh_TW.UTF-8) and BCP 47 (zh-Hant-HK).
+# One locale name → hans / hant / en / ja / "" (not recognised). Accepts POSIX (zh_TW.UTF-8) and BCP 47 (zh-Hant-HK).
 lang_of() {
   lo_tag=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
   lo_tag=${lo_tag%%.*}
@@ -245,6 +316,7 @@ lang_of() {
       case "$lo_tag" in *hans*) echo hans ;; *) echo hant ;; esac ;;
     zh | zh[_@-]* | cmn*) echo hans ;;
     en | en[_@-]*) echo en ;;
+    ja | ja[_@-]*) echo ja ;;
     *) echo "" ;;
   esac
 }
@@ -258,7 +330,7 @@ detect_lang() {
   dl_base=${dl_base%%.*}
   dl_base=${dl_base%%@*}
   case "$dl_base" in "" | c | posix) echo en; return ;; esac
-  # Chinese text needs a UTF-8 terminal; in any other charset fall back to English
+  # Chinese and Japanese text needs a UTF-8 terminal; in any other charset fall back to English
   case "$(printf '%s' "$dl_locale" | tr '[:upper:]' '[:lower:]')" in
     *.utf8* | *.utf-8*) ;;
     *.*) echo en; return ;;
@@ -283,11 +355,12 @@ load_messages() {
   case "$1" in
     hans) msg_zh_hans ;;
     hant) msg_zh_hant ;;
+    ja) msg_ja ;;
     *) msg_en ;;
   esac
 }
 
-# Can this terminal show Chinese? Yes unless the locale names a charset other than UTF-8, or is plain C / POSIX.
+# Can this terminal show Chinese and Japanese? Yes unless the locale names a charset other than UTF-8, or is plain C / POSIX.
 term_utf8() {
   tu_locale=${LC_ALL:-}
   [ -n "$tu_locale" ] || tu_locale=${LC_CTYPE:-}
@@ -299,11 +372,12 @@ term_utf8() {
   esac
 }
 
-# The name of language $1 (hans / hant / en) in the language currently loaded
+# The name of language $1 (hans / hant / en / ja) in the language currently loaded
 lang_name() {
   case "$1" in
     hans) printf '%s' "$M_NAME_HANS" ;;
     hant) printf '%s' "$M_NAME_HANT" ;;
+    ja) printf '%s' "$M_NAME_JA" ;;
     *) printf '%s' "$M_NAME_EN" ;;
   esac
 }
@@ -313,6 +387,7 @@ lang_name() {
 app_config_dir() {
   CONFIG_OWNER=""
   CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/$APP_ID"
+  SHARED_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/Horosa"
   if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && have getent; then
     ac_entry=$(getent passwd "$SUDO_USER" 2>/dev/null) || ac_entry=""
     ac_home=""
@@ -325,13 +400,14 @@ EOF
     : "${ac_f1:-}${ac_f2:-}${ac_f3:-}${ac_f4:-}${ac_f5:-}${ac_f7:-}" # 只要第 6 段
     if [ -n "$ac_home" ] && [ -d "$ac_home" ]; then
       CONFIG_DIR="$ac_home/.config/$APP_ID"
+      SHARED_DIR="$ac_home/.local/share/Horosa"
       CONFIG_OWNER=$SUDO_USER
       OWNER_HOME=$ac_home
     fi
   fi
 }
 
-# The language Horosa is already using on this account: hans / hant / en, or "" if it has never been opened.
+# The language Horosa is already using on this account: hans / hant / en / ja, or "" if it has never been opened.
 existing_app_lang() {
   ea_lang=""
   if [ -f "$CONFIG_DIR/shell_script" ]; then
@@ -363,22 +439,22 @@ read_answer() {
   printf '%s' "$ra_line"
 }
 
-# ask_language DEFAULT → sets CHOSEN_LANG (hans / hant / en). The question is shown in all three languages,
+# ask_language DEFAULT → sets CHOSEN_LANG (hans / hant / en / ja). The question is shown in all four languages,
 # because the answer is what decides which one to speak. Enter keeps the default.
 ask_language() {
   al_default=$1
-  case "$al_default" in hans) al_num=2 ;; hant) al_num=3 ;; *) al_default=en al_num=1 ;; esac
+  case "$al_default" in hans) al_num=2 ;; hant) al_num=3 ;; ja) al_num=4 ;; *) al_default=en al_num=1 ;; esac
   al_try=0
   while :; do
     echo
     if term_utf8; then
-      printf '%s\n' "${C_BOLD}Language · 语言 · 語言${C_OFF}"
-      printf '%s\n' "  1) English" "  2) 简体中文" "  3) 繁體中文"
-      printf '%s' "Enter 1, 2 or 3 · 输入 1、2 或 3 · 輸入 1、2 或 3 [$al_num]: "
+      printf '%s\n' "${C_BOLD}Language · 语言 · 語言 · 言語${C_OFF}"
+      printf '%s\n' "  1) English" "  2) 简体中文" "  3) 繁體中文" "  4) 日本語"
+      printf '%s' "Enter 1-4 · 输入 1-4 · 輸入 1-4 · 1-4 を入力 [$al_num]: "
     else
       printf '%s\n' "${C_BOLD}Language${C_OFF}"
-      printf '%s\n' "  1) English" "  2) Chinese (Simplified)" "  3) Chinese (Traditional)"
-      printf '%s' "Enter 1, 2 or 3 [$al_num]: "
+      printf '%s\n' "  1) English" "  2) Chinese (Simplified)" "  3) Chinese (Traditional)" "  4) Japanese"
+      printf '%s' "Enter 1-4 [$al_num]: "
     fi
     al_reply=$(read_answer | tr -d ' \t\r' | tr '[:upper:]' '[:lower:]')
     case "$al_reply" in
@@ -386,6 +462,7 @@ ask_language() {
       1 | e | english) CHOSEN_LANG=en ;;
       2 | s | cn | simplified | 简* | 簡*) CHOSEN_LANG=hans ;;
       3 | t | tw | hk | traditional | 繁*) CHOSEN_LANG=hant ;;
+      4 | j | jp | japanese | 日*) CHOSEN_LANG=ja ;;
       *) CHOSEN_LANG=$(lang_of "$al_reply") ;;
     esac
     [ -z "$CHOSEN_LANG" ] || break
@@ -398,33 +475,37 @@ ask_language() {
   echo
 }
 
-# Hand the chosen language to the desktop app: it reads this file the next time it starts, switches to that
-# language (first-run screen and main window alike) and removes the file. Never fatal: the app then simply
-# follows the system language, as it does after a double-click install.
-write_language_handoff() {
+own() { [ -z "$CONFIG_OWNER" ] || chown -h "$CONFIG_OWNER:" "$1" 2>/dev/null || true; }
+
+# make_dir DIR — like mkdir -p, but every directory created under sudo belongs to the person, not to root
+make_dir() {
+  [ ! -d "$1" ] || return 0
+  make_dir "${1%/*}" && mkdir "$1" 2>/dev/null && own "$1"
+}
+
+# Hand the chosen language to the desktop app: line 1 is the language, line 2 an id. The app adopts each id once,
+# so a language changed later inside the app stays. Never fatal: the app then follows the system language.
+write_language_choice() {
   [ -n "$APP_LANG" ] || return 0
-  wl_file="$CONFIG_DIR/language_handoff"
+  wl_file="$SHARED_DIR/installer-ui-language.txt"
   wl_current=""
   if [ -f "$CONFIG_DIR/shell_script" ]; then
     IFS= read -r wl_current <"$CONFIG_DIR/shell_script" || true
   fi
   if [ "$wl_current" = "$APP_LANG" ]; then
-    # Already the app's language. Drop an older, different choice that was never picked up.
-    if [ -f "$wl_file" ] && ! file_has_line "$wl_file" adopt; then run rm -f "$wl_file"; fi
+    # Already the app's language: drop an older, different choice that was never picked up
+    [ ! -f "$wl_file" ] || run rm -f "$wl_file"
     return 0
   fi
   if [ "$DRY_RUN" = 1 ]; then
     say "$M_DRY" "$wl_file ← $APP_LANG"
     return 0
   fi
-  wl_made=""
-  [ -d "${CONFIG_DIR%/*}" ] || wl_made=${CONFIG_DIR%/*}
-  mkdir -p "$CONFIG_DIR" 2>/dev/null || return 0
-  printf '%s\n' "$APP_LANG" >"$wl_file" 2>/dev/null || return 0
-  if [ -n "$CONFIG_OWNER" ]; then
-    # shellcheck disable=SC2086
-    chown "$CONFIG_OWNER:" $wl_made "$CONFIG_DIR" "$wl_file" 2>/dev/null || true
-  fi
+  make_dir "$SHARED_DIR" || return 0
+  # a fresh file, never written through an existing link
+  rm -f "$wl_file" 2>/dev/null || return 0
+  (set -C && printf '%s\n%s-%s\n' "$APP_LANG" "$(date +%s)" "$$" >"$wl_file") 2>/dev/null || return 0
+  own "$wl_file"
 }
 
 # ───────────────────────────── output ─────────────────────────────
@@ -695,12 +776,14 @@ Name[zh_CN]=星阙
 Name[zh_TW]=星闕
 Name[zh_HK]=星闕
 Name[zh_MO]=星闕
+Name[ja]=星闕
 Comment=Astrology and divination workstation
 Comment[zh]=中西术数排盘工作站
 Comment[zh_CN]=中西术数排盘工作站
 Comment[zh_TW]=中西術數排盤工作站
 Comment[zh_HK]=中西術數排盤工作站
 Comment[zh_MO]=中西術數排盤工作站
+Comment[ja]=占星術・東洋占術ワークステーション
 StartupWMClass=horosa-desktop-installer
 Terminal=false
 DESKTOP
@@ -823,7 +906,7 @@ do_install() {
     rpm) install_rpm ;;
     appimage) install_appimage ;;
   esac
-  write_language_handoff
+  write_language_choice
 
   echo
   if [ "$DRY_RUN" = 1 ]; then
@@ -894,8 +977,8 @@ do_uninstall() {
   case "$(app_command_target)" in
     "$AI_FILE" | /usr/bin/horosa-desktop-installer) run rm -f "$AI_BIN" ;;
   esac
-  # 安装时留给应用、还没被取走的语言交接文件是本脚本的东西,一并收走
-  [ ! -f "$CONFIG_DIR/language_handoff" ] || run rm -f "$CONFIG_DIR/language_handoff"
+  # 安装时留给应用的语言选择是本脚本的东西,一并收走
+  [ ! -f "$SHARED_DIR/installer-ui-language.txt" ] || run rm -f "$SHARED_DIR/installer-ui-language.txt"
   echo
   if [ "$DRY_RUN" = 1 ]; then
     say "$M_DRY_DONE"

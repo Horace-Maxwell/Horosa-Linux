@@ -1,0 +1,22 @@
+diff --git a/Horosa-Web/astrostudyui/src/utils/aiExport/report/pdfMerge.js b/Horosa-Web/astrostudyui/src/utils/aiExport/report/pdfMerge.js
+--- a/Horosa-Web/astrostudyui/src/utils/aiExport/report/pdfMerge.js
++++ b/Horosa-Web/astrostudyui/src/utils/aiExport/report/pdfMerge.js
+@@ -67,11 +67,13 @@
+ 	const out = await PDFDocument.create();
+ 	for(let i = 0; i < pages.length; i += 1){
+ 		const one = await PDFDocument.load(b64ToBytes(pages[i]));
+-		const [p] = await out.copyPages(one, [0]);
+-		const { width, height } = p.getSize();
+-		p.scaleContent(size[0] / width, size[1] / height);
+-		p.setSize(size[0], size[1]);
+-		out.addPage(p);
++		// Linux 一次给一份多页的,macOS 每页一份
++		(await out.copyPages(one, one.getPageIndices())).forEach((p)=>{
++			const { width, height } = p.getSize();
++			p.scaleContent(size[0] / width, size[1] / height);
++			p.setSize(size[0], size[1]);
++			out.addPage(p);
++		});
+ 	}
+ 	repairFonts(out);
+ 	addOutline(out, marks);

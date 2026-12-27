@@ -100,7 +100,7 @@ def test_return_shape_and_note():
         'available', 'lagnaSign', 'sunSign', 'moonSign', 'rows', 'note',
     }
     assert res['note'] == (
-        'Sudarshana Chakra 三盘合参:命宫/太阳/月亮分别为上升,同断一事三方印证'
+        'Sudarshana Chakra 三盘合参：命宫/太阳/月亮分别为上升，同断一事三方印证'
     )
     row = res['rows'][0]
     assert set(row.keys()) == {

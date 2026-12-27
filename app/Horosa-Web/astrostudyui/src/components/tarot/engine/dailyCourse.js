@@ -1,5 +1,5 @@
-// 日课引擎(TP8,轻量拍板版):确定性今日牌 + 本地日志纯函数 + 统计。存储 IO 在组件层(localStorage 单键)。
-// 今日牌种子 = `daily|日期|生辰种子|牌组`——同日同人同牌组恒同一张,可复现;跨日自然轮转。
+// 日课引擎:今日牌 + 本地日志纯函数 + 统计。
+// 今日牌真随机抽定:当天头一回按下时取一段真随机记录存在本机,当天同一牌组再看都是这一张;跨日重抽。
 import { CORE78 } from '../decks/core78.js';
 import { isTrumpArcana } from './arcana.js'; // 王牌判据单一真值源(零依赖叶子)
 import { safeJsonParseFromStorage, safeJsonStringifyToStorage } from '../../../utils/safeStorage';
@@ -7,8 +7,20 @@ import { safeJsonParseFromStorage, safeJsonStringifyToStorage } from '../../../u
 export const DAILY_LOG_KEY = 'horosa.tarot.dailyLog';
 export const DAILY_LOG_CAP = 730; // 两年滚动
 
-export function buildDailySeed(dateStr, baseSeed, deckId){
-	return `daily|${dateStr}|${baseSeed || 'anon'}|${deckId || 'rws'}`;
+export const DAILY_DRAW_KEY = 'horosa.tarot.dailyDraw';
+
+/** 今天这副牌抽定的那段随机记录;还没抽回 '' */
+export function loadDailySeed(dateStr, deckId){
+	const it = safeJsonParseFromStorage(DAILY_DRAW_KEY);
+	const seed = it && it.d === dateStr && it.seeds ? it.seeds[deckId] : '';
+	return typeof seed === 'string' ? seed : '';
+}
+/** 抽定今天的牌。当天已经抽过的不改;存不进去回 false */
+export function drawDailySeed(dateStr, deckId, seed){
+	if(loadDailySeed(dateStr, deckId)){ return true; }
+	const it = safeJsonParseFromStorage(DAILY_DRAW_KEY);
+	const seeds = it && it.d === dateStr && it.seeds ? it.seeds : {};
+	return safeJsonStringifyToStorage(DAILY_DRAW_KEY, { d: dateStr, seeds: { ...seeds, [deckId]: seed } });
 }
 
 // 追加/覆盖一条日志(同日同牌组覆盖;超上限裁最旧)。entry={d:'YYYY-MM-DD', deck, sid, rev}

@@ -208,17 +208,11 @@ class Paipan:
                 wuxing.append(i)
         wang = None
         if len(wuxing) == 4:
-            wuxing1 = wuxing.copy()
-            # 不受克者为旺
-            for i in wuxing1:
-                if self.db2cdata.get_wuxing_shengke(i, return_type='克') in wuxing1:
-                    wuxing1.remove(i)
+            # 不受克者为旺(对着课内全部五行判,不边判边删)
+            wuxing1 = [i for i in wuxing if self.db2cdata.get_wuxing_shengke(i, return_type='克') not in wuxing]
             wang = wuxing1[0]
         if len(wuxing) == 3:
-            wuxing1 = wuxing.copy()
-            for i in wuxing1:
-                if self.db2cdata.get_wuxing_shengke(i, return_type='克') in wuxing1:
-                    wuxing1.remove(i)
+            wuxing1 = [i for i in wuxing if self.db2cdata.get_wuxing_shengke(i, return_type='克') not in wuxing]
             # 2个不受克者，克他爻者为旺
             if len(wuxing1) > 1:
                 for i in wuxing1:

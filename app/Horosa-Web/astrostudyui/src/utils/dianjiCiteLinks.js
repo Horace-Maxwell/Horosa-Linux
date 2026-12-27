@@ -67,22 +67,20 @@ export function requestOpenDianjiAt(at, navigate){
 	if(typeof navigate === 'function'){ navigate('dianji'); }
 	return true;
 }
+// 打开典籍并在全文里找这几个字
+export function requestDianjiSearch(query, navigate){
+	const q = `${query || ''}`.trim();
+	if(!q){ return false; }
+	pending = { search: q };
+	try{ window.dispatchEvent(new CustomEvent(DIANJI_OPEN_EVENT, { detail: pending })); }catch(e){ /* 没有窗口:只记 pending */ }
+	if(typeof navigate === 'function'){ navigate('dianji'); }
+	return true;
+}
 
 // ── 回答里的〔典N〕→ 引文芯片 ──
 // citeNos = { N: { key, name, text } }(N = 引文的永久编号);fold = 繁体专用字折回简体(核对引文用,可缺)。
 // 每个芯片按出现先后配上它前面那段「原文」的核对结果:✓ 与原文逐字一致 / ⚠ 原文里找不到 / 无引号 = 只标出处。
 // 点芯片:有定位键的打开典籍那一段(data-dianji-cite,与书名链接同一个委托处理)。代码块、已有链接里的不动。
-
-export function citeChipStatuses(content, citeNos, fold){
-	return citeMarksIn(content).map((m)=>{
-		const c = citeNos && citeNos[m.n];
-		if(!c){ return { n: m.n, state: 'unknown' }; }
-		if(!m.quote){ return { n: m.n, state: 'plain' }; }
-		const r = checkQuote(m.quote, c.text, fold);
-		if(r.ok === null){ return { n: m.n, state: 'plain' }; }
-		return { n: m.n, state: r.ok ? 'ok' : 'bad', missing: r.missing };
-	});
-}
 
 // 核对就地做:每个芯片取「渲染出来的文字里、它前面那段」去核(与芯片放在哪一处是同一份文字),
 // 不再按原 Markdown 先数一张序号表 —— 那样代码块 / 链接里的〔典N〕会让后面的芯片配错核对结果,给编造的原文打上 ✓。
@@ -102,6 +100,14 @@ export const CITE_CARD_EXCERPT = 240;
 export function citeCardExcerpt(text){
 	const s = `${text || ''}`.replace(/\s+/g, ' ').trim();
 	return s.length > CITE_CARD_EXCERPT ? `${s.slice(0, CITE_CARD_EXCERPT)}…` : s;
+}
+// 在典籍的「AI」页问过的那些回答:〔典N〕是那一问自己的编号(1 = 选中的原文),存在同一问的提问消息上,
+// 不是引文的永久编号 —— 拿永久编号去对会指到别的书。回那一问带的几处原文;不是典籍页问的回 null。
+export function dianjiTurnCites(messages, item){
+	const id = item && item.dianji ? item.dianji.id : '';
+	if(!id){ return null; }
+	const ask = (messages || []).find((m)=>m && m.role === 'user' && m.dianji && m.dianji.id === id);
+	return (ask && ask.dianji.cites) || {};
 }
 export function linkDianjiCiteChips(html, content, citeNos, fold){
 	if(!html || `${html}`.indexOf('〔典') < 0){ return html || ''; }
@@ -123,13 +129,13 @@ export function linkDianjiCiteChips(html, content, citeNos, fold){
 			const c = citeNos && citeNos[Number(num)];
 			// 出处卡(悬停 / 键盘聚焦弹出,可移上去、Esc 收起,见 components/dianji/DianJiCiteCard)读芯片上的 data-cite-*;不用原生 title
 			// (原生提示移不上去、键盘聚焦看不到核对结果)。不可点的芯片也能 Tab 到,好让键盘读到卡。
-			if(!c){ return `<span class="dianji-cite-chip is-unknown" tabindex="0" role="note" data-cite-n="${esc(num)}" data-cite-state="unknown" data-cite-note="${esc(`编号 ${num} 不是你引过的典籍原文`)}" aria-label="${esc(`典${num}:编号 ${num} 不是你引过的典籍原文`)}">典${esc(num)}?</span>`; }
-			const note = s.state === 'ok' ? '✓ 引文与原文逐字一致' : (s.state === 'bad' ? `⚠ 这段引文在原文里找不到:${(s.missing || []).join('、').slice(0, 60)}` : '只标了出处(前面没有引号里的原文可核对)');
+			if(!c){ return `<span class="dianji-cite-chip is-unknown" tabindex="0" role="note" data-cite-n="${esc(num)}" data-cite-state="unknown" data-cite-note="${esc(`编号 ${num} 不是你引过的典籍原文`)}" aria-label="${esc(`典${num}：编号 ${num} 不是你引过的典籍原文`)}">典${esc(num)}?</span>`; }
+			const note = s.state === 'ok' ? '✓ 引文与原文逐字一致' : (s.state === 'bad' ? `⚠ 这段引文在原文里找不到：${(s.missing || []).join('、').slice(0, 60)}` : '只标了出处(前面没有引号里的原文可核对)');
 			const open = c.key && KEY_OK.test(c.key) && parseCiteKey(c.key) ? ` href="#" data-dianji-cite="${esc(c.key)}"` : '';
 			const tag = open ? 'a' : 'span';
 			const focus = open ? '' : ' tabindex="0" role="note"';
 			const excerpt = citeCardExcerpt(c.text);
-			return `<${tag} class="dianji-cite-chip is-${s.state}"${open}${focus} data-cite-n="${esc(num)}" data-cite-state="${esc(s.state)}" data-cite-name="${esc(c.name || '')}" data-cite-note="${esc(note)}"${excerpt ? ` data-cite-text="${esc(excerpt)}"` : ''}${open ? ' data-cite-open="1"' : ''} aria-label="${esc(`引文 典${num}:${c.name || ''}。${note}`)}">典${esc(num)}${s.state === 'bad' ? ' ⚠' : (s.state === 'ok' ? ' ✓' : '')}</${tag}>`;
+			return `<${tag} class="dianji-cite-chip is-${s.state}"${open}${focus} data-cite-n="${esc(num)}" data-cite-state="${esc(s.state)}" data-cite-name="${esc(c.name || '')}" data-cite-note="${esc(note)}"${excerpt ? ` data-cite-text="${esc(excerpt)}"` : ''}${open ? ' data-cite-open="1"' : ''} aria-label="${esc(`引文 典${num}：${c.name || ''}。${note}`)}">典${esc(num)}${s.state === 'bad' ? ' ⚠' : (s.state === 'ok' ? ' ✓' : '')}</${tag}>`;
 		});
 	}).join('');
 }

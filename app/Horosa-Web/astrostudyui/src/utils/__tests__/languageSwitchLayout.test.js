@@ -119,9 +119,9 @@ describe('补上的译文', ()=>{
 	});
 
 	it('卦名一格的「否」是否卦', ()=>{
-		const { guaNameScope } = require('../../components/kinastro/main/snapshot');
-		expect(toEn('否', guaNameScope('卦名'))).toBe('Pi');
-		expect(guaNameScope('性别')).toBeUndefined();
+		const { rowScopes } = require('../../components/kinastro/main/rowPieces');
+		expect(toEn('否', rowScopes('卦象', '卦名').value)).toBe('Pi');
+		expect(rowScopes('起盘', '性别')).toEqual({});
 	});
 });
 

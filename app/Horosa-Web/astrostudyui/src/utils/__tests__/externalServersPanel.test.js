@@ -54,17 +54,17 @@ describe('外部 MCP 服务器子面板', ()=>{
 	beforeEach(()=>{ window.localStorage.clear(); bridge.clients = []; bridge.connectTools = TOOLS; unregisterAllExternalTools(); setAgentEnabled(true); host = document.createElement('div'); document.body.appendChild(host); });
 	afterEach(()=>{ act(()=>{ ReactDOM.unmountComponentAtNode(host); }); host.remove(); document.body.innerHTML = ''; unregisterAllExternalTools(); window.localStorage.clear(); });
 
-	test('🔴 总开关(确认弹窗)→ HTTP 服务器弹窗 → 保存:令牌只进壳侧 upsert、正文不回显、行出现;连接并检测:两只读准入一写入拒;目录多出 ext_ 只读工具;断开/删除注销', async ()=>{
+	test('🔴 总开关(确认弹窗)→ HTTP 服务器弹窗 → 保存:令牌只进壳侧 upsert、正文不回显、行出现;连接并检测:两只读准入一写入拒;目录多出 ext_ 只读工具；断开/删除注销', async ()=>{
 		await act(async ()=>{ ReactDOM.render(<ExternalServersPanel />, host); await new Promise((r)=>setTimeout(r, 0)); });
 		await flush();
 		expect(isExternalToolsEnabled()).toBe(false);
-		expect(host.querySelector('[data-ext-server-add="1"]')).toBeFalsy();   // 关着:不露添加钮
+		expect(host.querySelector('[data-ext-server-add="1"]').disabled).toBe(true);   // 关着:看得见、不能点
 		await click(host.querySelector('[data-external-tools-switch="1"]'));
-		const ok = btnByText(document.body, '我知道了,打开');
+		const ok = btnByText(document.body, '我知道了，打开');
 		expect(ok).toBeTruthy();
 		await click(ok);
 		expect(isExternalToolsEnabled()).toBe(true);
-		expect(host.querySelector('[data-ext-server-add="1"]')).toBeTruthy();
+		expect(host.querySelector('[data-ext-server-add="1"]').disabled).toBe(false);
 		await click(host.querySelector('[data-ext-server-add="1"]'));
 		const modal = document.querySelector('[data-ext-server-modal="1"]');
 		expect(modal).toBeTruthy();

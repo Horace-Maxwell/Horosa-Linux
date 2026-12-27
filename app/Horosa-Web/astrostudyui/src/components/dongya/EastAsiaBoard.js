@@ -1,11 +1,17 @@
-// 东亚诸术中栏图:随页签换图。藏占=八方八卦围九宫;蒙古=十二支环;算命学=三柱;九星=九宫飞星;洛书=身形九格;易卦=星与卦。
+// 东亚诸术中栏图:随页签换图。藏占=八方八卦围九宫;蒙古=十二支环;算命学=三柱;九星=九宫飞星;洛书=身形九格;
+// 运气=主运客运五步与主气客气六步四环;易卦=星与卦。
 // 调色板只在绘制时读(随明暗主题重画)。
 import React from 'react';
 import { watchChartAppearance } from '../../utils/chartDrawGuard';
+import { svgFitRef } from '../../utils/svgDesignBox';
+import { BOARD_PROSE_ATTR } from '../../utils/scriptModeScope';
+import { isUiEnglish, subscribeUiScript } from '../../utils/uiEnglish';
 import * as AstroConst from '../../constants/AstroConst';
 import { PARKHA, MEWA_COLOR, EAST_ASIA_BRANCHES, EAST_ASIA_ANIMALS, hexTrigrams, hexName, trigramName } from '../../utils/eastAsiaArts';
+import { LIUQI, YUN_STEP_NAMES, QI_STEP_NAMES } from '../../utils/wuyunLiuqi';
 
 const ACCENT = 'var(--horosa-accent)';
+const PROSE = { [BOARD_PROSE_ATTR]: '' };   // 图上的说明句是界面文字,不是盘面上的字:日文界面照常译
 const ZHI_LIST = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];   // 每支一个整词
 const VIEW = 600;
 const C = VIEW / 2;
@@ -52,12 +58,12 @@ function tibetanBoard(model, pal){
 	const r = 170;
 	const yearKey = model.parkha.year && model.parkha.year.key;
 	const dayKey = model.parkha.day && model.parkha.day.key;
+	const en = isUiEnglish();   // 英文「Southeast · Wind (Wood)」一行写不下:方位、五行各占一行,字号不用一路缩到看不清
 	return (
 		<g>
 			{PARKHA.map((pk, i)=>{
 				const a0 = (-90 + i * 45 - 22.5) * Math.PI / 180;
 				const a1 = (-90 + i * 45 + 22.5) * Math.PI / 180;
-				const am = (-90 + i * 45) * Math.PI / 180;
 				const pts = [[C + R * Math.cos(a0), C + R * Math.sin(a0)], [C + R * Math.cos(a1), C + R * Math.sin(a1)], [C + r * Math.cos(a1), C + r * Math.sin(a1)], [C + r * Math.cos(a0), C + r * Math.sin(a0)]];
 				const mx = pts.reduce((a, p)=>a + p[0], 0) / 4;
 				const my = pts.reduce((a, p)=>a + p[1], 0) / 4;
@@ -67,13 +73,13 @@ function tibetanBoard(model, pal){
 					<g key={pk.key}>
 						<polygon points={pts.map((p)=>p.join(',')).join(' ')} fill={hot ? ACCENT : 'none'} fillOpacity={hot ? 0.18 : 0} stroke={hot || day ? ACCENT : pal.stroke} strokeWidth={hot ? 2.4 : (day ? 1.8 : 1)} strokeDasharray={day && !hot ? '6 4' : undefined} />
 						{/* 两行字以带的几何中心(梯形四角平均)为中心上下对称排,dominantBaseline 定在字身中线,不靠基线猜偏移 */}
-						<text x={mx} y={my - 12} textAnchor="middle" dominantBaseline="central" fontSize={26} fill={hot ? ACCENT : pal.ink}>{pk.gua}</text>
-						<text x={mx} y={my + 17} textAnchor="middle" dominantBaseline="central" fontSize={13} fill={pal.ink} opacity={0.8}>{pk.dir} · {pk.element}</text>
+						<text x={mx} y={my - (en ? 18 : 12)} textAnchor="middle" dominantBaseline="central" fontSize={26} fill={hot ? ACCENT : pal.ink}>{pk.gua}</text>
+						{(en ? [pk.dir, pk.element] : [`${pk.dir} · ${pk.element}`]).map((s, k)=><text key={s} ref={svgFitRef(en ? 84 : 98, 8, 'parkha')} x={mx} y={my + (en ? 7 + k * 17 : 17)} textAnchor="middle" dominantBaseline="central" fontSize={13} fill={pal.ink} opacity={0.8}>{s}</text>)}{/* 英日的方位与五行写得长:收在斜边之内 */}
 					</g>
 				);
 			})}
 			<NineGrid x={C - 105} y={C - 105} size={210} center={model.mewa.birth} mark={model.mewa.year} pal={pal} />
-			<text x={C} y={VIEW - 12} textAnchor="middle" fontSize={12} fill={pal.ink} opacity={0.75}>{yearKey ? `实框 = ${model.flowYear} 年流年八卦 · ` : `${model.flowYear} 年早于出生,无流年八卦 · `}虚框 = 出生日八卦 · 九宫中宫为本命 {model.mewa.birth}</text>
+			<text {...PROSE} x={C} y={VIEW - 12} textAnchor="middle" fontSize={12} fill={pal.ink} opacity={0.75}>{yearKey ? `实框 = ${model.flowYear} 年流年八卦 · ` : `${model.flowYear} 年早于出生，无流年八卦 · `}虚框 = 出生日八卦 · 九宫中宫为本命 {model.mewa.birth}</text>
 		</g>
 	);
 }
@@ -110,7 +116,7 @@ function zurkhaiBoard(model, pal){
 			})}
 			{yi !== mi ? <line x1={yx} y1={yy} x2={mx} y2={my} stroke={ACCENT} strokeWidth={2} strokeDasharray="8 5" /> : null}
 			<circle cx={C} cy={C} r={78} fill="var(--horosa-surface-solid, #14161b)" stroke={pal.stroke} strokeOpacity={0.4} />
-			<text x={C} y={C - 12} textAnchor="middle" fontSize={20} fill={pal.ink}>年 {model.zurkhai.yearZhi} · 月 {model.zurkhai.monthZhi}</text>
+			<text {...PROSE} x={C} y={C - 12} textAnchor="middle" fontSize={20} fill={pal.ink}>{`年 ${model.zurkhai.yearZhi} · 月 ${model.zurkhai.monthZhi}`}</text>
 			<text x={C} y={C + 22} textAnchor="middle" fontSize={34} fill={ACCENT}>{model.zurkhai.aspect}</text>
 			<text x={C} y={C + 50} textAnchor="middle" fontSize={14} fill={pal.ink}>{model.zurkhai.relation}</text>
 		</g>
@@ -127,7 +133,7 @@ function sanmeiBoard(model, pal){
 		<g>
 			{sm.pillars.map((p, i)=>(
 				<g key={p.label}>
-					<text x={x0 + colW * i + colW / 2} y={110} textAnchor="middle" fontSize={18} fill={pal.ink}>{p.label}柱</text>
+					<text {...PROSE} x={x0 + colW * i + colW / 2} y={110} textAnchor="middle" fontSize={18} fill={pal.ink}>{`${p.label}柱`}</text>
 					{rows.map(([label, get], r)=>{
 						const v = get(p, i);
 						const voidHit = r === 1 && sm.tenchusatsu.indexOf(v) >= 0;
@@ -141,7 +147,7 @@ function sanmeiBoard(model, pal){
 				</g>
 			))}
 			{rows.map(([label], r)=>(<text key={label} x={x0 - 6} y={130 + r * 110 + 52} textAnchor="end" fontSize={14} fill={pal.ink} opacity={0.8}>{label}</text>))}
-			<text x={C} y={500} textAnchor="middle" fontSize={18} fill={pal.ink}>天中杀 <tspan fill={ACCENT}>{sm.tenchusatsu.join('')}</tspan> · 节入 {sm.prevJie} 后 {sm.daysAfterJie} 日</text>
+			<text {...PROSE} x={C} y={500} textAnchor="middle" fontSize={18} fill={pal.ink}>天中杀 <tspan fill={ACCENT}>{sm.tenchusatsu.join('')}</tspan>{` · 节入 ${sm.prevJie} 后 ${sm.daysAfterJie} 日`}</text>
 		</g>
 	);
 }
@@ -161,7 +167,7 @@ function loshuBoard(model, pal){
 	const ls = model.loshu[0];
 	if(!ls){ return null; }
 	if(ls.beforeBirth){
-		return <text x={C} y={C} textAnchor="middle" fontSize={16} fill={pal.ink}>{ls.year} 年早于出生(公历生年 {model.facts.civil.year} 年),不排洛书流年</text>;
+		return <text {...PROSE} x={C} y={C} textAnchor="middle" fontSize={16} fill={pal.ink}>{ls.year} 年早于出生(公历生年 {model.facts.civil.year} 年)，不排洛书流年</text>;
 	}
 	const byKey = {};
 	ls.cells.forEach((c)=>{ byKey[c.key] = c; });
@@ -171,7 +177,7 @@ function loshuBoard(model, pal){
 	const y = C - size / 2 + 10;
 	return (
 		<g>
-			<text x={C} y={y - 16} textAnchor="middle" fontSize={16} fill={pal.ink}>{ls.year} 年 · {ls.age} 岁 · 当年数 {ls.active}</text>
+			<text {...PROSE} x={C} y={y - 16} textAnchor="middle" fontSize={16} fill={pal.ink}>{`${ls.year} 年 · ${ls.age} 岁 · 当年数 ${ls.active}`}</text>
 			{BODY.map((row, r)=>row.map((key, c)=>{
 				const item = byKey[key];
 				const hot = item && item.active;
@@ -208,7 +214,7 @@ const PLANET_CN = { Sun: '太阳', Moon: '月亮', Mercury: '水星', Venus: '�
 function ichingBoard(model, pal){
 	const rows = model.iching.rows;
 	if(!rows.length){
-		return <text x={C} y={C} textAnchor="middle" fontSize={16} fill={pal.ink}>先在「占星」页排出本命盘,易卦星盘读它的星位与宫位</text>;
+		return <text {...PROSE} x={C} y={C} textAnchor="middle" fontSize={16} fill={pal.ink}>先在「占星」页排出本命盘，易卦星盘读它的星位与宫位</text>;
 	}
 	const order = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'];
 	const sorted = rows.slice().sort((a, b)=>order.indexOf(a.id) - order.indexOf(b.id));
@@ -217,14 +223,14 @@ function ichingBoard(model, pal){
 	const x0 = C - 250;
 	return (
 		<g>
-			<text x={x0 + 160} y={top - 18} textAnchor="middle" fontSize={13} fill={pal.ink} opacity={0.8}>度卦</text>
-			<text x={x0 + 370} y={top - 18} textAnchor="middle" fontSize={13} fill={pal.ink} opacity={0.8}>合入星的三爻后</text>
+			<text {...PROSE} x={x0 + 160} y={top - 18} textAnchor="middle" fontSize={13} fill={pal.ink} opacity={0.8}>度卦</text>
+			<text {...PROSE} x={x0 + 370} y={top - 18} textAnchor="middle" fontSize={13} fill={pal.ink} opacity={0.8}>合入星的三爻后</text>
 			{sorted.map((r, i)=>{
 				const y = top + i * rowH;
 				return (
 					<g key={r.id}>
 						<text x={x0} y={y + 26} fontSize={16} fill={pal.ink}>{PLANET_CN[r.id] || r.id}</text>
-						<text x={x0} y={y + 46} fontSize={11} fill={pal.ink} opacity={0.75}>{trigramName(r.trigram)} · {r.toUpper ? '合上卦' : '合下卦'}</text>
+						<text {...PROSE} x={x0} y={y + 46} fontSize={11} fill={pal.ink} opacity={0.75}>{`${trigramName(r.trigram)} · ${r.toUpper ? '合上卦' : '合下卦'}`}</text>
 						<HexGlyph x={x0 + 100} y={y + 4} w={40} num={r.degree} pal={pal} />
 						<text x={x0 + 150} y={y + 32} fontSize={13} fill={pal.ink}>{hexName(r.degree)}</text>
 						<HexGlyph x={x0 + 310} y={y + 4} w={40} num={r.degreeMerged} pal={pal} accent />
@@ -236,11 +242,72 @@ function ichingBoard(model, pal){
 	);
 }
 
-const BOARDS = { tibetan: tibetanBoard, zurkhai: zurkhaiBoard, sanmei: sanmeiBoard, ninestar: ninestarBoard, loshu: loshuBoard, iching: ichingBoard };
+// 环形扇区(r0 内径 r1 外径,a0→a1 角度,0° 在正右、顺时针)
+function annulus(r0, r1, a0, a1){
+	const rad = (d)=>d * Math.PI / 180;
+	const p = (r, a)=>`${(C + r * Math.cos(rad(a))).toFixed(2)},${(C + r * Math.sin(rad(a))).toFixed(2)}`;
+	const big = a1 - a0 > 180 ? 1 : 0;
+	return `M${p(r1, a0)} A${r1},${r1} 0 ${big} 1 ${p(r1, a1)} L${p(r0, a1)} A${r0},${r0} 0 ${big} 0 ${p(r0, a0)} Z`;
+}
+
+// 运气四环:一年从大寒起顺时针走一圈,三之气(司天)居上、终之气(在泉)居下;
+// 外 → 内:客气、主气(六步)、客运、主运(五步);出生所落的那一步描实框
+function wuyunBoard(model, pal){
+	const b = model.wuyun && model.wuyun.birth;
+	if(!b){
+		return <text {...PROSE} x={C} y={C} textAnchor="middle" fontSize={16} fill={pal.ink} data-horosa-i18n="wuyun mingother">出生时刻不在节气表覆盖范围内，五运六气未排</text>;
+	}
+	const info = b.info;
+	const START = 120;   // 年首(大寒)所在角:初之气中心在 150°,三之气中心在正上(270°)
+	const rings = [
+		{ key: 'keqi', r0: 218, r1: 272, n: 6, label: (i)=>LIUQI[info.keqi[i]].full, sub: (i)=>(i === 2 ? `${QI_STEP_NAMES[i]} · 司天` : (i === 5 ? `${QI_STEP_NAMES[i]} · 在泉` : QI_STEP_NAMES[i])), hot: b.qiIndex },
+		{ key: 'zhuqi', r0: 166, r1: 218, n: 6, label: (i)=>LIUQI[info.zhuqi[i]].full, sub: null, hot: b.qiIndex },
+		{ key: 'keyun', r0: 120, r1: 166, n: 5, label: (i)=>info.keyun[i].label, sub: (i)=>YUN_STEP_NAMES[i], hot: b.yunIndex },
+		{ key: 'zhuyun', r0: 78, r1: 120, n: 5, label: (i)=>info.zhuyun[i].label, sub: null, hot: b.yunIndex },
+	];
+	// 运气术语的英文对照单列一个分区(「天刑」「天符」「运气」在策天、演禽里是别的意思,不能放进整页分区)
+	return (
+		<g data-horosa-i18n="wuyun mingother">
+			{rings.map((ring)=>Array.from({ length: ring.n }, (_, i)=>{
+				const span = 360 / ring.n;
+				const a0 = START + i * span;
+				const mid = a0 + span / 2;
+				const am = mid * Math.PI / 180;
+				const rm = (ring.r0 + ring.r1) / 2;
+				const x = C + rm * Math.cos(am);
+				const y = C + rm * Math.sin(am);
+				// 字沿切向排(环上每格都是一段弧,横排的长名在斜向格里会压到邻环);下半圈转 180° 保持字头朝上
+				let rot = (mid + 90) % 360;
+				if(rot > 90 && rot < 270){ rot -= 180; }
+				const hot = i === ring.hot;
+				return (
+					<g key={`${ring.key}-${i}`}>
+						<path d={annulus(ring.r0, ring.r1, a0, a0 + span)} fill={hot ? ACCENT : 'none'} fillOpacity={hot ? 0.16 : 0} stroke={hot ? ACCENT : pal.stroke} strokeWidth={hot ? 2.2 : 1} />
+						<g transform={`rotate(${rot} ${x} ${y})`}>
+							<text x={x} y={ring.sub ? y - 7 : y} textAnchor="middle" dominantBaseline="central" fontSize={ring.n === 6 ? 15 : 16} fill={hot ? ACCENT : pal.ink}>{ring.label(i)}</text>
+							{ring.sub ? <text x={x} y={y + 12} textAnchor="middle" dominantBaseline="central" fontSize={11} fill={pal.ink} opacity={0.75}>{ring.sub(i)}</text> : null}
+						</g>
+					</g>
+				);
+			}))}
+			<circle cx={C} cy={C} r={78} fill="none" stroke={pal.stroke} />
+			<text x={C} y={C - 22} textAnchor="middle" dominantBaseline="central" fontSize={26} fill={pal.ink}>{b.gz}</text>
+			<text x={C} y={C + 8} textAnchor="middle" dominantBaseline="central" fontSize={16} fill={ACCENT}>{info.zhongyun.label}</text>
+			<text x={C} y={C + 30} textAnchor="middle" dominantBaseline="central" fontSize={11} fill={pal.ink} opacity={0.8}>{info.zhongyun.text}</text>
+			{/* 图例放左下、右下两角(圆外的空处),英文长句也不压环 */}
+			<text {...PROSE} x={8} y={VIEW - 40} fontSize={11} fill={pal.ink} opacity={0.75}>外 → 内：</text>
+			<text {...PROSE} x={8} y={VIEW - 24} fontSize={11} fill={pal.ink} opacity={0.75}>客气 · 主气</text>
+			<text {...PROSE} x={8} y={VIEW - 8} fontSize={11} fill={pal.ink} opacity={0.75}>客运 · 主运</text>
+			<text {...PROSE} x={VIEW - 8} y={VIEW - 8} textAnchor="end" fontSize={11} fill={ACCENT}>实框 = 出生所落之步</text>
+		</g>
+	);
+}
+
+const BOARDS = { tibetan: tibetanBoard, zurkhai: zurkhaiBoard, sanmei: sanmeiBoard, ninestar: ninestarBoard, loshu: loshuBoard, wuyun: wuyunBoard, iching: ichingBoard };
 
 export default class EastAsiaBoard extends React.Component {
-	componentDidMount(){ this._detachAppearance = watchChartAppearance(()=>this.forceUpdate()); }
-	componentWillUnmount(){ if(this._detachAppearance){ this._detachAppearance(); this._detachAppearance = null; } }
+	componentDidMount(){ this._detachAppearance = watchChartAppearance(()=>this.forceUpdate()); this._offScript = subscribeUiScript(()=>this.forceUpdate()); }
+	componentWillUnmount(){ if(this._offScript){ this._offScript(); this._offScript = null; } if(this._detachAppearance){ this._detachAppearance(); this._detachAppearance = null; } }
 
 	render(){
 		const { model, tab, emptyReason } = this.props;
@@ -249,7 +316,7 @@ export default class EastAsiaBoard extends React.Component {
 			// 排不出时中栏也写原因(与右栏同一句),不留整块空白
 			return emptyReason ? (
 				<svg role="group" aria-label="东亚术数盘" className="horosa-plain-text-board" viewBox={`0 0 ${VIEW} ${VIEW}`} width="100%" height="100%" preserveAspectRatio="xMidYMid meet" style={{ display: 'block', maxHeight: '100%' }}>
-					<text x={C} y={C} textAnchor="middle" fontSize={16} fill={pal.ink}>{emptyReason}</text>
+					<text {...PROSE} x={C} y={C} textAnchor="middle" fontSize={16} fill={pal.ink}>{emptyReason}</text>
 				</svg>
 			) : null;
 		}

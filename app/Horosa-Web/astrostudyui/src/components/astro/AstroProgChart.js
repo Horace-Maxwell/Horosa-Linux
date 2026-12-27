@@ -2,13 +2,17 @@ import React, { Component } from 'react';
 import { unwrapResult, symbolWithMeaning, fmtDegree, fmtNum, chartParams, chartRequestKey, SmallTable, parkLoadFailure, clearLoadFailure, loadParked } from './AstroExtraCommon';
 import { ZODIAC_ASPECT_LABELS, pointName } from '../../utils/directedFigures';
 import { XQSelect, XQSegmented } from '../xq-ui';
-import { WheelSplit, SidePanelHead, SideSection, ControlCol, ControlGrid, TargetTimeControl, FillCard, EmptyWheel, MUTED } from './progPageLayout';
+import { WheelSplit, SidePanelHead, SideSection, ControlCol, ControlGrid, TargetTimeControl, targetDateTime, FillCard, EmptyWheel, MUTED } from './progPageLayout';
+import { createOwnAxisPrefetch, prefetchPost, PREFETCH_REQUEST_OPTIONS } from '../../utils/ownAxisStepPrefetch';
 import styles from '../../css/styles.less';
 import { fetchChart } from '../../services/astro';
 import AstroDoubleChart from './AstroDoubleChart';
 import AstroDeclinationLadder from './AstroDeclinationLadder';
 import { natalSourceKey, pickKeyedDerived } from '../../utils/derivedChartSource';
 import { formatZoneLabel } from '../../utils/zoneText';   // 时区一律 UTC±HH:MM
+
+// 上升、中天随地球自转走,引擎不给行度(回包里恒是 0):写「—」,不写成 0。页面与 AI 快照同用
+export const progSpeedText = (p, digits)=>(['Asc', 'MC', 'Desc', 'IC'].indexOf(p && p.id) >= 0 ? '—' : fmtNum(p && p.lonspeed, digits));
 
 // 推运「单层方法面板」：赤纬/恒星/推运 三个 tab 共用。版式与主限法盘同一个(progPageLayout):
 // 左边整列是盘,右栏 = 宿主给的 side(标题 · 时间选择 · 设置,见 ProgPageSide)+ 位置表 + 相位 / 平行表。
@@ -47,6 +51,35 @@ const METHOD_RATE_NOTE = {
 	minor: '一月行一年',
 };
 
+// 推运盘两圈各自的 /chart 请求体(没有推运时刻 = null)。恒星模式两圈都按恒星黄道重取本命
+function progChartBodies(value, method, mode){
+	const dt = method && method.progressedDate ? splitDateTime(method.progressedDate.datetime) : null;
+	if(!value || !dt){ return null; }
+	const natalBody = { ...chartParams(value) };
+	const dirBody = { ...natalBody, date: dt.date, time: dt.time };
+	if(mode === 'sidereal'){ natalBody.zodiacal = 1; dirBody.zodiacal = 1; }
+	return { natalBody, dirBody };
+}
+
+// 推运 / 恒星推运两页共用:目标时刻走一格要取两跳(推运表 → 推运那一刻的盘),两跳都提前备好。
+// host.requestBody(date, time) = 该页真发推运表时用的那个函数。
+export function createProgressionPrefetch(host, mode){
+	return createOwnAxisPrefetch(()=>({
+		datetime: targetDateTime(host.state.targetDate, host.state.targetTime, host.props.value && host.props.value.params ? host.props.value.params.zone : undefined),
+		path: '/astroextra/progressions',
+		taskAt: (dt)=>{
+			const { value } = host.props;
+			if(!value){ return null; }
+			const body = host.requestBody(dt.format('YYYY-MM-DD'), dt.format('HH:mm:ss'));
+			return async ()=>{
+				const methods = (unwrapResult(await prefetchPost('/astroextra/progressions', body)) || {}).methods || [];
+				const bodies = progChartBodies(value, methods.find((m)=>m.method === host.state.progMethod) || methods[0], mode);
+				if(bodies){ await fetchChart(bodies.dirBody, PREFETCH_REQUEST_OPTIONS); }
+			};
+		},
+	}));
+}
+
 class ProgMethodPanel extends Component{
 	constructor(props){
 		super(props);
@@ -72,21 +105,18 @@ class ProgMethodPanel extends Component{
 		const key = this.buildKey();
 		// 赤纬模式不需要黄道盘：赤纬图直接用 props 的赤纬数据，免 /chart。
 		if(this.props.mode === 'declination'){ if(this._mounted){ this.setState({ dirChart: null, natalChart: null, key }); } return; }
-		const dt = m && m.progressedDate ? splitDateTime(m.progressedDate.datetime) : null;
-		if(!this.props.value || !dt){ if(this._mounted){ this.setState({ dirChart: null, natalChart: null, key }); } return; }
+		const bodies = progChartBodies(this.props.value, m, this.props.mode);
+		if(!bodies){ if(this._mounted){ this.setState({ dirChart: null, natalChart: null, key }); } return; }
 		// 只认最后一次 + 记下本次结果出自哪位命主(读时与当前盘比,见 renderChart)
 		const seq = ++this._loadSeq || (this._loadSeq = 1);
 		const dirChartSig = natalSourceKey(this.props.value);
 		this.setState({ loading: true });
 		try{
 			const sidereal = this.props.mode === 'sidereal';
-			const natalBody = { ...chartParams(this.props.value) };
-			const dirBody = { ...natalBody, date: dt.date, time: dt.time };
-			if(sidereal){ natalBody.zodiacal = 1; dirBody.zodiacal = 1; }
 			// 恒星模式两圈都用恒星黄道重取本命；回归模式内圈直接复用 props.value（与主盘一致）省一次请求。
 			const [dirRsp, natalRsp] = await Promise.all([
-				fetchChart(dirBody),
-				sidereal ? fetchChart(natalBody) : Promise.resolve(null),
+				fetchChart(bodies.dirBody),
+				sidereal ? fetchChart(bodies.natalBody) : Promise.resolve(null),
 			]);
 			if(!this._mounted || seq !== this._loadSeq){ return; }
 			clearLoadFailure(this);
@@ -107,7 +137,7 @@ class ProgMethodPanel extends Component{
 
 	renderChart(size, height){
 		const decl = this.props.mode === 'declination';
-		if(!this.props.method){ return <EmptyWheel text="起盘后显示推运双盘" />; }
+		if(!this.props.method){ return <EmptyWheel text={this.props.value ? '' : '还没有本命盘'} />; }
 		if(decl){
 			const m = this.props.method || {};
 			return (
@@ -125,7 +155,7 @@ class ProgMethodPanel extends Component{
 		const dirChart = pickKeyedDerived(this.state.dirChart, this.state.dirChartSig, curSig);
 		const natal = this.props.mode === 'sidereal' ? pickKeyedDerived(this.state.natalChart, this.state.dirChartSig, curSig) : this.props.value;
 		if(!natal || !dirChart){
-			return <EmptyWheel text="起盘后显示推运双盘" />;
+			return <EmptyWheel text={this.props.value ? '' : '还没有本命盘'} />;
 		}
 		const wrap = { natualChart: natal, dirChart: { ...dirChart, natalChart: natal }, inverse: false };
 		return (
@@ -163,7 +193,7 @@ class ProgMethodPanel extends Component{
 							<SmallTable rows={posRows} fill scrollClassName={styles.scrollbar} columns={[
 								{ key: 'id', title: '点', width: '32%', render: (v)=><span data-horosa-i18n='astropt'>{sm(v)}</span> },
 								{ key: 'sign', title: '推运位置', width: '38%', render: (_v, row)=><span style={{ whiteSpace: 'nowrap' }}>{fmtDegree(row)}</span> },
-								{ key: 'lonspeed', title: '速度', align: 'right', render: (v)=>fmtNum(v, 3) },
+								{ key: 'lonspeed', title: '速度', align: 'right', render: (_v, row)=>progSpeedText(row, 3) },
 							]} />
 						)}
 					</FillCard>,
@@ -193,7 +223,7 @@ class ProgMethodPanel extends Component{
 // 三个推运页右栏上半(标题 · 时间选择 · 设置),三页同一个:
 //   title 页名;result 后端回包(含 ageDays / methods);method 当前所选推运法;methodLabel = astroProgSnapshot.methodTab
 //   (宿主传入:本文件被 astroProgSnapshot 引用,反向引会成导入环);onTime(date, time) / onMinor(v) / onMethod(v)
-export function ProgPageSide({ title, desc, result, method, methodLabel, targetDate, targetTime, zone, minorVariant, onTime, onMinor, onMethod }){
+export function ProgPageSide({ title, desc, result, method, methodLabel, targetDate, targetTime, zone, minorVariant, onTime, onMinor, onMethod, onStepSelect }){
 	const r = result || {};
 	const methods = Array.isArray(r.methods) ? r.methods : [];
 	const m = method || {};
@@ -206,7 +236,7 @@ export function ProgPageSide({ title, desc, result, method, methodLabel, targetD
 	return (
 		<SidePanelHead title={title} sub={[age, when, rate ? `${rate}折算` : ''].filter(Boolean).join(' · ')} desc={desc}>
 			<SideSection title="时间选择" extra={zone ? `本盘时区 ${formatZoneLabel(zone) || zone}` : null}>
-				<TargetTimeControl date={targetDate} time={targetTime} zone={zone} onChange={onTime} />
+				<TargetTimeControl date={targetDate} time={targetTime} zone={zone} onChange={onTime} onStepSelect={onStepSelect} />
 			</SideSection>
 			<SideSection title="推运设置">
 				<ControlGrid>

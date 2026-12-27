@@ -356,6 +356,10 @@ export function moveLocalChart(cid, dir){
 export function listLocalChartsTrash(){
 	return store.listTrash();
 }
+// 只读看一眼(不清理不写回;备份清单在内存模式下取回收站用)
+export function peekLocalChartsTrash(){
+	return store.peekTrash();
+}
 
 // 回收站现有(没过期的)条数与上限:批量删除确认框写明超出上限的几条转入删除日志
 export const LOCAL_CHARTS_TRASH_CAP = TRASH_CAP;

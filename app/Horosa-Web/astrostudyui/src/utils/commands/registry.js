@@ -13,7 +13,6 @@
 //   run       执行
 export const COMMAND_GROUP_ORDER = Object.freeze(['当前页', '前往', '命盘与事盘', '界面', '导出', '设置', '帮助']);
 export const COMMAND_AGENT_KINDS = Object.freeze(['ui', 'write', 'user']);
-export const COMMANDS_CHANGED_EVENT = 'horosa:commands-changed';
 
 const providers = new Map();   // 登记方 → ()=>命令数组
 

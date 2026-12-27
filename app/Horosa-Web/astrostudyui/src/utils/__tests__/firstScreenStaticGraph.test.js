@@ -12,7 +12,7 @@ const ROOTS = ['layouts/index.js', 'pages/index.js'];
 
 // 禁入模块 → 为什么它不该在首屏、正确的入口在哪(理由必填,见末条测试)
 const FIRST_SCREEN_FORBIDDEN = {
-	'utils/aiAgent/boot.js': 'AI 助手子系统门面:布局层首帧提交后 import() 再接线(外部桥 / 任务中心 / 自动化 / 定时调度)',
+	'utils/aiAgent/boot.js': 'AI 助手子系统门面:布局层等首张盘画完后 import() 再接线(外部桥 / 任务中心 / 自动化 / 定时调度)',
 	'utils/aiAgent/mcpBridge.js': '外部智能体桥:经 aiAgent/boot 延后接线;壳侧对钩子晚装有在途队列兜底',
 	'utils/aiAgent/runtime.js': '智能体运行时:只在 AI 分析页 / 目标任务执行时用',
 	'utils/aiAgent/goalRunner.js': '目标任务执行器:只在任务中心 / AI 分析页用',

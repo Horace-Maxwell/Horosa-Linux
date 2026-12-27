@@ -3,7 +3,7 @@
 // 这里渲染进页面 DOM(antd Modal),随界面简繁 / 主题一起变。回 Promise<boolean>(确定 = true;取消 / 关闭 = false)。
 import { Modal } from 'antd';
 
-export function confirmDialog({ title = '确认操作?', content = '', okText = '确定', cancelText = '取消', danger = false } = {}){
+export function confirmDialog({ title = '确认操作？', content = '', okText = '确定', cancelText = '取消', danger = false } = {}){
 	return new Promise((resolve)=>{
 		let done = false;
 		const finish = (v)=>{ if(!done){ done = true; resolve(v); } };

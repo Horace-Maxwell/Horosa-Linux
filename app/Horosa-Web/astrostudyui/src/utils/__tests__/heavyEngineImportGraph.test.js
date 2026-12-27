@@ -39,8 +39,7 @@ const PARSE_OPTS = {
 //    (three 在 20+ 子页签里只 1 个用、echarts 全仓仅 3 个文件),让所有人为它们买单才是 bug。
 //    所以判据是「这个库是否只有少数子页面用得着」,不是「这个库大不大」。
 //
-// 注:babylonjs 不在此列 —— 它走 public/vendor/babylon/babylon.js + <script> 注入 + window.BABYLON,
-//    webpack 图里根本看不见它(见 PlanetariumMain 的 loadBabylonRuntime),故 import 图护栏对它无效。
+// 注:天文馆自己画星空(components/planetarium/sky/,直接用 WebGL2,不带三维引擎库),星表与图片进页才取。
 const HEAVY_ENGINES = [
 	/^three$/, /^three\//,
 	/^echarts$/, /^echarts\//, /^zrender$/,
@@ -53,7 +52,6 @@ function isHeavy(spec){ return HEAVY_ENGINES.some((re) => re.test(spec)); }
 // 引擎与页面同 chunk 是合理的。每条必须写明理由(空理由即红,见下方测试)。
 const ENGINE_HOSTS = {
 	'components/astro3d/AstroChartMain3D.js': '3D 星盘页本体——用户点进来就是为了看 3D,引擎与页面同 chunk 合理',
-	'components/planetarium/PlanetariumMain.js': '天文馆本体;且其 babylon 走 <script> 注入不进 webpack 图',
 };
 
 function resolveModule(fromFile, spec){

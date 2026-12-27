@@ -120,14 +120,14 @@ describe('奇门齿轮语义 · 起局 阴盘·时间起局', ()=>{
 				const pan = await gearPan(tech, c, { qijuMethod: 'chaibu' }, { qijuMethod: 'yinpan_time' });
 				const sum = c.parts.reduce((x, y)=>x + y, 0);
 				expect(`${tech}@${c.at}:${pan.juText.slice(0, 4)}`).toBe(`${tech}@${c.at}:${c.yy}${c.ju}局`);
-				expect(pan.options.dingFaLabel).toBe(`阴盘·时间起局(年支 ${c.parts[0]} + 农历月 ${c.parts[1]} + 农历日 ${c.parts[2]} + 时支 ${c.parts[3]} = ${sum},除九余 ${sum % 9})`);
+				expect(pan.options.dingFaLabel).toBe(`阴盘·时间起局(年支 ${c.parts[0]} + 农历月 ${c.parts[1]} + 农历日 ${c.parts[2]} + 时支 ${c.parts[3]} = ${sum}，除九余 ${sum % 9})`);
 			}
 		}
 	});
 });
 
 describe('奇门齿轮语义 · 空亡 / 驿马', ()=>{
-	test('奇门齿轮语义·空亡 日空 / 时空:空亡二支 = 日柱 / 时柱所在旬的旬空,宫位 = 二支所居之卦', async ()=>{
+	test('奇门齿轮语义·空亡 日空 / 时空:空亡二支 = 日柱 / 时柱所在旬的旬空，宫位 = 二支所居之卦', async ()=>{
 		const { day, time } = pillars(YANG);
 		expect(xunKong(day)).not.toBe(xunKong(time));   // 这张盘日旬与时旬不同,两档分得开
 		for(const tech of TECHS){
@@ -177,7 +177,7 @@ describe('奇门齿轮语义 · 空亡 / 驿马', ()=>{
 });
 
 describe('奇门齿轮语义 · 移星', ()=>{
-	test('奇门齿轮语义·移星 原宫 / 顺转一至七宫:外八宫每层整体沿后天八卦顺行 N 宫,中宫不动', async ()=>{
+	test('奇门齿轮语义·移星 原宫 / 顺转一至七宫：外八宫每层整体沿后天八卦顺行 N 宫,中宫不动', async ()=>{
 		for(const tech of TECHS){
 			const base = await gearPan(tech, YANG, { shiftPalace: 3 }, { shiftPalace: 0 });
 			for(const n of values(tech, 'shiftPalace')){
@@ -243,7 +243,7 @@ describe('奇门齿轮语义 · 八神 / 盘式', ()=>{
 			}
 		}
 	});
-	test('奇门齿轮语义·八神取神 只管转盘八神:混合盘九神层取「转」照预设布;飞盘 / 神层取飞的九神不受它管,快照不写、齿轮不出', async ()=>{
+	test('奇门齿轮语义·八神取神 只管转盘八神:混合盘九神层取「转」照预设布;飞盘 / 神层取飞的九神不受它管，快照不写、齿轮不出', async ()=>{
 		const { buildDunJiaSnapshotText } = require('../../components/dunjia/calc/snapshot');
 		const shown = (tech, d)=>TMS.isMountFieldVisible(fieldOf(tech, 'godsPreset'), d, TMS.getTechniqueSettingsSchema(tech));
 		for(const tech of TECHS){
@@ -387,7 +387,7 @@ describe('奇门齿轮语义 · 飞盘细项', ()=>{
 			}
 		}
 	});
-	test('奇门齿轮语义·飞转四层 天盘 / 九星 / 八门 / 九神 各取转宫或飞宫,空档 = 标签所写的默认', async ()=>{
+	test('奇门齿轮语义·飞转四层 天盘 / 九星 / 八门 / 九神 各取转宫或飞宫，空档 = 标签所写的默认', async ()=>{
 		const LAYER = {
 			mixTian: (pan, mode)=>expectSky(byGua(pan, 'tianGan'), byGua(pan, 'diGan'), mode),
 			mixXing: (pan, mode, yang)=>{ const m = byGua(pan, 'tianXing'); if(mode === 'zhuan'){ expect(m['中']).toBe(''); expect(ringShift(m, STAR_RING, 1, starKey)).not.toBeNull(); }else{ expect(flyDir(m, STAR_NUM)).toBe(yang ? 'shun' : 'ni'); } },
@@ -546,7 +546,7 @@ describe('奇门齿轮语义 · 暗干 / 暗支', ()=>{
 			}
 		}
 	});
-	test('奇门齿轮语义·暗支 开关:开 = 每宫暗干配时柱所在旬内同干之支;关 = 不出暗支', async ()=>{
+	test('奇门齿轮语义·暗支 开关:开 = 每宫暗干配时柱所在旬内同干之支；关 = 不出暗支', async ()=>{
 		for(const tech of TECHS){
 			for(const chart of [YANG, YIN]){
 				const { time } = pillars(chart);
@@ -587,7 +587,7 @@ describe('奇门齿轮语义 · 值使取法(值符为天禽时)', ()=>{
 
 describe('奇门齿轮语义 · 推演 / 十二建星', ()=>{
 	const LUOSHU_CN = '一二三四五六七八九';
-	test('奇门齿轮语义·推演用神宫 十一档:时干落宫 = 天盘时干所在宫;值符 / 值使落宫;指定宫 = 标签所写的那一宫(卦名 + 洛书数)', async ()=>{
+	test('奇门齿轮语义·推演用神宫 十一档:时干落宫 = 天盘时干所在宫；值符 / 值使落宫;指定宫 = 标签所写的那一宫(卦名 + 洛书数)', async ()=>{
 		for(const tech of TECHS){
 			for(const chart of [YANG, YIN]){
 				const { time } = pillars(chart);

@@ -15,18 +15,25 @@ const SUBSCRIBE_RE = /\bwatchChartScript\s*\(/;
 
 // 画字的库文件 → [宿主文件, 宿主里必须调用的重画入口] 列表
 const LIBS = {
-	// 风水纳气盘引擎的方法按职责拆在 fengshui/engine/ 下:画盘在 draw.js、导出卡在 exportCards.js,宿主同一个
+	// 风水纳气盘引擎的方法按职责拆在 fengshui/engine/ 下:画盘在 draw.js
 	'components/fengshui/engine/draw.js': [['components/fengshui/FengShuiMain.js', /engine\.drawAll\(\)/]],
-	'components/fengshui/engine/exportCards.js': [['components/fengshui/FengShuiMain.js', /engine\.drawAll\(\)/]],
 	'components/astro3d/labelSprite.js': [
 		['components/astro3d/AstroChart3D.js', /repaintTextSprites\(\)/],
 		['components/astro3d/AstroPDSphere.js', /repaintTextSprites\(\)/],
 	],
-	// 天文馆渲染器的方法按职责拆在同目录各文件里:画字的文字面板(createTextPlane)在 rendererStars.js
-	'components/planetarium/babylon/rendererStars.js': [['components/planetarium/PlanetariumBabylon.js', /repaintTextLabels\(\)/]],
+	// 占星地图的地球仪:地名与线名的字先画成小图再贴上去,换语言时宿主叫它清掉重画
+	'components/acg/globe/labels.js': [['components/acg/AcgGlobe.js', /engine\.text\.reset\(\)/]],
+	// 天文馆:天上的字由 labels.js 画成小图、每帧贴到上层画布,换语言时页面叫引擎重画一帧
+	'components/planetarium/sky/labels.js': [['components/planetarium/PlanetariumPage.js', /watchChartScript\(\(\)=>e\.invalidate\(\)\)/]],
+	// 3D 星盘「浑天仪」:字画在二维画布上,换语言时页面叫它重画
+	'components/astro3d/skyball/labels.js': [['components/astro3d/skyball/SkyBall.js', /watchChartScript\(\(\)=>\{ e\.repaint\(\)/]],
 };
 // 只在导出时临时画、画完即丢的(不在屏幕上停留),不必订阅
 const EXEMPT = {
+	'components/fengshui/desk/boardPaint.js': '导出时临时画的盘面,画完即成图;字按此刻的界面语言画',
+	'components/fengshui/desk/reportPage.js': '导出 / 打印的报告页,画完即成图;字由调用方先换成此刻的界面语言',
+	'components/projection/ProjectionStage.js': '天球化成平面盘的三秒动画:逐帧重画,放完即拆,字取自盘上此刻显示的样子;动画途中切不了语言',
+	'utils/pdfGlyphArt.js': '矢量 PDF 里的单字小图:照给定的字画(withOriginalScript),画完嵌进文件,不上屏',
 	'utils/scriptMode.js': '单源件本身',
 	'utils/rareChars.js': '离屏小画布只用来比像素、判断本机字体画不画得出某个字,不显示给人看',
 };

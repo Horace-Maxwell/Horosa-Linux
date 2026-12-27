@@ -1,0 +1,90 @@
+// 记事框(命盘笔记 / 八字格局的细说):工具条与正文都跟着主题走
+.horosa-rich-editor {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    border: 1px solid var(--horosa-border);
+    border-radius: var(--horosa-control-radius, 6px);
+    background: var(--horosa-surface-solid);
+    overflow: hidden;
+}
+/* 编辑器自带 Helvetica:中文会落到别的字体上 */
+.horosa-rich-editor :is(.ql-toolbar, .ql-container).ql-snow {
+    font-family: var(--horosa-font-ui);
+}
+.horosa-rich-editor > .quill {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+.horosa-rich-editor .ql-toolbar.ql-snow {
+    border: 0;
+    border-bottom: 1px solid var(--horosa-border);
+}
+.horosa-rich-editor .ql-container.ql-snow {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    border: 0;
+    color: var(--horosa-text);
+}
+.horosa-rich-editor .ql-editor.ql-blank::before {
+    color: var(--horosa-muted);
+}
+.horosa-rich-editor .ql-snow .ql-stroke {
+    stroke: var(--horosa-text-soft);
+}
+.horosa-rich-editor .ql-snow .ql-fill {
+    fill: var(--horosa-text-soft);
+}
+.horosa-rich-editor .ql-snow .ql-picker {
+    color: var(--horosa-text-soft);
+}
+/* 字号档与链接气泡的字:见 RichEditor(变量是当前界面语言的词) */
+.horosa-rich-editor .ql-snow .ql-picker.ql-header {
+    width: auto;
+    min-width: 86px;
+    .ql-picker-label { padding-right: 24px; }
+    .ql-picker-label::before,
+    .ql-picker-item::before { content: var(--re-normal); }
+    .ql-picker-label[data-value="1"]::before,
+    .ql-picker-item[data-value="1"]::before { content: var(--re-h1); }
+    .ql-picker-label[data-value="2"]::before,
+    .ql-picker-item[data-value="2"]::before { content: var(--re-h2); }
+    .ql-picker-label[data-value="3"]::before,
+    .ql-picker-item[data-value="3"]::before { content: var(--re-h3); }
+}
+.horosa-rich-editor .ql-snow .ql-picker.ql-expanded .ql-picker-label,
+.horosa-rich-editor .ql-snow .ql-picker.ql-expanded .ql-picker-options {
+    border-color: var(--horosa-border);
+    background: var(--horosa-surface-raised);
+    color: var(--horosa-text);
+}
+.horosa-rich-editor .ql-snow .ql-picker.ql-header .ql-picker-item[data-value]::before {
+    font-size: var(--horosa-fs-body-lg);
+    font-weight: 600;
+}
+/* 选中 / 指着的工具:编辑器自带的是蓝色,换成主题金 */
+.horosa-rich-editor .ql-snow.ql-toolbar .ql-picker-item:is(:hover, .ql-selected),
+.horosa-rich-editor .ql-snow.ql-toolbar .ql-picker-label:is(:hover, .ql-active) {
+    color: var(--horosa-gold-ink);
+}
+.horosa-rich-editor .ql-snow.ql-toolbar button:is(:hover, :focus-visible, .ql-active) {
+    .ql-stroke, .ql-stroke-miter { stroke: var(--horosa-accent); }
+    .ql-fill, .ql-stroke.ql-fill { fill: var(--horosa-accent); }
+}
+.horosa-rich-editor .ql-snow .ql-tooltip {
+    z-index: 2;
+    border-color: var(--horosa-border);
+    background: var(--horosa-surface-raised);
+    box-shadow: none;
+    color: var(--horosa-text);
+    &::before { content: var(--re-visit); }
+    &[data-mode="link"]::before { content: var(--re-enter); }
+    a { color: var(--horosa-gold-ink); }
+    a.ql-action::after { border-color: var(--horosa-border); content: var(--re-edit); }
+    a.ql-remove::before { content: var(--re-remove); }
+    &.ql-editing a.ql-action::after { content: var(--re-save); }
+    input[type="text"] { border-color: var(--horosa-border); background: transparent; color: var(--horosa-text); }
+}

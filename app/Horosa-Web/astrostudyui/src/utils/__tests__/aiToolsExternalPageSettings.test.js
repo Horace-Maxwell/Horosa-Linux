@@ -89,5 +89,5 @@ it('🔴 撤销:按整份原文还原 —— 写前没存过 → 删键;写前�
 it('预览:逐键「当前值 → 改后值」', async ()=>{
 	const def = (await import('../aiTools/tools/setSettings')).default;
 	const pv = await def.preview({ facet: 'page', technique: 'liureng', values: { guireng: 1 } });
-	expect(pv.before).toMatch(/^贵人体系: \d/); expect(pv.after).toBe('贵人体系: 1');   // 审批卡写中文名,不写键名
+	expect(pv.before).toMatch(/^贵人体系：\d/); expect(pv.after).toBe('贵人体系：1');   // 审批卡写中文名,不写键名
 });

@@ -7,10 +7,11 @@ import { AI_ANALYSIS_STORES, AI_BACKUP_EXCLUDED_STORES, bulkPutStoreRecords, del
 import { planWorkspaceRestore, restoreWorkspaceStores, AI_BACKUP_MAX_ZIP_BYTES } from '../../../utils/aiWorkspaceRestore';
 import { base64ToBlob, exportConversationByFormat, parseWorkspaceBackupBlob, saveBlobToBrowser } from '../../../utils/aiAnalysisExport';
 import { openDesktopBackup } from '../../../utils/aiAnalysisDesktop';
-import { sortByUpdatedDesc } from './providerForm';
+import { sortByTalkedDesc } from './providerForm';
 import { asyncInput } from './chatHelpers';
 import { notifySaveResult } from './pageConst';
 import { footnoteCitations } from '../../../utils/dianjiFootnotes';
+import { dianjiTurnCites } from '../../../utils/dianjiCiteLinks';
 import { loadDianjiState } from '../../../utils/dianjiState';
 
 // silent 同义:批量删除逐条调用时只由调用方弹一条汇总
@@ -40,6 +41,7 @@ export async function handleDuplicateConversation({ setConversations }, conversa
 		branchRootId: conversation.branchRootId || conversation.id,
 		createdAt: new Date().toISOString(),
 		updatedAt: new Date().toISOString(),
+		lastMessageAt: new Date().toISOString(),   // 新复制的一份排在最上面
 	}, 'conv');
 	const oldMessages = await listConversationMessages(conversation.id);
 	await replaceConversationMessages(copied.id, oldMessages.map((item)=>({
@@ -48,7 +50,7 @@ export async function handleDuplicateConversation({ setConversations }, conversa
 		conversationId: copied.id,
 		branchConversationId: copied.id,
 	})));
-	setConversations((prev)=>sortByUpdatedDesc([copied].concat(prev)));
+	setConversations((prev)=>sortByTalkedDesc([copied].concat(prev)));
 	message.success('对话已复制');
 }
 
@@ -92,7 +94,7 @@ export async function exportConversation(conversation, format, options){
 			const byNo = {};
 			mats.forEach((m)=>{ if(m && Number.isInteger(m.citeNo)){ byNo[m.citeNo] = { name: m.name || '', src: m.citeSrc || null }; } });
 			const fmt = loadDianjiState().citeFormat;
-			msgs = msgList.map((m)=>(m && m.role === 'assistant' ? { ...m, content: footnoteCitations(m.content, (n)=>byNo[n], fmt) } : m));
+			msgs = msgList.map((m)=>(m && m.role === 'assistant' ? { ...m, content: footnoteCitations(m.content, (n)=>(dianjiTurnCites(msgList, m) || byNo)[n], fmt) } : m));
 		}
 	}catch(_){ msgs = msgList; }
 	const exported = await exportConversationByFormat(conversation, msgs, format, pageShotOpts);
@@ -139,7 +141,7 @@ export async function restoreWorkspaceBackup({ loadWorkspace, resetConversationD
 	try{
 		payload = await parseWorkspaceBackupBlob(blob, { maxBytes: AI_BACKUP_MAX_ZIP_BYTES });
 	}catch(e){
-		message.error(`${e && e.message}` === 'backup.too.large' ? '备份文件超过 200 MB 上限,已取消恢复 —— 现有数据未改动' : '备份内容无效(不是有效的备份包),已取消恢复 —— 现有数据未改动');
+		message.error(`${e && e.message}` === 'backup.too.large' ? '备份文件超过 200 MB 上限，已取消恢复 —— 现有数据未改动' : '备份内容无效(不是有效的备份包)，已取消恢复 —— 现有数据未改动');
 		return;
 	}
 	// 恢复同样跳过派生缓存:旧包里的 context_cache 不覆盖本机缓存。
@@ -147,9 +149,9 @@ export async function restoreWorkspaceBackup({ loadWorkspace, resetConversationD
 	const plan = planWorkspaceRestore(payload, storeKeys);
 	if(!plan.ok){
 		// 全量包无 AI 工作区段 → 指路命盘列表的全量恢复;含 aiWorkspace 段的全量包已由 plan 自动取段。
-		message.error(plan.error === 'backup.version.future' ? '这份备份由更新版本创建,当前版本无法恢复 —— 现有数据未改动'
-			: plan.error === 'backup.unified.no.ai' ? '这是「全量备份」包但不含 AI 工作区段:命盘 / 事盘请到「命盘列表 → 恢复全量备份」恢复;AI 工作区请用 AI 分析页导出的备份 —— 现有数据未改动'
-			: '备份内容无效(缺少工作区数据),已取消恢复 —— 现有数据未改动');
+		message.error(plan.error === 'backup.version.future' ? '这份备份由更新版本创建，当前版本无法恢复 —— 现有数据未改动'
+			: plan.error === 'backup.unified.no.ai' ? '这是「全量备份」包但不含 AI 工作区段：命盘 / 事盘请到「命盘列表 → 恢复全量备份」恢复；AI 工作区请用 AI 分析页导出的备份 —— 现有数据未改动'
+			: '备份内容无效(缺少工作区数据)，已取消恢复 —— 现有数据未改动');
 		return;
 	}
 	const ok = await confirmWorkspaceRestore(workspaceRestoreNotes(plan));
@@ -162,7 +164,7 @@ export async function restoreWorkspaceBackup({ loadWorkspace, resetConversationD
 	}catch(e){
 		console.error(e);
 		if(e && e.code === AI_STORE_UNAVAILABLE_ERROR){ message.error(AI_STORE_UNAVAILABLE_MESSAGE); return; }
-		message.error('恢复中途出错,已按快照回滚,现有数据未改动');
+		message.error('恢复中途出错，已按快照回滚，现有数据未改动');
 		await loadWorkspace();
 		return;
 	}
@@ -211,7 +213,7 @@ export async function handleBackupRestoreInputChange({ restoreWorkspaceBackup, b
 	}catch(err){
 		// 🔴 曾无 try/catch:非 Horosa zip 抛 backup.manifest.missing → 未捕获 rejection、
 		// 无任何提示,且 value 复位被跳过导致同一文件再选不触发 change(看起来「点了没反应」)。
-		message.error(`恢复失败:${(err && err.message) || '备份文件无法解析'}`);
+		message.error(`恢复失败：${(err && err.message) || '备份文件无法解析'}`);
 	}finally{
 		if(backupRestoreInputRef.current){
 			backupRestoreInputRef.current.value = '';

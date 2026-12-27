@@ -11,134 +11,37 @@ import { Component } from 'react';
 import { safeLocalStorageSet } from '../../utils/safeStorage';
 import { writePdSphereStamp } from '../../utils/pdSphereStamp';
 import { registerWebglFrameProvider } from '../../utils/pageScreenshot';
-// Popover / Checkbox 随「扩展」面板抽进 PdExtensionPanel 后本文件已不再直接用到。
-import { Button, Select } from 'antd';
-import { XQSpin, XQCheckbox, XQSlider } from '../xq-ui';
-import PdExtensionPanel from '../astro/PdExtensionPanel';
-import { PD_SIGNIFICATOR_OPTIONS, PD_PROMISSOR_TYPE_OPTIONS } from '../../utils/primaryDirectionSync';
+import { XQSpin, XQSlider, XQButton, XQSelect, XQPopover } from '../xq-ui';
+import XQIcon from '../xq-icons';
+import PdMethodPicker from '../astro/PdMethodPicker';
+import { pdConfigOf, pdConfigKey, pdApplyArgs, pdRequestOverrideOf } from '../astro/pdMethodConfig';
+import PdSphereDisplay, { SPHERE_CIRCLES } from './PdSphereDisplay';
 import PDSphereEngine from './PDSphereEngine';
 import { fetchPd3D } from '../../services/astroPd3d';
-import * as AstroText from '../../constants/AstroText';
-import { getPdMethodLabel, getPdTimeKeyLabel, PD_PROJECTION_LABELS, normalizePdType, pdTypeBaselineNote, pdStarPointShort, pickPdExtraSettings, pdExtraSettingsKey, pdProjectionLabelWithGeometry } from '../../utils/primaryDirectionSync';
+import { normalizePdType, pdExtraSettingsKey } from '../../utils/primaryDirectionSync';
 import { pointerLocalRatio } from '../../utils/zoomDomain';
 import {
-	rowAgeYears, rowDateMs, isConverseRow, nearestRowIndexByAge, moverOfRow,
+	rowAgeYears, rowDateMs, nearestRowIndexByAge,
 	bodySpeedMapOf,
 } from './pdSphereMath';
-import {
-	TL_ZOOM_MIN, TL_ZOOM_MAX,
-	clampZoom, fitPxPerYear, niceTickStep, rowGlyphSegs, estSegsWidth, packLanes, chipModeOf,
-} from './pdTimelineMath';
+import { TL_ZOOM_MIN, TL_ZOOM_MAX, clampZoom, fitPxPerYear } from './pdTimelineMath';
+import { TL_PAD_X as PAD_X, TL_TRACK_H, TL_NOW, buildTimelineModel, timelineModelCache } from './pdTimelineModel';
+import PdTimelineEventMemo, { PdTimelineEvent } from './PdTimelineEvent';
+import { pdTimelineMemoEnabled } from '../../utils/perfFlags';
+import { pdPointFullName, rowSummary, rowStory, skyTimeText, sameDirectionIndex, nextRowIndex } from './pdSphereText';
 import { watchChartScript } from '../../utils/chartDrawGuard';
 import { repaintTextSprites, ensureAstroFont } from './labelSprite';
 import { natalSourceKey, pickKeyedDerived } from '../../utils/derivedChartSource';
+import './pdSphere.less';
 
 const DIRECT_HEX = '#ffd700';     // 顺向金(与引擎 PD_COLOR.direct 同值)
 const CONVERSE_HEX = '#00e0e0';   // 逆向青(与引擎 PD_COLOR.converse 同值)
-const TIMELINE_H = 172; // 时间轴 3.0 轨道高(双泳道各三车道;章档 18px 章高+22px 车距,可读性定案)
-const TL_CTRL_H = 26;   // 时间轴控制行(缩放滑杆/适配/图例)
-const TOOLBAR_H = 40;
-const PAD_X = 26;                 // 时间轴左右留白
-// 本组件底色恒深(#05080f/#070b14 写死),antd 按钮却随亮暗主题换肤 → 亮档白底钮浮在深底上
-// 突兀且违背「此处颜色不随主题适配」定案 —— 全部钉死深底幽灵样式。
-const BTN_DARK = { background: 'rgba(255,255,255,0.07)', borderColor: 'rgba(150,170,205,0.45)', color: '#c8d4e8' };
+const TIMELINE_H = TL_TRACK_H + 6; // 时间轴 3.0 轨道高(双泳道各三车道;章档 18px 章高+22px 车距,可读性定案)
+const LANE_W = 72;      // 时间轴左侧固定列(顺推 / 年龄 / 逆推),不随轨道横移
 
 // 年龄轴上限岁数选项(pdYears;后端上限 360)。
 const AGE_YEARS_OPTIONS = [50, 80, 100, 120, 150, 200, 300, 360];
-
-/** 点位 id → 中文短名(与主限表 directionObjText 同一套 id 语法;此处不带宫位注记) */
-function pdPointShortName(pid){
-	const text = `${pid || ''}`;
-	const parts = text.split('_');
-	const cn = (id)=>{
-		if(id && `${id}`.indexOf('House') === 0){
-			return `${`${id}`.slice(5)}宫`;
-		}
-		// S/P 扩展本体短名(与表格 pdBodyText 同义)
-		const mc = /^Cusp(\d+)$/.exec(`${id || ''}`);
-		if(mc){
-			return `第${mc[1]}宫头`;
-		}
-		if(`${id}` === 'Syzygy'){
-			return '产前朔望';
-		}
-		if(`${id}` === 'Spirit'){
-			return '精神点';
-		}
-		return AstroText.AstroTxtMsg[id] || AstroText.AstroMsgCN[id] || `${id || ''}`;
-	};
-	const starShort = pdStarPointShort(text, cn);
-	if(starShort){
-		return starShort;
-	}
-	if(parts.length < 2){
-		return text;
-	}
-	if(parts[0] === 'T'){
-		return `${cn(parts[2])}的${cn(parts[1])}界`;
-	}
-	if(parts[0] === 'A'){
-		return `${cn(parts[1])}映点`;
-	}
-	if(parts[0] === 'C'){
-		return `${cn(parts[1])}反映点`;
-	}
-	if(parts[0] === 'D'){
-		return `${cn(parts[1])}右${parts[2]}°`;
-	}
-	if(parts[0] === 'S'){
-		return `${cn(parts[1])}左${parts[2]}°`;
-	}
-	if(parts[0] === 'N'){
-		if(parts[2] && parts[2] !== '0'){
-			return `${cn(parts[1])}${parts[2]}°`;
-		}
-		return cn(parts[1]);
-	}
-	// P2 扩展迫星七前缀短名(时间轴章/播放盖章/AI「动画所指」同用;绝不裸 ID)
-	if(parts[0] === 'PD'){
-		return `${cn(parts[1])}平行点`;
-	}
-	if(parts[0] === 'PC'){
-		return `${cn(parts[1])}反平行点`;
-	}
-	if(parts[0] === 'MP' || parts[0] === 'RP'){
-		const axis = { '0': 'MC', '90': 'ASC', '180': 'IC', '270': 'DSC' }[parts[2]] || parts[2];
-		return `${cn(parts[1])}${parts[0] === 'MP' ? '世平行' : '急平行'}·${axis}`;
-	}
-	if(parts[0] === 'LT'){
-		return `${`${cn(parts[1])}`.replace(/^Pars /, '')}点`;
-	}
-	if(parts[0] === 'HC'){
-		const mh = /^Cusp(\d+)$/.exec(`${parts[1] || ''}`);
-		return `第${mh ? mh[1] : parts[1]}宫头`;
-	}
-	return text;
-}
-
-/** 弧度值 → 度分文本(逆向负弧显示绝对值,方向语义由 顺/逆 前缀承担) */
-function arcDegreeText(arc){
-	const num = Math.abs(Number(arc));
-	if(!Number.isFinite(num)){
-		return `${arc || ''}`;
-	}
-	let d = Math.floor(num);
-	let m = Math.round((num - d) * 60);
-	if(m >= 60){
-		m = 0;
-		d += 1; // 分进位到 60 → 度 +1,免度数少 1(如 5.999→原显 5°00′,应 6°00′)
-	}
-	return `${d}°${m < 10 ? '0' : ''}${m}′`;
-}
-
-/** 表行一句话摘要(工具条/时间轴 tooltip 共用) */
-function rowSummary(row){
-	if(!row){
-		return '';
-	}
-	const conv = isConverseRow(row);
-	return `${conv ? '逆向' : '顺向'} ${arcDegreeText(row.arc)} ${pdPointShortName(row.prom)} → ${pdPointShortName(row.sig)}${row.date ? ` · ${row.date}` : ''}`;
-}
+const YEAR_MS = 365.2425 * 86400000;
 
 /** pd3d 请求的重取键:与 AstroDirectMain.requestPrimaryDirectionRows 的 reqKey 同字段序 */
 function computeReqKey(req){
@@ -203,7 +106,10 @@ class AstroPDSphere extends Component{
 			axisYears: null,   // 年龄轴上限岁数覆写(驱动 pdYears 重取 + 轴显示)
 			showHouses: false, // 后天宫位(Alchabitius)宫首在黄道上的显示开关
 			trueMotion: true,  // 复合运动·真位层(周日旋转×黄道自行;默认开,localStorage 记忆)
-			trueInfo: null,    // 播放落定信息 {elapsedText, drifts}(引擎回调喂入;DOM 信息行)
+			trueInfo: null,    // 播放落定信息 {days, drifts}(引擎回调喂入;DOM 信息行)
+			playing: false,    // 正在播放(「播放」钮此时是「停」)
+			pdDraft: null,     // 刚改、还没落库回来的一套推运设置(界面与取数先按它走,落库后清空)
+			legend: true,      // 球旁图例开着
 		};
 		try{
 			const tz = parseFloat(localStorage.getItem('horosa.pdsphere.tlZoom'));
@@ -211,6 +117,7 @@ class AstroPDSphere extends Component{
 			const ay = parseInt(localStorage.getItem('horosa.pdsphere.axisYears'), 10);
 			if(Number.isFinite(ay) && ay > 0){ this.state.axisYears = Math.min(360, Math.max(20, ay)); }
 			this.state.showHouses = localStorage.getItem('horosa.pdsphere.showHouses') === '1';
+			this.state.legend = localStorage.getItem('horosa.pdsphere.legend') !== '0';
 		}catch(_){ }
 		this._tlScroll = null;   // 时间轴横向滚动容器(原生 wheel 非 passive 监听挂此)
 		this._tlWheel = null;
@@ -221,16 +128,20 @@ class AstroPDSphere extends Component{
 		this.reqSeq = 0;
 		this.lastReqKey = '';
 		this.hostRef = null;
-		this.rootRef = null;
+		this.legendRef = null;
+		this.infoRef = null;
+		this.playSeq = 0;           // 播放代次:播完的回调只认自己那一次
 		this._ro = null;
 		this._raf = 0;
 		this._dragTimer = null;
 		this._dragging = false;
 
 		this.handleRetry = this.handleRetry.bind(this);
-		this.handlePlaySelected = this.handlePlaySelected.bind(this);
+		this.handlePlay = this.handlePlay.bind(this);
+		this.changeConfig = this.changeConfig.bind(this);
 		this.handleResetRotation = this.handleResetRotation.bind(this);
 		this.handleTimelineDown = this.handleTimelineDown.bind(this);
+		this.selectAndPlay = this.selectAndPlay.bind(this);
 		this.handleTimelineMove = this.handleTimelineMove.bind(this);
 		this.handleTimelineUp = this.handleTimelineUp.bind(this);
 		this.handleTimelineLeave = this.handleTimelineLeave.bind(this);
@@ -278,15 +189,47 @@ class AstroPDSphere extends Component{
 		if(this.props.active && !prevProps.active && this.engine){
 			this.engine.wake(2);
 		}
+		// 改过的设置已经落库(或换了命主):交还给已落库的那份
+		if(this.state.pdDraft && (pdConfigKey(this.props) === pdConfigKey(this.state.pdDraft)
+			|| natalSourceKey(prevProps.value || {}) !== natalSourceKey(this.props.value || {}))){
+			this.setState({ pdDraft: null });
+		}
 		// 分宫切换 → 宫首宫制随之重画(engine 内部同值早退,不触发无谓重建)。
-		if(this.engine && this.engine.setPdFrame && prevProps.pdFrame !== this.props.pdFrame){
-			this.engine.setPdFrame(this.props.pdFrame);
+		if(this.engine && this.engine.setPdFrame){
+			this.engine.setPdFrame(this.currentConfig().pdFrame);
 		}
 		// 盘换 → 瞬时速表热更(逆行/速度随盘;引用同即免)
 		if(this.engine && this.engine.setBodySpeeds && prevProps.value !== this.props.value){
 			this.engine.setBodySpeeds(bodySpeedMapOf(this.props.value));
 		}
+		this.syncLabelBlocks();
 		this.fetchData();
+	}
+
+	// —— 推运设置:界面显示与取数都按这一份(刚改的优先,否则已落库的) ——
+	currentConfig(){
+		return this.state.pdDraft || pdConfigOf(this.props);
+	}
+
+	// 改一项:球先按新设置取数重画,同时交宿主落库(主限法表 / 主限法盘 / AI 快照随 chart.params 一起变)
+	changeConfig(next){
+		if(!this.props.onPdConfigApply || pdConfigKey(next) === pdConfigKey(this.currentConfig())){
+			return;
+		}
+		this.setState({ pdDraft: next });
+		this.props.onPdConfigApply(...pdApplyArgs(next));
+	}
+
+	// 图例与真实位置说明盖住的地方告诉引擎,标注不往那里放
+	syncLabelBlocks(){
+		if(!this.engine || !this.engine.setLabelBlocks){ return; }
+		const blocks = [this.legendRef, this.infoRef].filter((el)=>el && el.isConnected).map((el)=>({
+			x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop + el.offsetHeight / 2, w: el.offsetWidth, h: el.offsetHeight,
+		}));
+		const key = JSON.stringify(blocks);
+		if(key === this._blockKey){ return; }
+		this._blockKey = key;
+		this.engine.setLabelBlocks(blocks);
 	}
 
 	componentWillUnmount(){
@@ -336,7 +279,7 @@ class AstroPDSphere extends Component{
 		}
 		if(!this.engine){
 			this.engine = new PDSphereEngine({ dom: this.hostRef, width: w, height: h,
-				onError: (msg)=>{ if(!this.unmounted){ this.setState({ err: `渲染层建场部分失败（数据已到）：${msg}。可点「重算」重试;其余部件已尽量呈现。` }); } } });
+				onError: (msg)=>{ if(!this.unmounted){ this.setState({ err: `有一部分没画出来：${msg}。点「重试」再画一次。` }); } } });
 			this.engine.init();
 			// 界面简繁切换:标签字画在纹理上,重画后按需渲染一帧
 			if(!this._detachScript){ this._detachScript = watchChartScript(()=>{ repaintTextSprites(); if(this.engine && typeof this.engine.render === 'function'){ this.engine.render(); } }); }
@@ -351,12 +294,18 @@ class AstroPDSphere extends Component{
 			});
 			// 后天宫位显示初值同步引擎(localStorage 记忆的开关在首帧生效)
 			// 宫首宫制随「定局分宫」——须在 setHouseDisplay 前置好,否则首帧按默认 Alcabitius 画。
-			if(this.engine.setPdFrame){ this.engine.setPdFrame(this.props.pdFrame); }
+			if(this.engine.setPdFrame){ this.engine.setPdFrame(this.currentConfig().pdFrame); }
 			if(this.engine.setHouseDisplay){ this.engine.setHouseDisplay(!!this.state.showHouses); }
 			// 复合运动:/chart objects 瞬时黄经速喂引擎(含逆行;缺则引擎回退平均日行表)+ 落定信息行回调
 			if(this.engine.setBodySpeeds){ this.engine.setBodySpeeds(bodySpeedMapOf(this.props.value)); }
 			this.engine.onTrueMotionInfo = (info)=>{
 				if(!this.unmounted){ this.setState({ trueInfo: info }); }
+			};
+			this._blockKey = '';
+			this.syncLabelBlocks();
+			// 指到的点叫什么:走原生悬停提示
+			this.engine.onHoverPoint = (pid)=>{
+				if(this.hostRef){ this.hostRef.title = pid ? pdPointFullName(pid) : ''; }
 			};
 			// 3D 拾取回调:点实体天体 → 选该点参与的最近应期行(有选中行按其年龄就近;无则第一条)并播放
 			this.engine.onPickPoint = (pid)=>{
@@ -398,7 +347,8 @@ class AstroPDSphere extends Component{
 	// —— 取数(构参与 /predict/pd 完全同源:buildRequest = AstroDirectMain 已绑方法) ——
 	fetchData(force){
 		const build = this.props.buildRequest;
-		const req = typeof build === 'function' ? build(this.props.value || {}) : null;
+		const draft = this.state.pdDraft;
+		const req = typeof build === 'function' ? build(this.props.value || {}, draft ? pdRequestOverrideOf(draft) : {}) : null;
 		if(!req){
 			// base 盘缺日期等必备字段:不发请求(与 buildPrimaryDirectionRequest 的 NaN 守卫同口径)
 			if(this.lastReqKey !== ''){
@@ -422,28 +372,35 @@ class AstroPDSphere extends Component{
 				return;
 			}
 			if(!res || res.err || !res.frame){
-				try{ console.warn('[AstroPDSphere] 数据判失败:', res ? { err: res.err, keys: Object.keys(res).slice(0, 12) } : res); }catch(_){ }
+				try{ console.warn('[AstroPDSphere] 数据判失败：', res ? { err: res.err, keys: Object.keys(res).slice(0, 12) } : res); }catch(_){ }
 				this.setState({ loading: false, err: '主限天球数据获取失败：本地排盘服务未就绪或参数无效。' });
 				return;
 			}
 			this.res = res;
 			const rows = Array.isArray(res.rows) ? res.rows : [];
-			this.setState({ loading: false, err: '', rows, rowsSig, selIdx: -1, hoverIdx: -1, dragAge: null });
+			// 同一张盘换了推运方法:还停在同一次推运上,弧换成新算的
+			const old = this.state.selIdx >= 0 ? pickKeyedDerived(this.state.rows, this.state.rowsSig, rowsSig, NO_PD_ROWS)[this.state.selIdx] || null : null;
+			const keepIdx = sameDirectionIndex(rows, old);
+			const frac = keepIdx >= 0 && this.engine && this.engine.poseFraction ? (this.state.playing ? 1 : this.engine.poseFraction()) : 0;
+			this.playSeq += 1;
+			this.setState({ loading: false, err: '', rows, rowsSig, selIdx: keepIdx, hoverIdx: -1, dragAge: null, playing: false });
+			if(keepIdx >= 0){ this._stampAiCurrentRow(rows[keepIdx]); }
 			// 引擎装载与网络错误隔离:setData 内任何渲染异常曾顺着 promise 链掉进 catch,
 			// 被误报成「本地排盘服务未就绪」(实爆:数据 200 而报错卡常驻)——就地捕获暴露真因。
 			try{
 				if(this.engine){
 					this.engine.setData(res);
+					if(keepIdx >= 0){ this.engine.poseRow(keepIdx, frac); }
 				}else{
 					this.pendingRes = res;
 					this.measureAndEnsureEngine();
 				}
 			}catch(e){
-				try{ console.error('[AstroPDSphere] 引擎装载异常(数据已到,渲染层报错):', e); }catch(_){ }
-				if(!this.unmounted){ this.setState({ err: `渲染层装载异常（数据已到）：${(e && e.message) || e}。可点「重算」重试。` }); }
+				try{ console.error('[AstroPDSphere] 引擎装载异常(数据已到，渲染层报错)：', e); }catch(_){ }
+				if(!this.unmounted){ this.setState({ err: `渲染层装载异常（数据已到）：${(e && e.message) || e}。可点「重试」。` }); }
 			}
 		}).catch((e)=>{
-			try{ console.warn('[AstroPDSphere] fetch 异常:', e && (e.stack || e.message || e)); }catch(_){ }
+			try{ console.warn('[AstroPDSphere] fetch 异常：', e && (e.stack || e.message || e)); }catch(_){ }
 			if(this.unmounted || seq !== this.reqSeq){
 				return;
 			}
@@ -474,7 +431,7 @@ class AstroPDSphere extends Component{
 
 	// —— 时间轴缩放(px/年 唯一标尺;tlZoom=null → 适配面板宽) ——
 	getPxPerYear(){
-		const fit = fitPxPerYear(Math.max(120, (this.state.plotW || 320) - PAD_X * 2), this.getAxisYears());
+		const fit = fitPxPerYear(Math.max(120, (this.state.plotW || 320) - LANE_W - PAD_X * 2), this.getAxisYears());
 		const z = this.state.tlZoom;
 		return z ? clampZoom(z) : fit;
 	}
@@ -533,7 +490,7 @@ class AstroPDSphere extends Component{
 	//    零再推导 —— 全部字段来自 row 本身(rowSummary+cat 口径字样)。
 	_stampAiCurrentRow(row){
 		const catTxt = row.cat === 'M' ? '世俗 In Mundo' : (row.cat === 'T' ? '界推运'
-			: (normalizePdType(this.props.pdType) === 4 ? '场平面 Field Plane' : '黄道 In Zodiaco'));
+			: (normalizePdType(this.currentConfig().pdtype) === 4 ? '场平面 Field Plane' : '黄道 In Zodiaco'));
 		// 盖章带盘签名(props.value.params = /chart 回显),读取方只认同一张盘。
 		writePdSphereStamp((this.props.value && this.props.value.params) || {}, `${rowSummary(row)}（${catTxt}口径）`);
 	}
@@ -544,17 +501,12 @@ class AstroPDSphere extends Component{
 		if(!row || !this.engine){
 			return;
 		}
-		this.setState({ selIdx: idx, hoverIdx: -1 });
+		const seq = ++this.playSeq;
+		this.setState({ selIdx: idx, hoverIdx: -1, playing: true });
 		this._stampAiCurrentRow(row);
-		const conv = isConverseRow(row);
-		// 头顶卡按实际动方叙事(用户批准口径:「A → B」= A 被引导至 B):
-		//  行星族应星动 → 「应星·金星 → 迫星·福点·90°」;轴/M/T 迫星动 → 原序。
-		//  时间轴章/表格保持 prom→sig 原名序不动(表意=行身份)。
-		const a = pdPointShortName(row.prom);
-		const b = pdPointShortName(row.sig);
-		const pair = moverOfRow(row) === 'sig' ? `${b} → ${a}` : `${a} → ${b}`;
-		const card = `${conv ? '逆向 Converse' : '顺向 Direct'} ${arcDegreeText(row.arc)} · ${pair}`;
-		this.engine.playRow(idx, card);
+		this.engine.playRow(idx, ()=>{
+			if(!this.unmounted && seq === this.playSeq){ this.setState({ playing: false }); }
+		});
 	}
 
 	selectOnly(idx){
@@ -562,18 +514,29 @@ class AstroPDSphere extends Component{
 		if(!row || !this.engine){
 			return;
 		}
-		this.setState({ selIdx: idx, hoverIdx: -1 });
+		this.playSeq += 1;
+		this.setState({ selIdx: idx, hoverIdx: -1, playing: false });
 		this._stampAiCurrentRow(row);
 		this.engine.rotateToRow(idx);
 	}
 
-	handlePlaySelected(){
-		if(this.state.selIdx >= 0){
-			this.selectAndPlay(this.state.selIdx);
+	// 播放 / 停同一个钮:没选过就从今天之后最近的一次开始
+	handlePlay(){
+		if(this.state.playing){
+			this.playSeq += 1;
+			this.setState({ playing: false });
+			if(this.engine){ this.engine.stopPlayback(); }
+			return;
 		}
+		const birthMs = this.getBirthMs();
+		const idx = this.state.selIdx >= 0 ? this.state.selIdx
+			: nextRowIndex(this.shownRows(), birthMs, (Date.now() - birthMs) / YEAR_MS);
+		if(idx >= 0){ this.selectAndPlay(idx); }
 	}
 
 	handleResetRotation(){
+		this.playSeq += 1;
+		if(this.state.playing){ this.setState({ playing: false }); }
 		if(this.engine){
 			this.engine.resetRotation();
 		}
@@ -654,107 +617,31 @@ class AstroPDSphere extends Component{
 	//   LOD:px/年 ≥ TL_CHIP_MODE_MIN 出「迫星[相位]→应星」glyph 章(ywastrochart 与 2D 盘同源),
 	//        更小退化为重要度分级色点 —— 几百行任何缩放都不糊;
 	//   车道:章按实际宽度区间装箱防撞(双泳道各三车道);点击章=选行+播放,拖轴=按年龄检索(逻辑不变)。
+	// 摆位(事件落点 / 章还是点 / 泳道 / 刻度):事件表与缩放没变就沿用上一份
+	timelineModel(){
+		const args = [this.shownRows(), this.getBirthMs(), this.getAxisYears(), this.getPxPerYear()];
+		if(!pdTimelineMemoEnabled()){ return buildTimelineModel(...args); }
+		if(!this._tlModel){ this._tlModel = timelineModelCache(); }
+		return this._tlModel(...args);
+	}
+
 	renderTimeline(){
 		const rows = this.shownRows();
-		const axisYears = this.getAxisYears();
 		const birthMs = this.getBirthMs();
-		const ppy = this.getPxPerYear();
-		const plotW = Math.max(1, axisYears * ppy);
-		const contentW = plotW + PAD_X * 2;
-		const xOf = (age)=>PAD_X + Math.max(0, Math.min(1, age / axisYears)) * plotW;
-
-		// 章档开关按「密度」而非仅缩放:几百行低倍全铺章=实心糊带(实测 681 行 17px/年翻车);
-		// 以较挤的一条泳道事件数判可读性,拉近自然浮现章、拉远退回分级点。
-		let cntD = 0;
-		let cntC = 0;
-		rows.forEach((row)=>{
-			const age = rowAgeYears(row, birthMs);
-			if(!Number.isFinite(age) || age < 0 || age > axisYears){ return; }
-			if(isConverseRow(row)){ cntC += 1; }else{ cntD += 1; }
-		});
-		const chipMode = chipModeOf(ppy, axisYears, Math.max(cntD, cntC));
-
-		// 章档可读性定案:11px 章字明暗双档都看不清(用户实测)→ 12.5px+18px 章高+22px 车距,
-		// 填充/描边对比同步拉高;点档几何不变。
-		const CHIP_H = 18;
-		const SUB = chipMode ? 22 : 11;       // 车道间距(章档撑高,点档紧凑)
-		const laneDirectTop = chipMode ? 16 : 20;
-		const axisY = chipMode ? 84 : 78;
-		const laneConverseTop = chipMode ? 92 : 98;
-		const laneH = SUB * 2 + (chipMode ? CHIP_H : 9);
-
-		// 重要度 → 半径/透明度(点档 LOD 用;迫星 id 判级,虚点=界/映点/相位点)
-		const dotSpecOf = (row)=>{
-			const pid = `${row.prom || ''}`;
-			if(/^[TACDS]_/.test(pid)){
-				return { r: 2.4, op: 0.42 };
-			}
-			const base = pid.indexOf('_') >= 0 ? pid.split('_')[1] || pid : pid;
-			if(base === 'Sun' || base === 'Moon'){ return { r: 5, op: 0.95 }; }
-			if(base === 'Mercury' || base === 'Venus' || base === 'Mars'){ return { r: 4.2, op: 0.85 }; }
-			if(base === 'Jupiter' || base === 'Saturn'){ return { r: 3.6, op: 0.8 }; }
-			return { r: 3, op: 0.6 };
-		};
-
-		// 事件构造(章档带 glyph 段与估宽;点档带分级半径)
-		const events = [];
-		rows.forEach((row, idx)=>{
-			const age = rowAgeYears(row, birthMs);
-			if(!Number.isFinite(age) || age < 0 || age > axisYears){
-				return;
-			}
-			const ev = { idx, row, age, x: xOf(age), conv: isConverseRow(row) };
-			if(chipMode){
-				ev.segs = rowGlyphSegs(row);
-				ev.w = estSegsWidth(ev.segs, 12.5, 14);
-			}else{
-				Object.assign(ev, dotSpecOf(row));
-			}
-			events.push(ev);
-		});
-
-		let placed = [];
-		if(chipMode){
-			placed = [
-				...packLanes(events.filter((e)=>!e.conv), 3, 3).map((e)=>({ ...e, y: laneDirectTop + e.lane * SUB })),
-				...packLanes(events.filter((e)=>e.conv), 3, 3).map((e)=>({ ...e, y: laneConverseTop + e.lane * SUB })),
-			];
-		}else{
-			// 点档:沿用蜂群(大点优先/同道防撞/溢出落底行)
-			const laneRows = { d: [[], [], []], c: [[], [], []] };
-			[...events].sort((a, b)=>b.r - a.r).forEach((ev)=>{
-				const lanes = laneRows[ev.conv ? 'c' : 'd'];
-				let sub = 0;
-				for(let s = 0; s < lanes.length; s += 1){
-					const clash = lanes[s].some((other)=>Math.abs(other.x - ev.x) < other.r + ev.r + 1.2);
-					if(!clash){
-						sub = s;
-						break;
-					}
-					sub = lanes.length - 1;
-				}
-				lanes[sub].push(ev);
-				const top = ev.conv ? laneConverseTop : laneDirectTop;
-				placed.push({ ...ev, y: top + sub * SUB });
-			});
-		}
-
-		// 刻度步长随缩放自适应(相邻刻度 ≥44px)
-		const step = niceTickStep(ppy);
-		const ticks = [];
-		for(let a = 0; a <= axisYears; a += step){
-			ticks.push(a);
-		}
+		const axisYears = this.getAxisYears();
+		const { plotW, contentW, xOf, lanes, placed, ticks } = this.timelineModel();
+		const { chipMode, CHIP_H, laneDirectTop, axisY, laneConverseTop, laneH } = lanes;
+		const Mark = pdTimelineMemoEnabled() ? PdTimelineEventMemo : PdTimelineEvent;
 
 		let todayAge = NaN;
 		if(Number.isFinite(birthMs)){
-			todayAge = (Date.now() - birthMs) / (365.2425 * 86400000);
+			todayAge = (Date.now() - birthMs) / YEAR_MS;
 		}
 
 		return (
 			<svg role="group" aria-label="主限时间轴"
 				width={contentW}
-				height={TIMELINE_H - 6}
+				height={TL_TRACK_H}
 				style={{ display: 'block', touchAction: 'none', cursor: rows.length ? 'ew-resize' : 'default' }}
 				onPointerDown={this.handleTimelineDown}
 				onPointerMove={this.handleTimelineMove}
@@ -773,7 +660,7 @@ class AstroPDSphere extends Component{
 						<line x1={xOf(a)} y1={laneDirectTop - 5} x2={xOf(a)} y2={laneConverseTop + laneH + 5}
 							stroke="#3d4f6e" strokeWidth="1" strokeOpacity="0.32" />
 						<line x1={xOf(a)} y1={axisY - 4} x2={xOf(a)} y2={axisY + 4} stroke="#7c90b3" strokeWidth="1.2" />
-						<text x={xOf(a)} y={axisY - 7} textAnchor="middle" fontSize="10.5" fill="#a8bcd8">{a}</text>
+						<text x={xOf(a)} y={axisY - 7} textAnchor="middle" fontSize="12" fill="#a8bcd8">{a}</text>
 					</g>
 				))}
 				{/* 今日游标 */}
@@ -781,7 +668,7 @@ class AstroPDSphere extends Component{
 					<g>
 						<line x1={xOf(todayAge)} y1={laneDirectTop - 12} x2={xOf(todayAge)} y2={laneConverseTop + laneH + 6}
 							stroke="#ff6b6b" strokeWidth="1.4" strokeDasharray="4 3" />
-						<text x={xOf(todayAge)} y={laneDirectTop - 15} textAnchor="middle" fontSize="11" fontWeight="700" fill="#ff6b6b">今</text>
+						<text x={xOf(todayAge)} y={laneDirectTop - TL_NOW.rise} textAnchor="middle" fontSize={TL_NOW.size} fontWeight="700" fill="#ff6b6b">今</text>
 					</g>
 				) : null}
 				{/* 拖拽游标 */}
@@ -790,338 +677,210 @@ class AstroPDSphere extends Component{
 						stroke="#c3d3ee" strokeWidth="1.2" />
 				) : null}
 				{/* 事件(章档 glyph 简写 / 点档分级色点;点击=选行+播放) */}
-				{placed.map((ev)=>{
-					const active = ev.idx === this.state.selIdx;
-					const hover = ev.idx === this.state.hoverIdx;
-					const color = ev.conv ? CONVERSE_HEX : DIRECT_HEX;
-					if(chipMode){
-						// 车道装不下的溢出事件降级为小点(局部过密时章不硬叠;点击/悬停语义同章)
-						if(ev.overflow && !active){
-							return (
-								<circle
-									key={`ev-${ev.idx}`}
-									cx={ev.x} cy={ev.y + CHIP_H / 2}
-									r={hover ? 3.4 : 2.2}
-									fill={color} fillOpacity={hover ? 1 : 0.5}
-									style={{ cursor: 'pointer' }}
-									onPointerDown={(e)=>e.stopPropagation()}
-									onClick={(e)=>{
-										e.stopPropagation();
-										this.selectAndPlay(ev.idx);
-									}}
-								>
-									<title>{rowSummary(ev.row)}</title>
-								</circle>
-							);
-						}
-						return (
-							<g
-								key={`ev-${ev.idx}`}
-								style={{ cursor: 'pointer' }}
-								onPointerDown={(e)=>e.stopPropagation()}
-								onClick={(e)=>{
-									e.stopPropagation();
-									this.selectAndPlay(ev.idx);
-								}}
-							>
-								{/* 选中章:字体恒亮色(白),不描边(白描边框已撤,改同色粗边);
-								    时间轴恒深底,一切颜色钉死、绝不随亮暗主题适配(用户定案) */}
-								<rect x={ev.x - ev.w / 2} y={ev.y} width={ev.w} height={CHIP_H} rx="4"
-									fill={color} fillOpacity={active ? 0.5 : (hover ? 0.3 : 0.2)}
-									stroke={color} strokeOpacity={active ? 0.95 : 0.7}
-									strokeWidth={active ? 1.6 : 1.1} />
-								<text x={ev.x} y={ev.y + CHIP_H - 5} textAnchor="middle" fontSize="12.5"
-									fill={active ? '#ffffff' : color} fillOpacity={1} style={{ userSelect: 'none' }}>
-									{ev.segs.map((s, i)=>(
-										<tspan key={`s-${i}`} style={s.astro ? { fontFamily: 'ywastrochart' } : null}>{s.t}</tspan>
-									))}
-								</text>
-								<title>{rowSummary(ev.row)}</title>
-							</g>
-						);
-					}
-					return (
-						<circle
-							key={`ev-${ev.idx}`}
-							cx={ev.x}
-							cy={ev.y}
-							r={active ? ev.r + 2.4 : (hover ? ev.r + 1.6 : ev.r)}
-							fill={color}
-							fillOpacity={active || hover ? 1 : ev.op}
-							stroke={active ? '#ffffff' : 'none'}
-							strokeWidth={active ? 1.6 : 0}
-							style={{ cursor: 'pointer' }}
-							onPointerDown={(e)=>e.stopPropagation()}
-							onClick={(e)=>{
-								e.stopPropagation();
-								this.selectAndPlay(ev.idx);
-							}}
-						>
-							<title>{rowSummary(ev.row)}</title>
-						</circle>
-					);
-				})}
+				{placed.map((ev)=>(
+					<Mark
+						key={`ev-${ev.idx}`}
+						ev={ev} chipMode={chipMode} chipH={CHIP_H}
+						color={ev.conv ? CONVERSE_HEX : DIRECT_HEX}
+						active={ev.idx === this.state.selIdx}
+						hover={ev.idx === this.state.hoverIdx}
+						onPick={this.selectAndPlay}
+					/>
+				))}
 			</svg>
+		);
+	}
+
+	// —— 球旁图例:哪种颜色是哪一圈(顺推 / 逆推的颜色由时间轴两条泳道自己写着,不重复) ——
+	renderLegend(){
+		const open = this.state.legend;
+		const layers = this.state.frameLayers || {};
+		const rings = SPHERE_CIRCLES.filter((c)=>c.key !== 'grid' && layers[c.key] !== false);
+		return (
+			<div className='pds-legend' ref={(el)=>{ this.legendRef = el; }}>
+				<button type='button' className='pds-legend-head' aria-expanded={open} onClick={()=>{
+					safeLocalStorageSet('horosa.pdsphere.legend', open ? '0' : '1');
+					this.setState({ legend: !open });
+				}}><span>图例</span><XQIcon name={open ? 'chevronDown' : 'chevronUp'} /></button>
+				{open ? (
+					<ul>
+						{rings.map((c)=>(<li key={c.key}><i className='pds-legend-line' style={{ background: c.color }} />{c.label}</li>))}
+						{this.state.trueMotion ? (
+							<li title='按同一段时间里星自己又走了多远画出来的位置'><i className='pds-legend-dot' />星的真实位置</li>
+						) : null}
+					</ul>
+				) : null}
+			</div>
+		);
+	}
+
+	// —— 球上方一行大字:几岁 · 哪一天 · 谁推到谁 · 什么相位 ——
+	renderStory(){
+		const rows = this.shownRows();
+		const row = this.state.hoverIdx >= 0 ? rows[this.state.hoverIdx] : (this.state.selIdx >= 0 ? rows[this.state.selIdx] : null);
+		const st = rowStory(row, this.getBirthMs());
+		if(!st){
+			return null;
+		}
+		return (
+			<>
+				<p className={`pds-story-main${st.converse ? ' pds-converse' : ''}`}>
+					<b>{st.age}</b>
+					<time>{st.date}</time>
+					<span className='pds-story-who'><em>{st.from}</em><i>推到</i><em>{st.to}</em></span>
+					{st.aspect ? <span>{st.aspect}</span> : null}
+				</p>
+				<p className='pds-story-sub'><span data-horosa-i18n='pdmotion direction'>{st.converse ? '逆推' : '顺推'}</span><span>弧 {st.arc}</span></p>
+			</>
+		);
+	}
+
+	renderTimelineHelp(){
+		return (
+			<XQPopover ariaLabel='怎么用时间轴' placement='topRight' overlayClassName='pdm-pop pdm-pop-dark' content={(
+				<div className='pds-help'>
+					<h4>怎么用时间轴</h4>
+					<p>点一个圆点，天球就演示这一次推运。</p>
+					<p>按住横轴左右拖，按岁数找最近的一次。</p>
+					<p>滚轮左右移动，按住 Ctrl 再滚是放大。放大到够宽，圆点会变成星与相位的符号。</p>
+					<p>圆点越大越要紧：太阳、月亮的合相与对分相最大，其次水星、金星、火星，再次木星、土星；六分、四分、三分相与界、映点最小。</p>
+					<p>红色虚线是今天。</p>
+				</div>
+			)}>
+				<button type='button' className='pds-help-btn' aria-label='怎么用时间轴'><XQIcon name='help' /></button>
+			</XQPopover>
 		);
 	}
 
 	render(){
 		const height = this.props.height ? this.props.height : 640;
-		const selRow = this.state.selIdx >= 0 ? this.shownRows()[this.state.selIdx] : null;
-		const hoverRow = this.state.hoverIdx >= 0 ? this.shownRows()[this.state.hoverIdx] : null;
-		const summaryRow = hoverRow || selRow;
-		// 顶栏「弧算法」回显此前取旧单维 pdMethod(与主限法页实选的弧算法 pdProjection 脱钩):
-		// 有 pdProjection 时按投影表回显(自由组合的 (投影,分宫) 无单维方法名可反查),世界主限下非定局四法照主限页同注;缺 pdProjection 才回退方法名。
-		const _proj = this.props.pdProjection;
-		// 受几何口径影响的方法带「（改进）/（经典）」,与主限法页弧算法下拉同名
-		let methodLabel = _proj && PD_PROJECTION_LABELS[_proj]
-			? pdProjectionLabelWithGeometry({ pdtype: this.props.pdType, pdProjection: _proj, pdFrame: this.props.pdFrame,
-				pdParallel: this.props.pdParallel }, pickPdExtraSettings(this.props.pdExtra).pdGeometry)
-			: getPdMethodLabel(this.props.pdMethod);
-		if(_proj && PD_PROJECTION_LABELS[_proj]){
-			methodLabel += pdTypeBaselineNote(this.props.pdType, _proj, this.props.pdFrame);
-		}
-		const timeKeyLabel = getPdTimeKeyLabel(this.props.pdTimeKey);
+		const rows = this.shownRows();
+		const engine = this.engine;
+		const axisYears = this.getAxisYears();
+		const ppy = this.getPxPerYear();
+		const seen = Math.max(1, Math.round(Math.max(120, (this.state.plotW || 320) - LANE_W - PAD_X * 2) / ppy));
+		const info = this.state.trueMotion && this.state.trueInfo && Array.isArray(this.state.trueInfo.drifts) && this.state.trueInfo.drifts.length
+			? this.state.trueInfo : null;
+		const { lanes } = this.timelineModel();
+		const vt = this.state.virtualToggles || { aspect: true, antiscia: false, term: false };
 
 		return (
-			<div className="horosa-pdsphere-chrome" style={{ height, maxHeight: '100%', display: 'flex', flexDirection: 'column', minHeight: 0, overflowX: 'hidden', overflowY: 'auto', background: '#05080f' }}>
-				{/* 工具条:方法/换算 + 选中行摘要 + 播放/复位。flexWrap+auto 高:窄容器下选项换行,
-				    绝不被右缘裁掉(旧固定 40px 单行,相位点/映点/界/播完回位在星运页被右栏挤出=「选项被遮挡」)。 */}
-				<div style={{
-					minHeight: TOOLBAR_H, flex: '0 0 auto', display: 'flex', alignItems: 'center', flexWrap: 'wrap',
-					gap: '4px 12px', padding: '4px 12px', color: '#c8d4e8', fontSize: 12,
-					borderBottom: '1px solid rgba(120,145,185,0.18)',
-				}}>
-					{/* 徽章三态:pdtype 前端只下发 0 / 1 / 4(2/3 是后端界推运内部值);
-				    界不是独立 pdtype 而是 pdTerms 开关(行级 cat='T'),故以尾缀「+界」呈现。 */}
-				<span style={{ color: '#d8ab52', fontWeight: 600 }}>{({ 1: 'In Mundo·世俗向运', 4: 'Field Plane·场平面向运' }[normalizePdType(this.props.pdType)] || 'In Zodiaco·黄道向运') + (Number(this.props.pdTerms) ? ' +界' : '')}</span>
-					<span style={{ color: '#8fa3c2' }}>{methodLabel} · {timeKeyLabel}</span>
-					{(()=>{
-						// 工具条定高(下方 3D 舞台按它扣高),这一行只能单行:放不下时省略,全文进悬停提示 ——
-						// 放大档省略号被全站退成裁切后,此前没有任何途径看到被裁掉的那一截
-						const summaryText = summaryRow ? rowSummary(summaryRow) : (this.shownRows().length ? '点时间轴事件点播放；拖动横轴按年龄检索表行' : '');
-						return (
-							<span title={summaryText || undefined} style={{
-								flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-								color: summaryRow && isConverseRow(summaryRow) ? CONVERSE_HEX : DIRECT_HEX,
-							}}>
-								{summaryText}
-							</span>
-						);
-					})()}
-					{/* 圈层显隐:六圈独立开关+标注总开关(用户定案「别的圈也要能选择」;
-					    每圈=圈体+自身文字/方位点成组,标注开关只控文字层;引擎嵌套组就地生效+localStorage 记忆) */}
-					<span style={{ display: 'inline-flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', color: '#c8d4e8', fontSize: 13 }}>
-						{[['ecliptic', '黄道'], ['equator', '赤道'], ['grid', '网格'], ['horizon', '地平'], ['meridian', '子午'], ['primeVertical', '卯酉'], ['labels', '标注']].map(([k, lb])=>{
-							const fl = this.state.frameLayers || {};
-							return (
-								<XQCheckbox key={k} className="horosa-pdsphere-check" checked={fl[k] !== false}
-									onChange={(e)=>{
-											const on = e.target.checked;
-											this.setState({ frameLayers: { ...fl, [k]: on } });
-											if(this.engine && this.engine.setFrameLayers){ this.engine.setFrameLayers({ [k]: on }); }
-										}}>{lb}</XQCheckbox>
-							);
-						})}
-					</span>
-					<Button size="small" style={BTN_DARK} disabled={!selRow} onClick={this.handlePlaySelected}>播放</Button>
-					<Button size="small" style={BTN_DARK} onClick={this.handleResetRotation}>复位</Button>
-					{/* 三视角档循环:天球仪(外视整球,默认)→观测者(面南外视)→球心(planetarium 式内视,
-					    拖拽环视+滚轮调 FOV);globe↔observer 600ms 飞行,球心瞬切 */}
-					<Button size="small" style={BTN_DARK} title="点击循环:天球仪→观测者→球心" onClick={()=>{
-						const cur = this.state.viewMode || 'globe';
-						const next = cur === 'globe' ? 'observer' : (cur === 'observer' ? 'center' : 'globe');
-						this.setState({ viewMode: next });
-						if(this.engine && this.engine.applyViewMode){ this.engine.applyViewMode(next, true); }
-					}}>{this.state.viewMode === 'observer' ? '观测者' : (this.state.viewMode === 'center' ? '球心' : '天球仪')}</Button>
-					{/* 聚焦/全显 + 虚点三类 toggle(localStorage 记忆,引擎就地生效) */}
-					<Button size="small" style={BTN_DARK} onClick={()=>{
-						const next = !(this.state.focusMode !== false);
-						this.setState({ focusMode: next });
-						if(this.engine && this.engine.setFocusMode){ this.engine.setFocusMode(next); }
-					}}>{this.state.focusMode !== false ? '聚焦' : '全显'}</Button>
-					{this.props.onPdConfigApply ? (()=>{
-						const sig = Array.isArray(this.props.pdSignificators) ? this.props.pdSignificators : [];
-						const prom = Array.isArray(this.props.pdPromissorTypes) ? this.props.pdPromissorTypes : [];
-						// 全量透传现值,仅换 S/P 扩展 → 主链重算,天球行/时间轴随 predictives 回流
-						const apply = (nextSig, nextProm, nextExtra)=>{
-							this.props.onPdConfigApply(this.props.pdMethod, this.props.pdTimeKey, this.props.pdYears, {
-								pdtype: normalizePdType(this.props.pdType),
-								direct: this.props.pdDirect !== 0,
-								converse: this.props.pdConverse === 1,
-								antiscia: this.props.pdAntiscia === 1,
-								terms: this.props.pdTerms === 1,
-								projection: this.props.pdProjection,
-								frame: this.props.pdFrame,
-								framework: this.props.pdFramework,
-								parallel: this.props.pdParallel === 1,
-								raptParallel: this.props.pdRaptParallel === 1,
-								timeKeyCustom: this.props.pdTimeKeyCustom,
-								significators: nextSig,
-								promissorTypes: nextProm,
-								termsVariant: this.props.termsVariant,
-								extra: nextExtra || pickPdExtraSettings(this.props.pdExtra),
-							});
-						};
-						// 面板本体与表格 pane 共用(components/astro/PdExtensionPanel.js)——
-						// 这里只给 dark 皮肤档与暗底按钮样式,尺寸/描边/标题层级由组件单点决定。
-						return (
-							<PdExtensionPanel
-								variant='dark'
-								significators={sig}
-								promissorTypes={prom}
-								onSignificatorsChange={(next)=>apply(next, prom)}
-								onPromissorTypesChange={(next)=>apply(sig, next)}
-								extraSettings={this.props.pdExtra}
-								onExtraSettingChange={(k, v)=>apply(sig, prom, pickPdExtraSettings({ ...pickPdExtraSettings(this.props.pdExtra), [k]: v }))}
-								inertContext={{ pdtype: normalizePdType(this.props.pdType), projection: this.props.pdProjection,
-									geometry: pickPdExtraSettings(this.props.pdExtra).pdGeometry, timeKey: this.props.pdTimeKey }}
-								buttonStyle={BTN_DARK}
-							/>
-						);
-					})() : null}
-					{/* 勾选组可读性:12px 淡灰在窄挤态看不清(用户实测)→ 13px 亮字+加距+整组可换行 */}
-					<span style={{ display: 'inline-flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', color: '#c8d4e8', fontSize: 13 }}>
-						{/* 映点/界两选项已删(用户定案);仅留相位点显隐。 */}
-						{[['aspect', '相位点']].map(([k, lb])=>{
-							const vt = this.state.virtualToggles || { aspect: true, antiscia: false, term: false };
-							return (
-								<XQCheckbox key={k} className="horosa-pdsphere-check" checked={!!vt[k]}
-									onChange={(e)=>{
-											const next = { ...vt, [k]: e.target.checked };
-											this.setState({ virtualToggles: next });
-											if(this.engine && this.engine.setVirtualToggles){ this.engine.setVirtualToggles(next); }
-										}}>{lb}</XQCheckbox>
-							);
-						})}
-						{/* 后天宫位宫首在黄道上的显示开关(纯前端派生,随「盘面宫制」;只是显示,不改弧) */}
-						<XQCheckbox className="horosa-pdsphere-check" title="在黄道上标十二宫首(按主限法标签设的盘面宫制;只是显示,不改弧)" checked={!!this.state.showHouses}
-							onChange={(e)=>{
-									const on = e.target.checked;
-									this.setState({ showHouses: on });
-									safeLocalStorageSet('horosa.pdsphere.showHouses', on ? '1' : '0');
-									if(this.engine && this.engine.setHouseDisplay){ this.engine.setHouseDisplay(on); }
-								}}>宫位</XQCheckbox>
-						{/* 播完自动复位(默认关=停在命中姿态;开=播完 900ms 缓动回本命,旧观感) */}
-						<XQCheckbox className="horosa-pdsphere-check" checked={!!this.state.autoResetAfterPlay}
-							onChange={(e)=>{
-									const on = e.target.checked;
-									this.setState({ autoResetAfterPlay: on });
-									safeLocalStorageSet('horosa.pdsphere.autoResetAfterPlay', on ? '1' : '0');
-								}}>播完回位</XQCheckbox>
-						{/* 复合运动·真位层:周日旋转同时诸曜沿黄道自行(主限的物理实相);
-						    冻结迫星仍是命中载体,真位点+漂移线呈现「本命位vs真位」之差 */}
-						<XQCheckbox className="horosa-pdsphere-check"
-							title="播放时同时呈现周日旋转与诸曜黄道自行(真位);冻结迫星仍精确命中,真位点显示同一时间星体实际所在" checked={!!this.state.trueMotion}
-							onChange={(e)=>{
-									const on = e.target.checked;
-									this.setState({ trueMotion: on, trueInfo: on ? this.state.trueInfo : null });
-									if(this.engine && this.engine.setTrueMotion){ this.engine.setTrueMotion(on); }
-								}}>复合运动</XQCheckbox>
-					</span>
+			<div className='horosa-pdsphere-chrome pds' style={{ height }}>
+				<div className='pds-bar'>
+					<PdMethodPicker variant='dark' config={this.currentConfig()} onChange={this.changeConfig} busy={this.state.loading} />
+					<span className='pds-bar-gap' />
+					<XQButton size='small' type='primary' iconName={this.state.playing ? 'stop' : 'play'} disabled={!rows.length} onClick={this.handlePlay}>
+						{this.state.playing ? '停止' : '播放'}
+					</XQButton>
+					<XQButton size='small' iconName='refresh' onClick={this.handleResetRotation}>复位</XQButton>
+					<PdSphereDisplay
+						layers={this.state.frameLayers}
+						onLayer={(key, on)=>{
+							this.setState((st)=>({ frameLayers: { ...(st.frameLayers || {}), [key]: on } }));
+							if(engine && engine.setFrameLayers){ engine.setFrameLayers({ [key]: on }); }
+						}}
+						aspects={!!vt.aspect}
+						onAspects={(on)=>{
+							const next = { ...vt, aspect: on };
+							this.setState({ virtualToggles: next });
+							if(engine && engine.setVirtualToggles){ engine.setVirtualToggles(next); }
+						}}
+						houses={!!this.state.showHouses}
+						onHouses={(on)=>{
+							this.setState({ showHouses: on });
+							safeLocalStorageSet('horosa.pdsphere.showHouses', on ? '1' : '0');
+							if(engine && engine.setHouseDisplay){ engine.setHouseDisplay(on); }
+						}}
+						trueMotion={!!this.state.trueMotion}
+						onTrueMotion={(on)=>{
+							// 复合运动·真位层:周日旋转同时诸曜沿黄道自行;冻结迫星仍是命中载体
+							this.setState((st)=>({ trueMotion: on, trueInfo: on ? st.trueInfo : null }));
+							if(engine && engine.setTrueMotion){ engine.setTrueMotion(on); }
+						}}
+						autoReset={!!this.state.autoResetAfterPlay}
+						onAutoReset={(on)=>{
+							this.setState({ autoResetAfterPlay: on });
+							safeLocalStorageSet('horosa.pdsphere.autoResetAfterPlay', on ? '1' : '0');
+						}}
+						viewMode={this.state.viewMode || 'globe'}
+						onViewMode={(v)=>{
+							this.setState({ viewMode: v });
+							if(engine && engine.applyViewMode){ engine.applyViewMode(v, true); }
+						}}
+						focusMode={this.state.focusMode !== false}
+						onFocusMode={(on)=>{
+							this.setState({ focusMode: on });
+							if(engine && engine.setFocusMode){ engine.setFocusMode(on); }
+						}}
+					/>
 				</div>
+				<div className='pds-story' aria-live='polite'>{this.renderStory()}</div>
 
-				{/* 3D 天球画布宿主:最小 210px(引擎 < 200 不建 / 不重设尺寸)—— 工具条折行占高时整块滚动,画布不被裁 */}
-				<div
-					ref={(el)=>{ this.hostRef = el; }}
-					style={{ flex: '1 0 210px', minHeight: 210, position: 'relative', overflow: 'hidden' }}
-				>
-					{/* 图例 HUD:方向/框架圈/黄道/赤道 一眼可查 */}
-					<div style={{
-						position: 'absolute', left: 10, bottom: 8, zIndex: 3, pointerEvents: 'none',
-						fontSize: 11, lineHeight: 1.8, color: '#9db0cc', background: 'rgba(5,8,15,0.55)',
-						padding: '6px 10px', borderRadius: 6, border: '1px solid rgba(120,145,185,0.16)',
-					}}>
-						{/* 逆向色块曾是另一枚青 #59d4c8,与时间轴/引擎/顶栏摘要的 CONVERSE_HEX 不一致 → 统一取常量 */}
-						<div><span style={{ color: DIRECT_HEX }}>●</span> Direct 顺　<span style={{ color: CONVERSE_HEX }}>●</span> Converse 逆</div>
-						<div><span style={{ color: '#7fd191' }}>—</span> 地平圈　<span style={{ color: '#c39ae0' }}>—</span> 子午圈　<span style={{ color: '#7fc9c2' }}>—</span> 卯酉圈</div>
-						<div><span style={{ color: '#d8ab52' }}>—</span> 黄道(<span style={{ fontFamily: 'ywastrochart' }}>a</span>…宫刻度)　<span style={{ color: '#8fa3c2' }}>—</span> 天赤道网格</div>
-						{this.state.trueMotion ? (
-							<div><span style={{ color: '#dbe7f5' }}>●</span> <span style={{ color: '#dbe7f5' }}>真位(复合运动)</span>——银白;方向色为经典冻结位</div>
-						) : null}
-					</div>
-					{/* 复合运动信息行:播放/拖拽落定时报「弧=多少物理历时·诸曜真位漂移」——
-					    周日旋转(整层随转)×黄道自行(层内挪移)的复合;迫星漂移即「本命位vs真位」之差 */}
-					{this.state.trueMotion && this.state.trueInfo && Array.isArray(this.state.trueInfo.drifts) && this.state.trueInfo.drifts.length ? (
-						<div style={{
-							position: 'absolute', right: 10, bottom: 8, zIndex: 3, pointerEvents: 'none',
-							fontSize: 11, lineHeight: 1.7, color: '#9fd8ff', background: 'rgba(5,8,15,0.55)',
-							padding: '5px 10px', borderRadius: 6, border: '1px solid rgba(120,145,185,0.16)', maxWidth: '46%',
-						}}>
-							<div>复合运动 · 此弧历时{this.state.trueInfo.elapsedText}</div>
-							<div>
-								真位漂移
-								{this.state.trueInfo.drifts.map((d)=>{
-									const nm = pdPointShortName(d.pid);
+				{/* 3D 天球画布宿主:最小 210px(引擎 < 200 不建 / 不重设尺寸)—— 窗口太矮时整块滚动,画布不被裁 */}
+				<div className='pds-stage' ref={(el)=>{ this.hostRef = el; }}>
+					{this.renderLegend()}
+					{/* 真实位置:此弧历时多少、各星自己又走了多远(播放 / 拖拽落定时报) */}
+					{info ? (
+						<div className='pds-info' ref={(el)=>{ this.infoRef = el; }}>
+							<div>{skyTimeText(info.days)}</div>
+							<div>这段时间里星自己又走了</div>
+							<ul>
+								{info.drifts.map((d)=>{
 									const v = Number(d.dLon) || 0;
-									return `　${nm}${d.isProm ? '(迫星)' : ''} ${v > 0 ? '+' : ''}${v.toFixed(2)}°`;
-								}).join('')}
-							</div>
+									return <li key={d.pid}><span>{pdPointFullName(d.pid)}</span><b>{v > 0 ? '+' : ''}{v.toFixed(2)}°</b></li>;
+								})}
+							</ul>
 						</div>
 					) : null}
-					{this.state.loading ? (
-						<div style={{
-							position: 'absolute', inset: 0, display: 'flex', alignItems: 'center',
-							justifyContent: 'center', zIndex: 3, pointerEvents: 'none',
-						}}>
-							<XQSpin tip="主限天球计算中…" />
-						</div>
-					) : null}
+					{this.state.loading && rows.length ? <div className='pds-busy'><XQSpin size='small' /><span>正在按新设置重算</span></div> : null}
+					{this.state.loading && !rows.length ? <div className='pds-cover'><XQSpin tip='主限天球计算中…' /></div> : null}
 					{this.state.err ? (
-						<div style={{
-							position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', gap: 12,
-							alignItems: 'center', justifyContent: 'center', zIndex: 3, color: '#c8d4e8', fontSize: 13,
-						}}>
+						<div className={rows.length ? 'pds-busy' : 'pds-cover'}>
 							<span>{this.state.err}</span>
-							<Button size="small" style={BTN_DARK} onClick={this.handleRetry}>重试</Button>
+							<XQButton size='small' onClick={this.handleRetry}>重试</XQButton>
 						</div>
 					) : null}
-					{!this.state.loading && !this.state.err && !this.shownRows().length ? (
-						<div style={{
-							position: 'absolute', inset: 0, display: 'flex', alignItems: 'center',
-							justifyContent: 'center', zIndex: 2, color: '#6d7f9b', fontSize: 13, pointerEvents: 'none',
-						}}>
-							当前主限设置未产出表行（调整弧算法/年限后自动重算）
-						</div>
+					{!this.state.loading && !this.state.err && !rows.length ? (
+						<div className='pds-cover pds-quiet'><span>这些岁数里没有推运</span></div>
 					) : null}
 				</div>
 
-				{/* 生命时间轴 3.0:控制行(缩放/适配/图例)+ 横向滚动轨道 */}
-				<div style={{ flex: `0 0 ${TIMELINE_H + TL_CTRL_H}px`, height: TIMELINE_H + TL_CTRL_H, background: '#070b14', display: 'flex', flexDirection: 'column' }}>
-					<div style={{
-						height: TL_CTRL_H, flex: `0 0 ${TL_CTRL_H}px`, display: 'flex', alignItems: 'center',
-						gap: 10, padding: '0 12px', color: '#8fa3c2', fontSize: 11,
-						borderBottom: '1px solid rgba(120,145,185,0.10)',
-					}}>
-						<span style={{ flex: '0 0 auto', whiteSpace: 'nowrap' }}>缩放</span>
-						<XQSlider
-							min={TL_ZOOM_MIN} max={TL_ZOOM_MAX} step={0.5} tooltipVisible={false}
-							value={Math.min(TL_ZOOM_MAX, Math.max(TL_ZOOM_MIN, Math.round(this.getPxPerYear() * 2) / 2))}
-							onChange={(v)=>this.setTlZoom(Number(v), null)}
-							style={{ width: 150, margin: '0 6px' }}
+				<div className='pds-time' style={{ flexBasis: TIMELINE_H + 36 }}>
+					<div className='pds-time-bar'>
+						<span>年龄轴</span>
+						<XQSelect
+							size='small' aria-label='年龄轴到几岁' value={axisYears} style={{ width: 'auto', minWidth: 104 }}
+							popupClassName='horosa-pdsphere-dark-pop'
+							onChange={(v)=>{ this.setState({ axisYears: v }, ()=>{ safeLocalStorageSet('horosa.pdsphere.axisYears', String(v)); this.fetchData(); }); }}
+							options={AGE_YEARS_OPTIONS.map((y)=>({ value: y, label: `到 ${y} 岁` }))}
 						/>
-						<span style={{ minWidth: 58, fontVariantNumeric: 'tabular-nums' }}>{this.getPxPerYear().toFixed(1)} px/年</span>
-						<Button size="small" style={BTN_DARK} onClick={()=>this.setTlZoom(null, null)}>适配</Button>
-						{/* 年龄轴岁数可选:覆写 pdYears(数据与轴同步扩展),默认跟主限法设置。
-						    前后两段说明字跟控制行同色(行上的 #8fa3c2,与「缩放」同一档):这条控制行恒暗,不取随主题变的次级字色
-						    (亮色主题下那是宣纸档的深灰,压在 #070b14 上只有 3.6:1) */}
-						<span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-							<span>年龄轴 0–</span>
-							<Select
-								size="small" value={this.getAxisYears()} style={{ width: 72 }} dropdownMatchSelectWidth={false}
-								dropdownClassName="horosa-pdsphere-dark-pop"
-								onChange={(v)=>{ this.setState({ axisYears: v }, ()=>{ safeLocalStorageSet('horosa.pdsphere.axisYears', String(v)); this.fetchData(); }); }}
-							>
-								{AGE_YEARS_OPTIONS.map((y)=>(<Select.Option key={y} value={y}>{y}</Select.Option>))}
-							</Select>
-							<span>岁 · Ctrl+滚轮缩放 · 滚轮横移 · 点章即播</span>
+						<span className='pds-time-zoom'>
+							<span>缩放</span>
+							<XQSlider
+								min={TL_ZOOM_MIN} max={TL_ZOOM_MAX} step={0.5} tooltip={{ open: false }}
+								value={Math.min(TL_ZOOM_MAX, Math.max(TL_ZOOM_MIN, Math.round(ppy * 2) / 2))}
+								onChange={(v)=>this.setTlZoom(Number(v), null)}
+							/>
+							<span className='pds-time-seen'>{`一屏 ${seen} 年`}</span>
 						</span>
-						<span style={{ flex: 1 }} />
-						<span><span style={{ color: DIRECT_HEX }}>●</span> 顺向 Direct</span>
-						<span><span style={{ color: CONVERSE_HEX }}>●</span> 逆向 Converse</span>
+						<XQButton size='small' disabled={this.state.tlZoom === null} onClick={()=>this.setTlZoom(null, null)}>适配</XQButton>
+						<span className='pds-bar-gap' />
+						<span className='pds-sizes'>
+							<span><i style={{ width: 11, height: 11 }} />日月的合与冲</span>
+							<span><i style={{ width: 8, height: 8 }} />行星的合与冲</span>
+							<span><i style={{ width: 5, height: 5 }} />其余相位</span>
+						</span>
+						{this.renderTimelineHelp()}
 					</div>
-					<div ref={this.attachTlScroll} style={{ flex: 1, minHeight: 0, overflowX: 'auto', overflowY: 'hidden' }}>
-						{this.renderTimeline()}
+					<div className='pds-lanes'>
+						<div className='pds-lane-names' style={{ width: LANE_W }} aria-hidden='true' data-horosa-i18n='pdmotion direction'>
+							<span className='pds-direct' style={{ top: lanes.laneDirectTop + lanes.laneH / 2 }}>顺推</span>
+							<span style={{ top: lanes.axisY - 7 }}>年龄</span>
+							<span className='pds-converse' style={{ top: lanes.laneConverseTop + lanes.laneH / 2 }}>逆推</span>
+						</div>
+						<div className='pds-track' ref={this.attachTlScroll}>
+							{this.renderTimeline()}
+						</div>
 					</div>
 				</div>
 			</div>

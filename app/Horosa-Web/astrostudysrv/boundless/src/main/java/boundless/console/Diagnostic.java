@@ -121,7 +121,6 @@ public class Diagnostic {
 		    		continue;
 		    		
 		    	}
-//		        System.out.println(line); //<-- Parse data here.
 		        String[] parts = line.trim().split("\\s+");
 		        ProcessInfo proc = new ProcessInfo();
 		        proc.pid = parts[0];
@@ -274,11 +273,6 @@ public class Diagnostic {
 		public String root;
 		public long available;
 		public long total;
-	}
-	
-	public static void main(String[] args){
-		Map<String, DiskInfo> map = getDiskSpace();
-		System.out.println(JsonUtility.encode(map));
 	}
 	
 }

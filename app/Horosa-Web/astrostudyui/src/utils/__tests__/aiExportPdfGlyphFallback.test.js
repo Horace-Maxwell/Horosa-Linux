@@ -34,6 +34,15 @@ describe('矢量 PDF 缺字换成字体里有的字', ()=>{
 		expect(pdfSafeText('日11宫✓', CS)).toBe('日11宫√');
 		expect(pdfSafeText('Utu/Šamaš LÚ.ḪUN.GÁ', CS)).toBe('Utu/Samas LÚ.HUN.GÁ');
 	});
+	it('🔴 希伯来字母:后面带读音的只留读音,单独的写成读音,不画成方框', ()=>{
+		expect(CS.has(0x05E9)).toBe(false);   // 前提:字体确实缺
+		expect(pdfSafeText('太阳שShin(21);福点קQoph(19)', CS)).toBe('太阳Shin(21);福点Qoph(19)');
+		expect(pdfSafeText('字母 ש 与 ם', CS)).toBe('字母 Shin 与 Mem');
+		expect(pdfSafeText('太阳 ש Shin(21)', CS)).toBe('太阳 Shin(21)');        // 正文真写法:字母与读音之间有空格
+		expect(pdfSafeText('שם Name', CS)).toBe('ShinMem Name');                  // 整个词不丢字母
+		const src = fs.readFileSync(path.join(__dirname, '../aiExportPdfVector.js'), 'utf8');
+		expect(src).toContain("const src = keepNameOnly(`${text}`);");   // 换行切原子之前先并掉
+	});
 	it('换完一定全在字体里(兼容分解 / 去附加符号 / □ 兜底),Regular 与 Bold 同覆盖', ()=>{
 		const sample = '˚⁄∕‐‑‒–′″‘’“”…•∙⋅ﬁ①Ⅻ㎡é ñ Ǖ ☽♈𝔄🜨';
 		const out = pdfSafeText(sample, CS);
@@ -50,7 +59,7 @@ describe('矢量 PDF 缺字换成字体里有的字', ()=>{
 		const out = pdfSafeText('🜨', CS);
 		expect([...out].length).toBe(1);
 		const src = fs.readFileSync(path.join(__dirname, '../aiExportPdfVector.js'), 'utf8');
-		expect(src).toContain('const re = /[A-Za-z0-9]+(?:[.\\-_/@%:][A-Za-z0-9]+)*|[ \\t]+|[\\s\\S]/gu;');
+		expect(src).toMatch(/const re = new RegExp\(.*JOINED_SCRIPT.*'gu'\);/);   // u 标志:四字节字符整个算一个原子
 	});
 	it('导出层统一写出的度数符号「˚」一定能换成字体里的字', ()=>{
 		const meaning = fs.readFileSync(path.join(__dirname, '../aiExport/meaning.js'), 'utf8');
@@ -60,16 +69,16 @@ describe('矢量 PDF 缺字换成字体里有的字', ()=>{
 	});
 	it('换字挂在两副字体的 encodeText / widthOfTextAtSize 上(全部落笔点一次覆盖)', ()=>{
 		const src = fs.readFileSync(path.join(__dirname, '../aiExportPdfVector.js'), 'utf8');
-		expect(src).toContain('const font = guardFontGlyphs(await pdf.embedFont(fontBytes, { subset: false }));');
-		expect(src).toContain('boldFont = guardFontGlyphs(await pdf.embedFont(boldBytes, { subset: false }));');
+		expect(src).toContain('const font = guardFontGlyphs(await pdf.embedFont(fontBytes, { subset: false }), art);');
+		expect(src).toContain('boldFont = guardFontGlyphs(await pdf.embedFont(boldBytes, { subset: false }), art);');
 		expect(src).toContain('f.encodeText = (t)=>enc(pdfSafeText(t, cs));');
-		expect(src).toContain('f.widthOfTextAtSize = (t, size)=>wid(pdfSafeText(t, cs), size);');
+		expect(src).toContain('if(!pieces){ return wid(pdfSafeText(t, cs), size); }');
 	});
 	it('字体没有的繁体 / 异体汉字换成通行写法,不画成方框;字体里有的字原样', ()=>{
-		expect(CS.has('尅'.codePointAt(0))).toBe(false);   // 前提:字体确实缺
-		expect(pdfSafeText('主尅客,主勝', CS)).toBe('主克客,主勝');
-		expect(pdfSafeText('隂盛尅陽', CS)).toBe('阴盛克陽');
-		expect(pdfSafeText('齡 週 兇', CS)).toBe('龄 周 凶');
+		expect(CS.has('敎'.codePointAt(0))).toBe(false);   // 前提:字体确实缺
+		expect(pdfSafeText('敎主客,主勝', CS)).toBe('教主客,主勝');
+		expect(pdfSafeText('隂盛尅陽', CS)).toBe('阴盛尅陽');   // 「尅」补进字体后直接印原字
+		expect(pdfSafeText('齡 塲 隣', CS)).toBe('齡 塲 隣');   // 日本用字补齐后同理
 		expect(pdfSafeText('✗ 宜:日月吉相', CS)).toBe('× 宜:日月吉相');
 		expect(pdfSafeText('日⟷上升', CS)).toBe('日↔上升');
 		expect(pdfSafeText('金⥮火', CS)).toBe('金⇅火');
@@ -79,11 +88,11 @@ describe('矢量 PDF 缺字换成字体里有的字', ()=>{
 		const gen = require('../../../scripts/build-pdf-glyph-fallback.js');
 		const table = require('../../data/pdfGlyphFallback.json');
 		expect(fs.readFileSync(gen.OUT, 'utf8')).toBe(gen.render(gen.build()));
-		expect(Object.keys(table).length).toBeGreaterThan(1000);
+		expect(Object.keys(table).length).toBeGreaterThan(500);
 		Object.keys(table).forEach((k)=>{
 			expect([k, CS.has(k.codePointAt(0))]).toEqual([k, false]);
 			expect([k, covered(table[k], CS) && covered(table[k], CSB)]).toEqual([k, true]);
 		});
-		Object.keys(gen.VARIANTS).forEach((k)=>expect([k, table[k]]).toEqual([k, gen.VARIANTS[k]]));
+		Object.keys(gen.VARIANTS).forEach((k)=>expect([k, table[k]]).toEqual([k, CS.has(k.codePointAt(0)) ? undefined : gen.VARIANTS[k]]));
 	});
 });

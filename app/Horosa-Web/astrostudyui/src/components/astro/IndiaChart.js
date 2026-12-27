@@ -178,6 +178,10 @@ class IndiaChart extends Component{
 		if(evt && evt.detail && `${evt.detail.snapshotText || ''}`.trim()){
 			return;
 		}
+		// 主页面正等新盘(画面停在上一张):不拿上一张去应答,免得导出的是刚换走的那位
+		if(typeof this.props.isStale === 'function' && this.props.isStale()){
+			return;
+		}
 		// 兼容两形态:自取实例=state.chartObj;suppressFetch 副本=父层 props.chartObj(单盘模式显示的正是副本)。
 		const result = (this.state && this.state.chartObj) || this.props.chartObj || null;
 		if(!result){

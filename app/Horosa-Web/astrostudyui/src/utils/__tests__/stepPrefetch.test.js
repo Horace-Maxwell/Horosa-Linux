@@ -57,19 +57,22 @@ describe('🔴 键等性:预取 param ≡ 用户真点会发出的 param', () =>
 		expect(JSON.stringify(prefetchParam)).toBe(JSON.stringify(userParam));
 	});
 
-	// ⚠️ 本仓 DateTime.addMonth 是【溢出滚动】不是 clamp(实探:1月31 +1M = 3月1日)——
-	//    无论哪种语义,命题不变:逐步套用(用户连点的真序列)≠ 一步到位(臆造)。
-	//    预取必须走逐步,否则 +2 步的键与用户第二次点击的键不同,预取白打。
-	test('🔴 月末链式:1月31日 逐步 +1M+1M = 4月1日,一步 +2M = 3月31日 —— 两键必不同', () => {
-		const fields = mkFields(2026, 1, 31);
-		const step = fields.date.value.clone();
-		step.addMonth(1);   // → 3月1日(溢出滚动)
-		step.addMonth(1);   // → 4月1日
-		const jump = fields.date.value.clone();
-		jump.addMonth(2);   // → 3月31日
-		expect(step.format('YYYY-MM-DD')).toBe('2026-04-01');
-		expect(jump.format('YYYY-MM-DD')).toBe('2026-03-31');
-		expect(jump.format('YYYY-MM-DD')).not.toBe(step.format('YYYY-MM-DD'));
+	// 步进钮年 / 月档把日收在当月最后一天(utils/stepDateTime);DateTime.addMonth 则会溢出到下下月。
+	// 预取按步进钮那套走,且必须逐次走:一步到位会造出用户点不出来的时间,预取白打。
+	test('🔴 月末 / 闰日:预取的时间 = 步进钮真正走到的时间', () => {
+		const seen = [];
+		registerStepPrefetcher('astrochart', (f) => { seen.push(f.date.value.format('YYYY-MM-DD')); return []; });
+		__buildStepPrefetchTasksForTest(mkFields(2026, 1, 31), { unit: 'M', dir: 1 }, ASTRO_STATE);
+		expect(seen).toEqual(['2026-02-28', '2025-12-31', '2026-03-28']);
+		seen.length = 0;
+		__buildStepPrefetchTasksForTest(mkFields(2024, 2, 29), { unit: 'y', dir: -1 }, ASTRO_STATE);
+		expect(seen).toEqual(['2023-02-28', '2025-02-28', '2022-02-28']);
+		window.localStorage.setItem('horosa.perf.pageStepPrefetch', '0');   // 关 = 旧算法
+		seen.length = 0;
+		__buildStepPrefetchTasksForTest(mkFields(2026, 1, 31), { unit: 'M', dir: 1 }, ASTRO_STATE);
+		expect(seen[0]).toBe('2026-03-01');
+		window.localStorage.removeItem('horosa.perf.pageStepPrefetch');
+		unregisterStepPrefetcher('astrochart', getStepPrefetcher('astrochart'));
 	});
 
 	test('同向 2 步任务的时间 = 连点两次的真序列', () => {

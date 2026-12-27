@@ -112,6 +112,14 @@ def _entry_to_dict(entry):
     }
 
 
+def _split_by_gender(entries, gender):
+    """写明是女命的条文(评语有「坤造」「坤命」,或正文以「女命」起头)只给女命:男命的宫部条文不列,另计条数。"""
+    if gender == "女":
+        return entries, []
+    other = [item for item in entries if "坤造" in item["comment"] or "坤命" in item["comment"] or item["verse"].startswith("女命")]
+    return [item for item in entries if item not in other], other
+
+
 def _dayun_to_dict(item):
     data = json_safe(item)
     start_age = to_int(data.get("start_age"), 1)
@@ -173,16 +181,16 @@ def _build_manual_chart(data, gender, dt=None):
         day_gan = base.day_gan
     if day_gan:
         if day_zhi and not _same_yinyang(day_gan, day_zhi):
-            note = f"日支「{display_text(day_zhi)}」与日干「{display_text(day_gan)}」阴阳不合(六十甲子无此柱),未用"
+            note = f"日支「{display_text(day_zhi)}」与日干「{display_text(day_gan)}」阴阳不合(六十甲子无此柱)，未用"
             day_zhi = ""
             if not gan_manual and base and base.day_zhi:
                 day_zhi = base.day_zhi
-                note += ",按本命日支"
+                note += "，按本命日支"
         elif not day_zhi and base and base.day_zhi:
             if _same_yinyang(day_gan, base.day_zhi):
                 day_zhi = base.day_zhi
             else:
-                note = f"本命日支「{display_text(base.day_zhi)}」与所选日干「{display_text(day_gan)}」阴阳不合,日支未定"
+                note = f"本命日支「{display_text(base.day_zhi)}」与所选日干「{display_text(day_gan)}」阴阳不合，日支未定"
         njs.set_day_pillar(day_gan, day_zhi or None)
         njs.set_hour_pillar()
     njs.day_pillar_note = note
@@ -228,9 +236,10 @@ def _build_sections(pan):
             "rows": [
                 row("宫部", nanji.get("palaceSection")),
                 row("条文数", nanji.get("palaceEntryCount")),
+                *([row("未列的坤造条文", nanji.get("palaceOtherCount"))] if nanji.get("palaceOtherCount") else []),
                 *[
                     row(f"{item.get('code')} · {item.get('section')}", f"{item.get('verse')}｜{item.get('comment')}")
-                    for item in palace_entries[:12]
+                    for item in palace_entries
                 ],
             ],
         },
@@ -319,7 +328,8 @@ class NanJiSrv:
             jianchu = _normalize_jianchu(data.get("nanjiJianchu") or data.get("jianchu"))
             xiu = _normalize_xiu(data.get("nanjiXiu") or data.get("xiu"))
             query_entries = [_entry_to_dict(item) for item in _lookup_entries(njs, section, jianchu, xiu)]
-            palace_entries = [_entry_to_dict(item) for item in njs.lookup_all_tiaowen_for_palace(njs.palace_section)]
+            palace_entries, palace_other = _split_by_gender(
+                [_entry_to_dict(item) for item in njs.lookup_all_tiaowen_for_palace(njs.palace_section)], gender)
             password_code = _normalize_password_code(clean_text(data.get("nanjiPasswordCode") or data.get("passwordCode")))
             if not password_code:
                 password_code = next(iter(PASSWORDS.keys()))
@@ -359,6 +369,7 @@ class NanJiSrv:
                 "daYun": [_dayun_to_dict(item) for item in result.da_yun],
                 "palaceEntries": palace_entries,
                 "palaceEntryCount": len(palace_entries),
+                "palaceOtherCount": len(palace_other),
                 "query": {
                     "section": display_text(section),
                     "rawSection": section,

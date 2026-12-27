@@ -7,7 +7,8 @@ import { safeLocalStorageSet } from '../../../utils/safeStorage';
 import * as AstroConst from '../../../constants/AstroConst';
 import { XQSelect as Select, XQInputNumber as InputNumber, XQDrawer } from '../../xq-ui';
 import { confirmDialog } from '../../../utils/confirmDialog';
-import { getJyotish, formatDegree, resolveJyotishChartObj, prashnaYogaNames, prashnaHigherYogaText, pakshaLabel, jyotishPartialNotice, isKpMuhurtaPartialName } from './jyotishData';
+import Hint from '../../common/Hint';
+import { getJyotish, formatDegree, resolveJyotishChartObj, prashnaYogaNames, prashnaHigherYogaText, pakshaLabel, jyotishPartialNotice, isKpMuhurtaPartialName, grahaCn, TAJIKA_ASPECT, TAJIKA_TYPE } from './jyotishData';
 const { Option } = Select;
 
 export const prashnaPanelMethods = {
@@ -106,7 +107,7 @@ export const prashnaPanelMethods = {
 
 	renderPrashnaKpCards(kp){
 		if(!kp || kp.available === false){
-			return <div className="horosa-info-card"><div className="horosa-info-card-title">KP 问时盘</div><div className="horosa-india-card-note">不可用:{(kp || {}).reason || '未知'}</div></div>;
+			return <div className="horosa-info-card"><div className="horosa-info-card-title">KP 问时盘</div><div className="horosa-india-card-note">不可用：{(kp || {}).reason || '未知'}</div></div>;
 		}
 		const j = kp.judgement || {};
 		const seg = kp.segment || {};
@@ -122,7 +123,7 @@ export const prashnaPanelMethods = {
 						<div className="horosa-india-card-note" key={i}>{line}</div>
 					))}
 					<div className="horosa-india-card-note">
-						问数段:{seg.nakName} · 宿主 {seg.starLord} · 子主 {seg.subLord} · 宫始:{kp.cuspMode}
+						问数段：{seg.nakName} · 宿主 {seg.starLord} · 子主 {seg.subLord} · 宫始：{kp.cuspMode}
 						{kp.cuspAscMismatchDeg !== null && kp.cuspAscMismatchDeg !== undefined ? ` · 与问数上升差 ${kp.cuspAscMismatchDeg}°` : ''}
 						{kp.invariantCslMatchesSegment === true ? ' · CSL₁≡问数子主 ✓' : ''}
 					</div>
@@ -148,12 +149,12 @@ export const prashnaPanelMethods = {
 					</div>
 					{kp.vara ? (
 						<div className="horosa-india-card-note">
-							Vara(日出日界):{kp.vara.sunrise}{kp.vara.civil !== kp.vara.sunrise ? `(民用日口径为 ${kp.vara.civil},二者不同,以日出为准)` : ''}
+							Vara(日出日界)：{kp.vara.sunrise}{kp.vara.civil !== kp.vara.sunrise ? `(民用日口径为 ${kp.vara.civil}，二者不同，以日出为准)` : ''}
 						</div>
 					) : null}
 				</div>
 				<div className="horosa-info-card">
-					<div className="horosa-info-card-title">应期候选窗(打分排序 · 非二值判定)</div>
+					<div className="horosa-info-card-title">应期候选窗(打分排序 · 非二值判定)<Hint>评分：窗主∈RP +2 / 窗主指示宫命中事项宫组逐宫 +1(权威未定义 RP 与 Significator 取交或并，故不作成败二值)</Hint></div>
 					<div className="horosa-india-data-list">
 						{(kp.timingWindows || []).map((w, i)=>(
 							<div className="horosa-india-data-row" key={i}>
@@ -165,7 +166,6 @@ export const prashnaPanelMethods = {
 						))}
 						{!(kp.timingWindows || []).length ? <div className="horosa-india-card-note">无得分窗口</div> : null}
 					</div>
-					<div className="horosa-india-card-note">评分:窗主∈RP +2 / 窗主指示宫命中事项宫组逐宫 +1(权威未定义 RP 与 Significator 取交或并,故不作成败二值)</div>
 				</div>
 			</>
 		);
@@ -207,11 +207,11 @@ export const prashnaPanelMethods = {
 			<div className="horosa-info-card">
 				<div className="horosa-info-card-title">Tājika 问事(Ithasālā 入相)</div>
 				<div className="horosa-india-data-list">
-					<div className="horosa-india-data-row"><strong>Lagna 主</strong><span>{tj.lagnaLord || '—'}</span><strong>事项主(宫{tj.primaryHouse})</strong><span>{tj.karyaLord || '—'}</span></div>
+					<div className="horosa-india-data-row"><strong>Lagna 主</strong><span>{grahaCn(tj.lagnaLord)}</span><strong>事项主(宫{tj.primaryHouse})</strong><span>{grahaCn(tj.karyaLord)}</span></div>
 					{it ? (
 						<div className="horosa-india-data-row">
-							<strong>{it.type === 'eesarpha' ? 'Īsārpha 离相(不成)' : `Ithasālā ${it.type || ''}(入相→成)`}</strong>
-							<span>{it.aspect || ''}{it.withinOrb ? ' · 在 orb 内' : ''}</span>
+							<strong>{it.type === 'eesarpha' ? 'Īsārpha 离相(不成)' : `Ithasālā ${TAJIKA_TYPE[it.type] || it.type || ''}(入相→成)`}</strong>
+							<span>{`${TAJIKA_ASPECT[it.aspect] || it.aspect || ''}${it.withinOrb ? ' · 容许度内' : ''}`}</span>
 						</div>
 					) : (
 						<div className="horosa-india-data-row"><span className="horosa-india-card-note">{tj.selfLordNote || '两主无 Tājika 相位'}</span></div>
@@ -254,7 +254,7 @@ export const prashnaPanelMethods = {
 					</div>
 				</div>
 				<div className="horosa-info-card">
-					<div className="horosa-info-card-title">边界提示(无须扫描)</div>
+					<div className="horosa-info-card-title">边界提示(无须扫描)<Hint>月亮或 Lagna 落界 → 出生时间敏感，建议校时</Hint></div>
 					{gnd.length ? (
 						<div className="horosa-india-data-list">
 							{gnd.map((h, i)=>(
@@ -268,7 +268,6 @@ export const prashnaPanelMethods = {
 					) : (
 						<div className="horosa-india-card-note">月亮/Lagna/九曜均不在 Gandanta/Sandhi 界位</div>
 					)}
-					<div className="horosa-india-card-note">月亮或 Lagna 落界 → 出生时间敏感,建议校时</div>
 				</div>
 				{res && (res.top || []).length ? (
 					<div className="horosa-info-card">
@@ -364,7 +363,7 @@ export const prashnaPanelMethods = {
 		return (
 			<XQDrawer data-agent-ok="1"
 				className="horosa-india-rectify-xqdrawer"
-				title="出生时间校正器(判据:RP / Pranapada / 边界;事件评分须录入事件后参评)"
+				title="出生时间校正器(判据：RP / Pranapada / 边界；事件评分须录入事件后参评)"
 				placement="right"
 				width={860}
 				mask={false}
@@ -390,8 +389,8 @@ export const prashnaPanelMethods = {
 							<span>RP 取法</span>
 							<Select size="small" style={{ width: '100%' }} value={this.state.rectifyRpSource}
 								onChange={(v)=>this.setState({ rectifyRpSource: v })} dropdownMatchSelectWidth={false}>
-								<Option value="anchor">anchor(默认:原始钟表时刻,无自指)</Option>
-								<Option value="candidate">candidate(字面读法,自动消解自指)</Option>
+								<Option value="anchor">anchor(默认：原始钟表时刻，无自指)</Option>
+								<Option value="candidate">candidate(字面读法，自动消解自指)</Option>
 							</Select>
 						</div>
 						<div className="horosa-india-rectify-field is-action">
@@ -405,8 +404,8 @@ export const prashnaPanelMethods = {
 					</div>
 					{diag ? (
 						<div className={`horosa-india-rectify-diag${diag.adequate ? ' is-ok' : ' is-warn'}`}>
-							<i />步长诊断:单步 Lagna 最大位移 {diag.maxLagnaDeltaDeg}° / KP 最窄 Sub {diag.narrowestSubDeg}°
-							{diag.adequate ? ' · 充分' : ` · 会整段跳过子主,建议步长 ≤${diag.suggestedStepSeconds}s`}
+							<i />步长诊断：单步 Lagna 最大位移 {diag.maxLagnaDeltaDeg}° / KP 最窄 Sub {diag.narrowestSubDeg}°
+							{diag.adequate ? ' · 充分' : ` · 会整段跳过子主，建议步长 ≤${diag.suggestedStepSeconds}s`}
 						</div>
 					) : null}
 					{res ? (
@@ -435,7 +434,7 @@ export const prashnaPanelMethods = {
 										<span className="horosa-india-rectify-badge">RP {(t.rp || {}).score}</span>
 										<span className={`horosa-india-rectify-badge${((t.pranapada || {}).overall) === 'good' ? ' is-good' : ''}`}>PP {((t.pranapada || {}).overall) || '—'}</span>
 										<button type="button" className="horosa-india-pill-toggle"
-											onClick={()=>{ confirmDialog({ title: `采用 ${t.time} 为出生时间?`, content: '此操作写入表单并影响存盘与 AI 挂载。', okText: '采用' }).then((ok)=>{ if(ok){ this.applyRectifyCandidate(t); } }); }}>
+											onClick={()=>{ confirmDialog({ title: `采用 ${t.time} 为出生时间？`, content: '此操作写入表单并影响存盘与 AI 挂载。', okText: '采用' }).then((ok)=>{ if(ok){ this.applyRectifyCandidate(t); } }); }}>
 											采用
 										</button>
 									</div>
@@ -445,7 +444,7 @@ export const prashnaPanelMethods = {
 							<div className="horosa-india-rectify-note">{res.disclaimer}</div>
 						</>
 					) : (
-						<div className="horosa-india-rectify-empty">设定窗口与步长后「开始扫描」;扫描不建全盘(精算路径),默认档 &lt;20ms</div>
+						<div className="horosa-india-rectify-empty">还没扫描</div>
 					)}
 				</div>
 			</XQDrawer>
@@ -556,7 +555,7 @@ export const prashnaPanelMethods = {
 								<div className="horosa-info-row"><span>出生须臾</span><strong>{isUiEnglish() ? `${muhurta.birthMuhurta.nameEn} ` : <>{muhurta.birthMuhurta.name}（{muhurta.birthMuhurta.nameEn}）</>}· {muhurta.birthMuhurta.nature === 'auspicious' ? '吉' : (muhurta.birthMuhurta.nature === 'inauspicious' ? '凶' : '中')}{muhurta.birthMuhurta.isAbhijit ? (muhurta.birthMuhurta.abhijitAuspicious === false ? ' · Abhijit(周三不取)' : ' · Abhijit 吉') : ''}</strong></div>
 							) : null}
 							{muhurta.panchaka ? (
-								<div className="horosa-info-row"><span>Panchaka</span><strong className={muhurta.panchaka.isPanchaka ? 'is-warn' : 'is-good'}>{muhurta.panchaka.typeLabel}（余{muhurta.panchaka.remainder}）</strong></div>
+								<div className="horosa-info-row"><span>Panchaka</span><strong className={muhurta.panchaka.isPanchaka ? 'is-warn' : 'is-good'}>{muhurta.panchaka.typeLabel}{isUiEnglish() ? ` (remainder ${muhurta.panchaka.remainder})` : `（余${muhurta.panchaka.remainder}）`}</strong></div>
 							) : (muhurtaFailed('panchaka') ? (
 								<div className="horosa-info-row"><span>Panchaka</span><strong className="is-warn">未能计算</strong></div>
 							) : null)}
@@ -577,7 +576,7 @@ export const prashnaPanelMethods = {
 					const fmtTime = (s)=>{ if(!s){ return '—'; } const m = String(s).match(/(\d{1,2}:\d{2})/); return m ? m[1] : s; };
 					return (
 						<div className="horosa-info-card">
-							<div className="horosa-info-card-title">Hora 行星时（昼夜各 12 段 · 日出首段=当日 vara 主,Chaldean 序）</div>
+							<div className="horosa-info-card-title">Hora 行星时（昼夜各 12 段 · 日出首段=当日 vara 主，Chaldean 序）</div>
 							<div className="horosa-india-period-grid">
 								{[['昼（日出→日落）', day], ['夜（日落→次日出）', night]].map((pair)=>(
 									<table className="horosa-india-maitri-table horosa-india-shad-table" key={pair[0]}>
@@ -601,7 +600,7 @@ export const prashnaPanelMethods = {
 					const PCN = { Sun: '日', Moon: '月', Mars: '火', Mercury: '水', Jupiter: '木', Venus: '金', Saturn: '土' };
 					return (
 						<div className="horosa-info-card">
-							<div className="horosa-info-card-title">Choghadia 民用择时（昼夜各 8 段 · 吉:甘露/吉/利/动 · 凶:病/时/扰）</div>
+							<div className="horosa-info-card-title">Choghadia 民用择时（昼夜各 8 段 · 吉：甘露/吉/利/动 · 凶：病/时/扰）</div>
 							<div className="horosa-india-period-grid">
 								{[['昼（日出→日落）', day], ['夜（日落→次日出）', night]].map((pair)=>(
 									<table className="horosa-india-maitri-table horosa-india-shad-table" key={pair[0]}>
@@ -610,7 +609,7 @@ export const prashnaPanelMethods = {
 											{pair[1].map((r)=>(
 												<tr key={`cg${r.period}${r.index}`}>
 													<td>{r.index}</td>
-													<th className={r.nature === 'good' ? 'is-good' : (r.nature === 'bad' ? 'is-warn' : '')}>{isUiEnglish() && r.key ? r.key : `${r.cn}${r.key ? `·${r.key}` : ''}`} {PCN[r.planet] || ''}</th>
+													<th className={r.nature === 'good' ? 'is-good' : (r.nature === 'bad' ? 'is-warn' : '')}>{isUiEnglish() && r.key ? r.key : `${r.cn}${r.key ? `·${r.key}` : ''}`} {isUiEnglish() ? r.planet : (PCN[r.planet] || '')}</th>
 													<td>{fmtTime(r.start)}</td>
 												</tr>
 											))}
@@ -688,7 +687,6 @@ export const prashnaPanelMethods = {
 												</tbody>
 											</table>
 										</div>
-										<div className="horosa-india-card-note">全 249 段(243 宿×Sub + 6 跨界拆);输入问数自动定位页并高亮该行。</div>
 									</div>
 								);
 							})() : null}

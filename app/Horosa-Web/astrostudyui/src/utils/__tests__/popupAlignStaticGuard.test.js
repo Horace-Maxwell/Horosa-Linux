@@ -20,6 +20,10 @@ const unitOf = (rel)=>{ const f = facadeOf(path.join(SRC, rel)); return f ? path
 // 豁免清单:每条都必须有可自证的同域理由。
 const EXEMPT = [
 	{
+		file: 'components/astrodata/CelebrityRoll.js',
+		reason: 'rail.style.top 是吸顶偏移,由同一页里 clientHeight 与 offsetHeight 相减得来,两端都是布局尺寸,没有用到屏幕坐标。',
+	},
+	{
 		file: 'components/astro3d/Astro3D.js',
 		reason: 'xy = transPosition() 是 THREE 投影出的 canvas 内部像素(布局域);'
 			+ 'planetHintDiv = .astro3dtap{position:absolute} 挂同一 canvas 容器 ⇒ 两端同域,加换算反而错位。',
@@ -27,6 +31,10 @@ const EXEMPT = [
 	{
 		file: 'utils/zoomDomain.js',
 		reason: '换算层自身:内部探针元素写 style.left 用于实测映射,不能自我换算(会循环)。',
+	},
+	{
+		file: 'utils/chartHtmlExport.js',
+		reason: '写回点在导出网页自带的脚本字符串里:在另一个独立页面(无壳缩放)里用 clientX/Y 与 getBoundingClientRect 定位,两端同为那一页的视口坐标。',
 	},
 ];
 
@@ -152,9 +160,6 @@ const POINTER_EXEMPT = {
 	'components/astro3d/Astro3D.js': '触点 → 画布像素走 sx/sy = 画布宽 ÷ rect 宽 的比值换算(注释自证),不落 CSS 坐标',
 	'components/astro3d/PDSphereEngine.js': '拾取:指针与投影点同用 rect.width/height 折到同一屏幕域比较;拖拽位移只驱动相机转角(灵敏度量纲)',
 	'components/fengshui/charts/LuopanDial.js': 'scale = 盘面用户坐标宽 ÷ rect 宽,(clientX − rect.left) × scale 为比值换算',
-	'components/germany/UranianCosmogram.js': '指针相对盘心的 dx/dy 只进 atan2 求角,比值量纲与缩放无关',
-	'components/germany/UranianDial.js': '同 UranianCosmogram',
-	'components/germany/UranianModulusDial.js': '同 UranianCosmogram',
 	'components/comp/DateTimeSelector.js': '按住拖动调时间单位:只取同一指针前后两次 clientX / clientY 之差计档(两端同域相减),换域只改每档手感、不影响落到哪个值',
 };
 
@@ -209,15 +214,15 @@ describe('T6 指针 / 物理视口读数必须过换域件', () => {
 			['components/guolao/GuoLaoMoiraWheel.js', 'fixedPopupFrame'],
 			['components/guolao/GuoLaoMoiraPickWheel.js', 'fixedPopupFrame'],
 			['components/astro/IndiaChartMain.js', 'fixedPopupFrame'],
-			['components/planetarium/PlanetariumBabylon.js', 'fixedPopupFrame'],
 			// 择日三个概览浮窗(盘概览 / 奇门速览 / 天星条件预览)的拖拽与缩放收在同一副外壳里,换域只此一处
 			['components/zeri/ZeriFloatPanel.js', 'clientToFixed'],
 			['components/acg/AcgD3Map.js', 'pointerToLocal'],
 			['components/germany/UranianGraphicEphemeris.js', 'pointerToLocal'],
+			['components/germany/UranianDial.js', 'pointerToLocal'],
 			['components/fengshui/fengshuiEngine.js', 'pointerToLocal'],
 			['components/astro3d/AstroPDSphere.js', 'pointerLocalRatio'],
 			['components/comp/DragModal.js', 'fixedPopupFrame'],
-			['components/planetarium/PlanetariumBabylon.js', 'pointerLocalRatio'],
+			['components/planetarium/sky/SkyEngine.js', 'pointerToLocal'],
 		];
 		let seen = 0;
 		EXPECT.forEach(([f, token]) => {
@@ -232,7 +237,7 @@ describe('T6 指针 / 物理视口读数必须过换域件', () => {
 	});
 
 	it('择日三个概览浮窗都走共用外壳,不各写一份拖拽 / 缩放(各写一份 = 各自要换域,漏一个就在缩放档下不跟手)', () => {
-		['components/zeri/ZeriMiniPanPopup.js', 'components/zeri/QimenMiniBoardPopup.js', 'components/zeri/ConditionBuilderModal.js'].forEach((f) => {
+		['components/zeri/ZeriMiniPanPopup.js', 'components/zeri/QimenMiniBoardPopup.js', 'components/zeri/TianxingZeriWorkbench.js'].forEach((f) => {
 			const src = readSource(path.join(SRC, f));
 			expect(`${f} 用共用外壳=${/<ZeriFloatPanel\b/.test(src)}`).toBe(`${f} 用共用外壳=true`);
 			expect(`${f} 自己读指针坐标=${/\bclientX\b/.test(src)}`).toBe(`${f} 自己读指针坐标=false`);

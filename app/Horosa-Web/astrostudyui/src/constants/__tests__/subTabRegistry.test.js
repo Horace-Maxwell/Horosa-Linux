@@ -2,7 +2,7 @@
 // 导航层回落必须优先取各组 runtime 记忆(合法才用),皆非法才回首档 ——
 // 否则停在任意子技法切走再切回被静默打回首档(灵棋经/塔罗 × 风水/AI分析 实测三组复现的病)。
 import {
-	CNYIBU_SUBTABS, AUX_SUBTABS, ZERI_SUBTABS, CNTRADITION_SUBTABS,
+	CNYIBU_SUBTABS, AUX_SUBTABS, ZERI_SUBTABS, CNTRADITION_SUBTABS, MINGOTHER_SUBTABS, CALENDAR_SUBTABS, SHUSUAN_SUBTABS, SUBTAB_GROUPS,
 	firstSubTab, resolveSubTab, rememberSubTab, recallSubTab, restoredSubTab,
 } from '../SubTabRegistry';
 
@@ -11,10 +11,12 @@ const GROUPS = [
 	['auxchart', AUX_SUBTABS, 'germanytech'],
 	['cntradition', CNTRADITION_SUBTABS, 'guasym'],
 	['zeri', ZERI_SUBTABS, 'tianxing'],
+	['calendar', CALENDAR_SUBTABS, 'nongli'],
 ];
 const RUNTIME_KEY = {
 	cnyibu: '__horosaCnyibuCurrentTab', auxchart: '__horosaAuxchartCurrentTab',
 	cntradition: '__horosaCnTraditionCurrentTab', zeri: '__horosaZeriCurrentTab',
+	calendar: '__horosaCalendarCurrentTab',
 };
 
 afterEach(() => { Object.values(RUNTIME_KEY).forEach((k) => { delete window[k]; }); });
@@ -126,6 +128,22 @@ describe('合盘子页签回落', () => {
 		expect(idx).not.toContain("key === 'direction' || key === 'relativechart'");
 		const rel = fs.readFileSync(path.resolve(__dirname, '../../components/astro/AstroRelative.js'), 'utf8');
 		expect((rel.match(/rememberSubTab\('relativechart'/g) || []).length).toBe(2);
+	});
+});
+
+describe('从外面点名跳到某一子页(AI 助手 / 搜索)', () => {
+	const fs = require('fs');
+	const path = require('path');
+	test('命·其他:键与页签同序', () => {
+		const keys = (fs.readFileSync(path.resolve(__dirname, '../../components/mingother/MingOtherMain.js'), 'utf8').match(/\{ key: '(\w+)', label:/g) || []).map((x) => x.match(/'(\w+)'/)[1]);
+		expect(keys).toEqual(MINGOTHER_SUBTABS);
+	});
+	test('跳之前先记下要去的子页:那一页还没挂上时,挂上那一刻按记忆落位', () => {
+		const src = require('../../utils/__tests__/helpers/sourceSet').readSource(path.resolve(__dirname, '../../pages/index.js'));
+		expect(src).toContain('rememberSubTab(key, subTab, allowed);');
+		expect(src).toContain('...SUBTAB_GROUPS');
+		expect(SUBTAB_GROUPS.mingother).toBe(MINGOTHER_SUBTABS);
+		expect(SUBTAB_GROUPS.shusuan).toBe(SHUSUAN_SUBTABS);
 	});
 });
 

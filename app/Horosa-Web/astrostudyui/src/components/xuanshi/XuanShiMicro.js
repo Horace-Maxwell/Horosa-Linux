@@ -1,4 +1,6 @@
 import React from 'react';
+import HansText from '../common/HansText';
+import { hansShown } from '../../utils/hansDisplay';
 import { Select, Input } from 'antd';
 import { XQEmpty, XQSpin } from '../xq-ui';
 import { fetchMicrochronology } from '../../services/xuanshi';
@@ -9,7 +11,7 @@ import { pressable } from '../../utils/pressable';
 const MICRO_RENDER_LIMIT = 300;
 import { fixedPopupFrame } from '../../utils/zoomDomain';
 import { collapseSoftBreaks, gregYearLabel, celestialCalendarLabel, celestialDateWithCalendar } from './xuanshiDate';   // 日期按来源标历法
-import { matchesUserQuery } from '../../utils/scriptMode';
+import { matchesOptionQuery } from '../../utils/scriptMode';
 
 // 天象微年表 —— 对齐标准版 参考天象微年表页:十年期事件密度柱状图(点柱筛选)+ 左栏按史书/按征兆类型
 // + 右栏事件列表(干支/公历/征兆/《史书》卷 chips + 原文 + 政治军事解读)。数据来自星象大典公开事件库。
@@ -60,8 +62,19 @@ export default class XuanShiMicro extends React.Component {
 				limit: flagEnabled('horosa.perf.xuanshiMicroLimit') ? MICRO_RENDER_LIMIT : undefined,
 			}); if(__seq !== this._loadSeq){ return; }
 			this.setState({ events: r.events || [], summary: r.summary || null, loading: false });
+			this.keepHistories(__seq, r.summary);
 		} catch (e) { this.setState({ loading: false, err: `${e && e.message ? e.message : e}` }); }
 		this.persist();
+	}
+
+	// 史书名单按「没选史书」时的那一份列:选定一部以后还能直接换另一部,不用先清空
+	async keepHistories(seq, summary) {
+		if (!this.state.history) { this.setState({ histories: (summary || {}).by_history || [] }); return; }
+		if (this.state.histories) { return; }
+		try {
+			const r = await fetchMicrochronology({ limit: 1 });
+			if (seq === this._loadSeq) { this.setState({ histories: (r.summary || {}).by_history || [] }); }
+		} catch (e) { /* 取不到就只列当前这一部,不影响本页 */ }
 	}
 
 	setFilter(patch) { this.setState(patch, () => this.load()); }
@@ -70,10 +83,10 @@ export default class XuanShiMicro extends React.Component {
 		const { events, summary, loading, err, history, omen, decade } = this.state;
 		const sm = summary || {};
 		const byDecade = sm.by_decade || [];
-		const byHistory = sm.by_history || [];
+		const byHistory = (history && this.state.histories) || sm.by_history || [];
 		const byOmen = sm.by_omen || [];
 		const maxDec = byDecade.reduce((m, d) => Math.max(m, d[1] || 0), 1);
-		const histOpts = byHistory.map((d) => ({ value: Array.isArray(d) ? d[0] : d, label: `《${Array.isArray(d) ? d[0] : d}》` }));
+		const histOpts = byHistory.map((d) => ({ value: Array.isArray(d) ? d[0] : d, label: `《${hansShown(Array.isArray(d) ? d[0] : d)}》` }));
 		const isFiltered = !!(history || omen || decade != null);
 		return (
 			<div>
@@ -84,15 +97,15 @@ export default class XuanShiMicro extends React.Component {
 				</div>
 				<div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
 					<div>
-						<h1 className="xuanshi-display is-hero" style={{ fontSize: 'clamp(26px,calc(3.4 * var(--horosa-lvw, 1vw)),38px)' }}>天象微年表</h1>
+						<h1 className="xuanshi-display is-hero">天象微年表</h1>
 						<div className="xuanshi-section-sub" style={{ margin: '8px 0 0' }}>
-							来自星象大典公开事件库；当前筛选 <b style={{ color: 'var(--ink)' }}>{(sm.total || 0).toLocaleString()}</b> 条事件，其中 <b style={{ color: 'var(--ink)' }}>{(sm.with_year || 0).toLocaleString()}</b> 条已有公历年份。
+							<b style={{ color: 'var(--ink)' }}>{(sm.total || 0).toLocaleString()}</b> 条事件，其中 <b style={{ color: 'var(--ink)' }}>{(sm.with_year || 0).toLocaleString()}</b> 条已有公历年份
 						</div>
 					</div>
 					<div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
 						<Select allowClear showSearch size="small" placeholder="全部史书" style={{ minWidth: 150 }} value={history || undefined}
-							options={histOpts} onChange={(v) => this.setFilter({ history: v || '' })} filterOption={(i, o) => matchesUserQuery(o.label || '', i, { ci: false })} />
-						<Input.Search placeholder="征兆筛选(如:日食 / 彗 / 流星)" allowClear size="small" style={{ width: 200 }} defaultValue={omen} key={`mo-${isFiltered}`} onSearch={(v) => this.setFilter({ omen: v || '' })} />
+							options={histOpts} onChange={(v) => this.setFilter({ history: v || '' })} filterOption={(i, o) => matchesOptionQuery(o.label || '', i, { ci: false })} />
+						<Input.Search placeholder="征兆筛选(如：日食 / 彗 / 流星)" allowClear size="small" style={{ width: 200 }} defaultValue={omen} key={`mo-${isFiltered}`} onSearch={(v) => this.setFilter({ omen: v || '' })} />
 						{isFiltered ? <span className="xuanshi-link" style={{ fontSize: 12 }} {...pressable(() => this.setState({ history: '', omen: '', decade: null }, () => this.load()))}>清空</span> : null}
 					</div>
 				</div>
@@ -125,7 +138,7 @@ export default class XuanShiMicro extends React.Component {
 							<div className="xuanshi-celcol-list" style={{ maxHeight: 260 }}>
 								{byHistory.map((d) => {
 									const name = Array.isArray(d) ? d[0] : d; const n = Array.isArray(d) ? d[1] : '';
-									return <div key={name} className={`xuanshi-celcol-row${history === name ? ' is-active' : ''}`} {...pressable(() => this.setFilter({ history: history === name ? '' : name }))}><span className="xuanshi-celcol-name">《{name}》</span><span className="xuanshi-celcol-n">{(n || 0).toLocaleString()}</span></div>;
+									return <div key={name} className={`xuanshi-celcol-row${history === name ? ' is-active' : ''}`} {...pressable(() => this.setFilter({ history: history === name ? '' : name }))}><span className="xuanshi-celcol-name">《<HansText>{name}</HansText>》</span><span className="xuanshi-celcol-n">{(n || 0).toLocaleString()}</span></div>;
 								})}
 							</div>
 						</div>
@@ -143,7 +156,7 @@ export default class XuanShiMicro extends React.Component {
 					{/* 右栏事件列表 */}
 					<div className="xuanshi-evlist is-spacious">
 						{loading ? <div className="xuanshi-center"><XQSpin tip="载入…" /></div> : err ? (
-							<div className="xuanshi-center"><XQEmpty description={`载入失败:${err}`} /><span className="xuanshi-link" {...pressable(() => this.load())}>重试</span></div>
+							<div className="xuanshi-center"><XQEmpty description={`载入失败：${err}`} /><span className="xuanshi-link" {...pressable(() => this.load())}>重试</span></div>
 						) : !events.length ? <div className="xuanshi-center"><XQEmpty description="无匹配天象" /></div> : (
 							<>
 								{events.slice(0, MICRO_RENDER_LIMIT).map((e, i) => (
@@ -151,16 +164,16 @@ export default class XuanShiMicro extends React.Component {
 										onMouseEnter={(ev) => this.showHover(ev, e)} onMouseLeave={() => this.hideHover()}>
 										<div className="xuanshi-evrow-chips">
 											{e.year != null ? <span className="xuanshi-chip is-vermilion" style={{ fontVariantNumeric: 'tabular-nums' }}>{gregYearLabel(e.year)}</span> : null}
-											{e.modern_date_disp ? <span className="xuanshi-chip is-gold" title={celestialCalendarLabel(e) === '儒略历' ? '史料所载儒略历日期(1582-10-15 改历之前);带儒略日的条目才是格里历' : undefined}>{celestialDateWithCalendar(e)}</span> : (e.era ? <span className="xuanshi-chip is-gold">{e.era}</span> : null)}
+											{e.modern_date_disp ? <span className="xuanshi-chip is-gold" title={celestialCalendarLabel(e) === '儒略历' ? '史料所载儒略历日期(1582-10-15 改历之前)；带儒略日的条目才是格里历' : undefined}>{celestialDateWithCalendar(e)}</span> : (e.era ? <span className="xuanshi-chip is-gold">{e.era}</span> : null)}
 											{e.omen ? <span className="xuanshi-chip is-jade">{e.omen}</span> : null}
-											{e.history ? <span className="xuanshi-chip is-ink">《{e.history}》{e.volume_no ? `卷${e.volume_no}` : ''}</span> : null}
+											{e.history ? <span className="xuanshi-chip is-ink">《<HansText>{e.history}</HansText>》{e.volume_no ? `卷${e.volume_no}` : ''}</span> : null}
 										</div>
 										<div className="xuanshi-evrow-title" style={{ whiteSpace: 'normal' }}>{e.date_phrase || e.title || '—'}</div>
 										{e.original ? <p className="xuanshi-evrow-sum horosa-script-classic" style={{ fontFamily: 'var(--xs-serif)' }}>{collapseSoftBreaks(e.original)}</p> : null}
 										{e.interpretation ? <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--jade)' }}>→ {e.interpretation}</p> : null}
 									</div>
 								))}
-								{(events.length > MICRO_RENDER_LIMIT || (sm.total || 0) > MICRO_RENDER_LIMIT) ? <div style={{ padding: '12px 18px', fontSize: 12, color: 'var(--ink-muted)', textAlign: 'center' }}>仅显示前 300 条;如需更细可结合左侧筛选。</div> : null}
+								{(events.length > MICRO_RENDER_LIMIT || (sm.total || 0) > MICRO_RENDER_LIMIT) ? <div style={{ padding: '12px 18px', fontSize: 12, color: 'var(--ink-muted)', textAlign: 'center' }}>仅显示前 300 条</div> : null}
 							</>
 						)}
 					</div>
@@ -172,8 +185,8 @@ export default class XuanShiMicro extends React.Component {
 						{this.state.hover.omen ? <span className="xuanshi-chip is-jade" style={{ marginBottom: 8, display: 'inline-block' }}>{this.state.hover.omen}</span> : null}
 						<div className="xuanshi-mh-field"><div className="k">日期</div><div className="v">{this.state.hover.date_phrase || '—'}{this.state.hover.modern_date_disp ? ` · ${celestialDateWithCalendar(this.state.hover, { prefix: true })}` : ''}</div></div>
 						{this.state.hover.original ? <div className="xuanshi-mh-field"><div className="k">原文</div><div className="v horosa-script-classic" style={{ fontFamily: 'var(--xs-serif)' }}>{collapseSoftBreaks(this.state.hover.original)}</div></div> : null}
-						{this.state.hover.interpretation ? <div className="xuanshi-mh-field"><div className="k">白话译文</div><div className="v" style={{ borderLeft: '3px solid var(--jade)', paddingLeft: 8 }}>{collapseSoftBreaks(this.state.hover.interpretation)}</div></div> : null}
-						<div className="xuanshi-mh-meta">{this.state.hover.history ? `来源 《${this.state.hover.history}》` : ''}{this.state.hover.event_id ? `${this.state.hover.history ? ' · ' : ''}事件ID ${this.state.hover.event_id}` : ''}</div>
+						{this.state.hover.interpretation ? <div className="xuanshi-mh-field"><div className="k">白话译文</div><div className="v">{collapseSoftBreaks(this.state.hover.interpretation)}</div></div> : null}
+						<div className="xuanshi-mh-meta">{this.state.hover.history ? `来源 《${hansShown(this.state.hover.history)}》` : ''}{this.state.hover.event_id ? `${this.state.hover.history ? ' · ' : ''}事件ID ${this.state.hover.event_id}` : ''}</div>
 					</div>
 				) : null}
 			</div>

@@ -6,8 +6,9 @@ import { syncSkillTechniqueKeys } from '../../../utils/aiChat/skills';
 import { AI_ANALYSIS_STORES, deleteStoreRecord, deleteWhere, putStoreRecord } from '../../../utils/aiAnalysisStore';
 import { diagnoseProvider, requestAIAnalysisChat } from '../../../services/aianalysis';
 import { getProviderDefaultChatModels, getProviderDisplayName, getProviderPreset, getProviderProtocolFamily, encodeModelSelection, parseModelSelection, cleanProviderBaseUrl } from '../../../utils/aiAnalysisProviders';
-import { uniqueTextList, safeParseJson, ensureServiceResponse, normalizeProviderResultModels, buildProviderOptionsFromForm, normalizeProfileModels, normalizeProfileChatModels, sortByUpdatedDesc } from './providerForm';
+import { uniqueTextList, safeParseJson, ensureServiceResponse, normalizeProviderResultModels, buildProviderOptionsFromForm, normalizeProfileChatModels, sortByUpdatedDesc, scrubSecrets } from './providerForm';
 import { classifyStreamError } from './chatHelpers';
+import { latestOnly, patchProviderProfile } from './workspaceActions';
 import { buildTemplateVersionSnapshot } from './templates';
 
 export function openTemplateEditor({ setEditingTemplate, templateForm, setTemplateModalOpen }, template){
@@ -133,7 +134,7 @@ export function openBundleEditor({ setEditingBundle, bundleForm, setBundleModalO
 		defaultTechniqueKeys: bundle ? (bundle.defaultTechniqueKeys || []) : [],
 		defaultChatTemperature: bundle && bundle.defaultChatTemperature != null ? bundle.defaultChatTemperature : null,
 		defaultChatTopP: bundle && bundle.defaultChatTopP != null ? bundle.defaultChatTopP : null,
-		defaultThinkingLevel: bundle ? (bundle.defaultThinkingLevel || '') : '',
+		defaultThinkingLevel: (bundle && bundle.defaultThinkingLevel) || undefined,   // 没设 = 下拉框露出占位字,不是一格空白
 	});
 	setBundleModalOpen(true);
 }
@@ -171,14 +172,32 @@ export async function saveProviderForm({
 	providerForm, editingProvider, setProviderProfiles, setProviderModalOpen, setProviderAdvancedOpen,
 	setEditingProvider, fetchModelsAndEmbeddings,
 }){
-	const checkedValues = await providerForm.validateFields();
+	let checkedValues = null;
+	try{
+		checkedValues = await providerForm.validateFields();
+	}catch(e){
+		const first = e && Array.isArray(e.errorFields) ? e.errorFields[0] : null;
+		if(!first){ throw e; }
+		// 哪一项没填好:提示里说出来,并滚到那一项
+		message.warning((first.errors && first.errors[0]) || '还有没填好的项');
+		if(typeof providerForm.scrollToField === 'function'){ providerForm.scrollToField(first.name, { block: 'center' }); }
+		return;
+	}
 	const values = {
 		...providerForm.getFieldsValue(true),
 		...checkedValues,
 	};
 	const providerType = values.providerType || 'openai';
 	const preset = getProviderPreset(providerType);
-	const providerOptions = buildProviderOptionsFromForm(values);
+	let providerOptions = null;
+	try{
+		providerOptions = buildProviderOptionsFromForm(values);
+	}catch(e){
+		// 高级参数里填错的(超时不是数字、附加字段不是对象):说是哪一项,并把高级参数摊开
+		setProviderAdvancedOpen(true);
+		message.error((e && e.message) || '高级参数有没填对的');
+		return;
+	}
 	const manualModels = uniqueTextList(`${values.manualModels || ''}`.split(/[\n,，]/g)).length
 		? uniqueTextList(`${values.manualModels || ''}`.split(/[\n,，]/g))
 		: getProviderDefaultChatModels(providerType);
@@ -196,13 +215,20 @@ export async function saveProviderForm({
 		&& `${editingProvider.apiKey || ''}`.trim() === `${values.apiKey || ''}`.trim()
 		&& (`${editingProvider.baseUrl || ''}`.trim() || preset.baseUrl) === (`${values.baseUrl || ''}`.trim() || preset.baseUrl)
 		&& editingProvider.providerType === providerType);
+	const apiKey = `${values.apiKey || ''}`.trim();
+	// 解不开的旧密文:密钥重填了、或换了一家,就不再留着(「请重填」当场去掉,旧密文也不会跟到新的一家);请求头里的令牌都补齐了同样去掉
+	const base = { ...(editingProvider || {}) };
+	const changedVendor = !!editingProvider && editingProvider.providerType !== providerType;
+	if(apiKey || changedVendor){ delete base.apiKeyDecryptFailed; delete base.apiKeyCipherKept; }
+	const heads = providerOptions.extraHeaders || {};
+	if(changedVendor || !Object.keys(base.extraHeadersCipherKept || {}).some((k)=>Object.prototype.hasOwnProperty.call(heads, k) && !heads[k])){ delete base.extraHeadersDecryptFailed; delete base.extraHeadersCipherKept; }
 	const saved = await putStoreRecord(AI_ANALYSIS_STORES.providerProfiles, {
-		...(editingProvider || {}),
+		...base,
 		/* 用户编辑路径显式刷新更新时间(putStoreRecord 见入参带 updatedAt 即沿用旧值 → 编辑完排序不动、时间不变) */ updatedAt: new Date().toISOString(),
 		name: `${values.name || ''}`.trim() || preset.label,
 		providerType,
 		protocolFamily: getProviderProtocolFamily(providerType),
-		apiKey: `${values.apiKey || ''}`.trim(),
+		apiKey,
 		baseUrl: cleanProviderBaseUrl(values.baseUrl) || preset.baseUrl,
 		manualModels,
 		chatModelIds: normalized.chatModels,
@@ -237,10 +263,11 @@ export async function deleteProvider({
 }, profileId){
 	await deleteStoreRecord(AI_ANALYSIS_STORES.providerProfiles, profileId);
 	const remaining = providerProfiles.filter((item)=>item.id !== profileId);
-	setProviderProfiles(remaining);
+	setProviderProfiles((prev)=>prev.filter((item)=>item.id !== profileId));
 	if(parseModelSelection(modelSelection).profileId === profileId){
+		// 接替的那家取聊天模型,别选成嵌入模型
 		const next = remaining.find((item)=>item.enabled !== false) || remaining[0] || null;
-		setModelSelection(next ? encodeModelSelection(next.id, normalizeProfileModels(next)[0] || '') : '');
+		setModelSelection(next ? encodeModelSelection(next.id, normalizeProfileChatModels(next)[0] || '') : '');
 	}
 	const cleaned = await pruneBundleRefs({ providerProfileId: profileId });
 	message.success(cleaned ? `接口配置已删除（同时清掉 ${cleaned} 个组合里的默认接口）` : '接口配置已删除');
@@ -253,7 +280,7 @@ export function setProviderAsCurrent({ setModelSelection, setProviderSwitchModal
 	// 未启用档案不进模型下拉(modelOptions 过滤 enabled===false)→ 此前照样提示「已切换」,
 	//   而 Select 的值不在选项里,下一拍就被改回 = 提示与实际互斥。现改为拦下并指路。
 	if(profile.enabled === false){
-		message.warning(`「${profile.name || getProviderDisplayName(profile.providerType)}」未启用,不能设为当前;请先点「编辑」把「启用」打开`);
+		message.warning(`「${profile.name || getProviderDisplayName(profile.providerType)}」未启用，不能设为当前；请先点「编辑」把「启用」打开`);
 		return;
 	}
 	// 首模型取**聊天**模型(此前 normalizeProfileModels 含嵌入模型 → 可能选中一个不能聊天的模型)
@@ -263,7 +290,16 @@ export function setProviderAsCurrent({ setModelSelection, setProviderSwitchModal
 	message.success(`已切换到「${profile.name || getProviderDisplayName(profile.providerType)}」${models.length ? '' : '（该配置暂无对话模型，请先在编辑里补全）'}`);
 }
 
+// 诊断结果里各段的报错原文可能带着密钥(地址参数、对方回显):存与显示之前逐段抹掉
+function scrubDiagnostics(d, profile){
+	if(typeof d === 'string'){ return scrubSecrets(d, profile); }
+	if(Array.isArray(d)){ return d.map((x)=>scrubDiagnostics(x, profile)); }
+	if(!d || typeof d !== 'object'){ return d; }
+	return Object.keys(d).reduce((m, k)=>{ m[k] = scrubDiagnostics(d[k], profile); return m; }, {});
+}
+
 export async function runProviderDiagnostics({ setProviderProfiles }, profile){
+	const isStale = latestOnly(`check:${profile.id}`);
 	try{
 		const rsp = ensureServiceResponse(await diagnoseProvider({
 			providerType: profile.providerType,
@@ -271,25 +307,25 @@ export async function runProviderDiagnostics({ setProviderProfiles }, profile){
 			baseUrl: profile.baseUrl,
 			providerOptions: profile.providerOptions || {},
 		}), '连接诊断失败');
-		const diagnostics = rsp && rsp.Result ? rsp.Result : null;
-		const saved = await putStoreRecord(AI_ANALYSIS_STORES.providerProfiles, {
-			...profile,
-			updatedAt: new Date().toISOString(),
+		if(isStale()){ return; }
+		const diagnostics = rsp && rsp.Result ? scrubDiagnostics(rsp.Result, profile) : null;
+		const saved = await patchProviderProfile({ setProviderProfiles }, profile, ()=>({
 			lastDiagnostics: diagnostics,
 			healthStatus: diagnostics && diagnostics.healthy ? 'healthy' : 'error',
-		}, 'provider');
-		setProviderProfiles((prev)=>sortByUpdatedDesc(prev.map((item)=>item.id === saved.id ? saved : item)));
+		}), isStale);
+		if(!saved){ return; }
 		if(diagnostics && diagnostics.healthy){
 			message.success(`连接测试成功${diagnostics.latencyMs ? ` · ${diagnostics.latencyMs}ms` : ''}`);
 		}else{
 			message.warning(`连接测试完成：${diagnostics && (diagnostics.failureReason || diagnostics.errorDetail || '请检查配置')}`);
 		}
 	}catch(e){
-		message.error(e && e.message ? `连接诊断失败：${e.message}` : '连接诊断失败');
+		if(isStale()){ return; }
+		message.error(e && e.message ? `连接诊断失败：${scrubSecrets(e.message, profile)}` : '连接诊断失败');
 	}
 }
 
-export async function testProfileChat({ setConnState }, profile, preferredModel){
+export async function testProfileChat({ setConnState, setProviderProfiles }, profile, preferredModel){
 	const chatModels = normalizeProfileChatModels(profile);
 	const model = `${preferredModel || ''}`.trim() || chatModels[0] || '';
 	if(!model){
@@ -300,6 +336,9 @@ export async function testProfileChat({ setConnState }, profile, preferredModel)
 	// chip 却按当前选择 A 的键落绿/落红 = 显示「A 测试成功」而实际测的是 B)。renderConnChip 仍只在
 	// 指纹 === 当前选择时显示,故测别的接口不再污染当前 chip。
 	const connKey = encodeModelSelection(profile.id, model);
+	const isStale = latestOnly(connKey);
+	// 试出来的结果记进这份接口(「健康状态」不再停在「未检测」);不动它在列表里的位置
+	const remember = (healthStatus)=>patchProviderProfile({ setProviderProfiles }, profile, (cur)=>({ healthStatus, updatedAt: cur.updatedAt }), isStale).catch(()=>null);
 	setConnState({ key: connKey, status: 'testing' });
 	const startMs = Date.now();
 	try{
@@ -316,15 +355,19 @@ export async function testProfileChat({ setConnState }, profile, preferredModel)
 				},
 			],
 		}), '测试连接失败');
-		const text = rsp && rsp.Result && rsp.Result.content ? rsp.Result.content : '';
+		if(isStale()){ return; }
+		const text = scrubSecrets(rsp && rsp.Result && rsp.Result.content ? rsp.Result.content : '', profile);
 		const latencyMs = Date.now() - startMs;
 		message.success(text ? `测试成功：${text.slice(0, 24)}` : '测试成功');
 		setConnState({ key: connKey, status: 'healthy', latencyMs });
+		remember('healthy');
 	}catch(e){
 		// v2.2.1 (Mac #8):后端错误是 URL 编码的原始串,直接抛给用户既看不懂又吓人。
 		// 解码 + 对「未登录/未配置凭据」的 401 给出可操作的提示,而不是裸 401 dump。
 		let raw = e && e.message ? e.message : '';
 		try{ raw = decodeURIComponent(raw); }catch(_){ /* keep raw */ }
+		raw = scrubSecrets(raw, profile);
+		if(isStale()){ return; }
 		const latencyMs = Date.now() - startMs;
 		const classified = classifyStreamError(raw);
 		if(/No cookie auth credentials|need\.login|401|Unauthorized/i.test(raw)){
@@ -333,5 +376,6 @@ export async function testProfileChat({ setConnState }, profile, preferredModel)
 			message.error(raw ? `测试连接失败：${raw.slice(0, 200)}` : '测试连接失败');
 		}
 		setConnState({ key: connKey, status: 'error', latencyMs, error: { ...classified, raw } });
+		remember('error');
 	}
 }

@@ -16,9 +16,11 @@ import { getCaseTypeLabel, getCaseTypeMeta } from '../localcases';
 import { normalizeTags, extractCaseSnapshotText } from '../aiAnalysisSources';
 import { fetchChart } from '../../services/astro';
 import { getStore } from '../storageutil';
+import { ayanKeyPart } from '../customCalibreStores';
 import { recordClassicalFallback, buildFieldObject, fieldParams, saveGeneratedTechniqueSnapshot } from './recordFields';
 import { generateCaseTechniqueSnapshot } from './regenCase';
 import { currentGlobalSetup } from '../globalSetupStore';
+import { birthTimeUnknownNote, isBirthTimeUnknown } from '../birthTimeKnown';
 
 // (summarizeCasePayload 已迁 aiAnalysisSources.js —— 顶部 import)
 
@@ -119,7 +121,7 @@ function hasMatchingSavedAstroSnapshot(record){
 	}
 	// 恒星黄道 ayanāṃśa 变更须使旧快照失效：两侧都有非空 ayanāṃśa 且不同 → 不复用（重新抓取）。
 	// 仅「都非空且不同」才拦截：旧签名/回归盘/默认恒星 ayanāṃśa 为空 → 跳过 → 向后兼容（最坏多抓一次，绝不误用旧盘）。
-	const recAyan = normalizeSnapshotMatchText(record.siderealAyanamsa);
+	const recAyan = normalizeSnapshotMatchText(ayanKeyPart(record.siderealAyanamsa, (k)=>record[k]));   // 自定义档连历元与度数一起比
 	if(parsed.siderealAyanamsa && recAyan && parsed.siderealAyanamsa !== recAyan){
 		return null;
 	}
@@ -292,6 +294,7 @@ export async function buildChartContext(source){
 	if(analysisSection){
 		content = `${content}\n\n${analysisSection}`.trim();
 	}
+	if(content && isBirthTimeUnknown(record)){ content = `${birthTimeUnknownNote(record.birth)}\n\n${content}`; }
 	return {
 		content,
 		title: source.title,
@@ -316,6 +319,7 @@ export function buildChartMetaContext(source){
 	if(record.birth){
 		lines.push(`出生时间：${record.birth}`);
 	}
+	if(isBirthTimeUnknown(record)){ lines.push(birthTimeUnknownNote(record.birth)); }
 	if(record.zone){
 		lines.push(`时区：${record.zone}`);
 	}

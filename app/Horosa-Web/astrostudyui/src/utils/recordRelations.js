@@ -4,7 +4,11 @@
 import { listLocalCharts, upsertLocalChart, removeLocalChart } from './localcharts';
 import { listLocalCases, upsertLocalCase, removeLocalCase } from './localcases';
 import { RECORD_COPY_STRIP_KEYS } from './localRecordStore';
+import { caseVerdictOf } from './caseOutcome';
+import { parseGroupTags } from './localRecordStore/recordShape';
 import { parseLocalDateTimeMs } from './dateTimeParse';
+import { foldName } from './nameFold';
+import { minuteKeyOf } from './dateStrSafe';
 
 export const RELATION_TYPES = [
 	{ value: 'spouse', label: '配偶' },
@@ -92,7 +96,7 @@ export function unlinkRecords(kind, cidA, cidB){
 	});
 }
 
-// 重复检测:精确=同名+同生辰(分钟级);近似=同名+生辰差≤24h。返回分组(每组≥2)。
+// 重复检测:精确=同名+同生辰(分钟级);近似=同名+生辰差≤24h。同名按同一字形比(张偉 = 张伟)。返回分组(每组≥2)。
 export function findDuplicateGroups(records, timeField){
 	const tf = timeField || 'birth';
 	const groups = [];
@@ -102,7 +106,7 @@ export function findDuplicateGroups(records, timeField){
 		if(used.has(list[i].cid)){
 			continue;
 		}
-		const name = `${list[i].name || list[i].event || ''}`.trim();
+		const name = foldName(list[i].name || list[i].event);
 		if(!name){
 			continue;
 		}
@@ -113,12 +117,11 @@ export function findDuplicateGroups(records, timeField){
 			if(used.has(list[j].cid)){
 				continue;
 			}
-			const name2 = `${list[j].name || list[j].event || ''}`.trim();
-			if(name !== name2){
+			if(name !== foldName(list[j].name || list[j].event)){
 				continue;
 			}
 			const t2 = parseLocalDateTimeMs(list[j][tf]);
-			const exact = `${list[i][tf] || ''}`.slice(0, 16) === `${list[j][tf] || ''}`.slice(0, 16);
+			const exact = minuteKeyOf(list[i][tf]) === minuteKeyOf(list[j][tf]);
 			const near = Number.isFinite(t1) && Number.isFinite(t2) && Math.abs(t1 - t2) <= 24 * 3600 * 1000;
 			if(exact || near){
 				group.push(list[j]);
@@ -158,19 +161,45 @@ export function mergeRecords(kind, primaryCid, secondaryCid){
 			merged[k] = s[k];
 		}
 	});
+	// 断语与结果:主记录没写过的从副记录补(这几个键在「另存副本」的剔除表里 —— 那是给重新起课用的,合并的是同一次问事)。
+	// 判有没有写过看规整后的内容(空壳 { text:'' } / 待回访不算);主记录自己写过的不动
+	if(kind === 'case'){
+		const pv = caseVerdictOf(p);
+		const sv = caseVerdictOf(s);
+		const outcomeWritten = (v)=>v.outcome.status !== 'pending' || !!(v.outcome.firstAt || v.outcome.date || v.outcome.note);
+		// 主记录结果已回填、自己没写断语:副记录的断语照补,先断后验仍由两边的时刻判(补来的断语晚于回填就不计)
+		const takeJudgment = !pv.judgment && !!sv.judgment;
+		const takeOutcome = !outcomeWritten(pv) && outcomeWritten(sv);
+		if(takeJudgment){ merged.judgment = s.judgment; }
+		if(takeOutcome){
+			merged.outcome = s.outcome;
+			if(s.castEditedAfterOutcome === true){ merged.castEditedAfterOutcome = true; }
+		}
+		// 补来的断语 / 结果原是另一条(还在库里的第三条)的副本 → 记号跟着来(同一次问事只算一次应验率)
+		if((takeJudgment || takeOutcome) && !merged.verdictCopyOf && s.verdictCopyOf
+			&& s.verdictCopyOf !== primaryCid && all.some((r)=>r && r.cid === s.verdictCopyOf)){
+			merged.verdictCopyOf = s.verdictCopyOf;
+		}
+	}
 	if(p.memo && s.memo && p.memo !== s.memo){
 		merged.memo = `${p.memo}\n—— 合并自副本 ——\n${s.memo}`;
 	}
-	try{
-		const gp = JSON.parse(p.group || '[]');
-		const gs = JSON.parse(s.group || '[]');
-		const union = [...new Set([...(gp instanceof Array ? gp : []), ...(gs instanceof Array ? gs : [])])];
-		if(union.length){
-			merged.group = union;
-		}
-	}catch(_e){ /* 标签解析失败保主 */ }
+	// 标签与断事日志按导入合并同一口径:标签经 parseGroupTags(外来文件的单个文字标签也认,此前 JSON.parse 抛错、副记录的标签整组丢掉),
+	// 日志按「时刻 + 正文」去重(两条共享过的条目不重复)
+	const union = [...new Set([...parseGroupTags(p.group), ...parseGroupTags(s.group)])];
+	if(union.length){
+		merged.group = union;
+	}
 	if(Array.isArray(p.journal) || Array.isArray(s.journal)){
+		const seenJ = new Set();
 		merged.journal = [...(Array.isArray(p.journal) ? p.journal : []), ...(Array.isArray(s.journal) ? s.journal : [])]
+			.filter((j)=>{
+				if(!j || typeof j !== 'object'){ return false; }
+				const k = `${j.at || ''}\u0000${`${j.text || ''}`.trim()}`;
+				if(seenJ.has(k)){ return false; }
+				seenJ.add(k);
+				return true;
+			})
 			.sort((x, y)=>`${(y && y.at) || ''}`.localeCompare(`${(x && x.at) || ''}`));
 	}
 	if(Array.isArray(p.relations) || Array.isArray(s.relations)){

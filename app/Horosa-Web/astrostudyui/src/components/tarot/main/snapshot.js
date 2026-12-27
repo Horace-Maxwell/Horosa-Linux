@@ -6,6 +6,7 @@ import { buildReading } from '../engine/reading';
 import { normalizeDrawn } from '../engine/pool';
 import { DEFAULT_DECK } from '../engine/deckRegistry';
 import { buildReadingText } from '../engine/reportText';
+import { buildQiKeTimeLines } from '../../../utils/divinationTimeDraft';
 
 // AI 快照(snapshotRef:'case'):优先 opts,其次已存案例 payload.options,重算 reading → 富文本(种子局按种子重洗;实体牌局按报出的牌面)。
 export async function buildTarotSnapshotForFields(fields, opts){
@@ -24,6 +25,6 @@ export async function buildTarotSnapshotForFields(fields, opts){
 		if(!manual && (seed === undefined || seed === null || seed === '')){ return ''; }
 		const type = SPREADS[spreadType] ? spreadType : DEFAULT_SPREAD;
 		const reading = buildReading(deckId || DEFAULT_DECK, type, manual ? '' : `${seed}`, { ...(settings || {}), question, ...(manual ? { drawn: manual } : {}) });
-		return buildReadingText(reading, question);
+		return buildReadingText(reading, question, { timeLines: buildQiKeTimeLines(fields) });
 	}catch(e){ return ''; }
 }

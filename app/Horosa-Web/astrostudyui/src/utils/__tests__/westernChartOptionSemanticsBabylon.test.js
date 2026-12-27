@@ -20,7 +20,7 @@ afterEach(()=>{ reqSpy.mockRestore(); });
 const eraLine = async (birth, gear)=>{
 	const rec = { cid: 'b1', name: '甲', birth, zone: '+03:00', lat: '32n32', lon: '44e25', gpsLat: 32.54, gpsLon: 44.42, gender: 1 };
 	const text = await regenerateChartTechniqueSnapshot(mergeOptionsIntoRecord(rec, 'babylon', gear), 'babylon');
-	return (`${text}`.split('\n').find((l)=>l.startsWith('纪元:')) || '');
+	return (`${text}`.split('\n').find((l)=>l.startsWith('纪元：')) || '');
 };
 
 describe('巴比伦「纪元显示」:塞琉古 / 安息', ()=>{
@@ -31,13 +31,13 @@ describe('巴比伦「纪元显示」:塞琉古 / 安息', ()=>{
 	const SE_EPOCH_BC = 311; const ARSACID_EPOCH_BC = 247;   // 两个纪元的元年岁首:公元前 311 / 247 年
 	[['1990-05-18 10:00:00', 1990], ['2024-07-01 10:00:00', 2024], ['1700-06-01 10:00:00', 1700]].forEach(([birth, ad])=>{
 		test(`纪元档 seleucid / arsacid:公元 ${ad} 年(春分后)= S.E.${ad + SE_EPOCH_BC} = 安息 ${ad + ARSACID_EPOCH_BC}`, async ()=>{
-			expect(await eraLine(birth, { babylonEra: 'seleucid' })).toBe(`纪元:塞琉古纪元 S.E.${ad + SE_EPOCH_BC} 年`);
-			expect(await eraLine(birth, { babylonEra: 'arsacid' })).toBe(`纪元:安息纪元 ${ad + ARSACID_EPOCH_BC} 年`);
+			expect(await eraLine(birth, { babylonEra: 'seleucid' })).toBe(`纪元：塞琉古纪元 S.E.${ad + SE_EPOCH_BC} 年`);
+			expect(await eraLine(birth, { babylonEra: 'arsacid' })).toBe(`纪元：安息纪元 ${ad + ARSACID_EPOCH_BC} 年`);
 			expect(SE_EPOCH_BC - ARSACID_EPOCH_BC).toBe(64);   // 标签「= S.E.−64」
 		});
 	});
 	test('纪元档 seleucid / arsacid:春分前(Nisannu 1 日前)仍属上一巴比伦年', async ()=>{
-		expect(await eraLine('1990-02-01 10:00:00', { babylonEra: 'seleucid' })).toBe(`纪元:塞琉古纪元 S.E.${1989 + SE_EPOCH_BC} 年`);
-		expect(await eraLine('1990-02-01 10:00:00', { babylonEra: 'arsacid' })).toBe(`纪元:安息纪元 ${1989 + ARSACID_EPOCH_BC} 年`);
+		expect(await eraLine('1990-02-01 10:00:00', { babylonEra: 'seleucid' })).toBe(`纪元：塞琉古纪元 S.E.${1989 + SE_EPOCH_BC} 年`);
+		expect(await eraLine('1990-02-01 10:00:00', { babylonEra: 'arsacid' })).toBe(`纪元：安息纪元 ${1989 + ARSACID_EPOCH_BC} 年`);
 	});
 });

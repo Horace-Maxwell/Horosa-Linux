@@ -163,7 +163,8 @@ ALLOW = {
   'components/xuanshi/XuanShiPersons.js': 'var(--horosa',
   'components/fengshui/FengShuiMain.js': 'new FengShuiEngine(canvas',
   'components/common/QuickDockBar.js': 'measureText(',   # 2D 画布只离屏量按钮文字宽,不作画
-  'components/planetarium/PlanetariumBabylon.js': 'measureCtx = canvas.getContext(',   # 纯天文星空,不随界面主题;2D 画布只离屏量名牌字宽
+  'components/planetarium/PlanetariumParts.js': 'getImageData(0, 0, n, n)',   # 离屏量照片有多亮,不作画
+  'components/planetarium/sky/SkyEngine.js': "labels.getContext('2d')",   # 真实天空的画面(夜空 / 天光),不随界面主题;四周面板走 CSS 变量
 }
 # 拆成子模块的大文件按一个整体普查(登记表 astrostudyui/scripts/source-sets.json):子模块折回门面、门面按全集读,判据口径与拆分前同
 try: SETS = json.load(open(os.path.join(src, '..', 'scripts', 'source-sets.json'), encoding='utf-8'))['sets']
@@ -434,7 +435,7 @@ PY
   while IFS='|' read -r S338_F S338_A; do
     grep -qF "${S338_A}" "${S338_UI}/components/dianji/${S338_F}" || { bad "[${PF_NO}] 🔴 阅读器原文不再带保留标记(界面切繁体会改古籍原文):${S338_F} ${S338_A}"; S338_BAD=1; }
   done <<'S338_KEEP'
-DianJiReader.js|dianji-p-body horosa-script-keep
+reader/DianJiPara.js|dianji-p-body horosa-script-keep
 DianJiReader.js|dianji-chapter-title horosa-script-keep
 reader/DianJiFolio.js|dianji-baseflow horosa-script-keep
 reader/DianJiFolio.js|dianji-folio-body horosa-script-keep

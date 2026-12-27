@@ -1,0 +1,508 @@
+// 择日十页:「择日」整页、「看盘」里的小窗口、结果表与旁边那格盘。只用全站令牌,亮暗随主题;不加哈希(import './zeriFind.less' 不带赋值 = 全局类名)。
+
+.zr-page {
+	// 日历上那几档深浅:有一点 / 小半天 / 半天上下 / 大半天
+	--zr-tint: rgba(var(--horosa-gold-rgb), 0.04);
+	--zr-day-1: rgba(var(--horosa-gold-rgb), 0.16);
+	--zr-day-2: rgba(var(--horosa-gold-rgb), 0.3);
+	--zr-day-3: rgba(var(--horosa-gold-rgb), 0.46);
+	--zr-day-4: rgba(var(--horosa-gold-rgb), 0.64);
+	// 线、底、标记三档金;被否的一条用一层很淡的红
+	--zr-line: rgba(var(--horosa-gold-rgb), 0.4);
+	--zr-wash: rgba(var(--horosa-gold-rgb), 0.05);
+	--zr-mark: rgba(var(--horosa-gold-rgb), 0.14);
+	--zr-not: rgba(var(--horosa-danger-rgb), 0.06);
+	position: relative;
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-width: 0;
+	width: calc(100% + 6px);   // 页签面板右边留的那 6px:横线与右栏铺到外框为止,盘面仍按原来的宽
+	height: 100%;
+	min-height: 0;
+	margin-right: -6px;
+	color: var(--horosa-text);
+	font-size: var(--horosa-fs-body-lg);
+}
+.zr-bar {
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+	gap: 20px;
+	min-height: 48px;
+	padding: 5px 16px 9px 26px;
+}
+// 分段控件在英文 / 日文放不下时会整组换成下拉(撑满一行):宽由外面这一格定
+.zr-views { flex: 0 0 auto; width: 208px; }
+.zr-stage {
+	position: relative;
+	flex: 1 1 0;
+	min-height: 0;
+	overflow: hidden;
+}
+// 两块叠在一起,一直挂着;看不见的那块不接收点击与焦点(visibility:hidden),尺寸照旧
+.zr-layer {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+}
+.zr-stage > .zr-layer:first-child { padding-right: 6px; }
+.zr-layer.is-away { z-index: -1; pointer-events: none; }   // 压到底下:盘面里自己收指针的图形(隐藏时照样收)也点不着
+:root .zr-page .zr-layer.is-away.is-away:not([data-figure-shown]),
+:root .zr-page .zr-layer.is-away.is-away:not([data-figure-shown]) * { visibility: hidden; }   // data-figure-shown:导出取盘图的那一瞬间(chartHtmlExport),画屏之前就收回
+
+// 看盘上方的一条
+.zr-strip {
+	display: flex;
+	flex: 1 1 0;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 14px;
+	min-width: 0;
+}
+.zr-strip-no { color: var(--horosa-accent-strong); font-variant-numeric: tabular-nums; }
+.zr-strip-time { font-weight: 600; font-variant-numeric: tabular-nums; }
+.zr-strip-dim { color: var(--horosa-muted); }
+.zr-strip-gap { flex: 1 1 0; min-width: 4px; }
+
+// 「看盘」左栏最顶上的入口按钮
+.zr-entry { margin-bottom: 12px; .ant-btn { width: 100%; } }
+
+// 标题与旁边那行提醒(整页在页顶,小窗口在标题栏)
+.zr-title { display: flex; flex: 1 1 0; align-items: center; gap: 14px; min-width: 0; }
+.zr-title-name { flex: 0 0 auto; color: var(--horosa-text); font-size: var(--horosa-fs-title-sm); font-weight: 600; }
+.zr-title-warn { flex: 1 1 0; min-width: 0; color: var(--horosa-sev-medium); font-size: var(--horosa-fs-caption); font-weight: 400; line-height: 1.35; }
+.zr-window .zr-title { padding-right: 34px; }
+
+// ── 两种大小共用的一块:编辑 / 结果 / 方案 ──
+.zr-find { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; padding: 4px 6px 12px 16px; overflow: hidden; }
+// 小窗口的高:常规窗口 = 布局视口 − 220(560 ~ 900);放大档 / 矮窗时下限跟着收,整台不比窗口高
+.zr-window-body { display: flex; flex-direction: column; height: clamp(~"min(560px, calc(100 * var(--horosa-lvh, 1vh) - 190px))", ~"calc(100 * var(--horosa-lvh, 1vh) - 220px)", 900px); min-height: 0; }
+.zr-edit { display: grid; flex: 1 1 0; grid-template-columns: minmax(0, 1fr) clamp(~"min(300px, 40%)", 34%, 440px); gap: 12px; min-height: 0; }
+.zr-edit.is-big { grid-template-columns: minmax(0, 1fr) clamp(~"min(320px, 38%)", 32%, 560px); gap: 14px; }
+.zr-box { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--horosa-border); border-radius: 8px; }
+.zr-box-head { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; min-height: 40px; padding: 6px 10px; border-bottom: 1px solid var(--horosa-border); h3 { flex: none; margin: 0; color: var(--horosa-text); font-size: var(--horosa-fs-subtitle); font-weight: 600; } > .ant-btn { margin-left: auto; } }
+.zr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.zr-push { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; margin-left: auto; }
+.zr-cap { margin: 0; color: var(--horosa-text-soft); font-size: var(--horosa-fs-caption); line-height: 1.5; > span + span::before { content: ';'; } }
+html:is([lang='en'], [lang='ja']) .zr-cap > span + span::before { content: ' · '; }
+// 日文「以上」跟在时长后面
+html[lang='ja'] :is(.zr-tr .is-dur, .zr-hit-dur, .zr-strip-dim) { display: inline-flex; justify-content: flex-end; > em:first-child { order: 1; } > .zr-hit-now { order: 2; } }
+.zr-cap.is-warn { color: var(--horosa-sev-medium); }
+.zr-cap.is-bad { color: var(--horosa-danger); font-size: var(--horosa-fs-small); }
+.zr-dim { color: var(--horosa-muted); font-size: var(--horosa-fs-caption); }
+.zr-not { margin-right: 6px; color: var(--horosa-danger); font-style: normal; font-weight: 700; }
+
+// 时间范围 · 地点 · 设置(内容多时自己滚,「构造条件」始终有一半以上的高)
+.zr-top { display: flex; flex: 0 1 auto; flex-direction: column; gap: 8px; min-height: 0; max-height: 46%; overflow-y: auto; padding: 10px; border-bottom: 1px solid var(--horosa-border); }
+.zr-top-title { margin: 0; color: var(--horosa-text); font-size: var(--horosa-fs-subtitle); font-weight: 600; }
+.zr-arrow { color: var(--horosa-text-soft); }
+.zr-presets { display: inline-flex; flex-wrap: nowrap; gap: 6px; margin-left: auto; }
+.zr-settings { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; }
+.zr-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.zr-chip { padding: 1px 9px; border: 1px solid var(--horosa-border); border-radius: 10px; background: var(--horosa-panel-soft); font-size: var(--horosa-fs-caption); line-height: 1.6; i { margin-right: 5px; color: var(--horosa-text-soft); font-style: normal; } }
+.zr-setgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(226px, 1fr)); align-items: center; gap: 6px 14px; > .is-page, > .zr-cap { grid-column: ~"1 / -1"; } }
+.zr-set { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); align-items: center; column-gap: 6px; min-width: 0; > span:first-child { color: var(--horosa-text-soft); font-size: var(--horosa-fs-caption); line-height: 1.25; overflow-wrap: break-word; } }
+.zr-natal {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 8px;
+	padding: 6px 8px;
+	border: 1px dashed var(--zr-line);
+	border-radius: 8px;
+	background: var(--zr-wash);
+}
+.zr-natal-label { color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); }
+.zr-natal-field { display: inline-grid; grid-template-columns: max-content minmax(130px, 1fr); align-items: center; gap: 6px; }
+.zr-natal-now { display: inline-flex; align-items: center; padding: 1px 4px 1px 9px; border: 1px solid var(--horosa-border); border-radius: 10px; background: var(--horosa-success-soft); font-size: var(--horosa-fs-caption); &.is-stale { > span { color: var(--horosa-muted); } } .ant-btn { height: auto; padding: 0 5px; } }
+
+// 构造条件
+.zr-build { flex: 1 1 0; min-height: 132px; padding: 10px; overflow-y: auto; }
+.zr-build-type { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; .xq-check-item { display: inline-grid; width: auto; min-height: 26px; } }
+.zr-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; padding: 8px 10px; border: 1px dashed var(--zr-line); border-radius: 8px; background: var(--zr-wash); color: var(--horosa-text); font-size: var(--horosa-fs-small); line-height: 1.6; }
+.zr-preview + .zr-cap { margin-top: 6px; }
+.zr-form-label { min-width: 52px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-caption); }
+html:is([lang='en'], [lang='ja']) .zr-form-label { min-width: 76px; }
+.zr-glyph { margin: 0 1px; font-size: var(--horosa-fs-title-sm); }
+// 整页:条件类型的下拉铺开成左边一栏
+.zr-build.is-wide { display: grid; grid-template-columns: clamp(~"min(210px, 34%)", 30%, 300px) minmax(0, 1fr); padding: 0; overflow: hidden; }
+.zr-types { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; border-right: 1px solid var(--horosa-border); > :first-child { flex: 0 0 auto; width: auto; margin: 10px 10px 0; } }
+.zr-types-scroll {
+	flex: 1 1 0;
+	min-height: 0;
+	overflow-y: auto;
+	padding: 0 10px 10px;
+	section + section { margin-top: 10px; }
+	h4 { margin: 0 0 2px; padding: 0 8px; color: var(--horosa-muted); font-size: var(--horosa-fs-caption); font-weight: 400; line-height: 1.6; }
+	button { display: block; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--horosa-text); font: inherit; font-size: var(--horosa-fs-body); line-height: 1.5; text-align: left; overflow-wrap: break-word; cursor: pointer; }
+	button:hover { background: var(--horosa-panel-soft); }
+	button[aria-pressed='true'] { background: var(--horosa-accent-soft); color: var(--horosa-accent-strong); font-weight: 600; }
+	button:focus-visible { outline: var(--horosa-focus-outline); outline-offset: -2px; }
+}
+.zr-build-body { min-width: 0; min-height: 0; padding: 14px 16px; overflow-y: auto; .zr-build-type { justify-content: space-between; column-gap: 10px; margin-bottom: 14px; b { font-size: var(--horosa-fs-subtitle); font-weight: 600; } } }
+
+// 连接门 · 取反 / 动作排 / 方案排
+.zr-gates { flex: 0 0 auto; padding: 8px 10px; border-top: 1px solid var(--horosa-border); > .zr-cap { margin-bottom: 6px; } }
+.zr-acts { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border-top: 1px solid var(--horosa-border); > .zr-cap { flex: 1 0 100%; } }
+.zr-schemebar { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; border-top: 1px solid var(--horosa-border); }
+.is-big { .zr-top { gap: 10px; padding: 14px; } .zr-box-head { min-height: 46px; padding: 8px 14px; } .zr-gates { padding: 10px 14px; } .zr-acts { padding: 12px 14px; } .zr-schemebar { padding: 11px 14px; } .zr-go.ant-btn { min-width: 108px; } }
+
+// 已选条件
+.zr-chosen { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 10px; > .zr-cap { margin: 0 4px; } }
+.zr-card { margin-bottom: 6px; padding: 7px 10px; border: 1px solid var(--horosa-border); border-radius: 8px; color: var(--horosa-text); cursor: pointer; }
+.zr-card.is-on { border-color: var(--horosa-accent); background: var(--zr-wash); }
+.zr-card.is-not { background: var(--zr-not); }
+.zr-card-line { display: flex; align-items: center; gap: 8px; b { font-weight: 600; } }
+.horosa-zeri-cond-pick {
+	display: flex;
+	flex: 1 1 0;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-size: var(--horosa-fs-small);
+	line-height: 1.6;
+	text-align: left;
+	cursor: pointer;
+}
+.horosa-zeri-cond-pick:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 2px; }
+.zr-card .zr-not { flex: 0 0 auto; margin: 0; }
+.zr-card-text { min-width: 0; overflow-wrap: break-word; }
+.zr-gate { flex: 0 0 auto; padding: 1px 8px; border: 1px solid var(--zr-line); border-radius: 10px; background: var(--zr-mark); font-size: var(--horosa-fs-caption); font-weight: 700; line-height: 1.5; }
+.zr-card-kids { margin-top: 6px; padding-left: 10px; .zr-card:last-child { margin-bottom: 0; } }
+.is-big .zr-card { margin-bottom: 8px; padding: 10px 12px; .horosa-zeri-cond-pick { font-size: var(--horosa-fs-body); } }
+.zr-schemes { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
+// 英文 / 日文的一条:名字一行,各项设定另起一行
+.zr-seg-rest { display: block; color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); line-height: 1.55; }
+.zr-seg-rest.is-only { display: inline; }
+.zr-seg-key { color: var(--horosa-muted); }
+
+// 文字按钮
+.zr-link {
+	padding: 1px 0;
+	border: 0;
+	background: transparent;
+	color: var(--horosa-accent-strong);
+	font: inherit;
+	font-size: var(--horosa-fs-body);
+	line-height: 1.6;
+	text-align: left;
+	cursor: pointer;
+	&:hover { text-decoration: underline; text-underline-offset: 4px; }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 3px; }
+	&:disabled { color: var(--horosa-text-disabled); cursor: default; text-decoration: none; }
+	&.is-quiet { color: var(--horosa-muted); }
+	&.is-quiet:hover:not(:disabled) { color: var(--horosa-text); }
+}
+// ── 结果 ──
+.zr-answer { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; min-height: 0; > .zr-cap { margin-top: 8px; } }
+.zr-answer-head {
+	display: flex;
+	flex: 0 0 auto;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 10px;
+	h3 { margin: 0; color: var(--horosa-text); font-size: var(--horosa-fs-body-lg); font-weight: 600; }
+	.xq-segmented { flex: 0 0 174px; width: 174px; }
+	.zr-cap { font-size: var(--horosa-fs-small); font-variant-numeric: tabular-nums; }
+}
+.zr-progress {
+	flex: 0 0 auto;
+	height: 2px;
+	margin-top: 10px;
+	background: var(--horosa-border);
+	i { display: block; height: 100%; background: var(--horosa-accent); transition: width 0.25s ease; }
+}
+.zr-stale { flex: 0 0 auto; margin-top: 8px; padding: 5px 10px; border: 1px solid var(--zr-line); border-radius: 6px; background: var(--zr-mark); color: var(--horosa-sev-medium); font-size: var(--horosa-fs-small); line-height: 1.6; p { margin: 2px 0 0; } }
+// 清单与旁边那一格盘
+.zr-answer-body { position: relative; display: grid; flex: 1 1 0; grid-template-columns: minmax(0, 1fr); min-height: 0; margin-top: 10px; border: 1px solid var(--horosa-border); border-radius: 8px; overflow: hidden; }
+.zr-answer-body.has-dock { grid-template-columns: minmax(0, 1fr) clamp(~"min(368px, 48%)", 40%, 680px); }
+.zr-answer-scroll { min-width: 0; min-height: 0; overflow-y: auto; }
+.zr-answer-scroll.is-days { padding: 0 18px 20px; }
+.zr-dock-slot { display: flex; min-width: 0; min-height: 0; border-left: 1px solid var(--horosa-border); }
+.zr-dock-slot.is-over {
+	position: absolute;
+	z-index: 4;
+	right: 14px;
+	bottom: 14px;
+	width: ~"min(420px, 62%)";
+	height: ~"min(560px, 92%)";
+	border: 1px solid var(--horosa-border-strong);
+	border-radius: 12px;
+	background: var(--horosa-surface-solid);
+	box-shadow: var(--horosa-shadow);
+	overflow: hidden;
+	pointer-events: none;   // 只看不点:指针还在行上
+}
+.zr-dock { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; min-height: 0; }
+.zr-dock-head { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 16px; .xq-segmented { flex: 0 0 108px; } }
+.zr-dock-time { font-size: var(--horosa-fs-subtitle); font-weight: 600; font-variant-numeric: tabular-nums; }
+.zr-dock-acts { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.zr-dock-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 0 16px 16px; .zr-ex { padding-top: 8px; } }
+.zr-dock-pan { position: relative; width: 100%; overflow: hidden; }
+.zr-dock-pan.is-auto { overflow: visible; }
+// 八字那张:盘式三颗按钮收成一排小的,省下的地方给盘
+.zr-page .zr-dock-pan .horosa-bazi-summary.horosa-bazi-summary { margin: 0 0 8px; padding: 8px 12px; }
+.zr-page .zr-dock-pan .horosa-bazi-summary-inner.horosa-bazi-summary-inner { gap: 6px 12px; }
+.zr-page .zr-dock-pan .horosa-bazi-summary-style-actions.horosa-bazi-summary-style-actions { gap: 6px; margin-left: 0; padding-right: 0; }
+.zr-page .zr-dock-pan .horosa-bazi-summary-style-button.horosa-bazi-summary-style-button { min-width: 58px; height: 26px; font-size: var(--horosa-fs-body); font-weight: 500; }
+.zr-pan-scaled { position: relative; transform-origin: 0 0; }
+.zr-pan-center { display: flex; justify-content: center; }
+.zr-answer.is-stale { .zr-hit-main, .zr-when, .is-dur, .zr-daycell, .zr-month-head, .zr-hit-badge, .zr-ex-got { color: var(--horosa-muted); } }
+.zr-none { padding: 24px; color: var(--horosa-text-soft); p { margin: 0 0 12px; } }
+
+// ── 结果表 ──
+.zr-table {
+	--zr-cols: 34px minmax(166px, 1fr) minmax(166px, 1fr) minmax(92px, 0.6fr) 74px 52px;
+	font-size: var(--horosa-fs-body);
+	line-height: 1.5;
+}
+.zr-table.is-days { --zr-cols: 34px minmax(112px, 1fr) minmax(112px, 1fr) minmax(64px, 0.6fr) 74px 52px; }
+.zr-table.has-badge { --zr-cols: 34px minmax(166px, 1fr) minmax(166px, 1fr) minmax(146px, 0.7fr) minmax(104px, 0.7fr) 74px 52px; }
+.zr-table.is-days.has-badge { --zr-cols: 34px minmax(104px, 0.8fr) minmax(104px, 0.8fr) minmax(60px, 0.4fr) minmax(150px, 1.4fr) 74px 52px; }
+// 这一栏窄:日期与时刻各占一行
+.zr-table.is-tight { --zr-cols: 26px minmax(84px, 1fr) minmax(84px, 1fr) minmax(74px, 0.8fr) 70px 46px; .zr-when b { display: block; } .zr-tr { column-gap: 8px; } }
+.zr-table.is-tight.has-badge { --zr-cols: 26px minmax(84px, 1fr) minmax(84px, 1fr) minmax(74px, 0.8fr) minmax(92px, 1.1fr) 70px 46px; }
+// 英文的两颗按钮(Details / Collapse 带箭头、Chart)比「详情 / 收起 / 盘」宽:每一种列法都给它们各自放得下的宽,不压到一起
+html[lang='en'] {
+	.zr-table { --zr-cols: 34px minmax(158px, 1fr) minmax(158px, 1fr) minmax(88px, 0.6fr) 104px 60px; }
+	.zr-table.is-days { --zr-cols: 34px minmax(108px, 1fr) minmax(108px, 1fr) minmax(64px, 0.6fr) 104px 60px; }
+	.zr-table.has-badge { --zr-cols: 34px minmax(150px, 0.8fr) minmax(150px, 0.8fr) minmax(64px, 0.3fr) minmax(156px, 1.2fr) 104px 60px; }
+	.zr-table.is-days.has-badge { --zr-cols: 34px minmax(104px, 0.8fr) minmax(104px, 0.8fr) minmax(60px, 0.4fr) minmax(150px, 1.4fr) 104px 60px; }
+	.zr-table.is-tight { --zr-cols: 26px minmax(84px, 1fr) minmax(84px, 1fr) minmax(68px, 0.6fr) 104px 60px; }
+	.zr-table.is-tight.has-badge { --zr-cols: 26px minmax(84px, 0.8fr) minmax(84px, 0.8fr) minmax(62px, 0.5fr) minmax(98px, 1.4fr) 104px 60px; }
+}
+.zr-tr { display: grid; grid-template-columns: var(--zr-cols); align-items: center; column-gap: 10px; min-height: 42px; padding: 5px 12px; border-bottom: 1px dashed var(--horosa-border); > span { min-width: 0; } .is-no, .is-dur { text-align: right; } .is-badge, .is-more { text-align: center; } }
+.zr-tr.is-head {
+	position: sticky;
+	z-index: 2;
+	top: 0;
+	border-bottom-style: solid;
+	background: var(--horosa-surface-solid);
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-small);
+	button { padding: 2px 5px 2px 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; i { font-style: normal; } &:hover { color: var(--horosa-text); } &.is-on { color: var(--horosa-text); font-weight: 600; } &.is-arrow { min-width: 22px; padding: 2px 5px; } &:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 2px; } }
+}
+.zr-tr-wrap { content-visibility: auto; contain-intrinsic-size: auto 42px; .is-no { color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); font-variant-numeric: tabular-nums; } .is-dur { font-variant-numeric: tabular-nums; em { color: var(--horosa-muted); font-style: normal; } } .is-badge { font-size: var(--horosa-fs-small); } }
+.zr-tr-wrap[data-peek] > .zr-tr, .zr-hit[data-peek] > .zr-hit-line { background: var(--horosa-accent-soft); }
+.zr-compare tbody tr[data-peek] > * { background: var(--horosa-accent-soft); }
+.zr-tr-wrap.is-current > .zr-tr { box-shadow: inset 0 0 0 1px var(--horosa-accent); }
+.zr-tr-wrap.is-open > .zr-tr { border-bottom-color: transparent; }
+.zr-tr-wrap > .zr-tr { cursor: pointer; }
+.zr-tr-wrap > .zr-explain { padding: 0 12px 12px 56px; border-bottom: 1px dashed var(--horosa-border); background: var(--zr-tint); }
+.zr-when {
+	padding: 2px 0;
+	border: 0;
+	background: transparent;
+	color: var(--horosa-text);
+	font: inherit;
+	font-variant-numeric: tabular-nums;
+	text-align: left;
+	cursor: pointer;
+	span { margin-right: 6px; white-space: nowrap; }
+	b { font-weight: 400; white-space: nowrap; }
+	i { color: var(--horosa-muted); font-style: normal; }
+	&:hover { color: var(--horosa-accent-strong); }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 2px; }
+}
+.zr-now { margin-left: 8px; padding: 0 7px; border: 1px solid var(--horosa-accent); border-radius: 9px; color: var(--horosa-accent-strong); font-size: var(--horosa-fs-caption); font-style: normal; white-space: nowrap; }
+
+// 对照:一行一个时辰,一列一个条件
+.zr-answer-scroll.is-compare { overflow: auto; }
+.zr-compare {
+	width: 100%;
+	border-collapse: separate;
+	border-spacing: 0;
+	font-size: var(--horosa-fs-body);
+	line-height: 1.55;
+	th, td { padding: 9px 14px; border-bottom: 1px solid var(--horosa-border); text-align: left; vertical-align: top; font-weight: 400; }
+	thead th { position: sticky; z-index: 2; top: 0; border-bottom-color: var(--horosa-border-strong); background: var(--horosa-surface-solid); color: var(--horosa-text-soft); vertical-align: bottom; }
+	thead th.is-cond { min-width: 150px; max-width: 320px; color: var(--horosa-text); font-weight: 600; }
+	.is-when { position: sticky; z-index: 1; left: 0; padding-left: 10px; background: var(--horosa-surface-solid); white-space: nowrap; }
+	thead .is-when { z-index: 3; }
+	tbody tr:hover > * { background: var(--horosa-surface-raised, var(--horosa-surface-solid)); }
+	tr.is-current > * { background: var(--horosa-accent-soft); }
+	.is-when .zr-hit-main { display: block; min-height: 0; padding: 0; small { display: block; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); font-variant-numeric: tabular-nums; } &:hover b { color: var(--horosa-accent-strong); } }
+	.is-dur, .is-badge { color: var(--horosa-text-soft); }
+	.is-dur { white-space: nowrap; }
+	.is-no { color: var(--horosa-muted); small { display: block; color: var(--horosa-danger); font-size: var(--horosa-fs-body); } }
+	.is-wait { color: var(--horosa-muted); }
+}
+.zr-symbols { display: inline-flex; gap: 5px; margin-left: 8px; color: var(--horosa-accent-strong); font-size: var(--horosa-fs-body-lg); i { font-style: normal; } }
+
+// 日历带
+.zr-band {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 0 18px;
+	border-bottom: 1px solid var(--horosa-border);
+}
+// 一屏几个月就分几列(列数由组件按宽度给),从左排起,翻到后面月份少了也不挪位
+.zr-band-months { display: grid; flex: 1 1 0; justify-content: space-between; min-width: 0; }
+.zr-band-months.is-few { justify-content: start; column-gap: 48px; }
+.zr-band-turn { display: inline-flex; flex: 0 0 auto; align-self: flex-start; gap: 4px; }
+.zr-month { flex: 0 0 auto; width: 162px; }
+.zr-month-title {
+	display: flex;
+	gap: 6px;
+	margin-bottom: 6px;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-subtitle);
+}
+.zr-month-grid {
+	display: grid;
+	grid-template-columns: repeat(7, 22px);
+	gap: 2px 1px;
+	font-size: var(--horosa-fs-body);
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+	i { color: var(--horosa-muted); font-style: normal; line-height: 20px; }
+}
+.zr-day {
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--horosa-text-soft);
+	font: inherit;
+	line-height: 22px;
+}
+.zr-day.is-out { color: var(--horosa-muted); }
+.zr-day.is-hit {
+	color: var(--horosa-text);
+	cursor: pointer;
+	&:hover { box-shadow: inset 0 0 0 1px var(--horosa-accent); }
+	&:focus-visible { outline: var(--horosa-focus-outline); }
+}
+.zr-day.l1 { background: var(--zr-day-1); }
+.zr-day.l2 { background: var(--zr-day-2); }
+.zr-day.l3 { background: var(--zr-day-3); }
+.zr-day.l4 { background: var(--zr-day-4); }
+
+// 按天的清单
+.zr-month-head {
+	display: flex;
+	gap: 8px;
+	margin: 26px 0 4px;
+	color: var(--horosa-accent-strong);
+	font-size: var(--horosa-fs-title-sm);
+	font-weight: 500;
+}
+.zr-dayrow {
+	display: grid;
+	grid-template-columns: 168px minmax(0, 1fr);
+	gap: 20px;
+	padding: 10px 0;
+	border-top: 1px solid var(--horosa-border);
+}
+// 英文的农历日长(「11th Month, Day 14」),留够一行
+:root:is([data-horosa-script='en'], [data-horosa-script='ja']) .zr-views { width: 264px; }
+:root:is([data-horosa-script='en'], [data-horosa-script='ja']) .zr-answer-head .xq-segmented { flex-basis: 252px; width: 252px; }
+:root[data-horosa-script='en'] .zr-dayrow { grid-template-columns: 194px minmax(0, 1fr); }
+.zr-daycell {
+	display: grid;
+	grid-template-columns: 44px minmax(0, 1fr);
+	align-content: start;
+	column-gap: 10px;
+	padding-top: 2px;
+	b {
+		grid-row: 1 / span 2;
+		font-size: var(--horosa-fs-title-lg);
+		font-weight: 600;
+		line-height: 1.4;
+		text-align: right;
+		font-variant-numeric: lining-nums tabular-nums;
+	}
+	span { font-size: var(--horosa-fs-body); line-height: 1.5; }
+	small {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 8px;
+		color: var(--horosa-muted);
+		font-size: var(--horosa-fs-body);
+	}
+}
+.zr-hit { border-radius: 10px; }
+.zr-hit.is-current { background: var(--horosa-accent-soft); }
+.zr-hit-line { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 8px 0 10px; }
+.zr-hit-main:not(.zr-more) {
+	display: grid;
+	flex: 1 1 0;
+	grid-template-columns: 172px 104px minmax(0, 1fr) 16px;
+	align-items: center;
+	gap: 14px;
+	min-width: 0;
+	padding: 7px 0;
+	border: 0;
+	background: transparent;
+	color: var(--horosa-text);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+	&:hover .zr-hit-time { color: var(--horosa-accent-strong); }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 2px; }
+}
+.zr-days.is-secs .zr-hit-main { grid-template-columns: 200px 138px minmax(0, 1fr) 16px; }
+.zr-days.is-secs.is-long .zr-hit-main { grid-template-columns: 268px 138px minmax(0, 1fr) 16px; }
+.zr-days.is-secs.is-flat .zr-hit-main { grid-template-columns: 340px 138px minmax(0, 1fr) 16px; }
+.zr-days.is-long:not(.is-secs) .zr-hit-main { grid-template-columns: 236px 104px minmax(0, 1fr) 16px; }
+.zr-days.is-flat:not(.is-secs) .zr-hit-main { grid-template-columns: 300px 104px minmax(0, 1fr) 16px; }
+// 这一栏窄了(窗口小、英文按钮长):课局另起一行;再窄,日期放到上头
+.zr-days.is-tight.is-tight.is-tight .zr-hit-main {
+	grid-template-columns: auto minmax(0, 1fr) 16px;
+	row-gap: 0;
+	.zr-hit-badge { grid-column: 1 / span 2; grid-row: 2; &:empty { display: none; } }
+}
+.zr-days.is-narrow .zr-dayrow { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.zr-days.is-narrow .zr-daycell { grid-template-columns: auto minmax(0, 1fr); padding-left: 10px; }
+.zr-hit-time {
+	font-variant-numeric: tabular-nums;
+	b { font-weight: 600; }
+	i { margin: 0 8px; color: var(--horosa-muted); font-style: normal; }
+}
+.zr-hit-dur { color: var(--horosa-muted); font-size: var(--horosa-fs-body); font-variant-numeric: tabular-nums; em { font-style: normal; } }
+.zr-hit-badge { min-width: 0; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); line-height: 1.5; overflow-wrap: break-word; }
+.zr-hit-now { display: block; color: var(--horosa-accent-strong); font-size: var(--horosa-fs-body); white-space: nowrap; }
+.zr-days.is-flat .zr-hit { border-bottom: 1px solid var(--horosa-border); border-radius: 0; }
+.zr-explain { padding: 2px 12px 14px 10px; }
+.zr-ex-leaf, .zr-ex-gate {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 24px;
+	gap: 4px 18px;
+	padding: 7px 0;
+	border-top: 1px solid var(--horosa-border);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.6;
+}
+.zr-ex-gate { grid-template-columns: minmax(0, 1fr) 24px; color: var(--horosa-muted); }
+.zr-ex-head { border-top: 0; color: var(--horosa-muted); }
+// 一组里的几条往里缩,只缩第一列:「这一刻是」那一列跟组外的对齐
+.zr-ex-group .zr-ex-want { padding-left: 16px; }
+.zr-ex-group .zr-ex-group { > .zr-ex-gate > span:first-child { padding-left: 16px; } .zr-ex-want { padding-left: 32px; } }
+.zr-ex-got { color: var(--horosa-text-soft); }
+.zr-ex-more { margin-left: 10px; color: var(--horosa-muted); }
+.zr-hint, .zr-problem { margin: 8px 0; color: var(--horosa-muted); font-size: var(--horosa-fs-body); line-height: 1.6; }
+.zr-problem { color: var(--horosa-danger); }
+.zr-verdict { font-weight: 700; text-align: right; }
+.zr-verdict.is-ok { color: var(--horosa-jx-ji); }
+.zr-verdict.is-no { color: var(--horosa-danger); }
+
+.zr-menu-line {
+	display: inline-flex;
+	flex-direction: column;
+	b { font-weight: 500; }
+	small { color: var(--horosa-muted); font-size: var(--horosa-fs-body); }
+}
+// 日文长词不从假名中间断开:在「/」「（」处折行,实在放不下才断
+html[lang='ja'] :is(.zr-form-label, .zr-types-scroll button) { word-break: keep-all; overflow-wrap: break-word; overflow-wrap: anywhere; }

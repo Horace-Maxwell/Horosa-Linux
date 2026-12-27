@@ -8,6 +8,7 @@
 //   再跑否定对照:改一个真值 → 比对器必须报红(证明比对非平凡)。
 // token 口径 /[一-龥A-Za-z0-9~+.]+/g:所有分隔符(｜：·（）,→/ 空格 ° – ◀)均在字符集外,故列改行/冒号改竖线不产生/丢失 token。
 import { buildJyotishSnapshotLines as current } from '../../components/astro/IndiaChart';
+import { zhNames } from '../../components/astro/indiaChart/jyotishLines';
 import { buildJyotishSnapshotLinesBaseline as baseline } from './fixtures/indiaJyotishBaselineHead';
 
 const TOK = /[一-龥A-Za-z0-9~+.]+/g;
@@ -261,11 +262,18 @@ describe('印占 v2 表化 · fact 等价（值零丢失证明）', ()=>{
 		expect(Object.keys(curOut).sort()).toEqual(Object.keys(baseOut).sort());
 	});
 
+	it('印占快照里不再有英文星名、座名(梵名术语照旧)', ()=>{
+		const lines = [].concat(...Object.keys(curOut).filter((k)=>/^(?:KP |座运·|Tajika |Jaimini 三对法|敏感点|寿命判读)/.test(k)).map((k)=>curOut[k]));
+		expect(lines.length).toBeGreaterThan(20);
+		expect(lines.filter((l)=>/\b(?:Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu|Aries|Taurus|Leo|Virgo|Libra|Scorpio|Pisces)\b/.test(l))).toEqual([]);
+	});
+
 	// 逐段:fact 多重集(A) + 逐行元组集(B) 双判等价(数据源改换段除外,见下方专测)。
 	sectionKeys.filter((key)=>SOURCE_CHANGED.indexOf(key) < 0).forEach((key)=>{
 		it(`段【${key}】改前散文 ↔ 改后表化 事实零丢失`, ()=>{
-			expect(factBag(curOut[key])).toEqual(factBag(baseOut[key]));
-			expect(factRows(curOut[key])).toEqual(factRows(baseOut[key]));
+			const base = Array.isArray(baseOut[key]) ? baseOut[key].map(zhNames) : baseOut[key];   // 引擎直给的英文星名、座名现在写中文
+			expect(factBag(curOut[key])).toEqual(factBag(base));
+			expect(factRows(curOut[key])).toEqual(factRows(base));
 		});
 	});
 

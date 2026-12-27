@@ -3,7 +3,8 @@
 import { postKentang } from '../../../services/kentangPost';
 import { getKentangSavedCasePayload } from '../../../utils/kentangCaseSave';
 import { paramsFromFields } from '../../../utils/divinationTimeDraft';
-import { questionTypeText, PARITY_SCOPE_ZH, PERF_DIRECTION_ZH, PERF_CONJ_ZH, PERF_KNOWLEDGE_ZH, TONE_CLASS_ZH, COURT_JUDGE_SPECIAL_ZH, COURT_VERDICT_ZH, TRIANGLE_MEANINGS, VALIDITY_LABELS, VALIDITY_RULES_ZH, ELEMENT_ZH_BY_EN, TENANCY_GRADE_ZH, VIA_LINE_ZH, VIA_SIDE_ZH, ELEMENT_LEVEL_ZH, SUPPLY_ZH, SUCCESS_ZH, RECON_PARITY_ZH, QUADRANT_SYSTEM_ZH, QUESTION_TYPE_HOUSE } from './tables';
+import { oneLineText } from '../../../utils/oneLineText';
+import { TRADITION_EXTRA_LABELS, questionTypeText, PARITY_SCOPE_ZH, PERF_DIRECTION_ZH, PERF_CONJ_ZH, PERF_KNOWLEDGE_ZH, TONE_CLASS_ZH, COURT_JUDGE_SPECIAL_ZH, COURT_VERDICT_ZH, TRIANGLE_MEANINGS, VALIDITY_LABELS, VALIDITY_RULES_ZH, ELEMENT_ZH_BY_EN, elementName, TENANCY_GRADE_ZH, VIA_LINE_ZH, VIA_SIDE_ZH, ELEMENT_LEVEL_ZH, SUPPLY_ZH, SUCCESS_ZH, RECON_PARITY_ZH, QUADRANT_SYSTEM_ZH, QUESTION_TYPE_HOUSE } from './tables';
 
 export function postGeomancy(path, payload){ return postKentang('geomancy', path, payload); }
 
@@ -11,7 +12,7 @@ function figureLine(fig, role){
 	if(!fig){ return ''; }
 	const parts = [fig.nameZh || fig.nameEn].filter(Boolean);
 	if(fig.planetZh){ parts.push(`行星${fig.planetZh}`); }
-	if(fig.elementZh){ parts.push(fig.elementZh); }
+	if(fig.elementZh){ parts.push(elementName(fig.elementZh)); }
 	if(fig.keywordsZh){ parts.push(fig.keywordsZh); }
 	return `${role}：${parts.join(' · ')}`;
 }
@@ -21,17 +22,22 @@ export function buildGeomancySnapshotText(result){
 	if(!result){ return '暂无地占数据'; }
 	const reading = result.reading || {};
 	const lines = [];
+	// 技法各段用拉丁名指代图形:换成与盘面、宫表同一套中文名(拉丁名在「图形释义」逐图写着)
+	const zhOf = {};
+	[].concat(result.figures || [], reading.figures16 || [], result.figures16 || []).forEach((f)=>{ if(f && f.nameEn && f.nameZh){ zhOf[f.nameEn] = f.nameZh; } });
+	const zh = (x)=>zhOf[x] || x;
 	if(result.aiPrompt){
-		lines.push(result.aiPrompt.trim());
+		const asked = `${reading.question || ''}`, one = oneLineText(asked);
+		lines.push((one !== asked ? result.aiPrompt.split(asked).join(one) : result.aiPrompt).trim());
 		lines.push('');
 	}else{
-		lines.push(`问题：${reading.question || '—'}`);
+		lines.push(`问题：${oneLineText(reading.question) || '—'}`);
 		lines.push(`问类：${questionTypeText(reading.questionTypeZh, reading.questionType)}`);
 		lines.push(`上升图形：${(reading.ascendantFigure || {}).nameZh || ''}（上升星座 ${reading.ascendantSignZh || ''}）`);
 		lines.push('');
 	}
 	// 传本(非默认才注记,供 AI 知本盘传本口径)
-	const TRAD = { european_classical: '古典定局派', european_planetary: '行星共鸣派', european_modern: '现代综合派(同古典口径)', arabic_raml: '阿拉伯沙占派', india_ramal: '印度骰占派', sikidy: '异或表盘', hakata: '四片盘', ifa: '西非同族结构对照' };
+	const TRAD = { ...TRADITION_EXTRA_LABELS, european_classical: '古典定局派', european_planetary: '行星共鸣派', european_modern: '现代综合派(同古典口径)', arabic_raml: '阿拉伯沙占派', india_ramal: '印度骰占派', sikidy: '异或表盘', hakata: '四片盘', ifa: '西非同族结构对照' };
 	const tb = [];
 	if(reading.profileId && reading.profileId !== 'european_classical'){ tb.push(`流派=${TRAD[reading.profileId] || reading.profileId}`); }
 	if(reading.zodiacSystem === 'planetary'){ tb.push('黄道=行星归属体系'); }
@@ -65,7 +71,7 @@ export function buildGeomancySnapshotText(result){
 		lines.push(reading.culturalNotice || '独立圣传体系,仅结构同构对照,不套地占含义、不构成占断。');
 		const ifa = reading.ifa || {};
 		if(ifa.label){
-			lines.push(`结构对照：${ifa.label}${ifa.is_meji ? '(主形)' : ''};右列 ${(ifa.right || {}).odu_name || '—'}→${(ifa.right || {}).figure || '—'}、左列 ${(ifa.left || {}).odu_name || '—'}→${(ifa.left || {}).figure || '—'}(自右向左读)`);
+			lines.push(`结构对照：${ifa.label}${ifa.is_meji ? '(主形)' : ''};右列 ${(ifa.right || {}).odu_name || '—'}→${zh((ifa.right || {}).figure) || '—'}、左列 ${(ifa.left || {}).odu_name || '—'}→${zh((ifa.left || {}).figure) || '—'}(自右向左读)`);
 		}
 		lines.push('※ 本模式只作形的识别与比特对照,不产出该体系之占断,亦不套用地占含义。');
 		return lines.join('\n');
@@ -116,7 +122,7 @@ export function buildGeomancySnapshotText(result){
 		if(t.via_puncti){ lines.push(`点之路：${t.via_puncti.through ? '贯通' : '断于' + t.via_puncti.broken_at}`); }
 		if(t.natural_cosignificator){ lines.push('自然共主：月亮'); }
 		if((t.triplicities || []).length > 1){
-			const TRI = { 1: '火', 5: '火', 9: '火', 2: '地', 6: '地', 10: '地',
+			const TRI = { 1: '火', 5: '火', 9: '火', 2: '土', 6: '土', 10: '土',
 				3: '风', 7: '风', 11: '风', 4: '水', 8: '水', 12: '水' };
 			lines.push(`黄道宫三方：宫 ${t.triplicities.join('/')}（${TRI[t.triplicities[0]] || ''}三方）`);
 		}
@@ -140,16 +146,17 @@ export function buildGeomancySnapshotText(result){
 		const cv = t.court_verdict;
 		lines.push('');
 		lines.push('[法庭三角]');
-		lines.push(`右证(过去/事主)：${cv.right.figure}(${TONE_CLASS_ZH[cv.right.tone_class]})`);
-		lines.push(`法官(现在/总方向)：${cv.judge.figure}(${TONE_CLASS_ZH[cv.judge.tone_class]})`);
-		lines.push(`左证(未来/条件环境)：${cv.left.figure}(${TONE_CLASS_ZH[cv.left.tone_class]})`);
+		lines.push(`右证(过去/事主)：${zh(cv.right.figure)}(${TONE_CLASS_ZH[cv.right.tone_class]})`);
+		lines.push(`法官(现在/总方向)：${zh(cv.judge.figure)}(${TONE_CLASS_ZH[cv.judge.tone_class]})`);
+		lines.push(`左证(未来/条件环境)：${zh(cv.left.figure)}(${TONE_CLASS_ZH[cv.left.tone_class]})`);
 		if(cv.judge_special){ lines.push(`法官特例：${COURT_JUDGE_SPECIAL_ZH[cv.judge_special]}`); }
-		lines.push(`合断：${COURT_VERDICT_ZH[cv.verdict_code] || cv.verdict_code}${cv.listed ? '' : '(传本表未载此组合,当具体分析,不得臆造断语)'}`);
+		lines.push(`合断：${COURT_VERDICT_ZH[cv.verdict_code] || cv.verdict_code}`);
 		lines.push('※ 论一段时间之吉凶则三等分:右证第一段、法官第二段、左证第三段。此三角与盾位十六宫含义角度不同,勿合用。');
+		lines.push('※ 本段吉凶按传本普遍吉凶性分三类(弱吉归中),与「图形释义」逐图所注的吉凶是两套口径。');
 		if((t.shield_triangles || []).length){
 			lines.push('地占三角(四组·底二为补充、顶卦为概括之果):');
 			t.shield_triangles.forEach((g)=>{
-				lines.push(`  第${g.index}三角 ${g.base.map((b)=>b.figure).join(' ⊕ ')} → ${g.apex.figure}(${TONE_CLASS_ZH[g.apex.tone_class]})`
+				lines.push(`  第${g.index}三角 ${g.base.map((b)=>zh(b.figure)).join(' ⊕ ')} → ${zh(g.apex.figure)}(${TONE_CLASS_ZH[g.apex.tone_class]})`
 					+ `：近代传本作「${TRIANGLE_MEANINGS.recent[g.index - 1]}」;弗卢德古本作「${TRIANGLE_MEANINGS.renaissance[g.index - 1]}」`);
 			});
 		}
@@ -168,7 +175,7 @@ export function buildGeomancySnapshotText(result){
 		lines.push('| 位 | 图形 | 位元素 | 卦元素 | 档位 |');
 		lines.push('| --- | --- | --- | --- | --- |');
 		t.tenancy.forEach((x)=>{
-			lines.push(`| ${x.position} ${x.label} | ${x.figure || '—'} | ${ELEMENT_ZH_BY_EN[x.position_element] || '—'} | ${ELEMENT_ZH_BY_EN[x.figure_element] || '—'} | ${x.grade ? (TENANCY_GRADE_ZH[x.grade] || {}).t : '—'} |`);
+			lines.push(`| ${x.position} ${x.label} | ${zh(x.figure) || '—'} | ${ELEMENT_ZH_BY_EN[x.position_element] || '—'} | ${ELEMENT_ZH_BY_EN[x.figure_element] || '—'} | ${x.grade ? (TENANCY_GRADE_ZH[x.grade] || {}).t : '—'} |`);
 		});
 		lines.push('※ 全同者最强(能全展此卦之力)、同温者辅助(目标随时而移)、同湿者停滞(有增长潜力须引外力)、全异者无力。');
 	}
@@ -186,7 +193,7 @@ export function buildGeomancySnapshotText(result){
 					? `贯通至盾位${(b.terminus || {}).position}(${VIA_SIDE_ZH[(b.terminus || {}).side] || ''})`
 					: `断于${b.broken_at}`)
 				: '法官此行阴爻,不可由此寻源';
-			lines.push(`${L.n}(${L.d})：${src}${e.active_count !== undefined ? `;女卦 ${e.figure} 阳爻 ${e.active_count} → ${ELEMENT_LEVEL_ZH[e.level] || ''}` : ''}${e.supply ? `;${SUPPLY_ZH[e.supply]}` : ''}`);
+			lines.push(`${L.n}(${L.d})：${src}${e.active_count !== undefined ? `;女卦 ${zh(e.figure)} 阳爻 ${e.active_count} → ${ELEMENT_LEVEL_ZH[e.level] || ''}` : ''}${e.supply ? `;${SUPPLY_ZH[e.supply]}` : ''}`);
 		});
 		lines.push('※ 元素之有无、充沛与否皆非吉凶之判,须结合盾图综合考虑。');
 	}
@@ -205,14 +212,14 @@ export function buildGeomancySnapshotText(result){
 		}
 		if(t.reconciler_parity){
 			const rp = t.reconciler_parity;
-			lines.push(`宣判(补卦)：${rp.figure}·${rp.points} 点·${RECON_PARITY_ZH[rp.code] || rp.code}(据传本对应系统之奇偶主客观义推得)`);
+			lines.push(`宣判(补卦)：${zh(rp.figure)}·${rp.points} 点·${RECON_PARITY_ZH[rp.code] || rp.code}(据传本对应系统之奇偶主客观义推得)`);
 		}
 	}
 	if(reading.planetaryChart){
 		const pc = reading.planetaryChart;
 		lines.push('');
 		lines.push('[行星地占盘]');
-		lines.push(`上升：${pc.asc_sign_zh}(首图 ${pc.first_figure} 定上升,顺序排列黄道十二宫;星座表=${pc.zodiac_table === 'planetary_alt' ? '另一传本对应表' : '古典行星地占表'})`);
+		lines.push(`上升：${pc.asc_sign_zh}(首图 ${zh(pc.first_figure)} 定上升,顺序排列黄道十二宫;星座表=${pc.zodiac_table === 'planetary_alt' ? '另一传本对应表' : '古典行星地占表'})`);
 		lines.push('| 星 | 落宫 | 报数 |');
 		lines.push('| --- | --- | --- |');
 		[].concat(pc.planets || [],
@@ -306,7 +313,7 @@ export function buildGeomancySnapshotText(result){
 		lines.push('| 位 | 图形 | 行星 | 元素 |');
 		lines.push('| --- | --- | --- | --- |');
 		figs.forEach((f, i)=>{
-			lines.push(`| ${slot[i] || `图${i + 1}`} | ${f.nameZh || f.nameEn} | ${f.planetZh || '—'} | ${f.elementZh || '—'} |`);
+			lines.push(`| ${slot[i] || `图${i + 1}`} | ${f.nameZh || f.nameEn} | ${f.planetZh || '—'} | ${elementName(f.elementZh) || '—'} |`);
 		});
 	}
 	// [图形释义] doctrine 段(默认关段:builder 恒产,导出层按设置控)：与右栏「十六图形」renderFigureCatalog 同源
@@ -320,15 +327,15 @@ export function buildGeomancySnapshotText(result){
 			const tone = TONE_ZH[f.tone] || '';
 			const alt = f.displayName || f.nameEn;   // 名表体系选定之名(拉丁档即拉丁名 → 快照默认零变)
 			lines.push(`◆ ${f.nameZh || f.latin || f.nameEn}${tone ? `（${tone}）` : ''}${alt ? ` ${alt}` : ''}${f.points ? ` · ${f.points}点` : ''}`);
-			const attrLine = [f.planetZh, f.elementZh, f.signZh].filter(Boolean).join(' · ');
+			const attrLine = [f.planetZh, elementName(f.elementZh), f.signZh].filter(Boolean).join(' · ');
 			if(attrLine){ lines.push(attrLine); }
-			const bodyLine = [f.elementOuterZh ? `外元素${f.elementOuterZh}` : '', f.bodyPart ? `身体${f.bodyPart}` : '', f.color || ''].filter(Boolean).join(' · ');
+			const bodyLine = [f.elementOuterZh ? `外元素${elementName(f.elementOuterZh)}` : '', f.bodyPart ? `身体${f.bodyPart}` : '', f.color || ''].filter(Boolean).join(' · ');
 			if(bodyLine){ lines.push(bodyLine); }
 			if(f.keywordsZh){ lines.push(`象意：${f.keywordsZh}`); }
 			if(f.meanings){
 				const domainText = Object.keys(f.meanings)
-					.filter((k)=>k !== 'name_zh' && k !== 'tone')
-					.map((k)=>`${k}：${f.meanings[k]}`)
+					.filter((k)=>k !== 'name_zh' && k !== 'tone' && k !== 'halt_first_mother')
+					.map((k)=>`${k === 'tone_detail' ? '吉凶' : k}：${f.meanings[k]}`)
 					.join('；');
 				if(domainText){ lines.push(domainText); }
 			}

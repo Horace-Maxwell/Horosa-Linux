@@ -1,6 +1,6 @@
-from flatlib import const
 from astrostudy.perchart import PerChart
 from astrostudy import helper
+from astrostudy.modern.borrowed import carry_body
 
 def takeLon(obj):
     return obj.lon
@@ -19,12 +19,12 @@ class ChartSynastry:
 
         for objA in innerChart.chart.objects:
             objB = outerChart.chart.getObject(objA.id)
-            objA.relocate(objB.lon)
+            carry_body(objA, objB)
 
 
         for objB in outerChart.chart.objects:
             objA = innerChart1.chart.getObject(objB.id)
-            objB.relocate(objA.lon)
+            carry_body(objB, objA)
 
             outerChart.chart.otherAngles = innerChart.chart.angles.copy()
 
@@ -40,6 +40,10 @@ class ChartSynastry:
         # 对方的点放进自己的宫位:点已各自按本命的变体起好,reinit 不再拿「自己的上升 + 对方的日月」重起
         innerChart.freezeLotVariants()
         outerChart.freezeLotVariants()
+
+        # 盘上的星是对方的:远近、偕日、留驻、出界趋势按对方的时刻与地点查
+        innerChart._bodyOwner = outerChart
+        outerChart._bodyOwner = innerChart1
 
         innerChart.reinit()
         outerChart.reinit()

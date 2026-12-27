@@ -3,11 +3,13 @@ import { XQSpin } from '../xq-ui';
 import request from '../../utils/request';
 import * as Constants from '../../utils/constants';
 import { unwrapResult, chartParams, chartRequestKey, parkLoadFailure, clearLoadFailure, loadParked } from './AstroExtraCommon';
-import ProgMethodPanel, { ProgPageSide } from './AstroProgChart';
+import ProgMethodPanel, { ProgPageSide, createProgressionPrefetch } from './AstroProgChart';
+import { pageStepPrefetchEnabled } from '../../utils/perfFlags';
 import { ProgPageShell } from './progPageLayout';
 import { buildTropicalProgSnapshotText, today, chartZone, methodTab } from './astroProgSnapshot';
 import { DIRECTION_PAGE_SETTINGS } from '../../utils/directionPageSettings';
 import { natalSourceKey, pickKeyedDerived } from '../../utils/derivedChartSource';
+import { keepRequestScope } from '../../utils/requestPriority';
 
 
 // 推运（回归黄道）：二次/三次/小推运。每个子 tab → 左固定推运双盘 + 右可滚动行星位置/相位表（ProgMethodPanel）。
@@ -24,6 +26,7 @@ class AstroProgressions extends Component{
 			requestKey: '', progMethod: 'secondary',
 		};
 		this.load = this.load.bind(this);
+		this.stepAhead = createProgressionPrefetch(this, 'tropical');   // 目标时刻步进后先备好前后几步
 		this.handleSnapshotRefreshRequest = this.handleSnapshotRefreshRequest.bind(this);
 	}
 
@@ -56,7 +59,17 @@ class AstroProgressions extends Component{
 
 	ensureLoaded(){
 		const key = chartRequestKey(this.props.value, `progressions|${this.state.targetDate}|${this.state.targetTime}|${this.state.minorVariant}`);
-		if(key && key !== this.state.requestKey && !this.state.loading && !loadParked(this, key)){ setTimeout(this.load, 0); }
+		if(key && key !== this.state.requestKey && !this.state.loading && !loadParked(this, key)){ setTimeout(keepRequestScope(this.load), 0); }
+	}
+
+	requestBody(targetDate, targetTime){
+		return {
+			...chartParams(this.props.value),
+			targetDate,
+			targetTime,
+			minorVariant: this.state.minorVariant,
+			orb: 1.5,
+		};
 	}
 
 	async load(){
@@ -67,18 +80,12 @@ class AstroProgressions extends Component{
 		this.setState({ loading: true });
 		try{
 			const data = await request(`${Constants.ServerRoot}/astroextra/progressions`, {
-				body: JSON.stringify({
-					...chartParams(this.props.value),
-					targetDate: this.state.targetDate,
-					targetTime: this.state.targetTime,
-					minorVariant: this.state.minorVariant,
-					orb: 1.5,
-				}),
+				body: JSON.stringify(this.requestBody(this.state.targetDate, this.state.targetTime)),
 				timeoutMs: 45000,
 			});
 			if(!this._mounted || seq !== this._loadSeq) return;
 			clearLoadFailure(this);
-			this.setState({ result: unwrapResult(data) || {}, resultSig, loading: false, requestKey: key });
+			this.setState({ result: unwrapResult(data) || {}, resultSig, loading: false, requestKey: key }, ()=>this.stepAhead.settled());
 		}catch(e){
 			// 失败不把 key 记成已完成(改日期失败=永远没反应);泊车该 key,窗口期后自动重试。
 			parkLoadFailure(this, key);
@@ -103,7 +110,7 @@ class AstroProgressions extends Component{
 		const side = (
 			<ProgPageSide
 				title="推运"
-				desc="回归黄道推运:二次推运一日行一年、三次推运一日行一月、小推运一月行一年;目标时刻按所选推运法折算成出生后的某一时刻,外圈即那一刻的天象,内圈本命。"
+				desc="回归黄道推运：二次推运一日行一年、三次推运一日行一月、小推运一月行一年；目标时刻按所选推运法折算成出生后的某一时刻，外圈即那一刻的天象，内圈本命。"
 				result={result}
 				method={method}
 				methodLabel={methodTab}
@@ -111,7 +118,8 @@ class AstroProgressions extends Component{
 				targetTime={this.state.targetTime}
 				zone={chartZone(this.props.value)}
 				minorVariant={this.state.minorVariant}
-				onTime={(targetDate, targetTime)=>this.setState({ targetDate, targetTime })}
+				onTime={(targetDate, targetTime, step)=>{ this.stepAhead.note(step); this.setState({ targetDate, targetTime }); }}
+				onStepSelect={pageStepPrefetchEnabled() ? this.stepAhead.select : undefined}
 				onMinor={(v)=>{ DIRECTION_PAGE_SETTINGS.save({ minorVariant: v }); this.setState({ minorVariant: v }); }}
 				onMethod={(v)=>this.setState({ progMethod: v })}
 			/>

@@ -29,7 +29,7 @@ it('parsePlan:围栏/未知技法丢/重复技法丢/封顶 4/空 → null;fallb
 	expect(parsePlan(planJson([{ technique: 'nope', question: 'x', why: '' }]), ['bazi'])).toBe(null);
 	expect(parsePlan('not json', ['bazi'])).toBe(null);
 	const fb = fallbackPlan({ question: 'Q', techniques: TECH });
-	expect(fb.fallback).toBe(true); expect(fb.subtasks.length).toBe(4); expect(fb.subtasks[0]).toEqual({ technique: 'bazi', question: 'Q', why: '规划不可用,按技法各自作答' });
+	expect(fb.fallback).toBe(true); expect(fb.subtasks.length).toBe(4); expect(fb.subtasks[0]).toEqual({ technique: 'bazi', question: 'Q', why: '规划不可用，按技法各自作答' });
 	const syn = parseSynthesis(synthJson({ confidence: 'weird' }));
 	const flat = parseSynthesis(JSON.stringify({ answer: 'A', disagreements: [{ topic: '时机', technique: 'bazi', claim: '明年', basis: '流年', note: '' }, { topic: '时机', technique: 'ziwei', claim: '下半年', basis: '化禄', note: '以八字为主' }, { topic: '', technique: 'x', claim: 'y', basis: '', note: '' }], confidence: 'high' }));
 	expect(flat.disagreements).toEqual([{ topic: '时机', positions: [{ technique: 'bazi', claim: '明年', basis: '流年' }, { technique: 'ziwei', claim: '下半年', basis: '化禄' }], note: '以八字为主' }]);

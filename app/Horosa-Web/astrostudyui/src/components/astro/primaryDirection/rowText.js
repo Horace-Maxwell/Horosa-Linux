@@ -8,10 +8,26 @@ import { buildMeaningTipByCategory } from '../AstroMeaningData';
 import { isMeaningEnabled, wrapWithMeaning } from '../AstroMeaningPopover';
 import { parsePdStarPointId, pdDisplayMethod, isPdExtensionPromissorId } from '../../../utils/primaryDirectionSync';
 import { PD_ASPECT_GLYPHS, CORE_PD_SUPPORTED_BASE_IDS } from './rowLabels';
-import { isUiEnglish } from '../../../utils/uiEnglish';
+import { isUiEnglish, isUiPhraseMode } from '../../../utils/uiEnglish';
+// 日文档:中文分支是「星符 + 的 + 度数 + 相位处」几个分开的节点,日文对照整句查不到、漏出「的」;按日文语序整段出
+// (术语同日文对照:アンティシア / コントラアンティシア / ターム / パラレル / 度の右アスペクト点)
+const isUiJa = ()=>isUiPhraseMode() && !isUiEnglish();
+const PD_JA_POINT = { 平行点: 'パラレル', 反平行点: 'コントラパラレル', 世界平行: 'マンデン・パラレル', 急动平行: 'ラプト・パラレル' };
+const PD_JA_HAND = { dexter: '右', sinister: '左', '': '' };
 
 // 英文界面的迫星写法照西方主限法表通行记法:相位符号 + 星体 + dexter / sinister(「X 的 60 度右相位处」→「✶ X dexter」)
 const PD_EN_POINT = { 平行点: 'parallel', 反平行点: 'contra-parallel', 世界平行: 'mundane parallel', 急动平行: 'rapt parallel' };
+// 日文语序:「♂ の □90度の右アスペクト点」(相位符织进度数前,与中文分支同一版式)
+function pdAspectJa(body, deg, hand){
+	return (
+		<div style={{whiteSpace: 'nowrap'}}>
+			{body}&nbsp;の&nbsp;
+			<span style={{opacity: 0.85}}>{PD_ASPECT_GLYPHS[Number(deg)] || ''}</span>
+			<span style={{fontFamily: AstroConst.TextFont}}>{deg}</span>&nbsp;度の{PD_JA_HAND[hand] || ''}アスペクト点
+		</div>
+	);
+}
+
 function pdAspectEn(self, body, deg, hand){
 	return (
 		<div style={{whiteSpace: 'nowrap'}}>
@@ -37,7 +53,7 @@ export const rowTextMethods = {
 		const labelNode = (
 			<span>
 				<span style={{fontFamily: AstroConst.AstroFont}}>{one.label}</span>
-				{one.info ? <span style={{fontFamily: AstroConst.NormalFont}}>{`(${one.info})`}</span> : null}
+				{one.info ? <span style={{fontFamily: AstroConst.TextFont}}>{`(${one.info})`}</span> : null}
 			</span>
 		);
 		return wrapWithMeaning(labelNode, this.showMeaning(), buildMeaningTipByCategory('planet', id));
@@ -176,6 +192,9 @@ export const rowTextMethods = {
 		if(isUiEnglish()){
 			return <div>term of {this.planetText(parts[1])} in {this.planetText(parts[2])}</div>;
 		}
+		if(isUiJa()){
+			return <div>{this.planetText(parts[2])}&nbsp;の&nbsp;{this.planetText(parts[1])}&nbsp;のターム</div>;
+		}
 		let dom = (
 			<div>
 				{this.planetText(parts[2])}&nbsp;的&nbsp;
@@ -189,6 +208,9 @@ export const rowTextMethods = {
 		if(isUiEnglish()){
 			return <div>antiscion of {this.planetText(parts[1])}</div>;
 		}
+		if(isUiJa()){
+			return <div>{this.planetText(parts[1])}&nbsp;のアンティシア</div>;
+		}
 		let dom = (
 			<div>
 				{this.planetText(parts[1])}&nbsp;的映点
@@ -200,6 +222,9 @@ export const rowTextMethods = {
 	C(parts){
 		if(isUiEnglish()){
 			return <div>contra-antiscion of {this.planetText(parts[1])}</div>;
+		}
+		if(isUiJa()){
+			return <div>{this.planetText(parts[1])}&nbsp;のコントラアンティシア</div>;
 		}
 		let dom = (
 			<div>
@@ -214,11 +239,14 @@ export const rowTextMethods = {
 		if(isUiEnglish()){
 			return pdAspectEn(this, this.planetText(parts[1]), parts[2], 'dexter');
 		}
+		if(isUiJa()){
+			return pdAspectJa(this.planetText(parts[1]), parts[2], 'dexter');
+		}
 		let dom = (
 			<div style={{whiteSpace: 'nowrap'}}>
 				{this.planetText(parts[1])}&nbsp;的&nbsp;
 				<span style={{opacity: 0.85}}>{PD_ASPECT_GLYPHS[Number(parts[2])] || ''}</span>
-				<span style={{fontFamily: AstroConst.NormalFont}}>{parts[2]}</span>&nbsp;度右相位处
+				<span style={{fontFamily: AstroConst.TextFont}}>{parts[2]}</span>&nbsp;度右相位处
 			</div>
 		);
 		return dom;
@@ -228,11 +256,14 @@ export const rowTextMethods = {
 		if(isUiEnglish()){
 			return pdAspectEn(this, this.planetText(parts[1]), parts[2], 'sinister');
 		}
+		if(isUiJa()){
+			return pdAspectJa(this.planetText(parts[1]), parts[2], 'sinister');
+		}
 		let dom = (
 			<div style={{whiteSpace: 'nowrap'}}>
 				{this.planetText(parts[1])}&nbsp;的&nbsp;
 				<span style={{opacity: 0.85}}>{PD_ASPECT_GLYPHS[Number(parts[2])] || ''}</span>
-				<span style={{fontFamily: AstroConst.NormalFont}}>{parts[2]}</span>&nbsp;度左相位处
+				<span style={{fontFamily: AstroConst.TextFont}}>{parts[2]}</span>&nbsp;度左相位处
 			</div>
 		);
 		return dom;
@@ -247,12 +278,15 @@ export const rowTextMethods = {
 		if(parts[2] !== '0' && isUiEnglish()){
 			return pdAspectEn(this, this.planetText(parts[1]), parts[2], '');
 		}
+		if(parts[2] !== '0' && isUiJa()){
+			return pdAspectJa(this.planetText(parts[1]), parts[2], '');
+		}
 		if(parts[2] !== '0'){
 			dom = (
 				<div style={{whiteSpace: 'nowrap'}}>
 					{this.planetText(parts[1])}&nbsp;的&nbsp;
 					<span style={{opacity: 0.85}}>{PD_ASPECT_GLYPHS[Number(parts[2])] || ''}</span>
-					<span style={{fontFamily: AstroConst.NormalFont}}>{parts[2]}</span>&nbsp;度相位处
+					<span style={{fontFamily: AstroConst.TextFont}}>{parts[2]}</span>&nbsp;度相位处
 				</div>
 			);
 		}
@@ -297,6 +331,9 @@ export const rowTextMethods = {
 		if(isUiEnglish()){
 			return <div style={{whiteSpace: 'nowrap'}}>{PD_EN_POINT[label] || label} of {this.planetText(parts[1])}</div>;
 		}
+		if(isUiJa()){
+			return <div style={{whiteSpace: 'nowrap'}}>{this.planetText(parts[1])}&nbsp;の{PD_JA_POINT[label] || label}</div>;
+		}
 		return (
 			<div style={{whiteSpace: 'nowrap'}}>
 				{this.planetText(parts[1])}&nbsp;的{label}
@@ -307,11 +344,14 @@ export const rowTextMethods = {
 	MundaneParallel(parts, label){
 		const axis = { '0': 'MC', '90': 'ASC', '180': 'IC', '270': 'DSC' }[parts[2]] || parts[2];
 		if(isUiEnglish()){
-			return <div style={{whiteSpace: 'nowrap'}}>{PD_EN_POINT[label] || label} of {this.planetText(parts[1])} · <span style={{fontFamily: AstroConst.NormalFont}}>{axis}</span></div>;
+			return <div style={{whiteSpace: 'nowrap'}}>{PD_EN_POINT[label] || label} of {this.planetText(parts[1])} · <span style={{fontFamily: AstroConst.TextFont}}>{axis}</span></div>;
+		}
+		if(isUiJa()){
+			return <div style={{whiteSpace: 'nowrap'}}>{this.planetText(parts[1])}&nbsp;の{PD_JA_POINT[label] || label}·<span style={{fontFamily: AstroConst.TextFont}}>{axis}</span></div>;
 		}
 		return (
 			<div style={{whiteSpace: 'nowrap'}}>
-				{this.planetText(parts[1])}&nbsp;的{label}·<span style={{fontFamily: AstroConst.NormalFont}}>{axis}</span>
+				{this.planetText(parts[1])}&nbsp;的{label}·<span style={{fontFamily: AstroConst.TextFont}}>{axis}</span>
 			</div>
 		);
 	},
@@ -320,12 +360,16 @@ export const rowTextMethods = {
 		const sp = parsePdStarPointId(id);
 		const hand = sp.head === 'D' ? '右' : (sp.head === 'S' ? '左' : '');
 		if(isUiEnglish()){
-			const star = <span style={{fontFamily: AstroConst.NormalFont}}>{sp.name}</span>;
+			const star = <span style={{fontFamily: AstroConst.TextFont}}>{sp.name}</span>;
 			return sp.deg ? pdAspectEn(this, star, sp.deg, sp.head === 'D' ? 'dexter' : (sp.head === 'S' ? 'sinister' : '')) : <div style={{whiteSpace: 'nowrap'}}>{star}</div>;
+		}
+		if(isUiJa()){
+			const star = <span>恒星·<span style={{fontFamily: AstroConst.TextFont}}>{sp.name}</span></span>;
+			return sp.deg ? pdAspectJa(star, sp.deg, sp.head === 'D' ? 'dexter' : (sp.head === 'S' ? 'sinister' : '')) : <div style={{whiteSpace: 'nowrap'}}>{star}</div>;
 		}
 		return (
 			<div style={{whiteSpace: 'nowrap'}}>
-				恒星·<span style={{fontFamily: AstroConst.NormalFont}}>{sp.name}</span>
+				恒星·<span style={{fontFamily: AstroConst.TextFont}}>{sp.name}</span>
 				{sp.deg ? <span>&nbsp;的{sp.deg}度{hand}相位处</span> : null}
 			</div>
 		);
@@ -334,11 +378,14 @@ export const rowTextMethods = {
 	LotPoint(parts){
 		const name = `${parts[1] || ''}`.replace(/^Pars /, '');
 		if(isUiEnglish()){
-			return <div style={{whiteSpace: 'nowrap'}}>Lot of <span style={{fontFamily: AstroConst.NormalFont}}>{name}</span></div>;
+			return <div style={{whiteSpace: 'nowrap'}}>Lot of <span style={{fontFamily: AstroConst.TextFont}}>{name}</span></div>;
+		}
+		if(isUiJa()){
+			return <div style={{whiteSpace: 'nowrap'}}>パート・オブ・<span style={{fontFamily: AstroConst.TextFont}}>{name}</span></div>;
 		}
 		return (
 			<div style={{whiteSpace: 'nowrap'}}>
-				<span style={{fontFamily: AstroConst.NormalFont}}>{name}</span>&nbsp;点
+				<span style={{fontFamily: AstroConst.TextFont}}>{name}</span>&nbsp;点
 			</div>
 		);
 	},
@@ -346,11 +393,14 @@ export const rowTextMethods = {
 	CuspPoint(parts){
 		const m = /^Cusp(\d+)$/.exec(`${parts[1] || ''}`);
 		if(isUiEnglish()){
-			return <div style={{whiteSpace: 'nowrap'}}>Cusp <span style={{fontFamily: AstroConst.NormalFont}}>{m ? m[1] : parts[1]}</span></div>;
+			return <div style={{whiteSpace: 'nowrap'}}>Cusp <span style={{fontFamily: AstroConst.TextFont}}>{m ? m[1] : parts[1]}</span></div>;
+		}
+		if(isUiJa()){
+			return <div style={{whiteSpace: 'nowrap'}}>第&nbsp;<span style={{fontFamily: AstroConst.TextFont}}>{m ? m[1] : parts[1]}</span>&nbsp;ハウス・カスプ</div>;
 		}
 		return (
 			<div style={{whiteSpace: 'nowrap'}}>
-				第&nbsp;<span style={{fontFamily: AstroConst.NormalFont}}>{m ? m[1] : parts[1]}</span>&nbsp;宫头
+				第&nbsp;<span style={{fontFamily: AstroConst.TextFont}}>{m ? m[1] : parts[1]}</span>&nbsp;宫头
 			</div>
 		);
 	},
@@ -362,8 +412,9 @@ export const rowTextMethods = {
 		if(n === 'Syzygy'){ return <span>{en ? 'Prenatal Syzygy' : '产前朔望'}</span>; }
 		if(n === 'Spirit'){ return <span>{en ? 'Lot of Spirit' : '精神点'}</span>; }
 		const mc = /^Cusp(\d+)$/.exec(n);
-		if(mc){ return <span>{en ? `Cusp ${mc[1]}` : `第 ${mc[1]} 宫头`}</span>; }
-		if(/^Pars /.test(n) && n !== 'Pars Fortuna'){ return <span>{en ? `Lot of ${n.replace(/^Pars /, '')}` : `${n.replace(/^Pars /, '')} 点`}</span>; }
+		const ja = isUiJa();
+		if(mc){ return <span>{en ? `Cusp ${mc[1]}` : (ja ? `第 ${mc[1]} ハウス・カスプ` : `第 ${mc[1]} 宫头`)}</span>; }
+		if(/^Pars /.test(n) && n !== 'Pars Fortuna'){ const lot = n.replace(/^Pars /, ''); return <span>{en ? `Lot of ${lot}` : (ja ? `パート・オブ・${lot}` : `${lot} 点`)}</span>; }
 		return this.planetText(n);
 	},
 };

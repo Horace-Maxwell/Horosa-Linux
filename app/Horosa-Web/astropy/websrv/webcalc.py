@@ -3,7 +3,6 @@ import traceback
 import jsonpickle
 import cherrypy
 from flatlib import const
-from flatlib import utils
 from websrv.helper import enable_crossdomain
 
 class WebCalcSrv:

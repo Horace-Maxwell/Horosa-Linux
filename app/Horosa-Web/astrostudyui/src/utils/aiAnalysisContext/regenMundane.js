@@ -8,7 +8,7 @@
 // 恒星派与吠陀两类的黄道 / 宫制是盘种固定设计(与页面同)。
 import { buildFieldObject } from './recordFields';
 import { flattenMundaneStored } from '../techniqueMountSettings/divinationFields';
-import { datePartOf, parseDateParts, formatSignedDate, civilJdnOfDateStr, civilDateStrOfJdn, toSlashDate, leadingYearOf } from '../dateStrSafe';
+import { datePartOf, parseDateParts, formatSignedDate, civilJdnOfDateStr, civilDateStrOfJdn, toSlashDate, leadingYearOf, minuteKeyOf } from '../dateStrSafe';
 import { registerProcessCache } from '../processCacheRegistry';
 import { mundaneCastTimeOf } from '../mundaneCastTime';
 
@@ -172,7 +172,7 @@ export async function resolveMundaneMoment(record, payload){
 		}
 		// 推运目标年:指定的优先;给了地区 = 起课那年,本盘即建置 = 今年(与页面缺省同)。
 		// 页面存的地区盘事盘起课时间就是建置时刻(没有另存的起课时刻):那一刻的「起课那年」= 建置年、盘龄 0 —— 这时按页面缺省取今年
-		const atFounding = rec && !castTime && cutoffOf(recDivTime).slice(0, 16) === cutoffOf(moment).slice(0, 16);
+		const atFounding = rec && !castTime && minuteKeyOf(cutoffOf(recDivTime)) === minuteKeyOf(cutoffOf(moment));
 		host = makeHost({ progTargetYear: yearOr(p.regionTargetYear, rec && !atFounding ? dp.year : new Date().getFullYear()) });
 	}else if(type === 'cycles' || type === 'mundanehorary'){
 		moment = cutoffOf(divTime);

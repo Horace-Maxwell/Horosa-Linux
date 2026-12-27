@@ -12,7 +12,6 @@ const emit = ()=>{ subs.forEach((fn)=>{ try{ fn(); }catch(e){ /* 单个订阅者
 const changed = ()=>{ try{ window.dispatchEvent(new CustomEvent(DIANJI_FIGURES_CHANGED_EVENT)); }catch(e){ /* 没有窗口 */ } };
 const setProg = (p)=>{ job.prog = p; emit(); };
 
-export function figurePackProgress(){ return job.prog; }
 export function useFigurePackJob(){
 	const [, force] = React.useReducer((x)=>x + 1, 0);
 	React.useEffect(()=>{ subs.add(force); return ()=>{ subs.delete(force); }; }, []);
@@ -40,13 +39,13 @@ export async function installFigurePackFile(file){
 	if(job.ctl === ctl){ job.ctl = null; }
 	setProg(null);
 	changed();
-	if(r.cancelled){ message.info(`已取消:装上 ${r.written} 幅(装过的 ${r.skipped} 幅跳过);再选同一个包会接着装`); return r; }
-	if(r.offline){ message.warning(`本机计算服务连不上了,已停在第 ${r.stoppedAt} 幅(装上 ${r.written} 幅):服务恢复后再选同一个包会接着装`, 10); return r; }
+	if(r.cancelled){ message.info(`已取消：装上 ${r.written} 幅（装过的 ${r.skipped} 幅跳过）；再选同一个包会接着装`); return r; }
+	if(r.offline){ message.warning(`本机计算服务连不上了，已停在第 ${r.stoppedAt} 幅（装上 ${r.written} 幅）：服务恢复后再选同一个包会接着装`, 10); return r; }
 	if(r.failed.length){
-		message.warning(`装上 ${r.written} 幅、跳过已装的 ${r.skipped} 幅;${r.failed.length} 幅没装上:${dianjiErrorText(new Error(r.failed[0].code))}`, 8);
+		message.warning(`装上 ${r.written} 幅、跳过已装的 ${r.skipped} 幅；${r.failed.length} 幅没装上：${dianjiErrorText(new Error(r.failed[0].code))}`, 8);
 		return r;
 	}
-	message.success(`图版装好了:新装 ${r.written} 幅${r.skipped ? `,已装过的 ${r.skipped} 幅跳过` : ''}${pack.missing.length ? `;包里缺 ${pack.missing.length} 幅` : ''}`);
+	message.success(`图版装好了：新装 ${r.written} 幅${r.skipped ? `，已装过的 ${r.skipped} 幅跳过` : ''}${pack.missing.length ? `；包里缺 ${pack.missing.length} 幅` : ''}`);
 	return r;
 }
 
@@ -76,4 +75,3 @@ export function pickFigurePack(){
 	input.click();
 }
 
-export function __resetFigurePackJobForTests(){ job.prog = null; job.ctl = null; job.seq = 0; subs.clear(); }

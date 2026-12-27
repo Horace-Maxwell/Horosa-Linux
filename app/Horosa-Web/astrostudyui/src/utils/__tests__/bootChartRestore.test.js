@@ -148,6 +148,18 @@ test('🔴 快照显式记钉没钉住;旧版快照(无标志)不关联命盘库
 	}finally{ leaveDesktopShell(); window.localStorage.removeItem(KEY); }
 });
 
+test('早先快照里存着的旧出厂默认不当成用户的选择;新快照里亲手选的同一个值照样重放', ()=>{
+	const read = (snap)=>{
+		window.localStorage.setItem(KEY, JSON.stringify(snap));
+		return loadBootChartSnapshot().record.houseCuspAdvance;
+	};
+	const old = { at: Date.now(), currentTab: 'astrochart', pinned: false, record: { cid: null, birth: '2026-07-21 08:30:00', houseCuspAdvance: 5 } };
+	expect(read(old)).toBeUndefined();                                             // 旧默认 5° → 跟随现在的默认
+	expect(read({ ...old, record: { ...old.record, houseCuspAdvance: 3 } })).toBe(3);   // 专门选过的 3° 不动
+	const fresh = buildBootChartRecord({ ...mkFields(), houseCuspAdvance: { value: 5 } }, 'astrochart');
+	expect(read(fresh)).toBe(5);
+});
+
 test('旧版快照关联命盘库:库里那条不带三键 = 当时没钉住 → 按不钉住还原;带三键 / 库里没有 → 维持原样', ()=>{
 	const { normalizeLegacyBootSnapshot } = require('../bootChartRestore');
 	const legacy = { at: Date.now(), record: { cid: 'c9', birth: '2026-07-21 08:30:00', after23NewDay: 1, lateZiHourUseNextDay: 1, timeAlg: 0 } };

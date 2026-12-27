@@ -1,33 +1,40 @@
+import { answerNothing } from '../../utils/moduleSnapshotRefresh';
 import { Component } from 'react';
 import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
-import { Row, Col, Divider } from 'antd';
 import AstroChart from '../astro/AstroChart';
-import LatInput from '../astro/LatInput';
-import LonInput from '../astro/LonInput';
 import GeoCoordModal from '../amap/GeoCoordModal';
 import {
 	XQButton as Button,
 	XQInput as Input,
+	XQSegmented,
 	XQSelect as Select,
-	XQTabs as Tabs,
+	XQSideSection,
+	XQState,
 } from '../xq-ui';
+import XQIcon from '../xq-icons';
+import { GermanyShell, Field } from '../germany/GermanyKit';
+import { WheelTools } from '../auxchart/AuxLabShell';
+import DiceReading, { DiceBlank } from './DiceReading';
+import BlankWheel from '../astro/BlankWheel';
 import * as AstroHelper from '../astro/AstroHelper';
 import { resolveGeoZone } from '../../utils/timezone';
+import { zoneOffsetsWith, zoneOptionLabel } from '../../utils/zoneOptions';
+import { geoNameRawPatch } from '../../utils/geoName';
+import { sideSectionIcon } from '../../constants/sideSectionIcons';
 import * as AstroConst from '../../constants/AstroConst';
 import * as AstroText from '../../constants/AstroText';
 import request from '../../utils/request';
 import * as Constants from '../../utils/constants';
 import { randomInt } from '../../utils/trueRandom';
-import { buildMeaningTipByCategory, } from '../astro/AstroMeaningData';
-import { isMeaningEnabled, wrapWithMeaning, } from '../astro/AstroMeaningPopover';
+import { oneLineText } from '../../utils/oneLineText';
 import { saveModuleAISnapshotLazy, saveModuleAISnapshot, } from '../../utils/moduleAiSnapshot';
-import styles from '../../css/styles.less';
 import DateTime from '../comp/DateTime';
 import moment from 'moment';
 import { classicalBackendOverrides, classicalGlobalValue, chartOrbOverridesFromFields } from '../../utils/classicalChartGlobals';
 
-const TabPane = Tabs.TabPane;
-const Option = Select.Option;
+const VIEWS = [{ key: 'touzichart', label: '骰子盘' }, { key: 'chart', label: '天象盘' }];
+// 只影响掷星从哪几颗里抽,不影响背景盘面
+const POOLS = [{ value: 0, label: '含三王星' }, { value: 1, label: '不含三王星' }];
 
 const ALL_PLANETS = [
 	AstroConst.SUN, AstroConst.MOON, AstroConst.MERCURY, AstroConst.VENUS, 
@@ -101,7 +108,9 @@ export function buildChartObjectLines(chartObj){
 // 行=(主体,相位,对象,相态,误差),相态:入相/离相(Exact 与 Separative 折为离相,同西占快照口径)/None 为 —。
 export function buildChartAspectLines(chartObj){
 	const chart = chartObj && chartObj.chart ? chartObj.chart : null;
-	const normal = chart && chart.aspects && chart.aspects.normalAsp ? chart.aspects.normalAsp : null;
+	// 后端把相位放在 chart 旁边(与星盘页同一形状);早先只在 chart 里找,快照里一条相位也没有
+	const aspects = chart ? (chartObj.aspects || chart.aspects) : null;
+	const normal = aspects && aspects.normalAsp ? aspects.normalAsp : null;
 	if(!normal){
 		return [];
 	}
@@ -136,7 +145,7 @@ function buildDiceSnapshotText(params, result, text){
 	// 说清作用域:tradition 只决定**掷出的那颗星**从哪个池里抽;后端 PerChart 不读该键,
 	//   背景盘面恒按完整星集绘制 —— 此前一句「传统模式:无三王星」让人以为整盘都不含三王星。
 	lines.push(`掷星星池：${params.tradition ? '传统七政 + 交点 / 虚点(不含三王星)' : '含三王星的完整星集'}(背景盘面仍按完整星集绘制)`);
-	lines.push(`问题：${text || '未填写'}`);
+	lines.push(`问题：${oneLineText(text) || '未填写'}`);
 
 	lines.push('');
 	lines.push('[骰子结果]');
@@ -197,17 +206,12 @@ class DiceMain extends Component{
 		this.requestDirection = this.requestDirection.bind(this);
 		this.genParams = this.genParams.bind(this);
 		this.requestData = this.requestData.bind(this);
-		this.genZone = this.genZone.bind(this);
 		this.changeZone = this.changeZone.bind(this);
 		this.changeTradition = this.changeTradition.bind(this);
 		this.changeText = this.changeText.bind(this);
 		this.changeGeo = this.changeGeo.bind(this);
-		this.changeLat = this.changeLat.bind(this);
-		this.changeLon = this.changeLon.bind(this);
-			this.genResultDom = this.genResultDom.bind(this);
 			this.getChartDisplay = this.getChartDisplay.bind(this);
 			this.getPlanetsDisplay = this.getPlanetsDisplay.bind(this);
-			this.showMeaning = this.showMeaning.bind(this);
 			this.handleSnapshotRefreshRequest = this.handleSnapshotRefreshRequest.bind(this);
 
 			// AI 导出实时取数:requestDirection 的 params/result 是请求局部量(date/time 来自当次
@@ -224,8 +228,12 @@ class DiceMain extends Component{
 			gpsLon: fld.gpsLon.value,
 			hsys: fld.hsys.value,
 			zodiacal: fld.zodiacal.value, siderealAyanamsa: fld.siderealAyanamsa ? fld.siderealAyanamsa.value : '',
+			pos: fld.pos && fld.pos.value ? fld.pos.value : '',
 			tradition: fld.tradition.value,
 			virtualPointReceiveAsp: fld.virtualPointReceiveAsp.value,
+			view: 'touzichart',
+			busy: false,
+			failed: false,
 			txt: null,
 			diceChart: null,
 			chart: null,
@@ -254,16 +262,13 @@ class DiceMain extends Component{
 					patch.lon = fld ? fld.lon.value : this.state.lon;
 					patch.gpsLat = fld ? fld.gpsLat.value : this.state.gpsLat;
 					patch.gpsLon = fld ? fld.gpsLon.value : this.state.gpsLon;
+					patch.pos = fld ? (fld.pos && fld.pos.value ? fld.pos.value : '') : this.state.pos;
 				}
 				if(!touched.tradition){ patch.tradition = fld ? fld.tradition.value: this.state.tradition; }
 				this.setState(patch);
 			};
 
 		}
-	}
-
-	showMeaning(){
-		return isMeaningEnabled(this.props.showAstroMeaning);
 	}
 
 	genParams(){
@@ -310,12 +315,21 @@ class DiceMain extends Component{
 		// 连掷乱序防:每掷=独立随机占,快速连掷两在途,先掷后回会覆盖后掷(显示与
 		// _lastDiceSnapshotInput/AI 快照全取旧占)。代际失配即弃+unmounted 守卫补齐。
 		const seq = ++this._diceSeq || (this._diceSeq = 1);
-		const data = await request(`${Constants.ServerRoot}/predict/dice`, {
-			body: JSON.stringify(params),
-		});
+		this.setState({ busy: true, failed: false });
+		let data = null;
+		try{
+			data = await request(`${Constants.ServerRoot}/predict/dice`, {
+				body: JSON.stringify(params),
+			});
+		}catch(e){
+			data = null;
+		}
 		if(this.unmounted || seq !== this._diceSeq){ return; }
-		if(!data){ return; }   // 空载荷守卫:request() 吞错 resolve undefined(网络层失败),此次不更新、重试即恢复
-		const result = data[Constants.ResultKey];
+		const result = data ? data[Constants.ResultKey] : null;
+		if(!result){   // 没取到(断网时 request 回空):上一掷照旧留着,写明这一掷没成
+			this.setState({ busy: false, failed: true });
+			return;
+		}
 
 		const st = {
 			diceChart: result.diceChart,
@@ -323,6 +337,8 @@ class DiceMain extends Component{
 			house: result.house,
 			planet: result.planet,
 			sign: result.sign,
+			busy: false,
+			castAt: `${params.date} ${params.time}`,   // 盘按这一刻排
 		};
 
 		this.setState(st);
@@ -335,70 +351,6 @@ class DiceMain extends Component{
 		this.requestData();
 	}
 
-
-	genZone(){
-		let dom = [(
-			<Option key="+00:00" value="+00:00">东0区</Option>
-		),(
-			<Option key="+01:00" value="+01:00">东1区</Option>
-		),(
-			<Option key="+02:00" value="+02:00">东2区</Option>
-		),(
-			<Option key="+03:00" value="+03:00">东3区</Option>
-		),(
-			<Option key="+04:00" value="+04:00">东4区</Option>
-		),(
-			<Option key="+04:30" value="+04:30">东4.5</Option>
-		),(
-			<Option key="+05:00" value="+05:00">东5区</Option>
-		),(
-			<Option key="+05:30" value="+05:30">东5.5</Option>
-		),(
-			<Option key="+06:00" value="+06:00">东6区</Option>
-		),(
-			<Option key="+07:00" value="+07:00">东7区</Option>
-		),(
-			<Option key="+08:00" value="+08:00">东8区</Option>
-		),(
-			<Option key="+09:00" value="+09:00">东9区</Option>
-		),(
-			<Option key="+10:00" value="+10:00">东10</Option>
-		),(
-			<Option key="+11:00" value="+11:00">东11</Option>
-		),(
-			<Option key="+12:00" value="+12:00">东12</Option>
-		),(
-			<Option key="-01:00" value="-01:00">西1区</Option>
-		),(
-			<Option key="-02:00" value="-02:00">西2区</Option>
-		),(
-			<Option key="-03:00" value="-03:00">西3区</Option>
-		),(
-			<Option key="-04:00" value="-04:00">西4区</Option>
-		),(
-			<Option key="-04:30" value="-04:30">西4.5</Option>
-		),(
-			<Option key="-05:00" value="-05:00">西5区</Option>
-		),(
-			<Option key="-05:30" value="-05:30">西5.5</Option>
-		),(
-			<Option key="-06:00" value="-06:00">西6区</Option>
-		),(
-			<Option key="-07:00" value="-07:00">西7区</Option>
-		),(
-			<Option key="-07:30" value="-07:30">西7.5</Option>
-		),(
-			<Option key="-08:00" value="-08:00">西8区</Option>
-		),(
-			<Option key="-09:00" value="-09:00">西9区</Option>
-		),(
-			<Option key="-10:00" value="-10:00">西10</Option>
-		),(
-			<Option key="-11:00" value="-11:00">西11</Option>
-		)];
-
-		return dom;
-	}
 
     changeGeo(geo){
 		this.markLocalTouched('geo');
@@ -426,41 +378,20 @@ class DiceMain extends Component{
         // 选地点 → 时区自动校正(骰子按此刻起盘、以今天作 DST 锚点;手动改过时区则沿用 geo.zone)
         const nextZone = resolveGeoZone(geo, null);
 
-        this.setState({
-            zone: nextZone || this.state.zone,
-            lat: lat,
+		this.setState({
+			zone: nextZone || this.state.zone,
+			lat: lat,
 			lon: lon,
 			gpsLat: gps.lat,
-			gpsLon: gps.lon,			
-        });       
+			gpsLon: gps.lon,
+			pos: geoNameRawPatch(geo).pos || '',
+		});
 	}
 
 	markLocalTouched(group){
 		this._localTouched = { ...(this._localTouched || {}), [group]: true };
 	}
 
-	changeLat(value){
-		this.markLocalTouched('geo');
-		// 经纬度文本即真坐标(WGS84,与选点弹窗 / AI 地名解析同口径):gps 直接取它,不再当高德加偏点反算
-		let gps = { lat: AstroHelper.convertLatStrToDegree(value), lon: AstroHelper.convertLonStrToDegree(this.state.lon) };
-
-		this.setState({
-			lat: value,
-			gpsLat: gps.lat,
-			gpsLon: gps.lon
-		});
-	}
-	
-	changeLon(value){
-		this.markLocalTouched('geo');
-		let gps = { lat: AstroHelper.convertLatStrToDegree(this.state.lat), lon: AstroHelper.convertLonStrToDegree(value) };   // 同上:文本即真坐标
-		this.setState({
-			lon: value,
-			gpsLat: gps.lat,
-			gpsLon: gps.lon
-		});
-	}
-	
 	changeTradition(value){
 		this.markLocalTouched('tradition');
 		this.setState({
@@ -479,57 +410,6 @@ class DiceMain extends Component{
 		this.setState({
 			txt: e.target.value,
 		});
-	}
-
-	genResultDom(){
-		let dom = null;
-		let resstyle = {
-			textAlign: 'center', 
-			fontFamily: AstroConst.AstroFont,
-			fontSize: 'xx-large'
-		}
-		let housestyle = {
-			fontFamily: AstroConst.AstroFont,
-			fontSize: 'x-large',
-			paddingTop: 6,
-		}
-		let house = 'House' + (this.state.house + 1);
-		if(this.state.sign === null){
-			house = null;
-		}
-		dom = (
-			<div>
-				<Row>
-					<Col span={24} style={{textAlign: 'center', fontSize: 'xx-large'}}>
-						<span>{this.state.txt}</span>
-					</Col>									
-				</Row>
-					<Row>
-						<Col span={6} style={resstyle}>
-							{wrapWithMeaning(
-								<span>{AstroText.AstroMsg[this.state.planet]}</span>,
-								this.showMeaning(),
-								buildMeaningTipByCategory('planet', this.state.planet)
-							)}
-						</Col>
-						<Col span={6} style={resstyle}>
-							{wrapWithMeaning(
-								<span>{AstroText.AstroMsg[this.state.sign]}</span>,
-								this.showMeaning(),
-								buildMeaningTipByCategory('sign', this.state.sign)
-							)}
-						</Col>
-						<Col span={12} style={housestyle}>
-							{wrapWithMeaning(
-								<span>{AstroText.AstroMsg[house]}</span>,
-								this.showMeaning(),
-								buildMeaningTipByCategory('house', house)
-							)}
-						</Col>
-					</Row>
-			</div>
-		);
-		return dom;
 	}
 
 	getChartDisplay(){
@@ -566,6 +446,7 @@ class DiceMain extends Component{
 		planetDisp.delete(AstroConst.ASC);
 		planetDisp.delete(AstroConst.IC);
 		planetDisp.delete(AstroConst.DESC);
+		if(this.state.planet){ planetDisp.add(this.state.planet); }   // 掷出来的那颗一定画着:掷完再改「掷哪些星」不能把它藏掉
 
 		let res = [];
 		for(let planet of planetDisp){
@@ -584,6 +465,7 @@ class DiceMain extends Component{
 		}
 		const last = this._lastDiceSnapshotInput;
 		if(!last || !last.result){
+			answerNothing(evt);
 			return;
 		}
 		let text = '';
@@ -615,107 +497,80 @@ class DiceMain extends Component{
 	}
 
 
-	render(){
-		let height = this.props.height ? this.props.height : 760;
-		let style = {
-			height: (height-20) + 'px',
-			overflowY:'auto', 
-			overflowX:'hidden',
-		};
-		let chartHeight = height - 50;
-
-		let zoneopt = this.genZone();
-		let resdom = this.genResultDom();
-
-		let chartDisp = this.getChartDisplay();
-		let planetDisp = this.getPlanetsDisplay();		
-
-		let keyPlanets = [];
-		if(this.state.planet){
-			keyPlanets.push(this.state.planet)
-		}
-
+	renderLeft(){
+		const s = this.state;
+		const place = s.pos || '未命名地点';
 		return (
-			<div className='horosa-dice-page'>
-				<Row gutter={14} className='horosa-dice-layout'>
-					<Col span={17} className='horosa-dice-chart-panel'>
-						<Tabs
-							defaultActiveKey='touzichart' tabPosition='bottom'
-							style={{ height: height }}						
-						>
-								<TabPane tab="骰子盘" key="touzichart">
-									<AstroChart value={this.state.diceChart} 
-										wheelArt={this.props.wheelArt}
-										keyPlanets={keyPlanets}
-										chartDisplay={chartDisp}
-										planetDisplay={planetDisp}
-										lotsDisplay={this.props.lotsDisplay}
-										showAstroMeaning={this.props.showAstroMeaning}
-										height={chartHeight}
-									/>
-								</TabPane>
-								<TabPane tab="天象盘" key="chart">
-									<AstroChart value={this.state.chart} 
-										wheelArt={this.props.wheelArt}
-										chartDisplay={this.props.chartDisplay}
-										planetDisplay={this.props.planetDisplay}
-										lotsDisplay={this.props.lotsDisplay}
-										showAstroMeaning={this.props.showAstroMeaning}
-										height={chartHeight}
-									/>
-								</TabPane>
-						</Tabs>
-					</Col>
-					<Col span={7} className='horosa-dice-inspector-panel'>
-						<div className={styles.scrollbar} style={style}>
-							<Row>
-								<Col span={24}>
-									<LatInput value={this.state.lat} oneRow={true} onChange={this.changeLat} size='small' />
-								</Col>
-								<Col span={24}>
-									<LonInput value={this.state.lon} oneRow={true} onChange={this.changeLon} size='small' />
-								</Col>
-							</Row>
-							<Row gutter={6}>
-								<Col span={12}>
-									<GeoCoordModal 
-										onOk={this.changeGeo}
-										lat={this.state.gpsLat} lng={this.state.gpsLon}
-									>
-										<Button size='small' style={{width: '100%'}}>经纬度选择</Button>
-									</GeoCoordModal>								
-								</Col>
-								<Col span={12}>
-									<Select value={this.state.zone} onChange={this.changeZone} size='small' style={{width: '100%'}}>
-										{zoneopt}
-									</Select>
-								</Col>
-							</Row>
-							<Row gutter={6}>
-								<Col span={24}>
-									<Input value={this.state.txt} onChange={this.changeText} size='small'
-										placeholder='内容' allowClear style={{width: '100%'}} />
-								</Col>
-							</Row>
-							<Row gutter={6}>
-								<Col span={12}>
-									<Select value={this.state.tradition} onChange={this.changeTradition} style={{width: '100%'}} size='small'>
-										{/* 只影响掷星的抽签池,不影响背景盘面 */}
-										<Option value={0}>掷星含三王星</Option>
-										<Option value={1}>掷星不含三王星</Option>
-									</Select>
-								</Col>
-								<Col span={12}>
-									<Button type="primary" size='small' onClick={this.submit}>见证奇迹</Button>
-								</Col>
-							</Row>
-							<Divider orientation="left">骰子结果</Divider>
-							{resdom}
-						</div>
-					</Col>
-				</Row>
+			<>
+				<XQSideSection iconName={sideSectionIcon('input')} title="所问之事" collapsible={false} className="horosa-side-input-section">
+					<Input.TextArea aria-label="所问之事" value={s.txt || ''} onChange={this.changeText} placeholder="想问什么，写一句" autoSize={{ minRows: 3, maxRows: 7 }} />
+					<Field label="掷哪些星">
+						<XQSegmented aria-label="掷哪些星" value={s.tradition ? 1 : 0} options={POOLS} onChange={(e)=>this.changeTradition(e.target.value)} />
+					</Field>
+					<Button type="primary" className="xq-dice-roll" loading={s.busy} onClick={this.submit}>{s.diceChart ? '再掷一次' : '掷骰子'}</Button>
+				</XQSideSection>
+				<XQSideSection iconName={sideSectionIcon('place')} title="地点与时区" collapsible={false} className="horosa-side-input-section">
+					<div className="horosa-field-block">
+						<GeoCoordModal onOk={this.changeGeo} lat={s.gpsLat} lng={s.gpsLon}>
+							<button type="button" className="horosa-unified-field horosa-place-field">
+								<XQIcon name="locastro" />
+								<span><strong title={place}>{place}</strong><small>{s.lon} · {s.lat}</small></span>
+								<XQIcon name="globe" />
+							</button>
+						</GeoCoordModal>
+					</div>
+					<Field label="时区">
+						<Select value={s.zone} onChange={this.changeZone} size="small" style={{ width: '100%' }} aria-label="时区" options={zoneOffsetsWith(s.zone).map((z)=>({ value: z, label: zoneOptionLabel(z) }))} />
+					</Field>
+				</XQSideSection>
+			</>
+		);
+	}
+
+	renderBoard(){
+		const s = this.state;
+		const dice = s.view === 'touzichart';
+		const chart = dice ? s.diceChart : s.chart;
+		if(!chart){
+			return (
+				<BlankWheel>
+					<Button type="primary" loading={s.busy} onClick={this.submit}>掷骰子</Button>
+				</BlankWheel>
+			);
+		}
+		return (
+			<>
+				<AstroChart value={chart}
+					wheelArt={this.props.wheelArt}
+					keyPlanets={dice && s.planet ? [s.planet] : []}
+					chartDisplay={dice ? this.getChartDisplay() : this.props.chartDisplay}
+					planetDisplay={dice ? this.getPlanetsDisplay() : this.props.planetDisplay}
+					lotsDisplay={this.props.lotsDisplay}
+					showAstroMeaning={this.props.showAstroMeaning}
+					height="100%"
+				/>
+				<WheelTools dispatch={this.props.dispatch} />
+			</>
+		);
+	}
+
+	renderRight(){
+		const s = this.state;
+		return (
+			<div className="xq-ger-pane">
+				{s.failed ? <XQState status="error" layout="inline" title="这一掷没有取到盘，再掷一次" /> : null}
+				{s.planet ? <DiceReading text={s.txt} at={s.castAt} planet={s.planet} sign={s.sign} house={s.house} /> : <DiceBlank />}
 			</div>
-		)
+		);
+	}
+
+	render(){
+		return (
+			<GermanyShell title="骰子设置" navLabel="骰子视图" views={VIEWS} view={this.state.view} onView={(view)=>this.setState({ view })}
+				left={this.renderLeft()} right={this.renderRight()} className="is-wheel xq-dice">
+				{this.renderBoard()}
+			</GermanyShell>
+		);
 	}
 }
 

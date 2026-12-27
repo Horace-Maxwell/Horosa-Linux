@@ -34,7 +34,9 @@ describe('记录表单·快捷输入', ()=>{
 		act(()=>{ ReactDOM.render(<ChartData ref={ref} fields={chartFields()} okTitle="提交" returnTitle="返回列表" onOk={()=>{}} onReturn={()=>{}} />, host); });
 		const row = quickRow(); expect(row).toBeTruthy();
 		expect(row.previousElementSibling.textContent).toContain('出生时间：');
-		expect(row.nextElementSibling.querySelector('.horosa-dst-indicator')).toBeTruthy();
+		// 快捷输入 → 「不知道出生时辰」→ 时区栏
+		expect(row.nextElementSibling.textContent).toBe('不知道出生时辰');
+		expect(row.nextElementSibling.nextElementSibling.querySelector('.horosa-dst-indicator')).toBeTruthy();
 		expect(quickInput().value).toBe('');
 		act(()=>{ setInput(quickInput(), '20061004095801'); });
 		const f = ref.current.state.fields;

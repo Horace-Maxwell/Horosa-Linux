@@ -1,18 +1,10 @@
 import { Component } from 'react';
 import * as AstroConst from '../../constants/AstroConst';
-import * as AstroText from '../../constants/AstroText';
+import { bodyGlyph, bodyName } from '../../utils/acgLineModel';
 
 // 本地空间罗盘盘面(§5.4):右侧宽面板(左盘右表)· 天球方位-高度投影 —— 方位=角(N顶东为正顺时针),
 // 高度=半径(天顶在圆心、地平在中圈、天底在外缘);同方位不同高度自然分到不同半径,再叠力导斥开算法+
 // 引线回真位,彻底防重叠。纯渲染,用后端 lines.lsAz={az,alt}。
-const PLANET_CN = {
-	[AstroConst.SUN]: '太阳', [AstroConst.MOON]: '月亮', [AstroConst.MERCURY]: '水星', [AstroConst.VENUS]: '金星',
-	[AstroConst.MARS]: '火星', [AstroConst.JUPITER]: '木星', [AstroConst.SATURN]: '土星', [AstroConst.URANUS]: '天王星',
-	[AstroConst.NEPTUNE]: '海王星', [AstroConst.PLUTO]: '冥王星', [AstroConst.CHIRON]: '凯龙星',
-	[AstroConst.DARKMOON]: '莉莉丝', [AstroConst.PURPLE_CLOUDS]: '紫炁',
-	[AstroConst.CERES]: '谷神星', [AstroConst.PALLAS]: '智神星', [AstroConst.JUNO]: '婚神星', [AstroConst.VESTA]: '灶神星', [AstroConst.ERIS]: '阋神星',
-};
-function glyph(k) { return (AstroText.AstroMsg && AstroText.AstroMsg[k]) || ''; }
 const DIRS = [['N', 0], ['NE', 45], ['E', 90], ['SE', 135], ['S', 180], ['SW', 225], ['W', 270], ['NW', 315]];
 
 class AcgCompassDial extends Component {
@@ -28,7 +20,7 @@ class AcgCompassDial extends Component {
 		const txt = dark ? '#cabb92' : '#463919';
 		const tickCol = dark ? '#8a7640' : '#7d6329';
 		const faint = dark ? 'rgba(202,187,146,0.55)' : 'rgba(70,57,25,0.72)';
-		const bg = dark ? '#0d1119' : '#faf7f0';
+		const bg = 'var(--horosa-surface-solid)';
 		const horizon = dark ? '#6e5a30' : '#8f7135';
 
 		// SVG viewBox 固定 420×420,CSS 缩放填满左侧盘区。方位=角,高度=半径(天顶圆心/地平中圈/天底外缘)。
@@ -71,10 +63,10 @@ class AcgCompassDial extends Component {
 		const listSorted = raw.slice().sort((a, b) => a.az - b.az);
 
 		return (
-			<div className="horosa-acg-dial-panel" style={{ position: 'absolute', right: 0, top: 0, width: '70%', minWidth: 840, height: H,
+			<div className="horosa-acg-dial-panel" style={{ position: 'absolute', right: 0, top: 0, width: '70%', minWidth: 'min(840px, 100%)', height: H,
 				background: bg, borderLeft: `1px solid ${ring}`, boxShadow: '-8px 0 30px rgba(0,0,0,0.24)',
 				zIndex: 6, display: 'flex', flexDirection: 'column' }}>
-				<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '13px 18px 8px', flex: '0 0 auto' }}>
+				<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '13px 18px 8px', flex: '0 0 auto' }}>
 					<span style={{ fontWeight: 600, fontSize: 15, color: txt, letterSpacing: '0.03em' }}>本地空间 · 罗盘盘面</span>
 					<button onClick={onClose} aria-label="关闭" style={{ width: 30, height: 30, borderRadius: 7, cursor: 'pointer',
 						border: `1px solid ${ring}`, background: 'transparent', color: txt, fontSize: 17, lineHeight: '26px', padding: 0 }}>×</button>
@@ -115,7 +107,7 @@ class AcgCompassDial extends Component {
 								);
 							})}
 							<circle cx={C} cy={C} r="2.4" fill={horizon} />
-							<text x={C} y={C - 8} fontSize="8.5" fill={faint} textAnchor="middle">天顶</text>
+							<text x={C} y={C - 8} fontSize="8.5" fill={faint} textAnchor="middle">头顶</text>
 							<text x={angPos(0, R / 2)[0]} y={angPos(0, R / 2)[1] - 4} fontSize="8.5" fill={faint} textAnchor="middle">地平</text>
 							{/* 引线(底) */}
 							{disp.map((it) => (
@@ -125,8 +117,8 @@ class AcgCompassDial extends Component {
 							{disp.map((it) => (
 								<text key={'g' + it.pk} x={it.x} y={it.y} fontSize="21" fill={it.color} opacity={it.above ? 1 : 0.55}
 									textAnchor="middle" dominantBaseline="central" style={{ fontFamily: AstroConst.AstroFont }}>
-									{glyph(it.pk)}
-									<title>{`${PLANET_CN[it.pk] || it.pk} · 罗盘方位 ${it.az.toFixed(1)}° · 地平高度 ${it.alt.toFixed(1)}°`}</title>
+									{bodyGlyph(it.pk)}
+									<title>{`${bodyName(it.pk)} · 罗盘方位 ${it.az.toFixed(1)}° · 地平高度 ${it.alt.toFixed(1)}°`}</title>
 								</text>
 							))}
 							{/* 真位点(顶,加 bg 光环,永不被 glyph 遮住) */}
@@ -138,15 +130,15 @@ class AcgCompassDial extends Component {
 					</div>
 					{/* 右:方位读数表 */}
 					<div style={{ flex: '0 0 auto', width: 232, overflowY: 'auto', padding: '8px 16px 16px', borderLeft: `1px solid ${ringSoft}` }}>
-						<div style={{ fontSize: 12.5, fontWeight: 600, color: txt, margin: '2px 0 8px', opacity: 0.9 }}>方位读数</div>
-						<div style={{ fontSize: 10.5, color: faint, margin: '0 0 8px', lineHeight: 1.5 }}>方位=罗盘度(N=0/E=90);↑地平上·↓地平下 + 高度。</div>
+						<div style={{ fontSize: 14, fontWeight: 600, color: txt, margin: '2px 0 8px', opacity: 0.9 }}>方位读数</div>
+						<div style={{ fontSize: 13, color: faint, margin: '0 0 8px', lineHeight: 1.5 }}>方位=罗盘度(N=0/E=90);↑地平上·↓地平下 + 高度。</div>
 						{listSorted.map((it) => (
-							<div key={it.pk} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, padding: '5px 0',
+							<div key={it.pk} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, padding: '5px 0',
 								borderBottom: `1px solid ${dark ? 'rgba(202,187,146,0.1)' : 'rgba(107,90,52,0.09)'}` }}>
 								<span style={{ width: 11, height: 11, borderRadius: '50%', flexShrink: 0,
 									background: it.color, opacity: it.above ? 1 : 0.5 }} />
-								<span style={{ fontFamily: AstroConst.AstroFont, fontSize: 14, color: it.color, width: 16, textAlign: 'center' }}>{glyph(it.pk)}</span>
-								<span style={{ color: txt, flex: 1 }}>{PLANET_CN[it.pk] || it.pk}</span>
+								<span style={{ fontFamily: AstroConst.AstroFont, fontSize: 14, color: it.color, width: 16, textAlign: 'center' }}>{bodyGlyph(it.pk)}</span>
+								<span style={{ color: txt, flex: 1 }}>{bodyName(it.pk)}</span>
 								<span style={{ color: txt, opacity: 0.78, fontVariantNumeric: 'tabular-nums' }}>{it.az.toFixed(0)}° {it.alt >= 0 ? '↑' : '↓'}{Math.abs(it.alt).toFixed(0)}°</span>
 							</div>
 						))}

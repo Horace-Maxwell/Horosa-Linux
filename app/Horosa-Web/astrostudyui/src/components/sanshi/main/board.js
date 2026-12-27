@@ -2,6 +2,7 @@
 // 从 SanShiUnitedMain.js 按职责拆出的 SanShiUnitedMain 方法:this 仍是 SanShiUnitedMain 实例,门面里 mixinMethods(SanShiUnitedMain, …) 原样挂回原型(与写在类里等价)。
 // 读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
 import { XQStageEmpty } from '../../xq-ui';
+import CastStart from '../../common/CastStart';
 import SanshiUnitedBoard from '../SanshiUnitedBoard';
 import { getEffectiveScale, visualFloorPx } from '../../../utils/zoomDomain';
 import { clamp } from '../../dunjia/qimenPageShared';
@@ -72,7 +73,7 @@ export const boardMethods = {
 
 	renderLeftBoard(height){
 		if(!this.state.hasPlotted){
-			return <XQStageEmpty>点击左侧“起盘”后显示三式合一盘</XQStageEmpty>;
+			return <CastStart title="三式合一" board="gongzhi" action="起盘" disabled={this.state.loading} onStart={this.clickPlot} alt="此刻起盘" onAlt={()=>this.clickPlotNow()} />;
 		}
 		if(!this.state.dunjia){
 			return <XQStageEmpty>暂无三式合一数据</XQStageEmpty>;

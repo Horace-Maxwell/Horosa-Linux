@@ -32,7 +32,6 @@ export const TECHNIQUE_CONFIG = {
 			{ key: 'palaces', label: '宫位' },
 			{ key: 'verses', label: '条文' },
 			{ key: 'dayun', label: '大运' },
-			{ key: 'framework', label: '框架' },
 		],
 	},
 	fendjing: {

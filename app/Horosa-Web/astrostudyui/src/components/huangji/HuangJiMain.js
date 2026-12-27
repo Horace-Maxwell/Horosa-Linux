@@ -7,9 +7,9 @@ import { Component } from 'react';
 import DateTime from '../comp/DateTime';
 import SpaceTimePanel, { buildDateTimeFromFields, formatSpaceTime } from '../comp/SpaceTimePanel';
 import { subscribeRemoteNongli, geoPatchFromRec } from '../../utils/divinationTimeDraft';
-import XQIcon from '../xq-icons';
 import { XQButton as Button, XQSelect as Select, XQTabs as Tabs, XQSideSection, XQInputNumber, XQSpin  } from '../xq-ui';
 import { saveModuleAISnapshotLazy, saveModuleAISnapshot, clearModuleAISnapshot } from '../../utils/moduleAiSnapshot';
+import { answerNothing } from '../../utils/moduleSnapshotRefresh';
 import { castSourceKey, castFailureKeeps } from '../../utils/derivedChartSource';
 import { postKentang } from '../../services/kentangPost';
 import { stepPrefetchEnabled, kentangCacheEnabled, flagEnabled } from '../../utils/perfFlags';
@@ -20,12 +20,14 @@ import { notePendingTime, pendingTimePatch, clearPendingTimeOnFieldsChange } fro
 import { parseFieldsDateTimeWithDayBoundary } from '../../utils/fieldsDateTime';
 import { registerProcessCache } from '../../utils/processCacheRegistry';
 import { randomInt } from '../../utils/trueRandom';
+import { hansShown } from '../../utils/hansDisplay';
+import { subscribeUiScript } from '../../utils/uiEnglish';
 const { Option } = Select;
 const { TabPane } = Tabs;
 
 const METHOD_OPTIONS = [
 	{ value: 'number', label: '先天数起卦' },
-	{ value: 'datetime', label: '年月日時起卦' },
+	{ value: 'datetime', label: '年月日时起卦' },
 	{ value: 'direction', label: '后天方位起卦' },
 	{ value: 'character', label: '字数起卦' },
 ];
@@ -294,6 +296,7 @@ class HuangJiMain extends Component{
 
 	componentDidMount(){
 		this._unsubNongli = subscribeRemoteNongli(() => this.forceUpdate());
+		this._unsubScript = subscribeUiScript(() => { if(!this.unmounted){ this.forceUpdate(); } });   // 引擎直出的繁体卦名 / 书名随界面字形重出
 		this.unmounted = false;
 		if(typeof window !== 'undefined'){
 			window.addEventListener('horosa:refresh-module-snapshot', this.handleSnapshotRefreshRequest);
@@ -316,6 +319,7 @@ class HuangJiMain extends Component{
 
 	componentWillUnmount(){
 		if(this._unsubNongli){ this._unsubNongli(); }
+		if(this._unsubScript){ this._unsubScript(); }
 		this.unmounted = true;
 		if(typeof window !== 'undefined'){
 			window.removeEventListener('horosa:refresh-module-snapshot', this.handleSnapshotRefreshRequest);
@@ -332,7 +336,7 @@ class HuangJiMain extends Component{
 		}
 		let text = '';
 		try{
-			text = `${buildSnapshotText(this.state.pan, this.state.xinyi, { classicSectionIndex: this.state.classicSectionIndex }) || ''}`.trim();
+			text = this.state.pan ? `${buildSnapshotText(this.state.pan, this.state.xinyi, { classicSectionIndex: this.state.classicSectionIndex }) || ''}`.trim() : '';   // 没有盘时那句「暂无……」不当正文存
 		}catch(e){
 			text = '';
 		}
@@ -341,7 +345,7 @@ class HuangJiMain extends Component{
 			if(evt && evt.detail && typeof evt.detail === 'object'){
 				evt.detail.snapshotText = text;
 			}
-		}
+		}else if(!this.state.pan){ answerNothing(evt); }
 	}
 
 	restoreFromCurrentCase(force){
@@ -663,7 +667,7 @@ class HuangJiMain extends Component{
 						<label className="horosa-huangji-select-field">
 							<span>经典</span>
 							<Select value={this.state.classicKey} onChange={this.changeClassic}>
-								{classics.map((item)=><Option key={item.key} value={item.key}>{item.title}</Option>)}
+								{classics.map((item)=><Option key={item.key} value={item.key}>{hansShown(item.title)}</Option>)}
 								{classics.length === 0 ? <Option value={DEFAULT_CLASSIC}>皇极经世书</Option> : null}
 							</Select>
 						</label>
@@ -753,7 +757,7 @@ class HuangJiMain extends Component{
 		return (
 			<div className="horosa-huangji-gua-card" key={key}>
 				<div className="horosa-huangji-gua-symbol">{symbol || '䷀'}</div>
-				<strong>{gua || '—'}</strong>
+				<strong>{hansShown(gua) || '—'}</strong>
 				<span>{label}{moving ? ` · 动爻${moving}` : ''}</span>
 			</div>
 		);
@@ -791,7 +795,7 @@ class HuangJiMain extends Component{
 			this.renderHexCard('分卦', '分卦'),
 		];
 		return (
-			<div className="horosa-huangji-board">
+			<div data-horosa-export-root="huangji" data-figure-fluid="flow" className="horosa-huangji-board">
 				<div className="horosa-huangji-board-header">
 					<div>
 						<h2>皇极经世</h2>
@@ -800,7 +804,7 @@ class HuangJiMain extends Component{
 				</div>
 					<div className="horosa-huangji-meta-grid">
 						<div><span>节气</span><strong>{pan.solarTerm || '—'}</strong></div>
-						<div><span>旺相</span><strong>旺{wangxiang['旺'] || '—'} · 相{wangxiang['相'] || '—'}</strong></div>
+						<div><span>旺相</span><strong>旺{hansShown(wangxiang['旺']) || '—'} · 相{hansShown(wangxiang['相']) || '—'}</strong></div>
 						<div><span>农历</span><strong>{pan.lunarDate && pan.lunarDate.text ? pan.lunarDate.text : '—'}</strong></div>
 						<div className="horosa-huangji-ganzhi-card">
 							<span>干支</span>
@@ -838,11 +842,11 @@ class HuangJiMain extends Component{
 		}
 		return list.map((section)=>(
 			<div className="horosa-huangji-info-card" key={section.title}>
-				<div className="horosa-huangji-info-heading">{section.title}</div>
+				<div className="horosa-huangji-info-heading">{hansShown(section.title)}</div>
 				{(section.rows || []).map((row, idx)=>(
 					<div className="horosa-huangji-info-row" key={`${section.title}_${row.label}_${idx}`}>
-						<span>{row.label}</span>
-						<strong>{fmtValue(row.value)}</strong>
+						<span>{hansShown(row.label)}</span>
+						<strong>{hansShown(fmtValue(row.value))}</strong>
 					</div>
 				))}
 			</div>
@@ -901,9 +905,9 @@ class HuangJiMain extends Component{
 			<div className="horosa-huangji-classics">
 				{meta ? (
 					<div className="horosa-huangji-info-card">
-						<div className="horosa-huangji-info-heading">{meta.title}</div>
+						<div className="horosa-huangji-info-heading">{hansShown(meta.title)}</div>
 						<div className="horosa-huangji-info-row"><span>作者</span><strong>{meta.author}</strong></div>
-						<div className="horosa-huangji-info-row"><span>说明</span><strong>{meta.description}</strong></div>
+						<div className="horosa-huangji-info-row"><span>说明</span><strong>{hansShown(meta.description)}</strong></div>
 					</div>
 				) : null}
 				<div className="horosa-huangji-classic-list">
@@ -911,7 +915,7 @@ class HuangJiMain extends Component{
 						<div className="horosa-huangji-classic-section" key={`${section.title}_${sectionIdx}`}>
 							<strong>{section.title}</strong>
 							<p>{this.state.classicView === 'catalog' ? (section.content || '本节无正文内容').slice(0, 420) : (section.content || '本节无正文内容')}</p>
-							{this.state.classicView === 'catalog' && section.content && section.content.length > 420 ? <em>已显示摘要，可在左侧选择本章查看全文。</em> : null}
+							{this.state.classicView === 'catalog' && section.content && section.content.length > 420 ? <em>摘要</em> : null}
 						</div>
 					))}
 				</div>

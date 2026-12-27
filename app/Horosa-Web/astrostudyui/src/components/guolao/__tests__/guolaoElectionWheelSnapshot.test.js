@@ -16,9 +16,9 @@ test('行数据:静盘取黄道宫内度、动盘取山分度与地平上下、�
 	const txt = buildGuolaoElectionSnapshotText({ rows, election: { dynMode: 'horizon', plate: 'di', zuoShanDeg: 180 }, declination: 0, at: '2026/05/01 10:00:00', lifeMode: 'noon' });
 	const lines = txt.split('\n');
 	expect(lines[0]).toBe('[天星择日双轮]');
-	expect(txt).toContain('择时时刻:2026/05/01 10:00:00');
+	expect(txt).toContain('择时时刻：2026/05/01 10:00:00');
 	expect(txt).toContain('正午立命');
-	expect(txt).toContain('座山:180.0°');
+	expect(txt).toContain('座山：180.0°');
 	expect(lines.filter((l)=>/^\| [日土] \|/.test(l)).length).toBe(2);
 	expect(txt).toContain('(地平下) | 逆 |');
 	expect(buildGuolaoElectionSnapshotText({ rows: [] })).toBe('');

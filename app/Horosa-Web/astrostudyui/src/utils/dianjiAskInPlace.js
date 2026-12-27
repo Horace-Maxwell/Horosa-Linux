@@ -1,10 +1,11 @@
-// 典籍笔记卡上「问 AI」就地答:只带这一处所在的那一段原文,用 AI 分析页当前选中的模型问一次(非流式),答案回到卡下面。
+// 典籍笔记卡上「问 AI」就地答:只带这一处所在的那一段原文,用右栏「AI」页选的模型(没单独选 = 照 AI 分析)问一次(非流式),答案回到卡下面。
 // 答里「」引的原文逐字核对:先比这一段,对不上再比这一卷各段(繁简写法不同的按传进来的 fold 折回简体再比);
 // 核对只说「原文里有没有这几个字」,不替读者判断解释对不对。
 // 要看命盘、要翻全库的问法(套到当前命盘 / 各书怎么说)仍走 AI 分析页 —— 这里没有那些上下文,不假装能答。
 import { DIANJI_ASK_QUESTIONS } from './dianjiAsk';
 import { requestShortCompletion } from './aiChat/shortCall';
 import { resolveHeadlessProfile } from './aiChat/headlessProfile';
+import { askModelSpec, loadAskPrefs, profileWithAskParams } from './dianjiAskPrefs';
 import { checkQuote } from './dianjiQuoteCheck';
 
 // 就地能答的两种(与选中工具条「问 AI」同名同问法);其余两种要命盘 / 全库,只在 AI 分析页问
@@ -18,9 +19,9 @@ export const DIANJI_INPLACE_OLLAMA_TIMEOUT_MS = 180000;   // 本机模型头一�
 
 // 「」只留给照抄的原文 —— 答里凡是「」都要逐字核对;改写出来的命题、术语、强调用“”,不然正常的回答也被标成「原文里没找到」
 export const DIANJI_INPLACE_SYSTEM = [
-	'你在帮读者读一部中文古籍。只依据下面给出的这段原文作答,不引别的书,不编出处。',
-	'「」只用来照抄原文:一字不改(中间可以用「…」省略);你自己的改写、命题、术语、强调一律用“”,不要用「」或『』。原文没说到的就直说原文没说。',
-	'用简体中文,分段写,不超过 400 字;不用 Markdown 记号(不写 **、#、- 之类)。',
+	'你在帮读者读一部中文古籍。只依据下面给出的这段原文作答，不引别的书，不编出处。',
+	'「」只用来照抄原文：一字不改(中间可以用「…」省略)；你自己的改写、命题、术语、强调一律用“”，不要用「」或『』。原文没说到的就直说原文没说。',
+	'用简体中文，分段写，不超过 400 字；不用 Markdown 记号(不写 **、#、- 之类)。',
 ].join('\n');
 
 // 这一次等多久:模型服务里自己设了超时的照它;本机模型(Ollama)缺省 180 秒;其余 90 秒
@@ -37,7 +38,7 @@ export function inPlaceQuestion(key, exact, free){
 	const quote = `「${`${exact || ''}`.trim()}」`;
 	if(q){ return q.text('\u0000').replace(/「([^「」]*)」/g, '“$1”').replace('\u0000', quote); }
 	const t = `${free || ''}`.trim().slice(0, DIANJI_INPLACE_FREE_MAX);
-	return t ? `关于${quote}:${t}` : '';
+	return t ? `关于${quote}：${t}` : '';
 }
 
 // 发给模型的那一条:出处 + 这一段原文 + 读者选的字 + 问题。label = 这一块怎么叫(「第 3 段」/「篇名」…;没给按 paraNo 写)
@@ -87,8 +88,10 @@ export async function askInPlace({ title, chapterTitle, paraNo, label, paragraph
 	const resolve = d.resolve || resolveHeadlessProfile;
 	const request = d.request || requestShortCompletion;
 	let pm = null;
-	try{ pm = await resolve(); }catch(e){ pm = null; }
-	if(!pm || !pm.profile || !pm.model){ return { ok: false, answer: '', model: '', error: 'no_model', checks: [] }; }
+	const prefs = d.prefs || loadAskPrefs();   // 与右栏「AI」页同一套设置:用哪个模型、生成参数
+	try{ pm = await resolve(askModelSpec(prefs)); }catch(e){ pm = null; }
+	if(!pm || !pm.profile || !pm.model){ return { ok: false, answer: '', model: '', error: prefs.model ? 'model_gone' : 'no_model', checks: [] }; }
+	pm = { ...pm, profile: profileWithAskParams(pm.profile, pm.model, prefs) };
 	const timeoutMs = inPlaceTimeoutMs(pm.profile);
 	const r = await request({ profile: pm.profile, model: pm.model, kind: 'dianji', system: DIANJI_INPLACE_SYSTEM, user: inPlaceUserText({ title, chapterTitle, paraNo, label, paragraph, exact, question }), timeoutMs, signal });
 	const answer = r && r.ok ? `${r.content}`.trim() : '';
@@ -102,12 +105,13 @@ export async function askInPlace({ title, chapterTitle, paraNo, label, paragraph
 
 // 失败时给人看的话(timeoutMs = 这一次等了多久)
 export function inPlaceErrorText(code, timeoutMs){
-	if(code === 'no_model'){ return '还没有可用的模型:先到「AI分析」的「设置」里配好模型服务;这里用的是 AI 分析左栏选中的那个模型'; }
-	if(code === 'empty'){ return '模型没回内容,可以再问一次'; }
+	if(code === 'no_model'){ return '还没有可用的模型'; }
+	if(code === 'model_gone'){ return '选的那个模型已经停用或删掉了，换一个再问'; }
+	if(code === 'empty'){ return '模型没回内容，可以再问一次'; }
 	if(code === 'aborted'){ return '已取消'; }
-	if(code === 'timeout' || /abort/i.test(`${code || ''}`)){ return `等了 ${Math.round((Number(timeoutMs) || DIANJI_INPLACE_TIMEOUT_MS) / 1000)} 秒模型还没回:可以再问一次,或到「AI分析」左栏换一个快些的模型`; }
-	if(code === 'gone'){ return '这一卷已经不在书里了(书库更新后卷目变了),没法带原文去问'; }
-	if(code === 'chapter'){ return '没取到那一卷的正文(网络或本机服务没响应),稍后再问一次'; }
-	if(code === 'lost'){ return '原处找不到这段原文了(书库更新后段落变了),没法只带这一段去问'; }
-	return `没问成:${`${code || ''}`.slice(0, 160) || '网络或模型出错'}`;
+	if(code === 'timeout' || /abort/i.test(`${code || ''}`)){ return `等了 ${Math.round((Number(timeoutMs) || DIANJI_INPLACE_TIMEOUT_MS) / 1000)} 秒模型还没回：可以再问一次，或换一个快些的模型`; }
+	if(code === 'gone'){ return '这一卷已经不在书里了(书库更新后卷目变了)，没法带原文去问'; }
+	if(code === 'chapter'){ return '没取到那一卷的正文(网络或本机服务没响应)，稍后再问一次'; }
+	if(code === 'lost'){ return '原处找不到这段原文了(书库更新后段落变了)，没法只带这一段去问'; }
+	return `没问成：${`${code || ''}`.slice(0, 160) || '网络或模型出错'}`;
 }

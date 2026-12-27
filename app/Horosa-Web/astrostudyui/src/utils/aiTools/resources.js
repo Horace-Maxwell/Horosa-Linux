@@ -39,7 +39,7 @@ export function listResourceTemplates(){
 		{ uriTemplate: `${RESOURCE_SCHEME}case/{cid}`, name: '事盘快照', description: '按 cid 读一个事盘(占卜/择日等)的起课快照', mimeType: 'text/plain' },
 		{ uriTemplate: `${RESOURCE_SCHEME}material/{id}`, name: '资料正文', description: '按 id 读资料库里的一份文档正文', mimeType: 'text/plain' },
 		{ uriTemplate: `${RESOURCE_SCHEME}task/{id}`, name: '后台任务', description: '按任务 id 读一个后台任务(目标任务 / 定时任务 / 扫描)的状态、日志与结果', mimeType: 'text/plain' },
-		{ uriTemplate: `${RESOURCE_SCHEME}help/{tab}`, name: '技法操作手册', description: '按页签键读一个技法页的操作手册全文(每个输入 / 设置项的取值与差别、右栏每块内容);页签键见 resources/list', mimeType: 'text/plain' },
+		{ uriTemplate: `${RESOURCE_SCHEME}help/{tab}`, name: '技法操作手册', description: '按页签键读一个技法页的操作手册全文(每个输入 / 设置项的取值与差别、右栏每块内容)；页签键见 resources/list', mimeType: 'text/plain' },
 	];
 }
 

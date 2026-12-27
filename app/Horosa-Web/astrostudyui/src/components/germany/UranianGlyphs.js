@@ -63,14 +63,14 @@ export function appendTnpGlyphD3(parent, id, x, y, px, color){
 }
 
 // React 端(右栏列表/面板):内联 SVG,默认吃 currentColor 随主题反色。未知 id 返回 null。
-export function tnpGlyph(id, size, color){
+export function tnpGlyph(id, size, color, width){
 	const d = TNP_GLYPH_PATHS[id];
 	if (!d) return null;
 	const px = size || 16;
 	return (
 		<svg width={px} height={px} viewBox="0 0 24 24" aria-hidden="true"
 			style={{ verticalAlign: '-0.18em', display: 'inline-block' }}>
-			<path d={d} stroke={color || 'currentColor'} fill="none" strokeWidth={STROKE_W}
+			<path d={d} stroke={color || 'currentColor'} fill="none" strokeWidth={width || STROKE_W}
 				strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
 		</svg>
 	);

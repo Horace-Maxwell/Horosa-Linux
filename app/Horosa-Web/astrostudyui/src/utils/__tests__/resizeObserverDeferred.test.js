@@ -28,7 +28,7 @@ const DIRECT_RO = {
 	'utils/chartDrawGuard.js': '回调只置位,重画排进下一帧(schedule)',
 	'models/app.js': '观察最外层版面容器(尺寸由外壳决定、不随页内内容变),当帧同步工作区高不会回到它自身',
 	'components/calendar/NongLi.js': '回调只按根宽改格内字号 / 行距档(变量与 state),不改被观察根的宽;逐拍收敛由 calendarCellFit 测试锁',
-	'components/xq-ui/index.js': '分段控件折行:回调只在结论翻转时写一次开关(结论不变不写),闭环由 xqSegmentedWrap 测试锁',
+	'components/xq-ui/index.js': '选中滑块只改绝对定位的自己、页签条钉住排进下一帧、页签条「还有几项」只滚动与计数,都不改被观察的尺寸',
 	'components/direction/AstroDirectMain.js': '回调里 requestAnimationFrame 再量',
 	'components/astro3d/AstroPDSphere.js': '回调里 requestAnimationFrame 再量',
 	'components/astro3d/AstroChartMain3D.js': '回调里 setTimeout 去抖再量',

@@ -1,4 +1,3 @@
-import math
 
 from flatlib import const
 
@@ -158,9 +157,9 @@ class YogaEngine:
                 for key, label in SOURCE_REFS.items()
             ],
             'notes': [
-                '这里的 Yoga 指命盘行星组合；Panchanga 五支里的 27 Nitya Yoga 仍保留在 panchanga.yoga。',
-                '强度分数是规则成立后的工程化排序：庙旺/本宫、角宫、互照、燃烧、凶星夹制等会调节结果，不等同于经典文本原文数值。',
-                'Yoga 判据跑在当前显示盘上(切分盘即按该分盘位置重判);D9/D10/D60 的跨盘确认规则接口已预留。',
+                '这里的 Yoga 是命盘里的行星组合，不是五支历（Panchanga）里的二十七 Yoga。',
+                '强度分数按庙旺、本宫、角宫、互照、燃烧、凶星夹制增减，只用来排先后；原典没有这套数值。',
+                'Yoga 按当前显示的盘来判；切到分盘，就按分盘的位置重判。',
             ],
         }
 
@@ -665,7 +664,7 @@ class YogaEngine:
                 self.affliction_modifiers([second_lord]),
                 ['wealth', 'second_lord'],
             ))
-        return items[:12]
+        return items
 
     def viparita_raja_yogas(self):
         specs = [

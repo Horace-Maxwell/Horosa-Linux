@@ -181,11 +181,11 @@ async function invokeOptional(command, args){
 }
 
 // 界面显示语言告诉壳(原生菜单栏 / 原生对话框随档换写法;旧壳不认这条命令时 available:false,静默)。
-// 旧壳只认简繁两档:报英文被拒时退报简体,免得菜单停在上一次的繁体上
+// 旧壳只认简繁两档(再旧一些的不认日文):报英文 / 日文被拒时退报简体,免得菜单停在上一次的繁体上
 export async function desktopSetShellScript(mode){
-	const m = mode === 'hant' || mode === 'en' ? mode : 'hans';
+	const m = mode === 'hant' || mode === 'en' || mode === 'ja' ? mode : 'hans';
 	const r = await invokeOptional('set_shell_script_command', { mode: m });
-	if(m === 'en' && r && r.available === false && /unknown script mode/.test(`${r.reason || ''}`)){
+	if((m === 'en' || m === 'ja') && r && r.available === false && /unknown script mode/.test(`${r.reason || ''}`)){
 		return invokeOptional('set_shell_script_command', { mode: 'hans' });
 	}
 	return r;

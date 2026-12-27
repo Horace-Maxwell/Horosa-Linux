@@ -1,4 +1,5 @@
-import { isUiEnglish, subscribeUiScript } from '../../utils/uiEnglish';
+import { subscribeUiScript } from '../../utils/uiEnglish';
+import { currentScriptMode } from '../../utils/scriptMode';
 import * as d3 from 'd3';
 import { Component } from 'react';
 import * as AstroConst from '../../constants/AstroConst';
@@ -51,7 +52,9 @@ class JinKouChart extends Component{
 		// 暗黑切换走 redrawForAppearance 双帧重绘:__appearance 指纹变 → 签名必不同 → 那两帧真重画(不被误跳)。
 		const guardOn = chartDrawGuardEnabled();
 		const sig = guardOn ? buildChartDrawSig(this.state.chartid, {
-			uiEnglish: isUiEnglish(),   // 神煞表英文界面另一套排版
+			// 显示语言档本身(不只「是不是英文」):神煞表英文另一套排版,「无」英文写 None、日文写 なし ——
+			// 只记英文开关时 日 → 繁 / 简 签名不变、跳过重画,上一档画进去的「なし」留在盘上
+			script: currentScriptMode(),
 			value: chartobj,
 			fields: this.props.fields,
 			liureng: this.props.liureng,
@@ -105,7 +108,13 @@ class JinKouChart extends Component{
 		// 故跨两帧延后重绘:首帧待 app.js 调色板就位,次帧兜底 index.js 的滞后覆写,确保读到已切换到位的盘底色。
 		// 必须先 forceUpdate 再重画:render 里 <svg style.backgroundColor> 也读调色板,宿主不重渲染时底色停在旧主题。
 		// 切换显示语言:英文界面的神煞表按整词排版,要重画
-		this._offUiScript = subscribeUiScript(()=>{ if(!this._unmounted){ this.redrawForAppearance(); } });
+		// 藏在后台(没选中的页签,svg 0×0)时画不成:先把上一档画进去的字(神煞行的 None / なし)清掉,露出来时由尺寸监听重画
+		this._offUiScript = subscribeUiScript(()=>{
+			if(this._unmounted){ return; }
+			this._lastDrawnSig = null;
+			if(!chartDrawnAtNonZeroSize(this.state.chartid)){ d3.select(`#${this.state.chartid}`).selectAll('*').remove(); return; }
+			this.redrawForAppearance();
+		});
 		this._detachAppearance = watchChartAppearance(()=>{ if(this._unmounted){ return; } this.forceUpdate(()=>{ this.redrawForAppearance(); }); });
 		// 隐藏容器(tab 未选中,svg 0×0)期间数据更新时绘制停旧画面,切回 tab 无 React 更新可触发
 		// 重画 → 表新盘旧;svg 尺寸变化(含 0→非0)时补一次 drawChart(签名守卫防重画风暴)。

@@ -48,7 +48,7 @@ export function buildTemplatePreview(template){
 	}catch(e){
 		return {
 			text: `${template.instructionText || template.content || ''}`,
-			errors: [{ message: `模版语法错误:${(e && e.message) || e}(下面显示的是未渲染的原文)` }],
+			errors: [{ message: `模版语法错误：${(e && e.message) || e}(下面显示的是未渲染的原文)` }],
 		};
 	}
 }

@@ -5,6 +5,8 @@ import XQIcon from '../xq-icons';
 import { listNavPages } from '../../utils/navCatalog';
 import { getDockPins, setDockPins, isDefaultPins, QUICK_DOCK_DEFAULT_PINS, QUICK_DOCK_MAX_PINS } from '../../utils/quickDockPrefs';
 import { DIRECTION_SUBS } from './quickDockTargets';
+import { currentScriptMode, toDisplayScript, UI_JA } from '../../utils/scriptMode';
+import { useUiScriptMode } from '../../utils/uiEnglish';
 
 // 底栏「自定义」:这一类页(命 / 卜 / 工具)的中间区放哪些常用按钮。
 //   依据 桌面应用工具栏的通行规范:中间区可加、删、排;左端(当前盘、同盘看 / 起课)与右端(记·问、AI助手)固定,对话框里写明;
@@ -12,11 +14,6 @@ import { DIRECTION_SUBS } from './quickDockTargets';
 //   挪动 / 拿掉之后焦点留在同一项(或相邻项)上,到头的按钮用 aria-disabled 不用 disabled(禁用的按钮会把焦点丢掉):
 //   WAI-ARIA APG《Listbox》可重排示例、WCAG 2.4.3 焦点顺序。
 const KIND_LABEL = { ming: '命类页', bu: '卜类页', tool: '工具页' };
-const FIXED_TEXT = {
-	ming: '左端的「当前盘 ▾」「同盘看」与右端的「笔记 · 命主实况 · AI助手」固定不动;',
-	bu: '左端的「当前这一课 ▾」、起课动作与右端的「存为事盘 · 断语与结果 · AI助手」固定不动;',
-	tool: '右端的「AI助手」固定不动;',
-};
 
 // 可放的按钮,分组列出(页目录取自主导航登记表)
 export function dockCatalog(){
@@ -29,6 +26,7 @@ export function dockCatalog(){
 }
 
 export default function QuickDockCustomize({ kind, open, onClose, afterClose }){
+	useUiScriptMode();   // 读屏名按界面语言拼(日文是「○○を外す」语序):切语言要重画
 	const catalog = React.useMemo(()=>dockCatalog(), []);
 	const byId = React.useMemo(()=>{ const m = {}; catalog.forEach((g)=>g.items.forEach((it)=>{ m[it.id] = it; })); return m; }, [catalog]);
 	const start = React.useMemo(()=>getDockPins(kind).filter((id)=>byId[id]), [kind, byId]);
@@ -75,7 +73,7 @@ export default function QuickDockCustomize({ kind, open, onClose, afterClose }){
 		if(!dirty){ onClose(); return; }
 		let ref = null;
 		ref = Modal.confirm({ title: '底栏的改动还没保存', closable: true, okText: '保存', cancelText: '继续改',
-			content: <span>要先保存吗?<XQButton size="small" type="link" onClick={()=>{ if(ref){ ref.destroy(); } onClose(); }}>不保存</XQButton></span>,
+			content: <span>要先保存吗？<XQButton size="small" type="link" onClick={()=>{ if(ref){ ref.destroy(); } onClose(); }}>不保存</XQButton></span>,
 			onOk: (closeConfirm)=>{ closeConfirm(); save(); } });
 	};
 	return (
@@ -88,7 +86,7 @@ export default function QuickDockCustomize({ kind, open, onClose, afterClose }){
 					<XQButton type="primary" onClick={save}>保存</XQButton>
 				</div>
 			)}>
-			<p className="quick-dock-customize-intro">{FIXED_TEXT[kind] || ''}中间先放这一页自己的动作,再放这里选的常用按钮(最多 {QUICK_DOCK_MAX_PINS} 个)。所有{KIND_LABEL[kind] || '同类页'}共用这一组,位置每页一样。也可以在底栏上点右键打开这里。</p>
+			<p className="quick-dock-customize-intro">所有{KIND_LABEL[kind] || '同类页'}共用这一组，最多 {QUICK_DOCK_MAX_PINS} 个</p>
 			<div className="quick-dock-customize-cols">
 				<section aria-labelledby="qdc-placed">
 					<h4 id="qdc-placed">已放的 <small>{list.length} / {QUICK_DOCK_MAX_PINS}</small></h4>
@@ -102,15 +100,15 @@ export default function QuickDockCustomize({ kind, open, onClose, afterClose }){
 										<span className="quick-dock-customize-name">{it.label}</span>
 										<XQButton ref={(el)=>{ btnRefs.current[`${id}|up`] = el; }} size="small" type="text" className={i === 0 ? 'is-inert' : ''} aria-disabled={i === 0} onClick={()=>move(i, -1)} aria-label={`${it.label} 往前挪`} title="往前挪"><XQIcon name="up" /></XQButton>
 										<XQButton ref={(el)=>{ btnRefs.current[`${id}|down`] = el; }} size="small" type="text" className={i === list.length - 1 ? 'is-inert' : ''} aria-disabled={i === list.length - 1} onClick={()=>move(i, 1)} aria-label={`${it.label} 往后挪`} title="往后挪"><XQIcon name="down" /></XQButton>
-										<XQButton ref={(el)=>{ btnRefs.current[`${id}|remove`] = el; }} size="small" type="text" onClick={()=>remove(id)} aria-label={`拿掉 ${it.label}`} title="拿掉"><XQIcon name="close" /></XQButton>
+										<XQButton ref={(el)=>{ btnRefs.current[`${id}|remove`] = el; }} size="small" type="text" onClick={()=>remove(id)} aria-label={currentScriptMode() === UI_JA ? `${toDisplayScript(it.label)}を外す` : `拿掉 ${it.label}`} title="拿掉"><XQIcon name="close" /></XQButton>
 									</li>
 								);
 							})}
 						</ol>
-					) : <p className="quick-dock-customize-empty">还没放。点右边的按钮放进来。</p>}
+					) : <p className="quick-dock-customize-empty">还没放</p>}
 				</section>
 				<section aria-labelledby="qdc-pool">
-					<h4 id="qdc-pool">可以放的{full ? <small>已放满,先拿掉一个</small> : null}</h4>
+					<h4 id="qdc-pool">可以放的{full ? <small>已放满，先拿掉一个</small> : null}</h4>
 					{catalog.map((g)=>(
 						<div key={g.title} className="quick-dock-customize-group">
 							<div className="quick-dock-customize-group-title" data-horosa-i18n="nav">{g.title}</div>
@@ -119,7 +117,7 @@ export default function QuickDockCustomize({ kind, open, onClose, afterClose }){
 									const placed = list.indexOf(it.id) >= 0;
 									return (
 										<button key={it.id} ref={g === catalog[0] && gi === 0 ? (el)=>{ btnRefs.current['pool-first'] = el; } : undefined} type="button" className={`quick-dock-customize-chip${placed ? ' is-placed' : ''}${placed || full ? ' is-inert' : ''}`} aria-disabled={placed || full} onClick={()=>add(it.id)}
-											title={placed ? `${it.label}(已放)` : (full ? '已放满,先拿掉一个' : `放进底栏:${it.label}`)}>
+											title={placed ? `${it.label}(已放)` : (full ? '已放满，先拿掉一个' : `放进底栏：${it.label}`)}>
 											<XQIcon name={it.icon} /><span>{it.label}</span>
 										</button>
 									);

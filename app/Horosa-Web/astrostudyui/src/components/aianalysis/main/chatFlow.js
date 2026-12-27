@@ -30,7 +30,7 @@ import { resolveEffectiveTechniqueOptions } from '../../../utils/techniqueMountS
 import { requestAIAnalysisChat, requestAIAnalysisChatStream, requestEmbeddingVectors } from '../../../services/aianalysis';
 import { buildRetrievedContextText, ensureChunkEmbeddings, ensureMaterialChunks, mergeRetrievedChunks, rankChunksByKeyword, rerankChunksWithVector, partitionMaterialsByRetrieval } from '../../../utils/aiAnalysisRag';
 import { getProviderProtocolFamily, applyThinkingLevel, applyChatParams, isReasoningModel, encodeModelSelection, parseModelSelection, mountCharBudgetFor, effectiveMaxTokensForModel, maxTokensKeyForModel } from '../../../utils/aiAnalysisProviders';
-import { sortByUpdatedDesc } from './providerForm';
+import { sortByTalkedDesc } from './providerForm';
 import { classifyStreamError, asyncInput, asyncConfirm, compactCoversMessage, isInsideCompactRegion, resolveReferenceItems } from './chatHelpers';
 import { NATAL_SOURCE_ID } from './sourceContext';
 
@@ -116,7 +116,7 @@ export async function retrieveMaterialContext(query, resolvedRefs, embeddingTarg
 }
 
 // AI 自动起名：用一个独立的非流式微调用，让 AI 根据「用户首问 + AI 首回」总结一个 6-14 字标题。
-// 成功：覆盖 title + 置 titleAutoNamed=true；失败：退到「截首回前 16 字」兜底，仍置 titleAutoNamed=true（防再触发）。
+// 成功：覆盖 title + 置 titleAutoNamed=true；失败：退到「首回的第一句」兜底，仍置 titleAutoNamed=true（防再触发）。
 // 不阻塞主对话流程；组件卸载时 isMountedRef 守门防 setState 警告；重命名/再次手动改名后 titleManuallyEdited=true 永不再触发。
 export async function generateAndApplyAutoTitle({ providerProfiles, isMountedRef, updateConversationMeta }, { conversation, profile, model, userPrompt, aiReply }){
 	const fallbackTitle = ()=>{
@@ -125,7 +125,9 @@ export async function generateAndApplyAutoTitle({ providerProfiles, isMountedRef
 			.replace(/\s+/g, ' ')
 			.trim();
 		if(!cleaned){ return null; }
-		return cleaned.length > 16 ? cleaned.slice(0, 16) + '…' : cleaned;
+		// 取第一句(或第一个分句)当名字,名字本身是完整的一句,不带「…」
+		const first = (cleaned.match(/^[^。！？!?；;\n]+/) || [cleaned])[0];
+		return first.length > 40 ? (first.match(/^[^，,、:：]+/) || [first])[0].slice(0, 40) : first;
 	};
 	let titleFromAI = null;
 	try{
@@ -683,7 +685,7 @@ export async function handleRegenerateLastReply({
 			if(pending > 0){
 				const go = await asyncConfirm({
 					title: '这条回复里有已执行的动作',
-					content: `该回复执行了 ${pending} 个可撤销的写入动作。重新生成只会删掉这条回复,**不会**撤销这些动作(仍可在「动作账本」里逐条撤销)。继续?`,
+					content: `该回复执行了 ${pending} 个可撤销的写入动作。重新生成只会删掉这条回复,**不会**撤销这些动作(仍可在「动作账本」里逐条撤销)。继续？`,
 					okText: '继续重新生成',
 					cancelText: '取消',
 				});
@@ -891,7 +893,7 @@ export async function handleEditMessageAndBranch({
 		return;
 	}
 	// 重入闸在建分支 / 写消息之前就占(与 handleSend 同形),占了之后的每条早退都在 finally 里复位
-	if(sending || sendingRef.current){ message.warning('正在生成中,请稍后再分支'); return; }
+	if(sending || sendingRef.current){ message.warning('正在生成中，请稍后再分支'); return; }
 	sendingRef.current = true;
 	try{
 		const branchConversation = await putStoreRecord(AI_ANALYSIS_STORES.conversations, {
@@ -910,11 +912,12 @@ export async function handleEditMessageAndBranch({
 			branchRootId: activeConversation.branchRootId || activeConversation.id,
 			createdAt: new Date().toISOString(),
 			updatedAt: new Date().toISOString(),
+			lastMessageAt: new Date().toISOString(),
 		}, 'conv');
 		// 🔴 前缀消息必须 id:null(与「分支」同形):沿用原 id 会被 IDB 同键覆盖搬进分支,原会话只剩编辑点之后的消息(M-34)
 		const branchMessages = buildEditBranchMessages(list, targetIndex, targetUser, trimmed, branchConversation.id);
 		await replaceConversationMessages(branchConversation.id, branchMessages);
-		setConversations((prev)=>sortByUpdatedDesc([branchConversation].concat(prev)));
+		setConversations((prev)=>sortByTalkedDesc([branchConversation].concat(prev)));
 		await openConversation(branchConversation);
 		setSending(true);
 		const branchAbort = beginSendAbort();

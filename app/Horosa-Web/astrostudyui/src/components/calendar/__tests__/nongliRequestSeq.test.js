@@ -59,4 +59,21 @@ describe('农历页年卦释文请求代次', ()=>{
 		gates[0].resolve({ Result: { 乾: { desc: 'q' } } }); await flush();
 		expect(inst.state.yearGua).toBe(null);
 	});
+	test('🔴 换月时选中日与年卦图一起清掉,换月前发出的年卦请求作废', async ()=>{
+		const inst = mk();
+		inst.componentDidMount();
+		replyMonth(gates[0]); await flush();
+		inst.clickDate({ qimengYearGua: '乾' });
+		gates[1].resolve({ Result: { 乾: { desc: 'q' } } }); await flush();
+		expect(inst.state.yearGua.guaName).toBe('乾');
+		inst.requestYearGua();   // 又点了一次卦名,回包还没到就换月
+		inst.requestNongli();
+		replyMonth(gates[3]); await flush();
+		expect([inst.state.dateSelected, inst.state.yearGua]).toEqual([null, null]);
+		gates[2].resolve({ Result: { 乾: { desc: 'q' } } }); await flush();
+		expect(inst.state.yearGua).toBe(null);
+		inst.clickDate({ qimengYearGua: null });   // 公元前的月份没有年卦
+		expect(inst.state.yearGua).toBe(null);
+		inst.componentWillUnmount();
+	});
 });

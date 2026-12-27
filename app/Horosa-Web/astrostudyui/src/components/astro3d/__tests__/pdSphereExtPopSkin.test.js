@@ -11,36 +11,40 @@
 //    「同一功能两份实现」必然漏改。现已抽成 PdExtensionPanel 单点,本文件锁住它不再被复制回去。
 //
 // jsdom 测不了真实 CSS 层叠(那要真机 getComputedStyle,已另做实测:亮/暗双主题下面板底
-// #0b1120、选项 12.59:1、组标题 16.19:1、链接 8.85:1、金框深色对勾 8.42:1),
+// #0b1120、选项 12.6:1、组标题 16.2:1、链接 8.9:1、金框深色对勾 8.42:1),
 // 故这里锁**源码级契约**,守最容易被后人"顺手简化"掉的几处。
 import fs from 'fs';
 import path from 'path';
+const { importsName } = require('../../../utils/__tests__/helpers/importSpecs');
 const { readSource } = require('../../../utils/__tests__/helpers/sourceSet');   // 拆成子模块的大文件按「门面 + 子模块」全集读,其余文件原样读
 
 const SRC = path.join(__dirname, '..', '..', '..');
 const PANEL = fs.readFileSync(path.join(SRC, 'components', 'astro', 'PdExtensionPanel.js'), 'utf8');
 const SPHERE = fs.readFileSync(path.join(SRC, 'components', 'astro3d', 'AstroPDSphere.js'), 'utf8');
+const PICKER = fs.readFileSync(path.join(SRC, 'components', 'astro', 'PdMethodPicker.js'), 'utf8');   // 天球工具条上的方法小表:扩展面板装在它里面
 const TABLE = readSource(path.join(SRC, 'components', 'astro', 'AstroPrimaryDirection.js'));
 const APPLESS = readSource(path.join(SRC, 'layouts', 'app.less'));
 
 const CLS = 'horosa-pdsphere-ext-pop';
 
 describe('🔴 主限法扩展面板 · 单点契约', ()=>{
-	it('① 两个宿主都走共享组件,且都不再自己写弹层 JSX', ()=>{
-		expect(SPHERE).toContain("import PdExtensionPanel from '../astro/PdExtensionPanel'");
+	it('① 两个宿主(天球的方法小表 / 主限法表)都走共享组件,且都不再自己写弹层 JSX', ()=>{
+		expect(importsName(PICKER, { name: 'PdExtensionBody', from: './PdExtensionPanel' })).toBe(true);   // 天球:面板本体直接铺在方法小表右半边,不再点一次「扩展」
+		expect(SPHERE).toContain("import PdMethodPicker from '../astro/PdMethodPicker'");
 		expect(TABLE).toContain("import PdExtensionPanel from './PdExtensionPanel'");
-		expect(SPHERE).toContain('<PdExtensionPanel');
+		expect(PICKER).toContain('<PdExtensionBody');
+		expect(PICKER).not.toContain('<PdExtensionPanel');
 		expect(TABLE).toContain('<PdExtensionPanel');
 		// 复制回去的判据:宿主里不该再出现选项数组的直接渲染
-		expect(SPHERE).not.toContain('PD_SIGNIFICATOR_OPTIONS.map');
+		[SPHERE, PICKER].forEach((src)=>{ expect(src).not.toContain('PD_SIGNIFICATOR_OPTIONS.map'); expect(src).not.toContain('PD_PROMISSOR_TYPE_OPTIONS.map'); });
 		expect(TABLE).not.toContain('PD_SIGNIFICATOR_OPTIONS.map');
-		expect(SPHERE).not.toContain('PD_PROMISSOR_TYPE_OPTIONS.map');
 		expect(TABLE).not.toContain('PD_PROMISSOR_TYPE_OPTIONS.map');
 	});
 
 	it('② 皮肤分档正确:天球 dark(恒暗底)、表格 theme(跟随主题)', ()=>{
-		const sphereCall = SPHERE.slice(SPHERE.indexOf('<PdExtensionPanel'), SPHERE.indexOf('<PdExtensionPanel') + 420);
-		expect(sphereCall).toContain("variant='dark'");
+		expect(SPHERE).toContain("<PdMethodPicker variant='dark'");
+		const sphereCall = PICKER.slice(PICKER.indexOf('<PdExtensionBody'), PICKER.indexOf('<PdExtensionBody') + 420);
+		expect(sphereCall).toContain('dark={dark}');
 		const tableCall = TABLE.slice(TABLE.indexOf('<PdExtensionPanel'), TABLE.indexOf('<PdExtensionPanel') + 420);
 		expect(tableCall).toContain("variant='theme'");
 	});
@@ -115,5 +119,13 @@ describe('🔴 暗底皮肤 less 契约(app.less)', ()=>{
 
 	it('⑤ 工具条那条「label 恒亮字」仍在(它是本 bug 的成因,也是工具条本体的正确设计)', ()=>{
 		expect(APPLESS).toContain('.horosa-workspace-shell .horosa-pdsphere-chrome label');
+	});
+
+	it('⑥ 暗色主题下天球里的下拉框也是藏青底:本域有一条带主题属性的规则,压过全站输入框写死的底色', ()=>{
+		const { parseLess } = require('../../../utils/__tests__/helpers/lessRules');
+		const hit = parseLess(APPLESS).filter((r)=>r.sel.some((x)=>x.indexOf(':root[data-horosa-appearance]') === 0 && x.indexOf('.horosa-pdsphere-chrome') > 0 && /\.ant-select-selector$/.test(x)));
+		expect(hit.length).toBe(1);
+		expect(hit[0].decls.background.v).toBe('var(--horosa-surface-solid)');
+		expect(hit[0].decls.background.imp).toBe(true);
 	});
 });

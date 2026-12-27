@@ -23,6 +23,19 @@ describe('邵子神数 · 数表内部不变式', () => {
 		expect(ns[ns.length - 1]).toBe(12888);
 	});
 
+	// 每个农历月(含闰月)的生辰卦位都要在 64 卦数表里取得到 —— 三、四月为震,表里若写成别的字,这两个月生的人就没有人命数
+	test('十二月与闰月的卦位都取得到卦数,人命数逐日算得出', () => {
+		for (const isLeapMonth of [false, true]) {
+			for (let lunarMonth = 1; lunarMonth <= 12; lunarMonth += 1) {
+				for (const lunarDay of [1, 15, 30]) {
+					const r = renMingShu({ lunarMonth, lunarDay, isLeapMonth });
+					expect([lunarMonth, isLeapMonth, r.gua, Number.isFinite(r.num)]).toEqual([lunarMonth, isLeapMonth, r.gua, true]);
+				}
+			}
+		}
+		expect(TABLES.gua64Num['震']).toBe(404);
+	});
+
 	// 96 气数被三张表精确瓜分：单数月30(1-6组×010~050) ⊎ 双数月30(7-12组×010~050) ⊎ 流年岁数36(全组×060/070/080)
 	test('96气数三表精确瓜分：30 ⊎ 30 ⊎ 36 = 96，两两不交', () => {
 		const odd = new Set(Object.values(TABLES.birthDaySound.odd));

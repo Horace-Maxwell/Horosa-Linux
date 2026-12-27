@@ -39,5 +39,5 @@ it('无头三条路(按爻成卦 / 时间卦 / 存卦重算)都先补卦辞再�
 	const src = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'utils', 'aiAnalysisContext', 'regenCase.js'), 'utf8');
 	expect(src).toMatch(/const gua = await withGuaDesc\(\{ \.\.\.base, guaOrigin: 'cast'/);
 	expect(src).toMatch(/buildGuaSnapshotText\(fields, await withGuaDesc\(st\)\)/);
-	expect(src).toMatch(/await withGuaDesc\(\{ \.\.\.p\.gua, liuyaoSettings: merged \}\)/);
+	expect(src).toMatch(/await withGuaDesc\(\{ \.\.\.p\.gua, liuyaoSettings: merged, meihua: mergeMeihuaGear\(/);
 });

@@ -1,155 +1,159 @@
 // 改造化煞（registry 第三派）。契约见 ./registry.js。
 // 🔴 snapshotLines 只回正文行；段头由 LiqiWorkspace.buildSnapshot 统一冠。
-import { XQClamp } from '../../xq-ui';
 import React from 'react';
 import { huasha } from '../huasha';
-import { XINGSHA_20, QISHA_TRIGGER, BUPIAN_5 } from '../fengshuiHuashaData';
-import { POS_NAME, SHAN_ORDER, GONG_GUA } from '../fengshuiData';
-import EightPalaceDisk from '../charts/EightPalaceDisk';
+import { XINGSHA_20, BUPIAN_5 } from '../fengshuiHuashaData';
+import NinePalaceBoard from '../desk/NinePalaceBoard';
+import Chips from '../desk/Chips';
+import { GONG_DIR, GONG_ORDER_CW } from '../desk/boardGeom';
+import { GONG_GUA, SHAN_24, OPP_GONG } from '../fengshuiData';
+import { oppositeShan } from '../liqiWorkspace/options';
+import { flowYearNow } from '../zeri';
 
-const GONG8 = [1, 2, 3, 4, 6, 7, 8, 9];
-const GONG_OPTS = [{ value: '0', label: '（未登记）' }, ...GONG8.map((g)=>({ value: String(g), label: POS_NAME[g] }))];
-const XIANG_OPTS = SHAN_ORDER.map((s)=>({ value: s, label: `向${s}` }));
-const YUN_OPTS = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n)=>({ value: String(n), label: `${n}运` }));
-const TRIG_OPTS = [{ value: '', label: '（未录）' }, ...QISHA_TRIGGER.map((t)=>({ value: t.key, label: t.label }))];
+const GONG_OPTS = [{ value: '0', label: '没填' }, ...GONG_ORDER_CW.map((g)=>({ value: String(g), label: `${GONG_DIR[g]} ${GONG_GUA[g]}` }))];
+const TRIG_OPTS = [{ value: '', label: '没填' }, { value: 'jing', label: '安静' }, { value: 'dong', label: '有门路、灶、楼梯或在动土' }, { value: 'eshan', label: '有恶山恶水' }];
+const TRIG_CN = { jing: '安静', dong: '有动象', eshan: '恶山恶水' };
 const JX = (jx)=>(jx === 'good' ? 'good' : (jx === 'bad' ? 'bad' : ''));
+const FIRES = (x)=>(x.fires ? '这一方有动象，要赶快化解' : '这一方安静，一般不出事');
 
 export const defaults = {
 	zhaiType: 'yang', xiangShan: '午', yun: 9,
-	xingSha: [], env: {}, year: new Date().getFullYear(),
+	xingSha: [], env: {}, year: flowYearNow(),
 	lishiGong: 0, duTianGong: 0, anJianGong: 0,
 	zuoShanForRike: '', lingXingUse: '', lingXingShangShan: false,
 };
 
 export function compute(p) { return huasha(p); }
 
+// 阴阳宅、向首、元运、流年归「房屋」一节;八方实况由宿主按 octant 画(左栏一张表,右栏「这一宫」一行)
 export function Params({ p, patch, ui }) {
-	const { sel, segField, numField } = ui;
-	const shaOf = (key)=>(p.xingSha || []).find((s)=>s.key === key) || null;
-	const toggleSha = (key)=>{
-		const cur = (p.xingSha || []).slice();
-		const i = cur.findIndex((s)=>s.key === key);
-		if (i >= 0) { cur.splice(i, 1); } else { cur.push({ key, gong: 0 }); }
-		patch({ xingSha: cur });
-	};
-	const setShaGong = (key, gong)=>{
-		const cur = (p.xingSha || []).map((s)=>(s.key === key ? { ...s, gong: Number(gong) || 0 } : s));
-		patch({ xingSha: cur });
-	};
+	const { sel, segField, check, sec } = ui;
+	const list = p.xingSha || [];
+	const toggleSha = (key, on)=>patch({ xingSha: on ? list.concat({ key, gong: 0 }) : list.filter((s)=>s.key !== key) });
+	const setShaGong = (key, gong)=>patch({ xingSha: list.map((s)=>(s.key === key ? { ...s, gong: Number(gong) || 0 } : s)) });
 	return (<>
-		<div className="horosa-fengshui-liqi-subhead">宅类与飞星盘</div>
-		{segField('宅类', p.zhaiType, [{ value: 'yang', label: '阳宅' }, { value: 'yin', label: '阴宅' }], (v)=>patch({ zhaiType: v }))}
-		{sel('向首（取飞星盘）', p.xiangShan, XIANG_OPTS, (v)=>patch({ xiangShan: v }))}
-		{sel('元运', String(p.yun), YUN_OPTS, (v)=>patch({ yun: +v }))}
-		{numField('年份（日课煞）', p.year, (v)=>patch({ year: +v || p.year }), { min: 1864, max: 2043 })}
-		{sel('坐山（岁破对校·空=只判方位）', p.zuoShanForRike, [{ value: '', label: '（不校坐山）' }, ...SHAN_ORDER.map((s)=>({ value: s, label: `坐${s}` }))], (v)=>patch({ zuoShanForRike: v }))}
-
-		<div className="horosa-fengshui-liqi-subhead">八方实况（气煞发不发的闸）</div>
-		{GONG8.map((g)=>sel(`${POS_NAME[g]}方`, p.env[g] || '', TRIG_OPTS, (v)=>patch({ env: { ...p.env, [g]: v } }), `hsenv-${g}`))}
-
-		<div className="horosa-fengshui-liqi-subhead">形煞二十（勾选并登记受煞方）</div>
-		{XINGSHA_20.map((x)=>{
-			const on = !!shaOf(x.key);
-			return (<div key={`hsx-${x.key}`}>
-				{segField(x.name, on ? 'y' : 'n', [{ value: 'y', label: '犯' }, { value: 'n', label: '否' }], ()=>toggleSha(x.key), `hsx-${x.key}`)}
-				{on ? sel(`　${x.name}·受煞方`, String((shaOf(x.key) || {}).gong || 0), GONG_OPTS, (v)=>setShaGong(x.key, v), `hsg-${x.key}`) : null}
-			</div>);
-		})}
-
-		<div className="horosa-fengshui-liqi-subhead">令星煞</div>
-		{p.zhaiType === 'yin'
-			? segField('当令向星上山', p.lingXingShangShan ? 'y' : 'n', [{ value: 'y', label: '是' }, { value: 'n', label: '否' }], (v)=>patch({ lingXingShangShan: v === 'y' }))
-			: sel('当令向星之宫作何用', p.lingXingUse, [{ value: '', label: '（未错位）' },
-				{ value: 'zao', label: '厨房灶位' }, { value: 'wei', label: '卫生间' }, { value: 'chu', label: '储藏间' }], (v)=>patch({ lingXingUse: v }))}
-
-		<div className="horosa-fengshui-liqi-subhead">传本未给判据者（须自行登记宫位）</div>
-		{sel('力士所临之宫', String(p.lishiGong || 0), GONG_OPTS, (v)=>patch({ lishiGong: +v }))}
-		{sel('戊己都天所临之宫', String(p.duTianGong || 0), GONG_OPTS, (v)=>patch({ duTianGong: +v }))}
-		{sel('暗建煞所临之宫', String(p.anJianGong || 0), GONG_OPTS, (v)=>patch({ anJianGong: +v }))}
+		{sec('看得见的形煞', <>
+			<Chips label="形煞二十种" onToggle={toggleSha} items={XINGSHA_20.map((x)=>({ key: x.key, label: x.name.replace('（形煞）', ''), title: x.def, on: list.some((s)=>s.key === x.key) }))} />
+			{list.map((s)=>{ const x = XINGSHA_20.find((k)=>k.key === s.key); return x ? sel(`${x.name}在哪一方`, String(s.gong || 0), GONG_OPTS, (v)=>setShaGong(x.key, v), `hsg-${x.key}`) : null; })}
+		</>, 'xing')}
+		{sec('令星和岁破', <>
+			{p.zhaiType === 'yin'
+				? segField('当令向星上山', p.lingXingShangShan ? 'y' : 'n', [{ value: 'n', label: '没有' }, { value: 'y', label: '上山了' }], (v)=>patch({ lingXingShangShan: v === 'y' }))
+				: sel('当令向星那一宫作什么用', p.lingXingUse, [{ value: '', label: '没有错用' }, { value: 'zao', label: '厨房灶位' }, { value: 'wei', label: '卫生间' }, { value: 'chu', label: '储藏间' }], (v)=>patch({ lingXingUse: v }))}
+			{check('查坐山犯不犯岁破', p.zuoShanForRike !== 'off' && p.zuoShanForRike !== '', (on)=>patch({ zuoShanForRike: on ? 'on' : 'off' }), 'suipo')}
+		</>, 'ling')}
+		{sec('自己定宫位的三煞', <>
+			{sel('力士在哪一宫', String(p.lishiGong || 0), GONG_OPTS, (v)=>patch({ lishiGong: +v }), 'lishi')}
+			{sel('戊己都天在哪一宫', String(p.duTianGong || 0), GONG_OPTS, (v)=>patch({ duTianGong: +v }), 'dutian')}
+			{sel('暗建煞在哪一宫', String(p.anJianGong || 0), GONG_OPTS, (v)=>patch({ anJianGong: +v }), 'anjian')}
+			<div className="fsd-dim">传本没写这三样怎么起，知道宫位的自己填。</div>
+		</>, 'own', true)}
 	</>);
 }
 
-export function Chart({ result }) {
-	const r = result;
-	// 🔴 复用既有 EightPalaceDisk：自造 div + 自造类名在样式表里没有定义，
-	//    中栏会退化成无样式裸文本（真机只读 innerText 时看不出来，此坑已入哨兵）。
-	const byGong = {};
-	const put = (g, tag, name, jx)=>{
-		if (!g) { return; }
-		if (!byGong[g]) { byGong[g] = { gong: g, gua: GONG_GUA[g], dir: POS_NAME[g], items: [], jx: '' }; }
-		byGong[g].items.push(`${tag}·${name}`);
-		if (jx === 'bad') { byGong[g].jx = 'bad'; }
-	};
-	r.xingSha.forEach((x)=>put(x.gong, '形', x.name, 'bad'));
-	r.qiShaRike.filter((x)=>x.hit !== false).forEach((x)=>put(x.gong, '日', x.name, x.fires ? 'bad' : ''));
-	r.qiShaLiqi.forEach((x)=>put(x.gong, '理', x.name, x.fires ? 'bad' : ''));
-	if (r.lingXing && r.lingXing.hit && r.lingXing.gong) { put(r.lingXing.gong, '理', '令星煞', 'bad'); }
-	const palaces = Object.keys(byGong).map((g)=>{
-		const c = byGong[g];
-		return { gong: c.gong, gua: c.gua, dir: c.dir,
-			// 数组:两条煞名各占一行(挤成一行会被截掉尾字,实测「理·先后天火煞」丢过「火煞」)
-			primary: String(c.items.length), secondary: c.items.slice(0, 2), jx: c.jx };
+export const octant = ({ p, patch })=>({
+	title: '八方动静', opts: TRIG_OPTS, select: true,
+	get: (g)=>p.env[g] || '', set: (g, v)=>patch({ env: { ...p.env, [g]: v } }),
+});
+
+// 落在各宫的煞:形煞、日课、理气、令星合在一起
+function atGong(r, g) {
+	const list = [];
+	const put = (x, kind, bad)=>{ if (x.gong === g) { list.push({ name: x.name, kind, bad, x }); } };
+	r.xingSha.forEach((x)=>put(x, 'xing', true));
+	r.qiShaRike.filter((x)=>x.hit !== false).forEach((x)=>put(x, 'rike', x.fires));
+	r.qiShaLiqi.forEach((x)=>put(x, 'liqi', x.fires));
+	if (r.lingXing && r.lingXing.hit) { put({ ...r.lingXing, name: '令星煞' }, 'ling', true); }
+	return list;
+}
+
+export function board(result, p) {
+	const env = (p && p.env) || {};
+	const cells = {};
+	GONG_ORDER_CW.forEach((g)=>{
+		const list = atGong(result, g);
+		cells[g] = {
+			main: list.length ? list[0].name : '', mainSize: 'small', tone: list.some((x)=>x.bad) ? 'bad' : '',
+			sub: list.length ? '' : '没有煞',
+			lines: [...list.slice(1).map((x)=>({ t: x.name, tone: x.bad ? 'bad' : '' })), TRIG_CN[env[g]] || ''],
+		};
 	});
-	return (
-		<div className="horosa-fengshui-chart-stack">
-			<EightPalaceDisk palaces={palaces} centerLabel={`化煞 ${r.total} 项`} size={620} />
-			<div className="horosa-fengshui-liufa-board">
-				<div className={`horosa-fs-liufa-sum ${JX(r.verdict.jx)}`}>{r.verdict.text}</div>
-			</div>
-		</div>
-	);
+	return { cells, center: { main: result.total, sub: '项煞' } };
+}
+
+export function Chart({ result, p }) {
+	const g = SHAN_24[result.xiangShan] ? SHAN_24[result.xiangShan][0] : 9;
+	return <NinePalaceBoard data={board(result, p)} view={{ zuo: oppositeShan(result.xiangShan), xiang: result.xiangShan, gZuo: OPP_GONG[g], gXiang: g }} />;
+}
+
+const fixText = (list)=>(list.length > 1 ? list.map((f, i)=>`${i + 1}. ${f}`).join('　') : list.join(''));
+// 接连几项用同一套化解的,第二项起只说同上
+const fixOf = (list, i)=>{
+	const t = fixText(list[i].fixList);
+	for (let k = i - 1; k >= 0; k -= 1) { if (list[k].hit !== false) { return fixText(list[k].fixList) === t && t.length > 12 ? '同上' : t; } }
+	return t;
+};
+function shaCard(ui, title, x, kind) {
+	const { card, row } = ui;
+	if (kind === 'xing') {
+		return card(title, <>{row('样子', x.def)}{row('主', x.harm, 'bad')}{x.ying ? row('应在谁', x.ying) : null}{row('化解', fixText(x.fixList), 'good')}</>);
+	}
+	if (kind === 'rike') {
+		return card(title, <>{row('今年', x.detail || x.def)}{x.hit === false ? null : row('要不要紧', FIRES(x), x.fires ? 'bad' : '')}{x.note ? row('取法', x.note) : null}{x.hit === false ? null : row('化解', fixText(x.fixList), 'good')}</>);
+	}
+	if (kind === 'ling') {
+		return card(title, <>{row('结论', x.verdict.text, 'bad')}{row('主', x.harm, 'bad')}{row('化解', fixText(x.fixList), 'good')}</>);
+	}
+	return card(title, <>{row('星', `山${x.stars.shan} 向${x.stars.xiang} 运${x.stars.yun}（${x.label}）`)}{row('要不要紧', FIRES(x), x.fires ? 'bad' : '')}{row('主', x.harm)}{x.conflict ? row('存疑', x.conflict) : null}{row('化解', fixText(x.fixList), 'good')}</>);
+}
+
+export function Palace({ result, gong, ui }) {
+	const list = atGong(result, gong);
+	if (!list.length) { return ui.card('煞', <>{ui.row('这一方', '没有查到煞')}</>); }
+	return <>{list.map((x, i)=><React.Fragment key={`${x.kind}-${i}`}>{shaCard(ui, x.name, x.x, x.kind)}</React.Fragment>)}</>;
 }
 
 export function Panel({ result, ui }) {
-	const { card, row } = ui;
+	const { card, row, note = ()=>null } = ui;
 	const r = result;
+	const where = (x)=>(x.gong ? `${GONG_DIR[x.gong]}　${x.name}` : x.name);
 	return (<>
 		{card('总断', <>{row('结论', r.verdict.text, JX(r.verdict.jx))}
-			{row('远近之限', r.yuanJin)}
-			{row('危害三等', r.weiHai3.map((w)=>`${w.level}：${w.text}`).join('；'))}</>)}
-
-		{r.xingSha.length ? card(`形煞（${r.xingSha.length} 项）`, r.xingSha.map((x)=>(
-			<div key={`hp-${x.key}`}>
-				{row(`${x.name}${x.dir ? `·${x.dir}` : ''}`, x.def, 'bad', `hpd-${x.key}`)}
-				{row('　危害', x.harm, '', `hph-${x.key}`)}
-				{x.ying ? row('　应人', x.ying, '', `hpy-${x.key}`) : null}
-				{row('　化解', x.fixList.map((f, i)=>`${i + 1}. ${f}`).join('　'), 'good', `hpf-${x.key}`)}
-			</div>
+			{r.lingXing ? row('令星', r.lingXing.gong ? `当令向星 ${r.lingXing.wangXiangStar} 在${GONG_DIR[r.lingXing.gong]}。${r.lingXing.verdict.text}` : r.lingXing.verdict.text, JX(r.lingXing.verdict.jx), undefined, undefined, r.lingXing.gong) : null}</>)}
+		{r.xingSha.length ? card(`形煞 ${r.xingSha.length} 项`, r.xingSha.map((x, i)=>(
+			<React.Fragment key={`hp-${x.key}`}>
+				{row(where(x), x.def, 'bad', `hpd-${x.key}`, undefined, x.gong)}
+				{row('　主', x.harm, '', `hph-${x.key}`)}
+				{x.ying ? row('　应在谁', x.ying, '', `hpy-${x.key}`) : null}
+				{row('　化解', fixOf(r.xingSha, i), 'good', `hpf-${x.key}`)}
+			</React.Fragment>
 		))) : null}
-
-		{r.qiShaRike.length ? card(`气煞·日课类（力猛而速${r.year ? `　${r.year} 年` : ''}）`, r.qiShaRike.map((x)=>(
-			<div key={`hr-${x.key}`}>
-				{row(`${x.name}${x.dir ? `·${x.dir}` : ''}`, `${x.detail || x.def}${x.fires ? '　【该方有动象/恶山恶水，须即化解】' : '　（该方安静无动象，一般不出灾）'}`,
-					x.hit === false ? '' : (x.fires ? 'bad' : ''), `hrd-${x.key}`)}
-				{x.note ? row('　口径', x.note, 'neutral', `hrn-${x.key}`) : null}
-				{x.hit === false ? null : row('　化解', x.fixList.join('　'), 'good', `hrf-${x.key}`)}
-			</div>
+		{r.qiShaRike.length ? card(`${r.year ? `${r.year} 年` : '本年'}的气煞（来得猛，去得快）`, r.qiShaRike.map((x, i)=>(
+			<React.Fragment key={`hr-${x.key}-${i}`}>
+				{row(where(x), `${x.detail || x.def}${x.hit === false ? '' : `。${FIRES(x)}`}`, x.hit === false ? '' : (x.fires ? 'bad' : ''), `hrd-${x.key}`, undefined, x.gong)}
+				{x.note ? row('　取法', x.note, '', `hrn-${x.key}`) : null}
+				{x.hit === false ? null : row('　化解', fixOf(r.qiShaRike, i), 'good', `hrf-${x.key}`)}
+			</React.Fragment>
 		))) : null}
-
-		{r.qiShaLiqi.length ? card(`气煞·理气类（力大而缓·${r.qiShaLiqi.length} 项）`, r.qiShaLiqi.map((x, i)=>(
-			<div key={`hl-${x.key}-${x.gong}-${i}`}>
-				{row(`${x.name}·${x.dir}`, `${x.label}（山${x.stars.shan}·向${x.stars.xiang}·运${x.stars.yun}）`
-					+ `${x.fires ? '　【该方有动象/恶山恶水，须即化解】' : '　（该方安静无动象，一般不出灾）'}`, x.fires ? 'bad' : '', `hld-${x.key}-${x.gong}`)}
-				{row('　危害', x.harm, '', `hlh-${x.key}-${x.gong}`)}
-				{x.conflict ? row('　存疑', x.conflict, 'neutral', `hlc-${x.key}-${x.gong}`) : null}
-				{row('　化解', x.fixList.map((f, k)=>`${k + 1}. ${f}`).join('　'), 'good', `hlf-${x.key}-${x.gong}`)}
-			</div>
+		{r.qiShaLiqi.length ? card(`飞星带来的气煞 ${r.qiShaLiqi.length} 项（来得慢，力量大）`, r.qiShaLiqi.map((x, i)=>(
+			<React.Fragment key={`hl-${x.key}-${x.gong}-${i}`}>
+				{row(where(x), `${x.label}，山${x.stars.shan} 向${x.stars.xiang} 运${x.stars.yun}。${FIRES(x)}`, x.fires ? 'bad' : '', `hld-${x.key}-${x.gong}`, undefined, x.gong)}
+				{row('　主', x.harm, '', `hlh-${x.key}-${x.gong}`)}
+				{x.conflict ? row('　存疑', x.conflict, '', `hlc-${x.key}-${x.gong}`) : null}
+				{row('　化解', fixOf(r.qiShaLiqi, i), 'good', `hlf-${x.key}-${x.gong}`)}
+			</React.Fragment>
 		))) : null}
-
 		{r.lingXing ? card('令星煞', <>
-			{row('当令向星', `${r.lingXing.wangXiangStar} 居 ${r.lingXing.dir || '—'}`)}
-			{row('判定', r.lingXing.verdict.text, JX(r.lingXing.verdict.jx))}
-			{row('释义', r.lingXing.def)}
-			{r.lingXing.hit ? row('危害', r.lingXing.harm, 'bad') : null}
-			{r.lingXing.hit ? row('化解', r.lingXing.fixList.map((f, i)=>`${i + 1}. ${f}`).join('　'), 'good') : null}
-		</>) : null}
-
-		{r.wupin.length ? card('本案所需化解用品', r.wupin.map((w)=>row(w.name, w.use, '', `hw-${w.key}`))) : null}
-
-		{card('补偏救弊五法', BUPIAN_5.map((b)=>row(b.name, `【${b.when}】${b.how}`, '', `hb-${b.key}`)))}
-		{card('形煞之物四类', r.leibie.map((l)=>row(l.name, l.items, '', `hlb-${l.name}`)))}
-		<XQClamp className="horosa-fengshui-liqi-note" lines={3}>{r.qiShaNote}</XQClamp>
-		<XQClamp className="horosa-fengshui-liqi-note" lines={3}>{r.note}</XQClamp>
+			{row('说的是', r.lingXing.def)}
+			{r.lingXing.hit ? row('主', r.lingXing.harm, 'bad') : null}
+			{r.lingXing.hit ? row('化解', fixText(r.lingXing.fixList), 'good') : null}
+		</>, r.lingXing.hit ? undefined : 'basis') : null}
+		{r.wupin.length ? card('化解要用的东西', r.wupin.map((w)=>row(w.name, w.use, '', `hw-${w.key}`))) : null}
+		{card('补偏救弊五法', BUPIAN_5.map((b)=>row(b.name, `【${b.when}】${b.how}`, '', `hb-${b.key}`)), 'basis')}
+		{card('远近和轻重', <>{row('远近之限', r.yuanJin)}{r.weiHai3.map((w)=>row(w.level, w.text, '', `wh-${w.level}`))}</>, 'basis')}
+		{card('形煞之物四类', r.leibie.map((l)=>row(l.name, l.items, '', `hlb-${l.name}`)), 'basis')}
+		{note(r.qiShaNote, 'basis')}
+		{note(r.note, 'basis')}
 	</>);
 }
 
@@ -175,4 +179,4 @@ export function snapshotLines(r) {
 	return L;
 }
 
-export default { defaults, compute, Params, Chart, Panel, snapshotLines };
+export default { defaults, compute, Params, Chart, Panel, snapshotLines, board, octant, Palace };

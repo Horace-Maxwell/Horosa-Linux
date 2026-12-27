@@ -1,5 +1,5 @@
 // 三式择日·择时工作台(派描述;交互与版式在共用壳 ZeriWorkbenchShell,九家同一套)。
-// 参数区三段(六壬 / 奇门 / 太乙 + 共享日界与时基,平铺后经 splitSanshiOptions 单源拆三家),缺省收起只露胶囊摘要;
+// 参数区三段(六壬 / 奇门 / 太乙 + 共享日界与时基,平铺后经 splitSanshiOptions 单源拆三家);
 // 条件跨式混排(lr_ / qm_ / ty_ 前缀,按「家名·类别」分组);用事人本命区(六壬家条件用);结果表「三家」列(课名·奇门局·太乙局)。
 import ZeriWorkbenchShell, { workbenchParamValue, workbenchParamLabel } from './ZeriWorkbenchShell';
 import {
@@ -14,6 +14,8 @@ import {
 import { sanshiZeriSchemeStore } from '../../divination/zeri/schemeStore';
 import { defaultAfter23NewDay, defaultLateZiHourUseNextDay } from '../../utils/dayBoundary';
 import { TAIYI_ACCUM_OPTIONS } from '../taiyi/core/TaiYiCore';
+import { SANSHI_LR_PAGE_SCAN_KEYS } from '../../divination/zeri/zeriPageCalibre';
+import { QM_SEED_KEYS } from '../../divination/zeri/sanshiOptionSplit';
 
 // 排盘体例缺省 = 时家;起局法档位 / 回显随它(与奇门页、三式合一页同一判据)
 const paiPanOf = (o)=>(o.paiPanType === undefined || o.paiPanType === null || o.paiPanType === '' ? 3 : o.paiPanType);
@@ -25,7 +27,7 @@ export function sanshiWorkbenchParamFields(){
 		{ key: 'yueMode', label: '六壬·换将', dv: 'zhongqi', options: [{ value: 'zhongqi', label: '中气过宫' }, { value: 'jieqi', label: '节气换将' }] },   // 档名与六壬页同(「太阳过宫·日躔」是页面另一档,扫描不支持)
 		{ key: 'guirengType', label: '六壬·贵人体系', dv: 2, options: [{ value: 0, label: '六壬法贵人' }, { value: 1, label: '遁甲法贵人' }, { value: 2, label: '星占法贵人' }, { value: 3, label: '甲戊兼牛羊' }, { value: 4, label: '干合阳阴贵' }] },
 		// 昼夜阳阴归属只在六壬法贵人下起作用(与六壬页 / 三式合一页同条件置灰)
-		{ key: 'yinyangSystem', label: '六壬·昼夜阳阴归属', dv: 'danmu', options: [{ value: 'danmu', label: '旦暮系(默认)' }, { value: 'yinyang', label: '星历阳阴系' }], disabled: (o) => Number(o.guirengType !== undefined ? o.guirengType : 2) !== 0 },
+		{ key: 'yinyangSystem', label: '六壬·昼夜阳阴归属', dv: 'danmu', options: [{ value: 'danmu', label: '旦暮系（默认）' }, { value: 'yinyang', label: '星历阳阴系' }], disabled: (o) => Number(o.guirengType !== undefined ? o.guirengType : 2) !== 0 },
 		// dv = 引擎缺省(计算面 calcDunJia:paiPanType 3 时家 / qijuMethod zhirun 置闰 / kongMode·yimaMode 'day'),
 		// 此前显示年家·拆补·0 ≠ 实际扫描口径,且 0 不在空亡/驿马值域内显示为空
 		{ key: 'paiPanType', label: '奇门·排盘', dv: 3, options: PAIPAN_OPTIONS },
@@ -50,27 +52,27 @@ export function sanshiWorkbenchParamFields(){
 	];
 }
 
-// 参数字段的当前取值 / 当前档名:与九家共用的同一出口(下拉与收起时的胶囊摘要)
+// 参数字段的当前取值 / 当前档名:与九家共用的同一出口(下拉与左栏小字)
 export const sanshiParamValue = workbenchParamValue;
 export const sanshiParamLabel = workbenchParamLabel;
-// 收起时摘要里露出的键(三家各取最要紧的口径;其余展开看)
-const SANSHI_CHIP_KEYS = ['yueMode', 'guirengType', 'paiPanType', 'qijuMethod', 'school', 'taiyiAccum', 'timeAlg', 'after23NewDay'];
 
-const SANSHI_SCHOOL = {
+export const SANSHI_SCHOOL = {
+	key: 'sanshi',
 	name: '三式择日', tech: 'sanshi',
+	title: '三式择日·择时工作台', disclaimer: '⚠ 结果为三式盘面的机械筛选，仅供术数研习参考；不构成任何现实决策依据，勿迷信滥用——据此行事，后果自负。',
+	defaultDraftType: 'lr_ke_name',
 	types: SANSHI_CONDITION_TYPES, newLeaf: newSanshiLeaf, newGroup: newSanshiGroup, leafSummary: sanshiLeafSummary,
 	categorySeed: [],	// 类别 = 「家名·类别」,按注册表次序
-	defaultDraftType: 'lr_ke_name',	// 合并注册表键(lr_ 前缀)
 	store: sanshiZeriSchemeStore,
-	reloadFromBoard: '用当前命盘的地点覆盖本面板的地点(时区按时间范围起始日求)',	// 「从主盘重载」只换地点(本家参数与命盘无关)
-	disclaimerSubject: '三式盘面',
-	params: { layout: 'panel', fields: sanshiWorkbenchParamFields, chipKeys: SANSHI_CHIP_KEYS },
+	reloadFromBoard: '用当前命盘的地点覆盖本面板的地点(时区按时间范围起始日求)',	// 只换地点(本家参数与命盘无关)
+	params: { fields: sanshiWorkbenchParamFields },
+	pageCalibre: { technique: 'sanshiunited', keys: [...SANSHI_LR_PAGE_SCAN_KEYS, ...QM_SEED_KEYS, 'taiyiYearBound'], table: { key: 'taiyiSchool', prefix: 'taiyiSchool_' } },
 	natal: {
 		label: '用事人本命(六壬家条件用)',
 		// 三式盘没有卜卦人出生:点开的盘上六壬家「年命」按起盘年支显示,与这里的本命不是同一项(只注明,不改盘)
-		note: () => (<span className="horosa-zeri-natal-calibre-note" style={{ fontSize: 11, color: 'var(--horosa-text-secondary)' }}>本命组条件按此本命判;点开的三式盘上「年命」是起盘年支</span>),
+		note: () => (<span className="zr-dim horosa-zeri-natal-calibre-note">本命组条件按此本命判；点开的三式盘上「年命」是起盘年支</span>),
 	},
-	badge: { header: '三家(课·局·局)', width: 150, text: (row) => row.sanshiText },
+	badge: { header: '三家(课·局·局)', together: '按三家排', text: (row) => row.sanshiText },
 };
 
 export default function SanshiZeriWorkbench(props){

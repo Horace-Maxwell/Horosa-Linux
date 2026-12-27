@@ -14,7 +14,7 @@ const FIT = { 合: 'fits', 偏低: 'low', 偏高: 'high' };
 const PLACE = { 当位: 'Correct position', 不当位: 'Not in its proper place', 有应: 'has response', 无应: 'no response', 顺气: 'with the season', 逆气: 'against the season' };
 // 断语与十吉(本页与占星同字不同义的放这里:「得时」在占星是昼夜得时)
 const PLAIN = {
-	卦: 'Hexagram', 天数: 'Heaven Number', 紀年: 'Year Reckoning', 得时: 'Timely', 得势: 'Supported', 得体: 'Proper Form', 得位: 'Correct Position', 合理: 'In Accord', 有援: 'Has Aid', 卦名吉: 'Auspicious Hexagram Name', 爻位吉: 'Auspicious Line Position', 辞吉: 'Auspicious Text', 数顺时: 'Numbers Follow Season', 众宗: 'Zhong Zong',
+	卦: 'Hexagram', 天数: 'Heaven Number', 紀年: 'Year Reckoning', 得时: 'Timely', 得势: 'Supported', 得体: 'Proper Form', 得位: 'Correct Position', 合理: 'In Accord', 有援: 'Has Aid', 卦名吉: 'Auspicious Hexagram Name', 爻位吉: 'Auspicious Line Position', 辞吉: 'Auspicious Text', 数顺时: 'Numbers Follow Season', 众宗: 'Looked up to by all',
 	中凶: 'Moderately Inauspicious', 中吉: 'Moderately Auspicious', 小凶: 'Slightly Inauspicious', 大凶: 'Very Inauspicious', 父: 'Parents', 兄: 'Siblings', 财: 'Wealth', 官: 'Officer', 世: 'Self Line', 应: 'Other Line',
 	'✓ 纳甲相逢': '✓ Na Jia match', '✓ 卦月相逢': '✓ Hexagram month match', '葉（藏元气/化工）': 'In harmony (hides Yuan Qi / Hua Gong)', 葉: 'In harmony', 纪年: 'Year Reckoning', 黄历纪年: 'Year Reckoning',
 	'先后天正对体（凶·防灾咎）': 'Earlier and Later Heaven form an Opposite Pair (inauspicious · guard against trouble)', '先后天反对体（凶·防灾咎）': 'Earlier and Later Heaven form a Reversed Pair (inauspicious · guard against trouble)',
@@ -73,7 +73,7 @@ export function heluoEn(text, tr){
 	m = s.match(/^(正|[一二三四五六七八九十]{1,2})月建([子丑寅卯辰巳午未申酉戌亥])·(.+)$/);
 	if(m){ const h = hexFull(tr, m[3]); const n = m[1] === '正' ? 1 : cnNum(m[1]); return h && n ? `Month ${n} (${BRANCH_PY[m[2]]}) · ${h}` : undefined; }
 	m = s.match(/^黄帝 (\d+) 年 · ([上中下]元)(\d)运 · ([甲乙丙丁戊己庚辛壬癸])([子丑寅卯辰巳午未申酉戌亥])$/);
-	if(m){ return `Yellow Emperor Year ${m[1]} · ${ERA[m[2]]}, Period ${m[3]} · ${STEM_PY[m[4]]}-${BRANCH_PY[m[5]]}`; }
+	if(m){ return `Yellow Emperor Year ${m[1]} · ${ERA[m[2]]}, Period ${m[3]} · ${STEM_PY[m[4]]} ${BRANCH_PY[m[5]]}`; }
 	// 卦气旺衰
 	m = s.match(/^卦气 · 内(\S{2})／外(\S{2})$/);
 	if(m){ const p = pair(m[1], m[2]); return p ? `Hexagram Qi · ${p}` : undefined; }

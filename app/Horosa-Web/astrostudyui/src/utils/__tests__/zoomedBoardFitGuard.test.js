@@ -73,10 +73,20 @@ describe('放大档 / 窄栏盘与控件 · 源码闸', ()=>{
 	const ALLOW_BASIS0 = {
 		'.horosa-workspace-shell .horosa-geomancy-board-stage.is-fit-height': '舞台高 = 可用高(打断循环百分比);盘按舞台高定边长,缩放态外框定高、向下越出由外层滚动接住',
 		'.horosa-yizhangjing-aux .ant-tabs': '页签容器:高度链容器,内容区自己滚',
-		'.horosa-workspace-shell .horosa-fill-tabs.ant-tabs > .ant-tabs-content-holder': '页签内容区:面板 height:100% 且 overflow-y:auto,自己滚',
 		'.horosa-workspace-shell .horosa-planet-with-lots > div:first-child': '行星列表块本身是滚动盒(内容在盒内滚)',
 		'.horosa-workspace-shell .horosa-huangji-redesign.horosa-fg-page .horosa-huangji-board-host > .horosa-cnx-board': '盘框取中栏剩余高,里面只有定高标题行 + 等比缩放的 svg,压矮时 svg 跟着缩、没有文字越出',
 		'.horosa-workspace-shell .horosa-huangji-redesign.horosa-fg-page .horosa-cnx-board > svg': 'svg 按盒等比缩放(替换元素,不越出)',
+		'.horosa-cast-plate': '未起时的底盘:里面只有一张等比缩放的 svg,盒子矮了跟着缩,没有文字越出',
+		'.horosa-cast-plate > svg': 'svg 按盒等比缩放(替换元素,不越出)',
+		'.ctl-stage': '小工具右边的骨架:页内容放在里面的 .ctl-body 里自己滚',
+		'.pds-lanes': '主限天球时间轴的泳道:里面是按盒子尺寸画的画布,量盒子再画',
+		'.verify-foot-btn': '左栏底部一排按钮:横排平分宽度,高有下限、文字一行,不会被压矮',
+		'.fsd-whole': '风水整圆盘那一格:盘与旁边的卡片放在 .fsd-whole-scroll 里自己滚,下面一条切换定高',
+		'.zr-edit': '择日「构造条件 / 已选条件」两栏:每一栏自己滚',
+		'.zr-schemes': '择日「方案管理」:头定高,下面的表自己滚',
+		'.zr-answer': '择日结果区:头与提示定高,清单自己滚',
+		'.zr-dock': '择日结果旁那一格盘:头定高,盘区自己滚',
+		'.acg-stage': '占星地图的图面:里面只有按盒子尺寸画的画布 / svg 与绝对定位的浮件,量盒子再画,不会比盒子高',
 	};
 	test('③ 弹性基准 0 可缩 + 最小高 0 / px + 自身溢出可见:每条登记理由(登记了却不再出现 = 过期)', ()=>{
 		const hits = [];
@@ -95,25 +105,11 @@ describe('放大档 / 窄栏盘与控件 · 源码闸', ()=>{
 	test('④ 窄网格回落:宽时与原版相同、窄时收标签列 / 退列 / 折行', ()=>{
 		const g = (sel, p)=>val(MERGED.get(sel), p);
 		expect(g('.horosa-workspace-shell .horosa-huangji-info-row', 'grid-template-columns')).toBe('minmax(~"min(90px, 40%)", 32%) minmax(0, 1fr)');
-		expect(g('.horosa-workspace-shell .horosa-kinastro-tieban-fw-grid', 'grid-template-columns')).toMatch(/^repeat\(auto-fit, minmax\(~"max\(min\(260px, 100%\), calc\(\(100% - 14px\) \/ 2 - 1px\)\)", 1fr\)\)$/);
-		expect(g('.horosa-workspace-shell .horosa-kinastro-tieban-fw-grid > .horosa-huangji-info-card:nth-child(3)', 'grid-column')).toBe('~"1 / -1"');
-		expect(g('.horosa-workspace-shell .horosa-kinastro-tieban-bagua-strip', 'grid-template-columns')).toMatch(/^repeat\(auto-fit, minmax\(~"max\(min\(52px, 100%\), calc\(\(100% - 18px\) \/ 4 - 1px\)\)", 1fr\)\)$/);
-		expect(g('.horosa-workspace-shell .horosa-kinastro-tieban-bagua-item > span', 'white-space')).toBe('');
 		expect(g('.horosa-workspace-shell .horosa-huangji-ganzhi-grid', 'grid-template-columns')).toBe('repeat(auto-fit, minmax(~"max(64px, calc((100% - 28px) / 5 - 1px))", 1fr))');
 		expect(g('.horosa-workspace-shell .horosa-wuzhao-position-main', 'display')).toBe('flex');
 		expect(g('.horosa-workspace-shell .horosa-wuzhao-position-main', 'flex-wrap')).toBe('wrap');
 		expect(g('.horosa-workspace-shell .horosa-wuzhao-position-main span', 'min-width')).toBe('max-content');
 		expect(g('.horosa-workspace-shell .horosa-wuzhao-position-main span', 'flex')).toBe('1 1 0');
-		// 数算窄盘(量盘宽挂 data-board-narrow):大运 / 分析格四列退两列;神数正传步骤依据另起一行(视口媒体查询在放大档不中)
-		expect(g('.horosa-workspace-shell .horosa-taixuan-board[data-board-narrow] .horosa-kinastro-chunzi-analysis-grid', 'grid-template-columns')).toBe('repeat(2, minmax(0, 1fr))');
-		expect(g('.horosa-workspace-shell .horosa-taixuan-board[data-board-narrow] .horosa-kinastro-beiji-dayun-grid', 'grid-template-columns')).toBe('repeat(2, minmax(0, 1fr))');
-		expect(g('.horosa-workspace-shell .horosa-taixuan-board[data-board-narrow] .horosa-kinastro-beiji-core', 'grid-template-columns')).toBe('repeat(2, minmax(0, 1fr))');
-		expect(g('.horosa-zhengchuan-board[data-board-narrow] .horosa-zhengchuan-step', 'grid-template-columns')).toBe('16px minmax(0, 1fr) auto');
-		expect(read('components/shusuan/ZhengChuanMain.js')).toMatch(/horosa-zhengchuan-board" ref=\{ownedBoxSizeRef\(this, 'board', narrowBoardVars\)\}/);
-		// 表比卡宽时卡横向滚、短格不拆字;左栏标签兜底断行
-		expect(g('.horosa-heluo-center .horosa-huangji-info-card', 'overflow-x')).toBe('auto');
-		expect(g('.horosa-canping-center .horosa-huangji-info-card', 'overflow-x')).toBe('auto');
-		expect(g('.horosa-heluo-table td:not([colspan])', 'word-break')).toBe('keep-all');
 		expect(g('.horosa-workspace-shell .horosa-huangji-select-field > span', 'overflow-wrap')).toBe('break-word');
 		expect(g('.horosa-workspace-shell .horosa-info-card-title', 'overflow-wrap')).toBe('break-word');
 		// 一掌经权重带段宽不窄于内容、四柱星名不拆字;玄学史天象双列窄时退单列

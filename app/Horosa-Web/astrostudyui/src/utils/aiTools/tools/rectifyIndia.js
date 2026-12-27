@@ -11,18 +11,18 @@ const LORD_FULL = { Sun: '太阳', Moon: '月亮', Mars: '火星', Mercury: '水
 
 // 与印占页校时抽屉同一组条目:步长诊断 / Lagna 子主区段 / Top 候选(总分、RP、Pranapada)/ 星期主提示 / 免责说明
 export function rectifyResultText(res, args){
-	const L = [`■ 校时扫描(窗口 ±${args.windowMinutes} 分,步长 ${args.stepSeconds} 秒,RP 取法 ${args.rpSource})`];
+	const L = [`■ 校时扫描(窗口 ±${args.windowMinutes} 分，步长 ${args.stepSeconds} 秒，RP 取法 ${args.rpSource})`];
 	const diag = res.resolution;
-	if(diag){ L.push(`步长诊断:单步 Lagna 最大位移 ${diag.maxLagnaDeltaDeg}° / KP 最窄 Sub ${diag.narrowestSubDeg}°${diag.adequate ? ' · 充分' : ` · 会整段跳过子主,建议步长 ≤${diag.suggestedStepSeconds}s`}`); }
+	if(diag){ L.push(`步长诊断：单步 Lagna 最大位移 ${diag.maxLagnaDeltaDeg}° / KP 最窄 Sub ${diag.narrowestSubDeg}°${diag.adequate ? ' · 充分' : ` · 会整段跳过子主，建议步长 ≤${diag.suggestedStepSeconds}s`}`); }
 	const runs = ((res.runs || {}).lagnaSubLord) || [];
 	L.push('', `■ Lagna 子主区段(${runs.length} 段)`);
-	runs.forEach((r)=>{ L.push(`- ${LORD_FULL[r.value] || r.value || '—'}:${r.fromTime} ~ ${r.toTime}(${r.count} 采样)`); });
+	runs.forEach((r)=>{ L.push(`- ${LORD_FULL[r.value] || r.value || '—'}：${r.fromTime} ~ ${r.toTime}(${r.count} 采样)`); });
 	const top = res.top || [];
 	L.push('', `■ Top ${top.length} 候选(按判据总分排序)`, '| 名次 | 时刻 | 总分 | RP | Pranapada |', '| --- | --- | --- | --- | --- |');
 	top.forEach((t, i)=>{ L.push(`| ${i + 1} | ${t.time || ''} | ${v((t.score || {}).total)} | ${v((t.rp || {}).score)} | ${(t.pranapada || {}).overall || '—'} |`); });
 	if(res.vara && res.vara.note){ L.push('', res.vara.note); }
 	if(res.disclaimer){ L.push('', res.disclaimer); }
-	L.push('', '只读参考:要改出生时间请用户在印占页校时器里亲手「采用」。');
+	L.push('', '只读参考：要改出生时间请用户在印占页校时器里亲手「采用」。');
 	return L.join('\n');
 }
 
@@ -33,14 +33,14 @@ export const rectifyIndiaTool = {
 	undoKind: 'none',
 	origins: ['in-app', 'mcp'],
 	timeoutMs: 60000,
-	description: `印占校时扫描:在命盘出生时刻前后窗口内逐步采样,按 RP / Pranapada / 边界判据打分,回 Lagna 子主区段与 Top 候选时刻。与印占页「出生时间校正器」同一计算;只读,不改档案。${GUIDE}:用户怀疑出生时间不准、要校时参考时调用。`,
+	description: `印占校时扫描：在命盘出生时刻前后窗口内逐步采样，按 RP / Pranapada / 边界判据打分，回 Lagna 子主区段与 Top 候选时刻。与印占页「出生时间校正器」同一计算；只读，不改档案。${GUIDE}：用户怀疑出生时间不准、要校时参考时调用。`,
 	inputSchema: {
 		type: 'object', additionalProperties: false, required: ['source'],
 		properties: {
 			source: SOURCE_SCHEMA,
 			windowMinutes: { type: 'integer', minimum: 1, maximum: 240, default: 30, description: '出生时刻前后各扫多少分钟' },
 			stepSeconds: { type: 'integer', minimum: 1, maximum: 600, default: 60 },
-			rpSource: { type: 'string', enum: ['anchor', 'candidate'], default: 'anchor', description: 'anchor = 原始钟表时刻(无自指,缺省)/ candidate = 字面读法' },
+			rpSource: { type: 'string', enum: ['anchor', 'candidate'], default: 'anchor', description: 'anchor = 原始钟表时刻(无自指，缺省)/ candidate = 字面读法' },
 		},
 	},
 	outputSchema: { type: 'object', required: ['content'], properties: { content: { type: 'string' }, candidates: { type: 'array', items: { type: 'object' } } } },

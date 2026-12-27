@@ -1,4 +1,3 @@
-import sys
 import traceback
 import jsonpickle
 import cherrypy
@@ -14,6 +13,7 @@ from websrv.helper import enable_crossdomain
 from websrv._guards import validate_geo
 import functools
 from astrostudy.perchart import push_classical_request, pop_classical_request
+from astrostudy.predict_points import moment_list, predict_points
 
 
 
@@ -36,6 +36,26 @@ def _with_classical(fn):
     return wrapper
 
 
+def _moments(kind):
+    """目标时刻给的是一串(见 astrostudy.predict_points)→ 本命盘只排一次、逐个时刻算,只回曲线要的几项;单个时刻走原路。"""
+    def deco(fn):
+        @functools.wraps(fn)
+        def wrapper(self, *args, **kwargs):
+            data = getattr(cherrypy.request, 'json', None)
+            if not isinstance(data, dict) or not isinstance(data.get('datetime'), (list, tuple, dict)):
+                return fn(self, *args, **kwargs)
+            enable_crossdomain()
+            try:
+                if moment_list(data.get('datetime')) is None:
+                    raise ValueError('bad moments')
+                return jsonpickle.encode(validate_geo(data) or predict_points(kind, data), unpicklable=False)
+            except Exception:
+                traceback.print_exc()
+                return jsonpickle.encode({'err': 'param error'}, unpicklable=False)
+        return wrapper
+    return deco
+
+
 class PredictSrv:
     exposed = True
 
@@ -46,6 +66,7 @@ class PredictSrv:
     @cherrypy.config(**{'tools.cors.on': True})
     @cherrypy.tools.json_in()
     @_with_classical
+    @_moments('solarreturn')
     def solarreturn(self):
         enable_crossdomain()
         try:
@@ -105,6 +126,7 @@ class PredictSrv:
     @cherrypy.config(**{'tools.cors.on': True})
     @cherrypy.tools.json_in()
     @_with_classical
+    @_moments('lunarreturn')
     def lunarreturn(self):
         enable_crossdomain()
         try:
@@ -153,6 +175,7 @@ class PredictSrv:
     @cherrypy.config(**{'tools.cors.on': True})
     @cherrypy.tools.json_in()
     @_with_classical
+    @_moments('givenyear')
     def givenyear(self):
         enable_crossdomain()
         try:
@@ -200,6 +223,7 @@ class PredictSrv:
     @cherrypy.config(**{'tools.cors.on': True})
     @cherrypy.tools.json_in()
     @_with_classical
+    @_moments('profection')
     def profection(self):
         enable_crossdomain()
         try:
@@ -242,6 +266,7 @@ class PredictSrv:
     @cherrypy.config(**{'tools.cors.on': True})
     @cherrypy.tools.json_in()
     @_with_classical
+    @_moments('solararc')
     def solararc(self):
         enable_crossdomain()
         try:
@@ -281,6 +306,7 @@ class PredictSrv:
     @cherrypy.config(**{'tools.cors.on': True})
     @cherrypy.tools.json_in()
     @_with_classical
+    @_moments('planetaryarc')
     def planetaryarc(self):
         enable_crossdomain()
         try:
@@ -307,6 +333,7 @@ class PredictSrv:
     @cherrypy.config(**{'tools.cors.on': True})
     @cherrypy.tools.json_in()
     @_with_classical
+    @_moments('persianchart')
     def persianchart(self):
         enable_crossdomain()
         try:

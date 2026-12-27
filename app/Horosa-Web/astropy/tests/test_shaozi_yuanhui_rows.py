@@ -13,7 +13,7 @@ def test_birth_year_follows_year_pillar():
 def test_rows_are_readable():
     rows = S._yuanhui_rows(S._yuanhui_of(1990))
     labels = [r["label"] for r in rows]
-    assert labels == ["出生年", "元会运世", "人生阶段", "时代阶段"]
+    assert labels == ["出生年", "元会运世", "分段依据", "人生阶段", "时代阶段"]
     text = " ".join(str(r["value"]) for r in rows)
     assert "birth_year" not in text and "错误" not in labels
     assert S._yuanhui_rows({"error": "x"}) == [{"label": "说明", "value": "元会运世没算出来"}]

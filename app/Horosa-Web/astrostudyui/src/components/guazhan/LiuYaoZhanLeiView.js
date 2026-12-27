@@ -58,8 +58,8 @@ function DoctrineMen({ men, rows, defaultOpen }){
 }
 const KV = ({ obj }) => (
 	<div style={{ fontSize: 12, lineHeight: 1.7, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '2px 12px' }}>
-		{Object.keys(obj).filter((k) => k !== 'note').map((k) => <div key={k} className="horosa-legacy-wrap-anywhere" style={{ overflowWrap: 'anywhere' }}><b style={{ color: C.label }}>{k}</b>:{Array.isArray(obj[k]) ? obj[k].join('、') : obj[k]}</div>)}
-		{obj.note ? <div style={{ color: C.muted, gridColumn: '1 / -1' }}>注:{obj.note}</div> : null}
+		{Object.keys(obj).filter((k) => k !== 'note').map((k) => <div key={k} className="horosa-legacy-wrap-anywhere" style={{ overflowWrap: 'anywhere' }}><b style={{ color: C.label }}>{k}</b>：<span data-horosa-i18n="liuyaotab guazhan">{Array.isArray(obj[k]) ? obj[k].join('、') : obj[k]}</span></div>)}
+		{obj.note ? <div style={{ color: C.muted, gridColumn: '1 / -1' }}>注：{obj.note}</div> : null}
 	</div>
 );
 
@@ -82,11 +82,11 @@ export default function LiuYaoZhanLeiView({ analysis, currentGuaName, castLines 
 	const isThief = s.askType === 'thief' || s.askType === 'lost';
 	return (
 		<div>
-			{lore ? <Card title="本卦历史占例(诸卦得之例)"><div>{/* 占例一句合成一个文字节点:英文档整句按古例留中文,不拆成「英文人名 + 中文事由」 */}{`${lore.who}${lore.event},${lore.result}`}{lore.note ? <span style={{ color: C.muted }}>(勘注:{lore.note})</span> : ''}</div></Card> : null}
+			{lore ? <Card title="本卦历史占例(诸卦得之例)"><div>{/* 占例一句合成一个文字节点:英文档整句按古例留中文,不拆成「英文人名 + 中文事由」 */}{`${lore.who}${lore.event},${lore.result}`}{lore.note ? <span style={{ color: C.muted }}>(勘注：{lore.note})</span> : ''}</div></Card> : null}
 			{mens.map((men) => BIANYAO_FA[men] ? (
 				<Card key={men} title={`鬼谷辨爻法·${men}`}>
 					<div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 12 }}>
-						{BIANYAO_FA[men].map((v, i) => <span key={i} style={{ background: C.accentSoft, borderRadius: 8, padding: '1px 8px' }}>{['初', '二', '三', '四', '五', '上'][i]}爻·{v}</span>)}
+						{BIANYAO_FA[men].map((v, i) => <span key={i} style={{ background: C.accentSoft, borderRadius: 8, padding: '1px 8px' }}><span>{`${['初', '二', '三', '四', '五', '上'][i]}爻`}</span>·<span data-horosa-i18n="liuyaomen guazhan">{v}</span></span>)}
 					</div>
 				</Card>
 			) : null)}
@@ -114,7 +114,7 @@ export default function LiuYaoZhanLeiView({ analysis, currentGuaName, castLines 
 				<KV obj={LIUSHEN_SONG} /><KV obj={LIUSHEN_SUI} /><KV obj={XINGGE_ZHI} /><KV obj={YINXIN_BAGUA} /><KV obj={JIULIU_ZISUN} /><KV obj={LIUCHU_BENMING} />
 			</Card>
 			<Card title="六亲不全卦名单"><KV obj={QUE_LIUQIN} /></Card>
-			{s.askType === 'children' ? <Card title="田禾/蚕桑对照"><KV obj={TIANHE_GUI} /><div style={{ fontSize: 12 }}>鬼临各爻(蚕):{CAN_GUI_YAO.map((v, i) => `${i + 1}爻${v}`).join('、')}</div></Card> : null}
+			{s.askType === 'children' ? <Card title="田禾/蚕桑对照"><KV obj={TIANHE_GUI} /><div style={{ fontSize: 12 }}><span>鬼临各爻(蚕)：</span><span>{CAN_GUI_YAO.map((v, i) => `${i + 1}爻${v}`).join('、')}</span></div></Card> : null}
 			{currentGuaName && NIUMA_GUA[currentGuaName] ? <Card title="卦名直断(牛马章)"><div>{currentGuaName}:{NIUMA_GUA[currentGuaName]}</div></Card> : null}
 			<Card title="歌赋断语库(断易天机·按占测事项筛选)">
 				{doc ? (() => {
@@ -126,7 +126,7 @@ export default function LiuYaoZhanLeiView({ analysis, currentGuaName, castLines 
 					return (
 						<div>
 							{show.map((k, i) => <DoctrineMen key={k} men={k} rows={doc[k]} defaultOpen={i === (show.length > 1 ? 1 : 0)} />)}
-							<div style={{ color: C.muted, fontSize: 11, marginTop: 4 }}>全库 {keys.length} 门 {keys.reduce((n, k) => n + doc[k].length, 0)} 条;正文照录原书,括注与今注为整理性文字。</div>
+							<div style={{ color: C.muted, fontSize: 11, marginTop: 4 }}>全库 {keys.length} 门 {keys.reduce((n, k) => n + doc[k].length, 0)} 条；正文照录原书，括注与今注为整理性文字。</div>
 						</div>
 					);
 				})() : <div style={{ color: C.muted, fontSize: 12 }}>断语库载入中…</div>}

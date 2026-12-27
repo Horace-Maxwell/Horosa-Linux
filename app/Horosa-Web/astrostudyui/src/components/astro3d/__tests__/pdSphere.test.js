@@ -4,7 +4,7 @@
 // ⚠️ jest 里 three 全族被 threeJestStub 顶替(见 test/threeJestStub.js 头注)——
 // 本套件绝不实例化 three:凡需断言的几何全走 pdSphereMath 纯模块(零 three 依赖,
 // 文末哨兵钉死),PDSphereEngine/AstroPDSphere 只做源码形态静态断言。
-// 后端契约镜像:kind 枚举与 astropy/tests/test_pd3d_endpoint.py 的位置圈语义型
+// 后端契约镜像:kind 枚举与后端 3D 天球接口的位置圈语义型
 // 断言一一对应(后端新增 kind 而前端映射表未登 = 本套件红)。
 import fs from 'fs';
 import path from 'path';
@@ -182,7 +182,7 @@ describe('有效坐标口径(In-Zodiaco 投影 vs In-Mundo 真位)', () => {
 	});
 });
 
-describe('🔴 circles kind → 渲染类型映射完整性(与后端 test_pd3d_endpoint 枚举互为镜像)', () => {
+describe('🔴 circles kind → 渲染类型映射完整性(与后端 3D 天球接口的枚举互为镜像)', () => {
 	// perpredict.getPrimaryDirection3D 位置圈语义型全集(改后端枚举须同步此表)
 	const BACKEND_CIRCLE_KINDS = [
 		'horizon-east', 'meridian', 'prime-vertical',

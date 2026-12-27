@@ -83,7 +83,7 @@ const PANEL_GROUP_OF = {
 	perfectionCandidates: '完成与破坏', receptionForHardAspects: '完成与破坏',
 	receptionPerfection: '完成与破坏', rescueAfterDestruction: '完成与破坏',
 	timingStationAware: '应期与指派',
-	// 实测证词+徵象星语义
+	// 实测证词+征象星语义
 	backendConditionNotes: '考量',
 	personScope: '应期与指派', querentGender: '应期与指派',
 	moonPromotion: '应期与指派', naturalSignifEnhanced: '应期与指派',
@@ -345,7 +345,7 @@ class HoraryMain extends Component{
 		const changedMark = (p) => (overrides[p.key] !== undefined ? <span style={{ color: 'var(--horosa-accent, #b8860b)' }}> ·改</span> : null);
 		return (
 			<XQSideSection iconName={sideSectionIcon('school')} title="判读参数（卜卦专属）" storageKey="horary.advanced" className="horosa-side-input-section" collapsible defaultCollapsed>
-				<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+				<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 6 }}>
 					<div style={{ fontSize: 12, opacity: 0.8 }}>当前：<b>{sc.cn}</b>{n > 0 ? ` ·（已自定义 ${n} 项）` : ''}</div>
 					{n > 0 ? (
 						<XQButton size="small" onClick={()=>{
@@ -390,8 +390,8 @@ class HoraryMain extends Component{
 						// 且「左栏不放大段解释」是定则——置灰本身已表达不可用,原因 hover 可得。
 						// 三王星:古典预设只影响盘面显示,判读计不计由本开关定(不再置灰)。
 						const outerNote = p.key === 'includeOuter' && Number(effective.tradition) !== 0
-							? '古典星集预设只影响盘面显示;判读是否计入三王星由本开关定' : '';
-						const hint = parentOff ? '须先开「撤回作独立破坏」' : (outerDead ? '需三王星入盘:流派预设切「现代心理」' : outerNote);
+							? '古典星集预设只影响盘面显示；判读是否计入三王星由本开关定' : '';
+						const hint = parentOff ? '须先开「撤回作独立破坏」' : (outerDead ? '需三王星入盘：流派预设切「现代心理」' : outerNote);
 						return (
 							<XQCheckbox key={p.key} className={chipCls(p.label)} disabled={disabled} title={hint || undefined} checked={!!effective[p.key]} onChange={(e)=>setParam(p, !!(e && e.target && e.target.checked))}>
 								{p.label}{changedMark(p)}
@@ -409,7 +409,7 @@ class HoraryMain extends Component{
 		// 盘面美术非经典圆盘=方形盘(AstroWheelArtChart),该组件不读 keyPlanets / horaryOverlay
 		// → 五个「只画在圆盘上」的叠层勾选此时勾不勾都一样,置灰 + title 说明(与壳内「外环样式」同一手法)。
 		const wheelSquare = normalizeWheelArt(args.wheelArt) !== WHEEL_ART_CLASSIC;
-		const wheelHint = wheelSquare ? '方形盘不画判读叠层,仅经典圆盘下生效' : undefined;
+		const wheelHint = wheelSquare ? '方形盘不画判读叠层，仅经典圆盘下生效' : undefined;
 		// 「界限环按界主着色」画的是界限环的内缘色条:星盘设置里「界」显示环没开(缺省即关)时
 		// 盘面根本没有这圈环,勾不勾 SVG 逐字节相同 → 条件不可达,置灰并说明去哪开。
 		const termRingOn = Array.isArray(this.props.chartDisplay) && this.props.chartDisplay.indexOf(CHART_TERM) >= 0;

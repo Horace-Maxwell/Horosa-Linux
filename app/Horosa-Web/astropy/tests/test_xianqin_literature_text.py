@@ -47,3 +47,32 @@ def test_sections_use_formatter():
     rows = {r['label']: r['value'] for s in sections for r in s.get('rows', [])}
     assert rows.get('贵格') == '豹化飞龙(庚)'
     assert rows.get('福禄上格') == '花豹游林〔箕水豹〕:秋冬'
+
+
+def _pan(**lit):
+    chart = {'basic_info': {'year': 1990, 'month': 4, 'day': 24, 'hour': 10, 'gender': '男'},
+             'palaces': {'tai_gong': {}, 'ming_gong': {}, 'shen_gong': {}, 'twelve': {'財帛宮': '午'}},
+             'stars': {'derived': {'遷移星': '女土蝠', '壽星': '房日兔'}},
+             'shensha': {'guchen': '申', 'guasu': '辰'},
+             'swallow_analysis': {'胎星(虛日鼠) vs 命星(危月燕)': '合'}}
+    return {'xianqin': chart, 'literature': lit}
+
+
+def test_labels_are_simplified_and_no_draft_notes():
+    """行名与正文同一种字形;正文里没有给编写人自己看的话。"""
+    text = '\n'.join([s['title'] + '\n' + '\n'.join(f"{r['label']}：{r['value']}" for r in s['rows']) for s in _build_sections(_pan())])
+    for w in ('迁移星', '寿星', '财帛宫', '胎星(虚日鼠) vs 命星(危月燕)'):
+        assert w in text, w
+    for w in ('遷', '壽', '財', '宮', '虛', '畢', '婁', '軫', '待校', '待纸本', '本期未算', '相胎赋'):
+        assert w not in text, w
+
+
+def test_xiangtai_entry_has_no_field_names():
+    from astro.chinstar.chinstar import lookup_xiangtai, WanHuaXianQin
+    entry = lookup_xiangtai('角木蛟', '亢金龍')
+    sec = [s for s in _build_sections(_pan(xiangtai=entry)) if s['title'] == '情性与格局'][0]
+    text = [r['value'] for r in sec['rows'] if r['label'] == '相胎赋'][0]
+    assert text.startswith('性品：高古；喜忌：') and '诗：禽中' in text
+    assert not re.search(r'zhu|tai|xing_pin|xi_ji|desc|poem|_short', text)
+    note = WanHuaXianQin().calc_dayun(1990, 7, '柳土獐', 'M')['note']
+    assert '待校' not in note

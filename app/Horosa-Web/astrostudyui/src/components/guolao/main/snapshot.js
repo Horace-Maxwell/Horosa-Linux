@@ -25,9 +25,10 @@ import {
 import { fetchMoiraQizhengRules, fetchQizhengElection } from '../../../services/qizheng';
 import { getMagneticDeclination } from '../electionGeomag';
 import { guolaoElectionRows, buildGuolaoElectionSnapshotText } from '../electionRows';
+import { PLANET_DEFS as MOIRA_PLANET_DEFS } from '../moiraWheel/constants';
 import * as SZConst from '../../suzhan/SZConst';
 import * as Su28Helper from '../../su28/Su28Helper';
-import { signDegMin, astroMsgPlainText as msg } from '../../astro/AstroHelper';
+import { signDegMin, suDegMin, astroMsgPlainText as msg } from '../../astro/AstroHelper';
 import {
 	MOIRA_PLANET_ORDER, STEM_BRANCHES, MOIRA_TEN_GOD_ORG, MOIRA_TEN_GOD_ALT, MOIRA_YEAR_INFO_GROUPS,
 	MOIRA_BIRTH_GOD_ORDER, MOIRA_TRANSIT_GOD_ORDER, MOIRA_SPEED_LIMITS, MOIRA_PLANET_CN_TO_ID, MOIRA_RULER_BY_SIGN,
@@ -365,34 +366,6 @@ function localMoiraGodSigns(godRows){
 	return res;
 }
 
-function localMoiraSuRuler(su){
-	if(!su){
-		return '';
-	}
-	if('星房虚昴'.indexOf(su) >= 0){
-		return '日';
-	}
-	if('张心危毕'.indexOf(su) >= 0){
-		return '月';
-	}
-	if('亢牛娄鬼'.indexOf(su) >= 0){
-		return '金';
-	}
-	if('角斗奎井'.indexOf(su) >= 0){
-		return '木';
-	}
-	if('轸壁参箕'.indexOf(su) >= 0){
-		return '水';
-	}
-	if('尾室觜翼'.indexOf(su) >= 0){
-		return '火';
-	}
-	if('氐女胃柳'.indexOf(su) >= 0){
-		return '土';
-	}
-	return '';
-}
-
 function localMoiraIsWinter(params){
 	// 日期串单源拆(公元前 '-0300-12-10' 不会把年当成月)
 	const p = parseDateParts(params && params.date ? params.date : '');
@@ -564,133 +537,35 @@ export function normalizeGodRows(rows, order){
 	}));
 }
 
-// ⚠️ 死代码(零调用,同类自检 v42 定性):主链=buildGuolaoSnapshotTextV2;本函数段头(宫位与星体/宫位二十八宿)
-// 未登 preset 属死码段——若复活必须先登记 preset+migration(全树段头哨兵会咬)。
-function buildGuolaoSnapshotText(params, result){
-	const lines = [];
-	const chart = result && result.chart ? result.chart : {};
-	const houses = chart.houses || [];
-	const objects = chart.objects || [];
-	const signsRA = result && result.signsRA ? result.signsRA : [];
-	const ziGods = result && result.nongli && result.nongli.bazi && result.nongli.bazi.guolaoGods
-		? result.nongli.bazi.guolaoGods.ziGods : null;
-
-	lines.push('[起盘信息]');
-	lines.push(`日期：${params.date} ${params.time}`);
-	lines.push(`时区：${params.zone}`);
-	lines.push(`经纬度：${params.lon} ${params.lat}`);
-	lines.push(buildTimeBasisLine({ timeAlg: params.timeAlg, lateZiHourUseNextDay: params.lateZiHourUseNextDay, after23NewDay: params.after23NewDay, note: GUOLAO_TIME_BASIS_NOTE }));   // 两套时标说清
-
-	lines.push('');
-	lines.push('[宫位与星体]');
-	houses.forEach((house, idx)=>{
-		lines.push(`宫位：${msg(house.id) || `第${idx + 1}宫`}`);
-		const inHouse = objects.filter((obj)=>obj.house === house.id);
-		if(inHouse.length === 0){
-			lines.push('星体：无');
-			lines.push('');
-			return;
-		}
-		inHouse.forEach((obj)=>{
-			const sd = signDegMin(obj.signlon);
-			const su28 = obj.su28 ? `，宿:${obj.su28}` : '';
-			lines.push(`星体：${guolaoObjName(obj.id)} ${sd[0]}˚${msg(obj.sign)}${sd[1]}分${su28}`);
-		});
-		lines.push('');
-	});
-
-	if(signsRA.length){
-		lines.push('');
-		lines.push('[宫位二十八宿]');
-		signsRA.forEach((sig)=>{
-			lines.push(`${msg(sig.id)}：赤经${Math.round(sig.ra * 1000) / 1000}`);
-		});
-	}
-
-	if(ziGods){
-		lines.push('');
-		lines.push('[神煞]');
-		Object.keys(ziGods).forEach((zi)=>{
-			const one = ziGods[zi] || {};
-			const all = orderGods(one.allGods || [], MOIRA_BIRTH_GOD_ORDER);
-			const tai = orderGods(one.taisuiGods || [], MOIRA_TRANSIT_GOD_ORDER);
-			lines.push(`${zi}：神煞=${all.join('、') || '无'}；太岁神=${tai.join('、') || '无'}`);
-		});
-	}
-	return lines.join('\n');
-}
-
-function buildGuolaoSuSection(result, planetDisplay){
-	const chart = result && result.chart ? result.chart : {};
-	const suHouses = chart && chart.fixedStarSu28 ? chart.fixedStarSu28 : [];
-	const objects = chart && chart.objects ? chart.objects : [];
-	const lines = [];
-	let visibleSet = null;
-	if(planetDisplay && planetDisplay.length){
-		visibleSet = new Set(planetDisplay);
-	}
-
-	suHouses.forEach((su)=>{
-		lines.push(`${su.name}`);
-		let inSu = objects.filter((obj)=>{
-			if(obj.su28 !== su.name){
-				return false;
-			}
-			if(visibleSet){
-				return visibleSet.has(obj.id);
-			}
-			return AstroConst.isTraditionPlanet(obj.id);
-		});
-		inSu = inSu.sort((a, b)=>{
-			if(a.ra > 300 && b.ra < 30){
-				return -1;
-			}
-			// 环形序须对称全序:跨 0°RA 两向都判,单侧判 = 非对称比较器,sort 行为未定义。
-			if(b.ra > 300 && a.ra < 30){
-				return 1;
-			}
-			return a.ra - b.ra;
-		});
-		if(inSu.length === 0){
-			lines.push('星体：无');
-			lines.push('');
-			return;
-		}
-		inSu.forEach((obj)=>{
-			let radeg = Number(objectLon(obj)) - Number(su.ra);
-			if(Number.isNaN(radeg)){
-				radeg = Number(obj.signlon);
-			}
-			if(radeg < 0){
-				radeg += 360;
-			}
-			const sd = signDegMin(radeg);
-			lines.push(`星体：${guolaoObjName(obj.id)} ${sd[0]}˚${obj.su28}${sd[1]}分`);
-		});
-		lines.push('');
-	});
-
-	return lines.join('\n').trim();
-}
-
 // GFM 表化(段内排版,值零变化):行=宫×宿(空宫一行 无/无),宫内星列表一 cell 内联「；」相接,
 // 星字串(曜 d˚宿m分)与旧「星曜：」行逐字同。(宫位,宿,星)元组集合证明见 guolaoSnapshotTables.test.js。
-export function buildHouseSuAndGodsSection(result, planetDisplay, fields){
+// 收哪些星:七政四余与天、海、冥按本页「星曜」开关(hiddenPlanets),其余点按全站星曜设置。
+// 全站设置是占星页的,默认不含紫气与月孛,只按它收会让七政四余缺两余
+export function buildHouseSuAndGodsSection(result, planetDisplay, fields, hiddenPlanets){
 	const chart = result && result.chart ? result.chart : {};
 	const houses = chart && chart.houses ? chart.houses : [];
 	const objects = chart && chart.objects ? chart.objects : [];
 	const ascSignIndex = computeAscSignIndex(result, chart, fields);
-	let visibleSet = null;
-	if(planetDisplay && planetDisplay.length){
-		visibleSet = new Set(planetDisplay);
-	}
+	const visibleSet = planetDisplay && planetDisplay.length ? new Set(planetDisplay) : null;
+	const own = {};
+	MOIRA_PLANET_DEFS.forEach((d)=>{ own[d.id] = (hiddenPlanets || []).indexOf(d.label) < 0; });
 	const lines = [];
+	// 每颗星归哪一宫:与盘面、「庙旺」一表同一算法,按落在哪一支归。后端的 house 贴着宫界时会差一宫
+	const palaceSigns = houses.map((h)=>signFromLon(h ? h.lon : null));
+	const oneSignEach = new Set(palaceSigns.filter(Boolean)).size === houses.length;   // 一宫一支才这样归;不等宫制照后端
+	const inPalace = (obj, house, idx)=>{
+		const sign = oneSignEach && obj.house && signFromLon(objectLon(obj));   // 四轴不带宫,本来就不列
+		return sign ? palaceSigns[idx] === sign : obj.house === house.id;
+	};
 
 	houses.forEach((house, idx)=>{
 		const label = houseFullLabel(house, idx, ascSignIndex);
 		let inHouse = objects.filter((obj)=>{
-			if(obj.house !== house.id){
+			if(!inPalace(obj, house, idx)){
 				return false;
+			}
+			if(own[obj.id] !== undefined){
+				return own[obj.id];
 			}
 			if(visibleSet){
 				return visibleSet.has(obj.id);
@@ -753,7 +628,7 @@ export function buildHouseSuAndGodsSection(result, planetDisplay, fields){
 				}else{
 					radeg = Number(obj.signlon);
 				}
-				const sd = signDegMin(radeg);
+				const sd = suDegMin(radeg);
 				return `${guolaoObjName(obj.id)} ${sd[0]}˚${su}${sd[1]}分`;
 			});
 			lines.push(`| ${label} | ${su} | ${stars.join('；') || '无'} |`);
@@ -1129,14 +1004,14 @@ export function buildGuolaoLimitCalcSection(info){
 		}
 		const rl = info.runLaw;
 		if(rl && rl.type === 'dongwei'){
-			out.push(`◆ 行运法实算 · 洞微大限（起限 ${rl.startAge} 岁）`);
+			out.push(`◆ 行运法实算 · 洞微大限（${rl.startAge} 岁出命宫）`);
 			out.push(rl.curDiaodu ? `本年飞星吊度 ≈ ${rl.curDiaodu.deg}°（${rl.age} 岁）` : '本年飞星吊度：需年龄');
 		}else if(rl && rl.type === 'tong'){
 			out.push(`◆ 行运法实算 · 童限（基数${rl.baseName}）`);
 			out.push(`童限顺排：${(rl.palaces || []).join('→')}；出童限(约)：${rl.exitAge} 岁`);
 		}else if(rl && rl.type === 'month'){
-			out.push(`◆ 行运法实算 · 月限（小限宫起生月逆寻 · 生月${rl.bMonth}）`);
-			out.push(rl.palaceName ? `月限(${rl.age}岁)：${rl.palaceName}（${rl.palaceZi}）` : '月限：需年龄/生月');
+			out.push(`◆ 行运法实算 · 月限（${Number.isFinite(rl.age) ? `${rl.age} 岁这一年` : '需流年'}；到生月（${rl.bMonth} 月）换今年的小限宫，每月逆退一宫；节气月）`);
+			out.push(rl.rows.length ? rl.rows.map((r)=>`${r.month}月 ${r.palaceName}（${r.palaceZi}）${r.month === rl.nowMonth ? '·流年当月' : ''}`).join('；') : '月限：需流年年龄');
 		}else if(rl && rl.type === 'minor'){
 			out.push('◆ 行运法实算 · 小限（生年支加命宫逆数）');
 			out.push(rl.palaceName ? `小限(${rl.age}岁)：${rl.palaceName}（${rl.palaceZi}）` : '小限：需年龄');
@@ -1190,7 +1065,6 @@ function _buildGuolaoSnapshotTextV2Core(params, rawResult, planetDisplay, fields
 		? result.nongli.bazi.guolaoGods.ziGods : null;
 	const chartZiGods = chart && chart.nongli && chart.nongli.bazi && chart.nongli.bazi.guolaoGods
 		? chart.nongli.bazi.guolaoGods.ziGods : null;
-	const ziGods = chartZiGods || rootZiGods || null;
 
 	lines.push('[起盘信息]');
 	lines.push(`日期：${params.date} ${params.time}`);
@@ -1225,7 +1099,7 @@ function _buildGuolaoSnapshotTextV2Core(params, rawResult, planetDisplay, fields
 	lines.push('');
 
 	lines.push('[七政四余宫位与二十八宿星曜]');
-	lines.push(buildHouseSuAndGodsSection(result, planetDisplay, fields) || '无');
+	lines.push(buildHouseSuAndGodsSection(result, planetDisplay, fields, displayPrefs && displayPrefs.hiddenPlanets) || '无');
 	lines.push('');
 	lines.push('[星曜庙旺与星点动态（殿垣庙旺乐喜怒 · 顺逆留伏迟速）]');
 	lines.push(buildStarDignityMotionSection(result, fields) || '无');
@@ -1235,7 +1109,7 @@ function _buildGuolaoSnapshotTextV2Core(params, rawResult, planetDisplay, fields
 	lines.push('');
 	lines.push('[大限]');
 	lines.push(buildGuolaoLimitSection(chart, fields, params, _gDisp.minorLimitType || '', _gDisp.tongxianBase || 'tong10',
-		{ limitYearBoundary: _gDisp.limitYearBoundary, limitChildBase: _gDisp.limitChildBase }) || '无');
+		{ limitYearBoundary: _gDisp.limitYearBoundary, limitChildBase: _gDisp.limitChildBase, birthMonthSeq: _info && _info.birthMonthSeq }) || '无');
 	lines.push('');
 	// 三主化曜 / 难仇恩用 与 五限实算 / 行运法实算(右栏同源,有数据才产段)。
 	const mastersSection = buildGuolaoMastersSection(_info);
@@ -1354,9 +1228,9 @@ export function buildGuolaoLimitSection(chart, fields, params, minorLimitType, t
 		if(mlt === 'dongwei'){
 			const sun = findChartObject(chart, AstroConst.SUN);
 			if(sun && Number.isFinite(Number(sun.lon))){
-				const dw = glDongwei(((Number(sun.lon) % 30) + 30) % 30);
+				const dw = glDongwei(((Number(sun.lon) % 30) + 30) % 30, lo.birthMonthSeq);
 				out.push('');
-				out.push(`洞微大限（命宫顺行·飞星吊度·起限${dw.startAge}岁）：`);
+				out.push(`洞微大限（${dw.startAge}岁出命宫，接着行相貌、福德、官禄……；附飞星吊度）：`);
 				out.push('| 限 | 宫 | 起讫岁 | 年数 | 吊度 |');
 				out.push('| --- | --- | --- | --- | --- |');
 				dw.rows.forEach((r)=>{
@@ -1375,7 +1249,7 @@ export function buildGuolaoLimitSection(chart, fields, params, minorLimitType, t
 			out.push('小限：生年支加命宫逆数（age1=命宫宫支，逐年逆行一宫，12年一轮）。');
 		}else if(mlt === 'month'){
 			out.push('');
-			out.push('月限：由当年小限宫起生月、按月逆寻（节气月口径）。');
+			out.push('月限：生月起在当年小限宫，往后每月逆退一宫；生月以前接去年的小限宫数（节气月）。');
 		}
 		return out.join('\n');
 	}catch(e){

@@ -13,6 +13,7 @@ import AstroDraconicLab from './AstroDraconicLab';
 import AstroTransformLab from './AstroTransformLab';
 import AstroZodiacLab from './AstroZodiacLab';
 import AstroRelocationLab from './AstroRelocationLab';
+import { registerAuxStepPrefetch } from './labStepPrefetch';
 import HoraryMain from '../horary/HoraryMain';
 import ElectionMain from '../election/ElectionMain';
 import MundaneMain from '../mundane/MundaneMain';
@@ -22,12 +23,13 @@ import { AUX_SUBTABS, rememberSubTab } from '../../constants/SubTabRegistry';
 import BabylonMain from '../babylon/BabylonMain';
 // 最小尺寸是屏幕可读意图(物理 px),壳缩放 z 下按 1/z 折算成布局 px;z=1 恒等。
 import { visualFloorPx } from '../../utils/zoomDomain';
+import { switchSubTab } from '../../utils/subTabSwitch';
 
 const TabPane = Tabs.TabPane;
 // 合法子页签集合的单一真值源在 constants/SubTabRegistry(导航层同源,防「切回来被打回首档」)。
 const AUX_TABS = AUX_SUBTABS;
 
-const AUX_NOT_NATAL_TABS = ['horary', 'election', 'mundane', 'otherbu'];
+const AUX_OWN_CHART_TABS = { horary: '这张盘还没存', election: '这张盘还没存', mundane: '这张盘还没存', otherbu: '骰子盘' };
 
 class AuxChartMain extends Component{
 	// 渲染守卫:宿主无关 dispatch 不再全树重渲(nextState 引用变照常放行;
@@ -107,6 +109,10 @@ class AuxChartMain extends Component{
 		}
 	}
 
+	componentDidMount(){ this._offStepPrefetch = registerAuxStepPrefetch(this.findTab); }
+
+	componentWillUnmount(){ if(this._offStepPrefetch){ this._offStepPrefetch(); } }
+
 	findTab(){
 		const tab = this.state.currentTab ? this.state.currentTab : 'germanytech';
 		return AUX_TABS.indexOf(tab) >= 0 ? tab : 'germanytech';
@@ -122,19 +128,7 @@ class AuxChartMain extends Component{
 
 	changeTab(key){
 		rememberSubTab('auxchart', key, AUX_TABS);
-		this.setState({
-			currentTab: key,
-		}, ()=>{
-			this.callCurrentHook(this.props.fields, this.props.chart);
-			if(this.props.dispatch){
-				this.props.dispatch({
-					type: 'astro/save',
-					payload: {
-						currentSubTab: key,
-					}
-				});
-			}
-		});
+		switchSubTab(this, key, ()=>{ this.callCurrentHook(this.props.fields, this.props.chart); });
 	}
 
 	// 外部（如从事件盘列表 applyCase 还原卜卦/择日案例）改动 currentSubTab 时，切到对应子盘。
@@ -151,14 +145,14 @@ class AuxChartMain extends Component{
 	}
 
 	// 快捷栏契约:原 11 键=右侧 Tabs 的静态镜像(目录化),全部撤除;辅盘无独立起盘/保存,只留 AI。
-	//   卜卦 / 择日 / 世俗 / 骰子这几页按此刻(或自选时刻)起盘,不是当前命盘:底栏不出「当前盘 ▾」
+	//   卜卦 / 择日 / 世俗 / 骰子这几页按此刻(或自选时刻)起盘,不是当前命盘:底栏那颗按钮留在原位,写的是这一页自己的盘(点开载入这一法存过的)
 	renderQuickDock(){
 		return (
 			<QuickDockBar
 				page="auxchart"
 				className="horosa-aux-quick-dock"
 				hasResult={!!this.props.chart}
-				chip={AUX_NOT_NATAL_TABS.indexOf(this.state.currentTab) < 0}
+				chip={AUX_OWN_CHART_TABS[this.state.currentTab] ? { page: this.state.currentTab, unsaved: AUX_OWN_CHART_TABS[this.state.currentTab] } : true}
 				note={()=>{ if(this.props.dispatch){ this.props.dispatch({ type: 'astro/openDrawer', payload: { key: 'memo' } }); } }} dispatch={this.props.dispatch}
 			/>
 		);
@@ -185,8 +179,8 @@ class AuxChartMain extends Component{
 								onChange={this.props.onChange}
 								fields={this.props.fields}
 								fieldsAry={this.props.fieldsAry}
-								height={childHeight}
 								chart={this.props.chart}
+								chartStyle={this.props.chartStyle}
 								wheelArt={this.props.wheelArt}
 								chartDisplay={this.props.chartDisplay}
 								planetDisplay={this.props.planetDisplay}
@@ -260,6 +254,7 @@ class AuxChartMain extends Component{
 						<TabPane tab="重置盘" key="relocation">
 							<AstroRelocationLab
 								value={this.props.chart}
+								onChange={this.props.onChange}
 								fields={this.props.fields}
 								voidClassical={this.props.voidClassical}   /* 宿主链补传:此前断在辅盘,空亡古典义 / 仅本垣擢升互容 两档在派生盘页恒按关(会话态键,无 localStorage 兜底) */
 								showOnlyRulExaltReception={this.props.showOnlyRulExaltReception}
@@ -279,7 +274,8 @@ class AuxChartMain extends Component{
 							<AstroHarmonicLab
 								value={this.props.chart}
 								fields={this.props.fields}   /* 派生快照 meta 源:缺 fields → 挂载健康核对恒 unknown(换本命也不告警) */
-								height={childHeight}
+								onChange={this.props.onChange}
+								dispatch={this.props.dispatch}
 								chartStyle={this.props.chartStyle}
 								wheelArt={this.props.wheelArt}
 								chartDisplay={this.props.chartDisplay}
@@ -293,7 +289,8 @@ class AuxChartMain extends Component{
 							<AstroDraconicLab
 								value={this.props.chart}
 								fields={this.props.fields}   /* 同上:派生快照 meta 源 */
-								height={childHeight}
+								onChange={this.props.onChange}
+								dispatch={this.props.dispatch}
 								chartStyle={this.props.chartStyle}
 								wheelArt={this.props.wheelArt}
 								chartDisplay={this.props.chartDisplay}
@@ -368,6 +365,7 @@ class AuxChartMain extends Component{
 
 						<TabPane tab="巴比伦" key="babylon">
 							<BabylonMain
+								onChange={this.props.onChange}
 								fields={this.props.fields}
 								fieldsAry={this.props.fieldsAry}
 								height={childHeight}
@@ -385,7 +383,8 @@ class AuxChartMain extends Component{
 							<AstroTransformLab
 								value={this.props.chart}
 								fields={this.props.fields}   /* 同上:派生快照 meta 源 */
-								height={childHeight}
+								onChange={this.props.onChange}
+								dispatch={this.props.dispatch}
 								chartStyle={this.props.chartStyle}
 								wheelArt={this.props.wheelArt}
 								chartDisplay={this.props.chartDisplay}
@@ -399,7 +398,8 @@ class AuxChartMain extends Component{
 							<AstroZodiacLab
 								value={this.props.chart}
 								fields={this.props.fields}   /* 同上:派生快照 meta 源 */
-								height={childHeight}
+								onChange={this.props.onChange}
+								dispatch={this.props.dispatch}
 								chartStyle={this.props.chartStyle}
 								wheelArt={this.props.wheelArt}
 								chartDisplay={this.props.chartDisplay}

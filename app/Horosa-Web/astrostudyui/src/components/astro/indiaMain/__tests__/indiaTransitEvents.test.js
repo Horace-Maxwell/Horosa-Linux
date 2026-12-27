@@ -53,7 +53,7 @@ describe('穿界表', ()=>{
 		back.componentWillUnmount();
 	});
 
-	test('换了过运日期,回来要重算', async ()=>{
+	test('换了过运日期，回来要重算', async ()=>{
 		const memo = {};
 		const first = page({ ...PROPS, memo });
 		first._mounted = true;
@@ -71,6 +71,6 @@ describe('穿界表', ()=>{
 		inst.state = { ...inst.state, failed: true, loading: true };
 		expect(emptyText(inst)).toBe('计算中...');
 		inst.state = { ...inst.state, loading: false };
-		expect(emptyText(inst)).toBe('计算失败,稍后会自动重试');
+		expect(emptyText(inst)).toBe('计算失败，稍后会自动重试');
 	});
 });

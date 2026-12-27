@@ -5,14 +5,15 @@
     python3 linux-adaptations/wording.py --check    只查:还有没改到的就退出 1(CI / apply.sh --check 用)
     python3 linux-adaptations/wording.py --left     列出改写后仍带 Mac 字样的行(人工过目用,不影响退出码)
 
-为什么是「规则改写」而不是补丁:这类文字散在几十个源文件和三张对照表里(简体源文 → 繁体表 / 英文表都以简体原文为键),
-一处一个补丁每次跟 Mac 同步都要冲突。规则是纯文本替换:同一条规则同时改源文、对照表的键和三种语言的值,
+为什么是「规则改写」而不是补丁:这类文字散在几十个源文件和各语言对照表里(繁体 / 英文 / 日文表都以简体原文为键),
+一处一个补丁每次跟 Mac 同步都要冲突。规则是纯文本替换:同一条规则同时改源文、对照表的键和四种语言的值,
 键和值始终对得上;新上游带来同样的说法时自动跟着改。
 
 规则在 wording_rules.json:
   {"re":   [正则, 替换]}                 与语言无关(快捷键写法:⌘Z → Ctrl+Z)
-  {"hans": [原文, 新文], "hant": [...]}   简体;繁体一栏是上游显示层转换器对同一句的结果(见 README「文案层」),缺省 = 与简体相同
+  {"hans": [原文, 新文], "hant": [...]}   简体;繁体一栏是上游显示层转换器 toHantUi 对同一句的结果(见 README「文案层」),缺省 = 与简体相同
   {"en":   [原文, 新文]}                 英文
+  {"ja":   [原文, 新文]}                 日文
 每条规则都是「改完就不再命中」的(幂等):--check 就是再跑一遍看有没有文件会变。
 
 施加顺序:整文件 → 文案层 → 补丁(补丁以「上游 + 文案层」为底,regen_patch.py 也是这么取底的)。
@@ -31,6 +32,7 @@ SCOPE_GLOBS = [
     "Horosa-Web/astrostudyui/src/**/*.js",
     "Horosa-Web/astrostudyui/src/**/*.json",
     "Horosa-Web/astrostudyui/scripts/shell-page-english.json",
+    "Horosa-Web/astrostudyui/scripts/shell-page-japanese.json",
     "Horosa-Web/astrostudyui/scripts/shell-source-text.js",
     "Horosa_Desktop_Installer/web/*.js",
     "Horosa_Desktop_Installer/web/*.html",
@@ -49,7 +51,7 @@ def load_rules():
         if "re" in item:
             rules.append(("re", re.compile(item["re"][0]), item["re"][1]))
             continue
-        for lang in ("hans", "hant", "en"):
+        for lang in ("hans", "hant", "en", "ja"):
             if lang in item:
                 rules.append(("lit", item[lang][0], item[lang][1]))
     return rules
@@ -90,7 +92,7 @@ def scoped_files():
                 yield p, rel
 
 
-LEFT = re.compile(r"⌘|⌥|macOS|\bMacs?\b|Finder|钥匙串|鑰匙串|[Kk]eychain|\.pkg\b|~/Library|/Users/|系统设置 ›|系統設置 ›|System Settings ›")
+LEFT = re.compile(r"⌘|⌥|macOS|\bMacs?\b|Finder|钥匙串|鑰匙圈|鑰匙串|キーチェーン|[Kk]eychain|\.pkg\b|~/Library|/Users/|系统设置 ›|系統設置 ›|System Settings ›")
 
 
 def main() -> int:

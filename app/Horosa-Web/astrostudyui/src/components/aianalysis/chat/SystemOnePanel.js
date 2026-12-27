@@ -1,10 +1,11 @@
-// 设置卡「决策层(实验)」:TypeSafe System One 的总开关(首开有知情提示)+ 档案(基址 / 模型别名 / 密钥;密钥加密存集成档案、不回显)
+// 设置分类「决策层(实验)」:TypeSafe System One 的总开关(首开有知情提示)+ 档案(基址 / 模型别名 / 密钥;密钥加密存集成档案、不回显)
 // + 测试连接 + 一键校准(随包金标集打用户自己的 key,成绩按真实模型号钉住)+ 每个接入点的分开关(关 / 用 / 影子)+ 阈值 + 用量与决策日志。
-// 纪律:打开本卡不写任何键(只订阅、只读);总开关关着时连 IndexedDB 都不读(关路径零 IO);每个接入点「用」还要过校准与档案两道,卡上如实标状态。
+// 纪律:打开本页不写任何键(只订阅、只读);总开关关着时行都在、变灰不能点,且连 IndexedDB 都不读(关路径零 IO);
+//       每个接入点「用」还要过校准与档案两道,表里如实标状态。右栏 = 选中接入点的说明、外发内容与阈值。
 import React from 'react';
-import { Button, Input, Modal, Select, Tag, Tooltip, message } from 'antd';
+import { Button, Input, Modal, Select, message } from 'antd';
 import { XQInputNumber, XQRadio, XQSwitch } from '../../xq-ui';
-import { AdvCard, AdvStatus, AdvSwitchRow, ADV_SECTION_IDS, advStyles as styles } from './AdvCard';
+import { AdvBlock, AdvCard, AdvEditor, AdvField, AdvGate, AdvGroup, AdvRow, AdvStatus, AdvSwitchRow, ADV_SECTION_IDS, advStyles as styles } from './AdvCard';
 import { isSystemOneEnabled, setSystemOneEnabled, subscribeSystemOnePrefs, getPointMode, setPointMode, readThresholds, setThresholds, isDisclosureAcknowledged, acknowledgeDisclosure, pointOn, pointShadow, isSystemOneProfilePresent } from '../../../utils/systemOne/prefs';
 import { listPoints, POINT_GROUPS, KIND_LABELS } from '../../../utils/systemOne/registry';
 import { getSystemOneProfile, saveSystemOneProfile, removeSystemOneProfile, SYSTEMONE_DEFAULT_BASE_URL } from '../../../integrations/systemOne';
@@ -16,10 +17,8 @@ import { readStats, resetStats, listDecisions, clearDecisions, agreementByPoint,
 import { DEFAULT_TIER_THRESHOLDS } from '../../../utils/systemOne/gate';
 
 export const SYSTEMONE_LOG_ROWS = 20;
-// 接入点表头(短标签,窄栏下不折成竖排)
-const TABLE_HEADS = ['接入点', '分组', '类型', '分开关', '状态', '校准', '一致率'];
-const GROUP_LABEL = {};
-POINT_GROUPS.forEach((g)=>{ GROUP_LABEL[g.key] = g.label; });
+// 接入点表头(短标签,窄栏下不折成竖排);分组写成表里的小标题行
+const TABLE_HEADS = ['接入点', '类型', '分开关', '状态', '校准', '一致率'];
 
 // 接入点分开关的锚
 function modeAnchor(point){
@@ -38,9 +37,9 @@ export function pointStateText(point, { enabled, profile, calibration }){
 	if(!profile){ return '缺档案'; }
 	if(mode === 'shadow'){ return '影子中'; }
 	const rec = calibration && calibration.points ? calibration.points[point.id] : null;
-	if(calibration && calibration.drift){ return '模型号漂移,需重校准'; }
+	if(calibration && calibration.drift){ return '模型号漂移，需重校准'; }
 	if(!rec){ return '待校准'; }
-	return rec.passed ? '生效' : `校准未过:${rec.reason || ''}`;
+	return rec.passed ? '生效' : `校准未过：${rec.reason || ''}`;
 }
 
 export default function SystemOnePanel(){
@@ -77,8 +76,8 @@ export default function SystemOnePanel(){
 		if(v && !on && !isDisclosureAcknowledged()){
 			const ok = await new Promise((res)=>Modal.confirm({
 				title: '打开「决策层」前请知悉',
-				content: <div style={{ fontSize: 12, lineHeight: 1.7 }}>开启后,你逐个打开的接入点会把<b>最小必要字段</b>(如你已发出的提问原文、被检索到的资料片段、工具名与去掉出生资料的参数)发给 TypeSafe(第三方)做类型化判断;绝不发密钥、档案 id、文件路径、出生资料。密钥加密存在本机,只在发请求时随请求带上,后端不落库、不写日志。任何失败、超时或低置信度都回到现状路径;每个接入点各有分开关,且要先在你的模型号上通过校准才会生效。</div>,
-				okText: '我知道了,打开', cancelText: '取消', onOk: ()=>res(true), onCancel: ()=>res(false),
+				content: <div style={{ fontSize: 12, lineHeight: 1.7 }}>开启后，你逐个打开的接入点会把<b>最小必要字段</b>(如你已发出的提问原文、被检索到的资料片段、工具名与去掉出生资料的参数)发给 TypeSafe(第三方)做类型化判断；绝不发密钥、档案 id、文件路径、出生资料。密钥加密存在本机，只在发请求时随请求带上，后端不落库、不写日志。任何失败、超时或低置信度都回到现状路径；每个接入点各有分开关，且要先在你的模型号上通过校准才会生效。</div>,
+				okText: '我知道了，打开', cancelText: '取消', onOk: ()=>res(true), onCancel: ()=>res(false),
 			}));
 			if(!ok || seq !== toggleSeq.current){ return; }
 			acknowledgeDisclosure();
@@ -106,8 +105,8 @@ export default function SystemOnePanel(){
 			const r = await smokeTestSystemOne();
 			if(seq !== opSeq.current){ return; }
 			setProbe(r);
-			if(r.ok){ message.success(`连接成功:模型 ${r.model || '?'} · ${r.latencyMs} ms`); }
-			else{ message.error(`连接失败:${r.reason}${r.status ? ` · HTTP ${r.status}` : ''}${r.code ? ` · ${r.code}` : ''}`); }
+			if(r.ok){ message.success(`连接成功：模型 ${r.model || '?'} · ${r.latencyMs} ms`); }
+			else{ message.error(`连接失败：${r.reason}${r.status ? ` · HTTP ${r.status}` : ''}${r.code ? ` · ${r.code}` : ''}`); }
 		}finally{ if(seq === opSeq.current){ setBusy(''); } }
 	}
 	async function calibrate(){
@@ -116,7 +115,7 @@ export default function SystemOnePanel(){
 		try{
 			await runCalibration({ progress: (pointId, done, total)=>{ if(seq === opSeq.current){ setProgress({ pointId, done, total }); } } });
 			message.success('校准完成');
-		}catch(e){ message.error(`校准失败:${e && e.message ? e.message : e}`); }
+		}catch(e){ message.error(`校准失败：${e && e.message ? e.message : e}`); }
 		finally{ if(seq === opSeq.current){ setBusy(''); setProgress(null); } }
 	}
 	async function removeProfile(){
@@ -133,103 +132,113 @@ export default function SystemOnePanel(){
 	const stats = readStats();
 	const log = listDecisions().slice(0, SYSTEMONE_LOG_ROWS);
 	const hasProfile = !!profile && isSystemOneProfilePresent();
-	const thTarget = points.find((p)=>p.id === thPoint) || null;
-	const th = thTarget ? effectiveThresholds(thTarget) : null;
-	const thStored = thTarget ? readThresholds(thTarget.id) : {};
+	const thTarget = points.find((p)=>p.id === thPoint) || points[0];   // 右栏总开着一个接入点:没点过就是第一个
+	const th = effectiveThresholds(thTarget);
+	const thStored = readThresholds(thTarget.id);
 	const status = !on ? <AdvStatus>关</AdvStatus> : (hasProfile ? <AdvStatus on tone={calibration && !calibration.drift ? 'good' : 'warn'}>{calibration && !calibration.drift ? `开 · 已校准 ${calibration.model}` : '开 · 待校准'}</AdvStatus> : <AdvStatus on tone="warn">开 · 未配置</AdvStatus>);
+	const others = (k)=>(!!busy && busy !== k) || undefined;   // 同一时刻只许一个在跑;没在跑时给 undefined,总闸才压得住
+	const setTh = (patch)=>{ setThresholds(thTarget.id, patch); bump(); };
+	const aside = (
+		<AdvGate off={!on}>
+			<AdvEditor title="接入点" extra={<AdvStatus>{KIND_LABELS[thTarget.kind] || thTarget.kind}</AdvStatus>}>
+				<Select size="small" className={styles.wFull} placeholder="选一个接入点调阈值" aria-label="接入点" value={thTarget.id} data-systemone-threshold-point="1" onChange={(v)=>setThPoint(v)} options={points.map((p)=>({ value: p.id, label: `${p.id} · ${p.title}` }))} />
+				<div className={styles.preText}>{thTarget.help}</div>
+				<AdvField label="外发"><div className={styles.preText}>{(thTarget.sends || []).map((s, i)=><React.Fragment key={s}>{i ? ' / ' : ''}<span>{s}</span></React.Fragment>)}</div></AdvField>
+				<AdvField inline label="直接采纳 ≥"><XQInputNumber size="small" min={0} max={1} step={0.05} value={th.act} data-systemone-threshold-act="1" className={styles.wNum} onChange={(v)=>setTh({ act: v })} /></AdvField>
+				<AdvField inline label="先确认 ≥"><XQInputNumber size="small" min={0} max={1} step={0.05} value={th.confirm} data-systemone-threshold-confirm="1" className={styles.wNum} onChange={(v)=>setTh({ confirm: v })} /></AdvField>
+				<div><Button size="small" disabled={!Object.keys(thStored).length || undefined} data-systemone-threshold-reset="1" onClick={()=>setTh({ act: null, confirm: null })}>恢复默认</Button></div>
+			</AdvEditor>
+		</AdvGate>
+	);
+	const pointRow = (p)=>{
+		const mode = getPointMode(p.id);
+		const rec = calibration && calibration.points ? calibration.points[p.id] : null;
+		const a = agg[p.id];
+		const state = pointStateText(p, { enabled: on, profile: hasProfile, calibration });
+		const live = mode === 'on' ? pointOn(p.id) : (mode === 'shadow' ? pointShadow(p.id) : false);
+		return (
+			<tr key={p.id} className={p.id === thTarget.id ? styles.tableRowOn : undefined} data-systemone-point={p.id} data-systemone-point-state={live ? 'live' : 'idle'}>
+				<td><button type="button" className={styles.linkBtn} disabled={!on} title={p.help} aria-current={p.id === thTarget.id ? 'true' : undefined} onClick={()=>setThPoint(p.id)}>{p.id} · {p.title}</button></td>
+				<td className={styles.soft}>{KIND_LABELS[p.kind] || p.kind}</td>
+				<td>
+					<XQRadio.Group className={styles.segment} size="small" value={mode} aria-label={p.title} {...modeAnchor(p)} onChange={(e)=>{ setPointMode(p.id, e.target.value); bump(); }}>
+						<XQRadio.Button value="off">关</XQRadio.Button>
+						{p.shadowOnly ? null : <XQRadio.Button value="on">用</XQRadio.Button>}
+						<XQRadio.Button value="shadow">影子</XQRadio.Button>
+					</XQRadio.Group>
+				</td>
+				<td className={live ? '' : styles.soft}>{state}</td>
+				<td className={styles.soft}>{rec ? (rec.passed ? '通过' : (rec.reason || '未过')) : '—'}</td>
+				<td className={styles.soft}>{a && a.total ? `${a.agreed}/${a.total}` : '—'}</td>
+			</tr>
+		);
+	};
+	const pointWords = points.reduce((list, p)=>list.concat([`${p.id} · ${p.title}`, p.title, p.help]), []);
 
 	return (
-		<AdvCard id={ADV_SECTION_IDS.systemone} icon="target" title="决策层(实验)" status={status} span2
-			desc="把一部分「小判断」(该不该拦、像不像软件求助、该不该带帮助文档、资料片段相不相关…)交给专门做类型化判断的模型,回答本身仍由你的聊天模型生成。缺省关 = 与现状逐字节相同;每个接入点各有分开关,失败一律回落原路径。"
+		<AdvCard id={ADV_SECTION_IDS.systemone} title="决策层(实验)" status={status}
+			tip="把一部分「小判断」(该不该拦、像不像软件求助、该不该带帮助文档、资料片段相不相关…)交给专门做类型化判断的模型，回答本身仍由你的聊天模型生成。缺省关 = 与现状逐字节相同；每个接入点各有分开关，失败一律回落原路径。"
+			aside={aside} asideKey={thPoint}
 			data-systemone-panel="1" data-tick={tick}>
-			<AdvSwitchRow title="启用决策层" desc={`开启后按接入点逐个生效(下表);只发最小字段,不发密钥与出生资料;按输入 token 计费(约 $${SYSTEMONE_PRICE_USD_PER_MTOK_INPUT} / 百万 token)。`} checked={on}
-				control={<XQSwitch checked={on} data-systemone-switch="1" onChange={toggle} checkedChildren="开" unCheckedChildren="关" />} />
-			{on ? (
-				<div className={styles.subBody}>
-					<div className={styles.groupLabel}>档案</div>
-					<div className={styles.inline}>
-						<Select size="small" style={{ width: 160 }} value={form.model} data-systemone-model="1" onChange={(v)=>setForm({ ...form, model: v })} options={SYSTEMONE_MODEL_ALIASES.map((m)=>({ value: m, label: m }))} />
-						{profile ? <Tag color="green" style={{ marginInlineEnd: 0 }} data-systemone-status="configured">已配置 · {profile.model}</Tag> : <Tag style={{ marginInlineEnd: 0 }} data-systemone-status="none">未配置</Tag>}
-					</div>
-					<Input size="small" addonBefore="服务地址" data-systemone-baseurl="1" value={form.baseUrl} onChange={(e)=>setForm({ ...form, baseUrl: e.target.value })} placeholder={`留空 = ${SYSTEMONE_DEFAULT_BASE_URL}`} />
-					<Input.Password size="small" addonBefore="密钥" data-systemone-apikey="1" value={form.apiKey} onChange={(e)=>setForm({ ...form, apiKey: e.target.value })} placeholder={profile ? '已存(留空=不改)' : '粘贴 TypeSafe API Key'} />
-					<div className={styles.inline}>
-						<Button size="small" type="primary" loading={busy === 'save'} disabled={!!busy && busy !== 'save'} data-systemone-save="1" onClick={save}>保存</Button>
-						<Button size="small" loading={busy === 'test'} disabled={!profile || formDirty || (!!busy && busy !== 'test')} title={!profile ? '先保存一份配置' : (formDirty ? '测试用的是已保存的配置：表单有未保存改动，请先保存' : '用已保存的配置发一次最小请求')} data-systemone-test="1" onClick={test}>测试连接</Button>
+			<AdvGroup>
+				<AdvSwitchRow k="systemone.enabled" title="启用决策层" desc={`提问片段会发给 TypeSafe（第三方），按输入 token 计费，约 $${SYSTEMONE_PRICE_USD_PER_MTOK_INPUT} / 百万 token`} tip={`开启后按接入点逐个生效(下表)；只发最小字段，不发密钥与出生资料；按输入 token 计费(约 $${SYSTEMONE_PRICE_USD_PER_MTOK_INPUT} / 百万 token)。`} checked={on}
+					control={<XQSwitch checked={on} data-systemone-switch="1" onChange={toggle} checkedChildren="开" unCheckedChildren="关" />} />
+			</AdvGroup>
+			<AdvGate off={!on}>
+				<AdvGroup title="档案" extra={profile ? <AdvStatus tone="good" data-systemone-status="configured">已配置 · {profile.model}</AdvStatus> : <AdvStatus data-systemone-status="none">未配置</AdvStatus>}>
+					<AdvRow k="systemone.model" label="模型" def={SYSTEMONE_DEFAULT_MODEL}><Select size="small" className={styles.wText} value={form.model} data-systemone-model="1" onChange={(v)=>setForm({ ...form, model: v })} options={SYSTEMONE_MODEL_ALIASES.map((m)=>({ value: m, label: m }))} /></AdvRow>
+					<AdvRow k="systemone.baseUrl" label="服务地址" def={SYSTEMONE_DEFAULT_BASE_URL}><Input size="small" className={styles.wText} data-systemone-baseurl="1" value={form.baseUrl} onChange={(e)=>setForm({ ...form, baseUrl: e.target.value })} placeholder={`留空 = ${SYSTEMONE_DEFAULT_BASE_URL}`} /></AdvRow>
+					<AdvRow k="systemone.apiKey" label="密钥"><Input.Password size="small" className={styles.wText} data-systemone-apikey="1" value={form.apiKey} onChange={(e)=>setForm({ ...form, apiKey: e.target.value })} placeholder={profile ? '已存(留空=不改)' : '粘贴 TypeSafe API Key'} /></AdvRow>
+					<AdvBlock k="systemone.save" search={['保存', '测试连接']} className={styles.endRow}>
 						{profile && formDirty ? <span className={styles.soft} data-systemone-dirty="1">表单有未保存改动，测试前请先保存</span> : null}
-						{profile ? <Button size="small" danger data-systemone-delete="1" onClick={removeProfile}>删除配置</Button> : null}
-					</div>
-					{probe ? <div className={styles.soft} data-systemone-probe={probe.ok ? 'ok' : 'fail'}>{probe.ok ? `连接成功:模型 ${probe.model} · ${probe.latencyMs} ms · 输入 ${probe.usage ? probe.usage.inputTokens : 0} token` : `连接失败:${probe.reason}${probe.status ? ` · HTTP ${probe.status}` : ''}${probe.code ? ` · ${probe.code}` : ''}`}</div> : null}
-
-					<div className={styles.groupLabel}>校准</div>
-					<div className={styles.soft}>用随包金标集(每点 ≥ {CALIBRATION_MIN_ITEMS} 条)打你自己的密钥,按真实模型号记成绩;没通过的接入点即使打开也走原路径;回体模型号变了会自动作废、提示重校准。</div>
-					<div className={styles.inline}>
-						<Button size="small" loading={busy === 'calibrate'} disabled={!hasProfile || (!!busy && busy !== 'calibrate')} data-systemone-calibrate="1" onClick={calibrate}>一键校准</Button>
-						{calibration ? <Button size="small" data-systemone-calibration-clear="1" onClick={()=>{ clearCalibration(); message.success('已清除校准记录'); }}>清除校准</Button> : null}
-						{progress ? <span className={styles.soft} data-systemone-progress="1">{progress.done}/{progress.total}{progress.pointId ? ` · ${progress.pointId}` : ''}</span> : null}
-						{calibration ? <span className={styles.soft} data-systemone-calibration={calibration.drift ? 'drift' : 'ok'}>模型 {calibration.model || '?'} · {calibration.at ? calibration.at.slice(0, 16).replace('T', ' ') : ''}</span> : null}
-					</div>
-					{calibration && calibration.drift ? <div className={styles.infoStrip} data-systemone-drift="1">回体里出现了别的模型号「{calibration.drift}」:所有接入点已视为未校准并回落原路径,请重新校准。</div> : null}
-
-					<div className={styles.groupLabel}>接入点</div>
-					<div className={styles.table}>
-						<table className={styles.plainTable}>
-							<thead><tr>{TABLE_HEADS.map((h)=><th key={h}>{h}</th>)}</tr></thead>
-							<tbody>
-								{points.map((p)=>{
-									const mode = getPointMode(p.id);
-									const rec = calibration && calibration.points ? calibration.points[p.id] : null;
-									const a = agg[p.id];
-									const state = pointStateText(p, { enabled: on, profile: hasProfile, calibration });
-									const live = mode === 'on' ? pointOn(p.id) : (mode === 'shadow' ? pointShadow(p.id) : false);
-									return (
-										<tr key={p.id} data-systemone-point={p.id} data-systemone-point-state={live ? 'live' : 'idle'}>
-											<td><Tooltip title={<div>{p.help}<div style={{ marginTop: 4, opacity: 0.8 }}>外发:{(p.sends || []).join(' / ')}</div></div>}><span>{p.id} · {p.title}</span></Tooltip></td>
-											<td>{GROUP_LABEL[p.group] || p.group}</td>
-											<td>{KIND_LABELS[p.kind] || p.kind}</td>
-											<td>
-												<XQRadio.Group className={styles.segment} size="small" value={mode} {...modeAnchor(p)} onChange={(e)=>{ setPointMode(p.id, e.target.value); bump(); }}>
-													<XQRadio.Button value="off">关</XQRadio.Button>
-													{p.shadowOnly ? null : <XQRadio.Button value="on">用</XQRadio.Button>}
-													<XQRadio.Button value="shadow">影子</XQRadio.Button>
-												</XQRadio.Group>
-											</td>
-											<td className={live ? '' : styles.soft}>{state}</td>
-											<td className={styles.soft}>{rec ? (rec.passed ? '通过' : (rec.reason || '未过')) : '—'}</td>
-											<td className={styles.soft}>{a && a.total ? `${a.agreed}/${a.total}` : '—'}</td>
-										</tr>
-									);
+						{probe ? <span className={styles.soft} data-systemone-probe={probe.ok ? 'ok' : 'fail'}>{probe.ok ? `连接成功：模型 ${probe.model} · ${probe.latencyMs} ms · 输入 ${probe.usage ? probe.usage.inputTokens : 0} token` : `连接失败：${probe.reason}${probe.status ? ` · HTTP ${probe.status}` : ''}${probe.code ? ` · ${probe.code}` : ''}`}</span> : null}
+						<Button size="small" loading={busy === 'test'} disabled={!profile || formDirty || others('test')} title={!profile ? '先保存一份配置' : (formDirty ? '测试用的是已保存的配置：表单有未保存改动，请先保存' : '用已保存的配置发一次最小请求')} data-systemone-test="1" onClick={test}>测试连接</Button>
+						<Button size="small" type="primary" loading={busy === 'save'} disabled={others('save')} data-systemone-save="1" onClick={save}>保存</Button>
+					</AdvBlock>
+				</AdvGroup>
+				<AdvGroup title="校准">
+					<AdvRow k="systemone.calibrate" label="一键校准" hint="会用你的密钥发一批测试请求；没通过的接入点打开了也不生效" help={`用随包金标集(每点 ≥ ${CALIBRATION_MIN_ITEMS} 条)打你自己的密钥，按真实模型号记成绩；没通过的接入点即使打开也走原路径；回体模型号变了会自动作废、提示重校准。`}
+						extra={calibration && calibration.drift ? <div className={styles.warnStrip} data-systemone-drift="1">回体里出现了别的模型号「{calibration.drift}」：所有接入点已视为未校准并回落原路径，请重新校准。</div> : null}>
+						<span className={styles.ctl}>
+							{progress ? <span className={styles.soft} data-systemone-progress="1">{progress.done}/{progress.total}{progress.pointId ? ` · ${progress.pointId}` : ''}</span> : null}
+							{calibration ? <span className={styles.soft} data-systemone-calibration={calibration.drift ? 'drift' : 'ok'}>模型 {calibration.model || '?'} · {calibration.at ? calibration.at.slice(0, 16).replace('T', ' ') : ''}</span> : null}
+							{calibration ? <Button size="small" data-systemone-calibration-clear="1" onClick={()=>{ clearCalibration(); message.success('已清除校准记录'); }}>清除校准</Button> : null}
+							<Button size="small" loading={busy === 'calibrate'} disabled={!hasProfile || others('calibrate')} data-systemone-calibrate="1" onClick={calibrate}>一键校准</Button>
+						</span>
+					</AdvRow>
+				</AdvGroup>
+				<AdvGroup title="接入点">
+					<AdvBlock search={pointWords} className={styles.tableRow}>
+						<div className={styles.tableScroll}>
+							<table className={styles.plainTable}>
+								<thead><tr>{TABLE_HEADS.map((h)=><th key={h}>{h}</th>)}</tr></thead>
+								{POINT_GROUPS.map((g)=>{
+									const list = points.filter((p)=>p.group === g.key);
+									return list.length ? <tbody key={g.key}><tr className={styles.tableGroup}><td colSpan={TABLE_HEADS.length}>{g.label}</td></tr>{list.map(pointRow)}</tbody> : null;
 								})}
-							</tbody>
-						</table>
-					</div>
-
-					<div className={styles.groupLabel}>阈值</div>
-					<div className={styles.inline}>
-						<Select size="small" style={{ width: 260 }} placeholder="选一个接入点调阈值" value={thPoint || undefined} data-systemone-threshold-point="1" onChange={(v)=>setThPoint(v)} options={points.map((p)=>({ value: p.id, label: `${p.id} · ${p.title}` }))} />
-						{th ? (
-							<>
-								<span className={styles.soft}>直接采纳 ≥</span>
-								<XQInputNumber size="small" min={0} max={1} step={0.05} value={th.act} data-systemone-threshold-act="1" style={{ width: 90 }} onChange={(v)=>{ setThresholds(thTarget.id, { act: v }); bump(); }} />
-								<span className={styles.soft}>先确认 ≥</span>
-								<XQInputNumber size="small" min={0} max={1} step={0.05} value={th.confirm} data-systemone-threshold-confirm="1" style={{ width: 90 }} onChange={(v)=>{ setThresholds(thTarget.id, { confirm: v }); bump(); }} />
-								<Button size="small" disabled={!Object.keys(thStored).length} data-systemone-threshold-reset="1" onClick={()=>{ setThresholds(thTarget.id, { act: null, confirm: null }); bump(); }}>恢复默认</Button>
-							</>
-						) : null}
-					</div>
-
-					<div className={styles.groupLabel}>用量与日志</div>
-					<div className={styles.inline} data-systemone-stats="1">
-						<span className={styles.soft}>调用 {stats.calls} 次 · 条目 {stats.items} · 失败 {stats.errors} · 输入 {stats.inputTokens} token · 估算 ${stats.estCostUsd.toFixed(4)}{stats.lastModel ? ` · 最近模型 ${stats.lastModel}` : ''}</span>
+							</table>
+						</div>
+					</AdvBlock>
+				</AdvGroup>
+				<AdvGroup title="用量与日志">
+					<AdvRow k="systemone.stats" label="用量" data-systemone-stats="1" hint={<>调用 {stats.calls} 次 · 条目 {stats.items} · 失败 {stats.errors} · 输入 {stats.inputTokens} token · 估算 ${stats.estCostUsd.toFixed(4)}{stats.lastModel ? ` · 最近模型 ${stats.lastModel}` : ''}</>}>
 						<Button size="small" data-systemone-stats-reset="1" onClick={()=>{ resetStats(); bump(); }}>清零</Button>
-						<Button size="small" disabled={!log.length} data-systemone-log-clear="1" onClick={()=>{ clearDecisions(); bump(); }}>清日志</Button>
-					</div>
-					<ul className={styles.probeList} data-systemone-log="1">
-						{log.map((r, i)=>(<li key={`${r.at}-${i}`} className={styles.mono}>{r.at.slice(11, 19)} {r.pointId} {r.source}{r.confidence !== null ? ` c=${r.confidence.toFixed(2)}` : ''}{r.agree === null ? '' : (r.agree ? ' 同' : ' 异')}{r.reason ? ` ${r.reason}` : ''} {r.latencyMs !== null ? `${r.latencyMs}ms` : ''}</li>))}
-						{!log.length ? <li className={styles.soft}>本次会话还没有决策记录(日志只在内存,不存 state 原文)</li> : null}
-					</ul>
-				</div>
-			) : null}
+					</AdvRow>
+					<AdvRow label="日志" extra={(
+						<ul className={styles.probeList} data-systemone-log="1">
+							{log.map((r, i)=>(<li key={`${r.at}-${i}`} className={styles.mono}>{r.at.slice(11, 19)} {r.pointId} {r.source}{r.confidence !== null ? ` c=${r.confidence.toFixed(2)}` : ''}{r.agree === null ? '' : (r.agree ? ' 同' : ' 异')}{r.reason ? ` ${r.reason}` : ''} {r.latencyMs !== null ? `${r.latencyMs}ms` : ''}</li>))}
+							{!log.length ? <li className={styles.soft}>本次会话还没有决策记录</li> : null}
+						</ul>
+					)}>
+						<Button size="small" disabled={!log.length || undefined} data-systemone-log-clear="1" onClick={()=>{ clearDecisions(); bump(); }}>清日志</Button>
+					</AdvRow>
+				</AdvGroup>
+				{profile ? (
+					<AdvGroup title="删除">
+						<AdvRow k="systemone.delete" label="档案" hint="密钥一起删掉"><Button size="small" danger data-systemone-delete="1" onClick={removeProfile}>删除配置</Button></AdvRow>
+					</AdvGroup>
+				) : null}
+			</AdvGate>
 		</AdvCard>
 	);
 }

@@ -3,20 +3,23 @@
 // 本文件原位置换成调用它的表达式。读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
 import { registerNavPages } from '../utils/navCatalog';
 import CommandCenter from '../components/command/CommandCenter';
-import { DIRECTION_SUBS } from '../components/common/quickDockTargets';
+import { subPagesOf } from '../utils/commands/subPages';
 import React from 'react';
 import { connect  } from 'dva';
 
 // R4-B2:切页签 300ms 后武装 ±depth 步进预取((c) 时机)+ 手势起点技法归属。
 import { armStepPrefetch } from '../utils/stepPrefetchArm';
 import { setCurrentTechnique } from '../utils/perfMark';
-import DateTime from '../components/comp/DateTime';
 import AstroChartMain from '../components/astro/AstroChartMain';
 import TechniqueErrorBoundary from '../components/common/TechniqueErrorBoundary';
 import { makeLazyBoundary } from '../utils/lazyBoundary';
-import { noteFirstChart } from '../utils/afterFirstChart';
 import { orderByUsage, recordTechniqueVisit } from '../utils/techUsage';
 import { clientToFixed } from '../utils/zoomDomain';
+import { updatingBadgeKeepEnabled } from '../utils/perfFlags';
+import { applyCondToFields } from '../utils/chartCondFields';
+
+// 全局「更新中」徽标闲时的初始样式(同一引用:显隐由下面的布局效果直接写,重渲不回写)
+const UPDATING_BADGE_IDLE = { display: 'none' };
 
 // 流畅度:可预取的 lazy —— 启动仍只载首包(快),首屏就绪后空闲时段后台预载全部技法 chunk,
 // 用户切任何技法时模块早已就绪(零等待)。preload 引用同一 factory,React.lazy 缓存同一 promise。
@@ -56,7 +59,7 @@ function startIdlePreload(){
 		if(!fs.length) return;
 		// 🔴 预载失败绝不全静默:模块顶层炸(如 strip 悬空引用)首爆就在这里,吞掉后 webpack
 		// 中毒缓存会让后续点击伪装成「Lazy chunk resolved empty」,真因极难排查(v3.6.0 实案)。
-		Promise.all(fs.map((f)=>Promise.resolve().then(f).catch((e)=>console.warn('[lazy-preload] 技法模块预载失败(点击该技法时会再报):', e)))).finally(()=>{
+		Promise.all(fs.map((f)=>Promise.resolve().then(f).catch((e)=>console.warn('[lazy-preload] 技法模块预载失败(点击该技法时会再报)：', e)))).finally(()=>{
 			if(typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function'){
 				window.requestIdleCallback(next, { timeout: 3000 });
 			}else{
@@ -66,13 +69,14 @@ function startIdlePreload(){
 	};
 	// 首帧后 1s 再开始(原 2s;预载走 requestIdleCallback 空闲档,不与首屏交互抢主线程,
 	// 提前 1s = 高频技法更早就绪;首屏回归由 ladder 账本把关)。
-	setTimeout(()=>{
+	// 到点时首张盘还没画出来(慢机器 / 后端刚起)就再等它一下,预载不插在排盘前面。
+	setTimeout(()=>afterFirstChart().then(()=>{
 		if(typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function'){
 			window.requestIdleCallback(next, { timeout: 3000 });
 		}else{
 			setTimeout(next, 300);
 		}
-	}, 1000);
+	}), 1000);
 }
 
 // 3D 星盘动态化(首包瘦身):babylon 系重组件不入主包;lazyPreloadable 自带 Suspense+错误边界,并进 idle 预取队列(用户点击时通常已就绪)。
@@ -87,8 +91,9 @@ const AstroDirectMain = lazyPreloadable(() => import('../components/direction/As
 const ChartMemo = lazyPreloadable(() => import('../components/comp/ChartMemo'), { order: 3 });
 import FreezeInactive from '../components/comp/FreezeInactive';
 import { markWebLedger, markStaticCacheStats } from '../utils/startupLedger';
+import { afterFirstChart, signalFirstChart, signalFirstChartVisible } from '../utils/afterFirstChart';
 import { saveBootChartSnapshot } from '../utils/bootChartRestore';   // 温启直接显示上次的盘:每次出盘落快照   // 前端启动账本
-import { AUX_SUBTABS, CNYIBU_SUBTABS, CNTRADITION_SUBTABS, ZERI_SUBTABS, RELATIVE_SUBTABS, recallSubTab } from '../constants/SubTabRegistry';
+import { AUX_SUBTABS, CNYIBU_SUBTABS, CNTRADITION_SUBTABS, ZERI_SUBTABS, RELATIVE_SUBTABS, CALENDAR_SUBTABS, SHUSUAN_SUBTABS, MINGOTHER_SUBTABS, SUBTAB_GROUPS, recallSubTab, rememberSubTab } from '../constants/SubTabRegistry';
 const JieQiChartsMain = lazyPreloadable(() => import('../components/jieqi/JieQiChartsMain'), { order: 2, navKey: 'jieqichart' });
 const CnTraditionMain = lazyPreloadable(() => import('../components/cntradition/CnTraditionMain'), { order: 2, navKey: 'cntradition' });
 const CnYiBuMain = lazyPreloadable(() => import('../components/cnyibu/CnYiBuMain'), { order: 2, navKey: 'cnyibu' });
@@ -114,7 +119,6 @@ const DunJiaMain = lazyPreloadable(() => import('../components/dunjia/DunJiaMain
 const TaiYiMain = lazyPreloadable(() => import('../components/taiyi/TaiYiMain'), { order: 1, navKey: 'taiyi' });
 const ShuSuanMain = lazyPreloadable(() => import('../components/shusuan/ShuSuanMain'), { order: 2, navKey: 'shusuan' });
 const MingOtherMain = lazyPreloadable(() => import('../components/mingother/MingOtherMain'), { order: 2, navKey: 'mingother' });
-import * as AstroConst from '../constants/AstroConst';
 import {convertToArray} from '../utils/helper';
 import { syncChartPalette } from '../utils/appearance';
 import XQIcon from '../components/xq-icons';
@@ -180,18 +184,18 @@ const navigationPages = [
     { label: '辅盘', key: 'auxchart', icon: 'aux', group: '命', keywords: '卜卦盘 择日盘 世俗盘 十三分盘 十二分盘 调波盘 谐波盘 龙盘 中点盘 量化盘 汉堡盘 占星地图 星体地图 astrocartography ACG 重置盘 骰子 卜卦 择日 巴比伦 美索不达米亚 楔文 微黄道 泥板' },
     { label: '合盘', key: 'relativechart', icon: 'composite', group: '命', keywords: '合盘 关系盘 比较盘 组合盘 影响盘 时空中点盘 马克斯盘 关系量化 中点合成 synastry composite davison marks' },
     { label: '数算', key: 'shusuan', icon: 'quickPrimary', group: '命', keywords: '邵子神数 铁板神数 河洛理数 参评数 北极神数 南极神数 蠢子数 神数正传 大定神数 条文 秘数 十二辟卦 太玄玉景 起数' },
-    { label: '其他', key: 'mingother', icon: 'other', group: '命', keywords: '演禽 仙禽 策天 策天飞星 一掌经 掌经 十二星 六道 yizhangjing 诸方 玛雅历 十三月亮历 人类图 灵名 zhufang 东亚 藏历 藏占 八卦 九宫 蒙古 算命学 九星气学 洛书 易卦星盘 dongya' },
+    { label: '其他', key: 'mingother', icon: 'other', group: '命', keywords: '演禽 仙禽 策天 策天飞星 一掌经 掌经 十二星 六道 yizhangjing 诸方 玛雅历 十三月亮历 人类图 灵名 zhufang 东亚 藏历 藏占 八卦 九宫 蒙古 算命学 九星气学 洛书 五运六气 运气 司天 在泉 易卦星盘 dongya wuyun 姓名 姓名学 五格 五格剖象 三才 八十一数 测名 起名 改名 比名 选名 熊崎 xingming' },
     { label: '三式', key: 'sanshiunited', icon: 'sanshi', group: '卜', keywords: '三式合一 六壬 奇门 太乙' },
     { label: '六壬', key: 'liureng', icon: 'liureng', group: '卜', keywords: '大六壬 六壬 三传 四课 神煞 七政' },
     { label: '遁甲', key: 'dunjia', icon: 'qimen', group: '卜', keywords: '奇门遁甲 奇门 法奇门' },
-    { label: '六爻', key: 'guazhan', icon: 'liuyao', group: '卜', keywords: '六爻 纳甲 卜卦 摇卦 装卦' },
+    { label: '六爻', key: 'guazhan', icon: 'liuyao', group: '卜', keywords: '六爻 纳甲 卜卦 摇卦 装卦 梅花 梅花易数 体用 互卦 数字起卦' },
     { label: '太乙', key: 'taiyi', icon: 'taiyi', group: '卜', keywords: '太乙神数 太乙' },
     { label: '分至', key: 'jieqichart', icon: 'solstice', group: '卜', keywords: '节气盘 分至 二分二至' },
     { label: '风水', key: 'fengshui', icon: 'fengshui', group: '卜', keywords: '风水 纳气盘 八卦阳宅 阳宅 理气 罗盘 八宅 大游年 东西四宅 门主灶 玄空 玄空飞星 兼向 替卦 三合 十二长生 水法 立向 黄泉 拨砂 穿山 透地 分金 金锁玉关 过路阴阳 乾坤国宝 龙门八局 紫白 紫白飞星 辅星水法 翻卦 净阴净阳 纳甲 玄空大卦 六十四卦 卦运 形势 峦头 龙穴砂水向 择日 造命 太岁 三煞 岁破 坐向 元运 玄空六法 谈养吾 零正 雌雄 金龙 挨星 城门 命理派 以命配宅 罗盘 罗经 三针 正针 中针 缝针 天池 圆图 补龙 相主 定穴 倒杖 五黄分运 兼向度界 大玄空 单盘挨星 正神 零神 父母星 合局 反局 拨水入零堂 水破令星 上山下水 水龙 平洋 平洋龙 坐水骑龙 挟龙倚水 向水攀龙 息道 漏道 干水 支水 湖荡 曲水朝堂 化煞 改造化煞 形煞 气煞 枪煞 天堑煞 反弓煞 尖射煞 孤阳煞 孤阴煞 辐射煞 廉贞煞 补偏救弊 镇物 石敢当 葫芦 六帝钱 黄黑煞 斗牛煞 交剑煞 紫黄毒药 阴神满地 令星煞 阳宅判断 峦头断 外六事 内六事 峤星 客星 飞太岁 选宅 室内凶局 用事 紫白择日 斗首 元辰 武财 廉子 贪狼 破鬼' },
     { label: '塔罗', key: 'tarot', icon: 'tarot', group: '卜', keywords: '塔罗 tarot 韦特 RWS 马赛 托特 Thoth 雷诺曼 Lenormand 埃及塔罗 扑克占卜 大牌 小牌 权杖 圣杯 宝剑 星币 凯尔特十字 牌阵 日课 逆位 宫廷牌 定局 计时' },
-    { label: '其他', key: 'cnyibu', icon: 'other', group: '卜', keywords: '金口诀 五兆 太玄 荆诀 神易数 皇极经世 宿占 统摄法 地占 天文地占 护盾盘 判官 调和者 16图形 盾牌盘 四片盘 Hakata 异或表盘 Sikidy 皇极轨策 轨策 策数 轨数 万物数 周易数 梅花易数 体用 互卦 三要十应 大定神数 元会运世 邵子 小成图 小成圖 股市卦 飞宫小奇门 小奇门 飞宫 小六壬 掌诀 大安 留连 速喜 赤口 小吉 空亡 灵棋经 灵棋 靈棋 十二棋 灵棋卜 掷棋 棋卦 东方朔' },
+    { label: '其他', key: 'cnyibu', icon: 'other', group: '卜', keywords: '金口诀 五兆 太玄 荆诀 神易数 皇极经世 宿占 统摄法 地占 天文地占 护盾盘 判官 调和者 16图形 盾牌盘 四片盘 Hakata 异或表盘 Sikidy 皇极轨策 轨策 策数 轨数 万物数 周易数 梅花易数 体用 互卦 三要十应 大定神数 元会运世 邵子 小成图 小成圖 股市卦 飞宫小奇门 小奇门 飞宫 小六壬 掌诀 大安 留连 速喜 赤口 小吉 空亡 灵棋经 灵棋 靈棋 十二棋 灵棋卜 掷棋 棋卦 东方朔 灵签 靈籤 关帝灵签 求签 抽签 掷筊 圣筊 签诗 解签' },
     { label: 'AI分析', key: 'aianalysis', icon: 'ai', group: '工具', keywords: AI_NAV_KEYWORDS },
-    { label: '天文馆', key: 'planetarium', icon: 'globe', group: '工具', keywords: '天文馆 星空 观星 星图 babylon' },
+    { label: '天文馆', key: 'planetarium', icon: 'globe', group: '工具', keywords: '天文馆 星空 观星 星图 星座 星官 行星 月亮 日食 月食 流星雨 planetarium stellarium' },
     { label: '黄历', key: 'calendar', icon: 'calendar', group: '工具', keywords: '黄历 农历 老黄历 择日 宜忌 节气' },
     { label: '辅助', key: 'cntradition', icon: 'support', group: '工具', keywords: '辅助 工具 八卦类象 类象 卦象 十二串宫 十二宫 八字规则 规则速查' },
     { label: '玄学史', key: 'xuanshi', icon: 'other', group: '工具', keywords: '玄学史 历史 星象 天象 列传 朝代 地图 关系 二十四史 野载 正史 omen 玄史 中国玄学史' },
@@ -227,13 +231,6 @@ function preloadNavByLabel(label){
 
 // 占星主面板「相关技法」快捷入口 —— 纯静态数据,hoist 到模块级(每次 render 复用同一引用),
 // 避免内联字面量每帧换引用击穿下游 sCU/memo(配合 B 层重组件 sCU 真生效)。
-const ASTROCHART_FEATURE_LINKS = [
-    { label: '星运', key: 'direction', desc: '推运、返照与时序' },
-    { label: '辅盘', key: 'auxchart', desc: '量化、十三分与地图' },
-    { label: '合盘', key: 'relativechart', desc: '关系与组合分析' },
-    { label: '分至', key: 'jieqichart', desc: '节气与太阳时点' },
-];
-
 const fullHeightWorkspaceTabs = new Set([
     'astrochart',
     'direction',
@@ -369,9 +366,14 @@ function AstroIndex({dispatch, astro, app, user, rules, }){
     // 双闸:horosa.perf.idleWarmQueue(总)/ horosa.perf.dataWarmTasks(细)。失败静默。
     // 首张盘已提交(chartObj 首次带 chartId 的 commit 之后;只记一次)
     React.useEffect(()=>{
-        if(chartObj && chartObj.chartId){ markWebLedger('web.first_chart_paint'); noteFirstChart(); }
+        if(chartObj && chartObj.chartId){ markWebLedger('web.first_chart_paint'); signalFirstChart(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [chartObj && chartObj.chartId]);
+    // 开机首张盘先画出引擎给的那一份(正式结果还在路上):只交给占星主页,正式结果一到即换。盘已可见 → 遮罩可以撤
+    const bootEarly = !chartObj && currentTab === 'astrochart' ? astro.bootEarly : null;
+    React.useEffect(()=>{
+        if(bootEarly){ markWebLedger('web.first_chart_provisional'); signalFirstChartVisible(); }
+    }, [bootEarly]);
     // 温启直接显示上次的盘:每次出盘(chartObj 换代)把当前 fields + 页签按载入命盘 record 口径落快照
     // (deferredStorage 空闲写;桌面壳 / 开关 / 合法性全在 util 内裁决;快照是优化,任何异常不许碰出盘主流程)
     React.useEffect(()=>{
@@ -414,8 +416,10 @@ function AstroIndex({dispatch, astro, app, user, rules, }){
     const dispatchRef = React.useRef(dispatch);
     dispatchRef.current = dispatch;
     const applySubTab = React.useCallback((key, subTab) => {
-        const allowed = { cntradition: CNTRADITION_SUBTABS, cnyibu: CNYIBU_SUBTABS, auxchart: AUX_SUBTABS, zeri: ZERI_SUBTABS, direction: DIRECTION_SUBS.map((d) => d.sub) }[key];
+        const groups = { ...SUBTAB_GROUPS };
+        const allowed = groups[key];
         if(subTab && allowed && allowed.indexOf(subTab) >= 0){
+            rememberSubTab(key, subTab, allowed);   // 那一页还没挂上时,挂上那一刻按这个记忆落位
             dispatchRef.current({ type: 'astro/save', payload: { currentSubTab: subTab } });
             return { applied: true, allowed: true };
         }
@@ -426,9 +430,10 @@ function AstroIndex({dispatch, astro, app, user, rules, }){
     React.useEffect(() => {
         const onNav = (e) => {
             const key = e && e.detail && e.detail.key;
-            if(key && typeof changeTabRef.current === 'function'){ changeTabRef.current(key); }
+            if(!navigationPages.some((p) => p.key === key)){ return; }   // 不认识的页面名不跳:跳过去是一张空页
+            if(typeof changeTabRef.current === 'function'){ changeTabRef.current(key); }
             const subTab = e && e.detail && e.detail.subTab;
-            if(key && subTab){ applySubTabRef.current(key, subTab); }
+            if(subTab){ applySubTabRef.current(key, subTab); }
         };
         window.addEventListener('horosa:navigate', onNav);
         return () => window.removeEventListener('horosa:navigate', onNav);
@@ -439,9 +444,10 @@ function AstroIndex({dispatch, astro, app, user, rules, }){
     routeRef.current = { tab: currentTab, subTab: currentSubTab };
     React.useEffect(() => registerWorkspaceUi({
         listRoutes: () => navigationPages.map((p) => ({ key: p.key, label: p.label, group: p.group })),
+        listSubTabs: (key) => subPagesOf(key),
         currentRoute: () => ({ tab: routeRef.current.tab || null, subTab: routeRef.current.subTab || null }),
         navigate: (key, subTab) => {
-            if(!navigationPages.some((p) => p.key === key) || typeof changeTabRef.current !== 'function'){ return { ok: false, message: `没有这个技法页:${key}` }; }
+            if(!navigationPages.some((p) => p.key === key) || typeof changeTabRef.current !== 'function'){ return { ok: false, message: `没有这个技法页：${key}` }; }
             changeTabRef.current(key);
             const r = applySubTabRef.current(key, subTab);
             if(r.applied){ return { ok: true, tab: key, subTab }; }
@@ -487,6 +493,12 @@ function AstroIndex({dispatch, astro, app, user, rules, }){
             // 合盘:沿用旧 currentSubTab 曾把辅盘的 germanytech 带进来(页头帮助显示量化盘手册);
             //   同其它组走「合法 → 宿主记忆 → 首档」回落(AstroRelative 挂载/切子页签时 rememberSubTab)。
             nextSubTab = recallSubTab('relativechart', RELATIVE_SUBTABS, currentSubTab, 'Comp');
+        }else if(key === 'calendar'){
+            nextSubTab = recallSubTab('calendar', CALENDAR_SUBTABS, currentSubTab, 'nongli');
+        }else if(key === 'shusuan'){
+            nextSubTab = recallSubTab('shusuan', SHUSUAN_SUBTABS, currentSubTab, 'shaozi');
+        }else if(key === 'mingother'){
+            nextSubTab = recallSubTab('mingother', MINGOTHER_SUBTABS, currentSubTab, 'cetian');
         }else if(key === 'direction'){
             nextSubTab = currentSubTab;   // 星运页挂载即回写子页签(AstroDirectMain)
         }
@@ -531,97 +543,25 @@ function AstroIndex({dispatch, astro, app, user, rules, }){
 
     }
 
-    // horosa_change_cond_no_mutate_v1(R4-B5,FE-18)—— 就地变异根治。
-    // 旧写法 `{...fields}` **只拷了顶层**:`flds.date` 与 `fields.date` 是同一个对象,
-    // `flds.date.value = x` 改的是 state 里那个对象本身 ⇒ 「旧 fields」与「新 fields」的
-    // 嵌套对象引用完全相同,任何按引用比较的 React.memo / shouldComponentUpdate 都会判
-    // 「没变」而跳过重渲(或反过来:整树重渲,因为顶层引用永远是新的)。这正是渲染
-    // 优化的**前提** —— 不修它,后面加多少 memo 都是白加。
-    // setFld 一律产出**新对象**;`{...(prev || {name:[name]})}` 保留原有 name 数组与其它
-    // 键,value 立即覆盖 ⇒ 与旧代码那几处「不存在则以默认值新建再赋值」逐字段等价。
-    const setFld = (obj, name, value) => {
-        obj[name] = { ...(obj[name] || { name: [name] }), value };
-        return obj[name];
-    };
 
     // AI 助手工具桥:当前盘口径改写只走 changeCond 正门(函数声明提升,注册在定义前合法)
     // 界面简繁读写也挂桥上:工具层不许直接导入显示层 scriptMode(scriptLayerBoundary),经桥调用
     registerWorkspaceBridge({ changeCond, dispatch, scriptModeRead: currentScriptMode, scriptModeWrite: setScriptMode });
     function changeCond(values){
         let flds = {
-            ...fields,
+            ...(bootEarly ? bootEarly.fields : fields),   // 开机先画的盘上改设置 = 改这张盘
         };
         if(values.nohook){
             flds.nohook = true;
         }
 
-        if(values.tm !== undefined && values.tm != null){
-            let birth = values.tm;
-            setFld(flds, 'date', birth.clone());
-            setFld(flds, 'time', birth.clone());
-            setFld(flds, 'ad', birth.ad);
-            // zone 兜底链:DateTime 缺 zone 时保留原 fields 值,双双缺失落 +08:00 ——
-            // 任何一环 undefined 直写会让请求丢 zone 键(Java miss.zone)且污染持久 fields。
-            setFld(flds, 'zone', birth.zone || (flds.zone && flds.zone.value) || '+08:00');
-        }
-
-        if(values.hsys !== undefined && values.hsys !== null){
-            setFld(flds, 'hsys', values.hsys);
-        }
-        if(values.zodiacal !== undefined && values.zodiacal !== null){
-            setFld(flds, 'zodiacal', values.zodiacal);
-        }
-        if(values.siderealAyanamsa !== undefined && values.siderealAyanamsa !== null){
-            setFld(flds, 'siderealAyanamsa', values.siderealAyanamsa);
-        }
+        applyCondToFields(flds, values);
+        // 界系 / 三分体系另有一份界面记忆,跟着同步(与显示设置里单改一致)
         if(values.termsVariant !== undefined && values.termsVariant !== null){
-            // 界系：流派预设(G20)一次性带入界 → 写 fields.termsVariant，由 fieldsToParams 条件透传(0 不下发，零回归)。
-            // 同时同步 app.termsVariant(界系 UI 记忆，与 ChartDisplaySelector 单改一致)。
-            setFld(flds, 'termsVariant', values.termsVariant);
             dispatch({ type: 'app/save', payload: { termsVariant: values.termsVariant } });
         }
         if(values.triplicity !== undefined && values.triplicity !== null){
-            // 三分集(G20-P2)：流派预设带入 → 写 fields.triplicity，由 fieldsToParams 条件透传(Dorothean 不下发，零回归)。
-            // 后端 push_request_trip 据此换尊贵表;同步 app.tripSystem(三分显示，与 G14 选择器一致)。
-            setFld(flds, 'triplicity', values.triplicity);
             dispatch({ type: 'app/save', payload: { tripSystem: values.triplicity } });
-        }
-        // 流派全维分化三项(P1-D1)：预设一次性带入 → 写 fields，由 fieldsToParams 条件透传(默认值不下发，零回归)。
-        // 🔴 changeCond 是显式白名单：不在此登记的键会被静默丢弃(选档后该维不生效)。
-        if(values.lotReversal !== undefined && values.lotReversal !== null){
-            setFld(flds, 'lotReversal', values.lotReversal);
-        }
-        if(values.sectBuffer !== undefined && values.sectBuffer !== null){
-            setFld(flds, 'sectBuffer', values.sectBuffer);
-        }
-        if(values.orbs !== undefined){
-            // 相位模型：degree 档写 moiety 容许度差异项；whole 档传 null ⇒ 据实清空(回默认表、不下发)。
-            // 🔴 传 undefined 会被本行 !==undefined 判定跳过 → 切回默认档时 moiety 残留、流派反查误判。
-            setFld(flds, 'orbs', values.orbs === null ? undefined : values.orbs);
-        }
-        if(values.lotsDocReverse !== undefined){
-            // 点公式文档口径(婚姻男女/子女/朋友/疾病)：不反转档带 1；其余档显式 0 ⇒ fieldsToParams 不下发。
-            setFld(flds, 'lotsDocReverse', values.lotsDocReverse);
-        }
-        if(values.lon !== undefined && values.lon !== null){
-            setFld(flds, 'lon', values.lon);
-            setFld(flds, 'lat', values.lat);
-            setFld(flds, 'gpsLon', values.gpsLon);
-            setFld(flds, 'gpsLat', values.gpsLat);
-        }
-        if(values.pos !== undefined){
-            // 经纬度查找选点带回的地名 → 写 fields.pos(显示于「地点」+ 随盘储存 + 进 AI 快照);
-            // 空串=据实清空(地图裸点逆地理失败/手输经纬无地名),不带 pos 键=仅改时区不动地名。
-            setFld(flds, 'pos', `${values.pos || ''}`);
-        }
-        if(values.southchart !== undefined && values.southchart !== null){
-            setFld(flds, 'southchart', values.southchart);
-        }
-        if(flds.lat && flds.lat.value >= 0){
-            let lat = flds.lat.value;
-            if(lat.toLowerCase().indexOf('n') >= 0){
-                setFld(flds, 'southchart', 0);
-            }
         }
 
         // 「新盘种子」收在写共用字段的这个口子上:本命主页 / 合盘 / 希腊 · 十二分盘流派预设 / 3D / 汉堡中点 / 七政等
@@ -638,16 +578,12 @@ function AstroIndex({dispatch, astro, app, user, rules, }){
                 // 步进方向提示(WP-P1):effect 内剥离后驱动「下一步」预取,绝不落 state.fields
                 ...(values.step ? { __stepHint: values.step } : {}),
             };
-            // 防抖改形(极速化大修 WP-E):leading 立发 + trailing 合并 —— 单次操作 0ms 起跑
-            // (旧式纯 trailing 每次白等 180ms);连点首发立即、中间全并、末发 trailing 兜底;
-            // 乱序由 fetchByFields 的 epoch 兜。调度器独立成 utils/timeDispatchScheduler
-            // (index.js 闭包无法 fake-timers 单测;开关 horosa.perf.leadingDebounce 在其内)。
-            scheduleUnconfirmedTimeDispatch((payload)=>{
-                dispatch({
-                    type: 'astro/fetchByFields',
-                    payload,
-                });
-            }, queuedPayload);
+            // 单次操作立即派发;连点 / 拖动时上一张盘落定就发最新一份(派发函数必须把 dispatch 的 promise 交回去,
+            // 调度器靠它知道落定);乱序由 fetchByFields 的提交代次兜。节奏与开关见 utils/timeDispatchScheduler。
+            scheduleUnconfirmedTimeDispatch((payload)=>dispatch({
+                type: 'astro/fetchByFields',
+                payload,
+            }), queuedPayload);
             return flds;
         }
 
@@ -709,14 +645,27 @@ function AstroIndex({dispatch, astro, app, user, rules, }){
             if(!stage && main && vis(main)){ stage = main; }
             if(stage){
                 const r = stage.getBoundingClientRect();
+                // 最右边是一列技法名 / 页签时让到它左边:不压住名字
+                let edge = r.right;
+                Array.from(document.querySelectorAll('.ant-tabs-right > .ant-tabs-nav')).filter((x)=>x.offsetParent !== null).map((x)=>x.getBoundingClientRect())
+                    .sort((a, b)=>b.right - a.right).forEach((b)=>{ if(b.width > 0 && b.left < edge && b.right > edge - 24 && b.left > r.left){ edge = b.left; } });
                 // r 与 innerWidth 同属 rect 域(计算自洽);徽标 .horosa-workspace-updating
                 // 是 position:fixed,style 属 CSS 域 ⇒ 写回换算。壳缩放=1 时恒等。
                 el.style.top = Math.round(clientToFixed(r.top + 10)) + 'px';
-                el.style.right = Math.round(clientToFixed(window.innerWidth - r.right + 12)) + 'px';
+                el.style.right = Math.round(clientToFixed(window.innerWidth - edge + 12)) + 'px';
                 el.style.left = 'auto';
             }
         }catch(e){ /* 定位失败回退 CSS 默认位置 */ }
     };
+    // 徽标常驻在同一个位置、只切显隐:随请求挂载 / 卸载会让外壳里「首子 / 独子」一类选择器来回翻转,
+    // 每次请求整页样式重算两遍。闲时 display:none 且不留字;请求中每次重渲照旧重新量位置。
+    const keepUpdatingBadge = updatingBadgeKeepEnabled();
+    const updatingBadgeRef = React.useRef(null);
+    React.useLayoutEffect(()=>{
+        const el = updatingBadgeRef.current;
+        if(!keepUpdatingBadge || !el){ return; }
+        if(loading){ positionUpdatingBadge(el); }else if(el.style.display !== 'none'){ el.style.display = 'none'; }
+    });
 
     // horosa_convert_memo_v1(R4-B7/C15):五个 convertToArray 按源对象身份 memo——收益不在计算本身
     // (浅遍历微秒级),在【数组引用稳定】:aryfields 每 render 新数组 → 下游组件凡以 fieldsAry 为
@@ -742,23 +691,27 @@ function AstroIndex({dispatch, astro, app, user, rules, }){
 		<div style={idxstyle}>
         {/* [连续调整不打断] 去满屏压暗遮罩:请求进行中改为右上角非阻塞「更新中…」小徽标;
             盘面 keep-stale(各技法本就在重算时保留旧盘态,不清空),故调时间可连续不闪。 */}
-        {loading ? <div className="horosa-workspace-updating" ref={positionUpdatingBadge}>{tip || '更新中…'}</div> : null}
+        {keepUpdatingBadge
+            ? <div className="horosa-workspace-updating" ref={updatingBadgeRef} style={UPDATING_BADGE_IDLE}>{loading ? (tip || '更新中…') : null}</div>
+            : (loading ? <div className="horosa-workspace-updating" ref={positionUpdatingBadge}>{tip || '更新中…'}</div> : null)}
         <XQSpin spinning={false} wrapperClassName="horosa-main-spin">
             <React.Suspense fallback={<div style={{padding:40,textAlign:'center'}}><XQSpin size="large" tip="加载中…" /></div>}>
             <XQTabs
                 id="horosa-main" /* 页面面板 id = horosa-main-panel-页键:英文界面按页取对照分区(utils/scriptMode.js i18nScopeOf) */
+                freezePanes={false} /* 各主页面自己包了 FreezeInactive */
                 defaultActiveKey="astrochart" tabPosition='left' rail={false} onChange={changeTab}
                 activeKey={activeMainTab}
-                className={`mainRootTabs horosa-nav-in-drawer horosa-unified-shell-active${isFullHeightWorkspaceTab ? ' horosa-astro-shell-active' : ''}${activeMainTab === 'bazi' ? ' horosa-bazi-shell-active' : ''}${activeMainTab === 'dunjia' ? ' horosa-dunjia-shell-active' : ''}${activeMainTab === 'sanshiunited' ? ' horosa-sanshi-shell-active' : ''}`}
+                className={`mainRootTabs horosa-nav-in-drawer horosa-unified-shell-active${isFullHeightWorkspaceTab ? ' horosa-astro-shell-active' : ''}${activeMainTab === 'bazi' ? ' horosa-bazi-shell-active' : ''}${activeMainTab === 'dunjia' ? ' horosa-dunjia-shell-active' : ''}${activeMainTab === 'sanshiunited' ? ' horosa-sanshi-shell-active' : ''}${activeMainTab === 'dianji' ? ' horosa-edge-shell-active' : ''}`}
                 style={{ height: rootTabsHeight }}
             >
                 <TabPane tab={mainTab('占星', '命')} key="astrochart">
                   <FreezeInactive active={activeMainTab === "astrochart"}>
 	                    <AstroChartMain
-	                        value={chartObj}
+	                        value={bootEarly ? bootEarly.chartObj : chartObj}
                         onChange={changeCond}
+                        warmTabs={true}
                         seedNewCharts /* 本命主页的黄道 / 宫制 / 流派预设亲手改动 = 新命盘缺省(新盘种子) */
-                        fields={fields} 
+                        fields={bootEarly ? bootEarly.fields : fields} 
                         fieldsAry={aryfields}
                         height={height} 
                         chartDisplay={chartDisplay}
@@ -780,7 +733,6 @@ function AstroIndex({dispatch, astro, app, user, rules, }){
 	                        hook={predictHook.astrochart}
                             onNavigate={changeTab}
                             showQuickActions={true}
-                            featureLinks={ASTROCHART_FEATURE_LINKS}
 	                    />
                   </FreezeInactive>
                 </TabPane>
@@ -927,6 +879,7 @@ function AstroIndex({dispatch, astro, app, user, rules, }){
                         height={height}
                         fields={fields}
                         hook={predictHook.shusuan}
+                        currentSubTab={activeMainTab === 'shusuan' ? currentSubTab : undefined}
                         dispatch={dispatch}
                     />
                   </FreezeInactive>
@@ -939,6 +892,7 @@ function AstroIndex({dispatch, astro, app, user, rules, }){
                         height={height}
                         fields={fields}
                         hook={predictHook.mingother}
+                        currentSubTab={currentSubTab}
                         dispatch={dispatch}
                     />
                   </FreezeInactive>
@@ -1021,6 +975,7 @@ function AstroIndex({dispatch, astro, app, user, rules, }){
 	                        chartStyle={chartStyle}
                         wheelArt={wheelArt}
 	                        hook={predictHook.jieqichart}
+	                        currentSubTab={activeMainTab === 'jieqichart' ? currentSubTab : undefined}
 	                        dispatch={dispatch}
 	                    />
                   </FreezeInactive>
@@ -1098,6 +1053,7 @@ function AstroIndex({dispatch, astro, app, user, rules, }){
                         fields={fields}
                         fieldsAry={aryfields}
                         hook={predictHook.calendar}
+                        currentSubTab={currentSubTab}
                         dispatch={dispatch}
                     />
                   </FreezeInactive>

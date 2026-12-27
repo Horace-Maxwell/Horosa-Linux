@@ -1,7 +1,6 @@
 import { Component } from 'react';
 import { Row, Col, Popover, } from 'antd';
 import {randomStr,} from '../../utils/helper';
-import * as ZWConst from '../../constants/ZWConst';
 import STAR_MEANING from '../ziwei/data/tables/ziweiStarMeaning.json';   // WP-7 星曜含义结构化
 
 class RuleStars extends Component{

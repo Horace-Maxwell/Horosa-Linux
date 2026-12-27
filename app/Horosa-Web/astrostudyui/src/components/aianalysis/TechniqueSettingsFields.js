@@ -31,6 +31,11 @@ function optionText(text){
 	return zhParens(text).replace(/\s*,\s*(?!\d)/g, '，');
 }
 
+// 单说「关闭」「启用」的档位是状态,不是按钮(英文 Off / On)
+function onOffText(label){
+	return /^(?:关闭|开启|启用)$/.test(`${label}`) ? <span data-horosa-i18n="onoff">{label}</span> : optionText(label);
+}
+
 // 说明文字的标点:分号 / 非数字前的逗号改全角,等号两侧留空格(「1996,2000」这类数字列不动)。
 // 组名里的并列斜杠两侧留空(「行运/年度」→「行运 / 年度」),与行标签同一写法;组名本身仍是数据键,不改。
 function groupTitleText(text){
@@ -137,7 +142,7 @@ function renderField(field, draft, onChange, ctx){
 				onSelect={(val)=>{ if(typeof field.displayValue === 'function' && `${val}` === `${shown}` && `${val}` !== `${value}`){ onChange(field.name, val); } }}
 			>
 				{mountFieldOptions(field, draft || {}, value).map((opt)=>(
-					<XQSelect.Option key={`${opt.value}`} value={opt.value}>{optionText(opt.label)}</XQSelect.Option>
+					<XQSelect.Option key={`${opt.value}`} value={opt.value}>{onOffText(opt.label)}</XQSelect.Option>
 				))}
 			</XQSelect>
 		), null, disabled);

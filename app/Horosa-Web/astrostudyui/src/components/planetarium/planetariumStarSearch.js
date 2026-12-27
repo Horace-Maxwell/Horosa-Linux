@@ -1,70 +1,10 @@
-// Pure, BABYLON-free helpers for: (1) picking the nearest star to a click ray,
-// (2) building a name index and searching stars by name — like mature planetarium software.
-// Kept dependency-free so it is unit-testable in node (jest). PlanetariumBabylon.js
-// supplies world positions / the pick ray and consumes the returned star objects.
-//
-// 纯增量:只新增「点最近星 + 按名搜索」能力,不改任何既有星点渲染/坐标/星等/既有点击行为。
-
+// 按名找一颗星(AI 工具 sky_at 用):星表 → 名字索引 → 精确 / 前缀 / 包含三级命中,都取最亮的。
+// 天文馆页内的查找走 sky/search.js(星、星座、星官、深空天体一起找)。
 import { STAR_PROPER_NAMES } from './planetariumStarNames';
 import { matchesUserQuery, scriptMatchKey } from '../../utils/scriptMode';
 
 // 名字比对(单源):界面繁体时照屏幕输入繁体(「織女一」)也能命中简体星名;简体模式与原先逐字节等价。
 const hitLabel = (e, q, opts) => !!(e.label && matchesUserQuery(`${e.label}`, q, opts));
-
-function norm3(x, y, z) {
-	const m = Math.sqrt(x * x + y * y + z * z);
-	if (!(m > 0)) {
-		return null;
-	}
-	return [x / m, y / m, z / m];
-}
-
-// Angle (degrees) between two 3D vectors.
-export function angleBetweenDeg(ax, ay, az, bx, by, bz) {
-	const a = norm3(ax, ay, az);
-	const b = norm3(bx, by, bz);
-	if (!a || !b) {
-		return 180;
-	}
-	let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-	dot = Math.max(-1, Math.min(1, dot));
-	return Math.acos(dot) * 180 / Math.PI;
-}
-
-// Find the point whose direction from the ray origin is closest (smallest angle) to the
-// ray direction, within maxAngleDeg and in front of the camera. points: [{x,y,z, ...meta}].
-// Returns the winning point object (with added `_angleDeg`) or null.
-export function nearestPointToRay(origin, dir, points, maxAngleDeg) {
-	if (!origin || !dir || !points || !points.length) {
-		return null;
-	}
-	const d = norm3(dir.x, dir.y, dir.z);
-	if (!d) {
-		return null;
-	}
-	const limit = Number.isFinite(maxAngleDeg) ? maxAngleDeg : 2.5;
-	let best = null;
-	let bestAng = limit;
-	for (let i = 0; i < points.length; i += 1) {
-		const p = points[i];
-		const vx = p.x - origin.x;
-		const vy = p.y - origin.y;
-		const vz = p.z - origin.z;
-		// in front of camera (same hemisphere as the ray)
-		if (vx * d[0] + vy * d[1] + vz * d[2] <= 0) {
-			continue;
-		}
-		const ang = angleBetweenDeg(vx, vy, vz, d[0], d[1], d[2]);
-		if (ang < bestAng) {
-			bestAng = ang;
-			best = p;
-		}
-	}
-	if (best) {
-		return { ...best, _angleDeg: bestAng };
-	}
-	return null;
-}
 
 function pushKey(map, key, star) {
 	if (!key) {
@@ -154,24 +94,4 @@ export function starDisplayLabel(star, properNames) {
 		return p.proper ? `${p.zh} ${p.proper}` : p.zh;
 	}
 	return p.proper || null;
-}
-
-// Autocomplete suggestions (brightest-first), for the search dropdown.
-export function suggestStars(index, query, limit) {
-	if (!index || !index.entries) {
-		return [];
-	}
-	const q = `${query || ''}`.trim().toLowerCase();
-	const cap = Number.isFinite(limit) ? limit : 8;
-	if (!q) {
-		return [];
-	}
-	const out = [];
-	for (let i = 0; i < index.entries.length && out.length < cap; i += 1) {
-		const e = index.entries[i];
-		if (matchesUserQuery(e.haystack, q) || hitLabel(e, q)) {
-			out.push(e);
-		}
-	}
-	return out;
 }

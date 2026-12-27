@@ -2,7 +2,7 @@ import React, { Component } from 'react';
 import { Popover } from 'antd';
 import { BaZiColor, ZhiColor } from '../../msg/bazimsg';
 import sealedImage from '../../assets/sealed.png';
-import { buildQimenXiangTipObj, formatQimenDocLineToHtml } from './QimenXiangDoc';
+import { buildQimenXiangTipObj, formatQimenDocLineToHtml, qimenDocI18nScope } from './QimenXiangDoc';
 import { QIMEN_WU_HE, qimenGlyphScriptAttrs } from './DunJiaCalc';
 import { chartSCUEnabled } from '../../utils/perfFlags';
 import { shallowPropsEqual } from '../../utils/chartUpdateGuard';
@@ -11,7 +11,10 @@ import { QimenCellOverlay, QimenJianChuRing } from './QimenCellOverlay';
 import { dunjiaCellGeometry, dunjiaCenterGeometry, dunjiaCellInsets, qimenCellHasOverlay, dunjiaRingFit, DUNJIA_RING } from './qimenCellLayout';
 import { getDeclaredZoom } from '../../utils/zoomDomain';
 import { isUiEnglish, subscribeUiScript } from '../../utils/uiEnglish';
+import { HTML_DESIGN_BOX_ATTR } from '../../utils/chartTextFloor';
+import { createDeferredResizeObserver } from '../../utils/deferredResizeObserver';
 import { XQToggle } from '../xq-ui';
+import { markChartTip } from '../../utils/chartTipRegistry';
 
 // 遁甲盘子组件(根因 E/fan-out):此前 DunJiaMain.renderBoard 把九宫×每宫约5个 Popover(共 ~45 个)+ 表头悬浮
 // 全部内联在父 render 里。父任意 setState(切盘类/开传本设置 Modal/右栏状态/起盘 loading…)→ 整个父重渲 →
@@ -90,7 +93,7 @@ export function getBoardTimeInfo(pan){
 	const clockHm = safe(direct && direct.hm, '') || (safe(pan && pan.timeStr, '').length >= 5 ? safe(pan && pan.timeStr, '').substr(0, 5) : '--:--');
 	if(solar && (solar.date || solar.hm)){
 		return {
-			dateText: solar.date || clockDate || '日期--',
+			dateText: clockDate || solar.date || '日期--',	// 日期紧挨着「直接时间」:照钟表那一天写(真太阳时退回前一天时,两者不是同一日;与三式合一同)
 			clockHm,
 			solarHm: solar.hm || '--:--',
 		};
@@ -109,17 +112,37 @@ export function getBoardTimeInfo(pan){
 	};
 }
 
-const DUNJIA_BOARD_SCU_KEYS = ['pan', 'boardScale'];
+const DUNJIA_BOARD_SCU_KEYS = ['pan', 'boardScale', 'boardWidthBound', 'boardHeight'];   // boardWidthBound:只决定盘面字下限的设计盒标记
 
 class DunJiaBoard extends Component{
 	componentDidMount(){
 		// 切换显示语言:表头与中宫的英文排版不同,要重画
 		this._detachScript = subscribeUiScript(()=>this.forceUpdate());
+		this.reportHeight();
+	}
+
+	componentDidUpdate(){
+		this.reportHeight();
 	}
 
 	componentWillUnmount(){
 		if(this._detachScript){ this._detachScript(); this._detachScript = null; }
+		this.captureInner(null);
 	}
+
+	// 整盘没缩放前的真实高:抬头与图例多折一行(英文)就比设计高高,页面按它定缩放,盘下那行图例才不会落到看不见的地方
+	captureInner = (node)=>{
+		if(this._innerSize){ this._innerSize.disconnect(); this._innerSize = null; }
+		this._inner = node;
+		if(node && typeof this.props.onNaturalHeight === 'function'){
+			this._innerSize = createDeferredResizeObserver(this.reportHeight);
+			if(this._innerSize){ this._innerSize.observe(node); }
+		}
+	};
+
+	reportHeight = ()=>{
+		if(this._inner && this._inner.offsetHeight > 0 && typeof this.props.onNaturalHeight === 'function'){ this.props.onNaturalHeight(this._inner.offsetHeight); }
+	};
 
 	shouldComponentUpdate(nextProps){
 		if(!chartSCUEnabled()){
@@ -144,7 +167,7 @@ class DunJiaBoard extends Component{
 		}
 		const blocks = Array.isArray(tipObj.blocks) ? tipObj.blocks : [];
 		return (
-			<div style={{ maxWidth: 560, maxHeight: 460, overflowY: 'auto', paddingRight: 4 }}>
+			<div data-horosa-i18n={qimenDocI18nScope('dunjia')} style={{ maxWidth: 560, maxHeight: 460, overflowY: 'auto', paddingRight: 4 }}>
 				<div style={{ fontSize: 17, lineHeight: '24px', fontWeight: 700, color: 'var(--horosa-text, #1f1f1f)' }}>
 					{this.tipTitleOf(tipObj)}
 				</div>
@@ -180,11 +203,35 @@ class DunJiaBoard extends Component{
 		);
 	}
 
+	// 同一份象意说明的 HTML 字符串(与上面的浮层逐块对应),登记给导出交互盘面网页用
+	qimenDocTipHtml(tipObj){
+		if(!tipObj){
+			return '';
+		}
+		const esc = (v)=>`${v === undefined || v === null ? '' : v}`.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+		const blocks = Array.isArray(tipObj.blocks) ? tipObj.blocks : [];
+		const parts = [`<div data-horosa-i18n="${qimenDocI18nScope('dunjia')}" style="max-width:560px;">`,
+			`<div style="font-size:17px;line-height:24px;font-weight:700;color:var(--horosa-text, #1f1f1f);">${esc(this.tipTitleOf(tipObj))}</div>`,
+			'<div style="border-top:1px solid var(--horosa-border, #d9d9d9);margin:6px 0 8px;"></div>'];
+		blocks.forEach((block)=>{
+			if(!block){ return; }
+			if(block.type === 'blank'){ parts.push('<div style="height:6px;"></div>'); return; }
+			if(block.type === 'divider'){ parts.push('<div style="border-top:1px solid var(--horosa-border, #e8e8e8);margin:6px 0;"></div>'); return; }
+			if(block.type === 'subTitle'){
+				parts.push(`<div style="margin:4px 0 6px;"><div style="font-size:14px;line-height:20px;font-weight:700;color:var(--horosa-text, #262626);">${esc(block.text)}</div><div style="border-top:1px solid var(--horosa-border, #efefef);margin-top:4px;"></div></div>`);
+				return;
+			}
+			parts.push(`<div style="font-size:13px;line-height:21px;color:var(--horosa-text, #262626);white-space:pre-wrap;">${formatQimenDocLineToHtml(block.text || '')}</div>`);
+		});
+		parts.push('</div>');
+		return parts.join('');
+	}
+
 	renderQimenHoverNode(type, text, style, key){
 		const raw = `${text || ''}`.trim();
 		const tipObj = buildQimenXiangTipObj(type, raw);
 		const node = (
-			<div key={key} style={{ ...style, cursor: tipObj ? 'help' : 'default' }} {...qimenGlyphScriptAttrs(type, raw)}>
+			<div key={key} ref={tipObj ? (el)=>markChartTip(el, ()=>this.qimenDocTipHtml(tipObj)) : undefined} style={{ ...style, cursor: tipObj ? 'help' : 'default' }} {...qimenGlyphScriptAttrs(type, raw)}>
 				{text || ' '}
 			</div>
 		);
@@ -218,7 +265,7 @@ class DunJiaBoard extends Component{
 				content={this.renderQimenDocPopover(tipObj)}
 				overlayStyle={{ maxWidth: 600 }}
 			>
-				<span style={{ cursor: 'help' }}>{child}</span>
+				<span ref={(el)=>markChartTip(el, ()=>this.qimenDocTipHtml(tipObj))} style={{ cursor: 'help' }}>{child}</span>
 			</Popover>
 		);
 	}
@@ -515,7 +562,7 @@ class DunJiaBoard extends Component{
 		const boardWidth = (cellSize * 3) + (boardGap * 2);
 		const boardScale = this.props.boardScale;
 		const scaledWidth = Math.round(boardWidth * boardScale);
-		const scaledHeight = Math.round(DUNJIA_BOARD_BASE_HEIGHT * boardScale);
+		const scaledHeight = Math.round((this.props.boardHeight || DUNJIA_BOARD_BASE_HEIGHT) * boardScale);
 		const timeInfo = getBoardTimeInfo(pan);
 		const dateTitle = timeInfo.dateText;
 		const shiftTitle = pan && pan.shiftPalace > 0 ? `（顺转${pan.shiftPalace}宫）` : '';
@@ -560,9 +607,14 @@ class DunJiaBoard extends Component{
 		return (
 			<div
 				className="horosa-dunjia-board-shell xq-chart-renderer xq-chart-renderer-qimen"
+				data-horosa-export-root="qimen"   // 导出交互盘面网页按这个找盘(utils/chartHtmlExport)
 				style={{ width: scaledWidth, height: scaledHeight, maxWidth: '100%', margin: '0 auto' }}
+				// 按栏宽等比缩的 HTML 盘:挂上设计盒标记,放大档盘面字缩到 9 px 以下时由盘面字下限(utils/chartTextFloor)加宽工作区托住
+				// (择日内嵌奇门盘 1.8 档:英文页签栏更宽、中栏窄一截,盘缩到 0.38、最小字 8.9 px)。
+				// 只在宽度说了算时标「scaled」:下限只会加宽,高度说了算时加宽盘也不长,标了会来回加宽撤回
+				{...{ [HTML_DESIGN_BOX_ATTR]: (boardScale < 0.98 && this.props.boardWidthBound) ? 'scaled' : 'fit' }}
 			>
-					<div style={{ width: boardWidth, transform: `scale(${boardScale})`, transformOrigin: 'top left' }}>
+					<div ref={this.captureInner} style={{ width: boardWidth, transform: `scale(${boardScale})`, transformOrigin: 'top left' }}>
 						<div
 							className="horosa-dunjia-board-summary"
 							style={{
@@ -643,11 +695,11 @@ class DunJiaBoard extends Component{
 							</div>
 							{pan.isJinhan && pan.jinhan ? (
 								<div style={{ marginTop: 6, fontSize: 16, lineHeight: '20px', fontWeight: 700, color: 'var(--horosa-text, #202020)' }}>
-									{pan.juText} 日干支:{pan.jinhan.dayGz} 喜神:{pan.jinhan.xiShen} 大吉方:{pan.jinhan.daJiFang || '—'}
+									{pan.juText} 日干支：{pan.jinhan.dayGz} 喜神：{pan.jinhan.xiShen} 大吉方：{pan.jinhan.daJiFang || '—'}
 								</div>
 							) : (
 								<div style={{ marginTop: 6, fontSize: 16, lineHeight: '20px', fontWeight: 700, color: 'var(--horosa-text, #202020)' }}>
-									{pan.juText} <span className='horosa-dunjia-hd-key'>值符:</span>{this.renderQimenHoverInline('star', pan.zhiFu, <span>{pan.zhiFu}</span>, 'qimen_hd_zhifu')} <span className='horosa-dunjia-hd-key'>值使:</span>{this.renderQimenHoverInline('door', pan.zhiShi, <span>{pan.zhiShi}</span>, 'qimen_hd_zhishi')}
+									{pan.juText} <span className='horosa-dunjia-hd-key'>值符：</span>{this.renderQimenHoverInline('star', pan.zhiFu, <span>{pan.zhiFu}</span>, 'qimen_hd_zhifu')} <span className='horosa-dunjia-hd-key'>值使：</span>{this.renderQimenHoverInline('door', pan.zhiShi, <span>{pan.zhiShi}</span>, 'qimen_hd_zhishi')}
 								</div>
 							)}
 							{pan.isJinhan && pan.jinhan ? (
@@ -685,6 +737,7 @@ class DunJiaBoard extends Component{
 									size="small"
 									active={!!pan.jianChu}
 									className="horosa-qimen-ring-toggle"
+									data-figure-omit="1"   // 开关不进报告里的盘图
 									title={pan.jianChu ? '收起盘外的十二建星外环' : '在盘外加一圈十二支与建星'}
 									onClick={this.props.onToggleJianChu}
 								>

@@ -1,16 +1,18 @@
 // 占星右栏「细节」页签:三十张盘面细节表,选一张看。算法在 /astroextra/chartdetails。
 import { Component } from 'react';
 
+import YesNo from '../common/YesNo';
 import { XQSelect as Select, XQSpin } from '../xq-ui';
 import request from '../../utils/request';
 import * as Constants from '../../utils/constants';
 import { unwrapResult, chartParams, chartRequestKey, SmallTable, cardStyle, parkLoadFailure, clearLoadFailure, loadParked, LOAD_RETRY_PARK_MS } from './AstroExtraCommon';
+import HoldFrame, { chartPerson } from '../comp/HoldFrame';
 import { natalSourceKey, pickKeyedDerived } from '../../utils/derivedChartSource';
 import {
 	CHART_DETAIL_OPTIONS, CHART_DETAIL_SETTINGS, CHART_DETAIL_TABLES, notifyChartDetailSettingsChanged, chartDetailFields, chartDetailRequestFields, detailBeamsName, detailMotionName, detailPairs as zhPairs, detailPointList as zhPointList,
 	detailPointName as zhPointName, detailSacredName, detailAspectName, detailStarName, HOUR_ASPECT_NAMES, STAT_GROUPS,
 } from '../../utils/chartDetails';
-import { isUiEnglish, subscribeUiScript } from '../../utils/uiEnglish';
+import { isUiEnglish, isUiLongLabels, subscribeUiScript } from '../../utils/uiEnglish';
 
 // 星点名:中文档照共享口径(AI 快照同源);英文档写西方通行全名,窄的分数表表头用两字母缩写(Su Mo Me Ve Ma Ju Sa)
 const POINT_EN = { Asc: 'Ascendant', MC: 'Midheaven', 'North Node': 'North Node', 'South Node': 'South Node', 'Pars Fortuna': 'Lot of Fortune', Syzygy: 'Prenatal Syzygy' };
@@ -30,7 +32,7 @@ const { Option } = Select;
 const MUTED = { color: 'var(--horosa-muted, #999)', fontSize: 12 };
 const GOLD = { color: 'var(--horosa-gold, #b8860b)' };
 const SEVEN = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'];
-const yes = (v)=>(v ? <span style={GOLD}>是</span> : <span style={MUTED}>否</span>);
+const yes = (v)=><YesNo on={!!v} style={v ? GOLD : MUTED} />;
 const signed = (v)=>(Number(v) > 0 ? `+${v}` : `${v}`);
 const fixed = (v, d)=>(Number.isFinite(Number(v)) ? Number(v).toFixed(d) : '-');
 const dateOnly = (v)=>`${v || '-'}`.trim().split(' ')[0];
@@ -128,9 +130,9 @@ class AstroChartDetails extends Component{
 		const table = this.state.detailTable;
 		if(table === 'topics'){
 			return (
-				<SmallTable rows={r.topics} scrollX columns={[
+				<SmallTable rows={r.topics} columns={[
 					{ key: 'topic', title: '专题' },
-					...SEVEN.map((name)=>({ key: name, title: detailPointAbbr(name), align: 'right', render: (v, row)=>row.scores[name] })),
+					...SEVEN.map((name)=>({ key: name, title: detailPointAbbr(name), align: 'right', pad: 4, render: (v, row)=>row.scores[name] })),
 					{ key: 'winners', title: '主星', render: (v)=><span style={GOLD}>{detailPointList(v)}</span> },
 				]} />
 			);
@@ -144,7 +146,7 @@ class AstroChartDetails extends Component{
 							.map(([key, title])=>({ key, title, align: 'right', render: signed })),
 						{ key: 'sum', title: '合计', align: 'right', render: (v)=><span style={GOLD}>{signed(v)}</span> },
 					]} />
-					<div style={{ ...MUTED, marginTop: 6 }}>命主星:{detailPointName(r.accidental.geniture)}</div>
+					<div style={{ ...MUTED, marginTop: 6 }}>命主星：{detailPointName(r.accidental.geniture)}</div>
 				</div>
 			);
 		}
@@ -188,7 +190,7 @@ class AstroChartDetails extends Component{
 						{ key: 'chain', title: '星链', render: (v)=>v.map(detailPointName).join(' → ') },
 						{ key: 'end', title: '终止', render: (v)=>(v === 'self' ? '自守' : '回环') },
 					]} />
-					<div style={{ ...MUTED, marginTop: 6 }}>最终定位星:{r.dispositors.final ? detailPointName(r.dispositors.final) : '无'}</div>
+					<div style={{ ...MUTED, marginTop: 6 }}>最终定位星：{r.dispositors.final ? detailPointName(r.dispositors.final) : '无'}</div>
 				</div>
 			);
 		}
@@ -232,7 +234,7 @@ class AstroChartDetails extends Component{
 			return <SmallTable rows={rows} columns={[{ key: 'id', title: '项' }, { key: 'value', title: '值' }]} />;
 		}
 		if(table === 'slavery'){
-			return <SmallTable rows={r.slavery} columns={[{ key: 'test', title: '判据' }, { key: 'planets', title: '成立', render: (v)=>detailPointList(Array.from(new Set(v))) || <span style={MUTED}>否</span> }]} />;
+			return <SmallTable rows={r.slavery} columns={[{ key: 'test', title: '判据' }, { key: 'planets', title: '成立', render: (v)=>detailPointList(Array.from(new Set(v))) || <YesNo style={MUTED} /> }]} />;
 		}
 		if(table === 'fertility'){
 			const fert = r.fertility || { rows: [] };
@@ -286,7 +288,7 @@ class AstroChartDetails extends Component{
 		}
 		if(table === 'lunarDays'){
 			const lunar = r.lunarDays || {};
-			if(lunar.note === 'polar'){ return <div style={MUTED}>当地月亮这段时间不升起,传统月亮日不成立,可换其他算法</div>; }
+			if(lunar.note === 'polar'){ return <div style={MUTED}>当地月亮这段时间不升起，传统月亮日不成立，可换其他算法</div>; }
 			return (
 				<SmallTable rows={lunar.rows || []} scrollX rowStyle={(row)=>(row.current ? GOLD : undefined)} columns={[
 					{ key: 'day', title: '日', align: 'right' },
@@ -323,7 +325,7 @@ class AstroChartDetails extends Component{
 						{ key: 'house', title: '宫', align: 'right' }, { key: 'inHouse', title: '宫内', align: 'right', render: (v)=>deg(v) },
 					]} />
 					{(mundo.missing || []).length ? (
-						<div style={{ ...MUTED, marginTop: 6 }}>{`所选宫制在本纬度对 ${detailPointList(mundo.missing)} 不成立(极区半弧无解或星体不出没),这些点不列、不参与相位。`}</div>
+						<div style={{ ...MUTED, marginTop: 6 }}>{`所选宫制在本纬度对 ${detailPointList(mundo.missing)} 不成立(极区半弧无解或星体不出没)，这些点不列、不参与相位。`}</div>
 					) : null}
 				</div>
 			);
@@ -450,7 +452,7 @@ class AstroChartDetails extends Component{
 						pointColumn, { key: 'sign', title: '座', render: (v)=>SIGN_CN[v] }, { key: 'region', title: '星座所管' },
 						{ key: 'organs', title: '本星所管', render: (v)=>v || <span style={MUTED}>—</span> }, { key: 'house', title: '宫', align: 'right' },
 					]} />
-					{an.sixthCusp ? <div style={{ ...MUTED, margin: '8px 0' }}>第六宫头在{SIGN_CN[an.sixthCusp.sign]},对应{an.sixthCusp.region}</div> : null}
+					{an.sixthCusp ? <div style={{ ...MUTED, margin: '8px 0' }}>第六宫头在{SIGN_CN[an.sixthCusp.sign]}，对应{an.sixthCusp.region}</div> : null}
 					<div style={{ ...GOLD, margin: '10px 0 6px' }}>十二星座所管部位</div>
 					<SmallTable rows={an.signs || []} columns={[{ key: 'sign', title: '座', render: (v)=>SIGN_CN[v] }, { key: 'region', title: '部位' }]} />
 				</div>
@@ -492,8 +494,8 @@ class AstroChartDetails extends Component{
 
 	statusNote(r){
 		if(!this.props.value){ return '起盘后显示细节表'; }
-		if(r && this.state.failed){ return '这一次没取到新结果,下面还是上一次的表,稍后自动重试'; }
-		return this.state.failed ? '细节表暂时取不到,稍后自动重试' : '';
+		if(r && this.state.failed){ return '这一次没取到新结果，下面还是上一次的表，稍后自动重试'; }
+		return this.state.failed ? '细节表暂时取不到，稍后自动重试' : '';
 	}
 
 	render(){
@@ -504,8 +506,8 @@ class AstroChartDetails extends Component{
 		const note = this.statusNote(r);
 		return (
 			<div style={{ height: this.props.height, overflowY: 'auto', overflowX: 'hidden', padding: '0 2px' }}>
-				<div style={{ display: 'grid', gridTemplateColumns: isUiEnglish() && fields.length > 1 ? `repeat(${fields.length}, minmax(0, 1fr))` : `minmax(0, 2fr)${' minmax(0, 1fr)'.repeat(fields.length)}`, gap: 6, marginBottom: 6 }}>
-					<Select style={{ width: '100%', gridColumn: isUiEnglish() && fields.length > 1 ? '1 / -1' : undefined }} value={this.state.detailTable} onChange={(v)=>this.save('detailTable', v)}>
+				<div style={{ display: 'grid', gridTemplateColumns: isUiLongLabels() && fields.length > 1 ? 'minmax(0, 1.3fr) minmax(0, 1fr)' : (fields.length > 1 ? 'minmax(0, 1.3fr) minmax(0, 1.25fr) minmax(0, 1fr)' : `minmax(0, 1.2fr)${' minmax(0, 1fr)'.repeat(fields.length)}`), gap: 6, marginBottom: 6 }}>
+					<Select style={{ width: '100%', gridColumn: isUiLongLabels() && fields.length > 1 ? '1 / -1' : undefined }} value={this.state.detailTable} onChange={(v)=>this.save('detailTable', v)}>
 						{CHART_DETAIL_TABLES.map((item)=>(<Option key={item.value} value={item.value}>{item.label}</Option>))}
 					</Select>
 					{fields.map((field)=>(
@@ -514,7 +516,7 @@ class AstroChartDetails extends Component{
 						</Select>
 					))}
 				</div>
-				<XQSpin spinning={this.state.loading && !r}>
+				<HoldFrame ready={!!r} pending={!r && !!this.props.value && !this.state.failed} who={chartPerson(this.props.value)}><XQSpin spinning={this.state.loading && !r}>
 					<div style={{ ...cardStyle, overflowX: 'auto' }}>
 						<div className="horosa-info-card-title">{def.label}</div>
 						<div style={{ ...MUTED, marginBottom: 6 }}>{def.note}</div>
@@ -522,7 +524,7 @@ class AstroChartDetails extends Component{
 						{note ? <div style={{ ...MUTED, marginBottom: 6 }}>{note}</div> : null}
 						{r ? this.tableOf(r) : null}
 					</div>
-				</XQSpin>
+				</XQSpin></HoldFrame>
 			</div>
 		);
 	}

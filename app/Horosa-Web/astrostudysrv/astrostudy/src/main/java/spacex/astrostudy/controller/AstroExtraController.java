@@ -16,7 +16,7 @@ import spacex.astrostudy.helper.AstroHelper;
 public class AstroExtraController {
 	private static final String[] OPTIONAL_KEYS = new String[] {
 		"ad", "gpsLat", "gpsLon", "southchart", "strongRecption", "virtualPointReceiveAsp",
-		"simpleAsp", "predictive", "tradition", "zodiacal", "fixedStarOrb", "startDate",
+		"simpleAsp", "predictive", "tradition", "zodiacal", "fixedStarOrb", "fixedStarOrbMode", "startDate",
 		"endDate", "startTime", "endTime", "includeTransits", "planets", "natalPoints",
 		"aspects", "targetDate", "targetTime", "datetime", "orb", "startYear", "endYear", "count",
 		"harmonic", "inner", "outer", "relative", "altitude", "body", "p1", "p2", "aspect", "eclipseKind",
@@ -58,7 +58,9 @@ public class AstroExtraController {
 		// 盘面细节续表
 		"lunarMethod", "mundoSystem", "midpointCoord",
 		// 世俗主限的时间键、气象占的月数
-		"mpdKey", "weatherMonths"
+		"mpdKey", "weatherMonths",
+		// 星历只要哪几张表(逐日黄经、食相……):漏登记会被静默丢弃,每次都把全套算一遍再传
+		"tables", "includeDaily"
 	};
 
 	private Map<String, Object> getBaseParams(){

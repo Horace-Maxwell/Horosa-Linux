@@ -66,7 +66,7 @@ function undoRecordFlag(action, undo){
 	const found = items.map((it)=>({ it, f: findRecord(it && it.cid) }));
 	if(found.some(({ it, f })=>!f || f.store !== it.store)){ return { ok: false, code: 'E_UNDO_NOT_APPLICABLE', message: '记录已不存在' }; }
 	// 全部比对过才动手:任何一张在助手写入后被改过 → 一张都不还原
-	if(found.some(({ it, f })=>!sameValue(readFlag(f.store, f.rec, it.field), it.after))){ return { ok: false, code: 'E_UNDO_RECORD_CHANGED', message: '该标记在助手写入后已被改过,不自动撤销' }; }
+	if(found.some(({ it, f })=>!sameValue(readFlag(f.store, f.rec, it.field), it.after))){ return { ok: false, code: 'E_UNDO_RECORD_CHANGED', message: '该标记在助手写入后已被改过，不自动撤销' }; }
 	// 逐条还原;中途写不进(配额满)→ 已还原的回到写后值,不留一半(关系边双向只还原一侧 = 单向边)
 	const done = [];
 	for(let i = 0; i < found.length; i++){
@@ -76,7 +76,7 @@ function undoRecordFlag(action, undo){
 			done.push(it);
 		}catch(e){
 			done.forEach((d)=>{ try{ writeFlag(d.store, d.cid, d.field, d.after); }catch(_e){ /* 回滚失败只能如实报 */ } });
-			return { ok: false, code: 'E_STORE_QUOTA', message: '本地存储空间不足,撤销没有完成(已保持原状)' };
+			return { ok: false, code: 'E_STORE_QUOTA', message: '本地存储空间不足，撤销没有完成(已保持原状)' };
 		}
 	}
 	if(!Array.isArray(p.items)){ return { ok: true, data: { cid: p.cid, field: p.field, restoredTo: p.before } }; }

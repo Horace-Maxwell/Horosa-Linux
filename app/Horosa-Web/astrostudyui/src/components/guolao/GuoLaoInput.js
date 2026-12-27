@@ -9,8 +9,10 @@ import * as SZConst from '../suzhan/SZConst';
 import * as AstroConst from '../../constants/AstroConst';
 
 import { zeriLockProps } from '../../divination/zeri/zeriPageCalibre';
-import { XQSelect as Select, XQToggle, XQModal, XQSideSection, XQCheckbox, XQInputNumber, XQRadio } from '../xq-ui';
+import { XQSelect as Select, XQToggle, XQButton, XQPopover, XQModal, XQSideSection, XQCheckbox, XQInputNumber, XQRadio } from '../xq-ui';
 import { sideSectionIcon } from '../../constants/sideSectionIcons';
+import { warmFieldsOption } from '../../utils/optionIntent';
+import HansText from '../common/HansText';
 import { MOIRA_PLANET_DEFS, MOIRA_ASPECT_DEFS, MOIRA_BIRTH_GOD_ORDER, MOIRA_TRANSIT_GOD_ORDER } from './GuoLaoMoiraWheel';
 import { parseMagneticDms, formatMagneticDms } from './electionGeomag';
 import GuoLaoStarSectDoc from './GuoLaoStarSectDoc';
@@ -29,7 +31,6 @@ function guolaoAyanamsaLabel(v){
 	const o = (AstroConst.INDIA_AYANAMSA_OPTIONS || []).find((x)=>`${x.value}` === `${v}`);
 	return o ? o.label : `${v}`;
 }
-import XQIcon from '../xq-icons';
 import { GUOLAO_ALL_ASPECTS, GUOLAO_CHART_STYLE_CLASSIC, GUOLAO_CHART_STYLE_MOIRA, GUOLAO_CHART_STYLE_PICK, GUOLAO_CHART_STYLE_QIZHENG, GUOLAO_NODE_MODE_NORTH_KETU, GUOLAO_NODE_MODE_NORTH_RAHU, getStoredGuolaoLifeMode, getStoredGuolaoNodeMode, setStoredGuolaoAyanamsa, resolveGuolaoAyanamsa, getStoredGuolaoTrueSolarTime, setStoredGuolaoTrueSolarTime, getStoredGuolaoNodeType, setStoredGuolaoNodeType, getStoredGuolaoLilithType, setStoredGuolaoLilithType, getStoredGuolaoBodyMode, setStoredGuolaoBodyMode, getStoredGuolaoTuibianMethod, setStoredGuolaoTuibianMethod, getStoredGuolaoGufaPrecess, setStoredGuolaoGufaPrecess, getStoredGuolaoEqTropicalAnchor, setStoredGuolaoEqTropicalAnchor, setStoredGuolaoLifeMode, setStoredGuolaoSu28Mode, GUOLAO_DEFAULT_SU28_MODE, GUOLAO_SCHOOL_PRESETS, matchSchoolPreset, normalizeGuolaoLifeMode, normalizeGuolaoNodeMode, } from './GuoLaoChartStyle';
 import { SU28_MODE_GROUPS, TUIBIAN_METHOD_OPTIONS, GUFA_PRECESS_OPTIONS, EQ_TROPICAL_ANCHOR_OPTIONS, TRUE_SOLAR_TIME_OPTIONS, NODE_TYPE_OPTIONS, LILITH_TYPE_OPTIONS, BODY_MODE_OPTIONS, LIFE_MODE_OPTIONS, LIFE_MASTER_MODE_OPTIONS, MINOR_LIMIT_TYPE_OPTIONS, TONGXIAN_BASE_OPTIONS, SCHOOL_PRESET_OPTIONS, LIFE_CUSTOM_ZHI_OPTIONS, BODY_CUSTOM_ZHI_OPTIONS, HSYS_OPTIONS } from './guolaoData';
 import IsoDateTimeField from '../comp/IsoDateTimeField';   // 日期 / 时刻走全站时间组件(不用系统原生日期框)
@@ -85,6 +86,11 @@ class GuoLaoInput extends Component{
 		this.onKinastroOptionChange = this.onKinastroOptionChange.bind(this);
 		this.onDisplayToggle = this.onDisplayToggle.bind(this);
 		this.toggleAspect = this.toggleAspect.bind(this);
+	}
+
+	// 停在一项上:按真点那条路算出要改的几项,先把盘取好(空跑时不写本机偏好)
+	warm(method, val){
+		warmFieldsOption(this, method, [val], { persistsPrefs: ()=>false });
 	}
 
 	onGenderChange(val){
@@ -452,7 +458,7 @@ class GuoLaoInput extends Component{
 						<strong style={{fontSize: 13}}>{title}</strong>
 						<a onClick={()=>this.setGodsVisible(listKey, order, order)} style={{fontSize: 12}}>全选</a>
 						<a onClick={()=>this.setGodsVisible(listKey, order, [])} style={{fontSize: 12}}>清空</a>
-						<a onClick={()=>this.setGodsVisible(listKey, order, order.filter((g)=>(listKey === 'hiddenGodsBirth' ? MOIRA_BIRTH_GOD_ORDER : MOIRA_TRANSIT_GOD_ORDER).indexOf(g) >= 0))} style={{fontSize: 12}}>恢复默认</a>
+						<a onClick={()=>this.setGodsVisible(listKey, order, order.filter((g)=>(listKey === 'hiddenGodsBirth' ? MOIRA_BIRTH_GOD_ORDER : MOIRA_TRANSIT_GOD_ORDER).indexOf(g) >= 0))} style={{fontSize: 12}}>只留常用</a>
 						<span style={{fontSize: 12, color: 'var(--horosa-muted, #8c8c8c)'}}>{visible.length}/{order.length}</span>
 					</div>
 					<XQCheckbox.Group
@@ -491,8 +497,8 @@ class GuoLaoInput extends Component{
 						value={display.tenGodSeq === 'alt' ? 'alt' : 'org'}
 						onChange={(e)=>this.props.onGuolaoDisplayChange && this.props.onGuolaoDisplayChange({ tenGodSeq: e.target.value })}
 					>
-						<XQRadio value="org" style={{display: 'block', fontSize: 12, marginBottom: 2}}>天禄, 天暗, 天福, 天耗, 天荫, 天贵, 天嗣, 天刑, 天印, 天囚, 天权</XQRadio>
-						<XQRadio value="alt" style={{display: 'block', fontSize: 12}}>比肩, 劫财, 食神, 伤官, 偏财, 正财, 七杀, 正官, 偏印, 正印</XQRadio>
+						<XQRadio value="org" style={{display: 'block', fontSize: 12, marginBottom: 2}}>天禄、天暗、天福、天耗、天荫、天贵、天嗣、天刑、天印、天囚、天权</XQRadio>
+						<XQRadio value="alt" style={{display: 'block', fontSize: 12}}>比肩、劫财、食神、伤官、偏财、正财、七杀、正官、偏印、正印</XQRadio>
 					</XQRadio.Group>
 				</div>
 				<div>
@@ -500,7 +506,7 @@ class GuoLaoInput extends Component{
 					<div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 8}}>
 						{MOIRA_ASPECT_DEFS.map((sp)=>(
 							<label key={sp.key} style={{display: 'flex', alignItems: 'center', gap: 6, fontSize: 12}}>
-								<span style={{minWidth: 30}}>{sp.key}</span>
+								<span style={{minWidth: 30}}><HansText>{sp.key}</HansText></span>
 								<XQInputNumber
 									size="small"
 									min={0}
@@ -627,6 +633,111 @@ class GuoLaoInput extends Component{
 			</label>
 		) : null;
 
+		// 左栏分组:常动的(流派 / 宿度制 / 命度 / 分宫制)直接摆着;命身四余与行限的细项收进两个弹层,和占星左栏同一套按钮。
+		const popoverProps = { trigger: 'click', placement: 'rightTop', overlayClassName: 'horosa-settings-popover', destroyTooltipOnHide: true };
+		const bodyFields = engineMode === 'kinastro' ? null : (
+			<div className="horosa-settings-popover-panel">
+				<div className="horosa-settings-popover-title">命身与四余</div>
+				<div className="horosa-guolao-select-grid">
+					<label className="horosa-guolao-select-field">
+						<span>身宫法</span>
+						<Select value={(fields.guolaoBodyMode && fields.guolaoBodyMode.value) || getStoredGuolaoBodyMode()} onChange={this.onBodyModeChange} onIntent={(v)=>this.warm('onBodyModeChange', v)} size='small' dropdownMatchSelectWidth={false}>
+							{BODY_MODE_OPTIONS.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
+							{BODY_CUSTOM_ZHI_OPTIONS.map((o)=>(<Option key={`bc-${o.value}`} value={o.value}>{o.label}</Option>))}
+						</Select>
+					</label>
+					<label className="horosa-guolao-select-field">
+						<span>命主取法</span>
+						<Select value={display.lifeMasterMode || 'gong'} onChange={(v)=>this.onGuolaoDisplaySelect('lifeMasterMode', v)} size='small' dropdownMatchSelectWidth={false}>
+							{LIFE_MASTER_MODE_OPTIONS.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
+						</Select>
+					</label>
+					<label className="horosa-guolao-select-field">
+						<span>罗计</span>
+						<Select value={nodeMode} onChange={this.onNodeModeChange} onIntent={(v)=>this.warm('onNodeModeChange', v)} size='small' dropdownMatchSelectWidth={false}>
+							<Option value={GUOLAO_NODE_MODE_NORTH_KETU}>北计南罗</Option>
+							<Option value={GUOLAO_NODE_MODE_NORTH_RAHU}>北罗南计</Option>
+						</Select>
+					</label>
+					<label className="horosa-guolao-select-field">
+						<span>罗计取法</span>
+						<Select value={(fields.guolaoNodeType && fields.guolaoNodeType.value) || getStoredGuolaoNodeType()} onChange={this.onNodeTypeChange} onIntent={(v)=>this.warm('onNodeTypeChange', v)} size='small' dropdownMatchSelectWidth={false}>
+							{NODE_TYPE_OPTIONS.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
+						</Select>
+					</label>
+					<label className="horosa-guolao-select-field">
+						<span>月孛取法</span>
+						<Select value={(fields.guolaoLilithType && fields.guolaoLilithType.value) || getStoredGuolaoLilithType()} onChange={this.onLilithTypeChange} onIntent={(v)=>this.warm('onLilithTypeChange', v)} size='small' dropdownMatchSelectWidth={false}>
+							{LILITH_TYPE_OPTIONS.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
+						</Select>
+					</label>
+					<label className="horosa-guolao-select-field" title={guolaoPlanetaryHourMethod(fields) === 'sunrise'
+						? '行星时制式是「日出起算 · 等长时」：出生与日出同加太阳时偏移、差值不变，真太阳时 / 平太阳时 / 钟表时三档结果相同，故置灰；到星盘设置把「行星时制式」改成昼夜不等时或廿四时等分后，这一项才生效'
+						: '按星盘设置里的「行星时制式」取行星时；太阳时校正改变出生所落的时，三档结果会不同'}>
+						<span>报时星</span>
+						<Select value={(fields.guolaoTrueSolarTime && fields.guolaoTrueSolarTime.value) || getStoredGuolaoTrueSolarTime()} optionLabelProp="label" onChange={this.onTrueSolarTimeChange} onIntent={(v)=>this.warm('onTrueSolarTimeChange', v)} size='small' dropdownMatchSelectWidth={false} disabled={guolaoPlanetaryHourMethod(fields) === 'sunrise'}>
+							{TRUE_SOLAR_TIME_OPTIONS.map((o)=>(<Option key={o.value} value={o.value} label={o.short || o.label}>{o.label}</Option>))}
+						</Select>
+					</label>
+					{/* 上升取法只在赤仪(按赤经置宿)时起作用:黄仪各环取黄经,不读上升赤经。择日内嵌的七政盘跟随七政页的设置,不显示 */}
+					{GUOLAO_EQUATORIAL_SU28_MODES.indexOf(Number(fields.doubingSu28.value)) >= 0 && this.persistsPrefs() ? (
+						<label className="horosa-guolao-select-field" title="上升取法：改进 = 上升点真赤经，与行星、宫头同一坐标；经典 = 旧版取的东点黄经">
+							<span>上升取法</span>
+							<Select value={this.state.ascRaMode} onChange={this.onAscRaModeChange} size='small' dropdownMatchSelectWidth={false}>
+								{ASC_RA_MODE_OPTIONS.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
+							</Select>
+						</label>
+					) : null}
+					{/* 七政不分男女,本项只作登记 */}
+					<label className="horosa-guolao-select-field" title="果老法不分男女：这一项不参与本页的计算，只记进命例资料，供存档和别的技法用">
+						<span>性别（只作登记）</span>
+						<Select value={fields.gender.value} onChange={this.onGenderChange} size='small' dropdownMatchSelectWidth={false}>
+							<Option value={-1}>未知</Option>
+							<Option value={0}><span data-horosa-i18n="gender">女</span></Option>
+							<Option value={1}><span data-horosa-i18n="gender">男</span></Option>
+						</Select>
+					</label>
+				</div>
+			</div>
+		);
+		const limitFields = engineMode === 'kinastro' ? null : (
+			<div className="horosa-settings-popover-panel">
+				<div className="horosa-settings-popover-title">行限</div>
+				<div className="horosa-guolao-select-grid">
+					<label className="horosa-guolao-select-field">
+						<span>行运法</span>
+						<Select value={display.minorLimitType || ''} onChange={(v)=>this.onGuolaoDisplaySelect('minorLimitType', v)} size='small' dropdownMatchSelectWidth={false}>
+							<Option value="">古度限度法(默认)</Option>
+							{MINOR_LIMIT_TYPE_OPTIONS.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
+						</Select>
+					</label>
+					{display.minorLimitType === 'tong' ? (
+						<label className="horosa-guolao-select-field">
+							<span>童限基数</span>
+							<Select value={display.tongxianBase || 'tong10'} onChange={(v)=>this.onGuolaoDisplaySelect('tongxianBase', v)} size='small' dropdownMatchSelectWidth={false}>
+								{TONGXIAN_BASE_OPTIONS.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
+							</Select>
+						</label>
+					) : null}
+					<label className="horosa-guolao-select-field">
+						<span>定童限</span>
+						<Select value={Number(display.limitChildBase) === 10 ? 10 : 9} onChange={(v)=>this.onGuolaoDisplaySelect('limitChildBase', v)} size='small' dropdownMatchSelectWidth={false}>
+							<Option value={9}>九年起(默认)</Option>
+							<Option value={10}>十年起</Option>
+						</Select>
+					</label>
+					<label className="horosa-guolao-select-field">
+						<span>大限年界</span>
+						<Select value={display.limitYearBoundary || 'gregorian'} optionLabelProp="label" onChange={(v)=>this.onGuolaoDisplaySelect('limitYearBoundary', v)} size='small' dropdownMatchSelectWidth={false}>
+							<Option value="gregorian" label="公历元旦(默认)">公历元旦(Moira默认)</Option>
+							<Option value="lichun" label="立春起">立春起</Option>
+							<Option value="dongzhi" label="冬至起">冬至起</Option>
+						</Select>
+					</label>
+				</div>
+			</div>
+		);
+
 		return (
 			<div className="horosa-guolao-input-stack">
 				<div className="horosa-side-panel-heading">
@@ -646,15 +757,14 @@ class GuoLaoInput extends Component{
 				/>
 				</XQSideSection>
 
-				<XQSideSection iconName={sideSectionIcon('switches')} title="选项" storageKey="guolao.s0" className="horosa-guolao-input-section">
+				<XQSideSection iconName={sideSectionIcon(engineMode === 'kinastro' ? 'switches' : 'school')} title={engineMode === 'kinastro' ? '选项' : '盘制与流派'} storageKey="guolao.s0" className="horosa-guolao-input-section">
 					{engineMode === 'kinastro' ? (
 					<div className="horosa-guolao-select-grid horosa-guolao-kinastro-options">
-						{/* 本页零消费(设计如此):title 说清楚,免得以为拨了会改大限。 */}
-						<label className="horosa-guolao-select-field" title="果老法不分男女:本项不参与本页任何计算(落宫/大限/限度),只登记进命例资料供存档与别的技法调用">
+						<label className="horosa-guolao-select-field" title="决定十二宫和年限顺排还是逆排，也影响对上哪些断语；星曜在天上的位置不变">
 							<span>性别</span>
 							<Select value={fields.gender.value} onChange={this.onGenderChange} size='small' dropdownMatchSelectWidth={false}>
-								<Option value={0}>女</Option>
-								<Option value={1}>男</Option>
+								<Option value={0}><span data-horosa-i18n="gender">女</span></Option>
+								<Option value={1}><span data-horosa-i18n="gender">男</span></Option>
 								<Option value={-1}>未知</Option>
 							</Select>
 						</label>
@@ -662,7 +772,7 @@ class GuoLaoInput extends Component{
 						<label className="horosa-guolao-select-field">
 							<span>流时</span>
 							<Select value={kinTransitMode} onChange={(val)=>this.onKinastroOptionChange('transitMode', val)} size='small' dropdownMatchSelectWidth={false}>
-								<Option value="none">关闭</Option>
+								<Option value="none"><span data-horosa-i18n='onoff'>关闭</span></Option>
 								<Option value="same">同刻</Option>
 								<Option value="now">此刻</Option>
 								<Option value="custom">自定</Option>
@@ -739,45 +849,26 @@ class GuoLaoInput extends Component{
 						</label>
 					</div>
 					) : (
+					<>
 					<div className="horosa-guolao-select-grid">
-						{/* 同上:七政不分男女,本项只作登记。 */}
-						<label className="horosa-guolao-select-field" title="果老法不分男女:本项不参与本页任何计算(落宫/大限/限度),只登记进命例资料供存档与别的技法调用">
-							<span>性别</span>
-							<Select value={fields.gender.value} onChange={this.onGenderChange} size='small' dropdownMatchSelectWidth={false}>
-								<Option value={-1}>未知</Option>
-								<Option value={0}>女</Option>
-								<Option value={1}>男</Option>
-							</Select>
-						</label>
-						{chartStyleField}
 						<label className="horosa-guolao-select-field">
-							<span>宿度制</span>
-							<Select value={fields.doubingSu28.value} onChange={this.onDoubingSu28Change} size='small' dropdownMatchSelectWidth={false}>
-								{SU28_MODE_GROUPS.map((g)=>(
-									<OptGroup key={g.header} label={g.header}>
-										{g.options.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
-									</OptGroup>
+							<span>流派预设</span>
+							{/* 「自定」不是一个可套用的档,而是「当前开关组合不等于任何预设」的状态显示:
+							    此前它照常出现在列表里、点了却什么都不发生(onChange 直接忽略)。改为置灰只读 + title 说明,
+							    并给整个下拉一个「怎么回到自定」的提示(逐项微调即回落)。 */}
+							<Select value={this.schoolPresetValue()} optionLabelProp="label" onChange={(v)=>{ if(v !== 'custom'){ this.onSchoolPresetChange(v); } }} onIntent={(v)=>this.warm('onSchoolPresetChange', v)} size='small' dropdownMatchSelectWidth={false}
+								title="选一派=一键套该派开关组合；「自定」是状态显示(当前组合不合任何一派)，不能直接选——微调下方任一相关开关即回落自定">
+								{SCHOOL_PRESET_OPTIONS.map((o)=>(
+									<Option key={o.value} value={o.value} disabled={o.value === 'custom'} label={o.value === 'custom' ? '自定' : o.label}
+										title={o.value === 'custom' ? '状态显示：当前开关组合不等于任何预设；微调任一相关开关即回此态' : undefined}>
+										{o.value === 'custom' ? '自定（当前组合，非预设）' : o.label}
+									</Option>
 								))}
 							</Select>
 						</label>
-						{/* 上升取法只在赤仪(按赤经置宿)时起作用:黄仪各环取黄经,不读上升赤经。择日内嵌的七政盘跟随七政页的设置,不显示 */}
-						{GUOLAO_EQUATORIAL_SU28_MODES.indexOf(Number(fields.doubingSu28.value)) >= 0 && this.persistsPrefs() ? (
-							<label className="horosa-guolao-select-field" title="上升取法:改进 = 上升点真赤经,与行星、宫头同一坐标;经典 = 旧版取的东点黄经">
-								<span>上升取法</span>
-								<Select value={this.state.ascRaMode} onChange={this.onAscRaModeChange} size='small' dropdownMatchSelectWidth={false}>
-									{ASC_RA_MODE_OPTIONS.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
-								</Select>
-							</label>
-						) : null}
-						<label className="horosa-guolao-select-field">
-							<span>命度</span>
-							<Select value={lifeMode} onChange={this.onLifeModeChange} size='small' dropdownMatchSelectWidth={false}>
-								{LIFE_MODE_OPTIONS.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
-								{LIFE_CUSTOM_ZHI_OPTIONS.map((o)=>(<Option key={`lc-${o.value}`} value={o.value}>{o.label}</Option>))}
-							</Select>
-						</label>
+						{chartStyleField}
 						{chartStyle === GUOLAO_CHART_STYLE_CLASSIC ? (
-							<label className="horosa-guolao-select-field">
+							<label className="horosa-guolao-select-field horosa-guolao-select-field-wide">
 								<span>盘式</span>
 								<Select value={szshape} onChange={this.onChartShapeChange} size='small' dropdownMatchSelectWidth={false}>
 									<Option value={SZConst.SZChart_Circle}>圆形盘</Option>
@@ -785,18 +876,21 @@ class GuoLaoInput extends Component{
 								</Select>
 							</label>
 						) : null}
-						<label className="horosa-guolao-select-field">
-							<span>罗计</span>
-							<Select value={nodeMode} onChange={this.onNodeModeChange} size='small' dropdownMatchSelectWidth={false}>
-								<Option value={GUOLAO_NODE_MODE_NORTH_KETU}>北计南罗</Option>
-								<Option value={GUOLAO_NODE_MODE_NORTH_RAHU}>北罗南计</Option>
+						<label className="horosa-guolao-select-field horosa-guolao-select-field-wide">
+							<span>宿度制</span>
+							<Select value={fields.doubingSu28.value} onChange={this.onDoubingSu28Change} onIntent={(v)=>this.warm('onDoubingSu28Change', v)} size='small' dropdownMatchSelectWidth={false}>
+								{SU28_MODE_GROUPS.map((g)=>(
+									<OptGroup key={g.header} label={g.header}>
+										{g.options.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
+									</OptGroup>
+								))}
 							</Select>
 						</label>
 						{Number(fields.doubingSu28.value) === 4 ? (
-							<label className="horosa-guolao-select-field">
+							<label className="horosa-guolao-select-field horosa-guolao-select-field-wide">
 								<span>恒星岁差</span>
 								{/* 显示与起盘同一判据(resolveGuolaoAyanamsa):七政页盘上没选时按本机记住的那档算,如实标「随本机（档名）」;择日内嵌的盘空档即郑式 */}
-								<Select value={guolaoAyanamsaSelectValue(fields)} onChange={this.onAyanamsaChange} size='small' dropdownMatchSelectWidth={false}>
+								<Select value={guolaoAyanamsaSelectValue(fields)} onChange={this.onAyanamsaChange} onIntent={(v)=>this.warm('onAyanamsaChange', v)} size='small' dropdownMatchSelectWidth={false}>
 									{guolaoAyanamsaSelectValue(fields) === GUOLAO_AYAN_FOLLOW_LOCAL ? (
 										<Option value={GUOLAO_AYAN_FOLLOW_LOCAL}>{`随本机（${guolaoAyanamsaLabel(resolveGuolaoAyanamsa(fields))}）`}</Option>
 									) : null}
@@ -808,7 +902,7 @@ class GuoLaoInput extends Component{
 						{Number(fields.doubingSu28.value) === 6 ? (
 							<label className="horosa-guolao-select-field">
 								<span>推变法</span>
-								<Select value={(fields.guolaoTuibianMethod && fields.guolaoTuibianMethod.value) || getStoredGuolaoTuibianMethod()} onChange={this.onTuibianMethodChange} size='small' dropdownMatchSelectWidth={false}>
+								<Select value={(fields.guolaoTuibianMethod && fields.guolaoTuibianMethod.value) || getStoredGuolaoTuibianMethod()} onChange={this.onTuibianMethodChange} onIntent={(v)=>this.warm('onTuibianMethodChange', v)} size='small' dropdownMatchSelectWidth={false}>
 									{TUIBIAN_METHOD_OPTIONS.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
 								</Select>
 							</label>
@@ -818,99 +912,37 @@ class GuoLaoInput extends Component{
 								<span>古宿岁差</span>
 								{/* `||` 把字段值 0(钉死元时)当假值回落全局 → 存了 0 的盘在全局为 1 时显示「随岁差」,
 								    与 Q-109 修好的计算口径正相反。判据改「字段有值就用字段值」(空/未定义才回落全局)。 */}
-								<Select value={Number(gufaPrecessDisplayValue(fields))} onChange={this.onGufaPrecessChange} size='small' dropdownMatchSelectWidth={false}>
+								<Select value={Number(gufaPrecessDisplayValue(fields))} onChange={this.onGufaPrecessChange} onIntent={(v)=>this.warm('onGufaPrecessChange', v)} size='small' dropdownMatchSelectWidth={false}>
 									{GUFA_PRECESS_OPTIONS.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
 								</Select>
 							</label>
 						) : null}
 						{Number(fields.doubingSu28.value) === 7 || Number(fields.doubingSu28.value) === 8 ? (
-							<label className="horosa-guolao-select-field">
+							<label className="horosa-guolao-select-field horosa-guolao-select-field-wide">
 								<span>回归锚点</span>
-								<Select value={(fields.guolaoEqTropicalAnchor && fields.guolaoEqTropicalAnchor.value) || getStoredGuolaoEqTropicalAnchor()} onChange={this.onEqTropicalAnchorChange} size='small' dropdownMatchSelectWidth={false}>
+								<Select value={(fields.guolaoEqTropicalAnchor && fields.guolaoEqTropicalAnchor.value) || getStoredGuolaoEqTropicalAnchor()} onChange={this.onEqTropicalAnchorChange} onIntent={(v)=>this.warm('onEqTropicalAnchorChange', v)} size='small' dropdownMatchSelectWidth={false}>
 									{EQ_TROPICAL_ANCHOR_OPTIONS.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
 								</Select>
 							</label>
 						) : null}
-						<label className="horosa-guolao-select-field" title={guolaoPlanetaryHourMethod(fields) === 'sunrise'
-							? '行星时制式是「日出起算 · 等长时」:出生与日出同加太阳时偏移、差值不变,真太阳时 / 平太阳时 / 钟表时三档结果相同,故置灰;到星盘设置把「行星时制式」改成昼夜不等时或廿四时等分后,这一项才生效'
-							: '按星盘设置里的「行星时制式」取行星时;太阳时校正改变出生所落的时,三档结果会不同'}>
-							<span>报时星</span>
-							<Select value={(fields.guolaoTrueSolarTime && fields.guolaoTrueSolarTime.value) || getStoredGuolaoTrueSolarTime()} optionLabelProp="label" onChange={this.onTrueSolarTimeChange} size='small' dropdownMatchSelectWidth={false} disabled={guolaoPlanetaryHourMethod(fields) === 'sunrise'}>
-								{TRUE_SOLAR_TIME_OPTIONS.map((o)=>(<Option key={o.value} value={o.value} label={o.short || o.label}>{o.label}</Option>))}
-							</Select>
-						</label>
 						<label className="horosa-guolao-select-field">
-							<span>罗计取法</span>
-							<Select value={(fields.guolaoNodeType && fields.guolaoNodeType.value) || getStoredGuolaoNodeType()} onChange={this.onNodeTypeChange} size='small' dropdownMatchSelectWidth={false}>
-								{NODE_TYPE_OPTIONS.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
-							</Select>
-						</label>
-						<label className="horosa-guolao-select-field">
-							<span>月孛取法</span>
-							<Select value={(fields.guolaoLilithType && fields.guolaoLilithType.value) || getStoredGuolaoLilithType()} onChange={this.onLilithTypeChange} size='small' dropdownMatchSelectWidth={false}>
-								{LILITH_TYPE_OPTIONS.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
-							</Select>
-						</label>
-						<label className="horosa-guolao-select-field">
-							<span>身宫法</span>
-							<Select value={(fields.guolaoBodyMode && fields.guolaoBodyMode.value) || getStoredGuolaoBodyMode()} onChange={this.onBodyModeChange} size='small' dropdownMatchSelectWidth={false}>
-								{BODY_MODE_OPTIONS.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
-								{BODY_CUSTOM_ZHI_OPTIONS.map((o)=>(<Option key={`bc-${o.value}`} value={o.value}>{o.label}</Option>))}
-							</Select>
-						</label>
-						<label className="horosa-guolao-select-field">
-							<span>命主取法</span>
-							<Select value={display.lifeMasterMode || 'gong'} onChange={(v)=>this.onGuolaoDisplaySelect('lifeMasterMode', v)} size='small' dropdownMatchSelectWidth={false}>
-								{LIFE_MASTER_MODE_OPTIONS.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
-							</Select>
-						</label>
-						<label className="horosa-guolao-select-field">
-							<span>行运法</span>
-							<Select value={display.minorLimitType || ''} onChange={(v)=>this.onGuolaoDisplaySelect('minorLimitType', v)} size='small' dropdownMatchSelectWidth={false}>
-								<Option value="">古度限度法(默认)</Option>
-								{MINOR_LIMIT_TYPE_OPTIONS.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
-							</Select>
-						</label>
-						{display.minorLimitType === 'tong' ? (
-							<label className="horosa-guolao-select-field">
-								<span>童限基数</span>
-								<Select value={display.tongxianBase || 'tong10'} onChange={(v)=>this.onGuolaoDisplaySelect('tongxianBase', v)} size='small' dropdownMatchSelectWidth={false}>
-									{TONGXIAN_BASE_OPTIONS.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
-								</Select>
-							</label>
-						) : null}
-						<label className="horosa-guolao-select-field">
-							<span>定童限</span>
-							<Select value={Number(display.limitChildBase) === 10 ? 10 : 9} onChange={(v)=>this.onGuolaoDisplaySelect('limitChildBase', v)} size='small' dropdownMatchSelectWidth={false}>
-								<Option value={9}>九年起(默认)</Option>
-								<Option value={10}>十年起</Option>
-							</Select>
-						</label>
-						<label className="horosa-guolao-select-field">
-							<span>大限年界</span>
-							<Select value={display.limitYearBoundary || 'gregorian'} optionLabelProp="label" onChange={(v)=>this.onGuolaoDisplaySelect('limitYearBoundary', v)} size='small' dropdownMatchSelectWidth={false}>
-								<Option value="gregorian" label="公历元旦(默认)">公历元旦(Moira默认)</Option>
-								<Option value="lichun" label="立春起">立春起</Option>
-								<Option value="dongzhi" label="冬至起">冬至起</Option>
-							</Select>
-						</label>
-						<label className="horosa-guolao-select-field">
-							<span>流派预设</span>
-							{/* 「自定」不是一个可套用的档,而是「当前开关组合不等于任何预设」的状态显示:
-							    此前它照常出现在列表里、点了却什么都不发生(onChange 直接忽略)。改为置灰只读 + title 说明,
-							    并给整个下拉一个「怎么回到自定」的提示(逐项微调即回落)。 */}
-							<Select value={this.schoolPresetValue()} optionLabelProp="label" onChange={(v)=>{ if(v !== 'custom'){ this.onSchoolPresetChange(v); } }} size='small' dropdownMatchSelectWidth={false}
-								title="选一派=一键套该派开关组合;「自定」是状态显示(当前组合不合任何一派),不能直接选——微调下方任一相关开关即回落自定">
-								{SCHOOL_PRESET_OPTIONS.map((o)=>(
-									<Option key={o.value} value={o.value} disabled={o.value === 'custom'} label={o.value === 'custom' ? '自定' : o.label}
-										title={o.value === 'custom' ? '状态显示:当前开关组合不等于任何预设;微调任一相关开关即回此态' : undefined}>
-										{o.value === 'custom' ? '自定（当前组合，非预设）' : o.label}
-									</Option>
-								))}
+							<span>命度</span>
+							<Select value={lifeMode} onChange={this.onLifeModeChange} onIntent={(v)=>this.warm('onLifeModeChange', v)} size='small' dropdownMatchSelectWidth={false}>
+								{LIFE_MODE_OPTIONS.map((o)=>(<Option key={o.value} value={o.value}>{o.label}</Option>))}
+								{LIFE_CUSTOM_ZHI_OPTIONS.map((o)=>(<Option key={`lc-${o.value}`} value={o.value}>{o.label}</Option>))}
 							</Select>
 						</label>
 						{hsysField}
 					</div>
+					<div className="horosa-guolao-toggle-grid horosa-guolao-more-grid">
+						<XQPopover {...popoverProps} ariaLabel="命身与四余" content={bodyFields}>
+							<XQButton size="small" iconName="sidePlanets">命身与四余</XQButton>
+						</XQPopover>
+						<XQPopover {...popoverProps} ariaLabel="行限" content={limitFields}>
+							<XQButton size="small" iconName="sideSwitch">行限</XQButton>
+						</XQPopover>
+					</div>
+					</>
 					)}
 				</XQSideSection>
 
@@ -987,7 +1019,7 @@ class GuoLaoInput extends Component{
 							<span>磁北度数</span>
 							{ele.adjNorth !== false ? (
 								<span style={{fontSize: 12, color: 'var(--horosa-text-soft, #c8c0b2)'}}>
-									{formatMagneticDms(this.props.electionDeclination || 0)}（WMM 自动{this.props.electionDeclOutOfRange ? '·超模型年限' : ''}）
+									{formatMagneticDms(this.props.electionDeclination || 0)}（WMM 自动{this.props.electionDeclOutOfRange ? '·超出模型年限' : ''}）
 								</span>
 							) : (
 								<input
@@ -1004,7 +1036,7 @@ class GuoLaoInput extends Component{
 					<XQSideSection iconName={sideSectionIcon('display')} title="显示" storageKey="guolao.s3" className="horosa-guolao-input-section">
 						{/* 天星择日(PICK)盘不绘相位网 → 隐藏相位类型药丸,避免死开关观感;Moira圆盘正常显示。 */}
 						{chartStyle !== GUOLAO_CHART_STYLE_PICK ? (
-						<div style={{display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8}}>
+						<div className="horosa-guolao-pills">
 							{GUOLAO_ALL_ASPECTS.map((asp)=>{
 								const on = (display.aspects || []).indexOf(asp) >= 0;
 								return (
@@ -1013,23 +1045,13 @@ class GuoLaoInput extends Component{
 										key={asp}
 										onClick={()=>this.toggleAspect(asp)}
 										aria-pressed={on}
-										style={{
-											padding: '2px 9px',
-											borderRadius: 999,
-											cursor: 'pointer',
-											fontSize: 12,
-											lineHeight: '18px',
-											border: on ? '1px solid var(--horosa-astro-gold, #e7bd75)' : '1px solid var(--horosa-border-soft, rgba(231,189,117,0.2))',
-											// 选中 = 浅金底 + 金字(全站选中态同一套;此前实心金底配深字,亮色下对比度只有 3.8:1,低于 WCAG 1.4.3 的 4.5:1)
-											background: on ? 'var(--horosa-accent-soft)' : 'transparent',
-											color: on ? 'var(--horosa-accent-strong)' : 'var(--horosa-text-soft, #c8c0b2)',
-										}}
-									>{asp}</button>
+										className="horosa-guolao-pill"
+									><HansText>{asp}</HansText></button>
 								);
 							})}
 						</div>
 						) : null}
-						<div style={{display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8}}>
+						<div className="horosa-guolao-pills">
 							{MOIRA_PLANET_DEFS.map((def)=>{
 								const hidden = ((display.hiddenPlanets || []).indexOf(def.label) >= 0);
 								return (
@@ -1039,16 +1061,7 @@ class GuoLaoInput extends Component{
 										onClick={()=>this.togglePlanetHidden(def.label)}
 										aria-pressed={!hidden}
 										title={hidden ? `显示${def.label}` : `隐藏${def.label}(连带不参与相位连线)`}
-										style={{
-											padding: '2px 9px',
-											borderRadius: 999,
-											cursor: 'pointer',
-											fontSize: 12,
-											lineHeight: '18px',
-											border: !hidden ? '1px solid var(--horosa-astro-gold, #e7bd75)' : '1px solid var(--horosa-border-soft, rgba(231,189,117,0.2))',
-											background: !hidden ? 'var(--horosa-accent-soft)' : 'transparent',
-											color: !hidden ? 'var(--horosa-accent-strong)' : 'var(--horosa-text-soft, #c8c0b2)',
-										}}
+										className="horosa-guolao-pill"
 									>{def.label}</button>
 								);
 							})}
@@ -1057,13 +1070,14 @@ class GuoLaoInput extends Component{
 							{/* 天星择日双轮不画庙旺(只 Moira圆盘本命行星带标):该式置灰 + 说明,勾选值保留(切回 Moira圆盘即生效) */}
 							<XQToggle size="small" iconName="sideSwitch" active={display.dignity !== false} onClick={()=>this.onDisplayToggle('dignity')}
 								disabled={chartStyle === GUOLAO_CHART_STYLE_PICK}
-								title={chartStyle === GUOLAO_CHART_STYLE_PICK ? '天星择日盘不标庙旺;切到 Moira圆盘 后生效' : undefined}>庙旺标注</XQToggle>
+								title={chartStyle === GUOLAO_CHART_STYLE_PICK ? '天星择日盘不标庙旺；切到 Moira圆盘 后生效' : undefined}>庙旺标注</XQToggle>
 								{chartStyle !== GUOLAO_CHART_STYLE_PICK ? (
 								<XQToggle size="small" iconName="sideSwitch" active={display.showAspects === true} onClick={()=>this.onDisplayToggle('showAspects')}>显示相位</XQToggle>
 								) : null}
-							<XQToggle size="small" iconName="sideSwitch" active={false} onClick={()=>this.setState({ displayFilterOpen: true })}>神煞筛选</XQToggle>
+							<XQToggle size="small" iconName="sideSwitch" active={display.showAzimuth === true} onClick={()=>this.onDisplayToggle('showAzimuth')} title="在右栏「星曜」里多一张表：每颗星的方位角、高度、落在哪一山">方位高度</XQToggle>
+							<XQButton size="small" iconName="sideSwitch" onClick={()=>this.setState({ displayFilterOpen: true })}>神煞筛选</XQButton>
 							{this.props.onOpenPatternDialog ? (
-								<XQToggle size="small" iconName="sideSwitch" active={false} onClick={this.props.onOpenPatternDialog}>格局档位</XQToggle>
+								<XQButton size="small" iconName="sideSwitch" onClick={this.props.onOpenPatternDialog}>格局档位</XQButton>
 							) : null}
 						</div>
 						{this.renderDisplayFilterModal(display)}

@@ -10,11 +10,10 @@ import { visualFloorRatio, visualFloorPx, getDeclaredZoom } from '../zoomDomain'
 
 const SITES = [
 	['components/auxchart/AuxChartMain.js', 1],
-	['components/germany/AstroGermany.js', 1],
 	['components/babylon/BabylonMain.js', 1],
 	['components/astro/AstroChartMain.js', 1],
 	['components/astro3d/AstroChartMain3D.js', 1],
-	['components/germany/UranianDialMain.js', 2],
+	['components/germany/UranianDialMain.js', 1],
 	['components/germany/UranianHouseFrames.js', 2],
 	['components/guolao/GuoLaoChart.js', 1],
 	['components/suzhan/SuZhanChart.js', 1],

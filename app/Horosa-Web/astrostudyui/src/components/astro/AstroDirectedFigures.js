@@ -7,7 +7,6 @@ import React, { Component } from 'react';
 
 import { XQSelect as Select, XQInputNumber, XQSpin } from '../xq-ui';
 import { silentTechniquePanelsEnabled } from '../../utils/perfFlags';
-import { pointerLocalRatio } from '../../utils/zoomDomain';
 import styles from '../../css/styles.less';
 import request from '../../utils/request';
 import * as Constants from '../../utils/constants';
@@ -16,7 +15,7 @@ import { fetchChart } from '../../services/astro';
 import AstroChart from './AstroChart';
 import AstroDoubleChart from './AstroDoubleChart';
 import MichonDualRing from './MichonDualRing';
-import { ProgPageShell, WheelSplit, SidePanelHead, SideSection, ControlCol, ControlGrid, TargetTimeControl, FillCard, LoadFailNote, EmptyWheel, MUTED } from './progPageLayout';
+import { ProgPageShell, WheelSplit, SidePanelHead, SideSection, ControlCol, ControlGrid, TargetTimeControl, FillCard, LoadFailNote, EmptyWheel, MUTED, scrollRowIntoBoxOnce } from './progPageLayout';
 import { today, chartZone } from './astroProgSnapshot';
 import { saveModuleAISnapshot } from '../../utils/moduleAiSnapshot';
 import * as astroAiSnapshot from '../../utils/astroAiSnapshot';
@@ -28,7 +27,7 @@ import {
 } from '../../utils/directedFigures';
 import {
 	TIMELORD_FIELD_LABELS, TIMELORD_METHOD_FIELDS, TIMELORD_METHODS, TIMELORD_OPTIONS, TIMELORD_POLAR_NOTE, normalizeTimeLordOpts, timeLordAspectText,
-	timeLordFields, timeLordMethod, timeLordPointName, timeLordRowLord,
+	timeLordFields, timeLordMethod, timeLordPointName, timeLordRowLord, timeLordSignName,
 } from '../../utils/timeLordTables';
 import * as AstroConst from '../../constants/AstroConst';
 import * as AstroText from '../../constants/AstroText';
@@ -97,8 +96,14 @@ const sm = (id, on)=>symbolWithMeaning(id, on);
 const glyphBox = (child)=>(<span style={{ display: 'inline-block', width: 16, textAlign: 'center', whiteSpace: 'nowrap' }}>{child}</span>);
 const GLYPH_PAD = glyphBox(null);
 const pointCell = (id, on)=>(['Tyche', 'Daimon'].indexOf(id) >= 0
-	? <span style={{ whiteSpace: 'nowrap' }}>{GLYPH_PAD} {pointName(id)}</span>
-	: <span style={{ whiteSpace: 'nowrap' }}>{glyphBox(sm(id, on))} {pointName(id)}</span>);
+	? <span data-horosa-i18n='astropt'>{GLYPH_PAD} {pointName(id)}</span>
+	: <span data-horosa-i18n='astropt'>{glyphBox(sm(id, on))} {pointName(id)}</span>);
+// 时主轮转的主星 / 点:有字形的写「字形 + 名」,宫头、座头一类没有字形的只写名字
+const lordName = (id, on)=>(AstroText.AstroMsg[id] && !/^(House|sign:)/.test(`${id}`) ? pointCell(id, on) : <span>{timeLordPointName(id)}</span>);
+const lordCell = (row, on)=>{
+	if(row.sign !== undefined && row.sign !== null){ return <span>{nowrap(timeLordSignName(row.sign))} {lordName(row.lord, on)}</span>; }
+	return row.sub ? <span>{lordName(row.lord, on)} / {lordName(row.sub, on)}</span> : lordName(row.lord, on);
+};
 const HL = { background: 'var(--horosa-accent-soft, rgba(215,173,105,.14))' };
 const OPENED = { background: 'var(--horosa-panel-soft)' };
 const signedN = (v, d)=>{ const n = Number(v); return Number.isFinite(n) ? `${n > 0 ? '+' : ''}${n.toFixed(d)}` : '-'; };
@@ -106,24 +111,10 @@ const signedN = (v, d)=>{ const n = Number(v); return Number.isFinite(n) ? `${n 
 const NO_MIN = { minHeight: 0 };
 const emptyNote = (text)=>(<div style={{ ...MUTED, fontSize: 12, padding: '6px 4px' }}>{text}</div>);
 const nowrap = (child)=>(<span style={{ whiteSpace: 'nowrap' }}>{child}</span>);
+// 黄经一格:中文、日文一行写得下;英文「Taurus 26.89°」在窄右栏里容许在空格处折成两行(变量在英文样式里放开),别把后面几列顶出去
+const lonText = (v)=>(<span style={{ whiteSpace: 'var(--horosa-cell-ws, nowrap)' }}>{fmtLon(v)}</span>);
 // 只取日期部分(按空格切,公元前「-0500-…」也对)
 const dateOnly = (v)=>`${v || '-'}`.trim().split(/[ T]/)[0];
-// 卡内滚动的表:高亮行只在它换了的那一次滚到可见处,之后不跟用户的手动滚动打架
-function scrollRowIntoBoxOnce(holder, slot, rowId, node){
-	if(!node || !holder){ return; }
-	holder._rowScrolled = holder._rowScrolled || {};
-	if(holder._rowScrolled[slot] === rowId){ return; }
-	const box = node.closest('.horosa-small-table-scroll');
-	if(!box || !box.clientHeight){ return; }
-	holder._rowScrolled[slot] = rowId;
-	const table = node.closest('table');
-	const head = table && table.tHead ? table.tHead.offsetHeight : 0;      // 表头吸顶,行顶要留出表头
-	// 矩形是整页缩放后的尺寸,scrollTop / clientHeight 是缩放前的:先折回同一单位
-	const boxRect = box.getBoundingClientRect();
-	const delta = (node.getBoundingClientRect().top - boxRect.top) * pointerLocalRatio(box, boxRect).ky;
-	if(delta < head + 8 || delta > box.clientHeight - 40){ box.scrollTop = Math.max(box.scrollTop + delta - Math.max(head, box.clientHeight / 3), 0); }
-}
-
 class DirectedFigurePage extends Component{
 	constructor(props, key){
 		super(props);
@@ -245,7 +236,7 @@ class DirectedFigurePage extends Component{
 	renderWheel(result, size, h){
 		const dir = result && result.chart;
 		const natal = this.props.value;
-		if(!natal || !dir){ return <EmptyWheel text="起盘后显示本命 / 推运双盘" />; }
+		if(!natal || !dir){ return <EmptyWheel text={natal ? '' : '还没有本命盘'} />; }
 		return (
 			<AstroDoubleChart
 				value={{ natualChart: natal, dirChart: { ...dir, natalChart: natal }, inverse: false }}
@@ -299,7 +290,7 @@ export class AstroNeroman extends DirectedFigurePage{
 	}
 
 	description(){
-		return '弧 = K × ln(1 + 年龄 ⁄ t0),年龄按回归年计,出生时每年约走 364°、越往后越慢;全部点的赤经逆行减去这段弧再换回黄道。演进天顶称 Fatum、演进上升称 Sensitif,弧每满 360° 天顶重返本位一次。';
+		return '弧 = K × ln(1 + 年龄 ⁄ t0)，年龄按回归年计，出生时每年约走 364°、越往后越慢；全部点的赤经逆行减去这段弧再换回黄道。演进天顶称 Fatum、演进上升称 Sensitif，弧每满 360° 天顶重返本位一次。';
 	}
 
 	controls(){
@@ -349,12 +340,12 @@ export class AstroNeroman extends DirectedFigurePage{
 			<FillCard key="pos" title="演进位置" extra={`对本命相位 · 容许度 ${fmtN(r.orb, 1)}°`}>
 				<SmallTable rows={r.evolved || []} fill scrollClassName={styles.scrollbar} columns={[
 					{ key: 'id', title: '点', width: '22%', render: (v)=>pointCell(v, on) },
-					{ key: 'natalLon', title: '本命', width: '22%', render: (v)=>nowrap(fmtLon(v)) },
-					{ key: 'lon', title: '演进', width: '22%', render: (v)=>nowrap(fmtLon(v)) },
+					{ key: 'natalLon', title: '本命', width: '22%', render: (v)=>lonText(v) },
+					{ key: 'lon', title: '演进', width: '22%', render: (v)=>lonText(v) },
 					{ key: 'asp', title: '对本命相位', render: (_v, row)=>aspCell(row.id) },
 				]} />
 			</FillCard>,
-			<FillCard key="ev" grow style={events.length ? undefined : NO_MIN} title="天顶 / 上升过本命点" extra="当前前后十年 · 只列合 / 刑 / 冲" note="底色行 = 下一次。">
+			<FillCard key="ev" grow style={events.length ? undefined : NO_MIN} title="天顶 / 上升过本命点" extra="当前前后十年 · 只列合 / 刑 / 冲" hint="底色行 = 下一次。">
 				{events.length ? (
 					<SmallTable rows={events} fill scrollClassName={styles.scrollbar}
 						rowStyle={(e)=>(e === next ? HL : undefined)}
@@ -390,7 +381,7 @@ export class AstroBezzaFigure extends DirectedFigurePage{
 	}
 
 	description(){
-		return '推运弧 = 真太阳弧(赤经)。整张盘随周日运动推进:每点按自身半弧走,地平上用昼半弧、地平下用夜半弧;时位以「时」计,天顶 0、下降 6、天底 12、上升 18,每时 = 所在半弧的六分之一。福点 / 精神点取在世俗时位上,推进时每时 15°。';
+		return '推运弧 = 真太阳弧(赤经)。整张盘随周日运动推进：每点按自身半弧走，地平上用昼半弧、地平下用夜半弧；时位以「时」计，天顶 0、下降 6、天底 12、上升 18，每时 = 所在半弧的六分之一。福点 / 精神点取在世俗时位上，推进时每时 15°。';
 	}
 
 	controls(){
@@ -410,26 +401,26 @@ export class AstroBezzaFigure extends DirectedFigurePage{
 		cs.forEach((c)=>{ if(!nearest || Math.abs(c.d) < Math.abs(nearest.d)){ nearest = c; } });
 		const aspLabel = (c)=>(c.kind === 'mun' ? (BEZZA_MUNDANE_ASPECTS[c.asp] || `${c.asp} 时`) : (c.kind === 'zod' ? (ZODIAC_ASPECT_LABELS[c.asp] || `${c.asp}°`) : '映点'));
 		return [
-			<FillCard key="pos" title="推运位置" extra="时位:天顶 0 · 下降 6 · 天底 12 · 上升 18">
-				<SmallTable rows={r.points || []} fill scrollClassName={styles.scrollbar} columns={[
-					{ key: 'id', title: '点', width: '27%', render: (v)=>pointCell(v, on) },
-					{ key: 'hp0', title: '本命时位', width: '18%', align: 'right', render: (v)=>hp(v) },
-					{ key: 'hp1', title: '推运时位', width: '18%', align: 'right', render: (v)=>hp(v) },
-					{ key: 'dp', title: '推运黄经', render: (v)=>nowrap(fmtLon(v)) },
+			<FillCard key="pos" title="推运位置" extra="时位：天顶 0 · 下降 6 · 天底 12 · 上升 18">
+				<SmallTable rows={r.points || []} fill i18nScope="directedhead direction" scrollClassName={styles.scrollbar} columns={[
+					{ key: 'id', title: '点', render: (v)=>pointCell(v, on) },
+					{ key: 'hp0', title: '本命时位', align: 'right', render: (v)=>hp(v) },
+					{ key: 'hp1', title: '推运时位', align: 'right', render: (v)=>hp(v) },
+					{ key: 'dp', title: '推运黄经', render: (v)=>lonText(v) },
 				]} />
 			</FillCard>,
-			<FillCard key="ct" grow style={cs.length ? undefined : NO_MIN} title="接触" extra={`当前弧 ±${fmtN(r.orb, 1)}°`} note="底色行 = 离当前最近的一次;距当前为负 = 已过。">
+			<FillCard key="ct" grow style={cs.length ? undefined : NO_MIN} title="接触" extra={`当前弧 ±${fmtN(r.orb, 1)}°`} hint="底色行 = 离当前最近的一次；距当前为负 = 已过。">
 				{cs.length ? (
 					<SmallTable rows={cs} fill scrollClassName={styles.scrollbar}
 						rowStyle={(c)=>(c === nearest ? HL : undefined)}
 						rowRef={(node, c)=>{ if(c === nearest){ scrollRowIntoBoxOnce(this, 'contacts', `${c.kind}${c.pid}${c.prm}${c.asp}${c.arc}`, node); } }} columns={[
 						{ key: 'pid', title: '接触', render: (v, c)=>(
-							<div style={{ whiteSpace: 'nowrap' }}>
+							<div>
 								{pointCell(v, on)}<span style={{ margin: '0 6px' }}>{aspLabel(c)}</span>{pointCell(c.prm, on)}
 								<div style={{ ...MUTED, fontSize: 11, marginTop: 1, paddingLeft: 20 }}>{BEZZA_KIND_LABELS[c.kind] || c.kind}</div>
 							</div>
 						) },
-						{ key: 'd', title: '距当前', width: '17%', align: 'right', render: (v)=>signedN(v, 3) },
+						{ key: 'd', title: '距当前', align: 'right', render: (v)=>signedN(v, 3) },
 						{ key: 'date', title: '应期', width: '30%', render: (v, c)=>(
 							<div style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
 								{dateOnly(v)}
@@ -462,7 +453,7 @@ export class AstroJayProfection extends DirectedFigurePage{
 	}
 
 	description(){
-		return '天球按周日运动每年转一宫(赤经中天 +30°,十二年一周),上升 / 天顶取转动后的轴;诸星保持本命的 Placidus 世俗位置随天球转动,取同一世俗位置上的黄道点;福点按世俗时位取。落宫按本盘宫制。';
+		return '天球按周日运动每年转一宫(赤经中天 +30°，十二年一周)，上升 / 天顶取转动后的轴；诸星保持本命的 Placidus 世俗位置随天球转动，取同一世俗位置上的黄道点；福点按世俗时位取。落宫按本盘宫制。';
 	}
 
 	controls(){
@@ -490,19 +481,19 @@ export class AstroJayProfection extends DirectedFigurePage{
 			<FillCard key="cur" title="当前小限" extra={`落本命第 ${c.house || '-'} 宫`}>
 				<SmallTable fill scrollClassName={styles.scrollbar} rows={JAY_COLS.map((k)=>({ id: k, natal: (r.natal || {})[k], lon: c[k] }))} columns={[
 					{ key: 'id', title: '点', width: '34%', render: (v)=>(v === 'Tyche' ? nowrap(<React.Fragment>{GLYPH_PAD} 福点</React.Fragment>) : pointCell(v, on)) },
-					{ key: 'natal', title: '本命', width: '33%', render: (v)=>nowrap(fmtLon(v)) },
-					{ key: 'lon', title: '小限', render: (v)=>nowrap(fmtLon(v)) },
+					{ key: 'natal', title: '本命', width: '33%', render: (v)=>lonText(v) },
+					{ key: 'lon', title: '小限', render: (v)=>lonText(v) },
 				]} />
 			</FillCard>,
-			<FillCard key="yr" grow title="逐年小限" extra={`${r.from} – ${r.from + 11} 岁 · 点一行跳到那一年`} note="底色行 = 当前所在的一年;日期为该周年(出生 + 整回归年)。">
+			<FillCard key="yr" grow title="逐年小限" extra={`${r.from} – ${r.from + 11} 岁`} hint="底色行 = 当前所在的一年；日期为该周年(出生 + 整回归年)。">
 				<SmallTable rows={r.rows || []} fill scrollClassName={styles.scrollbar}
 					rowStyle={(row)=>(Math.round(row.age) === cur ? HL : undefined)}
 					onRowClick={(row)=>this.jumpToYear(row)} columns={[
 					{ key: 'age', title: '年龄', width: '12%', align: 'right', render: (v)=>fmtN(v, 0) },
 					{ key: 'date', title: '日期', width: '24%', render: (v)=>nowrap(dateOnly(v)) },
 					{ key: 'house', title: '落宫', width: '12%', align: 'right' },
-					{ key: 'Asc', title: '上升', width: '26%', render: (v)=>nowrap(fmtLon(v)) },
-					{ key: 'MC', title: '天顶', render: (v)=>nowrap(fmtLon(v)) },
+					{ key: 'Asc', title: '上升', width: '26%', render: (v)=>lonText(v) },
+					{ key: 'MC', title: '中天', render: (v)=>lonText(v) },
 				]} />
 			</FillCard>,
 		];
@@ -516,7 +507,7 @@ const signLabel = (i)=>{ const s = AstroConst.LIST_SIGNS[i]; return AstroText.As
 // 表里用短名(右栏窄),悬停看全名(几谐、多少度的倍数)
 const MICHON_FAMILY_SHORT = { en: '12 谐', re: '18 谐', ta: '20 谐', mi: '14 谐', bl: '24 谐奇' };
 const famCell = (f)=>(f && f !== 'no'
-	? <span title={MICHON_FAMILY_LABELS[f] || f} style={{ color: 'var(--horosa-accent-strong)', whiteSpace: 'nowrap', fontWeight: 600 }}>{MICHON_FAMILY_SHORT[f] || MICHON_FAMILY_LABELS[f] || f}</span>
+	? <span title={MICHON_FAMILY_LABELS[f] || f} style={{ color: 'var(--horosa-accent-strong)', wordBreak: 'keep-all', fontWeight: 600 }}>{MICHON_FAMILY_SHORT[f] || MICHON_FAMILY_LABELS[f] || f}</span>
 	: <span style={MUTED}>无</span>);
 
 export class AstroMichon extends DirectedFigurePage{
@@ -539,7 +530,7 @@ export class AstroMichon extends DirectedFigurePage{
 	}
 
 	description(){
-		return '回归第 k 座叠恒星第 k − 1 座(回归白羊 ↔ 恒星双鱼 …);每个叠合取两座的现代守护星,看两星本命距角落在哪一谐波族:12 谐(30° 倍数)、18 谐(20°)、20 谐(18°)、14 谐(360° ⁄ 14)、24 谐奇族(15° 奇数倍)。互动 = 两个叠合之间回归守护对与恒星守护对各自的族。';
+		return '回归第 k 座叠恒星第 k − 1 座(回归白羊 ↔ 恒星双鱼 …)；每个叠合取两座的现代守护星，看两星本命距角落在哪一谐波族：12 谐(30° 倍数)、18 谐(20°)、20 谐(18°)、14 谐(360° ⁄ 14)、24 谐奇族(15° 奇数倍)。互动 = 两个叠合之间回归守护对与恒星守护对各自的族。';
 	}
 
 	controls(){
@@ -571,29 +562,32 @@ export class AstroMichon extends DirectedFigurePage{
 	}
 
 	renderWheel(result, size, h){
-		if(!result || !Array.isArray(result.superpositions)){ return <EmptyWheel text="起盘后显示回归 / 恒星双黄道" />; }
+		if(!result || !Array.isArray(result.superpositions)){ return <EmptyWheel text={this.props.value ? '' : '还没有本命盘'} />; }
 		return <MichonDualRing result={result} size={size} height={h} />;
 	}
 
 	renderTables(r){
 		const on = this.props.showAstroMeaning;
-		const inters = (r.interactions || []).filter((i)=>this.state.michonAll || i.tropicalFamily !== 'no' || i.siderealFamily !== 'no');
-		const pair = (ids)=>(<span style={{ whiteSpace: 'nowrap' }}>{sm(ids[0], on)} {pointName(ids[0])} — {sm(ids[1], on)} {pointName(ids[1])}</span>);
-		const pairSep = (ids, sep)=>(<span style={{ whiteSpace: 'nowrap' }}>{pair(ids)}<span style={{ ...MUTED, marginLeft: 6, fontVariantNumeric: 'tabular-nums' }}>{fmtN(sep, 1)}°</span></span>);
+		const all = r.interactions || [];
+		const hits = all.filter((i)=>i.tropicalFamily !== 'no' || i.siderealFamily !== 'no');
+		const inters = this.state.michonAll ? all : hits;
+		const one = (id)=>(<span style={{ whiteSpace: 'nowrap' }}>{sm(id, on)} {pointName(id)}</span>);
+		const pair = (ids)=>(<span>{one(ids[0])} — {one(ids[1])}</span>);   // 外文名长:在两颗之间折行,不把表撑宽
+		const pairSep = (ids, sep)=>(<span>{pair(ids)}<span style={{ ...MUTED, marginLeft: 6, fontVariantNumeric: 'tabular-nums' }}>{fmtN(sep, 1)}°</span></span>);
 		return [
-			<FillCard key="s" title="叠合" extra="左图外圈回归、内圈恒星;两圈间金段 = 有族叠合,金弦连它的两颗守护星 · 宫 = 两座起点所在本命宫 · 族名悬停看全称">
-				<SmallTable rows={r.superpositions || []} fill scrollClassName={styles.scrollbar} rowStyle={(s)=>(s.family && s.family !== 'no' ? HL : undefined)} columns={[
+			<FillCard key="s" title="叠合" hint="左图外圈回归、内圈恒星；两圈间金段 = 有族叠合，金弦连它的两颗守护星 · 宫 = 两座起点所在本命宫 · 族名悬停看全称">
+				<SmallTable rows={r.superpositions || []} fill i18nScope="directedhead direction" scrollClassName={styles.scrollbar} rowStyle={(s)=>(s.family && s.family !== 'no' ? HL : undefined)} columns={[
 					{ key: 'n', title: '序', width: '8%', align: 'right' },
-					{ key: 'tropicalSign', title: '叠合', width: '22%', render: (v, s)=>nowrap(`${signLabel(v)} / ${signLabel(s.siderealSign)}`) },
-					{ key: 'house0', title: '宫', width: '12%', render: (v, s)=>nowrap(`${v} / ${s.house1}`) },
-					{ key: 'p1', title: '两守护星', width: '28%', render: (_v, s)=>pair([s.p1, s.p2]) },
-					{ key: 'sep', title: '距角', width: '12%', align: 'right', render: (v)=>`${fmtN(v, 1)}°` },
-					{ key: 'family', title: '族 · 偏差', render: (v, s)=>(v && v !== 'no' ? <span style={{ whiteSpace: 'nowrap' }}>{famCell(v)}<span style={{ ...MUTED, marginLeft: 6, fontVariantNumeric: 'tabular-nums' }}>{signedN(s.dev, 2)}</span></span> : famCell(v)) },
+					{ key: 'tropicalSign', title: '叠合', render: (v, s)=><span>{nowrap(signLabel(v))} / {nowrap(signLabel(s.siderealSign))}</span> },
+					{ key: 'house0', title: '宫', render: (v, s)=>nowrap(`${v} / ${s.house1}`) },
+					{ key: 'p1', title: '两守护星', render: (_v, s)=>pair([s.p1, s.p2]) },
+					{ key: 'sep', title: '距角', align: 'right', render: (v)=>`${fmtN(v, 1)}°` },
+					{ key: 'family', title: '族 · 偏差', render: (v, s)=>(v && v !== 'no' ? <span style={{ display: 'inline-flex', flexWrap: 'wrap', columnGap: 6 }}>{famCell(v)}<span style={{ ...MUTED, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{signedN(s.dev, 2)}</span></span> : famCell(v)) },
 				]} />
 			</FillCard>,
-			<FillCard key="i" grow style={inters.length ? undefined : NO_MIN} title="互动" extra={`${inters.length} / 66 组`}>
+			<FillCard key="i" grow style={inters.length ? undefined : NO_MIN} title="互动" extra={`66 组里 ${hits.length} 组落在族内`}>
 				{inters.length ? (
-					<SmallTable rows={inters} fill scrollClassName={styles.scrollbar} columns={[
+					<SmallTable i18nScope='dirhead direction' rows={inters} fill scrollClassName={styles.scrollbar} columns={[
 						{ key: 'a', title: '叠合对', width: '12%', align: 'right', render: (v, i)=>nowrap(`${v} · ${i.b}`) },
 						{ key: 'tropical', title: '回归守护 · 族', width: '44%', render: (v, i)=>(
 							<div>{pairSep(v, i.tropicalSep)}<div>{famCell(i.tropicalFamily)}</div></div>
@@ -695,7 +689,7 @@ export class AstroTimeLords extends DirectedFigurePage{
 	}
 
 	renderWheel(result, size, h){
-		if(!this.props.value){ return <EmptyWheel text="起盘后显示本命盘" />; }
+		if(!this.props.value){ return <EmptyWheel text="还没有本命盘" />; }
 		const moonChart = this.state.tlMoonRow >= 0 && this.opts().method === 'moondays' ? pickKeyedDerived(this.state.tlMoonChart, this.state.tlMoonSig, natalSourceKey(this.props.value)) : null;
 		return (
 			<AstroChart wheelArt={this.props.wheelArt} value={moonChart || this.props.value} chartDisplay={this.props.chartDisplay} planetDisplay={this.props.planetDisplay}
@@ -713,7 +707,7 @@ export class AstroTimeLords extends DirectedFigurePage{
 				<SmallTable rows={r.rows} fill scrollClassName={styles.scrollbar} rowStyle={(item, i)=>{ if(i === current){ return HL; } return i === open ? OPENED : undefined; }}
 					rowRef={(node, item, i)=>{ if(i === current){ scrollRowIntoBoxOnce(this, 'tl', `${r.method}-${i}`, node); } }}
 					onRowClick={r.rows[0] && r.rows[0].children ? (item, i)=>this.setState({ tlOpenRow: i }) : undefined} columns={[
-						{ key: 'lord', title: '主', render: (v, item)=>nowrap(timeLordRowLord(item)) },
+						{ key: 'lord', title: '主', render: (v, item)=>lordCell(item, this.props.showAstroMeaning) },
 						{ key: 'startAge', title: '起', align: 'right', render: fmtAge },
 						{ key: 'start', title: '起始日', render: dateOnly },
 						{ key: 'end', title: '结束日', render: dateOnly },
@@ -724,7 +718,7 @@ export class AstroTimeLords extends DirectedFigurePage{
 			cards.push(
 				<FillCard key="c" title="子段" extra={`${timeLordRowLord(row)} · ${dateOnly(row.start)} 起`}>
 					<SmallTable rows={subs} fill scrollClassName={styles.scrollbar} columns={[
-						{ key: 'lord', title: '主', render: (v, item)=>nowrap(timeLordRowLord(item)) },
+						{ key: 'lord', title: '主', render: (v, item)=>lordCell(item, this.props.showAstroMeaning) },
 						{ key: 'start', title: '起始日', render: dateOnly },
 						{ key: 'end', title: '结束日', render: dateOnly },
 					]} />
@@ -751,7 +745,9 @@ export class AstroTimeLords extends DirectedFigurePage{
 					] : [
 						{ key: 'age', title: '年龄', align: 'right', render: fmtAge },
 						{ key: 'date', title: '日期', render: dateOnly },
-						{ key: 'point', title: '点', render: (v, item)=>nowrap(`${timeLordPointName(v)}${timeLordAspectText(item) ? ` ${timeLordAspectText(item)}` : ''}`) },
+						{ key: 'point', title: '点', render: (v, item)=>(
+							<span>{lordName(v, this.props.showAstroMeaning)}{timeLordAspectText(item) ? <span data-horosa-i18n='aspect' style={{ marginLeft: 6 }}>{timeLordAspectText(item)}</span> : null}</span>
+						) },
 						{ key: 'at', title: '位置', render: (v)=>fmtLon(v) },
 					]} />
 			</FillCard>,

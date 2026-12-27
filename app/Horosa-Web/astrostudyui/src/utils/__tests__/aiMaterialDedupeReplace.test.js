@@ -1,6 +1,6 @@
 // AI 分析页资料库:去重优先留挂着典籍批注 / 摘句 / 断语出处 / 引文的那本(挂着这些的重复份不删);
 // 替换文件 / 覆盖导入换了新正文后「正文没随备份」的标记撤掉。
-jest.mock('../../components/aianalysis/main/chatHelpers', ()=>({ asyncConfirm: jest.fn(async ()=>true), asyncInput: jest.fn(async ()=>'overwrite') }));
+jest.mock('../../components/aianalysis/main/chatHelpers', ()=>({ asyncConfirm: jest.fn(async ()=>true), asyncInput: jest.fn(async ()=>'overwrite'), askDuplicate: jest.fn(async ()=>({ action: 'overwrite', all: false })) }));
 jest.mock('../aiAnalysisMaterial', ()=>({
 	parseMaterialFile: jest.fn(async ()=>({ name: '新文件', fileName: 'new.txt', fileExt: 'txt', kind: 'text', fileHash: 'fh-new', textHash: 'th-new', extractedText: '新的正文', originBlob: 'TkVX', extractMeta: {} })),
 	isSupportedMaterialFile: ()=>true, MATERIAL_IMPORT_EXTENSIONS: [], MATERIAL_BACKEND_MAX_BYTES: 1, oversizeForBackend: ()=>false, describeExtractTruncation: ()=>'',

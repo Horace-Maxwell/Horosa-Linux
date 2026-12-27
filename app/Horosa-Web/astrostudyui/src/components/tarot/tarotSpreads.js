@@ -15,13 +15,13 @@ export function buildReading(spreadType, seed){
 // 纯函数:已解析牌阵 reading → AI/导出快照文本(读兼容字段,旧调用零改)。
 export function buildReadingText(reading, question){
 	if(!reading || !SPREADS[reading.spreadType] || !Array.isArray(reading.draws)){
-		return '【塔罗】尚未抽牌,请先在塔罗页抽牌后再导出。';
+		return '【塔罗】尚未抽牌，请先在塔罗页抽牌后再导出。';
 	}
 	const spread = SPREADS[reading.spreadType];
 	const lines = [];
 	lines.push(`【${spread.label}】(种子:${seedDisplayText(reading.seed)})`);
 	if(question){
-		lines.push(`所问:${question}`);
+		lines.push(`所问：${question}`);
 	}
 	reading.draws.forEach((d) => {
 		const card = d.card;
@@ -30,7 +30,7 @@ export function buildReadingText(reading, question){
 		lines.push(`位置${d.position.i}(${d.position.label})：${card.name_cn}${card.symbol}（${orientationLabel(d.isReversed)}）— ${kw}`);
 	});
 	if(reading.draws.length === 1){
-		lines.push('（单张牌阵:以上即为对所问之事的一句核心指引。）');
+		lines.push('（单张牌阵：以上即为对所问之事的一句核心指引。）');
 	}
 	return lines.join('\n');
 }

@@ -1,8 +1,6 @@
 import { Component } from 'react';
 import { Row, Col } from 'antd';
 import SpaceTimePanel from '../comp/SpaceTimePanel';
-import * as LRConst from '../liureng/LRConst';
-import { randomStr } from '../../utils/helper';
 import {convertLatToStr, convertLonToStr} from '../astro/AstroHelper';
 import { resolveGeoZone } from '../../utils/timezone';
 import { geoNameFieldPatch } from '../../utils/geoName';
@@ -116,7 +114,6 @@ class LiuRengBirthInput extends Component{
 	render(){
 		let fields = this.props.fields ? this.props.fields : {};
 		let datetm = new DateTime();
-		const requireConfirm = this.props.requireConfirm === true;
 		if(fields.date && fields.time){
 			let str = fields.date.value.format('YYYY-MM-DD') + ' ' + 
 						fields.time.value.format('HH:mm:ss');
@@ -138,8 +135,8 @@ class LiuRengBirthInput extends Component{
 				<Col span={12}>
 					<Select value={fields.gender.value} onChange={this.onGenderChange} size='small' style={{width:'100%'}}>
 						<Option value={-1}>未知</Option>
-						<Option value={0}>女</Option>
-						<Option value={1}>男</Option>
+						<Option value={0}><span data-horosa-i18n="gender">女</span></Option>
+						<Option value={1}><span data-horosa-i18n="gender">男</span></Option>
 					</Select>
 				</Col>
 

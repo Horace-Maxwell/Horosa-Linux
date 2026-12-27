@@ -1,6 +1,4 @@
-import * as d3 from 'd3';
 import * as AstroConst from '../../constants/AstroConst';
-import * as AstroText from '../../constants/AstroText';
 import { drawTextH} from '../graph/GraphHelper';
 import {randomStr,} from '../../utils/helper';
 import { fitSvgTextWidth } from '../../utils/svgDesignBox';
@@ -54,6 +52,7 @@ class Yao{
 		this.nameMargin = 10;
 		this.changeMarkWidth = this.showName ? 22 : 0;
 		this.changeNameGap = this.showName ? 10 : 0;
+		this.markCol = !!option.markCol;   // 这一卦里有动爻:○ ✕ 自占一栏,六行的纳甲六亲对齐
 		if(option.nameColor){
 			this.nameColor = option.nameColor;
 			this.changedNameColor = option.nameColor;
@@ -99,23 +98,23 @@ class Yao{
 		Object.keys(YAO_EN_COL).forEach((key)=>{ C[key] = YAO_EN_COL[key] * k; });
 		const ink = this.change ? this.changedNameColor : this.nameColor;
 		const cy = this.y + this.height/2;
-		const put = (text, x, w)=>{
+		const put = (text, x, w, group)=>{
 			const node = this.svg.append('text').attr('x', x).attr('y', cy)
 				.attr('dominant-baseline', 'middle').attr('text-anchor', 'start')
 				.attr('font-size', 14).attr('font-weight', 500).attr('stroke', 'none').attr('fill', ink).text(text);
-			fitSvgTextWidth(node.node(), w, 9);
+			fitSvgTextWidth(node.node(), w, 9, group);   // 同一栏的字一样大
 		};
 		if(this.god){
-			put(`${this.god}`, this.x, C.god);
+			put(`${this.god}`, this.x, C.god, 'yao-god');
 			this.x += C.god + C.gap;
 			this.yaoWidth -= C.god + C.gap;
 		}
 		this.yaoWidth -= C.gap + C.mark + C.name + C.shiYing;
 		const x0 = this.x + this.yaoWidth + C.gap;
-		if(this.change){ put(this.value === 1 ? '○' : '✕', x0, C.mark); }
-		put(`${this.name}`.slice(0, 4), x0 + C.mark, C.name - 6);
+		if(this.change){ put(this.value === 1 ? '○' : '✕', x0, C.mark, 'yao-mark'); }
+		put(`${this.name}`.slice(0, 4), x0 + C.mark, C.name - 6, 'yao-name');
 		const tail = `${this.name}`.slice(4, 5);
-		if(tail){ put(tail === '世' ? 'Shi' : (tail === '应' ? 'Ying' : tail), x0 + C.mark + C.name, C.shiYing); }
+		if(tail){ put(tail === '世' ? 'Shi' : (tail === '应' ? 'Ying' : tail), x0 + C.mark + C.name, C.shiYing, 'yao-tail'); }
 	}
 
 	drawName(){
@@ -124,7 +123,6 @@ class Yao{
 		}
 		let txtColor = this.change ? this.changedNameColor : this.nameColor;
 		let w = this.yaoWidth;
-		let markerWidth = this.change ? this.changeMarkWidth : 0;
 		let nameW = this.txtLen-this.nameMargin;
 		let data = this.name.split('');
 		let last = data.length > 4 ? data[4] : null;
@@ -132,8 +130,8 @@ class Yao{
 			data = data.slice(0,4);
 		}
 		let txtx = this.x+w+this.nameMargin;
-		if(this.change){
-			txtx += markerWidth + this.changeNameGap;
+		if(this.change || this.markCol){
+			txtx += this.changeMarkWidth + this.changeNameGap;
 		}
 		let h = this.height;
 		if(h < this.fontSize){

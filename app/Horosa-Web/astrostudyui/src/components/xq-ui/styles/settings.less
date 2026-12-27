@@ -87,15 +87,18 @@
     // 禁用态：置灰 + 禁手势。
     .horosa-selector-drawer .xq-check-item-disabled,
     .xq-check-item.xq-check-item-disabled {
-        opacity: 0.5;
+        color: var(--horosa-text-disabled);
         cursor: not-allowed;
-        filter: grayscale(0.35);
+        filter: grayscale(1);
+    }
+    .xq-check-item.xq-check-item-disabled :is(.xq-check-content, .xq-pick-item, .xq-pick-glyph, .xq-pick-name, .xq-pick-sub) {
+        color: inherit;
     }
 
     .xq-check-item.xq-check-item-disabled:hover,
     .xq-check-item.xq-check-item-disabled:focus {
         border-color: var(--horosa-border);
-        color: var(--horosa-text);
+        color: var(--horosa-text-disabled);
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
     }
 
@@ -191,8 +194,9 @@
         margin-left: auto;
     }
 
-    .xq-setting-row-disabled .xq-setting-row-text {
-        opacity: 0.55;
+    .xq-setting-row.xq-setting-row-disabled .xq-setting-row-text,
+    .xq-setting-row.xq-setting-row-disabled .xq-setting-row-text :is(.xq-setting-row-label, .xq-setting-row-hint, .xq-setting-row-badge) {
+        color: var(--horosa-text-disabled);
     }
 
     // 行内分段钮:按内容宽、右靠(基座是 100% 宽 + 均分列,用在这里会把短选项拉成长条)。
@@ -234,8 +238,6 @@
 
     .xq-setting-row-stacked .xq-setting-row-control > .xq-segmented .ant-radio-button-wrapper {
         padding-inline: 4px;
-        overflow: hidden;
-        text-overflow: ellipsis;
     }
 
     // 组内小块:小标题 + 复选列表。
@@ -336,19 +338,26 @@
         line-height: 1.3;
     }
 
+    // 名称可以换行,但一个词 / 一个度数绝不拆开:最窄 = 最长的那个词(anywhere 会让它缩到一个字符宽)。
     .xq-pick-name {
-        min-width: 0;
+        min-width: min-content;
         font-size: var(--horosa-fs-body);
         line-height: 1.45;
-        overflow-wrap: anywhere;
+        overflow-wrap: break-word;
     }
 
-    @supports not (overflow-wrap: anywhere) {
-        .xq-pick-name {
-            overflow-wrap: break-word;
-            word-wrap: break-word;
-            word-break: break-word;
-        }
+    // 相位格:符号 · 度数 · 称呼排在同一行,英文 / 日文称呼长,格子随之放宽。
+    .xq-pick-grid-asp .xq-pick-name,
+    .xq-pick-grid-asp .xq-pick-sub {
+        white-space: nowrap;
+    }
+
+    :root[data-horosa-script='en'] .xq-pick-grid-asp {
+        grid-template-columns: ~"repeat(auto-fill, minmax(182px, 1fr))";
+    }
+
+    :root[data-horosa-script='ja'] .xq-pick-grid-asp {
+        grid-template-columns: ~"repeat(auto-fill, minmax(222px, 1fr))";
     }
 
     .xq-pick-sub {
@@ -477,13 +486,6 @@
         margin-top: 0;
     }
 
-    .horosa-setting-scope {
-        margin: 0 2px -2px;
-        color: var(--horosa-muted);
-        font-size: 11.5px;
-        line-height: 1.6;
-    }
-
     .horosa-setting-panel-wide {
         display: grid;
         grid-template-columns: 156px minmax(0, 1fr);
@@ -552,6 +554,11 @@
     .xq-datetime-grid > .ant-col > .ant-row > .ant-col {
         padding: 0 2px 4px;
     }
+
+    /* 年月日各占四分之一栏:两位数的月日要完整露出来,箭头靠边 */
+    .xq-datetime-grid .ant-select.ant-select-single .ant-select-selector { padding: 0 2px 0 7px; }
+    .xq-datetime-grid .ant-select.ant-select-single .ant-select-selection-item { padding-right: 14px; text-overflow: clip; }
+    .xq-datetime-grid .ant-select.ant-select-single .ant-select-arrow { right: 5px; }
 
     .xq-datetime-adjust-only .ant-row {
         display: flex;
@@ -644,13 +651,12 @@
 
     .xq-side-section-icon {
         font-size: var(--horosa-fs-body-lg);
-        color: var(--horosa-gold);
+        color: var(--horosa-gold-ink);
     }
 
     .xq-side-section-title {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        min-width: 0;
+        overflow-wrap: break-word;
     }
 
     .xq-side-section-extra {
@@ -708,30 +714,6 @@
         margin-top: 8px;
         padding-top: 8px;
         border-top: 1px solid var(--horosa-border);
-    }
-
-    // 长段正文收起(XQClamp):末行渐隐,下面一颗文字钮
-    .xq-clamp-view.is-clamped {
-        overflow: hidden;
-        -webkit-mask-image: linear-gradient(to bottom, black 55%, transparent);
-        mask-image: linear-gradient(to bottom, black 55%, transparent);
-    }
-    .xq-clamp-more {
-        margin: 2px 0 0;
-        padding: 2px 0;
-        border: 0;
-        background: transparent;
-        color: var(--horosa-accent-strong);
-        font: inherit;
-        font-size: var(--horosa-fs-small);
-        cursor: pointer;
-    }
-    .xq-clamp-more:hover {
-        text-decoration: underline;
-    }
-    .xq-clamp-more:focus-visible {
-        outline: var(--horosa-focus-outline);
-        outline-offset: var(--horosa-focus-offset);
     }
 
     // 折叠箭头:180ms 旋转(展开朝下,折叠转 -180°)
@@ -802,18 +784,14 @@
     }
 
     .xq-panel-header-kicker {
+        overflow-wrap: break-word;
         order: 0;
         flex: 0 1 auto;
         min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        // 衬线点缀:宋体参与栈,落不到再回系统衬线
-        font-family: "Songti SC", "STSong", "Noto Serif SC", "HorosaRareCJK", serif;
         font-size: var(--horosa-fs-small);
         font-weight: 650;
         letter-spacing: 0.12em;
-        color: var(--horosa-gold);
+        color: var(--horosa-gold-ink);
     }
 
     .xq-panel-header-extra {
@@ -841,13 +819,13 @@
     :root:not([data-horosa-appearance='light']) .xq-button.xq-toggle-active.ant-btn {
         border-color: var(--horosa-accent);
         background: var(--horosa-accent-soft, rgba(231, 189, 117, 0.14));
-        color: var(--horosa-accent);
+        color: var(--horosa-gold-ink);
         font-weight: 650;
     }
     :root:not([data-horosa-appearance='light']) .horosa-workspace-shell .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
         border-color: var(--horosa-accent);
         background: var(--horosa-accent-soft, rgba(231, 189, 117, 0.14));
-        color: var(--horosa-accent);
+        color: var(--horosa-gold-ink);
         box-shadow: inset 0 0 0 1px rgba(231, 189, 117, 0.35);
     }
     :root:not([data-horosa-appearance='light']) .ant-segmented .ant-segmented-thumb,
@@ -857,7 +835,7 @@
     }
     :root:not([data-horosa-appearance='light']) .ant-segmented .ant-segmented-item-selected .ant-segmented-item-label,
     :root:not([data-horosa-appearance='light']) .ant-segmented .ant-segmented-thumb .ant-segmented-item-label {
-        color: var(--horosa-accent) !important;
+        color: var(--horosa-gold-ink) !important;
     }
 
     /* 三态件 XQState:加载 / 出错可重试 / 空 / 计算服务没回结果。只用主题变量与尺度令牌 */

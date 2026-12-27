@@ -1,354 +1,560 @@
+// 折叠盘(90° 盘及其余盘基):把整圈黄道按盘基折起来,同一方向上的点就是同一组硬相位。
+// 本文件同时是另外两种真位盘(模数盘 / 宇宙图)的底子:指针、吸附、拖环、键盘、读数、连线都在这里,
+// 那两个文件只换「度数怎么落到圆上」和外圈的画法。
 import { Component } from 'react';
-import { watchChartAppearance } from '../../utils/chartDrawGuard';
 import * as d3 from 'd3';
+import { watchChartAppearance } from '../../utils/chartDrawGuard';
+import { pointerToLocal } from '../../utils/zoomDomain';
 import { randomStr } from '../../utils/helper';
 import * as AstroConst from '../../constants/AstroConst';
 import * as AstroText from '../../constants/AstroText';
-import { projectToDial, cursorReadout, spreadDialAngles, antiscion } from '../../utils/uranianDial';
+import { projectToDial, axisReadout, spreadDialAngles, antiscion } from '../../utils/uranianDial';
 import { TNP_GLYPH_PATHS, appendTnpGlyphD3 } from './UranianGlyphs';
-import { TAU, norm360, polar, glyphTip } from './uranianDialShared';
+import { dialReadoutStoreEnabled } from '../../utils/perfFlags';
+import { TAU, RING_TONE, norm360, polar, glyphTip, degMinText, dialPosition, dialSteps, tickText } from './uranianDialShared';
 
-// 90°盘三 modality 扇区（各 30 黄道度 = 120 视觉度），柔色 + 代表星座字形。
-// rep 用星座「名」字符串，配合 AstroChartFont(ywastrochart) 渲染成正版星座符号（与全站星盘一致），
-// 不再用裸 Unicode '♈'（会被系统当成 emoji 渲染成彩色方块）。
+// 90° 盘的三个大区(各 30°,盘上各占三分之一圈):底色 + 分界线 + 每区第一个星座的字形,从中心到外圈一直分得清。
+// rep 是星座名,经 AstroMsg[名] 取字形码、配 AstroChartFont 画出来
 const SECTORS = [
-	{ rep: AstroConst.ARIES, name: '基本', fill: 'rgba(214,108,90,0.10)' },   // 基本宫代表：白羊
-	{ rep: AstroConst.TAURUS, name: '固定', fill: 'rgba(96,150,104,0.10)' },  // 固定宫代表：金牛
-	{ rep: AstroConst.GEMINI, name: '变动', fill: 'rgba(92,118,186,0.10)' },  // 变动宫代表：双子
+	{ rep: AstroConst.ARIES, name: '基本', fill: 'rgb(214, 108, 90)' },
+	{ rep: AstroConst.TAURUS, name: '固定', fill: 'rgb(96, 150, 104)' },
+	{ rep: AstroConst.GEMINI, name: '变动', fill: 'rgb(92, 118, 186)' },
 ];
-
-// 概念环颜色（与本命区分；本命用图表描边色 currentColor）。
-// 行运/太阳弧改用语义令牌(凶红/玉绿),暗黑/明亮自适应,且与右栏读数 tag(UranianDialMain.ringTone)同色一致。
-const RING_TONE = { natal: 'currentColor', transit: 'var(--horosa-jx-xiong, #c0392b)', solararc: 'var(--horosa-jade, #1f7a5a)',
-	// WP-9 合盘叠盘人(最多 4):取应用既有强调色族,四人以蓝/紫/青/琥珀区分(与本命 currentColor/行运红/太阳弧绿 不撞)。
-	syn0: 'var(--horosa-accent, #2f7df1)', syn1: 'var(--horosa-hue-purple)', syn2: 'var(--horosa-hue-teal)', syn3: 'var(--horosa-warn)',   // 明暗成对(旧写死琥珀 #c08a2f 在亮盘底 2.7:1)
-	// 次限推运层:褐色,与行运红 / 太阳弧绿 / 合盘四色 / 组合金 / 戴维森朱均不撞。
-	progressed: 'var(--horosa-hue-brown)',
-	// B5:组合盘=暗金 / 戴维森=朱橘(与行运凶红、合盘四色均不撞;图例经既有 RING_TONE 机制自动带出)。
-	composite: 'var(--horosa-gold, #b8860b)', davison: 'var(--horosa-cinnabar, #e2603f)' };
-const POINTER_COLOR = '#e23b3b';
+const INK = 'var(--horosa-chart-stroke, currentColor)';
+const TEXT = 'var(--horosa-text)';
+const SOFT = 'var(--horosa-text-soft)';
+const MUTED = 'var(--horosa-muted)';
+const GOLD = 'var(--horosa-accent)';
+const SNAP_DEG = 1.8;        // 拖指针时离星多近就吸上去(盘面角度)
+const TAP_PX = 4;            // 按下到松开没动过这么多 = 点击
+const STAR_PX = 15;          // 点到离字形这么近就算点中了这颗星
+const MAX_CHORDS = 14;       // 指针两侧的连线最多画几对(按误差由小到大)
+const REDRAW_PROPS = ['rings', 'base', 'size', 'showTnp', 'showAntiscia', 'crossPointer', 'cusps', 'orb', 'orbPersonal', 'personal', 'showHouseFrames'];
+const READ_PROPS = ['onlyPersonal', 'showSumPoints', 'showArcOpenings'];
 
 export default class UranianDial extends Component {
 	constructor(props){
 		super(props);
 		this.svgid = 'uradial_' + randomStr(8);
-		this.rotations = {};        // 每环旋转角（本命恒 0）
-		this.pointerAngle = 0;      // 红指针显示角（0 = 正上）
-		this._ringGroups = {};      // key -> {group, labels:[{node,x,y}], inner, outer}
-		this._pointerG = null;
-		this._drag = null;          // {type:'ring'|'pointer', key, base, ang0}
-		this.draw = this.draw.bind(this);
+		this.cursorLon = norm360(Number(props.initialCursor) || 0);   // 指针所指的黄经(折叠盘上只有 mod 盘基有意义)
+		this.turns = {};             // 每一层被转了多少(黄道度;太阳弧层由 props.saArc 给)
+		this._layers = {};
+		this._stars = [];
+		this._drag = null;
+		this.hits = [];
 		this._onMove = this._onMove.bind(this);
 		this._onUp = this._onUp.bind(this);
+		this._onDown = this._onDown.bind(this);
+		this.onKeyDown = this.onKeyDown.bind(this);
 	}
-	componentDidMount(){ this.draw(); this._detachAppearance = watchChartAppearance(() => this.draw()); }
+
+	// ── 真位盘覆写这几个 ──
+	isTrue(){ return false; }
+	label(){ return '折叠盘指针'; }
+	// 1° 盘面角 = 多少黄道度
+	unit(){ return this.isTrue() ? 1 : this.props.base / 360; }
+	angleOf(lon){ return this.isTrue() ? norm360(lon) : projectToDial(lon, this.props.base); }
+	cursorAngle(){ return this.angleOf(this.cursorLon); }
+	turnOf(key){ return key === 'solararc' ? (Number(this.props.saArc) || 0) : (this.turns[key] || 0); }
+
+	componentDidMount(){
+		this.draw();
+		this.emitReadout();
+		this._detachAppearance = watchChartAppearance(() => this.draw());
+	}
 	componentDidUpdate(prev){
-		if (prev.base !== this.props.base || prev.rings !== this.props.rings || prev.size !== this.props.size || prev.showTnp !== this.props.showTnp || prev.showAntiscia !== this.props.showAntiscia
-			|| prev.crossPointer !== this.props.crossPointer || prev.showHouseFrames !== this.props.showHouseFrames) {
+		if (REDRAW_PROPS.some((k) => prev[k] !== this.props[k])){
 			this.draw();
-		} else if (prev.showSumPoints !== this.props.showSumPoints || prev.showArcOpenings !== this.props.showArcOpenings || prev.orb !== this.props.orb || prev.orbPersonal !== this.props.orbPersonal) {
-			// WP-5:和点/差距开关或容许度变 → 仅按当前指针位重发读数(几何不变,无需重 draw)。
 			this.emitReadout();
+			return;
 		}
+		if (prev.saArc !== this.props.saArc){ this.applyLayerTurn('solararc'); this._scheduleReadout(); }
+		if (READ_PROPS.some((k) => prev[k] !== this.props[k])) this.emitReadout();
+		if (prev.highlight !== this.props.highlight) this.drawHighlight();
 	}
-	componentWillUnmount(){ if(this._detachAppearance){ this._detachAppearance(); this._detachAppearance = null; } if(this._raf){ cancelAnimationFrame(this._raf); this._raf = null; } this._detach(); }
-
-	rings(){ return (this.props.rings && this.props.rings.length) ? this.props.rings : [{ key: 'natal', label: '本命', points: this.props.points || [] }]; }
-
-	// —— 屏幕坐标 → SVG 角度/半径（缩放无关：用 getBoundingClientRect 求中心 + 缩放比）——
-	_metrics(evt){
-		const node = document.getElementById(this.svgid);
-		if (!node) return null;
-		const r = node.getBoundingClientRect();
-		const scale = r.width / (this.props.size || 600) || 1;
-		const dx = evt.clientX - (r.left + r.width / 2);
-		const dy = evt.clientY - (r.top + r.height / 2);
-		return { ang: Math.atan2(-dx, -dy) * 180 / Math.PI, rad: Math.hypot(dx, dy) / scale };
+	componentWillUnmount(){
+		if (this._detachAppearance){ this._detachAppearance(); this._detachAppearance = null; }
+		if (this._raf){ cancelAnimationFrame(this._raf); this._raf = null; }
+		if (this._arcRaf){ cancelAnimationFrame(this._arcRaf); this._arcRaf = null; }
+		this._detach();
 	}
 
+	rings(){ return (this.props.rings && this.props.rings.length) ? this.props.rings : [{ key: 'natal', label: '本命', points: [] }]; }
+
+	// ── 读数 ──
 	emitReadout(){
 		const { base, orb, personal, onlyPersonal, showSumPoints, showArcOpenings, orbPersonal, crossPointer } = this.props;
-		// WP-5:和点/差距读数 + 个人点放宽容许度透传;均缺省时 cursorReadout 行为零回归(只产 body/mid)。
-		const ro = { personal, onlyPersonal, sum: !!showSumPoints, arc: !!showArcOpenings, orbPersonal };
-		// WP-6 十字指针:四臂(主 + ±22.5° + ±67.5° 视觉副臂)各取一次读数,合并去重。
-		// 视觉副臂偏移(度)→ 该臂指向的折叠黄经 = (指针角 + 偏移 − 环旋转) 映射回 0..base;
-		// crossPointer 关时只有主臂(arm 偏移=[0]),与历史逐位等价(零回归)。
-		const armOffsets = crossPointer ? [0, 22.5, -22.5, 67.5, -67.5] : [0];
-		const raw = [];
+		const opts = { personal, onlyPersonal, sum: !!showSumPoints, arc: !!showArcOpenings, orbPersonal, cross: !!crossPointer };
+		const out = [];
 		this.rings().forEach((ring) => {
-			const rot = this.rotations[ring.key] || 0;
-			armOffsets.forEach((off) => {
-				// 指针(臂)所指处、该环内容对应的折叠黄经 = (指针角 + 副臂偏移 − 环旋转) 映射回 0..base。
-				const rel = norm360(this.pointerAngle + off - rot);
-				const lonBase = ((rel / 360 * base) % base + base) % base;
-				cursorReadout(ring.points || [], lonBase, base, orb, ro).forEach((h) => raw.push({ ...h, ring: ring.label, ringKey: ring.key, cross: off !== 0 }));
-			});
+			const cursor = norm360(this.cursorLon - this.turnOf(ring.key));
+			axisReadout(ring.points || [], cursor, base, orb, opts).forEach((h) => out.push({ ...h, ring: ring.label, ringKey: ring.key }));
 		});
-		// 合并去重:同环+同类+同因子(body 按 id;mid/sum/arc 按无序对)取最小 sep;任一命中来自副臂则标 [十字]。
-		const out = crossPointer ? this._mergeCrossHits(raw) : raw;
-		out.sort((a, b) => a.sep - b.sep);
-		if (this.props.onCursorChange) this.props.onCursorChange(out);
+		this.hits = out;
+		this.drawChords();
+		if (this.props.onCursorChange) this.props.onCursorChange(out, this.cursorLon);
+	}
+	_scheduleReadout(){
+		if (this._raf) return;
+		this._raf = requestAnimationFrame(() => { this._raf = null; this.emitReadout(); });
 	}
 
-	// WP-6:四臂读数合并去重。键 = ring|kind|因子(无序对);保留最小 sep 项;cross 标记保留(任一臂含副臂则 true)。
-	_mergeCrossHits(raw){
-		const keyOf = (h) => {
-			const ids = h.kind === 'body' ? [h.id] : [h.a, h.b].slice().sort();
-			return `${h.ringKey}|${h.kind}|${ids.join('+')}`;
-		};
-		const byKey = new Map();
-		raw.forEach((h) => {
-			const k = keyOf(h);
-			const prev = byKey.get(k);
-			if (!prev) { byKey.set(k, { ...h }); return; }
-			// 同一组多臂命中:保留更近的,cross 取「是否仍标十字」——主臂(cross=false)优先去标。
-			if (h.sep < prev.sep) byKey.set(k, { ...h, cross: h.cross && prev.cross });
-			else prev.cross = prev.cross && h.cross;
-		});
-		return Array.from(byKey.values());
+	// ── 指针 ──
+	// 外面(右栏点一条)把指针放到某个黄经上
+	pointTo(lon){
+		if (!Number.isFinite(Number(lon))) return;
+		this.setCursor(Number(lon));
+		this.emitReadout();
 	}
-
-	applyRingRotation(key, R, emit){
-		this.rotations[key] = R;
-		const cx = this._cx, cy = this._cy;
-		const rg = this._ringGroups[key];
-		if (!rg) return;
-		// 逆时针盘：组用 rotate(-R)（d3 正角=顺时针），标签反向 rotate(R) 保持竖直；与 emitReadout 口径自洽。
-		rg.group.attr('transform', `rotate(${-R}, ${cx}, ${cy})`);
-		for (let i = 0; i < rg.labels.length; i++){ rg.labels[i].node.attr('transform', `rotate(${R}, ${rg.labels[i].x}, ${rg.labels[i].y})`); }
-		// 太阳弧环拖动=向运：折叠盘旋转 R(显示度)对应黄道定向弧 = R*base/360(一圈=base 度)。
-		// 仅在真实拖动(emit)时回调父级,否则初始 draw 期回调会触发父 setState→新 rings→重 draw 死循环。
-		if (emit && key === 'solararc' && this.props.onSaArc){ this.props.onSaArc(((R % 360) + 360) % 360 * this.props.base / 360); }
+	setCursor(lon){
+		this.cursorLon = norm360(lon);
+		this.applyPointer();
 	}
-	applyPointerAngle(A){
-		this.pointerAngle = A;
+	applyPointer(){
+		const A = this.cursorAngle();
 		if (this._pointerG) this._pointerG.attr('transform', `rotate(${-A}, ${this._cx}, ${this._cy})`);
+		if (this._foldMark){
+			const f = projectToDial(this.cursorLon, this.props.base);
+			this._foldMark.attr('transform', `rotate(${-f}, ${this._cx}, ${this._cy})`);
+		}
+		this.writeHub();
+		const node = this.svgNode();
+		if (node){
+			const p = dialPosition(this.cursorLon, this.props.base, this.isTrue());
+			node.setAttribute('aria-valuenow', `${Number((this.isTrue() ? this.cursorLon : p.dial).toFixed(2))}`);
+			node.setAttribute('aria-valuetext', degMinText(this.isTrue() ? this.cursorLon : p.dial));
+		}
+	}
+	// 每一层转回原位(指针不动)
+	unturn(){
+		this.turns = {};
+		this.rings().forEach((r) => this.applyLayerTurn(r.key));
+	}
+	// 复位:指针回到 0°,每一层转回原位
+	reset(){
+		this.unturn();
+		this.setCursor(0);
+		this.emitReadout();
+		this._tellTurned();
+	}
+	isTurned(){ return Object.keys(this.turns).some((k) => Math.abs(this.turns[k]) > 1e-6); }
+
+	applyLayerTurn(key){
+		const layer = this._layers[key];
+		if (!layer) return;
+		const R = this.turnOf(key) / this.unit();
+		layer.group.attr('transform', `rotate(${-R}, ${this._cx}, ${this._cy})`);
+		layer.labels.forEach((l) => l.node.attr('transform', `rotate(${R}, ${l.x}, ${l.y})`));
+		this.drawHighlight();
 	}
 
-	_scheduleReadout(){ if (this._raf) cancelAnimationFrame(this._raf); this._raf = requestAnimationFrame(() => this.emitReadout()); }
-
-	_attach(){ window.addEventListener('pointermove', this._onMove); window.addEventListener('pointerup', this._onUp); }
-	_detach(){ window.removeEventListener('pointermove', this._onMove); window.removeEventListener('pointerup', this._onUp); }
-
+	// ── 鼠标 / 触摸 ──
+	svgNode(){ return typeof document === 'undefined' ? null : document.getElementById(this.svgid); }
+	_metrics(evt){
+		const node = this.svgNode();
+		if (!node) return null;
+		const p = pointerToLocal(evt, node);
+		const k = (this.props.size || 600) / (node.clientWidth || this.props.size || 600);
+		const x = p.x * k, y = p.y * k;
+		const vx = x - this._cx, vy = y - this._cy;
+		return { x, y, ang: norm360(Math.atan2(-vx, -vy) * 180 / Math.PI), rad: Math.hypot(vx, vy) };
+	}
+	_starAt(m){
+		let best = null;
+		this._stars.forEach((s) => {
+			const [sx, sy] = polar(this._cx, this._cy, s.r, s.glyphAngle + this.turnOf(s.ring) / this.unit());
+			const far = Math.hypot(sx - m.x, sy - m.y);
+			if (far <= STAR_PX && (!best || far < best.far)) best = { star: s, far };
+		});
+		return best ? best.star : null;
+	}
+	_layerAt(m){
+		const hit = this.rings().find((ring) => {
+			const l = this._layers[ring.key];
+			return ring.key !== 'natal' && l && m.rad <= l.outer && m.rad >= l.inner;
+		});
+		return hit ? hit.key : null;
+	}
 	_onDown(evt){
+		if (evt.button !== undefined && evt.button > 0) return;
 		const m = this._metrics(evt);
-		if (!m) return;
-		const rings = this.rings();
-		// 外圈刻度区(rad > Rin) → 拖红指针；某 transit/太阳弧环带内 → 拖该环；本命环锁定。
-		if (m.rad > this._Rin){
-			this._drag = { type: 'pointer', ang0: m.ang, base: this.pointerAngle };
-		} else {
-			let pick = null;
-			for (const ring of rings){
-				if (ring.key === 'natal') continue; // 本命锁定
-				const rg = this._ringGroups[ring.key];
-				if (rg && m.rad <= rg.outer + 4 && m.rad >= rg.inner - 4){ pick = ring.key; break; }
-			}
-			if (!pick) return;
-			this._drag = { type: 'ring', key: pick, ang0: m.ang, base: this.rotations[pick] || 0 };
-		}
-		try { evt.target.setPointerCapture && evt.target.setPointerCapture(evt.pointerId); } catch (e) { /* noop */ }
-		this._attach();
-		d3.select('#' + this.svgid).style('cursor', 'grabbing');
+		if (!m || m.rad > this._R + 14) return;
+		evt.preventDefault();
+		const node = this.svgNode();
+		if (node && node.focus){ try { node.focus({ preventScroll: true }); } catch (e) { node.focus(); } }
+		const star = this._starAt(m);
+		const layer = this._layerAt(m);
+		this._drag = { star, layer, x: m.x, y: m.y, ang: m.ang, moved: false, turn0: layer ? this.turnOf(layer) : 0 };
+		window.addEventListener('pointermove', this._onMove);
+		window.addEventListener('pointerup', this._onUp);
+		window.addEventListener('pointercancel', this._onUp);
+		if (!star && !layer) this._dragPointer(m, evt);
 	}
 	_onMove(evt){
-		if (!this._drag) return;
-		const m = this._metrics(evt);
+		const d = this._drag;
+		const m = d && this._metrics(evt);
 		if (!m) return;
-		const delta = m.ang - this._drag.ang0;
-		if (this._drag.type === 'pointer') this.applyPointerAngle(this._drag.base + delta);
-		else this.applyRingRotation(this._drag.key, this._drag.base + delta, true);
+		if (!d.moved && Math.hypot(m.x - d.x, m.y - d.y) < TAP_PX) return;
+		if (!d.moved){ d.moved = true; d.last = d.ang; d.sum = 0; if (this.props.onGrab) this.props.onGrab(); }
+		if (d.layer){
+			// 逐段累加,转过一整圈也接得上(太阳弧能推过 90 岁)
+			let step = m.ang - d.last;
+			if (step > 180) step -= 360;
+			if (step < -180) step += 360;
+			d.sum += step; d.last = m.ang;
+			const next = d.turn0 + d.sum * this.unit();
+			if (d.layer === 'solararc') this._sayArc(Math.max(0, next));
+			else { this.turns[d.layer] = next; this.applyLayerTurn(d.layer); this._scheduleReadout(); }
+		} else this._dragPointer(m, evt);
+	}
+	// 太阳弧环转到多少:一帧报一次,报最后那个
+	_sayArc(arc){
+		if (!this.props.onSaArc) return;
+		if (!dialReadoutStoreEnabled()){ this.props.onSaArc(arc); return; }
+		this._arc = arc;
+		if (!this._arcRaf) this._arcRaf = requestAnimationFrame(() => this._flushArc());
+	}
+	_flushArc(){
+		if (!this._arcRaf) return;
+		cancelAnimationFrame(this._arcRaf);
+		this._arcRaf = null;
+		this.props.onSaArc(this._arc);
+	}
+	_onUp(){
+		const d = this._drag;
+		this._drag = null;
+		this._detach();
+		this._flushArc();
+		if (!d) return;
+		if (!d.moved && d.star) this.pointTo(this._starLon(d.star));
+		else if (!d.moved && d.layer){ this.setCursor(this._lonAt(d.ang)); this.emitReadout(); }
+		else this.emitReadout();
+		this._tellTurned();
+	}
+	// 哪几层被手转过、各转了多少(黄道度):接触表按转过之后的位置算
+	_tellTurned(){ if (this.props.onTurned) this.props.onTurned(this.isTurned() ? { ...this.turns } : null); }
+	_detach(){
+		window.removeEventListener('pointermove', this._onMove);
+		window.removeEventListener('pointerup', this._onUp);
+		window.removeEventListener('pointercancel', this._onUp);
+	}
+	_lonAt(ang){ return norm360(ang) * this.unit(); }
+	_starLon(s){ return norm360(s.lon + this.turnOf(s.ring)); }
+	// 指针跟手;离某颗星很近就吸到它身上(按住 Option 不吸)
+	_dragPointer(m, evt){
+		let lon = this._lonAt(m.ang);
+		if (!(evt && evt.altKey)){
+			let best = null;
+			this._stars.forEach((s) => {
+				let far = Math.abs(this.angleOf(this._starLon(s)) - m.ang);
+				if (far > 180) far = 360 - far;
+				if (far <= SNAP_DEG && (!best || far < best.far)) best = { far, lon: this._starLon(s) };
+			});
+			if (best) lon = best.lon;
+		}
+		this.setCursor(lon);
 		this._scheduleReadout();
 	}
-	_onUp(){ if (!this._drag) return; this._drag = null; this._detach(); d3.select('#' + this.svgid).style('cursor', 'grab'); this.emitReadout(); }
 
-	draw(){
-		const { base, showTnp } = this.props;
-		const rings = this.rings();
+	// ── 键盘:方向键微调,翻页键跳到下一颗星 ──
+	onKeyDown(e){
+		const step = e.shiftKey ? 1 : 0.1;
+		const key = e.key;
+		if (key === 'ArrowRight' || key === 'ArrowUp') this.setCursor(this.cursorLon + step);
+		else if (key === 'ArrowLeft' || key === 'ArrowDown') this.setCursor(this.cursorLon - step);
+		else if (key === 'Home') this.setCursor(0);
+		else if (key === 'PageUp' || key === 'PageDown') this._jumpStar(key === 'PageUp' ? 1 : -1);
+		else return;
+		e.preventDefault();
+		this._scheduleReadout();
+	}
+	_jumpStar(dir){
+		const at = this.cursorAngle();
+		let best = null;
+		this._stars.forEach((s) => {
+			const lon = this._starLon(s);
+			const far = norm360((this.angleOf(lon) - at) * dir);
+			if (far > 0.05 && far < 359.95 && (!best || far < best.far)) best = { far, lon };
+		});
+		if (best) this.setCursor(best.lon);
+	}
+
+	// ── 画 ──
+	line(g, a, b, color, width){ return g.append('line').attr('x1', a[0]).attr('y1', a[1]).attr('x2', b[0]).attr('y2', b[1]).attr('stroke', color).attr('stroke-width', width); }
+	circle(g, r, color, width){ return g.append('circle').attr('cx', this._cx).attr('cy', this._cy).attr('r', r).attr('fill', 'none').attr('stroke', color).attr('stroke-width', width); }
+	text(g, x, y, str, size, color){
+		return g.append('text').attr('x', x).attr('y', y).attr('text-anchor', 'middle').attr('dominant-baseline', 'central')
+			.attr('font-size', size).attr('fill', color).attr('stroke', 'none').text(str);
+	}
+	// 大号度数:数字衬线,° ′ 用界面字体(宋体里这两个符号占一整格)
+	degText(g, x, y, str, size){
+		const node = this.text(g, x, y, '', size, TEXT).attr('class', 'xq-ger-hub-deg');
+		`${str}`.split(/([°′])/).filter(Boolean).forEach((t) => node.append('tspan').attr('dominant-baseline', 'central').attr('class', /[°′]/.test(t) ? 'is-mark' : null).text(t));
+		return node;
+	}
+	sign(g, x, y, id, size, color){ return this.text(g, x, y, AstroText.AstroMsg[id] || '', size, color).attr('font-family', AstroConst.AstroChartFont); }
+
+	// 一圈刻度:r = 外沿,向里画;每度落在圆上哪个角由 toAngle 决定
+	ticks(g, r, base, toAngle, len, numberR, numberSize){
+		const steps = dialSteps(base);
+		const perDeg = (TAU * r) / base;
+		const minor = steps.minor * perDeg >= 4 ? steps.minor : (steps.mid / 5 * perDeg >= 4 ? steps.mid / 5 : steps.mid);
+		const n = Math.round(base / minor);
+		for (let i = 0; i < n; i += 1){
+			const v = i * minor;
+			const isMajor = Math.abs(v / steps.major - Math.round(v / steps.major)) < 1e-6;
+			const isMid = !isMajor && Math.abs(v / steps.mid - Math.round(v / steps.mid)) < 1e-6;
+			const a = toAngle(v);
+			const L = isMajor ? len : (isMid ? len * 0.68 : len * 0.4);
+			this.line(g, polar(this._cx, this._cy, r, a), polar(this._cx, this._cy, r - L, a), isMajor ? SOFT : MUTED, isMajor ? 1.2 : 0.7);
+			if (isMajor && numberR){
+				const [x, y] = polar(this._cx, this._cy, numberR, a);
+				this.text(g, x, y, tickText(v), numberSize, SOFT).attr('class', 'xq-ger-num');
+			}
+		}
+	}
+
+	// 一层星:外沿点真位、引线到避让后的字形;整组可转,字形反向转回来保持正立
+	drawLayer(root, ring, rInner, rOuter){
+		const tone = RING_TONE[ring.key] || TEXT;
+		const g = root.append('g');
+		const labels = [];
+		const visible = (ring.points || []).filter((p) => this.props.showTnp || !AstroText.isUranian(p.id) || p.id === AstroConst.ARIES_POINT);
+		const depth = rOuter - rInner;
+		const px = Math.max(13, Math.min(24, depth * 0.36));
+		const rGlyph = rOuter - Math.max(px * 0.95, depth * 0.48);
+		const minGap = Math.min(20, (px * 1.32) / Math.max(40, rGlyph) * 180 / Math.PI);
+		const placed = spreadDialAngles(visible.map((p) => ({ p, displayAngle: this.angleOf(p.lon) })), minGap, { center: true });
+		placed.forEach(({ p, displayAngle, glyphAngle }) => {
+			const main = !!this.props.personal && this.props.personal.has(p.id);
+			const at = polar(this._cx, this._cy, rOuter, displayAngle);
+			const nearGlyph = polar(this._cx, this._cy, rGlyph + px * 0.62, glyphAngle);
+			const [x, y] = polar(this._cx, this._cy, rGlyph, glyphAngle);
+			this.line(g, at, nearGlyph, tone, 0.8).attr('stroke-opacity', 0.5);
+			g.append('circle').attr('cx', at[0]).attr('cy', at[1]).attr('r', main ? 3 : 2).attr('fill', tone);
+			if (depth > 30) this.line(g, polar(this._cx, this._cy, rInner, displayAngle), polar(this._cx, this._cy, rInner + 5, displayAngle), tone, 1);
+			const size = main ? px * 1.12 : px;
+			const node = this.glyph(g, p.id, x, y, size, tone);
+			node.append('title').text(`${ring.label} · ${glyphTip(p.id)}`);
+			labels.push({ node, x, y });
+			if (p.speed !== null && p.speed !== undefined && p.speed < 0){
+				// 逆行记号写在字形的内侧(朝盘心),左右挤着别的星时也不会叠上去
+				const [rx, ry] = polar(this._cx, this._cy, rGlyph - size * 0.95, glyphAngle);
+				labels.push({ node: this.text(g, rx, ry, '℞', Math.max(11, size * 0.52), tone).style('pointer-events', 'none'), x: rx, y: ry });
+			}
+			this._stars.push({ ring: ring.key, id: p.id, lon: Number(p.lon), displayAngle, glyphAngle, r: rGlyph, px: size });
+		});
+		this._layers[ring.key] = { group: g, labels, inner: rInner, outer: rOuter };
+	}
+	// 虚星与可选点直插手绘字形;白羊点取白羊座字形;其余走星盘字体,没有字形的退缩写
+	glyph(g, id, x, y, px, tone){
+		if (TNP_GLYPH_PATHS[id]) return appendTnpGlyphD3(g, id, x, y, px * 1.02, tone);
+		const ch = id === AstroConst.ARIES_POINT ? AstroText.AstroMsg[AstroConst.ARIES] : AstroText.AstroMsg[id];
+		const node = this.text(g, x, y, ch || AstroText.uranianGlyph(id), ch ? px : px * 0.72, tone);
+		return ch ? node.attr('font-family', AstroConst.AstroChartFont) : node.attr('font-weight', 600);
+	}
+
+	// 映点:本命层外沿上的空心圈 = 该点以 0° 巨蟹—摩羯为轴翻过去的位置
+	drawAntiscia(root, r){
+		if (!this.props.showAntiscia) return;
+		const g = root.append('g');
+		(this.rings()[0].points || []).forEach((p) => {
+			const [x, y] = polar(this._cx, this._cy, r, this.angleOf(antiscion(p.lon)));
+			g.append('circle').attr('cx', x).attr('cy', y).attr('r', 3.2).attr('fill', 'none').attr('stroke', MUTED).attr('stroke-width', 1.1)
+				.append('title').text(`映点 · ${glyphTip(p.id)}`);
+		});
+	}
+
+	// 指针:一根贯穿盘心的金针 + 两端容许度的淡扇;横档标在与指针垂直的方向。rIn / rOut = 扇的内外沿,rHub = 盘心圆半径
+	drawPointer(root, rHub, rIn, rOut){
+		const g = root.append('g').attr('class', 'xq-ger-pointer');
+		this._pointerG = g;
+		const wide = Math.min(20, (Number(this.props.orb) || 1) / this.unit());
+		const fan = (deg, strength) => {
+			const arc = d3.arc().innerRadius(rIn).outerRadius(rOut).startAngle((deg - wide) / 360 * TAU).endAngle((deg + wide) / 360 * TAU);
+			g.append('path').attr('transform', `translate(${this._cx},${this._cy})`).attr('d', arc()).attr('fill', GOLD).attr('fill-opacity', strength);
+		};
+		const R = this._R;
+		const arms = this.pointerArms();
+		arms.forEach(({ deg, kind }) => {
+			if (kind === 'main') fan(deg, 0.2);
+			else if (kind === 'far') fan(deg, 0.1);
+			// 针身停在星圈外沿,外圈的数字与星座露出来;刻度环上再点一小段
+			const width = kind === 'main' ? 1.8 : 1.1;
+			const ln = this.line(g, polar(this._cx, this._cy, rHub, deg), polar(this._cx, this._cy, rOut, deg), GOLD, width);
+			if (kind === 'cross') ln.attr('stroke-dasharray', '2 5');
+			if (kind === 'far') ln.attr('stroke-opacity', 0.75);
+			if (kind !== 'main') this.line(g, polar(this._cx, this._cy, R, deg), polar(this._cx, this._cy, R - 12, deg), GOLD, 1.6);
+		});
+		// 折叠盘:两头的指针左右各 22.5° 再标一道短线
+		if (!this.isTrue()){
+			[22.5, -22.5, 157.5, 202.5].forEach((deg) => this.line(g, polar(this._cx, this._cy, R, deg), polar(this._cx, this._cy, R - 12, deg), GOLD, 1.2).attr('stroke-opacity', 0.7).attr('data-part', 'near-mark'));
+		}
+		// 不开十字指针时,垂直方向也留两道短记号(那里是 1/4 盘基)
+		if (!this.props.crossPointer && !this.isTrue()){
+			[90, 270].forEach((deg) => this.line(g, polar(this._cx, this._cy, R, deg), polar(this._cx, this._cy, R - 12, deg), GOLD, 1.4));
+		}
+		const tip = polar(this._cx, this._cy, R + 5, 0);
+		g.append('polygon').attr('points', `${tip[0]},${tip[1]} ${tip[0] - 7},${tip[1] + 19} ${tip[0] + 7},${tip[1] + 19}`).attr('fill', GOLD);
+	}
+	pointerArms(){
+		const arms = [{ deg: 0, kind: 'main' }, { deg: 180, kind: 'far' }];
+		if (this.props.crossPointer) arms.push({ deg: 90, kind: 'cross' }, { deg: 270, kind: 'cross' });
+		return arms;
+	}
+
+	// 盘心:指针所指的度数(大字)+ 落在哪几个座
+	drawHub(root, r){
+		const g = root.append('g').style('pointer-events', 'none');
+		g.append('circle').attr('cx', this._cx).attr('cy', this._cy).attr('r', r).attr('fill', 'var(--horosa-surface-solid)').attr('stroke', GOLD).attr('stroke-width', 1).attr('stroke-opacity', 0.55);
+		this._hub = { r, g, body: g.append('g') };
+	}
+	writeHub(){
+		if (!this._hub) return;
+		const { body, r } = this._hub;
+		body.selectAll('*').remove();
+		const { base } = this.props;
+		const pos = dialPosition(this.cursorLon, base, this.isTrue());
+		const big = Math.max(17, Math.min(30, r * 0.4));
+		const small = Math.max(12, big * 0.56);
+		const two = pos.signs.length > 0;
+		this.degText(body, this._cx, two ? this._cy - big * 0.42 : this._cy, degMinText(pos.deg), big);
+		if (two){
+			const gap = small * 1.35;
+			const x0 = this._cx - gap * (pos.signs.length - 1) / 2;
+			pos.signs.forEach((s, i) => this.sign(body, x0 + gap * i, this._cy + big * 0.52, s, small * 1.05, GOLD));
+		}
+	}
+
+	// 连线用:某颗星(某一层)在盘面上的角度与半径
+	_spot(ringKey, id){
+		const s = this._stars.find((x) => x.ring === ringKey && x.id === id);
+		const l = this._layers[ringKey];
+		if (!s || !l) return null;
+		const ang = s.displayAngle + this.turnOf(ringKey) / this.unit();
+		return { ang, at: polar(this._cx, this._cy, this._rChord, ang), glyph: polar(this._cx, this._cy, s.r, s.glyphAngle + this.turnOf(ringKey) / this.unit()), px: s.px };
+	}
+	// 指针两侧等距的两颗星连一条线:线与指针垂直,越准越亮。只连本命层
+	drawChords(){
+		if (!this._chordG) return;
+		this._chordG.selectAll('*').remove();
+		const orb = Number(this.props.orb) || 1;
+		this.hits.filter((h) => h.kind === 'mid' && h.ringKey === 'natal' && h.arm !== 'cross')
+			.sort((a, b) => a.sep - b.sep).slice(0, MAX_CHORDS).forEach((h) => {
+				const a = this._spot('natal', h.a), b = this._spot('natal', h.b);
+				if (!a || !b) return;
+				const tight = Math.max(0, 1 - h.sep / Math.max(orb, 0.1));
+				this.line(this._chordG, a.at, b.at, GOLD, 0.8 + tight * 0.7).attr('stroke-opacity', 0.22 + tight * 0.4);
+			});
+	}
+	// 右栏点中的那一条:星上套金圈,成对的连粗线
+	drawHighlight(){
+		if (!this._hiG) return;
+		this._hiG.selectAll('*').remove();
+		const hl = this.props.highlight;
+		if (!hl) return;
+		(hl.pairs || []).forEach(([ka, a, kb, b]) => {
+			const p = this._spot(ka, a), q = this._spot(kb, b);
+			if (p && q) this.line(this._hiG, p.at, q.at, GOLD, 2.4);
+		});
+		(hl.stars || []).forEach(([k, id]) => {
+			const p = this._spot(k, id);
+			if (p) this._hiG.append('circle').attr('cx', p.glyph[0]).attr('cy', p.glyph[1]).attr('r', p.px * 0.82).attr('fill', 'none').attr('stroke', GOLD).attr('stroke-width', 1.8);
+		});
+	}
+
+	begin(){
 		const size = this.props.size || 600;
-		const cx = size / 2, cy = size / 2;
-		this._cx = cx; this._cy = cy;
-		const R = size / 2 - 14;
-		const Rtick = R - 4;
-		const Rin = Rtick - Math.max(26, size * 0.05);  // 刻度内缘 = 行星区外缘
-		const Rnum = Rin + Math.max(13, size * 0.022);
-		const Rhole = Math.max(46, Rin * 0.30);
-		this._Rin = Rin;
-		const stroke = 'currentColor';
-		this._ringGroups = {};
+		this._cx = size / 2; this._cy = size / 2;
+		this._R = size / 2 - 14;
+		this._layers = {}; this._stars = []; this._hub = null; this._foldMark = null;
 		const svg = d3.select('#' + this.svgid);
 		svg.selectAll('*').remove();
-		const root = svg.append('g').attr('color', 'var(--horosa-chart-stroke, currentColor)');
+		return svg.append('g');
+	}
+	// 各层从外往里排:叠加的几层在外、本命在最里;返回本命层的内沿
+	stackLayers(root, rTop, rFloor, maxDepth){
+		const rings = this.rings();
+		const depth = Math.min(maxDepth, (rTop - rFloor) / rings.length);
+		for (let i = rings.length - 1; i >= 0; i -= 1){
+			const outer = rTop - (rings.length - 1 - i) * depth;
+			this.circle(root, outer, i === rings.length - 1 ? INK : (RING_TONE[rings[i].key] || INK), 0.8).attr('stroke-opacity', 0.55);
+			this.drawLayer(root, rings[i], outer - depth, outer);
+		}
+		return rTop - rings.length * depth;
+	}
+	finish(root){
+		root.append('circle').attr('cx', this._cx).attr('cy', this._cy).attr('r', this._R + 12).attr('fill', 'transparent').style('pointer-events', 'all').style('cursor', 'pointer')
+			.node().addEventListener('pointerdown', this._onDown);
+		this.rings().forEach((r) => this.applyLayerTurn(r.key));
+		this.applyPointer();
+		this.drawChords();
+		this.drawHighlight();
+	}
 
-		// —— 固定参考框架（不旋转）：外框 + 三模态扇区 + 细刻度 + 度数 ——
-		root.append('circle').attr('cx', cx).attr('cy', cy).attr('r', R).attr('fill', 'none').attr('stroke', stroke).attr('stroke-width', 1.3).attr('opacity', 0.9);
+	draw(){
+		if (!this.svgNode()) return;
+		const { base } = this.props;
+		const size = this.props.size || 600;
+		const root = this.begin();
+		const R = this._R;
+		const numSize = Math.max(12, Math.min(15, size * 0.018));
+		const tickLen = Math.max(12, size * 0.02);
+		const rNum = R - tickLen - numSize * 0.95;
+		const rTop = rNum - numSize * 1.05;
+		const rHub = Math.max(44, size * 0.088);
+		const under = root.append('g').attr('data-part', 'zones');
+		this.circle(root, R, INK, 1.4);
+		this.ticks(root, R, base, (v) => v / base * 360, tickLen, rNum, numSize);
 		if (base === 90){
-			SECTORS.forEach((s, bi) => {
-				const a0 = (bi * 30) / 90 * TAU, a1 = ((bi + 1) * 30) / 90 * TAU;
-				// 负角 = 逆时针，与 polar(逆时针)一致(d3.arc 正角为顺时针)。
-				const arc = d3.arc().innerRadius(Rhole).outerRadius(Rin).startAngle(-a0).endAngle(-a1);
-				root.append('path').attr('transform', `translate(${cx},${cy})`).attr('d', arc()).attr('fill', s.fill).attr('stroke', 'none');
-				const [lx, ly] = polar(cx, cy, Rin, bi * 30 / 90 * 360);
-				root.append('line').attr('x1', polar(cx, cy, Rhole, bi * 30 / 90 * 360)[0]).attr('y1', polar(cx, cy, Rhole, bi * 30 / 90 * 360)[1]).attr('x2', lx).attr('y2', ly).attr('stroke', stroke).attr('opacity', 0.14);
-				const [gx, gy] = polar(cx, cy, Rhole * 0.62, (bi * 30 + 15) / 90 * 360);
-				// 星座符号经 AstroMsg[名] 取字形码（与 signsBand 同源），再用 AstroChartFont 渲染成 ♈♉♊。
-				root.append('text').attr('x', gx).attr('y', gy).attr('text-anchor', 'middle').attr('dominant-baseline', 'central').attr('font-size', Math.min(28, Rhole * 0.5)).attr('opacity', 0.34).attr('fill', AstroConst.AstroColor[s.rep] || stroke).attr('font-family', AstroConst.AstroChartFont).text(AstroText.AstroMsg[s.rep] || s.rep);
+			SECTORS.forEach((s, i) => {
+				under.append('path').attr('transform', `translate(${this._cx},${this._cy})`).attr('fill', s.fill).attr('fill-opacity', 0.13)
+					.attr('d', d3.arc().innerRadius(rHub).outerRadius(R).startAngle(-i * TAU / 3).endAngle(-(i + 1) * TAU / 3)());
+				this.line(under, polar(this._cx, this._cy, rHub, i * 120), polar(this._cx, this._cy, R - tickLen, i * 120), INK, 1.1).attr('stroke-opacity', 0.5);
+				this.line(root, polar(this._cx, this._cy, R, i * 120), polar(this._cx, this._cy, R - tickLen, i * 120), INK, 2);
+				const [x, y] = polar(this._cx, this._cy, rNum, i * 120 + 60);
+				this.sign(root, x, y, s.rep, numSize * 1.25, GOLD).text(AstroText.AstroMsg[s.rep]).append('title').text(s.name);
 			});
 		}
-		root.append('circle').attr('cx', cx).attr('cy', cy).attr('r', Rtick).attr('fill', 'none').attr('stroke', stroke).attr('stroke-width', 0.9).attr('opacity', 0.6);
-		root.append('circle').attr('cx', cx).attr('cy', cy).attr('r', Rin).attr('fill', 'none').attr('stroke', stroke).attr('stroke-width', 0.9).attr('opacity', 0.45);
-		// —— 六宫框(流派可选;汉堡/美国对称开)：盘面六等分细径向线,辅助读「宫位象限」结构,不旋转 ——
-		if (this.props.showHouseFrames){
-			for (let h = 0; h < 6; h++){
-				const vis = h / 6 * 360;
-				const [hx1, hy1] = polar(cx, cy, Rhole, vis), [hx2, hy2] = polar(cx, cy, Rin, vis);
-				root.append('line').attr('x1', hx1).attr('y1', hy1).attr('x2', hx2).attr('y2', hy2).attr('stroke', stroke).attr('stroke-width', 0.8).attr('stroke-dasharray', '3 3').attr('opacity', 0.22);
-			}
-		}
-		// 自适应刻度(支持任意盘基/谐波 H1..H512)：d3.ticks 取整齐主刻度,主刻度间均分次刻度;比旧版更明显。
-		const majors = d3.ticks(0, base, 9);
-		const majorStep = majors.length > 1 ? (majors[1] - majors[0]) : (base / 9);
-		const minorStep = majorStep / 5;
-		const fmtTick = (v) => { if (base >= 10) return `${Math.round(v)}`; const d = Math.floor(v + 1e-9); const m = Math.round((v - d) * 60); return m ? `${d}°${m}′` : `${d}°`; };
-		for (let v = minorStep / 2; v < base - 1e-9; v += minorStep){
-			const vis = v / base * 360;
-			const [x1, y1] = polar(cx, cy, Rtick, vis), [x2, y2] = polar(cx, cy, Rtick - 8, vis);
-			root.append('line').attr('x1', x1).attr('y1', y1).attr('x2', x2).attr('y2', y2).attr('stroke', stroke).attr('stroke-width', 0.7).attr('opacity', 0.42);
-		}
-		majors.forEach((v) => {
-			if (v >= base - 1e-9) return; // base 处与 0 重合,跳过
-			const vis = v / base * 360;
-			const [x1, y1] = polar(cx, cy, Rtick, vis), [x2, y2] = polar(cx, cy, Rtick - 20, vis);
-			root.append('line').attr('x1', x1).attr('y1', y1).attr('x2', x2).attr('y2', y2).attr('stroke', stroke).attr('stroke-width', 1.3).attr('opacity', 0.85);
-			const [lx, ly] = polar(cx, cy, Rnum, vis);
-			root.append('text').attr('x', lx).attr('y', ly).attr('dy', '0.35em').attr('text-anchor', 'middle').attr('font-size', Math.max(10, size * 0.016)).attr('fill', stroke).attr('opacity', 0.75).text(fmtTick(v));
+		this._chordG = root.append('g').attr('stroke-linecap', 'round');
+		this._rChord = this.stackLayers(root, rTop, rHub + size * 0.08, size * 0.112);
+		this.circle(under, this._rChord, INK, 0.8).attr('stroke-opacity', 0.4);
+		if (base === 90) this.drawZoneSigns(under, rHub, this._rChord);
+		if (this.props.showHouseFrames) this.drawFrames(under, rHub, rTop);
+		this.drawAntiscia(root, this._layers.natal ? this._layers.natal.outer : rTop);
+		this.drawPointer(root, rHub, this._rChord, rTop);
+		this.drawHub(root, rHub);
+		this._hiG = root.append('g').attr('stroke-linecap', 'round');
+		this.finish(root);
+	}
+	// 三个大区正中的大符号(本色),垫在连线下面
+	drawZoneSigns(g, rIn, rOut){
+		const room = rOut - rIn;
+		const px = Math.max(20, Math.min(46, room * 0.36));
+		const colors = AstroConst.AstroColor || {};
+		SECTORS.forEach((s, i) => {
+			const [x, y] = polar(this._cx, this._cy, rIn + room / 2, i * 120 + 60);
+			this.sign(g, x, y, s.rep, px, colors[s.rep] || SOFT).attr('fill-opacity', 0.62).attr('data-part', 'zone-sign').append('title').text(s.name);
 		});
-
-		// —— 旋转：每环行星带（本命=最内圈，行运/太阳弧依次向外，符合标准三重叠盘约定）——
-		const band = (Rin - Rhole - 8);
-		const per = band / rings.length;
-		rings.forEach((ring, ri) => {
-			const rInner = Rhole + 8 + ri * per;
-			const rOuter = rInner + per;
-			const rPlanet = (rOuter + rInner) / 2 + per * 0.06;
-			const rDot = rOuter - 2;
-			const tone = RING_TONE[ring.key] || stroke;
-			const g = root.append('g').style('cursor', ring.key === 'natal' ? 'default' : 'grab');
-			const labels = [];
-			g.append('circle').attr('cx', cx).attr('cy', cy).attr('r', rOuter).attr('fill', 'none').attr('stroke', tone).attr('stroke-width', 0.6).attr('opacity', 0.22);
-			const visible = (ring.points || []).filter((p) => showTnp || !AstroText.isUranian(p.id));
-			const baseSz = Math.min(19, Math.max(13, per * 0.26));
-			// 防重叠:挤一起的字形沿环顶开,字形画在避让位、真位画小点、两者连线(同全站星盘 desposeStars)。
-			const minGap = Math.min(20, (baseSz * 1.25) / Math.max(40, rPlanet) * 180 / Math.PI);
-			const placed = spreadDialAngles(visible.map((p) => ({ p, displayAngle: projectToDial(p.lon, base) })), minGap);
-			placed.forEach((item) => {
-				const p = item.p;
-				const [px, py] = polar(cx, cy, rOuter, item.displayAngle);   // 环上真位
-				const [lx, ly] = polar(cx, cy, rPlanet, item.glyphAngle);    // 避让后字形位
-				// 白羊点用全站星盘的 Aries 字形(AstroMsg['Aries']+AstroChartFont)；TNP 走手绘 SVG 星图字形(B1),
-				// 缺字形数据才回退粗体缩写。D3 .text() 渲染不了 React 节点 → path 直插(appendTnpGlyphD3)。
-				const tnp = AstroText.isUranian(p.id) && p.id !== AstroConst.ARIES_POINT;
-				const glyphCh = tnp ? AstroText.uranianGlyph(p.id)
-					: (p.id === AstroConst.ARIES_POINT ? AstroText.AstroMsg[AstroConst.ARIES] : (AstroText.AstroMsg[p.id] || AstroText.uranianGlyph(p.id)));
-				g.append('line').attr('x1', px).attr('y1', py).attr('x2', lx).attr('y2', ly).attr('stroke', tone).attr('stroke-width', 0.7).attr('opacity', 0.42);
-				g.append('circle').attr('cx', px).attr('cy', py).attr('r', 1.9).attr('fill', tone).attr('opacity', 0.85);
-				let gl = null;
-				if (TNP_GLYPH_PATHS[p.id]) gl = appendTnpGlyphD3(g, p.id, lx, ly, baseSz * 1.02, tone);
-				if (!gl){
-					gl = g.append('text').attr('x', lx).attr('y', ly).attr('text-anchor', 'middle').attr('dominant-baseline', 'central')
-						.attr('font-size', tnp ? baseSz * 0.78 : baseSz).attr('fill', tone).attr('stroke', 'none')
-						.attr('font-family', tnp ? 'inherit' : AstroConst.AstroChartFont).attr('font-weight', tnp ? 600 : 400)
-						.style('letter-spacing', tnp ? '0.3px' : '0').style('pointer-events', 'none')
-						.text(glyphCh);
-				}
-				gl.append('title').text(ring.label + ' · ' + glyphTip(p.id));
-				labels.push({ node: gl, x: lx, y: ly });
-				// 逆行 ℞ 小标(lonspeed<0,主要用于 TNP/行星):随环标签反向旋转保持竖直。
-				if (p.speed != null && p.speed < 0){
-					const rgL = g.append('text').attr('x', lx + baseSz * 0.5).attr('y', ly - baseSz * 0.42)
-						.attr('text-anchor', 'middle').attr('dominant-baseline', 'central')
-						.attr('font-size', baseSz * 0.5).attr('fill', tone).attr('opacity', 0.85)
-						.attr('font-family', 'system-ui, -apple-system, sans-serif').style('pointer-events', 'none').text('℞');
-					labels.push({ node: rgL, x: lx + baseSz * 0.5, y: ly - baseSz * 0.42 });
-				}
-			});
-			this._ringGroups[ring.key] = { group: g, labels, inner: rInner, outer: rOuter, rPlanet };
-			this.rotations[ring.key] = this.rotations[ring.key] || 0;
-		});
-
-		// —— 映点 Spiegelpunkt 标记(本命环;空心圈=该点的回照 180−lon 折叠位)——
-		// 本命环恒不旋转,故直接画在固定层,空心圈区别于实星点。
-		if (this.props.showAntiscia){
-			const ng = this._ringGroups['natal'];
-			if (ng){
-				const ag = root.append('g');
-				(rings[0].points || []).filter((p) => showTnp || !AstroText.isUranian(p.id)).forEach((p) => {
-					const [ax, ay] = polar(cx, cy, ng.outer, projectToDial(antiscion(p.lon), base));
-					ag.append('circle').attr('cx', ax).attr('cy', ay).attr('r', 3).attr('fill', 'none').attr('stroke', stroke).attr('stroke-width', 0.9).attr('opacity', 0.45)
-						.append('title').text('映点 Spiegelpunkt · ' + (AstroText.AstroMsgCN[p.id] || p.id));
-				});
-			}
-		}
-
-		// 中心 hub
-		root.append('circle').attr('cx', cx).attr('cy', cy).attr('r', 3.2).attr('fill', stroke).attr('opacity', 0.5);
-
-		// —— 可拖红指针（含东西 ±22.5° 标记）——
-		const pg = root.append('g').style('cursor', 'grab');
-		this._pointerG = pg;
-		// dash 可选:为真时主干画虚线(WP-6 十字副臂,强调辅助性);缺省=实线(主臂,零回归)。
-		const drawArrow = (group, deg, col, w, op, dash) => {
-			const [tipx, tipy] = polar(cx, cy, R + 3, deg), [bx, by] = polar(cx, cy, R - 16, deg);
-			// polar 是反向极坐标(x=cx-R·sin a, y=cy-R·cos a),其切向单位向量为 (cos a, -sin a)。
-			// 原 perp=a+π/2 套标准圆 sin/cos 偏出来的是「径向」→ 三点共线,箭头零面积不可见。
-			const a = deg / 360 * TAU;
-			const tx = Math.cos(a), ty = -Math.sin(a);
-			const ln = group.append('line').attr('x1', cx).attr('y1', cy).attr('x2', bx).attr('y2', by).attr('stroke', col).attr('stroke-width', w).attr('opacity', op);
-			if (dash) ln.attr('stroke-dasharray', '4 3');
-			group.append('polygon').attr('points', `${tipx},${tipy} ${bx + 7 * tx},${by + 7 * ty} ${bx - 7 * tx},${by - 7 * ty}`).attr('fill', col).attr('opacity', op);
-		};
-		drawArrow(pg, 0, POINTER_COLOR, 1.6, 0.9);
-		drawArrow(pg, 180, POINTER_COLOR, 1.2, 0.5);
-		// 东西 22.5° 标记（物理 ±90°，= 16 分相族半个 45°）
-		[22.5, -22.5, 157.5, 202.5].forEach((d) => {
-			const [a1, b1] = [polar(cx, cy, R, d), polar(cx, cy, R - 12, d)];
-			pg.append('line').attr('x1', a1[0]).attr('y1', a1[1]).attr('x2', b1[0]).attr('y2', b1[1]).attr('stroke', POINTER_COLOR).attr('stroke-width', 1).attr('opacity', 0.45);
-		});
-		// —— 十字指针(流派可选;纯净派默认开)：±22.5°/±67.5° 完整副臂(16 次谐波四向),随 pg 的 rotate(-A) 同转 ——
-		// 物理偏移 22.5°/67.5° 即 16 分相族在 90°盘上的四档折叠对位(主臂=0/对侧 180 已画)。
-		// 关时一根副臂都不画(零回归);副臂虚线 + 较细 + 半透明,与主臂(实心箭头)区分。
-		if (this.props.crossPointer){
-			[22.5, -22.5, 67.5, -67.5].forEach((d) => drawArrow(pg, d, POINTER_COLOR, 0.9, 0.55, true));
-		}
-		// 指针外圈抓手（在外刻度区，明示可拖）
-		const [hx, hy] = polar(cx, cy, R - 6, 0);
-		pg.append('circle').attr('cx', hx).attr('cy', hy).attr('r', 5).attr('fill', POINTER_COLOR).attr('opacity', 0.92).append('title').text('拖动红指针扫描对齐');
-
-		// —— 单一透明命中层接管 pointerdown（外圈拖指针 / 环带拖该环）——
-		const hit = root.append('circle').attr('cx', cx).attr('cy', cy).attr('r', R).attr('fill', 'transparent').style('cursor', 'grab').style('pointer-events', 'all');
-		hit.node().addEventListener('pointerdown', (e) => { e.preventDefault(); this._onDown(e); });
-
-		rings.forEach((ring) => this.applyRingRotation(ring.key, this.rotations[ring.key] || 0));
-		this.applyPointerAngle(this.pointerAngle);
-
-		// 多环图例
-		if (rings.length > 1){
-			// 图例文字曾继承父组 stroke(同色 1px 描边→发糊);g 层显式切断,组内 text/circle 全免疫。
-			const legend = root.append('g').attr('stroke', 'none');
-			rings.forEach((ring, ri) => {
-				const ly = 12 + ri * 16;
-				const tone = RING_TONE[ring.key] === 'currentColor' ? stroke : (RING_TONE[ring.key] || stroke);
-				legend.append('circle').attr('cx', 10).attr('cy', ly).attr('r', 4).attr('fill', tone).attr('opacity', 0.9);
-				legend.append('text').attr('x', 19).attr('y', ly).attr('dy', '0.35em').attr('font-size', 11).attr('fill', stroke).attr('opacity', 0.78).text(ring.label + (ring.key === 'natal' ? '（锁定）' : ''));
-			});
-			legend.append('text').attr('x', 10).attr('y', 12 + rings.length * 16 + 4).attr('dy', '0.35em').attr('font-size', 10).attr('fill', stroke).attr('opacity', 0.5).text('拖行运/太阳弧环或红指针');
+	}
+	// 六宫框:六条等分的虚线,从盘心圆画到星圈外沿
+	drawFrames(g, rIn, rOut){
+		for (let i = 0; i < 6; i += 1){
+			this.line(g, polar(this._cx, this._cy, rIn, i * 60), polar(this._cx, this._cy, rOut, i * 60), INK, 0.9).attr('stroke-dasharray', '3 4').attr('stroke-opacity', 0.38).attr('data-part', 'frame');
 		}
 	}
 
 	render(){
 		const size = this.props.size || 600;
-		// textRendering:geometricPrecision + liga 开启 ywastrochart 的「星座名→符号」连字（与全站星盘一致），
-		// 否则扇区里的 Aries/Taurus/Gemini 会按原文 5 字母渲染而非 ♈♉♊ 字形。
-		return <svg role="group" aria-label="九十度盘" id={this.svgid} width={size} height={size} className="horosa-uranian-dial horosa-plain-text-board xq-chart-renderer xq-chart-renderer-astro" style={{ maxWidth: '100%', display: 'block', margin: '0 auto', touchAction: 'none', textRendering: 'geometricPrecision', fontFeatureSettings: '"liga" 1, "dlig" 1, "calt" 1' }} />;
+		const max = this.isTrue() ? 360 : this.props.base;
+		// liga / dlig 打开后,星盘字体才会把星座名连成符号(与全站星盘一致)
+		return (
+			<div className="xq-ger-canvas">
+				<svg id={this.svgid} width={size} height={size}
+					role="slider" tabIndex={0} aria-label={this.label()} aria-valuemin={0} aria-valuemax={Number(max.toFixed(2))} aria-valuenow={0}
+					onKeyDown={this.onKeyDown}
+					className="xq-ger-dial horosa-plain-text-board xq-chart-renderer xq-chart-renderer-astro" />
+			</div>
+		);
 	}
 }

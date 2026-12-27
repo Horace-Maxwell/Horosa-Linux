@@ -55,7 +55,7 @@ describe('登记表', ()=>{
 });
 
 describe('回退口径', ()=>{
-	test('画不出:有通行写法换通行写法,没有的写拆字说明;未登记的字与普通字原样', ()=>{
+	test('画不出:有通行写法换通行写法,没有的写拆字说明；未登记的字与普通字原样', ()=>{
 		setRareGlyphProbe(()=>false);
 		expect(rareSafeText('婚𡛸甚吉')).toBe('婚姻甚吉');
 		expect(rareSafeText('陰陽啟𠯒，其變赤白')).toBe('陰陽啟〔上化下口〕，其變赤白');
@@ -64,7 +64,7 @@ describe('回退口径', ()=>{
 		expect(rareSafeText('明朝𫄨绤也应难')).toBe('明朝絺绤也应难');
 		expect(rareSafeText('𠀀甲')).toBe('𠀀甲');          // 未登记:不乱猜
 		expect(rareSafeText('普通文字 abc')).toBe('普通文字 abc');
-		expect(rareCharGloss('𠑩')).toBe('左亻右矍,同「矍」');
+		expect(rareCharGloss('𠑩')).toBe('左亻右矍，同「矍」');
 		expect(rareCharGloss('𡛸')).toBe('同「姻」');
 	});
 
@@ -117,9 +117,8 @@ describe('落点接线', ()=>{
 		const renderPart = tx.slice(tx.indexOf('	renderLineDiagram(){'), tx.indexOf('	renderBottomQuickDock(){'));
 		expect(renderPart.replace(/hasResult: !!this\.state\.pan/, '')).not.toMatch(/this\.state\.pan/);
 		expect(read('components/guazhan/LiuYaoZhanLeiView.js').match(/rareSafeText\(r\.text\)/g).length).toBe(2);
-		// 天文馆渲染器的方法按职责拆在同目录各文件里:按天文馆页全集读(登记表 scripts/source-sets.json)
-		// 名牌画在贴图上(画布只用系统字体,软件自带的罕见字字体用不上):走只看系统字体的画布出口
-		expect(readSource(path.join(SRC, 'components/planetarium/PlanetariumBabylon.js'))).toMatch(/const name = rareSafeCanvasText\(item\.name \|\| item\.pinyin \|\| ''\)/);
+		// 天文馆的星名、星官名画在画布上(只用系统字体,软件自带的罕见字字体用不上):走只看系统字体的画布出口
+		expect(read('components/planetarium/sky/overlay.js')).toMatch(/text: rareSafeCanvasText\(text\)/);
 	});
 });
 

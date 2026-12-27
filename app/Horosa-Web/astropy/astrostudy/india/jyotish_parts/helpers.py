@@ -1,5 +1,5 @@
 """印占引擎小工具:角度归一 / 星座序 / 当地出生时刻 / 时间格式 / 大运主星(由 jyotish_engine.py 整段搬出,astrostudy.india.jyotish_engine 照旧可取这些名字)。"""
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime
 from astrostudy.india.jyotish_parts.tables import DASHA_SEQUENCE
 from astrostudy.civil_calendar import civil_julday, civil_revjul, format_civil_date
 
@@ -32,11 +32,6 @@ def _civil_ymd_of(value):
     """proleptic 格里历 datetime → 民用日期 (天文年, 月, 日):1582-10-15 以前儒略历(civil_calendar 单源)。"""
     y, m, d, _h = civil_revjul(float(value.toordinal() + 1721425))   # 该日正午的儒略日,避开日界
     return int(y), int(m), int(d)
-
-
-def _gregorian_to_julian_label(value):
-    """proleptic 格里历 datetime → 儒略历 (y, m, d)(同一天;仅用于 1582-10-15 以前)。"""
-    return _civil_ymd_of(value)
 
 
 def get_local_birth_datetime(perchart):

@@ -1,105 +1,119 @@
+// 图上的颜色:亮 / 暗各一份,切换外观立即跟着变(写在脚本里的话要等下一次重画)
 .xq-chart-renderer-babylon {
+	--xq-bab-ink: #5b4423;
+	--xq-bab-gold: #9a6a25;
+	--xq-bab-bad: #bf3c36;
+	--xq-bab-wheel-ink: #4a381c;
+	--xq-bab-wheel-soft: rgba(112,86,44,0.45);
+	--xq-bab-wheel-faint: rgba(112,86,44,0.2);
+	--xq-bab-wheel-note: rgba(112,86,44,0.85);
+	--xq-bab-wheel-gold: #9a6a25;
+	--xq-bab-band: rgba(154,106,37,0.055);
+	--xq-bab-band-alt: rgba(154,106,37,0.022);
+	--xq-bab-band-exalt: rgba(154,106,37,0.13);
+	--xq-bab-core: rgba(154,106,37,0.07);
+	--xq-bab-disc: rgba(154,106,37,0.05);
+	--xq-bab-birth: rgba(154,106,37,0.14);
+	--xq-bab-row: rgba(122,94,48,0.04);
+	--xq-bab-row-on: rgba(154,106,37,0.12);
+	--xq-bab-enlil: rgba(79,111,156,0.08);
+	--xq-bab-anu: rgba(154,106,37,0.09);
+	--xq-bab-ea: rgba(61,143,116,0.08);
+
 	height: 100%;
 	display: flex;
 	flex-direction: column;
 	min-height: 0;
 
-	.horosa-babylon-body {
-		flex: 1 1 auto;
-		min-height: 0;
-		display: flex;
-		gap: 10px;
-		padding: 4px 8px 8px;
-	}
+	/* 八页的切换条比别的页长,收紧间距排成一行 */
+	.xq-ger-nav { gap: 0 26px; }
+	.horosa-babylon-readout { grid-template-columns: minmax(0, 1fr); }
+	/* 中栏的图铺满,放不下在栏里滚;底色与边框由三栏骨架给 */
 	.horosa-babylon-stage {
-		flex: 1.35 1 0;
+		flex: 1 1 auto;
+		align-self: stretch;
+		width: 100%;
 		min-width: 0;
+		min-height: 0;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		justify-content: flex-start;
 		overflow: auto;
-		border-radius: 10px;
-		background: var(--horosa-panel-bg, rgba(154, 106, 37, 0.04));
-		border: 1px solid var(--horosa-border-soft, rgba(154, 106, 37, 0.18));
+		padding: 6px 12px 12px;
+
+		/* 整页是表与说明,从上往下读 */
+		&.is-doc { align-items: stretch; padding: 12px 18px 18px; }
 	}
-	.horosa-babylon-readout {
-		flex: 1 1 0;
-		min-width: 280px;
-		max-width: 460px;
-		overflow-y: auto;
-		padding: 8px 10px;
-		border-radius: 10px;
-		border: 1px solid var(--horosa-border-soft, rgba(154, 106, 37, 0.18));
-	}
+	.horosa-babylon-under { width: 100%; max-width: 620px; }
 	.horosa-babylon-card {
-		border: 1px solid var(--horosa-border-soft, rgba(154, 106, 37, 0.22));
-		border-radius: 9px;
-		padding: 8px 11px;
-		margin-bottom: 9px;
-		font-size: 12.5px;
-		line-height: 1.65;
+		border: 1px solid var(--horosa-border-soft);
+		border-radius: var(--horosa-radius-md);
+		padding: 12px 13px;
+		margin-bottom: 10px;
+		font-size: var(--horosa-fs-body);
+		line-height: 1.7;
 	}
+	.horosa-babylon-card:last-child,
+	.horosa-babylon-readout > .horosa-babylon-card { margin-bottom: 0; }
 	.horosa-babylon-card-title {
 		font-weight: 600;
-		font-size: var(--horosa-fs-body);
-		letter-spacing: 0.03em;
-		margin-bottom: 5px;
-		color: var(--horosa-gold, #9a6a25);
-		display: flex;
-		align-items: center;
-		gap: 6px;
+		font-size: var(--horosa-fs-body-lg);
+		margin-bottom: 6px;
+		color: var(--horosa-accent-strong);
 	}
+	.horosa-babylon-soft { color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); font-weight: 400; }
 	.horosa-babylon-caveat {
-		font-size: var(--horosa-fs-caption);
-		opacity: 0.72;
-		border-left: 2px solid var(--horosa-gold, #9a6a25);
-		padding-left: 7px;
-		margin-top: 5px;
-		line-height: 1.55;
+		color: var(--horosa-text-soft);
+		font-size: var(--horosa-fs-small);
+		margin-top: 6px;
+		line-height: 1.7;
 	}
+	/* 判词只用字色分别,不加框 */
 	.horosa-babylon-badge {
-		display: inline-block;
-		padding: 0 6px;
-		border-radius: 5px;
-		font-size: 10.5px;
-		line-height: 17px;
-		border: 1px solid var(--horosa-gold, #9a6a25);
-		color: var(--horosa-gold, #9a6a25);
-		margin-left: 5px;
-		vertical-align: 1px;
+		color: var(--horosa-accent-strong);
+		font-size: var(--horosa-fs-small);
+		margin-left: 8px;
 	}
-	.horosa-babylon-badge.ji { border-color: var(--horosa-jx-ji, #3d8f74); color: var(--horosa-jx-ji, #3d8f74); }
-	.horosa-babylon-badge.xiong { border-color: var(--horosa-jx-xiong, #bf3c36); color: var(--horosa-jx-xiong, #bf3c36); }
-	.horosa-babylon-badge.muted { border-color: var(--horosa-jx-muted, #8a7d66); color: var(--horosa-jx-muted, #8a7d66); }
+	.horosa-babylon-badge.is-lead { margin-left: 0; }
+	.horosa-babylon-badge.ji { color: var(--horosa-jx-ji); }
+	.horosa-babylon-badge.xiong { color: var(--horosa-jx-xiong); }
+	.horosa-babylon-badge.muted { color: var(--horosa-text-soft); }
+	/* 七曜一行:星、位置、判词;放不下时判词落到下一行 */
+	.horosa-babylon-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 7px;
+		padding: 4px 0;
+		.at { flex: 1 1 9em; min-width: 0; }
+		.tags { display: flex; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; margin-left: auto; }
+	}
+	.horosa-babylon-months {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+		gap: 4px 12px;
+		.is-now { color: var(--horosa-accent-strong); font-weight: 700; }
+	}
+	.horosa-babylon-num { display: inline-block; min-width: 30px; text-align: center; font-variant-numeric: tabular-nums; }
 
+	.xq-bab-at { margin: 0 0 10px; color: var(--horosa-text); font-size: var(--horosa-fs-body-lg); text-align: center; }
+
+	/* 表只留横线,与别的页一致 */
 	table.horosa-babylon-table {
 		width: 100%;
 		border-collapse: collapse;
 		font-size: var(--horosa-fs-small);
-		th, td { border: 1px solid rgba(154, 106, 37, 0.16); padding: 3px 7px; text-align: left; }
-		th { background: rgba(154, 106, 37, 0.07); font-weight: 600; white-space: nowrap; }
-		td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+		th, td { border-bottom: 1px solid var(--horosa-border-soft); padding: 6px 8px 6px 0; text-align: left; vertical-align: top; line-height: 1.6; }
+		th { color: var(--horosa-text-soft); font-weight: 600; }
+		th:last-child, td:last-child { padding-right: 0; }
+		tr:last-child td { border-bottom: 0; }
+		tr.is-now td { color: var(--horosa-accent-strong); font-weight: 600; }
+		td.num { font-variant-numeric: tabular-nums; }
+		.nowrap { white-space: nowrap; }
 	}
 	.horosa-babylon-scroll-x { overflow-x: auto; }
 
-	.horosa-babylon-scheme-card {
-		.horosa-babylon-scheme-row {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-			margin-top: 6px;
-			.lbl { flex: 0 0 62px; opacity: 0.78; font-size: var(--horosa-fs-small); }
-		}
-	}
-	.horosa-babylon-toolbar {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		flex-wrap: wrap;
-		padding: 6px 10px 2px;
-		font-size: var(--horosa-fs-small);
-	}
 	.horosa-babylon-svgwrap {
 		width: 100%;
 		flex: 1 1 auto;
@@ -149,6 +163,33 @@
 	}
 }
 
+:root[data-horosa-appearance='dark'] .xq-chart-renderer-babylon {
+	--xq-bab-ink: #cabb92;
+	--xq-bab-gold: #b6934a;
+	--xq-bab-bad: #c4574f;
+	--xq-bab-wheel-ink: #d3c49b;
+	--xq-bab-wheel-soft: rgba(211,196,155,0.45);
+	--xq-bab-wheel-faint: rgba(211,196,155,0.22);
+	--xq-bab-wheel-note: rgba(211,196,155,0.82);
+	--xq-bab-wheel-gold: #c2a35c;
+	--xq-bab-band: rgba(194,163,92,0.07);
+	--xq-bab-band-alt: rgba(194,163,92,0.028);
+	--xq-bab-band-exalt: rgba(194,163,92,0.17);
+	--xq-bab-core: rgba(194,163,92,0.10);
+	--xq-bab-disc: rgba(182,147,74,0.05);
+	--xq-bab-birth: rgba(182,147,74,0.25);
+	--xq-bab-row: rgba(202,187,146,0.05);
+	--xq-bab-row-on: rgba(182,147,74,0.2);
+	--xq-bab-enlil: rgba(79,111,156,0.12);
+	--xq-bab-anu: rgba(154,106,37,0.14);
+	--xq-bab-ea: rgba(61,143,116,0.12);
+}
+
+/* 英文表头比中文长几倍,照常折行 */
+:root[data-horosa-script='en'] .xq-chart-renderer-babylon table.horosa-babylon-table th.nowrap {
+	white-space: normal;
+}
+
 /* 英文界面:144 微段网格每格二三十 px,中文两字星座名放得下;英文全名(Sagittarius)压到邻格 ——
    格内改三字母缩写(界面译名分区给),首列星座全名的列宽抬到放得下最长名 */
 :root[data-horosa-script='en'] .xq-chart-renderer-babylon .horosa-babylon-grid144 {
@@ -156,8 +197,8 @@
 }
 
 // 年历图下两行说明(图内 foreignObject):字号按原 svg <text> 的 9.5 / 9 摆,不跟全站字号档(图内刻度一类);英文另由英文样式收。
-// 淡化(0.8 / 0.6)仍写在行内:属 svg 图内绘制,与原 <text opacity> 同口径
 .horosa-babylon-caption {
+	color: var(--horosa-text-soft);
 	text-align: center;
 	line-height: 1.2;
 	padding-top: 4px;

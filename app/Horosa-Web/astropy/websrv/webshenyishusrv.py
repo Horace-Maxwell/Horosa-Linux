@@ -10,6 +10,7 @@ from websrv.helper import enable_crossdomain
 from websrv.horosa_engine_common import (
     build_snapshot as _build_snapshot,
     clean_text as _clean_text,
+    display_text,
     plain_json_safe as _json_safe,
     require_civil_ymd as _require_civil_ymd,
     to_int as _to_int,
@@ -52,43 +53,9 @@ def _import_shenyishu():
 shenyishu_core = _import_shenyishu()
 
 
-_DISPLAY_REPLACEMENTS = {
-    "時": "时",
-    "總": "总",
-    "連": "连",
-    "歸": "归",
-    "兌": "兑",
-    "離": "离",
-    "陽": "阳",
-    "陰": "阴",
-    "數": "数",
-    "強": "强",
-    "於": "于",
-    "將": "将",
-    "賊": "贼",
-    "個": "个",
-    "軍": "军",
-    "判斷": "判断",
-    "參": "参",
-    "謹": "谨",
-    "擇": "择",
-    "臨": "临",
-    "貴": "贵",
-    "驛": "驿",
-    "馬": "马",
-    "財": "财",
-    "祿": "禄",
-    "殺": "杀",
-    "寶": "宝",
-    "帶": "带",
-}
-
-
 def _display_text(value):
-    text = _clean_text(value)
-    for old, new in _DISPLAY_REPLACEMENTS.items():
-        text = text.replace(old, new)
-    return text
+    """引擎给的名目与断语是繁体,出盘面与快照前一律转简体(与别门数算同一份对照)。"""
+    return display_text(_clean_text(value))
 
 
 def _normalize_season(value, month=None):

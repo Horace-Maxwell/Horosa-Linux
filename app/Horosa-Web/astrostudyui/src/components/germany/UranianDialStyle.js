@@ -1,4 +1,5 @@
 import { safeLocalStorageSet } from '../../utils/safeStorage';
+import { normalizeSaKey, SA_MULTIPLES } from '../../utils/uranianSolarArc';
 // 汉堡 90°中点盘显示偏好 = 组件 state + 专用 localStorage（镜像 GuoLaoChartStyle）。
 // 显示偏好不进 app.js globalSetup（那是跨技法全局开关专用）；切换即时重绘、不触发后端重取。
 
@@ -39,15 +40,18 @@ const DEFAULTS = {
 	showTransit: false,
 	showSolarArc: false,
 	onlyPersonal: true,
-	saKey: 'naibod', // 太阳弧换算：naibod / oneDeg / cardan(B9 三选一)
+	saKey: 'naibod', // 太阳弧换算：naibod 均日弧 / true 真太阳弧 / cardan 59′12″ / oneDeg 1°每年
+	saMul: 'full',   // 太阳弧环推几倍:full 全弧 / half 半弧 / double 倍弧
+	houseFrame: 'meridian', // 六宫框当前看哪一框(六宫框页与真位盘的宫头线同一份)
 	showPlanetPicture: false, // 行星图 A+B−C=D 解算面板
 	showMidpointList: false,  // 中点扁平排序列表
 	showAntiscia: false,      // 映点 Spiegelpunkt（盘上标记 + 接触列表）
+	offCards: [],             // 右栏关掉的表:tree 中点树 / list 中点列表 / pic 行星图(三张缺省都列出来)
 	openPanels: ['readout', 'tree', 'pic', 'list', 'spiegel'], // 右栏可收放卡片的展开项(Tab 内每卡仍可收放)
-	activeRightTab: 'reading', // 右栏分组 Tab 当前页(reading 读数 / midpoint 中点 / solararc 太阳弧 / contact 接触)
+	activeRightTab: 'axis', // 右栏当前页:axis 指针 / tree 中点树 / picture 行星图 / aspect 相位 / timing 应期 / reference 资料
 	// —— 量化盘四流派软预设(WP-1)新键;默认值全=现状口径(classic 零回归)——
 	school: 'classic',           // 流派:classic / pure / uranian / cosmo
-	crossPointer: false,       // 十字指针(22.5° 四向辅助;纯净派默认开)
+	crossPointer: false,       // 十字指针(与指针垂直的一根横档;90° 盘上 = 22.5° / 67.5°;纯净派默认开)
 	orbPersonal: 1.0,          // 个人点(Basic Five)放宽容许度;下发后端 personalOrb
 	showHouseFrames: true,     // 六宫框(汉堡/美国对称开;纯净派/宇宙生物学关)
 	showDeclination: true,     // 赤纬接触(WP-11;平行/反平行;后端只增 declination 字段,默认开)
@@ -78,6 +82,24 @@ function parseDialStyle(v){
 }
 // 流派合法集;非法回退 classic。
 const SCHOOL_SET = new Set(['classic', 'pure', 'uranian', 'cosmo']);
+// 六宫框:id ↔ 名字(六宫框页与真位盘的宫头线同一份)
+export const FRAME_OPTIONS = [
+	{ value: 'meridian', label: '子午局' },
+	{ value: 'ascendant', label: '上升局' },
+	{ value: 'sun', label: '太阳局' },
+	{ value: 'moon', label: '月亮局' },
+	{ value: 'node', label: '交点局' },
+	{ value: 'earth', label: '地球局' },
+];
+const OFF_CARD_KEYS = ['tree', 'list', 'pic'];
+const HOUSE_FRAME_KEYS = FRAME_OPTIONS.map((o) => o.value);
+// 右栏页签:合法集 + 以前存下来的旧键对应到现在的哪一页
+const RIGHT_TABS = ['axis', 'tree', 'picture', 'aspect', 'timing', 'reference'];
+const OLD_RIGHT_TABS = { reading: 'axis', midpoint: 'tree', solararc: 'timing', contact: 'aspect', rectify: 'timing', tnp: 'reference' };
+function parseRightTab(v){
+	const key = OLD_RIGHT_TABS[v] || v;
+	return RIGHT_TABS.indexOf(key) >= 0 ? key : DEFAULTS.activeRightTab;
+}
 
 export function getStoredUranianDisplay(){
 	try {
@@ -93,12 +115,15 @@ export function getStoredUranianDisplay(){
 			showTransit: obj.showTransit === undefined ? DEFAULTS.showTransit : !!obj.showTransit,
 			showSolarArc: obj.showSolarArc === undefined ? DEFAULTS.showSolarArc : !!obj.showSolarArc,
 			onlyPersonal: obj.onlyPersonal === undefined ? DEFAULTS.onlyPersonal : !!obj.onlyPersonal,
-			saKey: (obj.saKey === 'oneDeg' || obj.saKey === 'cardan') ? obj.saKey : DEFAULTS.saKey,
+			saKey: normalizeSaKey(obj.saKey),
+			saMul: SA_MULTIPLES[obj.saMul] ? obj.saMul : DEFAULTS.saMul,
+			houseFrame: HOUSE_FRAME_KEYS.indexOf(obj.houseFrame) >= 0 ? obj.houseFrame : DEFAULTS.houseFrame,
 			showPlanetPicture: obj.showPlanetPicture === undefined ? DEFAULTS.showPlanetPicture : !!obj.showPlanetPicture,
 			showMidpointList: obj.showMidpointList === undefined ? DEFAULTS.showMidpointList : !!obj.showMidpointList,
 			showAntiscia: obj.showAntiscia === undefined ? DEFAULTS.showAntiscia : !!obj.showAntiscia,
+			offCards: Array.isArray(obj.offCards) ? OFF_CARD_KEYS.filter((k) => obj.offCards.indexOf(k) >= 0) : DEFAULTS.offCards,
 			openPanels: Array.isArray(obj.openPanels) ? obj.openPanels : DEFAULTS.openPanels,
-			activeRightTab: (['reading', 'midpoint', 'solararc', 'contact', 'rectify', 'tnp'].indexOf(obj.activeRightTab) >= 0) ? obj.activeRightTab : DEFAULTS.activeRightTab,
+			activeRightTab: parseRightTab(obj.activeRightTab),
 			// —— WP-1 四流派软预设键 ——
 			school: SCHOOL_SET.has(obj.school) ? obj.school : DEFAULTS.school,
 			crossPointer: obj.crossPointer === undefined ? DEFAULTS.crossPointer : !!obj.crossPointer,

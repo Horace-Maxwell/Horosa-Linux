@@ -138,14 +138,14 @@ export function formatCountsByKind(kindMap){
 }
 
 export function formatForClipboard(){
-	const lines = [`请求失败总数: ${total}`];
+	const lines = [`请求失败总数：${total}`];
 	if(total === 0){
 		lines.push('最近无请求失败');
 		return lines.join('\n');
 	}
-	lines.push(`首次: ${formatClockTime(firstAt)}  最近: ${formatClockTime(lastAt)}`);
-	lines.push(`按类计数: ${formatCountsByKind(byKind)}`);
-	lines.push('最近 5 条:');
+	lines.push(`首次：${formatClockTime(firstAt)}  最近：${formatClockTime(lastAt)}`);
+	lines.push(`按类计数：${formatCountsByKind(byKind)}`);
+	lines.push('最近 5 条：');
 	ring.slice(-5).reverse().forEach((e)=>{
 		lines.push(`  ${formatRecentLine(e)}`);
 	});

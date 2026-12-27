@@ -35,7 +35,7 @@ describe('地占 · 中栏九式盘面冒烟', () => {
 		test(`${label}(${view}) 渲染不抛且有盘面节点`, () => {
 			const h = renderWith(CLASSIC, view);
 			expect(h).toContain(marker);
-			expect(h).toContain('horosa-geomancy-switch-btn');
+			expect(h).toContain('horosa-geomancy-board-switch');
 		});
 	});
 
@@ -258,19 +258,19 @@ describe('地占 · B3/B6 技法卡:行数恒定 + 两组分列 + 未命中不�
 describe('地占 · U1 右栏五页签各司其职', () => {
 	const inst = () => { const i = new GeomancyMain(PROPS); i.props = PROPS;
 		i.state = { ...i.state, result: CLASSIC, loading: false }; return i; };
-	test('「判断」只出解读技法,不夹带概要/十二宫', () => {
+	test('「判断」只出解读技法，不夹带概要/十二宫', () => {
 		const h = renderToStaticMarkup(inst().renderJudgementTab());
 		expect(h).toContain('解读技法');
 		expect(h).not.toContain('本占概要');
 		expect(h).not.toContain('图形入宫');
 	});
-	test('「十二宫」只出十二宫断语,不夹带技法', () => {
+	test('「十二宫」只出十二宫断语，不夹带技法', () => {
 		const h = renderToStaticMarkup(inst().renderHousesTab());
 		expect(h).toContain('图形入宫');
 		expect((h.match(/horosa-geomancy-house-row/g) || []).length).toBe(12);
 		expect(h).not.toContain('解读技法');
 	});
-	test('「解读」留概要/判定/九步,技法与十二宫已迁出', () => {
+	test('「解读」留概要/判定/九步，技法与十二宫已迁出', () => {
 		const h = renderToStaticMarkup(inst().renderReading());
 		expect(h).toContain('本占概要');
 		expect(h).toContain('判定图形');
@@ -281,14 +281,14 @@ describe('地占 · U1 右栏五页签各司其职', () => {
 	test('读取范围门控落在各 tab 内,不是让页签消失(消失=又一处静默隐藏)', () => {
 		const mk = (scope) => { const i = new GeomancyMain(PROPS); i.props = PROPS;
 			i.state = { ...i.state, result: CLASSIC, loading: false, readingScope: scope }; return i; };
-		expect(renderToStaticMarkup(mk('L0').renderJudgementTab())).toContain('按档隐藏');
-		expect(renderToStaticMarkup(mk('L1').renderHousesTab())).toContain('切至 L3/L4');
+		expect(renderToStaticMarkup(mk('L0').renderJudgementTab())).toContain('只出判官一图');
+		expect(renderToStaticMarkup(mk('L1').renderHousesTab())).toContain('不铺十二宫');
 		expect(renderToStaticMarkup(mk('L3').renderHousesTab())).toContain('图形入宫');
 	});
 	test('未起盘时各 tab 给明确空态而非空白', () => {
 		const i = new GeomancyMain(PROPS); i.props = PROPS; i.state = { ...i.state, result: null, loading: false };
-		expect(renderToStaticMarkup(i.renderJudgementTab())).toContain('请先起盘');
-		expect(renderToStaticMarkup(i.renderHousesTab())).toContain('请先起盘');
+		expect(renderToStaticMarkup(i.renderJudgementTab())).toContain('还没起盘');
+		expect(renderToStaticMarkup(i.renderHousesTab())).toContain('第一宫');
 	});
 	test('每条判据各占一整行(单列栅格),不再两列并排', () => {
 		const h = renderToStaticMarkup(inst().renderJudgementTab());
@@ -436,7 +436,7 @@ describe('地占 · 传本对齐:行星地占盘', () => {
 		// 七政 + 北交南交 + 月孛三王星 = 13 枚(南交无报数,取对宫)
 		expect((h.match(/horosa-geomancy-wheel-planet/g) || []).length).toBe(13);
 		expect(h).toContain('上升');
-		expect(h).toContain('除十二取余');
+		expect(h).toMatch(/首图 [^<]+ 定上升<button[^>]*xq-side-note-btn/);   // 起法收在旁边的「?」里
 	});
 	test('未开该盘时切到该视图自动回落护盾方盘(不留空盘)', () => {
 		const h = renderWith(CLASSIC, 'planetwheel');
@@ -487,7 +487,7 @@ describe('地占 · 传本对齐:寻源四线', () => {
 		const fire = renderWith(LIVE.book_pchart, 'pyramid', { pyrLine: 'fire' });
 		const earth = renderWith(LIVE.book_pchart, 'pyramid', { pyrLine: 'earth' });
 		expect(fire).not.toBe(earth);
-		expect(`${fire}${earth}`).toMatch(/线贯通|线:法官此行阴爻/);
+		expect(`${fire}${earth}`).toMatch(/线贯通|线：法官此行阴爻/);
 	});
 	test('技法卡「寻源四线」一行四线俱列', () => {
 		const inst = new GeomancyMain(PROPS);
@@ -517,9 +517,9 @@ describe('地占 · 传本对齐:法庭三角 / 地占三角 / 盾位十六宫',
 		const h = aux(LIVE.book_pchart) + aux(CLASSIC) + aux(LIVE.tech_rich);
 		// 传本表只列十行,余者一律标未载(本仓实测 23 种可达组合中多数未载)。
 		// ⚠️ 逗号须与常量同为半角 —— 全角写法曾使此断言假红。
-		expect(h).toMatch(/传本表未载此组合,当具体分析|自天佑之|终吉|无成有终|井渫不食|行道偏欹/);
+		expect(h).toMatch(/传本表未载此组合，当具体分析|自天佑之|终吉|无成有终|井渫不食|行道偏欹/);
 		// 「吉吉吉」结构不可达(全 16⁴ 穷举实证),故任何真样本都不该出现自天佑之之断
-		expect(h).not.toContain('吉,自天佑之');
+		expect(h).not.toContain('吉，自天佑之');
 	});
 	test('地占三角四组 + 两派含义可切且真改文字', () => {
 		const a = aux(LIVE.book_pchart, { triangleSchool: 'recent' });
@@ -529,7 +529,7 @@ describe('地占 · 传本对齐:法庭三角 / 地占三角 / 盾位十六宫',
 		expect(b).toContain('事主未来的自我状况');
 		expect(a).not.toBe(b);
 	});
-	test('盾位十六宫:十六行 + 边界警示 + 加强某宫之注', () => {
+	test('盾位十六宫：十六行 + 边界警示 + 加强某宫之注', () => {
 		const h = aux(LIVE.book_pchart);
 		expect((h.match(/horosa-geomancy-shield16-row/g) || []).length).toBe(16);
 		expect(h).toContain('不要与法庭三角、地占三角合用');
@@ -538,7 +538,7 @@ describe('地占 · 传本对齐:法庭三角 / 地占三角 / 盾位十六宫',
 });
 
 describe('地占 · 传本对齐:入宫三式与报数', () => {
-	test('四正入宫:果宫为合成卦,页首如实交代', () => {
+	test('四正入宫:果宫为合成卦，页首如实交代', () => {
 		const inst = new GeomancyMain(PROPS);
 		inst.props = PROPS;
 		inst.state = { ...inst.state, result: LIVE.book_angular, loading: false, readingScope: 'L4' };
@@ -546,7 +546,7 @@ describe('地占 · 传本对齐:入宫三式与报数', () => {
 		expect(h).toContain('四正入宫式');
 		expect(h).toContain('合成卦');
 	});
-	test('近世置换入宫:页首另有其注', () => {
+	test('近世置换入宫：页首另有其注', () => {
 		const inst = new GeomancyMain(PROPS);
 		inst.props = PROPS;
 		inst.state = { ...inst.state, result: LIVE.book_gd, loading: false, readingScope: 'L4' };
@@ -584,7 +584,7 @@ describe('地占 · 传本对齐:AI 快照六新段与时间流纠错', () => {
 		expect(s).toContain('皆非吉凶之判');
 		expect(s).toContain('全同者最强');
 	});
-	test('成败段恒带「只判成否」告诫;福灵点给宫位与总数', () => {
+	test('成败段恒带「只判成否」告诫；福灵点给宫位与总数', () => {
 		const s = S();
 		expect(s).toContain('只判成否');
 		expect(s).toMatch(/福点：第 \d+ 宫/);
@@ -615,7 +615,7 @@ describe('地占 · 左栏闭合态短名(选项被遮挡之根治)', () => {
 		});
 	});
 
-	test('起盘前用静态表(七档,少的两档是既有约定)、起盘后随后端(九档)', () => {
+	test('起盘前用静态表(七档，少的两档是既有约定)、起盘后随后端(九档)', () => {
 		const before = mk(null).traditionOptions();
 		const after = mk(CLASSIC).traditionOptions();
 		expect(before.length).toBe(7);
@@ -665,7 +665,7 @@ describe('地占 · 真实星历盘之显示', () => {
 		expect(s).not.toContain('退化为整宫制');
 	});
 
-	test('🔴 回落态:如实出告诫,绝不声称已按时地起盘', () => {
+	test('🔴 回落态:如实出告诫，绝不声称已按时地起盘', () => {
 		const s = flat(instFor('book_real_fallback').renderReading());
 		expect(s).toContain('已如实回落图形取法');
 		expect(s).toContain('时地不全');

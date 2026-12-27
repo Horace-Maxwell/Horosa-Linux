@@ -6,7 +6,7 @@ import React from 'react';
 import HelpBook, { bookChapters } from '../../components/help/HelpBook';
 import { TECHNIQUE_HELP_DOCS } from '../../components/help/techniqueHelpRegistry';
 
-const BLOCK_TAGS = { div: 1, p: 1, li: 1, ul: 1, ol: 1, h1: 1, h2: 1, h3: 1, h4: 1, h5: 1, h6: 1, table: 1, tr: 1, section: 1, blockquote: 1, pre: 1 };
+const BLOCK_TAGS = { div: 1, p: 1, li: 1, ul: 1, ol: 1, h1: 1, h2: 1, h3: 1, h4: 1, h5: 1, h6: 1, table: 1, tr: 1, section: 1, details: 1, summary: 1, blockquote: 1, pre: 1 };
 export const HELP_TEXT_MAX_DEPTH = 60;
 
 function walk(node, out, depth){

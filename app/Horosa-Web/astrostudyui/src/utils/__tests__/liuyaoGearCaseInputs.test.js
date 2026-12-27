@@ -158,3 +158,41 @@ describe('六爻抽屉重开:草稿按联动合成,应用幂等', () => {
 		expect(src).toContain('setTechniqueSettingsDraft(composeTechniqueDraft(k, { ...base, ...chartBaseline }, eff || {}));');
 	});
 });
+
+// 齿轮「梅花」一组(multiDong / tiRule)落 gua.meihua.settings:不进断卦设置,不把流派标成「自定义」;只有梅花三段跟着变
+describe('齿轮里的梅花一组', () => {
+	const { regenerateCaseTechniqueSnapshot } = require('../aiAnalysisContext');
+	const { effectiveMountBaseline, pruneOptionsToNonDefault, getTechniqueSettingsSchema } = require('../techniqueMountSettings');
+	const { factoryLiuyaoSettings } = require('../../components/gua/liuyaoSchools');
+	const yao = [1, 0, 1, 1, 0, 1].map((v, i) => ({ value: v, change: i === 1 || i === 4 }));
+	const gua = { yao, currentGua: 47, guaOrigin: 'cast', nongli: { dayGanZi: '甲子', monthGanZi: '丙寅', time: '丙寅' }, cast: { fa: 'coins', shi: 3 }, liuyaoSettings: factoryLiuyaoSettings() };
+	const rec = { cid: 'mh1', divTime: '2026-03-01 10:00', zone: '+08:00', lon: '116e24', lat: '39n54' };
+	const split = (t) => [t.slice(0, t.indexOf('\n[梅花体用]')), t.slice(t.indexOf('[梅花体用]'))];
+	test('断卦设置合并一律不认梅花两项', () => {
+		const zs = { ...factoryLiuyaoSettings(), school: 'default' };
+		expect(mergeLiuyaoGearSettings(zs, { multiDong: 'top', tiRule: 'dong' })).toEqual(zs);
+	});
+	test('🔴 拨梅花:前八段逐字不变,梅花三段跟着变;拨断卦项:反过来', async () => {
+		const base = split(await regenerateCaseTechniqueSnapshot(rec, 'sixyao', { gua }));
+		const top = split(await regenerateCaseTechniqueSnapshot(rec, 'sixyao', { gua, liuyaoSettings: { multiDong: 'top' } }));
+		expect(top[0]).toBe(base[0]);
+		expect(base[1]).toContain('分在上下两半，按卦数取');
+		expect(top[1]).toContain('取最上面的第五爻');
+		const dong = split(await regenerateCaseTechniqueSnapshot(rec, 'sixyao', { gua, liuyaoSettings: { tiRule: 'dong' } }));
+		expect(dong[0]).toBe(base[0]);
+		expect(dong[1]).toContain('动的一半为体');
+		const hexagramOnly = split(await regenerateCaseTechniqueSnapshot(rec, 'sixyao', { gua, liuyaoSettings: { guashen: false } }));
+		expect(hexagramOnly[0]).not.toBe(base[0]);
+		expect(hexagramOnly[1]).toBe(base[1]);
+	});
+	test('抽屉基线读这一卦存下的梅花取法;与存档相同的项剪掉', () => {
+		const saved = { cid: 'mh2', payload: JSON.stringify({ gua: { ...gua, meihua: { board: 'meihua', settings: { multiDong: 'pick', tiRule: 'dong' } } } }) };
+		const b = effectiveMountBaseline('sixyao', saved);
+		expect(b).toMatchObject({ multiDong: 'pick', tiRule: 'dong' });
+		expect(pruneOptionsToNonDefault('sixyao', { tiRule: 'dong' }, b)).toEqual({});
+		expect(pruneOptionsToNonDefault('sixyao', { tiRule: 'jing' }, b)).toEqual({ tiRule: 'jing' });
+		// 「每次自己点」要在盘上点:下拉里平时不列
+		const f = getTechniqueSettingsSchema('sixyao').fields.find((x) => x.name === 'multiDong');
+		expect(f.options.filter(f.optionShown).map((o) => o.value)).toEqual(['auto', 'shu', 'top']);
+	});
+});

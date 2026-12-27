@@ -92,9 +92,6 @@
     :root .ant-checkbox-disabled.ant-checkbox-checked .ant-checkbox-inner::after {
         border-color: var(--horosa-text-soft);
     }
-    :root .ant-checkbox-disabled + span {
-        color: var(--horosa-text-secondary);
-    }
     :root .ant-slider-disabled .ant-slider-rail {
         background-color: var(--horosa-border) !important;
     }
@@ -105,7 +102,31 @@
         box-shadow: none;
     }
 
-    /* 禁用态:不分主题、不靠外壳祖先(抽屉 / 弹层挂在 body 下,外壳那条够不着)。主 / 幽灵 / 危险按钮同一副灰。 */
+    /* ── 禁用态(全站一种写法)──
+       禁用的字与图标一律 --horosa-text-disabled、不叠透明度:透明度把字连底一起压淡,同样的 0.55 在不同底上深浅不一,
+       宣纸底上只剩 2.2~2.5:1。各页自己的禁用规则也只换这个颜色,不再写 opacity。
+       不分主题、不靠外壳祖先(抽屉 / 弹层挂在 body 下,外壳那条够不着)。 */
+    :root .ant-select-item-option-disabled,
+    :root .ant-dropdown-menu-item-disabled,
+    :root .ant-dropdown-menu-submenu-title-disabled,
+    :root .ant-menu-item-disabled,
+    :root .ant-cascader-menu-item-disabled,
+    :root .ant-tabs-tab-disabled,
+    :root .ant-tabs-tab-disabled .ant-tabs-tab-btn,
+    :root .ant-picker-cell-disabled .ant-picker-cell-inner,
+    :root .ant-pagination-disabled .ant-pagination-item-link,
+    :root .ant-radio-disabled + span,
+    :root .ant-checkbox-disabled + span,
+    :root .ant-radio-button-wrapper-disabled,
+    :root .ant-input[disabled],
+    :root .ant-input-disabled,
+    :root .ant-input-number-disabled .ant-input-number-input,
+    :root .ant-picker-input > input[disabled],
+    :root .ant-select-disabled .ant-select-selector,
+    :root .ant-select-disabled .ant-select-arrow,
+    :root .ant-btn[disabled] {
+        color: var(--horosa-text-disabled);
+    }
     .xq-button.ant-btn[disabled],
     .xq-button.ant-btn[disabled]:hover,
     .xq-button.ant-btn[disabled]:focus,
@@ -116,9 +137,8 @@
     .xq-icon-button.ant-btn[disabled]:active {
         border-color: var(--horosa-border);
         background: var(--horosa-surface-sunken);
-        color: var(--horosa-muted);
+        color: var(--horosa-text-disabled);
         font-weight: 400;
-        opacity: 0.55;
         box-shadow: none;
         cursor: not-allowed;
     }
@@ -152,7 +172,7 @@
 
     .xq-switch.ant-switch-checked {
         border-color: var(--horosa-accent);
-        background: linear-gradient(135deg, var(--horosa-accent), var(--horosa-cyan, var(--horosa-accent)));
+        background: linear-gradient(135deg, var(--horosa-accent), var(--horosa-accent-strong));
         box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25);
     }
     /* 开态外发光只留给暗色(亮底上 3px 淡环发虚,像没对齐的描边);键盘聚焦三套主题都给环。 */
@@ -163,6 +183,23 @@
     .xq-switch.ant-switch:focus-visible {
         outline: none;
         box-shadow: 0 0 0 2px var(--horosa-surface-solid), 0 0 0 4px var(--horosa-focus-ring);
+    }
+    /* 禁用的开关:组件库缺省整只叠 0.4 透明度,轨道里的「开 / 关」跟着淡掉;改成浅轨道 + 禁用色的字与把手 */
+    .xq-switch.ant-switch.ant-switch-disabled {
+        border-color: var(--horosa-border-strong);
+        background: var(--horosa-surface-sunken);
+        box-shadow: none;
+        opacity: 1;
+    }
+    .xq-switch.ant-switch.ant-switch-disabled.ant-switch-checked {
+        background: var(--horosa-accent-soft);
+    }
+    .xq-switch.ant-switch.ant-switch-disabled .ant-switch-inner {
+        color: var(--horosa-text-disabled);
+    }
+    .xq-switch.ant-switch.ant-switch-disabled .ant-switch-handle::before {
+        background: var(--horosa-text-disabled);
+        box-shadow: none;
     }
     /* 轨道里不带「开 / 关」字的开关:亮色关态不必托白字,用浅中性灰(全站亮色那条为托字把轨道压成近黑,
        不带字时像一粒实心药丸、读不出「关」)。权重须高过那条(:root + :not + 3 类),故带上同样的前缀再多一个类。 */
@@ -282,18 +319,19 @@
         box-shadow: inset 0 0 0 2px var(--horosa-focus-ring);
     }
 
-    /* 停用态:整组降透明度、各项保持透明底(组件库默认给停用项灰白实底,暗色下是一块亮斑) */
-    .xq-segmented.xq-segmented-disabled {
-        opacity: 0.55;
+    /* 停用态:字取禁用色、滑块不浮起,各项保持透明底(组件库默认给停用项灰白实底,暗色下是一块亮斑) */
+    .xq-segmented.xq-segmented-disabled .xq-segmented-thumb {
+        background: var(--horosa-surface-sunken);
+        box-shadow: 0 0 0 1px var(--horosa-border-strong);
     }
 
     .xq-segmented.ant-radio-group .ant-radio-button-wrapper.ant-radio-button-wrapper-disabled {
+        color: var(--horosa-text-disabled) !important;
         cursor: not-allowed;
     }
 
     .xq-segmented.ant-radio-group .ant-radio-button-wrapper.ant-radio-button-wrapper-disabled:not(.ant-radio-button-wrapper-checked) {
         background: transparent !important;
-        color: var(--horosa-tab-inactive-text, var(--horosa-text)) !important;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -543,10 +581,8 @@
 
     .xq-check-content {
         min-width: 0;
-        overflow: hidden;
+        overflow-wrap: break-word;
         line-height: 1.32;
-        text-overflow: ellipsis;
-        white-space: nowrap;
     }
 
     .xq-check-marker {
@@ -580,6 +616,45 @@
     .xq-select.ant-select-single:not(.ant-select-customize-input) .ant-select-selector {
         align-items: center;
     }
+    // 选中的那一项写全:一行放得下时框高照旧;放不下就折行,框跟着长高,不省略
+    .xq-select.ant-select.ant-select-single:not(.ant-select-customize-input):not(.ant-select-customize-input) .ant-select-selector { height: auto; }
+    .xq-select.ant-select.ant-select-single:not(.ant-select-customize-input):not(.ant-select-customize-input) .ant-select-selector :is(.ant-select-selection-item, .ant-select-selection-placeholder) {
+        align-self: center;
+        height: auto;
+        padding-block: 4px;
+        overflow: visible;
+        line-height: 1.32;
+        text-overflow: clip;
+        white-space: normal;
+        overflow-wrap: break-word;
+    }
+    // 多选下拉的提示字同样写全:提示字与已选项叠在同一格,提示字折行,框跟着长高
+    .xq-select.ant-select.ant-select-multiple:not(.ant-select-customize-input):not(.ant-select-customize-input) .ant-select-selector {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        align-items: center;
+        height: auto;
+    }
+    .xq-select.ant-select.ant-select-multiple:not(.ant-select-customize-input):not(.ant-select-customize-input) .ant-select-selector :is(.ant-select-selection-overflow, .ant-select-selection-placeholder),
+    .xq-select.ant-select.ant-select-multiple:not(.ant-select-customize-input):not(.ant-select-customize-input) .ant-select-selector::after {
+        grid-row: 1;
+        grid-column: 1;
+        min-width: 0;
+    }
+    .xq-select.ant-select.ant-select-multiple:not(.ant-select-customize-input):not(.ant-select-customize-input) .ant-select-selector .ant-select-selection-placeholder {
+        position: static;
+        width: 100%;
+        margin: 0;
+        padding: 4px;
+        overflow: visible;
+        font-weight: 400;
+        line-height: 1.32;
+        text-align: left;
+        white-space: normal;
+        overflow-wrap: break-word;
+        transform: none;
+    }
+    .xq-select.ant-select.ant-select-single:not(.ant-select-customize-input):not(.ant-select-customize-input) .ant-select-selection-item::after { content: none; }
 
     .xq-select.ant-select.ant-select-single:not(.ant-select-customize-input):not(.ant-select-customize-input) .ant-select-selection-search-input {
         height: 100%;
@@ -775,4 +850,19 @@
 .xq-row-action:focus-visible,
 .xq-text-action:focus-visible { outline: var(--horosa-focus-outline); outline-offset: var(--horosa-focus-offset); }
 .xq-row-action:disabled,
-.xq-text-action:disabled { opacity: 0.45; cursor: not-allowed; }
+.xq-text-action:disabled { color: var(--horosa-text-disabled); cursor: not-allowed; }
+
+/* 加载遮罩用页面自己的底色:组件库默认是一层纯白,暗色下起盘会先闪一层灰白 */
+.ant-spin-nested-loading > .ant-spin-container::after {
+	background: var(--horosa-bg);
+}
+
+/* 分页的「跳到第几页」:组件库默认是一圈白边、白底 */
+.ant-pagination-options-quick-jumper input {
+	border: 1px solid var(--horosa-border);
+	border-radius: 6px;
+	background: transparent;
+	color: var(--horosa-text);
+}
+.ant-pagination-options-quick-jumper input:hover,
+.ant-pagination-options-quick-jumper input:focus { border-color: var(--horosa-accent); }

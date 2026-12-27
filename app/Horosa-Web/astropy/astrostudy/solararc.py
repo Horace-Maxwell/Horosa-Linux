@@ -8,11 +8,9 @@
 
 """
 
-import math
 from flatlib import const
 from flatlib.chart import Chart
 from flatlib.datetime import Datetime
-from flatlib.ephem import ephem
 
 
 def compute(chart, date, asporb, nodeRetrograde=False, arcSource=const.SUN):

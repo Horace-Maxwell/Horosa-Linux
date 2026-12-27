@@ -53,8 +53,7 @@
     .ant-drawer .ant-btn[disabled]:active {
         border-color: var(--horosa-border);
         background: var(--horosa-panel-soft);
-        color: var(--horosa-muted);
-        opacity: 0.62;
+        color: var(--horosa-text-disabled);
     }
 
     .horosa-workspace-shell .ant-spin,
@@ -228,7 +227,9 @@
         --horosa-text: #c8d4e8;
         --horosa-border: rgba(150, 170, 205, 0.4);
     }
-    .horosa-workspace-shell .horosa-pdsphere-chrome .ant-select:not(.ant-select-customize-input) .ant-select-selector {
+    /* 第二条带主题属性:压过暗色主题下全站输入框那条写死的底色,亮 / 暗两套主题里都是同一块藏青 */
+    .horosa-workspace-shell .horosa-pdsphere-chrome .ant-select:not(.ant-select-customize-input) .ant-select-selector,
+    :root[data-horosa-appearance] .horosa-workspace-shell .horosa-pdsphere-chrome .ant-select:not(.ant-select-customize-input) .ant-select-selector {
         background: var(--horosa-surface-solid) !important;
         border-color: var(--horosa-border) !important;
         color: var(--horosa-text) !important;
@@ -325,7 +326,7 @@
         color: var(--horosa-accent-strong);
     }
     .horosa-pd-ext-link:hover {
-        color: var(--horosa-accent);
+        color: var(--horosa-gold-ink);
     }
     /* 勾选框本体:antd 自绘 .ant-checkbox-inner 默认白底浅边,暗底上突兀 → 暗底亮边 + 金色选中。
        🔴 必须带 .horosa-workspace-shell 前缀:本文件后段(约 6680 行)有
@@ -413,25 +414,7 @@
         color: var(--horosa-text);
     }
     .horosa-workspace-shell .ant-tree .ant-tree-switcher:hover .anticon {
-        color: var(--horosa-accent);
-    }
-
-    // 星运树(十年大运 / 黄道星释)里的「常规字」:常量 NormalFont='Helvetica Light' 没有后备字体,不按全名匹配的内核会退成衬线体;
-    // 这里补后备链(按全名能匹配的内核里第一项照旧生效,逐字不变)
-    .horosa-workspace-shell .horosa-direction-tree [style*="Helvetica Light"] {
-        font-family: 'Helvetica Light', 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB', sans-serif !important;
-    }
-
-    .horosa-workspace-shell .horosa-direction-tree-scroll {
-        border: 1px solid rgba(184, 137, 63, 0.14);
-        border-radius: 8px;
-        background: rgba(255, 255, 255, 0.035);
-        padding: 8px;
-    }
-
-    :root[data-horosa-appearance='dark'] .horosa-workspace-shell .horosa-direction-tree-scroll {
-        border-color: rgba(216, 173, 99, 0.18);
-        background: rgba(255, 255, 255, 0.012);
+        color: var(--horosa-gold-ink);
     }
 
     .horosa-workspace-shell .ant-divider,
@@ -461,7 +444,7 @@
     }
 
     :root[data-horosa-appearance='dark'] .horosa-workspace-shell .horosa-astro-info-scroll .ant-divider-inner-text {
-        color: var(--horosa-gold);
+        color: var(--horosa-gold-ink);
         text-shadow: 0 0 12px rgba(216, 173, 99, 0.12);
     }
 
@@ -568,7 +551,7 @@
     .horosa-workspace-shell .horosa-primary-direction-table .ant-pagination-disabled:hover .ant-pagination-item-link {
         border-color: var(--horosa-border);
         background: transparent;
-        color: var(--horosa-text-secondary);
+        color: var(--horosa-text-disabled);
     }
 
     :root[data-horosa-appearance='dark'] .horosa-workspace-shell .horosa-primary-direction-table .ant-pagination-item,
@@ -597,18 +580,7 @@
     }
 
     :root[data-horosa-appearance='dark'] .horosa-workspace-shell .horosa-primary-direction-table .ant-pagination-item-active a {
-        color: var(--horosa-gold);
-    }
-
-    .horosa-workspace-shell .horosa-direction-page .horosa-givenyear-layout {
-        height: 100%;
-        min-height: 0;
-    }
-
-    .horosa-workspace-shell .horosa-direction-page .horosa-givenyear-chart-panel,
-    .horosa-workspace-shell .horosa-direction-page .horosa-givenyear-side-panel {
-        min-width: 0;
-        min-height: 0;
+        color: var(--horosa-gold-ink);
     }
 
     .horosa-workspace-shell .horosa-direction-page .horosa-givenyear-side-scroll {
@@ -643,23 +615,6 @@
     .horosa-workspace-shell .horosa-direction-page .horosa-direction-form .ant-btn {
         width: 100%;
         min-width: 0;
-    }
-
-    .horosa-workspace-shell .horosa-direction-page .horosa-direction-form .xq-select.ant-select:not(.ant-select-customize-input) .ant-select-selector,
-    .horosa-workspace-shell .horosa-direction-page .horosa-givenyear-inverse-select.ant-select:not(.ant-select-customize-input) .ant-select-selector {
-        display: flex;
-        align-items: center;
-        min-height: 34px;
-    }
-
-    .horosa-workspace-shell .horosa-direction-page .horosa-direction-form .ant-select-selection-item,
-    .horosa-workspace-shell .horosa-direction-page .horosa-givenyear-inverse-select .ant-select-selection-item {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        height: 100%;
-        line-height: 1 !important;
-        text-align: center;
     }
 
     .horosa-workspace-shell .horosa-direction-page .horosa-direction-form .ant-btn {
@@ -721,29 +676,6 @@
         color: var(--horosa-text-soft);
         font-weight: 650;
         line-height: 1;
-    }
-
-    .horosa-workspace-shell .horosa-direction-page .horosa-givenyear-inverse-row {
-        margin-top: 6px;
-    }
-
-    .horosa-workspace-shell .horosa-direction-page .horosa-givenyear-aspect-list {
-        color: var(--horosa-text);
-        line-height: 1.62;
-    }
-
-    .horosa-workspace-shell .horosa-direction-page .horosa-givenyear-aspect-list .ant-row {
-        row-gap: 8px;
-    }
-
-    .horosa-workspace-shell .horosa-direction-page .horosa-givenyear-aspect-list .ant-col {
-        min-width: 0;
-        overflow-wrap: break-word; overflow-wrap: anywhere;
-    }
-
-    .horosa-workspace-shell .horosa-direction-page .horosa-givenyear-aspect-list .ant-divider {
-        margin: 12px 0;
-        border-color: rgba(215, 173, 105, 0.14);
     }
 
     .horosa-workspace-shell .ant-card,
@@ -819,6 +751,12 @@
     //    🔴 同一组也挂在 :root 上:作用域与 portal 之外的页面(部分子页徽标的日数徽标、策天断诀…)
     //    同样写着 var(--horosa-astro-gold) 一类 —— 解析不到时声明作废、颜色退回继承值(antd 容器的缺省黑),
     //    暗底黑字。根上给一份亮 / 暗各自的取值,作用域内与 portal 里的定义仍按层叠优先(取值相同)。
+    :root:root:root .horosa-dark-surface,
+    :root:root:root .horosa-pdsphere-chrome,
+    :root:root:root .pdm-pop-dark,
+    :root:root:root .horosa-pdsphere-dark-pop,
+    :root:root:root .horosa-pdsphere-ext-pop,
+    :root:root:root :is(.horosa-dark-surface, .horosa-pdsphere-chrome, .pdm-pop-dark, .horosa-pdsphere-dark-pop, .horosa-pdsphere-ext-pop) :is(.ant-popover, .ant-tooltip, .ant-dropdown),
     :root,
     .ant-drawer,
     .ant-modal-root,
@@ -835,7 +773,7 @@
         --horosa-astro-gold-soft: rgba(231, 189, 117, 0.16);
         --horosa-astro-label: #d6c7b0;
         --horosa-astro-text: #efe4d2;
-        --horosa-astro-muted: #928b82;
+        --horosa-astro-muted: #a7a095;
         --horosa-astro-cyan: #79c9be;
     }
     :root[data-horosa-appearance='light'],
@@ -852,7 +790,7 @@
         --horosa-astro-gold: var(--horosa-gold);
         --horosa-astro-gold-rgb: var(--horosa-gold-rgb);
         --horosa-astro-gold-soft: var(--horosa-gold-soft);
-        --horosa-astro-label: #805526;
+        --horosa-astro-label: var(--horosa-gold-ink);
         --horosa-astro-text: var(--horosa-text);
         --horosa-astro-muted: var(--horosa-text-soft);
         --horosa-astro-cyan: var(--horosa-accent-strong);
@@ -1025,185 +963,6 @@
         color: var(--horosa-text);
     }
 
-    .horosa-commtools-drawer.xq-drawer .ant-drawer-content {
-        background:
-            linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 46%),
-            #0f0e0c !important;
-        color: var(--horosa-text);
-        box-shadow: 18px 0 56px rgba(0, 0, 0, 0.42);
-    }
-
-    .horosa-commtools-drawer.xq-drawer .ant-drawer-header {
-        border-bottom-color: rgba(216, 173, 99, 0.22);
-        background: rgba(15, 14, 12, 0.98) !important;
-    }
-
-    .horosa-commtools-drawer.xq-drawer .ant-drawer-title,
-    .horosa-commtools-drawer.xq-drawer .ant-drawer-close {
-        color: var(--horosa-text) !important;
-    }
-
-    .horosa-commtools-drawer.xq-drawer .ant-drawer-body {
-        background: #0f0e0c;
-        color: var(--horosa-text);
-    }
-
-    .horosa-commtools-root,
-    .horosa-commtools-root .ant-row,
-    .horosa-commtools-root .ant-col,
-    .horosa-commtools-root .ant-divider-inner-text,
-    .horosa-commtools-root .ant-tabs-tabpane {
-        color: var(--horosa-text);
-    }
-
-    .horosa-commtools-tabs.ant-tabs-left > .ant-tabs-nav {
-        border-right: 1px solid rgba(216, 173, 99, 0.22);
-        background: #0f0e0c;
-    }
-
-    .horosa-commtools-tabs.ant-tabs-left > .ant-tabs-nav .ant-tabs-tab {
-        color: var(--horosa-text-soft);
-        font-weight: 650;
-    }
-
-    .horosa-commtools-tabs.ant-tabs-left > .ant-tabs-nav .ant-tabs-tab:hover,
-    .horosa-commtools-tabs.ant-tabs-left > .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn {
-        color: var(--horosa-accent-strong);
-    }
-
-    .horosa-commtools-tabs.ant-tabs-left > .ant-tabs-nav .ant-tabs-ink-bar {
-        background: var(--horosa-tab-ink);
-    }
-
-    .horosa-commtools-root .ant-divider {
-        border-color: rgba(216, 173, 99, 0.18);
-    }
-
-    .horosa-commtools-root .ant-typography,
-    .horosa-commtools-root label,
-    .horosa-commtools-root span,
-    .horosa-commtools-root div {
-        color: inherit;
-    }
-
-    .horosa-commtools-root .horosa-lunar-calendar {
-        display: flex;
-        flex-direction: column;
-        width: 100%;
-        min-width: 0;
-        min-height: 0;
-        gap: 6px;
-        color: var(--horosa-text);
-    }
-
-    .horosa-commtools-root .horosa-calendar-title {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 46px;
-        padding: 0 16px;
-        background: rgba(231, 189, 117, 0.08);
-        color: var(--horosa-text);
-        font-size: 22px;
-        font-weight: 760;
-        line-height: 1;
-        text-align: center;
-    }
-
-    .horosa-commtools-root .horosa-calendar-week-row,
-    .horosa-commtools-root .horosa-calendar-grid {
-        display: grid !important;
-        grid-template-columns: repeat(7, minmax(0, 1fr));
-        width: 100%;
-    }
-
-    .horosa-commtools-root .horosa-calendar-week-row {
-        gap: 4px;
-    }
-
-    .horosa-commtools-root .horosa-calendar-week-row > div {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 0;
-        min-height: 42px;
-        background: rgba(231, 189, 117, 0.08);
-        color: var(--horosa-text);
-        font-size: var(--horosa-fs-title-sm);
-        font-weight: 760;
-        text-align: center;
-    }
-
-    .horosa-commtools-root .horosa-calendar-grid {
-        flex: 1;
-        min-height: 0;
-        grid-auto-rows: minmax(62px, 1fr);
-        gap: 0;
-    }
-
-    .horosa-commtools-root .horosa-calendar-cell-wrap {
-        min-width: 0;
-        min-height: 0;
-    }
-
-    .horosa-commtools-root .horosa-lunar-date-card {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        height: 100%;
-        min-height: 62px;
-        padding: 6px 4px;
-        color: var(--horosa-text);
-        cursor: pointer;
-    }
-
-    .horosa-commtools-root .horosa-lunar-date-card .ant-row {
-        display: flex;
-        justify-content: center;
-        width: 100%;
-        margin: 0 !important;
-    }
-
-    .horosa-commtools-root .horosa-lunar-date-card .ant-col {
-        display: flex;
-        justify-content: center;
-        max-width: 100%;
-        padding: 0 !important;
-    }
-
-    .horosa-commtools-root .horosa-lunar-date-card.is-active {
-        background: rgba(77, 176, 232, 0.86);
-        color: #071015;
-    }
-
-    .horosa-commtools-root .horosa-lunar-date-card.is-other {
-        background: transparent;   /* 与工作区日历同口径(见 04-calendar 非本月格注释:不叠透明,虚线框 + 透明底) */
-        border-style: dashed;
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-commtools-drawer.xq-drawer .ant-drawer-content,
-    :root[data-horosa-appearance='light'] .horosa-commtools-drawer.xq-drawer .ant-drawer-body {
-        background: var(--horosa-surface-raised) !important;
-        color: var(--horosa-text);
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-commtools-drawer.xq-drawer .ant-drawer-header,
-    :root[data-horosa-appearance='light'] .horosa-commtools-tabs.ant-tabs-left > .ant-tabs-nav {
-        border-color: var(--horosa-border);
-        background: var(--horosa-surface-raised) !important;
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-commtools-root .horosa-calendar-title,
-    :root[data-horosa-appearance='light'] .horosa-commtools-root .horosa-calendar-week-row > div {
-        background: #fffdf0;
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-commtools-root .horosa-lunar-date-card.is-active {
-        background: #62c4ef;
-        color: #1f1f1f;
-    }
-
     .ant-picker-cell-disabled::before {
         background: var(--horosa-panel-soft);
     }
@@ -1247,7 +1006,7 @@
     }
     .ant-picker-dropdown .ant-picker-now-btn:hover,
     .ant-picker-dropdown .ant-picker-now > a:hover {
-        color: var(--horosa-accent);
+        color: var(--horosa-gold-ink);
     }
     .ant-picker-dropdown .ant-picker-ok .ant-btn-primary {
         border-color: var(--horosa-accent);
@@ -1266,7 +1025,7 @@
     .ant-picker-dropdown .ant-picker-ok .ant-btn-primary[disabled]:hover {
         border-color: var(--horosa-border);
         background: var(--horosa-panel-soft);
-        color: var(--horosa-muted);
+        color: var(--horosa-text-disabled);
     }
     .ant-picker-dropdown .ant-picker-cell-in-view.ant-picker-cell-today .ant-picker-cell-inner::before {
         border-color: var(--horosa-accent);
@@ -1359,7 +1118,6 @@
         margin-top: var(--horosa-notice-host-h);
     }
 
-
     :root[data-horosa-appearance='dark'] .ant-select-item-option-disabled,
     :root[data-horosa-appearance='dark'] .ant-picker-dropdown .ant-picker-cell-disabled,
     :root[data-horosa-appearance='dark'] .ant-picker-dropdown .ant-picker-cell-disabled .ant-picker-cell-inner,
@@ -1369,8 +1127,7 @@
     :root[data-horosa-appearance='dark'] .ant-drawer .ant-input[disabled],
     :root[data-horosa-appearance='dark'] .ant-modal-root .ant-select-disabled .ant-select-selector,
     :root[data-horosa-appearance='dark'] .ant-drawer .ant-select-disabled .ant-select-selector {
-        color: var(--horosa-muted);
-        opacity: 0.68;
+        color: var(--horosa-text-disabled);
     }
 
     :root[data-horosa-appearance='dark'] .ant-select-item-option-active:not(.ant-select-item-option-disabled),

@@ -1,5 +1,5 @@
-// [择日八技法] 结果行「概览」浮窗:交互逐字对齐奇门 QimenMiniBoardPopup(可拖拽/可缩放/
-// fixed 视口/不关结果表)。设计定案(2026-08-30):**直接用中间栏的渲染**——手绘缩微卡全废,
+// 结果行的小盘。ZeriMiniPan = 盘面本体(结果旁边那一格随鼠标换的就是它,撑满所在的格子);缺省导出 = 同一张盘放进可拖可缩的浮窗。
+// 盘面起在那一行的时刻上,时分秒都照引擎给的(舍掉秒,正好在边界上的那一刻就会画成前一秒的盘)。**直接用中间栏的渲染**,
 // 每技法嵌中栏真组件本体:
 //   八字=PaiBaZi(buildLocalBaziResult) | 紫微=ZiWeiChart(calcZiwei+ziweirulesCached)
 //   六壬=LiuRengChart(/chart+/liureng/gods 主页同源双响应+castOverride 同源构造)
@@ -20,6 +20,7 @@ import { buildLocalBaziResult } from '../../utils/baziLunarLocal';
 import { completeNongliLocalFields } from '../../utils/preciseCalcBridge';
 import { calcZiwei } from '../ziwei/ZiweiCalc';
 import { ziweirulesCached } from '../../services/rules';
+import { loadPlainGlossWithin } from '../../utils/plainGlossLazy';
 import LiuRengChart from '../lrzhan/LiuRengChart';
 import request from '../../utils/request';
 import { defaultAfter23NewDay, defaultLateZiHourUseNextDay } from '../../utils/dayBoundary';
@@ -47,7 +48,7 @@ import { getLayoutViewportHeight } from '../../utils/shellZoom';
 
 
 
-import { geoDepKey } from './zeriHostUtils';
+import { geoDepKey, rowMoment, rowMomentParts } from './zeriHostUtils';
 import { toSlashDate, leadingYearOf } from '../../utils/dateStrSafe';
 
 // 地点依赖键 geoDepKey(各卡取数 / 排盘的 effect / memo 都按它重算;单一来源在 zeriHostUtils,奇门浮窗同用)。
@@ -56,15 +57,14 @@ export { geoDepKey };
 function RemoteChartCard({ tech, row, geo, techOptions }){
 	const [chartObj, setChartObj] = useState(null);
 	const [err, setErr] = useState('');
-	const t = `${(row && (row.pick || row.start)) || ''}`;
+	const t = rowMoment(row);
 	const o = techOptions || {};
 	const optKey = JSON.stringify(o);
 	useEffect(()=>{
 		let dead = false;
-		setChartObj(null);
 		setErr('');
-		const m = /^(-?\d{1,5}-\d{2}-\d{2})[ ](\d{2}:\d{2})/.exec(t);
-		if(!m){ setErr('时刻无效'); return undefined; }
+		const at = rowMomentParts(row);
+		if(!at){ setErr('时刻无效'); return undefined; }
 		const g = geo || {};
 		// 浮窗吃工作台口径:七政=宿界模式/罗计/月孛(与扫描 su28Mode/nodeType/lilithType 同键);
 		// 印度=恒星黄道 + 岁差制 + 交点(此前浮窗按回归黄道画南印盘,与扫描判定不同形)。
@@ -78,7 +78,7 @@ function RemoteChartCard({ tech, row, geo, techOptions }){
 			...(o.nodeType === 'true' ? { westNodeType: 'true' } : {}),
 		} : {});
 		fetchChart({
-			date: toSlashDate(m[1]), time: `${m[2]}:00`, ad: 1,
+			date: toSlashDate(at.date), time: at.time, ad: 1,
 			zone: g.zone !== undefined ? g.zone : '+08:00',
 			lon: g.lon, lat: g.lat, gpsLon: g.gpsLon, gpsLat: g.gpsLat,
 			pos: g.pos || '', gender: 1, name: '概览', cid: null,
@@ -96,25 +96,20 @@ function RemoteChartCard({ tech, row, geo, techOptions }){
 	if(tech === 'qizheng'){
 		return (
 			<div style={{ position: 'absolute', inset: 0 }}>
-				<GuoLaoMoiraWheel rootValue={chartObj} value={chartObj.chart} height={640} />
+				<GuoLaoMoiraWheel rootValue={chartObj} value={chartObj.chart} height="100%" />
 			</div>
 		);
 	}
 	return (
 		<div style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
-			<IndiaSouthChart value={chartObj} chartnum={1} height={560} planetDisplay={AstroConst.DEFAULT_OBJECTS} lotsDisplay={[]} />
+			<IndiaSouthChart value={chartObj} chartnum={1} height="100%" planetDisplay={AstroConst.DEFAULT_OBJECTS} lotsDisplay={[]} />
 		</div>
 	);
 }
 
 // ── 真组件卡:八字(中栏 PaiBaZi 同源同渲染) ──
-function timePartsOfRow(row){
-	const text = `${(row && (row.pick || row.start)) || ''}`;
-	const m = /^(-?\d{1,5}-\d{2}-\d{2})[ ](\d{2}:\d{2})/.exec(text);
-	return m ? { date: m[1], time: `${m[2]}:00` } : null;
-}
-function BaziRealCard({ row, geo, techOptions }){
-	const tp = timePartsOfRow(row);
+function BaziRealCard({ row, geo, techOptions, flow }){
+	const tp = rowMomentParts(row);
 	// 浮窗吃工作台口径(时间算法/换日/晚子时干/性别…),此前写死 timeAlg 0 → 扫描时柱乙未、浮窗甲午。
 	const o = techOptions || {};
 	const optKey = JSON.stringify(o);
@@ -132,7 +127,7 @@ function BaziRealCard({ row, geo, techOptions }){
 	}, [tp && tp.date, tp && tp.time, optKey, geoDepKey(geo)]);
 	if(!rec){ return <div style={{ color: 'var(--horosa-text-secondary)', fontSize: 12, padding: 16 }}>排盘失败</div>; }
 	return (
-		<div style={{ position: 'absolute', inset: 0, overflow: 'auto' }}>
+		<div style={flow ? undefined : { position: 'absolute', inset: 0, overflow: 'auto' }}>
 			<PaiBaZi value={rec} fields={{}} height="auto" showStyleSwitch={false} />
 		</div>
 	);
@@ -140,7 +135,7 @@ function BaziRealCard({ row, geo, techOptions }){
 
 // ── 真组件卡:紫微(中栏 ZiWeiChart;数据=主页本地引擎 calcZiwei 全量,与本地双路同源) ──
 function ZiweiRealCard({ row, geo, techOptions }){
-	const tp = timePartsOfRow(row);
+	const tp = rowMomentParts(row);
 	// 起盘参数与扫描同一构参函数(ziweiScanCalcArgs:Java 兼容三键 / 时间算法 / 晚子时跟随全局 …);
 	// 扫描用 lite 核判定,这里用全量核画盘,两者安星同一组函数。此前浮窗自拼参数、晚子时写死「子初换日」。
 	const o = techOptions || {};
@@ -157,7 +152,8 @@ function ZiweiRealCard({ row, geo, techOptions }){
 	const [rules, setRules] = useState(null);
 	useEffect(()=>{
 		let dead = false;
-		ziweirulesCached({}).then((rsp)=>{
+		// 星曜悬停的白话一句与判语一起到齐再画(与紫微主页同一口径;慢了 / 失败都不挡)
+		Promise.all([ziweirulesCached({}), loadPlainGlossWithin(1500)]).then(([rsp])=>{
 			if(!dead){ setRules((rsp && rsp.Result) ? rsp.Result : null); }
 		}).catch(()=>{ if(!dead){ setRules(null); } });
 		return ()=>{ dead = true; };
@@ -173,7 +169,7 @@ function ZiweiRealCard({ row, geo, techOptions }){
 
 // ── 真组件卡:太乙(中栏 TaiyiBoardSvg;盘=computeTaiyiScanPan——与扫描判定恰同一张盘,零网络) ──
 function TaiyiRealCard({ row, geo, techOptions }){
-	const tp = timePartsOfRow(row);
+	const tp = rowMomentParts(row);
 	const pan = useMemo(()=>{
 		if(!tp){ return null; }
 		try{
@@ -197,7 +193,7 @@ function useLiurengRealData(tp, geo, opt){
 	const [err, setErr] = useState('');
 	useEffect(()=>{
 		let dead = false;
-		setData(null); setErr('');
+		setErr('');
 		if(!tp){ setErr('时刻无效'); return undefined; }
 		const g = geo || {};
 		const base = {
@@ -212,7 +208,7 @@ function useLiurengRealData(tp, geo, opt){
 				// 参数集与 aiAnalysisContext 的 gods 调用完全同形(缺 after23NewDay/lateZiHourUseNextDay
 				// 的裸集曾被后端拒——真机 500 no.register.app 实抓)
 				body: JSON.stringify({
-					ad: 1, date: tp.date, time: tp.time.slice(0, 5), zone: base.zone,
+					ad: 1, date: tp.date, time: tp.time, zone: base.zone,
 					lon: g.lon, lat: g.lat, gpsLon: g.gpsLon, gpsLat: g.gpsLat,
 					after23NewDay: opt.after23NewDay !== undefined ? opt.after23NewDay : defaultAfter23NewDay(),
 					lateZiHourUseNextDay: opt.lateZiHourUseNextDay !== undefined ? opt.lateZiHourUseNextDay : defaultLateZiHourUseNextDay(),
@@ -255,7 +251,7 @@ function liurengChartProps(data, opt){
 }
 
 function LiurengRealCard({ row, geo, techOptions }){
-	const tp = timePartsOfRow(row);
+	const tp = rowMomentParts(row);
 	const opt = techOptions || {};
 	const { data, err } = useLiurengRealData(tp, geo, opt);
 	if(err){ return <div style={{ color: 'var(--horosa-danger)', fontSize: 12, padding: 16 }}>{err}</div>; }
@@ -263,7 +259,7 @@ function LiurengRealCard({ row, geo, techOptions }){
 	const lp = liurengChartProps(data, opt);
 	return (
 		<div style={{ position: 'absolute', inset: 0, overflow: 'auto' }}>
-			<LiuRengChart value={data.chart} liureng={data.gods} height={620} fields={{}} gender={-1} chartType={1}
+			<LiuRengChart value={data.chart} liureng={data.gods} height="100%" fields={{}} gender={-1} chartType={1}
 				guireng={lp.guireng} zhangshengElem={lp.zhangshengElem} castOverride={lp.castOverride} panStyleName="" />
 		</div>
 	);
@@ -272,15 +268,15 @@ function LiurengRealCard({ row, geo, techOptions }){
 // ── 真组件卡:三式(中栏「三式合一盘」本体 SanshiUnitedBoard——概览显示合一盘而非三张独立盘;
 //    数据装配全同源函数:fetchChart + fetchQimenPan/calcDunJia+normalizeKinqimenData(与主页 getKinqimenDunJia
 //    同路由判据)+ buildLiuRengLayout/buildKeData/buildSanChuan/buildSanshiLiuRengCastOverride,零平行实现) ──
-function SanshiRealCard({ row, geo, techOptions }){
-	const tp = timePartsOfRow(row);
+function SanshiRealCard({ row, geo, techOptions, boardSize }){
+	const tp = rowMomentParts(row);
 	const merged = techOptions || {};
 	const split = useMemo(()=>splitSanshiOptions(merged), [techOptions]);
 	const [data, setData] = useState(null);
 	const [err, setErr] = useState('');
 	useEffect(()=>{
 		let dead = false;
-		setData(null); setErr('');
+		setErr('');
 		if(!tp){ setErr('时刻无效'); return undefined; }
 		const g = geo || {};
 		const zone = g.zone !== undefined ? g.zone : '+08:00';
@@ -356,7 +352,7 @@ function SanshiRealCard({ row, geo, techOptions }){
 		<div style={{ position: 'absolute', inset: 0, overflow: 'auto', padding: 8 }}>
 			<SanshiUnitedBoard
 				fitContent
-				boardSize={640}
+				boardSize={boardSize || 640}
 				chartWrap={data.chartWrap}
 				dunjia={data.dunjia}
 				lrLayout={data.lrLayout}
@@ -374,7 +370,9 @@ function SanshiRealCard({ row, geo, techOptions }){
 	);
 }
 
-const REAL_CARD_BY_TECH = {
+const CARD_BY_TECH = {
+	qizheng: RemoteChartCard,
+	india: RemoteChartCard,
 	bazi: BaziRealCard,
 	ziwei: ZiweiRealCard,
 	liureng: LiurengRealCard,
@@ -382,41 +380,23 @@ const REAL_CARD_BY_TECH = {
 	sanshi: SanshiRealCard,
 };
 
-export default function ZeriMiniPanPopup({ tech, row, computePan, geo, onClose, subtitle, techOptions }){
-	const isRemote = tech === 'qizheng' || tech === 'india';
-	// 默认尺寸=完整容盘零裁剪(2026-08-30 定案):三式一体化盘 stack≈770(表头+640盘+底条)
-	// +体 padding16+题头 34 → 需 ~830;其余技法沿用旧默认(已真机验完整)。夹屏高防超窗。
+// 盘面本体:撑满所在的格子(格子要有定好的宽高)。boardSize 只有三式用(整张盘的边长);flow = 八字那张随内容长高,不另开滚动
+export function ZeriMiniPan({ tech, row, geo, techOptions, boardSize, flow }){
+	const Card = CARD_BY_TECH[tech];
+	return Card ? <Card tech={tech} row={row} geo={geo} techOptions={techOptions} boardSize={boardSize} flow={flow} /> : <div className="horosa-zeri-float-empty">—</div>;
+}
+
+export default function ZeriMiniPanPopup({ tech, row, geo, onClose, techOptions }){
+	// 默认尺寸 = 完整容盘零裁剪;夹屏高防超窗
 	const initialBox = ()=>{
-		const dflt = tech === 'sanshi' ? { w: 720, h: 972 } : { w: isRemote ? 720 : 700, h: isRemote ? 700 : 680 };	// 972=真机量值:fitContent 后 stack 918+padding16+题头34+边框——盘+底条两行完整零滚动
+		const dflt = tech === 'sanshi' ? { w: 720, h: 972 } : { w: tech === 'qizheng' || tech === 'india' ? 720 : 700, h: tech === 'qizheng' || tech === 'india' ? 700 : (tech === 'bazi' ? 600 : 680) };	// 972 = 三式整张盘连表头底条
 		const vh = typeof window !== 'undefined' && window.innerHeight ? (getLayoutViewportHeight() || 900) : 900;   // 布局域实测
 		const h = Math.min(dflt.h, vh - 44);
-		return { x: 90, y: Math.max(12, Math.min(36, vh - h - 24)), w: dflt.w, h };
+		return { x: 20, y: Math.max(12, Math.min(124, vh - h - 24)), w: dflt.w, h };   // 靠左落在左栏上:不盖页头,也不盖结果里的起止时刻
 	};
-	const pan = useMemo(()=>{
-		if(!computePan){ return null; }
-		try{
-			const text = `${row && row.pick ? row.pick : (row && row.start) || ''}`;
-			const m = /^(-?\d{1,5}-\d{2}-\d{2})[ ](\d{2}:\d{2})/.exec(text);
-			if(!m){ return null; }
-			return computePan(m[1], `${m[2]}:00`);
-		}catch(e){
-			return null;
-		}
-	}, [row && row.pick, row && row.start]);
-	const RealCard = REAL_CARD_BY_TECH[tech] || null;
 	return (
-		<ZeriFloatPanel
-			initialBox={initialBox}
-			minW={380}
-			minH={320}
-			onClose={onClose}
-			title={<React.Fragment>概览 · {row ? (row.pick || row.start) : ''}{row && row.pick && row.pick !== row.start ? <span className="horosa-zeri-float-title-note">(时段 {row.start} 起)</span> : null}</React.Fragment>}
-			sub={subtitle || (isRemote ? '该时刻盘(与主盘同源)' : '速览(与扫描同源)')}
-			bodyStyle={{ overflow: 'auto', padding: (isRemote || RealCard) ? 0 : 12 }}
-		>
-			{isRemote ? <RemoteChartCard tech={tech} row={row} geo={geo} techOptions={techOptions} />
-				: (RealCard ? <RealCard row={row} geo={geo} techOptions={techOptions} pan={pan} />
-					: <div className="horosa-zeri-float-empty">—</div>)}
+		<ZeriFloatPanel initialBox={initialBox} minW={380} minH={320} onClose={onClose} title={row ? `概览 · ${rowMoment(row)}` : '概览'} bodyStyle={{ overflow: 'auto' }}>
+			<ZeriMiniPan tech={tech} row={row} geo={geo} techOptions={techOptions} />
 		</ZeriFloatPanel>
 	);
 }

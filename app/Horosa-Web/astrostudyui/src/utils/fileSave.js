@@ -1,6 +1,7 @@
 // 全站文件保存单源(下载 / 保存框 / BOM 政策 / base64 互转)。
 // 只依赖桌面桥,不带任何文档生成库:命盘名册、档案列表、存储健康横幅这类首屏组件只要「存个文件」,
 // 从这里取就不会把 docx / jszip 一起拉进首屏。会话 docx / 工作区备份 zip 仍在 aiAnalysisExport(它原样转出这里的函数,老调用方不用改)。
+import React from 'react';
 import { isDesktopBridgeAvailable, saveDesktopFile } from './aiAnalysisDesktop';
 
 // 全站下载单源:桌面壳(Tauri)里 <a download> 被壳取消 / 落默认目录且用户选不了位置,
@@ -51,7 +52,20 @@ export async function saveBlobSmart(fileName, blob){
 // 调用方统一提示文案:ok → okText(桌面附路径);取消 → 「已取消保存」;失败 → 「保存失败:…」。
 export function describeSaveResult(r, okText){
 	if(!r){ return { type: 'error', text: '保存失败' }; }
-	if(r.ok){ return { type: 'success', text: `${okText || '已导出'}${r.path ? `：${r.path}` : ''}` }; }
+	// 桌面版附路径:成功句、冒号、路径各占一个文字节点 —— 成功句按整句换界面语言(连着路径时英日对不上整句、半截露中文),
+	// 路径是用户磁盘上的原文,标 horosa-script-keep(scriptMode.SCRIPT_KEEP_CLASS)不做任何转换(日文档不把文件夹名里的汉字换成日本字形)
+	if(r.ok){
+		// okText 可给一组整句(各以「。」收尾):每句一个 horosa-sentence 节点,路径另起一句「保存位置：…」
+		if(Array.isArray(okText)){
+			const list = okText.filter(Boolean);
+			const spans = list.map((t, i)=>React.createElement('span', { key: `s${i}`, className: 'horosa-sentence' }, t));
+			if(!r.path){ return { type: 'success', text: list.length > 1 ? spans : (list[0] || '已导出') }; }
+			return { type: 'success', text: [...spans, React.createElement('span', { key: 'p', className: 'horosa-sentence' }, ['保存位置：', React.createElement('span', { key: 'path', className: 'horosa-script-keep' }, `${r.path}`)])] };
+		}
+		const head = okText || '已导出';
+		if(!r.path){ return { type: 'success', text: head }; }
+		return { type: 'success', text: [head, '：', React.createElement('span', { key: 'path', className: 'horosa-script-keep' }, `${r.path}`)] };
+	}
 	if(r.cancelled){ return { type: 'info', text: '已取消保存' }; }
 	return { type: 'error', text: `保存失败：${r.error || '未知错误'}` };
 }

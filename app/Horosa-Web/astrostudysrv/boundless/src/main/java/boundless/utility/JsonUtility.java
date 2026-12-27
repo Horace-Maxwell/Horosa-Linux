@@ -171,8 +171,6 @@ public class JsonUtility {
      * @return
      */
     public static <T> T decode(String s, Class<T> class1) {
-//    	Gson tmpgson = gsonBuilder.create();
-//    	return tmpgson.fromJson(s, class1);
     	
     	try {
     		return jsonMapper.readValue(s, class1);
@@ -208,11 +206,6 @@ public class JsonUtility {
 
     public static <T> T decode(String s, Class<T> class1, String dtFormat) {
     	dtFormat = FormatUtility.convertFormat(dtFormat);
-//    	GsonBuilder tmpBuilder = new GsonBuilder();
-//    	tmpBuilder.setDateFormat(dateFormat);
-//    	tmpBuilder.disableHtmlEscaping();
-//    	
-//    	return tmpBuilder.create().fromJson(s, class1);
     	
    		try {
 			return jsonMapper.readValue(s, class1);
@@ -242,115 +235,6 @@ public class JsonUtility {
     	return decodeList(json, itemclz);
     }
     
-    public static void main(String[] args){
-    	Map map = new HashMap();
-    	map.put("date", new Date());
-    	
-    	Runnable run = new Runnable(){
-    		public String member1 = "public...1...";
-    		
-    		public String getMember1(){
-    			return "...1...";
-    		}
-    		
-    		public String getMember1(String flag){
-    			return "...11...";
-    		}
-    		
-    		public boolean isTest(){
-    			return true;
-    		}
-    		
-    		public void setMember1(String flag){
-    			System.out.println("setMember1");
-    		}
-    		
-			@Override
-			public void run() {				
-			}
-    	};
-    	
-    	map.put("test", run);
-    	List list = new ArrayList();
-    	for(int i=0; i<10; i++){
-    		Map tmp = new HashMap();
-    		tmp.put("name", "tmp" + i);
-    		list.add(tmp);
-    	}
-    	
-    	map.put("List", list);
-    	
-    	int[] intary = new int[]{1,2,3,4,5,6};
-    	map.put("IntAry", intary);
-    	
-    	Map[] mapary = new HashMap[10];
-    	for(int i=0; i<10; i++){
-    		mapary[i] = new HashMap();
-    		mapary[i].put("mapname", "map" + i);
-    	}
-    	map.put("MapAry", mapary);
-    	
-    	Integer[] intobjary = new Integer[]{Integer.valueOf(0),Integer.valueOf(1),Integer.valueOf(2),Integer.valueOf(3)};
-    	map.put("IntegerAry", intobjary);
-    	
-    	Character[] charobjary = new Character[]{Character.valueOf('a'),Character.valueOf('b'),
-    			Character.valueOf('c'),Character.valueOf('d')};
-    	map.put("CharAry", charobjary);
-    	
-    	TestAccount account = new TestAccount();
-    	account.setName("aaa");
-    	account.setAddress("address1");
-    	account.setEmail("aaa@aaa.com");
-    	account.setId(100);
-    	
-    	List<TestAccount> actlist = new LinkedList<TestAccount>();
-    	for(int i=0; i<10; i++){
-    		actlist.add(account);
-    	}
-    	String actlistjson = encode(actlist);
-    	
-		Type type = new TypeToken<List<TestAccount>>() {}.getType();
-		actlist = decode(actlistjson, new LinkedList<TestAccount>().getClass());
-		actlistjson = encode(actlist);
-		System.out.println(actlistjson);
-    	
-    	map.put("Account", account);
-    	map.put("int", 1);
-    	map.put("float", 2.0);
-    	
-    	try {
-			String json = encode(map);
-			System.out.println(json);
-			Map<String, Object> tmpmap = JsonUtility.toDictionary(json);
-			System.out.println(tmpmap);
-			
-			String actjson = encode(account);
-			System.out.println(actjson);
-			
-			TestAccount actres = (TestAccount) decode(actjson, TestAccount.class);
-			System.out.println(actres);
-			
-			Map<String, Object> res = decode(json, Map.class);
-			Object maparyobj = res.get("MapAry");
-			System.out.println(res);
-			
-			String aryjson = "[1,2,3,4,5,6]";
-			
-			Integer[] tmpres = (Integer[]) decode(aryjson, Integer[].class);
-			System.out.println(ConvertUtility.getValueAsString(tmpres));
-			
-		} catch (Throwable e) {
-			e.printStackTrace();
-		}
-    	
-    	System.out.println("=========================");
-    	long ms = System.currentTimeMillis();
-    	for(int i=0; i<100; i++){
-    		encode(account);
-    	}
-    	System.out.println("cost: " + (System.currentTimeMillis() - ms));
-    	
-    }
 
     
     private static class TestAccount {

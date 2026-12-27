@@ -57,7 +57,7 @@ describe.each([
 	test('批量删除:删掉却没留底的(存储写满)如实提示;单库导入:本机之后删掉的不带回', ()=>{
 		const rm = sliceFn(src, 'clickBatchRemove');
 		expect(rm).toContain('w.unkept');
-		expect(rm).toContain('batchRemoveUnkeptNote(unkept)');
+		expect(rm).toContain('batchRemoveDoneSentences(n, logged, unkept)');
 		const fn = sliceFn(src, 'onImportLocalFileChange');
 		expect(fn).toContain('respectLocalDeletions: true');
 		expect(fn).toContain(`previewLocal${plural}Backup(`);

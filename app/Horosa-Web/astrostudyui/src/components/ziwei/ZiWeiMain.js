@@ -25,7 +25,9 @@ import * as ZWConst from '../../constants/ZWConst';
 import { ZIWEI_TEMP_OVERRIDE_RESTORED_EVENT } from './ziweiTempOverrideScope';
 import DateTime from '../comp/DateTime';
 import { saveModuleAISnapshotLazy, saveModuleAISnapshot } from '../../utils/moduleAiSnapshot';
+import { castOf, rememberCast } from '../../utils/castPair';
 import { ziweirulesCached } from '../../services/rules';
+import { loadPlainGlossWithin } from '../../utils/plainGlossLazy';
 import { calcZiwei, deriveSanPan, applyLifeMasterOption } from './ZiweiCalc';
 import { detectPatterns } from './ziweiPatterns';
 import { ZWEngineOptions, ziweiNeedsLocalEngine, collectEngineOpts, sanPanLifeMasterOf } from './ziweiOptions';
@@ -257,6 +259,7 @@ class ZiWeiMain extends Component{
 				silent: silentTechniquePanelsEnabled(),
 			}),
 			ziweirulesCached({}),
+			loadPlainGlossWithin(1500),   // 星曜悬停的白话一句,与判语一起到齐再画(慢了 / 失败都不挡排盘)
 		]);
 		if(this.unmounted || seq !== this._zwReqSeq){
 			return;
@@ -266,7 +269,7 @@ class ZiWeiMain extends Component{
 		// 口径与「失败不 setState」一致:人话提示 + return,后端就绪后用户重试即恢复。
 		if(!data || !rules){
 			this.setState({ updating: false });
-			message.error('后端服务尚未就绪,请稍后重试');
+			message.error('后端服务尚未就绪，请稍后重试');
 			return;
 		}
 		this._plottedFields = fields;
@@ -340,6 +343,7 @@ class ZiWeiMain extends Component{
 				if(this._resultJson === JSON.stringify(result)){ nextResult = prevResult; }
 			}
 		}catch(e){ nextResult = result; }
+		rememberCast(nextResult, params);
 		const st = {
 			result: nextResult,
 			rules: rules[Constants.ResultKey],
@@ -356,6 +360,11 @@ class ZiWeiMain extends Component{
 		});
 		// 带上盘面此刻所选运限(与刷新应答同口径:此前惰性存的一份缺 [运限] 段,只有导出带)。
 		this.saveZiweiSnapshot(params, nextResult, st.luckSel);
+	}
+
+	// 屏上这张盘是用什么参数起的(新盘还在路上时 fields 已是下一位的,不能拿来配这张盘)
+	shownParams(){
+		return castOf(this.state.result, ()=>this.genParams(this.props.fields));
 	}
 
 	composeSnapshotText(base){
@@ -398,7 +407,7 @@ class ZiWeiMain extends Component{
 	onTaijiChange = (name)=>{
 		this.taijiPalace = name || '';
 		if(this.state.result && this.state.result.chart && this.props.fields){
-			this.saveZiweiSnapshot(this.genParams(this.props.fields), this.state.result, this.state.luckSel);
+			this.saveZiweiSnapshot(this.shownParams(), this.state.result, this.state.luckSel);
 		}
 	};
 
@@ -409,7 +418,7 @@ class ZiWeiMain extends Component{
 		if(!prevState || !this.state.result || !this.state.result.chart || !this.props.fields){ return; }
 		if(prevState.result !== this.state.result){ return; }
 		if(prevState.zwDisplayRev !== this.state.zwDisplayRev || prevState.luckSel !== this.state.luckSel){
-			this.saveZiweiSnapshot(this.genParams(this.props.fields), this.state.result, this.state.luckSel);
+			this.saveZiweiSnapshot(this.shownParams(), this.state.result, this.state.luckSel);
 		}
 	}
 
@@ -556,8 +565,8 @@ class ZiWeiMain extends Component{
 			const beyond = Number.isFinite(age) && last && age > last;
 			message.info(!beyond ? '今天不在任何大限范围内'
 				: (ZWEngineOptions.daxianSpan === 'ju'
-					? `今天虚岁 ${age},本盘十二宫大限只排到 ${last} 岁(局数年跨度,之后怎么排没有出处)`
-					: `今天虚岁 ${age},超出本盘十二宫大限范围(排到 ${last} 岁)`));
+					? `今天虚岁 ${age}，本盘十二宫大限只排到 ${last} 岁(局数年跨度，之后怎么排没有出处)`
+					: `今天虚岁 ${age}，超出本盘十二宫大限范围(排到 ${last} 岁)`));
 			return;
 		}
 		const dx = buildDaxianItems(chart).find((d)=>d.mingIndex === idx) || null;
@@ -739,7 +748,7 @@ class ZiWeiMain extends Component{
 	// 保证「显示什么就导出什么」——不依赖懒存缓存是否已物化(reload/rehydrate 未重排时缓存可能为空,
 	// 此前缺此监听 → 显示有盘却报「当前页面没有可导出文本」)。
 	// 数据源与 requestZiWei 里 saveModuleAISnapshotLazy 同口径:result=this.state.result(盘渲染读的同一份),
-	// params=genParams(this.props.fields)+period=buildPeriodFromLuckSel()(盘面当前所选运限,故 period 段随盘面保真)。
+	// params=起这张盘的参数(换人后新盘没回来时仍是屏上那一位的)+period=buildPeriodFromLuckSel()(盘面当前所选运限,故 period 段随盘面保真)。
 	handleSnapshotRefreshRequest(evt){
 		const moduleName = evt && evt.detail ? evt.detail.module : '';
 		if(moduleName !== (this.props.techniqueScope || 'ziwei')){
@@ -752,7 +761,7 @@ class ZiWeiMain extends Component{
 		let text = '';
 		let params = null;
 		try{
-			params = this.genParams(this.props.fields);
+			params = this.shownParams();
 			// 注入盘面当前所选运限(需求6A)：使「显示什么就导出什么」对运限也成立(此前实时导出不含 [运限])。
 			const period = this.buildPeriodFromLuckSel();
 			text = `${buildZiWeiSnapshotText(period ? { ...params, period } : params, result) || ''}`.trim();
@@ -873,10 +882,10 @@ class ZiWeiMain extends Component{
 								</div>
 							) : null}
 							{this.state.result && this.state.result.localEngineSkipped ? (
-								<div className="horosa-ziwei-engine-note" role="status">本盘年份超出本地排盘范围(公元 1~9999 年):左栏的排盘设置(大限跨度、天马、闰月、晚子时等)本盘未生效,按缺省口径排。</div>
+								<div className="horosa-ziwei-engine-note" role="status">年份在公元 1~9999 年以外：左栏的排盘设置未生效，按缺省口径排</div>
 							) : null}
 							{chart && chart.quanshuHai ? (
-								<div className="horosa-ziwei-engine-note" role="note">晚子时照《全书》:本盘生于 23 点段,安星按亥时(不换日);四柱的时柱仍写子时。</div>
+								<div className="horosa-ziwei-engine-note" role="note">晚子时照《全书》：本盘生于 23 点段，安星按亥时(不换日)；四柱的时柱仍写子时。</div>
 							) : null}
 							<div className="horosa-ziwei-chart-viewport" data-capture-chart-only>
 								<ZiWeiChart

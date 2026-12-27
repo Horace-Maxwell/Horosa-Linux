@@ -40,7 +40,7 @@ import './localcharts';
 // 对外导出(名字与拆分前逐一相同)
 export { AI_EXPORT_SETTINGS_VERSION, AI_EXPORT_PRESET_SECTIONS, getAIExportPresetKeys, AI_SECTION_SPLITS, AI_SECTION_SPLIT_LATEST, migrateSplitSegments } from './aiExport/presets';
 export {
-	normalizeSectionTitle, getAIExportFormatPreference, isAIExportScreenshotEnabled, isAIExportLegendEnabled,
+	normalizeSectionTitle, getAIExportLevelForTechnique, getAIExportFormatPreference, isAIExportScreenshotEnabled, isAIExportLegendEnabled,
 	isAIExportSubjectFactsEnabled, exportSettingKeyForSnapshotModule, requestModuleSnapshotRefresh,
 	getOptionsForTechniqueKey,
 } from './aiExport/settingsModel';

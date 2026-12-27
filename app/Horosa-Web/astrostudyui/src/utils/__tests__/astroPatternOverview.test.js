@@ -1,5 +1,6 @@
 // astroPatternOverview 单测：龙截龙拥 / 孤月独明 / 第一西没(职业) / 强吉木 6&9 例外·照耀 / 主宰循环 / 联结纯粹(有情无情)。
 import { buildPatternOverview, toOverviewRows } from '../astroPatternOverview';
+import { buildClassicalSection } from '../astroAiSnapshot/classical';
 
 // 造对象：id 用图表 ID('Sun'..)，sign PascalCase，house 'HouseN'。
 const O = (id, lon, sign, house, ruleHouses = [], extra = {}) => ({ id, lon, sign, house: `House${house}`, ruleHouses, lonspeed: 1, ...extra });
@@ -273,4 +274,34 @@ describe('astroPatternOverview', () => {
 		expect(rows.find((r)=> r.key === 'dragon')).toBeTruthy();
 		expect(rows.find((r)=> r.key === 'jupiter')).toBeTruthy();
 	});
+	test('接纳「拒绝」看供方在受方所在处的尊贵含陷 / 弱,不是邪接纳一律拒绝', () => {
+		// 金星在白羊(自身落陷 → 邪接纳)被火星(白羊之主)接纳:火星以庙接纳,不拒绝。
+		// 月亮在天秤被火星以界接纳、火星在天秤又是陷:供方带陷 → 拒绝(即使是正接纳)。
+		const objs = [
+			O('Venus', 10, 'Aries', 9), O('Mars', 200, 'Libra', 3), O('Moon', 195, 'Libra', 3),
+			O('Sun', 40, 'Taurus', 10), O('Mercury', 70, 'Gemini', 11), O('Jupiter', 110, 'Leo', 1), O('Saturn', 150, 'Virgo', 2),
+		];
+		const receptions = {
+			normal: [{ beneficiary: 'Moon', supplier: 'Mars', supplierRulerShip: ['term', 'exile'], beneficiaryDignity: ['peregrine'] }],
+			abnormal: [{ beneficiary: 'Venus', supplier: 'Mars', supplierRulerShip: ['ruler'], beneficiaryDignity: ['exile'] }],
+		};
+		const rc = buildPatternOverview(chartWith(objs), wrap(chartWith(objs), { receptions })).connections.reception;
+		expect(rc.find((c)=> c.beneficiary === 'Venus').refuse).toBe(false);
+		expect(rc.find((c)=> c.beneficiary === 'Moon').refuse).toBe(true);
+		const notes = toOverviewRows(buildPatternOverview(chartWith(objs), wrap(chartWith(objs), { receptions }))).find((r)=> r.key === 'reception').items.map((it)=> it.note);
+		expect(notes.some((n)=> /^庙·拒绝/.test(n))).toBe(false);
+	});
+});
+
+test('AI 快照:主页写着「无 / 否」的几项合成一行「未见」,成立的不列', ()=>{
+	const objs = [
+		O('North Node', 0, 'Aries', 3), O('South Node', 180, 'Libra', 9),
+		O('Sun', 10, 'Aries', 9), O('Moon', 30, 'Taurus', 10), O('Mercury', 50, 'Gemini', 11),
+		O('Venus', 70, 'Cancer', 12), O('Jupiter', 110, 'Leo', 1), O('Saturn', 150, 'Virgo', 2), O('Mars', 200, 'Libra', 3, [4, 11]),
+	];
+	const line = (surround)=>`${buildClassicalSection({ ...wrap(chartWith(objs)), surround }) || ''}`.split(/\n|,(?=未见)/).find((l)=>/^未见：/.test(l)) || '';
+	expect(line({ besiegement: [] })).toMatch(/^未见：围攻、围荣、围耀、互容、接纳/);
+	expect(line({ besiegement: [] })).toContain('孤月独明');
+	expect(line({ besiegement: [] })).not.toContain('龙截龙拥');
+	expect(line({ besiegement: [{ kind: '围荣', target: 'Venus' }] })).toMatch(/^未见：围攻、围耀/);
 });

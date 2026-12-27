@@ -1,4 +1,5 @@
 import React from 'react';
+import HansText from '../common/HansText';
 import { XQEmpty, XQSpin } from '../xq-ui';
 import { fetchTimeline } from '../../services/xuanshi';
 import { gregYearShort } from './xuanshiDate';   // 公元前年份写法单源
@@ -65,7 +66,7 @@ export default class XuanShiTimeline extends React.Component {
 	render() {
 		const { data, loading, err, macro, drill, drillLoading } = this.state;
 		if (loading) { return <div className="xuanshi-center" style={{ minHeight: 400 }}><XQSpin tip="载入时间轴…" /></div>; }
-		if (err) { return <div className="xuanshi-center"><XQEmpty description={`载入失败:${err}`} /><span className="xuanshi-link" {...pressable(() => this.load())}>重试</span></div>; }
+		if (err) { return <div className="xuanshi-center"><XQEmpty description={`载入失败：${err}`} /><span className="xuanshi-link" {...pressable(() => this.load())}>重试</span></div>; }
 		if (!data) { return <div className="xuanshi-center"><XQEmpty /></div>; }
 		const series = data.series || [];
 		const matrix = data.matrix || [];
@@ -88,9 +89,9 @@ export default class XuanShiTimeline extends React.Component {
 					<span className="xuanshi-crumb-sep">/</span><span>图谱</span>
 					<span className="xuanshi-crumb-sep">/</span><span>朝代时间轴</span>
 				</div>
-				<h1 className="xuanshi-display is-hero" style={{ fontSize: 'clamp(24px,calc(3 * var(--horosa-lvw, 1vw)),32px)' }}>朝代时间轴</h1>
+				<h1 className="xuanshi-display is-hero">朝代时间轴</h1>
 				<div className="xuanshi-section-sub" style={{ margin: '6px 0 0' }}>
-					<b style={{ color: 'var(--ink)' }}>{(data.total || 0).toLocaleString()}</b> 条玄学事件中,<b style={{ color: 'var(--ink)' }}>{(data.classified || 0).toLocaleString()}</b> 条已归入 <b style={{ color: 'var(--ink)' }}>{series.length}</b> 个大朝代;{(data.unclassified || 0).toLocaleString()} 条时间线索不足。点击某段直接钻取该朝代下的事件样本。
+					<b style={{ color: 'var(--ink)' }}>{(data.total || 0).toLocaleString()}</b> 条玄学事件中，<b style={{ color: 'var(--ink)' }}>{(data.classified || 0).toLocaleString()}</b> 条已归入 <b style={{ color: 'var(--ink)' }}>{series.length}</b> 个大朝代；{(data.unclassified || 0).toLocaleString()} 条时间线索不足
 				</div>
 
 				{/* 顶部编年横向条带 */}
@@ -132,7 +133,7 @@ export default class XuanShiTimeline extends React.Component {
 							})}
 						</div>
 					</div>
-					<div style={{ marginTop: 12, fontSize: 11, color: 'var(--ink-muted)', textAlign: 'center' }}>横坐标按公历,纵向高度=事件数;点击柱进入该朝代的事件样本。</div>
+					<div style={{ marginTop: 12, fontSize: 11, color: 'var(--ink-muted)', textAlign: 'center' }}>横坐标按公历，柱高 = 事件数</div>
 				</div>
 
 				<div className="xuanshi-tl-grid">
@@ -143,7 +144,7 @@ export default class XuanShiTimeline extends React.Component {
 							const rowTotal = techs.reduce((acc, t) => acc + (row[t] || 0), 0) + (row['其他'] || 0);
 							return (
 								<div key={row.macro} style={{ marginBottom: 12 }}>
-									<div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 4 }}>
+									<div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 4 }}>
 										<span className="xuanshi-link" style={{ fontFamily: 'var(--xs-serif)', fontSize: 13, color: 'var(--ink)' }} {...pressable(() => this.selectMacro(row.macro))}>{row.macro}</span>
 										<span className="xuanshi-stat-sub" style={{ fontVariantNumeric: 'tabular-nums' }}>{rowTotal} 行</span>
 									</div>
@@ -172,7 +173,7 @@ export default class XuanShiTimeline extends React.Component {
 						{macro ? (
 							<>
 								<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-									<h2 className="xuanshi-display is-h2" style={{ fontSize: 17, margin: 0 }}>钻取:{macro}</h2>
+									<h2 className="xuanshi-display is-h2" style={{ fontSize: 17, margin: 0 }}>钻取：{macro}</h2>
 									<div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
 										{series.map((s) => <span key={s.macro} className={`xuanshi-chip ${s.macro === macro ? 'is-vermilion' : 'is-ink'}`} style={{ cursor: 'pointer' }} {...pressable(() => this.selectMacro(s.macro))}>{s.macro}</span>)}
 									</div>
@@ -184,7 +185,7 @@ export default class XuanShiTimeline extends React.Component {
 												<div className="xuanshi-evrow" key={r.event_id} {...pressable(() => this.props.onOpenEvent && this.props.onOpenEvent(r.event_id))}>
 													<div className="xuanshi-evrow-chips">
 														{r.tradition ? <span className="xuanshi-chip is-jade">{r.tradition}</span> : null}
-														{r.history ? <span className="xuanshi-chip is-ink">《{r.history}》{r.volume_no ? `卷${r.volume_no}` : ''}</span> : null}
+														{r.history ? <span className="xuanshi-chip is-ink">《<HansText>{r.history}</HansText>》{r.volume_no ? `卷${r.volume_no}` : ''}</span> : null}
 														{r.period ? <span className="xuanshi-chip">{r.period}</span> : null}
 														{r.evidence ? <span className={`xuanshi-chip ${r.evidence === '高' ? 'is-gold' : 'is-ink'}`}>证 {r.evidence}</span> : null}
 														{r.techniques ? <span className="xuanshi-evrow-id">{`${r.techniques}`.split(/[;,、，]/)[0]}</span> : null}
@@ -193,11 +194,11 @@ export default class XuanShiTimeline extends React.Component {
 												</div>
 											))}
 										</div>
-										<div className="xuanshi-stat-sub" style={{ marginTop: 8, fontSize: 12 }}>前 {drill.length} 条;可从事件页继续查看原文、译文与相关条目。</div>
+										<div className="xuanshi-stat-sub" style={{ marginTop: 8, fontSize: 12 }}>前 {drill.length} 条</div>
 									</>
 								) : <div className="xuanshi-card" style={{ color: 'var(--ink-muted)' }}>该朝代下暂无可抽样的行。</div>}
 							</>
-						) : <div className="xuanshi-card" style={{ color: 'var(--ink-muted)', padding: 24 }}>点击左侧任一朝代柱,或在朝代标签上点击,进入该朝代的事件样本。</div>}
+						) : <div className="xuanshi-card" style={{ color: 'var(--ink-muted)', padding: 24 }}>还没选朝代</div>}
 					</div>
 				</div>
 			</div>

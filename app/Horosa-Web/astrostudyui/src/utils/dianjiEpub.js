@@ -4,12 +4,12 @@
 // 压缩包用项目已有的 jszip(按需加载,不进首屏);XML / XHTML 用浏览器自带的解析器。
 
 export const EPUB_ERRORS = {
-	'epub.not_zip': '这个文件打不开:不是有效的 EPUB(EPUB 本质是一个压缩包)',
-	'epub.no_container': '这个 EPUB 缺少目录文件(META-INF/container.xml),读不了',
+	'epub.not_zip': '这个文件打不开：不是有效的 EPUB(EPUB 本质是一个压缩包)',
+	'epub.no_container': '这个 EPUB 缺少目录文件(META-INF/container.xml)，读不了',
 	'epub.no_opf': '这个 EPUB 的书目文件找不到或读不懂',
-	'epub.encrypted': '这本 EPUB 带版权加密,正文读不出来;请换一份没有加密的',
+	'epub.encrypted': '这本 EPUB 带版权加密，正文读不出来；请换一份没有加密的',
 	'epub.empty': '这本 EPUB 里没有读到文字(可能整本都是图片)',
-	'epub.too_large': '这本 EPUB 展开后太大,读不了',
+	'epub.too_large': '这本 EPUB 展开后太大，读不了',
 };
 export function epubErrorText(e){ return EPUB_ERRORS[`${(e && e.message) || e || ''}`] || ''; }
 export function isEpubFile(file){ return /\.epub$/i.test(`${(file && file.name) || ''}`); }

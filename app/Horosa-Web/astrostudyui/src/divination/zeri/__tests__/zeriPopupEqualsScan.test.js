@@ -170,10 +170,17 @@ describe('三式 / 七政 / 印度浮窗:起盘请求的口径 = 扫描口径', 
 });
 
 describe('奇门 / 黄历浮窗:直接用扫描同一函数', ()=>{
-	test('奇门概览浮窗起局 = computeQimenScanPan', ()=>{
+	test('🔴 奇门小盘起局 = computeQimenScanPan,时刻带秒(舍掉秒,正好在边界上的那一刻会画成前一秒的盘)', ()=>{
 		const src = fs.readFileSync(path.join(__dirname, '../../../components/zeri/QimenMiniBoardPopup.js'), 'utf8');
-		expect(src).toMatch(/return computeQimenScanPan\(geoParams, options, seeds \|\| \{\}, m\[1\], `\$\{m\[2\]\}:00`\);/);
+		expect(src).toMatch(/return computeQimenScanPan\(geoParams, options, seeds \|\| \{\}, t\.date, t\.time\);/);
+		const { rowMoment, rowMomentParts } = require('../../../components/zeri/zeriHostUtils');
+		const row = { start: '2026-12-26 03:02:55', end: '2026-12-26 05:02:58', pick: '2026-12-26 03:02:55', pickEnd: '2026-12-26 05:02:57' };
+		expect(rowMomentParts(row)).toEqual({ date: '2026-12-26', time: '03:02:55' });
+		expect(rowMoment(row, 'end')).toBe('2026-12-26 05:02:57');
+		expect(rowMoment({ start: '2026-12-26 03:02' })).toBe('2026-12-26 03:02:00');
+		expect(rowMomentParts({ start: '2026-12-26' })).toBe(null);
 	});
+
 	test('黄历日卡 = 扫描同一日课构造', async ()=>{
 		await render(<HuangliDayPopup row={{ start: '2026-03-10', pick: '2026-03-10' }} onClose={()=>{}} />);
 		expect(JSON.stringify(mockCaptured.huangli.day)).toBe(JSON.stringify(buildHuangliDay(2026, 3, 10)));

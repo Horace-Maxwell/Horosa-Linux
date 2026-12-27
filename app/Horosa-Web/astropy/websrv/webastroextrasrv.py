@@ -13,6 +13,7 @@ from astrostudy import zodiac_systems
 from astrostudy import zhufang_arts
 from astrostudy import babylon_tables
 from astrostudy.india import extra_tables, transit_events
+from astrostudy.predict_points import declination_points, moment_list, progression_points
 from websrv.helper import enable_crossdomain
 
 
@@ -74,7 +75,10 @@ class AstroExtraSrv:
     def progressions(self, **params):
         enable_crossdomain()
         try:
-            return self._json(astroextra.build_progressions(self._payload(params)))
+            data = self._payload(params)
+            if moment_list(data.get('targetDate')) is not None:   # 一串目标日:本命盘只排一次
+                return self._json(progression_points(data))
+            return self._json(astroextra.build_progressions(data))
         except Exception:
             return self._error()
 
@@ -84,7 +88,10 @@ class AstroExtraSrv:
     def jaynesprog(self, **params):
         enable_crossdomain()
         try:
-            return self._json(astroextra.build_declination_progressions(self._payload(params)))
+            data = self._payload(params)
+            if moment_list(data.get('targetDate')) is not None:
+                return self._json(declination_points(data))
+            return self._json(astroextra.build_declination_progressions(data))
         except Exception:
             return self._error()
 

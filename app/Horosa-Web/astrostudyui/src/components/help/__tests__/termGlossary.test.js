@@ -7,16 +7,17 @@ import TermGlossary, { mergeTerms, termsOnPage } from '../TermGlossary';
 import TERMS from '../../../utils/scriptConvert/en/terms.json';
 import { toEn } from '../../../utils/scriptConvert/enConverter';
 
-const mockState = { en: true };
-jest.mock('../../../utils/uiEnglish', ()=>({ ...jest.requireActual('../../../utils/uiEnglish'), isUiEnglish: ()=>mockState.en }));
+const mockState = { mode: 'en' };
+jest.mock('../../../utils/uiEnglish', ()=>({ ...jest.requireActual('../../../utils/uiEnglish'), isUiEnglish: ()=>mockState.mode === 'en', isUiPhraseMode: ()=>['en', 'ja'].includes(mockState.mode), useUiScriptMode: ()=>mockState.mode }));
 jest.mock('../../../utils/scriptMode', ()=>({
 	...jest.requireActual('../../../utils/scriptMode'),
-	toDisplayScript: (t, scope)=>jest.requireActual('../../../utils/scriptConvert/enConverter').toEn(t, scope),
+	currentScriptMode: ()=>mockState.mode,
+	toDisplayScript: (t, scope)=>(mockState.mode === 'ja' ? jest.requireActual('../../../utils/scriptConvert/jaConverter').toJa(t, scope) : jest.requireActual('../../../utils/scriptConvert/enConverter').toEn(t, scope)),
 }));
 
 const BOOK = { title: '太乙', groups: [{ key: 'g', label: '组', chapters: [{ key: 'a', label: '概览', render: ()=><p>正文</p> }] }] };
 let host;
-beforeEach(()=>{ mockState.en = true; host = document.createElement('div'); document.body.appendChild(host); });
+beforeEach(()=>{ mockState.mode = 'en'; host = document.createElement('div'); document.body.appendChild(host); });
 afterEach(()=>{ ReactDOM.unmountComponentAtNode(host); host.remove(); });
 const draw = (el)=>act(()=>{ ReactDOM.render(el, host); });
 const labels = ()=>Array.from(host.querySelectorAll('.horosa-help-book-item-label')).map((x)=>x.textContent);
@@ -32,7 +33,7 @@ describe('术语中英对照', ()=>{
 		draw(<HelpBook book={BOOK} ctx={{ currentTab: 'astrochart' }} />);
 		expect(labels()).toEqual(['概览']);
 		ReactDOM.unmountComponentAtNode(host);
-		mockState.en = false;
+		mockState.mode = 'hans';
 		draw(<HelpBook book={BOOK} ctx={{ currentTab: 'taiyi' }} />);
 		expect(labels()).toEqual(['概览']);
 	});
@@ -43,6 +44,18 @@ describe('术语中英对照', ()=>{
 		expect(rows).toContainEqual([toEn('文昌', 'taiyi'), '文昌']);
 		expect(new Set(rows.map((r)=>r[0])).size).toBe(rows.length);
 		expect(mergeTerms([['六合', 'Liu He'], ['六閤', 'Liu He'], ['残', '残'], ['空', '']])).toEqual([{ en: 'Liu He', zh: ['六合', '六閤'] }]);
+	});
+
+	test('日文界面:也有这一章,只列用词真不同的名词(同字不同形、整句说明都不列)', ()=>{
+		mockState.mode = 'ja';
+		draw(<HelpBook book={BOOK} ctx={{ currentTab: 'dunjia' }} />);
+		expect(labels()).toEqual(['术语中日对照', '概览']);
+		draw(<TermGlossary tab="dunjia" />);
+		const rows = Array.from(host.querySelectorAll('.horosa-term-row')).map((r)=>[r.querySelector('dt').textContent, r.querySelector('dd').textContent]);
+		expect(rows).toContainEqual(['直符', '值符']);
+		expect(rows.length).toBeGreaterThan(3);
+		expect(rows.filter(([ja])=>/[぀-ゟA-Za-z]/.test(ja))).toEqual([]);
+		expect(mergeTerms([['临官', '建禄'], ['丙日在辰', '丙日は辰']], 'ja')).toEqual([{ en: '建禄', zh: ['临官'] }]);
 	});
 
 	test('「正在显示」只收盘上看得见的词:切走的子页签、按钮上的字不算', ()=>{

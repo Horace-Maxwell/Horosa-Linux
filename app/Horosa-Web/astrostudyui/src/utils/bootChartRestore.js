@@ -22,11 +22,13 @@ import { scheduleStorageWrite, dropPendingStorageWrite } from './deferredStorage
 import { bootChartRestoreEnabled } from './perfFlags';
 import { safeLocalStorageGet, safeLocalStorageSet, safeLocalStorageRemove } from './safeStorage';
 import { ZIWEI_SESSION_TABLES_KEY } from './ziweiRecordSettings';
+import { minuteKeyOf } from './dateStrSafe';
+import { dropSupersededDefaults, CLASSICAL_DEFAULTS_REV, CLASSICAL_DEFAULTS_REV_KEY } from './classicalParamSpec';
 
 const STORE_KEY = 'horosa.boot.lastChart.v1';
 // 「卜」组页签(导航 navigationPages 里 group '卜' 的 key;合同测试锁与导航一致):旧版快照 cid 空时据此分「事盘」与「此刻 / 新命盘」
 export const DIVINATION_TAB_KEYS = ['sanshiunited', 'liureng', 'dunjia', 'guazhan', 'taiyi', 'jieqichart', 'fengshui', 'tarot', 'cnyibu'];
-const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+export const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const MEMO_KEYS = ['memo74', 'memoBaZi', 'memoZiWei', 'memoAstro', 'memoGua', 'memoLiuReng', 'memoQiMeng', 'memoSuZhan'];
 
 function inDesktopShell(){
@@ -58,9 +60,13 @@ export function buildBootChartRecord(fields, currentTab, currentSubTab, opts){
 			return null;
 		}
 		const cid = fieldValue(fields, 'cid');
+		// 日期取 date、时刻取 time,与排盘请求(models/astro/fields.js fieldsToParams)同一取法:开机没动过的「此刻」盘 date 是当天零点,
+		// 真正的时刻只在 time 里 —— 都从 date 取会把它记成 00:00:00,重开看到的就不是同一张盘
+		const tm = fieldValue(fields, 'time');
+		const clock = tm && typeof tm.format === 'function' ? tm : dt;
 		const record = {
 			cid: cid === undefined ? null : cid,   // 保留与命盘库记录的关联:恢复后「保存/更新」仍指向同一记录,不生副本
-			birth: dt.format('YYYY-MM-DD HH:mm:ss'),
+			birth: `${dt.format('YYYY-MM-DD')} ${clock.format('HH:mm:ss')}`,
 			ad: dt.ad !== undefined ? dt.ad : 1,
 			zone: dt.zone,
 			lat: fieldValue(fields, 'lat'),
@@ -85,7 +91,7 @@ export function buildBootChartRecord(fields, currentTab, currentSubTab, opts){
 			}
 		});
 		// pinned 显式写进快照:新快照里钉住的与旧版快照(恒带三键、没有这个标志)同形,载入端靠它分得出
-		const out = { at: Date.now(), currentTab: currentTab || null, currentSubTab: currentSubTab || null, record, pinned };
+		const out = { at: Date.now(), currentTab: currentTab || null, currentSubTab: currentSubTab || null, record, pinned, clockFromTime: true, [CLASSICAL_DEFAULTS_REV_KEY]: CLASSICAL_DEFAULTS_REV };
 		if(userKeys.length){ out.dayBoundaryUserOverride = { after23: userKeys.indexOf('after23NewDay') >= 0, lateZi: userKeys.indexOf('lateZiHourUseNextDay') >= 0 }; }
 		// 关联了命盘库:记下此刻库里那条的更新时间(指纹)。载入时库里那条已不是这一版(恢复 / 导入整条替换、
 		// 界面外改了档案)→ 改用库里那条重放,不拿快照里的旧版盖回去
@@ -131,6 +137,23 @@ export function saveBootChartSnapshot(fields, currentTab, currentSubTab, opts){
 	});
 }
 
+/** 早先的快照把没动过的「此刻」盘记成了当天 00:00:00(时刻丢了、找不回来):没有 clockFromTime 标志、不关联命盘库、没起名、
+ *  时刻恰是零点整 = 这种坏快照 → 不拿它重放(照没有快照处理,起「此刻」盘);否则每次重开都把那张零点盘续命下去。 */
+export function isClocklessNowSnapshot(snap){
+	if(!snap || !snap.record || snap.clockFromTime){ return false; }
+	const { cid, name, birth } = snap.record;
+	const blank = (v)=>v === undefined || v === null || `${v}` === '';
+	return blank(cid) && blank(name) && / 00:00:00$/.test(`${birth}`);
+}
+
+/** 快照把每个排盘键都记下:早先的快照里存着的旧出厂默认不是用户的选择(见 classicalParamSpec 的 dropSupersededDefaults)→ 去掉,
+ *  重放时跟随现在的默认。换成库里那条重放的快照(fromLibrary)不动 —— 记录里写明的值就是它自己的。 */
+export function dropSnapshotSupersededDefaults(snap){
+	if(!snap || typeof snap !== 'object' || !snap.record || typeof snap.record !== 'object' || snap.fromLibrary){ return snap; }
+	const record = dropSupersededDefaults(snap.record, snap[CLASSICAL_DEFAULTS_REV_KEY]);
+	return record === snap.record ? snap : { ...snap, record };
+}
+
 /** 旧版快照(没有 pinned 标志:不论当时钉没钉住都无条件带日界 / 晚子时 / 时间算法三键)按「当时其实钉没钉住」归一:
  *  · 不关联命盘库(cid 空):命类页签 = 此刻 / 新命盘,本就跟随全局 → 按不钉住还原;卜类页签 = 看的是事盘、三键是事盘自己的 → 维持原样;
  *  · 关联了命盘库:看库里那条记录自己带不带这三键(载入它时就按这个判钉不钉住)—— 不带、且快照的出生时刻与它一致 = 当时没钉住,
@@ -148,7 +171,7 @@ export function normalizeLegacyBootSnapshot(snap, lookup){
 		try{ lib = (typeof lookup === 'function' ? lookup : getLocalChart)(cid); }catch(e){ lib = null; }
 		if(!lib || recordPinsDayBoundary(lib)){ return snap; }
 		// 出生时刻要与库里那条对得上才去钉:事盘叠在命盘之上时快照的 cid 仍是之前那张命盘,三键却是事盘自己的口径
-		const sameBirth = `${lib.birth || ''}`.slice(0, 16) === `${snap.record.birth || ''}`.slice(0, 16);
+		const sameBirth = minuteKeyOf(lib.birth) === minuteKeyOf(snap.record.birth);
 		if(!sameBirth){ return snap; }
 	}
 	const record = { ...snap.record };
@@ -231,10 +254,10 @@ export function loadBootChartSnapshot(){
 		if(!snap || !snap.record || !snap.record.birth || typeof snap.at !== 'number'){
 			return null;
 		}
-		if(Date.now() - snap.at > MAX_AGE_MS){
+		if(Date.now() - snap.at > MAX_AGE_MS || isClocklessNowSnapshot(snap)){
 			return null;
 		}
-		return normalizeLegacyBootSnapshot(reconcileBootSnapshotWithLibrary(snap));
+		return dropSnapshotSupersededDefaults(normalizeLegacyBootSnapshot(reconcileBootSnapshotWithLibrary(snap)));
 	}catch(e){
 		return null;
 	}

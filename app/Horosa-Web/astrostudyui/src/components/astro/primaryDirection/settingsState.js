@@ -1,8 +1,8 @@
 // 主限法表 · 工具条参数:各项改值、当前选值读取与规范化、预设、投影选择、失效原因、已应用参数与是否重算、起算
 // 从 AstroPrimaryDirection.js 按职责拆出的 AstroPrimaryDirection 方法:this 仍是 AstroPrimaryDirection 实例,门面里 mixinMethods(AstroPrimaryDirection, …) 原样挂回原型(与写在类里等价)。
 // 读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
-import { PD_SCHOOL_PRESETS, pdPresetOf } from '../pdSchoolPresets';
-import { SUPPORTED_PD_METHODS, SUPPORTED_PD_PROJECTIONS, SUPPORTED_PD_FRAMES, SUPPORTED_PD_FRAMEWORKS, SUPPORTED_PD_TIME_KEYS, PD_SYNC_REV, normalizePdType as normalizePdTypeValue, pickPdExtraSettings, pdExtraSettingsKey, parsePdProjectionChoice, pdSettingInertReason } from '../../../utils/primaryDirectionSync';
+import { pdPresetPatch, pdPresetOfConfig, pdProjectionPatch, pdMotionPatch, pdApplyArgs } from '../pdMethodConfig';
+import { SUPPORTED_PD_METHODS, SUPPORTED_PD_PROJECTIONS, SUPPORTED_PD_FRAMES, SUPPORTED_PD_FRAMEWORKS, SUPPORTED_PD_TIME_KEYS, PD_SYNC_REV, normalizePdType as normalizePdTypeValue, pickPdExtraSettings, pdExtraSettingsKey, pdSettingInertReason } from '../../../utils/primaryDirectionSync';
 import { createDeferredResizeObserver } from '../../../utils/deferredResizeObserver';
 import { DEFAULT_PD_METHOD, DEFAULT_PD_TIME_KEY } from './tableConfig';
 
@@ -27,6 +27,40 @@ export const settingsStateMethods = {
 		};
 		this._toolbarRO = createDeferredResizeObserver(sync);
 		this._toolbarRO.observe(el);
+		sync();
+	},
+
+	/** 表头真高观测:列名折成两行(英文「Significator」「Date (UTC)」、窄列)时表头比固定预留高,
+	 *  表体照旧按固定值算高会把分页整行挤出可视区。观测外包盒(表格重建时换表头)+ 当前表头本身(切语言只换字、盒不变)。 */
+	bindTableWrapRef(el){
+		this.tableWrapRef = el;
+		if(this._tableHeadRO){
+			try{ this._tableHeadRO.disconnect(); }catch(e){ /* noop */ }
+			this._tableHeadRO = null;
+		}
+		this._observedTableHead = null;
+		if(!el || typeof ResizeObserver === 'undefined'){
+			return;
+		}
+		const sync = ()=>{
+			const wrap = this.tableWrapRef;
+			if(!wrap || !this._tableHeadRO){ return; }
+			const head = wrap.querySelector('.ant-table-header');
+			if(head && head !== this._observedTableHead){
+				// 表格重建换了表头:先撤掉旧表头(已脱离文档,留着会连带旧表数据一直不释放)
+				if(this._observedTableHead){ try{ this._tableHeadRO.unobserve(this._observedTableHead); }catch(e){ /* noop */ } }
+				try{ this._tableHeadRO.observe(head); }catch(e){ /* noop */ }
+				this._observedTableHead = head;
+			}
+			// 布局域读数(offsetHeight),同工具栏
+			const h = head ? Math.round(head.offsetHeight || 0) : 0;
+			if(h > 0 && Math.abs(h - (this.state.tableHeaderH || 0)) > 1){
+				this.setState({ tableHeaderH: h });
+			}
+		};
+		this._tableHeadRO = createDeferredResizeObserver(sync);
+		if(!this._tableHeadRO){ return; }
+		this._tableHeadRO.observe(el);
 		sync();
 	},
 
@@ -57,28 +91,24 @@ export const settingsStateMethods = {
 	},
 
 	handlePdDirectChange(e){
-		const checked = this._checkboxChecked(e);
-		// 顺向/逆向至少保留其一,避免「两者皆关」的空向运态。
-		if(!checked && this.getSelectedPdConverse() !== 1){
-			return;
-		}
-		this.setState({ pdDirectValue: checked ? 1 : 0, });
+		this.changePdMotion('pdDirect', this._checkboxChecked(e));
 	},
 
 	handlePdConverseChange(e){
-		const checked = this._checkboxChecked(e);
-		if(!checked && this.getSelectedPdDirect() !== 1){
-			return;
-		}
-		this.setState({ pdConverseValue: checked ? 1 : 0, });
+		this.changePdMotion('pdConverse', this._checkboxChecked(e));
 	},
 
-	handlePdAntisciaChange(e){
-		this.setState({ pdAntisciaValue: this._checkboxChecked(e) ? 1 : 0, });
+	// 顺向/逆向至少保留其一,避免「两者皆关」的空向运态。
+	changePdMotion(key, checked){
+		const patch = pdMotionPatch({ pdDirect: this.getSelectedPdDirect(), pdConverse: this.getSelectedPdConverse() }, key, checked);
+		if(patch){ this.setState({ [`${key}Value`]: patch[key] }); }
 	},
 
-	handlePdTermsChange(e){
-		this.setState({ pdTermsValue: this._checkboxChecked(e) ? 1 : 0, });
+	// 「附加促发」四项与界系:patch 只带改了的那一项(见 PdTriggerChecks)
+	handlePdTriggerChange(patch){
+		const next = {};
+		Object.keys(patch || {}).forEach((key)=>{ next[`${key}Value`] = patch[key]; });
+		this.setState(next);
 	},
 
 	getSelectedPdType(){
@@ -137,7 +167,7 @@ export const settingsStateMethods = {
 
 	// 当前九维的 preset 反查(受控显示;单项被改 → 'custom')。相位点黄纬住在扩展设置里。
 	getSelectedPdPreset(){
-		return pdPresetOf({
+		return pdPresetOfConfig({
 			pdProjection: this.getSelectedPdProjection(),
 			pdFrame: this.getSelectedPdFrame(),
 			pdtype: this.getSelectedPdType(),
@@ -146,27 +176,26 @@ export const settingsStateMethods = {
 			pdTimeKey: this.getSelectedPdTimeKey(),
 			pdFramework: this.getSelectedPdFramework(),
 			pdParallel: this.state.pdParallelValue === 1 ? 1 : 0,
-			pdPromAspectLat: (this.state.pdExtraValue || {}).pdPromAspectLat,
+			pdExtra: this.state.pdExtraValue,
 		});
 	},
 
 	// 选档 = 一次性写多维(custom 不可主动选,忽略)。
 	handlePdPresetChange(preset){
-		const p = PD_SCHOOL_PRESETS[preset];
-		if(!p){
-			return;
-		}
-		this.setState((st)=>({
-			pdProjectionValue: p.pdProjection,
-			pdFrameValue: p.pdFrame,
-			pdTypeValue: p.pdtype,
-			pdDirectValue: p.pdDirect,
-			pdConverseValue: p.pdConverse,
-			pdTimeKeyValue: p.pdTimeKey,
-			pdFrameworkValue: p.pdFramework,
-			pdParallelValue: p.pdParallel,
-			pdExtraValue: pickPdExtraSettings({ ...(st.pdExtraValue || {}), pdPromAspectLat: p.pdPromAspectLat || 0 }),
-		}));
+		this.setState((st)=>{
+			const p = pdPresetPatch(preset, st.pdExtraValue);
+			return p ? {
+				pdProjectionValue: p.pdProjection,
+				pdFrameValue: p.pdFrame,
+				pdTypeValue: p.pdtype,
+				pdDirectValue: p.pdDirect,
+				pdConverseValue: p.pdConverse,
+				pdTimeKeyValue: p.pdTimeKey,
+				pdFrameworkValue: p.pdFramework,
+				pdParallelValue: p.pdParallel,
+				pdExtraValue: p.pdExtra,
+			} : null;
+		});
 	},
 
 	handlePdProjectionChange(value){
@@ -185,11 +214,10 @@ export const settingsStateMethods = {
 
 	// 选中项同时定弧算法与几何口径(只列一项的方法口径回缺省)
 	handlePdProjectionChoiceChange(value){
-		const { pdProjection, pdGeometry } = parsePdProjectionChoice(value);
-		this.setState((st)=>({
-			pdProjectionValue: pdProjection,
-			pdExtraValue: pickPdExtraSettings({ ...(st.pdExtraValue || {}), pdGeometry }),
-		}));
+		this.setState((st)=>{
+			const p = pdProjectionPatch(value, st.pdExtraValue);
+			return { pdProjectionValue: p.pdProjection, pdExtraValue: p.pdExtra };
+		});
 	},
 
 	handlePdFrameChange(value){
@@ -198,18 +226,6 @@ export const settingsStateMethods = {
 
 	handlePdFrameworkChange(value){
 		this.setState({ pdFrameworkValue: SUPPORTED_PD_FRAMEWORKS.indexOf(value) >= 0 ? value : 'aspect' });
-	},
-
-	handlePdParallelChange(e){
-		this.setState({ pdParallelValue: e.target.checked ? 1 : 0 });
-	},
-
-	handlePdRaptParallelChange(e){
-		this.setState({ pdRaptParallelValue: e.target.checked ? 1 : 0 });
-	},
-
-	handleTermsVariantChange(value){
-		this.setState({ termsVariantValue: (Number.isFinite(Number(value)) && value >= 0 && value <= 4) ? Number(value) : 0 });
 	},
 
 	handlePdTimeKeyCustomChange(value){
@@ -234,28 +250,26 @@ export const settingsStateMethods = {
 			return;
 		}
 		if(this.props.onPdConfigApply){
-			this.props.onPdConfigApply(
-				this.state.pdMethodValue,
-				this.state.pdTimeKeyValue,
-				this.getSelectedPdYears(),
-				{
-					pdtype: this.getSelectedPdType(),
-					direct: this.getSelectedPdDirect() === 1,
-					converse: this.getSelectedPdConverse() === 1,
-					antiscia: this.getSelectedPdAntiscia() === 1,
-					terms: this.getSelectedPdTerms() === 1,
-					projection: this.getSelectedPdProjection(),
-					frame: this.getSelectedPdFrame(),
-					framework: this.getSelectedPdFramework(),
-					parallel: this.getSelectedPdParallel() === 1,
-					raptParallel: this.getSelectedPdRaptParallel() === 1,
-					timeKeyCustom: this.getSelectedPdTimeKeyCustom(),
-					significators: this.state.pdSignificatorsValue,
-					promissorTypes: this.state.pdPromissorTypesValue,
-					termsVariant: this.getSelectedTermsVariant(),
-					extra: this.state.pdExtraValue,
-				}
-			);
+			this.props.onPdConfigApply(...pdApplyArgs({
+				pdMethod: this.state.pdMethodValue,
+				pdTimeKey: this.state.pdTimeKeyValue,
+				pdYears: this.getSelectedPdYears(),
+				pdtype: this.getSelectedPdType(),
+				pdDirect: this.getSelectedPdDirect(),
+				pdConverse: this.getSelectedPdConverse(),
+				pdAntiscia: this.getSelectedPdAntiscia(),
+				pdTerms: this.getSelectedPdTerms(),
+				pdProjection: this.getSelectedPdProjection(),
+				pdFrame: this.getSelectedPdFrame(),
+				pdFramework: this.getSelectedPdFramework(),
+				pdParallel: this.getSelectedPdParallel(),
+				pdRaptParallel: this.getSelectedPdRaptParallel(),
+				pdTimeKeyCustom: this.getSelectedPdTimeKeyCustom(),
+				pdSignificators: this.state.pdSignificatorsValue,
+				pdPromissorTypes: this.state.pdPromissorTypesValue,
+				termsVariant: this.getSelectedTermsVariant(),
+				pdExtra: this.state.pdExtraValue,
+			}));
 		}
 	},
 

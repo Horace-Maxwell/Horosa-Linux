@@ -144,11 +144,11 @@ describe('② 上级 + 此刻隐藏的子项同一次写', ()=>{
 		for(const c of combos){
 			const pv = await setSettings.preview({ facet: 'mount', technique: c.t, values: c.values });   // eslint-disable-line no-await-in-loop
 			const lines = `${pv && pv.after}`.split('\n');
-			const line = lines.find((l)=>l.indexOf(`${c.child.label}: `) === 0);
-			if(!line || lines.some((l)=>l.indexOf(`${c.child.name}: `) === 0)){ bad.push(`${c.t}.${c.child.name}`); continue; }
+			const line = lines.find((l)=>l.indexOf(`${c.child.label}：`) === 0);
+			if(!line || lines.some((l)=>l.indexOf(`${c.child.name}：`) === 0)){ bad.push(`${c.t}.${c.child.name}`); continue; }
 			const opts = Array.isArray(c.child.options) ? c.child.options : [];
 			const opt = opts.find((o)=>sameSettingValue(o.value, c.values[c.child.name]));
-			if(opt && opt.label && line !== `${c.child.label}: ${opt.label}`){ bad.push(`${c.t}.${c.child.name}=${line}`); }
+			if(opt && opt.label && line !== `${c.child.label}：${opt.label}`){ bad.push(`${c.t}.${c.child.name}=${line}`); }
 		}
 		expect(bad).toEqual([]);
 		// 典型:恒星黄道 + 岁差同写
@@ -167,7 +167,7 @@ describe('② 上级 + 此刻隐藏的子项同一次写', ()=>{
 			checked += 1;
 			const pv = await setSettings.preview({ facet: 'mount', technique: c.t, values: { [c.child.name]: null } });   // eslint-disable-line no-await-in-loop
 			// 同类默认里只有这一项时删完会变空,预览另起一行写「执行会被拒」;这里只看设置项那一行
-			if(`${pv && pv.after}`.split('\n')[0] !== `${c.child.label}: (删除,回到不设)`){ bad.push(`${c.t}.${c.child.name}:${pv && pv.after}`); }
+			if(`${pv && pv.after}`.split('\n')[0] !== `${c.child.label}：(删除，回到不设)`){ bad.push(`${c.t}.${c.child.name}:${pv && pv.after}`); }
 		}
 		expect(checked).toBeGreaterThan(20);
 		expect(bad).toEqual([]);
@@ -180,7 +180,7 @@ describe('③ 执行后的回包 / 动作条摘要 / 账本', ()=>{
 		const r = await runTool('set_settings', { facet: 'mount', technique: c.t, values: c.values }, ctx());
 		expect(r.ok).toBe(true);
 		const where = settingFacetTitle('mount', c.t);
-		expect(r.summary).toBe(`改设置 ${where}:${c.parent.label}、${c.child.label}`);
+		expect(r.summary).toBe(`改设置 ${where}：${c.parent.label}、${c.child.label}`);
 		expect(r.summary).not.toMatch(/mount|siderealAyanamsa/);
 		expect(r.message).toContain(`${c.child.label}[siderealAyanamsa]`);
 		expect(r.message).not.toMatch(/^已修改 mount/);
@@ -203,7 +203,7 @@ describe('③ 执行后的回包 / 动作条摘要 / 账本', ()=>{
 		const r = await runTool('load_record_into_workspace', { cid: chart.cid, technique: 'bazi' }, ctx());
 		expect(r.ok).toBe(true);
 		expect(r.summary).toBe('载入命盘 甲 → 八字');
-		expect(r.message).toBe('已载入命盘「甲」,已切到八字[bazi]');
+		expect(r.message).toBe('已载入命盘「甲」，已切到八字[bazi]');
 		expect(r.data.tab).toBe('bazi');   // 回包 data 不变
 		expect(listActions().find((a)=>a.tool === 'load_record_into_workspace').summary).toBe('载入命盘 甲 → 八字');
 	});
@@ -245,7 +245,7 @@ describe('④ 起卦输入锁只拦写具体值', ()=>{
 		expect(r.ok).toBe(true);
 		expect(getMountTechniqueDefault('indiachart')).toEqual({ indiaSthiraStart: 'lagna' });
 	});
-	it('🔴 金口诀地分:写回「自动」/ 删掉放行,写具体地支照拒;拒绝话术指向按结果建事盘(cast_divination_case 已收金口诀地分)', async ()=>{
+	it('🔴 金口诀地分：写回「自动」/ 删掉放行,写具体地支照拒;拒绝话术指向按结果建事盘(cast_divination_case 已收金口诀地分)', async ()=>{
 		saveMountTechniqueDefaults('jinkou', { diFen: '午' });
 		const bad = await runTool('set_settings', { facet: 'mount', technique: 'jinkou', values: { diFen: '子' } }, ctx());
 		expect([bad.code, /起卦输入/.test(bad.message), /cast_divination_case/.test(bad.message), /传 null/.test(bad.message), /diFen 写 "auto"/.test(bad.message)]).toEqual(['E_SETTING_KEY_NOT_ALLOWED', true, true, true, true]);
@@ -263,7 +263,7 @@ describe('④ 起卦输入锁只拦写具体值', ()=>{
 		const dh = describeFacet('mount', 'jinkou').items.find((x)=>x.key === 'diFen');
 		expect(dh.hint).toMatch(/写回「自动（按占时支）」\("auto"\)= 回到自动/);
 	});
-	it('🔴 cast_technique:金口诀覆盖写「auto」= 不覆盖,照常起盘;写具体地支照拒', async ()=>{
+	it('🔴 cast_technique:金口诀覆盖写「auto」= 不覆盖，照常起盘;写具体地支照拒', async ()=>{
 		saveMountTechniqueDefaults('jinkou', { diFen: '午' });
 		const ok = await runTool('cast_technique', { technique: 'jinkou', source: timepoint, options: { diFen: 'auto' } }, ctx());
 		expect(ok.ok).toBe(true);
@@ -333,10 +333,10 @@ describe('⑤ 技法页保存的设置(facet=page)同样锁起卦输入', ()=>{
 		const rv = await runTool('set_settings', { facet: 'page', technique: 'tarot', values: { useReversals: false } }, ctx());
 		expect(rv.ok).toBe(true);
 	});
-	it('五兆起例写回缺省那一档(干支起盘,按时间)放行', async ()=>{
+	it('五兆起例写回缺省那一档(干支起盘，按时间)放行', async ()=>{
 		await preparePageFacet('wuzhao');
 		const r = await runTool('set_settings', { facet: 'page', technique: 'wuzhao', values: { mode: 'ganzhi' } }, ctx());
 		expect(r.ok).toBe(true);
-		expect(r.summary).toBe('改设置 技法页·五兆:起盘方式');   // 页面面设置项显示中文名(同名齿轮字段标签)
+		expect(r.summary).toBe('改设置 技法页·五兆：起盘方式');   // 页面面设置项显示中文名(同名齿轮字段标签)
 	});
 });

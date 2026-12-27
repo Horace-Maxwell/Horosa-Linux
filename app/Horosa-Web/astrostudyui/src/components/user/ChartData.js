@@ -11,7 +11,8 @@ import GeoCoordModal from '../amap/GeoCoordModal';
 import { applyDstToFields } from '../../utils/timezone';
 import { applyGeoNameToFields } from '../../utils/geoName';
 import DstZoneIndicator from '../comp/DstZoneIndicator';
-import { XQButton, XQInput, XQSelect, XQTextArea } from '../xq-ui';
+import { XQButton, XQCheckbox, XQInput, XQSelect, XQTextArea } from '../xq-ui';
+import { RODDEN_NO_TIME, isBirthTimeUnknown } from '../../utils/birthTimeKnown';
 import RecordRevisionsModal from '../common/RecordRevisionsModal';
 import { RecordJournalModal } from '../common/RecordToolsModals';
 import { listLocalCharts, upsertLocalChart } from '../../utils/localcharts';
@@ -43,6 +44,7 @@ export default class ChartData extends Component{
 		this.changePos = this.changePos.bind(this);
 		this.changeMemo = this.changeMemo.bind(this);
 		this.changeRodden = this.changeRodden.bind(this);
+		this.changeTimeUnknown = this.changeTimeUnknown.bind(this);
 		this.changeRelation = this.changeRelation.bind(this);
 		this.changeSourceNote = this.changeSourceNote.bind(this);
 		this.changeLat = this.changeLat.bind(this);
@@ -122,6 +124,31 @@ export default class ChartData extends Component{
 			flds.rodden = { name: ['rodden'], value: null };
 		}
 		this.setValue('rodden', val === undefined ? null : val);
+	}
+
+	// 「不知道出生时辰」:勾上 = 时间改成正午、可信度记 X;去掉 = 两样都还原成勾之前的
+	changeTimeUnknown(e){
+		const flds = this.state.fields;
+		if(e.target.checked){
+			const had = flds.birth.value;
+			this.beforeUnknown = { birth: had && had.clone ? had.clone() : had, rodden: flds.rodden ? flds.rodden.value : null };
+			if(had && had.clone){
+				const noon = had.clone();
+				noon.setTime(12, 0, 0);
+				flds.birth.value = noon;
+			}
+			this.changeRodden(RODDEN_NO_TIME);
+			return;
+		}
+		const prev = this.beforeUnknown;
+		this.beforeUnknown = null;
+		if(prev && prev.birth && prev.birth.clone && flds.birth.value && flds.birth.value.clone){
+			// 只还原钟点:勾上之后又改过日期的,日期照新的
+			const back = flds.birth.value.clone();
+			back.setTime(prev.birth.hour, prev.birth.minute, prev.birth.second);
+			flds.birth.value = back;
+		}
+		this.changeRodden(prev && prev.rodden && prev.rodden !== RODDEN_NO_TIME ? prev.rodden : null);
 	}
 
 	changeRelation(val){
@@ -289,6 +316,12 @@ export default class ChartData extends Component{
 					</Col>
 				</Row>
 				<QuickTimeInput value={flds.birth.value} zone={flds.zone ? flds.zone.value : undefined} onCommit={this.quickBirth} />
+				<div style={{ marginTop: 8 }}>
+					<XQCheckbox checked={isBirthTimeUnknown(flds)} onChange={this.changeTimeUnknown}>不知道出生时辰</XQCheckbox>
+					{isBirthTimeUnknown(flds) ? (
+						<div style={{ marginTop: 4, color: 'var(--horosa-muted)', fontSize: 'var(--horosa-fs-caption)' }}>先按正午起盘，时柱、上升和宫位会标出不可靠</div>
+					) : null}
+				</div>
 				<DstZoneIndicator fields={flds} marginTop={10} onApply={this.applySuggestedZone} />
 				<Row gutter={12} style={{marginTop: margintop}}>
 					<Col span={8}>
@@ -305,8 +338,8 @@ export default class ChartData extends Component{
 							<Col span={24}>
 								<XQSelect value={flds.gender.value} onChange={this.changeGender} style={{width: '100%'}}>
 									<Option value={-1}>未知</Option>
-									<Option value={0}>女</Option>
-									<Option value={1}>男</Option>
+									<Option value={0}><span data-horosa-i18n="gender">女</span></Option>
+									<Option value={1}><span data-horosa-i18n="gender">男</span></Option>
 								</XQSelect>
 							</Col>
 						</Row>
@@ -405,7 +438,7 @@ export default class ChartData extends Component{
 						<Row>
 							<Col span={24}>资料出处：</Col>
 							<Col span={24}>
-								<XQInput placeholder='如:出生证/家谱/口述' value={flds.sourceNote ? flds.sourceNote.value : null} onChange={this.changeSourceNote} />
+								<XQInput placeholder='如：出生证/家谱/口述' value={flds.sourceNote ? flds.sourceNote.value : null} onChange={this.changeSourceNote} />
 							</Col>
 						</Row>
 					</Col>
@@ -436,8 +469,8 @@ export default class ChartData extends Component{
 						    仅编辑已存盘(有 cid)时显示;新建盘尚无历史/日志。 */}
 						{flds.cid && flds.cid.value ? (
 							<span style={{ marginLeft: 8 }}>
-								<XQButton onClick={()=>this.setState({ revisionsOpen: true })} title='查看该盘历史版本(每次修改自动留存最近 10 版),可恢复为副本'>历史版本</XQButton>
-								<XQButton style={{ marginLeft: 8 }} onClick={()=>this.setState({ journalOpen: true })} title='断事日志:多条带时间戳的跟进记录,随记录导出/备份全链保留'>断事日志</XQButton>
+								<XQButton onClick={()=>this.setState({ revisionsOpen: true })} title='查看该盘历史版本(每次修改自动留存最近 10 版)，可恢复为副本'>历史版本</XQButton>
+								<XQButton style={{ marginLeft: 8 }} onClick={()=>this.setState({ journalOpen: true })} title='断事日志：多条带时间戳的跟进记录，随记录导出/备份全链保留'>断事日志</XQButton>
 							</span>
 						) : null}
 					</Col>

@@ -83,7 +83,7 @@ describe('七政 · 右栏事实层 buildGuolaoMoiraInfoFacts(无头可算)', ()
 		expect(minor).toMatch(/小限\(37岁\)：.+（[子丑寅卯辰巳午未申酉戌亥]）/);
 		const month = buildGuolaoLimitCalcSection(facts({ minorLimitType: 'month' }));
 		expect(month).toContain('◆ 行运法实算 · 月限');
-		expect(month).toContain('生月12');   // 己丑月 = 十二月(月建口径)
+		expect(month).toContain('到生月（12 月）');   // 己丑月 = 十二月(月建口径)
 		const tong = buildGuolaoLimitCalcSection(facts({ minorLimitType: 'tong', tongxianBase: 'gu9' }));
 		expect(tong).toContain('◆ 行运法实算 · 童限（基数古九岁）');
 		expect(tong).toMatch(/童限顺排：.+→.+；出童限\(约\)：[\d.]+ 岁/);

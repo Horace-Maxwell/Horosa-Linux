@@ -17,11 +17,11 @@ function sectorPath(cx, cy, rIn, rOut, deg0, deg1) {
 	return `M ${ax} ${ay} A ${rOut} ${rOut} 0 ${large} 1 ${bx} ${by} L ${c2x} ${c2y} A ${rIn} ${rIn} 0 ${large} 0 ${dx} ${dy} Z`;
 }
 const FILL = {
-	good: 'var(--fs-good-bg,rgba(46,156,90,.18))',
-	bad: 'var(--fs-bad-bg,rgba(192,57,43,.18))',
-	neutral: 'var(--fs-tile,rgba(127,140,170,.06))',
+	good: 'var(--fs-good-bg)',
+	bad: 'var(--fs-bad-bg)',
+	neutral: 'var(--fs-tile)',
 };
-const TEXT = { good: 'var(--fs-good,#2e9c5a)', bad: 'var(--fs-bad,#c0392b)', neutral: 'var(--fs-muted,#9aa)' };
+const TEXT = { good: 'var(--fs-good)', bad: 'var(--fs-bad)', neutral: 'var(--fs-muted)' };
 
 const RINGS = [
 	{ key: 'chuanshan', label: '穿山七十二龙', cells: CHUANSHAN_72, r0: 0.52, r1: 0.68 },
@@ -38,7 +38,7 @@ export default function XianfaRing({ deg = null, size = 560 }) {
 
 	return (
 		<svg role="group" aria-label="三合线法环" viewBox={`0 0 ${size} ${size}`} width="100%" style={{ maxWidth: size, display: 'block' }} className="horosa-fs-xianfa">
-			<circle cx={cx} cy={cy} r={R} fill="var(--horosa-surface,rgba(127,140,170,.045))" />
+			<circle cx={cx} cy={cy} r={R} fill="var(--horosa-surface)" />
 			{RINGS.map((ring)=>{
 				const rIn = ring.r0 * R; const rOut = ring.r1 * R;
 				const width = rOut - rIn;
@@ -54,36 +54,36 @@ export default function XianfaRing({ deg = null, size = 560 }) {
 							return (
 								<g key={`${ring.key}-${i}`}>
 									<path d={sectorPath(cx, cy, rIn, rOut, c.deg0, c.deg1)}
-										fill={hit ? 'var(--fs-xiang,rgba(216,173,99,.34))' : (FILL[c.jx] || FILL.neutral)}
-										stroke="var(--fs-grid,rgba(127,140,170,.22))" strokeWidth={0.5} />
+										fill={hit ? 'var(--fs-xiang)' : (FILL[c.jx] || FILL.neutral)}
+										stroke="var(--fs-grid)" strokeWidth={0.5} />
 									<RadialText cx={cx} cy={cy} rIn={rIn + width * 0.1} rOut={rOut - width * 0.1} deg={mid}
-										text={c.label} fs={hit ? fs + 1 : fs} fill={hit ? 'var(--fs-gold,#b8862f)' : (TEXT[c.jx] || TEXT.neutral)}
+										text={c.label} fs={hit ? fs + 1 : fs} fill={hit ? 'var(--fs-gold)' : (TEXT[c.jx] || TEXT.neutral)}
 										weight={hit ? 800 : 520} />
 								</g>
 							);
 						})}
-						<circle cx={cx} cy={cy} r={rOut} fill="none" stroke="var(--fs-grid,rgba(127,140,170,.3))" strokeWidth={0.8} />
+						<circle cx={cx} cy={cy} r={rOut} fill="none" stroke="var(--fs-grid)" strokeWidth={0.8} />
 					</g>
 				);
 			})}
-			<circle cx={cx} cy={cy} r={0.52 * R} fill="var(--horosa-surface-raised,rgba(255,255,255,.55))"
-				stroke="var(--fs-grid,rgba(127,140,170,.24))" strokeWidth={0.9} />
-			<circle cx={cx} cy={cy} r={R} fill="none" stroke="var(--fs-gold,#c0883a)" strokeWidth={1.4} strokeOpacity={0.55} />
+			<circle cx={cx} cy={cy} r={0.52 * R} fill="var(--horosa-surface-raised)"
+				stroke="var(--fs-grid)" strokeWidth={0.9} />
+			<circle cx={cx} cy={cy} r={R} fill="none" stroke="var(--fs-gold)" strokeWidth={1.4} strokeOpacity={0.55} />
 			{/* 中心图例 */}
-			<text x={cx} y={cy - size * 0.075} fontSize={Math.round(size * 0.032)} textAnchor="middle" fontWeight={720} fill="var(--fs-text,#aaa)">三合线法</text>
+			<text x={cx} y={cy - size * 0.075} fontSize={Math.round(size * 0.032)} textAnchor="middle" fontWeight={720} fill="var(--fs-text)">三合线法</text>
 			{RINGS.map((ring, i)=>(
-				<text key={ring.key} x={cx} y={cy - size * 0.02 + i * size * 0.038} fontSize={Math.round(size * 0.024)} textAnchor="middle" fill="var(--fs-muted,#9aa)">{ring.label}</text>
+				<text key={ring.key} x={cx} y={cy - size * 0.02 + i * size * 0.038} fontSize={Math.round(size * 0.024)} textAnchor="middle" fill="var(--fs-muted)">{ring.label}</text>
 			))}
 			{hasDeg ? (
-				<text x={cx} y={cy + size * 0.115} fontSize={Math.round(size * 0.03)} textAnchor="middle" fontWeight={760} fill="var(--fs-gold,#b8862f)">{d.toFixed(1)}°</text>
+				<text x={cx} y={cy + size * 0.115} fontSize={Math.round(size * 0.03)} textAnchor="middle" fontWeight={760} fill="var(--fs-gold)">{d.toFixed(1)}°</text>
 			) : (
-				<text x={cx} y={cy + size * 0.115} fontSize={Math.round(size * 0.022)} textAnchor="middle" fill="var(--fs-muted,#9aa)">填坐山度数以定格</text>
+				<text x={cx} y={cy + size * 0.115} fontSize={Math.round(size * 0.022)} textAnchor="middle" fill="var(--fs-muted)">填坐山度数以定格</text>
 			)}
 			{/* 游标自内环起（不穿过中心图例）。 */}
 			{hasDeg ? (()=>{ const [x, y] = polar(cx, cy, R, d); const [ix, iy] = polar(cx, cy, 0.52 * R, d); return (
 				<g>
-					<line x1={ix} y1={iy} x2={x} y2={y} stroke="var(--fs-bad,#c0392b)" strokeWidth={1.3} strokeOpacity={0.85} />
-					<circle cx={x} cy={y} r={3} fill="var(--fs-bad,#c0392b)" />
+					<line x1={ix} y1={iy} x2={x} y2={y} stroke="var(--fs-bad)" strokeWidth={1.3} strokeOpacity={0.85} />
+					<circle cx={x} cy={y} r={3} fill="var(--fs-bad)" />
 				</g>
 			); })() : null}
 		</svg>

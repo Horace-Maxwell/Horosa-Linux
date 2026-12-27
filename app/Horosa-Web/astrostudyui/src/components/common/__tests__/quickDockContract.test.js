@@ -67,6 +67,14 @@ describe('QuickDockBar 组件契约(本盘动作栏:全站三组同序)', () => 
 		expect(b).toContain('时间卦');
 	});
 
+	test('还没存时,「当前」那一格说的是这一页存的东西:风水是一套房子,姓名是一个名字,其余是一课', () => {
+		const text = (page)=>renderToStaticMarkup(<QuickDockBar page={page} primary={{ key: 'p', label: '起', onClick: ()=>{} }} save={()=>{}} />);
+		expect(text('fengshui')).toContain('这套房子还没存');
+		expect(text('fengshui')).not.toContain('这一课还没存');
+		expect(text('xingming')).toContain('这个名字还没存');
+		expect(text('taixuan')).toContain('这一课还没存');
+	});
+
 	test('本法动作超过 4 个折进「更多」;按钮总数 ≤ 9', () => {
 		const html = renderToStaticMarkup(<QuickDockBar page="jieqi" kind="tool" extras={[1, 2, 3, 4, 5, 6].map((i)=>({ key: `e${i}`, label: `动词${i}`, needsResult: false, onClick: ()=>{} }))} />);
 		expect(html).toContain('更多');
@@ -264,6 +272,17 @@ describe('全站快捷栏静态契约(源码扫描)', () => {
 			const dockSpan = src.slice(src.indexOf('QuickDockBar'));
 			expect(dockSpan.includes('save={')).toBe(false);
 		});
+	});
+
+	test('起的不是当前命盘的页签:左下那颗按钮照样在,写这一页自己的盘(换页签底栏不移)', () => {
+		const own = renderToStaticMarkup(<QuickDockBar page="auxchart" hasResult chip={{ page: 'horary', unsaved: '这张盘还没存' }} note={()=>{}} />);
+		const natal = renderToStaticMarkup(<QuickDockBar page="auxchart" hasResult note={()=>{}} />);
+		[own, natal].forEach((h)=>{ expect(h).toContain('horosa-quick-current'); expect(h).toContain('同盘看'); });
+		expect(own).toContain('点开可载入存过的事盘');
+		expect(own).not.toContain('当前命盘');
+		expect(own).not.toContain('存为事盘');
+		// 辅盘没有哪个页签把这颗按钮整个拿掉
+		expect(read(path.join(COMPONENTS_DIR, 'auxchart/AuxChartMain.js'))).not.toMatch(/chip=\{(false|[^}]*<\s*0)/);
 	});
 
 	test('cnyibu 九子页均自述 getQuickDockConfig,容器零硬编码分支(tarot 已升一级,独立自渲另测)', () => {

@@ -14,6 +14,7 @@
 import fcntl, os, socket, sys, tempfile, time
 
 STALE_SEC = 600
+PORT_MAX = 65535
 
 
 def claim_root():
@@ -57,7 +58,7 @@ def claim(lo, hi, owner):
 
 
 def _claim_locked(root, lo, hi, owner):
-    for port in range(lo, hi + 1):
+    for port in range(lo, min(hi, PORT_MAX) + 1):   # 区间止点可能越过最大端口号
         if not _bindable(port):
             continue
         d = os.path.join(root, f"horosa-port-claim.{port}")
@@ -148,8 +149,10 @@ def self_test():
     with tempfile.TemporaryDirectory() as td:
         os.environ["HOROSA_PORT_CLAIM_DIR"] = td
         s = socket.socket(); s.bind(("127.0.0.1", 0)); base = s.getsockname()[1]; s.close()
+        base = min(base, PORT_MAX - 100)   # 系统给的口可能贴着上限,后面还要用到 base + 60
         lo, hi = base, base + 40
         me = os.getpid()
+        assert claim(PORT_MAX + 1, PORT_MAX + 5, me) is None, "越过最大端口号的区间:没有可用的口,不报错"
         a = claim(lo, hi, me); b = claim(lo, hi, me)
         assert a and b and a != b, (a, b)          # 同一区间连挑两次:第二次跳过已占的口
         busy = socket.socket(); busy.bind(("127.0.0.1", a + 0)); busy.listen(1)

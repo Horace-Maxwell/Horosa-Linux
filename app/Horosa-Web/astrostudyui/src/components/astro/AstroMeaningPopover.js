@@ -1,13 +1,29 @@
 import { cloneElement, isValidElement, useCallback, useMemo, } from 'react';
 import { Popover } from 'antd';
-import { currentScriptMode, toDisplayScript, UI_EN } from '../../utils/scriptMode';
+import { currentScriptMode, toDisplayScript } from '../../utils/scriptMode';
+import { isUiPhraseMode, useUiScriptMode } from '../../utils/uiEnglish';
 
-// 英文档:释义长文在渲染前整行换(渲染后一行会拆成粗体 / 正文几个节点,逐节点就对不上整行的译文);
+// 英文 / 日文档:释义长文在渲染前整行换(渲染后一行会拆成粗体 / 正文几个节点,逐节点就对不上整行的译文);
 // 没有整行译文的行原样交给页面的逐节点转换。数据本身不动(导出 / AI 仍是中文)。
 const MEANING_SCOPE = 'astromeaning';
+// 「辰——露牙，…」:支名加象,日文词表只收后半句
+const JA_BRANCH = /^([子丑寅卯辰巳午未申酉戌亥])——(.+?)。?$/;
+// { html } = 已排好加粗与重点色的一行(奇门象意):原样放,由页面按说明自带的分区逐段换
+function isHtmlLine(line){
+	return !!line && typeof line === 'object' && typeof line.html === 'string';
+}
 function displayLine(line){
-	if(currentScriptMode() !== UI_EN){ return line; }
-	return toDisplayScript(line, MEANING_SCOPE);
+	if(isHtmlLine(line) || !isUiPhraseMode()){ return line; }
+	// 行首的粗体小题(「**其吉：**…」)是排版时加的,词表收的是不带「**」的整句:先按整句查,查不到再小题、正文各查各的
+	const m = /^\*\*([^*]+[：:])\*\*(.+)$/.exec(`${line}`);
+	const z = m ? null : JA_BRANCH.exec(`${line}`);
+	if(z && currentScriptMode() === 'ja'){ return `${z[1]}——${toDisplayScript(z[2], MEANING_SCOPE).replace(/。?$/, '。')}`; }
+	if(!m){ return toDisplayScript(line, MEANING_SCOPE); }
+	const whole = toDisplayScript(m[1] + m[2], MEANING_SCOPE);
+	const cut = whole.search(/[：:]/);
+	if(cut > 0 && !(currentScriptMode() === 'en' && /[\u3400-\u9fff]/.test(whole))){ return `**${whole.slice(0, cut + 1)}**${whole.slice(cut + 1)}`; }
+	const head = toDisplayScript(m[1], MEANING_SCOPE);
+	return `**${head}**${/[a-z]:$/.test(head) ? ' ' : ''}${toDisplayScript(m[2], MEANING_SCOPE)}`;
 }
 
 function normalizeTip(tip){
@@ -29,7 +45,7 @@ function normalizeTip(tip){
 	if(typeof tip === 'object'){
 		const title = tip.title ? `${tip.title}` : '';
 		const tips = Array.isArray(tip.tips)
-			? tip.tips.map((item)=>`${item}`)
+			? tip.tips.map((item)=>(isHtmlLine(item) ? item : `${item}`))
 			: (tip.tips !== undefined && tip.tips !== null && tip.tips !== ''
 				? [`${tip.tips}`]
 				: []);
@@ -56,6 +72,9 @@ function stripHeadingText(line){
 function isHeadingLine(line){
 	return /^#+\s+/.test(`${line || ''}`.trim());
 }
+
+// 正文一行的样式
+const LINE_STYLE = {marginBottom: 3, fontSize: 13, lineHeight: '21px', color: 'var(--horosa-text, #262626)', whiteSpace: 'pre-wrap'};
 
 function renderInlineBold(text, keyPrefix = 'txt'){
 	const str = `${text || ''}`;
@@ -91,6 +110,16 @@ export function renderMeaningContent(tip){
 	}
 	const tipLines = normalizedTip.tips;
 	tipLines.forEach((line, idx)=>{
+		if(isHtmlLine(line)){
+			lines.push((
+				<div
+					key={`html_${idx}`}
+					style={LINE_STYLE}
+					dangerouslySetInnerHTML={{ __html: line.html }}
+				/>
+			));
+			return;
+		}
 		const oneLine = `${line || ''}`;
 		const trimmed = oneLine.trim();
 		if(trimmed === '=='){
@@ -117,7 +146,7 @@ export function renderMeaningContent(tip){
 		lines.push((
 			<div
 				key={`line_${idx}`}
-				style={{marginBottom: 3, fontSize: 13, lineHeight: '21px', color: 'var(--horosa-text, #262626)', whiteSpace: 'pre-wrap'}}
+				style={LINE_STYLE}
 			>
 				{renderInlineBold(oneLine, `line_${idx}`)}
 			</div>
@@ -126,10 +155,14 @@ export function renderMeaningContent(tip){
 	if(lines.length === 0){
 		return null;
 	}
+	// 释义自带英文对照分区的(奇门象意说明框),根节点标上;其余照所在页取
+	const i18nScope = typeof rawTip.i18n === 'string' && rawTip.i18n ? rawTip.i18n : undefined;
+	// hug:条目都是短行的说明(奇门象意)按内容收窄,与奇门页那张同宽窄;长文释义仍是定宽
 	return (
 		<div
+			data-horosa-i18n={i18nScope}
 			style={{
-				width: 560,
+				width: rawTip.hug ? 'max-content' : 560,
 				maxWidth: 'min(560px, calc(100 * var(--horosa-lvw, 1vw) - 28px))',
 				maxHeight: 'min(460px, calc(100 * var(--horosa-lvh, 1vh) - 28px))',
 				overflowY: 'auto',
@@ -195,9 +228,15 @@ export function wrapWithMeaning(node, enabled, tip){
 	if(!enabled || !tip){
 		return node;
 	}
-	const content = renderMeaningContent(tip);
-	if(!content){
+	if(!normalizeTip(tip)){
 		return node;
 	}
-	return <MeaningPopoverTrigger node={node} content={content} />;
+	// 气泡内容是渲染时按当前界面语言换好的字(显示层不记原文、切档还原不了):做成订语言的小组件,
+	// 宿主不必各自订阅,切到任一档气泡里的释义都跟着重画
+	return <MeaningPopoverTrigger node={node} content={<MeaningContent tip={tip} />} />;
+}
+
+function MeaningContent({ tip }){
+	useUiScriptMode();
+	return renderMeaningContent(tip);
 }

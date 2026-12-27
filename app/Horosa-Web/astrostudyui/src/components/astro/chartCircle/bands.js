@@ -6,6 +6,8 @@ import * as AstroConst from '../../../constants/AstroConst';
 import * as AstroText from '../../../constants/AstroText';
 import { splitDegree } from '../AstroHelper';
 import { creatTooltip } from '../../../utils/helper';
+import { markChartRing } from '../../../utils/chartBodyMarks';
+import { tangentHalf } from '../../../utils/circleSpread';
 import { appendPerCharText } from '../../graph/GraphHelper';
 import { buildSignMeaningTip } from '../AstroMeaningData';
 import { minuteInk, DARK_SIGN_FILL_OPACITY, getChartLayerFillOpacity } from './displayStyle';
@@ -23,6 +25,7 @@ export const bandMethods = {
 		let txtPosR = r - rStep / 2 - this.TxtOffsetTop;
 
 		let signs = svg.append('g');
+		markChartRing(signs.node());
 		const signStep = 30 * Math.PI / 180;
 		for(let i=0; i<12; i++){
 			let ang = 30 * i;
@@ -155,9 +158,17 @@ export const bandMethods = {
 		let txtPosR = r - rStep / 2 - this.TxtOffsetTop;
 		const textAngle = house1Ang !== undefined && house1Ang !== null ? 90 - house1Ang : 0;
 		let band = svg.append('g');
+		// 度 / 座 / 分沿圈排开:至少 3.6°,盘小的时候按字的实际大小再拉开,不许压在一起。字框半长(px):座 10×11、度 一位 7 两位 10.5、分 一位 5 两位 7
+		const turn = -textAngle * Math.PI / 180;
+		const cuspStep = (lon, text, isDegree)=>{
+			const ang = lon * Math.PI / 180, two = text.length > 2;
+			const need = tangentHalf(ang, turn, 10, 11) + tangentHalf(ang, turn, isDegree ? (two ? 10.5 : 7) : (two ? 7 : 5), isDegree ? 7 : 4.5) + 1.5;
+			return Math.max(3.6, need / txtPosR * 180 / Math.PI);
+		};
 
 		band.append('circle')
 			.attr('r', r)
+			.each(function markRing(){ markChartRing(this); })
 			.attr('fill', 'none')
 			.attr('stroke', AstroConst.AstroColor.Stroke)
 			.attr('stroke-width', 1.35);
@@ -242,7 +253,7 @@ export const bandMethods = {
 					let ang = house.lon;
 					if(idx !== centeridx){
 						let deltaIdx = centeridx - idx;
-						ang = ang + deltaIdx * 3.6;
+						ang = ang + deltaIdx * cuspStep(house.lon, d, idx === 0);
 					}
 					let rad = ang * Math.PI / 180;
 					let x = -txtPosR * Math.sin(rad);

@@ -1,12 +1,7 @@
 import * as d3 from 'd3';
 import * as AstroConst from '../../constants/AstroConst';
-import {randomStr, formatDate} from '../../utils/helper';
-import { drawTextH, } from '../graph/GraphHelper';
-import Gua from './Gua';
 import YinYao from './YinYao';
 import YangYao from './YangYao';
-import TextTable from '../graph/TextTable';
-import { randYao, setupYao, ZiList, HourZi, getXunEmpty} from './GuaConst';
 
 export default class GuaChart {
     // bgColor / color 按访问时读当前调色板(切明暗后重画即新色);显式赋值仍优先 —— 构造期 this.x = AstroColor.y 会把旧主题的色存进实例

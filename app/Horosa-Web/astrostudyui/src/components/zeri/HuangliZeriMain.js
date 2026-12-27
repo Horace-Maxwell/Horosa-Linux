@@ -1,28 +1,29 @@
 // 择日页子技法宿主:内嵌完整 <HuangLiMain>(techniqueScope='huanglizeri' 独立快照槽,
-// 与 calendar 聚合实例 keep-alive 并存互不竞写——奇门 scope 化同律),控制条经 renderExtraControls
-// 插「黄历择日…」入口,弹出择吉工作台(HuangliZeriWorkbench);扫描走纯本地 huangliZeriScanEngine
+// 与 calendar 聚合实例 keep-alive 并存互不竞写——奇门 scope 化同律),是「看盘」那一层;「择日」在 HuangliZeriWorkbench;扫描走纯本地 huangliZeriScanEngine
 // (日粒度),结果行 pick 经 ref.pickAuspiciousDay 跳该日(年度吉日榜同一回填链)。
 // 快照冻结纪律(天星/奇门同款):择吉瞬间冻结 _scanCfg/_scanTree,结果行判读/日卡恒用冻结值;
 // _scanUiJson 指纹驱动 resultsStale 黄条。
 import { Component } from 'react';
-import { zeriCaseSnapshotText, restoreZeriWorkbenchFromCase, buildZeriCasePayload, beginScanRun, scanRunIsCurrent, canonicalJson } from './zeriCaseRestore';
+import { zeriCaseSnapshotText, restoreZeriWorkbenchFromCase, buildZeriCasePayload, beginScanRun, scanRunIsCurrent, canonicalJson, partialMark, brokenScanState } from './zeriCaseRestore';
 import HuangLiMain from '../calendar/HuangLiMain';
 import HuangliZeriWorkbench from './HuangliZeriWorkbench';
-import { XQButton } from '../xq-ui';
 import DateTime from '../comp/DateTime';
 import { openKentangCaseDrawer } from '../../utils/kentangCaseSave';
 import { getStore } from '../../utils/storageutil';
-import { newHuangliLeaf, newHuangliGroup, compileHuangliTree } from '../../divination/zeri/huangliZeriConditionTypes';
+import { newHuangliGroup, compileHuangliTree } from '../../divination/zeri/huangliZeriConditionTypes';
 import { scanHuangli, explainHuangliAt } from '../../divination/zeri/huangliZeriScanEngine';
 import { buildHuangliZeriSnapshotExtra } from '../../divination/zeri/huangliZeriSnapshot';
 import { huangliZeriSchemeStore } from '../../divination/zeri/schemeStore';
-import { todayStr } from './zeriHostUtils';
-import { datePartOf } from '../../utils/dateStrSafe';
+import { todayStr, noteBoardMoment } from './zeriHostUtils';
+import { renderZeriEntry } from './ZeriEntry';
+import { civilJdnOfDateStr, civilDateStrOfJdn } from '../../utils/dateStrSafe';
+import { datePartOf, formatSignedDate } from '../../utils/dateStrSafe';
 
 const ZERI_SCOPE = 'huanglizeri';   // 与 saveCase 的 payload.module / openKentangCaseDrawer module 同名
 
+// 一条条件都没有:「择日」左栏先给现成的问法
 function initialTree(){
-	return { ...newHuangliGroup('all'), children: [newHuangliLeaf('tianshen_dao')] };
+	return { ...newHuangliGroup('all'), children: [] };
 }
 
 export default class HuangliZeriMain extends Component{
@@ -30,8 +31,8 @@ export default class HuangliZeriMain extends Component{
 		super(props);
 		const today = todayStr();
 		this.state = {
-			searchOpen: false,
-			cfg: { startDate: today, endDate: today },
+			searchOpen: true,	// 「择日」在前;false = 看盘
+			cfg: { startDate: today, endDate: civilDateStrOfJdn(civilJdnOfDateStr(today) + 90) },   // 按日子找:一进来就是三个月(只找今天一天多半是空的)
 			tree: initialTree(),
 			scanning: false,
 			progress: null,
@@ -40,6 +41,8 @@ export default class HuangliZeriMain extends Component{
 			scanErr: '',
 			cancelled: null,   // 中途取消的标记(取消时写 { at })
 			scanEpoch: 0,
+			pickText: '',        // 点选的那一天(看盘上方一条认行用)
+			boardMoved: false,   // 点选之后又在月历上点了别的日子
 		};
 		this.unmounted = false;
 		this.huangliRef = null;
@@ -48,7 +51,6 @@ export default class HuangliZeriMain extends Component{
 		this._scanTree = null;
 		this._scanUiJson = '';
 		this.captureHuangli = this.captureHuangli.bind(this);
-		this.renderExtraControls = this.renderExtraControls.bind(this);
 		this.saveCase = this.saveCase.bind(this);
 		this.openSearch = this.openSearch.bind(this);
 		this.runSearch = this.runSearch.bind(this);
@@ -158,7 +160,7 @@ export default class HuangliZeriMain extends Component{
 				// 取消:已扫出的部分结果留着,但标明只是部分(表头 / 存案 / 快照都写「只扫到 某刻」,不冒充完整结果)
 				this.setState({ scanning: false, progress: null, results: this.state.results || [], cancelled: { at: this._scanAt || '' } });
 			}else{
-				this.setState({ scanning: false, progress: null, scanErr: (e && e.message) || '择吉失败' });
+				this.setState({ scanning: false, progress: null, scanErr: (e && e.message) || '择吉失败', ...brokenScanState(this) });
 			}
 		}
 	}
@@ -175,8 +177,8 @@ export default class HuangliZeriMain extends Component{
 			return;
 		}
 		const ymd = `${(which === 'end' ? row.end : row.start) || row.start}`;
+		this.setState({ searchOpen: false, pickText: ymd, boardMoved: false });
 		this.huangliRef.pickAuspiciousDay(ymd);
-		this.setState({ searchOpen: false });
 	}
 
 	// 同步引擎直算(快照前 N 行判读树与工作台「详情▼」同源);explainRow 保持 Promise 形给工作台。
@@ -193,13 +195,14 @@ export default class HuangliZeriMain extends Component{
 
 	// 快照 composer:黄历日课快照(选中日)之后拼「择吉三段」(段头与 aiExport preset 🔒逐字成对)。
 	composeAiSnapshot(baseText){
+		noteBoardMoment(this, this.selectedYmdText());
 		try{
 			const extra = buildHuangliZeriSnapshotExtra({
 				cfg: this._scanCfg || this.state.cfg,
 				tree: this._scanUiTree || this.state.tree,	// 冻结树:与命中行同源(活树曾致条件描述≠结果,复审 F5)
 				results: this.state.results,
 				truncated: this.state.truncated,
-				cancelled: this.state.cancelled,
+				cancelled: partialMark(this),
 				explainAt: (row)=>this.explainRowSync(row),   // 前 N 行判读树(全局可配)
 			});
 			return extra ? `${baseText ? `${baseText}\n\n` : ''}${extra}` : baseText;
@@ -265,35 +268,37 @@ export default class HuangliZeriMain extends Component{
 		});
 	}
 
-	renderExtraControls(){
-		return (
-			<div className='horosa-huangli-yearbtn' data-horosa-i18n='zeri' style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-				<XQButton variant='primary' onClick={this.openSearch}>黄历择日…</XQButton>
-				{this.props.dispatch ? <XQButton onClick={this.saveCase} data-zeri-save="1">存为事盘</XQButton> : null}
-			</div>
-		);
+	// 月历上此刻选中的那一天;还没选过 = 空串
+	selectedYmdText(){
+		const sel = this.huangliRef && this.huangliRef.state ? this.huangliRef.state.selectedYmd : null;
+		return sel && sel.y ? formatSignedDate(sel.y, sel.m, sel.d) : '';
 	}
 
 	render(){
 		const resultsStale = !!(this._scanUiJson && this.currentUiJson() !== this._scanUiJson);
+		const board = (
+			// 高度走 100%(整页那一层已撑满):传工作区 px 高时,老黄历按「工作区高 − 30」定高,比这一层高出一截 →
+			// 右侧「选中日详情」滚动盒底部被裁掉、滚到底也看不到最后几十像素(放大档最明显)。
+			<HuangLiMain
+				renderExtraControls={renderZeriEntry}
+				ref={this.captureHuangli}
+				height="100%"
+				techniqueScope="huanglizeri"
+				composeAiSnapshot={this.composeAiSnapshot}
+			/>
+		);
 		return (
-			// rail(xq-tabs)的 tabpane 是 flex 容器:宿主必须显式撑满,否则按内容宽收缩(奇门真机实抓同病)。
-			<div className="horosa-zeri-huangli-host" style={{ height: '100%', width: '100%', flex: '1 1 auto', minWidth: 0 }}>
-				{/* 高度走 100%(本宿主已 100% 贴 rail 页签盒):传工作区 px 高时,老黄历按「工作区高 − 30」定高,而择日页还要分给底部快捷栏一行,
-				    工作台比宿主高出一截 → 右侧「选中日详情」滚动盒底部被页签盒裁掉、滚到底也看不到最后几十像素(放大档最明显)。 */}
-				{/* 内嵌整页:英文界面按来源页取分区;display: contents 不产生盒子,版面不变 */}
-				<div data-horosa-i18n='calendar' style={{ display: 'contents' }}>
-					<HuangLiMain
-						ref={this.captureHuangli}
-						height="100%"
-						techniqueScope="huanglizeri"
-						composeAiSnapshot={this.composeAiSnapshot}
-						renderExtraControls={this.renderExtraControls}
-					/>
-				</div>
+			// rail(xq-tabs)的 tabpane 是 flex 容器:宿主必须显式撑满,否则按内容宽收缩
+			<div className="horosa-zeri-huangli-host" style={{ height: '100%', width: '100%', flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
 				<HuangliZeriWorkbench
+					board={board}
 					open={this.state.searchOpen}
+					onOpenFind={this.openSearch}
 					onClose={()=>this.setState({ searchOpen: false })}
+					onSave={this.props.dispatch ? this.saveCase : undefined}
+					pickText={this.state.pickText}
+					boardMoved={!!this.state.boardMoved}
+					frozenCfg={this._scanCfg}
 					cfg={this.state.cfg}
 					onCfgChange={(cfg)=>this.setState({ cfg })}
 					tree={this.state.tree}

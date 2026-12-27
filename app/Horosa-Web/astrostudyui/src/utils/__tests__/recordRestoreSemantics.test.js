@@ -42,7 +42,7 @@ describe('① AI 助手权限类开关:每项取较严的一档', ()=>{
 		} };
 		const pre = ub.previewUnifiedRestore(manifest).find((r)=>r.key === 'security');
 		expect(pre.label).toBe('AI 助手权限类开关');
-		expect(pre.detail).toContain('写入动作审批、按工具名放行 / 禁用、外部客户端审批按备份收紧');
+		expect(pre.detail).toContain('按备份收紧：写入动作审批、按工具名放行 / 禁用、外部客户端审批。');
 		expect(pre.detail).toContain('AI 助手行动能力');
 		await ub.restoreUnifiedBackup(manifest);
 		expect(window.localStorage.getItem('horosa.ai.agent.approval')).toBe('read-only');
@@ -176,7 +176,7 @@ describe('⑤ 名人库补丁与普通条目混在一份文件', ()=>{
 		const opts = { sameCid: 'merge', mergeCids: ['adb-1'] };
 		const p = previewLocalChartsBackup(file, opts);
 		expect(p).toMatchObject({ sameCid: 'mixed', merges: 1, updates: 0, keptLocal: 1 });
-		expect(recordImportConfirmText(p)).toContain('名人库里已有的 1 条只刷新出生数据');
+		expect(recordImportConfirmText(p)).toContain('名人库里已有的 1 条只刷新出生数据（按字段合并）。');
 		const r = importLocalChartsBackup(file, opts);
 		expect(r).toMatchObject({ imported: 1, merged: 1, keptLocal: 1 });
 		expect(getLocalChart('adb-1')).toMatchObject({ name: '我改过的名', memo: '我的备注', birth: '1950-01-01 11:30:00' });
@@ -227,5 +227,69 @@ describe('⑦ 恢复预览不露开发用语', ()=>{
 		expect(unk.title).toBe('someUnknownKey.x');
 		expect(rows.find((r)=>r.key === 'horosa.deleted.log.v1').label).not.toMatch(/FIFO|500/);
 		expect(ub.restoreRowLabel('raw.someUnknownKey.x')).toBe('其它数据');
+	});
+});
+
+describe('回收站过期条目 / 日志找回 / 合并重复 / 体检标签', ()=>{
+	const LOG = 'horosa.deleted.log.v1';
+	const TRASH = 'horosa.localCharts.trash.v1';
+	beforeEach(()=>{ window.localStorage.clear(); __resetRevisionsForTests(); });
+	const rec = (cid, name, updateTime)=>({ cid, name, birth: '1990-01-01 08:00:00', zone: '+08:00', lat: '39n54', lon: '116e23', updateTime });
+
+	test('🔴 全量恢复合并回收站:本机已过期、还没清理的条目先记进删除日志;之后导入更早的备份,这条不复活', async ()=>{
+		window.localStorage.setItem(TRASH, JSON.stringify([{ ...rec('x1', '过期那条', stamp(60 * DAY)), deletedAt: stamp(40 * DAY) }]));
+		await ub.restoreUnifiedBackup({ format: FMT, version: 2, raw: {}, trash: { charts: '[]' } });
+		expect(JSON.parse(window.localStorage.getItem(TRASH))).toEqual([]);
+		const log = JSON.parse(window.localStorage.getItem(LOG) || '[]');
+		expect(log.map((e)=>[e.store, e.record.cid])).toEqual([['chart', 'x1']]);
+		const r = importLocalChartsBackup(env([rec('x1', '过期那条', stamp(60 * DAY))]), { respectLocalDeletions: true });
+		expect(r).toMatchObject({ imported: 0, skippedDeleted: 1 });
+		expect(getLocalChart('x1')).toBeFalsy();
+	});
+
+	test('🔴 从删除日志找回较旧那版:回收站里同号、删得更晚的那版留着(之后按副本找回),不无声抹掉', ()=>{
+		const { restoreLocalChartFromDeletedLog, restoreLocalChartFromTrash } = require('../localcharts');
+		upsertLocalChart({ ...rec('x2', '新版', stamp(2 * DAY)), preserveUpdateTime: true });
+		removeLocalChart('x2');
+		const oldEntry = { store: 'chart', purgedAt: '2020-01-01 00:00:00', record: rec('x2', '旧版', '2019-01-01 00:00:00') };
+		window.localStorage.setItem(LOG, JSON.stringify([oldEntry]));
+		restoreLocalChartFromDeletedLog(oldEntry);
+		expect(getLocalChart('x2').name).toBe('旧版');
+		expect(listLocalChartsTrash().map((t)=>t.name)).toEqual(['新版']);
+		const copy = restoreLocalChartFromTrash('x2');
+		expect(copy.cid).not.toBe('x2');
+		expect(copy.name).toMatch(/^新版/);
+	});
+
+	test('从删除日志找回:回收站里同号、删得更早的那版照旧摘掉(这条已按原号回到库里)', ()=>{
+		const { restoreLocalChartFromDeletedLog } = require('../localcharts');
+		window.localStorage.setItem(TRASH, JSON.stringify([{ ...rec('x3', '早删', '2019-01-01 00:00:00'), deletedAt: stamp(1 * DAY) }]));
+		const entry = { store: 'chart', purgedAt: stamp(0), record: rec('x3', '日志那版', '2019-06-01 00:00:00') };
+		window.localStorage.setItem(LOG, JSON.stringify([entry]));
+		restoreLocalChartFromDeletedLog(entry);
+		expect(getLocalChart('x3').name).toBe('日志那版');
+		expect(listLocalChartsTrash()).toEqual([]);
+	});
+
+	test('合并重复记录:副记录的裸字符串标签并进来;两边共有的断事日志不重复', ()=>{
+		const { mergeRecords } = require('../recordRelations');
+		const j = { at: '2026-01-01 10:00', text: '同一条' };
+		upsertLocalChart({ ...rec('p', '主', stamp(DAY)), group: JSON.stringify(['客户']), journal: [j] });
+		upsertLocalChart({ ...rec('s', '副', stamp(DAY)), group: '家人', journal: [j, { at: '2026-02-01 10:00', text: '副的' }] });
+		mergeRecords('chart', 'p', 's');
+		const m = getLocalChart('p');
+		const tags = Array.isArray(m.group) ? m.group : JSON.parse(m.group);
+		expect(tags).toEqual(['客户', '家人']);
+		expect(m.journal.map((x)=>x.text)).toEqual(['副的', '同一条']);
+	});
+
+	test('存档体检:裸字符串标签是合法标签,像 JSON 却解析不了的才算坏', ()=>{
+		const { runArchiveHealthCheck } = require('../archiveHealthCheck');
+		upsertLocalChart({ ...rec('t1', '甲', stamp(DAY)), group: '家人' });
+		let row = runArchiveHealthCheck().find((r)=>r.name === '记录完整性');
+		expect(row.ok).toBe(true);
+		upsertLocalChart({ ...rec('t2', '乙', stamp(DAY)), group: '["坏' });
+		row = runArchiveHealthCheck().find((r)=>r.name === '记录完整性');
+		expect(row.detail).toContain('1 条记录的标签数据无法解析');
 	});
 });

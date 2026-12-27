@@ -1,5 +1,6 @@
 // 日子馆个性化择日 golden：八字抽取 + 合婚 + 冲本命淘汰 + 用神生扶排名。
 import { personBazi, hehunPair, buildPersonalizedDates } from '../riziEngine';
+import { buildRiziSnapshotText } from '../riziSnapshot';
 
 // 甲子年(1984,鼠)/庚午(1990,马,冲子)/乙丑(1985,牛,子丑六合)/戊辰(1988,龙,申子辰三合)。
 // time 只传 HH:mm:ss(页面同形);此前夹具复制页面「整串当 time」的错形态,时柱恒子时。
@@ -57,5 +58,38 @@ describe('日子馆 · 个性化择日', () => {
 		const two = buildPersonalizedDates({ event: 'marriage', persons: [{ role: 'self', name: 'A', bazi: A }, { role: 'spouse', name: 'B', bazi: B }], year: 2026, topN: 20 });
 		// B(午) 本命：冲午之日(子日)亦被淘汰 → 结果无子日、无午日。
 		two.list.forEach((d)=>{ expect(d.ganzhi[1]).not.toBe('午'); expect(d.ganzhi[1]).not.toBe('子'); });
+	});
+});
+
+describe('日子馆 · 喜忌写天干的一派(调候)', () => {
+	const T = personBazi({ date: '1984-06-01', time: '10:00:00', gender: 1, school: 'tiaohou' });
+	const GAN = '甲乙丙丁戊己庚辛壬癸';
+	test('这一派给的是天干,不是五行', () => {
+		expect(T.xi.length).toBeGreaterThan(0);
+		expect(T.xi.every((x) => GAN.includes(x))).toBe(true);
+	});
+	test('当日天干正是喜用的那一干时要加分(此前只拿五行去比,一天都对不上)', () => {
+		const list = buildPersonalizedDates({ event: 'marriage', persons: [{ role: 'self', name: '本人', bazi: T }], year: 2026, topN: 400 }).list;
+		const said = list.filter((d) => JSON.stringify(d).includes('生扶用神'));
+		expect(said.length).toBeGreaterThan(0);
+		said.forEach((d) => expect(T.xi.some((g) => JSON.stringify(d).includes(`日${g}生扶用神`))).toBe(true));
+	});
+});
+
+describe('日子馆 · 快照文字', () => {
+	const run = (event) => {
+		const persons = [{ role: 'self', name: '', gender: 1, bazi: A }, { role: 'spouse', name: '', gender: 0, bazi: C }];
+		return buildRiziSnapshotText({ event, year: 2026, persons, result: buildPersonalizedDates({ event, persons, year: 2026, topN: 60 }) });
+	};
+	test('新郎、新娘只在婚嫁里说;「嫁娶重女命」只写在女命那一条', () => {
+		const wed = run('marriage');
+		expect(wed).toMatch(/三合新郎本命(?!·)/);
+		expect(wed).toMatch(/三合新娘本命·嫁娶重女命/);
+		expect(wed).not.toMatch(/新郎本命·/);
+		expect(run('move')).not.toMatch(/新郎|新娘|嫁娶重女命/);
+	});
+	test('没有要避的五行写「—」,不留空格子', () => {
+		const text = buildRiziSnapshotText({ event: 'move', year: 2026, persons: [{ role: 'self', bazi: { ...A, xi: ['水'], ji: [] } }], result: { list: [], count: 0 } });
+		expect(text).toContain('｜喜用水｜忌—｜年纳音');
 	});
 });

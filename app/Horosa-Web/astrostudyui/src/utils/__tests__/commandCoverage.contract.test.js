@@ -5,7 +5,8 @@ import path from 'path';
 import { listNavPages, registerNavPages } from '../navCatalog';
 import { navCommands } from '../../components/command/CommandCenter';
 import { listSubPages, SUB_PAGE_TITLES } from '../commands/subPages';
-import { AUX_SUBTABS, CNYIBU_SUBTABS, ZERI_SUBTABS, CNTRADITION_SUBTABS } from '../../constants/SubTabRegistry';
+import * as SUBTAB_REGISTRY from '../../constants/SubTabRegistry';
+import { AUX_SUBTABS, CNYIBU_SUBTABS, ZERI_SUBTABS, CNTRADITION_SUBTABS, MINGOTHER_SUBTABS, RELATIVE_SUBTABS, CALENDAR_SUBTABS, DIRECTION_SUBTABS } from '../../constants/SubTabRegistry';
 import { COMMAND_GROUP_ORDER, COMMAND_AGENT_KINDS } from '../commands/registry';
 
 const { readSource } = require('./helpers/sourceSet');
@@ -31,17 +32,37 @@ describe('每个页面都有命令', ()=>{
 		cmds.forEach((c)=>expect(c.agent).toBe('ui'));
 	});
 	it('聚合页子页:与子页登记表逐键相等,名字与页签上的字相同', ()=>{
-		const files = { cnyibu: 'components/cnyibu/CnYiBuMain.js', auxchart: 'components/auxchart/AuxChartMain.js', zeri: 'components/zeri/ZeriMain.js', cntradition: 'components/cntradition/CnTraditionMain.js' };
-		const keys = { cnyibu: CNYIBU_SUBTABS, auxchart: AUX_SUBTABS, zeri: ZERI_SUBTABS, cntradition: CNTRADITION_SUBTABS };
+		const files = { cnyibu: 'components/cnyibu/CnYiBuMain.js', auxchart: 'components/auxchart/AuxChartMain.js', zeri: 'components/zeri/ZeriMain.js', cntradition: 'components/cntradition/CnTraditionMain.js', calendar: 'components/calendar/CalendarMain.js', relativechart: 'components/astro/AstroRelative.js', direction: 'components/direction/AstroDirectMain.js' };
+		const keys = { cnyibu: CNYIBU_SUBTABS, auxchart: AUX_SUBTABS, zeri: ZERI_SUBTABS, cntradition: CNTRADITION_SUBTABS, calendar: CALENDAR_SUBTABS, relativechart: RELATIVE_SUBTABS, direction: DIRECTION_SUBTABS };
 		Object.keys(files).forEach((tab)=>{
 			expect(Object.keys(SUB_PAGE_TITLES[tab]).sort()).toEqual([...keys[tab]].sort());
 			const src = read(files[tab]);
 			keys[tab].forEach((k)=>expect(src).toContain(`tab="${SUB_PAGE_TITLES[tab][k]}" key="${k}"`));
 		});
+		expect(Object.keys(SUB_PAGE_TITLES.mingother)).toEqual(MINGOTHER_SUBTABS);
+		const ming = read('components/mingother/MingOtherMain.js');
+		MINGOTHER_SUBTABS.forEach((k)=>expect(ming).toContain(`{ key: '${k}', label: '${SUB_PAGE_TITLES.mingother[k]}' }`));
+		const { SHUSUAN_SUBTABS } = SUBTAB_REGISTRY;
+		expect(Object.keys(SUB_PAGE_TITLES.shusuan)).toEqual(SHUSUAN_SUBTABS);
+		const shu = read('components/kinastro/main/rightPanel.js');
+		SHUSUAN_SUBTABS.forEach((k)=>expect(shu).toContain(`{ key: '${k}', label: '${SUB_PAGE_TITLES.shusuan[k]}' }`));
 		expect(listSubPages().length).toBeGreaterThan(40);
 	});
+	it('登记表里每一组子页都进了共用的那张表(漏一组 = 搜索与 AI 都到不了那几页)', ()=>{
+		const lists = Object.keys(SUBTAB_REGISTRY).filter((k)=>/_SUBTABS$/.test(k)).map((k)=>SUBTAB_REGISTRY[k]);
+		expect(lists.length).toBeGreaterThan(8);
+		const inTable = Object.values(SUBTAB_REGISTRY.SUBTAB_GROUPS);
+		lists.forEach((l)=>expect(inTable).toContain(l));
+		Object.keys(SUBTAB_REGISTRY.SUBTAB_GROUPS).forEach((tab)=>expect(listSubPages().filter((x)=>x.tab === tab).map((x)=>x.sub)).toEqual(SUBTAB_REGISTRY.SUBTAB_GROUPS[tab]));
+	});
 	it('子页的跳转真的放行(导航桥按同一张登记表认)', ()=>{
-		expect(index).toContain('zeri: ZERI_SUBTABS, direction: DIRECTION_SUBS.map((d) => d.sub) }[key]');
+		const at = index.indexOf('const groups = {');
+		expect(at).toBeGreaterThan(0);
+		const groups = index.slice(at, index.indexOf('const allowed = groups[key];', at));
+		// 命令表里有子页的每一组,导航桥都要认 —— 漏了就是「点了命令只到大页、不到那一页」
+		expect(groups).toContain('...SUBTAB_GROUPS');
+		Array.from(new Set(listSubPages().map((s)=>s.tab))).filter((tab)=>!SUBTAB_REGISTRY.SUBTAB_GROUPS[tab])
+			.forEach((tab)=>expect(groups).toMatch(new RegExp(`\\b${tab}\\b\\s*[:=]`)));
 	});
 });
 

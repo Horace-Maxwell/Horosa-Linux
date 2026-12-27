@@ -89,7 +89,7 @@ describe('list_classics', ()=>{
 });
 
 describe('search_classics', ()=>{
-	test('命中按「书 → 处」摊平,前后文里的连续空白收成一个,命中词用【】标出;筛选原样传给取数', async ()=>{
+	test('命中按「书 → 处」摊平,前后文里的连续空白收成一个，命中词用【】标出；筛选原样传给取数', async ()=>{
 		searchDianji.mockResolvedValue({ queries: ['羊刃', '陽刃'], totalHits: 23, bookHits: 2, truncated: true, elapsedMs: 5, books: [
 			{ id: 'sanmingtonghui', title: '三命通會', category: '八字', hits: 20, items: [{ chapter: 3, chapterTitle: '卷三', paragraph: 41, before: '論　　　', match: '陽刃', after: '者 劫財也' }] },
 			{ id: 'ditiansui', title: '滴天髓', category: '八字', hits: 3, items: [{ chapter: 1, chapterTitle: '六親論', paragraph: 7, before: '', match: '羊刃', after: '' }] },
@@ -119,7 +119,7 @@ describe('search_classics', ()=>{
 		expect(searchDianji).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 200, perBook: 2 }));
 		expect(r.data.items.map((x)=>`${x.bookId}${x.paragraph}`)).toEqual(['a1', 'a2', 'b1']);
 	});
-	test('没有命中给下一步;服务不通出后端错', async ()=>{
+	test('没有命中给下一步；服务不通出后端错', async ()=>{
 		searchDianji.mockResolvedValueOnce({ queries: ['不存在的词'], totalHits: 0, bookHits: 0, books: [], truncated: false, elapsedMs: 1 });
 		const none = await runTool('search_classics', { query: '不存在的词' }, ctx());
 		expect(none.ok).toBe(true); expect(none.data.items).toEqual([]); expect(none.data.hint).toContain('换一种写法');
@@ -132,18 +132,18 @@ describe('search_classics', ()=>{
 describe('read_classic', ()=>{
 	const paras = ['### 通神論', '欲識三元萬法宗,先觀帝載與神功。', '甲'.repeat(300), '乙'.repeat(300), '丙'.repeat(300)];
 	beforeEach(()=>{ fetchDianjiChapter.mockResolvedValue({ idx: 0, title: '通神論', reading: paras, base: paras.map((p)=>p.replace(/[,。]/g, '')) }); });
-	test('按段回、带段号;字数封顶处停在段界并给下一段号;出处行照书目信息拼', async ()=>{
+	test('按段回、带段号；字数封顶处停在段界并给下一段号;出处行照书目信息拼', async ()=>{
 		const r = await runTool('read_classic', { bookId: 'ditiansui', maxChars: 400 }, ctx());
 		expect(fetchDianjiChapter).toHaveBeenCalledWith('ditiansui', 0, 'reading');
 		expect(r.ok).toBe(true); expect(conforms('read_classic', r.data)).toBe(true);
 		expect(r.data.paragraphs.map((p)=>p.n)).toEqual([0, 1, 2]);
 		expect(r.data.nextParagraph).toBe(3); expect(r.data.nextChapter).toBe(1); expect(r.data.paragraphCount).toBe(5); expect(r.data.chapters).toBe(4);
-		expect(r.data.citation).toBe('《滴天髓》 明清傳本 · 舊題京圖撰、劉基注 · 通神論 · 数字文本:Kanseki Repository(2026-07-15 取) · CC BY-SA 4.0');
+		expect(r.data.citation).toBe('《滴天髓》 明清傳本 · 舊題京圖撰、劉基注 · 通神論 · 数字文本：Kanseki Repository(2026-07-15 取) · CC BY-SA 4.0');
 		expect(r.data.punctuation).toContain('layer=base');
 		const rest = await runTool('read_classic', { bookId: 'ditiansui', paragraph: 3, maxChars: 6000 }, ctx());
 		expect(rest.data.paragraphs.map((p)=>p.n)).toEqual([3, 4]); expect(rest.data.nextParagraph).toBeNull();
 	});
-	test('底本层;单段超上限时截断并标出;段号越界与卷不存在各有说法', async ()=>{
+	test('底本层;单段超上限时截断并标出；段号越界与卷不存在各有说法', async ()=>{
 		const base = await runTool('read_classic', { bookId: 'ditiansui', layer: 'base', paragraph: 1, maxChars: 200 }, ctx());
 		expect(fetchDianjiChapter).toHaveBeenLastCalledWith('ditiansui', 0, 'base');
 		expect(base.data.paragraphs[0].text).toBe('欲識三元萬法宗先觀帝載與神功'); expect(base.data.punctuation).toBeUndefined();

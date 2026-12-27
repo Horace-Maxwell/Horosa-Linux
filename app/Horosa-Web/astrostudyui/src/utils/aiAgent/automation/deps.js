@@ -8,7 +8,7 @@ import { findAnalysisSourceById } from '../../aiAnalysisSources';
 import { desktopNotifyHookRun } from '../../aiAnalysisDesktop';
 
 export const BRIEF_CONV_PREFIX = '自动·简报·';
-export const BRIEF_PROMPT = '请给挂载的命盘一页简报:命局特点(3 条)、当前大运/大限要点(2 条)、近期注意(2 条)、一句话总评;每条先结论后依据。';
+export const BRIEF_PROMPT = '请给挂载的命盘一页简报：命局特点(3 条)、当前大运/大限要点(2 条)、近期注意(2 条)、一句话总评；每条先结论后依据。';
 
 export function buildDefaultAutomationDeps(extra){
 	return {

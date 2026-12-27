@@ -6,10 +6,9 @@ import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
 import { subscribeRemoteNongli } from '../../utils/divinationTimeDraft';
 import TechniqueErrorBoundary from '../common/TechniqueErrorBoundary';
 import { DEFAULT_DECK } from './engine/deckRegistry';
-import { correspondenceView } from './engine/cardSchema';
 import { DEFAULT_SPREAD } from './engine/spreads';
 // settings↔state 键映射单源(保存/载入同表,防「存而不载」)——正文与 roundtrip 哨兵见 engine/settingsMap.js。
-import CardDetailDrawer from './CardDetailDrawer';
+import { clearModuleAISnapshot } from '../../utils/moduleAiSnapshot';
 import { deckDefaults, savedTarotState } from './main/settings';
 import { subscribeUiScript } from '../../utils/uiEnglish';
 import { mixinMethods } from '../../utils/mixinMethods';
@@ -17,6 +16,7 @@ import { caseStateMethods } from './main/caseState';
 import { spreadViewMethods } from './main/spreadViews';
 import { inputPanelMethods } from './main/inputPanel';
 import { rightPanelMethods } from './main/rightPanel';
+import './tarot.less';
 export { resolveSeed, TAROT_PAGE_SETTINGS } from './main/settings';
 export { buildTarotSnapshotForFields } from './main/snapshot';
 
@@ -38,6 +38,9 @@ class TarotMain extends Component{
 			spreadType: DEFAULT_SPREAD,
 			seedMode: 'random', manualSeed: 0, question: '',
 			reading: null, lastSeed: '', rightPanelTab: 'overview',
+			// 牌桌:phase = '' | 'shuffle' 洗牌中 | 'fan' 摊开让人挑;faceUp = null 全翻开着,否则是已翻开的第几张;dealt 每发一次加一(动画重放)
+			phase: '', faceUp: null, dealt: 0, fan: null, reporting: false, autoReveal: false,
+			settingsOpen: false, settingsTab: 'draw', spreadPickerOpen: false, deckPickerOpen: false,
 			// 实体牌局:drawn = 这一局按报出的牌面成阵([{ id, reversed }],null = 洗牌抽牌);drawnInput = 左栏「实体牌」录入格([{ sid, reversed }])
 			drawn: null, drawnInput: [],
 			useReversals: dd.reversals, useDignities: dd.dignities, variant: dd.variant, showCorrespondences: dd.showCorrespondences,
@@ -65,11 +68,11 @@ class TarotMain extends Component{
 			artStyle: 'image', // 'image' 真实牌面(默认;牌面图本地打包、离线可用;没有真实牌面的牌组与缺图的牌自动回退符号) | 'symbol' 简约符号
 			// [自由起盘] 本地时间地理草稿(null=跟主命盘;非空=用户左栏自选:「出生信息」种子按此时地算,亦入事盘)。
 			localFields: null,
-			detailCard: null, // TP6 单卡详情面板当前牌(null=关)
+			detailCard: null, // 右栏正在看的那张牌(null = 看整副牌阵)
 			...savedTarotState(),   // 上次亲手设的口径(没存过 = 上面的出厂值原样)
 		};
 		this.unmounted = false;
-		['drawCards', 'clickReproduce', 'clickSaveCase', 'restoreFromCurrentCase', 'setRightPanelTab', 'changeSpread', 'changeDeck', 'handleSnapshotRefreshRequest', 'applyRecompute', 'changeVerdictMode', 'onTimeChanged', 'changeGeo'].forEach((m) => { this[m] = this[m].bind(this); });
+		['drawCards', 'clickReproduce', 'clickSaveCase', 'restoreFromCurrentCase', 'setRightPanelTab', 'changeSpread', 'changeDeck', 'handleSnapshotRefreshRequest', 'applyRecompute', 'changeVerdictMode', 'onTimeChanged', 'changeGeo', 'pressCard', 'askAgain', 'revealAll'].forEach((m) => { this[m] = this[m].bind(this); });
 		if(this.props.hook){ this.props.hook.fun = () => { if(!this.unmounted){ this.restoreFromCurrentCase(); } }; }
 	}
 
@@ -78,14 +81,14 @@ class TarotMain extends Component{
 		this._unsubUiScript = subscribeUiScript(() => this.forceUpdate());   // 牌名按显示语言取:切语言要重画
 		this.unmounted = false;
 		window.addEventListener('horosa:refresh-module-snapshot', this.handleSnapshotRefreshRequest);
-		if(!this.restoreFromCurrentCase()){ this.drawCards(); }
+		// 不自动抽:先问再抽。没有载入的事盘就停在开场,连同上次留给 AI 的那份快照一起清掉(免得把旧的一局当成眼前这局)
+		if(!this.restoreFromCurrentCase()){ clearModuleAISnapshot('tarot'); }
 	}
 	// 🔴 载档触发通路:本组件此前**只有** componentDidMount 这一条。
 	// 而子技法面板常驻挂载(Tabs 无 destroyInactiveTabPane),用户若已停在塔罗页再从事盘列表
 	// 载一条塔罗档,组件不重挂 → mount 不响 → 载档静默不生效(盘不变,像没点一样)。
 	// 补上 fields 变化即还原(照 lingqi:90 / guice:94 同款范式)。
-	// 🔴 这里只调 restore、**绝不在返 false 时 drawCards** —— 那会让「改个时间」变成重新抽牌,
-	// 把冻结值毁掉;mount 那处的 drawCards 是首屏兜底,语义不同。
+	// 🔴 这里只调 restore、**绝不在返 false 时 drawCards** —— 那会让「改个时间」变成重新抽牌,把冻结值毁掉。
 	componentDidUpdate(prev){
 		if(prev.fields !== this.props.fields && this.props.fields){ this.restoreFromCurrentCase(); }
 	}
@@ -93,38 +96,30 @@ class TarotMain extends Component{
 		if(this._unsubNongli){ this._unsubNongli(); }
 		if(this._unsubUiScript){ this._unsubUiScript(); }
 		this.unmounted = true;
+		this.stopShuffle();
 		window.removeEventListener('horosa:refresh-module-snapshot', this.handleSnapshotRefreshRequest);
 	}
 
 	render(){
-		// 页高走 100% 定高链(样式见 .horosa-tarot-page:纵向 flex —— 三栏吃剩余空间、底部快捷栏按自身高)。
-		// 此前页根内联「工作区高 − 8」px 且三栏 height:100% 占满整页,自渲的快捷栏被挤到页根之外、整条落在视口下方看不见。
+		// 三栏与底栏的骨架用全站起课页同一套(horosa-astro-redesign…),本页只写自己的内容样式(tarot.less,前缀 trt-)
 		return (
 			<TechniqueErrorBoundary label="塔罗">
-				<div className="horosa-cnyibu-technique horosa-tarot-page">
-					<div className="horosa-tarot-layout">
-						<div className="horosa-tarot-col-left">{this.renderInputPanel()}</div>
-						<div className="horosa-tarot-col-center">{this.renderCenter()}</div>
-						<div className="horosa-tarot-col-right">{this.renderRightPanel()}</div>
+				<div className="horosa-cnyibu-technique horosa-astro-redesign trt-page">
+					<div className="horosa-astro-redesign-grid trt-grid">
+						<div className="horosa-astro-context-panel horosa-astro-input-panel trt-left">{this.renderInputPanel()}</div>
+						<div className="horosa-chart-stage trt-center">{this.renderCenter()}</div>
+						<div className="horosa-inspector-panel horosa-astro-content-panel trt-right">{this.renderRightPanel()}</div>
 					</div>
-					{/* TP6 单卡详情面板:中栏点牌/牌义页点名打开;体系视角随左栏当前设置(进阶对应关着时按缺省口径,与牌义表同一 correspondenceView) */}
-					<CardDetailDrawer
-						card={this.state.detailCard}
-						deck={this.currentDeck()}
-						visible={!!this.state.detailCard}
-						onClose={() => this.setState({ detailCard: null })}
-						view={correspondenceView(this.currentDeck(), this.state, this.caps())}
-					/>
-					{/* [塔罗升一级] 独立页自渲底部快捷坞(存档/AI 能力跟上;聚合容器时代由 CnYiBuMain
-					    读 getQuickDockConfig 透传渲染,升一级后无容器 → 自渲。hideQuickDock 防御保留:
-					    任何宿主想统一渲染时仍可关掉,绝不双 dock)。config 与容器时代同一来源零分叉。 */}
+					{this.renderPickers()}
+					{this.renderMoreSettings()}
+					{/* 独立页自己画底部快捷栏;宿主想统一画时传 hideQuickDock 关掉,绝不出两条 */}
 					{!this.props.hideQuickDock && (() => {
 						const dc = this.getQuickDockConfig() || {};
 						return (
 							<QuickDockBar
 								page="tarot"
 								kind="bu"
-								className="horosa-tarot-quick-dock"
+								className="trt-dock"
 								hasResult={dc.hasResult !== undefined ? !!dc.hasResult : false}
 								primary={dc.primary}
 								extras={dc.extras || []}

@@ -13,17 +13,19 @@
 //   ├─ dirGroup    迫星运动组:被引导点标(本体glyph+相位glyph)+本体星+相位连线 ——
 //   │              周日运动播放即本组 rotation.y 补间(rotation.y=θ ⇔ 组内点赤经整体 +θ)
 //   ├─ frameGroup  地平三圈(地平/子午/卯酉)+ 天顶/东点/北点标注 —— 观测者系恒静止
-//   └─ selGroup    选中行覆盖层:预定路径弧 + 应星位置圈高亮 + 应星圈环/卡 + 渐隐尾迹 + 头顶标签卡
+//   └─ selGroup    选中行覆盖层:预定路径弧 + 应星位置圈高亮 + 名牌 + 渐隐尾迹
 //
 // 纯数学(自检公式/目标角/kind 映射)全部住 pdSphereMath(jest 直测);本类只消费。
 // 场景常量与点位命名在 ./pdSphere/(sceneConst · pointNames);方法按职责拆在 ./pdSphere/ 下(setupView · frames · points ·
 // selection · playback),类后 mixinMethods 挂回原型;构造、渲染循环与销毁留在本类。读源码的检查读「子模块 + 门面」全集。
 import { mixinMethods } from '../../utils/mixinMethods';
+import { stepOrbits } from '../../utils/framePace';
 import { setupViewMethods } from './pdSphere/setupView';
 import { frameMethods } from './pdSphere/frames';
 import { pointMethods } from './pdSphere/points';
 import { selectionMethods } from './pdSphere/selection';
 import { playbackMethods } from './pdSphere/playback';
+import { labelMethods } from './pdLabelDeclutter';
 export { PD_COLOR, PD_LEVELS } from './pdSphere/sceneConst';
 export { pdStarBaseIds, pointGlyphOf } from './pdSphere/pointNames';
 
@@ -76,8 +78,7 @@ class PDSphereEngine{
 		this.pointMeshMap = new Map();   // pid → { dot, label, baseColor, baseScale }
 		this._frameBasis = null;    // { horizon:{u,w}, meridian:{u,w}|null, primeVertical:{u,w}|null }
 		this._selection = null;     // { idx, row, marker, pulseTargets:[{material,kind}], trail }
-		this._labelCard = null;
-		this._labelTimer = null;
+		this._labelBlocks = [];     // 画布上被面板盖住的地方(标注绕开)
 	}
 
 	// —— 释放(disposeGroupDeep 口径:geometry/material/贴图全释放,幂等安全) ——
@@ -120,6 +121,7 @@ class PDSphereEngine{
 		if(this.renderer && this.renderer.domElement && typeof this.renderer.domElement.removeEventListener === 'function'){
 			if(this._onPickMove){ this.renderer.domElement.removeEventListener('pointermove', this._onPickMove); }
 			if(this._onPickClick){ this.renderer.domElement.removeEventListener('click', this._onPickClick); }
+			if(this._onPickDown){ this.renderer.domElement.removeEventListener('pointerdown', this._onPickDown); }
 			// 球心档环视监听同拆
 			const el = this.renderer.domElement;
 			if(this._onCenterDown){ el.removeEventListener('pointerdown', this._onCenterDown); }
@@ -135,18 +137,18 @@ class PDSphereEngine{
 			if(this.root && this.root.remove){ this.root.remove(this._starfield); }
 			this._starfield = null;
 		}
-		if(this._labelTimer){
-			clearTimeout(this._labelTimer);
-			this._labelTimer = null;
-		}
 		if(this.rafId){
 			window.cancelAnimationFrame(this.rafId);
 			this.rafId = null;
 		}
+		clearTimeout(this._warmTimer);
 		this.clearSelection();
 		this._clearGroup(this.skyGroup);
 		this._clearGroup(this.frameGroup);
 		this._clearGroup(this.selGroup);
+		this._clearGroup(this._keepers);
+		this._keepers = null;
+		if(this._gear){ this._gear.geom.dispose(); this._gear.material.dispose(); this._gear = null; }
 		this.pointMeshMap.clear();
 		if(this.orbits && this.orbits.dispose){
 			// OrbitControls 的 pointer/wheel 监听不释放会闭包吊住整个引擎实例(Astro3D 同教训)
@@ -193,7 +195,8 @@ class PDSphereEngine{
 			return;
 		}
 		if(!this._contextLost){
-			this.render();
+			this._inFrame = true;
+			try{ this.render(); }finally{ this._inFrame = false; }
 		}
 		if(this._wakeFrames > 0){
 			this._wakeFrames -= 1;
@@ -214,13 +217,12 @@ class PDSphereEngine{
 		// 🔴 球心档必须跳过 OrbitControls.update():其每帧「半径钳回 minDistance(1.15R)
 		// + lookAt(球心)」会把居于球心的相机顶出到天顶方向 1.15R 俯视原点(真机=「天顶」大白点居中、
 		// 几何全错),并逐帧清洗自定义环视旋转(=拖不动)。enabled=false 只拦输入不拦 update()。
-		if(this.orbits && this.viewMode !== 'center'){
-			this.orbits.update();
-		}
+		const share = stepOrbits(this, this.viewMode !== 'center' ? this.orbits : null, 0.08);
+		this._layoutLabels(share);
 		this.renderer.render(this.scene, this.camera);
 	}
 
 }
-mixinMethods(PDSphereEngine, setupViewMethods, frameMethods, pointMethods, selectionMethods, playbackMethods);   // 方法按职责拆在 ./pdSphere/ 下(见各文件头),挂回原型
+mixinMethods(PDSphereEngine, setupViewMethods, frameMethods, pointMethods, selectionMethods, playbackMethods, labelMethods);   // 方法按职责拆在 ./pdSphere/ 下(见各文件头),挂回原型
 
 export default PDSphereEngine;

@@ -107,6 +107,11 @@ def _rise_set(jd_local_midnight_ut, swe_id, geopos, which):
     return None
 
 
+def _same_day(event_jd, local_midnight_ut):
+    """当地这一天(零点到次日零点)之内的才算;之外的返回 None。"""
+    return event_jd if event_jd is not None and event_jd < local_midnight_ut + 1.0 else None
+
+
 def _fmt_local_hms(jd_ut, zone_hours):
     if jd_ut is None:
         return None
@@ -211,8 +216,9 @@ class QiZhengElectionSrv:
             set_flag = getattr(swisseph, "CALC_SET", 2)
             sunrise_jd = _rise_set(local_midnight_ut, _SUN, geopos, rise_flag)
             sunset_jd = _rise_set(local_midnight_ut, _SUN, geopos, set_flag)
-            moonrise_jd = _rise_set(local_midnight_ut, swisseph.MOON, geopos, rise_flag)
-            moonset_jd = _rise_set(local_midnight_ut, swisseph.MOON, geopos, set_flag)
+            # 月亮每天约迟 50 分钟,一个月里总有一天不出、一天不落:下一次落到次日的,当天就是没有
+            moonrise_jd = _same_day(_rise_set(local_midnight_ut, swisseph.MOON, geopos, rise_flag), local_midnight_ut)
+            moonset_jd = _same_day(_rise_set(local_midnight_ut, swisseph.MOON, geopos, set_flag), local_midnight_ut)
 
             # 立命时刻 asc(照 Moira pick_choice:日出/日落立命 = 该时刻上升;正午=当地正午;自定义)
             life_jd = jd_ut
@@ -401,7 +407,8 @@ class QiZhengElectionSrv:
             jd = jd0 + step
             while jd <= end and len(hits) < 20:
                 cur_d = diff(jd)
-                if prev_d == 0.0 or (prev_d < 0 < cur_d) or (cur_d < 0 < prev_d):
+                # 差值在正对面那一刻会从 +180 跳到 −180,那是背向目标,不算到达
+                if prev_d == 0.0 or (prev_d * cur_d < 0 and abs(cur_d - prev_d) < 180.0):
                     lo, hi = prev_jd, jd
                     dlo = prev_d
                     for _ in range(24):  # 二分至秒级

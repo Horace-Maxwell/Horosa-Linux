@@ -718,21 +718,4 @@ public final class IPUtility {
 		}
 	}
 	
-	public static void main(String[] args){
-		String[] ips = getLocalIps();
-		System.out.println(ConvertUtility.getValueAsString(ips));
-//		String provider = "http://ip.51240.com";
-//		String externalip = getExternalIp(provider);
-//		System.out.println(externalip);
-		
-		System.out.println(ConvertUtility.getValueAsString(broadIps));
-		System.out.println(ConvertUtility.getValueAsString(masks));
-		
-		String[] macs = getLocalMac();
-		System.out.println(ConvertUtility.getValueAsString(macs));
-		
-		List<Tuple<String, Integer>> srvport = getServerIpPorts();
-		System.out.println(ConvertUtility.getValueAsString(srvport));
-	}
-	
 }

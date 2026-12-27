@@ -19,6 +19,7 @@ import { ELECTION_PARAM_SPEC } from '../../divination/election/electionParams';
 // 择日手术部位(黄道 12 座 → 身体部位;叶子数据)。
 import { SIGN_ORDER, SIGNS } from '../../divination/data/signs';
 import { ASC_RA_MODE_DEFAULT, ASC_RA_MODE_OPTIONS } from '../ascRaMode';
+import { MEIHUA_GEAR_KEYS, MULTI_DONG_LABEL, TI_RULE_LABEL } from '../../components/gua/meihua/settings';
 import { ON_OFF, TIME_FIELDS, dayBoundaryLabelled, DAY_BOUNDARY_FIELDS, DIZHI_12, HSYS_OPTIONS, ZODIACAL_OPTIONS, TIME_ALG_OPTIONS } from './fieldAtoms';
 
 // 太乙流派现行五轴(齿轮字段与存档摊平共用这一份)
@@ -212,7 +213,7 @@ export const QIMEN_FIELDS = [
 	{ name: 'showJianChu', label: '十二建星', type: 'switch', options: ON_OFF, default: false, group: '排盘', normalize: (v)=>(v === true || v === 1 || v === '1') },
 	...TIME_FIELDS.map(dayBoundaryLabelled('日界')),
 	// 法奇门「相关人员」(页面从命盘库多选,护其生年干):命盘档案 id 逗号分隔;重算按页面同一函数取生年干、覆盖存档名单;空 = 随存档
-	{ name: 'relatedRecordIds', label: '相关人员·命盘档案 id(逗号分隔,空=随存档)', type: 'text', default: '', blankFollowsBaseline: true, group: '法奇门', placeholder: '命盘的记录 id(list_records 查)' },
+	{ name: 'relatedRecordIds', label: '相关人员·命盘档案 id(逗号分隔，空=随存档)', type: 'text', default: '', blankFollowsBaseline: true, group: '法奇门', placeholder: '命盘的记录 id(list_records 查)' },
 ];
 
 // 太乙：复用 TaiYiCalc 官方选项常量（盘式 / 古法公式 / 时间基准 / 博弈），默认对齐 TaiYiMain state.options + fetchTaiyiPan 现状。
@@ -232,11 +233,11 @@ export const TAIYI_FIELDS = [
 		{ value: '男', label: '男' },
 		{ value: '女', label: '女' },
 	] },
-	// 流派五轴(计神方向/文昌重留/客算间辰/三基起宫/游神方向;始击坐标实验开关已撤,始击恒按原书推):regenerateTaiyiSnapshot 组装
+	// 流派五轴(计神方向/文昌重留/客算间辰/三基/大游;始击坐标实验开关已撤,始击恒按原书推):regenerateTaiyiSnapshot 组装
 	// school_* → applyTaiyiSchool 起盘后几何重算主客算/神煞 —— 后端已通,曾只差齿轮。默认 default=从盘零回归。
 	...TAIYI_SCHOOL_AXES_FLAT.map((ax)=>({
 		name: 'school_' + ax,
-		label: '流派·' + ({ jishen: '计神方向', wenchang: '文昌重留', keJianChen: '客算间辰', sanji: '三基起宫', youshen: '游神方向' })[ax],
+		label: '流派·' + ({ jishen: '计神方向', wenchang: '文昌重留', keJianChen: '客算间辰', sanji: '三基', youshen: '大游' })[ax],
 		type: 'select', default: 'default', group: '流派', showWhen: taiyiNotLife,
 		options: (TAIYI_SCHOOL_OPTIONS[ax] || []).map((o)=>({ value: o.value, label: o.label })),
 	})),
@@ -266,13 +267,13 @@ export const WUZHAO_FIELDS = [
 	// 标签明示复现条件(随机起兆在挂载「按时间点重算」下不可复现;条件不满足且存档无兆数时 builder 回落干支起例并在快照写明)。
 	// 字段名 / 档名与五兆页同(「起盘方式」「揲筮模式」);括注是挂载才有的复现条件
 	{ name: 'mode', label: '起盘方式', type: 'select', default: 'ganzhi', group: '起例', options: [
-		{ value: 'ganzhi', label: '干支起盘(默认,纯时间)' },
-		{ value: 'day', label: '日干起盘(折竹;需揲筮模式=手动复现,否则按干支起盘)' },
-		{ value: 'hour', label: '时干起盘(折竹;需揲筮模式=手动复现,否则按干支起盘)' },
-		{ value: 'minute', label: '分干起盘(折竹;需揲筮模式=手动复现,否则按干支起盘)' },
-		{ value: 'tang', label: '唐代正法揲筮(需揲筮模式=手动复现,否则按干支起盘)' },
-		{ value: 'dunhuang', label: '敦煌校录揲筮(仅存档带兆数时可复现,否则按干支起盘)' },
-		{ value: 'qian', label: '以钱代筮(需关「每次起盘重掷」并填六掷,否则按干支起盘)' },
+		{ value: 'ganzhi', label: '干支起盘(默认，纯时间)' },
+		{ value: 'day', label: '日干起盘(折竹；需揲筮模式=手动复现，否则按干支起盘)' },
+		{ value: 'hour', label: '时干起盘(折竹；需揲筮模式=手动复现，否则按干支起盘)' },
+		{ value: 'minute', label: '分干起盘(折竹；需揲筮模式=手动复现，否则按干支起盘)' },
+		{ value: 'tang', label: '唐代正法揲筮(需揲筮模式=手动复现，否则按干支起盘)' },
+		{ value: 'dunhuang', label: '敦煌校录揲筮(仅存档带兆数时可复现，否则按干支起盘)' },
+		{ value: 'qian', label: '以钱代筮(需关「每次起盘重掷」并填六掷，否则按干支起盘)' },
 		{ value: 'zhushu', label: '直输五兆数' },
 	]},
 	{ name: 'shifaVariant', label: '筮法口径 (敦煌校录揲筮)', type: 'select', default: 'guayi', group: '起例',
@@ -282,17 +283,17 @@ export const WUZHAO_FIELDS = [
 		]},
 	{ name: 'qianAuto', label: '每次起盘重掷 (以钱代筮)', type: 'switch', options: ON_OFF, default: 1, group: '起例',
 		showWhen: (d)=>(d.mode === 'qian'), normalize: (v)=>(v === true || v === 1 || v === '1') },
-	{ name: 'qianThrows', label: '六掷阳面数 (逗号分隔 0-4,如 1,2,3,3,3,4;关「每次起盘重掷」后生效)', type: 'text', default: '', group: '起例',
+	{ name: 'qianThrows', label: '六掷阳面数 (逗号分隔 0-4，如 1,2,3,3,3,4；关「每次起盘重掷」后生效)', type: 'text', default: '', group: '起例',
 		showWhen: (d)=>(d.mode === 'qian' && !(d.qianAuto === true || `${d.qianAuto}` === '1' || d.qianAuto === undefined)),   /* 以钱代筮且关自动掷才读 */
 		normalize: (v)=>{ if(Array.isArray(v)){ return v.length === 6 ? v.map(Number) : undefined; } const a = `${v == null ? '' : v}`.split(/[,，\s]+/).map((x)=>Number(x)).filter((n)=>!Number.isNaN(n)); return a.length === 6 ? a : undefined; } },
-	{ name: 'zhaoNums', label: '五兆卜数 (逗号分隔 1-5,一水二火三木四金五土)', type: 'text', default: '', group: '起例',
+	{ name: 'zhaoNums', label: '五兆卜数 (逗号分隔 1-5，一水二火三木四金五土)', type: 'text', default: '', group: '起例',
 		showWhen: (d)=>(d.mode === 'zhushu'),
 		normalize: (v)=>{ if(Array.isArray(v)){ return v.length === 6 ? v.map(Number) : undefined; } const a = `${v == null ? '' : v}`.split(/[,，\s]+/).map((x)=>Number(x)).filter((n)=>!Number.isNaN(n)); return a.length === 6 ? a : undefined; } },
 	{ name: 'xingshenMonth', label: '行神月制', type: 'select', default: 'lunar', group: '断法', options: [
 		{ value: 'lunar', label: '农历月（《要诀略》本法）' },
 		{ value: 'jieqi', label: '节气月（月建）' },
 	]},
-	{ name: 'mingZhi', label: '年命支 (行年/年立/官禄位用,留空则该类留白)', type: 'select', default: '', group: '断法', options: [
+	{ name: 'mingZhi', label: '年命支 (行年/年立/官禄位用，留空则该类留白)', type: 'select', default: '', group: '断法', options: [
 		{ value: '', label: '未指定' },
 		{ value: '子', label: '子' }, { value: '丑', label: '丑' }, { value: '寅', label: '寅' },
 		{ value: '卯', label: '卯' }, { value: '辰', label: '辰' }, { value: '巳', label: '巳' },
@@ -305,12 +306,12 @@ export const WUZHAO_FIELDS = [
 		{ value: 'female', label: '女' },
 	]},
 	// 报数只在干支起例参算(页面其余起法置灰),值域 0–9 与页面同
-	{ name: 'number', label: '报数 (干支起盘读取;0=不用)', type: 'number', default: 0, min: 0, max: 9, group: '起例', showWhen: (d)=>(d.mode || 'ganzhi') === 'ganzhi' },   // 无「报数类」模式
+	{ name: 'number', label: '报数 (干支起盘读取；0=不用)', type: 'number', default: 0, min: 0, max: 9, group: '起例', showWhen: (d)=>(d.mode || 'ganzhi') === 'ganzhi' },   // 无「报数类」模式
 	// 页面是「揲筮模式」下拉(自动随机 / 手动复现),存档是布尔:归一成 0/1 才对得上档(builder 读 !!o.manual)
 	{ name: 'manual', label: '揲筮模式', type: 'select', options: [{ value: 0, label: '自动随机' }, { value: 1, label: '手动复现' }], default: 0, group: '起例', showWhen: (d)=>['day', 'hour', 'minute', 'tang'].indexOf(d.mode) >= 0, normalize: (v)=>((v === true || v === 1 || v === '1') ? 1 : 0) },
 	// 手动六数:仅 manual=开 时生效。WuZhaoMain:156 builder 读 opts.manualSplits(6 数组)进重算请求,入口:986 已传,
 	//   但 schema 此前漏字段 → manual 开关形同虚设(恒走 DEFAULT_SPLITS)。text 逗号输入 normalize 成 6 数组;留空=默认零回归。
-	{ name: 'manualSplits', label: '手动六数 (逗号分隔,如 18,8,5,2,1,1;留空=随存档)', type: 'text', default: '', group: '起例',
+	{ name: 'manualSplits', label: '手动六数 (逗号分隔，如 18,8,5,2,1,1；留空=随存档)', type: 'text', default: '', group: '起例',
 		// 页面同判据:日 / 时 / 分干起盘、唐法揲筮且开手动分爻才读手动六数
 		showWhen: (d)=>['day', 'hour', 'minute', 'tang'].indexOf(d.mode) >= 0 && (d.manual === 1 || d.manual === true || d.manual === '1'),
 		normalize: (v)=>{ if(Array.isArray(v)){ return v.length === 6 ? v.map(Number) : undefined; } const a = `${v == null ? '' : v}`.split(/[,，\s]+/).map((x)=>Number(x)).filter((n)=>!Number.isNaN(n)); return a.length === 6 ? a : undefined; } },
@@ -551,7 +552,7 @@ export const SIXYAO_FIELDS = [
 	// 原标签「断诀命中/占类断语」大于实现:此闸只控 analyzeLiuyao 的 duanJue(通例命中),
 	// 而 [占类断语] 段的断语摘要/历史占例/天时分列随卦恒出、三层环境与世应属核心内容也不受它控。
 	// 按「标签只许等于实现」缩回实况(输出零变化)。
-	{ name: 'doctrine', label: '断诀命中(通例;占类断语恒随卦出)', type: 'switch', options: ON_OFF, default: true, group: '显示项', normalize: LY_BOOL },
+	{ name: 'doctrine', label: '断诀命中(通例；占类断语恒随卦出)', type: 'switch', options: ON_OFF, default: true, group: '显示项', normalize: LY_BOOL },
 	{ name: 'gufa', label: '古法进阶', type: 'switch', options: ON_OFF, default: false, group: '显示项', normalize: LY_BOOL },
 	{ name: 'yueLiushen', label: '月建六神', type: 'switch', options: ON_OFF, default: false, group: '显示项', normalize: LY_BOOL },
 	{ name: 'guirenFa', label: '贵人歌诀', type: 'select', default: 'standard', group: '神煞', options: [
@@ -565,6 +566,13 @@ export const SIXYAO_FIELDS = [
 		options: SHENSHA_META.map((m)=>({ value: m.name, label: m.name })) },
 	// 扩展神煞只暴露总开关:set=null 语义为「启用即全选」,逐项清单留页面弹窗(内容型多选不进齿轮)。
 	{ name: 'shenshaExOn', label: '扩展神煞(断易天机)', type: 'switch', options: ON_OFF, default: false, group: '神煞', normalize: LY_BOOL },
+	// 梅花那三段的两项取法:合并落在 gua.meihua.settings(regenCase.splitMeihuaGear),不进断卦设置
+	{ name: 'multiDong', label: '梅花：不止一爻动时', type: 'select', default: 'auto', group: '梅花',
+		options: ['auto', 'shu', 'top', 'pick'].map((k)=>({ value: k, label: `${MULTI_DONG_LABEL[k]}${k === 'auto' ? '（默认）' : ''}` })),
+		// 「每次自己点」要在盘上点,这里没处点:只在存档本来就是它时才显示
+		optionShown: (o)=>o.value !== 'pick' },
+	{ name: 'tiRule', label: '梅花：体用怎么分', type: 'select', default: 'jing', group: '梅花',
+		options: ['jing', 'dong'].map((k)=>({ value: k, label: `${TI_RULE_LABEL[k]}${k === 'jing' ? '（默认）' : ''}` })) },
 ];
 
 // 卜卦盘 / 择日盘：类别 topicId。regenerate 透传 options.topicId（缺省=现状）。
@@ -672,10 +680,13 @@ const ELECTION_PARAM_FIELDS = ELECTION_PARAM_SPEC.map((sp)=>({
 // 六爻存档层 gua.liuyaoSettings(神煞为嵌套 shensha:{on,base,set} / shenshaEx:{on,set})→ 展平成 schema 四扁平键
 // (mergeLiuyaoGearSettings 的反向;此前基线直接返回嵌套对象 → 四键恒缺 → 存「新派/盲派」神煞预设的事盘在挂载里开/关神煞被剪)。
 export function flattenLiuyaoStored(payload){
-	const ls = payload && payload.gua && typeof payload.gua === 'object' && payload.gua.liuyaoSettings && typeof payload.gua.liuyaoSettings === 'object'
-		? payload.gua.liuyaoSettings : null;
-	if(!ls){ return null; }
+	const gua = payload && payload.gua && typeof payload.gua === 'object' ? payload.gua : null;
+	const ls = gua && gua.liuyaoSettings && typeof gua.liuyaoSettings === 'object' ? gua.liuyaoSettings : null;
+	const mh = gua && gua.meihua && gua.meihua.settings && typeof gua.meihua.settings === 'object' ? gua.meihua.settings : null;
+	if(!ls && !mh){ return null; }
 	const out = { ...ls };
+	MEIHUA_GEAR_KEYS.forEach((k)=>{ if(mh && mh[k] !== undefined){ out[k] = mh[k]; } });
+	if(!ls){ return out; }
 	const ss = ls.shensha && typeof ls.shensha === 'object' ? ls.shensha : null;
 	if(ss){
 		if(ss.on !== undefined){ out.shenshaOn = !!ss.on; }
@@ -813,10 +824,10 @@ export const ELECTION_FIELDS = [
 		normalize: (v)=>(v === true || v === 1 || v === '1'), showWhen: (d)=>d.topicId === 'surgery' && !!d.surgeryPart },
 	// crisisBase(危象日基准)= 病始日期排盘派生对象(需取盘),属逐案数据非口径 → 不入齿轮,随存档 extra 回放。
 	// 危象日参照(页面「病始日期」;手术 / 用药两类才有):给了日期 = 同地点当日正午取月黄经算危象日;空 = 随存档
-	{ name: 'crisisDate', label: '病始日期(危象日参照,空=随存档)', type: 'date', default: '', blankFollowsBaseline: true, group: '事类专项', showWhen: (d)=>d.topicId === 'surgery' || d.topicId === 'medication' },
+	{ name: 'crisisDate', label: '病始日期(危象日参照，空=随存档)', type: 'date', default: '', blankFollowsBaseline: true, group: '事类专项', showWhen: (d)=>d.topicId === 'surgery' || d.topicId === 'medication' },
 	// 本命合参(页面「选本命盘」):命盘档案 id;按择日盘同一口径起本命盘出「本命合参」段;
 	// 空 = 随存档(存档存过本命盘就照它合参,没存 = 不合参);填 ELECTION_NATAL_NONE(「不合参」)= 显式不合参
-	{ name: 'natalRecordId', label: '本命合参·命盘档案 id(空=随存档;填「不合参」=这次不用本命盘)', type: 'text', default: '', blankFollowsBaseline: true, group: '合参', placeholder: '命盘的记录 id(list_records 查)' },
+	{ name: 'natalRecordId', label: '本命合参·命盘档案 id(空=随存档；填「不合参」=这次不用本命盘)', type: 'text', default: '', blankFollowsBaseline: true, group: '合参', placeholder: '命盘的记录 id(list_records 查)' },
 	...DIVINATION_CHART_PARAM_FIELDS,
 ];
 

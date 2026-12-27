@@ -4,6 +4,7 @@ import { parseDateTimeMs } from '../../../utils/dateTimeParse';
 import React from 'react';
 import { Input as AntdInput, Modal as AntdModal } from 'antd';
 import { message } from 'antd';
+import { userNameClass } from '../../../utils/uiEnglish';
 
 // 错误分类：把上游异常拆成「类别 + 简短中文 + 可重试」三段，给消息底部 Alert 用。
 export function classifyStreamError(rawMsg){
@@ -82,6 +83,41 @@ export function asyncConfirm({ title = '确认操作？', content = '', okText =
 	});
 }
 
+// 导入的文件和已有的某一份内容相同时问一声。统一件的确认框只有两个钮,这里自己摆一排(跳过 / 全部跳过 / 都保留 / 覆盖 / 全部覆盖)。
+// 返回 { action: 'skip' | 'overwrite' | 'keep', all };关掉窗口 = 只跳过这一份。keep = 要不要给「都保留」
+export function askDuplicate({ name, keep = false } = {}){
+	return new Promise((resolve)=>{
+		let modal = null;
+		let settled = false;
+		const finish = (action, all = false)=>{
+			if(settled){ return; }
+			settled = true;
+			if(modal){ modal.destroy(); }
+			resolve({ action, all });
+		};
+		const btn = (text, primary, action, all)=>(<button type="button" className={`ant-btn ${primary ? 'ant-btn-primary' : 'ant-btn-default'}`} data-dup-action={`${action}${all ? '-all' : ''}`} onClick={()=>finish(action, all)}>{text}</button>);
+		modal = AntdModal.confirm({
+			title: <span>{'发现重复资料「'}<span className={userNameClass(name) || undefined}>{name || '未命名'}</span>{'」'}</span>,
+			icon: null,
+			centered: true,
+			width: 460,
+			okButtonProps: { style: { display: 'none' } },
+			cancelButtonProps: { style: { display: 'none' } },
+			content: (<div>
+				<div>后续操作：</div>
+				<div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap', marginTop: 12 }}>
+					{btn('跳过', false, 'skip', false)}
+					{btn('全部跳过', false, 'skip', true)}
+					{keep ? btn('都保留', false, 'keep', false) : null}
+					{btn('覆盖', true, 'overwrite', false)}
+					{btn('全部覆盖', true, 'overwrite', true)}
+				</div>
+			</div>),
+			onCancel: ()=>finish('skip'),
+		});
+	});
+}
+
 export function buildConversationTitle(prompt, source){
 	const trimmed = `${prompt || ''}`.trim();
 	if(source && source.title){
@@ -101,7 +137,7 @@ export function compactCoversMessage(compact, msg){
 }
 export function isInsideCompactRegion(conversation, msg){
 	if(!conversation || !compactCoversMessage(conversation.compact, msg)){ return false; }
-	message.warning('该提问已在压缩摘要之内,重答会没有用户消息可发 —— 请先用 /compact 撤销压缩再重答');
+	message.warning('该提问已在压缩摘要之内，重答会没有用户消息可发 —— 请先用 /compact 撤销压缩再重答');
 	return true;
 }
 

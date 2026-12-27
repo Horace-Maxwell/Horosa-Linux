@@ -12,7 +12,7 @@ export const PERSONA_LAYER_PRIORITY = 102;
 export const MEMORY_LAYER_KEY = 'memory';
 export const MEMORY_LAYER_PRIORITY = 101;
 export const PERSONA_DIRECTIVE_TITLE = '【个人口径（本机用户设定，全程遵循）】';
-export const PERSONA_TEMPLATE = ['## 流派偏好', '(例:八字用子平法看格局,紫微以三合派为主)', '', '## 术语与称谓', '(例:称我为「命主」;用「大运」不用「大限」指八字)', '', '## 禁忌', '(例:不要给医疗/投资类的确定性建议)', '', '## 输出格式', '(例:先结论后依据;要点式;不超过 500 字)'].join('\n');
+export const PERSONA_TEMPLATE = ['## 流派偏好', '(例：八字用子平法看格局，紫微以三合派为主)', '', '## 术语与称谓', '(例：称我为「命主」；用「大运」不用「大限」指八字)', '', '## 禁忌', '(例：不要给医疗/投资类的确定性建议)', '', '## 输出格式', '(例：先结论后依据；要点式；不超过 500 字)'].join('\n');
 
 export function normalizePersona(raw){
 	const r = raw && typeof raw === 'object' ? raw : {};
@@ -70,8 +70,8 @@ export function personaLayer(persona, ctx){
 // /init 草稿输入:最近 N 个会话的用户消息摘录 + 技法频次(纯函数;调用方喂 conversations 与各会话消息)
 export const INIT_RECENT_CONVERSATIONS = 30;
 export const INIT_SYSTEM = [
-	'你是「个人口径」草稿撰写器。根据用户最近的提问方式与常用技法,写一份 ≤ 600 字的个人口径草稿,分四节:流派偏好 / 术语与称谓 / 禁忌 / 输出格式。',
-	'只写从材料里能看出来的偏好(用词习惯、常问的角度、反复出现的要求);看不出来的一节写「(待补)」;不要编造事实;不要输出前言后语。',
+	'你是「个人口径」草稿撰写器。根据用户最近的提问方式与常用技法，写一份 ≤ 600 字的个人口径草稿，分四节：流派偏好 / 术语与称谓 / 禁忌 / 输出格式。',
+	'只写从材料里能看出来的偏好(用词习惯、常问的角度、反复出现的要求)；看不出来的一节写「(待补)」；不要编造事实；不要输出前言后语。',
 ].join('\n');
 export function buildInitDraftInput({ conversations, messagesByConversation, recent }){
 	const n = Number(recent) > 0 ? Number(recent) : INIT_RECENT_CONVERSATIONS;

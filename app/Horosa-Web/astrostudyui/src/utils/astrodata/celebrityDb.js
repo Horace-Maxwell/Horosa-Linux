@@ -4,7 +4,7 @@
 // 首次加载约 150 MB 内存、1-3 秒,之后常驻;只在 AI 第一次用到名人库时才加载。
 import { scriptQueryVariants, ensureScriptConverter } from '../scriptMode';
 
-export const CELEBRITY_ATTRIBUTION = '出生资料来自 Astro-Databank(Astrodienst AG),仅供非商业占星研究,保留 Rodden 评级并附原页链接;简介来自维基百科(CC BY-SA 4.0),附原文链接。引用时请保留来源。';
+export const CELEBRITY_ATTRIBUTION = '出生资料来自 Astro-Databank(Astrodienst AG)，仅供非商业占星研究，保留 Rodden 评级并附原页链接；简介来自维基百科(CC BY-SA 4.0)，附原文链接。引用时请保留来源。';
 const ASSET_BASE = 'astrodata/';
 const SIGNS = ['ari', 'tau', 'gem', 'can', 'leo', 'vir', 'lib', 'sco', 'sag', 'cap', 'aqu', 'pis'];
 const SIGN_ZH = ['白羊座', '金牛座', '双子座', '巨蟹座', '狮子座', '处女座', '天秤座', '天蝎座', '射手座', '摩羯座', '水瓶座', '双鱼座'];
@@ -41,13 +41,35 @@ function pageCanLoadScripts(){
 	try{ return !(typeof navigator !== 'undefined' && /jsdom/i.test(`${navigator.userAgent || ''}`)) && typeof fetch === 'function'; }catch(e){ return false; }
 }
 
+// 让路一次:手头的点击、滚动先处理,再接着解压
+const breathe = ()=>new Promise((done)=>{ const c = new MessageChannel(); c.port1.onmessage = ()=>{ c.port1.close(); done(); }; c.port2.postMessage(0); });
+
+// 库有几十兆:一口气解开会让页面卡半秒多。能分块解的分块解、每忙 8 毫秒让一次路;旧系统内核没有 DecompressionStream,照原来的一次解开。
+// 解压后的大小写在 gzip 最后四个字节里,对不上(文件被截断)就照原来的走一遍,由它报错
+async function gunzip(bytes, fflate){
+	if(typeof DecompressionStream !== 'function' || typeof MessageChannel !== 'function'){ return fflate.gunzipSync(bytes); }
+	const out = new Uint8Array(new DataView(bytes.buffer, bytes.byteOffset + bytes.length - 4, 4).getUint32(0, true));
+	let at = 0, t = performance.now();
+	try{
+		const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+		for(;;){
+			const { done, value } = await reader.read();
+			if(done){ break; }
+			out.set(value, at);
+			at += value.length;
+			if(performance.now() - t > 8){ await breathe(); t = performance.now(); }
+		}
+	}catch(e){ return fflate.gunzipSync(bytes); }
+	return at === out.length ? out : fflate.gunzipSync(bytes);
+}
+
 async function loadInPage(){
-	if(!pageCanLoadScripts()){ throw new Error('当前环境不能加载名人库(需要真浏览器 / 桌面 App,或无头运行时)'); }
+	if(!pageCanLoadScripts()){ throw new Error('当前环境不能加载名人库(需要真浏览器 / 桌面 App，或无头运行时)'); }
 	const [initSqlJs, fflate] = await Promise.all([loadScript(`${ASSET_BASE}vendor/sql-wasm.js`, 'initSqlJs'), loadScript(`${ASSET_BASE}vendor/fflate.min.js`, 'fflate')]);
 	const resp = await fetch(`${ASSET_BASE}astrodata-aa.sqlite.gz`);
 	if(!resp.ok){ throw new Error(`名人库文件读不到(HTTP ${resp.status})`); }
 	let bytes = new Uint8Array(await resp.arrayBuffer());
-	if(bytes[0] === 0x1f && bytes[1] === 0x8b){ bytes = fflate.gunzipSync(bytes); }
+	if(bytes[0] === 0x1f && bytes[1] === 0x8b){ bytes = await gunzip(bytes, fflate); }
 	const SQL = await initSqlJs({ locateFile: (f)=>`${ASSET_BASE}vendor/${f}` });
 	return new SQL.Database(bytes);
 }

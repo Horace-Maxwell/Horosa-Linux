@@ -21,6 +21,7 @@ import * as astroAiSnapshot from '../../utils/astroAiSnapshot';
 import UpdatingBadge from '../common/UpdatingBadge';
 import { silentTechniquePanelsEnabled } from '../../utils/perfFlags';
 import { natalSourceKey, pickKeyedDerived } from '../../utils/derivedChartSource';
+import { keepRequestScope } from '../../utils/requestPriority';
 
 const Option = Select.Option;
 const birthHeaderLines = (c) => (typeof astroAiSnapshot.buildPredictiveBirthHeaderLines === 'function' ? astroAiSnapshot.buildPredictiveBirthHeaderLines(c) : []);
@@ -165,7 +166,7 @@ class AstroDistributions extends Component {
 
 	ensureLoaded(){
 		const k = this.requestKeyOf();
-		if(k && k !== this.state.requestKey && !this.state.loading && !loadParked(this, k)){ setTimeout(this.load, 0); }
+		if(k && k !== this.state.requestKey && !this.state.loading && !loadParked(this, k)){ setTimeout(keepRequestScope(this.load), 0); }
 	}
 
 	changeOpt(key, val){
@@ -222,7 +223,7 @@ class AstroDistributions extends Component {
 		const hl = (row) => (row === curRow || row === curP ? { background: 'var(--horosa-accent-soft, rgba(215,173,105,.14))' } : undefined);
 		const echo = r.distSettings || null;
 		const partnerCell = (p) => (
-			<span key={`${p.planet}${p.aspect}${p.side}`} style={{ marginRight: 10, whiteSpace: 'nowrap' }}>{sym(p.planet)}<span data-horosa-i18n='aspect' style={{ marginLeft: 3, fontSize: 11, fontFamily: AstroConst.NormalFont }}>{partnerAspectText(p.aspect, p.side)}</span></span>
+			<span key={`${p.planet}${p.aspect}${p.side}`} style={{ marginRight: 10, whiteSpace: 'nowrap' }}>{sym(p.planet)}<span data-horosa-i18n='aspect' style={{ marginLeft: 3, fontSize: 11, fontFamily: AstroConst.TextFont }}>{partnerAspectText(p.aspect, p.side)}</span></span>
 		);
 		return (
 			// keep-stale:局部 Spin 只留给首次加载(无旧表可显);重取期间旧表原样可读,右上角「更新中…」角标提示。
@@ -235,7 +236,8 @@ class AstroDistributions extends Component {
 							界推运<span className="horosa-balbillus-sub">分配法 · 分配星（界主）与伙伴星</span>
 						</div>
 						<XQSideNote>
-							发放点随周日运动顺黄道依次经过其后各界：每一界一期，界主为分配星；发放点每遇一颗行星的本体或相位点（左右 60° / 90° / 120°、180°），换一位伙伴星，管到下一点为止。界表随全局界系设置。
+							<p>发放点随周日运动顺黄道依次经过其后各界：每一界一期，界主为分配星；发放点每遇一颗行星的本体或相位点（左右 60° / 90° / 120°、180°），换一位伙伴星，管到下一点为止。界表随全局界系设置。</p>
+							<p>底色行 = 今日所在期。</p>
 						</XQSideNote>
 						<Row gutter={12} className="horosa-balbillus-controls">
 							<Col span={6}>
@@ -304,7 +306,7 @@ class AstroDistributions extends Component {
 					) : null}
 					<div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)', margin: '2px 4px 8px' }}>
 						{echo
-							? `${distSettingsLine(echo)}${Number.isFinite(Number(echo.releaserLon)) ? `；${distReleaserLabel(echo.distReleaser)}黄经 ${Number(echo.releaserLon).toFixed(2)}°` : ''}。底色行 = 今日所在期。`
+							? `${distSettingsLine(echo)}${Number.isFinite(Number(echo.releaserLon)) ? `；${distReleaserLabel(echo.distReleaser)}黄经 ${Number(echo.releaserLon).toFixed(2)}°` : ''}`
 							: (rows.length ? '本地服务未回显口径（服务版本较旧，表为旧算法结果）；重启本地服务后四项口径生效。' : '')}
 					</div>
 				</div>

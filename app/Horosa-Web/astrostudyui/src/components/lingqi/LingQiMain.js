@@ -3,9 +3,11 @@
 // 🔴 卦是【冻结值】:「以十二棋子一時擲之…不可再擲」——掷出/摆出即冻结(counts 为真值),
 //    改时间地点/显示选项只刷干支提示与渲染,绝不重掷;事盘存 counts 原样,载档确定性复排。
 // 🔴 中栏=十二枚棋子实体(上4/中4/下4,逐枚正/覆):空态(未起卦,虚框幽灵棋)≠ 纯阴镘(实体全覆)。
+import { answerNothing } from '../../utils/moduleSnapshotRefresh';
 import React, { Component, createRef } from 'react';
 import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
 import { XQSideSection, XQSegmented, XQInput as Input, XQInputNumber as InputNumber, XQButton as Button, XQSwitch as Switch, XQSelect as Select, XQCheckbox } from '../xq-ui';
+import { renderWholeTabBar } from '../xq-ui/wholeTabs';
 import { Tabs, Tag } from 'antd';
 import { findLingqiGua, lingqiOrdinalCn } from './data/lingqiJing';
 import { lingqiToSimp } from './data/lingqiT2S';
@@ -95,7 +97,8 @@ class LingQiMain extends Component {
 		});
 		if (typeof window !== 'undefined') {
 			this._onSnapRefresh = (evt) => {
-				if (!evt || !evt.detail || evt.detail.module !== 'lingqi' || !this.state.counts) { return; }
+				if (!evt || !evt.detail || evt.detail.module !== 'lingqi') { return; }
+				if (!this.state.counts) { answerNothing(evt); return; }
 				const t = this.buildSnapshot();
 				if (t) { saveModuleAISnapshot('lingqi', t); evt.detail.snapshotText = t; }
 			};
@@ -335,7 +338,7 @@ class LingQiMain extends Component {
 						<XQSegmented value={s.seedMode} disabled={s.manualMode}
 							onChange={(e) => this.setPersisted('seedMode', e.target.value)}
 							options={[{ value: 'random', label: '随机' }, { value: 'time_seed', label: '时间' }, { value: 'manual', label: '手动' }]} />
-					), s.seedMode === 'time_seed' ? '同一分钟同种子,可复现' : null)}
+					), s.seedMode === 'time_seed' ? '同一分钟同种子，可复现' : null)}
 					{/* 手动种子用文本框:「锁定复现」锁进来的是 rnd-… / t-… 字符串,数字框装不下,一碰就改(与塔罗同) */}
 					{s.seedMode === 'manual' && !s.manualMode ? this.field('手动种子',
 						<Input size="small" style={{ width: '100%' }} value={s.manualSeed === undefined || s.manualSeed === null ? '' : `${s.manualSeed}`}
@@ -350,7 +353,7 @@ class LingQiMain extends Component {
 					</div>
 					{s.lastSeed ? <div className="horosa-lingqi-seed-hint"><i>种子</i><code>{s.lastSeed}</code></div> : null}
 					{this.field('手动摆棋', <Switch size="small" checked={s.manualMode} onChange={(v) => this.toggleManualMode(v)} />,
-						s.manualMode ? '点中栏棋子翻面,或直设三数' : null, true)}
+						s.manualMode ? '点中栏棋子翻面，或直设三数' : null, true)}
 					{s.manualMode ? this.field('上·中·下', (
 						<div style={{ display: 'flex', gap: 6 }}>
 							{[0, 1, 2].map((i) => (
@@ -388,7 +391,7 @@ class LingQiMain extends Component {
 			</XQSideSection>
 			<XQSideSection iconName={sideSectionIcon('input')} title="问事" storageKey="lingqi.ask" className="horosa-side-input-section">
 				<div className="horosa-xlr-controls horosa-cnx-controls">
-					{this.field('所问之事', <Input size="small" placeholder="所占何事(入快照)" value={s.question}
+					{this.field('所问之事', <Input size="small" placeholder="想问什么事，会随事盘存下" value={s.question}
 						onChange={(e) => this.setState({ question: e.target.value })}
 						onBlur={() => { if (this.state.counts) { this.saveSnap(); } }} />)}
 					{this.field('问类', (
@@ -440,12 +443,11 @@ class LingQiMain extends Component {
 				<div className="horosa-cnx-board-header">
 					<div>
 						<div className="horosa-cnx-board-title">灵棋盘 · 十二棋</div>
-						<div className="horosa-cnx-board-kicker">上四为天为君 · 中四为人为臣 · 下四为地为民</div>
 					</div>
 					{gua ? <span className="horosa-cnx-board-badge">{lingqiCountsText(s.counts)}</span>
 						: <span className="horosa-cnx-board-badge is-idle">未起卦</span>}
 				</div>
-				<div className="horosa-lingqi-layers">
+				<div data-horosa-export-root="lingqi" data-figure-keep="1" className="horosa-lingqi-layers">{/* 十二枚棋子本身是可点的钮:报告里的盘图要留着 */}
 					{[0, 1, 2].map((layer) => (
 						<div key={layer} className="horosa-lingqi-layer">
 							<div className="horosa-lingqi-layer-label">
@@ -467,17 +469,14 @@ class LingQiMain extends Component {
 							<span className="horosa-lingqi-result-xiang">{this.t(gua.xiang)}之象</span>
 						</div>
 						<div className="horosa-lingqi-result-sub">
-							{gua.attr ? <span>{this.t(gua.attr)}</span> : <span>{this.t('十二棋皆覆,混沌未明,不在一百二十四卦之数')}</span>}
+							{gua.attr ? <span>{this.t(gua.attr)}</span> : <span>{this.t('十二棋皆覆，混沌未明，不在一百二十四卦之数')}</span>}
 							{s.guaOrigin === 'case' ? <Tag className="horosa-lingqi-origin-tag">载自事盘</Tag> : null}
 							{s.guaOrigin === 'manual' ? <Tag className="horosa-lingqi-origin-tag">手摆</Tag> : null}
 							{wu ? <Tag className="horosa-lingqi-wu-tag">六戊日 · 古法不宜占卜</Tag> : null}
 						</div>
 					</div>
 				) : (
-					<div className="horosa-lingqi-empty-hint">
-						左栏「掷棋起卦」一掷成卦;或开「手动摆棋」点棋翻面。古法:一时掷之,不可再掷。
-						{wu ? <div className="horosa-lingqi-wu-inline">今为六戊日 ——《灵棋经》:六戊日不宜占卜(仅提示)。</div> : null}
-					</div>
+					wu ? <div className="horosa-lingqi-empty-hint"><div className="horosa-lingqi-wu-inline">今为六戊日 ——《灵棋经》：六戊日不宜占卜</div></div> : null
 				)}
 			</div>
 		);
@@ -487,7 +486,7 @@ class LingQiMain extends Component {
 	renderAux() {
 		const s = this.state;
 		const gua = this.currentGua();
-		const wait = (txt) => <div className="horosa-cnx-wait">{txt}</div>;
+		const wait = (names) => names.map((n) => card(n, <p className="horosa-lingqi-missing">还没起卦</p>));
 		const card = (title, body, extra) => (
 			<div className="horosa-cnx-vcard horosa-lingqi-vcard" key={title}>
 				<div className="horosa-cnx-vcard-top">
@@ -499,9 +498,9 @@ class LingQiMain extends Component {
 		);
 		const sc = s.counts ? sanCaiOf(s.counts) : null;
 		return (
-			<Tabs size="small" className="horosa-xlr-aux horosa-cnx-aux horosa-lingqi-aux">
+			<Tabs renderTabBar={renderWholeTabBar} size="small" className="horosa-xlr-aux horosa-cnx-aux horosa-lingqi-aux">
 				<TabPane tab="概览" key="overview">
-					{!gua ? wait('掷棋或手动摆棋后,此处显示卦名与结构总览。') : <>
+					{!gua ? wait(['本卦', '三才结构', '占时']) : <>
 						{card('本卦', (
 							<div className="horosa-lingqi-ov">
 								<div className="horosa-lingqi-ov-head">
@@ -511,7 +510,7 @@ class LingQiMain extends Component {
 								</div>
 								<div className="horosa-lingqi-ov-line"><em>棋势</em>{lingqiCountsText(s.counts)}</div>
 								{gua.attr ? <div className="horosa-lingqi-ov-line"><em>格局</em>{this.t(gua.attr)}</div> : null}
-								{gua.note ? <div className="horosa-lingqi-ov-note">原书小注:{this.t(gua.note)}</div> : null}
+								{gua.note ? <div className="horosa-lingqi-ov-note">原书小注：{this.t(gua.note)}</div> : null}
 							</div>
 						))}
 						{sc ? card('三才结构', (
@@ -538,13 +537,13 @@ class LingQiMain extends Component {
 						{card('占时', (
 							<div className="horosa-lingqi-timelines">
 								{buildQiKeTimeLines(this.activeFields()).map((l, i) => <div key={i}>{l}</div>)}
-								{isWuDay(this.nongli()) ? <div className="horosa-lingqi-wu-inline">六戊日 ——「六戊日不宜占卜」(仅提示,不碍成卦)。</div> : null}
+								{isWuDay(this.nongli()) ? <div className="horosa-lingqi-wu-inline">六戊日 ——「六戊日不宜占卜」</div> : null}
 							</div>
 						))}
 					</>}
 				</TabPane>
 				<TabPane tab="繇辞" key="yao">
-					{!gua ? wait('起卦后显示象曰繇辞与断诗。') : <>
+					{!gua ? wait(['象曰', '诗曰']) : <>
 						{card('象曰', <p className="horosa-lingqi-yao-text">{this.renderRich(gua.yao, 'yao')}</p>)}
 						{s.zhuVisible.shi !== false ? <>
 							{card('诗曰', (
@@ -557,11 +556,11 @@ class LingQiMain extends Component {
 									{splitVerse(this.t(gua.shiEx)).map((v, i) => <div key={i}>{v}</div>)}
 								</div>
 							)) : null}
-						</> : <div className="horosa-cnx-note">断诗显示已在左栏关闭。</div>}
+						</> : <div className="horosa-cnx-note">断诗已关</div>}
 					</>}
 				</TabPane>
 				<TabPane tab="注解" key="zhu">
-					{!gua ? wait('起卦后显示颜/何/陈/刘四家注。') : <>
+					{!gua ? wait(LINGQI_ZHU_META.filter((zm) => s.zhuVisible[zm.key] !== false).map((zm) => this.t(zm.label))) : <>
 						{LINGQI_ZHU_META.map((zm) => {
 							if (s.zhuVisible[zm.key] === false) { return null; }
 							const body = gua.zhu[zm.key];
@@ -579,12 +578,12 @@ class LingQiMain extends Component {
 							);
 						})}
 						{LINGQI_ZHU_META.every((zm) => s.zhuVisible[zm.key] === false)
-							? <div className="horosa-cnx-note">注家显示已在左栏全部关闭。</div> : null}
+							? <div className="horosa-cnx-note">注家已全部关掉</div> : null}
 					</>}
 				</TabPane>
 				<TabPane tab="课断" key="ke">
-					{!gua ? wait('起卦后显示「此课」总断。') : (s.zhuVisible.ke === false
-						? <div className="horosa-cnx-note">课断显示已在左栏关闭。</div>
+					{!gua ? wait(['此课']) : (s.zhuVisible.ke === false
+						? <div className="horosa-cnx-note">课断已关</div>
 						: (
 							<div className="horosa-cnx-vcard horosa-lingqi-vcard">
 								<div className="horosa-cnx-vcard-top">
@@ -594,7 +593,7 @@ class LingQiMain extends Component {
 								</div>
 								<div className="horosa-cnx-body">{gua.ke
 									? <p>{this.renderRich(gua.ke, 'ke')}</p>
-									: <p className="horosa-lingqi-missing">本卦原书无「此课」总断(或已并入他家注文,见「注解」)。</p>}</div>
+									: <p className="horosa-lingqi-missing">本卦原书无「此课」总断(或已并入他家注文，见「注解」)。</p>}</div>
 							</div>
 						))}
 				</TabPane>

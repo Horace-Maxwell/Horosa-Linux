@@ -1,9 +1,11 @@
 // 七政四余页 · 速览面板:盘面信息、行星 / 年星 / 宫星行、格局、强弱、星曜、相位、神煞,速览弹窗与底部快捷栏
 // 从 GuoLaoChartMain.js 按职责拆出的 GuoLaoChartMain 方法:this 仍是 GuoLaoChartMain 实例,门面里 mixinMethods(GuoLaoChartMain, …) 原样挂回原型(与写在类里等价)。
 // 读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
+import HansText from '../../common/HansText';
+import { toDashDate } from '../../../utils/dateStrSafe';
 import { XQModal, XQSlider } from '../../xq-ui';
 import QuickDockBar from '../../common/QuickDockBar';
-import { moiraGetZiGods, moiraCollectGods } from '../GuoLaoMoiraWheel';
+import { moiraGetZiGods, moiraCollectGods, moiraMansionDisplayName as mansionDisplayName } from '../GuoLaoMoiraWheel';
 import { GUOLAO_CHART_STYLE_PICK } from '../GuoLaoChartStyle';
 import { GuoLaoElectionTable, GuoLaoElectionSearch } from '../GuoLaoElectionTable';
 import { MOIRA_QUICK_ACTIONS } from './prefs';
@@ -44,7 +46,7 @@ export const quickPanelMethods = {
 
 	renderQuickPlanetRows(rows){
 		if(!rows.length){
-			return this.renderMoiraEmpty('当前星历响应里没有可输出的星曜数据。');
+			return this.renderMoiraEmpty('没有星曜数据');
 		}
 		return (
 			<div className="horosa-guolao-quick-table horosa-guolao-quick-planet-table">
@@ -56,7 +58,7 @@ export const quickPanelMethods = {
 						<strong>{row.name}</strong>
 						<span>{row.house || '-'}</span>
 						<span>{row.degree || row.signName || '-'}</span>
-						<span>{row.su28 ? `${row.su28} ${row.compactDegree}` : row.compactDegree}</span>
+						<span>{row.su28 ? `${mansionDisplayName(row.su28)} ${row.compactDegree}` : row.compactDegree}</span>
 						<span>{[row.dignity, row.status].filter(Boolean).join(' / ') || '-'}</span>
 						<span>{row.speed || '-'}</span>
 					</div>
@@ -68,7 +70,7 @@ export const quickPanelMethods = {
 	renderQuickYearPlanetRows(rows){
 		const list = safeList(rows);
 		if(!list.length){
-			return this.renderMoiraEmpty('当前 Moira 规则层未返回化曜数据。');
+			return this.renderMoiraEmpty('没有化曜数据');
 		}
 		return (
 			<div className="horosa-guolao-quick-table horosa-guolao-quick-planet-table">
@@ -90,7 +92,7 @@ export const quickPanelMethods = {
 	renderQuickYearGroups(groups){
 		const list = safeList(groups);
 		if(!list.length){
-			return this.renderMoiraEmpty('当前 Moira 规则层未返回天禄至天权数据。');
+			return this.renderMoiraEmpty('没有天禄至天权数据');
 		}
 		return (
 			<div className="horosa-guolao-quick-card-grid horosa-guolao-quick-year-grid">
@@ -107,7 +109,7 @@ export const quickPanelMethods = {
 	renderQuickYearSignRows(rows){
 		const list = safeList(rows);
 		if(!list.length){
-			return this.renderMoiraEmpty('当前 Moira 规则层未返回命曜数据。');
+			return this.renderMoiraEmpty('没有命曜数据');
 		}
 		return (
 			<div className="horosa-guolao-quick-table horosa-guolao-quick-weak-table">
@@ -133,7 +135,7 @@ export const quickPanelMethods = {
 			const allPatterns = unverifiedSource ? [] : safeList(rules.patterns);
 			const byLevel = applyMoiraStyleLevel(allPatterns, meta);
 			const patterns = byLevel;
-			const warning = rules.styleWarning || (unverifiedSource ? '当前接口返回的是旧版 Horosa 近似格局，不是 Moira 本体的政余喜格/忌格；已在前端屏蔽，避免误读。' : '');
+			const warning = rules.styleWarning || (unverifiedSource ? '这份格局是旧版的近似结果，不列作政余喜格、忌格。' : '');
 			const good = patterns.filter((item)=>item.level === 'good');
 			const bad = patterns.filter((item)=>item.level === 'bad');
 			const other = patterns.filter((item)=>item.level !== 'good' && item.level !== 'bad');
@@ -177,15 +179,15 @@ export const quickPanelMethods = {
 						</div>
 					))}
 					<div className="horosa-guolao-quick-pattern-output">
-						{renderPatternGroup('good', '政余喜格', good, warning ? 'Moira 真实喜格 DSL 尚未接入，暂不输出正式喜格。' : '当前盘未命中 Moira 喜格。')}
-						{renderPatternGroup('bad', '政余忌格', bad, warning ? 'Moira 真实忌格 DSL 尚未接入，暂不输出正式忌格。' : '当前盘未命中 Moira 忌格。')}
+						{renderPatternGroup('good', '政余喜格', good, '没有合上喜格')}
+						{renderPatternGroup('bad', '政余忌格', bad, '没有合上忌格')}
 					</div>
 				{other.length ? this.renderMoiraSection('察看项', (
 					<div className="horosa-guolao-quick-card-grid">
 						{other.map((item, idx)=>(
 							<div className={`horosa-guolao-quick-card horosa-guolao-quick-pattern-${item.level || 'neutral'}`} key={`${item.name}-${idx}`}>
 								<div className="horosa-guolao-quick-card-title">{item.name}</div>
-								<div className="horosa-guolao-quick-card-text">{item.detail || 'Moira 规则命中，但后端未返回细节。'}</div>
+								<div className="horosa-guolao-quick-card-text">{item.detail || '—'}</div>
 							</div>
 						))}
 					</div>
@@ -211,7 +213,7 @@ export const quickPanelMethods = {
 					{this.renderMoiraSection('年曜化星', this.renderQuickMeta([
 						{label: '本命年柱', value: birthYearStars.yearPole || birthGz},
 						{label: '流年年柱', value: transitYearStars.yearPole || transitGz},
-						{label: '流年时间', value: `${transitParams.date} ${transitParams.time}`},
+						{label: '流年时间', value: `${toDashDate(transitParams.date)} ${transitParams.time}`},
 						{label: '本命首曜', value: birthYearStars.yearStar},
 						{label: '流年首曜', value: transitYearStars.yearStar},
 						{label: '规则源', value: rules.styleSource || 'moira_s.prop'},
@@ -229,7 +231,7 @@ export const quickPanelMethods = {
 				{this.renderMoiraSection('年曜化星', this.renderQuickMeta([
 					{label: '本命年柱', value: birthGz},
 					{label: '流年年柱', value: transitGz},
-					{label: '流年时间', value: `${transitParams.date} ${transitParams.time}`},
+					{label: '流年时间', value: `${toDashDate(transitParams.date)} ${transitParams.time}`},
 					{label: 'Moira化曜', value: currentStar ? `${stem}年化${currentStar}` : '未取得流年干'},
 					{label: '年曜序', value: MOIRA_YEAR_STAR_SEQ.join('、')},
 					{label: '年干序', value: MOIRA_YEAR_STAR_MAP.join('、')},
@@ -239,7 +241,7 @@ export const quickPanelMethods = {
 						{MOIRA_YEAR_INFO_GROUPS.map((items, idx)=>(
 							<div className="horosa-guolao-quick-card" key={items[0]}>
 								<div className="horosa-guolao-quick-card-title">{items[0]}</div>
-								<div className="horosa-guolao-quick-card-text">{items.slice(1).join('、') || '主项'}</div>
+								<div className="horosa-guolao-quick-card-text" data-horosa-i18n="yearspirit guolao">{items.slice(1).join('、') || '主项'}</div>
 								{idx === 0 && currentStar ? <em>本流年化星：{currentStar}</em> : null}
 							</div>
 						))}
@@ -276,7 +278,7 @@ export const quickPanelMethods = {
 						</div>
 					))}
 					{this.renderMoiraSection('Moira口径', this.renderQuickMeta([
-						{label: '虚宫', value: '按四柱旬空推虚：Moira computeWeakHouse。'},
+						{label: '虚宫', value: '按四柱旬空推虚。'},
 						{label: '实宫', value: '按年、月、日、时四柱地支定实。'},
 					]))}
 				</div>
@@ -311,12 +313,12 @@ export const quickPanelMethods = {
 								</div>
 							);
 						})}
-						{houseRows.length === 0 ? this.renderMoiraEmpty('当前 Moira 规则层未返回宫位虚实数据。') : null}
+						{houseRows.length === 0 ? this.renderMoiraEmpty('没有宫位虚实数据') : null}
 					</div>
 				))}
 				{this.renderMoiraSection('Moira口径', this.renderQuickMeta([
-					{label: '虚宫', value: '无七政四余驻守的宫位，按 Moira 虚宫线口径展示。'},
-					{label: '实宫', value: '有七政四余驻守的宫位，按 Moira 实宫线口径展示。'},
+					{label: '虚宫', value: '无七政四余驻守的宫位'},
+					{label: '实宫', value: '有七政四余驻守的宫位'},
 				]))}
 			</div>
 		);
@@ -369,7 +371,7 @@ export const quickPanelMethods = {
 						: this.renderQuickYearSignRows(nativeRows))}
 					{this.renderMoiraSection('流年化曜', this.renderQuickYearPlanetRows(currentYearStars.planetRows))}
 					{this.renderMoiraSection('流年参数', this.renderQuickMeta([
-						{label: '流年时间', value: `${transitParams.date} ${transitParams.time}`},
+						{label: '流年时间', value: `${toDashDate(transitParams.date)} ${transitParams.time}`},
 						{label: '流年干支', value: currentYearStars.yearPole || stemBranchForYear(transitYear)},
 						{label: '规则源', value: rules.styleSource || 'moira_s.prop'},
 					]))}
@@ -382,7 +384,7 @@ export const quickPanelMethods = {
 					? this.renderMoiraEmpty('流年盘正在计算。')
 					: this.renderQuickPlanetRows(rows))}
 				{this.renderMoiraSection('流年参数', this.renderQuickMeta([
-					{label: '流年时间', value: `${transitParams.date} ${transitParams.time}`},
+					{label: '流年时间', value: `${toDashDate(transitParams.date)} ${transitParams.time}`},
 					{label: '流年干支', value: stemBranchForYear(transitYear)},
 					{label: '流年化曜', value: `${stemBranchForYear(transitYear).slice(0, 1)} → ${MOIRA_YEAR_STAR_BY_STEM[stemBranchForYear(transitYear).slice(0, 1)] || '-'}`},
 				]))}
@@ -403,21 +405,21 @@ export const quickPanelMethods = {
 						{rows.map((row)=>(
 							<div className="horosa-guolao-quick-table-row" key={row.key}>
 								<strong>{row.from}</strong>
-								<span>{row.aspect}</span>
+								<span><HansText>{row.aspect}</HansText></span>
 								<span>{row.to}</span>
 								<span>{row.state}</span>
 								<span>{row.orb || '-'}</span>
 							</div>
 						))}
 					</div>
-				) : this.renderMoiraEmpty('按当前勾选的相位与容许度,本盘没有成相位的星曜对。'))}
+				) : this.renderMoiraEmpty('没有成相位的星'))}
 			</div>
 		);
 	},
 
 	renderQuickGodRows(rows){
 		if(!rows.length){
-			return this.renderMoiraEmpty('当前盘没有返回可列出的神煞数据。');
+			return this.renderMoiraEmpty('没有神煞数据');
 		}
 		return (
 			<div className="horosa-guolao-quick-god-grid">
@@ -457,7 +459,7 @@ export const quickPanelMethods = {
 
 	renderMoiraQuickContent(key){
 		if(this.state.moiraLoading && key !== 'transitStars'){
-			return this.renderMoiraEmpty('Moira 规则层正在推演，稍后会自动填入。');
+			return this.renderMoiraEmpty('还在推算');
 		}
 		if(key === 'patterns'){
 			return this.renderQuickPatterns();

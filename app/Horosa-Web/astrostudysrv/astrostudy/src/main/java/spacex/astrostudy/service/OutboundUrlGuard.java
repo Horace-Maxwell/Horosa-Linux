@@ -59,7 +59,7 @@ public final class OutboundUrlGuard {
 				at = e.getIndex();
 			}
 			throw reject(at >= 0
-				? String.format("地址不合法(第 %d 个字符处:%s),请检查地址里有没有空格、全角符号或多余字符", at + 1, UpstreamUrlText.describeChar(url, at))
+				? String.format("地址不合法(第 %d 个字符处：%s)，请检查地址里有没有空格、全角符号或多余字符", at + 1, UpstreamUrlText.describeChar(url, at))
 				: "地址不合法");
 		}
 		String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase(Locale.ROOT);
@@ -121,7 +121,7 @@ public final class OutboundUrlGuard {
 	}
 
 	private static ErrorCodeException reject(String reason) {
-		return new ErrorCodeException(AIWebSearchService.ERR_NOT_CONFIGURED, "检索服务地址不允许:" + reason);
+		return new ErrorCodeException(AIWebSearchService.ERR_NOT_CONFIGURED, "检索服务地址不允许：" + reason);
 	}
 
 	// ── 严格档:网页读取(web_fetch)用。检索是「本机/内网自建引擎是明面用法」,读整页不是——
@@ -144,13 +144,13 @@ public final class OutboundUrlGuard {
 		try {
 			ok = validate(url);
 		} catch (ErrorCodeException e) {
-			throw new ErrorCodeException(AIWebFetchService.ERR_FETCH_BLOCKED, "网页地址不允许:" + stripPrefix(e.getMessage()));
+			throw new ErrorCodeException(AIWebFetchService.ERR_FETCH_BLOCKED, "网页地址不允许：" + stripPrefix(e.getMessage()));
 		}
 		URI u0;
 		try {
 			u0 = new URI(ok.trim());
 		} catch (URISyntaxException e) {
-			throw new ErrorCodeException(AIWebFetchService.ERR_FETCH_BLOCKED, "网页地址不允许:地址不合法");
+			throw new ErrorCodeException(AIWebFetchService.ERR_FETCH_BLOCKED, "网页地址不允许：地址不合法");
 		}
 		String h0 = u0.getHost() == null ? "" : u0.getHost().trim().toLowerCase(Locale.ROOT);
 		if (h0.startsWith("[") && h0.endsWith("]")) {
@@ -162,7 +162,7 @@ public final class OutboundUrlGuard {
 			return ok;
 		}
 		if (isPrivateOrLocalHost(h0)) {
-			throw new ErrorCodeException(AIWebFetchService.ERR_FETCH_BLOCKED, "网页地址不允许:不允许读取本机或内网地址");
+			throw new ErrorCodeException(AIWebFetchService.ERR_FETCH_BLOCKED, "网页地址不允许：不允许读取本机或内网地址");
 		}
 		// 字面判定之后再按**解析结果**判:公网域名解析到内网/回环 A 记录(DNS 重绑定、内网名字对外解析、
 		// IPv4 映射 IPv6 字面量 ::ffff:127.0.0.1)此前可穿透纯字符串判定。每一跳都走这里(调用方逐跳 validateStrict)。
@@ -193,14 +193,14 @@ public final class OutboundUrlGuard {
 		try {
 			addrs = resolver.resolve(h);
 		} catch (Exception e) {
-			throw new ErrorCodeException(AIWebFetchService.ERR_FETCH_BLOCKED, "网页地址不允许:主机名解析失败");
+			throw new ErrorCodeException(AIWebFetchService.ERR_FETCH_BLOCKED, "网页地址不允许：主机名解析失败");
 		}
 		if (addrs == null || addrs.length == 0) {
-			throw new ErrorCodeException(AIWebFetchService.ERR_FETCH_BLOCKED, "网页地址不允许:主机名无解析结果");
+			throw new ErrorCodeException(AIWebFetchService.ERR_FETCH_BLOCKED, "网页地址不允许：主机名无解析结果");
 		}
 		for (InetAddress a : addrs) {
 			if (isPrivateOrLocalAddress(a)) {
-				throw new ErrorCodeException(AIWebFetchService.ERR_FETCH_BLOCKED, "网页地址不允许:解析到本机或内网地址");
+				throw new ErrorCodeException(AIWebFetchService.ERR_FETCH_BLOCKED, "网页地址不允许：解析到本机或内网地址");
 			}
 		}
 	}
@@ -291,7 +291,8 @@ public final class OutboundUrlGuard {
 
 	private static String stripPrefix(String msg) {
 		String s = msg == null ? "" : msg;
-		int i = s.indexOf(':');
+		int i = s.indexOf('：');
+		i = i >= 0 ? i : s.indexOf(':');
 		return i >= 0 && i < s.length() - 1 ? s.substring(i + 1) : s;
 	}
 }

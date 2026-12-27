@@ -121,11 +121,10 @@ function findElements(node, pred, out = []){
 	return out;
 }
 const groupOf = (inst, firstOption)=>{
-	inst.state = { ...inst.state, shenshaModalOpen: true };
-	const groups = findElements(inst.renderShenshaModal(), (el)=>Array.isArray(el.props.options) && typeof el.props.onChange === 'function');
+	const groups = findElements(inst.renderSettingsShensha(), (el)=>Array.isArray(el.props.options) && typeof el.props.onChange === 'function');
 	return groups.find((g)=>g.props.options[0] && g.props.options[0].value === firstOption);
 };
-const relatedCheckbox = (inst, label)=>findElements(inst.renderLiuyaoSettings(), (el)=>el.props.children === label && typeof el.props.onChange === 'function')[0];
+const relatedCheckbox = (inst, label)=>findElements(inst.renderSettingsBoard(), (el)=>el.props.children === label && typeof el.props.onChange === 'function')[0];
 const caseLiuyao = (patch)=>({ ...factoryLiuyaoSettings(), ...patch });
 
 describe('载入事盘后多选改一项:按增量叠到本机记住的那一组上', ()=>{
@@ -156,8 +155,7 @@ describe('载入事盘后多选改一项:按增量叠到本机记住的那一组
 	test('🔴 扩展神煞(记住的为 null = 全选):记住的 = 全组 − 这一项', ()=>{
 		persistLiuyaoSettings(factoryLiuyaoSettings());
 		const inst = makeInst();
-		inst.state = { ...inst.state, shenshaModalOpen: true };
-		const exGroup0 = findElements(inst.renderShenshaModal(), (el)=>Array.isArray(el.props.options) && typeof el.props.onChange === 'function')[1];
+		const exGroup0 = findElements(inst.renderSettingsShensha(), (el)=>Array.isArray(el.props.options) && typeof el.props.onChange === 'function')[1];
 		const exAll = exGroup0.props.options.map((o)=>o.value);
 		setGlobalStore(caseStore('c-ss3', 13, { liuyaoSettings: caseLiuyao({ shenshaEx: { on: true, set: exAll.slice(0, 3) } }) }));
 		inst.restoreFromCurrentCase(true);

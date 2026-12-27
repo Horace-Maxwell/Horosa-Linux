@@ -18,12 +18,12 @@ export const SUBJECT_FACTS_JOURNAL_MAX = 20;
 export const SUBJECT_FACTS_JOURNAL_CHARS = 400;
 export const SUBJECT_FACTS_TEXT_MAX = 8000;
 export const SUBJECT_FACTS_ENTRIES_MAX = 2000;
-export const SUBJECT_FACTS_INTRO = '以下是用户本人填写的命主真实情况。分析时用来核对、校准盘面判断;不要复述其中的隐私细节,除非用户问到。';
+export const SUBJECT_FACTS_INTRO = '以下是用户本人填写的命主真实情况。分析时用来核对、校准盘面判断；不要复述其中的隐私细节，除非用户问到。';
 
 // 截断口径与外部读档案详情同一份:超长 → 前 n 字 + 「…[截断,原 N 字]」
 export function clipText(s, n){
 	const t = `${s == null ? '' : s}`;
-	return t.length > n ? `${t.slice(0, n)}…[截断,原 ${t.length} 字]` : t;
+	return t.length > n ? `${t.slice(0, n)}…[截断，原 ${t.length} 字]` : t;
 }
 
 const EMPTY = Object.freeze({ items: [], count: 0, text: '' });
@@ -135,7 +135,7 @@ const EXTRA_GROUP_BUILDERS = [];
 
 
 function groupLines(g){
-	const head = g.total > g.entries.length ? `[${SUBJECT_FACTS_TITLE}·${g.title}](共 ${g.total} 条,只列最近 ${g.entries.length} 条)` : `[${SUBJECT_FACTS_TITLE}·${g.title}]`;
+	const head = g.total > g.entries.length ? `[${SUBJECT_FACTS_TITLE}·${g.title}](共 ${g.total} 条，只列最近 ${g.entries.length} 条)` : `[${SUBJECT_FACTS_TITLE}·${g.title}]`;
 	if(g.kind === 'journal'){ return [`${head}(新在前)`, ...g.entries.map((e)=>`${e.at ? `${e.at}：` : ''}${e.text}`)]; }
 	return [head, ...g.entries.map((e)=>`${e.label}：${e.display}`)];
 }

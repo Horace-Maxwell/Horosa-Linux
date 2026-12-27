@@ -68,11 +68,11 @@ const warm = new Map();       // L2:key -> { at, value }(访问提升式 LRU)
 // 🔴 键必须【去端口化】:后端口每次启动随机(url 含 127.0.0.1:<随机口>),用全 url 作键
 // 跨会话永不命中 —— 以 path+body 为键。TTL 24h(与 Java paramhash 同窗)+ 信封 rev
 // 版本闸(算法层变更时 bump 防陈果);undefined/null 载荷与失败一律不入,与 L1/L2 同律。
-const L3_REV_BASE = 'net-v1';
+const L3_REV_BASE = 'net-v2';   // v2:引擎出厂默认变更(行星落宫宫头前移 5° → 0°),请求体不带该键的旧结果不能再用
 const L3_TTL_MS = 24 * 60 * 60 * 1000;
 // runtime 版本掺入信封 rev:壳在 URL 带 &rv=<runtimeVersion>(真在跑的 manifest 版本),
 // runtime 更新后 rev 变 → 旧信封整体判 miss —— 封死「更新后 24h 内 L3 回放旧算法结果」的
-// 陈果窗。dev 直跑无 rv 参 → rev 保持 net-v1(旧行为逐字节不变)。
+// 陈果窗。dev 直跑无 rv 参 → rev 只有基础代次。
 // 只读一次(URL 运行期不变);kentangCache 的 L3 信封用同一份(各传自己的基础 rev)。
 export function makeL3Rev(base){
 	let cached = null;
@@ -104,7 +104,8 @@ function l3Key(url, body){
 	return `net.${pathOf(url)} ${body}`;
 }
 // idbCacheStore 值契约=字符串(rec.v):写侧 factory 返 JSON 串,读侧 parse 信封。
-async function l3Get(url, body){
+// 返回 { value, ageMs };版本不符 / 超过 maxAgeMs / 空载荷 / 坏档 = undefined。
+async function l3Row(url, body, maxAgeMs){
 	if(!netResultCacheEnabled()){
 		return undefined;
 	}
@@ -115,12 +116,37 @@ async function l3Get(url, body){
 		}
 		const row = JSON.parse(raw);
 		if(row && row.rev === l3Rev() && typeof row.at === 'number'
-			&& (Date.now() - row.at) <= L3_TTL_MS
+			&& (Date.now() - row.at) <= maxAgeMs
 			&& row.value !== undefined && row.value !== null){
-			return row.value;
+			return { value: row.value, ageMs: Date.now() - row.at };
 		}
 	}catch(e){ /* IDB 不可用/坏档即当 miss,零正确性影响 */ }
 	return undefined;
+}
+async function l3Get(url, body){
+	const row = await l3Row(url, body, L3_TTL_MS);
+	return row ? row.value : undefined;
+}
+// 开机恢复上次那张盘专用:24 小时新鲜窗之外、maxAgeMs 之内的旧结果也先交出来(版本闸不变),由调用方画上之后再按正常请求核对。
+// 新鲜窗之内的不在这里交:回填内存层后返回 undefined,调用方照常发请求即直接命中(只读一次盘)。
+// 旧结果不进内存层、不改持久条目 —— 其他任何请求照旧只认 24 小时。
+export async function readStalePersisted(url, body, maxAgeMs){
+	if(!dedupeEligible(url, { body })){
+		return undefined;
+	}
+	const row = await l3Row(url, body, maxAgeMs);
+	if(!row){
+		return undefined;
+	}
+	if(row.ageMs > L3_TTL_MS){
+		return row;
+	}
+	rememberPersisted(`${url}\x00${body}`, row.value);
+	return undefined;
+}
+/** 本机存着 maxAgeMs 之内的结果吗(只看不取,不动任何缓存)。 */
+export async function hasPersisted(url, body, maxAgeMs){
+	return dedupeEligible(url, { body }) && !!(await l3Row(url, body, maxAgeMs || L3_TTL_MS));
 }
 function l3Put(url, body, value){
 	if(!netResultCacheEnabled() || value === undefined || value === null){
@@ -217,6 +243,16 @@ function pruneWarm(){
 	}
 }
 
+// 持久层取回的结果回填 L1 / L2:后续 30s / 10min 内走内存快路径,不再触 IDB。
+function rememberPersisted(key, persisted){
+	done.set(key, { at: Date.now(), value: persisted });
+	prune();
+	if(techniqueCacheEnabled()){
+		warm.set(key, { at: Date.now(), value: persisted });
+		pruneWarm();
+	}
+}
+
 // 取消错误(与 fetch 被 abort 时同名,调用方按 name === 'AbortError' 静默)
 function makeAbortError(){
 	try{
@@ -247,13 +283,7 @@ function startShared(flyKey, key, url, options, runner, noCache){
 		if(!noCache){
 			const persisted = await l3Get(url, options.body);
 			if(persisted !== undefined){
-				// 回填 L1/L2:后续 30s/10min 内走内存快路径,不再触 IDB。
-				done.set(key, { at: Date.now(), value: persisted });
-				prune();
-				if(techniqueCacheEnabled()){
-					warm.set(key, { at: Date.now(), value: persisted });
-					pruneWarm();
-				}
+				rememberPersisted(key, persisted);
 				return persisted;
 			}
 		}

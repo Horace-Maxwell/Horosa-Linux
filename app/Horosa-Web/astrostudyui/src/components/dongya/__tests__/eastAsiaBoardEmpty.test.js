@@ -8,7 +8,7 @@ const NOW = Date.UTC(2026, 10, 7, 12);
 
 describe('东亚中栏', ()=>{
 	test('没有模型时写出原因', ()=>{
-		const html = renderToStaticMarkup(<EastAsiaBoard model={null} tab="tibetan" emptyReason="公元前出生暂不排东亚诸术:干支历只覆盖公元 1 年以后。" />);
+		const html = renderToStaticMarkup(<EastAsiaBoard model={null} tab="tibetan" emptyReason="公元前出生暂不排东亚诸术：干支历只覆盖公元 1 年以后。" />);
 		expect(html).toContain('公元前出生暂不排东亚诸术');
 		expect(renderToStaticMarkup(<EastAsiaBoard model={null} tab="tibetan" />)).toBe('');
 	});
@@ -25,10 +25,10 @@ describe('东亚中栏', ()=>{
 			expect(nearest).toBeGreaterThanOrEqual(33.9);
 		});
 	});
-	test('流年早于出生:洛书中栏写明,不画负岁九格', ()=>{
+	test('流年早于出生:洛书中栏写明，不画负岁九格', ()=>{
 		const model = buildEastAsiaModel({ date: '1975/02/10', time: '21:15:00', zone: '-08:00', lat: '47n36', lon: '122w20', gender: 0 }, null, { flowYear: 1900 }, NOW);
 		const html = renderToStaticMarkup(<EastAsiaBoard model={model} tab="loshu" />);
 		expect(html).toContain('1900 年早于出生');
-		expect(renderToStaticMarkup(<EastAsiaBoard model={model} tab="tibetan" />)).toContain('早于出生,无流年八卦');
+		expect(renderToStaticMarkup(<EastAsiaBoard model={model} tab="tibetan" />)).toContain('早于出生，无流年八卦');
 	});
 });

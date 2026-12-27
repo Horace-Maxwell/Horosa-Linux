@@ -8,9 +8,8 @@ import SanShiUnitedMain, { QIMEN_OPTIONS as SANSHI_QIMEN_OPTIONS, SANSHI_PAGE_SE
 import { applyQijuMethodPatch } from '../dunjia/DunJiaCalc';
 import { buildFullDefaults } from './zeriOptionDefaults';
 import SanshiZeriWorkbench, { sanshiWorkbenchParamFields } from './SanshiZeriWorkbench';
-import ZeriHostEntry from './ZeriHostEntry';
-import { beginScanRun, scanRunIsCurrent, canonicalJson, restoreZeriWorkbenchFromCase, buildZeriCasePayload } from './zeriCaseRestore';
-import { newSanshiLeaf, newSanshiGroup, compileSanshiTree } from '../../divination/zeri/sanshiZeriConditionTypes';
+import { beginScanRun, scanRunIsCurrent, canonicalJson, partialMark, brokenScanState, restoreZeriWorkbenchFromCase, buildZeriCasePayload } from './zeriCaseRestore';
+import { newSanshiGroup, compileSanshiTree } from '../../divination/zeri/sanshiZeriConditionTypes';
 import { scanSanshi, explainSanshiAt, computeSanshiScanPan } from '../../divination/zeri/sanshiZeriScanEngine';
 import { buildQimenScanSeeds } from '../../divination/zeri/qimenScanEngine';
 import { buildSanshiZeriSnapshotExtra } from '../../divination/zeri/sanshiZeriSnapshot';
@@ -18,22 +17,25 @@ import { sanshiZeriSchemeStore } from '../../divination/zeri/schemeStore';
 import { buildLrChartLite } from '../../divination/zeri/liurengLocal';
 import { fetchChart } from '../../services/astro';
 import { defaultAfter23NewDay, defaultLateZiHourUseNextDay } from '../../utils/dayBoundary';
-import { QM_SEED_KEYS } from '../../divination/zeri/sanshiOptionSplit';
-import { SANSHI_LR_PAGE_SCAN_KEYS, SANSHI_TY_PAGE_SCAN_KEYS, SANSHI_ZERI_LOCKED, liurengWorkbenchToPage, lockedValuesOf, pickKeys, splitPageKeys } from '../../divination/zeri/zeriPageCalibre';
+import { QM_SEED_KEYS, sanshiWorkbenchToPage } from '../../divination/zeri/sanshiOptionSplit';
+import { SANSHI_LR_PAGE_SCAN_KEYS, SANSHI_TY_PAGE_SCAN_KEYS, SANSHI_ZERI_LOCKED, pickKeys, splitPageKeys } from '../../divination/zeri/zeriPageCalibre';
 import { mergeEmbedPatch, withEmbedPatch, chartParamWithEmbedPatch } from '../../utils/scopedFieldsSink';
-import { mkField, mkDT, zeriGeoFromPick, zeriInitialGeo, zeriGeoFromFields, zeriPlotZone } from './zeriHostUtils';
+import { mkField, mkDT, zeriGeoFromPick, zeriInitialGeo, zeriGeoFromFields, zeriPlotZone, embedMomentMoved, zeriBoardHeight, saveBoardCase, rowMoment } from './zeriHostUtils';
+import { renderZeriEntry } from './ZeriEntry';
+import { pageCalibreOf, takePageCalibre, pushPageCalibre, markBoardPlotted, showBoard } from './zeriCalibreSync';
 import { zeriNatalInputDefault, normalizeSavedNatal } from './zeriNatal';
 import { leadingYearOf } from '../../utils/dateStrSafe';
 
 // 宿主从内嵌三式页取的全部页面键(奇门家播种 + 六壬家 + 太乙家)
 const SANSHI_HOST_PAGE_KEYS = [...QM_SEED_KEYS, ...SANSHI_LR_PAGE_SCAN_KEYS, ...SANSHI_TY_PAGE_SCAN_KEYS];
 
+// 一条条件都没有:「择日」左栏先给现成的问法
 function initialTree(){
-	return { ...newSanshiGroup('all'), children: [newSanshiLeaf('lr_ke_name')] };
+	return { ...newSanshiGroup('all'), children: [] };
 }
 
 // 解析本命(工作台「用事人本命」区;三式=六壬家 lr_bm_* 条件用):四柱 lite 取本命年支+行年支(男一岁起寅顺行,
-// 女一岁起申逆行,虚岁=候选年-生年+1;与主六壬页行年口径同族)。
+// 女一岁起申逆行,按候选时刻的年支数、立春换年;与主六壬页同一数法)。
 export function resolveNatal({ date, time, zone, gender }){
 	try{
 		const r = buildLrChartLite({ zone: zone || '+08:00' }, {}, date, time || '12:00:00');
@@ -43,12 +45,12 @@ export function resolveNatal({ date, time, zone, gender }){
 		if(!mingZhi){ return null; }
 		const bornYear = leadingYearOf(date);
 		const male = gender !== 0;
-		// 🔴 行年是候选时刻年的函数,不预算冻结(跨年扫描整支错位,审查实抓)——
-		// natal 只带 bornYear/male,ctx.xingnian() 按候选年现算(与独立六壬择日同修)。
+		// 🔴 行年是候选时刻的函数,不预算冻结(跨年扫描整支错位):natal 只带生辰与性别,ctx.xingnian() 逐时刻现算(与六壬择日同)。
 		return {
 			mingZhi,
 			bornYear,
 			male,
+			birth: { date: `${date}`, time: time || '12:00:00', zone: zone || '+08:00', gender: male ? 1 : 0 },
 			label: `本命${mingZhi} · 行年随候选年推(男寅顺女申逆)`,
 		};
 	}catch(e){
@@ -82,7 +84,8 @@ export default class SanshiZeriMain extends Component{
 		super(props);
 		const { geo: geo0, today, nowText } = zeriInitialGeo(props.fields);   // 起始地点跟主盘(没有 = 北京),此刻按该地时区(不是本机钟面)
 		this.state = {
-			searchOpen: false,
+			searchOpen: true,	// 「择日」在前;false = 看盘
+			casePick: '',	// 载入事盘带来的点选时刻(盘由内嵌页复原,宿主起盘时刻不动)
 			embedPatch: {},	// 内嵌页左栏亲手改的字段:只进本宿主,不写主盘(见 utils/scopedFieldsSink)
 			embedRev: 0,
 			pickText: nowText,	// 当前起盘时刻(左栏入口板块显示;pick 改它)
@@ -118,7 +121,11 @@ export default class SanshiZeriMain extends Component{
 		this._scanNatalInput = null;   // 本命输入框也随扫描冻结(存案存「冻结本命 + 当时的输入框」一对,载回才看得出改没改)
 		this._scanUiJson = '';
 		this.openSearch = this.openSearch.bind(this);
-		this.renderLeftExtra = this.renderLeftExtra.bind(this);
+		this.showBoard = this.showBoard.bind(this);
+		this.readPageCalibre = this.readPageCalibre.bind(this);
+		this.boardPage = null;
+		this.captureBoard = (page)=>{ this.boardPage = page; };
+		this.saveFromBoard = ()=>saveBoardCase(this.boardPage);
 		this.runSearch = this.runSearch.bind(this);
 		this.cancelScan = this.cancelScan.bind(this);
 		this.onPickInterval = this.onPickInterval.bind(this);
@@ -133,6 +140,8 @@ export default class SanshiZeriMain extends Component{
 	}
 
 	componentDidMount(){
+		this._pageCalibre = pageCalibreOf(this.readPageCalibre(), 'sanshi');
+		markBoardPlotted(this);
 		// 初排当前时刻(主六壬页由全局命盘链供 value;宿主自管同形链)
 		this.requestChartAndPlot();
 		this.restoreWorkbench();
@@ -148,11 +157,12 @@ export default class SanshiZeriMain extends Component{
 		restoreZeriWorkbenchFromCase(this, 'sanshizeri', { workbenchOnly: true });
 	}
 
-	// 存为事盘时随内嵌页的存档一起写工作台(条件 / 结果 / 扫描冻结的口径);点选时刻与覆盖层随内嵌页自己的存档
+	// 存为事盘时随内嵌页的存档一起写工作台(条件 / 结果 / 扫描冻结的口径);盘与覆盖层随内嵌页自己的存档,
+	// 点选的是哪一行(pickText)照写:重开时看盘那一条靠它认行(载入只交给 casePick,不动起盘时刻)
 	casePayloadExtra(){
 		const zeri = buildZeriCasePayload(this, null);
 		delete zeri.embedPatch;
-		delete zeri.pickText;
+		if(this.state.casePick){ zeri.pickText = this.state.casePick; }
 		return { zeri };
 	}
 
@@ -171,6 +181,7 @@ export default class SanshiZeriMain extends Component{
 	// 拉 /chart 底盘并触发六壬起排(hook.fun 双参:fields+chartObj——LiuRengMain
 	// startPaiPanByFields 需 value.chart,缺则静默不排,真机实抓)。
 	requestChartAndPlot(frozen){
+		markBoardPlotted(this);
 		this._plotFrozen = !!frozen;   // 记下底板口径:内嵌页之后改字段按同一底板重排
 		if(frozen){ this._plotBaseKey = JSON.stringify([this.state.pickText, this.state.geo, this.state.options]); }
 		const fields = this.buildFields(frozen);
@@ -220,16 +231,15 @@ export default class SanshiZeriMain extends Component{
 	openSearch(){
 		this.setState({ searchOpen: true });
 	}
-
-	// [布局改造] 左栏入口板块(经 LiuRengMain renderLeftExtra 插槽进其左栏最顶;顶条方案废除——
-	// 用户反馈横条占整行,照天星「征象搜索」左栏形制)。
-	renderLeftExtra(){
-		return (
-			<ZeriHostEntry
-				label="三式择日"
-				onOpen={this.openSearch}
-			/>
-		);
+	// 内嵌页自己持有的口径(当前值)
+	readPageCalibre(){
+		const h = this.sanshiHook; return h && typeof h.getOptions === 'function' ? h.getOptions() : null;
+	}
+	// 切去看盘:「择日」里改过口径 / 地点的,先把口径写进内嵌页、再按新的排一次
+	showBoard(){
+		showBoard(this, ()=>{
+			this.applyWorkbenchCalibre(this._plotFrozen ? null : this.state.options).then(()=>{ if(!this.unmounted){ this.replotEmbedded(); } });
+		});
 	}
 
 	onGeoChange(rec){
@@ -340,7 +350,7 @@ export default class SanshiZeriMain extends Component{
 				// 取消:已扫出的部分结果留着,但标明只是部分(表头 / 存案 / 快照都写「只扫到 某刻」,不冒充完整结果)
 				this.setState({ scanning: false, progress: null, results: this.state.results || [], cancelled: { at: this._scanAt || '' } });
 			}else{
-				this.setState({ scanning: false, progress: null, scanErr: (e && e.message) || '择时失败' });
+				this.setState({ scanning: false, progress: null, scanErr: (e && e.message) || '择时失败', ...brokenScanState(this) });
 			}
 		}
 	}
@@ -353,12 +363,11 @@ export default class SanshiZeriMain extends Component{
 
 	// 点击结果行:pick 时刻改 fields 全链重排(BaZi 标准链),关工作台看盘。
 	onPickInterval(row, which){
-		const raw = (which === 'end' ? (row.pickEnd || row.end) : (row.pick || row.start)) || row.start;
-		const text = raw.length === 16 ? `${raw}:00` : raw;
+		const text = rowMoment(row, which);
 		// 冻结标记与底板键在 setState 之前置好:这一次渲染就把冻结 fields 交给内嵌页(回调里的起盘再置一次,同值)
 		this._plotFrozen = true;
 		this._plotBaseKey = JSON.stringify([text, this.state.geo, this.state.options]);
-		this.setState({ pickText: text, searchOpen: false, embedPatch: {}, embedRev: (this.state.embedRev || 0) + 1 }, ()=>{
+		this.setState({ pickText: text, casePick: '', searchOpen: false, embedPatch: {}, embedRev: (this.state.embedRev || 0) + 1 }, ()=>{
 			// 先回写工作台口径到三式页 options,再拉底盘起盘:显示盘/母快照=扫描判定口径。
 			this.applyWorkbenchCalibre().then(()=>this.requestChartAndPlot(true));
 		});
@@ -400,7 +409,7 @@ export default class SanshiZeriMain extends Component{
 
 	onPageCalibreChange(){
 		if(this.unmounted){ return; }
-		this.setState((s)=>({ pageCalibreRev: (s.pageCalibreRev || 0) + 1 }));
+		takePageCalibre(this, 'sanshi', this.readPageCalibre);
 	}
 
 	// 扫描口径 = 工作台键 + 内嵌三式页当前的页面键(奇门家 QM_SEED_KEYS、六壬家分昼夜 / 涉害三键、太乙家流派表);
@@ -430,21 +439,12 @@ export default class SanshiZeriMain extends Component{
 	// 工作台口径 → 三式页 options(hook.applyOptions):六壬 guirengType→guireng / yueMode→yueJiangMethod /
 	// yinyangSystem 原名;奇门 paiPanType/qijuMethod/school/zhiShiType/kongMode/yimaMode/timeAlg 原名;太乙 taiyiAccum 原名
 	// (与 sanshiOptionSplit 同一改名规则)。母组件未挂 hook 时静默(旧行为)。
-	applyWorkbenchCalibre(){
-		const o = this._scanOptions || this.state.options || {};
-		// 六壬工作台三键按页面键名;页面键(奇门播种 / 六壬分昼夜涉害 / 太乙流派)按冻结值
-		const partial = { ...liurengWorkbenchToPage(o), ...pickKeys(o, [...QM_SEED_KEYS, ...SANSHI_LR_PAGE_SCAN_KEYS, ...SANSHI_TY_PAGE_SCAN_KEYS]) };
-		// 其余工作台键原名回写:键集就是工作台参数区那张表(单源;改名的两键上面已处理)
-		sanshiWorkbenchParamFields().map((f)=>f.key).filter((k)=>k !== 'guirengType' && k !== 'yueMode').forEach((k)=>{
-			if(o[k] !== undefined && o[k] !== null && `${o[k]}` !== ''){ partial[k] = o[k]; }
-		});
-		// 阴盘(报数定局):报数随起局一起回写 —— 扫描按工作台的报数定局,三式页留着自己的报数(内嵌页缺省空 = 退回节气定局)
-		// 就是另一局。工作台报数为空时同样写空,与扫描同局。
-		if(o.qijuMethod === 'shuzi' && partial.shuziReportNumber === undefined){ partial.shuziReportNumber = ''; }
-		// 太乙家盘式 / 时间基准 / 博弈回写锁定值(最后盖,任何来源都不得改掉锁定)
-		Object.assign(partial, lockedValuesOf(SANSHI_ZERI_LOCKED));
+	// live 给了 = 按这一份活值写(切去看盘);缺省 = 扫描冻结的
+	applyWorkbenchCalibre(live){
+		const o = live || this._scanOptions || this.state.options || {};
+		const partial = sanshiWorkbenchToPage(o, sanshiWorkbenchParamFields().map((f)=>f.key));
 		const h = this.sanshiHook;
-		return (h && typeof h.applyOptions === 'function' && Object.keys(partial).length) ? h.applyOptions(partial) : Promise.resolve();
+		return (h && typeof h.applyOptions === 'function' && Object.keys(partial).length) ? pushPageCalibre(this, 'sanshi', this.readPageCalibre, ()=>h.applyOptions(partial)) : Promise.resolve();
 	}
 
 	// 同步引擎直算(快照前 N 行判读树与工作台「详情▼」同源);explainRow 保持 Promise 形给工作台。
@@ -453,7 +453,7 @@ export default class SanshiZeriMain extends Component{
 			geoParams: this.buildGeoParams(this._scanGeo || this.state.geo),
 			options: { ...(this._scanOptions || this.state.options || {}), _natal: this._scanNatal },
 			tree: this._scanTree,
-			t: row.pick || `${row.start}:00`,
+			t: rowMoment(row),
 		});
 	}
 
@@ -470,7 +470,7 @@ export default class SanshiZeriMain extends Component{
 				tree: this._scanUiTree || this.state.tree,	// 冻结树:与命中行同源(活树曾致条件描述≠结果,复审 F5)
 				results: this.state.results,
 				truncated: this.state.truncated,
-				cancelled: this.state.cancelled,
+				cancelled: partialMark(this),
 				explainAt: (row)=>this.explainRowSync(row),   // 前 N 行判读树(全局可配)
 			});
 			return extra ? `${baseText ? `${baseText}\n\n` : ''}${extra}` : baseText;
@@ -516,28 +516,37 @@ export default class SanshiZeriMain extends Component{
 		if(this._plotFrozen && this._plotBaseKey !== JSON.stringify([this.state.pickText, this.state.geo, this.state.options])){ this._plotFrozen = false; }
 		const embedFields = this.buildFields(!!this._plotFrozen);
 		const resultsStale = !!(this._scanUiJson && this.currentUiJson() !== this._scanUiJson);
+		const board = (
+			<div style={{ flex: 1, minHeight: 0 }}>
+				<SanShiUnitedMain
+					renderLeftExtra={renderZeriEntry}
+					ref={this.captureBoard}
+					onPageCalibreChange={this.onPageCalibreChange}   /* 内嵌页口径变了 → 重算「结果已过期」 */
+					chartObj={this.state.chartValue}	/* 🔴 props 名=chartObj(组件读 props.chartObj||props.chart;曾传 value= 六壬家底盘断链:月将「—」/六壬 tab 空,用户截图实报)。原样交下去:三式页自己按起课签名比对,对不上时留上一课 + 更新中、等这一刻的底盘 */
+					fields={embedFields}
+					hook={this.sanshiHook}
+					zeriLocked={SANSHI_ZERI_LOCKED}   /* 太乙家扫描恒时计 / 钟表时 / 不用博弈:内嵌页这三项置灰 */
+					height={zeriBoardHeight(this.props.height)}
+					techniqueScope="sanshizeri"
+					casePayloadExtra={this.casePayloadExtra}   /* 存为事盘带上工作台 */
+					dispatch={this.props.dispatch}   /* 存档钮此前在宿主内是死钮 */
+					onScopedFieldsChange={this.onEmbedFieldsChange}
+					composeAiSnapshot={this.composeAiSnapshot}
+				/>
+			</div>
+		);
 		return (
-			// rail tabpane flex 宿主显式撑满(奇门/黄历同律)。
+			// rail tabpane flex 宿主显式撑满;整页(择日 / 看盘)由共用壳画,内嵌页是它的「看盘」那一层
 			<div className="horosa-zeri-sanshi-host" style={{ height: '100%', width: '100%', flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-				<div style={{ flex: 1, minHeight: 0 }}>
-					<SanShiUnitedMain
-						onPageCalibreChange={this.onPageCalibreChange}   /* 内嵌页口径变了 → 重算「结果已过期」 */
-						chartObj={this.state.chartValue}	/* 🔴 props 名=chartObj(组件读 props.chartObj||props.chart;曾传 value= 六壬家底盘断链:月将「—」/六壬 tab 空,用户截图实报)。原样交下去:三式页自己按起课签名比对,对不上时留上一课 + 更新中、等这一刻的底盘 */
-						fields={embedFields}
-						hook={this.sanshiHook}
-						zeriLocked={SANSHI_ZERI_LOCKED}   /* 太乙家扫描恒时计 / 钟表时 / 不用博弈:内嵌页这三项置灰 */
-						height={this.props.height ? this.props.height - 40 : undefined}
-						techniqueScope="sanshizeri"
-						casePayloadExtra={this.casePayloadExtra}   /* 存为事盘带上工作台 */
-						dispatch={this.props.dispatch}   /* 存档钮此前在宿主内是死钮 */
-						onScopedFieldsChange={this.onEmbedFieldsChange}
-						composeAiSnapshot={this.composeAiSnapshot}
-						renderLeftExtra={this.renderLeftExtra}
-					/>
-				</div>
 				<SanshiZeriWorkbench
+					board={board}
 					open={this.state.searchOpen}
-					onClose={()=>this.setState({ searchOpen: false })}
+					onOpenFind={this.openSearch}
+					onClose={this.showBoard}
+					onSave={this.props.dispatch ? this.saveFromBoard : undefined}
+					pickText={this.state.casePick || this.state.pickText}
+					boardMoved={embedMomentMoved(this.state.embedPatch, this.state.casePick || this.state.pickText, this._scanGeo || this.state.geo)}
+					frozenCfg={this._scanCfg}
 					cfg={this.state.cfg}
 					onCfgChange={(cfg)=>this.setState({ cfg })}
 					geo={this.state.geo}
@@ -547,6 +556,7 @@ export default class SanshiZeriMain extends Component{
 					onOptionsChange={this.onWorkbenchOptionsChange}
 					optionDefaults={sanshiZeriFullDefaultOptions}
 					getSchemeOptions={()=>this.effectiveScanOptions()}   /* 方案连内嵌页的页面口径键一起存 */
+					pageFactory={SANSHI_PAGE_SETTINGS.defaults()}   /* 内嵌页自己那几项口径的出厂值:「口径」旁边只写改过的 */
 					natal={this.state.natal}
 					natalInput={this.state.natalInput}
 					onNatalInputChange={(natalInput)=>this.setState({ natalInput })}

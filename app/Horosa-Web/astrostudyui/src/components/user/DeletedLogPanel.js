@@ -2,7 +2,7 @@ import React from 'react';
 import { Input } from 'antd';
 import { safeLocalStorageGet } from '../../utils/safeStorage';
 import { DELETED_LOG_KEY, DELETED_LOG_CAP } from '../../utils/localRecordStore';
-import { matchesUserQuery } from '../../utils/scriptMode';
+import { matchesUserQuery, SCRIPT_KEEP_CLASS } from '../../utils/scriptMode';
 import { XQTextAction } from '../xq-ui/XQRowAction';
 
 // 回收站弹窗底部的「删除日志」(命盘 / 事盘列表共用):彻底删除、清空回收站、回收站满了挤出去的记录都在这里,可以找回。
@@ -31,8 +31,20 @@ export function filterDeletedLogEntries(entries, query, describe){
 	});
 }
 
-// props:store 'chart' | 'case';describe(entry) → 一行文字;onRestore(entry) 找回这一条(提示与刷新列表由列表页做)
-export default function DeletedLogPanel({ store, describe, onRestore }){
+// 一行的显示:parts(entry) → { name, placeholder, time }。用户起的名字与时刻原样(不换语言、不换日本字形),
+// 「(未命名…)」与「删于」各成节点按该档换 —— 整行一串文字时名字带汉字,英文整行留中文、日文把人名换成日本字形
+export function rowView(e, parts, describe){
+	if(typeof parts !== 'function'){ return describe(e); }
+	const p = parts(e) || {};
+	return [
+		p.name ? <span key="n" className={SCRIPT_KEEP_CLASS}>{p.name}</span> : <span key="n">{p.placeholder || ''}</span>,
+		p.time ? <React.Fragment key="t">{' · '}<span className={SCRIPT_KEEP_CLASS}>{p.time}</span></React.Fragment> : null,
+		' · ', <span key="d">删于</span>, ' ', <span key="a" className={SCRIPT_KEEP_CLASS}>{`${e.purgedAt || ''}`}</span>,
+	];
+}
+
+// props:store 'chart' | 'case';describe(entry) → 一行文字(搜索用);parts(entry) → 显示用的几段(见 rowView);onRestore(entry) 找回这一条(提示与刷新列表由列表页做)
+export default function DeletedLogPanel({ store, describe, parts, onRestore }){
 	const [showAll, setShowAll] = React.useState(false);
 	const [query, setQuery] = React.useState('');
 	const [, setTick] = React.useState(0);
@@ -46,7 +58,7 @@ export default function DeletedLogPanel({ store, describe, onRestore }){
 		<div data-deleted-log={store} style={{ marginTop: 12, borderTop: '1px solid rgba(128,128,128,0.2)', paddingTop: 8 }}>
 			<div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--horosa-text-secondary)', marginBottom: 4, flexWrap: 'wrap' }}>
 				<span style={{ flex: 1 }}>
-					{`删除日志（彻底删除后的最后防线，这里共 ${entries.length} 条；命盘、事盘合计最多留 ${DELETED_LOG_CAP} 条，满了最早的会被挤掉）：`}
+					{`删除日志（这里共 ${entries.length} 条；命盘、事盘合计最多留 ${DELETED_LOG_CAP} 条，满了最早的会被挤掉）：`}
 				</span>
 				{entries.length > DELETED_LOG_RECENT ? (
 					<XQTextAction style={linkStyle} data-deleted-log-toggle="1" onClick={(evt)=>{ if(evt && evt.preventDefault){ evt.preventDefault(); } setShowAll(!showAll); }}>
@@ -67,7 +79,7 @@ export default function DeletedLogPanel({ store, describe, onRestore }){
 			<div style={showAll ? { maxHeight: 260, overflowY: 'auto' } : undefined}>
 				{shown.map((e, i)=>(
 					<div key={`${e.record.cid}-${e.purgedAt}-${i}`} data-deleted-log-row="1" style={{ display: 'flex', alignItems: 'center', fontSize: 12, padding: '2px 0' }}>
-						<span style={{ flex: 1, opacity: 0.8 }}>{describe(e)}</span>
+						<span style={{ flex: 1, opacity: 0.8 }}>{rowView(e, parts, describe)}</span>
 						<XQTextAction style={linkStyle} onClick={(evt)=>{
 							if(evt && evt.preventDefault){ evt.preventDefault(); }
 							if(typeof onRestore === 'function'){ onRestore(e); }

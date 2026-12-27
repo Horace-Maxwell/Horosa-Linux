@@ -635,7 +635,7 @@ class WanHuaXianQin:
             age += 10
         return {
             "start_age": start_age, "forward": forward, "palace_stem": gong_stem,
-            "note": "萬化仙禽:命星宮天干陰陽定順逆(男陽順陰逆、女反);三僚作男女皆順·待校",
+            "note": "萬化仙禽：命星宮天干陰陽定順逆(男陽順陰逆、女反)；三僚作男女皆順",
             "limits": limits,
         }
 

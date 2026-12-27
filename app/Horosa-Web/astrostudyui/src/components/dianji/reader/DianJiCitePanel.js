@@ -29,11 +29,10 @@ export default function DianJiCitePanel({ whole, wholeCited, onCiteWhole, citeDi
 				<section>
 					<h4>这一卷</h4>
 					<XQButton onClick={onCiteWhole} disabled={citeDisabled} aria-pressed={wholeCited}>{wholeCited ? '整卷已在参考里 · 移出' : '整卷加入 AI 分析的参考'}</XQButton>
-					<p className="dianji-side-hint">加入后到「AI分析」提问,模型会按这段原文作答并标注出处。只引一段:段落右侧「⋯」→「加入 AI 分析的参考」(或按 Q)。</p>
 				</section>
 			) : null}
 			<section aria-label="本卷引进 AI 分析的原文">
-				<h4>本卷引进 AI 分析的原文<i aria-hidden="true">{citations.length}</i><span className="dianji-sr-only">,{citations.length} 处</span></h4>
+				<h4 title="存回的 AI 解释不在这里数，那些在「笔记」页">本卷引进 AI 分析的原文<i aria-hidden="true">{citations.length}</i><span className="dianji-sr-only">，{citations.length} 处</span></h4>
 				{citations.length ? (
 					<ul className="dianji-cites-list">
 						{citations.map((x)=>(
@@ -46,15 +45,13 @@ export default function DianJiCitePanel({ whole, wholeCited, onCiteWhole, citeDi
 							</li>
 						))}
 					</ul>
-				) : <p className="dianji-side-hint">这一卷还没有原文引进 AI 分析。</p>}
-				<p className="dianji-side-hint">段旁「⋯」里的「被引 N 次」还算上存回的 AI 解释,那些在「笔记」页。</p>
+				) : <p className="dianji-side-hint">还没有</p>}
 			</section>
 			<section aria-label="复制出处的写法">
 				<h4>复制出处的写法</h4>
 				<XQSegmented name="dianji-side-cite-format" aria-label="复制出处的写法" value={citeFormat}
 					options={DIANJI_CITE_FORMATS.map((k)=>({ value: k, label: DIANJI_CITE_FORMAT_LABELS[k] }))} onChange={(e)=>onCiteFormat(e.target.value)} />
 				{preview ? <figure className="dianji-cites-sample"><figcaption className="dianji-sr-only">按读着的那一段写出来的样子</figcaption><pre className="dianji-cites-preview horosa-script-keep">{preview}</pre></figure> : null}
-				<p className="dianji-side-hint">选中文字点「复制带出处」、或段旁「⋯」→「复制本段」时用这种写法;与「Aa → 显示」里的是同一个设置。</p>
 			</section>
 		</div>
 	);

@@ -173,13 +173,4 @@ public class GuaHelper {
 		return getMeiyiGua(gua);
 	}
 	
-	
-	public static void main(String[] args) {
-		String json = JsonUtility.encodePretty(MeiyiGuaMap);
-		System.out.println(json);
-		
-		HuGua gua = getHuGua("天", "水");
-		System.out.println(gua.gua64.get("abrname"));
-	}
-	
 }

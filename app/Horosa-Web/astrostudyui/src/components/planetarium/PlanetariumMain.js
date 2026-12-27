@@ -1,14 +1,19 @@
 import { Component } from 'react';
 import './planetarium.less';
+import { getDvaApp } from 'umi';
 import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
+import { loadedPage, loadPage, warmPlanetarium } from './sky/warm';
+
+const currentFields = ()=>{ const app = getDvaApp && getDvaApp(), s = app && app._store ? app._store.getState() : null; return s && s.astro ? s.astro.fields : null; };
+// 本文件在首张盘画完后才被预先载入;载入即开始备好星空
+if(process.env.NODE_ENV !== 'test'){ warmPlanetarium(currentFields); }
 
 class PlanetariumMain extends Component{
 	constructor(props){
 		super(props);
 		this.state = {
-			LoadedComponent: null,
+			LoadedComponent: loadedPage() ? loadedPage().default : null,
 			loadError: null,
-			runtimeLoadMs: 0,
 		};
 		this.mounted = false;
 	}
@@ -32,20 +37,13 @@ class PlanetariumMain extends Component{
 		if(!prevProps.active && this.props.active){
 			this.ensureLoaded();
 		}
-		if(prevProps.active && !this.props.active){
-			this.setState({
-				LoadedComponent: null,
-			});
-		}
 	}
 
 	ensureLoaded(){
 		if(this.state.LoadedComponent){
 			return;
 		}
-		const started = Date.now();
-		this.loadBabylonRuntime()
-			.then(()=>import(/* webpackChunkName: "planetarium-babylon" */ './PlanetariumBabylon'))
+		loadPage()
 			.then((mod)=>{
 				if(!this.mounted || !this.props.active){
 					return;
@@ -53,7 +51,6 @@ class PlanetariumMain extends Component{
 				this.setState({
 					LoadedComponent: mod.default,
 					loadError: null,
-					runtimeLoadMs: Date.now() - started,
 				});
 			})
 			.catch((err)=>{
@@ -62,31 +59,9 @@ class PlanetariumMain extends Component{
 				}
 				console.log(err);
 				this.setState({
-					loadError: '天文馆渲染核心载入失败',
+					loadError: '天文馆没有载入，请离开本页再进来一次',
 				});
 			});
-	}
-
-	loadBabylonRuntime(){
-		if(typeof window !== 'undefined' && window.BABYLON){
-			return Promise.resolve();
-		}
-		return new Promise((resolve, reject)=>{
-			const existing = document.querySelector('script[data-horosa-babylon="1"]');
-			if(existing){
-				existing.addEventListener('load', resolve, { once: true });
-				existing.addEventListener('error', reject, { once: true });
-				return;
-			}
-			const script = document.createElement('script');
-			script.src = './vendor/babylon/babylon.js';
-			script.async = true;
-			script.defer = true;
-			script.setAttribute('data-horosa-babylon', '1');
-			script.onload = resolve;
-			script.onerror = reject;
-			document.head.appendChild(script);
-		});
 	}
 
 	componentWillUnmount(){
@@ -100,19 +75,15 @@ class PlanetariumMain extends Component{
 		const LoadedComponent = this.state.LoadedComponent;
 		if(this.state.loadError){
 			return (
-				<div className="horosa-planetarium-page horosa-planetarium-loading">
-					<div>{this.state.loadError}</div>
-				</div>
+				<div className="sky-page is-broken"><div className="sky-stop"><h1>{this.state.loadError}</h1></div></div>
 			);
 		}
 		if(!LoadedComponent){
 			return (
-				<div className="horosa-planetarium-page horosa-planetarium-loading">
-					<div>正在载入天文馆...</div>
-				</div>
+				<div className="sky-page" aria-busy="true"><footer className="sky-dock" /></div>
 			);
 		}
-		return <LoadedComponent {...this.props} runtimeLoadMs={this.state.runtimeLoadMs} />;
+		return <LoadedComponent {...this.props} />;
 	}
 }
 

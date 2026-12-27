@@ -161,7 +161,7 @@ function buildExtendedDashaSnapshotLines(chartObj, sys, fields){
 // [Windows #80] 小运(Antardasha)全展:此前只在「当前大运」里挑出当下这一支,其余八个大运的小运
 // 后端本就随每个 mahadasha 一并返回(IndiaChartMain 逐条渲染在用),快照却整片不出 ——
 // AI 因此答「没有完整的 Dasha 表」。9×9=81 行 ≈4 千字,在挂载预算内;超上限则截断并明说截了。
-export const DASHA_ANTAR_ROW_MAX = 120;
+export const DASHA_ANTAR_ROW_MAX = 160;   // 按星座走的几种(Chara 等)全展开是 12×12 = 144 行,要写得全
 export function buildAntardashaTableLines(mahadashas, helpers){
 	const list = Array.isArray(mahadashas) ? mahadashas : [];
 	const { nameOf, fmtDate, n1 } = helpers || {};
@@ -186,12 +186,12 @@ export function buildAntardashaTableLines(mahadashas, helpers){
 	if(!rows.length){
 		return [];
 	}
-	const out = ['小运序列(Antardasha,全大运展开;▶=当下、·=当前大运内):',
+	const out = ['小运序列(Antardasha，全大运展开;▶=当下、·=当前大运内)：',
 		'| 标记 | 大运主星 | 小运主星 | 起 | 止 | 年数 |',
 		'| --- | --- | --- | --- | --- | --- |',
 		...rows];
 	if(truncated){
-		out.push(`（小运行数超过 ${DASHA_ANTAR_ROW_MAX} 已截断;未列出的不代表不存在,勿臆补。）`);
+		out.push(`（小运行数超过 ${DASHA_ANTAR_ROW_MAX} 已截断；未列出的不代表不存在，勿臆补。）`);
 	}
 	return out;
 }
@@ -289,15 +289,15 @@ export function buildDashaFineLines(mahadashas, system){
 	const name = (l)=>(l && (l.label || l.key)) || '—';
 	const L = DASHA_LEVEL_LABELS;
 	const row = (x)=>`| ${pickNow([x]) ? '▶' : ''} | ${name(x.lord)} | ${formatJyotishDateTime(x.start)} | ${formatJyotishDateTime(x.end)} | ${formatDurationFine(x.years)} |`;
-	const out = [`${L[2].cn}序列(${L[2].en};当前小运 ${name(antar.lord)} 之内,▶ = 当下;与印占页大运钻取同一细分):`,
+	const out = [`${L[2].cn}序列(${L[2].en}；当前小运 ${name(antar.lord)} 之内,▶ = 当下；与印占页大运钻取同一细分)：`,
 		'| 标记 | 主星 | 起 | 讫 | 时长 |', '| --- | --- | --- | --- | --- |', ...prats.map(row)];
 	if(!prat){ return out; }
 	const suks = buildDashaSubPeriods(prat, system, seqCtx);
 	if(suks.length){
-		out.push(`${L[3].cn}序列(${L[3].en};当前子运 ${name(prat.lord)} 之内):`, '| 标记 | 主星 | 起 | 讫 | 时长 |', '| --- | --- | --- | --- | --- |', ...suks.map(row));
+		out.push(`${L[3].cn}序列(${L[3].en}；当前子运 ${name(prat.lord)} 之内)：`, '| 标记 | 主星 | 起 | 讫 | 时长 |', '| --- | --- | --- | --- | --- |', ...suks.map(row));
 		const suk = pickNow(suks);
 		const prana = suk ? pickNow(buildDashaSubPeriods(suk, system, seqCtx)) : null;
-		if(prana){ out.push(`当下${L[4].cn}(${L[4].en}):${name(prana.lord)}(${formatJyotishDateTime(prana.start)} → ${formatJyotishDateTime(prana.end)},${formatDurationFine(prana.years)})`); }
+		if(prana){ out.push(`当下${L[4].cn}(${L[4].en}):${name(prana.lord)}(${formatJyotishDateTime(prana.start)} → ${formatJyotishDateTime(prana.end)}，${formatDurationFine(prana.years)})`); }
 	}
 	return out;
 }

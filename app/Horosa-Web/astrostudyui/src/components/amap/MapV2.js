@@ -98,9 +98,9 @@ class MapV2 extends Component {
 					color: 'var(--horosa-text-soft, #666)', fontSize: 12, lineHeight: 1.7,
 				}}>
 					<div style={{ maxWidth: 420 }}>
-						在线地图由第三方「高德地图」提供。继续使用将加载其在线服务,并向其服务器(位于中国境内)发送你的
-						IP 地址与地图交互请求;地图仅用于选取经纬度,本软件不向其发送你的命盘等其他数据。
-						你也可以不使用地图,直接手动输入经纬度或搜索城市。
+						在线地图由第三方「高德地图」提供。继续使用将加载其在线服务，并向其服务器(位于中国境内)发送你的
+						IP 地址与地图交互请求；地图仅用于选取经纬度，本软件不向其发送你的命盘等其他数据。
+						你也可以不使用地图，直接手动输入经纬度或搜索城市。
 					</div>
 					<button
 						type="button"
@@ -113,7 +113,7 @@ class MapV2 extends Component {
 					>
 						同意并加载地图
 					</button>
-					<div style={{ fontSize: 11, opacity: 0.75 }}>本选择仅需确认一次;详见「关于」内的隐私政策。</div>
+					<div style={{ fontSize: 11, color: 'var(--horosa-text-secondary)' }}>本选择仅需确认一次；详见「关于」内的隐私政策。</div>
 				</div>
 			);
 		}

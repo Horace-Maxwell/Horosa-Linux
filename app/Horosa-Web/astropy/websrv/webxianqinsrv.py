@@ -9,6 +9,7 @@ from astrostudy.civil_calendar import astro_year, display_year
 from websrv.kentang.kinastro_common import (
     build_snapshot,
     clean_text,
+    display_text,
     ensure_kinastro_path,
     gender_cn,
     gender_mf,
@@ -150,6 +151,13 @@ def _fmt_ge_entries(items):
     return "、".join(out)
 
 
+def _fmt_xiangtai(entry):
+    """相胎赋一条 → 性品 / 喜忌 / 赋 / 诗连成一段,不把字段名漏进正文。"""
+    parts = [f"{label}：{clean_text(entry.get(key))}" for label, key in (("性品", "xing_pin"), ("喜忌", "xi_ji"), ("赋", "desc")) if clean_text(entry.get(key))]
+    poem = "".join(clean_text(entry.get("poem")).split())
+    return "；".join(parts + ([f"诗：{poem}"] if poem else []))
+
+
 def _build_sections(pan):
     chart = pan.get("xianqin", {})
     basic = chart.get("basic_info", {}) or {}
@@ -211,17 +219,16 @@ def _build_sections(pan):
         {
             "title": "流年小限",
             "rows": (
-                [row("起法", "胎星起一岁,逐年一宿往前演(胎斗→一岁斗、二岁牛…)")]
-                + [row(f"{item.get('age')}岁", item.get("qin")) for item in liunian[:12]]
+                [row("起法", "胎星起一岁，逐年一宿往前演(胎斗→一岁斗、二岁牛…)")]
+                + [row(f"{item.get('age')}岁", item.get("qin")) for item in liunian]
             ),
         },
         {
-            "title": "神煞·待校",
+            "title": "神煞",
             "rows": [
                 row("孤辰", (shensha.get("guchen") or "") + "宫" if shensha.get("guchen") else None),
                 row("寡宿", (shensha.get("guasu") or "") + "宫" if shensha.get("guasu") else None),
-                row("鉴形赋", "开篇:三才奠位,五行化生。主旨:颜回仁学早岁夭亡,盗跖凶顽年高矍铄(论穷达寿夭)。中段逐字待纸本核。"),
-                row("三世相", "体系B(前世/今生/来世·三世书):以生年尾数配农历生月查财禄/田园/婚姻表。三世书表逐字待纸本核,本期未算。"),
+                row("鉴形赋", "开篇：三才奠位，五行化生。主旨：颜回仁学早岁夭亡，盗跖凶顽年高矍铄(论穷达寿夭)。"),
             ],
         },
         {
@@ -243,7 +250,7 @@ def _build_sections(pan):
                 row("命星情性", (chart.get("personality") or {}).get("ming_xing")),
                 row("格局", pattern.get("grade")),
                 row("判语", pattern.get("reason")),
-                row("相胎赋", literature.get("xiangtai")),
+                *([row("相胎赋", _fmt_xiangtai(literature["xiangtai"]))] if literature.get("xiangtai") else []),   # 没有对得上的相胎赋就不出这一行
                 row("贵格", _fmt_ge_entries(literature.get("gui"))),
                 row("贱格", _fmt_ge_entries(literature.get("jian"))),
                 row("福禄上格", _fmt_ge_entries(literature.get("fulu"))),
@@ -294,6 +301,10 @@ def _build_sections(pan):
             ],
         },
     ]
+    # 行名与正文同一种字形(引擎的表头是繁体,正文已转简体)
+    for section in sections:
+        for item in section["rows"]:
+            item["label"] = display_text(item["label"])
     return sections
 
 

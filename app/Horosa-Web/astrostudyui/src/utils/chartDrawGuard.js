@@ -13,7 +13,26 @@ export function watchChartAppearance(redraw){
 	if(typeof redraw !== 'function'){
 		return ()=>{};
 	}
-	return subscribeAppearance(()=>{ try{ redraw(); }catch(e){ /* 重画失败不上抛:下一次真实更新仍会画 */ } });
+	THEME_REDRAWERS.add(redraw);
+	const off = subscribeAppearance(()=>{ try{ redraw(); }catch(e){ /* 重画失败不上抛:下一次真实更新仍会画 */ } });
+	return ()=>{ THEME_REDRAWERS.delete(redraw); off(); };
+}
+
+// 导出交互盘面网页要同时存亮 / 暗两套:导出件在同一段同步代码里把调色板与根属性临时切到另一套、当场重画、取下、再切回来重画,
+// 中间不让出主线程 = 屏幕上一帧都不会画出另一套。这里按登记顺序同步调一遍全部宿主的主题重画,回调收到 { now: true }:
+// 平时走下一帧合并重画的宿主(紫微)见到它就当场画。forceUpdate 型宿主经 flush(ReactDOM.flushSync)同步走完 componentDidUpdate。
+const THEME_REDRAWERS = new Set();
+export function redrawChartsNowForExport(flush){
+	const run = typeof flush === 'function' ? flush : (fn)=>fn();
+	Array.from(THEME_REDRAWERS).forEach((redraw)=>{
+		try{ run(()=>redraw({ now: true })); }catch(e){ /* 单个宿主画不了不拦别的 */ }
+	});
+}
+
+// 颜色全走 CSS 变量的图换主题不必重画,只在取图临时改了画布大小时跟着重画
+export function watchExportRedraw(redraw){
+	THEME_REDRAWERS.add(redraw);
+	return ()=>{ THEME_REDRAWERS.delete(redraw); };
 }
 
 // 界面简繁切换后重画 canvas 上的字(单源;与主题重画同范式:合帧、去重、卸载后不回调 —— 由 subscribeScriptMode 保证)。
@@ -65,6 +84,20 @@ export function sameChartDrawSig(a, b){
 		}
 	}
 	return true;
+}
+
+// 父层每次渲染都新包一层对象({ 本命盘, 外圈盘 }),里面装的还是同一份数据:逐键引用全同就沿用上一次那个对象,
+// 签名里的引用比较才不会把「重新包了一层」当成「换了盘」。deepKeys 里的键再往里比一层(该键的值本身也是每次新包的)。
+function sameRefs(a, b, deepKeys){
+	if(a === b){ return true; }
+	if(!a || !b || typeof a !== 'object' || typeof b !== 'object'){ return false; }
+	const ka = Object.keys(a);
+	if(ka.length !== Object.keys(b).length){ return false; }
+	return ka.every((k)=>Object.prototype.hasOwnProperty.call(b, k)
+		&& (a[k] === b[k] || (!!deepKeys && deepKeys.indexOf(k) >= 0 && sameRefs(a[k], b[k], null))));
+}
+export function reuseSameValue(prev, next, deepKeys){
+	return sameRefs(prev, next, deepKeys) ? prev : next;
 }
 
 // 仅「非零尺寸成功绘制」后才记录签名:隐藏期(0×0)不记 → 变可见时 w/h 变 → 必重画。

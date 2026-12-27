@@ -22,7 +22,7 @@ const METHODS = [
 const DIGNITY_CN = { domicile: '本垣', exaltation: '擢升', triplicity: '三分', term: '界', face: '十度' };
 const BAND_CN = { greatest: '大限', mean: '中限', least: '小限' };
 const HAYYIZ_CN = { Hayyiz: '得时得地', DemiHayyiz: '得时不得地', InWrongPos: '失位', None: '—' };
-const SUNSTATE_CN = { cazimi: '日心', combust: '焦伤', under_beams: '日光束下' };
+const SUNSTATE_CN = { cazimi: '日核', combust: '焦伤', under_beams: '日光束下' };
 const ORIENT_CN = { oriental: '东出', occidental: '西入' };
 // 向运凶光类型 → 中文（杀星本体合 / 四分凶光 / 对分凶光）。
 const RAY_CN = { 0: '合（本体）', 90: '刑（四分凶光）', 180: '冲（对分凶光）' };
@@ -153,7 +153,7 @@ class AstroLifespan extends Component {
 					<div style={sectionTitle}>{en
 						? <>Hyleg<span style={{ fontWeight: 400, color: 'var(--horosa-text-secondary)', fontSize: 'var(--horosa-fs-small)' }}> · {activeMethod.en}</span>{hy ? <span>　→　{sym(hy.key)} {posText(hy.sign, hy.signlon)} ({houseText(hy.house)})</span> : '　→　undetermined'}</>
 						: <>生命主（Hyleg<span style={{ fontWeight: 400, color: 'var(--horosa-text-secondary)', fontSize: 'var(--horosa-fs-small)' }}> · {activeMethod.label}法</span>）{hy ? <span>　→　{sym(hy.key)} {posText(hy.sign, hy.signlon)}（{houseText(hy.house)}）</span> : '　→　未定'}</>}</div>
-					<SmallTable
+					<SmallTable i18nScope="narrowhead astrochart"
 						rowKey={(r) => r.key}
 						rows={res.candidates}
 						columns={[
@@ -177,7 +177,7 @@ class AstroLifespan extends Component {
 							<span>寿主星：{sym(alc.alcocoden)}</span>
 							<span>经由：{DIGNITY_CN[alc.viaDignity] || alc.viaDignity || '-'}</span>
 							<span>与生命主：{alc.aspectToHyleg || '-'}</span>
-							<span>宫位：{houseText(alc.house)}（{alc.angularity === 'angular' ? '角宫' : alc.angularity === 'succedent' ? '续宫' : '果宫'}）</span>
+							<span>{`宫位：${houseText(alc.house)}（${alc.angularity === 'angular' ? '角宫' : alc.angularity === 'succedent' ? '续宫' : '果宫'}）`}</span>
 							<span>寿数档：{BAND_CN[alc.band] || alc.band}（基础 {alc.baseYears} 年）</span>
 							{(alc.modifiers || []).map((m, i) => (
 								<span key={i} style={{ color: m.kind === 'malefic' ? 'var(--horosa-jx-xiong)' : (m.kind === 'benefic' ? 'var(--horosa-jx-ji)' : 'inherit') }}>
@@ -213,14 +213,14 @@ class AstroLifespan extends Component {
 				{show('status') ? (
 				<div style={cardStyle}>
 					<div style={sectionTitle}>行星状态盘 <span className="horosa-en-gloss" style={{ fontSize: 'var(--horosa-fs-caption)', fontWeight: 400, color: 'var(--horosa-text-secondary)' }}>Planetary Conditions</span></div>
-					<SmallTable
+					<SmallTable i18nScope="narrowhead astrochart"
 						rowKey={(r) => r.planet}
 						rows={res.states.rows}
 						columns={[
 							{ key: 'planet', title: '行星', render: (v) => sym(v) },
-							{ key: 'hayyiz', title: '得时', render: (v) => (HAYYIZ_CN[v] || '—') },
-							{ key: 'sunState', title: '日下', render: (v) => (SUNSTATE_CN[v] || '—') },
-							{ key: 'orient', title: '出没', render: (v) => (ORIENT_CN[v] || '—') },
+							{ key: 'hayyiz', title: '得时', render: (v) => <span data-horosa-i18n="narrowhead astrochart">{HAYYIZ_CN[v] || '—'}</span> },
+							{ key: 'sunState', title: '日下', render: (v) => <span data-horosa-i18n="narrowhead astrochart">{SUNSTATE_CN[v] || '—'}</span> },
+							{ key: 'orient', title: '出没', render: (v) => <span data-horosa-i18n="narrowhead astrochart">{ORIENT_CN[v] || '—'}</span> },
 							{ key: 'motion', title: '行度', render: (v) => (v === 'retro' ? '逆' : '顺') },
 							{ key: 'inSect', title: '同区分', render: (v) => (v ? '✓' : '—') },
 							{ key: 'house', title: '宫', render: (v) => houseText(v) },
@@ -257,7 +257,7 @@ class AstroLifespan extends Component {
 		const en = isUiEnglish();
 		const open = this.state.timelineOpen;
 		const head = (
-			<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+			<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, cursor: 'pointer' }}
 				role="button" aria-expanded={open}
 				{...pressable(() => this.setState({ timelineOpen: !open }), { role: false })}>
 				<span style={{ fontWeight: 700 }}>向运至杀星 · 寿命时间轴 <span className="horosa-en-gloss" style={{ fontSize: 'var(--horosa-fs-caption)', fontWeight: 400, color: 'var(--horosa-text-secondary)' }}>Direction to Anareta</span></span>
@@ -316,7 +316,7 @@ class AstroLifespan extends Component {
 					{/* ③ 向运时间轴表 */}
 					<div style={{ fontSize: 12, fontWeight: 600, margin: '10px 0 2px' }}>向运至杀星时间轴（升序）</div>
 					{timelineRows.length ? (
-						<SmallTable
+						<SmallTable i18nScope="narrowhead astrochart"
 							rowKey={(r) => r._key}
 							rows={timelineRows}
 							rowStyle={(r) => (predicted != null && r.age <= predicted ? { background: 'rgba(207,19,32,.08)' } : undefined)}

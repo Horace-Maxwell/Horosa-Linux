@@ -1,6 +1,8 @@
 // 三式合一页:盘面悬停释义(奇门宫 / 外圈宫位 / 地支 / 星)。
 // 从 SanShiUnitedMain.js 按职责拆出(门面保留原导入路径与对外导出;读源码的检查读「子模块 + 门面」全集,见 scripts/source-sets.json)。
 import { safe } from '../../dunjia/qimenPageShared';
+import { buildQimenXiangTipObj, qimenDocI18nScope, qimenDocTipLines } from '../../dunjia/QimenXiangDoc';
+import { GanList } from '../../liureng/LRConst';
 import * as AstroConst from '../../../constants/AstroConst';
 import { buildMeaningTipByCategory } from '../../astro/AstroMeaningData';
 import { BRANCH_ZODIAC_MAP, BRANCH_SIGN_ID_MAP } from './options';
@@ -9,32 +11,18 @@ export function toQimenMeaningTip(tipObj){
 	if(!tipObj){
 		return null;
 	}
-	const blocks = Array.isArray(tipObj.blocks) ? tipObj.blocks : [];
-	const tips = [];
-	blocks.forEach((block)=>{
-		if(!block){
-			return;
-		}
-		if(block.type === 'blank'){
-			tips.push('');
-			return;
-		}
-		if(block.type === 'divider'){
-			tips.push('==');
-			return;
-		}
-		if(block.type === 'subTitle'){
-			tips.push(`### ${safe(block.text, '')}`);
-			return;
-		}
-		const raw = safe(block.text, '');
-		const plain = raw.replace(/<[^>]+>/g, '');
-		tips.push(plain);
-	});
 	return {
 		title: safe(tipObj.title, ''),
-		tips,
+		tips: qimenDocTipLines(tipObj),
+		i18n: qimenDocI18nScope('sanshiunited'),
+		hug: true,
 	};
+}
+
+// 六壬四课 / 三传、盘头四柱里的天干:与奇门宫里的天地盘干同一份说明;不是天干(空位、地支)→ null
+export function buildStemMeaningTip(gan){
+	const one = safe(gan, '');
+	return GanList.indexOf(one) >= 0 ? toQimenMeaningTip(buildQimenXiangTipObj('stem', one)) : null;
 }
 
 function normalizeMeaningTip(tip){

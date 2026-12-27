@@ -1,7 +1,7 @@
 // 本地记录存储 · 列表与单条操作:标签表、分页、星标 / 标签 / 置顶 / 打开记账、拖动排序
 // 从 localRecordStore.js 按职责拆出的 createLocalRecordStore 内层函数 / Hook 回调体 / 渲染树片段:原文原样,用到的局部名字经第一个参数显式传入;
 // 门面原位置换成调用它的包装 / 箭头 / 表达式,调用那一刻取值传入(与闭包读到的是同一份)。读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
-import { safeParseJson, nowStr } from './recordShape';
+import { nowStr, parseGroupTags } from './recordShape';
 import { effOrderKey } from './listSerialize';
 
 // 标签筛选下拉的选项源:全量聚合去重(首次出现序),与 list 的 tag 筛选判据同源。
@@ -9,9 +9,8 @@ export function listTags({ readRaw }){
 	const seen = new Set();
 	const tags = [];
 	readRaw().forEach((item)=>{
-		const raw = item && item.group;
-		const grp = raw instanceof Array ? raw : safeParseJson(raw, null);
-		if(grp instanceof Array){
+		const grp = parseGroupTags(item && item.group);   // 裸字符串标签(外来 NDJSON 写 "group":"家人")同样算一个标签
+		if(grp.length){
 			grp.forEach((t)=>{
 				const s = t === undefined || t === null ? '' : `${t}`;
 				if(s && !seen.has(s)){

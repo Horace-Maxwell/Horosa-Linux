@@ -71,6 +71,12 @@ describe('六爻装卦表/用神/动变 渲染冒烟(SSR,捕获运行时JSX错�
 		expect(/真空|假空|旬空/.test(html)).toBe(true);
 	});
 
+	test('一爻两层:伏神 / 日 / 月 / 状态 / 动变都写在本爻下层,不靠左右拖', ()=>{
+		const html = renderToStaticMarkup(<LiuYaoZhuangTable analysis={ana('天泽履', [6])} movingSet={new Set([6])} />);
+		expect((html.match(/gzb-notes/g) || []).length).toBe(6);
+		['伏神', '日', '月', '状态', '动→变'].forEach((k)=>expect(html).toContain(`<span class="gzb-note-k">${k}</span>`));
+		expect(html).not.toMatch(/overflow-x:\s*auto/);
+	});
 	test('关联卡:facade 提供之/互/伏神/综/错全装卦(六亲按本卦宫),卡片渲染含五卦', () => {
 		const a = ana('火水未济', [3]); // 离宫·三世
 		expect(a.related.fu.name).toBe('离为火');   // 伏神卦=本宫首卦
@@ -153,12 +159,11 @@ describe('六新键默认+接线守卫', ()=>{
 		const chart = fs.readFileSync(path.resolve(__dirname, '..', 'GZChart.js'), 'utf8');
 		expect(chart.includes("settings.titleAlign === 'right'")).toBe(true);
 		expect(/alignRight \? \(cord\.x \+ cord\.w - len\)/.test(chart)).toBe(true);
-		expect(/恢复默认设置/.test(main)).toBe(true);
-		expect(/Modal\.confirm\(\{[\s\S]{0,200}恢复默认断卦设置/.test(main)).toBe(true);
+		expect(/Modal\.confirm\(\{[\s\S]{0,60}恢复默认设置[?？][\s\S]{0,300}onOk: \(\)=>\{ this\.resetAllSettings\(\); \}/.test(main)).toBe(true);
 		// 恢复默认 = 全部出厂默认,不走切派(切派会保留占测事项 / 本命等输入键,确认框却说全部重置)
 		// (经亲手改入口落盘:载入事盘回灌的设置不写本机记忆,见 setLiuyaoSettingsByUser)
-		expect(/恢复默认断卦设置[\s\S]{0,400}onOk: \(\)=>\{ this\.setLiuyaoSettingsByUser\(\(\)=>factoryLiuyaoSettings\(\)\); \}/.test(main)).toBe(true);
-		expect(/恢复默认断卦设置[\s\S]{0,400}changeLiuyaoPreset\('default'\)/.test(main)).toBe(false);
+		expect(/resetAllSettings\(\)\{[\s\S]{0,80}this\.setLiuyaoSettingsByUser\(\(\)=>factoryLiuyaoSettings\(\)\);[\s\S]{0,60}resetMeihuaSettings\(\);[\s\S]{0,40}resetTimeCastOptions\(\);/.test(main)).toBe(true);
+		expect(/changeLiuyaoPreset\('default'\)/.test(main)).toBe(false);
 		// 底部「再摇一卦」翻动中显示「停止随机」(与左栏同一动作、同一状态)
 		expect(/key: 'redoGua', label: `\$\{this\.state\.btnGenGua \|\| ''\}`\.indexOf\('停止'\) === 0 \? '停止随机' : '再摇一卦'/.test(main)).toBe(true);
 	});

@@ -120,9 +120,25 @@ v2.1.6 对 vendored `kinqimen`（MIT）做了历法修复（月柱交节边界�
 - Repository: https://github.com/ofrohn/d3-celestial
 - Copyright: Copyright (c) 2015, Olaf Frohn
 - License: BSD 3-Clause License
-- Use in Horosa: the 天文馆 3D celestial sphere uses J2000 RA/Dec polylines **derived from** this dataset for the Western 88-constellation stick figures, IAU constellation boundaries, and the Chinese Three-Enclosures (三垣) walls. The data is reshaped into Horosa's own JSON schema under `Horosa-Web/astrostudyui/src/data/{constellationLines,constellationBounds,sanyuanWalls}.json`; Horosa keeps its own renderer and styling.
+- Use in Horosa: the 天文馆 sky uses J2000 RA/Dec polylines **derived from** this dataset for the Western 88-constellation stick figures, IAU constellation boundaries, and the Chinese Three-Enclosures (三垣) walls. The data is reshaped into Horosa's own JSON schema under `Horosa-Web/astrostudyui/src/data/{constellationLines,constellationBounds,sanyuanWalls}.json`; Horosa keeps its own renderer and styling.
 
 BSD 3-Clause requires retaining the above copyright notice in redistributions; it is preserved here.
+
+## 天文馆 sky data and pictures (Stellarium and its contributors)
+
+- Project: Stellarium 26.2 — https://github.com/Stellarium/stellarium
+- License: the program and its data files are distributed under GPL-2.0-or-later unless stated otherwise below. Horosa itself is AGPL-3.0, which is compatible with GPL-2.0-or-later.
+- Use in Horosa: `Horosa-Web/astrostudyui/scripts/planetarium/build-sky-data.py` reads an installed copy of Stellarium and writes the compact files under `Horosa-Web/astrostudyui/public/planetarium/sky/`. The pictures were resized and re-encoded; the tables were reduced to the fields shown on screen. No Stellarium program code is included.
+- Star positions, brightness and motions: Stellarium's `hip_gaia3` star catalogues (Hipparcos and Gaia DR3). Variable stars: General Catalogue of Variable Stars (Samus et al.). Double stars: Washington Double Star Catalog.
+- Deep-sky objects: Stellarium's DSO catalogue with its bibliography. Photographs are used only where the author and licence are stated; the author and licence of each photograph are listed in `public/planetarium/sky/photos.json` and shown on the object's card.
+- Star names and translations: Stellarium sky cultures; the Chinese names and lines come from its Chinese sky culture (CC BY-SA 4.0).
+- Constellation figures: Johan Meuris, Free Art License 1.3.
+- Milky Way panorama: Axel Mellinger, All-Sky Milky Way Panorama, used with attribution.
+- Surface maps: Moon and Sun by Ruslan Kabatsayev (CC BY-SA 4.0, from NASA LRO/LROC WAC and NASA SDO/HMI data); Jupiter by James Hastings-Trew; Mercury, Venus, Saturn, Io, Europa and Ganymede by Oleg Pluton (CC BY 4.0); Pluto by Kexitt (CC BY 4.0); Callisto by John van Vliet (CC BY-SA); the other planets by David Seal (NASA/JPL-Caltech).
+- Names of features on the Moon and planets: Gazetteer of Planetary Nomenclature (IAU / USGS), as distributed with Stellarium.
+- Meteor showers: dates, radiants and rates from the International Meteor Organization, 2026 Meteor Shower Calendar, table 5.
+- Comets: published orbital elements and total-magnitude parameters (Minor Planet Center and earlier catalogues) as listed in Stellarium's `data/ssystem_minor.ini` and `data/ssystem_1000comets.ini`. `scripts/planetarium/build-comets.py` integrates them; every element set used, with its epoch and reference, is kept in `src/components/planetarium/sky/comets.json`.
+- Moons of Saturn: positions from G. Dourneau's 1987 theory as given in Jean Meeus, *Astronomical Algorithms*, chapter 46.
 
 ## flatlib
 
@@ -150,9 +166,7 @@ Horosa is distributed under the AGPL-3.0, satisfying the Swiss Ephemeris licensi
 - Repository: https://github.com/Stellarium/stellarium
 - Copyright: Copyright (c) Stellarium contributors
 - License: GNU General Public License, version 2 (GPL-2.0)
-- Use in Horosa: no code, assets, or data from Stellarium are bundled or vendored. Horosa's built-in planetarium independently implements its own rendering, camera controls, and time playback; certain user-facing interaction conventions (e.g. click-to-track an object with the camera, drag-to-release tracking, seamless time-based extrapolation between server samples) are inspired by long-standing planetarium UX as exemplified by Stellarium. Source-level references to the name appear only in code comments describing the design intent.
-
-No GPL-licensed source from Stellarium is incorporated; this notice is provided as an acknowledgment of design inspiration.
+- Use in Horosa: certain interaction conventions of the built-in planetarium (click to track an object, drag to release tracking, continuous motion between computed samples) follow long-standing planetarium practice as exemplified by Stellarium. Rendering, camera controls, and time playback are Horosa's own implementation, and no Stellarium program code is included. The sky data and pictures taken from Stellarium are listed in the section “天文馆 sky data and pictures” above.
 
 ## Noto Sans CJK SC (bundled subset)
 
@@ -161,6 +175,14 @@ No GPL-licensed source from Stellarium is incorporated; this notice is provided 
 - Copyright: Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'. Noto is a trademark of Google LLC.
 - License: SIL Open Font License, Version 1.1 (OFL-1.1)
 - Use in Horosa: two size-reduced subsets with identical coverage (GB2312 + Traditional + Korean hanzi/hangul + common symbols, plus the rarer characters that occur in the bundled classical texts and reference data) are embedded into locally generated AI-export PDFs so that Chinese text is selectable and searchable — `public/fonts/HorosaCJK-subset.ttf` (Regular) and `public/fonts/HorosaCJK-Bold-subset.ttf` (Bold, used for emphasised runs). The OFL permits bundling, embedding and modification; both are produced with glyph subsetting and a CFF→TrueType (glyf) outline conversion (cubic→quadratic) required for correct PDF embedding via pdf-lib. The Bold subset is reproducible via `Horosa-Web/astrostudyui/scripts/build_cjk_bold_subset.py`.
+
+## Noto Sans JP (glyphs added to the subsets above)
+
+- Project: Noto Sans JP
+- Repository: https://github.com/notofonts/noto-cjk
+- Copyright: Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'. Noto is a trademark of Google LLC.
+- License: SIL Open Font License, Version 1.1 (OFL-1.1)
+- Use in Horosa: kanji used in Japanese but absent from the Simplified Chinese design (the JIS X 0208 repertoire, for example 働, 込, 枠) are appended to the two PDF subsets above, so that Japanese text in exported PDFs prints without empty boxes. Existing glyphs and metrics are unchanged. Reproducible via `Horosa-Web/astrostudyui/scripts/extend_cjk_subset.py --japanese`.
 
 ## Jigmo (bundled subset)
 
@@ -179,6 +201,21 @@ No GPL-licensed source from Stellarium is incorporated; this notice is provided 
 - Reading layer structure: for texts transcribed with the original page layout, headings, paragraphs, interlinear notes and page numbers are restored from the source line layout; text characters are never changed (punctuation is only inserted).
 - Facsimile pages: some books (and collation copies of some transcribed books) are offered as page images of public-domain scans hosted on Wikimedia Commons (https://commons.wikimedia.org/), from the holding libraries named on each book. Horosa does not bundle these images; it records each file name and page count, fetches a page from Wikimedia Commons only when the reader opens it, and keeps a local cache on the user's computer.
 - Figure plates (optional): the original illustrations in some books — mostly the Qing-dynasty plates of the 《古今圖書集成》 (Gujin Tushu Jicheng) compilations, which are in the public domain — are not bundled with the app. They are offered as a separate, optional figure pack whose image files come from the Chinese Wikisource exports of the same pages (credited as above). When the user installs the pack, Horosa stores the images on the user's computer and shows each figure at its place in the reading layer; every image is identified by the SHA-256 prefix of its content and is installed only if it matches the library's record.
+- Temple lot texts (灵签): the data file `Horosa-Web/astrostudyui/src/components/lingqian/data/lingqianSets.js` is extracted from four of these library texts — 《關聖帝君靈籤》 (Chinese Wikisource) and 《護國嘉濟江東王靈籤》, 《洪恩靈濟真君靈籤》, 《靈濟真君注生堂靈籤》 (Kanseki Repository KR5g0114, KR5g0110, KR5g0111) — by `Horosa-Web/astropy/tools/export_lingqian_data.py`, which splits each text into lots and labelled sections (lot grades and section labels are normalised; the wording of verses and commentaries is kept as transcribed, and the transcribers' collation notes are kept apart from the text). It is an adaptation of those texts under the same CC BY-SA 4.0 license; each lot set carries its source address and license, shown on the 灵签 page.
+
+## GeoNames (world city list)
+
+- Project: GeoNames geographical database
+- Website: https://www.geonames.org/
+- License: Creative Commons Attribution 4.0 International (CC BY 4.0) — https://creativecommons.org/licenses/by/4.0/
+- Use in Horosa: the place search offers world cities from `Horosa-Web/astrostudyui/src/data/citiesFull.json`, built by `Horosa-Web/astrostudyui/scripts/build-cities.js` from the city list vendored with kinastro (`Horosa-Web/vendor/kinastro/tools/cities/cities.json`). That file states no source of its own; its records carry GeoNames identifiers, administrative names and populations, so it is credited here to GeoNames. Changes: cities are filtered by population, the fields are shortened and Chinese names are added.
+
+## Natural Earth (world map outlines)
+
+- Project: Natural Earth, Admin 0 – Countries, 1:110m
+- Website: https://www.naturalearthdata.com/
+- License: public domain
+- Use in Horosa: the coastlines and borders of the 占星地图 (flat map and globe) come from `Horosa-Web/astrostudyui/src/components/acg/world.geo.json`, a GeoJSON conversion of a TopoJSON package of this dataset. Which TopoJSON package was used was not recorded when the file was added. The globe splits the outlines into coast and shared borders at run time; no other map imagery is included.
 
 ## pdf-lib
 
@@ -193,6 +230,63 @@ No GPL-licensed source from Stellarium is incorporated; this notice is provided 
 - Projects: `opencc-js` (https://github.com/nk2028/opencc-js, MIT License, Copyright (c) 2020-2021 The nk2028 Project); its dictionary data comes from `opencc-data` / OpenCC (https://github.com/BYVoid/OpenCC, Apache License 2.0); `opencc-python-reimplemented` (Apache License 2.0)
 - License: MIT License (opencc-js code); Apache License 2.0 (OpenCC dictionary data and the Python reimplementation)
 - Use in Horosa: Simplified / Traditional Chinese conversion of the interface and of search terms. The single-character Traditional → Simplified lookup table in `Horosa-Web/astrostudyui/src/utils/scriptConvert/enT2s.js` was generated from OpenCC's dictionary data (a derived work under Apache License 2.0). The Python search helper for the history module uses `opencc-python-reimplemented` when it is installed.
+
+## lunar-javascript
+
+- Project: lunar-javascript
+- Repository: https://github.com/6tail/lunar-javascript
+- Copyright: Copyright (c) 2018 6tail
+- License: MIT License
+- Use in Horosa: the frontend's Chinese lunar calendar library (lunar dates, Four Pillars and almanac fields for the years it covers). The month table `Horosa-Web/astropy/astrostudy/jieqi/data/official_lunar_months.json` is exported from this library (`Horosa-Web/astrostudyui/scripts/export-official-lunar-months.js`) so that the backend dates lunar months exactly as the frontend does for 1–9999 CE (a derived work under the MIT License).
+
+## Unicode Han Database (Unihan)
+
+- Project: Unicode Character Database — Unihan database, version 18.0.0
+- Website: https://www.unicode.org/charts/unihan.html (documentation: https://www.unicode.org/reports/tr38/)
+- License: Unicode License v3 (reproduced below)
+- Use in Horosa: the stroke table `Horosa-Web/astrostudyui/src/components/xingming/data/kangxiStrokes.js` used by the name analysis page (姓名) is derived from the Unihan fields kRSUnicode (radical and residual strokes), kTraditionalVariant (simplified → traditional) and the source-standard fields that define which characters are covered, by `Horosa-Web/astropy/tools/export_xingming_data.py` (a derived work under the Unicode License v3). The surname lists in the same file (single and compound surnames of 《百家姓》 Bai Jia Xing) come from the Chinese Wikisource transcription of that public-domain classic (https://zh.wikisource.org/, CC BY-SA 4.0, credited as in the classical-texts entry above).
+
+```
+UNICODE LICENSE V3
+
+COPYRIGHT AND PERMISSION NOTICE
+
+Copyright © 1991-2026 Unicode, Inc.
+
+NOTICE TO USER: Carefully read the following legal agreement. BY
+DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
+SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
+DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of data files and any associated documentation (the "Data Files") or
+software and any associated documentation (the "Software") to deal in the
+Data Files or Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, and/or sell
+copies of the Data Files or Software, and to permit persons to whom the
+Data Files or Software are furnished to do so, provided that either (a)
+this copyright and permission notice appear with all copies of the Data
+Files or Software, or (b) this copyright and permission notice appear in
+associated Documentation.
+
+THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+THIRD PARTY RIGHTS.
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
+BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
+OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
+FILES OR SOFTWARE.
+
+Except as contained in this notice, the name of a copyright holder shall
+not be used in advertising or otherwise to promote the sale, use or other
+dealings in these Data Files or Software without prior written
+authorization of the copyright holder.
+```
 
 ## TypeSafe SDK for JavaScript (type definitions only)
 

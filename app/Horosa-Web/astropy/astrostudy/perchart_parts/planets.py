@@ -51,7 +51,7 @@ class PlanetsMixin:
         if obj == const.MOON:
             try:
                 eqflag = swisseph.FLG_SWIEPH | swisseph.FLG_EQUATORIAL
-                jd0 = self.dateTime.jd
+                jd0 = self._bodyJd()
                 d_now = abs(swisseph.calc_ut(jd0, swisseph.MOON, eqflag)[0][1])
                 d_prev = abs(swisseph.calc_ut(jd0 - 1.0 / 24.0, swisseph.MOON, eqflag)[0][1])
                 planet.oobMode = 'going' if d_now > d_prev else 'returning'
@@ -83,7 +83,8 @@ class PlanetsMixin:
         """birth 临近(≤7 天)该星偕日升→morningRising(晨星初现);偕日没→eveningSetting(昏星初没)。任何异常返 None。
         判定与高纬度下的提速做法见 astrostudy/heliacal_window.py。"""
         try:
-            return phasis_event(self.dateTime.jd, float(self.pos.lon), float(self.pos.lat), obj)
+            pos = getattr(self, '_bodyOwner', self).pos
+            return phasis_event(self._bodyJd(), float(pos.lon), float(pos.lat), obj)
         except Exception:
             return None
 
@@ -100,7 +101,8 @@ class PlanetsMixin:
         targets = set()
         try:
             asp = self.dynchart.aspectsByCat(obj, list(self._FERAL_PTOL), False, others=const.LIST_SEVEN_PLANETS)
-            for cat in ('Exact', 'Applicative', 'Separative'):
+            # 'None' = 容许度内但说不出入相 / 离相(停在留点上的星、没有速度的组合盘):一样是有相位
+            for cat in ('Exact', 'Applicative', 'Separative', 'None'):
                 for a in (asp.get(cat) or []):
                     if a.get('asp') in self._FERAL_PTOL and a.get('id') is not None:
                         targets.add(a.get('id'))
@@ -239,12 +241,12 @@ class PlanetsMixin:
             swid = _SW.get(obj)
             if swid is None:
                 return None
-            hit = self._nearestStation(swid, self.dateTime.jd)
+            hit = self._nearestStation(swid, self._bodyJd())
             if hit is None:
                 return None
             t0, sd = hit
             if mode == 'exactWindow':
-                if abs(self.dateTime.jd - t0) > 1.0:
+                if abs(self._bodyJd() - t0) > 1.0:
                     return None
             else:
                 try:
@@ -254,7 +256,7 @@ class PlanetsMixin:
                 d = abs(((planet.lon - lon0 + 180.0) % 360.0) - 180.0)
                 if d > (2.0 / 60.0):
                     return None
-            return 'D' if (sd and self.dateTime.jd >= t0) else 'S'
+            return 'D' if (sd and self._bodyJd() >= t0) else 'S'
         return None
 
     def _applyTopoMoon(self):
@@ -295,6 +297,10 @@ class PlanetsMixin:
         except Exception:
             pass
 
+    def _bodyJd(self):
+        """盘上这些星体所属的时刻:一般就是本盘;影响盘里放的是对方的星,按对方的时刻查。"""
+        return getattr(self, '_bodyOwner', self).dateTime.jd
+
     def markRelocated(self):
         """标记搬点盘:之后 reinit 判昼夜一律看盘上此刻位置(视日出档不再取出生时刻的真实日出日没);
         希腊点不再重跑变体(见 freezeLotVariants)。"""
@@ -306,6 +312,11 @@ class PlanetsMixin:
         reinit 再跑一遍会按盘上此刻的日、月、上升重新起点,把搬好的位置盖掉(例:福点反转关时,
         合盘里对方的福点被换成「我的上升 + 对方的月 − 对方的日」)。与十三分等派生盘同口径:起盘后不再重跑。"""
         self._lotVariantsFrozen = True
+
+    def _horizonDiurnal(self):
+        """回包里的 isDiurnalGeo:只在「区分判定」那一档让昼夜与真地平不同时才带(六壬、奇门、金口诀、三式、宿占按真地平定昼夜)。"""
+        geo = getattr(self, 'isDiurnalGeo', self.isDiurnal)
+        return {} if geo == self.isDiurnal else {'isDiurnalGeo': geo}
 
     def _diurnalWithSectBuffer(self):
         """G13 区分昼夜:默认纯几何地平(chart.isDiurnal);sectBuffer=='ptolemy5' 加 5° 缓冲——

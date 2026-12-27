@@ -43,7 +43,7 @@ describe('小六壬 · 渲染冒烟', ()=>{
 		expect(h).toContain('课传判读');
 		const inst = new XiaoLiuRenMain({ fields: FIELDS, value: VALUE });
 		inst.props = { fields: FIELDS, value: VALUE };
-		expect(renderToStaticMarkup(inst.render())).toContain('horosa-huangji-empty');
+		expect(renderToStaticMarkup(inst.render())).toContain('horosa-cast-start');
 	});
 	test('ctx 真源:农历 5月23日·戌时 → 三数 5,23,11', ()=>{
 		const inst = new XiaoLiuRenMain({ fields: FIELDS, value: VALUE });
@@ -61,7 +61,7 @@ describe('小六壬 · AI 快照段头金标(段表 ask/qike/sanchuan/shengke/ji
 		const t = buildXiaoLiuRenSnapshotText(qiKe({ m: 5, d: 23, h: 11, school: 'main' }), '问考试');
 		let last = -1;
 		HEADS.forEach((h)=>{ const i = t.indexOf(h); expect(i).toBeGreaterThan(last); last = i; });
-		expect(t).toContain('所问:问考试');
+		expect(t).toContain('所问：问考试');
 		expect(t).toContain('主流六宫不调取五行生克');
 	});
 	test('②道门载例:三传坎水乾金震木+生克断语+拜解入 [化解]', ()=>{
@@ -71,7 +71,7 @@ describe('小六壬 · AI 快照段头金标(段表 ask/qike/sanchuan/shengke/ji
 		expect(t).toContain('拜紫微化解');
 		expect(t).toContain('(未录问事)');
 	});
-	test('③无头重算(冻结三数,绝不重起):payload 缺数返空;流派 opts 可换', ()=>{
+	test('③无头重算(冻结三数，绝不重起):payload 缺数返空;流派 opts 可换', ()=>{
 		expect(buildXiaoLiuRenSnapshotForCase({}, {})).toBe('');
 		const t = buildXiaoLiuRenSnapshotForCase({ nums: [5, 23, 11], askEvent: 'x', options: { school: 'main' } }, { school: 'dao' });
 		expect(t).toContain('道门九宫');

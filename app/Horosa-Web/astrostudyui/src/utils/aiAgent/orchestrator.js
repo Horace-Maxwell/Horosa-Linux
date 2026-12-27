@@ -44,24 +44,24 @@ export function buildPlanPrompt({ question, techniques, maxSubtasks }){
 	const max = Math.max(1, Math.min(ORCH_LIMITS.MAX_SUBTASKS, Number(maxSubtasks) || ORCH_LIMITS.MAX_SUBTASKS));
 	const list = normTechniques(techniques).map((t)=>`${t.key}(${t.label})`).join('、');
 	return {
-		system: [ORCH_PLAN_TAG, '你是命理分析的规划者。把用户的问题拆给最合适的技法并行分析:每个子任务 = 一个技法 + 该技法要回答的具体子问题(question)+ 为什么该技法适合(why)。',
-			`可用技法(technique 只能从中选,写 key):${list}。`, `最多 ${max} 个子任务;同一技法不重复;问题简单时可只拆 1 个;子问题要具体到该技法能直接作答。`,
+		system: [ORCH_PLAN_TAG, '你是命理分析的规划者。把用户的问题拆给最合适的技法并行分析：每个子任务 = 一个技法 + 该技法要回答的具体子问题(question)+ 为什么该技法适合(why)。',
+			`可用技法(technique 只能从中选，写 key)：${list}。`, `最多 ${max} 个子任务；同一技法不重复；问题简单时可只拆 1 个；子问题要具体到该技法能直接作答。`,
 			'只输出一个 JSON:{"subtasks":[{"technique":"key","question":"…","why":"…"}],"note":"一句话说明拆法"}。'].join('\n'),
 		user: `【问题】\n${`${question || ''}`.slice(0, 2000)}`,
 	};
 }
 // 子任务用户消息:只依据本技法、只读
 export function buildSubtaskPrompt({ question, overallQuestion, label, technique }){
-	return [`${ORCH_SUBTASK_TAG}${label || technique}`, `总问题:${`${overallQuestion || ''}`.slice(0, 2000)}`, `本技法要回答的子问题:${`${question || ''}`.slice(0, 500)}`,
-		'只依据本技法的排盘数据作答,先给判断再给依据;不要越界谈其它技法;这是只读分析,不要执行任何写入动作。'].join('\n');
+	return [`${ORCH_SUBTASK_TAG}${label || technique}`, `总问题:${`${overallQuestion || ''}`.slice(0, 2000)}`, `本技法要回答的子问题：${`${question || ''}`.slice(0, 500)}`,
+		'只依据本技法的排盘数据作答，先给判断再给依据；不要越界谈其它技法；这是只读分析，不要执行任何写入动作。'].join('\n');
 }
 // 综合提示词:分点综合 + 分歧如实标注 + 置信度
 export function buildSynthesisPrompt({ question, results }){
 	const parts = (results || []).map((r)=>`### ${r.label || r.technique}(${r.technique})\n子问题:${r.question || ''}\n${`${r.text || ''}`.slice(0, 6000)}`);
 	return {
-		system: [ORCH_SYNTH_TAG, '你是多技法综合者。把各技法子回答综合成一份面向用户的回答(answer:分点、先结论后依据、保留各技法的关键依据,不要提到「子任务」「综合」等过程词);',
-			'各家结论不一致之处如实列入 disagreements:每行 = 一个分歧点(topic)下某一技法(technique)的主张(claim)与依据(basis),同一分歧点有几家主张就写几行(topic 相同),note=如何取舍或提示;没有分歧则 []。',
-			'confidence:各家一致且依据充分=high;有分歧但可取舍=medium;依据薄弱或互相矛盾=low。',
+		system: [ORCH_SYNTH_TAG, '你是多技法综合者。把各技法子回答综合成一份面向用户的回答(answer:分点、先结论后依据、保留各技法的关键依据，不要提到「子任务」「综合」等过程词)；',
+			'各家结论不一致之处如实列入 disagreements:每行 = 一个分歧点(topic)下某一技法(technique)的主张(claim)与依据(basis)，同一分歧点有几家主张就写几行(topic 相同)，note=如何取舍或提示；没有分歧则 []。',
+			'confidence:各家一致且依据充分=high；有分歧但可取舍=medium；依据薄弱或互相矛盾=low。',
 			'只输出一个 JSON:{"answer":"…","disagreements":[{"topic":"分歧点","technique":"key","claim":"主张","basis":"依据","note":"取舍"}],"confidence":"high|medium|low"}。'].join('\n'),
 		user: `【问题】\n${`${question || ''}`.slice(0, 2000)}\n\n【各技法子回答】\n${parts.join('\n\n')}`,
 	};
@@ -85,7 +85,7 @@ export function parsePlan(text, allowedKeys, limits){
 export function fallbackPlan({ question, techniques, limits }){
 	const lim = { ...ORCH_LIMITS, ...(limits || {}) };
 	const keys = Array.from(new Set(normTechniques(techniques).map((t)=>t.key)));
-	return { subtasks: keys.slice(0, Math.max(1, lim.MAX_SUBTASKS)).map((technique)=>({ technique, question: `${question || ''}`.slice(0, 500), why: '规划不可用,按技法各自作答' })), note: '规划不可用:各技法各答同一问题', fallback: true };
+	return { subtasks: keys.slice(0, Math.max(1, lim.MAX_SUBTASKS)).map((technique)=>({ technique, question: `${question || ''}`.slice(0, 500), why: '规划不可用，按技法各自作答' })), note: '规划不可用：各技法各答同一问题', fallback: true };
 }
 export function parseSynthesis(text){
 	const obj = parseJsonLoose(text);
@@ -135,7 +135,7 @@ export function composeContent(synth, labelOf){
 
 // 只读注册表视图(单源在 aiAgent/readOnlyRegistry.js;这里保留同名导出以免既有引用断链):manifest 只露 read 级;取/跑 additive 一律拒(复用 E_APPROVAL_DENIED)
 export function readOnlyRegistryView(registry){
-	return sharedReadOnlyRegistryView(registry, { denyMessage: (name)=>`子任务只读:拒绝执行 ${name}` });
+	return sharedReadOnlyRegistryView(registry, { denyMessage: (name)=>`子任务只读：拒绝执行 ${name}` });
 }
 
 // 默认绑定:内置工具目录的只读视图(工具面只住 aiAgent/**;对话交互增强目录 components/aianalysis/chat/** 永不 import 注册表——preflight [246] 负锚)

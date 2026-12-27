@@ -1,0 +1,412 @@
+// 六爻页 · 梅花盘(中栏)与右栏「体用」「类象」。只用全站令牌,亮 / 暗随主题;五行按全站八字色,金色只给体卦的标记与能点的东西。
+
+@keyframes mh-in { from { opacity: 0; } to { opacity: 1; } }
+
+// 五行色:全站八字那一套
+.mh-el-wood { --mh-ink: var(--horosa-bazi-wood); }
+.mh-el-fire { --mh-ink: var(--horosa-bazi-fire); }
+.mh-el-earth { --mh-ink: var(--horosa-bazi-earth); }
+.mh-el-metal { --mh-ink: var(--horosa-bazi-metal); }
+.mh-el-water { --mh-ink: var(--horosa-bazi-water); }
+
+// ── 中栏 ──
+// 与六爻盘同一张盘面:同样的底、同样位置的一圈细线(--mh-stroke / --mh-fill / --mh-back 由组件按当前盘色给)
+.mh-board {
+	box-sizing: border-box;
+	width: 100%;
+	height: 100%;
+	min-width: 0;
+	padding: 20px 20px 19px;
+	border-radius: 6px;
+	background: var(--mh-back);
+	color: var(--horosa-text);
+	animation: mh-in 0.15s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) { .mh-board { animation: none; } }
+.mh-frame {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	box-sizing: border-box;
+	width: 100%;
+	height: 100%;
+	overflow: auto;
+	padding: 17px 18px 18px;
+	border: 1px solid var(--mh-stroke);
+	background: var(--mh-fill);
+	text-align: center;
+	// 题头与六爻盘头同一个位置,卦与结论在余下的高里均匀落位;隔得再开也有上限,多出来的留在下面
+	> * { flex: 0 0 auto; max-width: 100%; }
+	> .mh-space { flex: 1 1 14px; max-height: 96px; }
+	&::before { flex: 0 1 0; content: ""; }
+	&::after { flex: 0.8 1 0; content: ""; }
+}
+
+// 题头
+.mh-head { width: 100%; }
+.mh-when { min-height: 22px; margin: 0; color: var(--mh-stroke); font-size: var(--horosa-fs-subtitle); font-weight: 500; line-height: 22px; }
+.mh-pillars {
+	display: flex;
+	justify-content: center;
+	gap: 0 10px;
+	min-height: 88px;
+	margin: 8px 0 0;
+	> div { min-width: 62px; }
+	dt { margin: 0; color: var(--mh-stroke); font-size: var(--horosa-fs-body); font-weight: 500; line-height: 20px; }
+	dd { display: flex; flex-direction: column; margin: 0; }
+	b { color: var(--mh-ink); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-hero); font-weight: 600; line-height: 34px; }
+	.is-none { visibility: hidden; }
+}
+.mh-sub {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: center;
+	gap: 2px 0;
+	min-height: 24px;
+	margin-top: 8px;
+	color: var(--horosa-text);
+	font-size: var(--horosa-fs-body-lg);
+	line-height: 24px;
+	i { margin-inline-end: 6px; color: var(--horosa-text-soft); font-style: normal; }
+	b { font-weight: 500; }
+	> span { white-space: nowrap; }
+	> .mh-sub-wide { flex: 0 0 100%; white-space: normal; }   // 取哪一爻、为什么取:字多,自占一行
+	> span + span::before { margin: 0 10px; color: var(--mh-stroke); content: "·"; }
+	> .mh-sub-wide + span::before, > span + .mh-sub-wide::before { content: none; }
+}
+.mh-pick-open { margin-inline-start: 10px; }
+.mh-pick { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 8px; }
+.mh-pick-row { display: flex; gap: 4px; }
+.mh-pick-btn {
+	min-width: 36px;
+	height: 32px;
+	padding: 0 8px;
+	border: 1px solid var(--horosa-border);
+	border-radius: 8px;
+	background: transparent;
+	color: var(--horosa-text);
+	font-size: var(--horosa-fs-body-lg);
+	cursor: pointer;
+	&:hover { background: var(--horosa-accent-soft); }
+	&[aria-pressed='true'] { border-color: var(--horosa-accent); color: var(--horosa-accent-strong); }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 1px; }
+}
+.mh-pick-pop .mh-pick { margin-top: 0; }
+
+// 三幅卦:每幅「左字 · 卦画 · 右字」三栏定宽,卦画都在自己那幅的正中
+.mh-figs { display: flex; justify-content: center; gap: 0 var(--mh-gap); }
+.mh-fig { flex: 0 0 auto; width: calc(var(--mh-l) + var(--mh-bar) + var(--mh-r)); }
+.mh-cap, .mh-name { margin-inline-start: calc(var(--mh-l) - var(--mh-r)); }   // 卦题对着卦画的正中
+.mh-cap, .mh-title, .mh-name {
+	margin-block: 0;
+	color: var(--mh-stroke);
+	font-size: var(--horosa-fs-title);
+	font-weight: 500;
+	letter-spacing: 0.16em;
+	line-height: 26px;
+	text-indent: 0.16em;
+}
+.mh-cap {
+	margin-bottom: 12px;
+	i { margin-inline-start: 6px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body-lg); font-style: normal; font-weight: 400; letter-spacing: 0.06em; }
+}
+.mh-name { min-height: 26px; margin-top: 12px; text-wrap: balance; }
+.mh-note { margin: 4px 0 0; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); line-height: 1.6; text-wrap: balance; }
+.mh-half {
+	display: grid;
+	grid-template-columns: var(--mh-l) var(--mh-bar) var(--mh-r);
+	align-items: center;
+	box-sizing: border-box;
+	width: 100%;
+	margin: 0;
+	padding: 6px 0;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--horosa-text);
+	font-family: inherit;
+	line-height: 1.3;
+	text-align: center;
+	cursor: pointer;
+	&:hover { background: var(--horosa-accent-soft); }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 1px; }
+	&.is-empty { cursor: default; &:hover { background: transparent; } }
+	+ .mh-half { margin-top: 6px; }
+}
+.mh-lines {
+	display: block;
+	overflow: visible;
+	border-radius: 0;
+	rect { fill: var(--mh-ink, var(--mh-stroke)); stroke: none; }
+	.is-ghost rect { fill: var(--horosa-border); }
+}
+.mh-mark {
+	circle, path { fill: none; stroke: var(--horosa-muted); stroke-width: 1.5; stroke-linecap: round; }
+	&.is-main circle, &.is-main path { stroke: var(--horosa-accent-strong); stroke-width: 2; }
+}
+.mh-who, .mh-how { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mh-who { align-items: flex-end; padding-inline-end: 12px; text-align: end; }
+.mh-how { align-items: flex-start; padding-inline-start: 28px; text-align: start; }   // 让出动爻记号
+.mh-role { color: var(--horosa-text-soft); font-size: var(--horosa-fs-body-lg); }
+.mh-gua {
+	white-space: nowrap;
+	b { color: var(--mh-ink); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title); font-weight: 600; }
+	i { margin-inline-start: 4px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); font-style: normal; font-variant-numeric: tabular-nums; }
+}
+.mh-rel { font-size: var(--horosa-fs-body-lg); white-space: nowrap; }
+.mh-qi { color: var(--horosa-text-soft); font-size: var(--horosa-fs-body-lg); }
+// 体:「体」字一方细金框
+.mh-half.is-ti .mh-role { padding: 1px 6px 2px; border: 1px solid var(--horosa-accent); border-radius: 3px; color: var(--horosa-accent-strong); font-weight: 600; line-height: 1.2; }
+
+// 结论
+.mh-verdict { width: 640px; min-height: 146px; }   // 还没断语时也占着,摇着、停下时上面的卦不跳
+.mh-verdict-title {
+	margin: 0;
+	color: var(--horosa-text);
+	font-family: var(--horosa-font-ui);
+	font-size: var(--horosa-fs-hero);
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	line-height: 1.4;
+	text-indent: 0.08em;
+	text-wrap: balance;
+}
+.mh-verdict-body {
+	margin: 6px 0 0;
+	color: var(--horosa-text);
+	font-size: var(--horosa-fs-subtitle);
+	line-height: 1.75;
+	text-wrap: balance;
+	> span { display: inline-block; margin: 0 8px; }
+	i { margin-inline-end: 4px; color: var(--horosa-text-soft); font-style: normal; }
+	q { font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title-sm); quotes: "「" "」"; }
+}
+// 一句一段字:英文句与句之间要有空,中文、日文不要
+:root[data-horosa-script='en'] .mh-say > span + span { margin-inline-start: 0.3em; }
+.mh-foot {
+	display: inline-grid;
+	grid-template-columns: max-content minmax(0, auto);
+	gap: 4px 14px;
+	max-width: 100%;
+	margin: 14px 0 0;
+	text-align: start;
+	> div { display: contents; }
+	dt { margin: 0; color: var(--mh-stroke); font-size: var(--horosa-fs-body-lg); font-weight: 500; line-height: 26px; }
+	dd { min-width: 0; margin: 0; color: var(--horosa-text); font-size: var(--horosa-fs-body-lg); line-height: 26px; }
+}
+.mh-yaoci { margin: 0; font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-subtitle); line-height: 26px; overflow-wrap: break-word; }
+.mh-day {
+	+ .mh-day { margin-inline-start: 22px; }
+	i { margin-inline-end: 8px; color: var(--horosa-text-soft); font-style: normal; }
+	> span + span { margin-inline-start: 10px; }
+}
+
+// 大屏:整张盘大一档
+.mh-board.is-large {
+	.mh-frame::before { flex-grow: 0.55; }   // 高处有余:整块往中间落
+	.mh-space { max-height: 128px; }
+	.mh-half + .mh-half { margin-top: 12px; }
+	.mh-when { font-size: var(--horosa-fs-title-sm); }
+	.mh-pillars { gap: 0 18px; margin-top: 12px; dt { font-size: var(--horosa-fs-body-lg); line-height: 24px; } b { font-size: var(--horosa-fs-hero-lg); line-height: 44px; } }
+	.mh-sub { margin-top: 12px; font-size: var(--horosa-fs-title-sm); }
+	.mh-cap, .mh-title, .mh-name { font-size: var(--horosa-fs-title-lg); line-height: 30px; }
+	.mh-cap { margin-bottom: 16px; i { font-size: var(--horosa-fs-title-sm); } }
+	.mh-name { margin-top: 16px; }
+	.mh-gua b { font-size: var(--horosa-fs-heading); }
+	.mh-how { padding-inline-start: 32px; }
+	.mh-gua i { font-size: var(--horosa-fs-body-lg); }
+	.mh-role, .mh-rel, .mh-qi { font-size: var(--horosa-fs-title-sm); }
+	.mh-verdict { width: 860px; min-height: 196px; }
+	.mh-verdict-title { font-size: var(--horosa-fs-hero-lg); }
+	.mh-verdict-body { margin-top: 10px; font-size: var(--horosa-fs-title); q { font-size: var(--horosa-fs-title-lg); } }
+	.mh-foot { gap: 8px 18px; margin-top: 20px; dt, dd { font-size: var(--horosa-fs-title-sm); line-height: 30px; } }
+	.mh-yaoci { font-size: var(--horosa-fs-title); line-height: 30px; }
+}
+// 英文、日文词长:两侧的字小一号;英文题字不加字距,先后另起一行
+:root:is([data-horosa-script='en'], [data-horosa-script='ja']) .mh-board {
+	.mh-frame { padding-inline: 10px; }
+	.mh-role, .mh-rel, .mh-qi { font-size: var(--horosa-fs-body); }
+	.mh-rel { white-space: normal; }
+	&.is-large { .mh-role, .mh-rel, .mh-qi { font-size: var(--horosa-fs-subtitle); } }
+}
+:root[data-horosa-script='en'] .mh-board {
+	.mh-cap, .mh-title, .mh-name { font-size: var(--horosa-fs-subtitle); letter-spacing: 0; line-height: 22px; text-indent: 0; }
+	.mh-cap i { display: block; margin: 0; font-size: var(--horosa-fs-body); letter-spacing: 0; line-height: 20px; }
+	.mh-gua b { font-size: var(--horosa-fs-subtitle); }
+	.mh-verdict-title { letter-spacing: 0.02em; text-indent: 0; }
+	.mh-pillars > div { min-width: 68px; }
+	.mh-pillars b { font-size: var(--horosa-fs-heading); line-height: 30px; }
+	&.is-large {
+		.mh-cap, .mh-title, .mh-name { font-size: var(--horosa-fs-title); line-height: 26px; }
+		.mh-cap i { font-size: var(--horosa-fs-body-lg); }
+		.mh-gua b { font-size: var(--horosa-fs-title); }
+		.mh-pillars b { font-size: var(--horosa-fs-hero); line-height: 38px; }
+	}
+}
+// 矮了:先收间距
+.mh-board.is-short {
+	padding: 10px;
+	.mh-frame { padding-top: 10px; padding-bottom: 8px; > .mh-space { flex-basis: 8px; } }
+	.mh-pillars { min-height: 76px; margin-top: 2px; b { font-size: var(--horosa-fs-display); line-height: 29px; } dt { line-height: 18px; } }
+	.mh-sub { margin-top: 2px; }
+	.mh-cap { margin-bottom: 4px; }
+	.mh-name { margin-top: 4px; }
+	.mh-verdict { min-height: 118px; }
+	.mh-verdict-title { font-size: var(--horosa-fs-heading); }
+	.mh-verdict-body { margin-top: 0; }
+	.mh-foot { margin-top: 4px; }
+}
+// 窄一档:字小半号,左右让白收紧
+.mh-board.is-compact, .mh-board.is-narrow {
+	padding: 12px;
+	.mh-frame { padding-inline: 8px; }
+	.mh-cap, .mh-title, .mh-name { font-size: var(--horosa-fs-title-sm); letter-spacing: 0.08em; text-indent: 0.08em; }
+	.mh-gua b { font-size: var(--horosa-fs-title-sm); }
+	.mh-role, .mh-rel, .mh-qi { font-size: var(--horosa-fs-body); }
+	.mh-who { padding-inline-end: 7px; }
+	.mh-how { padding-inline-start: 23px; }
+}
+// 再窄:本卦在上,互、变并排在下
+.mh-board.is-narrow {
+	.mh-figs { flex-wrap: wrap; padding-top: 14px; }
+	.mh-fig.is-ben { flex: 0 0 100%; margin-bottom: 14px; > .mh-half { width: calc(var(--mh-l) + var(--mh-bar) + var(--mh-r)); margin-inline: auto; } }
+	.mh-verdict { padding-top: 14px; }
+}
+// 最窄:一幅一行
+.mh-board.is-stack {
+	padding: 8px;
+	.mh-frame { padding-inline: 6px; }
+	.mh-figs { flex-direction: column; align-items: center; gap: 16px 0; padding-top: 14px; }
+	.mh-pillars { gap: 0; > div { min-width: 52px; } }
+	.mh-verdict { padding-top: 14px; }
+}
+
+// ── 右栏「体用」「类象」:连续正文加细线,不做小卡 ──
+.mh-side { display: flex; flex-direction: column; padding-inline-end: 6px; color: var(--horosa-text); font-size: var(--horosa-fs-body); line-height: 1.7; }
+.mh-sec {
+	padding: 14px 0;
+	+ .mh-sec { border-top: 1px solid var(--horosa-border); }
+	&:first-child { padding-top: 2px; }
+}
+.mh-sec-head {
+	display: flex;
+	align-items: baseline;
+	gap: 14px;
+	margin-bottom: 6px;
+	h4 { flex: 1 1 auto; min-width: 0; margin: 0; color: var(--horosa-accent-strong); font-size: var(--horosa-fs-body-lg); font-weight: 600; line-height: 1.5; }
+	.xq-hall-link { flex: 0 0 auto; }
+}
+.mh-side p { margin: 0; }
+.mh-side p + p, .mh-side .mh-line + p, .mh-side p + .mh-line, .mh-side .mh-table + p { margin-top: 5px; }
+.mh-key { flex: 0 0 auto; color: var(--horosa-muted); }
+.mh-dim { color: var(--horosa-text-soft); }
+.mh-quote { font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-subtitle); line-height: 1.8; overflow-wrap: break-word; }
+.mh-body { line-height: 1.8; overflow-wrap: break-word; }
+.mh-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.mh-pair {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 10px;
+	b { font-weight: 600; }
+	b[class*='mh-el-'] { color: var(--mh-ink); }
+}
+.mh-choices { display: inline-flex; flex-wrap: wrap; gap: 2px 16px; }
+.mh-counts {
+	gap: 2px 14px;
+	> span { b { font-family: var(--horosa-font-ui); font-weight: 600; } i { margin-inline-start: 3px; font-style: normal; font-variant-numeric: tabular-nums; } &.is-off { color: var(--horosa-muted); } }
+}
+.mh-more { margin-top: 6px; }
+.mh-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: var(--horosa-fs-body);
+	th, td { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--horosa-border); font-weight: 400; text-align: start; word-break: keep-all; }   // 列窄了只在空格处折,汉字不逐字竖排
+	thead th { color: var(--horosa-muted); font-size: var(--horosa-fs-small); }
+	tbody th { color: var(--horosa-text-soft); }
+	.is-ti th { color: var(--horosa-accent-strong); }
+}
+:root[data-horosa-script='en'] .mh-table { font-size: var(--horosa-fs-small); th, td { padding-inline-end: 5px; } }   // 英文五列都长,窄右栏也要放得下
+.mh-gua-btn {
+	padding: 0;
+	text-align: start;
+	border: 0;
+	background: transparent;
+	color: var(--mh-ink, var(--horosa-text));
+	font-family: var(--horosa-font-ui);
+	font-size: var(--horosa-fs-subtitle);
+	font-weight: 600;
+	cursor: pointer;
+	&:hover { text-decoration: underline; text-underline-offset: 4px; }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 2px; }
+}
+.mh-side .mh-item + .mh-item, .mh-side .mh-item + p, .mh-side p + .mh-item { margin-top: 8px; }
+.mh-from, .mh-from-one, .mh-part { color: var(--horosa-muted); }
+.mh-from > span + span::before { content: " · "; }
+.mh-part + .mh-part::before { content: " + "; }
+.mh-calc { margin-inline-start: 8px; }
+.mh-steps { display: flex; flex-direction: column; gap: 4px; font-size: var(--horosa-fs-body); line-height: 1.6; p { margin: 0; } }
+.mh-step {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr) max-content;
+	gap: 0 10px;
+	align-items: baseline;
+	b { font-weight: 600; }
+}
+.mh-step-detail { color: var(--horosa-text-soft); overflow-wrap: break-word; }
+
+// 类象
+.mh-gua-tabs { display: flex; flex-wrap: wrap; gap: 4px 2px; padding-bottom: 12px; border-bottom: 1px solid var(--horosa-border); + .mh-sec { padding-top: 14px; } }
+.mh-gua-tab {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	min-width: 34px;
+	padding: 4px 6px 5px;
+	border: 1px solid transparent;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--horosa-text);
+	line-height: 1.35;
+	cursor: pointer;
+	b { color: var(--mh-ink, inherit); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title-sm); font-weight: 600; }
+	&:hover { background: var(--horosa-accent-soft); }
+	&[aria-pressed='true'] { border-color: var(--horosa-accent); color: var(--horosa-accent-strong); }
+	&.is-rest { color: var(--horosa-muted); }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 1px; }
+}
+.mh-roles { max-width: 5.5em; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 6px; color: var(--horosa-muted); font-size: var(--horosa-fs-small); i { font-style: normal; } }
+:root[data-horosa-script='en'] .mh-roles { max-width: 7em; }
+.mh-leixiang {
+	margin: 0;
+	> div { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 0 10px; padding: 5px 0; }
+	> div + div { border-top: 1px solid var(--horosa-border); }
+	dt { color: var(--horosa-muted); font-weight: 400; }
+	dd { margin: 0; line-height: 1.7; overflow-wrap: break-word; }
+}
+// 这一卦里真出现的那几行:字色重一档,其余照常
+.mh-leixiang .is-now > dt { color: var(--horosa-accent-strong); font-weight: 600; }
+.mh-side .mh-leixiang dd p + p { margin-top: 3px; }
+// 出处:跟在句子后面的小字;别书所载里则是行首的书名
+.mh-src { margin-inline-start: 8px; color: var(--horosa-muted); font-size: var(--horosa-fs-small); }
+.mh-book { margin-inline-end: 8px; color: var(--horosa-accent-strong); font-size: var(--horosa-fs-small); }
+.mh-rels > div, .mh-whole .mh-leixiang > div { grid-template-columns: 54px minmax(0, 1fr); }
+.mh-he > div { grid-template-columns: 80px minmax(0, 1fr); dt > span { display: block; } }
+:root[data-horosa-script='en'] .mh-side .mh-leixiang > div { grid-template-columns: 92px minmax(0, 1fr); }
+.mh-whole { margin-top: 8px; .mh-item { margin-top: 12px; } }
+.mh-lun {
+	h5 { margin: 6px 0 4px; color: var(--horosa-accent-strong); font-size: var(--horosa-fs-body); font-weight: 600; }
+	+ .mh-lun { padding-top: 8px; border-top: 1px solid var(--horosa-border); }
+}
+.mh-lun-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; b { font-weight: 600; } .mh-src { margin-inline-start: 0; } }
+.mh-side .mh-lun-pick { width: 100%; margin-bottom: 10px; }
+.mh-find { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 118px); gap: 8px; padding: 12px 0 0; + .mh-sec { border-top: 0; } }
+.mh-ying {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
+	margin-top: 8px;
+	.xq-input, .ant-input-affix-wrapper { min-width: 0; }
+}
+.mh-drop { margin-inline-start: auto; }

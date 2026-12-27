@@ -165,7 +165,6 @@ describe('窄栏文字 / 内容可达 · 源码闸', ()=>{
 		// 登记过的窄表(放大档 / 窄列实测逐字竖排过的)都走单源
 		const USERS = [
 			'components/astro/AstroExtraCommon.js',
-			'components/tarot/TarotMain.js',
 			'components/horary/HoraryJudgment.js',
 			'components/election/ElectionJudgment.js',
 			'components/tongshefa/TongSheFaMain.js',
@@ -175,7 +174,6 @@ describe('窄栏文字 / 内容可达 · 源码闸', ()=>{
 			const files = sourceSetFiles(path.join(SRC, f));
 			expect([f, files.some((x)=>/from '(\.\.\/)+utils\/labelCell'/.test(fs.readFileSync(x, 'utf8')))]).toEqual([f, true]);
 		});
-		expect(readSource(path.join(SRC, 'components/tarot/TarotMain.js'))).toMatch(/style=\{labelCellStyle\(this\.orientLabel\(d\)\)\}/);
 	});
 
 	test('⑥ 三式合一盘的盘摞子盒不许被纵向压扁(定高盘框被压矮 = 盘底一整排宫位被裁)', ()=>{

@@ -24,7 +24,6 @@ export async function refreshRulesCache(){
 	try{ rulesCache = await listRules(); }catch(e){ rulesCache = rulesCache || []; reportBackgroundFailure('automation.rules-cache', e); }
 	return rulesCache;
 }
-export function getRulesCacheForTests(){ return rulesCache; }
 // 同步否决:自动化开 ∧ 某条启用规则监听 tool.before ∧ 匹配 ∧ 动作含 deny → 否决(不记冷却:否决零成本,不需要防刷屏)
 export function vetoDecision(detail){
 	if(!isAutomationEnabled()){ return null; }

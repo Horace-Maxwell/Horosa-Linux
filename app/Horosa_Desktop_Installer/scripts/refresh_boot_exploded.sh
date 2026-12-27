@@ -43,19 +43,12 @@ fi
 
 echo "重建 boot-exploded ← $(basename "${JAR}") ($(du -h "${JAR}" | cut -f1))"
 mkdir -p "${BUNDLE_DIR}"
-TMP_JAR="${BUNDLE_DIR}/.refresh-jar.$$"
 NEW_DIR="${EXPLODED}.new.$$"
-cleanup_tmp() { rm -rf "${TMP_JAR}" "${NEW_DIR}" 2>/dev/null || true; }
+cleanup_tmp() { rm -rf "${NEW_DIR}" 2>/dev/null || true; }
 trap 'hx_on_exit cleanup_tmp' EXIT
 
-cp -f "${JAR}" "${TMP_JAR}"
-# 与打包期一致:剔除 x86_64 原生 netty(Apple Silicon 无用,少载两个嵌套 jar)
-zip -q -d "${TMP_JAR}" \
-  'BOOT-INF/lib/netty-transport-native-kqueue-*-osx-x86_64.jar' \
-  'BOOT-INF/lib/netty-resolver-dns-native-macos-*-osx-x86_64.jar' >/dev/null 2>&1 || true
-
 mkdir -p "${NEW_DIR}"
-if ! unzip -q "${TMP_JAR}" -d "${NEW_DIR}"; then
+if ! unzip -q "${JAR}" -d "${NEW_DIR}"; then
   echo "ERROR: unzip 失败(磁盘满?)" >&2
   exit 1
 fi
@@ -64,7 +57,6 @@ if [ ! -f "${NEW_DIR}/org/springframework/boot/loader/JarLauncher.class" ]; then
   exit 1
 fi
 shasum -a 256 "${JAR}" | awk '{print $1}' > "${NEW_DIR}/.source-jar.sha256"
-rm -f "${TMP_JAR}"
 
 # 原子换:旧目录(连同已失配的旧 .app-cds.jsa)整体退场。CDS 档案与类文件强绑定,
 # 换类后旧 .jsa 本就会被 JVM 忽略——干脆删净,下次启动自训链(maybe_train_cds_background)

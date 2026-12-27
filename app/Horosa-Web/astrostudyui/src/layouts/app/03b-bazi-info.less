@@ -29,7 +29,7 @@
 
     .horosa-workspace-shell .horosa-bazi-info-card h3 {
         margin: 0 0 10px;
-        color: var(--horosa-gold);
+        color: var(--horosa-gold-ink);
         font-size: var(--horosa-fs-subtitle);
         font-weight: 820;
         line-height: 1.2;
@@ -108,14 +108,13 @@
     }
 
     .horosa-workspace-shell .horosa-bazi-info-table-row em {
-        overflow: hidden;
+        min-width: 0;
+        overflow-wrap: break-word;
         color: var(--horosa-text-soft);
         font-size: var(--horosa-fs-small);
         font-style: normal;
         font-weight: 650;
         line-height: 1.2;
-        text-overflow: ellipsis;
-        white-space: nowrap;
     }
 
     .horosa-workspace-shell .horosa-bazi-info-lines {
@@ -149,6 +148,7 @@
     }
 
     .horosa-workspace-shell .horosa-bazi-wuxing-label {
+        --horosa-bazi-metal: var(--horosa-wx-metal-ink);
         font-size: var(--horosa-fs-body);
         font-weight: 800;
         text-align: center;
@@ -224,7 +224,7 @@
     }
 
     .horosa-workspace-shell .horosa-bazi-dim-pill.is-got {
-        color: var(--horosa-accent);
+        color: var(--horosa-gold-ink);
         border: 1px solid color-mix(in srgb, var(--horosa-accent) 45%, transparent); @supports not (color: color-mix(in srgb, red, red)) { border: 1px solid rgba(var(--horosa-accent-rgb), 0.45); }
         background: color-mix(in srgb, var(--horosa-accent) 10%, transparent); @supports not (color: color-mix(in srgb, red, red)) { background: rgba(var(--horosa-accent-rgb), 0.1); }
     }
@@ -259,7 +259,7 @@
     }
 
     .horosa-workspace-shell .horosa-bazi-chengbai.is-cheng strong {
-        color: var(--horosa-accent);
+        color: var(--horosa-gold-ink);
         border: 1px solid color-mix(in srgb, var(--horosa-accent) 45%, transparent); @supports not (color: color-mix(in srgb, red, red)) { border: 1px solid rgba(var(--horosa-accent-rgb), 0.45); }
         background: color-mix(in srgb, var(--horosa-accent) 10%, transparent); @supports not (color: color-mix(in srgb, red, red)) { background: rgba(var(--horosa-accent-rgb), 0.1); }
     }
@@ -293,7 +293,7 @@
     }
 
     .horosa-workspace-shell .horosa-bazi-zage-q.is-zhen {
-        color: var(--horosa-accent);
+        color: var(--horosa-gold-ink);
         border: 1px solid color-mix(in srgb, var(--horosa-accent) 45%, transparent); @supports not (color: color-mix(in srgb, red, red)) { border: 1px solid rgba(var(--horosa-accent-rgb), 0.45); }
     }
 
@@ -338,13 +338,6 @@
         margin-top: 4px;
     }
 
-    .horosa-workspace-shell .horosa-bazi-yong-els {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin: 2px 0 6px 40px;
-    }
-
     .horosa-workspace-shell .horosa-bazi-yong-xi,
     .horosa-workspace-shell .horosa-bazi-yong-ji {
         padding: 3px 9px;
@@ -363,13 +356,6 @@
         color: var(--horosa-bazi-fire);
         border: 1px solid var(--horosa-bazi-fire);
         background: rgba(199, 45, 34, 0.08);
-    }
-
-    .horosa-workspace-shell .horosa-bazi-yong-note {
-        margin-left: 40px;
-        color: var(--horosa-text-secondary);
-        font-size: var(--horosa-fs-caption);
-        line-height: 1.5;
     }
 
     .horosa-workspace-shell .horosa-bazi-yong-table {
@@ -419,14 +405,6 @@
         color: var(--horosa-text-secondary);
     }
 
-    .horosa-workspace-shell .horosa-bazi-yong-foot {
-        padding: 5px 10px 7px;
-        color: var(--horosa-text-secondary);
-        font-size: var(--horosa-fs-micro);
-        line-height: 1.5;
-        border-top: 1px solid rgba(142, 148, 158, 0.1);
-    }
-
     .horosa-workspace-shell .horosa-bazi-mp-tag,
     .horosa-workspace-shell .horosa-bazi-flow-tag {
         font-style: normal;
@@ -442,28 +420,43 @@
         line-height: 1.5;
     }
 
-    /* 流运神煞行：标签(大运/流年/流月/流日 + 干支)不换行，神煞列表在右侧自然流动 */
+    /* 流运神煞:四行同一副格子(左 = 大运 / 流年 / 流月 / 流日 + 干支,右 = 这一柱的神煞横着排,放不下整个词换行),行间细线 */
+    .horosa-workspace-shell .horosa-bazi-flow-lines { gap: 0; }
     .horosa-workspace-shell .horosa-bazi-flow-lines p {
         grid-template-columns: max-content minmax(0, 1fr);
         align-items: baseline;
-        gap: 10px;
+        gap: 14px;
+        padding: 9px 0;
+        border-top: 1px solid var(--horosa-border);
     }
+    html[lang='en'] .horosa-workspace-shell .horosa-bazi-flow-lines p { grid-template-columns: 128px minmax(0, 1fr); }   /* 英文柱名长短不一:定宽,四行的神煞起头对齐 */
+    .horosa-workspace-shell .horosa-bazi-flow-lines p:first-child { padding-top: 2px; border-top: 0; }
+    .horosa-workspace-shell .horosa-bazi-flow-lines p:last-child { padding-bottom: 0; }
 
     .horosa-workspace-shell .horosa-bazi-flow-key {
         white-space: nowrap;
         color: var(--horosa-text-secondary);
-        font-weight: 700;
+        font-weight: 600;
     }
 
     .horosa-workspace-shell .horosa-bazi-flow-key b {
-        margin-left: 5px;
+        margin-left: 8px;
         color: var(--horosa-text);
-        font-weight: 800;
+        font-size: var(--horosa-fs-body-lg);
+        font-weight: 700;
     }
 
-    .horosa-workspace-shell .horosa-bazi-flow-gods {
-        font-weight: 600;
-        line-height: 1.45;
+    .horosa-workspace-shell .horosa-bazi-flow-lines .horosa-bazi-flow-gods {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 3px 14px;
+        > span {
+            color: var(--horosa-text);
+            font-size: var(--horosa-fs-body);
+            font-weight: 500;
+            line-height: 1.5;
+            white-space: nowrap;
+        }
     }
 
     .horosa-workspace-shell .horosa-bazi-mp-cells {
@@ -552,7 +545,7 @@
     }
 
     .horosa-workspace-shell .horosa-bazi-bge-head {
-        color: var(--horosa-bazi-metal);
+        color: var(--horosa-wx-metal-ink);
         font-size: var(--horosa-fs-small);
         font-weight: 800;
         margin-bottom: 6px;

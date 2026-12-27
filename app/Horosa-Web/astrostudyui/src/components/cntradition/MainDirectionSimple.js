@@ -2,7 +2,6 @@ import { Component } from 'react';
 import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
 import { Row, Col } from 'antd';
 
-import { BaZiMsg } from '../../msg/bazimsg';
 import MDSDirect from './MDSDirect';
 import MDSYear from './MDSYear';
 import { birthMonthDayFromBazi } from './starChargerLazy';

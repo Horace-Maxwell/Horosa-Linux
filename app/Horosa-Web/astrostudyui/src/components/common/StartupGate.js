@@ -1,9 +1,12 @@
 import React from 'react';
 import { isDesktopBridgeAvailable, getDesktopInvokeApi } from '../../utils/aiAnalysisDesktop';
 import { ServerRoot } from '../../utils/constants';
-import { markServiceOnline } from '../../utils/serviceStatus';
+import { markServiceOnline, markServiceOffline } from '../../utils/serviceStatus';
 import { renegotiateLocalServerRoot } from '../../utils/backendIdentity';
-import { bootContext } from '../../utils/backendBootGate';   // 壳送来的启动上下文(early / 更新后首启 / 壳启动时刻)
+import { bootContext, isEarlyBootMode, backendBootReady } from '../../utils/backendBootGate';   // 壳送来的启动上下文(early / 更新后首启 / 壳启动时刻)与就绪门
+import { onFirstChartCommit } from '../../utils/afterFirstChart';
+import { startupGateFollowEnabled } from '../../utils/perfFlags';
+import { markWebLedger } from '../../utils/startupLedger';
 import { invokeLightServiceRestart } from '../../utils/serviceRecovery';
 import { renderArmillary } from './startupArmillary';
 import glyphMask from '../../assets/horosa-glyph-mask.png';
@@ -12,6 +15,12 @@ import glyphMask from '../../assets/horosa-glyph-mask.png';
 // 服务地址自愈换根后本组件仍对旧(毒)端口无限轮询。
 function currentProbeUrl() {
   return ServerRoot ? `${String(ServerRoot).replace(/\/$/, '')}/heartbeat` : '';
+}
+
+// 首张盘先画出、遮罩已让开,而服务还没应答:多久之后把重连提示条(带「重启服务」「打开诊断」)亮出来。
+// 与遮罩自己开始说「正在准备本地服务」的时刻相同(6 秒;更新后首启 15 秒),从壳启动算起;页面打开后至少留 3 秒。
+export function offlineNoticeDelayMs(sinceBootMs, firstLaunch) {
+  return Math.max(3000, (firstLaunch ? 15000 : 6000) - sinceBootMs);
 }
 
 // 「重启后端」结果 → 页面上的一句话(纯函数,可单测)。
@@ -33,7 +42,10 @@ export function describeStartupRestartOutcome(mode, err) {
   // 中文原因照写(壳层已译好的,如「磁盘已满」);英文 / 系统原文不进界面,留在控制台与诊断信息里
   const readable = !!text && /[\u4e00-\u9fff]/.test(text) && !/[A-Za-z]{4,}/.test(text);
   if (text && !readable && typeof console !== 'undefined' && console.warn) { console.warn('[StartupGate] restart failed:', text); }
-  return '重启没有成功' + (readable ? '：' + text : '') + '。可稍后再试，或打开「诊断」查看日志' + (text && !readable ? '（原始错误在诊断信息里）' : '') + '。';
+  // 三种整句分开写(界面语言按整句换;拼出来的英日对不上)
+  if (readable) return `重启没有成功：${text}。可稍后再试，或打开「诊断」查看日志。`;
+  if (text) return '重启没有成功。可稍后再试，或打开「诊断」查看日志（原始错误在诊断信息里）。';
+  return '重启没有成功。可稍后再试，或打开「诊断」查看日志。';
 }
 
 // 「重启后端」:与横幅、状态灯、排盘失败弹窗走同一个入口(先轻量重启,只在老版本壳没有该命令时回退修复),
@@ -74,24 +86,42 @@ export default function StartupGate() {
     if (!currentProbeUrl() || typeof fetch !== 'function') { setReady(true); return undefined; }
     let cancelled = false;
     let timer = null;
+    let passed = false;
+    let inFlight = false;
+    let kicked = false;
+    let tries = 0;
+    let noticeTimer = null;
     const ticker = setInterval(() => {
       if (!cancelled) setElapsed(Math.floor((Date.now() - startRef.current) / 1000));
     }, 1000);
 
-    const pass = () => { if (cancelled) return; markServiceOnline(); setReady(true); };
+    const pass = () => {
+      if (cancelled || passed) return;
+      passed = true;
+      if (timer) clearTimeout(timer);
+      if (noticeTimer) clearTimeout(noticeTimer);
+      clearInterval(ticker);
+      markServiceOnline();
+      markWebLedger('web.overlay_gone', { via: 'service' });
+      setReady(true);
+    };
 
     const probe = (attempt) => {
-      if (cancelled) return;
+      if (cancelled || passed) return;
+      tries = attempt;
+      timer = null;
       let abortTimer = null;
       try {
         const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
         if (ctrl) abortTimer = setTimeout(() => { try { ctrl.abort(); } catch (e) { /* noop */ } }, 2500);
+        inFlight = true;
         // 每次现算探测地址(活绑定):自愈换根后下一次探测自动落在新根。
         fetch(currentProbeUrl(), { method: 'GET', cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
-          .then(() => { if (abortTimer) clearTimeout(abortTimer); pass(); })
+          .then(() => { if (abortTimer) clearTimeout(abortTimer); inFlight = false; pass(); })
           .catch((err) => {
             if (abortTimer) clearTimeout(abortTimer);
-            if (cancelled) return;
+            inFlight = false;
+            if (cancelled || passed) return;
             // 超时/中断 = 后端在世只是慢 → 放行,避免卡在慢启动。
             if (err && (err.name === 'AbortError' || err.name === 'TimeoutError')) { pass(); return; }
             // 连败若干次 → 触发一次服务地址再协商(单飞+节流,便宜):
@@ -102,15 +132,46 @@ export default function StartupGate() {
                 if (p && p.catch) { p.catch(() => {}); }
               } catch (e) { /* 自愈失败不影响重试环 */ }
             }
-            // 网络层不可达:退避重试(上限 2.5s),永不放弃。
-            timer = setTimeout(() => probe(attempt + 1), Math.min(2500, 300 + attempt * 300));
+            // 网络层不可达:退避重试(上限 2.5s),永不放弃。这一枪在途时就绪门恰好放行 → 立刻复核,不等退避。
+            const wait = kicked ? 0 : Math.min(2500, 300 + attempt * 300);
+            kicked = false;
+            timer = setTimeout(() => probe(attempt + 1), wait);
           });
       } catch (e) {
+        inFlight = false;
         timer = setTimeout(() => probe(attempt + 1), 800);
       }
     };
     probe(0);
-    return () => { cancelled = true; if (timer) clearTimeout(timer); clearInterval(ticker); };
+
+    let offFirstChart = null;
+    if (startupGateFollowEnabled() && isEarlyBootMode()) {
+      // 就绪门 50 毫秒一探,比本环的退避早知道服务起了:它一放行就立刻补一次心跳。撤不撤仍只由心跳裁决
+      // (就绪门只看端口有没有人应答,不认是谁);重试的间隔与地址再协商的次序都不变。
+      backendBootReady(currentProbeUrl()).then((ok) => {
+        if (!ok || cancelled || passed) return;
+        if (inFlight) { kicked = true; return; }
+        if (timer) clearTimeout(timer);
+        probe(tries + 1);
+      }).catch(() => { /* 就绪门异常:照旧靠心跳 */ });
+      // 首张盘先从本机缓存画出来了:遮罩让开,盘直接看得见。服务还没应答,不报「在线」,心跳环照跑;
+      // 到时仍没应答就亮出重连提示条,重启与诊断入口一直够得着。
+      offFirstChart = onFirstChartCommit(() => {
+        if (cancelled || passed) return;
+        clearInterval(ticker);
+        markWebLedger('web.overlay_gone', { via: 'chart' });
+        setReady(true);
+        noticeTimer = setTimeout(() => { if (!cancelled && !passed) markServiceOffline(); },
+          offlineNoticeDelayMs(Date.now() - startRef.current, bootCtxRef.current.firstLaunch));
+      });
+    }
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+      if (noticeTimer) clearTimeout(noticeTimer);
+      if (offFirstChart) offFirstChart();
+      clearInterval(ticker);
+    };
   }, []);
 
   const manualRetry = () => {
@@ -120,7 +181,7 @@ export default function StartupGate() {
       .then(() => renegotiateLocalServerRoot('startup-gate-manual'))
       .catch(() => null)
       .then(() => fetch(currentProbeUrl(), { method: 'GET', cache: 'no-store' }))
-      .then(() => { markServiceOnline(); setReady(true); })
+      .then(() => { markServiceOnline(); markWebLedger('web.overlay_gone', { via: 'manual' }); setReady(true); })
       .catch(() => { /* 仍不可达,继续显示 */ });
   };
 
@@ -318,7 +379,7 @@ export function StartupGateView(props) {
   }, [armHtml]);
 
   const { row, artW, titleSize, numSize } = sgMetrics(box.w, box.h);
-  const sub = showElapsed ? `${mainMsg}\n已用时 ${elapsed} 秒` : mainMsg;
+  // 已用时单独一个文字节点(界面语言按整句换;和上一句拼在一个节点里英日对不上)
 
   return (
     <div className="horosa-sg" ref={rootRef} data-horosa-startup-gate="" data-layout={row ? 'row' : 'column'} role="status" aria-live="polite">
@@ -337,7 +398,7 @@ export function StartupGateView(props) {
           <div className="horosa-sg-kicker">{firstLaunch ? '版本更新' : '日常启动'}</div>
           <h1 className="horosa-sg-title" style={{ fontSize: titleSize }}>{firstLaunch ? '正在恢复启动' : '正在打开星阙'}</h1>
           <div className="horosa-sg-num" style={{ fontSize: numSize }}>请稍候</div>
-          <p className="horosa-sg-sub">{sub}</p>
+          <p className="horosa-sg-sub">{mainMsg}{showElapsed ? <span className="horosa-sg-elapsed">{'\n'}<span>{`已用时 ${elapsed} 秒`}</span></span> : null}</p>
           {extraMsg ? <p className="horosa-sg-note">{extraMsg}</p> : null}
           {elapsed >= 6 ? (
             <div className="horosa-sg-acts">

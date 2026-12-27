@@ -2,6 +2,7 @@
 import React, { Component } from 'react';
 
 import { XQSelect as Select, XQInputNumber, XQSpin } from '../xq-ui';
+import Hint from '../common/Hint';
 import request from '../../utils/request';
 import * as Constants from '../../utils/constants';
 import { natalSourceKey, pickKeyedDerived } from '../../utils/derivedChartSource';
@@ -192,16 +193,16 @@ class MundaneCycleTables extends Component{
 				</div>
 				<XQSpin spinning={this.state.loading} tip={stale ? '按新选项重算中' : undefined}>
 					<div style={{ ...cardStyle, overflowX: 'auto' }}>
-						<div className="horosa-info-card-title">{def.label}</div>
-						<div style={{ ...MUTED, marginBottom: 6 }}>{def.note}{def.year || def.chart || def.zone ? '' : '。时间为世界时,以盘面时刻为准'}</div>
-						{def.value === 'weather' ? <div style={{ ...MUTED, marginBottom: 6 }}>{WEATHER_VARIANT_NOTES[this.state.cycleVariant === 'classic' ? 'classic' : 'improved']}。时刻按盘面时区</div> : null}
-						{def.value === 'thousands' || def.value === 'worldYears' ? <div style={{ ...MUTED, marginBottom: 6 }}>列头带虚线的,鼠标停上去看这一列的意思</div> : null}
-						{stale ? <div style={{ ...MUTED, ...GOLD, marginBottom: 6 }}>按新选项重算中,下表还是上一次的结果</div> : null}
-						{shown && shown.anchor ? <div style={{ ...MUTED, marginBottom: 6 }}>锚点:{dateOnly(shown.anchor)} {mundaneLon(shown.anchorLon)}</div> : null}
-						{shown && shown.date ? <div style={{ ...MUTED, marginBottom: 6 }}>回归时刻(世界时):{shown.date}</div> : null}
-						{this.state.failed ? <div style={{ ...MUTED, marginBottom: 6 }}>这张表暂时取不到,稍后自动重试</div> : null}
-						{this.state.outOfRange ? <div style={{ ...MUTED, marginBottom: 6 }}>这段年份超出星历范围,换一个年份</div> : null}
-						{def.chart && !this.props.value ? <div style={MUTED}>起盘后显示</div> : null}
+						<div className="horosa-info-card-title">{def.label}<Hint>
+							<p>{def.note}{def.year || def.chart || def.zone ? '' : '。时间为世界时，以盘面时刻为准'}</p>
+							{def.value === 'weather' ? <p>{WEATHER_VARIANT_NOTES[this.state.cycleVariant === 'classic' ? 'classic' : 'improved']}。时刻按盘面时区</p> : null}
+						</Hint></div>
+						{stale ? <div style={{ ...MUTED, ...GOLD, marginBottom: 6 }}>按新选项重算中，下表还是上一次的结果</div> : null}
+						{shown && shown.anchor ? <div style={{ ...MUTED, marginBottom: 6 }}>锚点：{dateOnly(shown.anchor)} {mundaneLon(shown.anchorLon)}</div> : null}
+						{shown && shown.date ? <div style={{ ...MUTED, marginBottom: 6 }}>回归时刻(世界时)：{shown.date}</div> : null}
+						{this.state.failed ? <div style={{ ...MUTED, marginBottom: 6 }}>这张表暂时取不到，稍后自动重试</div> : null}
+						{this.state.outOfRange ? <div style={{ ...MUTED, marginBottom: 6 }}>这段年份超出星历范围，换一个年份</div> : null}
+						{def.chart && !this.props.value ? <div style={MUTED}>还没排盘</div> : null}
 						{shown && !shown.rows.length ? <div style={MUTED}>这段年份里没有</div> : null}
 						{shown && shown.rows.length ? (
 							<div style={stale ? { opacity: 0.45 } : undefined}>

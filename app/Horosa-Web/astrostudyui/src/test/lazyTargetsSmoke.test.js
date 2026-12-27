@@ -3,7 +3,6 @@
 // 模块顶层 ReferenceError;首爆被预载 catch 吞、二次点击伪装成「Lazy chunk resolved
 // empty」。本测试逐个 require pages/index.js 里全部 lazyPreloadable 目标,
 // 任何「顶层炸/无默认导出」当场即红。
-import fs from 'fs';
 import path from 'path';
 
 const SRC = path.resolve(__dirname, '..');

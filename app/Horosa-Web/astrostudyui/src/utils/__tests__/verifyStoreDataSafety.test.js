@@ -50,7 +50,17 @@ describe('回收站同一条:两份并起来', ()=>{
 describe('去掉人名的导出:排除记录里的名字一起去掉', ()=>{
 	test('写法单源:编号(名字),名字缺或与编号相同只写编号', ()=>{
 		expect(excludedWhoText(['c1', 'c2', 'c3'], (k)=>({ c1: '张三', c3: 'c3' }[k] || ''))).toBe('c1(张三)、c2、c3');
-		expect(excludeLine('c1', ' 资料有误 ')).toBe('排除 c1:资料有误');
+		expect(excludeLine('c1', ' 资料有误 ')).toBe('排除 c1：资料有误');
+	});
+	test('🔴 现在写出的全角冒号与早先存下的半角冒号都认:名字去掉、理由留着、去第二遍不变', ()=>{
+		const keys = new Set(['c1', 'c2']);
+		[':', '：'].forEach((m)=>{
+			expect(stripExcludedNames(`排除 c1(张三)、c2${m}资料有误`, new Map(), keys)).toBe(`排除 c1、c2${m}资料有误`);
+			expect(stripExcludedNames(`排除 李四${m}资料有误`, new Map([['李四', 'c2']]), keys)).toBe(`排除 c2${m}资料有误`);
+			expect(stripExcludedNames(`排除 王五(小名：阿五)${m}资料有误`, new Map([['王五(小名：阿五)', 'c2']]), keys)).toBe(`排除 c2${m}资料有误`);
+		});
+		const line = excludeLine(excludedWhoText(['c1'], ()=>'张三'), '张三的出生时刻有两说');
+		expect(stripExcludedNames(line, new Map(), keys)).toBe('排除 c1：张三的出生时刻有两说');
 	});
 	test('🔴 新写法:括号里的名字整段去掉(名字里带「、」「:」括号也不漏半截);这一步理由不动(理由里的人名由 anonymizeText 另换)', ()=>{
 		const keys = new Set(['c1', 'c2', 'c3', 'c9']);
@@ -153,7 +163,7 @@ describe('去掉人名的导出:排除记录里的名字一起去掉', ()=>{
 		expect(r.kept).toBe(true);
 		expect(get(imported.id).lastRun.statements[0].verdict).toBe('refuted');
 	});
-	test('🔴 带回本机并入:本机按同一办法去一遍名再比,认同一版 —— 不收成「恢复时带回」的假旧版、版本数不变、结论计数不多算;带回的运行换回本机的指纹', ()=>{
+	test('🔴 带回本机并入：本机按同一办法去一遍名再比,认同一版 —— 不收成「恢复时带回」的假旧版、版本数不变、结论计数不多算;带回的运行换回本机的指纹', ()=>{
 		const { entry, fp0, fpOld0 } = legacyEntry();
 		const out = stripPersonal(entry);
 		// 那边又跑了一次当前版、一次旧版(都按去名后的指纹记)
@@ -204,7 +214,7 @@ describe('去掉人名的导出:排除记录里的名字一起去掉', ()=>{
 });
 
 describe('断语库那把键坏了:不清待定新版', ()=>{
-	test('🔴 键读不出来 / 不在 / 回收站读不出来:一条都不清;正常时照旧清掉没锁定的', ()=>{
+	test('🔴 键读不出来 / 不在 / 回收站读不出来：一条都不清;正常时照旧清掉没锁定的', ()=>{
 		const e = lockedRun('甲', '伤官', 'holds');
 		const free = saveClaim({ claim: filled('七杀'), title: '没锁定的' }).entry;
 		putDraft(e.id, filled('正官'), e.locked.fp);
@@ -224,7 +234,7 @@ describe('断语库那把键坏了:不清待定新版', ()=>{
 	});
 });
 
-describe('导出提示按原因分开数;导入的运行带来源;出处挂着的藏书', ()=>{
+describe('导出提示按原因分开数;导入的运行带来源；出处挂着的藏书', ()=>{
 	test('🔴 没带明细的运行:不在本机 / 读不出来 / 还在读 分开数', ()=>{
 		const shell = { detailsExternal: true, names: {}, defExamples: [], at: 1 };
 		const r = runsWithoutDetailsByReason({ lastRun: { ...shell, detailsUnreadable: true }, versions: [{ lastRun: { ...shell, detailsMissing: true } }, { lastRun: { ...shell, detailsLoading: true } }, { lastRun: { ...shell, detailsMissing: true } }, { lastRun: { at: 2, names: { a: { name: 'x' } } } }] });
@@ -260,7 +270,7 @@ describe('删除时库写不进、回收站原串也写不回', ()=>{
 			return orig.call(this, k, v);
 		});
 	};
-	test('🔴 同一条早先那份放回原样(不连带删掉,也不是并过的那份);库里这条照旧在,照实回 trashRestored: false', ()=>{
+	test('🔴 同一条早先那份放回原样(不连带删掉,也不是并过的那份);库里这条照旧在，照实回 trashRestored: false', ()=>{
 		const e = lockedRun('甲', '伤官', 'holds');
 		const older = { ...e, claim: filled('七杀'), locked: { fp: claimFingerprint(filled('七杀')), at: 1 }, versions: [], lastRun: run(filled('七杀'), 'refuted'), runLog: [] };
 		const before = JSON.stringify([{ id: e.id, deletedAt: 5, entry: older }]);
@@ -314,7 +324,7 @@ describe('从文件并入:同一次运行以本机为准', ()=>{
 		expect(mergeClaimEntries(shell, local).lastRun.names).toEqual(names);
 		expect(mergeClaimEntries(shell, { ...local, lastRun: { ...local.lastRun, imported: true } }).lastRun).toBe(shell.lastRun);
 	});
-	test('🔴 去名改了命题(运行的指纹是换回来的):即使是全量恢复的合并,同一次运行也不拿带来的那份补明细', ()=>{
+	test('🔴 去名改了命题(运行的指纹是换回来的):即使是全量恢复的合并，同一次运行也不拿带来的那份补明细', ()=>{
 		const e = lockedRun('甲', '伤官', 'refuted');
 		const legacyClaim = { ...e.claim, description: '排除 c1(张三):出生时刻有两说' };
 		const fp0 = claimFingerprint(legacyClaim);
@@ -357,7 +367,7 @@ describe('去名:理由里的人名、切不开的排除行、锁定后改过的
 		expect(anonymizeText('前言\n排除 赵六没有冒号的一行', { nameToKey: new Map(), known: keys })).toBe(`前言\n排除 ${UNPARSED_WHO}`);
 		expect(stripExcludedNames(`排除 ${UNPARSED_WHO}`, new Map(), keys)).toBe(`排除 ${UNPARSED_WHO}`);
 	});
-	test('🔴 整条去名:断语名与命题标题里的人名同样换成编号;命题标题改了,指纹随之换成去名后的', ()=>{
+	test('🔴 整条去名:断语名与命题标题里的人名同样换成编号;命题标题改了，指纹随之换成去名后的', ()=>{
 		const base = filled('伤官');
 		const claim = { ...base, title: '张三这类伤官见官的人' };
 		const fp0 = claimFingerprint(claim);

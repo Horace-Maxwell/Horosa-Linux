@@ -9,12 +9,13 @@ import { computeMoiraAspectPairs } from '../GuoLaoMoiraWheel';
 // 七种七政相位(會 0° / 衝 180° / 刑 90° / 合 120° / 半合 60° / 半刑 45°·135° / 四合 30°·150°),
 // 只列已勾选的相位药丸、按左栏容许度设置、隐藏的曜不列。曾按通用占星相位表列(合 = 0°,名称与容许度都与盘面不同)。
 // prefs = 七政显示偏好(guolaoDisplay:aspects / aspectOrbs / hiddenPlanets)。
-// 七政里星曜的显示名:两个交点按「罗睺 / 计都」写,不写「北交 / 南交」。
+// 七政里星曜的显示名:两个交点按「罗睺 / 计都」写,不写「北交 / 南交」;月孛不写占星页的「暗月」。
 // 本页盘上 NORTH_NODE 这个 id 就是罗睺、SOUTH_NODE 就是计都(缺省北计南罗档已把两交点 id 对调,见 applyGuolaoNodeMode),
 // 照通用占星名写会把缺省档的升交点(计都所在)标成「南交」,与 [起盘信息] 的罗计档、帮助说法自相矛盾。
 export function guolaoObjName(id){
 	if(id === AstroConst.NORTH_NODE){ return '罗睺'; }
 	if(id === AstroConst.SOUTH_NODE){ return '计都'; }
+	if(id === AstroConst.DARKMOON){ return '月孛'; }
 	return msg(id);
 }
 
@@ -106,6 +107,35 @@ export function applyGuolaoNodeMode(chartObj, fields){
 		swapGuolaoNodeIdsDeep(next);
 	}
 	return next;
+}
+
+// 页面上屏 / 发规则用的那份盘:同一份取回的盘、同一罗计口径只换算一次,之后拿到的恒是同一份(只读共用)。
+// raw 须是 fetchGuolaoChartCached(…, { shared: true }) 给的那份:取回后不再变。
+// natal:命盘在盘面与右栏按 chart.aspects / chart.lots 读相位与点 —— 在这里就挂好,不等画盘时再挂:
+// 规则请求带的是整份盘,预取时与真请求时内容必须逐字相同,预取的结果才用得上。
+const PAGE_CHARTS = new WeakMap();
+export function guolaoPageChart(raw, fields, natal){
+	if(!raw || typeof raw !== 'object'){
+		return raw;
+	}
+	let forms = PAGE_CHARTS.get(raw);
+	if(!forms){
+		forms = {};
+		PAGE_CHARTS.set(raw, forms);
+	}
+	const mode = guolaoNodeModeFromFields(fields);
+	if(!forms[mode]){
+		forms[mode] = mode === GUOLAO_NODE_MODE_NORTH_RAHU ? raw : applyGuolaoNodeMode(raw, fields);
+	}
+	const base = forms[mode];
+	if(!natal || !base.chart){
+		return base;
+	}
+	const natalKey = `${mode}|natal`;
+	if(!forms[natalKey]){
+		forms[natalKey] = { ...base, chart: { ...base.chart, aspects: base.aspects, lots: base.lots } };
+	}
+	return forms[natalKey];
 }
 
 const GUOLAO_RISE_SET_KEYS = {

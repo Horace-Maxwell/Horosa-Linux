@@ -1,3 +1,5 @@
+import { WUXING_COLOR_EN } from '../constants/wuxingColors';
+
 export const BaZiMsg = {
 	'Wood': '木',
 	'Fire': '火',
@@ -23,13 +25,7 @@ export const BaZiMsg = {
 
 // 五行色 = 主题语义色(亮 / 暗各一份,layouts/app/01-base.less 的 --horosa-bazi-*,与八字 / 日历同源)。
 // 此前是一套固定十六进制:金 #ffcf40 在宣纸底 1.4:1、水 #0a2e81 在暗底 1.7:1。只用于行内 style 的 color(CSS 变量可解析)。
-const WX_VAR = {
-	Wood: 'var(--horosa-bazi-wood, #237a45)',
-	Fire: 'var(--horosa-bazi-fire, #c72d22)',
-	Earth: 'var(--horosa-bazi-earth, #7a4f2a)',
-	Metal: 'var(--horosa-bazi-metal, #5e6266)',
-	Water: 'var(--horosa-bazi-water, #275fc7)',
-};
+const WX_VAR = WUXING_COLOR_EN;
 export const BaZiColor = {
 	'Wood': WX_VAR.Wood,
 	'Fire': WX_VAR.Fire,
@@ -78,7 +74,6 @@ export const ZSColor = {
 	"养": '#33CC66'
 };
 
-export const ZSList = ["长生","沐浴","冠带","临官","帝旺","衰","病","死","墓","绝","胎","养"];
 export const Gan = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸", "纳音木", "纳音火", "纳音土", "纳音金", "纳音水"];
 export const Zi = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
 

@@ -1,18 +1,23 @@
-// TP8 日课专项:种子确定性/日志覆盖与滚动上限/统计口径。
-import { buildDailySeed, appendDailyLog, dailyStats } from '../engine/dailyCourse';
+// TP8 日课专项:今日牌当天不变/日志覆盖与滚动上限/统计口径。
+import { DAILY_DRAW_KEY, appendDailyLog, dailyStats, drawDailySeed, loadDailySeed } from '../engine/dailyCourse';
+import { newTarotRandomSeed } from '../engine/shuffle';
 import { buildReading } from '../engine/reading';
 import { CORE78 } from '../decks/core78';
 
 describe('日课', () => {
-	test('同日同人同牌组=同一张;换日/换牌组=另抽', () => {
-		const s1 = buildDailySeed('2026-08-11', 'p|1990', 'rws');
-		const a = buildReading('rws', 'single', s1, {});
-		const b = buildReading('rws', 'single', s1, {});
-		expect(a.draws[0].cardId).toBe(b.draws[0].cardId);
-		const c = buildReading('rws', 'single', buildDailySeed('2026-08-12', 'p|1990', 'rws'), {});
-		const dSeed = buildDailySeed('2026-08-11', 'p|1990', 'thoth');
-		expect(s1).not.toBe(dSeed);
-		expect([c.draws[0].cardId !== a.draws[0].cardId, true]).toContain(true); // 换日大概率另抽(种子必不同)
+	test('今日牌:当天抽定后不再变;换日 / 换牌组各抽各的', () => {
+		localStorage.removeItem(DAILY_DRAW_KEY);
+		expect(loadDailySeed('2026-08-11', 'rws')).toBe('');
+		expect(drawDailySeed('2026-08-11', 'rws', newTarotRandomSeed('single'))).toBe(true);
+		const s1 = loadDailySeed('2026-08-11', 'rws');
+		expect(s1).not.toBe('');
+		drawDailySeed('2026-08-11', 'rws', newTarotRandomSeed('single'));
+		expect(loadDailySeed('2026-08-11', 'rws')).toBe(s1);
+		expect(buildReading('rws', 'single', s1, {}).draws[0].cardId).toBe(buildReading('rws', 'single', s1, {}).draws[0].cardId);
+		drawDailySeed('2026-08-11', 'thoth', newTarotRandomSeed('single'));
+		expect(loadDailySeed('2026-08-11', 'thoth')).not.toBe(s1);
+		expect(loadDailySeed('2026-08-11', 'rws')).toBe(s1);
+		expect(loadDailySeed('2026-08-12', 'rws')).toBe('');
 	});
 	test('日志:同日同牌组覆盖;排序;超上限裁最旧', () => {
 		let log = [];

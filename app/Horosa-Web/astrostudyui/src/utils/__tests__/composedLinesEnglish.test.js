@@ -8,24 +8,27 @@ const CJK = /[㐀-鿿]/;
 
 describe('拼句的英文', ()=>{
 	it.each([
-		['liureng', '三传：空子 / 庚辰 / 甲辰', 'Three Transmissions: Zi (void) / Geng-Chen / Jia-Chen'],
+		['liureng', '三传：空子 / 庚辰 / 甲辰', 'Three Transmissions: Zi (void) / Geng Chen / Jia Chen'],
 		['liureng', '酉（临地盘戌）、戌（临地盘亥）', 'You (over Earth-plate Xu), Xu (over Earth-plate Hai)'],
 		['dunjia', '刻家·转盘（十分局）', 'Ke Qi Men · Rotating Plate (Ten-Ke Ju)'],
 		['cnyibu', '和 - 阴数主凶', 'Evenly matched — a yin number means misfortune'],
 		['cnyibu', '兵強勇捍 - 陽數吉利', 'Strong and valiant troops — a yang number means good fortune'],
 		['zeri guolao', '寅 · 析木 · 命宫 · 遇卯安命(古法)', 'Yin · Xi Mu · Life Palace · Mao Life Placement (Classical)'],
 		['calendar', '宜动土、修造', 'Good for: Break Ground, Renovation'],
-		['cnyibu', '用宫 2坤宫天地盘同卦(伏位),依旁推自 8艮宫起,天盘得乾', 'Use palace: Kun 2. Its heaven and earth plates hold the same trigram, so it stays in its own seat; the side step starts from Gen 8, whose heaven plate holds Qian'],
-		['cnyibu', '（3岁）', '(age 3)'],
+		['cnyibu', '用宫 2坤宫天地盘同卦(伏位),依旁推自 8艮宫起,天盘得乾', 'Palace used: Kun 2. Its heaven and earth plates hold the same trigram, so it stays in its own seat; the side step starts from Gen 8, whose heaven plate holds Qian'],
 		['liureng', '月将：午乘青龙；发用：子乘白虎', 'Month General: Wu carries Qing Long; Initial Transmission: Zi carries Bai Hu'],
 		['fengshui', '艮砂(土)', 'Gen sand (Earth)'],
 		['zeri', '占时地支', 'Reading Hour Branch'],
 		['auxchart', '· ×277(历日逆映射):277×L mod 360 = 12.0° → 图式 5 月 12 日', '· ×277 (inverse calendar-day map): 277×L mod 360 = 12.0° → schematic month 5, day 12'],
-		['taiyi', '大限：太乙临巽（每宫9年）', 'Major limit: Tai Yi at Xun (9 years per palace)'],
-		['taiyi', '二限：大游4宫·巽 / 小游6宫·乾', 'Two limits: Da You at Palace 4 (Xun) / Xiao You at Palace 6 (Qian)'],
+		['taiyi', '大限：太乙临巽（每宫9年）', 'Major Limit: Tai Yi at Xun (9 years per palace)'],
+		['taiyi', '二限：大游4宫·巽 / 小游6宫·乾', 'Two Limits: Da You at Palace 4 (Xun) / Xiao You at Palace 6 (Qian)'],
 		['liureng', '发用所乘子(水)克天将朱雀(火)（神克将，将逢内战，所谋危）', 'Fa Yong Zi (Water) controls its general Zhu Que (Fire) (inner conflict: plans in danger)'],
 		['indiachart', '段序主管：1土 · 7月', 'Segment lords: 1 Saturn · 7 Moon'],
 		['babylon', '日 · 天蝎 29.06°', 'Sun · Scorpio 29.06°'],
+		['astrochart', "土星：白羊7º59'", "Saturn: Aries 7º59'"],
+		['astrochart', "南交：狮子23º32'", "South Node: Leo 23º32'"],
+		['hellenastro', "福点：双鱼0º5'", "Lot of Fortune: Pisces 0º5'"],
+		['astrochart', "白羊7º59'", "Aries 7º59'"],
 		['babylon', '月 · 水瓶 16.82° · 已没(与日同)', 'Moon · Aquarius 16.82° · set (with the Sun)'],
 		['babylon', 'XX 蟹(Crab)· ε Cancri · 距前星 20 UŠ', 'XX Crab · ε Cancri · 20 UŠ from the previous star'],
 		['babylon', '王 LUGAL · α Leo (Regulus) · 狮 5(记录与实算有系统差)', 'King LUGAL · α Leo (Regulus) · Leo 5 (recorded value differs systematically from the computed one)'],
@@ -35,8 +38,18 @@ describe('拼句的英文', ()=>{
 		['ziwei', '14日', 'Day 14'],
 		['ziwei', '15日', 'Day 15'],
 		['cnyibu', '地分/月将/占时', 'Di Fen / General / Hour'],
+		// 只在某些出生时刻才出现的几行:过百岁的岁段、藏历闰月与跳日、闰月生人、合日的五星
+		['direction', '名义：110年4个月 - 112年', 'Nominal: 110 yr 4 mo - 112 yr'],
+		['direction', '1950年 - 1960年', '1950 - 1960'],
+		['dongya', '2002 年 6 月 5 日(本日跳过 6 日)', 'Year 2002, month 6, day 5 (day 6 skipped)'],
+		['dongya', '1967 年 闰7 月 13 日', 'Year 1967, leap month 7, day 13'],
+		['yizhangjing', '男命 · 丑（牛）年 农历闰7月24日 戌时（闰月排作8月）', 'Male Chart · Chou (Ox) Year, Lunar Leap 7th Month, Day 24, Xu Hour (leap month counted as month 8)'],
+		['guolao glyphtext', '伏·逆·迟', 'Combust · Retrograde · Slow'],
 	])('%s:%s', (scope, zh, en)=>{ expect(toEn(zh, scope)).toBe(en); });
 
+	it('星盘悬停标题里的星名译不出时整句不换(不出半中半英)', ()=>{
+		expect(toEn("某某：白羊7º59'", 'astrochart')).toBe("某某：白羊7º59'");
+	});
 	it('「天后」是六壬天将,不当成「几天之后」', ()=>{
 		expect(toEn('三传贵神：天后→青龙→天后', 'liureng')).toBe('Transmission generals: Tian Hou → Qing Long → Tian Hou');
 	});

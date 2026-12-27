@@ -66,9 +66,9 @@ describe('骰子占 · 逆行标记与相位(Q-455)', () => {
 		expect(t.split('\n')[0]).toBe('| 宫位 | 星体 | 度 | 座 | 分 | 逆行 |');
 	});
 	it('相位段:normalAsp 四态各成行;无 aspects → 空数组(不产段)', () => {
-		const chartObj = { chart: { objects: [{ id: 'Sun' }, { id: 'Moon' }], aspects: { normalAsp: {
+		const chartObj = { chart: { objects: [{ id: 'Sun' }, { id: 'Moon' }] }, aspects: { normalAsp: {
 			Sun: { Applicative: [{ id: 'Moon', asp: 120, orb: 2.5347 }], Exact: [], Separative: [{ id: 'Mars', asp: 90, orb: 0 }], None: [{ id: 'Venus', asp: 60 }] },
-		} } } };
+		} } };
 		const lines = buildChartAspectLines(chartObj);
 		expect(lines[0]).toBe('| 主体 | 相位 | 对象 | 相态 | 误差 |');
 		expect(lines).toContain('| 日 | 120˚ | 月 | 入相 | 2.535 |');

@@ -29,10 +29,6 @@ class BesiegeMixin:
         res['BySunMoon'] = None
 
         planets = const.LIST_SEVEN_PLANETS.copy()
-        # if self.tradition == False:
-        #     planets.append(const.URANUS)
-        #     planets.append(const.NEPTUNE)
-        #     planets.append(const.PLUTO)
 
         for obj in planets:
             try:
@@ -68,10 +64,6 @@ class BesiegeMixin:
         aspectlist = [-120, -90, -60, 0, 60, 90, 120, 180]
         alltmp = []
         planets = const.LIST_SEVEN_PLANETS.copy()
-        # if self.tradition == False:
-        #     planets.append(const.URANUS)
-        #     planets.append(const.NEPTUNE)
-        #     planets.append(const.PLUTO)
 
         orb = 27
         edgeOrb = 7
@@ -184,10 +176,6 @@ class BesiegeMixin:
     def _computeSurroundAttacks(self):
         res = {}
         planets = const.LIST_SEVEN_PLANETS.copy()
-        # if self.tradition == False:
-        #     planets.append(const.URANUS)
-        #     planets.append(const.NEPTUNE)
-        #     planets.append(const.PLUTO)
 
         for obj in planets:
             try:
@@ -394,10 +382,6 @@ class BesiegeMixin:
 
         res = {}
         planets = const.LIST_SEVEN_PLANETS.copy()
-        # if self.tradition == False:
-        #     planets.append(const.URANUS)
-        #     planets.append(const.NEPTUNE)
-        #     planets.append(const.PLUTO)
 
         for obj in planets:
             try:
@@ -443,10 +427,6 @@ class BesiegeMixin:
 
         res = {}
         planets = const.LIST_SEVEN_PLANETS.copy()
-        # if self.tradition == False:
-        #     planets.append(const.URANUS)
-        #     planets.append(const.NEPTUNE)
-        #     planets.append(const.PLUTO)
 
         for obj in const.LIST_HOUSES:
             house = self.chart.get(obj)

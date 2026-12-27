@@ -52,6 +52,18 @@ test('量不到(null / 0)→ 撤下变量,样式回落 var() 的 1vh/1vw 兜底'
 	expect(rootVar(mod.LAYOUT_VW_VAR)).toBe('');
 });
 
+test('窄窗档位跟着量到的布局宽走(放大后变窄也算),宽了就撤掉', () => {
+	const room = () => document.documentElement.getAttribute(mod.ROOM_ATTR);
+	const at = (width) => { zd.measureLayoutViewport.mockReturnValue(width ? { width, height: 900 } : null); mod.publishLayoutViewportVars(); return room(); };
+	expect(at(1881)).toBeNull();
+	expect(at(1480)).toBe('le1700');
+	expect(at(1180)).toBe('le1700 le1400');
+	expect(at(1400)).toBe('le1700 le1400');
+	expect(at(1701)).toBeNull();
+	expect(at(711)).toBe('le1700 le1400');
+	expect(at(0)).toBeNull();
+});
+
 test('安装幂等:两次 install 只挂一套监听;resize 触发重发布(rAF 合帧)', () => {
 	zd.measureLayoutViewport.mockReturnValue({ width: 1400, height: 900 });
 	const rafSpy = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { cb(); return 1; });

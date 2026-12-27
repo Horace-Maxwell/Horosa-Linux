@@ -27,7 +27,7 @@ function walkLess(dir, out){
 }
 
 describe('全局动画关键帧:名字不被加哈希', () => {
-	// 下限:共享样式里 6 个自家动画;私有的风水工作台再带两个
+	// 下限:样式里自家动画的个数
 	let FLOOR = 6;
 	const declared = [];
 	css.replace(/@keyframes\s+([^\s{]+)/g, (all, name) => { declared.push(name); return all; });
@@ -70,32 +70,27 @@ describe('全局动画关键帧:名字不被加哈希', () => {
 });
 
 describe('塔罗发牌动画与横压牌', () => {
-	it('动画挂在槽内的牌上、不挂槽位(槽位自己用 transform 定位与横置,关键帧会把它整个盖掉)', () => {
-		expect(css).toMatch(/\.horosa-tarot-geo-slot > \.horosa-tarot-card \{ animation: horosa-tarot-deal [^;}]*\bbackwards;/);
-		expect(css).not.toMatch(/\.horosa-tarot-geo-slot \{[^}]*animation:/);
+	const tarotCss = fs.readFileSync(path.join(SRC, 'components/tarot/tarot.less'), 'utf8');
+	const rule = (sel) => { const at = tarotCss.indexOf(`\n${sel} {`); return at < 0 ? '' : tarotCss.slice(at, tarotCss.indexOf('\n}', at)); };
+
+	it('动画挂在槽内的牌上、不挂槽位(槽位只管定位;横压的牌自己转,关键帧会把同一层的 transform 整个盖掉)', () => {
+		expect(rule('.trt-deal')).toMatch(/animation: trt-deal [^;]*\bbackwards;/);
+		expect(tarotCss).not.toMatch(/\.trt-slot \{[^}]*animation:/);
+		expect(tarotCss).toMatch(/\.trt-slot\.is-crossing \.trt-deal > \.trt-card \{ transform: rotate\(90deg\); \}/);
 		// 落定后不许一直压着牌自己的 transform(悬停上浮)
-		css.replace(/animation: horosa-tarot-deal([^;}]*)/g, (all, rest) => {
-			expect(rest).not.toMatch(/\b(both|forwards)\b/);
-			return all;
-		});
+		expect(rule('.trt-deal')).not.toMatch(/animation:[^;]*\b(both|forwards)\b/);
 	});
 
-	it('减少动态效果时发牌不动', () => {
-		expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.horosa-tarot-geo-slot > \.horosa-tarot-card \{ animation: none; \}/);
-	});
-
-	it('横压牌垫实底,且只设底色(不用速写,免得同权重盖掉亮色牌面的渐变)', () => {
-		const m = css.match(/\.horosa-tarot-geo-slot\.is-crossing > \.horosa-tarot-card \{([^}]*)\}/);
-		expect(m).not.toBeNull();
-		expect(m[1]).toMatch(/background-color:/);
-		expect(m[1]).not.toMatch(/background:/);
+	it('减少动态效果时不发牌、不翻牌、不洗牌', () => {
+		const still = tarotCss.slice(tarotCss.indexOf('@media (prefers-reduced-motion: reduce)'));
+		expect(still).toMatch(/\.trt-deal, \.trt-shuffle-card \{ animation: none; \}/);
+		expect(still).toMatch(/\.trt-card-inner,[^{]*\{ transition: none; \}/);
 	});
 
 	it('横置认位置自己的标记,不认牌阵名', () => {
-		expect(tarotJs).toContain('const crossing = !!pos.crossFixed;');
-		expect(tarotJs).toContain("crossing ? 'horosa-tarot-geo-slot is-crossing' : 'horosa-tarot-geo-slot'");
-		expect(tarotJs).toContain('!!(positions[idx] && positions[idx].crossFixed)');
-		expect(tarotJs).not.toMatch(/spreadType === 'celtic' && idx === 1/);
+		const stage = fs.readFileSync(path.join(SRC, 'components/tarot/stage/CardStage.js'), 'utf8');
+		expect(stage).toContain('const crossing = !!pos.crossFixed;');
+		expect(`${stage}${tarotJs}`).not.toMatch(/spreadType === 'celtic' && idx === 1/);
 	});
 
 	it('牌阵里凡是两张牌落在同一点,后一张必带横置标记(否则整张盖住前一张)', () => {

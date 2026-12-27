@@ -1,8 +1,10 @@
 // AI 助手·按用户给的起卦结果建事盘:六爻 / 小六壬 / 灵棋 / 统摄法 / 小成图 / 飞宫 / 金口诀 / 天文地占(报数)/ 塔罗(报牌面)等。
 // 每类 = 输入格式 + 与页面同一核心的纯函数成卦 + 页面同形 payload + 快照正文。快照必存 payload.snapshot:
 // 挂载只在 module 匹配时读它,回退重建只覆盖六爻 / 统摄法。判读设置一律取该页保存的设置(与用户在页面上起卦同口径)。
-// 只用用户给的结果:绝不随机、绝不凭时间代起(起课时间只作占时记录,与页面同)。技法页模块一律惰性载入(不进工具首包)。
+// 只用用户给的结果:绝不随机、绝不凭时间代起(起课时间只作占时记录,与页面同);唯一按时间起的是六爻格里明写的 time / extra(年月日时起例,算法确定)。
+// 技法页模块一律惰性载入(不进工具首包)。
 import { safeJsonParseFromStorage } from '../safeStorage';
+import { isEntropySeed } from '../trueRandom';
 
 // 起课时辰序数(子 1 … 亥 12;与六爻页「附加时辰」同一张 HourZi / ZiList 表),取自起课时间的钟点
 async function castHourOrdinal(record){
@@ -12,7 +14,7 @@ async function castHourOrdinal(record){
 	return gc.ZiList.indexOf(gc.HourZi[h]) + 1;
 }
 export const INPUT_CASTABLE = ['liuyao', 'xiaoliuren', 'lingqi', 'tongshefa', 'xiaochengtu', 'feigong', 'jinkou', 'geomancy',
-	'liureng', 'qimen', 'huangji', 'wuzhao', 'shenyishu', 'taixuan', 'jingjue', 'guice', 'tarot'];
+	'liureng', 'qimen', 'huangji', 'wuzhao', 'shenyishu', 'taixuan', 'jingjue', 'guice', 'tarot', 'lingqian'];
 export const TRIGRAM_NAMES = ['乾', '兑', '离', '震', '巽', '坎', '艮', '坤'];
 const ZHI = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
 const GAN = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
@@ -40,19 +42,85 @@ async function nongliOf(fields){
 	}catch(e){ return null; }
 }
 
+// 六爻格里的梅花各法:认得就返回 { fa, input },写得不对返回报错,不是梅花的返回 null。strokes 单给 = 测字(六爻),与 text 一起给 = 字占;
+// direction 单给 = 方位外应(六爻),与 object 一起给 = 端法
+const DIR8 = ['北', '东北', '东', '东南', '南', '西南', '西', '西北'];
+const posInt = (v)=>isInt(v) && v > 0 && v <= 999999;
+function meihuaCastInput(i){
+	if(i.time !== undefined){ return i.time === true ? { fa: 'time', input: {} } : bad('time 只能是 true(按起课时间的年月日时起)'); }
+	if(i.extra !== undefined){ return posInt(i.extra) ? { fa: 'jiashu', input: { extra: i.extra, extraLabel: i.extraLabel } } : bad('extra 须为正整数'); }
+	if(i.report !== undefined){
+		const nums = Array.isArray(i.report) ? i.report : [i.report];
+		return nums.length >= 1 && nums.length <= 2 && nums.every(posInt) ? { fa: 'baoshu', input: { nums } } : bad('report 须为一或两个正整数');
+	}
+	if(i.text !== undefined){
+		const n = Array.from(`${i.text}`.trim()).length;
+		if(!n || n > 200){ return bad('text 须为一至一百个字'); }
+		if(i.strokes !== undefined && (!Array.isArray(i.strokes) || !i.strokes.every(posInt))){ return bad('strokes 须为正整数的数组(每字一个；一个字时给左右两部分)'); }
+		if(i.tones !== undefined && (!Array.isArray(i.tones) || i.tones.some((t)=>['平', '上', '去', '入'].indexOf(t) < 0))){ return bad('tones 须为每字一个 平 / 上 / 去 / 入'); }
+		return { fa: 'zizhan', input: { text: `${i.text}`, strokes: i.strokes, tones: i.tones } };
+	}
+	if(i.count !== undefined){
+		if(i.countOf !== undefined && ['thing', 'sound'].indexOf(i.countOf) < 0){ return bad('countOf 只能是 thing(看见几件)或 sound(听见几声)'); }
+		return posInt(i.count) ? { fa: i.countOf === 'sound' ? 'shengyin' : 'wushu', input: { count: i.count } } : bad('count 须为正整数');
+	}
+	if(i.measure !== undefined){
+		const m = i.measure && typeof i.measure === 'object' ? i.measure : {};
+		if(posInt(m.zhang) && posInt(m.chi)){ return { fa: 'zhangchi', input: { zhang: m.zhang, chi: m.chi } }; }
+		return posInt(m.chi) && posInt(m.cun) ? { fa: 'chicun', input: { chi: m.chi, cun: m.cun } } : bad('measure 要给 { zhang, chi } 或 { chi, cun },都是正整数');
+	}
+	if(i.object !== undefined){
+		if(TRIGRAM_NAMES.indexOf(i.object) < 0){ return bad(`object 须为 ${TRIGRAM_NAMES.join(' / ')} 之一(看见的东西属哪一卦)`); }
+		if(DIR8.indexOf(i.direction) < 0){ return bad(`端法还要 direction:${DIR8.join(' / ')}`); }
+		return { fa: 'duanfa', input: { wu: i.object, fang: i.direction, thing: i.thing } };
+	}
+	return null;
+}
+// 两三个字没给笔画的,按康熙笔画补(与页面自动填的同一份)
+async function fillStrokes(m){
+	if(m.fa !== 'zizhan' || (m.input.strokes && m.input.strokes.length)){ return m.input; }
+	const [q, s] = await Promise.all([import('../../components/gua/meihua/qigua'), import('../../components/gua/meihua/strokes')]);
+	return q.ziZhanWay(q.ziOf(m.input.text).length) === 'bihua' ? { ...m.input, strokes: s.strokesOfText(m.input.text) } : m.input;
+}
+// 报数一类起法的演算过程(与六爻页记的同一份)
+const padSteps = async ()=>(await import('../../components/guazhan/main/castSteps')).PAD_STEPS;
+async function liuyaoCastResult(r){
+	if(!r){ return { ok: false, code: 'E_CAST_BACKEND_FAILED', retryable: true, message: '起课时刻的农历没取到(本机排盘服务可能还没就绪)，未建事盘' }; }
+	const [consts, mhs] = await Promise.all([import('../../components/gua/GuaConst'), import('../../components/guazhan/meihua/meihuaSnapshot')]);
+	const g = consts.Gua64[r.gua.currentGua] || {};
+	const moving = r.gua.yao.map((y, i)=>(y.change ? i + 1 : 0)).filter(Boolean);
+	const a = mhs.analyzeMeihuaState(r.gua);
+	const ty = a && !a.pending ? ` · 梅花 体${a.ti.gua}用${a.rows[0].gua}变${a.rows[3].gua}` : '';
+	return { ok: true, body: { gua: r.gua }, snapshot: r.snapshot, summary: `${g.name || '成卦'}${moving.length ? ` · 动爻 ${moving.join('、')}` : ' · 静卦'}${ty}` };
+}
+
 // 每类:label(中文名)· module(payload.module,= 页面存档模块)· sourceModule · version · inputs(给外部 AI 看的输入格式)· example · build
 export const CAST_SPECS = {
 	liuyao: {
 		label: '六爻', module: 'guazhan', sourceModule: 'guazhan', version: 2,
-		inputs: '九选一:{ yao: [六个数,初爻在前;6 老阴 / 7 少阳 / 8 少阴 / 9 老阳,6 与 9 为动爻] } · { coins: [六个背面数 0-3,初爻在前;三背 = 老阳、三字 = 老阴,字背口径跟六爻页设置] } · { numbers: [上卦数, 下卦数, 动爻数](米卦 / 报数)} · { dice: [三个骰点 1-6](上卦 = 第一骰,下卦 = 第二骰,动爻 = 三骰之和)} · { strokes: [两个笔画数](测字:上 / 下卦,动爻 = 两数和)} · { sounds: [两个闻声数](闻声:同测字)} · { direction: 北 / 东北 / 东 / 东南 / 南 / 西南 / 西 / 西北, hourNum?: 1-12(缺省 = 起课时辰序数)}(方位外应)· { number: 数字串, numberMoving?: hour(加起课时辰,缺省)/ sum(只取数位和)}(单数字起卦)— 后五种与六爻页同名按钮同一算法',
+		inputs: '先说六爻各法，九选一:{ yao: [六个数，初爻在前；6 老阴 / 7 少阳 / 8 少阴 / 9 老阳，6 与 9 为动爻] } · { coins: [六个背面数 0-3，初爻在前；三背 = 老阳、三字 = 老阴，字背口径跟六爻页设置] } · { numbers: [上卦数, 下卦数, 动爻数](米卦 / 报数)} · { dice: [三个骰点，前两个 1-8、第三个 1-6](上卦 = 第一骰，下卦 = 第二骰，动爻 = 三骰之和)} · { strokes: [两个笔画数](测字：上 / 下卦，动爻 = 两数和)} · { sounds: [两个闻声数](闻声：同测字)} · { direction: 北 / 东北 / 东 / 东南 / 南 / 西南 / 西 / 西北, hourNum?: 1-12(缺省 = 起课时辰序数)}(方位外应)· { number: 数字串, numberMoving?: hour(加起课时辰，缺省)/ sum(只取数位和)}(单数字起卦)— 后五种与六爻页同名按钮同一算法。'
+			+ '再说梅花各法(与六爻页梅花盘同一算法，时辰取起课时间):{ time: true }(年月日时)· { extra: 正整数, extraLabel? }(年月日时再加一个数，如问事人姓的笔画)· { report: [一或两个正整数] }(报数：一数为上卦、时数为下卦；两数各为上下卦)'
+			+ ' · { text: 一至一百个字, strokes?: [每字笔画](两三个字时可给，缺省按康熙笔画；一个字须给左右两部分的笔画), tones?: [每字 平 / 上 / 去 / 入](四至十个字必给) }(字占)· { count: 正整数, countOf?: thing(看见几件，缺省)/ sound(听见几声) }'
+			+ ' · { measure: { zhang, chi } 或 { chi, cun } }(量得的尺寸)· { object: 乾 / 兑 / 离 / 震 / 巽 / 坎 / 艮 / 坤(看见的东西属哪一卦), direction: 同上八方, thing?: 是什么东西 }(端法)。另可加 board: meihua / liuyao(打开这条事盘时先看哪种盘)',
 		example: { yao: [7, 8, 9, 7, 6, 8] },
 		async build(inputs, record){
 			let lines = null;
 			let moving = [];
+			let cast = null;
+			if(inputs.board !== undefined && ['meihua', 'liuyao'].indexOf(inputs.board) < 0){ return bad('board 只能是 meihua 或 liuyao'); }
+			const mh = meihuaCastInput(inputs);
+			if(mh && mh.message){ return mh; }
+			if(mh){
+				const ctx0 = await import('../aiAnalysisContext');
+				const r0 = await ctx0.buildSixyaoCaseByMeihua(record, mh.fa, await fillStrokes(mh), { board: inputs.board });
+				if(r0 && r0.error){ return bad(r0.error); }
+				return liuyaoCastResult(r0);
+			}
 			if(Array.isArray(inputs.yao)){
 				if(inputs.yao.length !== 6 || inputs.yao.some((v)=>[6, 7, 8, 9].indexOf(v) < 0)){ return bad('yao 须为六个 6 / 7 / 8 / 9(初爻在前)'); }
 				lines = inputs.yao.map((v)=>(v === 7 || v === 9 ? 1 : 0));
 				moving = inputs.yao.map((v, i)=>(v === 6 || v === 9 ? i + 1 : 0)).filter(Boolean);
+				cast = { fa: 'four' };
 			}else if(Array.isArray(inputs.coins)){
 				if(inputs.coins.length !== 6 || inputs.coins.some((b)=>!isInt(b) || b < 0 || b > 3)){ return bad('coins 须为六个 0-3 的背面数(初爻在前)'); }
 				const [pad, schools] = await Promise.all([import('../../components/guazhan/LiuYaoCastPad'), import('../../components/gua/liuyaoSchools')]);
@@ -60,17 +128,18 @@ export const CAST_SPECS = {
 				const ys = inputs.coins.map((b)=>pad.coinTossToYao(b, face));
 				lines = ys.map((y)=>y.value);
 				moving = ys.map((y, i)=>(y.change ? i + 1 : 0)).filter(Boolean);
+				cast = { fa: 'toss' };
 			}else if(Array.isArray(inputs.numbers)){
 				if(inputs.numbers.length !== 3 || inputs.numbers.some((n)=>!isInt(n) || n < 1 || n > 999999)){ return bad('numbers 须为三个正整数:[上卦数, 下卦数, 动爻数]'); }
 				const pad = await import('../../components/guazhan/LiuYaoCastPad');
 				const g = pad.numsToGua(inputs.numbers[0], inputs.numbers[1], inputs.numbers[2]);
-				lines = g.lines; moving = g.moving;
+				lines = g.lines; moving = g.moving; cast = { fa: 'mi', steps: (await padSteps()).mi(...inputs.numbers, moving[0]) };
 			}else if(Array.isArray(inputs.dice)){
 				// 掷骰(六爻页同一算法:上 = 一骰、下 = 二骰、动 = 三骰之和)
-				if(inputs.dice.length !== 3 || inputs.dice.some((n)=>!isInt(n) || n < 1 || n > 6)){ return bad('dice 须为三个 1-6 的骰点'); }
+				if(inputs.dice.length !== 3 || inputs.dice.some((n, i)=>!isInt(n) || n < 1 || n > (i < 2 ? 8 : 6))){ return bad('dice 须为三个骰点：前两个 1-8，第三个 1-6'); }
 				const pad = await import('../../components/guazhan/LiuYaoCastPad');
 				const g = pad.numsToGua(inputs.dice[0], inputs.dice[1], inputs.dice[0] + inputs.dice[1] + inputs.dice[2]);
-				lines = g.lines; moving = g.moving;
+				lines = g.lines; moving = g.moving; cast = { fa: 'dice', steps: (await padSteps()).dice(...inputs.dice, moving[0]) };
 			}else if(Array.isArray(inputs.strokes) || Array.isArray(inputs.sounds)){
 				// 测字笔画 / 闻声数(六爻页同一算法:上 / 下卦各取一数,动爻 = 两数之和)
 				const arr = Array.isArray(inputs.strokes) ? inputs.strokes : inputs.sounds;
@@ -78,6 +147,8 @@ export const CAST_SPECS = {
 				const pad = await import('../../components/guazhan/LiuYaoCastPad');
 				const g = pad.numsToGua(arr[0], arr[1], arr[0] + arr[1]);
 				lines = g.lines; moving = g.moving;
+				const fa = Array.isArray(inputs.strokes) ? 'cezi' : 'sound';
+				cast = { fa, steps: (await padSteps())[fa](arr[0], arr[1], moving[0]) };
 			}else if(inputs.direction !== undefined){
 				// 方位外应(六爻页同一份方位表与算法 fangweiToGua);时辰数缺省取起课时辰序数(子 1 … 亥 12)
 				const pad = await import('../../components/guazhan/LiuYaoCastPad');
@@ -85,9 +156,9 @@ export const CAST_SPECS = {
 				if(fi < 0){ return bad(`direction 只认 ${pad.FANGWEI.map((f)=>f.k).join(' / ')}`); }
 				let h = inputs.hourNum;
 				if(h === undefined){ h = await castHourOrdinal(record); }
-				if(!isInt(h) || h < 1 || h > 12){ return bad('hourNum 须为 1-12(时辰序数,子 1 … 亥 12)'); }
+				if(!isInt(h) || h < 1 || h > 12){ return bad('hourNum 须为 1-12(时辰序数，子 1 … 亥 12)'); }
 				const g = pad.fangweiToGua(fi, h);
-				lines = g.lines; moving = g.moving;
+				lines = g.lines; moving = g.moving; cast = { fa: 'fangwei', steps: (await padSteps()).fangwei(pad.FANGWEI[fi].k, pad.FANGWEI[fi].g + 1, h, moving[0]) };
 			}else if(inputs.number !== undefined){
 				// 单数字起卦(六爻页同一算法 singleNumberGua);动爻取法两档可复现:加起课时辰(页面缺省)/ 只取数位和;页面「随机」一档不开放(不可复现)
 				const str = `${inputs.number}`.trim();
@@ -97,15 +168,12 @@ export const CAST_SPECS = {
 				const addend = inputs.numberMoving === 'sum' ? 0 : await castHourOrdinal(record);
 				const g = pad.singleNumberGua(str, addend);
 				if(!g){ return bad('number 须为数字串'); }
-				lines = g.lines; moving = g.moving;
+				lines = g.lines; moving = g.moving; cast = { fa: 'number', steps: (await padSteps()).number({ up: g.upSum, down: g.downSum, addend, addWhat: addend ? '时' : '', dong: moving[0] }) };
 			}else{
-				return bad('六爻要给 yao / coins / numbers / dice / strokes / sounds / direction / number 其中一种');
+				return bad('六爻要给 yao / coins / numbers / dice / strokes / sounds / direction / number 其中一种；梅花要给 time / extra / report / text / count / measure / object + direction 其中一种');
 			}
-			const [ctx, consts] = await Promise.all([import('../aiAnalysisContext'), import('../../components/gua/GuaConst')]);
-			const r = await ctx.buildSixyaoCaseFromLines(record, lines, moving);
-			if(!r){ return { ok: false, code: 'E_CAST_BACKEND_FAILED', retryable: true, message: '起课时刻的农历没取到(本机排盘服务可能还没就绪),未建事盘' }; }
-			const g = consts.Gua64[r.gua.currentGua] || {};
-			return { ok: true, body: { gua: r.gua }, snapshot: r.snapshot, summary: `${g.name || '成卦'}${moving.length ? ` · 动爻 ${moving.join('、')}` : ' · 静卦'}` };
+			const ctx = await import('../aiAnalysisContext');
+			return liuyaoCastResult(await ctx.buildSixyaoCaseFromLines(record, lines, moving, { cast, board: inputs.board }));
 		},
 	},
 	// 金口诀:地分是求测者报出的(选支 / 报数 / 笔画 / 翻书页数 / 颜色 / 属相),定课本身。与金口诀页「地分来源」同一换算(resolveDiFenBySource),
@@ -119,7 +187,7 @@ export const CAST_SPECS = {
 			let zhi = '';
 			if(inputs.diFen !== undefined){ zhi = calc.resolveDiFenBySource('zhi', `${inputs.diFen}`); }
 			else if(['number', 'stroke', 'book', 'color', 'shengxiao'].indexOf(inputs.method) >= 0 && inputs.value !== undefined && inputs.value !== ''){ zhi = calc.resolveDiFenBySource(inputs.method, inputs.value); }
-			if(!zhi){ return bad('地分要给一个地支(diFen:子-亥),或 method + value(报数 / 笔画 / 翻书页数 / 颜色 / 属相)'); }
+			if(!zhi){ return bad('地分要给一个地支(diFen:子-亥)，或 method + value(报数 / 笔画 / 翻书页数 / 颜色 / 属相)'); }
 			// 与金口诀页「存为事盘」同形:报出的地分是手选值(diFenAuto: false,页面才不按占时支自动换掉);报数 / 笔画等来源与原话
 			// 照页面键名存 diFenSource / diFenSourceInput(页面载回时「地分来源」一栏照原样显示)
 			const raw = { diFen: zhi, diFenAuto: false, ...(inputs.method ? { diFenSource: inputs.method, diFenSourceInput: `${inputs.value}` } : {}) };
@@ -135,7 +203,7 @@ export const CAST_SPECS = {
 	},
 	xiaoliuren: {
 		label: '小六壬', module: 'xiaoliuren', sourceModule: 'xiaoliuren', version: 1,
-		inputs: '{ nums: [三个正整数](月 / 日 / 时三数,报数或手录)};流派跟小六壬页设置',
+		inputs: '{ nums: [三个正整数](月 / 日 / 时三数，报数或手录)};流派跟小六壬页设置',
 		example: { nums: [3, 15, 7] },
 		async build(inputs, record, ex){
 			const nums = inputs.nums;
@@ -143,7 +211,7 @@ export const CAST_SPECS = {
 			const [m, core] = await Promise.all([import('../../components/xiaoliuren/XiaoLiuRenMain'), import('../../components/xiaoliuren/core/xiaoliurenKe')]);
 			const settings = { ...m.DEFAULT_SETTINGS, ...m.XIAOLIUREN_PAGE_SETTINGS.load() };
 			const ke = core.qiKe({ m: nums[0], d: nums[1], h: nums[2], school: settings.school });
-			if(!ke){ return bad('三数非法,不可起课'); }
+			if(!ke){ return bad('三数非法，不可起课'); }
 			const timeLines = await timeLinesOf(await caseFields(record));
 			const askEvent = ex.question || '';
 			const snapshot = m.buildXiaoLiuRenSnapshotText(ke, askEvent, { ...settings, numsFrom: 'manual', timeLines });
@@ -152,7 +220,7 @@ export const CAST_SPECS = {
 	},
 	lingqi: {
 		label: '灵棋经', module: 'lingqi', sourceModule: 'lingqi', version: 1,
-		inputs: '{ counts: [上, 中, 下](各 0-4,即每层掷出的字面棋数), category?: 问类(general 等,缺省跟灵棋页设置) }',
+		inputs: '{ counts: [上, 中, 下](各 0-4，即每层掷出的字面棋数), category?: 问类(general 等，缺省跟灵棋页设置) }',
 		example: { counts: [2, 1, 3] },
 		async build(inputs, record, ex){
 			const c = inputs.counts;
@@ -160,7 +228,7 @@ export const CAST_SPECS = {
 			const [m, snap, cast] = await Promise.all([import('../../components/lingqi/LingQiMain'), import('../../components/lingqi/lingqiSnapshot'), import('../../components/lingqi/core/lingqiCast')]);
 			const stored = m.LINGQI_PAGE_SETTINGS.load();
 			const cats = (snap.LINGQI_CATEGORY_OPTIONS || []).map((o)=>o && o.value);
-			if(inputs.category !== undefined && cats.indexOf(inputs.category) < 0){ return bad(`category 只认:${cats.join(' ')}`); }
+			if(inputs.category !== undefined && cats.indexOf(inputs.category) < 0){ return bad(`category 只认：${cats.join(' ')}`); }
 			const fields = await caseFields(record);
 			const nl = await nongliOf(fields);
 			const options = {
@@ -176,6 +244,43 @@ export const CAST_SPECS = {
 			return snapshot ? { ok: true, body, snapshot, summary: `棋数 ${c.join(' / ')}` } : bad('这组棋数成不了卦');
 		},
 	},
+	lingqian: {
+		label: '灵签', module: 'lingqian', sourceModule: 'lingqian', version: 1,
+		inputs: '二选一:{ no: 签号, set?: 签谱 } 用户在庙里已求得的签(签号范围：关帝 guandi / 江东王 jiangdong 1-100，洪恩 hongen 1-53，注生堂 zhusheng 1-64;set 缺省跟灵签页设置)· { seed: 种子, set? } 按种子摇签(确认方式跟灵签页设置)；另可给 category?: 问类(general 等)',
+		example: { no: 23, set: 'guandi' },
+		async build(inputs, record, ex){
+			const [m, snap, cast] = await Promise.all([import('../../components/lingqian/LingQianMain'), import('../../components/lingqian/lingqianSnapshot'), import('../../components/lingqian/core/lingqianCast')]);
+			const stored = m.LINGQIAN_PAGE_SETTINGS.load();
+			const setKey = inputs.set === undefined ? (stored.set || snap.DEFAULT_LINGQIAN_SET) : inputs.set;
+			const set = snap.findLingqianSet(setKey);
+			if(!set){ return bad(`set 只认：${snap.LINGQIAN_SET_KEYS.join(' ')}`); }
+			const cats = snap.LINGQIAN_CATEGORY_OPTIONS.map((o)=>o.value);
+			if(inputs.category !== undefined && cats.indexOf(inputs.category) < 0){ return bad(`category 只认：${cats.join(' ')}`); }
+			const jiao = stored.jiao || 'one';
+			let no; let rounds = []; let seed = ''; let manualPick = false;
+			if(inputs.no !== undefined){
+				if(!isInt(inputs.no) || inputs.no < 1 || inputs.no > set.count){ return bad(`no 须为 1-${set.count} 的整数(${snap.lingqianSetLabel(set.key)}共 ${set.count} 签)`); }
+				no = inputs.no; manualPick = true;
+			}else if(typeof inputs.seed === 'string' || typeof inputs.seed === 'number'){
+				seed = `${inputs.seed}`.trim();
+				if(!seed){ return bad('seed 不能为空'); }
+				const r = cast.drawLingqian(seed, { count: set.count, jiao });
+				no = r.no; rounds = r.rounds;
+			}else{
+				return bad('须给 no(已求得的签号)或 seed(按种子摇签)');
+			}
+			const fields = await caseFields(record);
+			const options = {
+				jiao, seedMode: manualPick ? (stored.seedMode || 'random') : (isEntropySeed(seed) ? 'random' : 'manual'), seed, manualPick,
+				question: ex.question || '', category: inputs.category || stored.category || 'general', display: stored.display || 'hans',
+				visible: { ...snap.DEFAULT_LINGQIAN_VISIBLE, ...(stored.visible || {}) },
+				timeLines: await timeLinesOf(fields),
+			};
+			const body = { options, set: set.key, no, rounds };
+			const snapshot = snap.buildLingqianSnapshotForCase(body);
+			return snapshot ? { ok: true, body, snapshot, summary: `${snap.lingqianSetLabel(set.key)} ${snap.lingqianOrdinal(no)}` } : bad('这支签查不到');
+		},
+	},
 	tongshefa: {
 		label: '统摄法', module: 'tongshefa', sourceModule: 'tongshefa', version: 1,
 		inputs: `{ taiyin, taiyang, shaoyang, shaoyin }:四象各取一卦(${TRIGRAM_NAMES.join(' / ')})`,
@@ -185,7 +290,7 @@ export const CAST_SPECS = {
 			const sel = {};
 			for(let i = 0; i < keys.length; i++){
 				const v = `${inputs[keys[i]] || ''}`.trim();
-				if(TRIGRAM_NAMES.indexOf(v) < 0){ return bad(`${keys[i]} 须为八卦之一:${TRIGRAM_NAMES.join(' ')}`); }
+				if(TRIGRAM_NAMES.indexOf(v) < 0){ return bad(`${keys[i]} 须为八卦之一：${TRIGRAM_NAMES.join(' ')}`); }
 				sel[keys[i]] = v;
 			}
 			const m = await import('../../components/tongshefa/TongSheFaMain');
@@ -195,7 +300,7 @@ export const CAST_SPECS = {
 	},
 	xiaochengtu: {
 		label: '小成图', module: 'xiaochengtu', sourceModule: 'xiaochengtu', version: 1,
-		inputs: `三选一:{ up, lo, dongYaos? }(上下卦名 ${TRIGRAM_NAMES.join(' / ')},动爻 1-6)· { upNum, loNum, dongYaos? }(两数配卦,数法跟小成图页设置)· { counts: [六个 6/7/8/9,初爻在前], countsMethod?: yaoqian(摇钱三变,缺省)| dayan(大衍蓍草) }(手录)`,
+		inputs: `三选一:{ up, lo, dongYaos? }(上下卦名 ${TRIGRAM_NAMES.join(' / ')}，动爻 1-6)· { upNum, loNum, dongYaos? }(两数配卦，数法跟小成图页设置)· { counts: [六个 6/7/8/9，初爻在前], countsMethod?: yaoqian(摇钱三变，缺省)| dayan(大衍蓍草) }(手录)`,
 		example: { up: '离', lo: '坎', dongYaos: [3] },
 		async build(inputs, record, ex){
 			const [m, q] = await Promise.all([import('../../components/xiaochengtu/XiaoChengTuMain'), import('../../components/xiaochengtu/core/xiaochengtuQiGua')]);
@@ -206,7 +311,7 @@ export const CAST_SPECS = {
 			let method = '';
 			const ins = { up: '', lo: '', dongYaosText: ds.list.join(','), upNum: null, loNum: null, open: '', close: '', seed: '', countsText: '' };
 			if(inputs.up !== undefined || inputs.lo !== undefined){
-				if(TRIGRAM_NAMES.indexOf(inputs.up) < 0 || TRIGRAM_NAMES.indexOf(inputs.lo) < 0){ return bad(`up / lo 须为八卦之一:${TRIGRAM_NAMES.join(' ')}`); }
+				if(TRIGRAM_NAMES.indexOf(inputs.up) < 0 || TRIGRAM_NAMES.indexOf(inputs.lo) < 0){ return bad(`up / lo 须为八卦之一：${TRIGRAM_NAMES.join(' ')}`); }
 				qi = q.qiGuaManual({ up: inputs.up, lo: inputs.lo, dongYaos: ds.list }); method = 'manual'; ins.up = inputs.up; ins.lo = inputs.lo;
 			}else if(inputs.upNum !== undefined || inputs.loNum !== undefined){
 				if(!isInt(inputs.upNum) || !isInt(inputs.loNum) || inputs.upNum < 1 || inputs.loNum < 1){ return bad('upNum / loNum 须为正整数'); }
@@ -230,7 +335,7 @@ export const CAST_SPECS = {
 	},
 	feigong: {
 		label: '飞宫小奇门', module: 'feigong', sourceModule: 'feigong', version: 1,
-		inputs: `三选一:{ zhi }(起支,${ZHI.join('')})· { num }(报数,按 12 取支)· { yearZhi }(年命布局:命主生年地支起局);可选 dayGanZi(日干支两字,缺省 = 起课日的日柱)`,
+		inputs: `三选一:{ zhi }(起支，${ZHI.join('')})· { num }(报数，按 12 取支)· { yearZhi }(年命布局：命主生年地支起局)；可选 dayGanZi(日干支两字，缺省 = 起课日的日柱)`,
 		example: { zhi: '午' },
 		async build(inputs, record, ex){
 			const [m, core] = await Promise.all([import('../../components/feigong/FeiGongMain'), import('../../components/feigong/core/feigongJu')]);
@@ -249,17 +354,17 @@ export const CAST_SPECS = {
 			let dayZhi = '';
 			if(inputs.dayGanZi !== undefined){
 				const s = `${inputs.dayGanZi || ''}`.trim();
-				if(s.length !== 2 || GAN.indexOf(s[0]) < 0 || ZHI.indexOf(s[1]) < 0){ return bad('dayGanZi 须为两字日干支,如「甲子」'); }
+				if(s.length !== 2 || GAN.indexOf(s[0]) < 0 || ZHI.indexOf(s[1]) < 0){ return bad('dayGanZi 须为两字日干支，如「甲子」'); }
 				dayGan = s[0]; dayZhi = s[1];
 			}else{
 				const nl = await nongliOf(fields);
 				const b = (nl && nl.bazi) || {};
 				const cell = (which)=>(b.day && b.day[which] && b.day[which].cell) || '';
 				dayGan = cell('stem'); dayZhi = cell('branch');
-				if(!dayGan || !dayZhi){ return { ok: false, code: 'E_CAST_BACKEND_FAILED', retryable: true, message: '起课日的日柱没取到;可直接给 dayGanZi' }; }
+				if(!dayGan || !dayZhi){ return { ok: false, code: 'E_CAST_BACKEND_FAILED', retryable: true, message: '起课日的日柱没取到；可直接给 dayGanZi' }; }
 			}
 			const ju = core.buildJu({ zhi: qz, dayGan, dayZhi });
-			if(!ju){ return bad('起支非法,不可定局'); }
+			if(!ju){ return bad('起支非法，不可定局'); }
 			const askEvent = ex.question || '';
 			const options = {
 				mingAge: null, mingGender: 'male', liuYueMonth: null, koujing: settings.heKuiKoujing,
@@ -274,7 +379,7 @@ export const CAST_SPECS = {
 	// 与同一快照 builder;流派 / 读取范围 / 黄道体系 / 传本逐项 / 行星地占盘跟地占页保存的设置
 	geomancy: {
 		label: '天文地占', module: 'geomancy', sourceModule: 'geomancy', version: 1,   // 计算服务不在时有本地引擎兜底(离线也能排)
-		inputs: '{ numbers: [十六个正整数](依次为四母卦各四行,奇数单点、偶数双点), questionType?: 问类(缺省 custom), quesitedHouse?: 所问宫 1-12 };所问取 question',
+		inputs: '{ numbers: [十六个正整数](依次为四母卦各四行，奇数单点、偶数双点), questionType?: 问类(缺省 custom), quesitedHouse?: 所问宫 1-12 };所问取 question',
 		example: { numbers: [3, 8, 5, 2, 7, 1, 4, 6, 9, 2, 3, 5, 8, 1, 6, 4] },
 		async build(inputs, record, ex){
 			const nums = inputs.numbers;
@@ -303,36 +408,41 @@ export const CAST_SPECS = {
 	// 只凭时间的两法(年月日时起例 / 占静物)不在这里:按起课时间起用 create_case_record。
 	guice: {
 		label: '皇极轨策', module: 'guice', sourceModule: 'guice', version: 1,
-		inputs: '{ fa: 起卦法(baoshu 卦数报数 / wushu 物数 / shengyin 声音 / zizhan 字占 / zhangchi 丈尺 / chicun 尺寸 / weiren 为人占 / ziji 自己占 / dongwu 占动物 / duanfa 端法后天),再按法给:baoshu → nums:[一或两个正整数];wushu → wuShu;shengyin → shengShu;zizhan → text(汉字;四至十字另给 tones:[每字 平 / 上 / 去 / 入];一字另给 leftStrokes / rightStrokes 左右画数);zhangchi → zhang + chi;chicun → chi + cun;weiren / ziji → shu(取诸多端所得之数,可另给 qu 取法:yusheng / renpin / shen / wu / fuse / shijian / laiyi);dongwu / duanfa → wuGuaNum(物卦数 1-8)+ fangGuaNum(方卦数 1-8)}。只凭起课时间的「年月日时起例 / 占静物」用 create_case_record',
+		inputs: '{ fa: 起卦法(baoshu 卦数报数 / wushu 物数 / shengyin 声音 / zizhan 字占 / zhangchi 丈尺 / chicun 尺寸 / weiren 为人占 / ziji 自己占 / dongwu 占动物 / duanfa 端法后天)，再按法给：baoshu → nums:[一或两个正整数]；wushu → wuShu;shengyin → shengShu;zizhan → text(汉字；两三字按笔画，可另给 strokes:[每字笔画]，缺省按康熙笔画；四至十字另给 tones:[每字 平 / 上 / 去 / 入]；一字另给 leftStrokes / rightStrokes 左右画数)；zhangchi → zhang + chi;chicun → chi + cun;weiren / ziji → shu(取诸多端所得之数，可另给 qu 取法：yusheng / renpin / shen / wu / fuse / shijian / laiyi)；dongwu / duanfa → wuGuaNum(物卦数 1-8)+ fangGuaNum(方卦数 1-8)}。只凭起课时间的「年月日时起例 / 占静物」用 create_case_record',
 		example: { fa: 'baoshu', nums: [3, 5] },
 		async build(inputs, record){
 			const FA = ['baoshu', 'wushu', 'shengyin', 'zizhan', 'zhangchi', 'chicun', 'weiren', 'ziji', 'dongwu', 'duanfa'];
 			const fa = `${inputs.fa || ''}`;
-			if(FA.indexOf(fa) < 0){ return bad(`fa 须为 ${FA.join(' / ')} 之一(年月日时起例 / 占静物只凭起课时间,用 create_case_record)`); }
+			if(FA.indexOf(fa) < 0){ return bad(`fa 须为 ${FA.join(' / ')} 之一(年月日时起例 / 占静物只凭起课时间，用 create_case_record)`); }
 			const posInt = (v)=>(isInt(v) && v > 0 ? v : null);
 			const inp = {};
+			let strokes;
 			if(fa === 'baoshu'){
 				const nums = Array.isArray(inputs.nums) ? inputs.nums : [inputs.nums];
 				if(!nums.length || nums.length > 2 || nums.some((n)=>!posInt(n))){ return bad('baoshu 要 nums:一或两个正整数'); }
 				inp.nums = nums;
 			}else if(fa === 'wushu' || fa === 'shengyin'){
 				const k = fa === 'wushu' ? 'wuShu' : 'shengShu';
-				if(!posInt(inputs[k])){ return bad(`${fa} 要 ${k}:正整数`); }
+				if(!posInt(inputs[k])){ return bad(`${fa} 要 ${k}：正整数`); }
 				inp[k] = inputs[k];
 			}else if(fa === 'zizhan'){
 				const text = `${inputs.text || ''}`.replace(/\s/g, '');
 				if(!text || text.length > 100){ return bad('zizhan 要 text:一至一百个字'); }
 				inp.text = text;
+				if(inputs.strokes !== undefined && (!Array.isArray(inputs.strokes) || inputs.strokes.some((n)=>!posInt(n)))){ return bad('strokes 须为正整数的数组(每字一个)'); }
+				strokes = (await fillStrokes({ fa: 'zizhan', input: { text, strokes: inputs.strokes } })).strokes;
+				// 存档照页面的形状记:第几个字 + 字 → 笔画(页面载回时左栏照样显示)
+				if(strokes){ inp.strokes = Array.from(text).reduce((o, c, k)=>({ ...o, [`${k}${c}`]: strokes[k] }), {}); }
 				if(text.length === 1){
 					if(!posInt(inputs.leftStrokes) || !posInt(inputs.rightStrokes)){ return bad('一字须给 leftStrokes(左之阳画数)与 rightStrokes(右之阴画数)'); }
 					inp.tones = { leftStrokes: inputs.leftStrokes, rightStrokes: inputs.rightStrokes };
 				}else if(text.length >= 4 && text.length <= 10){
-					if(!Array.isArray(inputs.tones) || inputs.tones.length !== text.length || inputs.tones.some((x)=>['平', '上', '去', '入'].indexOf(x) < 0)){ return bad(`四至十字要 tones:每字一个声调(平 / 上 / 去 / 入),共 ${text.length} 个`); }
+					if(!Array.isArray(inputs.tones) || inputs.tones.length !== text.length || inputs.tones.some((x)=>['平', '上', '去', '入'].indexOf(x) < 0)){ return bad(`四至十字要 tones:每字一个声调(平 / 上 / 去 / 入)，共 ${text.length} 个`); }
 					inp.tones = inputs.tones.slice();
 				}
 			}else if(fa === 'zhangchi' || fa === 'chicun'){
 				const [a, b] = fa === 'zhangchi' ? ['zhang', 'chi'] : ['chi', 'cun'];
-				if(!posInt(inputs[a]) || !posInt(inputs[b])){ return bad(`${fa} 要 ${a} 与 ${b}:正整数`); }
+				if(!posInt(inputs[a]) || !posInt(inputs[b])){ return bad(`${fa} 要 ${a} 与 ${b}：正整数`); }
 				inp[a] = inputs[a]; inp[b] = inputs[b];
 			}else if(fa === 'weiren' || fa === 'ziji'){
 				if(!posInt(inputs.shu)){ return bad(`${fa} 要 shu:取诸多端所得之数(正整数)`); }
@@ -346,14 +456,14 @@ export const CAST_SPECS = {
 			}
 			const [gm, qg, td, rf] = await Promise.all([import('../../components/guice/GuiceMain'), import('../../components/guice/core/guiceQiGua'), import('../divinationTimeDraft'), import('../aiAnalysisContext/recordFields')]);
 			const ctx = gm.guiceCtxFromNongli(td.deriveLocalNongli(rf.buildFieldObject(record)), {});
-			const gua = qg.qiGua(fa, { ...ctx, ...inp });
+			const gua = qg.qiGua(fa, { ...ctx, ...inp, strokes });
 			if(!gua){ return bad('所需之输入未足 —— 本法不可起卦'); }
 			if(gua.error){ return bad(gua.error); }
 			// 判读口径取轨策页保存的设置(与用户在页面上起卦同口径),起卦法记成这一法
 			const stored = safeJsonParseFromStorage('horosa.guice.settings.v1');
 			const options = { ...(stored && typeof stored === 'object' ? stored : {}), qiguaFa: fa };
 			const body = { options, gua, ctx, inputs: inp };
-			const snapshot = `${gm.buildGuiceSnapshotForCase(body, options) || ''}`.trim();
+			const snapshot = `${gm.buildGuiceSnapshotForCase(body, { ...options, timeLines: await timeLinesOf(rf.buildFieldObject(record)) }) || ''}`.trim();
 			if(!snapshot){ return bad('这组输入起不出来'); }
 			return { ok: true, body, snapshot, summary: `${fa} → 上${gua.up}下${gua.lo} ${gua.dongYao}爻动` };
 		},
@@ -363,7 +473,7 @@ export const CAST_SPECS = {
 	// 牌组 / 牌阵缺省 = 塔罗页保存的;判读设置跟塔罗页保存的设置,另给牌组时随牌组吸附的五项取该牌组缺省(与页面换牌组同)。
 	tarot: {
 		label: '塔罗', module: 'tarot', sourceModule: 'tarot', version: 1,
-		inputs: '{ cards: [按牌阵位序报出的牌;每张一个字符串 = 本牌组的中文 / 英文牌名或 sid(如 权杖五 / Five of Wands / wands_05),末尾加「逆」= 逆位;或 { card, reversed }], spread?: 牌阵键(缺省 = 塔罗页当前牌阵), deck?: 牌组键(缺省 = 塔罗页当前牌组) }。单张逆位占卜按翻牌顺序报到第一张逆位为止;开钥要整副分堆,不收。牌组、牌阵键与各阵位序见 list_divination_casts caseType=tarot 的 catalog;所问取 question',
+		inputs: '{ cards: [按牌阵位序报出的牌；每张一个字符串 = 本牌组的中文 / 英文牌名或 sid(如 权杖五 / Five of Wands / wands_05)，末尾加「逆」= 逆位；或 { card, reversed }], spread?: 牌阵键(缺省 = 塔罗页当前牌阵), deck?: 牌组键(缺省 = 塔罗页当前牌组) }。单张逆位占卜按翻牌顺序报到第一张逆位为止；开钥要整副分堆，不收。牌组、牌阵键与各阵位序见 list_divination_casts caseType=tarot 的 catalog；所问取 question',
 		example: { cards: ['愚者', '权杖五 逆', '圣杯王后'], spread: 'three' },
 		// 只在单查塔罗时给(listCastSpecs):牌组(张数 / 缺省读不读逆位 / 不是全部牌阵都能用时列出能用的)与牌阵(位序名)
 		get catalog(){
@@ -393,11 +503,11 @@ export const CAST_SPECS = {
 			const saved = ts.savedTarotState();
 			const deckGiven = inputs.deck !== undefined && inputs.deck !== null && `${inputs.deck}` !== '';
 			const deckId = deckGiven ? `${inputs.deck}` : saved.deckId;
-			if(!reg.hasDeck(deckId)){ return bad(`deck 不认:${deckId};可选 ${reg.listDeckIds().join(' / ')}`); }
+			if(!reg.hasDeck(deckId)){ return bad(`deck 不认：${deckId}；可选 ${reg.listDeckIds().join(' / ')}`); }
 			const deck = reg.getDeck(deckId);
 			const allowed = (deck.caps && deck.caps.spreads) || Object.keys(sp.SPREADS);
 			let spreadType = inputs.spread !== undefined && inputs.spread !== null && `${inputs.spread}` !== '' ? `${inputs.spread}` : saved.spreadType;
-			if(!sp.SPREADS[spreadType]){ return bad(`spread 不认:${spreadType}(牌阵键见 list_divination_casts caseType=tarot 的 catalog)`); }
+			if(!sp.SPREADS[spreadType]){ return bad(`spread 不认：${spreadType}(牌阵键见 list_divination_casts caseType=tarot 的 catalog)`); }
 			if(inputs.spread === undefined && allowed.indexOf(spreadType) < 0){ spreadType = allowed[0]; }   // 只给了牌组:页面那个牌阵这副牌不用时,与页面换牌组同一条回落
 			const state = { ...saved };
 			if(deckGiven && deckId !== saved.deckId){
@@ -411,7 +521,7 @@ export const CAST_SPECS = {
 			const notes = [];
 			if(r.reversedGiven && !settings.reversals){
 				settings.reversals = true;
-				notes.push(`报了逆位,${deck.title}按页面设置不读逆位 —— 这一局按报出的读逆位`);
+				notes.push(`报了逆位，${deck.title}按页面设置不读逆位 —— 这一局按报出的读逆位`);
 			}
 			const fit = md.drawnFits(deckId, spreadType, r.drawn, settings);
 			if(!fit.ok){ return bad(fit.message); }
@@ -420,7 +530,7 @@ export const CAST_SPECS = {
 			try{ snapshot = `${(await tm.buildTarotSnapshotForFields(await caseFields(record), { ...options, noPageFallback: true })) || ''}`.trim(); }catch(e){ snapshot = ''; }
 			if(!snapshot){ return bad('这组牌排不出来'); }
 			const names = r.cards.map((c, i)=>`${cs.displayNameCn(c, deck)}${r.drawn[i].reversed ? '(逆)' : ''}`);
-			return { ok: true, body: { options }, snapshot, summary: `${deck.title} · ${sp.SPREADS[spreadType].label}:${names.join('、')}`, ...(notes.length ? { notes } : {}) };
+			return { ok: true, body: { options }, snapshot, summary: `${deck.title} · ${sp.SPREADS[spreadType].label}：${names.join('、')}`, ...(notes.length ? { notes } : {}) };
 		},
 	},
 };
@@ -446,24 +556,24 @@ function reportedSpec(t){
 				// eslint-disable-next-line global-require
 				const ct = require('./mountVisibility');
 				// 要配上级项才生效的键注明配哪一档(六壬演数 / 报数配起课法、奇门报数配起局)
-				const needs = (k)=>{ try{ const en = ct.castKeyEnablers(t, k, {}, null); return en.length ? `,须配 ${en.map((e)=>`${e.key}=${e.value}`).join(' 或 ')}` : ''; }catch(e){ return ''; } };
+				const needs = (k)=>{ try{ const en = ct.castKeyEnablers(t, k, {}, null); return en.length ? `，须配 ${en.map((e)=>`${e.key}=${e.value}`).join(' 或 ')}` : ''; }catch(e){ return ''; } };
 				const desc = (schema && schema.fields ? schema.fields : []).filter((f)=>keys.indexOf(f.name) >= 0)
 					.map((f)=>`${f.name}(${f.label}${Array.isArray(f.options) && f.options.length ? `:${f.options.map((o)=>o.value).join('/')}` : ''}${needs(f.name)})`);
-				return `{ 起卦输入键至少一个:${desc.join(' · ')};可一并给该技法其它口径键(describe_settings facet=mount)}`;
+				return `{ 起卦输入键至少一个：${desc.join(' · ')}；可一并给该技法其它口径键(describe_settings facet=mount)}`;
 			}catch(e){ return '{ 该技法挂载齿轮的起卦输入键 }'; }
 		},
 		example: REPORTED_EXAMPLES[t],
 		async build(inputs, record){
 			const [ct, ck, cc, mv] = await Promise.all([import('./tools/castTechnique'), import('./castInputKeys'), import('./tools/createCaseRecord'), import('./mountVisibility')]);
 			const sorted = ct.classifyCastOptions(t, inputs, null);
-			if(sorted.ignored.length){ return bad(`这些项不认:${sorted.ignored.map((x)=>`${x.key}(${x.message})`).join('、')}`); }
+			if(sorted.ignored.length){ return bad(`这些项不认：${sorted.ignored.map((x)=>`${x.key}(${x.message})`).join('、')}`); }
 			const castKeys = ck.castInputKeysIn(t, sorted.options);
 			if(!castKeys.length){
 				const given = ck.castInputKeysOf(t).filter((k)=>Object.prototype.hasOwnProperty.call(sorted.options, k));
 				// 给了起卦输入键、但取的是「按时间 / 自动 / 留空」那一档 = 没报出任何结果
 				return bad(given.length
-					? `给的 ${given.map((k)=>`${k}=${JSON.stringify(sorted.options[k])}`).join('、')} 是「按起课时间 / 自动」那一档,没有报出起卦结果;只按起课时间起用 create_case_record,报数 / 手填请给具体值(例:${JSON.stringify(REPORTED_EXAMPLES[t] || {})})`
-					: `没有报出的起课输入(${ck.castInputKeysOf(t).join(' / ')} 至少一个);只按起课时间起用 create_case_record`);
+					? `给的 ${given.map((k)=>`${k}=${JSON.stringify(sorted.options[k])}`).join('、')} 是「按起课时间 / 自动」那一档，没有报出起卦结果；只按起课时间起用 create_case_record，报数 / 手填请给具体值(例：${JSON.stringify(REPORTED_EXAMPLES[t] || {})})`
+					: `没有报出的起课输入(${ck.castInputKeysOf(t).join(' / ')} 至少一个)；只按起课时间起用 create_case_record`);
 			}
 			// 报出的键要配上级项才生效(六壬演数 / 报数配起课法、奇门报数配起局):调用方没给上级项、且只有一档能让它生效 → 补上并注明;多档 → 让调用方选
 			const opts = { ...sorted.options };
@@ -471,8 +581,8 @@ function reportedSpec(t){
 			for(const h of ct.hiddenCastOptions(t, Object.keys(opts), opts, null).filter((x)=>castKeys.indexOf(x.key) >= 0)){
 				if((h.controlledBy || []).some((c)=>Object.prototype.hasOwnProperty.call(sorted.options, c))){ continue; }
 				const en = mv.castKeyEnablers(t, h.key, opts, null);
-				if(en.length === 1){ opts[en[0].key] = en[0].value; autoSet.push(`${h.key} 只在 ${en[0].key}=${JSON.stringify(en[0].value)}(${en[0].label})时生效,已一并按这一档起`); }
-				else if(en.length > 1){ return bad(`${h.key} 要配 ${en.map((e)=>`${e.key}=${JSON.stringify(e.value)}(${e.label})`).join(' 或 ')} 一并给(两种起法结果不同,按用户说的选)`); }
+				if(en.length === 1){ opts[en[0].key] = en[0].value; autoSet.push(`${h.key} 只在 ${en[0].key}=${JSON.stringify(en[0].value)}(${en[0].label})时生效，已一并按这一档起`); }
+				else if(en.length > 1){ return bad(`${h.key} 要配 ${en.map((e)=>`${e.key}=${JSON.stringify(e.value)}(${e.label})`).join(' 或 ')} 一并给(两种起法结果不同，按用户说的选)`); }
 			}
 			const hidden = ct.hiddenCastOptions(t, Object.keys(opts), opts, null).filter((x)=>castKeys.indexOf(x.key) >= 0);
 			if(hidden.length){ return bad(hidden.map((x)=>`${x.key}:${x.message}`).join(';')); }
@@ -512,7 +622,7 @@ export function listCastSpecs(type){
 }
 
 // 数字字段容错:外部客户端常把数字写成字符串("7")—— 只对纯数字串转数,其余原样(inputs 是自由对象,校验器不做类型转换)
-const NUMERIC_KEYS = ['yao', 'coins', 'numbers', 'nums', 'counts', 'dongYaos', 'upNum', 'loNum', 'num', 'dice', 'strokes', 'sounds', 'hourNum'];
+const NUMERIC_KEYS = ['no', 'yao', 'coins', 'numbers', 'nums', 'counts', 'dongYaos', 'upNum', 'loNum', 'num', 'dice', 'strokes', 'sounds', 'hourNum', 'report', 'extra', 'count'];
 function toNum(v){ return typeof v === 'string' && /^\s*\d+\s*$/.test(v) ? Number(v) : v; }
 export function normalizeCastInputs(inputs){
 	const out = { ...inputs };
@@ -526,11 +636,11 @@ export function normalizeCastInputs(inputs){
 // 成卦:回 { ok, body, snapshot, summary, spec } | { ok:false, code, message, retryable? }
 export async function buildCastCase(caseType, inputs, record, ex){
 	const spec = CAST_SPECS[caseType];
-	if(!spec){ return { ok: false, code: 'E_CASE_TYPE_UNKNOWN', message: `这一类不支持按结果建事盘:${caseType};支持:${INPUT_CASTABLE.join(' ')}` }; }
-	if(!inputs || typeof inputs !== 'object' || Array.isArray(inputs)){ return bad(`inputs 须为对象;格式:${spec.inputs}`); }
+	if(!spec){ return { ok: false, code: 'E_CASE_TYPE_UNKNOWN', message: `这一类不支持按结果建事盘：${caseType}；支持：${INPUT_CASTABLE.join(' ')}` }; }
+	if(!inputs || typeof inputs !== 'object' || Array.isArray(inputs)){ return bad(`inputs 须为对象；格式：${spec.inputs}`); }
 	let r;
-	try{ r = await spec.build(normalizeCastInputs(inputs), record || {}, ex || {}); }catch(e){ return { ok: false, code: 'E_CAST_FAILED', message: `成卦失败:${e && e.message ? e.message : e}` }; }
+	try{ r = await spec.build(normalizeCastInputs(inputs), record || {}, ex || {}); }catch(e){ return { ok: false, code: 'E_CAST_FAILED', message: `成卦失败：${e && e.message ? e.message : e}` }; }
 	if(!r || !r.ok){ return r || { ok: false, code: 'E_CAST_FAILED', message: '成卦失败' }; }
-	if(typeof r.snapshot !== 'string' || !r.snapshot.trim()){ return { ok: false, code: 'E_CAST_FAILED', message: '成卦了但没产出快照正文,未建事盘' }; }
+	if(typeof r.snapshot !== 'string' || !r.snapshot.trim()){ return { ok: false, code: 'E_CAST_FAILED', message: '成卦了但没产出快照正文，未建事盘' }; }
 	return { ...r, spec };
 }

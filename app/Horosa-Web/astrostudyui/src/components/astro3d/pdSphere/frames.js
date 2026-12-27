@@ -9,8 +9,9 @@ import * as AstroConst from '../../../constants/AstroConst';
 import * as AstroText from '../../../constants/AstroText';
 import { unitOf, zenithOf, eastPointOf, northPointOf, greatCircleThrough } from '../pdSphereMath';
 import { houseCusps, eclLonToEq, cuspSystemOfFrame } from '../pdHouseCusps';
-import { PD_COLOR, PD_LEVELS, TWO_PI, GreatCircleCurve } from './sceneConst';
+import { PD_COLOR, PD_LEVELS, PD_LABEL_INK, TWO_PI, GreatCircleCurve } from './sceneConst';
 import { pickLabelSpot, pointObstacles } from '../pdLabelSpot';
+import { LABEL_RANK, tagLabel } from '../pdLabelDeclutter';
 
 export const frameMethods = {
 	// —— 黄道大圈(金色)+「黄道」标注+春分点标记:挂 skyGroup 随周日转(天文正确) ——
@@ -44,12 +45,12 @@ export const frameMethods = {
 		);
 		vpDot.position.set(vp.x, vp.y, vp.z);
 		gEcl.labelSub.add(vpDot);
-		const vpLabel = makeTextSprite('春分点', { worldSize: Math.max(6, R * 0.045), color: '#d9a94e', glow: true });
+		const vpLabel = tagLabel(makeTextSprite('春分点', { worldSize: Math.max(6, R * 0.045), color: '#d9a94e', ...PD_LABEL_INK }), LABEL_RANK.circle + 4, 13);
 		const vlp = eclPoint(0, R * 1.06);
 		vpLabel.position.set(vlp.x, vlp.y, vlp.z);
 		vpLabel.userData.labelSide = { side: 'above', gap: 0.12 };   // 从球心看:名牌在点的上方(见 labelSprite 的 labelSide 说明)
 		gEcl.labelSub.add(vpLabel);
-		const nameLabel = makeTextSprite('黄道', { worldSize: Math.max(7, R * 0.05), color: '#e7bd75', glow: true });
+		const nameLabel = tagLabel(makeTextSprite('黄道圈', { worldSize: Math.max(7, R * 0.05), color: '#e7bd75', ...PD_LABEL_INK }), LABEL_RANK.circle, 13);
 		// 圈名默认在 λ=100°;本盘有点落在那附近就挪到黄道上最空的一处(另避开两分点:春分标 / 天赤道交点)
 		const eclUnit = (deg)=>{ const q = eclPoint(deg, 1); return { x: q.x, y: q.y, z: q.z }; };
 		const eclLam = pickLabelSpot(eclUnit, [
@@ -66,10 +67,10 @@ export const frameMethods = {
 			AstroConst.LEO, AstroConst.VIRGO, AstroConst.LIBRA, AstroConst.SCORPIO,
 			AstroConst.SAGITTARIUS, AstroConst.CAPRICORN, AstroConst.AQUARIUS, AstroConst.PISCES,
 		].map((id)=>`${AstroText.AstroMsg[id] || ''}`);
-		// 南半球读法:天球上各点画的是真位置,星座标签相对真黄经转了 labelTurn 度(回包给;普通盘没有这一项 = 0)
-		const labelTurnSigns = ((Math.round((Number(this.res && this.res.labelTurn) || 0) / 30) % 12) + 12) % 12;
+		// 天球上各点画的是真位置;南半球读法与恒星黄道的星座标签相对真黄经转了 labelTurn 度(回包给;普通盘没有这一项 = 0),星座环跟着转
+		const labelTurn = Number(this.res && this.res.labelTurn) || 0;
 		for(let k = 0; k < 12; k += 1){
-			const lam0 = k * 30;
+			const lam0 = (((k * 30 - labelTurn) % 360) + 360) % 360;
 			const pIn = eclPoint(lam0, R * 0.985);
 			const pOut = eclPoint(lam0, R * 1.03);
 			const tick = new THREE.Line(
@@ -80,7 +81,7 @@ export const frameMethods = {
 				new THREE.LineBasicMaterial({ color: PD_COLOR.ecliptic, transparent: true, opacity: 0.8 })
 			);
 			gEcl.grp.add(tick);
-			const gl = makeTextSprite(SIGN_GLYPHS[(k + labelTurnSigns) % 12], { worldSize: Math.max(5.5, R * 0.04), color: '#d8ab52', minLuma: 0.55, fontFamily: 'ywastrochart' });
+			const gl = tagLabel(makeTextSprite(SIGN_GLYPHS[k], { worldSize: Math.max(5.5, R * 0.04), color: '#d8ab52', minLuma: 0.55, fontFamily: 'ywastrochart', ...PD_LABEL_INK }), LABEL_RANK.sign, 16);
 			const gp = eclPoint(lam0 + 15, R * 1.05);
 			gl.position.set(gp.x, gp.y, gp.z);
 			gEcl.labelSub.add(gl);
@@ -157,10 +158,10 @@ export const frameMethods = {
 				new THREE.LineBasicMaterial({ color: HOUSE_COL, transparent: true, opacity: isAngle ? 0.95 : 0.72 })
 			);
 			this._houseGroup.add(tick);
-			const label = makeTextSprite(`${idx + 1}`, {
+			const label = tagLabel(makeTextSprite(`${idx + 1}`, {
 				worldSize: Math.max(isAngle ? 6 : 5, R * (isAngle ? 0.046 : 0.038)),
-				color: '#c9a8ff', minLuma: 0.55, glow: true,
-			});
+				color: '#c9a8ff', minLuma: 0.55, ...PD_LABEL_INK,
+			}), LABEL_RANK.house + (isAngle ? 4 : 0), isAngle ? 14 : 13);
 			const lp = sph(eq.ra, eq.decl, R * 1.085);
 			label.position.set(lp.x, lp.y, lp.z);
 			this._houseGroup.add(label);
@@ -209,7 +210,7 @@ export const frameMethods = {
 		const gEq = this._frameLayerGroup('equator', this.skyGroup);
 		gEq.grp.add(this._buildDeclCircleLine(0, PD_COLOR.equator, 0.9));
 		// 圈名标注:天赤道(用户定案「不标注根本不知道看的是什么」)
-		const eqLabel = makeTextSprite('天赤道', { worldSize: Math.max(7, this.radius * 0.05), color: '#7fb2e0', glow: true });
+		const eqLabel = tagLabel(makeTextSprite('天赤道', { worldSize: Math.max(7, this.radius * 0.05), color: '#7fb2e0', ...PD_LABEL_INK }), LABEL_RANK.circle, 13);
 		// 同黄道圈名:默认赤经 100°,有点落在附近就挪;另避开东 / 西点(天赤道与地平交点,有「东点」标)与两分点
 		const fr = this.res && this.res.frame;
 		const armc = Number(fr && fr.armc);
@@ -306,7 +307,7 @@ export const frameMethods = {
 		}
 		this._frameBasis = basis;
 
-		// 天顶/东点/北点标注(小点 + 名牌;按语义归圈:天顶→子午/东点→卯酉/北点→地平)
+		// 天顶 / 东西点 / 北点标注(小点 + 名牌;按语义归圈:天顶 → 子午,东 / 西 / 北点 → 地平)
 		const mark = (vec, text, labelSub)=>{
 			if(!vec){
 				return;
@@ -316,17 +317,24 @@ export const frameMethods = {
 			const dot = new THREE.Mesh(dotGeom, new THREE.MeshBasicMaterial({ color: PD_COLOR.frameLabel }));
 			dot.position.set(vec.x * R, vec.y * R, vec.z * R);
 			labelSub.add(dot);
-			const label = makeTextSprite(text, { worldSize: Math.max(7, R * 0.055), color: PD_COLOR.frameLabel, glow: true });
+			const label = tagLabel(makeTextSprite(text, { worldSize: Math.max(7, R * 0.055), color: PD_COLOR.frameLabel, ...PD_LABEL_INK }), LABEL_RANK.compass, 14);
 			label.position.set(vec.x * R * 1.07, vec.y * R * 1.07, vec.z * R * 1.07);
 			label.userData.labelSide = { side: 'above', gap: 0.12 };
 			labelSub.add(label);
+			return label;
 		};
-		mark(zenithVec, '天顶', gMer.labelSub);
-		mark(eastVec, '东点', gPV.labelSub);
+		mark(zenithVec, '天顶方向', gMer.labelSub);
 		mark(northVec, '北点', gHor.labelSub);
+		// 东、西点各一个名牌,名字里就写明周日旋转的方向(星从东点升起、在西点落下);播放中提亮。
+		// 东点、西点都在地平圈上,随地平圈显隐
+		this._dirBeacons = [
+			mark(eastVec, '东点 · 升', gHor.labelSub),
+			mark({ x: -eastVec.x, y: -eastVec.y, z: -eastVec.z }, '西点 · 落', gHor.labelSub),
+		].filter(Boolean);
+		this._setBeaconEmphasis(false);
 		// 圈名标注:地平/子午/卯酉(各取圈上不与点标冲突的位置;色随各圈主题色)
 		const circleName = (vec, text, colorHex, labelSub)=>{
-			const label = makeTextSprite(text, { worldSize: Math.max(6.5, R * 0.046), color: colorHex, glow: true });
+			const label = tagLabel(makeTextSprite(text, { worldSize: Math.max(6.5, R * 0.046), color: colorHex, ...PD_LABEL_INK }), LABEL_RANK.circle, 13);
 			label.position.set(vec.x * R * 1.05, vec.y * R * 1.05, vec.z * R * 1.05);
 			labelSub.add(label);
 		};
@@ -339,28 +347,12 @@ export const frameMethods = {
 		circleName(mid(eastVec, northVec), '地平圈', '#7fd191', gHor.labelSub);
 		circleName(mid(zenithVec, northVec), '子午圈', '#c39ae0', gMer.labelSub);
 		circleName(mid(zenithVec, eastVec), '卯酉圈', '#7fc9c2', gPV.labelSub);
-
-		// 周日方向浮标:地平圈东/西点外侧「东·升/西·落」——常驻淡显(0.45),播放中提亮(1.0),
-		// 把「周日旋转的物理方向」钉在画面上(观测者一眼读出星从东升、向西落)。
-		this._dirBeacons = [];
-		const beacon = (vec, text)=>{
-			if(!vec){ return; }
-			const s2 = makeTextSprite(text, { worldSize: Math.max(6.5, R * 0.048), color: PD_COLOR.direct, glow: true });
-			s2.position.set(vec.x * R * 1.14, vec.y * R * 1.14 + R * 0.03, vec.z * R * 1.14);
-			// 从球心看:浮标落到点的下方,与上方的点名分开(位置比点高出 R·0.03,先按字高扣回来再留一点空)
-			s2.userData.labelSide = { side: 'below', gap: (R * 0.03) / (s2.scale.y || 1) + 0.15 };
-			if(s2.material){ s2.material.transparent = true; s2.material.opacity = 0.45; }
-			gHor.labelSub.add(s2);   // 周日浮标钉在地平圈东西点 → 随地平圈层显隐
-			this._dirBeacons.push(s2);
-		};
-		beacon(eastVec, '东 · 升 ↑');
-		beacon({ x: -eastVec.x, y: -eastVec.y, z: -eastVec.z }, '↓ 西 · 落');
 	},
 
-	/** 播放期方向浮标提亮/还原(playRow 起播提亮,播完与复位还原淡显) */
+	/** 播放中东、西点名牌提亮,播完与复位还原 */
 	_setBeaconEmphasis(on){
 		(this._dirBeacons || []).forEach((s2)=>{
-			if(s2.material){ s2.material.opacity = on ? 1.0 : 0.45; }
+			if(s2.material){ s2.material.opacity = on ? 1.0 : 0.72; }
 		});
 	},
 };

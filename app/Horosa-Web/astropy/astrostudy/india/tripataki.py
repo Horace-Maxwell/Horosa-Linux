@@ -87,9 +87,9 @@ def build_tripataki(months, centers, month_basis=None, vedha_blockers='all'):
     return {
         'available': True,
         'monthBasis': month_basis or MONTH_BASIS_DEFAULT,
-        'monthBasisNote': '月界权威未定义:equal12=年盘时刻起每 1/12 回归年一采(默认);solar_ingress 预留',
+        'monthBasisNote': '月界权威未定义：equal12=年盘时刻起每 1/12 回归年一采(默认)；solar_ingress 预留',
         'layoutSource': LAYOUT_SOURCE,
-        'layoutNote': '三旗格位权威未给,取权威自有 Kendradi 三分(仅呈现分组,不参与判定)',
+        'layoutNote': '三旗格位权威未给，取权威自有 Kendradi 三分(仅呈现分组，不参与判定)',
         'flagGroups': [dict(g, houses=list(g['houses'])) for g in FLAG_GROUPS],
         'goodHousesByPlanet': ghbp,
         'byCenter': by_center,

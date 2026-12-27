@@ -157,6 +157,20 @@ const iconMap = {
 			<path {...lineProps} d="M12 17.1h.1" />
 		</Svg>
 	),
+	info: (
+		<Svg>
+			<circle {...lineProps} cx="12" cy="12" r="8.5" />
+			<path {...lineProps} d="M12 11.2v5" />
+			<path {...lineProps} d="M12 7.7h.1" />
+		</Svg>
+	),
+	warning: (
+		<Svg>
+			<circle {...lineProps} cx="12" cy="12" r="8.5" />
+			<path {...lineProps} d="M12 7.6v5.2" />
+			<path {...lineProps} d="M12 16.3h.1" />
+		</Svg>
+	),
 	chevronDown: (
 		<Svg>
 			<path {...lineProps} d="m7 9.5 5 5 5-5" />

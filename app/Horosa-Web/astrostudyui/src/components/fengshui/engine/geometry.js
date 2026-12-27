@@ -149,7 +149,7 @@ export const geometryMethods = {
 		cy.forEach((c) => { if (Math.abs(c.edge - c.target) <= tol) this.rect.y = c.target - c.offset; });
 	},
 
-	// ── 画布尺寸：铺满工作区 + 户型图居中（纳气盘可越出图边不被裁）──
+	// ── 画布尺寸:铺满工作区;有房屋框就把框(连外框)放到最大,没有就把整张图放到最大 ──
 	resize() {
 		const host = this.canvas.parentElement;
 		if (!host) return;
@@ -161,31 +161,121 @@ export const geometryMethods = {
 		//（本应用仅 macOS=全 2x 屏,不处理则罗盘/户型图/canvas 文字永远半分辨率发虚;
 		//  3D 视图早已同款处理）。布局/鼠标仍用逻辑 viewW/viewH(鼠标坐标经 getMousePos 折回布局域,见该处注释)。
 		const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+		const same = this.viewW === w && this.viewH === h && this.dpr === dpr;
 		this.dpr = dpr;
 		this.viewW = w;
 		this.viewH = h;
-		this.canvas.width = Math.round(w * dpr);
-		this.canvas.height = Math.round(h * dpr);
-		this.canvas.style.width = w + 'px';
-		this.canvas.style.height = h + 'px';
-		this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-		if (this.imgLoaded) {
-			this.scale = Math.min((w * 0.92) / this.img.width, (h * 0.92) / this.img.height);
-			this.recenter();
+		if (!same) {
+			this.canvas.width = Math.round(w * dpr);
+			this.canvas.height = Math.round(h * dpr);
+			this.canvas.style.width = w + 'px';
+			this.canvas.style.height = h + 'px';
 		}
+		this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		if (this.imgLoaded) this.fitView(this.moved);
 		this.drawAll();
 	},
 
-	recenter() {
-		const c = this.getCombinedScale();
-		this.viewOffset = {
-			x: ((this.viewW || this.canvas.width) - this.img.width * c) / 2,
-			y: ((this.viewH || this.canvas.height) - this.img.height * c) / 2,
-		};
+	// 能看见图的那一块(四周让开工具条与提示)
+	viewBox() {
+		const m = this.inset || { l: 12, t: 12, r: 12, b: 12 };
+		const w = this.viewW || this.canvas.width, h = this.viewH || this.canvas.height;
+		return { l: m.l, t: m.t, r: Math.max(m.l + 80, w - m.r), b: Math.max(m.t + 80, h - m.b) };
 	},
 
+	setInset(next) {
+		const now = this.inset || {};
+		if (['l', 't', 'r', 'b'].every((k) => now[k] === next[k])) return;
+		this.inset = { ...next };
+		if (!this.imgLoaded) return;
+		this.refit(true);
+	},
+
+	// 盘的大小变了(外框、门向标签、罗盘图片):没动过视图就重新放到正好;自己放大、挪动过的不动他看的位置
+	refit(glide) {
+		if (!this.imgLoaded) return;
+		if (this.moved) { this.drawAll(); return; }
+		this.fitView(false, glide);
+		if (!glide) this.drawAll();
+	},
+
+	// 「适合窗口」时的比例与位置
+	fitTarget() {
+		const v = this.viewBox();
+		const W = v.r - v.l, H = v.b - v.t;
+		let scale; let cx; let cy;
+		const g = this.rect.active ? this.getDiskGeom(1, { x: 0, y: 0 }) : null;
+		if (g && this.getSkinImage()) {   // 罗盘图片的字都在盘边上:整张盘放进来
+			scale = Math.min(W, H) / (2 * g.radius + 1);
+			cx = g.cx; cy = g.cy;
+		} else if (g) {   // 圆盘:内圆包住房子,外圈一环与门向标签按屏上像素另留
+			const pad = this.framePad() * 2;
+			scale = Math.min(W - pad, H - pad) / (2 * g.radius);
+			cx = g.cx; cy = g.cy;
+		} else {
+			scale = Math.min(W / this.img.width, H / this.img.height);
+			cx = this.img.width / 2; cy = this.img.height / 2;
+		}
+		scale = Math.max(1e-4, scale);
+		return { scale, x: (v.l + v.r) / 2 - cx * scale, y: (v.t + v.b) / 2 - cy * scale };
+	},
+
+	// keep = 自己放大 / 挪动过:正中看的那一点与实际大小都不变
+	fitView(keep, glide) {
+		if (!this.imgLoaded) return;
+		const to = this.fitTarget();
+		if (keep) {
+			const c = this.getCombinedScale();
+			const mid = { x: (this.viewW || 0) / 2, y: (this.viewH || 0) / 2 };
+			const at = { x: (mid.x - this.viewOffset.x) / c, y: (mid.y - this.viewOffset.y) / c };
+			const zoom = c / to.scale;
+			this.scale = to.scale;
+			this.viewScale = Math.max(0.4, Math.min(6, zoom));
+			const n = this.getCombinedScale();
+			this.viewOffset = { x: mid.x - at.x * n, y: mid.y - at.y * n };
+			return;
+		}
+		this.moved = false;
+		if (glide && this.glideTo(to)) return;
+		this.stopGlide();
+		this.scale = to.scale;
+		this.viewScale = 1;
+		this.viewOffset = { x: to.x, y: to.y };
+		if (glide) this.drawAll();
+	},
+
+	stopGlide() { if (this.glideRaf) { cancelAnimationFrame(this.glideRaf); this.glideRaf = 0; } },
+
+	// 从现在看的地方平滑移过去(系统设了减少动态效果、或页面看不见时直接到位)
+	glideTo(to) {
+		this.stopGlide();
+		const still = typeof window === 'undefined' || typeof requestAnimationFrame !== 'function' || document.hidden || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+		if (still || !(this.viewW > 0)) return false;
+		const s0 = this.getCombinedScale(), x0 = this.viewOffset.x, y0 = this.viewOffset.y;
+		if (Math.abs(s0 - to.scale) < 1e-4 && Math.abs(x0 - to.x) < 1 && Math.abs(y0 - to.y) < 1) return false;
+		const t0 = performance.now(), ms = 220;
+		this.scale = to.scale;
+		const step = (now) => {
+			const p = Math.min(1, Math.max(0, (now - t0) / ms)), k = 1 - (1 - p) ** 3;
+			const s = s0 + (to.scale - s0) * k;
+			this.viewScale = p >= 1 ? 1 : s / to.scale;
+			this.viewOffset = { x: x0 + (to.x - x0) * k, y: y0 + (to.y - y0) * k };
+			this.drawAll();
+			this.glideRaf = p < 1 ? requestAnimationFrame(step) : 0;
+			if (p >= 1) this.emit();
+		};
+		this.viewScale = s0 / to.scale;
+		this.glideRaf = requestAnimationFrame(step);
+		return true;
+	},
+
+	recenter() { this.fitView(false); },
+
 	setViewScale(newScale, anchor) {
-		const clamped = Math.max(0.4, Math.min(3.0, newScale));
+		if (!this.imgLoaded) return;
+		this.stopGlide();
+		this.moved = true;
+		const clamped = Math.max(0.4, Math.min(6, newScale));
 		const combined = this.getCombinedScale();
 		const nextCombined = this.scale * clamped;
 		const point = anchor || { x: (this.viewW || this.canvas.width) / 2, y: (this.viewH || this.canvas.height) / 2 };
@@ -197,11 +287,11 @@ export const geometryMethods = {
 		this.emit();
 	},
 
-	zoomIn() { this.setViewScale(this.viewScale * 1.1); },
+	zoomIn() { this.setViewScale(this.viewScale * 1.2); },
 
-	zoomOut() { this.setViewScale(this.viewScale / 1.1); },
+	zoomOut() { this.setViewScale(this.viewScale / 1.2); },
 
-	resetView() { this.viewScale = 1; this.recenter(); this.drawAll(); this.emit(); },
+	resetView() { this.fitView(false, true); this.emit(); },
 
 	// ── 判定 ───────────────────────────────────────────────────
 	// 标记与盘心重合(容差=2 屏幕像素):atan2(0,0)=0 会把它钉在「指北角 90°−盘旋转」那一扇区,

@@ -71,7 +71,7 @@ class AstroSynastry extends Component{
 					<TabPane tab={chartATitle} key="chartA">
 						{
 							canRenderA ? (
-									<AstroChartMain embeddedSubChart relativeContext={this.props.relativeContext} 
+									<AstroChartMain embeddedSubChart relativeContext={this.props.relativeContext} natalResultOf="以下按星盘 A 的出生时刻算，是本命盘的结果"
 										value={chartAobj} 
 									fields={fieldsA} 
 									hidedateselector={1}
@@ -92,7 +92,7 @@ class AstroSynastry extends Component{
 										aspects={this.props.aspects}
 									/>
 							) : (
-								<RelativeStageEmpty height={height - 40}>选好星盘 A 与星盘 B 并排盘后显示影响盘</RelativeStageEmpty>
+								<RelativeStageEmpty height={height - 40}>还没排盘</RelativeStageEmpty>
 							)
 						}
 					</TabPane>
@@ -100,7 +100,7 @@ class AstroSynastry extends Component{
 					<TabPane tab={chartBTitle} key="chartB">
 						{
 							canRenderB ? (
-									<AstroChartMain embeddedSubChart relativeContext={this.props.relativeContext} 
+									<AstroChartMain embeddedSubChart relativeContext={this.props.relativeContext} natalResultOf="以下按星盘 B 的出生时刻算，是本命盘的结果"
 										value={chartBobj} 
 									fields={fieldsB} 
 									hidedateselector={1}
@@ -121,7 +121,7 @@ class AstroSynastry extends Component{
 										aspects={this.props.aspects}
 									/>
 							) : (
-								<RelativeStageEmpty height={height - 40}>选好星盘 A 与星盘 B 并排盘后显示影响盘</RelativeStageEmpty>
+								<RelativeStageEmpty height={height - 40}>还没排盘</RelativeStageEmpty>
 							)
 						}
 					</TabPane>						

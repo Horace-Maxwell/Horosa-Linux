@@ -14,7 +14,6 @@
 //   onCaptureError: (err) => void
 
 import React from 'react';
-import { XQSpin } from '../xq-ui';
 import DateTime from '../comp/DateTime';
 import BaZi from '../cntradition/BaZi';
 import ZiWeiMain, { applyZiweiRecordOverride } from '../ziwei/ZiWeiMain';

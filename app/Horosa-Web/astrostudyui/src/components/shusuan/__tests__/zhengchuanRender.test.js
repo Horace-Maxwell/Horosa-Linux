@@ -4,6 +4,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import moment from 'moment';
 import ZhengChuanMain from '../ZhengChuanMain';
+import { SCHOOL_LABEL } from '../zhengchuanSchools';
 
 const fields = {
 	date: { value: moment('1953-06-24') },
@@ -18,28 +19,21 @@ const render = (opts, slot = 'center') =>
 const SCHOOLS = [['tieban'], ['shaozi'], ['dading'], ['liuqin'], ['xinyi']];
 
 describe('神数正传 · 渲染冒烟', () => {
-	// 🔴 中栏须是【一张盘】—— 骨架照数算诸兄弟。此前只验一层 .horosa-zhengchuan-page 容器,
-	//    而那层恰是断宽度传导的元凶(board-host 为 clamp(640,82%,1080)，中间夹一层即失效,
-	//    实测盘撑到 1040px 而其 stage 仅 873px → 标题被裁、年柱出界、现横向滚动条)，已去。
-	//    今改验真骨架:盘 + 页眉 + 盘题 + 乾坤造。
-	test.each(SCHOOLS)('%s 流派 中栏是一张盘（骨架同数算诸兄弟）', (school) => {
+	// 中栏与数算诸兄弟同一副骨架(StageParts):题头写明门名与流派,下面是这一派的内容
+	test.each(SCHOOLS)('%s 流派 中栏用共用骨架，题头写明门名与流派', (school) => {
 		const h = render({ school });
-		expect(h).toBeTruthy();
-		expect(h).toContain('horosa-zhengchuan-board');
-		expect(h).toContain('horosa-huangji-board-header');
-		expect(h).toContain('horosa-taixuan-title');
-		expect(h).toMatch(/乾造|坤造/);
+		expect(h).toContain('shus-stage');
+		expect(h).toContain('神数正传');
+		expect(h).toContain(SCHOOL_LABEL[school]);
 	});
-	test.each(SCHOOLS.filter(([s]) => s !== 'xinyi'))('%s 流派 中栏出四柱（数算诸盘皆以此起手）', (school) => {
-		const h = render({ school });
-		expect(h.match(/horosa-shenyishu-pillar-card/g)).toHaveLength(4);
-		expect(h).toContain('年柱');
-		expect(h).toContain('时柱');
+	test.each(SCHOOLS.filter(([s]) => s !== 'xinyi'))('%s 流派 中栏写出四柱', (school) => {
+		const text = render({ school }).replace(/<[^>]*>/g, '');
+		['癸巳', '戊午', '丙午'].forEach((gz) => expect(text).toContain(gz));
 	});
-	test('心易为查询层（无生辰）→ 不出四柱，但盘仍成', () => {
+	test('心易为查询层（无生辰）→ 不写四柱，但页照出', () => {
 		const h = render({ school: 'xinyi' });
-		expect(h).toContain('horosa-zhengchuan-board');
-		expect(h).not.toContain('horosa-shenyishu-pillar-card');
+		expect(h).toContain('shus-stage');
+		expect(h).not.toContain('癸巳');
 	});
 
 	test.each(SCHOOLS)('%s 流派 右栏渲染不抛', (school) => {
@@ -48,13 +42,13 @@ describe('神数正传 · 渲染冒烟', () => {
 
 	test('无生辰时给空态，不抛', () => {
 		const h = renderToStaticMarkup(<ZhengChuanMain slot="center" fields={{}} opts={{ school: 'tieban' }} />);
-		expect(h).toContain('horosa-huangji-empty');
+		expect(h).toContain('还没填出生时间');
 	});
 
-	test('心易为查询层 → 无生辰亦出内容（不受「请先填写生辰」空态所拦）', () => {
-		const h = renderToStaticMarkup(<ZhengChuanMain slot="center" fields={{}} opts={{ school: 'xinyi', item: '父母', sound: '日' }} />);
-		expect(h).toContain('horosa-zhengchuan-board');
-		expect(h).not.toContain('horosa-huangji-empty');
+	test('心易为查询层 → 无生辰亦出内容（不受「先填出生时间」空态所拦）', () => {
+		const h = renderToStaticMarkup(<ZhengChuanMain slot="center" fields={{}} opts={{ school: 'xinyi', item: '父母', sound: '日', ke: '一刻', gong: '乾' }} />);
+		expect(h).toContain('八刻分命');
+		expect(h).not.toContain('还没填出生时间');
 	});
 });
 
@@ -148,7 +142,6 @@ describe('神数正传 · 边界', () => {
 
 	test('空 opts 走默认流派，不抛', () => {
 		const h = render({});
-		expect(h).toContain('horosa-zhengchuan-board');
 		expect(h).toContain('铁板神数');   // 默认流派之名，取自单一源
 	});
 });

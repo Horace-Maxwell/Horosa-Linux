@@ -8,6 +8,7 @@ import { castSourceKey, castChartFor, castFailureKeeps } from '../../../utils/de
 import { sendScopedFields } from '../../../utils/scopedFieldsSink';
 import { LIURENG_PAGE_SETTINGS } from './castLayout';
 import { resolveZhangShengKey } from '../../liureng/LRZhangSheng';
+import { minuteKeyOf } from '../../../utils/dateStrSafe';
 
 export const inputMethods = {
 	onFieldsChange(field){
@@ -137,7 +138,7 @@ export const inputMethods = {
 		if(!chart || !ta || !ln || !chart.nongli){ return chart; }
 		const a = chart.nongli.clockTime;
 		const b = ln.clockTime;
-		if(a && b && `${a}`.slice(0, 16) !== `${b}`.slice(0, 16)){ return chart; }
+		if(a && b && minuteKeyOf(a) !== minuteKeyOf(b)){ return chart; }
 		const m = this._lrChartMemo;
 		if(m && m.chart === chart && m.ln === ln && m.ta === ta){ return m.out; }
 		const out = { ...chart, nongli: { ...chart.nongli, ...ln } };

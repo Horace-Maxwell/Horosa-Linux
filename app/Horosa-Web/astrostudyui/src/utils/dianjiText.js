@@ -7,7 +7,7 @@ export function classifyParagraph(p){
 	const s = `${p || ''}`;
 	const h = /^(#{3,6})\s+(.*)$/.exec(s);
 	if(h && s.indexOf('\n') < 0){ return { kind: 'heading', level: Math.min(6, h[1].length), text: h[2].trim() }; }
-	const f = /^〔图:(.*)〕$/.exec(s.trim());
+	const f = /^〔图[:：](.*)〕$/.exec(s.trim());
 	if(f){ return { kind: 'figure', text: f[1].trim() || '原书图' }; }
 	if(/^\s*\|/.test(s) && s.split('\n').every((l)=>/^\s*\|/.test(l))){ return { kind: 'table', text: s }; }
 	const clean = s.replace(/\*\*/g, '');   // 来源转录里零星的加粗记号:不当正文显示
@@ -167,13 +167,13 @@ export function readableUrl(u){
 // 一本书阅读层的句读情况(书库 reading_status 四种全登记;界面「这本书可靠吗 · 句读」与 AI 工具同一份)。
 // 此前只登记了两种,另两种(来源无标点也没加、只有影印本)落到「加了句读」的缺省句,与同页注意事项自相矛盾
 const READING_STATUS = {
-	'machine-punctuated-initial': { ui: '来源没有标点:句读由机器初步添加,没有逐字人工校对。引用时请对照底本层。', ai: '阅读层的句读由机器初步添加,未经逐字人工校对;引用时对照底本层(layer=base)' },
-	'source-punctuation-reflowed': { ui: '来源自带标点:照原样保留,只重排了分段。', ai: '来源自带标点,阅读层只重排了分段' },
-	'source-unpunctuated': { ui: '来源没有标点,本库也还没加:阅读层与底本层一样是不加句读的白文。', ai: '来源没有标点,本库也还没加句读:正文是白文,引用时自行断句' },
-	'scan-only': { ui: '只有影印本:正文还没录入,没有句读可言,请看影印页。', ai: '只有影印本,正文尚未录入(没有可引的文字)' },
+	'machine-punctuated-initial': { ui: '来源没有标点：句读由机器初步添加，没有逐字人工校对。引用时请对照底本层。', ai: '阅读层的句读由机器初步添加，未经逐字人工校对；引用时对照底本层(layer=base)' },
+	'source-punctuation-reflowed': { ui: '来源自带标点：照原样保留，只重排了分段。', ai: '来源自带标点，阅读层只重排了分段' },
+	'source-unpunctuated': { ui: '来源没有标点，本库也还没加：阅读层与底本层一样是不加句读的白文。', ai: '来源没有标点，本库也还没加句读：正文是白文，引用时自行断句' },
+	'scan-only': { ui: '只有影印本：正文还没录入，没有句读可言，请看影印页。', ai: '只有影印本，正文尚未录入(没有可引的文字)' },
 };
 export function dianjiReadingStatusText(status, forAi){
 	const hit = READING_STATUS[`${status || ''}`];
 	if(hit){ return forAi ? hit.ai : hit.ui; }
-	return forAi ? '句读情况未登记;引用时对照底本层(layer=base)' : '这本书的句读情况没有登记,引用时请对照底本层。';
+	return forAi ? '句读情况未登记；引用时对照底本层(layer=base)' : '这本书的句读情况没有登记，引用时请对照底本层。';
 }

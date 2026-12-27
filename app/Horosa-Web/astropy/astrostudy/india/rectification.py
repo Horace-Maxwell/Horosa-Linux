@@ -69,7 +69,7 @@ def pranapada_verdict(pp_lon, lagna_lon, moon_lon):
     score = {'good': 1.0, 'neutral': 0.0, 'unknown': 0.0, 'suspect': -1.0}[overall]
     return {'fromLagna': from_lagna, 'fromMoon': from_moon,
             'overall': overall, 'score': score,
-            'neutralNote': '第 3 宫权威未列吉疑,判中性得 0 分' if 'neutral' in (
+            'neutralNote': '第 3 宫权威未列吉疑，判中性得 0 分' if 'neutral' in (
                 from_lagna['verdict'], from_moon['verdict']) else None}
 
 

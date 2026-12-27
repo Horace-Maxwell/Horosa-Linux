@@ -1,11 +1,11 @@
-// 验证页左栏按结论分组:「显著支持」与「未见反例」不并组(两种问法的支持不是一回事),每条只落一组,认不出的落「未判」
+// 验证页左栏按结论分组:「支持」与「没碰到反例」不并组(两种问法的支持不是一回事),每条只落一组,认不出的落「还没结论」
 import { CLAIM_GROUPS, claimGroup } from '../VerifyList';
 
 const ran = (statements, extra)=>({ lastRun: { statements, ...(extra || {}) } });
 
 describe('verify list groups', ()=>{
-	test('四组、次序固定,显著支持与未见反例各自一组', ()=>{
-		expect(CLAIM_GROUPS.map((g)=>g.label)).toEqual(['显著支持', '未见反例', '未支持', '未判']);
+	test('四组、次序固定,支持与没碰到反例各自一组', ()=>{
+		expect(CLAIM_GROUPS.map((g)=>g.label)).toEqual(['支持', '没碰到反例', '没支持', '还没结论']);
 		const keys = CLAIM_GROUPS.map((g)=>g.has).reduce((a, b)=>a.concat(b), []);
 		expect(new Set(keys).size).toBe(keys.length);
 	});

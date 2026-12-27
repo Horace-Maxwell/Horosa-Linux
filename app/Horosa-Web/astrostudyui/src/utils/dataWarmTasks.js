@@ -36,6 +36,7 @@ registerDataWarmTask('dunjia:stage1', (fields)=>
 registerDataWarmTask('taiyi:stage1', (fields)=>
 	import('../components/taiyi/TaiYiMain').then((m)=>m.warmTaiYiStage1(fields)));
 
+
 /** 供 pages/index.js 调:按登记序把注册表铺成 scheduleDataWarmGroup 的任务数组。 */
 export function buildDataWarmTasks(fields, chartObj){
 	return buildRegisteredDataWarmTasks(fields, chartObj);

@@ -12,6 +12,19 @@ import { toSlashDate, parseDateParts } from '../../../utils/dateStrSafe';
 export const electionMethods = {
 	// ── 天星择日双轮(pick 盘式)数据链 ──
 	// 类A:择时时刻(moiraTransitTime)/立命时刻 → 重取端点;类B:electionOptions → 纯重绘。
+	// 双轮里的炁与天 / 海 / 冥取自流年盘,所以流年盘在路上时先等它:到了(或取不到)再取一次。
+	// 早发的那次要么缺这几颗,要么用的是上一个时刻的位置。放进微任务 = 等同一批更新里的 requestGuolaoBundle 先登记。
+	queueElection(){
+		this._electionDue = true;
+		Promise.resolve().then(()=>this.settleElection());
+	},
+
+	settleElection(){
+		if(!this._electionDue || this._transitDue || this.unmounted){ return; }
+		this._electionDue = false;
+		this.requestElectionData();
+	},
+
 	requestElectionData(){
 		const fields = this.props.fields;
 		// pick=择日双轮全量;MOIRA 圆盘也取(仅用 staticHousesBySystem 画西占不等宫宫位格:

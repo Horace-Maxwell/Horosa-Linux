@@ -285,7 +285,7 @@ describe('相位 表化等价(fact-tuple-set)', ()=>{
 		return rows;
 	};
 
-	it('◆ 标准相位:(主体,相位,对象,相态,误差) 集合相等', ()=>{
+	it('◆ 标准相位：(主体,相位,对象,相态,误差) 集合相等', ()=>{
 		const rows = rowsOf('◆ 标准相位', ['主体', '相位', '对象', '相态', '误差']);
 		// 有意改名:引擎 Exact 行相态由「离相」改写为「正合」(v1 基线仍是旧字);
 		// 本证明只管表化无损,故比对前把 v2 的「正合」归一回「离相」(其余相态原字)。
@@ -395,7 +395,7 @@ describe('12分度 表化等价(L1 逆变换)', ()=>{
 // ── 7. 主宰星链:链行逐字不动 + 整宫制宫主表(新);宫神星表 L1 逆变换迁到 [分宫制宫神星表] ─────────
 // [Windows #79] 宫主/主宰口径改整宫制:[主宰星链] = 链行 + 判读口径行 + 整宫制宫主表;当前分宫制宫神星表(houseRows)
 // 拆成独立段 [分宫制宫神星表](紧随其后),其表行仍对 v1 基线做 L1 逆变换(值层零信息丢失)。基线只读、禁重生成。
-const WHOLE_HEAD = '◆ 整宫制宫主表(wholeSignRulers)';
+const WHOLE_HEAD = '◆ 整宫制宫主表';
 describe('主宰星链 表化等价(链行原样 + 整宫制宫主表) / 分宫制宫神星表 L1', ()=>{
 	const v2Lines = sliceSection(v2Content, '主宰星链');
 	const v1Lines = baseline.sections['主宰星链'];
@@ -423,9 +423,9 @@ describe('主宰星链 表化等价(链行原样 + 整宫制宫主表) / 分宫�
 		expect(rows.map((r)=>r[3])).not.toEqual(hsRows.map((r)=>r[3]));
 	});
 
-	it('[分宫制宫神星表] 标题带当前分宫制名(基线 echo Alcabitius → 表 Alcabitus),表行反拼 v1 行逐字逐序相等(含 宫主缺落宫 的空位编码)', ()=>{
+	it('[分宫制宫神星表] 标题带当前分宫制名(基线 echo Alcabitius → 表 Alcabitius;显示用通行拼法),表行反拼 v1 行逐字逐序相等(含 宫主缺落宫 的空位编码)', ()=>{
 		expect(hsLines).toBeTruthy();
-		expect(hsLines[0]).toBe('◆ 当前分宫制(Alcabitus)宫神星表(houseRows)');
+		expect(hsLines[0]).toBe('◆ 当前分宫制(Alcabitius)宫神星表');
 		const { header, rows } = onlyTable(hsLines.slice(1));
 		expect(header).toEqual(['宫', '宫头座', '宫主', '宫主落宫', '宫主落座']);
 		const rebuilt = rows.map(([hn, hs, ruler, rh, rs])=>{
@@ -444,7 +444,8 @@ describe('全局守卫', ()=>{
 	const POST_BASELINE_HEADS = { '[主宰星链]': [`[${HOUSE_SYSTEM_SECTION}]`] };
 	// 基线之后段内新增行白名单(基线夹具只读,不重生):[起盘信息] 允许恰一行「时间基准：」自声明(跨技法口径合同,
 	// snapshotTimeBasis.contract.test.js 看守);其余行逐字节不动。
-	const POST_BASELINE_LINES = { '起盘信息': [/^时间基准：/] };
+	// [古典] 允许「主宰循环」「未见」两行(后者把查过而没有的项写明,省得读的人以为漏了)。
+	const POST_BASELINE_LINES = { '起盘信息': [/^时间基准：/], 古典: [/^主宰循环：/, /^未见：/] };
 	const stripAllowedLines = (lines, title)=>{
 		const allow = POST_BASELINE_LINES[title] || [];
 		if(!allow.length || !Array.isArray(lines)){ return lines; }
@@ -459,7 +460,11 @@ describe('全局守卫', ()=>{
 			if(SEVEN.indexOf(title) >= 0){
 				return;
 			}
-			expect(stripAllowedLines(sliceSection(v2Content, title), title)).toEqual(sliceSection(baseline.fullContentV1, title));
+			// 基线只读、当年用半角标点;正文后来统一成全角,比较时两边都折成半角
+			const half = (lines)=>(Array.isArray(lines) ? lines.map((l)=>l.replace(/[，；：！？]/g, (c)=>',;:!?'['，；：！？'.indexOf(c)])) : lines);
+			// 基线里留着的英文代号,现在写界面上的名字
+			const named = (lines)=>(title === '寿命格局' && Array.isArray(lines) ? lines.map((l)=>l.replace(/^取主法([:：])ptolemy$/, '取主法$1托勒密').replace(/经exaltation/, '经擢升').replace(/·rank=(\d+)/, '·权重$1').replace(/·benefic$/, '·吉星').replace(/·malefic$/, '·凶星')) : lines);
+			expect(half(stripAllowedLines(sliceSection(v2Content, title), title))).toEqual(half(named(sliceSection(baseline.fullContentV1, title))));
 		});
 	});
 

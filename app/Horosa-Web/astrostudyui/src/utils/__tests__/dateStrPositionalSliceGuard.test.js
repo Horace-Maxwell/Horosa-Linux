@@ -4,8 +4,9 @@
 //   · 返照 / 流年三页「今年 + 出生串.substr(4)」:'-0003-03-10' 拼出「20263 年」,'12000-01-01' 拼出「20260 年」;
 //   · 图形星历横轴刻度 slice(0, 4) / slice(0, 7) / slice(5, 10):'-0300-03-10' 显示成「-0300-0」「-03-1」。
 //   · 取日期段 slice(0, 10):'-0300-03-10 12:00' 切成 '-0300-03-1';
+//   · 到分为止 slice(0, 16):'-0810-05-10 03:30:46' 切成 '-0810-05-10 03:3',少了分钟的个位;
 //   · 换分隔符 replace(/-/g, '/') / 去分隔符 replace(/-/g, ''):连公元前前导负号一起换掉,公元前 300 年与公元 300 年折叠。
-// 正确做法:parseDateParts / leadingYearOf / yearMonthKey / monthDayLabel / datePartOf / toSlashDate / dateKeyOfStr /
+// 正确做法:parseDateParts / leadingYearOf / yearMonthKey / monthDayLabel / datePartOf / minutePartOf / toSlashDate / dateKeyOfStr /
 //   dateAxisTickLabel(utils/dateStrSafe)。
 // 判据(AST):① .slice / .substr / .substring 的实参是固定位置组合,且被切的表达式看得出是日期串(名字含 date / birth / time …);
 //   「此刻」的 new Date().toISOString() 取日期段放行(现代日期);② 任何 .replace(/-/g, '/' 或 '') 都算。
@@ -27,7 +28,7 @@ const PARSE_OPTS = {
 	sourceType: 'module',
 	plugins: ['jsx', 'classProperties', 'objectRestSpread', 'optionalChaining', 'nullishCoalescingOperator', 'dynamicImport'],
 };
-const POSITIONAL = new Set(['0,4', '4', '0,7', '5,10', '5,7', '8,10', '4,6', '6,8', '5', '0,10']);
+const POSITIONAL = new Set(['0,4', '4', '0,7', '5,10', '5,7', '8,10', '4,6', '6,8', '5', '0,10', '0,16', '0,19', '11,16']);
 const DATE_LIKE = /(date|birth|dtstr|datetime|asof|parts\[0\]|time|moment|updatedAt|createdAt|iso)/i;
 // ③ 的接收者:名字看得出是日期串,或是 .format(…) 的返回值
 const SPLIT_DATE_LIKE = /(date|birth|dtstr|dstr|datetime|asof|time|ymd|iso|\.format\()/i;
@@ -39,6 +40,9 @@ const NOW_ISO = /^new Date\(\)\.toISOString\(\)$/;
 const BASELINE = {
 	'components/comp/DateTime.js': 3,	// parse(…, 'YYYYMMDD' / 'YYYYMMDDHHMMSS'):调用方显式声明定宽纯数字格式;另 1 处 split('-') 在先剥掉前导负号之后
 	'utils/dateStrSafe.js': 99,	// 单源本身(认不出时的旧口径兜底)
+	'components/aianalysis/chat/ChatAssistOverlays.js': 2,	// 会话的更新时间(现代时间戳)
+	'components/dianji/reader/DianJiAskHistory.js': 1,	// 问答留下的时间(现代时间戳)
+	'utils/caseDefaultTitle.js': 2,	// 认早先那一版写进档案的缺省标题:那一版就是按字数截的,照它的写法比
 	'components/astro/indiaMain/prashnaPanels.js': 1,	// 时刻串 'HH:MM:SS' 取秒(定宽,不含年份;印占页卜卦面板)
 };
 
@@ -101,6 +105,7 @@ describe('日期串不许按固定位置切年 / 月日 / 日期段,不许整串
 		expect(positionalDateSlices("const a = list.slice(0, 4); const k = key.slice(4); const n = new Date().toISOString().slice(0, 10);")).toHaveLength(0);
 		expect(positionalDateSlices("const t = birth.slice(0, 10); const u = `${r.updatedAt}`.slice(0, 10);")).toHaveLength(2);
 		expect(positionalDateSlices("const a = d.date.replace(/-/g, '/'); const k = time.split(' ')[0].replace(/-/g, ''); const x = s.replace(/-/g, ' ');")).toHaveLength(2);
+		expect(positionalDateSlices("const t = hit.time.slice(0, 16); const u = r.date.slice(0, 16); const v = String(birth).substr(0, 19);")).toHaveLength(3);
 		// ③ 拆:日期串 / format 返回值的 split('-')
 		expect(positionalDateSlices("const d = fields.date.value.format('YYYY-MM-DD').split('-'); const e = dateStr.split('-'); const f = p.ymd.split(/-/);")).toHaveLength(3);
 		expect(positionalDateSlices("const a = range.split('-'); const b = ageRangeText.split('-');")).toHaveLength(0);

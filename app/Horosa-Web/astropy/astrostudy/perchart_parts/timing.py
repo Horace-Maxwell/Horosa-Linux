@@ -63,6 +63,23 @@ class TimingMixin:
         jd = self._apparentSunEvent(swe.swisseph.CALC_RISE, midnight.jd)
         return Datetime.fromJD(jd, self.zone) if jd is not None else None
 
+    def getMoonRiseSetTimes(self):
+        """当地这一天(零点到次日零点)里的月出 / 月落时刻文字:月面上缘 + 大气折射,与天文台同一定义。
+        月亮每天约晚 50 分钟,有的日子没有月出或没有月落;那时给空串。"""
+        out = {'moonRiseTime': '', 'moonSetTime': ''}
+        try:
+            if hasattr(swe, 'ensureEphePath'):
+                swe.ensureEphePath()
+            geopos = (float(self.pos.lon), float(self.pos.lat), 0.0)
+            start = Datetime(self.date, "00:00:00", self.zone).jd
+            for key, which in (('moonRiseTime', swe.swisseph.CALC_RISE), ('moonSetTime', swe.swisseph.CALC_SET)):
+                res, tret = swe.swisseph.rise_trans(start, swe.swisseph.MOON, which, geopos)
+                if res == 0 and tret and start < tret[0] < start + 1.0:
+                    out[key] = self._timeResult(Datetime.fromJD(tret[0], self.zone))['timeStr']
+        except Exception:
+            pass
+        return out
+
     def _computeSunRiseTime(self):
         if self._sunriseMode() == 'apparent':
             dt = self._apparentSunRise()

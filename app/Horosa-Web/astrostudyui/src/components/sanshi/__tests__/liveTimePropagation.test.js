@@ -27,7 +27,7 @@ describe('liveTimePropagation(时间即时传导·三式/遁甲同款语义)', (
 
 	it('② 三式:未起盘态绝不自动出盘(首盘必须显式)', () => {
 		// 中栏未起盘提示必须在(它是「首盘须显式」的可见证据)
-		expect(SANSHI).toMatch(/if\(!this\.state\.hasPlotted\)\{[\s\S]{0,120}?点击左侧.{0,4}起盘/);
+		expect(SANSHI).toMatch(/if\(!this\.state\.hasPlotted\)\{[\s\S]{0,40}?<CastStart /);
 		// 反向锚:绝不允许把 confirmed 直接当 true(那等于取消首盘显式门)
 		expect(SANSHI).not.toMatch(/const confirmed = true;/);
 	});
@@ -36,7 +36,7 @@ describe('liveTimePropagation(时间即时传导·三式/遁甲同款语义)', (
 		expect(DUNJIA).toContain('horosa_live_time_propagation_v1');
 		expect(DUNJIA).toMatch(/this\.setState\(\{ localFields \}, \(\)=>\{\s*\n\s*if\(this\.state\.hasPlotted\)\{\s*\n\s*this\.requestNongli\(localFields, true\);/);
 		// 未起盘提示在位
-		expect(DUNJIA).toMatch(/点击左侧.{0,4}起盘.{0,12}显示遁甲盘/);
+		expect(DUNJIA).toMatch(/if\(!this\.state\.hasPlotted\)\{[\s\S]{0,40}?<CastStart /);
 	});
 
 	it('④ 择日内嵌实例天然隔离:hasPlotted 是实例 state 而非模块级单例', () => {

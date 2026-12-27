@@ -20,7 +20,6 @@
  "revealOps": [
   "agent-on",
   "pref:<name>",
-  "collapse:<头文案子串>",
   "tab:<页签>",
   "modal:<锚>",
   "select:<锚>=<选项文案>",
@@ -62,8 +61,8 @@
    "file": "chat/AdvSectionNav.js",
    "anchor": "data-adv-nav",
    "kind": "button",
-   "instances": 7,
-   "values": "七分区",
+   "instances": 12,
+   "values": "七分类 + 行动能力五个子分类",
    "store": "ui",
    "consumers": [
     "components/aianalysis/chat/AdvSectionNav.js#jumpToSection"
@@ -74,6 +73,27 @@
    "l5": [
     "S79_adv_layout_tracks",
     "S152_pills_truth_ui"
+   ],
+   "reveal": [],
+   "desktop": false
+  },
+  {
+   "id": "pane.search",
+   "card": "pane",
+   "file": "chat/AdvSectionNav.js",
+   "anchor": "data-adv-search",
+   "kind": "text",
+   "instances": 1,
+   "values": "设置名 / 说明 / 别名",
+   "store": "ui",
+   "consumers": [
+    "components/aianalysis/chat/advContext.js#matchesAdv"
+   ],
+   "jest": [
+    "aiAdvancedLayout"
+   ],
+   "l5": [
+    "S79_adv_layout_tracks"
    ],
    "reveal": [],
    "desktop": false
@@ -168,9 +188,7 @@
     "S194n_mount_budget_default_auto",
     "S195n_big_budget_no_note"
    ],
-   "reveal": [
-    "collapse:细项"
-   ],
+   "reveal": [],
    "desktop": false
   },
   {
@@ -267,6 +285,29 @@
    ],
    "l5Twin": [
     "S109n_judge_slot_empty"
+   ],
+   "reveal": [
+    "radio:data-bestof-mode=angles"
+   ],
+   "desktop": false
+  },
+  {
+   "id": "row.reset",
+   "card": "adv-bestof",
+   "file": "chat/AdvCard.js",
+   "anchor": "data-adv-row-reset",
+   "kind": "button",
+   "instances": 1,
+   "values": "改过的行才出现",
+   "store": "uiPrefs:chatAssist.bestOf",
+   "consumers": [
+    "components/aianalysis/chat/BestOfPanel.js#writeBestOfPrefs"
+   ],
+   "jest": [
+    "aiAdvancedPane"
+   ],
+   "l5": [
+    "S116_bestof_cap_and_reset_ui"
    ],
    "reveal": [
     "radio:data-bestof-mode=angles"
@@ -1550,29 +1591,6 @@
    "desktop": false
   },
   {
-   "id": "agent.inlineCollapse",
-   "card": "adv-agent",
-   "file": "AgentAbilityPanel.js",
-   "anchor": "data-agent-inline-collapse",
-   "kind": "collapse",
-   "instances": 1,
-   "values": "categories|toolPolicy|trust",
-   "store": "ui",
-   "consumers": [],
-   "jest": [
-    "agentAbilityPanel"
-   ],
-   "l5": [
-    "S81_adv_agent_collapse_headers",
-    "S133_toolpolicy_deny_beats_allow_ui",
-    "S134_trust_records_ui"
-   ],
-   "reveal": [
-    "agent-on"
-   ],
-   "desktop": false
-  },
-  {
    "id": "agent.category",
    "card": "adv-agent",
    "file": "AgentAbilityPanel.js",
@@ -1599,8 +1617,7 @@
     "S157n_category_inherit_global_onrequest"
    ],
    "reveal": [
-    "agent-on",
-    "collapse:按类别收紧审批"
+    "agent-on"
    ],
    "desktop": false,
    "_note": "[D12·2026-09-08] 查询/外部/反问/界面四个纯读类别只认显式设置:每次确认=每次调用先问,只读=外部不出网·反问不弹·界面不动,查询照常;inherit/总档任何值对读工具零变化"
@@ -1637,8 +1654,7 @@
     "S66_tool_deny_by_name"
    ],
    "reveal": [
-    "agent-on",
-    "collapse:按工具名放行"
+    "agent-on"
    ],
    "desktop": false,
    "_note": "[P1·2026-09-08] 第二写入方:动作条「永久放行」把工具名并进 allow;[D13] deny 对本机 MCP 桥同样生效(tools/list 不列、tools/call 拒)"
@@ -1664,8 +1680,7 @@
     "S134n_trust_records_absent"
    ],
    "reveal": [
-    "agent-on",
-    "collapse:信任的档案"
+    "agent-on"
    ],
    "desktop": false
   },
@@ -1778,29 +1793,6 @@
    "l5Twin": [
     "S111n_orchestrate_slots_empty",
     "S37_orchestrate_two_techniques"
-   ],
-   "reveal": [
-    "agent-on"
-   ],
-   "desktop": false
-  },
-  {
-   "id": "agent.collapse",
-   "card": "adv-agent",
-   "file": "AgentAbilityPanel.js",
-   "anchor": "data-agent-collapse",
-   "kind": "collapse",
-   "instances": 1,
-   "values": "五子面板",
-   "store": "ui",
-   "consumers": [],
-   "jest": [
-    "agentAbilityPanel"
-   ],
-   "l5": [
-    "S81_adv_agent_collapse_headers",
-    "S137_mcp_switch_copy_rotate_mock",
-    "S153_persist_reload_sweep_ui"
    ],
    "reveal": [
     "agent-on"
@@ -2768,7 +2760,7 @@
    "reveal": [
     "agent-on",
     "pref:webSearch",
-    "select:data-web-search-engine=SearXNG(自建,无需 Key)"
+    "select:data-web-search-engine=SearXNG(自建，无需 Key)"
    ],
    "desktop": false
   },
@@ -3246,9 +3238,9 @@
    "card": "adv-agent-rules",
    "file": "AutomationRulesPanel.js",
    "anchor": "data-rule-toggle",
-   "kind": "button",
+   "kind": "switch",
    "instances": 1,
-   "values": "",
+   "values": "bool",
    "store": "idb:automation_rules",
    "consumers": [
     "utils/aiAgent/automation/ruleStore.js#saveRule"
@@ -3810,10 +3802,6 @@
    "file": "chat/ChatModelRoutesPanel.js"
   },
   {
-   "anchor": "data-layout",
-   "file": "chat/ChatModelRoutesPanel.js"
-  },
-  {
    "anchor": "data-route-grid",
    "file": "chat/ChatModelRoutesPanel.js"
   },
@@ -3831,6 +3819,10 @@
   },
   {
    "anchor": "data-route-row",
+   "file": "chat/ChatModelRoutesPanel.js"
+  },
+  {
+   "anchor": "data-route-open",
    "file": "chat/ChatModelRoutesPanel.js"
   },
   {
@@ -3887,6 +3879,10 @@
   },
   {
    "anchor": "data-skill-row",
+   "file": "chat/SkillPackPanel.js"
+  },
+  {
+   "anchor": "data-skill-builtin",
    "file": "chat/SkillPackPanel.js"
   },
   {

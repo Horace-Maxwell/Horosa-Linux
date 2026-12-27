@@ -51,6 +51,17 @@ describe('回收站与主库同进退', ()=>{
 		expect(window.localStorage.getItem(TRASH_KEY)).toBe(null);
 	});
 
+	test('🔴 只在内存时导出全量备份:回收站段取内存里的现值(本次运行删进回收站的那条在包里)', ()=>{
+		const { charts } = fresh();
+		const ub = require('../unifiedBackup');
+		charts.upsertLocalChart({ ...A });
+		breakMainStore();
+		charts.removeLocalChart(A.cid);
+		const m = ub.buildUnifiedBackupManifest();
+		expect(JSON.parse(m.trash.charts).map((r)=>r.cid)).toEqual([A.cid]);
+		expect(m.charts.charts.map((r)=>r.cid)).not.toContain(A.cid);
+	});
+
 	test('🔴 恢复时主库写不进:磁盘回收站那条保留(此前已被删掉 → 重启后两边都没有,记录丢失)', ()=>{
 		const { charts } = fresh();
 		charts.upsertLocalChart({ ...A });
@@ -132,7 +143,10 @@ describe('提示单源', ()=>{
 		charts.upsertLocalChart({ ...A, name: '甲2' });
 		const m2 = msgApi();
 		expect(notice.toastRecordWrite(m2, 'chart', '已保存')).toBe(false);
-		expect(m2.calls).toEqual([['warning', `已保存${notice.RECORD_NOT_PERSISTED_NOTE}`]]);
+		// 成功句与括注各一个节点(界面语言按整句换)
+		const flat = (x)=>(Array.isArray(x) ? x.map(flat).join('') : (x && x.props ? flat(x.props.children) : `${x == null ? '' : x}`));
+		expect(m2.calls.map(([k, t])=>[k, flat(t)])).toEqual([['warning', `已保存${notice.RECORD_NOT_PERSISTED_NOTE}`]]);
+		expect(m2.calls[0][1].map((x)=>x.props.children)).toEqual(['已保存', notice.RECORD_NOT_PERSISTED_NOTE]);
 	});
 
 	test('批量提示:部分配额失败 = 警告并写明条数;全部失败 = 报错;没有一律报成功', ()=>{
@@ -142,8 +156,7 @@ describe('提示单源', ()=>{
 		const m1 = msgApi();
 		notice.toastRecordBatch(m1, 'chart', r, (n)=>`已置顶 ${n} 条`);
 		expect(m1.calls[0][0]).toBe('warning');
-		expect(m1.calls[0][1]).toContain('已置顶 2 条');
-		expect(m1.calls[0][1]).toContain('另有 1 条');
+		expect(m1.calls[0][1].map((x)=>x.props.children)).toEqual(['已置顶 2 条', '另有 1 条因本地存储空间不足没有改成。']);
 		const m2 = msgApi();
 		notice.toastRecordBatch(m2, 'chart', { ok: 0, failed: 3 }, (n)=>`已置顶 ${n} 条`);
 		expect(m2.calls[0][0]).toBe('error');
@@ -159,11 +172,13 @@ describe('提示单源', ()=>{
 		expect(m1.calls[0][0]).toBe('error');
 		const m2 = msgApi();
 		notice.toastRecordImport(m2, 'chart', { imported: 3, failed: 0, dupSkipped: 1, total: 9 }, { label: '导入' });
-		expect(m2.calls).toEqual([['success', '导入完成：新增或替换 3 条，重复跳过 1 条，当前共 9 条']]);
+		// 一句一个节点(界面语言逐句换),这里把节点拼回原文比对
+		const flat = (x)=>(Array.isArray(x) ? x.map(flat).join('') : (x && x.props ? flat(x.props.children) : `${x == null ? '' : x}`));
+		expect(m2.calls.map(([k, t])=>[k, flat(t)])).toEqual([['success', '导入完成：新增或替换 3 条。重复跳过 1 条。当前共 9 条。']]);
 		// 名人库补丁按字段合并的另计;本机之后删掉的没带回如实写
 		const m3 = msgApi();
 		notice.toastRecordImport(m3, 'chart', { imported: 3, merged: 1, skippedDeleted: 2, failed: 0, total: 9 }, { label: '导入' });
-		expect(m3.calls).toEqual([['success', '导入完成：新增或替换 2 条，刷新已有记录的出生数据 1 条，本机在这份备份之后删掉的 2 条没有带回，当前共 9 条']]);
+		expect(m3.calls.map(([k, t])=>[k, flat(t)])).toEqual([['success', '导入完成：新增或替换 2 条。刷新已有记录的出生数据 1 条。本机在这份备份之后删掉的 2 条没有带回。当前共 9 条。']]);
 	});
 
 	test('判据只看存储模式:足迹类静默写失败留下的「最近写失败」不让一次没写入的去重命中误报', ()=>{

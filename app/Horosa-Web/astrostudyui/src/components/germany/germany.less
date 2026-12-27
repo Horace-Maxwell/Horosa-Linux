@@ -1,0 +1,1183 @@
+/* 量化盘:四个视图同一副三栏骨架(栅格 / 面板 / 信息卡用占星页那一套),这里只管本页自己的零件 */
+
+.xq-ger-root {
+	flex: 1 1 auto;
+	width: 100%;
+	min-width: 0;
+	height: 100%;
+	min-height: 0;
+}
+
+.xq-ger-view {
+	height: 100%;
+	min-height: 0;
+}
+
+.xq-ger-view[hidden] {
+	display: none;
+}
+
+/* 地点框:末尾的图标靠右,名字占满中间 */
+.horosa-workspace-shell .xq-ger .horosa-place-field > span:not(.xq-icon) {
+	flex: 1 1 auto;
+}
+
+/* ── 中栏 ── */
+.horosa-workspace-shell .xq-ger .xq-ger-stage {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.xq-ger-nav {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 0 34px;
+	padding: 10px 16px 0;
+}
+
+.xq-ger-nav button {
+	position: relative;
+	padding: 6px 2px 10px;
+	border: 0;
+	background: none;
+	color: var(--horosa-text-soft);
+	font-family: var(--horosa-font-ui);
+	font-size: var(--horosa-fs-title);
+	line-height: 1.3;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: color 0.18s ease;
+}
+
+.xq-ger-nav button:hover {
+	color: var(--horosa-text);
+}
+
+.xq-ger-nav button.is-active {
+	color: var(--horosa-accent-strong);
+}
+
+.xq-ger-nav button.is-active::after {
+	position: absolute;
+	right: 0;
+	bottom: 4px;
+	left: 0;
+	height: 2px;
+	border-radius: 2px;
+	background: var(--horosa-accent);
+	content: '';
+}
+
+.xq-ger-nav button:focus-visible,
+.xq-ger-tiles button:focus-visible,
+.xq-ger-row:focus-visible,
+.xq-ger-link:focus-visible {
+	outline: var(--horosa-focus-outline);
+	outline-offset: var(--horosa-focus-offset);
+	border-radius: 4px;
+}
+
+/* 中间是星盘时,盘面有自己的底色:中栏先铺一层同色的底,切换条下面不留一道色差 */
+.xq-ger.is-wheel .xq-ger-stage::before {
+	position: absolute;
+	inset: 0;
+	background: var(--horosa-astro-panel);
+	content: '';
+}
+
+:root[data-horosa-appearance='light'] .xq-ger.is-wheel .xq-ger-stage::before {
+	background: var(--horosa-surface-raised);
+}
+
+.xq-ger.is-wheel .xq-ger-stage > * {
+	position: relative;
+}
+
+.horosa-workspace-shell .xq-ger .xq-ger-board {
+	flex: 1 1 auto;
+	width: 100%;
+}
+
+.xq-ger-canvas {
+	flex: none;
+	line-height: 0;
+}
+
+.xq-ger-dial {
+	overflow: visible;
+	touch-action: none;
+	user-select: none;
+	text-rendering: geometricPrecision;
+	font-feature-settings: 'liga' 1, 'dlig' 1, 'calt' 1;
+}
+
+.xq-ger-dial:focus {
+	outline: none;
+}
+
+.xq-ger-dial:focus-visible .xq-ger-pointer polygon {
+	stroke: var(--horosa-text);
+	stroke-width: 2;
+}
+
+.xq-ger-dial .xq-ger-num {
+	font-variant-numeric: tabular-nums;
+}
+
+.xq-ger-dial .xq-ger-hub-deg,
+.xq-ger-deg {
+	font-family: var(--horosa-font-ui);
+	font-variant-numeric: tabular-nums;
+}
+
+.xq-ger-dial .xq-ger-hub-deg .is-mark,
+.xq-ger-deg i {
+	font-family: var(--horosa-font-ui);
+	font-style: normal;
+	font-weight: 300;
+}
+
+/* 盘下一行:左边叠了哪几层,右边复位 */
+.xq-ger-foot {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px 20px;
+	min-height: 40px;
+	padding: 2px 16px 10px;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.5;
+}
+
+.xq-ger-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 18px;
+}
+
+.xq-ger-legend span {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	white-space: nowrap;
+}
+
+.xq-ger-dot {
+	flex: none;
+	display: inline-block;
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+}
+
+.xq-ger-link {
+	padding: 2px 0;
+	border: 0;
+	background: none;
+	color: var(--horosa-accent-strong);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.5;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.xq-ger-link:hover {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.xq-ger-link:disabled {
+	color: var(--horosa-text-disabled);
+	text-decoration: none;
+	cursor: default;
+}
+
+/* ── 左栏零件 ── */
+.xq-ger-tiles {
+	display: grid;
+	gap: 6px;
+}
+
+.horosa-field-block + .xq-ger-tiles,
+.xq-ger-tiles + .horosa-field-block {
+	margin-top: 10px;
+}
+
+.xq-ger-tiles.is-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.xq-ger-tiles.is-3 { grid-template-columns: repeat(auto-fill, minmax(~"max(58px, calc((100% - 12px) / 3 - 1px))", 1fr)); }
+.xq-ger-tiles.is-4 { grid-template-columns: repeat(auto-fill, minmax(~"max(42px, calc((100% - 18px) / 4 - 1px))", 1fr)); }
+
+/* 日文片假名的名字两格放不下,会从词中间折断:一行一个 */
+:root[data-horosa-script='ja'] .xq-ger-tiles.is-2 { grid-template-columns: minmax(0, 1fr); }
+
+/* 六框的名字在英文、日文里比三分之一格长:英文两格一行、日文一行一个 */
+:root[data-horosa-script='en'] .xq-ger-layer-body .xq-ger-tiles.is-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+:root[data-horosa-script='ja'] .xq-ger-layer-body .xq-ger-tiles.is-3 { grid-template-columns: minmax(0, 1fr); }
+
+.xq-ger-tiles button {
+	min-width: 0;
+	min-height: 34px;
+	padding: 5px 4px;
+	border: 1px solid var(--horosa-border);
+	border-radius: 6px;
+	background: none;
+	color: var(--horosa-text);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.3;
+	cursor: pointer;
+	transition: border-color 0.18s ease, color 0.18s ease;
+}
+
+.xq-ger-tiles button:hover {
+	border-color: var(--horosa-border-strong);
+}
+
+.xq-ger-tiles button.is-active {
+	border-color: var(--horosa-accent);
+	background: var(--horosa-accent-soft);
+	color: var(--horosa-accent-strong);
+	font-weight: 600;
+}
+
+.horosa-workspace-shell .xq-ger .horosa-side-input-section .xq-side-section-body-inner > .horosa-field-grid + .horosa-field-block,
+.horosa-workspace-shell .xq-ger .horosa-side-input-section .xq-side-section-body-inner > .horosa-field-block + .horosa-field-grid {
+	margin-top: 14px;
+}
+
+.xq-ger-switch {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	min-height: 34px;
+	margin: 0;
+	padding: 4px 0;
+	color: var(--horosa-text);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.4;
+	cursor: pointer;
+}
+
+.xq-ger-switch + .xq-ger-switch,
+.xq-ger-layer + .xq-ger-layer {
+	border-top: 1px solid var(--horosa-border-soft);
+}
+
+.xq-ger-switch.is-disabled {
+	color: var(--horosa-muted);
+	cursor: default;
+}
+
+.xq-ger-switch-name {
+	display: flex;
+	flex: 1 1 auto;
+	align-items: center;
+	gap: 0 7px;
+	min-width: 0;
+}
+
+.xq-ger-switch-text {
+	display: flex;
+	flex: 1 1 auto;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 7px;
+	min-width: 0;
+}
+
+.xq-ger-switch-name small {
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-small);
+}
+
+/* 合盘那一层没有开关,名字直接起头:离上面的分隔线留出一行的间距 */
+.xq-ger-layer > .horosa-field-block {
+	padding: 10px 0 12px;
+}
+
+/* 叠盘的一层:开关一行,开了在下面调 */
+.xq-ger-layer-body {
+	display: grid;
+	gap: 8px;
+	padding: 2px 0 12px 16px;
+}
+
+.xq-ger-stepper {
+	display: grid;
+	grid-template-columns: 34px minmax(0, 1fr) 34px;
+	align-items: center;
+	gap: 6px;
+}
+
+.xq-ger-step {
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+	text-align: center;
+}
+
+.xq-ger-stepper .ant-btn {
+	min-width: 0;
+	padding: 0 8px;
+}
+
+.xq-ger-pair {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 6px;
+}
+
+.xq-ger-inline {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.6;
+}
+
+.xq-ger-inline b {
+	color: var(--horosa-text);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+/* ── 右栏 ── */
+/* 页签下面不再套一层框:卡片自己有边,外面再框一圈就是双层 */
+.horosa-workspace-shell .xq-ger .xq-ger-tabs.horosa-content-tabs > .ant-tabs-content-holder {
+	border: 0;
+	border-radius: 0;
+	background: none;
+	box-shadow: none;
+}
+
+/* 页签一行放不下(英文、日文)就折成两行,不收进省略号;下划线跟着各自那一行 */
+.horosa-workspace-shell .xq-ger .xq-ger-tabs.horosa-content-tabs > .ant-tabs-nav .ant-tabs-nav-list {
+	flex: 1 1 100%;
+	flex-wrap: wrap;
+	row-gap: 2px;
+	min-width: 0;
+	max-width: 100%;
+}
+
+.horosa-workspace-shell .xq-ger .xq-ger-tabs.horosa-content-tabs.xq-tabs.ant-tabs .ant-tabs-tab {
+	margin-right: 18px;
+}
+
+:root:is([data-horosa-script='en'], [data-horosa-script='ja']) .horosa-workspace-shell .xq-ger .xq-ger-tabs.horosa-content-tabs.xq-tabs.ant-tabs .ant-tabs-tab {
+	padding: 9px 0 5px;
+}
+
+.horosa-workspace-shell .xq-ger .xq-ger-tabs.horosa-content-tabs > .ant-tabs-nav .ant-tabs-ink-bar {
+	display: none;
+}
+
+.horosa-workspace-shell .xq-ger .xq-ger-tabs.horosa-content-tabs > .ant-tabs-nav .ant-tabs-tab-active::after {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	height: 2px;
+	border-radius: 999px;
+	background: var(--horosa-tab-ink);
+	content: "";
+}
+
+.xq-ger-side > .xq-ger-pane {
+	padding: 12px 14px 16px;
+}
+
+.xq-ger-pane {
+	display: grid;
+	align-content: start;
+	gap: 10px;
+	height: 100%;
+	min-width: 0;
+	padding: 2px 6px 16px 0;
+	overflow-x: hidden;
+	overflow-y: auto;
+}
+
+.xq-ger-card {
+	min-width: 0;
+}
+
+.xq-ger-card-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 10px;
+}
+
+.xq-ger-card-name {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+}
+
+.xq-ger-count {
+	flex: none;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-small);
+	font-variant-numeric: tabular-nums;
+}
+
+.xq-ger-note,
+.xq-ger-empty {
+	margin: 0;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.65;
+}
+
+.xq-ger-note {
+	margin: -4px 0 8px;
+	font-size: var(--horosa-fs-small);
+}
+
+.xq-ger-group {
+	display: flex;
+	align-items: baseline;
+	gap: 7px;
+	margin-top: 14px;
+	padding-bottom: 5px;
+	border-bottom: 1px solid var(--horosa-border);
+	color: var(--horosa-text);
+	font-size: var(--horosa-fs-body);
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+.xq-ger-card > .xq-ger-group:first-child,
+.xq-ger-card-head + .xq-ger-group,
+.xq-ger-card-head + div > .xq-ger-group:first-child,
+.xq-ger-note + div > .xq-ger-group:first-child,
+.xq-ger-note + .xq-ger-group {
+	margin-top: 0;
+}
+
+.xq-ger-group .xq-ger-dot {
+	align-self: center;
+}
+
+.xq-ger-group em {
+	margin-left: auto;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-small);
+	font-style: normal;
+	font-weight: 400;
+	font-variant-numeric: tabular-nums;
+}
+
+.xq-ger-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: ~"calc(100% + 16px)";
+	min-height: 34px;
+	margin: 0 -8px;
+	padding: 4px 8px;
+	border: 0;
+	position: relative;
+	background: none;
+	color: var(--horosa-text);
+	font-size: var(--horosa-fs-body-lg);
+	line-height: 1.5;
+	text-align: left;
+	cursor: pointer;
+}
+
+/* 分行细线与卡里的字左右对齐(整行为了悬停底色往外多出 8px) */
+.xq-ger-row::after {
+	position: absolute;
+	right: 8px;
+	bottom: 0;
+	left: 8px;
+	height: 1px;
+	background: var(--horosa-border-soft);
+	content: '';
+}
+
+.xq-ger-row:last-child::after,
+.xq-ger-row.is-active::after {
+	display: none;
+}
+
+.xq-ger-meaning:last-child {
+	border-bottom-color: transparent;
+}
+
+.xq-ger-term {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	margin-left: 8px;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-small);
+}
+
+.xq-ger-term .xq-ger-glyph {
+	font-size: var(--horosa-fs-body-lg);
+}
+
+.xq-ger-glyph.is-aspect {
+	color: var(--horosa-accent-strong);
+	font-weight: 600;
+}
+
+.xq-ger-glyph.is-aspect.is-hard {
+	color: var(--horosa-jx-xiong);
+}
+
+.xq-ger-row:hover {
+	background: var(--horosa-accent-soft);
+}
+
+.xq-ger-row.is-active {
+	background: var(--horosa-accent-soft);
+	color: var(--horosa-accent-strong);
+}
+
+.xq-ger-row-main {
+	display: flex;
+	flex: 1 1 auto;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 2px 7px;
+	min-width: 0;
+}
+
+.xq-ger-row-side,
+.xq-ger-row-sep {
+	flex: none;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.xq-ger-row-sep {
+	min-width: 46px;
+	text-align: right;
+}
+
+/* 误差的松紧:0.1° 以内加粗,0.5° 以外转淡 */
+.xq-ger-row-sep.is-tight,
+.xq-ger-row-sep.is-mid {
+	color: var(--horosa-text);
+}
+
+.xq-ger-row-sep.is-tight {
+	font-weight: 700;
+}
+
+.xq-ger-row.is-active .xq-ger-row-side,
+.xq-ger-row.is-active .xq-ger-row-sep {
+	color: inherit;
+}
+
+.xq-ger-op {
+	color: var(--horosa-text-soft);
+	font-style: normal;
+}
+
+.xq-ger-row.is-active .xq-ger-op {
+	color: inherit;
+}
+
+.xq-ger-glyph {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 20px;
+	height: 20px;
+	padding-bottom: 5px;       /* 星盘字体的字形整体偏低,垫高才与旁边的字对齐 */
+	font-family: 'ywastrochart';
+	font-size: var(--horosa-fs-title);
+	line-height: 1;
+}
+
+.xq-ger-glyph.is-text,
+.xq-ger-glyph.is-drawn {
+	padding-bottom: 0;
+}
+
+.xq-ger-glyph.is-text {
+	font-family: var(--horosa-font-ui);
+	font-size: var(--horosa-fs-small);
+	font-weight: 600;
+}
+
+/* 指针读数的头:一个大度数 */
+.xq-ger-axis {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 14px;
+}
+
+.xq-ger-axis-deg {
+	color: var(--horosa-text);
+	font-size: var(--horosa-fs-hero);
+	line-height: 1.2;
+}
+
+.xq-ger-axis > div {
+	display: inline-flex;
+	align-items: center;
+	gap: 14px;
+}
+
+.xq-ger-axis-signs {
+	display: inline-flex;
+	gap: 8px;
+	padding-bottom: 4px;
+	color: var(--horosa-accent-strong);
+	font-family: 'ywastrochart';
+	font-size: var(--horosa-fs-title);
+}
+
+.xq-ger-actions {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 14px;
+}
+
+/* 中点树:中间一根竖干,每一对挂在两边 */
+.xq-ger-trees {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+	gap: 20px 18px;
+}
+
+.xq-ger-tree-head {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	width: 100%;
+	padding: 2px 0 4px;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--horosa-text);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.5;
+	cursor: pointer;
+}
+
+.xq-ger-tree-head:hover,
+.xq-ger-tree-branch:hover {
+	background: var(--horosa-accent-soft);
+}
+
+.xq-ger-tree-head .xq-ger-glyph {
+	min-height: 26px;
+	font-size: var(--horosa-fs-display);
+}
+
+.xq-ger-tree-head .xq-ger-glyph.is-text {
+	font-size: var(--horosa-fs-title-sm);
+}
+
+.xq-ger-tree-head small {
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-small);
+}
+
+.xq-ger-tree-head small span {
+	margin-right: 6px;
+}
+
+.xq-ger-tree-head.is-hub,
+.xq-ger-tree-head.is-hub small {
+	color: var(--horosa-accent-strong);
+}
+
+.xq-ger-tree-branch {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr);
+	align-items: center;
+	width: 100%;
+	min-height: 30px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--horosa-text);
+	cursor: pointer;
+}
+
+.xq-ger-tree-branch > span:first-child {
+	text-align: right;
+}
+
+.xq-ger-tree-branch > span:last-child {
+	text-align: left;
+}
+
+.xq-ger-tree-branch > i {
+	position: relative;
+	align-self: stretch;
+	border-top: 0;
+	background:
+		linear-gradient(var(--horosa-border-strong), var(--horosa-border-strong)) center / 1px 100% no-repeat,
+		linear-gradient(var(--horosa-border-strong), var(--horosa-border-strong)) center / 22px 1px no-repeat;
+}
+
+.xq-ger-tree-branch:last-child > i {
+	background:
+		linear-gradient(var(--horosa-border-strong), var(--horosa-border-strong)) center top / 1px 50% no-repeat,
+		linear-gradient(var(--horosa-border-strong), var(--horosa-border-strong)) center / 22px 1px no-repeat;
+}
+
+.xq-ger-tree-branch.is-active {
+	color: var(--horosa-accent-strong);
+}
+
+/* 校时 / 到期:表单一行 */
+.xq-ger-form {
+	display: grid;
+	gap: 10px;
+}
+
+.xq-ger-event {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 96px 32px;
+	gap: 6px;
+	padding-bottom: 10px;
+	border-bottom: 1px solid var(--horosa-border-soft);
+}
+
+.xq-ger-event > .xq-input {
+	grid-column: ~"1 / 3";
+}
+
+.xq-ger-event-del {
+	align-self: center;
+	grid-row: 1;
+	grid-column: 3;
+}
+
+/* 到期表的间距:倍数单独占一格,度数才对得齐 */
+.xq-ger-arc {
+	font-variant-numeric: tabular-nums;
+}
+
+.xq-ger-arc small {
+	display: inline-block;
+	width: 26px;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-small);
+}
+
+/* 虚星一条 / 词典一条 */
+.xq-ger-entry {
+	padding: 10px 0;
+	border-bottom: 1px solid var(--horosa-border-soft);
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.65;
+}
+
+.xq-ger-entry:last-child {
+	border-bottom: 0;
+	padding-bottom: 0;
+}
+
+.xq-ger-entry-name {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 2px 8px;
+	color: var(--horosa-text);
+	font-size: var(--horosa-fs-body-lg);
+	font-weight: 600;
+}
+
+.xq-ger-entry-name small {
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-small);
+	font-weight: 400;
+}
+
+/* 表(到期 / 赤纬 / 落宫 / 应期):全站表格皮,只收窄内衬 */
+.xq-ger-table {
+	margin: 0 -6px;
+}
+
+.horosa-workspace-shell .xq-ger-table .ant-table-tbody > tr {
+	cursor: pointer;
+}
+
+.horosa-workspace-shell .xq-ger-table .ant-table-thead > tr > th,
+.horosa-workspace-shell .xq-ger-table .ant-table-tbody > tr > td {
+	padding: 7px 6px;
+	font-variant-numeric: tabular-nums;
+}
+
+.horosa-workspace-shell .xq-ger-table .ant-table-thead > tr > th {
+	white-space: nowrap;
+}
+
+/* 英文、日文的表头比中文长得多:照词折成两行,不把右边的列顶出卡外 */
+:root[data-horosa-script='en'] .horosa-workspace-shell .xq-ger-table .ant-table-thead > tr > th,
+:root[data-horosa-script='ja'] .horosa-workspace-shell .xq-ger-table .ant-table-thead > tr > th {
+	white-space: normal;
+	line-height: 1.35;
+	vertical-align: bottom;
+}
+
+:root[data-horosa-script='en'] .horosa-workspace-shell .xq-ger-table.is-static .ant-table-thead > tr > th,
+:root[data-horosa-script='en'] .horosa-workspace-shell .xq-ger-table.is-static .ant-table-tbody > tr > td {
+	padding-right: 4px;
+	padding-left: 4px;
+}
+
+/* 日文名目长(ドラゴンヘッド):说明性的小表收一档字号,名字才写得成一行 */
+:root[data-horosa-script='ja'] .horosa-workspace-shell .xq-ger-table.is-static .ant-table-thead > tr > th,
+:root[data-horosa-script='ja'] .horosa-workspace-shell .xq-ger-table.is-static .ant-table-tbody > tr > td {
+	padding-right: 4px;
+	padding-left: 4px;
+	font-size: var(--horosa-fs-small);
+}
+
+.horosa-workspace-shell .xq-ger-table .ant-table-tbody > tr.is-due > td {
+	color: var(--horosa-accent-strong);
+	font-weight: 600;
+}
+
+.horosa-workspace-shell .xq-ger-table .ant-table-tbody > tr.is-active > td {
+	background: var(--horosa-accent-soft);
+}
+
+/* 只看不点的表 */
+.horosa-workspace-shell .xq-ger-table.is-static .ant-table-tbody > tr {
+	cursor: default;
+}
+
+/* 行星、小行星与虚点、四轴之间加重一道线 */
+.horosa-workspace-shell .xq-ger-table .ant-table-tbody > tr.is-group > td {
+	border-top: 1px solid var(--horosa-border-strong);
+}
+
+.xq-ger-cell > .xq-ger-glyph {
+	min-width: 24px;
+}
+
+.xq-ger-cell > span:not(.xq-ger-glyph) + .xq-ger-glyph {
+	min-width: 18px;
+}
+
+.xq-ger-cell.is-strong {
+	font-weight: 600;
+}
+
+/* 左栏里的一行事实:名字在左,值靠右 */
+.xq-ger-fact {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 2px 8px;
+	margin-top: 10px;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+}
+
+.xq-ger-fact b {
+	margin-left: auto;
+	color: var(--horosa-text);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.xq-ger-fact small {
+	font-size: var(--horosa-fs-small);
+}
+
+/* ── 辅盘换算盘 ── */
+.xq-aux-square {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 100%;
+	min-width: 0;
+	min-height: 0;
+}
+
+.xq-aux-muted {
+	color: var(--horosa-text-soft);
+}
+
+.xq-aux-num {
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.xq-aux-stack {
+	display: inline-flex;
+	flex-direction: column;
+	gap: 2px;
+	word-break: keep-all;
+}
+
+.xq-aux-arrow {
+	margin: 0 4px;
+}
+
+.xq-aux-stack.is-end {
+	align-items: flex-end;
+}
+
+.xq-aux-stack small {
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-small);
+}
+
+/* 四派对照表 */
+.xq-ger-schools .ant-table-cell {
+	white-space: normal;
+}
+
+/* 中点盘上的连线(盖在盘面上,不挡点击) */
+.xq-ger-overlay {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+
+.xq-ger-overlay svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+.xq-ger-tip {
+	position: absolute;
+	z-index: 6;
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	padding: 5px 11px;
+	border: 1px solid var(--horosa-border);
+	border-radius: 6px;
+	background: var(--horosa-surface-solid);
+	color: var(--horosa-text);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.5;
+	white-space: nowrap;
+	pointer-events: none;
+}
+
+/* 六框并看 */
+.xq-ger-six {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(~"max(180px, calc((100% - 28px) / 3 - 1px))", 1fr));
+	gap: 10px 14px;
+	width: 100%;
+}
+
+.xq-ger-six button {
+	display: grid;
+	justify-items: center;
+	gap: 2px;
+	padding: 8px 4px;
+	border: 1px solid transparent;
+	border-radius: 8px;
+	background: none;
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+	cursor: pointer;
+}
+
+.xq-ger-six button:hover {
+	border-color: var(--horosa-border);
+}
+
+.xq-ger-six button.is-active {
+	border-color: var(--horosa-accent);
+	color: var(--horosa-accent-strong);
+}
+
+.xq-ger-house {
+	display: inline-block;
+	min-width: 22px;
+	text-align: center;
+}
+
+.xq-ger-house.is-corner {
+	color: var(--horosa-accent-strong);
+	font-weight: 700;
+}
+
+.xq-ger-meaning {
+	margin: 0;
+	padding: 6px 0 12px;
+	border-bottom: 1px solid var(--horosa-border-soft);
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.7;
+}
+
+.xq-ger-meaning span {
+	display: block;
+	font-variant-numeric: tabular-nums;
+}
+
+.xq-ger-error {
+	margin: 0;
+	color: var(--horosa-jx-xiong);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.6;
+}
+
+.xq-ger-key {
+	color: var(--horosa-accent-strong);
+	font-size: var(--horosa-fs-small);
+	font-weight: 600;
+}
+
+.xq-ger-filter {
+	margin-bottom: 10px;
+}
+
+.xq-ger-more {
+	margin-top: 10px;
+}
+
+.xq-ger-after {
+	margin-top: 6px;
+}
+
+.xq-ger-field-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 10px;
+}
+
+.xq-ger-row.is-static {
+	cursor: default;
+}
+
+.xq-ger-row.is-static:hover {
+	background: none;
+}
+
+.xq-ger-axis-deg.is-small {
+	font-size: var(--horosa-fs-heading);
+}
+
+.xq-ger-cell {
+	display: inline-flex;
+	vertical-align: middle;
+	align-items: center;
+	gap: 6px;
+	min-height: 22px;
+	word-break: keep-all;      /* 中文名不拆开;英文名可以在空格处换行 */
+}
+
+/* 日文的星名是一长串片假名,没有空格:允许从中间换行,不然撑出卡外 */
+:root[data-horosa-script='ja'] .xq-ger-cell { word-break: normal; }
+.xq-ger-cell.is-nowrap { white-space: nowrap; }
+/* 头一列的星名留够七个假名的宽(アセンダント、ドラゴンヘッド 不断成两截),更长的照旧折行 */
+:root[data-horosa-script='ja'] .xq-ger-table.is-static td:first-child .xq-ger-cell > .xq-ger-glyph:first-child + span { min-width: 7.1em; }
+:root[data-horosa-script='ja'] .horosa-workspace-shell .xq-ger-table.is-static .ant-table-thead > tr > th { padding-right: 4px; padding-left: 4px; word-break: keep-all; }
+
+/* 英文星座名长(Sagittarius):右栏窄时名字与度数各占一行,不把表顶出卡外裁掉 */
+:root[data-horosa-script='en'] .horosa-workspace-shell .xq-ger-table.is-static .xq-ger-cell { flex-wrap: wrap; gap: 0 6px; }
+:root[data-horosa-script='en'] .horosa-workspace-shell .xq-ger-table.is-static .xq-aux-stack.is-end .xq-ger-cell { justify-content: flex-end; }
+/* 头一列是「符号 + 星名」:星名在符号旁边折行,不整个掉到符号下面(Lot of Fortune) */
+:root[data-horosa-script='en'] .horosa-workspace-shell .xq-ger-table.is-static td:first-child .xq-ger-cell { flex-wrap: nowrap; }
+:root[data-horosa-script='en'] .horosa-workspace-shell .xq-ger-table.is-static td:first-child .xq-ger-cell > span { min-width: 0; }
+
+.xq-ger-orbit {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 14px;
+	margin: 0;
+}
+
+.xq-ger-orbit div {
+	display: inline-flex;
+	gap: 6px;
+}
+
+.xq-ger-orbit dt {
+	color: var(--horosa-text-soft);
+	font-weight: 400;
+}
+
+.xq-ger-orbit dd {
+	margin: 0;
+	color: var(--horosa-text);
+	font-variant-numeric: tabular-nums;
+}
+
+/* ── 图形星历 ── */
+.xq-ger-plot-frame {
+	fill: none;
+	stroke: var(--horosa-border-strong);
+}
+
+.xq-ger-plot-grid {
+	stroke: var(--horosa-border-soft);
+}
+
+.xq-ger-plot-tick {
+	fill: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+	font-variant-numeric: tabular-nums;
+}
+
+.xq-ger-plot-hit {
+	stroke: transparent;
+}
+
+.xq-ger-plot-dot {
+	fill: var(--horosa-accent);
+	stroke: var(--horosa-surface-solid);
+	cursor: pointer;
+}
+
+.xq-ger-plot-mark {
+	fill: none;
+	stroke: var(--horosa-accent);
+	stroke-width: 1.6;
+	pointer-events: none;
+}
+
+.xq-ger-plot-mark line {
+	stroke-dasharray: 5 5;
+}
+
+.xq-ger-line {
+	display: inline-block;
+	width: 24px;
+	border-top: 2px solid var(--horosa-text-soft);
+}
+
+.xq-ger-line.is-dash {
+	border-top-style: dashed;
+}
+
+.xq-ger-age {
+	display: inline-block;
+	min-width: 58px;
+	margin-left: 8px;
+	color: var(--horosa-text);
+	font-weight: 600;
+	text-align: right;
+}

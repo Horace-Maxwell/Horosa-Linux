@@ -1,0 +1,356 @@
+// 推运总表:一步运一段、一年一行。列宽只在这里定;中栏按宽窄换排法(stage 上的 is-wide / is-roomy / is-mid / is-narrow)。
+@hair: 1px solid var(--horosa-border-soft, var(--horosa-border));
+
+.shus-scroll { position: relative; }
+/* 贴顶的表头要实底:与中栏底色同一色 */
+.shus-stage { --shus-ground: var(--horosa-chart-ground); }
+
+.shus-lt { --lt-gap: 8px; }
+.shus-lt-top {
+	position: sticky;
+	z-index: 3;
+	top: 0;
+	margin: 0 -18px;
+	padding: 0 18px;
+	border-bottom: 1px solid var(--horosa-border);
+	background: var(--shus-ground);
+}
+.shus-lt-jumps {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 0 18px;
+	padding: 10px 0 8px;
+	> .xq-text-action { grid-column: 2; }
+}
+/* 时间条:一步运一段,段宽按年数;横条的颜色是这一步的吉凶,点是今年 */
+.shus-life { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.shus-life-part { display: flex; flex: 1 1 0; align-items: flex-start; gap: 10px; min-width: 0; }
+.shus-life-name { flex: none; padding: 3px 0; color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); line-height: 18px; white-space: nowrap; }
+.shus-life-segs {
+	display: flex;
+	flex: 1 1 0;
+	flex-wrap: wrap;
+	gap: 4px 3px;
+	min-width: 0;
+	> button {
+		display: flex;
+		flex: 1 1 0;
+		flex-direction: column;
+		gap: 4px;
+		min-width: max-content;
+		padding: 3px 4px 4px;
+		border: 0;
+		border-radius: 6px;
+		background: none;
+		color: var(--horosa-text-soft);
+		font: inherit;
+		font-size: var(--horosa-fs-body);
+		font-variant-numeric: tabular-nums;
+		line-height: 18px;
+		text-align: center;
+		white-space: nowrap;
+		cursor: pointer;
+		> i { position: relative; display: block; height: 3px; border-radius: 2px; background: var(--horosa-border-strong); }
+		> i.is-ji { background: var(--horosa-jx-ji); }
+		> i.is-xiong { background: var(--horosa-jx-xiong); }
+		> i > b { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border: 2px solid var(--shus-ground); border-radius: 50%; background: var(--horosa-accent-strong); }
+		> small { display: none; color: var(--horosa-muted); font-size: var(--horosa-fs-small); line-height: 15px; }
+		&:hover { background: var(--horosa-accent-soft); color: var(--horosa-text); }
+		&.is-at { background: var(--horosa-accent-soft); color: var(--horosa-text); font-weight: 600; }
+		&.is-now { color: var(--horosa-accent-strong); }
+		&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: -1px; }
+	}
+}
+.shus-stage.is-wide {
+	.shus-life { flex-direction: row; gap: 20px; }
+	.shus-life-segs > button > small { display: block; }
+}
+/* 窄:先天 / 后天写在各自那一排的上面,「回到今年」与第一排的名目同一行 */
+.shus-stage.is-narrow {
+	.shus-lt-jumps { position: relative; grid-template-columns: minmax(0, 1fr); > .xq-text-action { grid-column: 1; justify-self: end; } }
+	.shus-lt-jumps.has-parts > .xq-text-action { position: absolute; top: 10px; right: 0; }
+	.shus-life-part { flex-direction: column; align-items: stretch; gap: 0; }
+	.shus-life-segs { flex: none; }
+	.shus-life-segs > button { padding: 1px 2px 4px; }
+}
+.shus-lt-note { padding: 0 0 10px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); line-height: 1.8; text-wrap: pretty; }
+
+/* ── 一行 ── */
+.shus-lt-row {
+	position: relative;
+	display: grid;
+	align-items: baseline;
+	column-gap: var(--lt-gap);
+	padding: 3px 0;
+	border-bottom: @hair;
+	font-size: var(--horosa-fs-body);
+	line-height: 1.5;
+	> div { min-width: 0; }
+	&.is-able { cursor: pointer; }
+	&.is-able:hover { background: var(--horosa-accent-soft); box-shadow: -18px 0 0 var(--horosa-accent-soft), 18px 0 0 var(--horosa-accent-soft); }
+	&.is-head {
+		align-items: start;
+		padding: 6px 0;
+		border-top: @hair;
+		border-bottom: 0;
+		color: var(--horosa-text-soft);
+		font-size: var(--horosa-fs-small);
+		line-height: 1.4;
+	}
+}
+.shus-lt-btn {
+	display: block;
+	width: 100%;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-variant-numeric: inherit;
+	text-align: inherit;
+	cursor: pointer;
+	&:focus { outline: none; }
+	/* 行首一枚小箭头:合着朝右,开了朝下 */
+	&::before {
+		content: '';
+		position: absolute;
+		top: 11px;
+		left: -13px;
+		width: 5px;
+		height: 5px;
+		border-top: 1px solid var(--horosa-muted);
+		border-right: 1px solid var(--horosa-muted);
+		transform: rotate(45deg);
+		transition: transform 140ms, border-color 140ms;
+	}
+	&:focus-visible::after { content: ''; position: absolute; inset: 0 -18px; outline: var(--horosa-focus-outline); outline-offset: -2px; pointer-events: none; }
+}
+.shus-lt-btn[aria-expanded='true']::before { top: 9px; border-color: var(--horosa-accent); transform: rotate(135deg); }
+.shus-lt-row.is-able:hover .shus-lt-btn::before { border-color: var(--horosa-accent); }
+
+/* 今年这一行 */
+.shus-lt-item.is-now > .shus-lt-row:not(.is-step) {
+	background: var(--horosa-accent-soft);
+	box-shadow: -18px 0 0 var(--horosa-accent-soft), 18px 0 0 var(--horosa-accent-soft);
+	.shus-c-age, .shus-c-year, .shus-c-gz { color: var(--horosa-accent-strong); font-weight: 600; }
+}
+
+/* 一步运的小标题 */
+.shus-lt-group + .shus-lt-group { margin-top: 8px; }
+.shus-lt-row.is-step {
+	padding: 7px 0 4px;
+	border-bottom-color: var(--horosa-border-strong);
+	font-size: var(--horosa-fs-body-lg);
+	.shus-lt-btn::before { top: 16px; }
+	.shus-lt-btn[aria-expanded='true']::before { top: 14px; }
+}
+.shus-c-lead {
+	grid-area: lead;
+	.shus-lt-btn, & { font-variant-numeric: tabular-nums; }
+	b { margin-right: 8px; font-size: var(--horosa-fs-title-sm); font-weight: 500; }
+	.shus-lead-age { color: var(--horosa-accent-strong); white-space: nowrap; }
+	.shus-lead-year { margin-left: 10px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); white-space: nowrap; }
+}
+
+/* ── 各列 ── */
+.shus-c-age { grid-area: age; white-space: nowrap; }
+.shus-c-year { grid-area: year; white-space: nowrap; }
+.shus-c-gz { grid-area: gz; white-space: nowrap; }
+.shus-c-jie { grid-area: jie; color: var(--horosa-text-soft); font-size: var(--horosa-fs-small); white-space: nowrap; }
+.shus-c-mon { grid-area: mon; white-space: nowrap; }
+.shus-c-gua { grid-area: gua; }
+.shus-c-yao { grid-area: yao; white-space: nowrap; }
+.shus-c-ji { grid-area: ji; }
+.shus-c-text { grid-area: text; }
+.shus-c-li { grid-area: li; }
+.shus-c-no1 { grid-area: no1; }
+.shus-c-shun { grid-area: shun; }
+.shus-c-no2 { grid-area: no2; }
+.shus-c-ni { grid-area: ni; }
+.shus-c-no { grid-area: no; }
+.shus-c-si { grid-area: si; }
+.shus-c-mark { grid-area: mark; }
+.shus-c-letter { grid-area: letter; }
+.shus-c-da { grid-area: da; }
+.shus-c-xiao { grid-area: xiao; }
+.shus-c-sum { grid-area: sum; }
+.shus-c-r45 { grid-area: r45; }
+.shus-c-r12 { grid-area: r12; }
+.shus-lt-row:not(.is-head) {
+	> .shus-c-gz, > .shus-c-gua, > .shus-c-yao, > .shus-c-text, > .shus-c-shun, > .shus-c-ni, > .shus-c-mon, > .shus-c-da, > .shus-c-xiao, > .shus-c-si { font-size: var(--horosa-fs-body-lg); }
+	> .shus-c-text { font-size: var(--horosa-fs-body); }
+	> .shus-c-no, > .shus-c-no1, > .shus-c-no2 { color: var(--horosa-accent-strong); }
+}
+.shus-lt .shus-clause.is-bare { margin-right: 0.5em; }
+.shus-lt-row:not(.is-head):not(.is-step) > .shus-c-text .shus-clause:last-child { margin-right: 8px; }
+.shus-ji { color: var(--horosa-jx-ji); }
+.shus-xiong { color: var(--horosa-jx-xiong); }
+.shus-ping { color: var(--horosa-text-soft); }
+/* 一步大限:爻辞写满余下的格子,阴阳年数靠右 */
+.shus-lt-row.is-step .shus-c-text { display: flex; justify-content: space-between; gap: 12px; > :last-child { flex: none; color: var(--horosa-text-soft); font-family: var(--horosa-font-ui); } }
+/* 对命卦的关系、旺衰:跟在爻辞旁边的小字 */
+.shus-rel { display: inline-block; margin-right: 8px; color: var(--horosa-text-soft); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-small); white-space: nowrap; &.is-bad { color: var(--horosa-jx-xiong); } }
+.shus-ws { display: inline-block; min-width: 40px; margin-right: 6px; color: var(--horosa-text-soft); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-body); white-space: nowrap; }
+
+/* 理数六格:天元 地元 化工 | 反天 反地 反化,每格「含藏覆」各占一个字位;正反两组隔一道细线 */
+.shus-li {
+	display: grid;
+	--li: 36px;
+	grid-template-columns: repeat(3, var(--li)) calc(var(--li) + 12px) repeat(2, var(--li));
+	justify-content: space-between;
+	font-size: var(--horosa-fs-small);
+	align-items: baseline;
+	> span { min-width: 0; white-space: nowrap; &::before { content: '\200b'; } }   // 空着的格也有一条基线,整行才对得齐
+	> span:nth-child(n+4) { color: var(--horosa-muted); }
+	> span:nth-child(4) { padding-left: 12px; }
+	.shus-lt-row.is-head & > span:nth-child(4) { position: relative; &::after { content: ''; position: absolute; top: 2px; bottom: 2px; left: 3px; width: 1px; background: var(--horosa-border-strong); } }
+	.shus-lt-row.is-head & > span:nth-child(n+4) { color: inherit; }
+	b { display: block; color: var(--horosa-accent-strong); font-weight: 600; }
+	i { display: inline-block; width: 12px; font-style: normal; text-align: center; }
+	i.is-off { color: var(--horosa-muted); opacity: 0.5; }
+}
+/* 图例:三个字各是什么 */
+.shus-li-key {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 18px;
+	margin: 0;
+	> span:first-child { color: var(--horosa-text); }
+	> span > i { display: inline-block; min-width: 22px; margin-right: 6px; padding: 0 4px; border: 1px solid var(--horosa-border-strong); border-radius: 4px; color: var(--horosa-text); font-size: var(--horosa-fs-small); font-style: normal; line-height: 18px; text-align: center; }
+}
+
+/* ── 河洛 ── */
+.shus-lt.is-heluo .shus-lt-row {
+	grid-template-columns: 24px 34px 28px 74px 56px 28px 24px minmax(0, 1fr) 246px;
+	grid-template-areas: 'age year gz jie gua yao ji text li';
+	&.is-step { grid-template-areas: 'lead lead lead lead gua yao ji text text'; }
+}
+.shus-lt.is-heluo .shus-lt-sub .shus-lt-row { grid-template-areas: 'mon mon gz jie gua yao ji text li'; }
+.shus-stage.is-wide .shus-lt { --lt-gap: 14px; }
+.shus-stage.is-wide .shus-lt.is-heluo .shus-lt-row { grid-template-columns: 26px 38px 32px 78px 66px 34px 28px minmax(0, 1fr) 264px; }
+.shus-stage.is-wide .shus-lt-row:not(.is-head) > .shus-c-text { font-size: var(--horosa-fs-body-lg); }
+.shus-stage.is-mid, .shus-stage.is-narrow {
+	.shus-lt.is-heluo .shus-lt-row {
+		grid-template-columns: 24px 34px 28px 74px 56px 28px 24px minmax(0, 1fr);
+		grid-template-areas: 'age year gz jie gua yao ji li' '. . text text text text text text';
+		&.is-head { grid-template-areas: 'age year gz jie gua yao ji li' '. . text text text text text li'; }
+		&.is-step { grid-template-areas: 'lead lead lead lead gua yao ji text'; }
+	}
+	.shus-lt.is-heluo .shus-lt-sub .shus-lt-row { grid-template-areas: 'mon mon gz jie gua yao ji li' '. . text text text text text text'; &.is-head { grid-template-areas: 'mon mon gz jie gua yao ji li' '. . text text text text text li'; } }
+}
+.shus-stage.is-narrow .shus-lt.is-heluo .shus-lt-row {
+	grid-template-columns: 24px 34px 28px 74px 56px 28px minmax(24px, 1fr);
+	&, &.is-head { grid-template-areas: 'age year gz jie gua yao ji' '. text text text text text text' '. li li li li li li'; }
+	&.is-step { grid-template-areas: 'lead lead lead lead gua yao ji' '. text text text text text text'; }
+}
+.shus-stage.is-narrow .shus-lt.is-heluo .shus-lt-sub .shus-lt-row { &, &.is-head { grid-template-areas: 'mon mon gz jie gua yao ji' '. text text text text text text' '. li li li li li li'; } }
+
+/* ── 参评:顺、逆两条并排 ── */
+.shus-lt.is-canping .shus-lt-row {
+	grid-template-columns: 44px 56px 66px 36px minmax(0, 1fr) 36px minmax(0, 1fr);
+	grid-template-areas: 'age year gz no1 shun no2 ni';
+	&.is-step { grid-template-areas: 'lead lead lead no1 shun no2 ni'; .shus-c-text { grid-row: 1; grid-column: ~"4 / -1"; color: var(--horosa-text-soft); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-body); } }
+}
+/* 窄:顺一行、逆一行,条文写得开 */
+.shus-stage.is-narrow .shus-lt.is-canping .shus-lt-row {
+	&, &.is-head { grid-template-columns: 28px 38px 34px 40px minmax(0, 1fr); grid-template-areas: 'age year gz no1 shun' '. . . no2 ni'; }
+	&.is-step { grid-template-areas: 'lead lead lead no1 shun' 'lead lead lead no2 ni'; .shus-c-text { grid-row: 1; grid-column: ~"4 / -1"; } }
+}
+
+/* ── 正传铁板、大定 ── */
+.shus-c-sui { grid-area: sui; }
+.shus-c-end { grid-area: end; }
+.shus-lt.is-tieban .shus-lt-row {
+	grid-template-columns: 30px 40px 40px 44px 34px 34px 52px minmax(0, 1fr);
+	grid-template-areas: 'age year gz si mark letter no text';
+	&.is-step { grid-template-areas: 'lead lead lead lead lead lead lead lead'; }
+}
+.shus-stage.is-narrow .shus-lt.is-tieban .shus-lt-row.is-step { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'lead'; }   /* 一步大限只有题头一格:八列的定宽合起来比窄栏还宽 */
+.shus-stage.is-narrow .shus-lt.is-tieban .shus-lt-row:not(.is-step) { grid-template-columns: 30px 40px 40px 44px 34px 34px minmax(0, 1fr); grid-template-areas: 'age year gz si mark letter no' '. text text text text text text'; }
+.shus-lt.is-dading .shus-lt-row {
+	grid-template-columns: 34px 48px repeat(3, minmax(~"min(48px, 9%)", 1fr)) repeat(3, minmax(0, 1.1fr)) minmax(0, 1.2fr);
+	grid-template-areas: 'age year sui da xiao sum r45 r12 end';
+	&.is-step { grid-template-areas: 'lead lead lead lead lead lead lead lead lead'; }
+}
+.shus-lt-row:not(.is-head) > .shus-c-sui { font-size: var(--horosa-fs-body-lg); }
+
+/* ── 展开的细目 ── */
+.shus-lt-more { padding: 18px 0 26px; border-bottom: 1px solid var(--horosa-border-strong); &[hidden] { display: none; } }
+.shus-pairmore { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 36px; margin-bottom: 16px; }
+.shus-stage.is-narrow .shus-pairmore { grid-template-columns: minmax(0, 1fr); }
+.shus-lt-more .shus-lt-more { padding: 16px 0 22px; }
+.shus-lt-sub {
+	margin-top: 22px;
+	h4 { margin: 0 0 4px; font-size: var(--horosa-fs-title-sm); font-weight: 500; }
+	.shus-lt-row.is-head { border-bottom: 1px solid var(--horosa-border-strong); }
+}
+.shus-yao { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 36px; }
+.shus-yao-head {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	margin-bottom: 12px;
+	h4 { margin: 0; font-size: var(--horosa-fs-title); font-weight: 500; line-height: 1.5; > span + span { margin-left: 8px; } }
+	p { margin: 0; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); }
+}
+.shus-yao-verse {
+	margin: 0;
+	font-size: var(--horosa-fs-title-lg);
+	line-height: 1.7;
+	&.is-missing { color: var(--horosa-muted); font-family: inherit; font-size: var(--horosa-fs-body); }
+}
+.shus-lt-more .shus-poem { max-width: none; margin: 10px 0 0; text-align: left; font-size: var(--horosa-fs-title-sm); line-height: 1.8; text-wrap: wrap; }
+.shus-lt-more .shus-acts { justify-content: flex-start; margin-top: 12px; }
+.shus-lt-more .shus-facts > div { grid-template-columns: 72px minmax(0, 1fr); gap: 2px 14px; padding: 7px 0; }
+.shus-lt-more .shus-facts > div:first-child { padding-top: 0; }
+.shus-lt-more .shus-facts dd { font-size: var(--horosa-fs-body); }
+.shus-stage.is-mid, .shus-stage.is-narrow { .shus-yao { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── 英文:干支、卦名、爻位都比汉字长,列宽另定。河洛一年排两行 —— 干支在立春上、动爻在吉凶上,卦名自己折行;中栏不够宽时爻辞另起一行 ── */
+:root[data-horosa-script='en'] {
+	.shus-lt-row.is-head > div { white-space: normal; }
+	.shus-lt.is-canping .shus-lt-row { grid-template-columns: 28px 38px 68px 49px minmax(0, 1fr) 49px minmax(0, 1fr); }
+	.shus-stage.is-narrow .shus-lt.is-canping .shus-lt-row { &, &.is-head { grid-template-columns: 26px 36px 72px 50px minmax(0, 1fr); } .shus-lead-year { display: block; margin-left: 0; } }   // 「Ages 18–27」与年份一行放不下:年份另起一行
+	.shus-lt.is-heluo .shus-lt-row {
+		--lt-gap: 10px;
+		grid-template-columns: 24px 38px 88px minmax(0, 1fr) 98px 222px;
+		grid-template-rows: auto 1fr;   // 卦名、爻辞占三行时,干支与立春、动爻与吉凶仍挨在一起
+		grid-template-areas: 'age year gz gua yao li' 'age year jie gua ji li' '. . text text text text';
+		align-items: start;
+		&.is-head { grid-template-areas: 'age year gz gua yao li' 'age year jie text ji li'; }
+		&.is-step { grid-template-areas: 'lead lead lead gua yao text' 'lead lead lead gua ji text'; }
+		&:not(.is-head) { > .shus-c-gua, > .shus-c-yao, > .shus-c-ji { font-size: var(--horosa-fs-body); } }
+	}
+	.shus-lt.is-heluo .shus-lt-sub .shus-lt-row { grid-template-areas: 'mon mon gz gua yao li' 'mon mon jie gua ji li' '. . text text text text'; &.is-head { grid-template-areas: 'mon mon gz gua yao li' 'mon mon jie text ji li'; } }
+	.shus-stage.is-roomy .shus-lt.is-heluo .shus-lt-row,
+	.shus-stage.is-wide .shus-lt.is-heluo .shus-lt-row {
+		--lt-gap: 12px;
+		grid-template-columns: 24px 38px 88px minmax(0, 1fr) 98px minmax(0, 1.5fr) 222px;
+		grid-template-areas: 'age year gz gua yao text li' 'age year jie gua ji text li';
+		&.is-head { grid-template-areas: 'age year gz gua yao text li' 'age year jie gua ji text li'; }
+		&.is-step { grid-template-areas: 'lead lead lead gua yao text text' 'lead lead lead gua ji text text'; }
+	}
+	.shus-stage.is-roomy .shus-lt.is-heluo .shus-lt-sub .shus-lt-row,
+	.shus-stage.is-wide .shus-lt.is-heluo .shus-lt-sub .shus-lt-row { &, &.is-head { grid-template-areas: 'mon mon gz gua yao text li' 'mon mon jie gua ji text li'; } }
+	.shus-stage.is-mid .shus-lt.is-heluo .shus-lt-row { --lt-gap: 8px; grid-template-columns: 22px 36px 88px minmax(0, 1fr) 98px 216px; }
+	.shus-stage.is-narrow .shus-lt.is-heluo .shus-lt-row {
+		--lt-gap: 8px;
+		grid-template-columns: 22px 36px 88px minmax(0, 1fr) 98px;
+		grid-template-areas: 'age year gz gua yao' 'age year jie gua ji' '. . text text text' '. . li li li';
+		&.is-head { grid-template-areas: 'age year gz gua yao' 'age year jie text ji' '. . li li li'; }
+		&.is-step { grid-template-areas: 'lead lead lead gua yao' 'lead lead lead gua ji' '. . text text text'; }
+	}
+	.shus-stage.is-narrow .shus-lt.is-heluo .shus-lt-sub .shus-lt-row { grid-template-areas: 'mon mon gz gua yao' 'mon mon jie gua ji' '. . text text text' '. . li li li'; &.is-head { grid-template-areas: 'mon mon gz gua yao' 'mon mon jie text ji' '. . li li li'; } }
+	.shus-lt-row:not(.is-head) > .shus-c-gz { font-size: var(--horosa-fs-body); }
+	.shus-lt.is-tieban .shus-lt-row { grid-template-columns: 26px 40px 66px 56px 50px 44px 56px minmax(0, 1fr); }
+	.shus-stage.is-narrow .shus-lt.is-tieban .shus-lt-row:not(.is-step) { grid-template-columns: 22px 34px 64px 50px 46px 36px minmax(0, 1fr); }
+	/* 四位的名目(Month Position)在窄栏里放不进一行四格:改两行两格 */
+	.shus-stage.is-narrow .shus-digits { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 6px; }
+	.shus-digits { column-gap: 10px; }
+	.shus-li { --li: 33px; }
+	.shus-life-name { min-width: 80px; }
+	.shus-li i { width: 9px; }
+	.shus-lt-row.is-head .shus-li { line-height: 1.25; > span { white-space: normal; } }
+}

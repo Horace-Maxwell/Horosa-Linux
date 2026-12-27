@@ -58,8 +58,8 @@ describe('本地引擎', ()=>{
 	test('年计:按农历比随四柱少一年(立春后、春节前)', ()=>{
 		expect(acc({ style: 0, yearBound: 'lunar' }).accNum).toBe(acc({ style: 0 }).accNum - 1);
 	});
-	// 年神(五福 / 大游 / 小游)只随「年」变。2025-01-31:春节(01-29)已过、立春(02-03)未到 → 随四柱是 2024 年、按农历是 2025 年;
-	// 小游三年一宫,2025 年正好换宫(判据自证:两年那一组确实不同)
+	// 年神(五福 / 大游 / 小游)只随「年」变。2026-02-10:立春(02-04)已过、春节(02-17)未到 → 随四柱是 2026 年、按农历是 2025 年;
+	// 小游三年一宫,2026 年正好入三宫(判据自证:两年那一组确实不同)
 	const panAt = (date, opt)=>{
 		const lite = buildLocalNongliLite({ zone: '+08:00', ad: 1, date, time: '12:00:00', gender: 1, timeAlg: 1, after23NewDay: 1, lateZiHourUseNextDay: 1 });
 		const f = { date: { value: { format: ()=>date } }, time: { value: { format: ()=>'12:00:00' } }, zone: { value: '+08:00' } };
@@ -67,19 +67,19 @@ describe('本地引擎', ()=>{
 	};
 	const gods = (p)=>[p.wufuNum, p.bigyoNum, p.smyoNum];
 	test('时计:局数不变,年神按农历年取', ()=>{
-		const y2024 = gods(panAt('2024-06-01', { style: 3 }));
 		const y2025 = gods(panAt('2025-06-01', { style: 3 }));
-		expect(y2024).not.toEqual(y2025);
-		const a = panAt('2025-01-31', { style: 3 });
-		const b = panAt('2025-01-31', { style: 3, yearBound: 'lunar' });
+		const y2026 = gods(panAt('2026-06-01', { style: 3 }));
+		expect(y2025).not.toEqual(y2026);
+		const a = panAt('2026-02-10', { style: 3 });
+		const b = panAt('2026-02-10', { style: 3, yearBound: 'lunar' });
 		expect(b.accNum).toBe(a.accNum);
-		expect(gods(a)).toEqual(y2024);
+		expect(gods(a)).toEqual(y2026);
 		expect(gods(b)).toEqual(y2025);
 	});
 	test('命法:选了按农历也不改年', ()=>{
-		const a = panAt('2025-01-31', { style: 5 });
-		const b = panAt('2025-01-31', { style: 5, yearBound: 'lunar' });
-		expect(gods(a)).toEqual(gods(panAt('2024-06-01', { style: 3 })));
+		const a = panAt('2026-02-10', { style: 5 });
+		const b = panAt('2026-02-10', { style: 5, yearBound: 'lunar' });
+		expect(gods(a)).toEqual(gods(panAt('2026-06-01', { style: 3 })));
 		expect(gods(b)).toEqual(gods(a));
 		expect(b.accNum).toBe(a.accNum);
 	});

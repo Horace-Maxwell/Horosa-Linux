@@ -6,7 +6,9 @@ jest.mock('../ziweiCustomTablesPersist', ()=>({
 	restoreZiweiCustomTablesOnce: jest.fn(()=>Promise.resolve([])),
 }));
 import { STORAGE_KEY_REGISTRY, classifyStorageKey } from '../storageKeyRegistry';
-import { restoreUnifiedBackup, previewUnifiedRestore, mergeListRaw, UNIFIED_BACKUP_FORMAT } from '../unifiedBackup';
+import { HOUSE_DEFAULT, normalizeDesk, writeDesk } from '../../components/fengshui/desk/houseModel';
+import { localIsBlank } from '../unifiedBackup/listMerge';
+import { RESTORE_BLANK_NAMES, restoreUnifiedBackup, previewUnifiedRestore, mergeListRaw, UNIFIED_BACKUP_FORMAT } from '../unifiedBackup';
 
 // 由专用并集处理(人生事件 / 删除记录 / 删除日志)
 const BUILTIN_MERGE = new Set(['horosa.lc.lifeEvents.v1', 'horosa.lc.lifeEvents.deleted.v1', 'horosa.deleted.log.v1']);
@@ -31,8 +33,9 @@ describe('合同', ()=>{
 		expect(undeclaredUserAssets(reg)).toEqual(['horosa.tarot.dailyLog']);
 		STORAGE_KEY_REGISTRY.forEach((e)=>{
 			if(!e.restoreMerge){ return; }
-			expect(['array', 'map', 'fields', 'max']).toContain(e.restoreMerge.shape);
+			expect(['array', 'map', 'fields', 'max', 'single']).toContain(e.restoreMerge.shape);
 			expect(e.format).toBe('json');
+			if(e.restoreMerge.shape === 'single'){ expect(RESTORE_BLANK_NAMES).toContain(e.restoreMerge.blank); if(e.restoreMerge.with){ expect(classifyStorageKey(e.restoreMerge.with).restoreMerge.with).toBe(e.key); } }
 			if(e.restoreMerge.order !== undefined){ expect(['newest-first', 'oldest-first']).toContain(e.restoreMerge.order); }
 		});
 	});
@@ -88,4 +91,37 @@ describe('🔴 旧包 + 本机之后新增的条目 → 两边都在', ()=>{
 		expect(window.localStorage.getItem('ziweiSihuaCustom')).toBe('{"x":1}');
 		expect(classifyStorageKey('ziweiSihuaCustom').restoreReplace).toBeTruthy();
 	});
+});
+
+describe('一件东西(single):本机有就留本机,空着才取备份', ()=>{
+	const H = 'horosa.fengshui.house.v1', P = 'horosa.fengshui.plan.v1', D = 'horosa.tarot.dailyDraw';
+	const house = (x)=>JSON.stringify({ v: 1, house: { ...HOUSE_DEFAULT, ...x }, params: {}, touched: false, view: {} }), plan = (n)=>JSON.stringify({ v: 1, image: `data:image/png;base64,${n}`, w: 1, h: 1 });
+	const put = (h, p)=>{ window.localStorage.clear(); if(h){ window.localStorage.setItem(H, h); } if(p){ window.localStorage.setItem(P, p); } };
+	const got = ()=>[window.localStorage.getItem(H), window.localStorage.getItem(P)].map((x)=>(x ? JSON.stringify(JSON.parse(x)) : null));
+	const A = house({ xiang: '子', moveYear: 1950 }), B = house({ xiang: '酉', moveYear: 1990 });
+	it('本机这套房子与图都在:都不动', async ()=>{ put(B, plan('B')); await restoreUnifiedBackup(pkg({ [H]: A, [P]: plan('A') })); expect(got()).toEqual([B, plan('B')]); });
+	it('本机有房子、没有图:不把备份里另一套房子的图配上来(两把键先后都一样)', async ()=>{
+		put(B, null); await restoreUnifiedBackup(pkg({ [H]: A, [P]: plan('A') })); expect(got()).toEqual([B, null]);
+		put(B, null); await restoreUnifiedBackup(pkg({ [P]: plan('A'), [H]: A })); expect(got()).toEqual([B, null]);
+	});
+	it('本机只有图、房子还是出厂的样子:也不动', async ()=>{ put(house({}), plan('B')); await restoreUnifiedBackup(pkg({ [H]: A, [P]: plan('A') })); expect(got()).toEqual([house({}), plan('B')]); });
+	it('本机空着:一套一起取回', async ()=>{
+		put(house({}), null); await restoreUnifiedBackup(pkg({ [H]: A, [P]: plan('A') })); expect(got()).toEqual([A, plan('A')]);
+		put(null, null); await restoreUnifiedBackup(pkg({ [P]: plan('A'), [H]: A })); expect(got()).toEqual([A, plan('A')]);
+	});
+	it('出厂的样子与页面那一份同', ()=>{ expect(localIsBlank('fengshuiHouse', { house: { ...HOUSE_DEFAULT } })).toBe(true); expect(Object.keys(HOUSE_DEFAULT).every((k)=>!localIsBlank('fengshuiHouse', { house: { ...HOUSE_DEFAULT, [k]: '改过' } }))).toBe(true); });
+	it('🔴 坐向还是出厂的,但填过水口 / 八方砂水:也算填过,不拿备份盖掉', ()=>{
+		window.localStorage.clear();
+		const desk = normalizeDesk(null);
+		writeDesk(desk); expect(localIsBlank('fengshuiHouse', JSON.parse(window.localStorage.getItem(H)))).toBe(true);
+		writeDesk({ ...desk, params: { ...desk.params, sectors: { 1: 'water' } } }); expect(localIsBlank('fengshuiHouse', JSON.parse(window.localStorage.getItem(H)))).toBe(false);
+	});
+	it('今日牌:留日子较晚的那一天,同一天留本机', async ()=>{
+		const run = async (l, b)=>{ window.localStorage.clear(); window.localStorage.setItem(D, JSON.stringify(l)); await restoreUnifiedBackup(pkg({ [D]: JSON.stringify(b) })); return JSON.parse(window.localStorage.getItem(D)); };
+		const now = { d: '2026-12-23', seeds: { rws: 'x' } };
+		expect(await run(now, { d: '2026-12-01', seeds: { rws: 'y' } })).toEqual(now);
+		expect(await run(now, { d: '2026-12-23', seeds: { rws: 'y' } })).toEqual(now);
+		expect(await run({ d: '2026-12-01', seeds: { rws: 'y' } }, now)).toEqual(now);
+	});
+	it('预览写明怎么并', ()=>{ put(B, null); expect(previewUnifiedRestore(pkg({ [H]: A })).find((r)=>r.key === H).detail).toContain('本机有就保留本机的'); });
 });

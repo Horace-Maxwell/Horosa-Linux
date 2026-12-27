@@ -1,6 +1,6 @@
 import { Component } from 'react';
 import { safeLocalStorageSet as rawLocalStorageSet } from '../../utils/safeStorage';
-import { Collapse, Tooltip, message } from 'antd';
+import { Tooltip, message } from 'antd';
 import {convertLatToStr, convertLonToStr} from '../astro/AstroHelper';
 import { dstAwareZoneAt } from '../../utils/timezone';
 import { geoNameFieldPatch } from '../../utils/geoName';
@@ -13,18 +13,22 @@ import { normalizeBrightnessCustomTable, resetBrightnessCustomCache, ZWBrightnes
 import { mirrorZiweiCustomTable, restoreZiweiCustomTablesOnce } from '../../utils/ziweiCustomTablesPersist';
 import { ZIWEI_RECORD_SETTINGS, ZIWEI_RECORD_SETTINGS_EVENT, registerZiweiEngineAdapter, noteZiweiUserPrefWrite, clearZiweiSessionTables } from '../../utils/ziweiRecordSettings';
 import DateTime from '../comp/DateTime';
+import { shortOptionLabel } from '../../utils/shortOptionLabel';
 import SpaceTimePanel from '../comp/SpaceTimePanel';
 // R4-B2(S1 止血):紫微是 chartFree(本页不消费 /chart),旧默认让选步长走全局 handler
 // 预取 4 个 /chart = 纯空烧;函数型 onStepSelect 屏蔽全局,改走武装引擎(skipChart,
 // 只预取登记的 /ziwei/birth ±depth)。
 import { armStepPrefetch } from '../../utils/stepPrefetchArm';
-import { XQSelect as Select, XQSideSection, XQCheckbox, XQButton } from '../xq-ui';
+import { warmFieldsOption } from '../../utils/optionIntent';
+import { XQSelect as Select, XQSideSection, XQCheckbox, XQButton, XQPopover, XQSettingGroup } from '../xq-ui';
 import { sideSectionIcon } from '../../constants/sideSectionIcons';
-import XQIcon from '../xq-icons';
 import { ZWEngineOptions, DAXIAN_SPAN_OPTIONS, TIANMA_BASIS_OPTIONS, STAR_SET_OPTIONS, SANPAN_OPTIONS, SANPAN_LIFE_MASTER_OPTIONS, SHANGSHI_OPTIONS, LEAP_MONTH_OPTIONS, LATE_ZI_OPTIONS, YEAR_BOUNDARY_OPTIONS, HUOLING_OPTIONS, KONG_NAMING_OPTIONS, BRIGHTNESS_SOURCE_OPTIONS, LIFE_MASTER_BY_OPTIONS, LIU_YUE_BASIS_OPTIONS, LIUNIAN_SIHUA_GAN_OPTIONS, CHANGSHENG_START_OPTIONS, CHANGSHENG_DIRECTION_OPTIONS, KUIYUE_OPTIONS, KONGWANG_STYLE_OPTIONS, ziweiEngineYearOutOfRange } from './ziweiOptions';
 import { ZW_DISPLAY_PRESETS, ZW_DISPLAY_PRESET_KEYS, displayPresetOf, ZIWEI_SCHOOL_PRESETS, ZIWEI_PRESET_OPTIONS, presetOf, legacyPresetMatches } from './ziweiPresets';
+
+// 少用的设置收进按钮 + 弹窗,与七政、星盘左栏同一种开法
+const SIDE_POPOVER = { trigger: 'click', placement: 'rightBottom', overlayClassName: 'horosa-settings-popover', destroyTooltipOnHide: true };
 // 越界年份(公元 1~9999 年之外)置灰项的说明:一句话,不放长文
-const ENGINE_OUT_OF_RANGE_TIP = '本盘年份超出本地排盘范围(公元 1~9999 年),置灰的排盘设置本盘不生效,按缺省口径排';
+const ENGINE_OUT_OF_RANGE_TIP = '本盘年份超出本地排盘范围(公元 1~9999 年)，置灰的排盘设置本盘不生效，按缺省口径排';
 
 const {Option} = Select;
 
@@ -543,7 +547,7 @@ class ZiWeiInput extends Component{
 	onSihuaCustomOk(table){
 		const json = JSON.stringify(table);
 		if(!safeLocalStorageSet('ziweiSihuaCustom', json)){
-			message.error('自定义四化表保存失败:本机存储空间不足。请清理缓存后重试,编辑内容已保留在弹窗中。');
+			message.error('自定义四化表保存失败：本机存储空间不足。请清理缓存后重试，编辑内容已保留在弹窗中。');
 			return;
 		}
 		mirrorZiweiCustomTable('sihua', json);
@@ -640,7 +644,7 @@ class ZiWeiInput extends Component{
 		const json = JSON.stringify(table || {});
 		// [跨会话双保险] 主存写失败(本机存储配额满)绝不无声吞:编辑器保持打开,用户成果不丢。
 		if(!safeLocalStorageSet('ziweiBrightnessCustom', json)){
-			message.error('自定义亮度表保存失败:本机存储空间不足。请清理缓存后重试,编辑内容已保留在弹窗中。');
+			message.error('自定义亮度表保存失败：本机存储空间不足。请清理缓存后重试，编辑内容已保留在弹窗中。');
 			return;
 		}
 		mirrorZiweiCustomTable('brightness', json);   // IDB 镜像(异步尽力而为):LS 意外丢失时启动自愈恢复
@@ -748,6 +752,206 @@ class ZiWeiInput extends Component{
 		}
 	}
 
+	// 「流派传本」弹窗:定盘、安星、运限、亮度各项取法(少用,收在按钮里;常用的六项摆在左栏)
+	renderSchoolPanel(engineOutOfRange){
+		return (
+			<div className="horosa-settings-popover-panel horosa-settings-popover-panel-large horosa-ziwei-school-panel">
+				<div className="horosa-settings-popover-title">流派传本</div>
+				{engineOutOfRange ? (
+					<div className="horosa-ziwei-engine-range-note" role="note">{ENGINE_OUT_OF_RANGE_TIP}</div>
+				) : null}
+				<XQSettingGroup title="定盘口径">
+					<div className="horosa-guolao-select-grid">
+						<label className="horosa-guolao-select-field">
+							<span>定年界线</span>
+							<Select value={this.state.yearBoundary} onChange={this.onYearBoundaryChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
+								{YEAR_BOUNDARY_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
+							</Select>
+						</label>
+						<label className="horosa-guolao-select-field">
+							<span>晚子时</span>
+							<Select value={this.state.lateZi} onChange={this.onLateZiChange} size='small' optionLabelProp='label' dropdownMatchSelectWidth={false} disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
+								{LATE_ZI_OPTIONS.map((o)=><Option key={o.value} value={o.value} label={shortOptionLabel(o.label)}>{o.label}</Option>)}
+							</Select>
+						</label>
+						<label className="horosa-guolao-select-field">
+							<span>闰月归月</span>
+							<Select value={this.state.leapMonth} onChange={this.onLeapMonthChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
+								{LEAP_MONTH_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
+							</Select>
+						</label>
+						<label className="horosa-guolao-select-field">
+							<span>命主取法</span>
+							<Select value={this.state.lifeMasterBy} onChange={this.onLifeMasterByChange} size='small'>
+								{LIFE_MASTER_BY_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
+							</Select>
+						</label>
+					</div>
+				</XQSettingGroup>
+				<XQSettingGroup title="安星异同">
+					<div className="horosa-guolao-select-grid">
+						<label className="horosa-guolao-select-field">
+							<span>天马依据</span>
+							<Select value={this.state.tianmaBasis} onChange={this.onTianmaBasisChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
+								{TIANMA_BASIS_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
+							</Select>
+						</label>
+						<label className="horosa-guolao-select-field">
+							<span>火铃起宫</span>
+							<Select value={this.state.huoling} onChange={this.onHuolingChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
+								{HUOLING_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
+							</Select>
+						</label>
+						<label className="horosa-guolao-select-field">
+							<span>魁钺歌诀</span>
+							<Select value={this.state.kuiYue} onChange={this.onKuiYueChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
+								{KUIYUE_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
+							</Select>
+						</label>
+						<label className="horosa-guolao-select-field">
+							<span>长生十二神</span>
+							<Select value={this.state.changshengStart} onChange={this.onChangshengStartChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
+								{CHANGSHENG_START_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
+							</Select>
+						</label>
+						<label className="horosa-guolao-select-field">
+							<span>长生顺逆</span>
+							<Select value={this.state.changshengDirection} onChange={this.onChangshengDirectionChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
+								{CHANGSHENG_DIRECTION_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
+							</Select>
+						</label>
+						<label className="horosa-guolao-select-field">
+							<span>空亡星式</span>
+							<Select value={this.state.kongwangStyle} onChange={this.onKongwangStyleChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
+								{KONGWANG_STYLE_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
+							</Select>
+						</label>
+						<label className="horosa-guolao-select-field">
+							<span>空劫命名</span>
+							<Select value={this.state.kongNaming} onChange={this.onKongNamingChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
+								{KONG_NAMING_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
+							</Select>
+						</label>
+						<label className="horosa-guolao-select-field">
+							<span>天伤天使</span>
+							<Select value={this.state.shangShi} onChange={this.onShangShiChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
+								{SHANGSHI_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
+							</Select>
+						</label>
+						<label className="horosa-guolao-select-field">
+							<span>星集</span>
+							<Select value={this.state.starSet} onChange={this.onStarSetChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
+								{STAR_SET_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
+							</Select>
+						</label>
+					</div>
+				</XQSettingGroup>
+				<XQSettingGroup title="运限推法">
+					<div className="horosa-guolao-select-grid">
+						<label className="horosa-guolao-select-field">
+							<span>大限跨度</span>
+							<Select value={this.state.daxianSpan} onChange={this.onDaxianSpanChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
+								{DAXIAN_SPAN_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
+							</Select>
+						</label>
+						<label className="horosa-guolao-select-field">
+							<span>流年四化</span>
+							<Select value={this.state.liunianSihuaGan} onChange={this.onLiunianSihuaGanChange} size='small'>
+								{LIUNIAN_SIHUA_GAN_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
+							</Select>
+						</label>
+						<label className="horosa-guolao-select-field">
+							<span>流月起法</span>
+							<Select value={this.state.liuYueBasis} onChange={this.onLiuYueBasisChange} size='small'>
+								{LIU_YUE_BASIS_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
+							</Select>
+						</label>
+						<label className="horosa-guolao-select-field">
+							<span>小限顺逆</span>
+							<Select value={this.state.xiaoxianMode} onChange={this.onXiaoxianModeChange} size='small'>
+								<Option value="0">男顺女逆（默认）</Option>
+								<Option value="1">阳男阴女顺（阴男阳女逆）</Option>
+							</Select>
+						</label>
+						<label className="horosa-guolao-select-field">
+							<span>观察盘</span>
+							<Select value={this.state.sanPan} onChange={this.onSanPanChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
+								{SANPAN_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
+							</Select>
+						</label>
+						{/* 三盘命主:只在地盘 / 人盘、命主取法 = 命宫支时起作用(天盘下置灰) */}
+						<label className="horosa-guolao-select-field" title="地盘 / 人盘的命主固定取天盘的，还是按观察盘的新命宫支重取（命主取法选生年支时两档相同）">
+							<span>三盘命主</span>
+							<Select value={this.state.sanPanLifeMaster || 'tian'} onChange={this.onSanPanLifeMasterChange} size='small' disabled={engineOutOfRange || (this.state.sanPan || 'tian') === 'tian'} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
+								{SANPAN_LIFE_MASTER_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
+							</Select>
+						</label>
+					</div>
+				</XQSettingGroup>
+				<XQSettingGroup title="亮度标注">
+					<div className="horosa-guolao-select-grid">
+						<label className="horosa-guolao-select-field">
+							<span>星曜亮度</span>
+							<Select value={this.state.brightnessSource} onChange={this.onBrightnessSourceChange} size='small'>
+								{BRIGHTNESS_SOURCE_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
+							</Select>
+						</label>
+					</div>
+				</XQSettingGroup>
+				{this.state.sihuaSchool === 'custom' && (
+					<XQButton size="small" onClick={()=>this.setState({ sihuaCustomOpen: true })}>编辑自定义四化表…</XQButton>
+				)}
+				{this.state.brightnessSource === 'custom' && (
+					<XQButton size="small" onClick={()=>this.setState({ brightnessCustomOpen: true })}>编辑自定义亮度表…</XQButton>
+				)}
+			</div>
+		);
+	}
+
+	// 「叠层显示」弹窗:各派加画在盘上的东西,默认都不画
+	renderOverlayPanel(){
+		return (
+			<div className="horosa-settings-popover-panel horosa-ziwei-overlay-panel">
+				<div className="horosa-settings-popover-title">叠层显示</div>
+				<div className="horosa-ziwei-overlay-card">
+					<XQCheckbox checked={this.state.childLimit} onChange={(e)=>this.onOverlayToggle('childLimit', 'childLimit', 'ziweiChildLimit', e.target.checked)}>童限(上大限前逐岁本命宫)</XQCheckbox>
+					<XQCheckbox checked={this.state.zhongxian} onChange={(e)=>this.onOverlayToggle('zhongxian', 'zhongxian', 'ziweiZhongxian', e.target.checked)}>沈氏三限(大限细分2.5年中限)</XQCheckbox>
+					<XQCheckbox checked={this.state.qishuWei} onChange={(e)=>this.onOverlayToggle('qishuWei', 'qishuWei', 'ziweiQishuWei', e.target.checked)}>河洛气数位(官禄宫干四化回照)</XQCheckbox>
+					<XQCheckbox checked={this.state.borrowPalace} onChange={(e)=>this.onOverlayToggle('borrowPalace', 'borrowPalace', 'ziweiBorrowPalace', e.target.checked)}>中州借宫(空宫借对宫正曜)</XQCheckbox>
+					<XQCheckbox checked={this.state.huoPan} onChange={(e)=>this.onOverlayToggle('huoPan', 'huoPan', 'ziweiHuoPan', e.target.checked)}>活盘(点宫为太极点重排宫名)</XQCheckbox>
+					<XQCheckbox checked={this.state.flowLuanXi} onChange={(e)=>this.onOverlayToggle('flowLuanXi', 'flowLuanXi', 'ziweiFlowLuanXi', e.target.checked)}>流鸾流喜(运限流曜)</XQCheckbox>
+					<XQCheckbox checked={this.state.flowHuoLing} onChange={(e)=>this.onOverlayToggle('flowHuoLing', 'flowHuoLing', 'ziweiFlowHuoLing', e.target.checked)}>流火流铃(运限流曜)</XQCheckbox>
+					<XQCheckbox checked={this.state.flowShenshaOnChart} onChange={(e)=>this.onOverlayToggle('flowShenshaOnChart', 'flowShenshaOnChart', 'ziweiFlowShenshaOnChart', e.target.checked)}>流年神煞上盘(将前/岁前随流年)</XQCheckbox>
+					<XQCheckbox checked={this.state.taiSuiRuGua} onChange={(e)=>this.onOverlayToggle('taiSuiRuGua', 'taiSuiRuGua', 'ziweiTaiSuiRuGua', e.target.checked)}>紫云太岁入卦(关系人生肖落宫)</XQCheckbox>
+					{this.state.taiSuiRuGua && (
+						<div style={{ marginTop: 4 }}>
+							{/* 多关系人列表编辑器:引擎/快照本就支持 [{branch,role,sex}] 多人+南北斗判性
+							    (dou=男南斗/女北斗),旧 UI 只给单生肖且 role/sex 恒空=dou 恒「北斗(女)」(复查实锤) */}
+							{(this.state.taiSuiRelatives || []).map((r, i)=>(
+								<div key={i} style={{ display: 'flex', gap: 4, marginTop: 2, alignItems: 'center' }}>
+									<Select value={r.branch || ''} size='small' style={{ flex: 2 }}
+										onChange={(v)=>this.onTaiSuiRelativeEdit(i, 'branch', v)}>
+										{SHENGXIAO_OPTIONS.filter((o)=>o.value).map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
+									</Select>
+									<Select value={r.role || ''} size='small' style={{ flex: 2 }}
+										onChange={(v)=>this.onTaiSuiRelativeEdit(i, 'role', v)}>
+										{['', '父', '母', '配偶', '子', '女', '兄弟', '姊妹', '友'].map((o)=><Option key={o || 'none'} value={o}>{o || '（角色）'}</Option>)}
+									</Select>
+									<Select value={r.sex || ''} size='small' style={{ flex: 1 }}
+										onChange={(v)=>this.onTaiSuiRelativeEdit(i, 'sex', v)}>
+										{[{ v: '', l: '（性别）' }, { v: 'male', l: '男' }, { v: 'female', l: '女' }].map((o)=><Option key={o.v || 'none'} value={o.v}>{o.l}</Option>)}
+									</Select>
+									<XQButton size="small" type="link" aria-label="移除这位关系人" title="移除" onClick={()=>this.onTaiSuiRelativeEdit(i, '__remove')}>✕</XQButton>
+								</div>
+							))}
+							<XQButton size="small" type="link" onClick={()=>this.onTaiSuiRelativesChange([...(this.state.taiSuiRelatives || []), { branch: '子', role: '', sex: '' }])}>＋添加关系人</XQButton>
+						</div>
+					)}
+				</div>
+			</div>
+		);
+	}
+
 	render(){
 		let fields = this.props.fields ? this.props.fields : {};
 		let datetm = new DateTime();
@@ -799,17 +1003,17 @@ class ZiWeiInput extends Component{
 						{/* 紫微必须男女有别(命局阴阳男女、大限顺逆、小限起宫皆随之):
 						    「未知」实际按男排(ZiweiCalc male = gender !== 0,Java 同),但界面此前不说,
 						    快照里「性别:未知」与「命局:阳男」并列自相矛盾 —— 选项直接写明按男排。 */}
-						<label className="horosa-ziwei-select-field" title="紫微命局阴阳男女、大限顺逆、小限起宫都依性别;选「未知」时一律按男排">
+						<label className="horosa-ziwei-select-field" title="紫微命局阴阳男女、大限顺逆、小限起宫都依性别；选「未知」时一律按男排">
 							<span>性别</span>
 							<Select value={fields.gender.value} onChange={this.onGenderChange} size='small'>
 								<Option value={-1}>未知（按男排）</Option>
-								<Option value={0}>女</Option>
-								<Option value={1}>男</Option>
+								<Option value={0}><span data-horosa-i18n="gender">女</span></Option>
+								<Option value={1}><span data-horosa-i18n="gender">男</span></Option>
 							</Select>
 						</label>
 						<label className="horosa-ziwei-select-field">
 							<span>时间算法</span>
-							<Select value={timeAlg} onChange={this.onTimeAlgChange} size='small'>
+							<Select value={timeAlg} onChange={this.onTimeAlgChange} onIntent={(v)=>warmFieldsOption(this, 'onTimeAlgChange', [v])} size='small'>
 								<Option value={0}>真太阳时</Option>
 								<Option value={1}>直接时间</Option>
 							</Select>
@@ -852,14 +1056,14 @@ class ZiWeiInput extends Component{
 						{/* 庙旺标注只在三合盘(及演禽借宫盘)生效,四化盘不画星名下庙旺(ZWHouse.shouldShowStarLight);
 						    四化盘时置灰,勾选值保留(切回三合盘即生效)。说明放悬停提示,不写进标签(格子窄,括注会折成两行)。
 						    Tooltip 直接包勾选框:Checkbox 把 onMouseEnter/Leave 挂在外层 label 上,置灰时悬停照样出提示 */}
-						<Tooltip title={zwchart === ZWCont.ZWChart_SiHua ? '四化盘不标庙旺;「盘式」切到三合盘后生效' : ''}>
+						<Tooltip title={zwchart === ZWCont.ZWChart_SiHua ? '四化盘不标庙旺；「盘式」切到三合盘后生效' : ''}>
 							<XQCheckbox checked={this.state.showStarLight} onChange={this.onShowStarLightChange}
 								disabled={zwchart === ZWCont.ZWChart_SiHua}>庙旺标注</XQCheckbox>
 						</Tooltip>
 						<XQCheckbox checked={this.state.showLaiyin} onChange={(e)=>this.onDisplayFlagToggle('ziweiShowLaiyin', 'showLaiyin', e.target.checked)}>来因标记</XQCheckbox>
 						<XQCheckbox checked={this.state.showBodyPalace} onChange={(e)=>this.onDisplayFlagToggle('ziweiShowBodyPalace', 'showBodyPalace', e.target.checked)}>身宫标记</XQCheckbox>
 						{/* 对宫指示线同属三合盘专属(ZWCenterHouse.drawSanFanSiZeng 只在三合盘画),四化盘照庙旺标注置灰 */}
-						<Tooltip title={zwchart === ZWCont.ZWChart_SiHua ? '四化盘不画对宫指示线;「盘式」切到三合盘后点宫生效' : ''}>
+						<Tooltip title={zwchart === ZWCont.ZWChart_SiHua ? '四化盘不画对宫指示线；「盘式」切到三合盘后点宫生效' : ''}>
 							<XQCheckbox checked={this.state.showSfszLine} onChange={(e)=>this.onDisplayFlagToggle('ziweiShowSfszLine', 'showSfszLine', e.target.checked)}
 								disabled={zwchart === ZWCont.ZWChart_SiHua}>对宫指示线</XQCheckbox>
 						</Tooltip>
@@ -882,184 +1086,14 @@ class ZiWeiInput extends Component{
 							</Select>
 						</label>
 					</div>
-					<Collapse ghost size="small" className="horosa-ziwei-school-collapse">
-						<Collapse.Panel header="流派·传本设置" key="school">
-							<div className="horosa-ziwei-select-grid">
-							{engineOutOfRange ? (
-								<div className="horosa-ziwei-engine-range-note" role="note">{ENGINE_OUT_OF_RANGE_TIP}</div>
-							) : null}
-							<div style={{ gridColumn: '1 / -1', fontSize: 11, color: 'var(--horosa-text-secondary)', marginTop: 2 }}>定盘口径</div>
-							<label className="horosa-ziwei-select-field">
-								<span>定年界线</span>
-								<Select value={this.state.yearBoundary} onChange={this.onYearBoundaryChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
-									{YEAR_BOUNDARY_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
-								</Select>
-							</label>
-							<label className="horosa-ziwei-select-field">
-								<span>晚子时</span>
-								<Select value={this.state.lateZi} onChange={this.onLateZiChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
-									{LATE_ZI_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
-								</Select>
-							</label>
-							<label className="horosa-ziwei-select-field">
-								<span>闰月归月</span>
-								<Select value={this.state.leapMonth} onChange={this.onLeapMonthChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
-									{LEAP_MONTH_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
-								</Select>
-							</label>
-							<label className="horosa-ziwei-select-field">
-								<span>命主取法</span>
-								<Select value={this.state.lifeMasterBy} onChange={this.onLifeMasterByChange} size='small'>
-									{LIFE_MASTER_BY_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
-								</Select>
-							</label>
-							<div style={{ gridColumn: '1 / -1', fontSize: 11, color: 'var(--horosa-text-secondary)', marginTop: 2 }}>安星异同</div>
-							<label className="horosa-ziwei-select-field">
-								<span>天马依据</span>
-								<Select value={this.state.tianmaBasis} onChange={this.onTianmaBasisChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
-									{TIANMA_BASIS_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
-								</Select>
-							</label>
-							<label className="horosa-ziwei-select-field">
-								<span>火铃起宫</span>
-								<Select value={this.state.huoling} onChange={this.onHuolingChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
-									{HUOLING_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
-								</Select>
-							</label>
-							<label className="horosa-ziwei-select-field">
-								<span>魁钺歌诀</span>
-								<Select value={this.state.kuiYue} onChange={this.onKuiYueChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
-									{KUIYUE_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
-								</Select>
-							</label>
-							<label className="horosa-ziwei-select-field">
-								<span>长生十二神</span>
-								<Select value={this.state.changshengStart} onChange={this.onChangshengStartChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
-									{CHANGSHENG_START_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
-								</Select>
-							</label>
-							<label className="horosa-ziwei-select-field">
-								<span>长生顺逆</span>
-								<Select value={this.state.changshengDirection} onChange={this.onChangshengDirectionChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
-									{CHANGSHENG_DIRECTION_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
-								</Select>
-							</label>
-							<label className="horosa-ziwei-select-field">
-								<span>空亡星式</span>
-								<Select value={this.state.kongwangStyle} onChange={this.onKongwangStyleChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
-									{KONGWANG_STYLE_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
-								</Select>
-							</label>
-							<label className="horosa-ziwei-select-field">
-								<span>空劫命名</span>
-								<Select value={this.state.kongNaming} onChange={this.onKongNamingChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
-									{KONG_NAMING_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
-								</Select>
-							</label>
-							<label className="horosa-ziwei-select-field">
-								<span>天伤天使</span>
-								<Select value={this.state.shangShi} onChange={this.onShangShiChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
-									{SHANGSHI_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
-								</Select>
-							</label>
-							<label className="horosa-ziwei-select-field">
-								<span>星集</span>
-								<Select value={this.state.starSet} onChange={this.onStarSetChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
-									{STAR_SET_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
-								</Select>
-							</label>
-							<div style={{ gridColumn: '1 / -1', fontSize: 11, color: 'var(--horosa-text-secondary)', marginTop: 2 }}>运限推法</div>
-							<label className="horosa-ziwei-select-field">
-								<span>大限跨度</span>
-								<Select value={this.state.daxianSpan} onChange={this.onDaxianSpanChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
-									{DAXIAN_SPAN_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
-								</Select>
-							</label>
-							<label className="horosa-ziwei-select-field">
-								<span>流年四化</span>
-								<Select value={this.state.liunianSihuaGan} onChange={this.onLiunianSihuaGanChange} size='small'>
-									{LIUNIAN_SIHUA_GAN_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
-								</Select>
-							</label>
-							<label className="horosa-ziwei-select-field">
-								<span>流月起法</span>
-								<Select value={this.state.liuYueBasis} onChange={this.onLiuYueBasisChange} size='small'>
-									{LIU_YUE_BASIS_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
-								</Select>
-							</label>
-							<label className="horosa-ziwei-select-field">
-								<span>小限顺逆</span>
-								<Select value={this.state.xiaoxianMode} onChange={this.onXiaoxianModeChange} size='small'>
-									<Option value="0">男顺女逆（默认）</Option>
-									<Option value="1">阳男阴女顺（阴男阳女逆）</Option>
-								</Select>
-							</label>
-							<label className="horosa-ziwei-select-field">
-								<span>观察盘</span>
-								<Select value={this.state.sanPan} onChange={this.onSanPanChange} size='small' disabled={engineOutOfRange} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
-									{SANPAN_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
-								</Select>
-							</label>
-							{/* 三盘命主:只在地盘 / 人盘、命主取法 = 命宫支时起作用(天盘下置灰) */}
-							<label className="horosa-ziwei-select-field" title="地盘 / 人盘的命主固定取天盘的，还是按观察盘的新命宫支重取（命主取法选生年支时两档相同）">
-								<span>三盘命主</span>
-								<Select value={this.state.sanPanLifeMaster || 'tian'} onChange={this.onSanPanLifeMasterChange} size='small' disabled={engineOutOfRange || (this.state.sanPan || 'tian') === 'tian'} title={engineOutOfRange ? ENGINE_OUT_OF_RANGE_TIP : undefined}>
-									{SANPAN_LIFE_MASTER_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
-								</Select>
-							</label>
-							<div style={{ gridColumn: '1 / -1', fontSize: 11, color: 'var(--horosa-text-secondary)', marginTop: 2 }}>亮度标注</div>
-							<label className="horosa-ziwei-select-field">
-								<span>星曜亮度</span>
-								<Select value={this.state.brightnessSource} onChange={this.onBrightnessSourceChange} size='small'>
-									{BRIGHTNESS_SOURCE_OPTIONS.map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
-								</Select>
-							</label>
-							</div>
-							{this.state.sihuaSchool === 'custom' && (
-								<button type="button" className="horosa-ziwei-school-edit-btn" onClick={()=>this.setState({ sihuaCustomOpen: true })}>编辑自定义四化表…</button>
-							)}
-							{this.state.brightnessSource === 'custom' && (
-								<button type="button" className="horosa-ziwei-school-edit-btn" onClick={()=>this.setState({ brightnessCustomOpen: true })}>编辑自定义亮度表…</button>
-							)}
-						</Collapse.Panel>
-						<Collapse.Panel header="流派叠层·显示" key="overlay">
-							<div className="horosa-ziwei-overlay-card">
-								<XQCheckbox checked={this.state.childLimit} onChange={(e)=>this.onOverlayToggle('childLimit', 'childLimit', 'ziweiChildLimit', e.target.checked)}>童限(上大限前逐岁本命宫)</XQCheckbox>
-								<XQCheckbox checked={this.state.zhongxian} onChange={(e)=>this.onOverlayToggle('zhongxian', 'zhongxian', 'ziweiZhongxian', e.target.checked)}>沈氏三限(大限细分2.5年中限)</XQCheckbox>
-								<XQCheckbox checked={this.state.qishuWei} onChange={(e)=>this.onOverlayToggle('qishuWei', 'qishuWei', 'ziweiQishuWei', e.target.checked)}>河洛气数位(官禄宫干四化回照)</XQCheckbox>
-								<XQCheckbox checked={this.state.borrowPalace} onChange={(e)=>this.onOverlayToggle('borrowPalace', 'borrowPalace', 'ziweiBorrowPalace', e.target.checked)}>中州借宫(空宫借对宫正曜)</XQCheckbox>
-								<XQCheckbox checked={this.state.huoPan} onChange={(e)=>this.onOverlayToggle('huoPan', 'huoPan', 'ziweiHuoPan', e.target.checked)}>活盘(点宫为太极点重排宫名)</XQCheckbox>
-								<XQCheckbox checked={this.state.flowLuanXi} onChange={(e)=>this.onOverlayToggle('flowLuanXi', 'flowLuanXi', 'ziweiFlowLuanXi', e.target.checked)}>流鸾流喜(运限流曜)</XQCheckbox>
-								<XQCheckbox checked={this.state.flowHuoLing} onChange={(e)=>this.onOverlayToggle('flowHuoLing', 'flowHuoLing', 'ziweiFlowHuoLing', e.target.checked)}>流火流铃(运限流曜)</XQCheckbox>
-								<XQCheckbox checked={this.state.flowShenshaOnChart} onChange={(e)=>this.onOverlayToggle('flowShenshaOnChart', 'flowShenshaOnChart', 'ziweiFlowShenshaOnChart', e.target.checked)}>流年神煞上盘(将前/岁前随流年)</XQCheckbox>
-								<XQCheckbox checked={this.state.taiSuiRuGua} onChange={(e)=>this.onOverlayToggle('taiSuiRuGua', 'taiSuiRuGua', 'ziweiTaiSuiRuGua', e.target.checked)}>紫云太岁入卦(关系人生肖落宫)</XQCheckbox>
-								{this.state.taiSuiRuGua && (
-									<div style={{ marginTop: 4 }}>
-										{/* 多关系人列表编辑器:引擎/快照本就支持 [{branch,role,sex}] 多人+南北斗判性
-										    (dou=男南斗/女北斗),旧 UI 只给单生肖且 role/sex 恒空=dou 恒「北斗(女)」(复查实锤) */}
-										{(this.state.taiSuiRelatives || []).map((r, i)=>(
-											<div key={i} style={{ display: 'flex', gap: 4, marginTop: 2, alignItems: 'center' }}>
-												<Select value={r.branch || ''} size='small' style={{ flex: 2 }}
-													onChange={(v)=>this.onTaiSuiRelativeEdit(i, 'branch', v)}>
-													{SHENGXIAO_OPTIONS.filter((o)=>o.value).map((o)=><Option key={o.value} value={o.value}>{o.label}</Option>)}
-												</Select>
-												<Select value={r.role || ''} size='small' style={{ flex: 2 }}
-													onChange={(v)=>this.onTaiSuiRelativeEdit(i, 'role', v)}>
-													{['', '父', '母', '配偶', '子', '女', '兄弟', '姊妹', '友'].map((o)=><Option key={o || 'none'} value={o}>{o || '（角色）'}</Option>)}
-												</Select>
-												<Select value={r.sex || ''} size='small' style={{ flex: 1 }}
-													onChange={(v)=>this.onTaiSuiRelativeEdit(i, 'sex', v)}>
-													{[{ v: '', l: '（性别）' }, { v: 'male', l: '男' }, { v: 'female', l: '女' }].map((o)=><Option key={o.v || 'none'} value={o.v}>{o.l}</Option>)}
-												</Select>
-												<XQButton size="small" type="link" aria-label="移除这位关系人" title="移除" onClick={()=>this.onTaiSuiRelativeEdit(i, '__remove')}>✕</XQButton>
-											</div>
-										))}
-										<XQButton size="small" type="link" onClick={()=>this.onTaiSuiRelativesChange([...(this.state.taiSuiRelatives || []), { branch: '子', role: '', sex: '' }])}>＋添加关系人</XQButton>
-									</div>
-								)}
-							</div>
-						</Collapse.Panel>
-					</Collapse>
+					<div className="horosa-guolao-toggle-grid horosa-guolao-more-grid">
+						<XQPopover {...SIDE_POPOVER} ariaLabel="流派传本" content={this.renderSchoolPanel(engineOutOfRange)}>
+							<XQButton size="small" iconName="sliders">流派传本</XQButton>
+						</XQPopover>
+						<XQPopover {...SIDE_POPOVER} ariaLabel="叠层显示" content={this.renderOverlayPanel()}>
+							<XQButton size="small" iconName="sideStyle">叠层显示</XQButton>
+						</XQPopover>
+					</div>
 					<ZWSihuaCustomModal
 						open={this.state.sihuaCustomOpen}
 						table={ZWCont.getActiveSiHuaGan()}

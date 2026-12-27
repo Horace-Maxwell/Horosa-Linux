@@ -561,6 +561,86 @@ pub(crate) fn enable_tab_to_all_controls(window: &WebviewWindow) {
 #[cfg(not(target_os = "macos"))]
 pub(crate) fn enable_tab_to_all_controls(_window: &WebviewWindow) {}
 
+/// 高刷新率屏幕上让页面按屏幕自己的刷新率出帧。
+///
+/// 系统网页视图缺省把页面渲染压在约每秒 60 帧,屏幕是 120 赫兹也一样。这项开关只在系统的私有接口里:
+/// 先逐个问在不在,哪一样缺了(系统改名 / 撤掉)就什么都不做,页面照旧 60 帧;60 赫兹屏幕上开着也没有差别。
+/// 关掉:HOROSA_WEBVIEW_HIGH_REFRESH=0。
+pub(crate) fn high_refresh_enabled() -> bool {
+    std::env::var("HOROSA_WEBVIEW_HIGH_REFRESH").ok().as_deref() != Some("0")
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn allow_high_refresh(window: &WebviewWindow) {
+    if !high_refresh_enabled() {
+        return;
+    }
+    let _ = window.with_webview(|webview| unsafe {
+        use objc2::msg_send;
+        use objc2::runtime::AnyObject;
+        let view = webview.inner() as *mut AnyObject;
+        let Some(view) = view.as_ref() else {
+            return;
+        };
+        let config: *mut AnyObject = msg_send![view, configuration];
+        let Some(config) = config.as_ref() else {
+            return;
+        };
+        let prefs: *mut AnyObject = msg_send![config, preferences];
+        let Some(prefs) = prefs.as_ref() else {
+            return;
+        };
+        lift_frame_cap(prefs);
+    });
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn allow_high_refresh(_window: &WebviewWindow) {}
+
+/// 在这份偏好上关掉「渲染贴近每秒 60 帧」。返回是否真的关了;接口 / 开关缺一样 = false,什么都没动。
+///
+/// # Safety
+/// `prefs` 必须是活着的网页视图偏好对象(或同样接口的对象),在主线程上调用。
+#[cfg(target_os = "macos")]
+pub(crate) unsafe fn lift_frame_cap(prefs: &objc2::runtime::AnyObject) -> bool {
+    use objc2::runtime::AnyObject;
+    use objc2::{msg_send, sel};
+    let class = prefs.class();
+    let listed: bool = msg_send![class, respondsToSelector: sel!(_features)];
+    let settable: bool = msg_send![prefs, respondsToSelector: sel!(_setEnabled:forFeature:)];
+    if !listed || !settable {
+        return false;
+    }
+    let features: *mut AnyObject = msg_send![class, _features];
+    let Some(features) = features.as_ref() else {
+        return false;
+    };
+    let count: usize = msg_send![features, count];
+    for index in 0..count {
+        let feature: *mut AnyObject = msg_send![features, objectAtIndex: index];
+        let Some(feature) = feature.as_ref() else {
+            continue;
+        };
+        let named: bool = msg_send![feature, respondsToSelector: sel!(key)];
+        if !named {
+            return false;
+        }
+        let key: *mut AnyObject = msg_send![feature, key];
+        let Some(key) = key.as_ref() else {
+            continue;
+        };
+        let text: *const std::os::raw::c_char = msg_send![key, UTF8String];
+        if !text.is_null()
+            && std::ffi::CStr::from_ptr(text).to_bytes()
+                == b"PreferPageRenderingUpdatesNear60FPSEnabled"
+        {
+            let _: () = msg_send![prefs, _setEnabled: false, forFeature: feature];
+            return true;
+        }
+    }
+    false
+}
+
 pub(crate) fn build_main_window(
     app: &AppHandle,
     state: &SavedWindowState,
@@ -603,6 +683,7 @@ pub(crate) fn build_main_window(
     }
     let window = builder.build().context("build main window")?;
     enable_tab_to_all_controls(&window);
+    allow_high_refresh(&window);
     Ok(window)
 }
 
@@ -642,6 +723,7 @@ fn create_secondary_window(
     }
     let window = builder.build().context("build secondary window")?;
     enable_tab_to_all_controls(&window);
+    allow_high_refresh(&window);
     match label {
         PREFERENCES_WINDOW_LABEL => apply_saved_window_state(&window, &states.preferences),
         DIAGNOSTICS_WINDOW_LABEL => apply_saved_window_state(&window, &states.diagnostics),

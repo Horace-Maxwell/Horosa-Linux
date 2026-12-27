@@ -54,6 +54,22 @@ describe('navigate_to_technique', ()=>{
 		expect((await runTool('navigate_to_technique', { technique: 'bazi' }, ctx())).code).toBe('E_BRIDGE_UNAVAILABLE');
 		expect((await runTool('navigate_to_technique', { technique: 'bazi' }, ctx({ origin: 'goal' }))).code).toBe('E_TOOL_DISABLED');
 	});
+	it('子页签写错 → 不切页,回可用的那几个;这一页没有子页签 → 照样切过去,但不说成已到那个子页', async ()=>{
+		const nav = fakeNav({ tab: 'aianalysis' });
+		const go = nav.ui.navigate;
+		registerWorkspaceUi({ ...nav.ui, listSubTabs: (k)=>(k === 'relativechart' ? [{ key: 'Comp', label: '比较盘' }, { key: 'Marks', label: '马克斯盘' }] : []),
+			navigate: (k, sub)=>{ const r = go(k, k === 'relativechart' ? sub : undefined); return k === 'relativechart' ? r : { ...r, subTab: undefined, ignoredSubTab: !!sub }; } });
+		const bad = await runTool('navigate_to_technique', { technique: 'relativechart', subTab: 'nope' }, ctx());
+		expect(bad.code).toBe('E_ARGS_INVALID');
+		expect(bad.message).toContain('Comp 比较盘');
+		expect(nav.calls).toHaveLength(0);
+		const good = await runTool('navigate_to_technique', { technique: 'relativechart', subTab: 'Marks' }, ctx());
+		expect(good.data.subTab).toBe('Marks');
+		const none = await runTool('navigate_to_technique', { technique: 'bazi', subTab: 'x' }, ctx());
+		expect(none.ok).toBe(true);
+		expect(none.data.subTab).toBe(null);
+		expect(none.message).toContain('没有子页签');
+	});
 	it('🔴 非法键 → E_ARGS_INVALID 且列出可用键;同路由 → changed:false 不记轨迹;切换 → 走桥、记轨迹(带 turnId)、回退回上一页', async ()=>{
 		const nav = fakeNav({ tab: 'aianalysis' });
 		registerWorkspaceUi(nav.ui);
@@ -125,7 +141,7 @@ describe('star_record / pin_record / add_record_tag', ()=>{
 	it('置顶/置底:pinTier 落库、preview 前后文案、撤销回到原层', async ()=>{
 		const cid = await mkChart('置顶甲');
 		const def = (await import('../aiTools/tools/pinRecord')).default;
-		expect(def.preview({ recordId: cid })).toEqual({ title: '置顶:置顶甲', before: '排序:未置顶', after: '排序:置顶' });
+		expect(def.preview({ recordId: cid })).toEqual({ title: '置顶：置顶甲', before: '排序：未置顶', after: '排序：置顶' });
 		const r = await runTool('pin_record', { recordId: cid, position: 'bottom' }, ctx());
 		expect(r.ok).toBe(true); expect(getLocalChart(cid).pinTier).toBe(-1);
 		expect(undoAction(r.undo.actionId).ok).toBe(true);

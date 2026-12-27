@@ -24,6 +24,7 @@ import { resolveZhangshengElem, DEFAULT_QIMEN_OPTIONS, DEFAULT_TAIYI_OPTIONS } f
 import { buildCaseSnapshotFields, buildCaseSnapshotParams, getCaseGenderLabel } from './recordFields';
 import { toSlashDate } from '../dateStrSafe';
 import { buildSanShiZiweiSihuaSnapshotLines } from '../../components/sanshi/SanShiZiWeiSihua';
+import { chartHorizonDiurnal } from '../derivedChartSource';
 
 export function buildSanshiUnifiedFallbackSnapshot(record, payload){
 	const result = payload && payload.result ? payload.result : {};
@@ -141,7 +142,7 @@ export async function ensureLiurengChartObjects(result){
 		const inner = r && r.chart ? r.chart : r;
 		if(inner && Array.isArray(inner.objects)){
 			return { ...base, objects: (Array.isArray(base.objects) && base.objects.length) ? base.objects : inner.objects,
-				isDiurnal: (base.isDiurnal !== undefined && base.isDiurnal !== null) ? base.isDiurnal : inner.isDiurnal };
+				isDiurnal: (base.isDiurnal !== undefined && base.isDiurnal !== null) ? base.isDiurnal : chartHorizonDiurnal(inner) };
 		}
 	}catch(e){ /* 取不到则退回原包 */ }
 	return base;
@@ -171,7 +172,7 @@ export async function regenerateLiurengSnapshot(record, options, runyear, castCh
 	// 旧实现第 4 参传 null → 布局为空 → 起课时间/三式合一的大六壬不出。修法：以 result.liureng 为底，
 	// 若缺 objects 则补一份 /chart（含太阳座与昼夜）。
 	const chartObj = usableCastChart(castChart)
-		? { ...result.liureng, objects: castChart.objects, isDiurnal: castChart.isDiurnal }
+		? { ...result.liureng, objects: castChart.objects, isDiurnal: chartHorizonDiurnal(castChart) }
 		: await ensureLiurengChartObjects(result);
 	return buildLiuRengSnapshotText(
 		result.params,

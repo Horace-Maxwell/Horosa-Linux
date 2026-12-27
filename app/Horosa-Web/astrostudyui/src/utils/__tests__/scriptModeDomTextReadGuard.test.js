@@ -38,13 +38,21 @@ const ALLOWED = {
 	'utils/aiExport/output.js': [1, '读的是不挂进文档的临时 wrap(观察者看不到,永远是原文),写进打印 iframe'],
 	'components/dianji/reader/selection.js': [3, '只量字数(选区落在段内第几个字:文字节点长度、外字占位是否为空),简繁一字对一字等长,不比字面;另取选区原文(古籍正文 horosa-script-keep 不转换,克隆出来的片段不挂进文档,读到的就是原文)'],
 	'utils/dianjiEpub.js': [2, '读的是 EPUB 文件解析出的文档(DOMParser 新建、不挂进页面),界面简繁转换碰不到,永远是书里的原文'],
+	'components/projection/ProjectionStage.js': [1, '把盘上那个字此刻显示的样子原样画进动画(落下时与盘上的字重合),不比字面'],
 	'components/common/QuickDockBar.js': [1, '底栏按钮标签只作量宽与宽度缓存的键(显示的是哪种字就量哪种,英文档先换成英文再量),不比字面'],
 	'utils/aiTools/pageControls.js': [4, '按钮 / 选项的名字经 readOriginalText 读简体原文(拦删除类与按名查找认的都是简体);原生 <select> 的选项不参与转换之外的判断'],
 	'utils/truncatedTextTitle.js': [1, '把被截的字原样放进悬停说明:屏幕上是哪种字就给哪种字,不比字面'],
+	'components/lrzhan/RengChart.js': [1, '盘头八字的天干悬停热区:按此刻显示的那一行量四个干各在第几个字(简繁英日都按屏幕上的字量),取哪个干用排盘数据,不用读到的字'],
 	'utils/svgDesignBox.js': [2, '只比「这段字跟上次收字号时是不是同一串」(变了才按原字号重收),不拿字面去认常量;简繁 / 英文都一样比'],
 	'utils/chartTextFloor.js': [3, '只判「这段字是不是空的」(盘面最小字号量的是字号,不读字面),简繁等价'],
 	'utils/accessibleToasts.js': [1, '只判通知卡关闭钮有没有读屏名(空就补「关闭」),不比字面'],
 	'utils/mountAuditDebug.js': [2, '调试钩(缺省不装载):量导出 PDF 版式节点的段名与正文供核对,节点是不挂进文档的临时节点(观察者看不到,永远是原文)'],
+	'utils/scriptModeWholeWords.js': [1, '显示层单源件拆出的一件:日文短名目整词换行,读的是刚写上去的日文(判长短与有没有片假名词),不拿字面去认常量'],
+	'utils/scriptModeSeams.js': [4, '显示层单源件(scriptMode.js)拆出的接缝补空格:读相邻节点此刻的字,只看首尾是字母 / 汉字 / 标点,不比字面'],
+	'utils/aiExport/report/domBlocks.js': [5, '玄学史、名人、验证几页导出眼前的内容:读到的就是当前界面语言的字,原样写进文件,不回存、不参与查找'],
+	'utils/aiExport/report/chartFigure.js': [5, '导出文档里的盘图:与交互盘面网页同口径,存此刻看到的;读的是挂在不转换容器里的副本。另两处只看有没有字(空白文字不算墨迹、「重算中」角标亮没亮)'],
+	'utils/aiExport/report/layoutEngine.js': [4, '分页脚本是一段文字,在不进页面的排版视图里跑,界面简繁转换碰不到'],
+	'utils/chartHtmlExport.js': [11, '交互盘面网页存「此刻看到的」(与页面截图同口径):逐节点照抄屏幕上的字、悬停提示与 svg <title>、读不挂进页面的克隆 / 净化副本与导出页自带脚本里的说明表、有没有字(空元素不判一行),都不拿字面去比简体常量'],
 };
 
 

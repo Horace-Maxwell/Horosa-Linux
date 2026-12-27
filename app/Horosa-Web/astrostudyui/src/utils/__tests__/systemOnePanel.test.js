@@ -43,13 +43,17 @@ beforeEach(()=>{
 afterEach(()=>{ act(()=>{ ReactDOM.unmountComponentAtNode(host); }); host.remove(); });
 
 describe('挂载零写入 / 关路径零 IO', ()=>{
-	it('🔴 关着挂载:不写任何登记键、不读 IndexedDB;卡体收起;胶囊状态「关」', async ()=>{
+	it('🔴 关着挂载:不写任何登记键、不读 IndexedDB;下面的设置都看得见、都不能点;状态写「关」', async ()=>{
 		const before = Object.keys(window.localStorage).sort();
 		await mount();
 		expect(Object.keys(window.localStorage).sort()).toEqual(before);
 		expect(integ.getSystemOneProfile).not.toHaveBeenCalled();
 		expect(host.querySelector('[data-systemone-panel="1"]')).toBeTruthy();
-		expect(host.querySelector('[data-systemone-model="1"]')).toBe(null);
+		const master = host.querySelector('[data-systemone-switch="1"]');
+		const rest = Array.from(host.querySelectorAll('button, input')).filter((c)=>c !== master);
+		expect(rest.length).toBeGreaterThan(20);
+		expect(rest.filter((c)=>!c.disabled).map((c)=>c.outerHTML.slice(0, 120))).toEqual([]);
+		expect(master.disabled).toBe(false);
 		expect(norm(host.querySelector('[data-systemone-panel="1"]').textContent)).toContain('关');
 	});
 	it('🔴 开着 + 有档案 + 有校准 + 有日志 挂载:仍零写入;每个登记的锚恰等 instances', async ()=>{
@@ -82,14 +86,14 @@ describe('总开关与知情', ()=>{
 		const modal = document.querySelector('.ant-modal-confirm');
 		expect(modal).toBeTruthy();
 		expect(isSystemOneEnabled()).toBe(false);
-		const ok = Array.from(document.querySelectorAll('.ant-modal-confirm .ant-btn')).find((b)=>norm(b.textContent) === '我知道了,打开');
+		const ok = Array.from(document.querySelectorAll('.ant-modal-confirm .ant-btn')).find((b)=>norm(b.textContent) === '我知道了，打开');
 		await click(ok);
 		expect(isSystemOneEnabled()).toBe(true);
 		expect(isDisclosureAcknowledged()).toBe(true);
-		expect(host.querySelector('[data-systemone-model="1"]')).toBeTruthy();
+		expect(host.querySelector('[data-systemone-model="1"] input').disabled).toBe(false);
 		await click(host.querySelector('[data-systemone-switch="1"]'));
 		expect(window.localStorage.getItem(SYSTEMONE_ENABLED_KEY)).toBe('0');
-		expect(host.querySelector('[data-systemone-model="1"]')).toBe(null);
+		expect(host.querySelector('[data-systemone-model="1"] input').disabled).toBe(true);
 		document.body.querySelectorAll('.ant-modal-root').forEach((n)=>n.remove());
 		await click(host.querySelector('[data-systemone-switch="1"]'));
 		expect(document.querySelector('.ant-modal-confirm')).toBe(null);
@@ -107,7 +111,7 @@ describe('总开关与知情', ()=>{
 
 describe('档案', ()=>{
 	beforeEach(()=>{ setSystemOneEnabled(true); acknowledgeDisclosure(); });
-	it('未配置:测试钮禁用、校准钮禁用、无删除钮;填密钥保存 → 走 saveSystemOneProfile,密钥框清空,不回显', async ()=>{
+	it('未配置:测试钮禁用、校准钮禁用、无删除钮;填密钥保存 → 走 saveSystemOneProfile,密钥框清空，不回显', async ()=>{
 		await mount();
 		expect(host.querySelector('[data-systemone-status="none"]')).toBeTruthy();
 		expect(host.querySelector('[data-systemone-test="1"]').disabled).toBe(true);
@@ -124,7 +128,7 @@ describe('档案', ()=>{
 		expect(host.querySelector('[data-systemone-test="1"]').disabled).toBe(false);
 		expect(host.querySelector('[data-systemone-calibrate="1"]').disabled).toBe(false);
 	});
-	it('已配置:表单脏 → 测试禁用并提示;测试连接走 smokeTest 且探针显示模型号;删除 → 未配置', async ()=>{
+	it('已配置：表单脏 → 测试禁用并提示;测试连接走 smokeTest 且探针显示模型号;删除 → 未配置', async ()=>{
 		integ.getSystemOneProfile.mockImplementation(async ()=>{ setSystemOneProfilePresent(true); return PROFILE; });
 		await mount();
 		expect(host.querySelector('[data-systemone-status="configured"]')).toBeTruthy();
@@ -142,7 +146,7 @@ describe('档案', ()=>{
 
 describe('接入点分开关 / 阈值 / 用量', ()=>{
 	beforeEach(()=>{ setSystemOneEnabled(true); acknowledgeDisclosure(); });
-	it('影子点只有 关 / 影子;拨「用」落键并把状态列写「缺档案」;有档案未校准 → 「待校准」;校准过 → 「生效」', async ()=>{
+	it('影子点只有 关 / 影子;拨「用」落键并把状态列写「缺档案」;有档案未校准 → 「待校准」；校准过 → 「生效」', async ()=>{
 		await mount();
 		const b1 = host.querySelector('[data-systemone-point-mode="B1"]');
 		expect(Array.from(b1.querySelectorAll('input[type="radio"]')).map((i)=>i.value)).toEqual(['off', 'shadow']);
@@ -155,9 +159,9 @@ describe('接入点分开关 / 阈值 / 用量', ()=>{
 		expect(norm(row().textContent)).toContain('缺档案');
 		expect(row().getAttribute('data-systemone-point-state')).toBe('idle');
 		expect(pointStateText(getPoint('A2'), { enabled: true, profile: true, calibration: null })).toBe('待校准');
-		expect(pointStateText(getPoint('A2'), { enabled: true, profile: true, calibration: { drift: 'jev-9', points: {} } })).toBe('模型号漂移,需重校准');
+		expect(pointStateText(getPoint('A2'), { enabled: true, profile: true, calibration: { drift: 'jev-9', points: {} } })).toBe('模型号漂移，需重校准');
 		expect(pointStateText(getPoint('A2'), { enabled: true, profile: true, calibration: { drift: '', points: { A2: { passed: true } } } })).toBe('生效');
-		expect(pointStateText(getPoint('A2'), { enabled: true, profile: true, calibration: { drift: '', points: { A2: { passed: false, reason: '样本不足' } } } })).toBe('校准未过:样本不足');
+		expect(pointStateText(getPoint('A2'), { enabled: true, profile: true, calibration: { drift: '', points: { A2: { passed: false, reason: '样本不足' } } } })).toBe('校准未过：样本不足');
 		expect(pointStateText(getPoint('B1'), { enabled: false, profile: true, calibration: null })).toBe('关');
 		await click(a2.querySelector('input[value="off"]'));
 		expect(window.localStorage.getItem(SYSTEMONE_POINTS_KEY)).toBe(null);   // 表空 = 删键

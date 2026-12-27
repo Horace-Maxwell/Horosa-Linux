@@ -8,6 +8,7 @@ import {
 	buildBalbillusSnapshotText, BALBILLUS_YEAR_TYPES, BALBILLUS_MODES, BALBILLUS_SUB_RULES, BALBILLUS_DEFAULT_OPTS,
 } from '../../utils/balbillus';
 import { symbolWithMeaning } from './AstroExtraCommon';
+import { shortOptionLabel } from '../../utils/shortOptionLabel';
 import { appendPlanetHouseInfoById, splitPlanetHouseInfoText } from '../../utils/planetHouseInfo';
 import { XQSelect as Select, XQSideNote } from '../xq-ui';
 import styles from '../../css/styles.less';
@@ -103,10 +104,10 @@ class AstroBalbillus extends Component{
 			<span className={`horosa-balbillus-node horosa-balbillus-node--l${node.level}`}>
 				<span className="bb-planet">
 					{symbolWithMeaning(node.planet, this.props.showAstroMeaning)}
-					<span className="bb-name" style={{ fontFamily: AstroConst.NormalFont }}>{cn}{house ? `(${house})` : ''}</span>
+					<span className="bb-name" data-horosa-i18n='astropt direction' style={{ fontFamily: AstroConst.TextFont }}>{cn}{house ? `(${house})` : ''}</span>
 				</span>
 				<span className="bb-date">{node.startDate || '-'}</span>
-				<span className="bb-dur" style={{ fontFamily: AstroConst.NormalFont }}>{node.durYears.toFixed(2)} 年</span>
+				<span className="bb-dur" style={{ fontFamily: AstroConst.TextFont }}>{node.durYears.toFixed(2)} 年</span>
 			</span>
 		);
 	}
@@ -127,7 +128,7 @@ class AstroBalbillus extends Component{
 			return (
 				<span>
 					{glyph ? <span style={{ fontFamily: AstroConst.AstroFont }}>{glyph}</span> : null}
-					<span style={{ fontFamily: AstroConst.NormalFont }}> {cn}</span>
+					<span data-horosa-i18n='astropt direction' style={{ fontFamily: AstroConst.TextFont }}> {cn}</span>
 				</span>
 			);
 		};
@@ -161,8 +162,8 @@ class AstroBalbillus extends Component{
 						</Col>
 						<Col span={6}>
 							<div className="horosa-balbillus-label">子限铺法</div>
-							<Select value={opts.subRule} onChange={(v) => this.changeOpt('subRule', v)} style={{ width: '100%' }}>
-								{Object.keys(BALBILLUS_SUB_RULES).map((k) => <Option value={k} key={k}>{BALBILLUS_SUB_RULES[k]}</Option>)}
+							<Select value={opts.subRule} optionLabelProp="label" onChange={(v) => this.changeOpt('subRule', v)} style={{ width: '100%' }}>
+								{Object.keys(BALBILLUS_SUB_RULES).map((k) => <Option value={k} key={k} label={shortOptionLabel(BALBILLUS_SUB_RULES[k])}>{BALBILLUS_SUB_RULES[k]}</Option>)}
 							</Select>
 						</Col>
 					</Row>

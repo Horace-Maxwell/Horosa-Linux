@@ -7,6 +7,7 @@
 import * as OpenCCModule from 'opencc-js/dist/umd/cn2t.js';
 import * as OpenCCBackModule from 'opencc-js/dist/umd/t2cn.js';
 import { applyHantDomainRules } from './hantRules';
+import { applyHantUiWords } from './hantUiWords';
 import { buildMatchForms } from './scriptMatch';
 
 const pick = (m)=>((m && m.ConverterFactory) ? m : (m && m.default));
@@ -17,7 +18,7 @@ const base = OpenCC.ConverterFactory(...OpenCC.Locale.from.cn, ...OpenCC.Locale.
 const back = OpenCCBack.ConverterFactory(...OpenCCBack.Locale.from.tw, ...OpenCCBack.Locale.to.cn);
 
 // 无中日韩统一表意字的串不进词典(数字 / 英文 / 符号占界面文字的大半)
-const HAN_RE = /[㐀-鿿豈-﫿]/;
+const HAN_RE = /[\u3400-\u9fff\uf900-\ufaff\u{20000}-\u{3FFFF}]/u;
 
 // 繁体专用字:繁 → 简会改它,而简 → 繁不改它(「么 → 幺」这类繁 → 简词典自身的怪映射因此不算)。
 // 乾(乾卦)/ 著(显著)在简体原文里本来就常用,不算。
@@ -79,6 +80,31 @@ export function toHant(text){
 	return out;
 }
 
+// 界面档:字形之外再把软件用语换成繁体读者的说法(設定 / 預設 / 介面 …,见 hantUiWords.js)。界面文字走这一档;
+// 古籍原文走 toHantClassic,用户自己起的名字与远端检索的写法走 toHant(只换字形)。
+let uiCache = new Map();
+export function toHantUi(text){
+	const s = `${text === undefined || text === null ? '' : text}`;
+	if(!s || !HAN_RE.test(s)){ return s; }
+	const hit = uiCache.get(s);
+	if(hit !== undefined){ return hit; }
+	const out = applyHantUiWords(s, toHant(s));
+	if(uiCache.size >= CACHE_LIMIT){ uiCache = new Map(); }
+	uiCache.set(s, out);
+	return out;
+}
+
+// 本来就是繁体的原文:有繁体专用字、又没有一个简体专用字
+function isTradText(s){
+	let trad = false;
+	const cs = Array.from(s);
+	for(let i = 0; i < cs.length; i += 1){
+		if(isTradOnlyChar(cs[i])){ trad = true; }
+		else if(HAN_RE.test(cs[i]) && !isTradChar(cs[i]) && base(cs[i]) !== cs[i]){ return false; }
+	}
+	return trad;
+}
+
 // 古籍转换档(玄学史古籍原文 / 引文区域,见 hantRules 的 opts.classic):「范 / 里」缺省保留原字。缓存与通用档分开。
 let classicCache = new Map();
 export function toHantClassic(text){
@@ -86,7 +112,8 @@ export function toHantClassic(text){
 	if(!s || !HAN_RE.test(s)){ return s; }
 	const hit = classicCache.get(s);
 	if(hit !== undefined){ return hit; }
-	const out = applyHantDomainRules(s, base(s), { ...RULE_OPTS, classic: true });
+	// 底本已是繁体的照登:再转一遍会把「一出」改成「一齣」、「昆玉」改成「崑玉」、「于」「克」改字
+	const out = isTradText(s) ? s : applyHantDomainRules(s, base(s), { ...RULE_OPTS, classic: true });
 	if(classicCache.size >= CACHE_LIMIT){ classicCache = new Map(); }
 	classicCache.set(s, out);
 	return out;
@@ -203,7 +230,8 @@ export function toMatchKey(text){
 }
 
 // 检索比对形态(scriptMatch.buildMatchForms 的带缓存版本)
-const MATCH_CONV = { toHant: shownForMatch, isTradOnlyChar, isTradFormChar, hansCandidatesOf, toMatchKey };
+const shownUiForMatch = (s)=>applyHantUiWords(s, shownForMatch(s));
+const MATCH_CONV = { toHant: shownUiForMatch, toHantGlyph: shownForMatch, isTradOnlyChar, isTradFormChar, hansCandidatesOf, toMatchKey };
 let formCache = new Map();
 export function matchFormsOf(text){
 	const s = `${text === undefined || text === null ? '' : text}`;

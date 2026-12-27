@@ -1,0 +1,86 @@
+// 中栏骨架与右栏一段一卡:诸方四页与姓名页共用(类名前缀 zfx-)。
+.horosa-workspace-shell .horosa-kinastro-board-host > .zfx-stage { margin: 0; }
+.zfx-stage {
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+	height: 100%;
+	min-height: 560px;
+	padding: 14px 20px 12px;
+	color: var(--horosa-text);
+}
+.zfx-head { flex: 0 0 auto; display: flex; justify-content: center; }
+.zfx-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 24px; }
+.zfx-tab {
+	padding: 6px 2px 7px;
+	border: 0;
+	border-bottom: 1px solid transparent;
+	background: transparent;
+	color: var(--horosa-muted);
+	font-family: var(--horosa-font-ui);
+	font-size: var(--horosa-fs-title);
+	line-height: 1.4;
+	cursor: pointer;
+	&:hover { color: var(--horosa-text); }
+	&[aria-selected='true'] { border-bottom-color: var(--horosa-accent); color: var(--horosa-accent-strong); }
+	&:focus-visible { outline: var(--horosa-focus-outline); outline-offset: 3px; }
+}
+.zfx-blank {
+	margin: auto;
+	max-width: 420px;
+	text-align: center;
+	p { margin: 10px 0 14px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); line-height: 1.8; }
+}
+.zfx-blank-title { font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-heading); line-height: 1.5; }
+
+
+// 右栏:一段一张卡,卡里只排字,细线分行
+.zfx-read { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; margin-inline-end: -8px; padding-inline-end: 8px; }
+.horosa-workspace-shell .zfx-card.horosa-info-card { margin-bottom: 8px; padding: 14px 14px 6px; }
+.horosa-workspace-shell .zfx-card .zfx-card-title.horosa-info-card-title {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 2px 12px;
+	margin-bottom: 4px;
+	color: var(--horosa-text);
+	font-family: var(--horosa-font-ui);
+	font-size: var(--horosa-fs-title);
+	font-weight: 600;
+	line-height: 1.5;
+	em { color: var(--horosa-muted); font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-small); font-style: normal; font-weight: 400; font-variant-numeric: tabular-nums; }
+}
+.zfx-row { display: flex; gap: 12px; padding: 10px 0; }
+.zfx-row + .zfx-row { border-top: 1px solid var(--horosa-border); }
+.zfx-row-mark {
+	flex: 0 0 34px;
+	display: flex;
+	justify-content: center;
+	color: var(--horosa-accent-strong);
+	b { font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-title); font-weight: 500; line-height: 1.5; font-variant-numeric: tabular-nums; white-space: nowrap; }
+	.zfx-heb { font-size: var(--horosa-fs-hero); }
+}
+.zfx-row-main { flex: 1 1 0; min-width: 0; }
+.zfx-row-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0 12px;
+	line-height: 1.6;
+	> span { color: var(--horosa-muted); font-size: var(--horosa-fs-small); }
+	strong { color: var(--horosa-text); font-size: var(--horosa-fs-body-lg); font-weight: 600; font-variant-numeric: tabular-nums; }
+	i { color: var(--horosa-muted); font-size: var(--horosa-fs-body); font-style: normal; font-weight: 400; }
+}
+.zfx-row-say {
+	color: var(--horosa-text-soft);
+	font-size: var(--horosa-fs-body);
+	line-height: 1.7;
+	p { margin: 2px 0 0; }
+	em { margin-inline-end: 8px; color: var(--horosa-muted); font-size: var(--horosa-fs-small); font-style: normal; }
+}
+.zfx-say { margin: 4px 0 8px; color: var(--horosa-text-soft); font-size: var(--horosa-fs-body); line-height: 1.8; b { font-weight: 600; font-variant-numeric: tabular-nums; } }
+.zfx-quiet { color: var(--horosa-muted); }

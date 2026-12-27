@@ -1,11 +1,7 @@
 import copy
 import swisseph
-from flatlib.datetime import Datetime
-from flatlib.geopos import GeoPos
-from flatlib.chart import Chart
 from flatlib import const
 from flatlib import object
-from flatlib import utils
 from flatlib.ephem import swe
 
 

@@ -13,10 +13,13 @@ import { XQState } from '../xq-ui';
 import CompactTimeField, { dateTimeOf } from '../comp/CompactTimeField';
 import DateTime from '../comp/DateTime';
 import { cardStyle, SmallTable, symbolWithMeaning } from './AstroExtraCommon';
+import BlankWheel from './BlankWheel';
+import Hint from '../common/Hint';
 import { ZODIAC_ASPECT_LABELS, pointName } from '../../utils/directedFigures';
 import styles from '../../css/styles.less';
 import { createDeferredResizeObserver } from '../../utils/deferredResizeObserver';
 import { labelCellStyle } from '../../utils/labelCell';
+import { pointerLocalRatio } from '../../utils/zoomDomain';
 
 export const PAGE_GAP = 10;
 export const SIDE_TOP_PAD = 12;   // 右栏顶部安全距离
@@ -280,36 +283,47 @@ export function SideSection({ title, extra, children }){
 	);
 }
 
-// 设置栅格里的一格(两格一行,标签在上);栅格里只有一格时改成「标签 + 控件」同一行占满宽(不留半行空白)
-export function ControlCol({ label, span, inline, children }){
+// 设置栅格里的一格(两格一行,标签在上);落单的最后一格改成「标签 + 控件」同一行占满宽(不留半行空白)
+export function ControlCol({ label, span, inline, title, children }){
 	if(inline){
 		return (
-			<Col span={24} className="horosa-prog-control-inline">
+			<Col span={24} className="horosa-prog-control-inline" title={title}>
 				<div className="horosa-balbillus-label">{label}</div>
 				<div className="horosa-prog-control-body">{children}</div>
 			</Col>
 		);
 	}
 	return (
-		<Col span={span || 12} style={{ marginBottom: 8 }}>
+		<Col span={span || 12} style={{ marginBottom: 8 }} title={title}>
 			<div className="horosa-balbillus-label" style={{ whiteSpace: 'nowrap' }}>{label}</div>
 			{children}
 		</Col>
 	);
 }
 
+// children 里的 Fragment 也摊平成一格一格
 export function ControlGrid({ children }){
-	const items = React.Children.toArray(children).filter(Boolean);
-	if(items.length === 1 && React.isValidElement(items[0])){
-		return <Row gutter={12}>{React.cloneElement(items[0], { inline: true })}</Row>;
+	const items = [];
+	React.Children.toArray(children).filter(Boolean).forEach((c)=>{
+		if(React.isValidElement(c) && c.type === React.Fragment){ items.push(...React.Children.toArray(c.props.children).filter(Boolean)); }
+		else{ items.push(c); }
+	});
+	const last = items[items.length - 1];
+	const half = items.filter((c)=>React.isValidElement(c) && !c.props.span && !c.props.inline).length;
+	if(half % 2 === 1 && React.isValidElement(last) && !last.props.span && !last.props.inline){
+		items[items.length - 1] = React.cloneElement(last, { inline: true });
 	}
-	return <Row gutter={12}>{items}</Row>;
+	return <Row gutter={12}>{items.map((c, i)=>(React.isValidElement(c) ? React.cloneElement(c, { key: `c${i}` }) : c))}</Row>;
 }
 
 // 目标时刻(本盘时区钟面):页面状态存 YYYY-MM-DD / HH:mm:ss 两个字符串(后端字段与快照都按它),控件是左栏同一个紧凑时间块
-export function TargetTimeControl({ date, time, zone, onChange }){
+export function targetDateTime(date, time, zone){
 	const dt = DateTime.nowForChart(zone);
 	dt.parse(`${date || ''} ${time || '12:00:00'}`.trim(), 'YYYY-MM-DD HH:mm:ss');
+	return dt;
+}
+export function TargetTimeControl({ date, time, zone, onChange, onStepSelect }){
+	const dt = targetDateTime(date, time, zone);
 	return (
 		<CompactTimeField
 			inline
@@ -318,9 +332,10 @@ export function TargetTimeControl({ date, time, zone, onChange }){
 			value={dt}
 			timeText={`${date || ''} ${time || ''}`.trim()}
 			needZone={false}
+			onStepSelect={onStepSelect}
 			onChange={(res)=>{
 				const next = dateTimeOf(res);
-				if(next && typeof next.format === 'function'){ onChange(next.format('YYYY-MM-DD'), next.format('HH:mm:ss')); }
+				if(next && typeof next.format === 'function'){ onChange(next.format('YYYY-MM-DD'), next.format('HH:mm:ss'), res.step); }
 			}}
 		/>
 	);
@@ -355,7 +370,8 @@ function cardHeights(el){
 	return { natural: h, scrollable };
 }
 
-export function FillCard({ title, extra, note, grow, style, children }){
+// hint = 口径 / 图例,收进标题旁的「?」;note = 必须当场看见的提醒(表没列全之类),写在卡底
+export function FillCard({ title, extra, hint, note, grow, style, children }){
 	const alloc = React.useContext(SideAlloc);
 	const ref = React.useRef(null);
 	const idRef = React.useRef(0);
@@ -390,13 +406,29 @@ export function FillCard({ title, extra, note, grow, style, children }){
 		<div ref={ref} className="horosa-prog-card" style={{ ...cardStyle, marginBottom: 0, display: 'flex', flexDirection: 'column', minWidth: 0, boxSizing: 'border-box', ...size, ...style }}>
 			{title ? (
 				<div className="horosa-info-card-title" style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 8, rowGap: 2, flex: '0 0 auto' }}>
-					<span style={{ whiteSpace: 'nowrap' }}>{title}</span>{extra ? <span style={{ ...MUTED, fontSize: 11, fontWeight: 400 }}>{extra}</span> : null}
+					<span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>{title}{hint ? <Hint>{hint}</Hint> : null}</span>{extra ? <span style={{ ...MUTED, fontSize: 11, fontWeight: 400 }}>{extra}</span> : null}
 				</div>
 			) : null}
 			{children}
 			{note ? <div style={{ ...MUTED, fontSize: 11, marginTop: 6, flex: '0 0 auto' }}>{note}</div> : null}
 		</div>
 	);
+}
+
+// 卡内滚动的表:高亮行只在它换了的那一次滚到可见处,之后不跟用户的手动滚动打架
+export function scrollRowIntoBoxOnce(holder, slot, rowId, node){
+	if(!node || !holder){ return; }
+	holder._rowScrolled = holder._rowScrolled || {};
+	if(holder._rowScrolled[slot] === rowId){ return; }
+	const box = node.closest('.horosa-small-table-scroll');
+	if(!box || !box.clientHeight){ return; }
+	holder._rowScrolled[slot] = rowId;
+	const table = node.closest('table');
+	const head = table && table.tHead ? table.tHead.offsetHeight : 0;      // 表头吸顶,行顶要留出表头
+	// 矩形是整页缩放后的尺寸,scrollTop / clientHeight 是缩放前的:先折回同一单位
+	const boxRect = box.getBoundingClientRect();
+	const delta = (node.getBoundingClientRect().top - boxRect.top) * pointerLocalRatio(box, boxRect).ky;
+	if(delta < head + 8 || delta > box.clientHeight - 40){ box.scrollTop = Math.max(box.scrollTop + delta - Math.max(head, box.clientHeight / 3), 0); }
 }
 
 // 取不到结果(接口报错 / 本机服务没有这个接口 / 断网)时的说明;有旧结果时不显示(旧结果原样留着)
@@ -406,7 +438,7 @@ export function LoadFailNote(){
 }
 
 export function EmptyWheel({ text }){
-	return <XQState status="empty" title={text} card />;
+	return <BlankWheel>{text}</BlankWheel>;
 }
 
 // 推运盘对本命的相位表(太阳弧 / 返照 / 流年 / 小限 / 行星弧共用;与推运图族各页同一写法):
@@ -422,7 +454,7 @@ export function aspectRowsOf(chart, limit = 160){
 
 export function pointGlyphName(id, showAstroMeaning){
 	return (
-		<span style={{ whiteSpace: 'nowrap' }}>
+		<span>
 			<span style={{ display: 'inline-block', width: 16, textAlign: 'center', whiteSpace: 'nowrap' }}>{symbolWithMeaning(id, showAstroMeaning)}</span> {pointName(id)}
 		</span>
 	);
@@ -431,17 +463,18 @@ export function pointGlyphName(id, showAstroMeaning){
 export function AspectTable({ chart, moverTitle, renderPoint, showAstroMeaning, emptyText }){
 	const rows = aspectRowsOf(chart);
 	if(!rows.length){
-		return <div style={{ ...MUTED, fontSize: 12, padding: '4px 2px' }}>{chart ? (emptyText || '容许度内无相位。') : '取盘后显示相位。'}</div>;
+		return <div style={{ ...MUTED, fontSize: 12, padding: '4px 2px' }}>{chart ? (emptyText || '容许度内无相位。') : '还没有盘'}</div>;
 	}
 	const pt = (id, side)=>(renderPoint ? renderPoint(id, side) : pointGlyphName(id, showAstroMeaning));
 	// 直接是 SmallTable fill:放进 FillCard 里参与右栏高度分配(卡内滚动、表头吸顶)
 	return (
-		<SmallTable rows={rows} fill scrollClassName={styles.scrollbar} columns={[
+		<SmallTable rows={rows} fill i18nScope='dirhead direction' scrollClassName={`${styles.scrollbar} horosa-prog-aspects`} columns={[
 			// 星名 / 相位单字(日 / 金 / 合)挂 astropt 分区:英文读 Sun / Venus / Conjunction,不与页上同字(日期的「日」等)相混
-			{ key: 'directId', title: moverTitle || '推运星', width: '32%', render: (v)=>(<span data-horosa-i18n='astropt'>{pt(v, 'dir')}</span>) },
+			{ key: 'directId', title: moverTitle || '推运星', render: (v)=>(<span data-horosa-i18n='astropt'>{pt(v, 'dir')}</span>) },
+			// 四列都按内容定宽、长名可折行:给死百分比时,「オポジション / Conjunction」会把整张表撑得比卡还宽,误差那一列被裁掉
 			// 相位名包进分区 span 后,表格按字串给的短标签不折行(labelCellStyle)拿不到字串 → 在 span 上按原字串补回
-			{ key: 'aspect', title: '相位', width: '15%', render: (v)=>{ const label = ZODIAC_ASPECT_LABELS[Math.round(Number(v))] || `${v}°`; return (<span data-horosa-i18n='astropt' style={labelCellStyle(label) || undefined}>{label}</span>); } },
-			{ key: 'natalId', title: '本命星', width: '32%', render: (v)=>(<span data-horosa-i18n='astropt'>{pt(v, 'natal')}</span>) },
+			{ key: 'aspect', title: '相位', render: (v)=>{ const label = ZODIAC_ASPECT_LABELS[Math.round(Number(v))] || `${v}°`; return (<span data-horosa-i18n='astropt' style={labelCellStyle(label) || undefined}>{label}</span>); } },
+			{ key: 'natalId', title: '本命星', render: (v)=>(<span data-horosa-i18n='astropt'>{pt(v, 'natal')}</span>) },
 			{ key: 'delta', title: '误差', align: 'right', render: (v)=>(Number.isFinite(Number(v)) ? Number(v).toFixed(3) : '-') },
 		]} />
 	);

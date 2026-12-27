@@ -9,7 +9,7 @@ import { ZHANDUAN_CATEGORIES } from '../../liureng/LRZhanDuanDoc';
 import LiuRengInput from '../LiuRengInput';
 import LiuRengBirthInput from '../LiuRengBirthInput';
 import QuickDockBar from '../../common/QuickDockBar';
-import { extractBranch, buildMetaRows } from './birthRunYear';
+import { extractBranch, buildMetaRows, birthAfterCast } from './birthRunYear';
 import { QI_METHODS, YUE_JIANG_METHODS, FEN_ZHOU_YE_METHODS } from './castLayout';
 import { getAppliedBirth } from './panData';
 import { zeriLockProps } from '../../../divination/zeri/zeriPageCalibre';
@@ -154,8 +154,8 @@ export const inputPanelMethods = {
 							<label className="horosa-liureng-select-field">
 								<span>取象</span>
 								<Select value={this.state.xiangOn ? '1' : '0'} onChange={(v)=>this.onToggleXiang(v === '1')} dropdownMatchSelectWidth={false}>
-									<Option value='0'>关闭</Option>
-									<Option value='1'>开启</Option>
+									<Option value='0'><span data-horosa-i18n='onoff'>关闭</span></Option>
+									<Option value='1'><span data-horosa-i18n='onoff'>开启</span></Option>
 								</Select>
 							</label>
 							<label className="horosa-liureng-select-field">
@@ -171,7 +171,7 @@ export const inputPanelMethods = {
 									<Option value="suigui">太岁排轮(太阴异)</Option>
 								</Select>
 							</label>
-							<label className="horosa-liureng-select-field" title={this.state.guireng !== 0 ? '星历阳阴系只在贵人体系=六壬法贵人时生效(甲乙丙辛壬癸昼夜互换);当前贵人体系下两档恒同' : undefined}>
+							<label className="horosa-liureng-select-field" title={this.state.guireng !== 0 ? '星历阳阴系只在贵人体系=六壬法贵人时生效(甲乙丙辛壬癸昼夜互换)；当前贵人体系下两档恒同' : undefined}>
 								<span>昼夜阳阴归属</span>
 								{/* 贵人≠六壬法时置灰:LRConst 只在 guirengType===0 时按此键互换昼夜 */}
 								<Select value={this.state.yinyangSystem} disabled={this.state.guireng !== 0} onChange={(v)=>this.handleCastField('yinyangSystem', v)} dropdownMatchSelectWidth={false}>
@@ -225,7 +225,7 @@ export const inputPanelMethods = {
 			title: '行年',
 			rows: [{
 				key: '行年',
-				value: runyear.year ? runyear.year : '—',
+				value: runyear.year ? runyear.year : (birthAfterCast(appliedBirth, this.state.calcFields || this.props.fields) ? '出生晚于起课' : '—'),
 			}, {
 				key: '年龄',
 				value: runyear.age !== undefined && runyear.age !== null ? `${runyear.age}岁` : '—',

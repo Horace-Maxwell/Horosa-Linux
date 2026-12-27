@@ -8,6 +8,7 @@ import { SIGNS } from '../../../divination/data/signs';
 import { buildFacts } from '../../../divination/engine/chartFacts';
 import { buildAstroSnapshotContent } from '../../../utils/astroAiSnapshot';
 import { fetchMundaneEvents, momentToDateTime } from '../../../divination/mundane/momentPipeline';
+import { eclipseTypeCn } from '../../../divination/mundane/eclipseTypes';
 import { describeMundaneChart, describeIngressSkeleton, describeMundaneVictor, describeMundaneSyzygy, PLANET_CN as MUN_PLANET_CN } from '../../../divination/mundane/describe';
 import { detectMarsSaturnCancer } from '../../../divination/mundane/conjunctionEras';
 import { computeAngularity, rulerDeathSignature, solveSiderealIngress, describeSolunar } from '../../../divination/mundane/solunar';
@@ -22,8 +23,11 @@ import { MUNDANE_CYCLE_SETTINGS, mundaneCycleRequestFields, buildMundaneCycleTex
 import request from '../../../utils/request';
 import { formatSignedDate, leadingYearOf } from '../../../utils/dateStrSafe';
 import * as Constants from '../../../utils/constants';
-import { PLANET_CN, MUNDANE_ORB_SCHEME_CN, MUNDANE_INGRESS_RULE_CN, PLANET_ASTRO_ID, BARBAULT_SETS, currentYear, safeFacts, clampYear, ymd, formatMundaneHouseTable, formatMundaneChorographyTable } from './tables';
+import { PLANET_CN, MUNDANE_ORB_SCHEME_CN, MUNDANE_INGRESS_RULE_CN, PLANET_ASTRO_ID, BARBAULT_SETS, currentYear, safeFacts, clampYear, ymd, formatMundaneHouseTable, formatMundaneChorographyTable, mundaneMomentMatches } from './tables';
 import { buildMundaneCardSections } from './cards';
+
+// 恒星入境 / 梅沙入境排过盘后主盘是恒星黄道;盘上没带黄道口径的按已排算
+const chartIsSidereal = (chart) => !/^(?:0|tropical)$/i.test(`${chart && chart.params ? chart.params.zodiacal : ''}`);
 
 export const computeMethods = {
 	geoFromFields(fields){
@@ -371,7 +375,7 @@ export const computeMethods = {
 	async computeEventRectification(chart){
 		if(!chart || !chart.params){ this.setState({ rectErr: '需先排地区盘' }); return; }
 		const raw = String(this.state.rectEvents || '').split(/[,，、\s]+/).map((s) => parseInt(s, 10)).filter((y) => Number.isFinite(y) && y > -3000 && y < 3001);
-		const years = [...new Set(raw)].slice(0, 8);
+		const years = [...new Set(raw)].slice(0, 8).sort((a, b) => a - b);
 		if(!years.length){ this.setState({ rectErr: '请输入 1–8 个事件年份(逗号分隔)' }); return; }
 		this.setState({ rectLoading: true, rectErr: '', rectRows: null });
 		try{
@@ -486,32 +490,49 @@ export const computeMethods = {
 		const headLines = [`[${TITLE[type] || '世俗入宫'}]`, `规则集：${rulesetConfig(ex.mundaneRuleset).label}`];
 		// 两个页面级覆盖此前不进快照:页面改了、AI 拿到的仍是流派缺省值。
 		// 只在显式覆盖(非 auto)且本盘型真消费时补行 —— 缺省态快照逐字节不变。
+		// 盘种只是左栏选着、盘还没按那一刻排(进页时、改过时间之后)的,照实写起盘用的是所选时刻
+		const CAST = '起盘：所选时刻';
 		if(type === 'ingress'){
-			headLines.push(`入宫节气：${ex.ingressTerm || '-'}`, `年份：${ex.ingressYear || '-'}`);
+			if(!ex.ingressMoment){ headLines.push(`${CAST}（还没排入宫盘）`); }
+			else{
+				headLines.push(`入宫节气：${ex.ingressTerm || '-'}`, `年份：${ex.ingressYear || '-'}`);
+				if(mundaneMomentMatches(chart, ex.ingressMoment) === false){ headLines.push(`${CAST}（不是入宫时刻）`); }
+			}
 			if(ex.mundaneIngressRule && ex.mundaneIngressRule !== 'auto'){
 				headLines.push(`入境主管制：${MUNDANE_INGRESS_RULE_CN[ex.mundaneIngressRule] || ex.mundaneIngressRule}（页面级覆盖）`);
 			}
 		}
-		else if(type === 'newmoon' || type === 'fullmoon'){ headLines.push(`时刻：${ex.selectedMoment || '-'}`); }
+		else if(type === 'newmoon' || type === 'fullmoon'){
+			if(!ex.selectedMoment){ headLines.push(`${CAST}（还没选定${type === 'newmoon' ? '新月' : '满月'}）`); }
+			else{
+				headLines.push(`时刻：${ex.selectedMoment}`);
+				if(mundaneMomentMatches(chart, ex.selectedMoment) === false){ headLines.push(`${CAST}（不是朔望时刻）`); }
+			}
+		}
 		else if(type === 'solecl' || type === 'lunecl'){
-			headLines.push(`时刻：${ex.selectedMoment || '-'}`, `类型：${ex.eclipseTypeText || '-'}`);
+			if(!ex.selectedMoment){ headLines.push(`${CAST}（还没选定${type === 'solecl' ? '日食' : '月食'}）`); }
+			else{
+				headLines.push(`时刻：${ex.selectedMoment}`);
+				if(ex.eclipseTypeText){ headLines.push(`类型：${eclipseTypeCn(ex.eclipseTypeText)}`); }
+				if(mundaneMomentMatches(chart, ex.selectedMoment) === false){ headLines.push(`${CAST}（不是食甚时刻）`); }
+			}
 			if(ex.mundaneOrbScheme && ex.mundaneOrbScheme !== 'auto'){
 				headLines.push(`受冲容许度：${MUNDANE_ORB_SCHEME_CN[ex.mundaneOrbScheme] || ex.mundaneOrbScheme}（页面级覆盖）`);
 			}
 		}
-		else if(type === 'region'){ headLines.push(`地区：${ex.regionCn || '-'}`); }
+		else if(type === 'region'){ headLines.push(ex.regionCn ? `地区：${ex.regionCn}` : `${CAST}（还没选地区盘）`); }
 		else if(type === 'solunar'){
 			const st = describeSolunar(ex.solunarType || 'capsolar', ex.solunarWeights || 'scheme_a');
 			if(st){ // 体系行=盘种固定设计(solunar 恒 Fagan/Bradley+Campanus,非可调参数)=事实标注;
 			// 若未来做成可调参数,必须改从实际计算参数取值(禁字面量)。
-			headLines.push(`盘种：${st.cn}`, `有效期：${st.span} · 权重 ${st.weight}`, '体系：恒星黄道 Fagan/Bradley · Campanus 量角化'); }
+			headLines.push(`盘种：${st.cn}`, `有效期：${st.span} · 权重 ${st.weight}`, chartIsSidereal(chart) ? '体系：恒星黄道 Fagan/Bradley · Campanus 量角化' : `${CAST}（还没排恒星入境盘）`); }
 		}
 		else if(type === 'vedicmundane'){
-			headLines.push(`年份：${ex.vedicYear || currentYear()}`, '体系：恒星黄道 Lahiri · 梅沙入境为年度主盘');
+			headLines.push(`年份：${ex.vedicYear || currentYear()}`, chartIsSidereal(chart) ? '体系：恒星黄道 Lahiri · 梅沙入境为年度主盘' : `${CAST}（还没排梅沙入境盘）`);
 		}
 		else if(type === 'mundanehorary'){
 			const kindCn = (MUNDANE_HORARY_KINDS.find((k) => k.key === (ex.mhKind || 'war')) || {}).cn || '战争';
-			headLines.push(`问题类型：${kindCn}`, '机制同卜卦,问主=公众/国家,宫义按世运读');
+			headLines.push(`问题类型：${kindCn}`, '机制同卜卦，问主=公众/国家，宫义按世运读');
 		}
 		// 世俗宫义判词段 + 定局/分野/骨架/推运 分析段(全部从 facts 派生,供 AI 解读)
 		let judge = '';
@@ -545,7 +566,7 @@ export const computeMethods = {
 				if(ch && ch.axes.length){
 					// 分野卡补:托勒密四象限三方主管。
 					const quads = (ch.quadrants || []).map((q) => `${q.cn}（${q.signs.map((sg) => (SIGNS[sg] || {}).cn || sg).join('/')}）主星 ${PLANET_CN[q.rulers.day]}/${PLANET_CN[q.rulers.night]} · ${q.region}`).join('；');
-					extraSecs.push('[地理分野]\n数据集：' + ch.datasetMeta.label + '\n' + formatMundaneChorographyTable(ch.axes) + (quads ? '\n托勒密四象限：' + quads : '') + '\n（多源综合·传统占星学术参考,非现实地缘断言）');
+					extraSecs.push('[地理分野]\n数据集：' + ch.datasetMeta.label + '\n' + formatMundaneChorographyTable(ch.axes) + (quads ? '\n托勒密四象限：' + quads : '') + '\n（多源综合·传统占星学术参考，非现实地缘断言）');
 				}
 			}
 			if(type === 'vedicmundane' && this.state.navanayaka && this.state.navanayakaYear === (ex.vedicYear || currentYear())){
@@ -553,7 +574,7 @@ export const computeMethods = {
 				const lines = ['[年之九主]'];
 				nv.offices.forEach((o) => { lines.push(`${o.cn}：${o.lord ? (PLANET_CN_V[o.lord] || o.lord) : '—'} · ${o.domain}`); });
 				nv.readings.forEach((t) => lines.push(t));
-				lines.push('（九主属后世历书传统,非出自某一原典）');
+				lines.push('（九主属后世历书传统，非出自某一原典）');
 				extraSecs.push(lines.join('\n'));
 			}
 			if(type === 'mundanehorary'){
@@ -564,7 +585,7 @@ export const computeMethods = {
 					if(w){ lines.push(`己方 ${w.us.cn}(${w.us.total}) vs 敌方 ${w.them.cn}(${w.them.total})${w.reception ? ' · 互容' : ''}`, w.verdict.text); }
 				}else if(kind === 'weather'){
 					const wq = describeWeatherQuestion(facts);
-					if(wq){ lines.push(`月宿 ${wq.moonMansion || '-'} · ${wq.tone}`); }
+					if(wq){ lines.push(`${wq.moonMansion ? `月宿 ${wq.moonMansion} · ` : ''}${wq.tone}`); }
 				}else{
 					const pq = describePriceQuestion(facts);
 					if(pq){ lines.push(pq.trend.text, pq.cropNote); }
@@ -575,9 +596,9 @@ export const computeMethods = {
 				const ang = computeAngularity(facts, ex.solunarOrb || 3);
 				if(ang){
 					const fg = ang.rows.filter((r) => r.foreground);
-					const lines = ['[角化]', `容许 ${ang.orb}°(卯酉圈等分量角);${fg.length ? '' : '休眠盘——无星入角,无信息可略过'}`];
+					const lines = ['[角化]', `容许 ${ang.orb}°(卯酉圈等分量角)；${fg.length ? '' : '休眠盘——无星入角，无信息可略过'}`];
 					fg.forEach((r) => { lines.push(`${MUN_PLANET_CN[r.planet] || r.planet} 距${r.axisCn} ${r.dist.toFixed(1)}°${r.strong ? '(尤强)' : ''}${r.omen ? ' → ' + r.omen.text : ''}`); });
-					if(rulerDeathSignature(facts, ex.solunarOrb || 3)){ lines.push('⚠ 复合判据命中:土星与太阳皆在角且彼此无相位'); }
+					if(rulerDeathSignature(facts, ex.solunarOrb || 3)){ lines.push('⚠ 复合判据命中：土星与太阳皆在角且彼此无相位'); }
 					extraSecs.push(lines.join('\n'));
 				}
 			}
@@ -595,7 +616,7 @@ export const computeMethods = {
 						if(prof.months && prof.months.length){ lines.push(`逐月小限：${prof.months.map((mm) => `${mm.month}月 ${(SIGNS[mm.sign] || {}).cn || mm.sign}`).join('、')}`); }
 					}
 					if(fird){
-						lines.push(`法达(${fird.sectCn})：大期 ${fird.major.planetCn}（盘龄 ${fird.major.start}–${fird.major.end}）${fird.sub ? ' · 子期 ' + fird.sub.planetCn : ' · 交点期不分子期'}`);
+						lines.push(`法达(${fird.sectCn})：大期 ${fird.major.planetCn}（盘龄 ${fird.cycleStart + fird.major.start}–${fird.cycleStart + fird.major.end}）${fird.sub ? ' · 子期 ' + fird.sub.planetCn : ' · 交点期不分子期'}`);
 						if(fird.sequence && fird.sequence.length){ lines.push(`法达序：${fird.sequence.map((x) => `${x.planetCn}${x.years}`).join(' · ')}（七政 70+南北交 5 = 75 年一轮）`); }
 					}
 					if(this.state.srData && this.state.srYear === target && this.state.srKey === chartRequestKey(chart)){
@@ -613,7 +634,7 @@ export const computeMethods = {
 						if(pSun){ parts.push(`次限太阳 ${sCn2(pSun.sign)} ${pSun.signlon != null ? pSun.signlon.toFixed(1) + '°' : ''}`); }
 						if(pMoon){ parts.push(`次限月亮 ${sCn2(pMoon.sign)} ${pMoon.signlon != null ? pMoon.signlon.toFixed(1) + '°' : ''}`); }
 						if(arc != null){ parts.push(`太阳弧 ${arc.toFixed(1)}°`); }
-						if(sec.aspectsToNatal && sec.aspectsToNatal.length){ parts.push(`应期 ${sec.aspectsToNatal.slice(0, 6).map((a) => `次限${MUN_PLANET_CN[String(a.a).toLowerCase()] || a.a}${ASP_CN[a.aspect] || a.aspect + '°'}本命${MUN_PLANET_CN[String(a.b).toLowerCase()] || a.b}(${a.orb != null ? a.orb.toFixed(1) : '?'}°)`).join('、')}`); }
+						if(sec.aspectsToNatal && sec.aspectsToNatal.length){ parts.push(`应期 ${sec.aspectsToNatal.map((a) => `次限${MUN_PLANET_CN[String(a.a).toLowerCase()] || a.a}${ASP_CN[a.aspect] || a.aspect + '°'}本命${MUN_PLANET_CN[String(a.b).toLowerCase()] || a.b}(${a.orb != null ? a.orb.toFixed(1) : '?'}°)`).join('、')}`); }
 						if(parts.length){ lines.push(`次限·太阳弧 ${target}：${parts.join('；')}`); }
 					}
 					extraSecs.push(lines.join('\n'));

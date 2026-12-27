@@ -91,7 +91,7 @@ describe('divinationJudgeGlobals（2026-07 二批收缩为纯判读两键）', (
 describe('迁仓与判读合并层（classical 二批九键 + judgeLayerOverrides）', () => {
 	test('classical 仓新九键默认在位且 overrides 恒空(零回归锚)', () => {
 		const g = getClassicalChartGlobals();
-		expect(g.houseCuspAdvance).toBe(5);
+		expect(g.houseCuspAdvance).toBe(0);
 		expect(g.cazimiOrb).toBe(17 / 60);
 		expect(g.combustOrb).toBe(8.5);
 		expect(g.underBeamsOrb).toBe(17);
@@ -101,6 +101,23 @@ describe('迁仓与判读合并层（classical 二批九键 + judgeLayerOverride
 		expect(g.fixedStarOrbMode).toBe('school');
 		expect(g.antisciaOrb).toBe(1);
 		expect(classicalGlobalOverrides()).toEqual({});
+	});
+
+	test('改过出厂默认的键:早先整份写盘带下的旧默认按没选过处理,之后亲手选回旧值照旧保留', () => {
+		window.localStorage.setItem(CLASSICAL_GLOBALS_STORAGE_KEY, JSON.stringify({ houseCuspAdvance: 5, combustOrb: 8 }));
+		__resetClassicalGlobalsCacheForTest();
+		expect(getClassicalChartGlobals().houseCuspAdvance).toBe(0);      // 旧默认 5° = 没专门选过 → 跟随新默认
+		expect(getClassicalChartGlobals().combustOrb).toBe(8);            // 别的键不受影响
+		window.localStorage.setItem(CLASSICAL_GLOBALS_STORAGE_KEY, JSON.stringify({ houseCuspAdvance: 3 }));
+		__resetClassicalGlobalsCacheForTest();
+		expect(getClassicalChartGlobals().houseCuspAdvance).toBe(3);      // 旧档里专门选过的 3° 保留
+		setClassicalChartGlobal('houseCuspAdvance', 5);
+		__resetClassicalGlobalsCacheForTest();
+		expect(getClassicalChartGlobals().houseCuspAdvance).toBe(5);      // 现在选的 5° 重开后仍在
+		setClassicalChartGlobal('combustOrb', 8.5);
+		setClassicalChartGlobal('houseCuspAdvance', 0);
+		window.localStorage.removeItem(CLASSICAL_GLOBALS_STORAGE_KEY);
+		__resetClassicalGlobalsCacheForTest();
 	});
 
 	test('旧 judge 仓存量七键一次性并入 classical 仓(bool→int 净化)并固化', () => {
@@ -141,9 +158,9 @@ describe('迁仓与判读合并层（classical 二批九键 + judgeLayerOverride
 	test('classicalBackendOverrides:默认全空;非默认逐键;后端键名映射;vocIncludeOuter 开着就发(六口径同一目标星集)', () => {
 		const from = (o) => classicalBackendOverrides((k) => o[k]);
 		expect(from({})).toEqual({});
-		expect(from({ houseCuspAdvance: 5, cazimiOrb: 17 / 60, fixedStarOrb: 1, antisciaOrb: 1, vocMode: 'classic' })).toEqual({});
+		expect(from({ houseCuspAdvance: 0, cazimiOrb: 17 / 60, fixedStarOrb: 1, antisciaOrb: 1, vocMode: 'classic' })).toEqual({});
 		expect(from({ houseCuspAdvance: 3 })).toEqual({ houseCuspAdvance: 3 });
-		expect(from({ houseCuspAdvance: 0 })).toEqual({ houseCuspAdvance: 0 });   // 0 是合法档,不得被 falsy 吞
+		expect(from({ houseCuspAdvance: 5 })).toEqual({ houseCuspAdvance: 5 });
 		expect(from({ fixedStarOrb: 2, fixedStarOrbMode: 'byMagnitude' })).toEqual({ starOrb: 2, starOrbMode: 'byMagnitude' });
 		expect(from({ vocIncludeOuter: 1 })).toEqual({ vocIncludeOuter: 1 });      // 默认 1647 档也认三王星开关
 		expect(from({ vocMode: 'exempt4', vocIncludeOuter: 1 })).toEqual({ vocMode: 'exempt4', vocIncludeOuter: 1 });

@@ -3,7 +3,7 @@
 // 契约:每个返回项在对应功能未开启/未实装时都是「空路径」——mainline 原样返回、promptLayerExtras 返回 {}、
 // filterTechniqueSections 原样返回、buildCheckpoint 返回 undefined——页面行为与缺席本钩子时字节等价。
 import React from 'react';
-import { isUiEnglish } from '../../../utils/uiEnglish';
+import { isUiPhraseMode } from '../../../utils/uiEnglish';
 import { readContextPolicy, subscribeContextPolicy, contextPolicyPresetName } from '../../../utils/aiChatHistory';
 import { modelOfSelection } from '../../../utils/aiChat/policyPanel';
 import ChatContextPolicyPanel from './ChatContextPolicyPanel';
@@ -23,7 +23,6 @@ import { getToolPolicy } from '../../../utils/aiAgent/prefs';
 import { message } from 'antd';
 import { parseSlashInput, listCommandItems, findCommand, requirementState, gateState, resolveZeriSubTab, COMMANDS_ALLOWED_WHILE_SENDING, listCommandArgItems, typedCommandName } from '../../../utils/aiChat/commands';
 import { BUILTIN_SKILLS, skillsOf, parseSkillArgs, renderSkillPrompt, buildSkillDirective, normalizeSkillPack } from '../../../utils/aiChat/skills';
-import ComposerAssist from './ComposerAssist';
 import SkillPackPanel from './SkillPackPanel';
 import { listAnalysisSources, findAnalysisSourceById } from '../../../utils/aiAnalysisSources';
 import { registerWorkspaceUi } from '../../../utils/aiTools/workspaceBridge';
@@ -53,8 +52,6 @@ import { requestShortCompletion } from '../../../utils/aiChat/shortCall';
 import { parseModelSelection } from '../../../utils/aiAnalysisProviders';
 import { undoAction } from '../../../utils/aiTools/ledger';
 import { AI_ANALYSIS_STORES, deleteWhere } from '../../../utils/aiAnalysisStore';
-import SideQuestionPanel from './SideQuestionPanel';
-import RewindConfirmModal from './RewindConfirmModal';
 import { readPersona, subscribePersona, personaLayer, buildInitDraftInput, INIT_SYSTEM, PERSONA_TEXT_MAX } from '../../../utils/aiChat/persona';
 import { readPersonaLayers, subscribePersonaLayers, PERSONA_SESSION_TEXT_MAX } from '../../../utils/aiChat/personaLayers';
 import { listMemories, subscribeMemory, memoryLayer, extractCandidatesHeuristic, addCandidates, candidatesFromExtraction, MEMORY_EXTRACT_SYSTEM } from '../../../utils/aiChat/memory';
@@ -62,7 +59,6 @@ import { parseShortCallJson } from '../../../utils/aiChat/shortCall';
 import { subjectFactsLayer } from '../../../utils/subjectFacts';
 import { listStoreRecords, listConversationMessages } from '../../../utils/aiAnalysisStore';
 import PersonaMemoryPanel from './PersonaMemoryPanel';
-import SubjectWorkspaceDrawer from './SubjectWorkspaceDrawer';
 import { Modal } from 'antd';
 import { useChatBestOf } from './useChatBestOf';
 import { useChatReview } from './useChatReview';
@@ -228,13 +224,13 @@ export function useChatAssist(deps){
 			const byId = {};
 			for(let i = 0; i < recent.length; i++){ /* eslint-disable-next-line no-await-in-loop */ byId[recent[i].id] = await listConversationMessages(recent[i].id); }
 			const input = buildInitDraftInput({ conversations: recent, messagesByConversation: byId });
-			if(!input.excerpts){ message.info('最近没有可参考的对话,先聊几轮再生成'); return true; }
+			if(!input.excerpts){ message.info('最近没有可参考的对话，先聊几轮再生成'); return true; }
 			const r = await requestShortCompletion({ profile: pm.profile, model: pm.model, kind: 'init', system: INIT_SYSTEM, user: input.text, timeoutMs: 60000, slot: 'utility', providerProfiles: depsRef.current.providerProfiles });   // 「辅助」槽:留空 = 跟随当前模型
-			if(!r.ok){ message.error(`生成失败:${r.error || '无返回'}`); return true; }
+			if(!r.ok){ message.error(`生成失败：${r.error || '无返回'}`); return true; }
 			setInitDraft({ busy: false, text: `${r.content}`.slice(0, PERSONA_TEXT_MAX), conversations: input.conversations, onDismiss: ()=>setInitDraft({ busy: false, text: '', conversations: 0 }) });
 			// 「个人口径」面板渲染在**进阶**页,此前却跳到只有接口配置的「设置」页 —— 提示文案说进阶、动作跳设置
 			if(typeof depsRef.current.setInnerTab === 'function'){ depsRef.current.setInnerTab('advanced'); }
-			message.success('口径草稿已生成,在进阶页「个人口径」里查看并采用');
+			message.success('口径草稿已生成，在进阶页「个人口径」里查看并采用');
 		}finally{ setInitDraft((x)=>({ ...x, busy: false })); }
 		return true;
 	}, [shortProfile]);
@@ -247,11 +243,11 @@ export function useChatAssist(deps){
 		try{
 			const text = live.slice(-40).map((m)=>`${m.role === 'user' ? '用户' : '助手'}:${`${m.content}`.replace(/\s+/g, ' ').slice(0, 600)}`).join('\n').slice(0, 16000);
 			const r = await requestShortCompletion({ profile: pm.profile, model: pm.model, kind: 'memory', system: MEMORY_EXTRACT_SYSTEM, user: text, timeoutMs: 60000, slot: 'utility', providerProfiles: d.providerProfiles });
-			if(!r.ok){ message.error(`提炼失败:${r.error || '无返回'}`); return; }
+			if(!r.ok){ message.error(`提炼失败：${r.error || '无返回'}`); return; }
 			const src = d.activeSource;
 			const cands = candidatesFromExtraction(parseShortCallJson(r.content), { subjectCid: src ? src.id : '', subjectTitle: src ? src.title : '' });
 			const added = await addCandidates(cands, 'extract');
-			message.success(added.length ? `提炼出 ${added.length} 条候选,请在「记忆」里确认` : '没有提炼出新的事实');
+			message.success(added.length ? `提炼出 ${added.length} 条候选，请在「记忆」里确认` : '没有提炼出新的事实');
 		}finally{ setExtracting(false); }
 	}, [shortProfile]);
 	const [compacting, setCompacting] = React.useState(false);
@@ -264,7 +260,7 @@ export function useChatAssist(deps){
 		const conv = d.activeConversation;
 		if(!conv){ message.warning('先打开一个对话'); return false; }
 		const live = applyCompact(d.messages || [], conv.compact || null);
-		if(!canCompact(d.messages || [], conv.compact || null)){ message.info('压缩点之后的消息太少(不足 4 条),不必压缩'); return true; }
+		if(!canCompact(d.messages || [], conv.compact || null)){ message.info('压缩点之后的消息太少(不足 4 条)，不必压缩'); return true; }
 		const { profileId, model } = parseModelSelection(d.modelSelection);
 		const profile = (d.providerProfiles || []).find((p)=>p && p.id === profileId) || d.activeProviderProfile;
 		if(!profile || !model){ message.warning('请先选择可用模型'); return true; }
@@ -272,11 +268,11 @@ export function useChatAssist(deps){
 		setCompacting(true);
 		try{
 			const r = await requestShortCompletion({ profile, model, kind: 'compact', system: buildCompactSystem(instruction), user: input.text, timeoutMs: 60000, slot: 'utility', providerProfiles: d.providerProfiles });
-			if(!r.ok){ message.error(`压缩失败:${r.error || '无返回'}`); return true; }
+			if(!r.ok){ message.error(`压缩失败：${r.error || '无返回'}`); return true; }
 			const rec = compactRecord({ summary: r.content, uptoCreatedAt: input.uptoCreatedAt, coveredCount: (conv.compact ? conv.compact.coveredCount : 0) + input.count, model: r.model || model, inputHash: input.inputHash });   // 记实际做压缩的模型(辅助槽可能另指)
 			if(!rec){ message.error('压缩结果为空'); return true; }
 			if(typeof d.updateConversationMeta === 'function'){ await d.updateConversationMeta(conv, { compact: rec }); }
-			message.success(`已压缩 ${rec.coveredCount} 条对话为摘要${instruction ? '(按你的附加要求)' : ''};之后只发摘要 + 新消息(可取消)`);
+			message.success(`已压缩 ${rec.coveredCount} 条对话为摘要${instruction ? '(按你的附加要求)' : ''}；之后只发摘要 + 新消息(可取消)`);
 		}finally{ setCompacting(false); }
 		return true;
 	}, []);
@@ -284,14 +280,14 @@ export function useChatAssist(deps){
 		const d = depsRef.current; const conv = d.activeConversation;
 		if(!conv || !conv.compact){ return; }
 		if(typeof d.updateConversationMeta === 'function'){ await d.updateConversationMeta(conv, { compact: null }); }
-		message.success('已取消压缩,对话恢复原样');
+		message.success('已取消压缩，对话恢复原样');
 	}, []);
 	// 旁问 / 回退 浮层状态
 	const [side, setSide] = React.useState({ open: false, q: '' });
 	const [rewind, setRewind] = React.useState({ open: false, plan: null, item: null, busy: false });
 	// 多模型对比:候选并排流式(不带工具)→ 判官 → 采用/合并;有计价表时发送前确认费用
 	const confirmCost = React.useCallback(({ candidates, est })=>new Promise((resolve)=>{
-		Modal.confirm({ title: '多模型对比:预估费用', content: est.totalUsd == null ? `${candidates.length} 个候选,费用未知(所选模型无计价表)。继续?` : `${candidates.length} 个候选,预估约 $${est.totalUsd.toFixed(4)}${est.unknown ? `(另 ${est.unknown} 个无计价表)` : ''}。继续?`, okText: '发送', cancelText: '取消', onOk: ()=>resolve(true), onCancel: ()=>resolve(false) });
+		Modal.confirm({ title: '多模型对比：预估费用', content: est.totalUsd == null ? `${candidates.length} 个候选，费用未知(所选模型无计价表)。继续？` : `${candidates.length} 个候选，预估约 $${est.totalUsd.toFixed(4)}${est.unknown ? `(另 ${est.unknown} 个无计价表)` : ''}。继续？`, okText: '发送', cancelText: '取消', onOk: ()=>resolve(true), onCancel: ()=>resolve(false) });
 	}), []);
 	const bestOf = useChatBestOf(depsRef, { mainline, confirmCost });
 	const bestOfCards = React.useCallback((item)=>{
@@ -329,7 +325,7 @@ export function useChatAssist(deps){
 				const q = `${args.other || argsText || ''}`.trim();
 				if(!q){
 					// [双盘挂载] 不写名字 = 合看已挂的合盘对方
-					if(!d.partnerSource){ message.warning('写上对方的名字,例:/合盘 李四(或先在挂载抽屉选好合盘对方)'); return true; }
+					if(!d.partnerSource){ message.warning('写上对方的名字，例:/合盘 李四(或先在挂载抽屉选好合盘对方)'); return true; }
 					otherSource = d.partnerSource;
 				}else{
 					// 找人与 @ 同一套规则(精确同名优先 → 包含 → 同名取最近保存);只有包含命中且多张时列候选让你选
@@ -337,8 +333,8 @@ export function useChatAssist(deps){
 					const pool = sources.filter((x)=>x && x.sourceType === 'chart' && x.id !== (self && self.id));
 					const r = resolveSourceByName(pool, q, '');
 					if(!r.hit){ message.warning(`没找到叫「${q}」的命盘`); return true; }
-					if(r.ambiguous && !r.exact){ message.warning(`有 ${r.pool.length} 张命盘名字含「${q}」:${r.pool.slice(0, 5).map((x)=>x.title).join('、')}${r.pool.length > 5 ? ' 等' : ''};请写完整名字,或用 @ 选`); return true; }
-					if(r.ambiguous){ message.info(`有多张「${q}」,已取最近保存的一张(可用 @ 选具体哪一张)`); }
+					if(r.ambiguous && !r.exact){ message.warning(`有 ${r.pool.length} 张命盘名字含「${q}」：${r.pool.slice(0, 5).map((x)=>x.title).join('、')}${r.pool.length > 5 ? ' 等' : ''}；请写完整名字，或用 @ 选`); return true; }
+					if(r.ambiguous){ message.info(`有多张「${q}」，已取最近保存的一张(可用 @ 选具体哪一张)`); }
 					otherSource = r.hit;
 				}
 			}
@@ -367,7 +363,7 @@ export function useChatAssist(deps){
 	const runPlan = React.useCallback(async (argsText)=>{
 		const d = depsRef.current;
 		const goal = `${argsText || ''}`.trim();
-		if(!goal){ message.warning('写上目标,例:/plan 把这张盘的八字和紫微都看一遍并建档'); return true; }
+		if(!goal){ message.warning('写上目标，例:/plan 把这张盘的八字和紫微都看一遍并建档'); return true; }
 		if(!isAgentEnabled()){ message.warning('请先在进阶页打开「AI 助手行动能力」总开关(计划只列工具、不执行)'); return true; }
 		const pm = shortProfile();
 		if(!pm){ message.warning('请先选择可用模型'); return true; }
@@ -376,11 +372,12 @@ export function useChatAssist(deps){
 		try{
 			const manifest = await loadPlanManifest(getToolPolicy().deny);
 			const r = await requestShortCompletion({ profile: pm.profile, model: pm.model, kind: 'plan', system: buildPlanSystem(manifest), user: buildPlanUser(goal, { subjectTitle: d.activeSource ? d.activeSource.title : '', sourceType: d.activeSource ? d.activeSource.sourceType : '', techniqueKeys: d.selectedTechniqueKeys }), timeoutMs: 60000, slot: 'planner', providerProfiles: d.providerProfiles });   // 「规划」槽
-			if(!r.ok){ message.error(`计划生成失败:${r.error || '无返回'}`); setPlanState(PLAN_CLOSED); return true; }
+			if(!r.ok){ message.error(`计划生成失败：${r.error || '无返回'}`); setPlanState(PLAN_CLOSED); return true; }
 			const parsed = parseActionPlan(r.content, manifest);
-			if(!parsed.ok){ message.error(`计划不可读(${parsed.error}${parsed.detail ? `:${parsed.detail}` : ''}),请换个说法再试`); setPlanState(PLAN_CLOSED); return true; }
+			// 原因(机器原文)单独一个槽、整句一条(界面语言按整句换)
+			if(!parsed.ok){ message.error(`计划不可读（${parsed.detail ? `${parsed.error}：${parsed.detail}` : parsed.error}），请换个说法再试`); setPlanState(PLAN_CLOSED); return true; }
 			setPlanState({ open: true, goal, plan: parsed.plan, dropped: parsed.dropped, busy: false });
-		}catch(e){ message.error(`计划生成失败:${e && e.message ? e.message : e}`); setPlanState(PLAN_CLOSED); }
+		}catch(e){ message.error(`计划生成失败：${e && e.message ? e.message : e}`); setPlanState(PLAN_CLOSED); }
 		finally{ hide(); }
 		return true;
 	}, [shortProfile]);
@@ -453,13 +450,13 @@ export function useChatAssist(deps){
 		const pools = mentionTechniquePools(effSource);
 		const plan = resolveMentions(mentions, { sources, materials: d.materials, bundles: d.bundles, templates: d.templates, techniqueOptions: pools.all, allowedTechniqueKeys: pools.allowedKeys, activeSourceType: effSource ? effSource.sourceType : '' }, opts);
 		// 对方不能是(切换后的)本人这张
-		if(plan.partnerSource && effSource && plan.partnerSource.id === effSource.id){ plan.hints.push('合盘对方不能是当前这张命盘,未挂载'); plan.partnerSource = null; }
+		if(plan.partnerSource && effSource && plan.partnerSource.id === effSource.id){ plan.hints.push('合盘对方不能是当前这张命盘，未挂载'); plan.partnerSource = null; }
 		return { plan, effSource };
 	}, []);
 	// 挂载计划 → 页面状态(切源 / 合盘对方 / 引用 / 技法 / 技法段过滤);提示与「没找到」在这里统一弹
 	const applyMentionPlan = React.useCallback((plan)=>{
 		const d = depsRef.current;
-		if(plan.unresolved.length){ message.warning(`没找到:${plan.unresolved.join(' ')}`); }
+		if(plan.unresolved.length){ message.warning(`没找到：${plan.unresolved.join(' ')}`); }
 		plan.hints.forEach((h)=>message.info(h));
 		if(plan.selectSource && typeof d.setSelectedSourceId === 'function' && (!d.activeSource || d.activeSource.id !== plan.selectSource.id)){ d.setSelectedSourceId(plan.selectSource.id); }
 		// [双盘挂载] 第二个 @命盘 = 合盘对方
@@ -476,7 +473,7 @@ export function useChatAssist(deps){
 		择日: (x)=>{
 			// 参数 = 择日子技法(天星 / 奇门 / 黄历 / …)→ 直达子页签
 			const subTab = resolveZeriSubTab(x.parsed.argsText);
-			if(x.parsed.argsText && !subTab){ message.info(`未识别的择日技法「${x.parsed.argsText}」,已按当前子页打开(可写:天星 / 奇门 / 黄历 / 八字 / 太乙 / 紫微 / 六壬 / 三式 / 七政 / 印度)`); }
+			if(x.parsed.argsText && !subTab){ message.info(`未识别的择日技法「${x.parsed.argsText}」，已按当前子页打开(可写：天星 / 奇门 / 黄历 / 八字 / 太乙 / 紫微 / 六壬 / 三式 / 七政 / 印度)`); }
 			try{ window.dispatchEvent(new CustomEvent('horosa:navigate', { detail: { key: 'zeri', subTab: subTab || undefined, args: x.parsed.argsText } })); }catch(e){ /* noop */ }
 			return true;
 		},
@@ -497,10 +494,10 @@ export function useChatAssist(deps){
 		profile: (x)=>{   // 具名方案切换(纯本机键操作,零请求)
 			const want = `${x.parsed.argsText || ''}`.trim();
 			const names = listRouteProfiles();
-			if(!want){ message.info(names.length ? `模型方案:${names.map((n)=>(n === activeRouteProfile() ? `[${n}]` : n)).join(' · ')}(方括号=当前;/profile 名字 切换,/profile 现状 回到现状)` : '还没有模型方案:在进阶页「按任务用模型」里「另存为」'); return true; }
+			if(!want){ message.info(names.length ? `模型方案：${names.map((n)=>(n === activeRouteProfile() ? `[${n}]` : n)).join(' · ')}(方括号=当前;/profile 名字 切换,/profile 现状 回到现状)` : '还没有模型方案：在进阶页「按任务用模型」里「另存为」'); return true; }
 			// 清方案标记不改活键(路由照旧生效);要真正回到跟随当前模型请用进阶页「全部清空」
 			if(want === '现状' || want === 'none'){ clearActiveRouteProfile(); message.success('已退出方案标记（当前路由不变；要回到跟随当前模型请到进阶页点「全部清空」）'); return true; }
-			if(!applyRouteProfile(want)){ message.warning(`没有叫「${want}」的方案${names.length ? `;现有:${names.join(' · ')}` : ''}`); return true; }
+			if(!applyRouteProfile(want)){ message.warning(`没有叫「${want}」的方案${names.length ? `；现有：${names.join(' · ')}` : ''}`); return true; }
 			message.success(`已切换到方案「${want}」`); return true;
 		},
 		doctor: ()=>runDoctor(),
@@ -511,7 +508,7 @@ export function useChatAssist(deps){
 			await x.d.handleBranchFromMessage(last); return true;
 		},
 		goal: async (x)=>{
-			if(!x.argsText){ message.warning('写上目标,例:/goal 把名单里的三个人都建档并各起一份八字快照'); return true; }
+			if(!x.argsText){ message.warning('写上目标，例:/goal 把名单里的三个人都建档并各起一份八字快照'); return true; }
 			if(!(isAgentEnabled() && isGoalEnabled())){ message.warning('请先在进阶页打开「AI 助手行动能力」总开关与「目标任务」子开关'); return true; }
 			const dNow = depsRef.current;   // @ 刚改过挂载时读最新的技法
 			const t = await createGoalTask({ goal: x.argsText, sourceCid: x.effSource ? x.effSource.id : null, techniques: Array.isArray(dNow.selectedTechniqueKeys) ? dNow.selectedTechniqueKeys.slice(0, 6) : [], autoStart: true, origin: 'in-app', techniqueOptionOverrides: dNow.techniqueOptionOverrides });
@@ -540,7 +537,7 @@ export function useChatAssist(deps){
 			const pm = parseMentions(argsText);
 			if(pm.mentions.length){
 				const r = planMentions(pm.mentions, { twoCharts: cmd.requires === 'two-charts' });
-				if(r.plan.unresolved.length){ message.warning(`没找到:${r.plan.unresolved.join(' ')}(输入已保留)`); return true; }
+				if(r.plan.unresolved.length){ message.warning(`没找到：${r.plan.unresolved.join(' ')}(输入已保留)`); return true; }
 				if(cmd.requires === 'two-charts' && pm.mentions.some((m)=>m.type === 'chart') && !r.plan.partnerSource){ (r.plan.hints.length ? r.plan.hints : ['没有可用的合盘对方']).forEach((h)=>message.info(h)); return true; }
 				mentionPlan = r.plan;
 				effSource = r.effSource;
@@ -557,7 +554,7 @@ export function useChatAssist(deps){
 		//   此前无闸:`/流年` 之类在流中执行会改挂载并把已打的问题清掉;`/fork` `/resume` 切会话会静默掐断正在写的回复。
 		//   拦下时**保留输入**(与前提/开关两闸同款),用户可先停止生成再回车。
 		if(d.sending && COMMANDS_ALLOWED_WHILE_SENDING.indexOf(cmd.name) < 0){
-			message.warning(`正在生成回复,「/${typedCommandName(cmd, isUiEnglish())}」要等本轮结束(或先点「停止生成」);你打的字已保留`);
+			message.warning(`正在生成回复，「/${typedCommandName(cmd, isUiPhraseMode())}」要等本轮结束(或先点「停止生成」)；你打的字已保留`);
 			return true;
 		}
 		if(typeof d.setPrompt === 'function'){ d.setPrompt(''); }
@@ -597,16 +594,16 @@ export function useChatAssist(deps){
 		const id = streamingAssistantId();
 		const text = `${d.prompt || ''}`.trim();
 		if(!id || !text || !isAgentEnabled()){ return false; }
-		if(!pushSteer(id, text)){ message.warning('本轮插话已满(最多 3 条),等这一轮结束再说'); return false; }
+		if(!pushSteer(id, text)){ message.warning('本轮插话已满(最多 3 条)，等这一轮结束再说'); return false; }
 		if(typeof d.setPrompt === 'function'){ d.setPrompt(''); }
-		message.info('已插话:AI 下一轮工具回合会先读到它');
+		message.info('已插话：AI 下一轮工具回合会先读到它');
 		return true;
 	}, [streamingAssistantId]);
 	const takeSteerFor = React.useCallback((assistantId)=>takeSteer(assistantId), []);
 	const interceptSend = React.useCallback((text)=>{
-		if(parseSlashInput(text)){ runCommand(text).catch((e)=>message.error(`命令执行失败:${e && e.message ? e.message : e}`)); return true; }
+		if(parseSlashInput(text)){ runCommand(text).catch((e)=>message.error(`命令执行失败：${e && e.message ? e.message : e}`)); return true; }
 		MENTION_TOKEN_RE.lastIndex = 0;
-		if(MENTION_TOKEN_RE.test(`${text || ''}`)){ MENTION_TOKEN_RE.lastIndex = 0; applyMentions(text).catch((e)=>message.error(`引用处理失败:${e && e.message ? e.message : e}`)); return true; }
+		if(MENTION_TOKEN_RE.test(`${text || ''}`)){ MENTION_TOKEN_RE.lastIndex = 0; applyMentions(text).catch((e)=>message.error(`引用处理失败：${e && e.message ? e.message : e}`)); return true; }
 		return false;
 	}, [runCommand, applyMentions]);
 	// 会话切换即清技法段过滤(会话级)。只在「离开一个已有会话」时清:新对话首条消息发送时会话记录才建立(id '' → 新 id),
@@ -660,7 +657,7 @@ export function useChatAssist(deps){
 		const rawArgs = s.slice(1 + s.slice(1).search(/\s/)).replace(/^\s+/, '');
 		let profiles = [];
 		try{ profiles = listRouteProfiles(); }catch(e){ profiles = []; }
-		const r = listCommandArgItems({ cmd, argsText: rawArgs, ctx: { english: isUiEnglish(), sources: d.sources && d.sources.length ? d.sources : listAnalysisSources(), activeSource: d.activeSource, partnerSource: d.partnerSource, profiles, now: new Date() } });
+		const r = listCommandArgItems({ cmd, argsText: rawArgs, ctx: { english: isUiPhraseMode(), sources: d.sources && d.sources.length ? d.sources : listAnalysisSources(), activeSource: d.activeSource, partnerSource: d.partnerSource, profiles, now: new Date() } });
 		return r.items.length ? { cmd, items: r.items, prefix: s.slice(0, s.length - rawArgs.length), argsText: rawArgs } : null;
 	}, []);
 	const composer = { prompt: depsRef.current.prompt, setPrompt: depsRef.current.setPrompt, items: commandItems, onRun: runCommand, mentionItems, argItems: commandArgItems, canSteer, onSteer: steer };   // 插话芯片走 ComposerAssist(Main 发送钮不动)
@@ -710,7 +707,7 @@ export function useChatAssist(deps){
 			// ① 先逐条撤销(新→旧);任一失败即停,不删消息
 			for(let i = 0; i < (actionIds || []).length; i++){
 				const r = undoAction(actionIds[i]);
-				if(!r || !r.ok){ message.error(`第 ${i + 1} 条动作撤销失败(${(r && r.code) || '未知'}),已停止,消息未删除`); setRewind((x)=>({ ...x, busy: false })); return; }
+				if(!r || !r.ok){ message.error(`第 ${i + 1} 条动作撤销失败(${(r && r.code) || '未知'})，已停止，消息未删除`); setRewind((x)=>({ ...x, busy: false })); return; }
 			}
 			// ② 删该用户消息及其后所有消息
 			const removeSet = new Set(plan.remove);
@@ -721,9 +718,9 @@ export function useChatAssist(deps){
 			if(plan.clearCompact && typeof d.updateConversationMeta === 'function'){ await d.updateConversationMeta(conv, { compact: null }); }
 			if(typeof d.openConversation === 'function'){ await d.openConversation(plan.clearCompact ? { ...conv, compact: null } : conv); }
 			applyCheckpoint(plan.restore, depsRef.current);
-			message.success(`已回退:删除 ${plan.removeCount} 条消息${actionIds && actionIds.length ? `,撤销 ${actionIds.length} 个动作` : ''}`);
+			message.success(`已回退：删除 ${plan.removeCount} 条消息${actionIds && actionIds.length ? `，撤销 ${actionIds.length} 个动作` : ''}`);
 			setRewind({ open: false, plan: null, item: null, busy: false });
-		}catch(e){ message.error(`回退失败:${e && e.message ? e.message : e}`); setRewind((x)=>({ ...x, busy: false })); }
+		}catch(e){ message.error(`回退失败：${e && e.message ? e.message : e}`); setRewind((x)=>({ ...x, busy: false })); }
 	}, [rewind]);
 	// 进阶页插座(A1a 起;曾在设置页):策略卡;A6 起追加口径/记忆卡。AIAnalysisMain 只渲染 {chatAssist.settingsPanels}
 	const model = modelOfSelection(depsRef.current.modelSelection);
@@ -806,7 +803,7 @@ export function useChatAssist(deps){
 			// /help:清单与命令菜单同一来源(listCommandItems 带可用性 / 开关门);点一条 = 填进输入框
 			help: { open: helpState.open, focus: helpState.focus, items: helpState.open ? listCommandItems({ skills: skillsOf(depsRef.current.bundles), ctx: { activeSource: depsRef.current.activeSource, argsText: '', menu: true, gates: { agent: isAgentEnabled(), goal: isGoalEnabled(), orchestrate: isOrchestrateEnabled() } } }) : [],
 				onClose: ()=>setHelpState({ open: false, focus: '' }),
-				onPick: (it)=>{ setHelpState({ open: false, focus: '' }); const f = depsRef.current.setPrompt; if(it && typeof f === 'function'){ f(`/${typedCommandName(it, isUiEnglish())}${it.argsHint ? ' ' : ''}`); } } },
+				onPick: (it)=>{ setHelpState({ open: false, focus: '' }); const f = depsRef.current.setPrompt; if(it && typeof f === 'function'){ f(`/${typedCommandName(it, isUiPhraseMode())}${it.argsHint ? ' ' : ''}`); } } },
 		},
 		resume: { open: ()=>setResumeOpen(true) },
 		doctor: { run: runDoctor, state: doctorState },

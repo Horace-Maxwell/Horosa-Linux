@@ -13,17 +13,24 @@ import AstroLots from '../astro/AstroLots';
 import AstroPredictPlanetSign from '../astro/AstroPredictPlanetSign';
 import AstroAnalysisLab from '../astro/AstroAnalysisLab';
 import GeoCoordModal from '../amap/GeoCoordModal';
-import { XQTabs, XQState, XQSideNote } from '../xq-ui';
+import { XQButton, XQTabs, XQState, XQSideNote, XQSideSection } from '../xq-ui';
+import HoldFrame, { chartPerson } from '../comp/HoldFrame';
+import { sideSectionIcon } from '../../constants/sideSectionIcons';
 import XQIcon from '../xq-icons';
 import request from '../../utils/request';
 import * as Constants from '../../utils/constants';
-import * as AstroConst from '../../constants/AstroConst';
 import {
 	convertLatToStr, convertLonToStr, convertLatStrToDegree, convertLonStrToDegree,
 	formatLatDms, formatLonDms,
 } from '../astro/AstroHelper';
-import { unwrapResult, astroSymbol, signName, fmtNum, fmtDegree, chartParams, chartRequestKey, cardStyle, SmallTable, parkLoadFailure, clearLoadFailure, loadParked, requestDerived } from '../astro/AstroExtraCommon';
+import { unwrapResult, chartParams, chartRequestKey, parkLoadFailure, clearLoadFailure, loadParked, requestDerived } from '../astro/AstroExtraCommon';
 import { natalSourceKey, pickKeyedDerived } from '../../utils/derivedChartSource';
+import { Card, Field, Pane, SystemSection, TimePlaceSection } from '../germany/GermanyKit';
+import { WheelTools } from './AuxLabShell';
+import { registerLab } from './labStepPrefetch';
+import { LabTable, lonCell, planetName, pointCell, rowLon } from './auxTableCells';
+import { relocationSnapshotSpecialty, withNatalPlanetSign, RELOCATION_ANGLE_IDS as ANGLE_IDS, relocationAnglesOf as anglesOf } from '../../utils/derivedAstroLabs';
+import { keepRequestScope } from '../../utils/requestPriority';
 
 const TabPane = XQTabs.TabPane;
 
@@ -32,7 +39,6 @@ const TabPane = XQTabs.TabPane;
 // 选点直接复用成熟的「经纬度查找」地图选择器(GeoCoordModal):城市快搜 + 地图选点 + 手输经纬,仅取回经纬度。
 // 右栏沿用标准星盘信息面板(信息/相位/行星/古典/可能性/格局),与十三/十二分盘等设计语言统一。
 // 四角对照 / [重置盘] 专属段 / 借本命星座断语:页面与 AI 无头复算同一份(utils/derivedAstroLabs)
-import { relocationSnapshotSpecialty, withNatalPlanetSign, RELOCATION_ANGLE_IDS as ANGLE_IDS, relocationAnglesOf as anglesOf } from '../../utils/derivedAstroLabs';
 
 function natalLatLonDecimal(chartObj){
 	const params = chartParams(chartObj);
@@ -90,6 +96,7 @@ class AstroRelocationLab extends Component{
 
 	componentDidMount(){
 		this._mounted = true;
+		this._offLab = registerLab('relocation', { path: '/astroextra/relocation', bodyOf: (chart)=>this.requestBody(chart) });
 		if(typeof window !== 'undefined'){
 			window.addEventListener(MODULE_SNAPSHOT_PREPARE_EVENT, this.handleSnapshotPrepareRequest);
 			window.addEventListener(CHART_DETAIL_SETTINGS_EVENT, this.handleExtrasSettingsChanged);
@@ -118,6 +125,7 @@ class AstroRelocationLab extends Component{
 
 	componentWillUnmount(){
 		this._mounted = false;
+		this._offLab();
 		clearTimeout(this._extrasTimer);
 		if(typeof window !== 'undefined'){
 			window.removeEventListener(MODULE_SNAPSHOT_PREPARE_EVENT, this.handleSnapshotPrepareRequest);
@@ -135,7 +143,7 @@ class AstroRelocationLab extends Component{
 	ensureLoaded(){
 		const key = this.relocKey();
 		if(key && key !== this.state.requestKey && !this.state.loading && !loadParked(this, key)){
-			setTimeout(this.load, 0);
+			setTimeout(keepRequestScope(this.load), 0);
 		}
 	}
 
@@ -151,8 +159,21 @@ class AstroRelocationLab extends Component{
 		this.setState({
 			relocLat: Number(lat.toFixed(4)),
 			relocLon: Number(lon.toFixed(4)),
+			placeName: `${rec.name || ''}`.trim(),
 			isNatalPlace: false,
 		}, this.load);
+	}
+
+	// 回到出生地那一张
+	backToNatalPlace(){
+		const init = natalLatLonDecimal(this.props.value);
+		if(!Number.isFinite(init.lat) || !Number.isFinite(init.lon)){ return; }
+		this.setState({ relocLat: Number(init.lat.toFixed(4)), relocLon: Number(init.lon.toFixed(4)), placeName: '', isNatalPlace: true }, this.load);
+	}
+
+	// chart = 主盘回包:真发请求与步进预取用同一个函数出请求体
+	requestBody(chart){
+		return { ...chartParams(chart), relocLat: convertLatToStr(this.state.relocLat), relocLon: convertLonToStr(this.state.relocLon) };
 	}
 
 	async load(){
@@ -162,28 +183,26 @@ class AstroRelocationLab extends Component{
 			return;
 		}
 		const key = this.relocKey();
+		const inScope = keepRequestScope((fn)=>fn());   // 收起时在后台补算的:后两段也按后台发
 		this.setState({loading: true});
 		try{
 			const data = await requestDerived(`${Constants.ServerRoot}/astroextra/relocation`, {
-				body: JSON.stringify({
-					...chartParams(this.props.value),
-					relocLat: convertLatToStr(this.state.relocLat),
-					relocLon: convertLonToStr(this.state.relocLon),
-				}),
+				body: JSON.stringify(this.requestBody(this.props.value)),
 				timeoutMs: 30000,
 			});
 			if(!this._mounted || seq !== this._loadSeq) return;
 			const res = unwrapResult(data) || {};
 			clearLoadFailure(this);
 			this.setState({result: res, resultSig, loading: false, requestKey: key, loadError: ''});
+			if(this.relocKey() !== key){ return; }   // 取数途中换了盘 / 换了地点:随后会按新的重取,这一份不存(否则旧盘的正文记到新盘名下)
 			// 出盘即存(整张重置盘 + [重置盘] 专属段):这一刻起导出 / 挂载 / 存案读到的就是这张盘,不留上一张;
 			// 按重置地点算的 [盘面细节] / [古典格局] 已按同一口径取过就一并写入,否则取回后补写(导出前会等它)。
 			const relocParams = this.relocParams();
 			const known = this.knownRelocExtras(relocParams);
 			this.saveRelocSnapshot(res, known);
 			if(known){ return; }
-			const extras = await this.fetchRelocExtras(relocParams);
-			if(!this._mounted || seq !== this._loadSeq) return;
+			const extras = await inScope(()=>this.fetchRelocExtras(relocParams));
+			if(!this._mounted || seq !== this._loadSeq || this.relocKey() !== key) return;
 			this.saveRelocSnapshot(res, extras);
 		}catch(e){
 			if(!this._mounted || seq !== this._loadSeq) return;
@@ -236,7 +255,7 @@ class AstroRelocationLab extends Component{
 	// 口径变了(盘面细节各项 / 恒星轨 / 空亡古典义):按新口径重取两段并重存快照,挂载与导出都不留旧口径
 	handleExtrasSettingsChanged(){
 		clearTimeout(this._extrasTimer);
-		this._extrasTimer = setTimeout(()=>{ if(this._mounted){ this.refreshRelocExtras(); } }, 0);
+		this._extrasTimer = setTimeout(keepRequestScope(()=>{ if(this._mounted){ this.refreshRelocExtras(); } }), 0);
 	}
 
 	refreshRelocExtras(){
@@ -282,15 +301,15 @@ class AstroRelocationLab extends Component{
 		const natal = anglesOf(this.props.value);
 		const reloc = anglesOf(relocChart);
 		const rows = ANGLE_IDS.map((id)=>({ id, natal: natal[id], reloc: reloc[id] })).filter((r)=>r.natal || r.reloc);
+		const at = (row)=>(row ? lonCell(rowLon(row)) : '—');
 		return (
-			<SmallTable
-				rows={rows}
-				columns={[
-					{key: 'id', title: '角点', render: (v)=>astroSymbol(v)},
-					{key: 'natal', title: '本命', render: (v)=>v ? fmtDegree(v) : '-'},
-					{key: 'reloc', title: '重置后', render: (v)=>v ? fmtDegree(v) : '-'},
-				]}
-			/>
+			<Card title="四角对比">
+				<LabTable rows={rows} columns={[
+					{ key: 'id', title: '角点', render: (v)=>pointCell(v) },
+					{ key: 'natal', title: '本命', align: 'right', width: 92, ja: 68, render: (v)=>at(v) },
+					{ key: 'reloc', title: '重置后', align: 'right', width: 92, render: (v)=>at(v) },
+				]} />
+			</Card>
 		);
 	}
 
@@ -301,23 +320,26 @@ class AstroRelocationLab extends Component{
 			const nb = parseInt(`${b.id}`.replace(/[^0-9]/g, ''), 10) || 0;
 			return na - nb;
 		});
+		const no = (v)=>(`${v}`.replace(/[^0-9]/g, '')) || v;
 		return (
-			<SmallTable
-				rows={sorted}
-				columns={[
-					{key: 'id', title: '宫', render: (v)=>`${(`${v}`.replace(/[^0-9]/g, '')) || v}宫`},
-					{key: 'sign', title: '落座', render: (v)=>signName(v)},
-					{key: 'signlon', title: '宫头度', render: (_v, row)=>`${fmtNum(row.signlon !== undefined ? row.signlon : (Number(row.lon) % 30), 2)}°`},
-				]}
-			/>
+			<Card title="重置后的宫头">
+				<LabTable rows={sorted} columns={[
+					{ key: 'id', title: '宫', width: 52, render: (v)=><span className={`xq-ger-house${Number(no(v)) % 3 === 1 ? ' is-corner' : ''}`}>{no(v)}</span> },
+					{ key: 'sign', title: '落座', render: (v)=>planetName(v) },
+					{ key: 'lon', title: '宫头', align: 'right', width: 104, render: (_v, row)=>lonCell(rowLon(row)) },
+				]} />
+			</Card>
 		);
 	}
 
 	// 右栏标准信息面板:与 AstroChartMain.renderContentPanel 逐节一致(信息/相位/行星/古典/可能性/格局)。
-	renderContentPanel(chartObj, fields, tabHeight){
+	renderContentPanel(chartObj, fields, tabHeight, pending){
 		return (
-			<div className="horosa-inspector-panel horosa-astro-content-panel">
-				<XQTabs defaultActiveKey="1" tabPosition='top' className="horosa-inspector-tabs horosa-content-tabs">
+			<div className="horosa-inspector-panel horosa-astro-content-panel"><HoldFrame ready={!!chartObj} pending={pending} who={chartPerson(this.props.value)}>
+				<XQTabs defaultActiveKey="0" tabPosition='top' className="horosa-inspector-tabs horosa-content-tabs xq-ger-tabs">
+					<TabPane tab="四角" key="0">
+						<Pane>{this.renderAngleCompare(chartObj)}{this.renderHouses(chartObj)}</Pane>
+					</TabPane>
 					<TabPane tab="信息" key="1">
 						<AstroInfo mode="summary" height={tabHeight}
 							value={chartObj} fields={fields}
@@ -376,52 +398,34 @@ class AstroRelocationLab extends Component{
 						/>
 					</TabPane>
 				</XQTabs>
-			</div>
+			</HoldFrame></div>
 		);
 	}
 
-	renderInputPanel(relocChart){
+	renderInputPanel(){
 		const natalDate = this.props.fields && this.props.fields.date ? this.props.fields.date.value : undefined;
-		const latStr = convertLatToStr(this.state.relocLat);
-		const lonStr = convertLonToStr(this.state.relocLon);
-		const placeStrong = this.state.isNatalPlace ? '出生地(未重置)' : '重置地点';
+		const placeStrong = this.state.isNatalPlace ? '出生地' : (this.state.placeName || '重置地点');
 		return (
 			<div className="horosa-astro-context-panel horosa-astro-input-panel horosa-reloc-input-panel">
-				<div className="horosa-panel-head">
-					<div>
-						<div className="horosa-panel-kicker">重置盘 · Relocation</div>
-						<div className="horosa-panel-title">异地重置</div>
-					</div>
-				</div>
-				<div className="horosa-field-block">
-					<div className="horosa-field-label">重置地点</div>
-					<GeoCoordModal
-						onOk={this.handleGeoOk}
-						lat={this.state.relocLat} lng={this.state.relocLon}
-						date={natalDate}
-					>
-						<button type="button" className="horosa-unified-field horosa-place-field">
-							<XQIcon name="locastro" />
-							<span>
-								<strong title={typeof placeStrong === 'string' ? placeStrong : undefined}>{placeStrong}</strong>
-								<small>{formatLatDms(this.state.relocLat)} · {formatLonDms(this.state.relocLon)}</small>
-							</span>
-							<XQIcon name="globe" />
-						</button>
-					</GeoCoordModal>
-					<div className="horosa-field-hint">{lonStr} / {latStr} · 点击地图选择</div>
-				</div>
-				<XQSideNote>
-					行星黄经由出生瞬间决定,异地不变;仅十二宫与四角(上升/中天)随地点重算。
-				</XQSideNote>
-				<div style={{...cardStyle, width: '100%'}}>
-					<div className="horosa-info-card-title">四角对比(本命 → 重置)</div>
-					{this.renderAngleCompare(relocChart)}
-				</div>
-				<div style={{...cardStyle, width: '100%'}}>
-					<div className="horosa-info-card-title">重置宫位</div>
-					{this.renderHouses(relocChart)}
-				</div>
+				<div className="horosa-panel-head"><div><div className="horosa-panel-kicker">重置盘设置</div></div></div>
+				{this.props.onChange ? <TimePlaceSection title="出生时间与地点" chart={this.props.value} fields={this.props.fields} onChange={this.props.onChange} /> : null}
+				<XQSideSection iconName={sideSectionIcon('global')} title="搬到哪里" className="horosa-side-input-section">
+					<XQSideNote>行星的黄经由出生那一刻决定，搬到哪里都不变；十二宫与上升、天顶按新地点重算。</XQSideNote>
+					<Field label="重置地点">
+						<GeoCoordModal onOk={this.handleGeoOk} lat={this.state.relocLat} lng={this.state.relocLon} date={natalDate}>
+							<button type="button" className="horosa-unified-field horosa-place-field">
+								<XQIcon name="locastro" />
+								<span>
+									<strong>{placeStrong}</strong>
+									<small>{formatLatDms(this.state.relocLat)} · {formatLonDms(this.state.relocLon)}</small>
+								</span>
+								<XQIcon name="globe" />
+							</button>
+						</GeoCoordModal>
+						{this.state.isNatalPlace ? null : <XQButton size="small" type="link" onClick={()=>this.backToNatalPlace()}>回出生地</XQButton>}
+					</Field>
+				</XQSideSection>
+				{this.props.onChange ? <SystemSection fields={this.props.fields} onChange={this.props.onChange} /> : null}
 			</div>
 		);
 	}
@@ -433,19 +437,22 @@ class AstroRelocationLab extends Component{
 
 	render(){
 		this.ensureLoaded();
-		const result = this.shownResult() || {};
+		const shown = this.shownResult();
+		const result = shown || {};
 		const relocChart = this.relocChartFor(result.chart || null);
+		const pending = !shown && (this.state.loading || !this.state.loadError);   // 这一刻的结果还没到、也没失败
 		const fields = this.props.fields;
 		const height = this.props.height ? this.props.height : 760;
 		const tabHeight = Math.max(height - 60, 520);
 
 		return (
-			<div className="horosa-astro-page horosa-astro-redesign horosa-astro-no-bottom-dock horosa-reloc-page xq-chart-renderer xq-chart-renderer-hellen">
+			<div className="horosa-astro-page horosa-astro-redesign horosa-astro-no-bottom-dock horosa-reloc-page xq-ger xq-chart-renderer xq-chart-renderer-hellen">
 				<div className="horosa-astro-layout horosa-astro-redesign-layout">
 					<div className="horosa-astro-redesign-grid">
-						{this.renderInputPanel(relocChart)}
+						{this.renderInputPanel()}
 						<div className="horosa-chart-stage horosa-chart-stage-redesign">
-							{relocChart ? (
+							<HoldFrame ready={!!relocChart} pending={pending} who={chartPerson(this.props.value)}>{relocChart ? <WheelTools dispatch={this.props.dispatch} /> : null}</HoldFrame>
+							<HoldFrame ready={!!relocChart} pending={pending} who={chartPerson(this.props.value)}>{relocChart ? (
 								<AstroChart
 									value={relocChart}
 									chartDisplay={this.props.chartDisplay}
@@ -460,9 +467,9 @@ class AstroRelocationLab extends Component{
 								<XQState subject="重置盘" status={this.state.loading ? 'loading' : (this.state.loadError ? 'error' : 'empty')}
 									title={this.state.loading || this.state.loadError ? undefined : '请在左侧选择重置地点'}
 									error={this.state.loadError} onRetry={()=>{ clearLoadFailure(this); this.load(); }} />
-							)}
+							)}</HoldFrame>
 						</div>
-						{this.renderContentPanel(relocChart, fields, tabHeight)}
+						{this.renderContentPanel(relocChart, fields, tabHeight, pending)}
 					</div>
 				</div>
 			</div>

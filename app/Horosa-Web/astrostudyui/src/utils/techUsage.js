@@ -11,6 +11,9 @@ import { safeLocalStorageGet, safeLocalStorageSet, safeLocalStorageRemove } from
 
 export const TECH_USAGE_KEY = 'horosa.perf.techUsage.v1';
 const MAX_KEYS = 64;
+// 最近去过的页(导航键,新的在前):导航弹层的「最近使用」按它列;同为 horosa.perf.* 设备本地键
+export const TECH_RECENT_KEY = 'horosa.perf.techRecent.v1';
+const MAX_RECENT = 8;
 
 export function usageOrderedPreloadEnabled(){
 	return flagEnabled('horosa.perf.usageOrderedPreload');
@@ -29,9 +32,18 @@ export function readTechniqueUsage(){
 	}catch(e){ return {}; }
 }
 
+/** 最近去过的页,新的在前;坏数据 / 无存储 → [] */
+export function readRecentTechniques(){
+	try{
+		const list = JSON.parse(safeLocalStorageGet(TECH_RECENT_KEY) || '[]');
+		return (Array.isArray(list) ? list : []).filter((k)=>typeof k === 'string' && k).slice(0, MAX_RECENT);
+	}catch(e){ return []; }
+}
+
 /** 切页计数(navKey = 导航键);键数超上限时丢计数最少的;写失败静默(配额满 / 隐私模式)。 */
 export function recordTechniqueVisit(navKey){
 	if(!navKey || typeof navKey !== 'string'){ return; }
+	safeLocalStorageSet(TECH_RECENT_KEY, JSON.stringify([navKey].concat(readRecentTechniques().filter((k)=>k !== navKey)).slice(0, MAX_RECENT)));
 	try{
 		const o = readTechniqueUsage();
 		o[navKey] = (o[navKey] || 0) + 1;
@@ -62,4 +74,5 @@ export function orderByUsage(items, keyOf, usage){
 
 export function __resetTechniqueUsageForTest(){
 	safeLocalStorageRemove(TECH_USAGE_KEY);
+	safeLocalStorageRemove(TECH_RECENT_KEY);
 }

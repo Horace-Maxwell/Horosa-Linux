@@ -103,6 +103,17 @@ export function OptionTable({ rows, columns }){
 	);
 }
 
+// 依据与算法:正文说「这是什么、怎么用」,这里收「为什么这样算」—— 出处、口诀、公式、各家差别、边界情形,一条不省。
+// 缺省收起,点标题展开;给 AI 的纯文本与护栏按全文展开(不看收没收起)。一章可放多处,紧跟它解释的那一段。
+export function Basis({ title: basisTitle, children }){
+	return (
+		<details className="horosa-help-basis">
+			<summary>{basisTitle || '依据与算法'}</summary>
+			<div className="horosa-help-basis-body">{children}</div>
+		</details>
+	);
+}
+
 // 纯展示小部件(无 hooks、无副作用):标记后,给 AI 的纯文本与帮助护栏可以直接调用展开它们的文字
 // (选项表、步骤的文字在 props 里而不在 children 里,不展开就漏掉)
-[Lead, Section, Tip, Steps, OptionTable].forEach((fn)=>{ fn.__helpPure = true; });
+[Lead, Section, Tip, Steps, OptionTable, Basis].forEach((fn)=>{ fn.__helpPure = true; });

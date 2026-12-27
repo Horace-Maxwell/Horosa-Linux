@@ -16,7 +16,8 @@
 // 真内核判据 wkprobe 的 TINYTEXT 看守同一口径(盘被缩小、或放大档时,svg 字视觉 < 9 px 记红);组件标注的纯装饰刻度
 // [data-tinytext-decor] 两边都不算。
 import { getDeclaredZoom } from './zoomDomain';
-import { SCRIPT_APPLIED_EVENT, UI_EN } from './scriptMode';
+import { SCRIPT_APPLIED_EVENT, UI_EN, UI_JA } from './scriptMode';
+import { flushSvgTextFits } from './svgDesignBox';
 
 export const CHART_TEXT_FLOOR_PX = 9;
 export const CHART_TEXT_FLOOR_TOLERANCE = 0.1;   // 亚像素取整容差:视觉 8.9 以上算够(1 档七政外圈 8.92 不为 0.08 px 去动版面)
@@ -310,6 +311,7 @@ function unstickIfMoved(tr, el, z){
 // 扫一遍工作区里可见的盘,算出需要的加宽 / 加高量并发布。返回 { width, height }(测试用)。
 export function runChartTextFloor(){
 	if(!hasDom()){ return { width: 0, height: 0 }; }
+	flushSvgTextFits();   // 换档帧里盘面刚同步重画:登记了还没量的单行字先量完,下面读到的是缩过的字号(首帧即终值)
 	const main = document.getElementById('mainContent');
 	if(!main){ return { width: 0, height: 0 }; }
 	const z = getDeclaredZoom();
@@ -434,21 +436,18 @@ function schedule(){
 
 // 界面语言换了:盘里的字整套换过(英文字多半更小),「见过的最小字号」与按它加的宽高都作废 ——
 // 留着的话切回中文后盘仍按英文的小字撑着,中文版面与从没切过时不一样。全部清零,等新字落定再从头量。
-// 只认中英之间的切换:简繁字宽相同,整页重绘的补发通知也不算,不为它们动版面。
-let lastEnglish = false;
+// 只认中 / 英 / 日之间的切换:简繁字宽相同,整页重绘的补发通知也不算,不为它们动版面。
+let lastLang = 'zh';
 export function resetChartTextFloorForScript(e){
 	if(!hasDom()){ return; }
-	const english = !!(e && e.detail && e.detail.mode === UI_EN);
-	if(english === lastEnglish){ return; }
-	lastEnglish = english;
+	const mode = e && e.detail && e.detail.mode;
+	const lang = mode === UI_EN || mode === UI_JA ? mode : 'zh';
+	if(lang === lastLang){ return; }
+	lastLang = lang;
 	track = new WeakMap();
 	applyExtra(0, 0);
 	lastApplyAt = Date.now();
 	schedule();
-}
-
-export function scheduleChartTextFloor(){
-	if(hasDom()){ schedule(); }
 }
 
 // 幂等安装:盘面 svg 有变化(重画 / 写 viewBox)、窗口尺寸 / 档位变化时合帧重扫(最多每 120ms 一次)。
@@ -505,7 +504,7 @@ export function __resetChartTextFloorForTests(){
 	extraW = 0;
 	extraH = 0;
 	lastApplyAt = 0;
-	lastEnglish = false;
+	lastLang = 'zh';
 	_qKey = null;
 	if(timer){ clearTimeout(timer); timer = null; }
 	if(mo){ try{ mo.disconnect(); }catch(e){ /* ignore */ } mo = null; }

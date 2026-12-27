@@ -1,4 +1,5 @@
 import React from 'react';
+import HansText from '../common/HansText';
 import { Input, Pagination } from 'antd';
 import { XQEmpty, XQSpin } from '../xq-ui';
 import { fetchFigures, fetchFigure } from '../../services/xuanshi';
@@ -79,7 +80,7 @@ export default class XuanShiFigures extends React.Component {
 	renderDetail() {
 		const d = this.state.selected;
 		if (this.state.detailLoading || (!d.name && !d._err)) { return <div className="xuanshi-center"><XQSpin tip="载入列传…" /></div>; }
-		if (d._err) { return <div className="xuanshi-center"><XQEmpty description={`载入失败:${d._err}`} /></div>; }
+		if (d._err) { return <div className="xuanshi-center"><XQEmpty description={`载入失败：${d._err}`} /></div>; }
 		const span = lifeSpan(d.birth_year, d.death_year);
 		const rel = d.related_events || [];
 		const stories = d.stories || (d.links && d.links.stories) || [];
@@ -92,7 +93,7 @@ export default class XuanShiFigures extends React.Component {
 				<div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: 6, marginBottom: 8 }}>
 					<span className="xuanshi-display is-h2" style={{ fontSize: 16, lineHeight: 1.4 }}>{e.title || e.event_id}</span>
 					{e.period ? <span className="xuanshi-chip is-ink">{e.period}</span> : null}
-					{e.history ? <span className="xuanshi-chip">《{e.history}》{e.volume_no || e.volume ? `卷${e.volume_no || e.volume}` : ''}</span> : null}
+					{e.history ? <span className="xuanshi-chip">《<HansText>{e.history}</HansText>》{e.volume_no || e.volume ? `卷${e.volume_no || e.volume}` : ''}</span> : null}
 					{e.evidence ? <span className="xuanshi-chip is-gold">证据 · {e.evidence}</span> : null}
 					{splitList(e.techniques).slice(0, 2).map((t) => <span className="xuanshi-chip is-jade" key={t}>{t}</span>)}
 				</div>
@@ -116,7 +117,7 @@ export default class XuanShiFigures extends React.Component {
 						</div>
 					</div>
 				) : null}
-				{e.citation ? <div className="xuanshi-stat-sub" style={{ marginTop: 8, fontSize: 11 }}>出处:{e.citation}</div> : null}
+				{e.citation ? <div className="xuanshi-stat-sub" style={{ marginTop: 8, fontSize: 11 }}>出处：{e.citation}</div> : null}
 			</div>
 		);
 		const sideCard = (label, body) => (
@@ -147,7 +148,7 @@ export default class XuanShiFigures extends React.Component {
 							{span ? <span className="xuanshi-chip is-gold">{span}</span> : null}
 							{rel.length ? <span className="xuanshi-chip">参与 {rel.length} 起玄学事件</span> : null}
 						</div>
-						{d.one_liner ? <div style={{ marginTop: 12, fontSize: 15, color: 'var(--ink)', fontFamily: 'var(--xs-serif)', lineHeight: 1.8, paddingLeft: '0.9rem', borderLeft: '2px solid var(--vermilion)' }}>{d.one_liner}</div> : null}
+						{d.one_liner ? <div style={{ marginTop: 12, fontSize: 15, color: 'var(--ink)', fontFamily: 'var(--xs-serif)', lineHeight: 1.8 }}>{d.one_liner}</div> : null}
 					</div>
 				</div>
 
@@ -170,17 +171,16 @@ export default class XuanShiFigures extends React.Component {
 						<span className="xuanshi-link" {...pressable(() => this.setState({ selected: null }))}>← 返回列传</span>
 						{rel.length ? sideCard(`相关事件目录 (${rel.length})`, (
 							<ul style={{ listStyle: 'none', margin: 0, padding: 0, maxHeight: 360, overflowY: 'auto' }}>
-								{rel.slice(0, 40).map((e) => (
+								{rel.map((e) => (
 									<li key={e.event_id} style={{ marginBottom: 5 }}>
 										<span className="xuanshi-link" style={{ fontSize: 13, lineHeight: 1.4 }} {...pressable(() => { const el = document.getElementById(`xsf-ev-${e.event_id}`); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } })}>{e.title || e.event_id}</span>
 									</li>
 								))}
-								{rel.length > 40 ? <li className="xuanshi-stat-sub" style={{ fontSize: 11 }}>…还有 {rel.length - 40} 起</li> : null}
 							</ul>
 						)) : null}
 						{stories.length ? sideCard(`相关故事 (${stories.length})`, (
 							<ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-								{stories.map((s, i) => <li key={s.slug || i} style={{ marginBottom: 5, fontSize: 13, color: 'var(--ink-soft)' }}>{s.title || s.name}</li>)}
+								{stories.map((s, i) => <li key={s.slug || i} style={{ marginBottom: 5, fontSize: 13, color: 'var(--ink-soft)' }}>{s.slug && this.props.onOpenStory ? <span className="xuanshi-link" {...pressable(() => this.props.onOpenStory(s.slug))}>{s.title || s.name}</span> : (s.title || s.name)}</li>)}
 							</ul>
 						)) : null}
 						{coPersons.length ? sideCard('同案合作人物', (
@@ -216,10 +216,7 @@ export default class XuanShiFigures extends React.Component {
 				{/* 头部:标题 + 副题 + 描述 + 其他频道入口 */}
 				<div className="xuanshi-chan-head">
 					<div>
-						<div className="xuanshi-eyebrow">频道</div>
-						<h1 className="xuanshi-display is-hero" style={{ fontSize: 'clamp(26px,calc(3.4 * var(--horosa-lvw, 1vw)),38px)', marginTop: 6 }}>玄学名家</h1>
-						<div className="xuanshi-display" style={{ fontSize: 18, marginTop: 8, color: 'var(--ink)' }}>千年术士、方士、相师列传</div>
-						<div className="xuanshi-section-sub" style={{ margin: '8px 0 0' }}>李淳风、袁天纲、林灵素、桑道茂、陶仲文…… 历代玄学人物的故事与影响。</div>
+						<h1 className="xuanshi-display is-hero">玄学名家</h1>
 					</div>
 					<div className="xuanshi-quicklinks">
 						{QUICKLINKS.map((l) => (
@@ -249,7 +246,7 @@ export default class XuanShiFigures extends React.Component {
 				) : null}
 
 				{loading ? <div className="xuanshi-center"><XQSpin tip="载入…" /></div> : err ? (
-					<div className="xuanshi-center"><XQEmpty description={`载入失败:${err}`} /><span className="xuanshi-link" {...pressable(() => this.load())}>重试</span></div>
+					<div className="xuanshi-center"><XQEmpty description={`载入失败：${err}`} /><span className="xuanshi-link" {...pressable(() => this.load())}>重试</span></div>
 				) : !items.length ? <div className="xuanshi-center"><XQEmpty description="没有符合条件的人物" /></div> : (
 					<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(268px, 1fr))', gap: 14 }}>
 						{items.map((m) => {
@@ -260,18 +257,18 @@ export default class XuanShiFigures extends React.Component {
 							return (
 								<div className="xuanshi-card is-link" key={m.slug || m.id} {...pressable(() => this.openDetail(m.slug))}>
 									<div style={{ display: 'flex', alignItems: 'flex-start', gap: 13 }}>
-										<span className="xuanshi-fig-seal horosa-en-keep" style={{ fontSize: sealFont }}>{nm}</span>
+										<span className="xuanshi-fig-seal horosa-en-keep" aria-hidden="true" style={{ fontSize: sealFont }}>{nm}</span>
 										<div style={{ flex: 1, minWidth: 0 }}>
 											<div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 5 }}>
 												{m.dynasty ? <span className={`chip chip-dyn chip-dyn-${dynClass(m.dynasty)}`}>{m.dynasty}</span> : null}
 												{sheng ? <span className="xuanshi-chip" style={{ fontVariantNumeric: 'tabular-nums' }}>{sheng}</span> : null}
-												{m.status === 'published' ? <span className="xuanshi-chip is-gold" title="精撰词条">★</span> : null}
+												{m.status === 'published' ? <span className="xuanshi-chip is-gold" title="精撰词条" aria-hidden="true">★</span> : null}
 											</div>
 											<div className="xuanshi-display is-h2" style={{ fontSize: 17, marginTop: 5 }}>{nm}</div>
-											{m.alt_names && m.alt_names !== 'None' ? <div className="xuanshi-stat-sub" title={m.alt_names} style={{ fontSize: 11, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.alt_names}</div> : null}
+											{m.alt_names && m.alt_names !== 'None' ? <div className="xuanshi-stat-sub" title={m.alt_names} style={{ fontSize: 11, marginTop: 1, minWidth: 0, overflowWrap: 'break-word' }}>{m.alt_names}</div> : null}
 										</div>
 									</div>
-									{m.one_liner ? <div className="xuanshi-stat-sub" style={{ marginTop: 10, fontSize: 12.5, lineHeight: 1.65, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{m.one_liner}</div> : null}
+									{m.one_liner ? <div className="xuanshi-stat-sub xuanshi-preview is-3" style={{ marginTop: 10, fontSize: 12.5, lineHeight: 1.65 }}>{m.one_liner}</div> : null}
 								</div>
 							);
 						})}

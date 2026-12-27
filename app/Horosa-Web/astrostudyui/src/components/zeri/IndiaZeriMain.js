@@ -3,29 +3,33 @@
 // 宿主扫描后 refreshZeriSlot(宿主,'indiazeri') 请内嵌页按此刻所见重存,盘还没出时才写三段兜底)。
 // 🔴 扫描=远端 astropy /indiaelectionscan(Muhurta:Panchanga 五肢/Lagna/日凶段/本命组
 // Tara·Chandra,分钟粒度);前端按月分段编排,总范围 ≤5 年(py 93 天限=单段防呆)。本命=工作台直选本命月宿/月座两键(印度页盘面可查)。
+import { scanEndTime } from '../../divination/zeri/hourlyScanEngine';
 import { Component } from 'react';
 import { readGlobalZeriSnapshotExplainRows } from '../../utils/zeriSnapshotPrefs';
-import { zeriCaseSnapshotText, refreshZeriSlot, restoreZeriWorkbenchFromCase, buildZeriCasePayload, beginScanRun, scanRunIsCurrent, plottedFieldsOf, canonicalJson } from './zeriCaseRestore';
+import { zeriCaseSnapshotText, refreshZeriSlot, restoreZeriWorkbenchFromCase, buildZeriCasePayload, beginScanRun, scanRunIsCurrent, plottedFieldsOf, canonicalJson, partialMark, brokenScanState } from './zeriCaseRestore';
 import IndiaChartMain from '../astro/IndiaChartMain';
 import { INDIA_ZERI_LOCKED, indiaWorkbenchToPage, lockedValuesOf, zeriRestoredLockMarks } from '../../divination/zeri/zeriPageCalibre';
 import IndiaZeriWorkbench, { indiaWorkbenchParamFields } from './IndiaZeriWorkbench';
 import { buildFullDefaults } from './zeriOptionDefaults';
-import ZeriHostEntry from './ZeriHostEntry';
 import { openKentangCaseDrawer } from '../../utils/kentangCaseSave';
-import { newIndiaLeaf, newIndiaGroup, compileIndiaTree } from '../../divination/zeri/indiaZeriConditionTypes';
+import { newIndiaGroup, compileIndiaTree } from '../../divination/zeri/indiaZeriConditionTypes';
 import { fetchIndiaElectionScan, fetchIndiaElectionExplain } from '../../services/electionScan';
 import { runSegmentedRemoteScan, remoteIntervalRows } from '../../divination/zeri/scanOrchestrator';
 import { buildIndiaZeriSnapshotExtra } from '../../divination/zeri/indiaZeriSnapshot';
 import { indiaNatalPayload } from '../../divination/zeri/indiaZeriNatal';
 import { indiaZeriSchemeStore } from '../../divination/zeri/schemeStore';
 import { mergeEmbedPatch, withEmbedPatch } from '../../utils/scopedFieldsSink';
-import { mkField, mkDT, zeriGeoFromPick, zeriInitialGeo, zeriGeoFromFields, zeriPlotZone } from './zeriHostUtils';
+import { mkField, mkDT, zeriGeoFromPick, zeriInitialGeo, zeriGeoFromFields, zeriPlotZone, embedMomentMoved, zeriBoardHeight, rowMoment, prepareFullExplains, fullExplainAt } from './zeriHostUtils';
+import { renderZeriEntry } from './ZeriEntry';
+import { explainWithProbes } from './zeriProbes';
+import { absorbFieldCalibre, dropCalibreFromPatch, markBoardPlotted, showBoard } from './zeriCalibreSync';
 
 const ZERI_SCOPE = 'indiazeri';
 const ZERI_LABEL = '印度择日';
 
+// 一条条件都没有:「择日」左栏先给现成的问法
 function initialTree(){
-	return { ...newIndiaGroup('all'), children: [newIndiaLeaf('tithi')] };
+	return { ...newIndiaGroup('all'), children: [] };
 }
 
 // 工作台缺省参数(远端扫描口径 + 本命两键 0 = 未设)
@@ -42,7 +46,7 @@ export default class IndiaZeriMain extends Component{
 		super(props);
 		const { geo: geo0, today, nowText } = zeriInitialGeo(props.fields);   // 起始地点跟主盘(没有 = 北京),此刻按该地时区(不是本机钟面)
 		this.state = {
-			searchOpen: false,
+			searchOpen: true,	// 「择日」在前;false = 看盘
 			embedPatch: {},	// 内嵌页左栏亲手改的字段:只进本宿主,不写主盘(见 utils/scopedFieldsSink)
 			embedRev: 0,
 			pickText: nowText,
@@ -58,7 +62,7 @@ export default class IndiaZeriMain extends Component{
 			results: null,
 			truncated: false,
 			scanErr: '',
-			cancelled: null,   // 中途取消的标记(取消时写 { at })
+			cancelled: null,   // 只扫了一部分的标记(取消时写 { at };服务中途断了再加 broke)
 			scanEpoch: 0,
 		};
 		this.unmounted = false;
@@ -70,12 +74,14 @@ export default class IndiaZeriMain extends Component{
 		this._scanTree = null;
 		this._scanUiJson = '';
 		this.openSearch = this.openSearch.bind(this);
+		this.showBoard = this.showBoard.bind(this);
+		this.onWorkbenchOptionsChange = this.onWorkbenchOptionsChange.bind(this);
 		this.saveCase = this.saveCase.bind(this);
-		this.renderLeftExtra = this.renderLeftExtra.bind(this);
 		this.runSearch = this.runSearch.bind(this);
 		this.cancelScan = this.cancelScan.bind(this);
 		this.onPickInterval = this.onPickInterval.bind(this);
 		this.explainRow = this.explainRow.bind(this);
+		this.readRow = this.readRow.bind(this);
 		this.onGeoChange = this.onGeoChange.bind(this);
 		this.reloadFromBoard = this.reloadFromBoard.bind(this);
 		this.composeAiSnapshot = this.composeAiSnapshot.bind(this);
@@ -83,6 +89,7 @@ export default class IndiaZeriMain extends Component{
 	}
 
 	componentDidMount(){
+		this._offFullExplains = prepareFullExplains(this, ZERI_SCOPE, (row)=>this.explainRow(row));
 		// 先还原存案(命中则还原后重排),没有存案才按当前工作台起盘
 		if(!restoreZeriWorkbenchFromCase(this, ZERI_SCOPE)){   // 载入存案还原工作台态
 			this.requestChartAndPlot();
@@ -109,6 +116,7 @@ export default class IndiaZeriMain extends Component{
 
 	componentWillUnmount(){
 		this.unmounted = true;
+		if(this._offFullExplains){ this._offFullExplains(); }
 		if(this._abort){
 			this._abort.abort();
 		}
@@ -116,14 +124,16 @@ export default class IndiaZeriMain extends Component{
 
 	// 印度页 fields 单参 hook 驱动(无 chartObj 需求):pick 后直接重排。
 	// 扫描口径 → 内嵌印度页(hook.applyZeriCalibre;zeriPageCalibre.indiaWorkbenchToPage + INDIA_ZERI_LOCKED)
-	applyWorkbenchCalibre(){
-		const o = this._scanOptions || this.state.options || {};
+	// live 给了 = 按这一份活值写(切去看盘);缺省 = 扫描冻结的
+	applyWorkbenchCalibre(live){
+		const o = live || this._scanOptions || this.state.options || {};
 		const partial = { ...indiaWorkbenchToPage(o), ...lockedValuesOf(INDIA_ZERI_LOCKED) };
 		const h = this.indiaHook;
 		return (h && typeof h.applyZeriCalibre === 'function') ? h.applyZeriCalibre(partial) : Promise.resolve();
 	}
 
 	requestChartAndPlot(frozen){
+		markBoardPlotted(this);
 		this._plotFrozen = !!frozen;   // 记下底板口径:内嵌页之后改字段按同一底板重排
 		this._lastPlotFrozen = !!frozen;   // 所见那张盘的底板口径(存案回退用;render 不改它)
 		if(frozen){ this._plotBaseKey = JSON.stringify([this.state.pickText, this.state.geo, this.state.options]); }
@@ -154,18 +164,17 @@ export default class IndiaZeriMain extends Component{
 		});
 	}
 
+	// 「择日」改了口径:内嵌页左栏改过的同一项让位
+	onWorkbenchOptionsChange(options){
+		this.setState((s)=>({ options, embedPatch: dropCalibreFromPatch(s.embedPatch, 'india') }));
+	}
+
 	openSearch(){
 		this.setState({ searchOpen: true });
 	}
-
-	renderLeftExtra(){
-		return (
-			<ZeriHostEntry
-				label="印度择日"
-				onSave={this.props.dispatch ? this.saveCase : undefined}
-				onOpen={this.openSearch}
-			/>
-		);
+	// 切去看盘:「择日」里改过口径 / 地点的,按新的排一次
+	showBoard(){
+		showBoard(this, ()=>{ this.applyWorkbenchCalibre(this._plotFrozen ? null : this.state.options).then(()=>{ if(!this.unmounted){ this.requestChartAndPlot(!!this._plotFrozen); } }); });
 	}
 
 	onGeoChange(rec){
@@ -211,7 +220,7 @@ export default class IndiaZeriMain extends Component{
 			startDate: cfg.startDate,
 			startTime: `${cfg.startTime || '00:00'}:00`,
 			endDate: cfg.endDate,
-			endTime: `${cfg.endTime || '23:59'}:59`,
+			endTime: scanEndTime(cfg.endTime),
 			zone: geo.zone !== undefined ? geo.zone : '+08:00',
 			gpsLat: geo.gpsLat,
 			gpsLon: geo.gpsLon,
@@ -274,7 +283,7 @@ export default class IndiaZeriMain extends Component{
 			if(this.unmounted || !scanRunIsCurrent(this, run)){
 				return;
 			}
-			const rows = remoteIntervalRows(out.intervals);   // 墙钟差分时长 / pickEnd 内缩一分钟(scanOrchestrator 单源)
+			const rows = remoteIntervalRows(out.intervals);   // 时长按墙钟差分(scanOrchestrator 单源)
 			this.setState({ scanning: false, results: rows, truncated: !!out.truncated }, ()=>{
 				// 挂载自足:印度页无 module 快照槽,择时三段由宿主直写(indiazeri 槽)
 				refreshZeriSlot(this, 'indiazeri');
@@ -292,7 +301,9 @@ export default class IndiaZeriMain extends Component{
 					this.prefetchSnapshotExplains(this.state.results);
 				});
 			}else{
-				this.setState({ scanning: false, scanErr: (e && e.message) || '择时失败' });
+				// 服务中途断了:已扫出的留着,同样标明只是部分
+				const broke = brokenScanState(this);
+				this.setState({ scanning: false, scanErr: (e && e.message) || '择时失败', ...broke }, ()=>{ if(broke){ refreshZeriSlot(this, 'indiazeri'); } });
 			}
 		}
 	}
@@ -304,8 +315,7 @@ export default class IndiaZeriMain extends Component{
 	}
 
 	onPickInterval(row, which){
-		const raw = (which === 'end' ? (row.pickEnd || row.end) : (row.pick || row.start)) || row.start;
-		const text = raw.length === 16 ? `${raw}:00` : raw;
+		const text = rowMoment(row, which);
 		// 冻结标记与底板键在 setState 之前置好:这一次渲染就把冻结 fields 交给内嵌页(回调里的起盘再置一次,同值)
 		this._plotFrozen = true;
 		this._plotBaseKey = JSON.stringify([text, this.state.geo, this.state.options]);
@@ -333,10 +343,16 @@ export default class IndiaZeriMain extends Component{
 
 	explainRow(row){
 		const payload = this.buildScanPayload(this._scanTree, true);
-		payload.t = (row.pick || row.start || '').slice(0, 16);
+		payload.t = rowMoment(row);
 		return fetchIndiaElectionExplain(payload).then((r)=>({
 			tree: r.tree,
 		}));
+	}
+	// 界面上「逐条看」:后端没给读数的几类再逐值问一遍(快照用上面那个,不多问)
+	readRow(row){
+		const payload = this.buildScanPayload(this._scanTree, true);
+		payload.t = rowMoment(row);
+		return explainWithProbes('india', this._scanTree, (conditions)=>fetchIndiaElectionExplain({ ...payload, conditions }));
 	}
 
 	composeAiSnapshot(baseText){
@@ -347,8 +363,8 @@ export default class IndiaZeriMain extends Component{
 				tree: this._scanUiTree || this.state.tree,	// 冻结树:与命中行同源(活树曾致条件描述≠结果,复审 F5)
 				results: this.state.results,
 				truncated: this.state.truncated,
-				cancelled: this.state.cancelled,
-				explainAt: (row, i)=>(this._snapshotExplains ? this._snapshotExplains[i] || null : null),   // 预取缓存
+				cancelled: partialMark(this),
+				explainAt: (row, i)=>fullExplainAt(this, i) || (this._snapshotExplains ? this._snapshotExplains[i] || null : null),   // 预取缓存
 			});
 			return extra ? `${baseText ? `${baseText}\n\n` : ''}${extra}` : baseText;
 		}catch(e){
@@ -387,7 +403,11 @@ export default class IndiaZeriMain extends Component{
 	// 内嵌页左栏亲手改的字段(时间 / 地点 / 性别 / 时间算法 …)只进本宿主的覆盖层,绝不写主盘(见 utils/scopedFieldsSink);
 	// 点选择时结果起盘 / 载入存案时清空
 	onEmbedFieldsChange(patch, meta){
-		this.setState((s)=>({ embedPatch: mergeEmbedPatch(s.embedPatch, patch, meta), embedRev: (s.embedRev || 0) + 1 }), ()=>{
+		// 改的是口径 → 「择日」那一套跟着变;盘仍叠在原来的底板上(底板键按新口径重记,不算工作台改动)
+		const options = meta && meta.replace ? this.state.options : absorbFieldCalibre(this.state.options, patch, 'india');
+		if(this._plotFrozen && options !== this.state.options){ this._plotBaseKey = JSON.stringify([this.state.pickText, this.state.geo, options]); }
+		this.setState((s)=>({ options, embedPatch: mergeEmbedPatch(s.embedPatch, patch, meta), embedRev: (s.embedRev || 0) + 1 }), ()=>{
+			markBoardPlotted(this);
 			if(this.unmounted || (meta && meta.recompute === false)){ return; }
 			this.requestChartAndPlot(!!this._plotFrozen);
 		});
@@ -397,34 +417,42 @@ export default class IndiaZeriMain extends Component{
 		// 点选之后工作台的时刻 / 地点 / 口径又改了 → 回到活值底板(与改动前同:内嵌页跟着工作台走)
 		if(this._plotFrozen && this._plotBaseKey !== JSON.stringify([this.state.pickText, this.state.geo, this.state.options])){ this._plotFrozen = false; }
 		const resultsStale = !!(this._scanUiJson && this.currentUiJson() !== this._scanUiJson);
+		const board = (
+			<div style={{ flex: 1, minHeight: 0 }}>
+				<IndiaChartMain
+					renderLeftExtra={renderZeriEntry}
+				techniqueScope={ZERI_SCOPE}   /* 内嵌实例:选项只改本盘,不记新盘缺省、不写主盘字段 */
+				composeAiSnapshot={this.composeAiSnapshot}   /* 快照 = 印占全文 + 择时三段,写本宿主槽 */
+				fields={this.buildFields(!!this._plotFrozen)}
+				hook={this.indiaHook}
+				height={zeriBoardHeight(this.props.height)}
+				dispatch={this.props.dispatch}   /* 宿主此前不传 dispatch:22 项大运流派开关与盘式在宿主内全死(同 T-18 族第四宿主) */
+				indiaChartStyle={this.props.indiaChartStyle}   /* 盘式切换写全局 app.indiaChartStyle,须从宿主传回;此前不传 → 恒南印、北印 / 东印点了不变 */
+				onScopedFieldsChange={this.onEmbedFieldsChange}
+				zeriLocked={INDIA_ZERI_LOCKED}
+				zeriRestoredLocks={this.state.zeriRestoredLocks || null}   /* 载入存案复原来的锁定项(显式标记;见 onZeriCaseRestored) */
+			/>
+			</div>
+		);
 		return (
+			// rail tabpane flex 宿主显式撑满;整页(择日 / 看盘)由共用壳画,内嵌页是它的「看盘」那一层
 			<div className="horosa-zeri-india-host" style={{ height: '100%', width: '100%', flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-				{/* 内嵌整页:英文界面按来源页取分区(与该技法自己那页同一套译法) */}
-				<div style={{ flex: 1, minHeight: 0 }} data-horosa-i18n='indiachart zeri'>
-					<IndiaChartMain
-					techniqueScope={ZERI_SCOPE}   /* 内嵌实例:选项只改本盘,不记新盘缺省、不写主盘字段 */
-					composeAiSnapshot={this.composeAiSnapshot}   /* 快照 = 印占全文 + 择时三段,写本宿主槽 */
-					fields={this.buildFields(!!this._plotFrozen)}
-					hook={this.indiaHook}
-					height={this.props.height}
-					dispatch={this.props.dispatch}   /* 宿主此前不传 dispatch:22 项大运流派开关与盘式在宿主内全死(同 T-18 族第四宿主) */
-					indiaChartStyle={this.props.indiaChartStyle}   /* 盘式切换写全局 app.indiaChartStyle,须从宿主传回;此前不传 → 恒南印、北印 / 东印点了不变 */
-					onScopedFieldsChange={this.onEmbedFieldsChange}
-					renderLeftExtra={this.renderLeftExtra}
-					zeriLocked={INDIA_ZERI_LOCKED}
-					zeriRestoredLocks={this.state.zeriRestoredLocks || null}   /* 载入存案复原来的锁定项(显式标记;见 onZeriCaseRestored) */
-				/>
-				</div>
-			<IndiaZeriWorkbench
+				<IndiaZeriWorkbench
+					board={board}
 					open={this.state.searchOpen}
-					onClose={()=>this.setState({ searchOpen: false })}
+					onOpenFind={this.openSearch}
+					onClose={this.showBoard}
+					onSave={this.props.dispatch ? this.saveCase : undefined}
+					pickText={this.state.pickText}
+					boardMoved={embedMomentMoved(this.state.embedPatch, this.state.pickText, this._scanGeo || this.state.geo)}
+					frozenCfg={this._scanCfg}
 					cfg={this.state.cfg}
 					onCfgChange={(cfg)=>this.setState({ cfg })}
 					geo={this.state.geo}
 					onGeoChange={this.onGeoChange}
 					onReloadFromBoard={zeriGeoFromFields(this.props.fields) ? this.reloadFromBoard : undefined}
 					options={this.state.options}
-					onOptionsChange={(options)=>this.setState({ options })}
+					onOptionsChange={this.onWorkbenchOptionsChange}
 					optionDefaults={indiaZeriFullDefaultOptions}
 					tree={this.state.tree}
 					frozenTree={this._scanUiTree}
@@ -435,7 +463,7 @@ export default class IndiaZeriMain extends Component{
 					onRun={this.runSearch}
 					onCancelScan={this.cancelScan}
 					onPickInterval={this.onPickInterval}
-					onExplain={this.explainRow}
+					onExplain={this.readRow}
 					scanEpoch={this.state.scanEpoch}
 					resultsStale={resultsStale}
 					scanning={this.state.scanning}

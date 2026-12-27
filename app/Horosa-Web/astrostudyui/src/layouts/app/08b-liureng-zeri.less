@@ -64,8 +64,6 @@
 
     .horosa-workspace-shell .horosa-lr-ref-poem {
         margin: 2px 0 4px;
-        padding-left: 9px;
-        border-left: 2px solid var(--horosa-accent);
         color: var(--horosa-text);
         font-weight: 600;
         line-height: 1.8;
@@ -202,7 +200,7 @@
 
     .horosa-workspace-shell .horosa-liureng-tabs .ant-card-small > .ant-card-head .ant-card-head-title {
         padding: 0;
-        color: var(--horosa-astro-gold, #d8c5a7);
+        color: var(--horosa-gold-ink);
         font-size: var(--horosa-fs-body);
         font-weight: 700;
     }
@@ -242,6 +240,10 @@
         fill: rgba(231, 189, 117, 0.08);
         stroke: rgba(231, 189, 117, 0.58);
         transition: fill 0.18s ease, stroke 0.18s ease, filter 0.18s ease;
+    }
+
+    .horosa-workspace-shell .horosa-liureng-chart-host .liureng-circle-preview-button text {
+        fill: var(--horosa-gold-ink);
     }
 
     .horosa-workspace-shell .horosa-liureng-chart-host .liureng-meta-button text {
@@ -285,22 +287,12 @@
     }
 
     .horosa-liureng-meta-modal .ant-modal-title {
-        color: var(--horosa-astro-gold, #e7bd75);
+        color: var(--horosa-gold-ink);
         font-weight: 760;
     }
 
-    /* [择日工作台] Modal 关闭钮可见性:antd 默认 rgba(0,0,0,.45) 在暗色 Modal 头上隐形
-       (用户实报「到这个页面之后无法返回」——X 一直在 54×54 原位只是黑对黑看不见)。 */
-    .horosa-zeri-workbench-modal .ant-modal-close {
-        color: var(--horosa-text, #d8cdb8) !important;
-    }
-    .horosa-zeri-workbench-modal .ant-modal-close:hover,
-    .horosa-zeri-workbench-modal .ant-modal-close:focus {
-        color: var(--horosa-accent-strong) !important;   /* 旧 #ffffff:亮色白底上悬停即隐身 */
-    }
-
-    /* [择日] 各概览浮窗(盘概览 / 奇门速览 / 天星条件预览 / 黄历日卡)共用的一副外壳。
-       金线 + 面板底,亮暗都只吃主题变量;外观只此一处,四个浮窗不再各写一份灰线内联样式。 */
+    /* [择日] 各概览浮窗(盘概览 / 奇门速览 / 黄历日卡)共用的一副外壳。
+       金线 + 面板底,亮暗都只吃主题变量;外观只此一处,各浮窗不再各写一份灰线内联样式。 */
     .horosa-zeri-float {
         position: fixed;
         z-index: var(--horosa-z-float-window);
@@ -329,30 +321,21 @@
         cursor: move;
     }
     .horosa-zeri-float-title {
+        overflow-wrap: break-word;
         flex: 0 1 auto;
         min-width: 0;
-        overflow: hidden;
         color: var(--horosa-text);
         font-size: var(--horosa-fs-body);
         font-weight: 600;
         line-height: 1.4;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-    .horosa-zeri-float-title-note {
-        margin-left: 6px;
-        color: var(--horosa-muted);
-        font-weight: 400;
     }
     .horosa-zeri-float-sub {
+        overflow-wrap: break-word;
         flex: 0 1 auto;
         min-width: 0;
-        overflow: hidden;
         color: var(--horosa-muted);
         font-size: var(--horosa-fs-caption);
         line-height: 1.4;
-        text-overflow: ellipsis;
-        white-space: nowrap;
     }
     .horosa-zeri-float-gap {
         flex: 1 1 0;
@@ -385,58 +368,6 @@
         outline: var(--horosa-focus-outline);
         outline-offset: var(--horosa-focus-offset);
         color: var(--horosa-accent-strong);
-    }
-    /* 择日工作台方案菜单里的「删」:项内独立小按钮(点它不触发套用;此前是没有 href 的 a,键盘够不到) */
-    // 方案下拉的一项:名字 + 存下的时间范围(小字)
-    .horosa-zeri-scheme-item {
-        display: inline-flex;
-        gap: 10px;
-        align-items: baseline;
-    }
-    // 已选条件一行里「选中这一行」的按钮(行内其余是删除钮;不再整行 role=button 套着删除钮)
-    .horosa-zeri-cond-pick {
-        display: inline-flex;
-        flex: 1 1 auto;
-        min-width: 0;
-        gap: 6px;
-        align-items: center;
-        flex-wrap: wrap;
-        padding: 0;
-        border: 0;
-        background: transparent;
-        color: inherit;
-        font: inherit;
-        text-align: left;
-        cursor: pointer;
-    }
-    // 结果表可排序的表头
-    .horosa-zeri-sort {
-        padding: 0;
-        border: 0;
-        background: transparent;
-        color: inherit;
-        font: inherit;
-        cursor: pointer;
-        white-space: nowrap;
-    }
-    .horosa-zeri-sort:hover {
-        color: var(--horosa-text);
-    }
-    .horosa-zeri-sort.is-active {
-        color: var(--horosa-text);
-        font-weight: 600;
-    }
-    // 当前盘所在的结果行
-    .horosa-zeri-row-current {
-        background: var(--horosa-accent-soft);
-    }
-    .horosa-zeri-row-current-tag {
-        margin-left: 6px;
-        padding: 0 6px;
-        border-radius: var(--horosa-radius-sm);
-        border: 1px solid var(--horosa-gold);
-        font-size: var(--horosa-fs-caption);
-        white-space: nowrap;
     }
     .horosa-zeri-float-body {
         position: relative;
@@ -581,37 +512,6 @@
         height: 64px;
     }
 
-    .horosa-workspace-shell .horosa-dunjia-redesign .horosa-dunjia-quick-actions {
-        grid-template-columns: repeat(6, minmax(92px, 1fr));
-    }
-
-    .horosa-workspace-shell .horosa-dunjia-redesign .horosa-dunjia-quick-button {
-        border-color: rgba(215, 173, 105, 0.18);
-        background: rgba(255, 255, 255, 0.018);
-    }
-
-    .horosa-workspace-shell .horosa-dunjia-redesign .horosa-dunjia-quick-button.is-active {
-        border-color: var(--horosa-astro-line-strong);
-        background: rgba(231, 189, 117, 0.12);
-        color: var(--horosa-astro-gold);
-    }
-
-    .horosa-workspace-shell .horosa-dunjia-redesign .horosa-dunjia-quick-button:disabled {
-        opacity: 0.46;
-        cursor: not-allowed;
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-dunjia-redesign .horosa-dunjia-quick-button {
-        border-color: var(--horosa-border);
-        background: var(--horosa-surface-solid);
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-dunjia-redesign .horosa-dunjia-quick-button.is-active {
-        border-color: var(--horosa-gold);
-        background: rgba(198, 143, 64, 0.14);
-        color: var(--horosa-gold);
-    }
-
     @media (max-width: 900px) {
         .horosa-workspace-shell .horosa-dunjia-redesign .horosa-dunjia-redesign-layout {
             grid-template-rows: auto 64px;
@@ -644,11 +544,6 @@
         .horosa-workspace-shell .horosa-dunjia-redesign .horosa-dunjia-info-panel {
             min-height: 520px;
             overflow: hidden;
-        }
-
-        .horosa-workspace-shell .horosa-dunjia-redesign .horosa-dunjia-quick-actions {
-            grid-template-columns: repeat(6, minmax(116px, 1fr));
-            overflow-x: auto;
         }
     }
 
@@ -685,78 +580,13 @@
         min-height: 0;
     }
 
-    .horosa-workspace-shell .horosa-dunjia-input-section {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        min-width: 0;
-        padding: 10px 11px;
-        border: 1px solid rgba(215, 173, 105, 0.16);
-        border-radius: 6px;
-        background: rgba(255, 255, 255, 0.018);
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-dunjia-input-section {
-        border-color: var(--horosa-border);
-        background: var(--horosa-surface-solid);
-    }
-
-    .horosa-workspace-shell .horosa-dunjia-field-title {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        color: var(--horosa-astro-gold);
-        font-size: var(--horosa-fs-body);
-        font-weight: 720;
-    }
-
-    .horosa-workspace-shell .horosa-dunjia-field-title .xq-icon {
-        font-size: var(--horosa-fs-title-sm);
-    }
-
-    .horosa-workspace-shell .horosa-dunjia-time-control .ant-row {
-        margin-right: 0 !important;
-        margin-left: 0 !important;
-        row-gap: 5px;
-    }
-
-    .horosa-workspace-shell .horosa-dunjia-time-control .ant-col {
-        padding-right: 2px !important;
-        padding-left: 2px !important;
-    }
-
     .horosa-workspace-shell .horosa-dunjia-redesign .xq-select {
         width: 100%;
     }
 
     .horosa-workspace-shell .horosa-dunjia-redesign .xq-select .ant-select-arrow,
     .horosa-workspace-shell .horosa-dunjia-redesign .ant-picker-suffix {
-        color: var(--horosa-astro-gold);
-    }
-
-    .horosa-workspace-shell .horosa-dunjia-place-button.ant-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 100%;
-        font-weight: 650;
-    }
-
-    .horosa-workspace-shell .horosa-dunjia-geo-readout {
-        min-height: 32px;
-        padding: 7px 9px;
-        border: 1px solid rgba(215, 173, 105, 0.12);
-        border-radius: 6px;
-        background: rgba(255, 255, 255, 0.012);
-        color: var(--horosa-astro-muted);
-        font-size: var(--horosa-fs-small);
-        line-height: 1.35;
-        word-break: break-word;
-    }
-
-    :root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-dunjia-geo-readout {
-        border-color: var(--horosa-border);
-        background: rgba(255, 255, 255, 0.52);
+        color: var(--horosa-gold-ink);
     }
 
     .horosa-workspace-shell .horosa-dunjia-select-grid {

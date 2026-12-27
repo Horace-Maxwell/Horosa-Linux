@@ -1,24 +1,32 @@
 // 六爻页(组件类在这里;模块级助手按职责拆在 main/ 下):gua(卦名与爻文字、成卦、按时间 / 手录起卦)
 //   → snapshot(旺衰与结构分析行、卦辞取数、AI 快照正文与排盘设置跨会话保留)。
 // 组件方法也按职责拆在 main/ 下,类后 mixinMethods 挂回原型:panels(左右栏与弹窗渲染)· caseState(事盘回灌、设置改值、存案)
-//   · cast(起卦各法、取农历与卦辞、逐爻翻动)。生命周期与 render 留在类里。读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
+//   · cast(起卦各法、取农历与卦辞、逐爻翻动)· meihua(梅花盘的数据与改动入口)· castPanel(左栏)· settingsModal(设置弹窗)· commands(命令面板)。
+// 中栏两种盘:六爻盘 GuaZhanChart、梅花盘 meihua/MeiHuaBoard,同一卦。生命周期与 render 留在类里。读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
 import { dayBoundaryLockHeld } from '../../utils/dayBoundaryLock';
 import { Component } from 'react';
 import { watchChartAppearance } from '../../utils/chartDrawGuard';
 import { createSignatureMemo } from '../../utils/memoBySignature';
-import { XQStageEmpty } from '../xq-ui';
 import GuaZhanChart from './GuaZhanChart';
+import GuaZhanEmpty from './GuaZhanEmpty';
+import MeiHuaBoard from './meihua/MeiHuaBoard';
+import BookPeek from './meihua/BookPeek';
 import { normalizeLiuyaoSettings, loadPersistedLiuyaoSettings } from '../gua/liuyaoSchools';
 import { saveModuleAISnapshotLazy } from '../../utils/moduleAiSnapshot';
-import XQIcon from '../xq-icons';
 import { wrapperPropsEqual } from '../../utils/chartUpdateGuard';
 // 最小尺寸是屏幕可读意图(物理 px),壳缩放 z 下按 1/z 折算成布局 px;z=1 恒等。
 import { visualFloorPx } from '../../utils/zoomDomain';
 import { buildGuaSnapshotText, GUAZHAN_PAGE_SETTINGS } from './main/snapshot';
 import { mixinMethods } from '../../utils/mixinMethods';
 import { panelMethods } from './main/panels';
+import { castPanelMethods } from './main/castPanel';
+import { settingsMethods } from './main/settingsModal';
+import { commandMethods, pageInFront } from './main/commands';
 import { caseStateMethods } from './main/caseState';
 import { castMethods } from './main/cast';
+import { meihuaMethods } from './main/meihua';
+import { castInfo } from '../gua/meihua/castBy';
+import { freshMeihuaState } from '../gua/meihua/state';
 export { buildTimeGua, buildLinesGua } from './main/gua';
 export { analyzeLiuyaoState, liuyaoStructLines, guaDescIdsOf, fetchGuaDescByIds, withGuaDesc, buildGuaSnapshotText, GUAZHAN_PAGE_SETTINGS } from './main/snapshot';
 
@@ -70,6 +78,7 @@ class GuaZhanMain extends Component{
 		this.changeLiuyaoRelatedCard = this.changeLiuyaoRelatedCard.bind(this);
 		this.handleSnapshotRefreshRequest = this.handleSnapshotRefreshRequest.bind(this);
 
+		const saved = GUAZHAN_PAGE_SETTINGS.load();
 		this.state = {
 			yao: this.emptyYao(),
 			btnDisabled: [false, false, false, false, false, false],
@@ -82,17 +91,25 @@ class GuaZhanMain extends Component{
 			// 改时间/地点/日界只应刷新干支(日辰月建旬空神煞),绝不可重摇 —— 「起出即冻结」。
 			guaOrigin: 'time',
 			nongli: null,
-			custGuaDongYao: GUAZHAN_PAGE_SETTINGS.load().custGuaDongYao,   // 上次亲手选的动爻取法(没存过 = 附加时辰)
-			numGuaDongYao: GUAZHAN_PAGE_SETTINGS.load().numGuaDongYao,
+			custGuaDongYao: saved.custGuaDongYao,   // 上次亲手选的动爻取法(没存过 = 附加时辰)
+			numGuaDongYao: saved.numGuaDongYao,
 			upGuaIdx: null,
 			downGuaIdx:null,
 			number: null,
 			guaDesc: null,
-			rightPanelTab: 'overview',
-			shenshaModalOpen: false,
+			rightPanelTab: saved.boardMode === 'meihua' ? 'tiyong' : 'overview',
+			leixiangGua: null,        // 右栏「类象」正看哪一卦
+			bookAt: null,             // 典籍抽屉落到哪一段
+			stepsOpen: false,         // 左栏「怎么算的」展开着没有
+			settingsOpen: false, settingsTab: 'read',
 			liuyaoSettings: loadPersistedLiuyaoSettings() || normalizeLiuyaoSettings(null),
+			castFa: saved.castFa,
+			timeYear: saved.timeYear, timeLeap: saved.timeLeap, timeDayRoll: saved.timeDayRoll,   // 时间起卦:从哪天换年 / 闰月 / 23 点后算哪天
+			cast: null,                                   // 起卦那一刻的记录(起法、时辰、演算),随卦存;形状见 gua/meihua/castBy
+			meihua: freshMeihuaState(saved.boardMode),    // 梅花盘随卦存的一份(盘式、手选动爻、看成哪一占 …);形状见 gua/meihua/state
 		};
 		this._liuyaoMemo = createSignatureMemo(4);
+		this._meihuaMemo = createSignatureMemo(4);
 
 		this.unmounted = false;
 		this.lastRestoredCaseId = null;
@@ -111,20 +128,13 @@ class GuaZhanMain extends Component{
 		}
 	}
 
-	// 手动/尾包起卦入口(LiuYaoCastPad 归一产物):lines=[0/1]×6(初爻在前),
-	// moving=动爻位(1-6);装配流程与 clickYarrowGua 逐行同(仅爻源不同)。
-	onManualCast = ({ lines, moving })=>{
+	setRootEl = (el)=>{ this.rootEl = el; };
+
+	// 手动起卦入口(LiuYaoCastPad 归一产物):lines=[0/1]×6(初爻在前),moving=动爻位(1-6),cast={ fa, steps, input }。
+	onManualCast = ({ lines, moving, cast })=>{
 		this.stopFlipping();
-		let yao = this.emptyYao();
-		for(let i = 0; i < 6; i++){
-			yao[i].value = lines[i];
-			yao[i].change = (moving || []).indexOf(i + 1) >= 0;
-		}
-		let guaidx = this.getCurrentGua(yao);
-		this.setupYao(yao, guaidx);
-		let flds = this.genFields();
-		this.requestNongli(flds, ()=>{
-			this.setState({ yao: yao, currentGua: guaidx, guaOrigin: 'cast' }, ()=>{ this.requestGuaDesc(); });
+		this.requestNongli(this.genFields(), ()=>{
+			this.placeCast(lines, moving, castInfo((cast && cast.fa) || 'pick', this.state.nongli, cast || {}));
 		});
 	};
 
@@ -141,7 +151,7 @@ class GuaZhanMain extends Component{
 	// 守卫:开关开+无修饰键+焦点不在输入类控件(input/textarea/select/富文本)。
 	handleYaoHotkey = (e) => {
 		const s = normalizeLiuyaoSettings(this.state.liuyaoSettings);
-		if(!s.yaoHotkeys){ return; }
+		if(!s.yaoHotkeys || this.state.settingsOpen || this.state.bookAt || !pageInFront(this.rootEl)){ return; }   // 切走的页藏着不卸载:不在前台、设置或典籍开着时,数字键不改这一卦
 		if(this.isFlipping()){ return; }
 		if(e.ctrlKey || e.metaKey || e.altKey){ return; }
 		const t = e.target;
@@ -158,6 +168,7 @@ class GuaZhanMain extends Component{
 
 	componentDidMount(){
 		window.addEventListener('keydown', this.handleYaoHotkey);
+		this.registerPageCommands();
 		this.unmounted = false;
 		this._after23BoundaryUserOverrode = false; // 用户拍板:左栏改过 after23NewDay 后,全局事件不再触发重新计算
 		this._lateZiHourUserOverrode = false; // v2.2.1: 同款时柱开关局部覆盖语义
@@ -198,7 +209,9 @@ class GuaZhanMain extends Component{
 			|| prevState.yao !== this.state.yao
 			|| prevState.nongli !== this.state.nongli
 			|| prevState.guaDesc !== this.state.guaDesc
-			|| prevState.liuyaoSettings !== this.state.liuyaoSettings){
+			|| prevState.liuyaoSettings !== this.state.liuyaoSettings
+			|| prevState.cast !== this.state.cast
+			|| prevState.meihua !== this.state.meihua){
 			// 翻动中每帧都变:卦未定不写快照(停下收尾后再写)。断卦设置的落盘不在这里(只在亲手改时,见 setLiuyaoSettingsByUser)
 			if(!this.isFlipping()){
 			const fields = this.props.fields;
@@ -210,6 +223,7 @@ class GuaZhanMain extends Component{
 
 	componentWillUnmount(){
 		window.removeEventListener('keydown', this.handleYaoHotkey);
+		if(this._offCommands){ this._offCommands(); this._offCommands = null; }
 		this.unmounted = true;
 		// 摇卦/周期动画 interval:用户在动画态直接切走技法时这里是唯一的清理出口,
 		// 不清则 interval 持续 setState 打已卸载组件(告警刷屏+闭包持组件泄漏)。
@@ -255,7 +269,6 @@ class GuaZhanMain extends Component{
 		let downopts = this.genGua8Doms();
 
 		let dyvalues = this.getDongYaos();
-		let yao = this.fillYaoGods(this.state.yao);
 
 		let guadesc = this.state.guaDesc;
 		// 还没起卦时中栏给一句居中的提示,不画一张空盘。逐爻随机(一爻一爻起)时六爻没齐就没有本卦,
@@ -263,8 +276,9 @@ class GuaZhanMain extends Component{
 		const hasGua = (this.state.currentGua !== null && this.state.currentGua !== undefined)
 			|| (this.state.yao || []).some((y)=>y && y.value >= 0);
 
+		const board = this.state.meihua.board;
 		return (
-			<div className="horosa-guazhan-page horosa-astro-redesign horosa-guazhan-redesign" style={{ height: height, minHeight: height, overflow: 'hidden' }}>
+			<div ref={this.setRootEl} className="horosa-guazhan-page horosa-astro-redesign horosa-guazhan-redesign" style={{ height: height, minHeight: height, overflow: 'hidden' }}>
 				<div className="horosa-astro-layout horosa-astro-redesign-layout horosa-guazhan-redesign-layout">
 					<div className="horosa-astro-redesign-grid horosa-guazhan-redesign-grid">
 						<div className="horosa-astro-context-panel horosa-astro-input-panel horosa-guazhan-input-panel">
@@ -273,7 +287,13 @@ class GuaZhanMain extends Component{
 						<div className="horosa-chart-stage horosa-chart-stage-redesign horosa-guazhan-chart-panel xq-chart-renderer xq-chart-renderer-liuyao">
 							{/* 流派/卦序/用神/卦身 已并入中栏盘内标题(GZChart.drawTitle),移除左侧冗余浮层 */}
 							<div className="horosa-guazhan-board-host">
-						{hasGua ? (
+						{!hasGua ? (
+							<GuaZhanEmpty board={board} onCast={()=>{ if(board === 'meihua'){ this.castNow(); }else{ this.setCastFa('coins'); this.genGua(); } }} onPickFa={(fa)=>this.pickCastFa(fa)} />
+						) : (board === 'meihua' ? (
+							<MeiHuaBoard analysis={this.getMeihuaAnalysis()} yao={this.state.yao} nongli={this.state.nongli} fields={this.props.fields} rolling={this.isFlipping()}
+								showNum={this.state.meihua.settings.showNum} showYaoci={this.state.meihua.settings.showYaoci}
+								onPick={(p)=>this.setMeihuaPick(p)} onGua={(g)=>this.showLeixiang(g)} />
+						) : (
 						<GuaZhanChart
 							value={chart}
 									height={Math.max(visualFloorPx(560), height - 22)}
@@ -283,28 +303,27 @@ class GuaZhanMain extends Component{
 							chartDisplay={this.props.chartDisplay}
 							planetDisplay={this.props.planetDisplay}
 						/>
-						) : (
-							<XQStageEmpty hint="左栏「快捷起卦」或下方的「时间卦」都可以起卦">起卦后显示卦盘</XQStageEmpty>
-						)}
+						))}
 						</div>
 						</div>
 						<div className="horosa-inspector-panel horosa-astro-content-panel horosa-guazhan-info-panel">
 							<div className="horosa-side-panel-heading horosa-guazhan-info-heading">
 								<div>
-									<div className="horosa-side-panel-title">六爻信息</div>
-									<div className="horosa-side-panel-subtitle">概览与卦辞</div>
+									<div className="horosa-side-panel-title">卦的信息</div>
 								</div>
 							</div>
 							{this.renderRightPanel(height, guadesc)}
 						</div>
 					</div>
 					{this.renderBottomQuickDock()}
+					{this.renderSettingsModal()}
+					<BookPeek at={this.state.bookAt} onAt={(at)=>this.openBook(at)} />
 				</div>
 			</div>
 
 		);
 	}
 }
-mixinMethods(GuaZhanMain, panelMethods, caseStateMethods, castMethods);   // 方法按职责拆在 ./main/ 下(见各文件头),挂回原型
+mixinMethods(GuaZhanMain, panelMethods, castPanelMethods, settingsMethods, commandMethods, caseStateMethods, castMethods, meihuaMethods);   // 方法按职责拆在 ./main/ 下(见各文件头),挂回原型
 
 export default GuaZhanMain;

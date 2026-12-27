@@ -264,7 +264,7 @@ pub(crate) fn restart_local_services(app: &AppHandle, origin: &str) -> Result<()
 
 fn restart_local_services_inner(app: &AppHandle, origin: &str) -> Result<()> {
     if bootstrap_busy() {
-        return Err(anyhow!("启动/修复/更新流程正在进行,请稍候片刻再试"));
+        return Err(anyhow!("启动/修复/更新流程正在进行，请稍候片刻再试"));
     }
     let _busy = BootstrapBusyGuard::hold();
     let window = app
@@ -309,7 +309,7 @@ fn restart_local_services_inner(app: &AppHandle, origin: &str) -> Result<()> {
         app,
         &serde_json::json!({
             "kind": "runtime_updated_elsewhere",
-            "message": "本地计算服务已自动恢复。若刚才有操作失败,重试即可。",
+            "message": "本地计算服务已自动恢复。若刚才有操作失败，重试即可。",
         })
         .to_string(),
     );
@@ -371,7 +371,7 @@ pub(crate) fn classify_permission_issue(paths: &RuntimePaths) -> Option<String> 
             }
             Err(err) if err.kind() == std::io::ErrorKind::PermissionDenied => {
                 return Some(format!(
-                    "目录权限异常:{} 不可写。可尝试菜单「重装本机组件」修复;公司管控机请联系管理员放开该目录。",
+                    "目录权限异常：{} 不可写。可尝试菜单「重装本机组件」修复；公司管控机请联系管理员放开该目录。",
                     dir.display()
                 ));
             }
@@ -455,7 +455,7 @@ pub(crate) fn start_service_supervisor(app: AppHandle) {
                         &app,
                         &serde_json::json!({
                             "kind": "disk_low",
-                            "message": "磁盘可用空间不足,可能影响排盘、日志与自动更新——请清理磁盘后继续使用。",
+                            "message": "磁盘可用空间不足，可能影响排盘、日志与自动更新——请清理磁盘后继续使用。",
                         })
                         .to_string(),
                     );
@@ -762,14 +762,14 @@ pub(crate) fn start_runtime(
     }
     emit_status(window, "正在后台启动 星阙 Python / Java 服务…");
     if trusted_runtime {
-        emit_indeterminate_progress(window, 82, "正在后台启动本地服务,通常需 10~20 秒…");
+        emit_indeterminate_progress(window, 82, "正在后台启动本地服务，通常需 10~20 秒…");
     } else {
         // 首启/更新后走完整校验:冷 JVM + 首次预热在低速机上真实需要分钟级,
         // 预期管理到位,用户才不会当成卡死而强退(强退两次会触发看门狗回滚)。
         emit_indeterminate_progress(
             window,
             82,
-            "首次(或更新后)启动正在完整校验并预热本地计算引擎,约需 1~2 分钟,请保持窗口打开…",
+            "首次(或更新后)启动正在完整校验并预热本地计算引擎，约需 1~2 分钟，请保持窗口打开…",
         );
     }
 
@@ -890,17 +890,17 @@ pub(crate) fn start_runtime(
                 // progress-aware 续命可视:脚本侧账本出现 sh.ready_extend =
                 // 预算已耗尽但检测到持续进展,正在自动延长——明说,防慢机用户当卡死强退。
                 let extend_note = if ledger_text.contains("\"seg\":\"sh.ready_extend\"") {
-                    "(检测到持续进展,已自动延长等待)"
+                    "(检测到持续进展，已自动延长等待)"
                 } else {
                     ""
                 };
                 let message = match stage {
                     2 => format!(
-                        "主服务已就绪(2/2),正在完成收尾…已等待 {} 秒{extend_note}",
+                        "主服务已就绪(2/2)，正在完成收尾…已等待 {} 秒{extend_note}",
                         started.elapsed().as_secs()
                     ),
                     1 => format!(
-                        "排盘引擎已就绪(1/2),正在启动主服务…已等待 {} 秒{extend_note}",
+                        "排盘引擎已就绪(1/2)，正在启动主服务…已等待 {} 秒{extend_note}",
                         started.elapsed().as_secs()
                     ),
                     _ => format!(

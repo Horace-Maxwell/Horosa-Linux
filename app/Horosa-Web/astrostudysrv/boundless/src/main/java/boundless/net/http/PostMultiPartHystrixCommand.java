@@ -144,8 +144,6 @@ public class PostMultiPartHystrixCommand extends HystrixCommand<byte[]> {
 						FileBody body = new FileBody(multipart.UpFile, ContentType.MULTIPART_FORM_DATA, multipart.FileName);
 						builder.addPart(multipart.FieldName, body);
 					}
-//					String boundary = String.format("------------------------%s", RandomUtility.randomString(16));
-//					builder.setBoundary(boundary);
 				}
 			}
 

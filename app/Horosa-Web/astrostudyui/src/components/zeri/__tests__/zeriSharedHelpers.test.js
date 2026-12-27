@@ -5,17 +5,13 @@ jest.mock('../../../utils/fileSave', ()=>({ saveBlobSmart: jest.fn(()=>'saved') 
 import fs from 'fs';
 import path from 'path';
 import { downloadJson, JOINER_OPTIONS, getAt, mapAt, removeAt, collectUiLeaves, GATE_CN2, dateStrOf, pad2 as treePad2 } from '../zeriTreeOps';
-import { pad2, todayStr, mkField, mkDT } from '../zeriHostUtils';
+import { pad2, todayStr, mkField, mkDT, embedMomentMoved } from '../zeriHostUtils';
 import { ZERI_GATE_CN } from '../../../divination/zeri/zeriExplainText';
 
 const { saveBlobSmart } = require('../../../utils/fileSave');
 const DIR = path.join(__dirname, '..');
-const { readWorkbench } = require('../../../utils/__tests__/helpers/zeriWorkbenchSource');
-// 九家工作台读「派文件 + 共用壳 ZeriWorkbenchShell」(树工具在壳里引);其余原样读
-const read = (f)=>(/ZeriWorkbench\.js$/.test(f) ? readWorkbench(f) : fs.readFileSync(path.join(DIR, f), 'utf8'));
+const read = (f)=>fs.readFileSync(path.join(DIR, f), 'utf8');
 
-const WORKBENCHES = ['BaziZeriWorkbench.js', 'HuangliZeriWorkbench.js', 'IndiaZeriWorkbench.js', 'LiurengZeriWorkbench.js', 'QimenZeriWorkbench.js',
-	'QizhengZeriWorkbench.js', 'SanshiZeriWorkbench.js', 'TaiyiZeriWorkbench.js', 'ZiweiZeriWorkbench.js'];
 const HOSTS = ['BaziZeriMain.js', 'HuangliZeriMain.js', 'IndiaZeriMain.js', 'LiurengZeriMain.js', 'QizhengZeriMain.js', 'SanshiZeriMain.js', 'TaiyiZeriMain.js', 'ZiweiZeriMain.js'];
 
 describe('zeriTreeOps', ()=>{
@@ -74,17 +70,34 @@ describe('zeriHostUtils', ()=>{
 	});
 });
 
+describe('看盘那一条「盘已改到别的时刻」', ()=>{
+	const at = (text)=>({ date: mkField(mkDT(text)), time: mkField(mkDT(text)) });
+	const geo = { zone: '+08:00', lat: '26n05', lon: '119e19', gpsLat: 26.0833, gpsLon: 119.3167 };
+	test('🔴 载入事盘时内嵌页把存下的时刻、地点照原样送回来:跟点选的一样,不算改过', ()=>{
+		const patch = { ...at('2026-12-26 03:03:00'), ad: mkField(1), zone: mkField('+08:00'), lat: mkField('26n05'), lon: mkField('119e19'), gpsLat: mkField(26.0833), gpsLon: mkField(119.3167) };
+		expect(embedMomentMoved(patch, '2026-12-26 03:03:00', geo)).toBe(false);
+	});
+	test('时刻或地点真的不同才算;只改别的设置不算', ()=>{
+		expect(embedMomentMoved(at('2026-12-26 05:03:00'), '2026-12-26 03:03:00', geo)).toBe(true);
+		expect(embedMomentMoved({ gpsLat: mkField(39.9), gpsLon: mkField(116.4) }, '2026-12-26 03:03:00', geo)).toBe(true);
+		expect(embedMomentMoved({ zone: mkField('+09:00') }, '2026-12-26 03:03:00', geo)).toBe(true);
+		expect(embedMomentMoved({ gender: mkField(0) }, '2026-12-26 03:03:00', geo)).toBe(false);
+		expect(embedMomentMoved({}, '2026-12-26 03:03:00', geo)).toBe(false);
+		expect(embedMomentMoved(null)).toBe(false);
+	});
+});
+
 describe('源码:工作台 / 宿主改从单一来源取', ()=>{
-	test('九个工作台 + 天星条件构建框不再各自定义树工具', ()=>{
-		[...WORKBENCHES, 'ConditionBuilderModal.js'].forEach((f)=>{
-			const src = read(f);
-			// 树工具从单一来源取(方案导出存文件已收进方案管理统一件 ZeriSchemeKit,同样从 zeriTreeOps 取)
-			expect(src).toMatch(/^import \{ JOINER_OPTIONS, getAt, mapAt, removeAt, collectUiLeaves, GATE_CN2[^}]*\} from '\.\/zeriTreeOps';$/m);
+	test('整页各件与各家派文件都不再各自定义树工具', ()=>{
+		fs.readdirSync(DIR).filter((f)=>/\.js$/.test(f) && f !== 'zeriTreeOps.js' && f !== 'zeriHostUtils.js').forEach((f)=>{
+			const src = fs.readFileSync(path.join(DIR, f), 'utf8');
 			['downloadJson', 'getAt', 'mapAt', 'removeAt', 'collectUiLeaves', 'pad2', 'dateStrOf'].forEach((n)=>{
-				expect(src).not.toContain(`function ${n}(`);
+				expect([f, src.includes(`function ${n}(`)]).toEqual([f, false]);
 			});
-			expect(src).not.toMatch(/^const (JOINER_OPTIONS|GATE_CN2) = /m);
+			expect([f, /^const (JOINER_OPTIONS|GATE_CN2) = /m.test(src)]).toEqual([f, false]);
 		});
+		const { importsName } = require('../../../utils/__tests__/helpers/importSpecs');
+		['getAt', 'mapAt', 'removeAt'].forEach((name)=>{ expect([name, importsName(read('ZeriWorkbenchShell.js'), { name, from: './zeriTreeOps' })]).toEqual([name, true]); });
 	});
 	test('八个宿主不再各自定义补零 / 今日 / fields 单项 / 建 DateTime', ()=>{
 		HOSTS.forEach((f)=>{

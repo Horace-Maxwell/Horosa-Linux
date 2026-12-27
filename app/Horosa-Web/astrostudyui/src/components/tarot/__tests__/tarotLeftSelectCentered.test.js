@@ -1,17 +1,15 @@
-// 塔罗左栏下拉框:已选文字 / 占位符 / 搜索输入在箭头左侧的可用宽度里居中;不补左内衬(窄框补了会截字)
+// 塔罗左栏与全站起课页一样左对齐:牌阵、牌组、怎么抽都是摊开的按钮,字靠左;本页样式不把下拉文字另排居中。
+const fs = require('fs');
 const path = require('path');
-const { readSource } = require('../../../utils/__tests__/helpers/sourceSet');
 
-const css = readSource(path.resolve(__dirname, '../../../layouts/app.less'));
+const css = fs.readFileSync(path.resolve(__dirname, '../tarot.less'), 'utf8');
+const block = (sel) => { const at = css.indexOf(`\n${sel} {`); return at < 0 ? '' : css.slice(at, css.indexOf('\n}', at)); };
 
-describe('塔罗左栏下拉框文字居中', () => {
-	it('已选文字与占位符居中,且不占用可用宽度', () => {
-		const m = css.match(/\.horosa-workspace-shell \.horosa-tarot-col-left \.ant-select-single \.ant-select-selection-item,\s*\.horosa-workspace-shell \.horosa-tarot-col-left \.ant-select-single \.ant-select-selection-placeholder \{([^}]*)\}/);
-		expect(m).not.toBeNull();
-		expect(m[1]).toMatch(/text-align:\s*center/);
-		expect(m[1]).not.toMatch(/padding/);
+describe('塔罗左栏文字左对齐', () => {
+	it('牌阵 / 牌组两个按钮的字靠左', () => {
+		expect(block('.trt-choose')).toMatch(/text-align:\s*left/);
 	});
-	it('搜索输入也居中(打字时不跳到左边)', () => {
-		expect(css).toMatch(/\.horosa-tarot-col-left \.ant-select-single \.ant-select-selection-search-input \{\s*text-align:\s*center;/);
+	it('左栏里不另写下拉文字的对齐(跟着全站缺省靠左)', () => {
+		expect(css).not.toMatch(/ant-select-selection-(item|placeholder|search-input)/);
 	});
 });

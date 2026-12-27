@@ -19,8 +19,6 @@ except ImportError:
     jsonpickle = _JsonpickleCompat()
 
 from flatlib import const
-from flatlib import utils
-from flatlib.ephem import swe
 from astrostudy.perchart import (
     PerChart, getHSys,
     SU28_MODE_MOIRA_CURRENT, SU28_MODE_MOIRA_KAIXI, SU28_MODE_ZHENG_SIDEREAL,
@@ -28,6 +26,7 @@ from astrostudy.perchart import (
 )
 from websrv.helper import enable_crossdomain
 from astrostudy.civil_calendar import civil_revjul, format_civil_date
+from astrostudy.sky_ephemeris import ephem_block, moon_elongation, sky_events
 
 
 _ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -137,35 +136,37 @@ def _visibility_info(item, sun_altitude=None):
     }
 
 
-def _moon_phase_info(bodies):
+MOON_PHASES = ("新月", "蛾眉月", "上弦月", "盈凸月", "满月", "亏凸月", "下弦月", "残月")
+
+
+def moon_phase_name(elongation):
+    """月相叫什么:朔、上弦、望、下弦只在前后约 6.2°(半天)内叫这个名字,其余归蛾眉、凸月。与天文馆页面同一条规则(sky/tonight.js 的 phaseName)。"""
+    a = _norm_degree(elongation)
+    near = math.floor(a / 90.0 + 0.5)
+    return MOON_PHASES[near % 4 * 2] if abs(a - near * 90) < 6.2 else MOON_PHASES[int(a // 90) * 2 + 1]
+
+
+def night_middle(jd, zone_days):
+    """这一刻所在的一夜(当地正午到次日正午)的半夜零点,世界时儒略日。"""
+    return math.floor(jd + zone_days) + 0.5 - zone_days
+
+
+def _moon_phase_info(bodies, jd=None, zone_days=0.0):
     sun = next((item for item in bodies if item.get("id") == const.SUN), None)
     moon = next((item for item in bodies if item.get("id") == const.MOON), None)
     if not sun or not moon:
         return None
     elongation = _norm_degree(_num(moon.get("lon")) - _num(sun.get("lon")))
-    illumination = (1 - math.cos(math.radians(elongation))) / 2
-    age = elongation / 360.0 * 29.530588853
-    if elongation < 22.5 or elongation >= 337.5:
-        name = "朔"
-    elif elongation < 67.5:
-        name = "蛾眉月"
-    elif elongation < 112.5:
-        name = "上弦"
-    elif elongation < 157.5:
-        name = "盈凸月"
-    elif elongation < 202.5:
-        name = "望"
-    elif elongation < 247.5:
-        name = "亏凸月"
-    elif elongation < 292.5:
-        name = "下弦"
-    else:
-        name = "残月"
+    named = elongation
+    if jd is not None:
+        # 名字按这一夜的半夜算,同一夜里不变
+        mid = night_middle(jd, zone_days)
+        named = moon_elongation(mid)
     return {
         "phaseAngle": elongation,
-        "illumination": illumination,
-        "ageDays": age,
-        "phaseName": name,
+        "illumination": (1 - math.cos(math.radians(elongation))) / 2,
+        "ageDays": elongation / 360.0 * 29.530588853,
+        "phaseName": moon_phase_name(named),
         "waxing": elongation < 180,
     }
 
@@ -660,21 +661,21 @@ def _utc_offset_days(perchart):
 
 def _rise_set_for_body(jd_day_start_ut, swe_id, geopos, press, temp, utc_offset_jd):
     """算单星当日(从当地日初 UT 起向后一日窗口)的 升 / 上中天 / 落 时刻。
-    用 swe.rise_trans;BIT_DISC_CENTER 取圆面中心(与几何升落一致,稳态)。
-    极区永昼/永夜(res=-2 circumpolar)或异常 → 该项 null(优雅降级)。"""
-    flag_disc = getattr(swisseph, "BIT_DISC_CENTER", 256)
+    升落按通行定义:圆面上缘碰到地平线、计入大气折射(与天文年历、黄历的日出日落同一口径;取圆面中心的话日出要晚将近两分钟)。
+    极区永昼/永夜(res=-2 circumpolar)、当天没有这一次、或异常 → 该项 null(优雅降级)。"""
     out = {"rise": None, "transit": None, "set": None}
     plan = (
-        ("rise", getattr(swisseph, "CALC_RISE", 1) | flag_disc),
+        ("rise", getattr(swisseph, "CALC_RISE", 1)),
         ("transit", getattr(swisseph, "CALC_MTRANSIT", 4)),
-        ("set", getattr(swisseph, "CALC_SET", 2) | flag_disc),
+        ("set", getattr(swisseph, "CALC_SET", 2)),
     )
     for key, rsmi in plan:
         try:
             res, tret = swisseph.rise_trans(
                 jd_day_start_ut, swe_id, rsmi, geopos, press, temp, swisseph.FLG_SWIEPH
             )
-            if res == 0 and tret and tret[0]:
+            # 只认当天的:月亮每月总有一天不升、一天不落,往后找到的是第二天的时刻,不能当成今天的报
+            if res == 0 and tret and tret[0] and tret[0] < jd_day_start_ut + 1.0:
                 out[key] = _local_time_from_jd_ut(tret[0], utc_offset_jd)
         except Exception:
             traceback.print_exc()
@@ -820,7 +821,7 @@ class PlanetariumSrv:
             catalog_stars = _build_catalog_stars(perchart, catalog_limit, base_catalog) if include_catalog else []
             for item in catalog_stars:
                 item.update(_visibility_info(item, sun_altitude))
-            moon_phase = _moon_phase_info(bodies)
+            moon_phase = _moon_phase_info(bodies, perchart.dateTime.jd, perchart.dateTime.utcoffset.value / 24.0)
             sky_mode = "night"
             if sun_altitude is not None:
                 # 视高度阈值 0°(见 _visibility_info 注)。
@@ -917,3 +918,32 @@ class PlanetariumSrv:
         except Exception:
             traceback.print_exc()
             return jsonpickle.encode({"err": "planetarium param error"}, unpicklable=False)
+
+    @cherrypy.expose
+    @cherrypy.config(**{"tools.cors.on": True})
+    @cherrypy.tools.json_in()
+    def ephem(self):
+        """一段时间的星历取样点(网页端在点之间插值):{from, to, step} 都是儒略日 / 天(世界时)。"""
+        enable_crossdomain()
+        try:
+            data = (cherrypy.request.json if cherrypy.request.method == "POST" else {}) or {}
+            return json.dumps(ephem_block(data.get("from"), data.get("to"), data.get("step", 0.25)))
+        except Exception as e:
+            if not isinstance(e, ValueError):
+                traceback.print_exc()
+            return json.dumps({"err": str(e) if isinstance(e, ValueError) and str(e).startswith("planetarium.") else "planetarium.ephem.failed"})
+
+    @cherrypy.expose
+    @cherrypy.config(**{"tools.cors.on": True})
+    @cherrypy.tools.json_in()
+    def events(self):
+        """从某一刻起的天象(日月食按观测地):{jd, lat, lon, height?, days?}。"""
+        enable_crossdomain()
+        try:
+            data = (cherrypy.request.json if cherrypy.request.method == "POST" else {}) or {}
+            return json.dumps({"events": sky_events(data.get("jd"), data.get("lat"), data.get("lon"), data.get("height") or 0.0, data.get("days") or 370)})
+        except Exception as e:
+            known = isinstance(e, ValueError) and str(e).startswith("planetarium.")
+            if not known:
+                traceback.print_exc()
+            return json.dumps({"err": str(e) if known else "planetarium.events.failed"})

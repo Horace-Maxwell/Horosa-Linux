@@ -1,0 +1,11 @@
+diff --git a/Horosa-Web/astrostudyui/scripts/shell-page-japanese.json b/Horosa-Web/astrostudyui/scripts/shell-page-japanese.json
+--- a/Horosa-Web/astrostudyui/scripts/shell-page-japanese.json
++++ b/Horosa-Web/astrostudyui/scripts/shell-page-japanese.json
+@@ -244,5 +244,6 @@
+ 	"星阙 backend start failed (exit {0})": "星闕のバックエンドを起動できませんでした（終了コード {0}）",
+ 	"星阙 backend start failed (port retry exhausted)": "星闕のバックエンドを起動できませんでした（ポートの再試行が上限に達しました）",
+ 	"error while running 星阙 desktop shell": "星闕デスクトップアプリの実行中にエラーが発生しました",
+-	"约 {0} MB": "約 {0} MB"
++	"约 {0} MB": "約 {0} MB",
++	"zip 打包失败: {0}": "ZIP ファイルを作成できませんでした：{0}"
+ }

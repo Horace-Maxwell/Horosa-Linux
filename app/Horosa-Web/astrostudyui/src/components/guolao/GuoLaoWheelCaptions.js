@@ -34,7 +34,7 @@ export function cornerTextBlock({ x, y, anchor = 'start', lines, size = 17, gap 
 		return null;
 	}
 	return (
-		<text x={x} y={y} fill={color} fontSize={size} textAnchor={anchor} className={className}>
+		<text data-horosa-prose="" x={x} y={y} fill={color} fontSize={size} textAnchor={anchor} className={className}>
 			{clean.map((line, idx)=>(
 				<tspan key={idx} x={x} dy={idx === 0 ? 0 : gap} fill={line.color || undefined}>{line.text}</tspan>
 			))}
@@ -53,17 +53,18 @@ export function lunarText(rootValue, chart){
 	return nongli.text || nongli.nongli || nongli.lunar || nongli.lunarText || '';
 }
 
-export function riseSetLines(rootValue){
+// edge:日出日落按哪一处算(天星择日恒按上缘、含折射;本命盘按设置里的口径,说明写在右栏)
+export function riseSetLines(rootValue, edge){
 	const sunrise = pickDeepValue(rootValue, ['sunrise', 'sunRise', 'sunriseTime', 'sunRiseTime', 'sun_rise', 'guolaoSunRiseTime']);
 	const sunset = pickDeepValue(rootValue, ['sunset', 'sunSet', 'sunsetTime', 'sunSetTime', 'sun_set']);
 	const moonrise = pickDeepValue(rootValue, ['moonrise', 'moonRise', 'moonriseTime', 'moonRiseTime', 'moon_rise']);
 	const moonset = pickDeepValue(rootValue, ['moonset', 'moonSet', 'moonsetTime', 'moonSetTime', 'moon_set']);
 	const lines = [];
 	if(sunrise || sunset){
-		lines.push(`日出:${sunrise || '—'} 日落:${sunset || '—'}`);
+		lines.push(`日出${edge ? `(${edge})` : ''}：${sunrise || '—'} 日落：${sunset || '—'}`);
 	}
 	if(moonrise || moonset){
-		lines.push(`月出:${moonrise || '—'} 月落:${moonset || '—'}`);
+		lines.push(`月出：${moonrise || '—'} 月落：${moonset || '—'}`);
 	}
 	return lines;
 }
@@ -91,5 +92,5 @@ export function geoCaption(params){
 	if(!lon && !lat){
 		return '';
 	}
-	return `经:${lon} 纬:${lat}`;
+	return `经：${lon} 纬：${lat}`;
 }

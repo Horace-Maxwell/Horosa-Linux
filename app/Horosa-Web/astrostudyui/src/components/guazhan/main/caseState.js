@@ -1,6 +1,7 @@
 // 六爻页 · 事盘回灌、断卦设置改值、右栏页签、存案与快照刷新
 // 从 GuaZhanMain.js 按职责拆出的 GuaZhanMain 方法:this 仍是 GuaZhanMain 实例,门面里 mixinMethods(GuaZhanMain, …) 原样挂回原型(与写在类里等价)。
 // 读源码的检查读「子模块 + 门面」全集(scripts/source-sets.json)。
+import { answerNothing } from '../../../utils/moduleSnapshotRefresh';
 import { message } from 'antd';
 import * as AstroConst from '../../../constants/AstroConst';
 import { Gua64 } from '../../gua/GuaConst';
@@ -9,7 +10,9 @@ import { normalizeLiuyaoSettings, applyPreset, factoryLiuyaoSettings, setOption,
 import { saveModuleAISnapshot, loadModuleAISnapshot } from '../../../utils/moduleAiSnapshot';
 import { getStore } from '../../../utils/storageutil';
 import { caseRestoreKey, caseFieldSnapshot, currentCaseFieldsPatch } from '../../../utils/kentangCaseSave';
-import { buildGuaSnapshotText } from './snapshot';
+import { buildGuaSnapshotText, guaIsCast } from './snapshot';
+import { panelFaOf } from './castPanel';
+import { normalizeCast, normalizeMeihuaState } from '../../gua/meihua/state';
 
 export const caseStateMethods = {
 	// 生爻配色按访问时读当前调色板(切明暗后新爻即新色);构造期数组会把旧主题的色存死
@@ -98,7 +101,15 @@ export const caseStateMethods = {
 			downGuaIdx: rawState.downGuaIdx !== undefined ? rawState.downGuaIdx : null,
 			number: rawState.number !== undefined ? rawState.number : null,
 			liuyaoSettings: normalizeLiuyaoSettings(rawState.liuyaoSettings),
+			// 旧事盘没有这两份:起法空着(时辰从存档干支取)、六爻盘、梅花取法回出厂;都不写回本机
+			cast: normalizeCast(rawState.cast),
+			meihua: normalizeMeihuaState(rawState.meihua),
 		};
+		// 左栏起法跟到这一卦当时用的那一种(只是眼前,不记到本机);右栏正停在另一种盘的首页时跟着换
+		const fa = nextState.cast ? panelFaOf(nextState.cast.fa) : null;
+		if(fa){ nextState.castFa = fa; }
+		if(nextState.meihua.board !== 'meihua' && this.state.rightPanelTab === 'tiyong'){ nextState.rightPanelTab = 'overview'; }
+		if(nextState.meihua.board === 'meihua' && this.state.rightPanelTab === 'overview'){ nextState.rightPanelTab = 'tiyong'; }
 		this.lastRestoredCaseId = caseVersion;
 		this._liuyaoSettingsFromCase = true;   // 盘面的断卦设置来自事盘:之后亲手改只把改动叠在本机记住的那一套上(见 setLiuyaoSettingsByUser)
 		this.stopFlipping();   // 翻动中载入事盘:不停则下一帧把存档卦冲掉
@@ -227,7 +238,8 @@ export const caseStateMethods = {
 		if(moduleName !== 'guazhan'){
 			return;
 		}
-		if(this.isFlipping()){ return; }   // 翻动中卦未定:不把半途卦交给 AI
+		// 还没起卦,或还在摇、没停下:没有可导出的正文(不答一声,导出会拿上一卦顶替)
+		if(this.isFlipping() || !guaIsCast(this.state)){ answerNothing(evt); return; }
 		let text = '';
 		try{
 			text = `${buildGuaSnapshotText(this.props.fields, this.state) || ''}`.trim();
@@ -244,7 +256,7 @@ export const caseStateMethods = {
 
 	async clickSaveCase(){
 		if(this.isFlipping()){
-			message.warning('正在随机翻动,请先停止翻动再保存');
+			message.warning('正在随机翻动，请先停止翻动再保存');
 			return;
 		}
 		if(this.state.currentGua === null){
@@ -275,6 +287,8 @@ export const caseStateMethods = {
 			number: this.state.number,
 			guaOrigin: this.state.guaOrigin || 'time',
 			liuyaoSettings: normalizeLiuyaoSettings(this.state.liuyaoSettings),
+			cast: this.state.cast || null,
+			meihua: normalizeMeihuaState(this.state.meihua),
 		};
 		const payload = {
 			module: 'guazhan',

@@ -10,7 +10,7 @@ export function readOnlyRegistryView(registry, opts){
 	const extra = typeof o.allowAlso === 'function' ? o.allowAlso : ()=>false;
 	const okDef = (d)=>!!(d && (d.level === 'read' || extra(d)) && exclude.indexOf(d.name) < 0 && (o.allowUi === true || d.category !== 'ui'));
 	const readDef = (name)=>{ const d = typeof reg.getTool === 'function' ? reg.getTool(name) : null; return okDef(d) ? d : null; };
-	const deny = (name)=>(typeof o.denyMessage === 'function' ? o.denyMessage(name) : (o.denyMessage || `只读视图:拒绝执行 ${name}`));
+	const deny = (name)=>(typeof o.denyMessage === 'function' ? o.denyMessage(name) : (o.denyMessage || `只读视图：拒绝执行 ${name}`));
 	return {
 		readOnly: true,
 		exportToolManifest(mo){

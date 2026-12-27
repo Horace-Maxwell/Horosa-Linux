@@ -152,7 +152,7 @@ function buildSetupLines(params){
 		lines.push(`推运经纬度：${lon || ''} ${lat || ''}`.trim());
 	}
 	if(p.tmType){
-		lines.push(`时间步进：${p.tmType}`);
+		lines.push(`时间步进：${{ y: '年', M: '月', d: '天', h: '小时', m: '四分钟' }[p.tmType] || p.tmType}`);
 	}
 	if(p.asporb !== undefined && p.asporb !== null){
 		lines.push(`相位容许度：${p.asporb}`);
@@ -242,11 +242,17 @@ export function buildPredictiveSnapshotText(natalChartObj, params, result, metho
 	const setupLines = buildSetupLines(params);
 	// 太阳返照的两项口径:只有太阳返照读它们,且只在非缺省时写明(缺省 = 精确回归、按黄道度落宫,不加行 → 既有输出逐字不变)。
 	// 希腊式取的是另一个时刻,连同实际起盘时刻一起写出来,免得读的人拿「推运时间」当返照时刻。
+	const variant = `${(params || {}).solarReturnVariant || ''}`;
 	if(methodKey === 'solarreturn' && params){
-		if(`${params.solarReturnVariant || ''}` === 'hellenistic'){
+		if(variant === 'hellenistic'){
 			setupLines.push(`太阳返照法：希腊式(月定上升)${result && result.date ? `;实际起盘时刻 ${result.date}` : ''}`);
 		}
 		if(`${params.returnLatitudeMode || ''}` === 'withLatitude'){ setupLines.push('返照落宫投影：计入黄纬'); }
+	}
+	// 返照盘按哪一刻起的:引擎求出的返照时刻(推运时区);一月之内有两次月返时,第二次的时刻也写上
+	if(result && (methodKey === 'lunarreturn' || (methodKey === 'solarreturn' && variant !== 'hellenistic'))){
+		if(result.date){ setupLines.push(`返照时刻：${result.date}`); }
+		if(result.secLuneReturn && result.secLuneReturn.date){ setupLines.push(`同月第二次返照：${result.secLuneReturn.date}`); }
 	}
 	if(setupLines.length){
 		lines.push(...setupLines);

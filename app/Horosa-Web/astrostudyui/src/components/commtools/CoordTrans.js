@@ -1,149 +1,91 @@
-import { Component } from 'react';
-import { Row, Col, Divider, Statistic } from 'antd';
-import { XQButton as Button, XQInputNumber as InputNumber, XQSelect as Select } from '../xq-ui';
-import { isNumber } from '../../utils/helper';
-import request from '../../utils/request';
-import * as Constants from '../../utils/constants';
+// 黄赤坐标:黄经黄纬 ⇄ 赤经赤纬。写一边,另一边跟着出;交角默认用固定的 23.44 度,也可以取某一天的或自己填。
+import { useMemo } from 'react';
+import DateTime from '../comp/DateTime';
+import XQIcon from '../xq-icons';
+import { ARC_UNIT, Choices, CopyButton, DateField, Field, NumBox, ToolActions, UseChartButton, useKept } from './parts';
+import { eclipticToEquatorial, equatorialToEcliptic, FIXED_OBLIQUITY, hoursOf, trueObliquity } from './calc/coords';
+import { dmsText, SIGNS, trimNumber, zodiacOf } from './calc/angle';
+import { jdnOf } from './calc/dates';
+import { useChartStars } from './useChartStars';
+import StarPick from './StarPick';
+import Hint from '../common/Hint';
 
-const Option = Select.Option;
-const inputGroupStyle = { display: 'flex', alignItems: 'center', gap: 6 };
+const DIRS = [{ value: 'ec', label: '黄道换赤道' }, { value: 'eq', label: '赤道换黄道' }];
+const EPS_MODES = [{ value: 'fixed', label: '固定 23.44°' }, { value: 'date', label: '按某一天' }, { value: 'own', label: '自己填' }];
+const pad = (n)=>`${n}`.padStart(2, '0');
+export const raText = (ra)=>{ const [h, m, s] = hoursOf(ra); return `${h}ʰ${pad(m)}ᵐ${pad(s)}ˢ`; };
 
-class CoordTrans extends Component{
-	constructor(props) {
-		super(props);
-
-		this.state = {
-			lat: 0,
-			lon: 0,
-			coordType: -1,
-			result: {
-				lat: 0,
-				lon: 0,
-			}
-		}
-
-		this.changeCoordType = this.changeCoordType.bind(this);
-		this.changeLat = this.changeLat.bind(this);
-		this.changeLon = this.changeLon.bind(this);
-		this.requestCalc = this.requestCalc.bind(this);
-	}
-
-	async requestCalc(){
-		let params = {
-			lat: this.state.lat,
-			lon: this.state.lon,
-			type: this.state.coordType,
-		}
-
-		const data = await request(`${Constants.ServerRoot}/calc/cotrans`, {
-			body: JSON.stringify(params),
-		});
-		if(!data){ return; }   // 空载荷守卫:request() 吞错 resolve undefined(网络层失败),此次不更新、重试即恢复
-		const result = data[Constants.ResultKey]
-
-		const st = {
-			result: result,
-		};
-
-		this.setState(st);
-	}
-
-	changeLat(val){
-		if(val === undefined || val === null || val === ''){
-			return;
-		}
-		if(typeof val === 'string' && !isNumber(val)){
-			return;
-		}
-		this.setState({
-			lat: val,
-		})
-	}
-
-	changeLon(val){
-		if(val === undefined || val === null || val === ''){
-			return;
-		}
-		if(typeof val === 'string' && !isNumber(val)){
-			return;
-		}
-		this.setState({
-			lon: val,
-		})		
-	}
-
-	changeCoordType(val){
-		if(val === undefined || val === null || val === ''){
-			return;
-		}
-		this.setState({
-			coordType: val,
-		})		
-	}
-
-
-	render(){
-		let restxt = '赤道坐标';
-		let lattxt = '赤纬';
-		let lontxt = '赤经';
-		if(this.state.coordType === 1){
-			restxt = '黄道坐标';
-			lattxt = '黄纬';
-			lontxt = '黄经';
-		}
-
-		let londeg = Math.round(this.state.result.lon * 1000) / 1000 + 'º';
-		let latdeg = Math.round(this.state.result.lat * 1000) / 1000 + 'º';
-
-		return (
-			<div>
-				<Row>
-					<Col span={6}>
-						<Select value={this.state.coordType} onChange={this.changeCoordType}>
-							<Option value={-1}>黄道坐标</Option>
-							<Option value={1}>赤道坐标</Option>
-						</Select>
-					</Col>
-					<Col span={9}>
-						<div style={inputGroupStyle}>
-							<span>经：</span>
-							<InputNumber min={0} max={360} step={0.001} value={this.state.lon} 
-								onChange={this.changeLon} 
-								style={{width: 120}}
-							/><span>度</span>
-						</div>
-					</Col>
-					<Col span={9}>
-						<div style={inputGroupStyle}>
-							<span>纬：</span>
-							<InputNumber min={-90} max={90} step={0.001} value={this.state.lat} 
-								onChange={this.changeLat} 
-								style={{width: 120}}
-							/><span>度</span>
-						</div>
-					</Col>
-				</Row>
-				<Row style={{marginTop: 20}}>
-					<Col offset={18} span={6}>
-						<Button type='primary' onClick={this.requestCalc}>计算</Button>
-					</Col>
-				</Row>
-
-				{/* 交角口径据实标注:后端按固定黄赤交角 23.44°(无日期 / 历元)换算;同抽屉「地平坐标」按当日平交角,两工具口径不同。 */}
-				<div className="horosa-field-hint" style={{ marginTop: 10 }}>按固定黄赤交角 23.44° 换算(不取日期 / 历元;J2000 真值 23.4393°,当代逐年略减)。需按当日交角请用「地平坐标」工具。</div>
-				<Divider orientation='left'  style={{marginTop: 20}}>{restxt}</Divider>
-				<Row style={{marginTop: 20}}>
-					<Col span={12}>
-						<Statistic title={lontxt} value={londeg} />
-					</Col>
-					<Col span={12}>
-						<Statistic title={lattxt} value={latdeg} />
-					</Col>
-				</Row>
-
-			</div>
-		)
-	}
+// 天球展开成一条带:横是赤经(东在左),竖是赤纬,弯的那条是黄道
+function SkyBand({ ra, dec, eps }){
+	const W = 720, H = 150, P = 8, x = (r)=>W - P - (((r % 360) + 360) % 360) / 360 * (W - P * 2), y = (d)=>H / 2 - d / 90 * (H / 2 - 6);
+	const curve = [];
+	for(let l = 0; l <= 360; l += 3){ const p = eclipticToEquatorial(l === 360 ? 359.9999 : l, 0, eps); curve.push(`${l ? 'L' : 'M'}${x(p.lon).toFixed(1)} ${y(p.lat).toFixed(1)}`); }
+	return (
+		<svg className="ctl-band" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="这个点在天球上的位置">
+			<line x1="0" x2={W} y1={H / 2} y2={H / 2} className="is-axis" />
+			{[6, 12, 18].map((h)=><g key={h}><line x1={x(h * 15)} x2={x(h * 15)} y1={H / 2 - 5} y2={H / 2 + 5} className="is-tick" /><text x={x(h * 15)} y={H - 4} textAnchor="middle">{`${h}ʰ`}</text></g>)}
+			<path d={curve.join('')} className="is-ecliptic" />
+			<text x="8" y={H / 2 - 8}>天赤道</text>
+			<text x={x(95)} y={y(eps) - 10} textAnchor="middle">黄道</text>
+			<line x1={x(ra)} x2={x(ra)} y1={y(dec)} y2={H / 2} className="is-drop" />
+			<circle cx={x(ra)} cy={y(dec)} r="5" className="is-dot" />
+		</svg>
+	);
 }
 
-export default CoordTrans;
+export default function CoordTrans({ fields }){
+	const [dir, setDir] = useKept('trans.dir', 'ec');
+	const [lon, setLon] = useKept('trans.lon', 0);
+	const [lat, setLat] = useKept('trans.lat', 0);
+	const [mode, setMode] = useKept('trans.mode', 'fixed');
+	const [day, setDay] = useKept('trans.day', ()=>new DateTime());
+	const [own, setOwn] = useKept('trans.own', FIXED_OBLIQUITY);
+	const [star, setStar] = useKept('trans.star', '');
+	const chart = useChartStars(fields);
+	const eps = mode === 'fixed' ? FIXED_OBLIQUITY : (mode === 'own' ? own : trueObliquity(jdnOf(day)));
+	const out = useMemo(()=>(dir === 'ec' ? eclipticToEquatorial(lon, lat, eps) : equatorialToEcliptic(lon, lat, eps)), [dir, lon, lat, eps]);
+	const eq = dir === 'ec' ? out : { lon, lat };
+	const names = dir === 'ec' ? ['黄经', '黄纬', '赤经', '赤纬'] : ['赤经', '赤纬', '黄经', '黄纬'];
+	const typed = (fn)=>(v)=>{ setStar(''); fn(v); };
+	const pick = (s)=>{
+		setStar(s.id);
+		setMode('date');
+		if(fields && fields.date && fields.date.value){ setDay(fields.date.value.clone()); }
+		setLon(Number((dir === 'ec' ? s.lon : s.ra).toFixed(4)));
+		setLat(Number((dir === 'ec' ? s.lat : s.dec).toFixed(4)));
+	};
+	const turn = (next)=>{ if(next === dir){ return; } setDir(next); setLon(Number(out.lon.toFixed(4)) % 360); setLat(Number(out.lat.toFixed(4))); };
+	const sideNote = (name, v)=>{ if(name === '赤经'){ return raText(v); } if(name === '黄经'){ const z = zodiacOf(v); return `${SIGNS[z.sign]} ${z.text}`; } return dmsText(v); };
+	const text = ()=>`${names[0]} ${trimNumber(lon, 4)}°，${names[1]} ${trimNumber(lat, 4)}°\n${names[2]} ${trimNumber(out.lon, 4)}°（${sideNote(names[2], out.lon)}），${names[3]} ${trimNumber(out.lat, 4)}°（${dmsText(out.lat)}）\n黄赤交角 ${trimNumber(eps, 5)}°`;
+	const first = chart.stars[0];
+	return (
+		<div className="ctl-cotrans">
+			<ToolActions>
+				<UseChartButton fields={fields} onUse={()=>pick(chart.stars.find((s)=>s.id === star) || first)} disabled={!first} />
+				<CopyButton text={text} />
+			</ToolActions>
+			<div className="ctl-bar"><Choices label="换算方向" value={dir} options={DIRS} onChange={turn} /></div>
+			<div className="ctl-trans">
+				<div className="ctl-trans-side">
+					<Field label={names[0]}><NumBox label={names[0]} angle decimals={6} size={8} min={0} max={360} unit="度" unitScope={ARC_UNIT} value={trimNumber(lon, 6)} onCommit={typed(setLon)} /><span className="ctl-quiet">{sideNote(names[0], lon)}</span></Field>
+					<Field label={names[1]}><NumBox label={names[1]} angle decimals={6} size={8} min={-90} max={90} unit="度" unitScope={ARC_UNIT} value={trimNumber(lat, 6)} onCommit={typed(setLat)} /><span className="ctl-quiet">{dmsText(lat)}</span></Field>
+				</div>
+				<button type="button" className="ctl-swap" onClick={()=>turn(dir === 'ec' ? 'eq' : 'ec')} aria-label="拿结果反过来算" title="拿结果反过来算"><XQIcon name="sync" /></button>
+				<div className="ctl-trans-side is-out" aria-live="polite">
+					<div><div className="ctl-field-label">{names[2]}</div><div className="ctl-big">{`${trimNumber(out.lon, 4)}°`}</div><div className="ctl-quiet">{sideNote(names[2], out.lon)}</div></div>
+					<div><div className="ctl-field-label">{names[3]}</div><div className="ctl-big">{`${trimNumber(out.lat, 4)}°`}</div><div className="ctl-quiet">{dmsText(out.lat)}</div></div>
+				</div>
+			</div>
+			<StarPick stars={chart.stars} value={star} onPick={pick} />
+			<SkyBand ra={eq.lon} dec={eq.lat} eps={eps} />
+			<div className="ctl-eps">
+				<Field label={<>黄赤交角<Hint>黄道和赤道的夹角每年都在变一点。要和命盘上的赤经赤纬对得上，选「按某一天」。</Hint></>}>
+					<Choices label="黄赤交角" value={mode} options={EPS_MODES} onChange={setMode} />
+					{mode === 'own' ? <NumBox label="黄赤交角" decimals={5} size={8} min={0} max={90} unit="度" unitScope={ARC_UNIT} value={own} onCommit={setOwn} /> : null}
+					{mode === 'date' ? <span className="ctl-quiet">{`这一天是 ${trimNumber(eps, 5)}°`}</span> : null}
+				</Field>
+				{mode === 'date' ? <DateField label="取哪一天的交角" value={day} onChange={setDay} /> : null}
+			</div>
+		</div>
+	);
+}

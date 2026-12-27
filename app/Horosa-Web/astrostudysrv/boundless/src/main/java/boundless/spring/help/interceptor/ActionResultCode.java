@@ -26,7 +26,7 @@ public class ActionResultCode {
 	public static final ActionResultCode R000001_UserNotLogin = new ActionResultCode(1,"用户未登录");
 	public static final ActionResultCode R000002_ActionIdInvalid = new ActionResultCode(2,"无效的接口编号");
 	public static final ActionResultCode R000003_ParamsError = new ActionResultCode(3,"请求的参数错误");
-	public static final ActionResultCode R000004_ParamsIllegal = new ActionResultCode(4,"传递的参数值非法(如:电话号码、IMSI、IMEI中含有英文字母)");
+	public static final ActionResultCode R000004_ParamsIllegal = new ActionResultCode(4,"传递的参数值非法(如：电话号码、IMSI、IMEI中含有英文字母)");
 	public static final ActionResultCode R000005_DataVerifyFail = new ActionResultCode(5,"数据校验失败");
 	public static final ActionResultCode R000006_EncryptFail = new ActionResultCode(6,"数据加密失败");
 	public static final ActionResultCode R000007_DescryptFail = new ActionResultCode(7,"数据解密失败");

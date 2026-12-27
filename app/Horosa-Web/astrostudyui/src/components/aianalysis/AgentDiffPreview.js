@@ -13,17 +13,18 @@ export default function AgentDiffPreview({ preview }){
 	const before = `${preview.before || ''}`;
 	const after = `${preview.after || ''}`;
 	if(!before && !after){ return null; }
+	const fields = !before && Array.isArray(preview.fields) ? preview.fields : null;
 	const sum = diffSummary(before, after);
 	const rows = before ? diffHunks(before, after, 1) : after.split('\n').map((a, idx)=>({ t: 'add', a, idx }));
 	return (
 		<div data-agent-diff="1" data-diff-add={sum.add} data-diff-del={sum.del} style={{ margin: '4px 0 6px 22px', '--horosa-scroll-safe-bottom': '4px' }}>{/* 预览框是气泡内的小滚动框,不吃页级底栏滚动安全区(82px 底衬) */}
 			<div style={{ fontSize: 12, color: 'var(--horosa-text-soft, #8a8f99)', marginBottom: 4 }}>
-				{preview.title ? `${preview.title} · ` : ''}{before ? `改动预览:+${sum.add} / −${sum.del} 行` : '将写入的内容'}
+				{preview.title ? `${preview.title} · ` : ''}{before ? `改动预览：+${sum.add} / −${sum.del} 行` : '将写入的内容'}
 			</div>
-			{/* 将写入的原值原样显示(界面繁体时不转换,只差简繁的改动也看得出来) */}
-			<div className={SCRIPT_KEEP_CLASS} style={box}>
+			{/* 将写入的原值原样显示(界面繁体时不转换,只差简繁的改动也看得出来);建档类给的是字段表,字段名随界面语言 */}
+			{fields ? <div style={box}>{fields.map((f, i)=>(<div key={`${i}:${f.k}`} style={lineStyle.add}>{MARK.add}<span>{`${f.k}：`}</span><span className={f.own ? undefined : SCRIPT_KEEP_CLASS}>{f.v}</span></div>))}</div> : <div className={SCRIPT_KEEP_CLASS} style={box}>
 				{rows.length ? rows.map((r)=>(<div key={r.idx} style={lineStyle[r.t] || lineStyle.eq}>{MARK[r.t] || '  '}{r.a}</div>)) : <div style={lineStyle.eq}>(无差异)</div>}
-			</div>
+			</div>}
 		</div>
 	);
 }

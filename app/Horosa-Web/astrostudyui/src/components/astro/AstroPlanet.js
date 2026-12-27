@@ -8,6 +8,7 @@ import { appendPlanetHouseInfoById, splitPlanetHouseInfoText, } from '../../util
 import { buildMeaningTipByCategory, } from './AstroMeaningData';
 import { termsTableForVariant } from '../../divination/data/hellenisticData';
 import { isMeaningEnabled, wrapWithMeaning, } from './AstroMeaningPopover';
+import { starNameEn } from '../../utils/starNamesCn';
 import { isUiEnglish, subscribeUiScript } from '../../utils/uiEnglish';
 import styles from '../../css/styles.less';
 import { XQCard as Card } from '../xq-ui';
@@ -15,7 +16,7 @@ import { readGlobalSetupField } from '../../utils/globalSetupStore';
 import { trimDecimalsNonZero } from '../../utils/displayPrecision';
 
 // WI-02 偕日相中文口径(中性词)。
-const PLANET_PHASE_LABEL = { cazimi: '核心', combust: '焦伤', underBeams: '日光束下', free: '自由光' };
+const PLANET_PHASE_LABEL = { cazimi: '日核', combust: '焦伤', underBeams: '日光束下', free: '自由光' };
 const PLANET_PHASIS_EVENT_LABEL = { morningRising: '晨星初现', eveningSetting: '昏星初没' };
 
 class AstroPlanet extends Component{
@@ -70,8 +71,8 @@ class AstroPlanet extends Component{
 		const titleNode = (
 			<span>
 				<span style={{fontFamily: AstroConst.AstroFont}}>{one.label}</span>
-				{one.info ? <span style={{fontFamily: AstroConst.NormalFont}}>{`(${one.info})`}</span> : null}
-				<span className="horosa-astropt-name" data-horosa-i18n="astropt" style={{fontFamily: AstroConst.NormalFont}}>{`(${AstroText.AstroTxtMsg[objid] || objid})`}</span>
+				{one.info ? <span style={{fontFamily: AstroConst.TextFont}}>{`(${one.info})`}</span> : null}
+				<span className="horosa-astropt-name" data-horosa-i18n="astropt" style={{fontFamily: AstroConst.TextFont}}>{`(${AstroText.AstroTxtMsg[objid] || objid})`}</span>
 			</span>
 		);
 		return this.withPlanetMeaning(titleNode, objid);
@@ -128,6 +129,8 @@ class AstroPlanet extends Component{
 
 			let titleSpan = 8;
 			let ctSpan = 16;
+			const natalMark = (chartObj.chart || {}).coordsOfNatal ? '（本命）' : '';   // 派生盘只有黄经换过,其余坐标仍是本命的
+			const hasSpeed = Number.isFinite(obj.lonspeed);   // 有的点不带速度(算出来是 NaN),那两行就不列
 
 			let speed = Math.round(obj.lonspeed * 1000) / 1000 + '度';
 			if(obj.lonspeed < 0){
@@ -136,15 +139,15 @@ class AstroPlanet extends Component{
 			let deltaSpeed = Math.abs(obj.lonspeed - obj.meanSpeed);
 			if(deltaSpeed > 1){
 				if(obj.lonspeed > obj.meanSpeed){
-					speed = speed + '; 快速'
+					speed = speed + '；快速'
 				}else{
-					speed = speed + '; 慢速'
+					speed = speed + '；慢速'
 				}
 			}else{
 				if(obj.lonspeed < 0.003 && obj.lonspeed > 0){
-					speed = speed + '; 停滞'
+					speed = speed + '；停滞'
 				}else{
-					speed = speed + '; 平均'
+					speed = speed + '；平均'
 				}
 			}
 
@@ -154,8 +157,8 @@ class AstroPlanet extends Component{
 				doms.push(
 					<div key={`pls_deg_${objid}`} style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '4px 10px', borderBottom: '1px solid var(--horosa-border-soft)' }}>
 						<span style={{ fontFamily: AstroConst.AstroFont, fontSize: 16 }}>{AstroText.AstroMsg[objid]}</span>
-						<span style={{ fontFamily: AstroConst.NormalFont, fontSize: 12.5 }}>{AstroText.AstroTxtMsg[objid] || objid}</span>
-						<span style={{ marginLeft: 'auto', fontFamily: AstroConst.NormalFont, fontSize: 12.5 }}>
+						<span style={{ fontFamily: AstroConst.TextFont, fontSize: 12.5 }}>{AstroText.AstroTxtMsg[objid] || objid}</span>
+						<span style={{ marginLeft: 'auto', fontFamily: AstroConst.TextFont, fontSize: 12.5 }}>
 							{AstroText.AstroMsgCN[obj.sign] || obj.sign} {signdeg[0]}˚{signdeg[1]}′{obj.lonspeed < 0 ? ' ℞' : ''}
 						</span>
 					</div>
@@ -171,7 +174,7 @@ class AstroPlanet extends Component{
 					dignities = dignities + ', ' + AstroText.AstroMsg[obj.hayyiz];
 				}
 				if(obj.isVOC){
-					dignities = dignities + ', 空亡' 
+					dignities = dignities + '，空亡' 
 				}
 			}
 			let rulehouses = AstroHelper.getObjectsText(obj.ruleHouses);
@@ -204,7 +207,7 @@ class AstroPlanet extends Component{
 				starsDom = stars.map((item)=>{
 					let stardeg = AstroHelper.splitDegree(item[2])
 					// 英文档用恒星的西文通名(中文星官名如「侯」不再译一遍)
-					let sname = (item.length > 4 && !isUiEnglish()) ? item[4] : (isUiEnglish() ? item[0] : AstroText.AstroMsg[item[0]]);
+					let sname = (item.length > 4 && !isUiEnglish()) ? item[4] : (isUiEnglish() ? starNameEn(item[0]) : AstroText.AstroMsg[item[0]]);
 					return (
 						<div key={item[0]}>
 							{sname}：
@@ -234,7 +237,7 @@ class AstroPlanet extends Component{
 						>
 							<Row gutter={12}>
 								<Col span={titleSpan}>落座</Col>
-								<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+								<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 										<div>
 											<span>{signdeg[0] + 'º'}</span>
 											{this.withSignMeaning((
@@ -256,7 +259,7 @@ class AstroPlanet extends Component{
 							</Row>
 								<Row gutter={12}>
 									<Col span={titleSpan}>落宫</Col>
-									<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+									<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 										{this.withHouseMeaning((
 											<span data-horosa-i18n="housenum">{AstroText.AstroMsg[obj.house]}</span>
 										), obj.house)}
@@ -266,16 +269,29 @@ class AstroPlanet extends Component{
 									nak && (
 										<Row gutter={12}>
 											<Col span={titleSpan}>月宿</Col>
-											<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+											<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 												{nak.index}. {nak.name}（{nak.label}）P{nak.pada}
 												{' · 宿主'}{AstroConst.NAK_LORD_CN[nak.lord] || nak.lord}
 											</Col>
 										</Row>
 									)
 								}
+								{
+									AstroHelper.sabianDegree(obj.signlon) !== null && (
+										<Row gutter={12}>
+											<Col span={titleSpan}>萨比恩度数</Col>
+											<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
+												{this.withSignMeaning((
+													<span style={{fontFamily: AstroConst.AstroFont}}>{AstroText.AstroMsg[obj.sign]}</span>
+												), obj.sign)}
+												<span>{' ' + AstroHelper.sabianDegree(obj.signlon)}</span>
+											</Col>
+										</Row>
+									)
+								}
 							<Row gutter={12}>
 								<Col span={titleSpan}>映点</Col>
-								<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+								<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 										<div>
 											<span>{antisigndeg[0] + 'º'}</span>
 											{this.withSignMeaning((
@@ -290,7 +306,7 @@ class AstroPlanet extends Component{
 								</Row>
 							<Row gutter={12}>
 								<Col span={titleSpan}>反映点</Col>
-								<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+								<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 										<div>
 											<span>{cantisigndeg[0] + 'º'}</span>
 											{this.withSignMeaning((
@@ -303,23 +319,23 @@ class AstroPlanet extends Component{
 										</div>
 									</Col>
 								</Row>
-							<Row gutter={12}>
+							{hasSpeed ? <Row gutter={12}>
 								<Col span={titleSpan}>平均速度</Col>
-								<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+								<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 									{obj.meanSpeed === undefined || obj.meanSpeed === null || obj.meanSpeed === '' ? '' : `${trimDecimalsNonZero(obj.meanSpeed)}度`}
 								</Col>
-							</Row>
-							<Row gutter={12}>
+							</Row> : null}
+							{hasSpeed ? <Row gutter={12}>
 								<Col span={titleSpan}>当前速度</Col>
-								<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+								<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 									{speed}
 								</Col>
-							</Row>
+							</Row> : null}
 							{
 								obj.dignities && (
 									<Row gutter={12}>
 										<Col span={titleSpan}>禀赋</Col>
-										<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+										<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 											{dignities}
 										</Col>
 									</Row>	
@@ -329,48 +345,64 @@ class AstroPlanet extends Component{
 								obj.score !== undefined && (
 									<Row gutter={12}>
 										<Col span={titleSpan}>分值</Col>
-										<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+										<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 											{obj.score}
 										</Col>
 									</Row>	
 								)
 							}
-							<Row gutter={12}>
-								<Col span={titleSpan}>真地平纬度</Col>
-								<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
-									{Math.round(obj.altitudeTrue*1000)/1000}º
-								</Col>
-							</Row>	
-							<Row gutter={12}>
-								<Col span={titleSpan}>视地平纬度</Col>
-								<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
-									{Math.round(obj.altitudeAppa*1000)/1000}º
-								</Col>
-							</Row>	
-							<Row gutter={12}>
-								<Col span={titleSpan}>地坪经度</Col>
-								<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
-									{getAzimuthStr(obj.azimuth)}
-								</Col>
-							</Row>	
+							{
+								Number.isFinite(obj.altitudeTrue) && (
+									<Row gutter={12}>
+										<Col span={titleSpan}>真地平纬度{natalMark}</Col>
+										<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
+											{Math.round(obj.altitudeTrue*1000)/1000}º
+										</Col>
+									</Row>	
+								)
+							}
+							{
+								Number.isFinite(obj.altitudeAppa) && (
+									<Row gutter={12}>
+										<Col span={titleSpan}>视地平纬度{natalMark}</Col>
+										<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
+											{Math.round(obj.altitudeAppa*1000)/1000}º
+										</Col>
+									</Row>	
+								)
+							}
+							{
+								Number.isFinite(obj.azimuth) && (
+									<Row gutter={12}>
+										<Col span={titleSpan}>地坪经度{natalMark}</Col>
+										<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
+											{getAzimuthStr(obj.azimuth)}
+										</Col>
+									</Row>	
+								)
+							}
 
 							<Row gutter={12}>
 								<Col span={titleSpan}>黄经</Col>
-								<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+								<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 									{Math.round(obj.lon*1000)/1000}º
 								</Col>
 							</Row>	
-							<Row gutter={12}>
-								<Col span={titleSpan}>黄纬</Col>
-								<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
-									{Math.round(obj.lat*1000)/1000}º
-								</Col>
-							</Row>	
+							{
+								Number.isFinite(obj.lat) && (
+									<Row gutter={12}>
+										<Col span={titleSpan}>黄纬{natalMark}</Col>
+										<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
+											{Math.round(obj.lat*1000)/1000}º
+										</Col>
+									</Row>	
+								)
+							}
 							{
 								obj.ra !== undefined && (
 									<Row gutter={12}>
-										<Col span={titleSpan}>赤经</Col>
-										<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+										<Col span={titleSpan}>赤经{natalMark}</Col>
+										<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 											{Math.round(obj.ra*1000)/1000}º
 										</Col>
 									</Row>	
@@ -379,8 +411,8 @@ class AstroPlanet extends Component{
 							{
 								obj.decl !== undefined && (
 									<Row gutter={12}>
-										<Col span={titleSpan}>赤纬</Col>
-										<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+										<Col span={titleSpan}>赤纬{natalMark}</Col>
+										<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 											{Math.round(obj.decl*1000)/1000}º
 										</Col>
 									</Row>	
@@ -390,7 +422,7 @@ class AstroPlanet extends Component{
 								obj.moonPhase !== undefined && (
 									<Row gutter={12}>
 										<Col span={titleSpan}>月限</Col>
-										<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+										<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 											{AstroText.AstroMsg[obj.moonPhase]}
 										</Col>
 									</Row>	
@@ -400,7 +432,7 @@ class AstroPlanet extends Component{
 								obj.sunPos !== undefined && (
 									<Row gutter={12}>
 										<Col span={titleSpan}>太阳关系</Col>
-										<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+										<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 											{AstroText.AstroMsg[obj.sunPos]}
 										</Col>
 									</Row>
@@ -410,7 +442,7 @@ class AstroPlanet extends Component{
 								obj.outOfBounds && (
 									<Row gutter={12}>
 										<Col span={titleSpan}>出界</Col>
-										<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+										<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 											+{Number(obj.oobDelta).toFixed(2)}°{obj.id === 'Moon' && obj.oobMode ? <span data-horosa-i18n='oob'>{obj.oobMode === 'going' ? '（远行）' : '（回归）'}</span> : ''}
 										</Col>
 									</Row>
@@ -420,7 +452,7 @@ class AstroPlanet extends Component{
 								obj.phase && (
 									<Row gutter={12}>
 										<Col span={titleSpan}>偕日相</Col>
-										<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+										<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 											{PLANET_PHASE_LABEL[obj.phase] || obj.phase}
 											{obj.phasisElong != null ? ` (距日 ${Number(obj.phasisElong).toFixed(1)}°)` : ''}
 											{obj.phasisEvent ? `（${PLANET_PHASIS_EVENT_LABEL[obj.phasisEvent] || obj.phasisEvent}）` : ''}
@@ -432,7 +464,7 @@ class AstroPlanet extends Component{
 								obj.joy && (
 									<Row gutter={12}>
 										<Col span={titleSpan}>喜乐</Col>
-										<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+										<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 											{obj.joyHouse}宫
 										</Col>
 									</Row>
@@ -442,7 +474,7 @@ class AstroPlanet extends Component{
 								obj.ofSect !== undefined && (
 									<Row gutter={12}>
 										<Col span={titleSpan}>宗派</Col>
-										<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+										<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 											{obj.ofSect ? '同宗' : '异宗'}
 										</Col>
 									</Row>
@@ -452,7 +484,7 @@ class AstroPlanet extends Component{
 								obj.feral && (
 									<Row gutter={12}>
 										<Col span={titleSpan}>野逸</Col>
-										<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+										<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 											无相
 										</Col>
 									</Row>
@@ -462,7 +494,7 @@ class AstroPlanet extends Component{
 								obj.ruleHouses && (
 									<Row gutter={12}>
 										<Col span={titleSpan}>入垣宫</Col>
-										<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+										<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 											{rulehouses}
 										</Col>
 									</Row>	
@@ -472,7 +504,7 @@ class AstroPlanet extends Component{
 								obj.exaltHouse && (
 									<Row gutter={12}>
 										<Col span={titleSpan}>擢升宫</Col>
-										<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+										<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 											{AstroText.AstroMsg[obj.exaltHouse]}
 										</Col>
 									</Row>	
@@ -505,10 +537,10 @@ class AstroPlanet extends Component{
 								</div>
 							}
 							{
-								stars && (
+								stars && stars.length > 0 && (
 									<Row gutter={12}>
 										<Col span={titleSpan}>汇合恒星</Col>
-										<Col span={ctSpan} style={{fontFamily: AstroConst.NormalFont}}>
+										<Col span={ctSpan} style={{fontFamily: AstroConst.TextFont}}>
 											{starsDom}
 										</Col>
 									</Row>	

@@ -1,7 +1,6 @@
 // 全站样式 · 印占问事 / 校时 / 敏感点 / 风险区。
 // 由 layouts/app.less 按原顺序 @import(顺序即层叠次序);新规则要包在本文件的 :global { } 里。
 
-
 /* ── 印占 KP 补齐(问事/校时/敏感点/风险区)新类 ── */
 :global {
 .horosa-india-prashna-schools { display: flex; gap: 14px; flex-wrap: wrap; margin: 8px 0 4px; }
@@ -16,8 +15,8 @@
 /* 风险区中性灰,不作凶色渲染(伦理敏感,避免视觉恐吓) */
 .horosa-india-risk-body { margin-top: 8px; }
 .horosa-india-risk-body .horosa-india-data-row strong { color: var(--horosa-astro-muted, #8fa0b9); }
-.horosa-india-sensitive-hot strong { color: var(--horosa-astro-gold, #d7ad69); }
-.horosa-india-rectify-warn { color: var(--horosa-jx-xiong, #d77b7b) !important; }
+.horosa-india-sensitive-hot strong { color: var(--horosa-gold-ink); }
+
 // —— 出生时间校正器抽屉(portal 到 body,不吃 workspace-shell 前缀样式;变量仅用 :global 层的) ——
 .horosa-india-rectify-xqdrawer.xq-drawer .ant-drawer-content {
 	background:
@@ -105,7 +104,7 @@
 :root[data-horosa-appearance='light'] .horosa-india-rectify-xqdrawer .ant-select-selection-selected-value { color: var(--horosa-text, #2a2f3a); }
 :root[data-horosa-appearance='light'] .horosa-india-rectify-xqdrawer .ant-input-number-handler-wrap { background: #f6f2ea; border-left-color: rgba(0, 0, 0, 0.08); }
 :root[data-horosa-appearance='light'] .horosa-india-rectify-xqdrawer .ant-input-number-handler .anticon { color: var(--horosa-text-secondary); }
-:root[data-horosa-appearance='light'] .horosa-india-rectify-field > span { color: var(--horosa-gold, #9a6a25); }
+:root[data-horosa-appearance='light'] .horosa-india-rectify-field > span { color: var(--horosa-gold-ink); }
 
 // 步长诊断行:状态点 + 细字
 .horosa-india-rectify-diag {
@@ -144,7 +143,7 @@
 	font-size: var(--horosa-fs-body);
 	font-weight: 640;
 	letter-spacing: 0.03em;
-	color: var(--horosa-gold, #d8ad63);
+	color: var(--horosa-gold-ink);
 }
 .horosa-india-rectify-section > i {
 	font-style: normal;
@@ -199,13 +198,12 @@
 	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 .horosa-india-rectify-run > span {
+	min-width: 0;
+	overflow-wrap: break-word;
 	font-family: 'SF Mono', Menlo, monospace;
 	font-size: 11.5px;
 	letter-spacing: 0.01em;
 	color: rgba(239, 228, 210, 0.78);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
 }
 .horosa-india-rectify-run > em {
 	font-style: normal;
@@ -219,7 +217,7 @@
 }
 :root[data-horosa-appearance='light'] .horosa-india-rectify-run { background: rgba(154, 106, 37, 0.045); border-color: rgba(154, 106, 37, 0.18); }
 :root[data-horosa-appearance='light'] .horosa-india-rectify-run > span { color: rgba(42, 47, 58, 0.72); }
-:root[data-horosa-appearance='light'] .horosa-india-rectify-run > em { color: var(--horosa-gold, #9a6a25); background: rgba(154, 106, 37, 0.12); }
+:root[data-horosa-appearance='light'] .horosa-india-rectify-run > em { color: var(--horosa-gold-ink); background: rgba(154, 106, 37, 0.12); }
 
 // Top 候选:序号金徽 + 等宽时间 + 徽章组 + 采用
 .horosa-india-rectify-tops { display: flex; flex-direction: column; gap: 8px; }
@@ -256,7 +254,7 @@
 .horosa-india-rectify-score {
 	font-size: var(--horosa-fs-small);
 	font-weight: 640;
-	color: var(--horosa-gold, #d8ad63);
+	color: var(--horosa-gold-ink);
 	white-space: nowrap;
 }
 .horosa-india-rectify-badge {
@@ -273,7 +271,7 @@
 .horosa-india-rectify-top .horosa-india-pill-toggle { margin-left: auto; }
 :root[data-horosa-appearance='light'] .horosa-india-rectify-top { border-color: rgba(154, 106, 37, 0.26); background: linear-gradient(180deg, rgba(154, 106, 37, 0.06), rgba(154, 106, 37, 0.015)); }
 :root[data-horosa-appearance='light'] .horosa-india-rectify-badge { color: var(--horosa-text-secondary); background: rgba(154, 106, 37, 0.06); border-color: rgba(154, 106, 37, 0.2); }
-:root[data-horosa-appearance='light'] .horosa-india-rectify-badge.is-good { color: #4a7d4a; }
+:root[data-horosa-appearance='light'] .horosa-india-rectify-badge.is-good { color: var(--horosa-jx-ji); }
 
 // 尾注与空态
 .horosa-india-rectify-note {

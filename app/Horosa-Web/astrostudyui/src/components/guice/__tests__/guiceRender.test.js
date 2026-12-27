@@ -46,7 +46,7 @@ describe('轨策 · 渲染冒烟', () => {
   test('未起卦 → 空态，不抛', () => {
     const inst = new GuiceMain({ slot: 'center', fields: FIELDS, value: VALUE });
     inst.props = { slot: 'center', fields: FIELDS, value: VALUE };
-    expect(renderToStaticMarkup(inst.render())).toContain('horosa-huangji-empty');
+    expect(renderToStaticMarkup(inst.render())).toContain('horosa-cast-start');
   });
   test('缺时地 → 仍出盘（不因缺 context 而全失）', () => {
     const inst = new GuiceMain({ slot: 'center', fields: {} });

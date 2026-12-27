@@ -34,45 +34,11 @@
 		letter-spacing: 3px;
 		font-size: var(--horosa-fs-small);
 		font-weight: 700;
-		color: var(--horosa-gold, #9a6a25);
+		color: var(--horosa-gold-ink);
 		background: var(--horosa-gold-soft, rgba(154, 106, 37, 0.10));
 		border-radius: 7px;
 	}
-	/* 流年/小限 同级互斥 toggle —— 占左侧层名列(30px)、与 chip 同视觉语言(选中金渐变，一眼可辨) */
-	.horosa-workspace-shell .horosa-ziwei-luck-annual-toggle {
-		flex: 0 0 auto;
-		width: 46px;
-		display: flex;
-		flex-direction: column;
-		gap: 5px;
-	}
-	.horosa-workspace-shell .horosa-ziwei-luck-toggle-btn {
-		flex: 1 1 0;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		writing-mode: vertical-lr;
-		letter-spacing: 0;
-		padding: 10px 0;
-		border: 1px solid var(--horosa-border, rgba(76, 98, 134, 0.17));
-		border-radius: 7px;
-		background: var(--horosa-surface-solid, #fff);
-		color: var(--horosa-muted, #68758a);
-		font-size: var(--horosa-fs-small);
-		font-weight: 700;
-		cursor: pointer;
-		transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
-	}
-	.horosa-workspace-shell .horosa-ziwei-luck-toggle-btn:hover {
-		border-color: var(--horosa-gold, #9a6a25);
-		color: var(--horosa-gold, #9a6a25);
-	}
-	.horosa-workspace-shell .horosa-ziwei-luck-toggle-btn.is-on {
-		background: linear-gradient(180deg, #b5863a, #9a6a25);
-		border-color: #9a6a25;
-		color: #fff;
-		box-shadow: 0 1px 4px rgba(154, 106, 37, 0.35);
-	}
+
 	.horosa-workspace-shell .horosa-ziwei-luck-axis {
 		flex: 1 1 auto;
 		min-width: 0;
@@ -103,7 +69,7 @@
 	}
 	.horosa-workspace-shell .horosa-ziwei-luck-layout-btn:hover {
 		border-color: var(--horosa-gold, #9a6a25);
-		color: var(--horosa-gold, #9a6a25);
+		color: var(--horosa-gold-ink);
 	}
 	.horosa-workspace-shell .horosa-ziwei-luck-axis::-webkit-scrollbar { height: 5px; }
 	.horosa-workspace-shell .horosa-ziwei-luck-axis::-webkit-scrollbar-thumb {
@@ -157,17 +123,16 @@
 	.horosa-workspace-shell .horosa-ziwei-luck-card {
 		padding: 11px 12px;
 		border: 1px solid rgba(215, 173, 105, 0.20);
-		border-left-width: 3px;
 		border-radius: 9px;
 		background: linear-gradient(180deg, rgba(154, 106, 37, 0.05), rgba(154, 106, 37, 0.012));
 	}
-	.horosa-workspace-shell .horosa-ziwei-luck-card.cat-daxian { border-left-color: #9a6a25; }
-	/* 运限层卡片左边框 = 盘面同一层的颜色(ZWConst.ZWPeriodColor 同一个主题变量,明暗成对);图例语义一处定 */
-	.horosa-workspace-shell .horosa-ziwei-luck-card.cat-liunian { border-left-color: var(--horosa-ziwei-period-year); }
-	.horosa-workspace-shell .horosa-ziwei-luck-card.cat-xiaoxian { border-left-color: var(--horosa-ziwei-period-xiaoxian); }
-	.horosa-workspace-shell .horosa-ziwei-luck-card.cat-liuyue { border-left-color: var(--horosa-ziwei-period-month); }
-	.horosa-workspace-shell .horosa-ziwei-luck-card.cat-liuri { border-left-color: var(--horosa-ziwei-period-day); }
-	.horosa-workspace-shell .horosa-ziwei-luck-card.cat-liushi { border-left-color: var(--horosa-ziwei-period-hour); }
+	.horosa-workspace-shell .horosa-ziwei-luck-card.cat-daxian { --horosa-ziwei-layer: #9a6a25; }
+	/* 运限层卡片题头的小圆点 = 盘面同一层的颜色(ZWConst.ZWPeriodColor 同一个主题变量,明暗成对);图例语义一处定 */
+	.horosa-workspace-shell .horosa-ziwei-luck-card.cat-liunian { --horosa-ziwei-layer: var(--horosa-ziwei-period-year); }
+	.horosa-workspace-shell .horosa-ziwei-luck-card.cat-xiaoxian { --horosa-ziwei-layer: var(--horosa-ziwei-period-xiaoxian); }
+	.horosa-workspace-shell .horosa-ziwei-luck-card.cat-liuyue { --horosa-ziwei-layer: var(--horosa-ziwei-period-month); }
+	.horosa-workspace-shell .horosa-ziwei-luck-card.cat-liuri { --horosa-ziwei-layer: var(--horosa-ziwei-period-day); }
+	.horosa-workspace-shell .horosa-ziwei-luck-card.cat-liushi { --horosa-ziwei-layer: var(--horosa-ziwei-period-hour); }
 	.horosa-workspace-shell .horosa-ziwei-luck-card-head {
 		display: flex;
 		align-items: baseline;
@@ -175,6 +140,7 @@
 		gap: 7px;
 		margin-bottom: 9px;
 	}
+	.horosa-workspace-shell .horosa-ziwei-luck-card-head::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; align-self: center; background: var(--horosa-ziwei-layer, var(--horosa-border-strong)); }
 	.horosa-workspace-shell .horosa-ziwei-luck-badge {
 		flex-shrink: 0;
 		padding: 2px 9px;
@@ -218,7 +184,7 @@
 		background: var(--horosa-surface-solid, #fff);
 		font-size: var(--horosa-fs-small); color: var(--horosa-text-soft, #52627a);
 	}
-	.horosa-workspace-shell .horosa-ziwei-luck-flow .flow-chip i { font-style: normal; font-weight: 600; color: var(--horosa-gold, #9a6a25); }
+	.horosa-workspace-shell .horosa-ziwei-luck-flow .flow-chip i { font-style: normal; font-weight: 600; color: var(--horosa-gold-ink); }
 	/* P1-C 流年神煞（将前·岁前）chips */
 	.horosa-workspace-shell .horosa-ziwei-luck-jiangsui {
 		display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; align-items: center;
@@ -240,7 +206,7 @@
 		font-size: var(--horosa-fs-small); color: var(--horosa-muted, #68758a);
 	}
 	.horosa-workspace-shell .horosa-ziwei-luck-note a {
-		white-space: nowrap; font-weight: 600; color: var(--horosa-accent, #9a6a25); cursor: pointer;
+		white-space: nowrap; font-weight: 600; color: var(--horosa-gold-ink); cursor: pointer;
 	}
 	/* 格局：从顶部起排（覆盖 tabpane flex 居中） */
 	.horosa-workspace-shell .horosa-ziwei-pattern-scroll {
@@ -261,12 +227,13 @@
 		border-radius: 8px;
 		background: var(--horosa-surface-solid, #fff);
 		border: 1px solid var(--horosa-border, rgba(76, 98, 134, 0.14));
-		border-left-width: 3px;
 	}
-	.horosa-workspace-shell .horosa-ziwei-pattern-item.cat-fugui { border-left-color: #c0883a; }
-	.horosa-workspace-shell .horosa-ziwei-pattern-item.cat-wengui { border-left-color: #1497a8; }
-	.horosa-workspace-shell .horosa-ziwei-pattern-item.cat-wugui { border-left-color: #a9473f; }
-	.horosa-workspace-shell .horosa-ziwei-pattern-item.cat-poge { border-left-color: #68758a; }
+	/* 格局类别:题头一粒小圆点 */
+	.horosa-workspace-shell .horosa-ziwei-pattern-head::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--horosa-ziwei-kind, #68758a); }
+	.horosa-workspace-shell .horosa-ziwei-pattern-item.cat-fugui { --horosa-ziwei-kind: #c0883a; }
+	.horosa-workspace-shell .horosa-ziwei-pattern-item.cat-wengui { --horosa-ziwei-kind: #1497a8; }
+	.horosa-workspace-shell .horosa-ziwei-pattern-item.cat-wugui { --horosa-ziwei-kind: #a9473f; }
+	.horosa-workspace-shell .horosa-ziwei-pattern-item.cat-poge { --horosa-ziwei-kind: #68758a; }
 	.horosa-workspace-shell .horosa-ziwei-pattern-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 	.horosa-workspace-shell .horosa-ziwei-pattern-name {
 		font-size: var(--horosa-fs-subtitle); font-weight: 700; letter-spacing: 1px; color: var(--horosa-ziwei-house-name, #9b6a2d);
@@ -286,8 +253,8 @@
 	/* 盘上十二宫的键盘焦点:SVG 分组的 outline 各引擎画法不一,改描宫底框(CSS stroke 盖过呈现属性),亮暗主题都走焦点色 */
 	.horosa-workspace-shell g.horosa-ziwei-house-key:focus { outline: none; }
 	.horosa-workspace-shell g.horosa-ziwei-house-key:focus-visible > rect:first-of-type { stroke: var(--horosa-focus-ring); stroke-width: 2.5px; }
-	/* 左栏「流派·传本设置」越界年份说明(置灰项为何不生效):占满一行的小字 */
-	.horosa-workspace-shell .horosa-ziwei-engine-range-note { grid-column-start: 1; grid-column-end: -1; font-size: var(--horosa-fs-caption); line-height: 1.5; color: var(--horosa-text-secondary); }
+	/* 「流派传本」弹窗里越界年份的说明(置灰项为何不生效) */
+	.horosa-settings-popover .horosa-ziwei-engine-range-note { margin-bottom: 10px; font-size: var(--horosa-fs-caption); line-height: 1.5; color: var(--horosa-text-secondary); }
 	/* 本地排盘不适用(年份超出范围)的说明行:盘面上方一行小字,不用彩条 */
 	.horosa-workspace-shell .horosa-ziwei-engine-note { margin: 2px 8px 0; font-size: var(--horosa-fs-small); line-height: 1.5; text-align: center; color: var(--horosa-muted, #68758a); }
 	/* P0-3 格局命中详情展开 */
@@ -322,56 +289,13 @@
 	.horosa-ziwei-sihua-editor-head span { text-align: center; }
 	.horosa-ziwei-sihua-editor .ant-select { width: 100%; }
 	.horosa-ziwei-sihua-editor-tip { margin-top: 10px; font-size: var(--horosa-fs-caption); color: var(--horosa-muted, #68758a); line-height: 1.6; }
-	/* P1-A/B 流派设置 Collapse + 自定义编辑按钮（暗色为默认基色，浅色用 override；与 option-card 同语言） */
-	.horosa-workspace-shell .horosa-ziwei-school-collapse {
-		margin-top: 8px;
-		border: 1px solid rgba(215, 173, 105, 0.14);
-		border-radius: 6px;
-		background: rgba(255, 255, 255, 0.012);
-		overflow: hidden;
-	}
-	.horosa-workspace-shell .horosa-ziwei-school-collapse .ant-collapse-header {
-		padding: 7px 10px !important;
-		color: var(--horosa-astro-muted) !important;
-		font-size: var(--horosa-fs-small);
-		font-weight: 650;
-	}
-	.horosa-workspace-shell .horosa-ziwei-school-collapse .ant-collapse-header .ant-collapse-arrow {
-		color: var(--horosa-astro-muted);
-	}
-	.horosa-workspace-shell .horosa-ziwei-school-collapse .ant-collapse-content {
-		background: transparent;
-		border-top: 1px solid rgba(215, 173, 105, 0.10);
-	}
-	.horosa-workspace-shell .horosa-ziwei-school-collapse .ant-collapse-content-box {
-		padding: 9px 10px;
-		display: flex;
-		flex-direction: column;
-		gap: 9px;
-	}
-	:root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-ziwei-school-collapse {
-		border-color: var(--horosa-border);
-		background: rgba(255, 255, 255, 0.52);
-	}
-	:root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-ziwei-school-collapse .ant-collapse-header,
-	:root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-ziwei-school-collapse .ant-collapse-header .ant-collapse-arrow {
-		color: var(--horosa-text-soft) !important;
-	}
-	.horosa-workspace-shell .horosa-ziwei-school-edit-btn {
-		align-self: flex-start;
-		padding: 5px 12px; font-size: var(--horosa-fs-small); font-weight: 600; cursor: pointer;
-		border-radius: 6px;
-		border: 1px solid rgba(215, 173, 105, 0.45);
-		background: rgba(215, 173, 105, 0.12);
-		color: var(--horosa-gold, #e7bd75);
-		transition: background 0.15s ease;
-	}
-	.horosa-workspace-shell .horosa-ziwei-school-edit-btn:hover { background: rgba(215, 173, 105, 0.22); }
-	:root[data-horosa-appearance='light'] .horosa-workspace-shell .horosa-ziwei-school-edit-btn {
-		border-color: rgba(184, 137, 63, 0.5);
-		background: rgba(184, 137, 63, 0.10);
-		color: #9a6a25;
-	}
+	/* 左栏「流派传本」「叠层显示」两个弹窗(挂在 body 上;框与字段样式用 .horosa-settings-popover 那一套) */
+	.horosa-settings-popover .horosa-ziwei-school-panel .xq-setting-group + .xq-setting-group { margin-top: 12px; }
+	.horosa-settings-popover .horosa-ziwei-school-panel .horosa-guolao-select-grid { gap: 10px 14px; padding: 8px 12px 12px; }
+	.horosa-settings-popover .horosa-ziwei-school-panel { max-height: ~"min(880px, calc(100 * var(--horosa-lvh, 1vh) - 80px))"; }
+	.horosa-settings-popover .horosa-ziwei-overlay-panel { width: 340px; }
+	.horosa-settings-popover .horosa-ziwei-overlay-card { display: flex; flex-direction: column; gap: 9px; }
+	.horosa-settings-popover .horosa-ziwei-overlay-card .ant-checkbox-wrapper { margin: 0; line-height: 1.45; }
 	/* 选项框 checkbox=六爻同款芯片网格(2 列;末项满宽) */
 	.horosa-workspace-shell .horosa-ziwei-option-card {
 		display: grid;
@@ -395,10 +319,7 @@
 	        display: flex;
 	        flex-direction: column;
 	        gap: 14px;
-	        padding: clamp(18px, calc(2.2 * var(--horosa-lvw, 1vw)), 26px);
-	        border: 1px solid var(--horosa-huangji-line-strong);
-	        border-radius: 14px;
-	        background: var(--horosa-huangji-card-bg);
+	        padding: clamp(12px, calc(1.6 * var(--horosa-lvw, 1vw)), 22px);
 	        color: var(--horosa-huangji-text);
 	    }
 	    .horosa-guice-board-header {
@@ -409,7 +330,7 @@
 	        padding-bottom: 12px;
 	        border-bottom: 1px solid var(--horosa-huangji-line);
 	    }
-	    .horosa-guice-board-title { font-size: var(--horosa-fs-title-lg); font-weight: 700; letter-spacing: .04em; }
+	    .horosa-guice-board-title { font-family: var(--horosa-font-ui); font-size: var(--horosa-fs-display); font-weight: 600; line-height: 1.25; }
 	    .horosa-guice-board-kicker { margin-top: 3px; font-size: var(--horosa-fs-small); color: var(--horosa-huangji-muted); }
 	    .horosa-guice-board-time {
 	        padding: 3px 10px; border-radius: 12px; white-space: nowrap;
@@ -446,7 +367,7 @@
 	    .horosa-guice-gua-card.is-ben { border-color: var(--horosa-huangji-line-strong); }
 	    .horosa-guice-gua-card-kicker {
 	        font-size: var(--horosa-fs-caption); font-weight: 700; letter-spacing: .08em;
-	        color: var(--horosa-huangji-accent);
+	        color: var(--horosa-gold-ink);
 	    }
 	    .horosa-guice-gua-card strong { font-size: var(--horosa-fs-subtitle); color: var(--horosa-huangji-text); }
 	    .horosa-guice-gua-card span { font-size: var(--horosa-fs-caption); line-height: 1.4; color: var(--horosa-huangji-muted); }
@@ -454,7 +375,7 @@
 	    .horosa-guice-tri { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 	    .horosa-guice-tri em {
 	        font-style: normal; font-size: var(--horosa-fs-micro); font-weight: 700;
-	        color: var(--horosa-huangji-accent);
+	        color: var(--horosa-gold-ink);
 	    }
 
 	    /* ── 段题 ── */
@@ -516,11 +437,7 @@
 
 	    /* ── 左栏：分组卡 ── */
 	    .horosa-guice-group + .horosa-guice-group { margin-top: 10px; }
-	    .horosa-guice-group-title {
-	    	margin-bottom: 8px;
-	    	font-size: var(--horosa-fs-caption); font-weight: 700; letter-spacing: .08em;
-	    	color: var(--horosa-huangji-accent);
-	    }
+
 	    .horosa-guice-group .horosa-huangji-select-field + .horosa-huangji-select-field { margin-top: 9px; }
 	    /* 🔴 开关走横排两端对齐 —— select-field 本为下拉而设(column 向)，
 	       Switch 塞进去会被拉成一条全宽的杠(此前正是如此，极刺眼) */
@@ -548,7 +465,6 @@
 	    	background: color-mix(in srgb, var(--horosa-huangji-accent) 12%, transparent); @supports not (color: color-mix(in srgb, red, red)) { background: rgba(var(--horosa-huangji-accent-rgb), 0.12); }
 	    	border: 1px solid var(--horosa-huangji-line-strong);
 	    }
-	    .horosa-guice-shiying { margin-top: 10px; }
 
 	    /* ── 右栏：卡与步骤（只加于本页之内，不动共享的 info-card 一族）── */
 	    .horosa-guice-page .horosa-huangji-info-card {
@@ -563,7 +479,7 @@
 	    	margin-bottom: 4px;
 	    	border-bottom: 1px solid var(--horosa-huangji-line);
 	    	font-size: var(--horosa-fs-small); letter-spacing: .04em;
-	    	color: var(--horosa-huangji-accent);
+	    	color: var(--horosa-gold-ink);
 	    }
 	    .horosa-guice-page .horosa-huangji-info-heading:empty { display: none; }
 	    .horosa-guice-page .horosa-huangji-info-value {
@@ -595,13 +511,14 @@
 	    }
 
 	    /* ── 右栏子tab（两新页共用；色随本页之族，与诸兄弟同）── */
+	    /* ── 右栏子tab（两新页共用；色随本页之族，与诸兄弟同）── */
 	    /* [子tab 全站对齐] 皇极轨策/神数正传 右栏子tab 原 12px/700/间距 32px,与卜其他其余页
 	       (cnx-aux:14px/650/间距 18px)不一致 → 字号 14px、字重 650、去掉多出的 14px 左间距。 */
-	    .horosa-guice-tabs, .horosa-zhengchuan-tabs {
+	    .horosa-guice-tabs {
 	    	.ant-tabs-nav { margin-bottom: 10px; }
 	    	.ant-tabs-nav::before { border-bottom-color: var(--horosa-huangji-line); }
 	    	.ant-tabs-tab { padding: 5px 2px; font-size: var(--horosa-fs-body-lg); font-weight: 650; color: var(--horosa-huangji-muted); }
-	    	.ant-tabs-tab:hover { color: var(--horosa-huangji-accent); }
+	    	.ant-tabs-tab:hover { color: var(--horosa-gold-ink); }
 	    	.ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn {
 	    		color: var(--horosa-huangji-accent-strong); font-weight: 650;
 	    	}

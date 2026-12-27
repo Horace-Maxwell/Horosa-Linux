@@ -4,10 +4,9 @@
 import { message } from 'antd';
 import { copyTextSmart } from '../../../utils/clipboardText';
 import { shouldAttachWesternSynastry } from '../../../utils/aiChat/skills';
-import { AI_ANALYSIS_STORES, listConversationMessages, listStoreRecords, listStoreRecordsBatched, migrateWorkspaceData, getAiStoreHealth, AI_STORE_DEGRADED_EVENT, AI_STORE_RECOVERED_EVENT } from '../../../utils/aiAnalysisStore';
+import { AI_ANALYSIS_STORES, listConversationMessages, listStoreRecords, listStoreRecordsBatched, migrateWorkspaceData, getAiStoreHealth, AI_STORE_DEGRADED_EVENT, AI_STORE_RECOVERED_EVENT, AI_STORE_CHANGED_EVENT } from '../../../utils/aiAnalysisStore';
 import { getAnalysisSourceContext, getAnalysisTechniqueContexts, listAnalysisSources, getPairSynastryText, getPairChineseTexts } from '../../../utils/aiAnalysisContext';
-import { getProviderDefaultChatModels, getProviderDefaultEmbeddingModels, getProviderPreset } from '../../../utils/aiAnalysisProviders';
-import { uniqueTextList, joinModelLines, sortByUpdatedDesc, compareByName } from './providerForm';
+import { uniqueTextList, sortByUpdatedDesc, sortByTalkedDesc, compareByName } from './providerForm';
 import { sameSourceContext, buildTechniqueLoadingState, mergeTechniqueState } from './sourceContext';
 import { SETTING_NOT_SAVED_EVENT } from '../../../utils/safeStorage';
 
@@ -62,7 +61,7 @@ export const loadWorkspaceCb = async ({
 		// 密文解不开(换机器/钥匙串被清)→ 提示重填,绝不带密文串发请求
 		// 原密文在本会话内保留不覆写(未重填即照旧),卡片打「请重填」标记;额外请求头令牌同此
 		if((nextProfiles || []).some((p)=>p && (p.apiKeyDecryptFailed || p.extraHeadersDecryptFailed))){
-			message.warning('部分 AI 接口的 API Key 或鉴权请求头无法解密(密钥环里取不到主密钥),请到「接口设置」重新填入;未重填前原密文保留不覆盖。', 8);
+			message.warning('部分 AI 接口的 API Key 或鉴权请求头无法解密(密钥环里取不到主密钥)，请到「接口设置」重新填入；未重填前原密文保留不覆盖。', 8);
 		}
 		setMaterialFolders(compareByName(nextFolders));
 		setTagGroups(compareByName(nextTagGroups));
@@ -85,7 +84,7 @@ export const loadWorkspaceCb = async ({
 				listStoreRecordsBatched(AI_ANALYSIS_STORES.conversations, { batch: 40 }),
 			]);
 			setTemplateVersions(sortByUpdatedDesc(nextTemplateVersions));
-			setConversations(sortByUpdatedDesc(nextConversations));
+			setConversations(sortByTalkedDesc(nextConversations));
 			if(options.keepConversation && activeConversationId){
 				// v1.16-O: 防 race
 				const loadToken = ++conversationLoadTokenRef.current;
@@ -374,40 +373,18 @@ export const delegateCodeCopy = ({ chatLogNode })=>{
 	return ()=>{ el.removeEventListener('click', onClick); };
 };
 
-// AIAnalysisMain 里 useCallback(…) 的回调(门面原位置换成调用它的箭头,依赖数组不变)
-export const applyProviderPresetToFormCb = ({ providerForm }, providerType)=>{
-	const preset = getProviderPreset(providerType);
-	const currentValues = providerForm.getFieldsValue(true);
-	// 换预设:用户已填的配置名不被预设名覆盖(只有空或仍是上一预设名时才换);
-	//   清 Key 的同时也清「额外请求头」(鉴权定制里的令牌不该跟着换到新预设地址)。
-	const prevPreset = getProviderPreset(currentValues.providerType || 'openai');
-	const typedName = `${currentValues.name || ''}`.trim();
-	const keepName = typedName && typedName !== prevPreset.label;
-	providerForm.setFieldsValue({
-		...currentValues,
-		apiKey: '',
-		extraHeadersText: '{}',
-		providerType,
-		name: keepName ? typedName : preset.label,
-		baseUrl: preset.baseUrl,
-		manualModels: joinModelLines(getProviderDefaultChatModels(providerType)),
-		embeddingModels: joinModelLines(getProviderDefaultEmbeddingModels(providerType)),
-		requestTimeoutMs: preset.requestTimeoutMs || 120000,
-		anthropicApiVersion: preset.anthropicApiVersion || '2023-06-01',
-		anthropicMaxTokens: preset.anthropicMaxTokens || '2048',
-		anthropicThinkingBudget: preset.anthropicThinkingBudget || '',
-		anthropicTopP: preset.anthropicTopP || '',
-		anthropicTopK: preset.anthropicTopK || '',
-		geminiGenerationConfigText: currentValues.geminiGenerationConfigText || '{}',
-		geminiSafetySettingsText: currentValues.geminiSafetySettingsText || '[]',
-		ollamaKeepAlive: preset.ollamaKeepAlive || '5m',
-		ollamaNumCtx: preset.ollamaNumCtx || '8192',
-		ollamaNumPredict: preset.ollamaNumPredict || '1024',
-		ollamaTopK: preset.ollamaTopK || '40',
-		ollamaTopP: preset.ollamaTopP || '0.9',
-		ollamaRepeatPenalty: preset.ollamaRepeatPenalty || '1.1',
-		enabled: currentValues.enabled !== false,
-	});
+export { applyProviderPresetToFormCb } from './providerForm';   // 换预设时怎么填表:与典籍右栏的接口编辑共用
+
+// 接口档案在别处加了 / 改了(典籍右栏的接口编辑、别的窗口):这里的模型下拉跟着重读;读的途中又变了只认最后一次
+export const watchProviderProfiles = ({ setProviderProfiles })=>{
+	let seq = 0;
+	const onChanged = (e)=>{
+		if(!e || !e.detail || e.detail.store !== AI_ANALYSIS_STORES.providerProfiles){ return; }
+		const mine = (seq += 1);
+		listStoreRecords(AI_ANALYSIS_STORES.providerProfiles).then((list)=>{ if(mine === seq){ setProviderProfiles(sortByUpdatedDesc(list || [])); } }).catch(()=>{ /* 读不到:留着手里的 */ });
+	};
+	window.addEventListener(AI_STORE_CHANGED_EVENT, onChanged);
+	return ()=>{ seq += 1; window.removeEventListener(AI_STORE_CHANGED_EVENT, onChanged); };
 };
 
 // AIAnalysisMain 里 useEffect(…) 的回调(门面原位置换成调用它的箭头,依赖数组不变)
@@ -425,7 +402,7 @@ export const notifySettingNotSaved = ()=>{
 		const now = Date.now();
 		if(now - last < 3000){ return; }
 		last = now;
-		message.warning('本机存储已满,没能保存这项设置(界面按实际保存的值显示)');
+		message.warning('本机存储已满，没能保存这项设置(界面按实际保存的值显示)');
 	};
 	window.addEventListener(SETTING_NOT_SAVED_EVENT, onNotSaved);
 	return ()=>window.removeEventListener(SETTING_NOT_SAVED_EVENT, onNotSaved);

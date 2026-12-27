@@ -15,13 +15,13 @@ export default {
 	category: 'ui',
 	undoKind: 'none',
 	origins: ['in-app', 'mcp'],
-	description: `把两张已存命盘送进「合盘」页配对并切到该页(不改任何存档;动作条可回到上一对)。${GUIDE}:仅当用户说「把 A 和 B 合盘 / 比较盘 / 组合盘」时调用;记录 id 先用 list_records 取。`,
+	description: `把两张已存命盘送进「合盘」页配对并切到该页(不改任何存档；动作条可回到上一对)。${GUIDE}：仅当用户说「把 A 和 B 合盘 / 比较盘 / 组合盘」时调用；记录 id 先用 list_records 取。`,
 	inputSchema: {
 		type: 'object', additionalProperties: false, required: ['recordA', 'recordB'],
 		properties: {
 			recordA: { type: 'string', pattern: RECORD_ID_PATTERN, description: '命盘 A 的记录 id' },
 			recordB: { type: 'string', pattern: RECORD_ID_PATTERN, description: '命盘 B 的记录 id' },
-			mode: { type: 'string', enum: RELATIVE_MODES, description: '合盘子页:Comp 比较盘 / Composite 组合盘 / Synastry 影响盘 / TimeSpace 时空中点盘 / Marks 马克斯盘 / Score 评分;缺省不改' },
+			mode: { type: 'string', enum: RELATIVE_MODES, description: '合盘子页：Comp 比较盘 / Composite 组合盘 / Synastry 影响盘 / TimeSpace 时空中点盘 / Marks 马克斯盘 / Score 评分；缺省不改' },
 		},
 	},
 	async run(args, ctx){

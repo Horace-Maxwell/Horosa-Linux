@@ -16,10 +16,10 @@ describe('综合罗经 快照 · 采参/口径/逐候选', () => {
 		expect(t).toContain(`分金择优（坐${fp.shan}）：${fp.verdict.text}`);
 		expect(t).toContain(`穿山择优：${cp.verdict.text}`);
 	});
-	it('三元盘式:口径注与「本盘式无此层」进快照', () => {
+	it('三元盘式:口径注与「这种盘没有」的圈层进快照', () => {
 		const r = luopanReading({ ...lp, panType: 'sanyuan' });
 		const t = buildSnapshot('luopan', r);
 		if (r.panTypeMeta && r.panTypeMeta.note) { expect(t).toContain(`盘式口径：${r.panTypeMeta.note}`); }
-		if (r.droppedLayers.length) { expect(t).toContain(`本盘式无此层（已移除）：${r.droppedLayers.join('、')}`); }
+		if (r.droppedLayers.length) { expect(t).toContain("这种盘没有：穿山七十二龙、透地六十龙、百二十分金"); }
 	});
 });

@@ -123,12 +123,9 @@ describe('🔴 r0.185 迁移哨兵(旧 API 零回潮)', () => {
 		expect(code).not.toMatch(/new THREE\.Font\(/);
 		expect(code).not.toMatch(/new THREE\.TextGeometry\(/);
 	});
-	test('DRACOLoader 走本仓 patched 副本(webpack4 不吃 import.meta)', () => {
-		expect(SRC).toMatch(/from '(\.\.?\/)+vendor\/DRACOLoader'/);   // 引入跟着用它的方法走(子文件在 astro3dMain/ 下)
-		expect(SRC).not.toMatch(/from 'three\/examples\/jsm\/loaders\/DRACOLoader'/);
-		const vendored = fs.readFileSync(path.join(__dirname, '..', 'vendor', 'DRACOLoader.js'), 'utf8');
-		const vendoredCode = vendored.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
-		expect(vendoredCode).not.toContain('import.meta');
+	test('不再带行星模型加载链(包里没有模型文件,加载器与解码器只会白占体积)', () => {
+		expect(SRC).not.toMatch(/GLTFLoader|DRACOLoader|TextGeometry|FontLoader/);
+		expect(fs.existsSync(path.join(__dirname, '..', '..', '..', '..', 'public', 'gltf'))).toBe(false);
 	});
 	test('pixelRatio 封顶 2 在位', () => {
 		expect(SRC).toMatch(/setPixelRatio\(Math\.min\(window\.devicePixelRatio \|\| 1, 2\)\)/);
@@ -137,9 +134,7 @@ describe('🔴 r0.185 迁移哨兵(旧 API 零回潮)', () => {
 		expect(SRC).toContain("addEventListener('webglcontextlost'");
 		expect(SRC).toContain("addEventListener('webglcontextrestored'");
 	});
-	test('initLonLine 合并形态在位(单 LineSegments,旧 360 Group 循环已除)', () => {
+	test('经纬网合并成单个 LineSegments(一次绘制)', () => {
 		expect(SRC).toContain('lonTicksMerged');
-		// 旧形态特征:循环体内 genDegree(R, color, i) —— 不应再出现
-		expect(SRC).not.toMatch(/lon = this\.genDegree\(R, color, i\)/);
 	});
 });

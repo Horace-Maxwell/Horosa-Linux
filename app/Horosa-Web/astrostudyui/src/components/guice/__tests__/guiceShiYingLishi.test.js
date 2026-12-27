@@ -20,6 +20,15 @@ describe('轨策·十应 · 三套名目并存（所载不同，故可切）', (
 		expect(b.items[0].label).toBe('天时');
 		expect(c.items[0].label).toBe('行');
 	});
+	test('🔴 论事十大应的名目照原文：行立坐卧担券裹头跣足喜怒；旧档录过的旧名目有字才列、不丢', () => {
+		expect(SHIYING_SETS.rizhen.items.map((x) => x.label)).toEqual(['行', '立', '坐', '卧', '担', '券', '裹头', '跣足', '喜', '怒']);
+		const base = { up: '离', lo: '兑', dongYao: 6, set: 'rizhen' };
+		expect(shiYing(base).items).toHaveLength(10);
+		const old = shiYing({ ...base, inputs: { yu: '客人先开口', de: '', xing: '疾行' } });
+		expect(old.items.find((x) => x.key === 'yu')).toMatchObject({ label: '语', value: '客人先开口' });
+		expect(old.items.find((x) => x.key === 'de')).toBeUndefined();
+		expect(old.recorded).toBe(2);
+	});
 	test('缺省即心易发微版（默认即现状）', () => {
 		expect(shiYing({ up: '离', lo: '兑', dongYao: 6 }).set).toBe('xinyifawei');
 	});

@@ -12,8 +12,7 @@ describe('已知的「滚到某一项」都按缩放折回单位', ()=>{
 	[
 		['components/astro/ChartDisplaySelector.js', 'jumpToAnchor(id)'],
 		['components/help/HelpBook.js', 'revealActive()'],
-		['components/astro/AstroDirectedFigures.js', 'function scrollRowIntoBoxOnce(holder, slot, rowId, node)'],
-		['components/astro/AstroPersianDirected.js', 'scrollToCurrentAge()'],
+		['components/astro/progPageLayout.js', 'function scrollRowIntoBoxOnce(holder, slot, rowId, node)'],
 	].forEach(([f, sig])=>{
 		test(`${f} · ${sig}`, ()=>{
 			const body = fnBody(read(f), sig);

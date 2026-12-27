@@ -1,10 +1,9 @@
 import * as AstroConst from '../../constants/AstroConst';
-import LRInnerChart from './LRInnerChart';
 import * as LRConst from './LRConst';
 import {randomStr,} from '../../utils/helper';
-import { drawPath, drawTextH, drawTextV} from '../graph/GraphHelper';
 import { creatTooltip } from '../../utils/helper';
 import { buildLiuRengHouseTipObj, buildLiuRengShenTipObj } from './LRShenJiangDoc';
+import { bindLiuRengStemTip } from './LRStemDoc';
 
 // 取象点击桥：点击盘中地支 / 天将 → 派发窗口事件，右栏「取象」tab 接收并钉住（解耦 d3 ↔ React，仿既有 window 事件用法）。
 // 与悬浮提示互不影响：仅新增 click 监听，hover 行为不变；「取象」开关关闭时，监听端会忽略事件。
@@ -130,6 +129,11 @@ class LRCommChart {
 		creatTooltip(this.divTooltip, target, tipObj, null, true, true);
 		const zhi = `${branch || ''}`.substring(0, 1);
 		target.on('click.xiang', ()=>emitLiurengXiangPick({ branch: zhi, role: '神', dayGan: this._liurengDayGan() }));
+	}
+
+	// 天干:只有悬停说明(与奇门盘同一份),不参与点击取象
+	bindStemTooltip(target, gan){
+		return bindLiuRengStemTip(this.divTooltip, target, gan);
 	}
 
 	draw(){

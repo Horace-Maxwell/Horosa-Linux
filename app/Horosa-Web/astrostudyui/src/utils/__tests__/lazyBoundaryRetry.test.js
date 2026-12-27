@@ -89,9 +89,9 @@ describe('静默懒边界失败后自己再试', ()=>{
 		expect(factory).toHaveBeenCalledTimes(1);                // 卸载后不再去拉
 	});
 
-	test('接线:布局层的 AI 助手接线模块经 importWithRetry 加载;任务中心铃铛是静默懒边界', ()=>{
+	test('接线:布局层的 AI 助手接线模块等首张盘画完再经 importWithRetry 加载;任务中心铃铛是静默懒边界,同样等首张盘', ()=>{
 		const src = fs.readFileSync(path.resolve(__dirname, '../../layouts/app.js'), 'utf8');
-		expect(src).toMatch(/importWithRetry\(\(\)=>import\(\/\* webpackChunkName: "agent-boot" \*\/ '\.\.\/utils\/aiAgent\/boot'\)\)\.then\(/);
-		expect(src).toMatch(/const TaskCenterBell = makeLazyBoundary\([^\n]*silent: true \}\);/);
+		expect(src).toMatch(/afterFirstChart\(\)\.then\(\(\)=>importWithRetry\(\(\)=>import\(\/\* webpackChunkName: "agent-boot" \*\/ '\.\.\/utils\/aiAgent\/boot'\)\)\)\.then\(/);
+		expect(src).toMatch(/const TaskCenterBell = makeLazyBoundary\(\(\)=>afterFirstChart\(\)\.then\([^\n]*silent: true \}\);/);
 	});
 });

@@ -46,7 +46,6 @@ export function allowDesktopBanner(text, now){
 	recentBanners.set(key, t);
 	return true;
 }
-export function __resetNoticeThrottleForTests(){ bannerTimes = []; recentBanners.clear(); }
 
 export function normalizeNotice(input){
 	const n = input && typeof input === 'object' ? input : {};

@@ -95,9 +95,21 @@ def _sign(yinyang):
     return "+" if yinyang == "阳" else ("-" if yinyang == "阴" else "")
 
 
+# 底表里六组纳音用的是别写或错字(「桑松木」),按通行的六十甲子纳音写,与全站各页一致
+_NAYIN_USUAL = {
+    "城墙土": "城头土",
+    "白腊金": "白蜡金",
+    "霹雷火": "霹雳火",
+    "常流水": "长流水",
+    "佛灯火": "覆灯火",
+    "桑松木": "桑柘木",
+}
+
+
 def _nayin(value):
     text = _clean_text(value)
-    return text[2:] if text.startswith("纳音") else text
+    text = text[2:] if text.startswith("纳音") else text
+    return _NAYIN_USUAL.get(text, text)
 
 
 def _extract_ganzhi(text):
@@ -136,6 +148,12 @@ def _row(label, src):
         "isYong": _clean_text(src.get("用神")) == "用",
         "raw": src,
     }
+
+
+# 用爻的依据按四位阴阳之数写出(《金口诀古本》「阴阳次第五用」)
+def _yong_reason(rows):
+    yang = sum(1 for row in rows if row.get("sign") == "+")
+    return ["纯阴反阳，以将为用", "三阴一阳，以阳为用", "二阴二阳，以将为用", "三阳一阴，以阴为用", "纯阳反阴，以神为用"][yang]
 
 
 def _build_sections(normalized):
@@ -203,7 +221,7 @@ def _normalize(raw, text, data):
         "yongYao": {
             "label": yong.get("label") if yong else "",
             "sign": yong.get("sign") if yong else "",
-            "reason": "由 kinjinkou 阴阳用神规则判定" if yong else "",
+            "reason": _yong_reason(rows) if yong else "",
         },
         "plates": plates,
         "rawText": text,

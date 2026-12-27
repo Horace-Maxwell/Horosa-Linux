@@ -1,6 +1,6 @@
 // 记录历史版本查看/恢复:列出该记录最近 10 版快照,「恢复为副本」生成新记录
 // (绝不覆盖现档,非破坏式恢复)。
-import { parseDateTimeMs } from '../../utils/dateTimeParse';
+import { localDateTimeText } from '../../utils/dateTimeParse';
 import React, { useEffect, useState } from 'react';
 import { Modal, Button, message } from 'antd';
 import { listRecordRevisions } from '../../utils/recordRevisions';
@@ -36,14 +36,14 @@ export default function RecordRevisionsModal({ visible, storeLabel, record, onCl
 			{revisions.length ? revisions.map((rev)=>(
 				<div key={rev.id} style={{ display: 'flex', alignItems: 'center', padding: '6px 0', borderBottom: '1px solid rgba(128,128,128,0.15)' }}>
 					<div style={{ flex: 1 }}>
-						<div>{new Date(parseDateTimeMs(rev.at)).toLocaleString()}{rev.reason ? <span style={{ opacity: 0.7, marginLeft: 8 }}>{`(${rev.reason})`}</span> : null}</div>
+						<div>{localDateTimeText(rev.at)}{rev.reason ? <span style={{ opacity: 0.7, marginLeft: 8 }}>{`(${rev.reason})`}</span> : null}</div>
 						<div style={{ opacity: 0.7, fontSize: 12 }}>
-							{`${rev.record.name || rev.record.event || ''} · ${rev.record.birth || rev.record.divTime || ''}${rev.record.memo ? ` · 备注:${`${rev.record.memo}`.slice(0, 12)}` : ''}`}
+							{`${rev.record.name || rev.record.event || ''} · ${rev.record.birth || rev.record.divTime || ''}${rev.record.memo ? ` · 备注：${`${rev.record.memo}`.slice(0, 12)}` : ''}`}
 						</div>
 					</div>
 					<Button size='small' onClick={()=>restore(rev)}>恢复为副本</Button>
 				</div>
-			)) : <div style={{ opacity: 0.7 }}>该记录暂无历史版本（每次修改保存时自动留存，最多保留最近 10 版）</div>}
+			)) : <div style={{ opacity: 0.7 }}>还没有历史版本（最多留最近 10 版）</div>}
 		</Modal>
 	);
 }

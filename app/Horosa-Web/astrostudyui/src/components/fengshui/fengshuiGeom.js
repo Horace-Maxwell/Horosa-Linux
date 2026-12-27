@@ -26,3 +26,6 @@ export function normalizeDeg(angle) {
 	if (a < 0) a += 360;
 	return a;
 }
+
+// 方位名给人看的写法:北(坎) → 北（坎）。快照里仍是原来的写法
+export const dirText = (name) => `${name || ''}`.replace(/\((.)\)/, '（$1）');

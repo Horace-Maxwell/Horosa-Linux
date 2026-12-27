@@ -25,6 +25,7 @@ import { definePageSettings } from '../../utils/pageSettingsStore';
 import { shellFieldSchema, seedShellFromSaved } from '../../utils/divinationShellSettings';
 import { toSlashDate, civilDateStrOfJdn, civilJdnOfDateStr } from '../../utils/dateStrSafe';
 import { getLocalChart } from '../../utils/localcharts';
+import { ayanKeyPart } from '../../utils/customCalibreStores';
 import IsoDateTimeField from '../comp/IsoDateTimeField';   // 日期 / 时刻走全站时间组件(不用系统原生日期框)
 
 const Option = XQSelect.Option;
@@ -143,7 +144,7 @@ class ElectionMain extends Component{
 	mundaneSetKey(){
 		const d = this._fields && this._fields.date && this._fields.date.value;
 		const g = this.geoFromFields();
-		return [d && d.format ? d.format('YYYY-MM-DD') : '', g.zone, g.lat, g.lon, g.gpsLat, g.gpsLon, g.hsys, g.zodiacal, g.siderealAyanamsa, g.tradition].join('|');
+		return [d && d.format ? d.format('YYYY-MM-DD') : '', g.zone, g.lat, g.lon, g.gpsLat, g.gpsLon, g.hsys, g.zodiacal, ayanKeyPart(g.siderealAyanamsa), g.tradition].join('|');
 	}
 	liveMundaneSet(){
 		return this.state.mundaneSet && this.state.mundaneFor === this.mundaneSetKey() ? this.state.mundaneSet : null;
@@ -201,7 +202,7 @@ class ElectionMain extends Component{
 	natalCalibreKey(){
 		const f = this._fields || {};
 		const val = (k, def)=>(f[k] && f[k].value !== undefined && f[k].value !== null ? f[k].value : def);
-		return [val('hsys', 0), val('zodiacal', 0), val('siderealAyanamsa', '')].join('|');
+		return [val('hsys', 0), val('zodiacal', 0), ayanKeyPart(val('siderealAyanamsa', ''))].join('|');
 	}
 	// 本页挂着的本命盘只在起盘口径与当前一致时才拿来合参(口径刚改、新口径的那张还在起时不混用旧的)
 	liveNatalFacts(){
@@ -311,11 +312,11 @@ class ElectionMain extends Component{
 		const d = f.date && f.date.value;
 		const eff = resolveElectionParams(this._westSchool, {}, (this._elecOpts && this._elecOpts.electionParams) || null);
 		const val = (k, def)=>(f[k] && f[k].value !== undefined && f[k].value !== null ? f[k].value : def);
-		return [this.natalKeyPart(), d && d.format ? d.format('YYYY-MM-DD') : '', eff.pdTimeKey || '', val('hsys', 0), val('zodiacal', 0), val('siderealAyanamsa', '')].join('|');
+		return [this.natalKeyPart(), d && d.format ? d.format('YYYY-MM-DD') : '', eff.pdTimeKey || '', val('hsys', 0), val('zodiacal', 0), ayanKeyPart(val('siderealAyanamsa', ''))].join('|');
 	}
 	returnSetKey(){
 		const g = this.geoFromFields();
-		return [this.natalKeyPart(), this.electionMomentStr() || '', g.zone, g.lat, g.lon, g.gpsLat, g.gpsLon, g.hsys, g.zodiacal, g.siderealAyanamsa, g.tradition].join('|');
+		return [this.natalKeyPart(), this.electionMomentStr() || '', g.zone, g.lat, g.lon, g.gpsLat, g.gpsLon, g.hsys, g.zodiacal, ayanKeyPart(g.siderealAyanamsa), g.tradition].join('|');
 	}
 	liveReturnSet(){
 		return this.state.returnSet && this.state.returnFor === this.returnSetKey() ? this.state.returnSet : null;
@@ -424,7 +425,7 @@ class ElectionMain extends Component{
 						const followLabel = (spec.options.find((o) => o.value === followVal) || {}).label || String(followVal);
 						return (
 							<div key={spec.key}>
-								<div className="horosa-field-label" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={spec.hint || spec.label}>{spec.label}</div>
+								<div className="horosa-field-label" style={{ minWidth: 0, overflowWrap: 'break-word' }} title={spec.hint || spec.label}>{spec.label}</div>
 								{/* 收起态只显示剥括号短名(「随流派（Dorotheus 三主（含共主））」在半宽格里要溢出 149px),
 								    展开面板与 hover title 仍给完整口径 —— 括号里正是「当前流派绑定的实际值」,不能丢,只是不该占着窄栏。 */}
 								<XQSelect style={{ width: '100%' }} size="small" value={cur} optionLabelProp="label"
@@ -443,7 +444,7 @@ class ElectionMain extends Component{
 									{spec.options.map((o) => (<Option key={String(o.value)} value={o.value} label={shortOptionLabel(o.label)} title={o.label}>{o.label}</Option>))}
 								</XQSelect>
 								{/* 主限时间钥匙只管「合参」页的主限命中,要有本命盘才用得上:没选本命盘时就地说一句(半宽格一行放得下的短句,原句会折出孤字;全句放悬停) */}
-								{spec.key === 'pdTimeKey' && !this.state.natalRec ? <div className="horosa-divi-muted" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title="主限时间钥匙要先选本命盘才用得上">需先选本命盘</div> : null}
+								{spec.key === 'pdTimeKey' && !this.state.natalRec ? <div className="horosa-divi-muted" style={{ minWidth: 0, overflowWrap: 'break-word' }} title="主限时间钥匙要先选本命盘才用得上">需先选本命盘</div> : null}
 							</div>
 						);
 					})}
@@ -588,12 +589,12 @@ class ElectionMain extends Component{
 						{this.state.natalRec ? (
 							<div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11.5, padding: '4px 6px 4px 9px', borderRadius: 8, background: 'var(--horosa-accent-soft, rgba(184,134,11,0.08))', border: '1px solid var(--horosa-border-soft, rgba(184,134,11,0.18))' }}
 								title={`${this.state.natalRec.name || '本命'} · ${this.state.natalRec.birth}`}>
-								<span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{this.state.natalRec.name || '本命'}</span>
+								<span style={{ flex: 1, minWidth: 0, overflowWrap: 'break-word' }}>{this.state.natalRec.name || '本命'}</span>
 								<XQButton size="small" iconName="delete" title="清除本命合参" onClick={this.clearNatal} />
 							</div>
 						) : (
 							<ChartSearchModal onOk={this.selectNatal}>
-								<XQButton size="small" style={{ width: '100%' }} loading={this.state.natalLoading}>选本命盘</XQButton>
+								<XQButton size="small" style={{ width: '100%', paddingInline: 4 }} loading={this.state.natalLoading}>选本命盘</XQButton>
 							</ChartSearchModal>
 						)}
 					</div>
@@ -602,7 +603,7 @@ class ElectionMain extends Component{
 						{this.liveMundaneSet() ? (
 							<div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11.5, padding: '4px 6px 4px 9px', borderRadius: 8, background: 'var(--horosa-accent-soft, rgba(184,134,11,0.08))', border: '1px solid var(--horosa-border-soft, rgba(184,134,11,0.18))' }}
 								title="已拉时势盘（入宫 / 新满月 / 食）">
-								<span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>已拉时势盘</span>
+								<span style={{ flex: 1, minWidth: 0, overflowWrap: 'break-word' }}>已拉时势盘</span>
 								<XQButton size="small" iconName="delete" title="清除时势合参" onClick={this.clearMundane} />
 							</div>
 						) : (
@@ -638,7 +639,7 @@ class ElectionMain extends Component{
 			talismanStar: ex.talismanStar || null, surgeryPartOpposite: !!ex.surgeryPartOpposite,
 		});
 		// 合参「回归与主限」是页面按需拉的:拉过就随存档快照一起存(与右栏同一份 returnSet / pdHits)
-		return j ? buildElectionSnapshot(j, { returnSet: this.liveReturnSet(), pdHits: this.livePdHits() }) : undefined;
+		return j ? buildElectionSnapshot(j, { chart, returnSet: this.liveReturnSet(), pdHits: this.livePdHits() }) : undefined;
 	}
 
 	renderRight({ chart, extra }){
@@ -658,7 +659,7 @@ class ElectionMain extends Component{
 				{this.state.scanning ? <div style={{ padding: 20, textAlign: 'center', opacity: 0.7 }}>逐一排盘评分中…</div> : null}
 				{r && r.length ? (
 					<div>
-						<div className="horosa-divi-note" style={{ marginBottom: 10 }}>{buildScanRecommendation(r)}「没有完美的择日盘」——以下为窗口内消去法排名，分高者先；被本用事红线一票否决的排在最后。</div>
+						<div className="horosa-divi-note" style={{ marginBottom: 10 }}>{buildScanRecommendation(r)}窗口内消去法排名，分高者先；被本用事红线一票否决的排在最后。</div>
 						{r.map((row, i) => (
 							<div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 4px', borderBottom: '1px dashed var(--horosa-border)' }}>
 								<span style={{ width: 18, textAlign: 'right', color: 'var(--horosa-text-secondary)', fontSize: 12 }}>{i + 1}</span>

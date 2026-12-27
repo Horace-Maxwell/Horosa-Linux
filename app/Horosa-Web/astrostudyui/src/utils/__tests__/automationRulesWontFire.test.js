@@ -12,6 +12,7 @@ import { listRules, saveRule, removeRule, ruleWontFire, orderRulesForDisplay, no
 import { handleAutomationEvent, vetoDecision, refreshRulesCache, __resetAutomationEngineForTests } from '../aiAgent/automation/engine';
 import { setAutomationEnabled } from '../aiAgent/prefs';
 import { AI_ANALYSIS_STORES, clearStore, putStoreRecord } from '../aiAnalysisStore';
+import { AdvPageContext } from '../../components/aianalysis/chat/advContext';
 import AutomationRulesPanel from '../../components/aianalysis/AutomationRulesPanel';
 
 if(!window.matchMedia){
@@ -106,7 +107,7 @@ describe('判据', ()=>{
 		await putRaw(rawOf({ id: 'z-old2', event: 'record.saved', actions: [{ type: 'gone-action' }] }));
 		for(let i = 0; i < RULES_MAX - 2; i++){ await saveRule({ id: `r${String(i).padStart(2, '0')}`, name: `规则${i}`, event: 'record.saved', enabled: true, actions: [{ type: 'select-source' }], cooldownMs: 0 }); }
 		expect((await listRules()).length).toBe(RULES_MAX);
-		await expect(saveRule({ id: 'r-over', name: '多一条', event: 'record.saved', enabled: true, actions: [{ type: 'select-source' }] })).rejects.toThrow(`规则数已达上限 ${RULES_MAX}(其中 2 条此版本不会触发,排在列表最后,可删掉腾出位置)`);
+		await expect(saveRule({ id: 'r-over', name: '多一条', event: 'record.saved', enabled: true, actions: [{ type: 'select-source' }] })).rejects.toThrow(`规则数已达上限 ${RULES_MAX}(其中 2 条此版本不会触发，排在列表最后，可删掉腾出位置)`);
 		await removeRule('z-old1');
 		await expect(saveRule({ id: 'r-over', name: '多一条', event: 'record.saved', enabled: true, actions: [{ type: 'select-source' }] })).resolves.toBeTruthy();
 		// 全是会触发的规则时报错不带括注
@@ -121,14 +122,14 @@ describe('面板', ()=>{
 	beforeEach(()=>{ host = document.createElement('div'); document.body.appendChild(host); });
 	afterEach(()=>{ act(()=>{ ReactDOM.unmountComponentAtNode(host); }); host.remove(); document.body.innerHTML = ''; });
 
-	test('🔴 不会触发的排最后、标「此版本不会触发」+ 原因;事件没有的只能删,动作坏的可编辑不可启停;计数提示;启用计数不算它们', async ()=>{
+	test('🔴 不会触发的排最后、标「此版本不会触发」+ 原因;事件没有的只能删，动作坏的可编辑不可启停;计数提示;启用计数不算它们', async ()=>{
 		await putRaw(rawOf({ id: 'p1-orphan', event: 'gone.event', actions: [{ type: 'select-source' }] }));
 		await putRaw(rawOf({ id: 'p2-unknown', event: 'record.saved', actions: [{ type: 'gone-action' }] }));
 		await putRaw(rawOf({ id: 'p3-ok', event: 'record.saved', actions: [{ type: 'select-source' }] }));
 		const statuses = [];
-		await act(async ()=>{ ReactDOM.render(<AutomationRulesPanel onStatus={(st)=>statuses.push(st)} />, host); await new Promise((r)=>setTimeout(r, 0)); });
+		await act(async ()=>{ ReactDOM.render(<AdvPageContext.Provider value={{ query: '', band: '', onHits: ()=>{}, onStatus: (id, st)=>statuses.push(st) }}><AutomationRulesPanel /></AdvPageContext.Provider>, host); await new Promise((r)=>setTimeout(r, 0)); });
 		await flush();
-		const rows = Array.from(host.querySelectorAll('.ant-table-row'));
+		const rows = Array.from(host.querySelectorAll('[data-rule-row]'));
 		expect(rows.map((r)=>r.getAttribute('data-rule-row'))).toEqual(['p3-ok', 'p1-orphan', 'p2-unknown']);
 		expect(rows[0].querySelector('[data-rule-wontfire]')).toBe(null);
 		expect(rows.slice(1).map((r)=>r.querySelector('[data-rule-wontfire]').textContent)).toEqual(['此版本不会触发', '此版本不会触发']);
@@ -137,7 +138,7 @@ describe('面板', ()=>{
 		expect([rows[1].querySelector('[data-rule-edit]').disabled, rows[1].querySelector('[data-rule-toggle]').disabled, rows[1].querySelector('[data-rule-delete]').disabled]).toEqual([true, true, false]);
 		expect([rows[2].querySelector('[data-rule-edit]').disabled, rows[2].querySelector('[data-rule-toggle]').disabled, rows[2].querySelector('[data-rule-delete]').disabled]).toEqual([false, true, false]);
 		const hint = host.querySelector('[data-rule-wontfire-hint="1"]');
-		expect(hint && hint.textContent).toBe(`有 2 条此版本不会触发的规则(排在最后,原因见各行);它们仍占 ${RULES_MAX} 条上限里的名额,可删`);
+		expect(hint && hint.textContent).toBe(`有 2 条此版本不会触发的规则(排在最后，原因见各行)；它们仍占 ${RULES_MAX} 条上限里的名额，可删`);
 		expect(statuses[statuses.length - 1].text).toBe('关 · 3 条待用');
 		// 编辑动作坏的那条:动作初值落到该事件第一个可选动作,不把裸键塞进下拉
 		act(()=>{ rows[2].querySelector('[data-rule-edit]').dispatchEvent(new MouseEvent('click', { bubbles: true })); });
@@ -152,7 +153,7 @@ describe('面板', ()=>{
 		await putRaw(rawOf({ id: 'q-ok', event: 'record.saved', actions: [{ type: 'select-source' }] }));
 		await act(async ()=>{ ReactDOM.render(<AutomationRulesPanel />, host); await new Promise((r)=>setTimeout(r, 0)); });
 		await flush();
-		expect(host.querySelector('.ant-table-row')).toBeTruthy();
+		expect(host.querySelector('[data-rule-row]')).toBeTruthy();
 		expect(host.querySelector('[data-rule-wontfire-hint="1"]')).toBe(null);
 	});
 });
