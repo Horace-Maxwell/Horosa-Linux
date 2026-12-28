@@ -331,22 +331,27 @@ fn font_config_keeps_the_system_setup_and_trims_every_alias() {
     }
 }
 
+#[cfg(unix)]
+fn runtime_in(dir: &Path) -> RuntimePaths {
+    let at = |name: &str| dir.join(name);
+    RuntimePaths {
+        app_data_dir: dir.to_path_buf(),
+        runtime_dir: dir.to_path_buf(),
+        logs_dir: at("logs"),
+        frontend_dir: at("dist-file"),
+        start_script: at("start.sh"),
+        stop_script: at("stop.sh"),
+        manifest_path: at("runtime-manifest.json"),
+    }
+}
+
 /// 退出发生在启动途中:脚本要被停掉、它用的端口要交出来,之后也不许再启动。
 #[cfg(unix)]
 #[test]
 fn quitting_mid_launch_stops_the_start_script_and_blocks_new_ones() {
     let dir = std::env::temp_dir().join(format!("horosa-launch-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
-    let at = |name: &str| dir.join(name);
-    let paths = RuntimePaths {
-        app_data_dir: dir.clone(),
-        runtime_dir: dir.clone(),
-        logs_dir: at("logs"),
-        frontend_dir: at("dist-file"),
-        start_script: at("start.sh"),
-        stop_script: at("stop.sh"),
-        manifest_path: at("runtime-manifest.json"),
-    };
+    let paths = runtime_in(&dir);
     // 脚本跑完到会话登记之间也能退出:成功的要留着记录,失败的脚本自己收过了
     let recorded = || launch::launch().backends.as_ref().map(|(_, ports)| *ports);
     run_start_script(&mut Command::new("/bin/true"), &paths, (1, 2)).unwrap();
@@ -393,4 +398,52 @@ fn a_remembered_position_is_kept_only_while_it_touches_a_monitor() {
     assert_eq!((at.x, at.y), (220, 80));
     let at = centered(left, Size::new(2400, 1200));
     assert_eq!((at.x, at.y), (-1920, 0), "标题栏要留在屏幕里");
+}
+
+/// 星阙没来得及收尾就没了(管子断开):看守停掉启动脚本,按端口停后端;正常退出时它什么也不做。
+#[cfg(unix)]
+#[test]
+fn the_guard_stops_the_backends_only_when_the_app_vanishes() {
+    let dir = std::env::temp_dir().join(format!("horosa-guard-{}", std::process::id()));
+    let web = dir.join("Horosa-Web");
+    fs::create_dir_all(&web).unwrap();
+    let paths = runtime_in(&dir);
+    fs::write(
+        &paths.stop_script,
+        "echo $HOROSA_SERVER_PORT $HOROSA_CHART_PORT > new; mv new stopped\n",
+    )
+    .unwrap();
+    let stopped = web.join("stopped");
+    let wait_stopped = || {
+        for _ in 0..400 {
+            if let Ok(ports) = fs::read_to_string(&stopped) {
+                fs::remove_file(&stopped).unwrap();
+                return ports;
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        String::new()
+    };
+    let mut script = Command::new("/bin/sleep").arg("60").spawn().unwrap();
+
+    let mut guard = guard::Guard::start(&paths, (21001, 21002)).unwrap();
+    guard.script_running(script.id());
+    guard.script_finished();
+    drop(guard);
+    assert_eq!(wait_stopped(), "21001 21002\n");
+    assert!(
+        script.try_wait().unwrap().is_none(),
+        "已跑完的进程号不能再动"
+    );
+
+    let mut guard = guard::Guard::start(&paths, (21003, 21004)).unwrap();
+    guard.script_running(script.id());
+    drop(guard);
+    assert_eq!(wait_stopped(), "21003 21004\n");
+    assert!(!script.wait().unwrap().success());
+
+    guard::Guard::start(&paths, (1, 2)).unwrap().dismiss();
+    thread::sleep(Duration::from_millis(300));
+    assert!(!stopped.exists());
+    let _ = fs::remove_dir_all(&dir);
 }

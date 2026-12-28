@@ -1,6 +1,7 @@
 //! 启动脚本与它拉起的后端。会话(AppState.session)要等引导全部做完才登记,在那之前退出就得靠这里的记录回收:
 //! 否则启动脚本会在程序退出之后接着拉起 Java / Python,留成孤儿。
 
+use super::guard::Guard;
 use crate::*;
 use std::process::Output;
 
@@ -11,12 +12,14 @@ pub(super) struct Launch {
     exiting: bool,
     script: Option<u32>,
     pub(super) backends: Option<Backends>,
+    guard: Option<Guard>,
 }
 
 static LAUNCH: Mutex<Launch> = Mutex::new(Launch {
     exiting: false,
     script: None,
     backends: None,
+    guard: None,
 });
 
 pub(super) fn launch() -> std::sync::MutexGuard<'static, Launch> {
@@ -34,11 +37,19 @@ pub(crate) fn run_start_script(
         if launch.exiting {
             return Err(std::io::Error::other("app is exiting"));
         }
+        if let Some(previous) = launch.guard.take() {
+            previous.dismiss();
+        }
+        let mut guard = Guard::start(paths, ports);
         let child = command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()?;
+        if let Some(guard) = &mut guard {
+            guard.script_running(child.id());
+        }
+        launch.guard = guard;
         launch.script = Some(child.id());
         launch.backends = Some((paths.clone(), ports));
         child
@@ -46,6 +57,9 @@ pub(crate) fn run_start_script(
     let output = child.wait_with_output();
     let mut launch = launch();
     launch.script = None;
+    if let Some(guard) = &mut launch.guard {
+        guard.script_finished();
+    }
     if !matches!(&output, Ok(done) if done.status.success()) {
         launch.backends = None;
     }
@@ -62,6 +76,9 @@ pub(crate) fn abort_start_script() -> Option<Backends> {
     let (script, backends) = {
         let mut launch = launch();
         launch.exiting = true;
+        if let Some(guard) = launch.guard.take() {
+            guard.dismiss();
+        }
         (launch.script.take(), launch.backends.take())
     };
     if let Some(pid) = script {

@@ -64,6 +64,7 @@
 13. **后台待命(`platform/standby.rs`,菜单开关,缺省关)**:关窗只藏起来,下次启动经 `$XDG_RUNTIME_DIR` 里的套接字叫回。程序文件被换成新版、或藏满两小时就真退出。
     新加「关主窗口时要做的事」要想到这条路径上窗口并没有关。
 14. **退出要在任何时刻都收得干净。** 会话在引导做完后才登记,之前由 `platform/launch.rs` 记着启动脚本与它拉起的后端;起后端只走 `run_start_script`。被退出打断的启动(`app_is_exiting()`)不算故障,不能清掉快速启动标记。
+    程序自己来不及收的(崩溃、`kill -9`、桌面没了)由 `platform/guard.rs` 的看守进程收:它靠管子断开得知星阙没了。`run_start_script` 每次换一个看守,正常退出时先让它走。
 15. **版本号不变、覆盖发布时,这三处要加一**,否则已经装过的人拿不到新内容:
     - 运行时内容变了:`release_config.linux.json` 的 `runtimeVersion` 与后端 `RuntimeWire.RUNTIME_VERSION`(`…-runtime2`、`3`…),运行时发到同名的新 tag;旧 tag 留着,旧安装包还要从那里下载。
     - 桌面壳重新打包:`tauri.linux.conf.json` 的 `rpm.release`(dnf / zypper 按它判断有没有更新)。升了版本号就改回 `1`。

@@ -4,6 +4,7 @@ mod direct_start;
 mod environment;
 #[cfg(target_os = "linux")]
 mod fonts;
+mod guard;
 mod language;
 mod launch;
 mod menu;

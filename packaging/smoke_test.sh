@@ -255,10 +255,10 @@ if ! mapped "${JAVA_PID}" '/[.]app-cds[.]jsa$'; then
 fi
 say "Java 后端用上了随包的 AppCDS 归档"
 
-# ── 退出:SIGTERM 给桌面壳本体(注销 / 关机 / kill 就是这样),后端应当跟着走
-quit_app(){  # $1 = 什么时候退的
+# ── 退出:SIGTERM 给桌面壳本体(注销 / 关机 / kill 就是这样),后端应当跟着走;KILL = 崩溃,由看守进程收
+quit_app(){  # $1 = 什么时候退的 $2 = 信号
   local pid; pid="$(main_pid)" || { say "失败:找不到桌面壳进程($1)"; dump; exit 1; }
-  kill -TERM "${pid}"
+  kill "-${2:-TERM}" "${pid}"
   for _ in $(seq 1 30); do
     if [ -z "$(alive '^(java|python3|python3[.][0-9]+|horosa-desktop-)$')" ]; then say "$1:后端全部回收"; return 0; fi
     sleep 1
@@ -266,11 +266,16 @@ quit_app(){  # $1 = 什么时候退的
   say "失败:$1,30 秒后还有残留进程"; dump; pkill -KILL -u "${SMOKE_USER}" 2>/dev/null || true; exit 1
 }
 quit_app "正常使用中退出"
-# 启动到一半就退出:那时会话还没登记,启动脚本还在往起拉后端
-pkill -KILL -u "${SMOKE_USER}" Xvfb 2>/dev/null || true; rm -f /tmp/.X11-unix/X99 /tmp/.X99-lock
-runuser -u "${SMOKE_USER}" -- "${SMOKE_HOME}/run.sh" >> "${RUNLOG}" 2>&1 &
-for _ in $(seq 1 150); do [ -n "$(alive '^java$')" ] && break; sleep 0.2; done
-[ -n "$(alive '^java$')" ] || { say "失败:第二次启动没有拉起 Java"; dump; exit 1; }
+# 启动到一半就没了:那时会话还没登记,启动脚本还在往起拉后端
+relaunch_until_java(){
+  pkill -KILL -u "${SMOKE_USER}" Xvfb 2>/dev/null || true; rm -f /tmp/.X11-unix/X99 /tmp/.X99-lock
+  runuser -u "${SMOKE_USER}" -- "${SMOKE_HOME}/run.sh" >> "${RUNLOG}" 2>&1 &
+  for _ in $(seq 1 150); do [ -n "$(alive '^java$')" ] && return 0; sleep 0.2; done
+  say "失败:再次启动没有拉起 Java"; dump; exit 1
+}
+relaunch_until_java
+quit_app "启动途中被强杀" KILL
+relaunch_until_java
 quit_app "启动途中退出"
 sleep 3
 [ -z "$(alive '^(java|python3|python3[.][0-9]+)$')" ] || { say "失败:启动途中退出后,启动脚本又拉起了后端"; dump; exit 1; }
