@@ -377,3 +377,20 @@ fn quitting_mid_launch_stops_the_start_script_and_blocks_new_ones() {
     assert!(run_start_script(&mut Command::new("/bin/true"), &paths, (1, 2)).is_err());
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_remembered_position_is_kept_only_while_it_touches_a_monitor() {
+    use tauri::{PhysicalPosition as At, PhysicalSize as Size};
+    let size = Size::new(1480, 960);
+    let left = (At::new(-1920, 0), Size::new(1920, 1080));
+    let main = (At::new(0, 0), Size::new(1920, 1080));
+    let kept = |x, y, monitors: &[_]| on_any(At::new(x, y), size, monitors);
+    assert!(kept(0, 0, &[main]) && kept(-20, 40, &[main]) && kept(1900, 1000, &[main]));
+    assert!(kept(-1900, 0, &[main, left]) && !kept(-1900, 0, &[main]));
+    assert!(!kept(5000, 100, &[main, left]) && kept(5000, 100, &[]));
+
+    let at = centered((At::new(0, 40), Size::new(1920, 1040)), size);
+    assert_eq!((at.x, at.y), (220, 80));
+    let at = centered(left, Size::new(2400, 1200));
+    assert_eq!((at.x, at.y), (-1920, 0), "标题栏要留在屏幕里");
+}

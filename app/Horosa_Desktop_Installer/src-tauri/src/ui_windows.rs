@@ -256,29 +256,7 @@ fn apply_saved_window_state(window: &WebviewWindow, state: &SavedWindowState) {
         let _ = window.set_size(Size::Logical(LogicalSize::new(width, height)));
     }
     if let (Some(x), Some(y)) = (normalized.x, normalized.y) {
-        let _ = window.set_position(Position::Logical(LogicalPosition::new(x, y)));
-        // 离屏防护:恢复坐标可能属于已拔掉的外接屏——与任一现有显示器都不相交就居中,
-        // 否则窗口「消失」在不存在的屏幕坐标上,用户会以为应用没启动。
-        let on_screen = window
-            .outer_position()
-            .ok()
-            .zip(window.outer_size().ok())
-            .zip(window.available_monitors().ok())
-            .map(|((pos, size), monitors)| {
-                monitors.iter().any(|monitor| {
-                    let mp = monitor.position();
-                    let ms = monitor.size();
-                    let win_right = pos.x.saturating_add(size.width as i32);
-                    let win_bottom = pos.y.saturating_add(size.height as i32);
-                    let mon_right = mp.x.saturating_add(ms.width as i32);
-                    let mon_bottom = mp.y.saturating_add(ms.height as i32);
-                    pos.x < mon_right && win_right > mp.x && pos.y < mon_bottom && win_bottom > mp.y
-                })
-            })
-            .unwrap_or(true);
-        if !on_screen {
-            let _ = window.center();
-        }
+        crate::platform::place_window(window, x, y, scale_factor);
     }
 }
 

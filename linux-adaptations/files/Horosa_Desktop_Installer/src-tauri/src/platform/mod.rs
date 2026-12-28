@@ -7,6 +7,7 @@ mod fonts;
 mod language;
 mod launch;
 mod menu;
+mod placement;
 mod process;
 #[cfg(target_os = "linux")]
 mod report_pdf;
@@ -23,6 +24,7 @@ pub(crate) use environment::*;
 pub(crate) use language::*;
 pub(crate) use launch::*;
 pub(crate) use menu::*;
+pub(crate) use placement::*;
 pub(crate) use process::*;
 #[cfg(target_os = "linux")]
 pub(crate) use report_pdf::render_report_pdf;
