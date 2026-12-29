@@ -308,7 +308,6 @@ fn deploy_runtime(
         .into_iter()
         .flatten()
         .find_map(|path| Some((open_ready_archive(&path, &asset)?, path)));
-    let provided = ready.as_ref().is_some_and(|(_, path)| *path == cached);
     let from_archive = |archive: File| -> Result<Pieces> {
         let index = RuntimeIndex::from_archive(&archive, &asset.index)
             .context("运行环境归档里没有文件清单")?;
@@ -396,12 +395,9 @@ fn deploy_runtime(
         install_extracted_runtime(root, Some(&config.runtime_version))?;
         first = Some(root);
     }
-    // 下载的东西用完就删(整包近 700 MB);用户自己放进来的那份留着
-    let _ = fs::remove_file(&pieces_path);
-    if !provided {
-        let _ = fs::remove_file(&cached);
-    }
+    // 数据目录里的用完就删(整包近 700 MB);「下载」文件夹里的、用户选的那份不动
     for leftover in [&cached, &pieces_path] {
+        let _ = fs::remove_file(leftover);
         download::discard_partial(leftover);
     }
     Ok(())

@@ -51,7 +51,7 @@ class State:
         self.rate_clock = [time.monotonic(), 0.0]
 
     def reset_stats(self):
-        self.stats = {"requests": 0, "connections": 0, "body_bytes": 0, "cuts": 0, "proxy_connections": 0, "max_parallel": 0, "log": []}
+        self.stats = {"requests": 0, "connections": 0, "body_bytes": 0, "cuts": 0, "slowest_read": 0.0, "proxy_connections": 0, "max_parallel": 0, "log": []}
         self.parallel = 0
 
     def set(self, faults):
@@ -279,7 +279,9 @@ class Handler:
                         wait_until_up(self.sock)
                         return False
                     size = min(size, 65536)
+                began = time.monotonic()
                 data = self.damage(source.read(size), offset)
+                STATE.stats["slowest_read"] = max(STATE.stats["slowest_read"], time.monotonic() - began)
                 STATE.throttle(len(data))
                 self.sock.sendall(data)
                 offset += len(data)

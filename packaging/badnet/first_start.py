@@ -7,6 +7,7 @@
 判据写在每个场景里;任一不过就退出 1。--expect-old:只记录表现,不判(拿旧版本做对照用)。
 """
 import argparse
+import collections
 import json
 import re
 import os
@@ -58,6 +59,12 @@ class Case:
         sent = self.net.stats()["body_bytes"]
         self.facts.update({"下完并打开": done, "用时秒": round(time.time() - app.started), "服务器发出": f"{sent / self.total:.2f} 倍",
                            "倒退过": f"{watch.dropped // MB} MB"})
+        reasons = collections.Counter(re.findall(r"连接 \d+ 出错:([^(;:]+)", app.download_log()))
+        if reasons:
+            self.facts["重连的原因"] = dict(reasons)
+        # 测试机自己的磁盘卡住,也会让连接「没有数据」
+        if self.net.stats()["slowest_read"] > 3:
+            self.facts["服务器读盘最久"] = f"{self.net.stats()['slowest_read']:.0f} 秒"
         return done
 
     def close(self):
@@ -205,7 +212,7 @@ def through_proxy(case, settings="", patience=None, **more):
     ok = case.finish(app, Watch(app), patience or case.options.patience)
     case.facts["经过代理的连接"] = case.net.stats()["proxy_connections"]
     case.need(ok, "没有下完")
-    local = [e for e in case.net.stats()["log"] if "proxy" in e and "badnet.test" not in e["proxy"]]
+    local = [e for e in case.net.stats()["log"] if e.get("proxy", "").startswith(("127.", "localhost", "[::1", "::1"))]
     case.need(not local, f"本机请求进了代理:{local[:2]}")
     return app
 
@@ -317,22 +324,30 @@ def upgrade(case):
     case.need(sent < case.total * 0.4, "没有少下")
 
 
+def pieces_kept(app):
+    """变了的那些段,记在断点文件里或重开时接着用的有多少。"""
+    state = next(app.downloads.glob("*.pieces.part.json"), None)
+    if state:
+        return sum(end - start for start, end in json.loads(state.read_text())["done"])
+    return max((int(n) for n in re.findall(r"\.pieces;.*?已有 (\d+)", app.download_log())), default=0)
+
+
 @scenario("upgradebad", "换新版时每 8 MB 断一次,中途 kill -9 一次")
 def upgradebad(case):
     install_old(case)
     case.net.faults(cut_after=8 * MB, rate=2 * MB)
     app = case.app().start()
     confirm(case, app)
-    app.wait(lambda: case.net.stats()["body_bytes"] > 70 * MB, 60)
+    app.wait(lambda: pieces_kept(app) > 0, 60)
     app.kill()
     case.net.faults(cut_after=8 * MB)
     app = case.app().start()
     confirm(case, app)
     case.need(app.wait(app.painted, 240), "没有打开")
     sent = case.net.stats()["body_bytes"]
-    kept = [int(n) for n in re.findall(r"\.pieces;.*?已有 (\d+)", app.download_log())]
-    case.facts.update({"下了": f"{sent / MB:.0f} MB", "断线次数": case.net.stats()["cuts"], "重开时留着": f"{max(kept, default=0) / MB:.0f} MB"})
-    case.need(max(kept, default=0) > 0, "被杀以后从头来了")
+    kept = pieces_kept(app)
+    case.facts.update({"下了": f"{sent / MB:.0f} MB", "断线次数": case.net.stats()["cuts"], "重开时留着": f"{kept / MB:.0f} MB"})
+    case.need(kept > 0, "被杀以后从头来了")
     upgraded(case, app)
     case.need(sent < case.total * 0.4, "改下整包了")
 
@@ -345,6 +360,7 @@ def handmade(case):
     shutil.copyfile(case.options.runtime, app.downloads / case.options.runtime.name)
     app.start()
     case.need(case.finish(app, Watch(app), case.options.patience), "没有装好")
+    case.need(not (app.downloads / case.options.runtime.name).exists(), "装好以后,数据目录里还留着整包")
 
 
 @scenario("choose", "完全没有网络,在失败的画面上选别处已下好的文件")

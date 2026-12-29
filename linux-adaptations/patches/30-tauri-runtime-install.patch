@@ -10,7 +10,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/runtime_install.rs b/Horosa_
  
  fn recover_runtime_from_cached_archives(
      window: &WebviewWindow,
-@@ -199,6 +201,288 @@
+@@ -199,6 +201,284 @@
      Ok(shared_ok || user_ok)
  }
  
@@ -121,7 +121,6 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/runtime_install.rs b/Horosa_
 +        .into_iter()
 +        .flatten()
 +        .find_map(|path| Some((open_ready_archive(&path, &asset)?, path)));
-+    let provided = ready.as_ref().is_some_and(|(_, path)| *path == cached);
 +    let from_archive = |archive: File| -> Result<Pieces> {
 +        let index = RuntimeIndex::from_archive(&archive, &asset.index)
 +            .context("运行环境归档里没有文件清单")?;
@@ -209,12 +208,9 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/runtime_install.rs b/Horosa_
 +        install_extracted_runtime(root, Some(&config.runtime_version))?;
 +        first = Some(root);
 +    }
-+    // 下载的东西用完就删(整包近 700 MB);用户自己放进来的那份留着
-+    let _ = fs::remove_file(&pieces_path);
-+    if !provided {
-+        let _ = fs::remove_file(&cached);
-+    }
++    // 数据目录里的用完就删(整包近 700 MB);「下载」文件夹里的、用户选的那份不动
 +    for leftover in [&cached, &pieces_path] {
++        let _ = fs::remove_file(leftover);
 +        download::discard_partial(leftover);
 +    }
 +    Ok(())
@@ -299,7 +295,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/runtime_install.rs b/Horosa_
  pub(crate) fn ensure_runtime_installed(
      app: &AppHandle,
      window: &WebviewWindow,
-@@ -279,7 +563,10 @@
+@@ -279,7 +559,10 @@
          Some(config.runtime_version.clone()),
      )?;
      let mut decisions = review_payload.default_selections.clone();
@@ -311,7 +307,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/runtime_install.rs b/Horosa_
          if current_install_source(&config) == Some(InstallSource::PkgOffline) {
              emit_launcher_state(window, &build_offline_review_state(review_mode));
          }
-@@ -369,47 +656,14 @@
+@@ -369,47 +652,14 @@
      );
      emit_status(window, "开始准备 星阙 本机组件…");
      emit_progress(window, 18, "准备本机组件");
