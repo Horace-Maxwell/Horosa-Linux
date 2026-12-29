@@ -192,21 +192,6 @@ pub(crate) fn clear_selected_assets_internal(
         }
     }
 
-    if decision_for_kind(decisions, DetectedAssetKind::CachedRuntimeArchive)
-        == AssetDecision::Replace
-    {
-        let paths = [
-            cached_runtime_archive_path(app, &config)?,
-            shared_downloads_dir().join(&config.runtime_asset_name),
-        ];
-        for path in paths {
-            if path.exists() {
-                let _ = fs::remove_file(&path);
-            }
-        }
-        cleared.push("已清理本机组件缓存".to_string());
-    }
-
     if decision_for_kind(decisions, DetectedAssetKind::CachedAppUpdate) == AssetDecision::Replace {
         let path = cached_app_update_path(app, &config)?;
         if path.exists() {
@@ -215,12 +200,7 @@ pub(crate) fn clear_selected_assets_internal(
         }
     }
 
-    if decision_for_kind(decisions, DetectedAssetKind::UserRuntime) == AssetDecision::Replace {
-        let root = user_runtime_root(app)?;
-        remove_dir_if_exists(&root)?;
-        cleared.push("已清理当前用户本机组件目录".to_string());
-    }
-
+    // 运行环境和它的归档不在这里删:新的一份备好才原子换上,旧文件还能省下大半下载
     Ok(cleared)
 }
 

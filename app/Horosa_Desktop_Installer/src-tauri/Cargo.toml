@@ -19,7 +19,7 @@ flate2 = "1"
 # [U-A kill-atomic] renamex_np(RENAME_SWAP) 原子互换目录;0.2 已在 tauri 依赖树,零新增传递依赖
 libc = "0.2"
 mime_guess = "2"
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls", "socks"] }
 rfd = "0.15"
 semver = "1"
 serde = { version = "1", features = ["derive"] }

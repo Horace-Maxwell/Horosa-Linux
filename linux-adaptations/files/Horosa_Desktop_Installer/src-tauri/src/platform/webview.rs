@@ -1,4 +1,40 @@
-//! 每扇网页视图(主窗口与次窗口)建窗时额外挂的脚本。
+//! 每扇网页视图(主窗口与次窗口)建窗时额外挂的脚本,与界面自己的代理设置。
+
+use tauri::WebviewWindow;
+
+/// 界面和本机服务之间永远直连。桌面代理没把本机排除在外时(「忽略主机」是空的、自动配置脚本什么都送进代理),
+/// WebKit 会照办,界面就连不上自己的后端;只在这种情况下换成等价、但排除了本机的设置。各窗口共用一套,设一次就够。
+#[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
+pub(crate) fn keep_local_requests_direct(window: &WebviewWindow) {
+    #[cfg(target_os = "linux")]
+    {
+        use gtk::gio::{prelude::ProxyResolverExt, Cancellable, ProxyResolver};
+        use webkit2gtk::{
+            NetworkProxyMode, NetworkProxySettings, WebViewExt, WebsiteDataManagerExt,
+        };
+        let window = window.clone();
+        // 自动配置脚本可能要先下载:不在主线程上等
+        std::thread::spawn(move || {
+            let proxy_for = |url: &str| {
+                let found = ProxyResolver::default().lookup(url, None::<&Cancellable>);
+                let first = found.ok()?.first()?.to_string();
+                (first != "direct://").then_some(first)
+            };
+            let Some(local) = proxy_for("http://127.0.0.1/") else {
+                return;
+            };
+            let outside = proxy_for("https://github.com/").unwrap_or(local);
+            let _ = window.with_webview(move |view| {
+                let Some(manager) = view.inner().website_data_manager() else {
+                    return;
+                };
+                let hosts = ["localhost", "127.0.0.0/8", "::1"];
+                let mut settings = NetworkProxySettings::new(Some(&outside), &hosts);
+                manager.set_network_proxy_settings(NetworkProxyMode::Custom, Some(&mut settings));
+            });
+        });
+    }
+}
 
 pub(crate) fn webview_platform_init_script() -> Option<&'static str> {
     #[cfg(target_os = "linux")]

@@ -220,8 +220,8 @@ manifest = {"version": version, "built_at": built_at, "appName": app_name,
 open(path, "w", encoding="utf-8").write(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
 PY
 say "打包 tar.gz …"
-rm -f "${ARCHIVE_PATH}"
-tar -C "${BUILD_ROOT}" --owner=0 --group=0 --numeric-owner --sort=name -czf "${ARCHIVE_PATH}" runtime-payload
+# 旁边的 .json(大小、sha256、文件清单的位置)由 build_linux.sh 放进安装包,壳照它核对下载的每一段
+python3 "${PACKAGING_DIR}/pack_runtime.py" "${STAGE_ROOT}" "${ARCHIVE_PATH}" "${ARCHIVE_PATH%.tar.gz}.json"
 (cd "${DIST_ROOT}" && sha256sum "${ARCHIVE_NAME}" > "${ARCHIVE_NAME}.sha256")
 tar -xOzf "${ARCHIVE_PATH}" runtime-payload/runtime-manifest.json >/dev/null || die "包里读不到 runtime-manifest.json"
 say "完成:${ARCHIVE_PATH}($(du -h "${ARCHIVE_PATH}" | cut -f1);解开 $(du -sh "${STAGE_ROOT}" | cut -f1))"

@@ -1,0 +1,112 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/src/runtime_components.rs b/Horosa_Desktop_Installer/src-tauri/src/runtime_components.rs
+--- a/Horosa_Desktop_Installer/src-tauri/src/runtime_components.rs
++++ b/Horosa_Desktop_Installer/src-tauri/src/runtime_components.rs
+@@ -1,6 +1,7 @@
+ //! 增量部件:差异计划、下载与应用。
+ 
+ use super::*;
++use crate::download::Job;
+ 
+ // ══════════════════════════ 增量部件更新(manifest v2) ══════════════════════════
+ // 全量 tar 自带 components-lock.json(打包脚本写进 stage 根),故任何全量安装路径
+@@ -67,45 +68,6 @@
+ }
+ 
+ /// 下载并校验:components-lock + 变化部件。lock 与 manifest 逐部件核对(防两 asset 漂移)。
+-// 单部件失败先原地重试,仍败才上抛(由上游整链降级全量——此前一个
+-// 部件坏一次就整链退全量重下 ~600MB)。按错误类型分治:sha 失配=坏资产,清 dest+续传
+-// 残档全新下;下载错=网络抖动,保留 .part 让断点续传接力(续传自身次数上限由
+-// .part.meta 的 attempts 管,与本层「整资产重试」正交)。
+-pub(crate) const COMPONENT_RETRY_MAX: u32 = 2;
+-
+-pub(crate) fn download_component_with_retry(
+-    dest: &Path,
+-    download: &mut dyn FnMut() -> Result<()>,
+-    verify: &mut dyn FnMut() -> Result<()>,
+-    on_retry: &mut dyn FnMut(u32),
+-) -> Result<()> {
+-    let mut last_err: Option<anyhow::Error> = None;
+-    for attempt in 0..=COMPONENT_RETRY_MAX {
+-        if attempt > 0 {
+-            on_retry(attempt);
+-        }
+-        match download() {
+-            Ok(()) => {}
+-            Err(err) => {
+-                // 下载失败:保留 .part/.meta → 下一轮断点续传接力
+-                last_err = Some(err);
+-                continue;
+-            }
+-        }
+-        match verify() {
+-            Ok(()) => return Ok(()),
+-            Err(err) => {
+-                // sha 失配=坏资产:清 dest 与续传残档,下一轮全新下
+-                let _ = fs::remove_file(dest);
+-                let (part, meta) = download_part_paths(dest);
+-                clear_part_files(&part, &meta);
+-                last_err = Some(err);
+-            }
+-        }
+-    }
+-    Err(last_err.unwrap_or_else(|| anyhow!("component download failed")))
+-}
+-
+ pub(crate) fn download_component_updates(
+     app: &AppHandle,
+     plan: &UpdatePlan,
+@@ -129,15 +91,11 @@
+     ensure_dir(&cache_dir)?;
+     let lock_path = cache_dir.join("components-lock.update.json");
+     update_ledger_begin_asset("components-lock", 0, 0);
+-    download_update_asset(
+-        app,
+-        lock_url,
+-        &lock_path,
+-        start_pct,
+-        start_pct,
+-        "下载部件清单",
+-    )?;
+-    verify_sha256(&lock_path, Some(lock_sha), "部件清单")?;
++    let job = Job {
++        sha256: Some(lock_sha.to_string()),
++        ..Job::new(lock_url, &lock_path)
++    };
++    download_update_asset(app, &job, (start_pct, start_pct), "下载部件清单")?;
+     let new_lock_text = fs::read_to_string(&lock_path)?;
+     let new_lock_json: serde_json::Value =
+         serde_json::from_str(&new_lock_text).context("解析部件清单 JSON")?;
+@@ -186,27 +144,12 @@
+         let e = start_pct + (seg * (idx as u32 + 1) / total) as u8;
+         update_ledger_begin_asset(&comp.name, idx as u32 + 1, changed.len() as u32);
+         let label = format!("下载组件 {}({}/{})", comp.name, idx + 1, changed.len());
+-        download_component_with_retry(
+-            &dest,
+-            &mut || download_update_asset(app, &comp.url, &dest, s, e, &label),
+-            &mut || verify_sha256(&dest, Some(&comp.sha256), &format!("组件 {}", comp.name)),
+-            &mut |attempt| {
+-                // 重试:进度段回卷重进(账本重挂当前资产),事件可视
+-                update_ledger_begin_asset(&comp.name, idx as u32 + 1, changed.len() as u32);
+-                emit_update_event(
+-                    app,
+-                    &serde_json::json!({
+-                        "phase": "downloading",
+-                        "pct": s,
+-                        "message": format!(
+-                            "组件 {} 下载/校验未过，第 {}/{} 次重试…",
+-                            comp.name, attempt, COMPONENT_RETRY_MAX
+-                        ),
+-                    })
+-                    .to_string(),
+-                );
+-            },
+-        )?;
++        let job = Job {
++            size: comp.size,
++            sha256: Some(comp.sha256.clone()),
++            ..Job::new(&comp.url, &dest)
++        };
++        download_update_asset(app, &job, (s, e), &label)?;
+         archives.push((comp.clone(), dest));
+     }
+     Ok(StagedComponents {

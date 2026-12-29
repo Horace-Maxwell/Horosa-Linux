@@ -1,6 +1,7 @@
 # 正式 Linux 包只在这里打:ubuntu-22.04(glibc 2.35 = 运行时包与 WebKitGTK 4.1 的最低系统),x64 与 arm64 各在自己的原生 runner 上打。
 # 每次 push / PR:适配层校验 + 全量构建 + 壳层单测,然后把打出来的包放进一排发行版容器里真启动一次(smoke);
-# 安装环节(install.sh、桌面入口、AppStream 元数据)另有一个静态检查任务(install-metadata)。
+# 安装环节(install.sh、桌面入口、AppStream 元数据)另有一个静态检查任务(install-metadata);
+# badnet 任务用打出来的包在本机坏网络服务器上跑首次启动、升级与 install.sh,断线、装死、代理、改内容都要过。
 # 产物作为 workflow artifact 上传(不自动发 Release)。
 name: build-linux
 on:
@@ -10,9 +11,13 @@ on:
   workflow_dispatch:
     inputs:
       reuse_run_id:
-        description: "只重跑 smoke:填一次已有构建的 run id,直接用它的产物(留空 = 照常全量构建)"
+        description: "只重跑 smoke 与 badnet:填一次已有构建的 run id,直接用它的产物(留空 = 照常全量构建)"
         required: false
         default: ""
+
+env:
+  # 升级场景从这一版的运行时开始(要是已经发布的 tag)
+  PREVIOUS_RUNTIME: v3.18.0-runtime1
 
 permissions:
   contents: read
@@ -68,6 +73,17 @@ jobs:
           dbus-run-session -- bash -c '
             printf ci | gnome-keyring-daemon --unlock --components=secrets >/dev/null
             cargo test --release ai_master_key'
+      # 与安装包里的是同一份源码,只多一个「下载地址可以指到本机」的开关;只给 badnet 任务用,不发布
+      - name: 坏网络测试用的外壳
+        working-directory: app/Horosa_Desktop_Installer/src-tauri
+        run: |
+          cargo build --release --features update-url-override,tauri/custom-protocol
+          mkdir -p ../../../dist/badnet && cp target/release/horosa-desktop-installer ../../../dist/badnet/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: badnet-shell-${{ matrix.arch }}
+          path: dist/badnet/
+          retention-days: 14
       - uses: actions/upload-artifact@v7
         with:
           name: horosa-linux-desktop-${{ matrix.arch }}
@@ -76,6 +92,7 @@ jobs:
             dist/*.rpm
             dist/*.AppImage
             dist/SHA256SUMS-desktop*.txt
+            dist/horosa-runtime-linux-*.json
           retention-days: 14
       - uses: actions/upload-artifact@v7
         with:
@@ -105,6 +122,47 @@ jobs:
             LANG="${lang}" LANGUAGE= sh install.sh --dry-run
             LANG="${lang}" LANGUAGE= sh install.sh --dry-run --user --version 3.17.0
           done
+
+  badnet:
+    name: badnet (${{ matrix.arch }})
+    needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: "*-${{ matrix.arch }}"
+          merge-multiple: true
+          path: dist
+          run-id: ${{ inputs.reuse_run_id || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: 工具
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xdotool dbus gsettings-desktop-schemas libglib2.0-bin dconf-gsettings-backend glib-networking \
+            rpm2cpio cpio fonts-noto-cjk python3-gi gir1.2-gtk-3.0 ./dist/Horosa-Desktop-linux-${{ matrix.arch }}.deb
+      - name: 上一版的运行时
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "${PREVIOUS_RUNTIME}" --pattern "horosa-runtime-linux-${{ matrix.arch }}.tar.gz" --dir old
+      - name: 坏网络场景
+        env:
+          HOROSA_BADNET_SHOTS: shots
+        run: bash packaging/badnet/run.sh dist dist/horosa-desktop-installer old/horosa-runtime-linux-${{ matrix.arch }}.tar.gz
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: badnet-shots-${{ matrix.arch }}
+          path: shots
+          retention-days: 14
 
   # 冒烟:每个发行版一个干净容器,装上这次打出来的包,在虚拟显示器上真启动,等第一张盘画出来,再验退出时后端回收。
   # 覆盖三种包(deb / rpm / AppImage)× 主流发行版家族(Debian / Ubuntu、Fedora、openSUSE、Arch)× 两种架构。

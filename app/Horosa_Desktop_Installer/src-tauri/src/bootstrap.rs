@@ -16,6 +16,14 @@ impl Drop for ReinstallInflightGuard {
 /// 单飞:启动 / 修复 / 更新引导仍在进行时不再并发第二条 —— 两条引导线程会各自 stop_runtime 互杀、
 /// 两次 emit_ready 抢导航(提前导航后页面里的「重启后端」按钮 15 s 就出现,更新后首启常在此窗口内)。
 pub(crate) fn trigger_reinstall(app: AppHandle) -> std::result::Result<(), &'static str> {
+    start_bootstrap_again(app, true)
+}
+
+/// 再走一遍启动。`force` = 重建本机组件;false = 接着上次没做完的(下载从断点继续)。
+pub(crate) fn start_bootstrap_again(
+    app: AppHandle,
+    force: bool,
+) -> std::result::Result<(), &'static str> {
     let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) else {
         return Err("主窗口不可用");
     };
@@ -28,7 +36,7 @@ pub(crate) fn trigger_reinstall(app: AppHandle) -> std::result::Result<(), &'sta
     thread::spawn(move || {
         let outcome = {
             let _inflight = ReinstallInflightGuard;
-            runtime_bootstrap(app_handle.clone(), win.clone(), true)
+            runtime_bootstrap(app_handle.clone(), win.clone(), force)
         };
         match outcome {
             Ok(session) => {

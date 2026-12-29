@@ -1,0 +1,538 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/src/updater_download.rs b/Horosa_Desktop_Installer/src-tauri/src/updater_download.rs
+--- a/Horosa_Desktop_Installer/src-tauri/src/updater_download.rs
++++ b/Horosa_Desktop_Installer/src-tauri/src/updater_download.rs
+@@ -1,6 +1,7 @@
+-//! 断点续传下载与临时下载清扫。
++//! 下载核心与壳的接线:走哪条路、日志写到哪、进度和失败怎么对人说;临时下载清扫。
+ 
+ use super::*;
++use crate::download::{self, DownloadError, Host, Job, Stage, Trouble, Tuning};
+ 
+ pub(crate) fn ensure_dir(path: &Path) -> Result<()> {
+     fs::create_dir_all(path).with_context(|| format!("mkdir -p {}", path.display()))
+@@ -14,380 +15,170 @@
+     std::env::temp_dir().join(format!("{}-{}-{}", app_name, ts, suffix))
+ }
+ 
+-// ============ 断点续传下载核(WS-1b,launcher/update 双通道共用) ============
+-// 协议:数据写 dest.part,旁挂 dest.part.meta(url/etag/total/续传次数);
+-// 中断后(同进程重试或跨进程重启)part+meta 在位且 url 相同 → Range bytes=N- 请求:
+-//   206 且 etag 未变 → append 续传;200(服务器不理 Range)→ 就地当全新流用;
+-//   etag 冲突/416/续传次数超限 → 自动退全新下载。
+-// 完成 sync+原子 rename part→dest:dest 永远不出现半成品,sha 校验仍由调用方兜底;
+-// 若续传拼合出错,外层 sha 失败时 part 已被 rename 消费 → 下一轮天然全新重下。
+-// kill-switch: HOROSA_DOWNLOAD_NO_RESUME=1 退回全新下载(现状行为)。
+-
+-pub(crate) const RESUME_MAX_ATTEMPTS: u32 = 4;
+-
+-#[derive(Serialize, Deserialize, Default)]
+-pub(crate) struct PartMeta {
+-    pub(crate) url: String,
+-    #[serde(default)]
+-    pub(crate) etag: Option<String>,
+-    #[serde(default)]
+-    pub(crate) total: u64,
+-    #[serde(default)]
+-    pub(crate) resume_attempts: u32,
+-}
+-
+-pub(crate) fn download_resume_enabled() -> bool {
+-    std::env::var("HOROSA_DOWNLOAD_NO_RESUME")
+-        .map(|v| !matches!(v.as_str(), "1" | "true" | "yes" | "on"))
+-        .unwrap_or(true)
+-}
+-
+-pub(crate) fn download_part_paths(dest: &Path) -> (PathBuf, PathBuf) {
+-    let name = dest
+-        .file_name()
+-        .map(|s| s.to_string_lossy().to_string())
+-        .unwrap_or_else(|| "download".to_string());
+-    let dir = dest
+-        .parent()
+-        .map(|p| p.to_path_buf())
+-        .unwrap_or_else(|| PathBuf::from("."));
+-    (
+-        dir.join(format!("{}.part", name)),
+-        dir.join(format!("{}.part.meta", name)),
+-    )
+-}
++/// 下载日志写到这么大就换一份,旧的留一份。
++const DOWNLOAD_LOG_LIMIT: u64 = 512 * 1024;
+ 
+-fn load_part_meta(path: &Path) -> Option<PartMeta> {
+-    let text = fs::read_to_string(path).ok()?;
+-    serde_json::from_str(&text).ok()
++fn local_time_text() -> String {
++    let now = unix_ts() as libc::time_t;
++    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
++    unsafe { libc::localtime_r(&now, &mut tm) };
++    format!(
++        "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
++        tm.tm_year + 1900,
++        tm.tm_mon + 1,
++        tm.tm_mday,
++        tm.tm_hour,
++        tm.tm_min,
++        tm.tm_sec
++    )
+ }
+ 
+-pub(crate) fn save_part_meta(path: &Path, meta: &PartMeta) {
+-    if let Ok(text) = serde_json::to_string(meta) {
+-        let _ = fs::write(path, text);
+-    }
++/// 每次重试、换路、失败的原因都记进 logs/download.log(诊断包带上整个 logs 目录)。
++fn download_log(logs_dir: &Path) -> Arc<dyn Fn(&str) + Send + Sync> {
++    let _ = fs::create_dir_all(logs_dir);
++    let path = logs_dir.join("download.log");
++    if fs::metadata(&path).is_ok_and(|meta| meta.len() > DOWNLOAD_LOG_LIMIT) {
++        let _ = fs::rename(&path, logs_dir.join("download.old.log"));
++    }
++    let file = Mutex::new(File::options().append(true).create(true).open(path).ok());
++    Arc::new(move |line| {
++        if let Some(file) = file.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
++            let _ = writeln!(file, "{} {line}", local_time_text());
++        }
++    })
++}
++
++pub(crate) fn download_host(logs_dir: &Path) -> Host {
++    Host {
++        routes: Arc::new(proxy_routes),
++        free_space: available_disk_bytes,
++        log: download_log(logs_dir),
++        user_agent: format!("HorosaDesktop/{}", env!("CARGO_PKG_VERSION")),
++        tuning: Tuning::default(),
++    }
++}
++
++pub(crate) fn app_download_host(app: &AppHandle) -> Host {
++    let data = app
++        .path()
++        .app_data_dir()
++        .unwrap_or_else(|_| std::env::temp_dir());
++    download_host(&data.join("logs"))
++}
++
++/// 清单、发布信息这类小文件,整个读进内存。连不上时最多等 40 秒。
++pub(crate) fn fetch_bytes(host: &Host, url: &str) -> std::result::Result<Vec<u8>, DownloadError> {
++    static SERIAL: AtomicU64 = AtomicU64::new(0);
++    let serial = SERIAL.fetch_add(1, Ordering::Relaxed);
++    let name = format!("{}-{serial}-fetch", std::process::id());
++    let dest = tmp_download_path(APP_NAME, &name);
++    let mut host = host.clone();
++    host.tuning.connections = 1;
++    host.tuning.stall = host.tuning.stall.min(Duration::from_secs(12));
++    host.tuning.give_up = host.tuning.give_up.min(Duration::from_secs(40));
++    let outcome = download::download(&Job::new(url, &dest), &host, &mut |_| {});
++    let data = fs::read(&dest).unwrap_or_default();
++    let _ = fs::remove_file(&dest);
++    download::discard_partial(&dest);
++    outcome.map(|()| data)
++}
++
++fn eta_text(seconds: u64) -> String {
++    match seconds {
++        0..60 => format!("约剩 {} 秒", seconds),
++        60..3600 => format!("约剩 {} 分 {} 秒", seconds / 60, seconds % 60),
++        _ => format!("约剩 {} 小时 {} 分", seconds / 3600, seconds / 60 % 60),
++    }
++}
++
++/// 一次进度怎么说。没有可信的百分比时第二个值是 false(界面显示「请稍候」)。
++pub(crate) fn progress_text(label: &str, p: &download::Progress) -> (String, bool) {
++    let mb = |bytes: u64| bytes / 1_048_576;
++    let known = p.total > 0 && p.done > 0;
++    let text = match p.stage {
++        Stage::Connecting if known => {
++            format!("{label}：正在连接，从已下载的 {} MB 接着下…", mb(p.done))
++        }
++        Stage::Connecting => format!("{label}：正在连接下载服务器…"),
++        Stage::Reconnecting if known => {
++            format!("{label}：正在重新连接，已下载的 {} MB 会保留", mb(p.done))
++        }
++        Stage::Reconnecting => format!("{label}：正在重新连接…"),
++        Stage::Checking => format!("{label}：正在核对内容…"),
++        Stage::Downloading if p.bytes_per_second > 0 && p.total > 0 => format!(
++            "{label}：已下载 {}/{} MB · {:.1} MB/s · {}",
++            mb(p.done),
++            mb(p.total),
++            p.bytes_per_second as f64 / 1_048_576.0,
++            eta_text(p.total.saturating_sub(p.done) / p.bytes_per_second)
++        ),
++        Stage::Downloading => format!("{label}：已下载 {}/{} MB", mb(p.done), mb(p.total)),
++    };
++    (text, known)
+ }
+ 
+-pub(crate) fn clear_part_files(part: &Path, meta: &Path) {
+-    let _ = fs::remove_file(part);
+-    let _ = fs::remove_file(meta);
+-}
+-
+-fn response_etag(resp: &reqwest::blocking::Response) -> Option<String> {
+-    resp.headers()
+-        .get(reqwest::header::ETAG)
+-        .and_then(|v| v.to_str().ok())
+-        .map(|s| s.to_string())
+-}
+-
+-/// 解析 206 的 Content-Range: bytes N-M/TOTAL,取 TOTAL。
+-fn parse_content_range_total(resp: &reqwest::blocking::Response) -> Option<u64> {
+-    let value = resp
+-        .headers()
+-        .get(reqwest::header::CONTENT_RANGE)?
+-        .to_str()
+-        .ok()?;
+-    value.rsplit('/').next()?.trim().parse::<u64>().ok()
+-}
+-
+-/// 下载进度回执:downloaded 含续传补入的既有字节;delta=本次新读字节。
+-pub(crate) struct DownloadChunk {
+-    pub(crate) downloaded: u64,
+-    pub(crate) total: u64,
+-    pub(crate) delta: u64,
+-}
+-
+-/// 断点续传单次下载。成功=dest 原子就位;失败=part/meta 保留供下一轮续传。
+-/// on_start(resumed_from,total) 连接建立后调一次;on_chunk 每读一块调(节流由调用方闭包自理)。
+-pub(crate) fn download_resumable_once(
+-    url: &str,
+-    dest: &Path,
+-    allow_resume: bool,
+-    on_start: impl FnOnce(u64, u64),
+-    mut on_chunk: impl FnMut(&DownloadChunk),
+-) -> Result<()> {
+-    let client = build_github_client(900)?;
+-    if let Some(parent) = dest.parent() {
+-        ensure_dir(parent)?;
+-    }
+-    let (part_path, meta_path) = download_part_paths(dest);
+-    if !allow_resume {
+-        clear_part_files(&part_path, &meta_path);
+-    }
+-
+-    // 续传资格判定:part+meta 在位、同 url、长度>0 且未满、续传次数未超限。
+-    let mut resume_offset: u64 = 0;
+-    let mut resume_meta: Option<PartMeta> = None;
+-    if allow_resume {
+-        if let Some(meta) = load_part_meta(&meta_path) {
+-            let part_len = fs::metadata(&part_path).map(|m| m.len()).unwrap_or(0);
+-            let len_ok = part_len > 0 && (meta.total == 0 || part_len < meta.total);
+-            if meta.url == url && len_ok && meta.resume_attempts < RESUME_MAX_ATTEMPTS {
+-                resume_offset = part_len;
+-                resume_meta = Some(meta);
+-            } else {
+-                clear_part_files(&part_path, &meta_path);
+-            }
+-        } else if part_path.exists() {
+-            // 有 part 无 meta:无从判定来源,弃之。
+-            clear_part_files(&part_path, &meta_path);
++/// 下载没成时对人说的话。
++pub(crate) fn download_failure_text(label: &str, err: &DownloadError) -> String {
++    let gb = |bytes: u64| format!("{:.1}", bytes as f64 / 1e9);
++    match &err.trouble {
++        Trouble::Offline => format!("{label}没有下完：连续几分钟收不到数据。"),
++        Trouble::Gone(status) => {
++            format!("{label}没有下完：下载地址上没有这个文件（HTTP {status}）。")
+         }
+-    }
+-
+-    // 先试 Range 续传;拿不到干净的 206 就退全新(200 全量流可直接就地消费)。
+-    let mut session: Option<(reqwest::blocking::Response, File, u64, u64)> = None;
+-    let mut fresh_response: Option<reqwest::blocking::Response> = None;
+-    if resume_offset > 0 {
+-        let mut meta = resume_meta.take().unwrap_or_default();
+-        meta.resume_attempts += 1;
+-        save_part_meta(&meta_path, &meta);
+-        if let Ok(resp) = client
+-            .get(url)
+-            .header("User-Agent", "HorosaDesktop")
+-            .header("Range", format!("bytes={}-", resume_offset))
+-            .send()
+-        {
+-            let status = resp.status();
+-            if status == reqwest::StatusCode::PARTIAL_CONTENT {
+-                let etag_conflict = matches!(
+-                    (&meta.etag, &response_etag(&resp)),
+-                    (Some(old), Some(new)) if old != new
+-                );
+-                if !etag_conflict {
+-                    let total = parse_content_range_total(&resp).unwrap_or_else(|| {
+-                        resp.content_length()
+-                            .map(|len| resume_offset + len)
+-                            .unwrap_or(meta.total)
+-                    });
+-                    let file = fs::OpenOptions::new()
+-                        .append(true)
+-                        .open(&part_path)
+-                        .with_context(|| format!("open part {}", part_path.display()))?;
+-                    session = Some((resp, file, resume_offset, total));
+-                }
+-            } else if status.is_success() {
+-                // 服务器不支持 Range(回 200 全量):直接把这条响应当全新下载用,省一次握手。
+-                fresh_response = Some(resp);
+-            }
+-            // 416/其它状态:落空,下面统一发全新请求。
++        Trouble::DiskFull { need, free } => format!(
++            "磁盘空间不够：需要 {} GB，现在只有 {} GB 可用，还差 {} GB。",
++            gb(*need),
++            gb(*free),
++            gb(need.saturating_sub(*free))
++        ),
++        Trouble::Disk => format!("{label}没有下完：下载目录写不进去。"),
++        Trouble::Corrupt => format!("{label}没有下完：重新下过一次，内容还是和发布的不一致。"),
++        Trouble::CannotResume => {
++            format!("{label}没有下完：当前网络不支持断点续传，又总是中途断开。")
+         }
++        Trouble::Busy => "另一个星阙正在下载同一个文件，等它下完再试。".to_string(),
+     }
+-
+-    let (mut response, mut file, start_offset, total) = match session {
+-        Some(s) => s,
+-        None => {
+-            let resp = match fresh_response {
+-                Some(r) => r,
+-                None => client
+-                    .get(url)
+-                    .header("User-Agent", "HorosaDesktop")
+-                    .header("Cache-Control", "no-cache")
+-                    .header("Pragma", "no-cache")
+-                    .send()
+-                    .with_context(|| format!("download {}", url))?,
+-            };
+-            if !resp.status().is_success() {
+-                return Err(anyhow!("download failed: {} -> {}", url, resp.status()));
+-            }
+-            let total = resp.content_length().unwrap_or(0);
+-            save_part_meta(
+-                &meta_path,
+-                &PartMeta {
+-                    url: url.to_string(),
+-                    etag: response_etag(&resp),
+-                    total,
+-                    resume_attempts: 0,
+-                },
+-            );
+-            // File::create 截断:etag 冲突/416 后的残余 part 在此归零重写。
+-            let file = File::create(&part_path)?;
+-            (resp, file, 0u64, total)
+-        }
+-    };
+-
+-    on_start(start_offset, total);
+-    let mut downloaded = start_offset;
+-    let mut buffer = [0u8; 64 * 1024];
+-    loop {
+-        let read = response.read(&mut buffer)?;
+-        if read == 0 {
+-            break;
+-        }
+-        file.write_all(&buffer[..read])?;
+-        downloaded += read as u64;
+-        on_chunk(&DownloadChunk {
+-            downloaded,
+-            total,
+-            delta: read as u64,
+-        });
+-    }
+-    if total > 0 && downloaded < total {
+-        return Err(anyhow!(
+-            "download incomplete: {} -> {}/{} bytes",
+-            url,
+-            downloaded,
+-            total
+-        ));
+-    }
+-    let _ = file.sync_all();
+-    drop(file);
+-    fs::rename(&part_path, dest).with_context(|| format!("finalize {}", dest.display()))?;
+-    let _ = fs::remove_file(&meta_path);
+-    Ok(())
+ }
+ 
+-pub(crate) fn download_with_progress(
+-    window: &WebviewWindow,
+-    url: &str,
+-    dest: &Path,
+-    start_pct: u8,
+-    end_pct: u8,
+-    label: &str,
+-) -> Result<()> {
+-    let mut last_err = None;
+-    for attempt in 1..=DOWNLOAD_MAX_ATTEMPTS {
+-        if attempt > 1 {
+-            let retry_msg = format!(
+-                "{} 失败，正在重试（{}/{}）…",
+-                label, attempt, DOWNLOAD_MAX_ATTEMPTS
+-            );
+-            emit_status(window, &retry_msg);
+-            emit_progress(window, start_pct, &retry_msg);
+-            thread::sleep(Duration::from_secs((attempt as u64 - 1) * 2));
+-        }
+-        match download_with_progress_once(window, url, dest, start_pct, end_pct, label) {
+-            Ok(()) => return Ok(()),
+-            Err(err) => {
+-                last_err = Some(err);
+-                // 半成品在 dest.part(由下载核管理),保留供下一轮断点续传;
+-                // dest 只在成功 rename 后出现,这里无需清理。
+-            }
+-        }
++/// 只有内容不对才值得换一种下法;网络、磁盘的问题换了也一样。
++pub(crate) fn is_wrong_content(err: &anyhow::Error) -> bool {
++    match err.downcast_ref::<DownloadError>() {
++        Some(err) => matches!(err.trouble, Trouble::Corrupt | Trouble::Gone(_)),
++        None => true,
+     }
+-    let err = last_err.unwrap_or_else(|| anyhow!("download failed without error detail"));
+-    Err(wrap_download_error(label, url, err))
+ }
+ 
+-fn download_with_progress_once(
++/// 下载并把进度报给启动窗口:`band` 是这一步占的百分比区间。
++pub(crate) fn download_with_progress(
+     window: &WebviewWindow,
+-    url: &str,
+-    dest: &Path,
+-    start_pct: u8,
+-    end_pct: u8,
++    job: &Job,
++    band: (u8, u8),
+     label: &str,
+ ) -> Result<()> {
+-    // launcher 通道薄壳:下载/续传逻辑在 download_resumable_once;
+-    // 这里只负责把进度烧进 message 字符串(launcher 页零改动受益);
+-    // 节流 ≥400ms 才 emit(此前每 64KB 一次 window.eval,大包即洪泛)。
+-    let started = Instant::now();
+-    let mut last_emit = Instant::now();
+-    let mut last_pct: i32 = -1;
+-    // 续传补入的既有字节,不计入本次会话速度(Cell:on_start/on_chunk 两闭包共享)
+-    let session_base = std::cell::Cell::new(0u64);
+-    download_resumable_once(
+-        url,
+-        dest,
+-        download_resume_enabled(),
+-        |resumed_from, total| {
+-            session_base.set(resumed_from);
+-            if resumed_from > 0 {
+-                emit_progress(
+-                    window,
+-                    start_pct,
+-                    &format!(
+-                        "{label}：检测到未完成的下载，从 {} MB 处继续…",
+-                        resumed_from / 1_048_576
+-                    ),
+-                );
+-            } else if total > 0 {
+-                emit_progress(
+-                    window,
+-                    start_pct,
+-                    &format!("{label}：已连接服务器，开始接收数据"),
+-                );
+-            } else {
+-                emit_indeterminate_progress(
+-                    window,
+-                    start_pct,
+-                    &format!("{label}：已连接服务器，正在接收数据…"),
+-                );
+-            }
+-        },
+-        |chunk| {
+-            if chunk.total == 0 {
+-                return;
+-            }
+-            let ratio = chunk.downloaded as f64 / chunk.total as f64;
+-            let span = end_pct.saturating_sub(start_pct) as f64;
+-            let pct = (start_pct as f64 + span * ratio).round() as i32;
+-            let now = Instant::now();
+-            if pct != last_pct && now.duration_since(last_emit) >= Duration::from_millis(400) {
+-                last_pct = pct;
+-                last_emit = now;
+-                let elapsed = started.elapsed().as_secs_f64().max(0.001);
+-                // 字节/秒(本次会话均速:续传补入的字节不计,避免虚高)
+-                let speed = chunk.downloaded.saturating_sub(session_base.get()) as f64 / elapsed;
+-                let remaining = (chunk.total.saturating_sub(chunk.downloaded)) as f64;
+-                let eta_secs = if speed > 0.0 {
+-                    (remaining / speed) as u64
+-                } else {
+-                    0
+-                };
+-                let eta_text = if eta_secs >= 60 {
+-                    format!("约剩 {} 分 {} 秒", eta_secs / 60, eta_secs % 60)
+-                } else {
+-                    format!("约剩 {} 秒", eta_secs)
+-                };
+-                emit_progress(
+-                    window,
+-                    pct as u8,
+-                    &format!(
+-                        "{}：已下载 {}/{} MB · {:.1} MB/s · {}",
+-                        label,
+-                        chunk.downloaded / 1_048_576,
+-                        chunk.total / 1_048_576,
+-                        speed / 1_048_576.0,
+-                        eta_text
+-                    ),
+-                );
+-            }
+-        },
+-    )?;
+-    emit_progress(window, end_pct, label);
++    let host = app_download_host(window.app_handle());
++    let mut said: Option<(Stage, Instant)> = None;
++    download::download(job, &host, &mut |p| {
++        if said.is_some_and(|(stage, at)| stage == p.stage && at.elapsed().as_millis() < 900) {
++            return;
++        }
++        said = Some((p.stage, Instant::now()));
++        let (text, known) = progress_text(label, p);
++        if known {
++            let ratio = p.done as f64 / p.total as f64;
++            let pct = band.0 as f64 + (band.1 - band.0) as f64 * ratio;
++            emit_progress(window, pct as u8, &text);
++        } else {
++            emit_indeterminate_progress(window, band.0, &text);
++        }
++    })
++    .map_err(|err| {
++        let text = download_failure_text(label, &err);
++        anyhow::Error::new(err).context(text)
++    })?;
++    emit_progress(window, band.1, label);
+     Ok(())
+ }
+ 
+-pub(crate) fn wrap_download_error(label: &str, url: &str, err: anyhow::Error) -> anyhow::Error {
+-    let details = format!("{err:#}");
+-    let lower = details.to_ascii_lowercase();
+-    let summary = if lower.contains("tls handshake eof") {
+-        format!(
+-            "{}失败：已自动重试 {} 次，但和 GitHub 建立安全连接时仍被中断。请稍后重试，或切换更稳定的网络后再试。",
+-            label, DOWNLOAD_MAX_ATTEMPTS
+-        )
+-    } else if lower.contains("timed out") || lower.contains("timeout") {
+-        format!(
+-            "{}失败：已自动重试 {} 次，但下载仍然超时。请稍后重试，或切换更稳定的网络后再试。",
+-            label, DOWNLOAD_MAX_ATTEMPTS
+-        )
+-    } else if lower.contains("dns")
+-        || lower.contains("failed to lookup")
+-        || lower.contains("name or service not known")
+-        || lower.contains("nodename nor servname")
+-    {
+-        format!(
+-            "{}失败：已自动重试 {} 次，但当前网络无法稳定解析 GitHub 地址。请检查网络或代理设置后再试。",
+-            label, DOWNLOAD_MAX_ATTEMPTS
+-        )
+-    } else {
+-        format!(
+-            "{}失败：已自动重试 {} 次仍未完成。请稍后重试；如果反复失败，请优先检查当前网络是否能访问 GitHub。",
+-            label, DOWNLOAD_MAX_ATTEMPTS
+-        )
+-    };
+-    anyhow!("{summary}\n下载地址: {url}\n原始错误: {details}")
+-}
+-
+ /// 启动期 best-effort 清扫:更新下载的临时文件带时间戳后缀(每次新名),进程中途被杀时遗留
+ /// 在系统临时目录累积。删 24h 前的本应用模式文件;失败静默(清扫绝不影响启动)。
+ pub(crate) fn sweep_stale_tmp_downloads() {

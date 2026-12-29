@@ -1,7 +1,17 @@
 diff --git a/Horosa_Desktop_Installer/src-tauri/src/runtime_archive.rs b/Horosa_Desktop_Installer/src-tauri/src/runtime_archive.rs
 --- a/Horosa_Desktop_Installer/src-tauri/src/runtime_archive.rs
 +++ b/Horosa_Desktop_Installer/src-tauri/src/runtime_archive.rs
-@@ -502,7 +502,7 @@
+@@ -316,7 +316,8 @@
+         inner: file,
+         count: read_count.clone(),
+     };
+-    let gz = flate2::read::GzDecoder::new(counting);
++    // 归档可以由许多 gzip 段接成(Linux 的运行环境就是)
++    let gz = flate2::read::MultiGzDecoder::new(counting);
+     let mut archive = tar::Archive::new(gz);
+     let pool = if concurrency > 1 {
+         Some(WriterPool::new(concurrency))
+@@ -502,7 +503,7 @@
  
  /// 外部 /usr/bin/tar 解压(历史行为原样保留,native 的回退路径)。
  pub(crate) fn tar_extract_external(archive: &Path, dest: &Path, strip1: bool) -> Result<()> {

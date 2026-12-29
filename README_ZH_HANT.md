@@ -50,7 +50,7 @@
 
 **本儲存庫是星闕的 Linux 發行版。** 功能與 [macOS 版](https://github.com/Horace-Maxwell/Horosa-MacOS) 同一套原始碼、同一版本號，本儲存庫在其上加一層 Linux 適配（系統路徑、連接埠探測、通知、檔案管理器、選單列與快速鍵、介面裡的系統說法、執行環境佈局等），並負責打出 AppImage / deb / rpm 與 Linux 執行環境包。
 
-- **當前版本**：3.18.0（執行環境 `3.18.0-runtime1`），跟隨 macOS 版發版
+- **當前版本**：3.18.0（執行環境 `3.18.0-runtime2`），跟隨 macOS 版發版
 - **平台**：Linux x86_64 與 arm64（aarch64），glibc 2.35+（Ubuntu 22.04 / Debian 12 / Fedora 37 及更新），需要 WebKitGTK 4.1
 - **安裝檔**：AppImage（任意發行版）· deb（Ubuntu / Debian / Mint）· rpm（Fedora / openSUSE）
 - **介面語言**：簡體中文 · 繁體中文 · English · 日本語
@@ -395,7 +395,7 @@ sudo zypper install --allow-unsigned-rpm ./Horosa-Desktop-linux-x64.rpm     # op
 | 安裝檔 | 簽章公證的 `.pkg`（離線全量） | AppImage / deb / rpm（桌面殼）+ 首次啟動時下載執行環境 |
 | 執行環境位置 | `/Users/Shared/Horosa` 或使用者目錄 | `~/.local/share/com.horacedong.horosa/runtime/current` |
 | 應用自更新 | 應用內下載並替換 | 提示有新版本，到 Releases 下載新包替換 |
-| 執行環境更新 | 按部件增量更新 | 換上新版桌面包後，首次啟動自動下載對應版本的執行環境 |
+| 執行環境更新 | 按部件增量更新 | 換上新版桌面包後，首次啟動核對本機已有的元件，只下載變了的部分 |
 | 開啟連結 / 檔案 | `open` | `xdg-open`（跟隨系統預設程式） |
 | 系統通知 | 通知中心 | `notify-send`（libnotify） |
 | API 金鑰存放 | 系統鑰匙圈 | 系統金鑰環（GNOME Keyring / KWallet）；沒有金鑰環服務時不加密，存在應用資料目錄 |
@@ -500,7 +500,10 @@ UPSTREAM.json          當前 app/ 對應的 macOS tag 與 commit
 不需要。首次啟動下載的執行環境包裡自帶獨立的 Python 3.12 與精簡 JRE 17。
 
 **首次啟動一直停在「準備本機元件」？**
-它在下載約 650 MB 的執行環境包，進度條會顯示百分比；網路中斷會自動重試並從中斷處續傳。仍失敗時可在選單「診斷」裡匯出診斷包。
+它在下載約 650 MB 的執行環境包，進度條會顯示百分比。斷線會自動重連，已下載的一直保留；關掉星闕、重新開機後再打開，也從原處接著下載。系統或桌面設定裡配的代理會自動使用。連續 3 分鐘收不到資料時會停下來，給出三個選擇：繼續下載、用瀏覽器下載、選擇已下好的檔案。
+
+**下載總是失敗，或者這台電腦沒有網路？**
+用瀏覽器或另一台電腦從 [3.18.0-runtime2 的發布頁](https://github.com/Horace-Maxwell/Horosa-Linux/releases/tag/v3.18.0-runtime2) 下載 `horosa-runtime-linux-x64.tar.gz`（ARM 電腦下載 `arm64` 那個，不用解壓縮），放進這台電腦的「下載」資料夾再打開星闕，會自動找到並核對；放在別處就在下載失敗的那一頁點「選擇已下好的檔案」。仍有問題時可在選單「診斷」裡匯出診斷包，裡面有每次斷線的原因。
 
 **介面白畫面、閃爍或渲染異常？**
 多見於部分 NVIDIA 驅動 + Wayland。只有一塊 NVIDIA 顯示卡（專有驅動）的機器，星闕啟動時已經自動加上下面第一個開關；其餘機器可以先試著這樣啟動，看是否改善：

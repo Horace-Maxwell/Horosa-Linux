@@ -1,7 +1,31 @@
 diff --git a/Horosa_Desktop_Installer/src-tauri/src/bootstrap.rs b/Horosa_Desktop_Installer/src-tauri/src/bootstrap.rs
 --- a/Horosa_Desktop_Installer/src-tauri/src/bootstrap.rs
 +++ b/Horosa_Desktop_Installer/src-tauri/src/bootstrap.rs
-@@ -109,7 +109,7 @@
+@@ -16,6 +16,14 @@
+ /// 单飞:启动 / 修复 / 更新引导仍在进行时不再并发第二条 —— 两条引导线程会各自 stop_runtime 互杀、
+ /// 两次 emit_ready 抢导航(提前导航后页面里的「重启后端」按钮 15 s 就出现,更新后首启常在此窗口内)。
+ pub(crate) fn trigger_reinstall(app: AppHandle) -> std::result::Result<(), &'static str> {
++    start_bootstrap_again(app, true)
++}
++
++/// 再走一遍启动。`force` = 重建本机组件;false = 接着上次没做完的(下载从断点继续)。
++pub(crate) fn start_bootstrap_again(
++    app: AppHandle,
++    force: bool,
++) -> std::result::Result<(), &'static str> {
+     let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) else {
+         return Err("主窗口不可用");
+     };
+@@ -28,7 +36,7 @@
+     thread::spawn(move || {
+         let outcome = {
+             let _inflight = ReinstallInflightGuard;
+-            runtime_bootstrap(app_handle.clone(), win.clone(), true)
++            runtime_bootstrap(app_handle.clone(), win.clone(), force)
+         };
+         match outcome {
+             Ok(session) => {
+@@ -109,7 +117,7 @@
      if !paths.stop_script.exists() {
          return;
      }
@@ -10,7 +34,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/bootstrap.rs b/Horosa_Deskto
      command
          .arg(&paths.stop_script)
          .current_dir(paths.runtime_dir.join("Horosa-Web"))
-@@ -127,11 +127,25 @@
+@@ -127,11 +135,25 @@
      if !claim_exit_cleanup() {
          return;
      }
@@ -36,7 +60,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/bootstrap.rs b/Horosa_Deskto
      if let Some(state) = app.try_state::<AppState>() {
          if let Ok(mut shutdown) = state.web_shutdown.lock() {
              if let Some(flag) = shutdown.take() {
-@@ -220,6 +234,7 @@
+@@ -220,6 +242,7 @@
      // 启动健康看门狗:连续 2 次未达 ready → 自动回滚 previous 槽(更新到坏版本的自愈)。
      if let Some(health_path) = launch_health_path(&app) {
          let pending = launch_health_note_start(&health_path);
@@ -44,7 +68,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/bootstrap.rs b/Horosa_Deskto
          if pending > WATCHDOG_ROLLBACK_THRESHOLD && !force_runtime_install {
              let mut roots = vec![shared_runtime_root()];
              if let Ok(user_root) = user_runtime_root(&app) {
-@@ -268,25 +283,37 @@
+@@ -268,25 +291,37 @@
      // 并先收掉本进程上一台静态服务器;首次引导没有旧会话,按 38991 起的阶梯选口。
      let previous_web_port = current_session_snapshot(&app).map(|s| s.web_port);
      let preferred_web_port = previous_web_port.unwrap_or(DEFAULT_FRONTEND_PORT);
@@ -98,7 +122,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/bootstrap.rs b/Horosa_Deskto
  
      ledger_mark(
          "rust.ports_chosen",
-@@ -359,7 +386,7 @@
+@@ -359,7 +394,7 @@
          && std::env::var("HOROSA_EARLY_NAV")
              .map(|v| v != "0")
              .unwrap_or(true);
@@ -107,7 +131,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/bootstrap.rs b/Horosa_Deskto
          ledger_mark(
              "rust.early_nav",
              Some(serde_json::json!({
-@@ -389,6 +416,10 @@
+@@ -389,6 +424,10 @@
          skip_mongo_ping,
          fast_path_enabled,
      ) {
@@ -118,7 +142,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/bootstrap.rs b/Horosa_Deskto
          clear_runtime_fast_path_marker(&paths.runtime_dir);
          if first_launch_after_update {
              emit_status(&window, "更新后的第一次启动正在自动复检服务，请稍候…");
-@@ -504,7 +535,7 @@
+@@ -504,7 +543,7 @@
      std::panic::set_hook(Box::new(move |info| {
          if let Some((script, cwd)) = PANIC_STOP_SCRIPT.get() {
              if script.exists() {

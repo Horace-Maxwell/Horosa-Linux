@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # 星阙 Linux 全量构建:适配层校验 → 前端 → 后端 jar → 运行时包 → 桌面安装包(deb + rpm + AppImage)。按本机架构出 x64 或 arm64。
 # 产物都在 dist/:
-#   horosa-runtime-linux-<架构>.tar.gz(+ .sha256)        运行时(首启下载解压到 ~/.local/share/Horosa/runtime/current)
+#   horosa-runtime-linux-<架构>.tar.gz(+ .sha256)        运行时(首启下载,装到 ~/.local/share/com.horacedong.horosa/runtime/current)
+#   horosa-runtime-linux-<架构>.json                      上面那份的大小、sha256、文件清单的位置;打进安装包,发布时也用来写更新清单
 #   Horosa-Desktop-linux-<架构>.deb / .rpm / .AppImage   桌面壳(<架构> = x64 或 arm64)
 #
 #   bash packaging/build_linux.sh                  全量
-#   bash packaging/build_linux.sh --skip-runtime   只重打桌面壳(运行时没变时)
+#   bash packaging/build_linux.sh --skip-runtime   只重打桌面壳(运行时没变时,dist/ 里要有它的 .json)
 #
 # 需要:Node 18+ / npm、Rust(cargo)、gcc、curl、rsync、patch,以及 Tauri 的系统开发包:
 #   sudo apt install libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev patchelf file ibus-gtk3 fcitx5-frontend-gtk3
@@ -78,13 +79,23 @@ say "5/5 桌面安装包(deb + rpm + AppImage)"
 bash "${PACKAGING_DIR}/check_install_metadata.sh"
 # AppStream 元数据由上面这条自己校验(appstreamcli 在时);不让 appimagetool 用打包机上的旧版 appstreamcli 再验一遍
 export NO_APPSTREAM=1 LDAI_NO_APPSTREAM=1
-(cd "${INSTALLER}" && npm ci --no-audit --no-fund && npx tauri build --bundles deb,rpm,appimage)
+# 安装包里带着运行时的校验信息:首启照它核对下载的内容,也照它认用户自己下好的文件
+RUNTIME_FACTS="${DIST}/horosa-runtime-linux-${HOROSA_ARCH_TAG}.json"
+python3 - "${RUNTIME_FACTS}" "${INSTALLER}/config/release_config.linux.json" <<'PY' || die "运行时的校验信息缺失或版本不对:${RUNTIME_FACTS}"
+import json, sys
+facts, config = (json.load(open(path, encoding="utf-8")) for path in sys.argv[1:])
+assert facts["version"] == config["runtimeVersion"], f"{facts['version']} != {config['runtimeVersion']}"
+PY
+(cd "${INSTALLER}" && npm ci --no-audit --no-fund && npx tauri build --bundles deb,rpm,appimage \
+  --config "{\"bundle\":{\"resources\":{\"${RUNTIME_FACTS}\":\"config/runtime_asset.json\"}}}")
 VERSION="$(python3 -c "import json;print(json.load(open('${INSTALLER}/package.json'))['version'])")"
 BUNDLE="${INSTALLER}/src-tauri/target/release/bundle"
 
 # 打包机的旧 libwayland-client 配新系统的 NVIDIA EGL Wayland 驱动会段错误;跑 GTK3 的桌面都自带它,用系统的
 APPDIR="$(ls -d "${BUNDLE}"/appimage/*.AppDir 2>/dev/null | head -1)"
 [ -n "${APPDIR}" ] || die "找不到 AppImage 的 AppDir"
+cmp -s "${RUNTIME_FACTS}" "${APPDIR}/usr/lib/horosa/config/runtime_asset.json" || die "安装包里没有运行时的校验信息"
+# 打包机的旧 libwayland-client 配新系统的 NVIDIA EGL Wayland 驱动会段错误;跑 GTK3 的桌面都自带它,用系统的
 rm -f "${APPDIR}"/usr/lib/libwayland-*.so*
 [ -z "$(ls "${APPDIR}"/usr/lib/libwayland-* 2>/dev/null)" ] || die "libwayland 没删干净"
 # AppImage 只加载包里的输入法模块(宿主的多半要更新的 GLib):缺了就打不出中文

@@ -2,6 +2,7 @@
 
 mod direct_start;
 mod environment;
+mod file_dialog;
 #[cfg(target_os = "linux")]
 mod fonts;
 mod guard;
@@ -10,6 +11,7 @@ mod launch;
 mod menu;
 mod placement;
 mod process;
+mod proxy;
 #[cfg(target_os = "linux")]
 mod report_pdf;
 #[cfg(target_os = "linux")]
@@ -22,11 +24,13 @@ mod webview;
 
 pub(crate) use direct_start::*;
 pub(crate) use environment::*;
+pub(crate) use file_dialog::pick_file;
 pub(crate) use language::*;
 pub(crate) use launch::*;
 pub(crate) use menu::*;
 pub(crate) use placement::*;
 pub(crate) use process::*;
+pub(crate) use proxy::*;
 #[cfg(target_os = "linux")]
 pub(crate) use report_pdf::render_report_pdf;
 #[cfg(target_os = "linux")]
@@ -61,6 +65,15 @@ pub(crate) fn default_shared_assets_root() -> PathBuf {
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
             .unwrap_or_else(|| PathBuf::from("/tmp"))
             .join("Horosa")
+    }
+}
+
+/// Linux 的桌面程序由用户自己换包,清单只用来知道有没有新版本:不进「下载并替换软件」那条路;
+/// 运行环境跟着桌面程序走(它启动时自己补齐),不单独提示。
+pub(crate) fn apply_platform_update_policy(plan: &mut UpdatePlan) {
+    if cfg!(target_os = "linux") {
+        plan.notify_only = true;
+        plan.runtime_version = None;
     }
 }
 

@@ -1,6 +1,7 @@
 //! 检查更新:节流、对话框、说明摘要与运行时更新决策。
 
 use super::*;
+use crate::download;
 
 pub(crate) fn open_release_page(app: &AppHandle) -> Result<()> {
     let config = load_release_config(app)?;
@@ -176,8 +177,7 @@ fn check_for_updates_inner(
     stopped: &AtomicBool,
     busy: &mut Option<BootstrapBusyGuard>,
 ) -> Result<()> {
-    let client = build_github_client(90)?;
-    let plan = resolve_update_plan(&client, &app)?;
+    let plan = resolve_update_plan(&app)?;
     // 手动检查不受节流,但成功同样计入节流窗
     write_update_check_stamp(&app);
     let current = Version::parse(env!("CARGO_PKG_VERSION"))?;
@@ -347,54 +347,27 @@ fn check_for_updates_inner(
 
     let zip_path = cached_app_update_path(&app, &load_release_config(&app)?)?;
     if app_should_update {
+        let job = plan.app_job(&zip_path);
         if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
             emit_status(&window, "正在下载桌面更新包…");
-            download_with_progress(&window, &plan.app_url, &zip_path, 12, 52, "下载桌面更新包")?;
-            emit_status(&window, "桌面更新包下载完成，正在校验…");
+            download_with_progress(&window, &job, (12, 52), "下载桌面更新包")?;
         } else {
-            // 无主窗口分支:同走断点续传下载核(原为裸 io::copy,零重试零续传零原子性)。
-            download_resumable_once(
-                &plan.app_url,
-                &zip_path,
-                download_resume_enabled(),
-                |_, _| {},
-                |_| {},
-            )?;
+            download::download(&job, &app_download_host(&app), &mut |_| {})?;
         }
-        verify_sha256(&zip_path, plan.app_sha256.as_deref(), "桌面更新包")?;
     }
 
     let mut runtime_archive_path = None;
     if runtime_should_update {
         if let Some(runtime_url) = plan.runtime_url.as_ref() {
             let runtime_path = cached_runtime_archive_path(&app, &load_release_config(&app)?)?;
+            let job = plan.runtime_job(runtime_url, &runtime_path);
             if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
                 emit_status(&window, "正在下载本机组件更新…");
-                download_with_progress(
-                    &window,
-                    runtime_url,
-                    &runtime_path,
-                    if app_should_update { 56 } else { 18 },
-                    88,
-                    "下载本机组件更新",
-                )?;
-                emit_status(&window, "本机组件更新下载完成，正在校验…");
-            } else {
-                let client = build_github_client(900)?;
-                let mut response = client.get(runtime_url).send()?.error_for_status()?;
-                if let Some(parent) = runtime_path.parent() {
-                    ensure_dir(parent)?;
-                }
-                let mut file = File::create(&runtime_path)?;
-                std::io::copy(&mut response, &mut file)?;
-            }
-            verify_sha256(
-                &runtime_path,
-                plan.runtime_sha256.as_deref(),
-                "运行环境更新包",
-            )?;
-            if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
+                let from = if app_should_update { 56 } else { 18 };
+                download_with_progress(&window, &job, (from, 88), "下载本机组件更新")?;
                 emit_progress(&window, 90, "本机组件更新已校验");
+            } else {
+                download::download(&job, &app_download_host(&app), &mut |_| {})?;
             }
             runtime_archive_path = Some(runtime_path);
         }
@@ -701,16 +674,9 @@ pub(crate) fn run_auto_update_check(app: &AppHandle) {
             return;
         }
     }
-    let client = match build_github_client(90) {
-        Ok(c) => c,
-        Err(err) => {
-            // manifest 不可达:staged 留档下次再验(不复用不删除)
-            note_auto_check_failure(app, &err);
-            return;
-        }
-    };
-    let plan = match resolve_update_plan(&client, app) {
+    let plan = match resolve_update_plan(app) {
         Ok(p) => p,
+        // manifest 不可达:staged 留档下次再验(不复用不删除)
         Err(err) => {
             note_auto_check_failure(app, &err);
             return;
@@ -815,8 +781,7 @@ pub(crate) fn update_check_silent(
     app: AppHandle,
 ) -> std::result::Result<UpdateAvailability, String> {
     (|| -> Result<UpdateAvailability> {
-        let client = build_github_client(90)?;
-        let plan = resolve_update_plan(&client, &app)?;
+        let plan = resolve_update_plan(&app)?;
         // 前端手动检查同样计入节流窗
         write_update_check_stamp(&app);
         let current = Version::parse(env!("CARGO_PKG_VERSION"))?;

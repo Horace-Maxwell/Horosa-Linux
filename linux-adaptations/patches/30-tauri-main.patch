@@ -1,7 +1,19 @@
 diff --git a/Horosa_Desktop_Installer/src-tauri/src/main.rs b/Horosa_Desktop_Installer/src-tauri/src/main.rs
 --- a/Horosa_Desktop_Installer/src-tauri/src/main.rs
 +++ b/Horosa_Desktop_Installer/src-tauri/src/main.rs
-@@ -48,6 +48,7 @@
+@@ -4,7 +4,6 @@
+ use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+ use base64::Engine as _;
+ use mime_guess::from_path;
+-use reqwest::blocking::Client;
+ use rfd::{AsyncFileDialog, FileDialog};
+ use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
+ use semver::Version;
+@@ -45,9 +44,11 @@
+ mod config;
+ mod desktop_io;
+ mod diagnostics;
++mod download;
  mod edition;
  mod ledger;
  mod notify;
@@ -37,7 +49,15 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/main.rs b/Horosa_Desktop_Ins
      }
      configure_macos_native_window_restoration();
      register_panic_runtime_cleanup();
-@@ -234,8 +242,13 @@
+@@ -218,6 +226,7 @@
+             update_install_and_restart,
+             copy_text_to_clipboard_command,
+             open_external_url_command,
++            choose_runtime_archive_command,
+             set_shell_script_command,
+             get_shell_script_command,
+             get_backend_endpoints,
+@@ -234,8 +243,13 @@
          ]))
          .setup(|app| {
              let app_handle = app.handle().clone();
@@ -51,7 +71,15 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/main.rs b/Horosa_Desktop_Ins
              if shell_script() != ShellScript::Hans {
                  if let Ok(menu) = build_menu(&app_handle) {
                      let _ = app_handle.set_menu(menu);
-@@ -468,6 +481,8 @@
+@@ -293,6 +307,7 @@
+                 build_main_window(&app_handle, &main_state)?
+             };
+             apply_main_window_launch_state(&window, &main_state);
++            platform::keep_local_requests_direct(&window);
+             // 外部智能体连接:清扫陈旧端点文件;页面总开关与子开关皆开(且未被 HOROSA_MCP_SERVER=0 否决)才起监听
+             {
+                 let prefs = load_preferences(&app_handle);
+@@ -468,6 +483,8 @@
                  let _ = adjust_window_zoom(app, -ZOOM_STEP);
              } else if id == MENU_ZOOM_RESET {
                  let _ = set_window_zoom(app, DEFAULT_ZOOM);
@@ -60,7 +88,7 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/main.rs b/Horosa_Desktop_Ins
              } else if let Some(command) = page_command_of_menu_id(id.as_ref()) {
                  run_page_command(app, command);
              }
-@@ -476,6 +491,11 @@
+@@ -476,6 +493,11 @@
          .expect("error while running 星阙 desktop shell")
          .run(|app, event| match event {
              RunEvent::WindowEvent { label, event, .. } => {

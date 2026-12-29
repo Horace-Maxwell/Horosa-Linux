@@ -4,7 +4,6 @@ use anyhow::{anyhow, Context, Result};
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
 use mime_guess::from_path;
-use reqwest::blocking::Client;
 use rfd::{AsyncFileDialog, FileDialog};
 use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
 use semver::Version;
@@ -45,6 +44,7 @@ mod bootstrap;
 mod config;
 mod desktop_io;
 mod diagnostics;
+mod download;
 mod edition;
 mod ledger;
 mod notify;
@@ -226,6 +226,7 @@ fn main() {
             update_install_and_restart,
             copy_text_to_clipboard_command,
             open_external_url_command,
+            choose_runtime_archive_command,
             set_shell_script_command,
             get_shell_script_command,
             get_backend_endpoints,
@@ -306,6 +307,7 @@ fn main() {
                 build_main_window(&app_handle, &main_state)?
             };
             apply_main_window_launch_state(&window, &main_state);
+            platform::keep_local_requests_direct(&window);
             // 外部智能体连接:清扫陈旧端点文件;页面总开关与子开关皆开(且未被 HOROSA_MCP_SERVER=0 否决)才起监听
             {
                 let prefs = load_preferences(&app_handle);

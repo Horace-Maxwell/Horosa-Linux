@@ -74,6 +74,11 @@ NO_COLOR.'
   M_LATEST="latest release"
   M_DOWNLOADING="Downloading %s"
   M_DOWNLOAD_FAILED="Download failed: %s"
+  M_RECONNECT_KEPT="Connection lost. Reconnecting; the %s MB already downloaded is kept."
+  M_RECONNECT="Connection lost. Reconnecting…"
+  M_OFFLINE="No data arrived for 3 minutes, so the download stopped: %s"
+  M_OFFLINE_HINT="Check the network or proxy settings and run this again. Or download %s and %s with a browser, put both in one folder, and run: sh install.sh --from FOLDER"
+  M_SUM_AGAIN="The file does not match the published checksum. Downloading it once more."
   M_NOT_IN_DIR="%s is not in %s"
   M_VERIFYING="Verifying checksum"
   M_SUM_MISSING="The checksum file has no entry for %s"
@@ -141,6 +146,11 @@ deb（Debian / Ubuntu / Mint）、rpm（Fedora / openSUSE），其余发行版�
   M_LATEST="最新版"
   M_DOWNLOADING="正在下载 %s"
   M_DOWNLOAD_FAILED="下载失败：%s"
+  M_RECONNECT_KEPT="连接断开，正在重新连接；已下载的 %s MB 会保留。"
+  M_RECONNECT="连接断开，正在重新连接…"
+  M_OFFLINE="连续 3 分钟收不到数据，下载停在这里：%s"
+  M_OFFLINE_HINT="检查网络或代理设置后再运行一次；也可以用浏览器下好 %s 和 %s，放进同一个文件夹，运行：sh install.sh --from 文件夹"
+  M_SUM_AGAIN="文件和发布的校验和对不上，重新下载一次。"
   M_NOT_IN_DIR="%s 不在 %s 里"
   M_VERIFYING="正在校验文件"
   M_SUM_MISSING="校验和文件里没有 %s 这一项"
@@ -208,6 +218,11 @@ deb（Debian / Ubuntu / Mint）、rpm（Fedora / openSUSE），其餘發行版�
   M_LATEST="最新版"
   M_DOWNLOADING="正在下載 %s"
   M_DOWNLOAD_FAILED="下載失敗：%s"
+  M_RECONNECT_KEPT="連線中斷，正在重新連線；已下載的 %s MB 會保留。"
+  M_RECONNECT="連線中斷，正在重新連線…"
+  M_OFFLINE="連續 3 分鐘收不到資料，下載停在這裡：%s"
+  M_OFFLINE_HINT="檢查網路或代理設定後再執行一次；也可以用瀏覽器下載好 %s 和 %s，放進同一個資料夾，執行：sh install.sh --from 資料夾"
+  M_SUM_AGAIN="檔案和發布的校驗碼不符，重新下載一次。"
   M_NOT_IN_DIR="%s 不在 %s 裡"
   M_VERIFYING="正在驗證檔案"
   M_SUM_MISSING="校驗碼檔案裡沒有 %s 這一項"
@@ -276,6 +291,11 @@ rpm（Fedora / openSUSE）、それ以外（Arch を含む）は AppImage です
   M_LATEST="最新版"
   M_DOWNLOADING="%s をダウンロードしています"
   M_DOWNLOAD_FAILED="ダウンロードに失敗しました：%s"
+  M_RECONNECT_KEPT="接続が切れました。再接続しています。ダウンロード済みの %s MB はそのまま残ります。"
+  M_RECONNECT="接続が切れました。再接続しています…"
+  M_OFFLINE="3 分間データを受信できなかったため、ダウンロードを中止しました：%s"
+  M_OFFLINE_HINT="ネットワークやプロキシの設定を確認して、もう一度実行してください。ブラウザで %s と %s をダウンロードして同じフォルダに置き、sh install.sh --from フォルダ を実行することもできます。"
+  M_SUM_AGAIN="公開されているチェックサムと一致しません。もう一度ダウンロードします。"
   M_NOT_IN_DIR="%s が %s にありません"
   M_VERIFYING="ファイルを検証しています"
   M_SUM_MISSING="チェックサムのファイルに %s がありません"
@@ -653,21 +673,86 @@ fetch() {
     say "$M_DRY" "$f_url"
     return
   fi
+  download "$f_url" "$2"
+}
+
+# download URL FILE — picks up where it stopped after a dropped or dead connection. It gives up only on an
+# error that retrying cannot fix, or after 3 minutes in which no attempt got further than the best one so far.
+download() {
+  DL_BAR=""
   if have curl; then
-    f_progress="-sS"
-    [ -t 2 ] && f_progress="--progress-bar"
-    curl -fL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 "$f_progress" -o "$2" "$f_url" ||
-      die "$M_DOWNLOAD_FAILED" "$f_url"
+    DL_TOOL=curl
+    DL_BAR="-sS"
+    [ -t 2 ] && DL_BAR="--progress-bar"
   elif have wget; then
-    f_quiet="-q"
-    [ -t 2 ] && f_quiet="-q --show-progress"
-    # shellcheck disable=SC2086
-    wget --https-only --tries=3 $f_quiet -O "$2" "$f_url" || die "$M_DOWNLOAD_FAILED" "$f_url"
+    DL_TOOL=wget
+    d_help=$(wget --help 2>&1) || true
+    # GNU wget and wget2 can stay on https; the BusyBox one cannot
+    case "$d_help" in *--https-only*) ;; *) die "$M_NEED_DOWNLOADER" ;; esac
+    DL_BAR="-q"
+    case "$d_help" in *--show-progress*) [ -t 2 ] && DL_BAR="-q --show-progress" ;; esac
   else
     die "$M_NEED_DOWNLOADER"
   fi
+  d_best=0 d_quiet=0 d_wait=1
+  while :; do
+    d_start=$(date +%s)
+    d_result=0
+    "try_$DL_TOOL" "$1" "$2" || d_result=$?
+    [ "$d_result" -ne 0 ] || return 0
+    [ "$d_result" -ne 2 ] || die "$M_DOWNLOAD_FAILED" "$1"
+    d_size=0
+    [ ! -f "$2" ] || d_size=$(wc -c <"$2")
+    if [ "$d_size" -gt "$d_best" ]; then
+      d_best=$d_size d_quiet=0 d_wait=1
+    else
+      # one attempt cannot be silent for longer than this; more means the computer was asleep
+      d_took=$(($(date +%s) - d_start))
+      [ "$d_took" -le 50 ] || d_took=50
+      d_quiet=$((d_quiet + d_took + d_wait))
+    fi
+    if [ "$d_quiet" -ge 180 ]; then
+      warn "$M_OFFLINE" "$1"
+      die "$M_OFFLINE_HINT" "$PKG_FILE" "$SUMS_FILE"
+    fi
+    if [ "$d_size" -ge 1000000 ]; then
+      warn "$M_RECONNECT_KEPT" "$((d_size / 1000000))"
+    else
+      warn "$M_RECONNECT"
+    fi
+    sleep "$d_wait"
+    [ "$d_wait" -ge 8 ] || d_wait=$((d_wait * 2))
+  done
 }
 
+# One attempt: 0 = complete, 1 = try again, 2 = trying again will not help.
+try_curl() {
+  t_code=$(curl -fL --proto '=https' --tlsv1.2 --connect-timeout 20 --speed-limit 1 --speed-time 20 \
+    -C - -w '%{http_code}' "$DL_BAR" -o "$2" "$1") && return 0
+  case "$?:$t_code" in
+    22:416) return 0 ;; # nothing left to send; the checksum decides
+    22:404 | 22:410 | [123]:* | 23:* | 60:* | 77:*) return 2 ;;
+    33:*) rm -f "$2" ;; # the server cannot resume
+  esac
+  return 1
+}
+
+try_wget() {
+  t_code=0
+  # shellcheck disable=SC2086
+  wget --https-only --tries=1 --dns-timeout=20 --connect-timeout=20 --read-timeout=20 -c $DL_BAR -O "$2" "$1" || t_code=$?
+  case "$t_code" in
+    0) return 0 ;;
+    3 | 5) return 2 ;;
+    8)
+      t_reply=$(wget --https-only --tries=1 --timeout=20 --spider --server-response "$1" 2>&1) && return 1
+      case "$t_reply" in *" 404 "* | *" 410 "*) return 2 ;; esac
+      ;;
+  esac
+  return 1
+}
+
+# verify first|again
 verify() {
   step "$M_VERIFYING"
   if [ "$DRY_RUN" = 1 ] && [ -z "$FROM_DIR" ]; then
@@ -685,7 +770,15 @@ verify() {
   [ -n "$v_want" ] || die "$M_SUM_MISSING" "$PKG_FILE"
   v_got=$(sha256sum "$TMP/$PKG_FILE")
   v_got=${v_got%% *}
-  [ "$v_want" = "$v_got" ] || die "$M_SUM_BAD" "$PKG_FILE"
+  if [ "$v_want" != "$v_got" ]; then
+    { [ -z "$FROM_DIR" ] && [ "$1" = first ]; } || die "$M_SUM_BAD" "$PKG_FILE"
+    warn "$M_SUM_AGAIN"
+    rm -f "$TMP/$PKG_FILE" "$TMP/$SUMS_FILE"
+    fetch "$SUMS_FILE" "$TMP/$SUMS_FILE"
+    fetch "$PKG_FILE" "$TMP/$PKG_FILE"
+    verify again
+    return
+  fi
   ok "$M_SUM_OK"
 }
 
@@ -898,7 +991,7 @@ do_install() {
 
   fetch "$SUMS_FILE" "$TMP/$SUMS_FILE"
   fetch "$PKG_FILE" "$TMP/$PKG_FILE"
-  verify
+  verify first
 
   LAUNCH_CMD="" PATH_HINT=""
   case "$FORMAT" in

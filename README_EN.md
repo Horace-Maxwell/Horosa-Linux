@@ -49,7 +49,7 @@ The goal: **stop hopping between a dozen single-purpose web chart calculators, a
 
 **This repository is the Linux distribution of Horosa.** It is the same source and the same version number as the [macOS edition](https://github.com/Horace-Maxwell/Horosa-MacOS), plus a Linux adaptation layer (system paths, port probing, notifications, file manager, menu bar and shortcuts, platform wording in the interface, runtime layout) and the packaging that produces the AppImage, deb, rpm and the Linux runtime.
 
-- **Current version**: 3.18.0 (runtime `3.18.0-runtime1`), tracking the macOS releases
+- **Current version**: 3.18.0 (runtime `3.18.0-runtime2`), tracking the macOS releases
 - **Platform**: Linux x86_64 and arm64 (aarch64), glibc 2.35+ (Ubuntu 22.04 / Debian 12 / Fedora 37 and newer), WebKitGTK 4.1
 - **Packages**: AppImage (any distribution) · deb (Ubuntu / Debian / Mint) · rpm (Fedora / openSUSE)
 - **Interface languages**: English · Simplified Chinese · Traditional Chinese · Japanese
@@ -433,7 +433,11 @@ Whether a patch is present is decided by whether it reverse-applies cleanly, not
 
 **Do I need Python or Java?** No — the runtime carries its own Python 3.12 and JRE 17.
 
-**Stuck at "preparing local components" on first launch?** It is downloading the ~650 MB runtime with resumable retries. If it keeps failing, export a diagnostics bundle from the menu.
+**Stuck at "preparing local components" on first launch?** It is downloading the ~650 MB runtime. A dropped connection is picked up again by itself and nothing already downloaded is lost, even if you quit Horosa or restart the computer. Proxies set in the environment or in the desktop settings are used automatically. If no data arrives for 3 minutes it stops and offers to continue, to download with your browser, or to choose a file you already have.
+
+**The download keeps failing, or this computer has no network?** Download `horosa-runtime-linux-x64.tar.gz` (`arm64` on ARM computers; do not unpack it) from the [3.18.0-runtime2 release page](https://github.com/Horace-Maxwell/Horosa-Linux/releases/tag/v3.18.0-runtime2) with a browser or on another computer, put it in this computer's Downloads folder and open Horosa: it is found and verified automatically. If it is somewhere else, use **Choose Downloaded File** on the page that reports the failed download. If it still does not work, export a diagnostics bundle from the menu; it records why each connection dropped.
+
+**What does an update download?** After you install a newer package, Horosa checks the components already on this computer and downloads only the parts that changed.
 
 **How do I change the interface language?** In Settings (top right), choose Simplified Chinese, Traditional Chinese, English or Japanese. The menu bar and system dialogs follow.
 

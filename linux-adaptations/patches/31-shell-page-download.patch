@@ -1,0 +1,125 @@
+diff --git a/Horosa_Desktop_Installer/web/app.js b/Horosa_Desktop_Installer/web/app.js
+--- a/Horosa_Desktop_Installer/web/app.js
++++ b/Horosa_Desktop_Installer/web/app.js
+@@ -175,8 +175,13 @@
+     reinstall_offline_package: '重新安装离线包',
+     open_diagnostics: '打开诊断中心',
+     reveal_data: '显示数据目录',
+-    reveal_runtime: '显示本机组件'
++    reveal_runtime: '显示本机组件',
++    continue_download: '继续下载',
++    download_in_browser: '用浏览器下载',
++    choose_runtime_file: '选择已下好的文件'
+   };
++  // 点了以后会重新开始准备:进度一动就收起出错面板
++  const RESTARTING_ACTIONS = ['reinstall_offline_package', 'continue_download', 'choose_runtime_file'];
+ 
+   const ASSET_STATE_LABELS = {
+     healthy: '可以复用',
+@@ -268,18 +273,23 @@
+   // 「接收中」——那一刻什么都没在接收,该词只在联网下载路径成立)。
+   //   下载路径(安装/更新/修复)→ 接收中
+   //   本机路径(离线/普通启动)→ 请稍候(此时在等本地服务就绪)
++  //   还没连上(或正在重新连接)→ 请稍候
++  let connecting = false;
+   function indeterminateLabel() {
++    if (connecting) return '请稍候';
+     return (currentMode === 'install' || currentMode === 'update' || currentMode === 'repair')
+       ? '接收中'
+       : '请稍候';
+   }
+   function indeterminateWhy() {
++    if (connecting) return '';
+     return indeterminateLabel() === '接收中'
+       ? '这一步算不出百分比，收完会自动继续。'
+       : '这一步算不出百分比，好了会自动进入。';
+   }
+   // 读屏用的完整说法(#phaseLabel 是 visually-hidden,只给辅助技术)
+   function indeterminateA11yLabel() {
++    if (connecting) return '正在连接';
+     return indeterminateLabel() === '接收中' ? '正在接收组件' : '正在启动本机服务';
+   }
+ 
+@@ -361,23 +371,28 @@
+     return retryActionKind === 'reinstall_offline_package' ? '重新安装离线包' : '重建本机组件';
+   }
+ 
+-  async function runRepairAction() {
++  // start 返回 false = 用户没选文件,什么都没开始
++  async function restart(start) {
+     retryPending = true;
+     try {
+-      if (retryActionKind === 'reinstall_offline_package') {
+-        await runLauncherAction('reinstall_offline_package');
+-      } else {
+-        await invoke('trigger_runtime_repair_command');
+-      }
++      if (await start() === false) retryPending = false;
+     } catch (error) {
+       retryPending = false;
+       throw error;
+     }
+   }
+ 
++  function runRepairAction() {
++    if (retryActionKind === 'reinstall_offline_package') return runLauncherAction(retryActionKind);
++    return restart(() => invoke('trigger_runtime_repair_command'));
++  }
++
+   async function runLauncherAction(action) {
+     if (!action) return;
+-    await invoke('perform_launcher_action', { action });
++    const run = () => (action === 'choose_runtime_file'
++      ? invoke('choose_runtime_archive_command')
++      : invoke('perform_launcher_action', { action }));
++    await (RESTARTING_ACTIONS.includes(action) ? restart(run) : run());
+   }
+ 
+   function setText(el, text) {
+@@ -390,7 +405,9 @@
+     retryActionKind = payload.kind === 'offline_repair_required' || payload.primaryAction === 'reinstall_offline_package'
+       ? 'reinstall_offline_package'
+       : 'repair_runtime';
+-    const failedStep = payload.kind === 'offline_repair_required' ? 2 : Math.max(1, activeStep);
++    const failedStep = payload.kind === 'offline_repair_required' || payload.recoveryKind === 'download_failed'
++      ? 2
++      : Math.max(1, activeStep);
+     applyTone('error');
+     setPanel('error');
+     retryPending = false;
+@@ -409,7 +426,8 @@
+     // 首选动作:载荷点名的优先;没点名就是重建 / 重装。另一个退为次要按钮,不重复。
+     primaryActionKind = payload.primaryAction || null;
+     primaryCtaLabel.textContent = primaryActionKind ? ACTION_LABELS[primaryActionKind] || '继续处理' : repairActionLabel();
+-    const repairIsPrimary = !primaryActionKind || (primaryActionKind === 'reinstall_offline_package' && retryActionKind === 'reinstall_offline_package');
++    // 没下完时重建也要先下同一份,不另给按钮
++    const repairIsPrimary = !primaryActionKind || payload.recoveryKind === 'download_failed' || (primaryActionKind === 'reinstall_offline_package' && retryActionKind === 'reinstall_offline_package');
+     recoveryPrimaryBtn.textContent = repairActionLabel();
+     recoveryPrimaryBtn.classList.toggle('hidden', repairIsPrimary);
+     recoverySecondaryActions.innerHTML = '';
+@@ -650,6 +668,9 @@
+ 
+   function pushLine(line, { always = false } = {}) {
+     const entry = normalizeLogEntry(line);
++    // 下载进度每秒一条:只留最新的
++    const receiving = /已下载 \d+\/\d+ MB/;
++    if (lines.length && receiving.test(entry.message) && receiving.test(lines[lines.length - 1].message)) lines.pop();
+     lines.push(entry);
+     while (lines.length > 60) lines.shift();
+     renderLog();
+@@ -697,6 +718,7 @@
+     const inferredMode = inferMode(text);
+     if (inferredMode) applyMode(inferredMode);
+     currentPct = clamped;
++    connecting = /正在(重新)?连接/.test(text || '');
+     const phase = resolvePhase(clamped);
+     // indeterminate = 正在等本地服务就绪(心跳每秒刷新此态)。此刻服务尚未真就绪,绝不能把四步全标完成
+     // 或亮「进入主界面」—— 真就绪只经 __horosaReady 的非 indeterminate setProgress(100) 路径。
+@@ -867,7 +889,6 @@
+   });
+   bindAction(primaryCtaBtn, () => {
+     if (!primaryActionKind) return runRepairAction();
+-    if (primaryActionKind === 'reinstall_offline_package') retryPending = true;
+     return runLauncherAction(primaryActionKind);
+   });
+   bindAction(recoveryPrimaryBtn, () => runRepairAction());

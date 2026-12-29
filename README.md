@@ -50,7 +50,7 @@
 
 **本仓是星阙的 Linux 发行版。** 功能与 [macOS 版](https://github.com/Horace-Maxwell/Horosa-MacOS) 同一套源码、同一版本号，本仓在其上加一层 Linux 适配（系统路径、端口探测、通知、文件管理器、菜单栏与快捷键、界面里的系统说法、运行时布局等），并负责打出 AppImage / deb / rpm 与 Linux 运行时包。
 
-- **当前版本**：3.18.0（运行时 `3.18.0-runtime1`），跟随 macOS 版发版
+- **当前版本**：3.18.0（运行时 `3.18.0-runtime2`），跟随 macOS 版发版
 - **平台**：Linux x86_64 与 arm64（aarch64），glibc 2.35+（Ubuntu 22.04 / Debian 12 / Fedora 37 及更新），需要 WebKitGTK 4.1
 - **安装包**：AppImage（任意发行版）· deb（Ubuntu / Debian / Mint）· rpm（Fedora / openSUSE）
 - **界面语言**：简体中文 · 繁體中文 · English · 日本語
@@ -395,7 +395,7 @@ sudo zypper install --allow-unsigned-rpm ./Horosa-Desktop-linux-x64.rpm     # op
 | 安装包 | 签名公证的 `.pkg`（离线全量） | AppImage / deb / rpm（桌面壳）+ 首启下载运行时 |
 | 运行时位置 | `/Users/Shared/Horosa` 或用户目录 | `~/.local/share/com.horacedong.horosa/runtime/current` |
 | 应用自更新 | 应用内下载并替换 | 提示有新版本，到 Releases 下载新包替换 |
-| 运行时更新 | 按部件增量更新 | 换上新版桌面包后，首次启动自动下载对应版本的运行时 |
+| 运行时更新 | 按部件增量更新 | 换上新版桌面包后，首次启动核对本机已有的组件，只下载变了的部分 |
 | 打开链接 / 文件 | `open` | `xdg-open`（跟随系统默认程序） |
 | 系统通知 | 通知中心 | `notify-send`（libnotify） |
 | API 密钥存放 | 系统钥匙串 | 系统密钥环（GNOME Keyring / KWallet）；没有密钥环服务时不加密，存在应用数据目录 |
@@ -500,7 +500,10 @@ UPSTREAM.json          当前 app/ 对应的 macOS tag 与 commit
 不需要。首次启动下载的运行时包里自带独立的 Python 3.12 与精简 JRE 17。
 
 **首次启动一直停在「准备本机组件」？**
-它在下载约 650 MB 的运行时包，进度条会显示百分比；网络中断会自动重试并断点续传。仍失败时可在菜单「诊断」里导出诊断包。
+它在下载约 650 MB 的运行时包，进度条会显示百分比。断线会自动重连，已下载的一直保留；关掉星阙、重启电脑后再打开，也从原处接着下。系统或桌面设置里配的代理会自动使用。连续 3 分钟收不到数据时会停下来，给出三个选择：继续下载、用浏览器下载、选择已下好的文件。
+
+**下载总是失败，或者这台电脑没有网络？**
+用浏览器或另一台电脑从 [3.18.0-runtime2 的发布页](https://github.com/Horace-Maxwell/Horosa-Linux/releases/tag/v3.18.0-runtime2) 下载 `horosa-runtime-linux-x64.tar.gz`（ARM 电脑下载 `arm64` 那个，不用解压），放进这台电脑的「下载」文件夹再打开星阙，会自动找到并核对；放在别处就在下载失败的那一页点「选择已下好的文件」。仍有问题时可在菜单「诊断」里导出诊断包，里面有每次断线的原因。
 
 **界面白屏、闪烁或渲染异常？**
 多见于部分 NVIDIA 驱动 + Wayland。只有一块 NVIDIA 显卡（专有驱动）的机器，星阙启动时已经自动加上下面第一个开关；其余机器可以先试着这样启动，看是否改善：

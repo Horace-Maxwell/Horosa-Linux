@@ -13,7 +13,8 @@
 # HOROSA_SMOKE_PICK_LANG(zh-CN / zh-TW / en / ja,要配 VIA_INSTALLER=1):安装时选的语言(install.sh --lang,等同于在它开头的
 #   提问里选了这一项),故意与系统语言不同:首启要按选的来,不按系统语言;deb / rpm 以「sudo sh install.sh」的身份装
 #   (root + SUDO_USER),语言选择文件要落在那个普通用户的数据目录里并归他所有(不归他的话壳不认)。
-# 运行时包不走首启下载(测的是这次构建的产物,它还没发布):预先解到应用数据目录,与首启下载完的布局相同。
+# 运行时包还没发布,下载不到:放进应用数据目录的 downloads/,走「用自己下好的文件」那条路(没有网络也能装)——
+# 安装包里带的校验信息要认得它,解开与摆放都由壳自己来。
 #
 # 这个脚本给 CI 用(.github/workflows/build-linux.yml 的 smoke 任务,发行版矩阵见那里);
 # 也可以在本机容器里手跑:docker run --rm -v "$PWD":/w -w /w fedora:latest bash packaging/smoke_test.sh rpm dist/…rpm dist/…tar.gz
@@ -134,10 +135,8 @@ mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
 id "${SMOKE_USER}" >/dev/null 2>&1 || useradd -m -s /bin/bash "${SMOKE_USER}"
 SMOKE_HOME="$(getent passwd "${SMOKE_USER}" | cut -d: -f6)"
 APPDATA="${SMOKE_HOME}/.local/share/com.horacedong.horosa"
-mkdir -p "${APPDATA}/runtime"
-say "解开运行时包 …"
-tar -xzf "${RUNTIME}" -C "${APPDATA}/runtime"
-mv "${APPDATA}/runtime/runtime-payload" "${APPDATA}/runtime/current"
+mkdir -p "${APPDATA}/downloads"
+cp "${RUNTIME}" "${APPDATA}/downloads/"
 chown -R "${SMOKE_USER}:" "${SMOKE_HOME}"
 chmod a+rx "$(dirname "${PKG}")" 2>/dev/null || true; chmod a+rx "${PKG}" 2>/dev/null || true
 chmod a+r "$(dirname "${PKG}")"/* 2>/dev/null || true
@@ -227,6 +226,8 @@ if [ "${ok}" != "1" ]; then
   exit 1
 fi
 PAINT_MS="$(grep -hs '"web.first_chart_paint"' "${APPDATA}"/logs/r*/horosa-startup-ledger.jsonl | head -1 | grep -oE '"t_ms": ?[0-9.]+' | grep -oE '[0-9.]+$' || true)"
+grep -q '"version"' "${APPDATA}/runtime/current/runtime-manifest.json" && [ -f "${APPDATA}/runtime/current/.files.json" ] \
+  || { say "失败:运行环境不是壳自己装上的"; dump; exit 1; }
 say "第一张盘已画出(启动后 ${PAINT_MS:-?} ms);后端进程:$(alive '^java$' | wc -l) 个 java、$(alive '^python3' | wc -l) 个 python3"
 [ -n "$(alive '^java$')" ] || { say "失败:没有 Java 后端进程"; dump; exit 1; }
 [ -n "$(alive '^python3')" ] || { say "失败:没有 Python 后端进程"; dump; exit 1; }

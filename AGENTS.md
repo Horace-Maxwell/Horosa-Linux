@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | `app/` | Mac 仓某个 tag 的整份源码快照 **+ 已施加的 Linux 适配层**(能直接构建) | 能,但 Linux 改动**必须同步进 `linux-adaptations/`**,见下 |
 | `linux-adaptations/` | Linux 专属改动:`files/`(新增文件)+ `wording.py`(文案层:Mac 说法 → Linux 说法)+ `patches/`(改已有文件)+ 施加 / 同步脚本 | 能 |
-| `packaging/` | 构建与打包:`build_linux.sh`(全量)、`package_runtime_payload_linux.sh`(运行时包)、`arch.sh`(x64 / arm64 的资产名与钉死的工具链)、`smoke_test.sh`(发行版冒烟)、`check_install_metadata.sh`(安装环节静态检查)、`gen_readme.py` + `readme/`(四份 README 的生成器与模板) | 能(不跟 Mac 同步) |
+| `packaging/` | 构建与打包:`build_linux.sh`(全量)、`package_runtime_payload_linux.sh`(运行时包)、`arch.sh`(x64 / arm64 的资产名与钉死的工具链)、`smoke_test.sh`(发行版冒烟)、`badnet/`(坏网络自检:会出错的服务器 + 首次启动 / 升级 / install.sh 场景)、`pack_runtime.py`(运行时归档的格式)、`update_list.py`(发布用的更新清单)、`check_install_metadata.sh`(安装环节静态检查)、`gen_readme.py` + `readme/`(四份 README 的生成器与模板) | 能(不跟 Mac 同步) |
 | `install.sh` | 一行命令安装脚本(`curl … \| sh`):认发行版与架构、下载、校验、安装 / 卸载;开头先问语言(简 / 繁 / 英 / 日),选的语言用于整个安装过程并交给应用首次启动 | 能(POSIX sh;四种语言的文案要一起加) |
 | `UPSTREAM.json` | 当前 `app/` 对应的 Mac tag 与 commit | 只由 `sync_from_mac.sh` 写 |
 
@@ -55,6 +55,9 @@
       之后的打包步骤不能再动它们;失效时后端照常起、只是慢,所以由冒烟核对它真的被加载。
     - 主窗口直接开在主界面上(`platform/direct_start.rs`):WebKitGTK 跨来源跳转要换网页进程,先开启动页再跳等于多付一次。
       只有「已装好、版本对得上、上次正常」才走这条;其余情况照上游的次序。
+    - 界面语言(繁 / 英 / 日)在第一次渲染之前换好(`scriptMode.js` 的 `prebootScriptMode` → `layouts/index.js` 等它):先画简体再换,整页要多画一遍、慢 0.3~0.6 秒。
+      英、日对照表和简繁词典由 `scripts/packed-table-loader.js` 在编译时排成二进制,按需查、不整张解析;改表或转换器后由 `packedTable.test.js` 与原表逐条比对。
+      这几张表要用 `packedTable.js` 的 `tableGet` / `tableEach` 读,不能当普通对象用;上游新加的调用处同步时照改。
     - 前端按现代内核编译、不带 core-js(`.umirc.js` 的 `targets` / `polyfill`):同步后若上游用了比 WebKitGTK 2.36 还新的内置方法,要么改写,要么把补丁单独加进 `polyfill.imports`。
 12. **界面卡顿多半是「逼着当场排版」。** 在一帧里改了页面再读 `clientWidth` / `offsetParent` / `getBoundingClientRect`,WebKitGTK 会把整页重排一遍(一次 4~50 ms)。
     盘面尺寸一律用 `utils/svgBox.js`,别直接读;要量多个元素就先读完再改。组件库里的两处由 `scripts/patch-antd-layout-reads.js` 在构建时改掉,
@@ -69,6 +72,14 @@
     - 运行时内容变了:`release_config.linux.json` 的 `runtimeVersion` 与后端 `RuntimeWire.RUNTIME_VERSION`(`…-runtime2`、`3`…),运行时发到同名的新 tag;旧 tag 留着,旧安装包还要从那里下载。
     - 桌面壳重新打包:`tauri.linux.conf.json` 的 `rpm.release`(dnf / zypper 按它判断有没有更新)。升了版本号就改回 `1`。
     - 跟 Mac 同步到新版本后,`patches/42-java-runtime-wire.patch` 不再需要,删掉;`runtimeVersion` 改成新版本的 `-runtime1`。
+
+16. **所有下载只走 `src-tauri/src/download/`(与平台无关,macOS 可直接拿去),`install.sh` 用自己的 `download`。** 规矩:有进展就不算失败,
+    20 秒没数据换连接,连续 3 分钟一个字节都没收到才停;已下载的不清零;内容按哈希核对;代理每次重连重新读(`platform/proxy.rs`),本机地址永远直连。
+    - 改了下载、代理、安装流程或 `install.sh`:`bash packaging/badnet/run.sh <dist> <测试外壳> <上一版运行时>` 必须全过(CI 的 badnet 任务;本机单跑一项用 `--only`)。
+    - 运行时归档由 `pack_runtime.py` 打成一段段独立的 gzip,末尾是文件清单;升级时壳按内容复用本机已有的文件,只取变了的段。
+      大小、sha256、清单位置随安装包走(`config/runtime_asset.json`,`build_linux.sh` 放进去),所以运行时与安装包必须来自同一次构建。
+    - 发布时运行 `python3 packaging/update_list.py <dist> --notes <发布说明>`,把 `horosa-linux-latest.json` 一起上传。**不能叫 `horosa-latest.json`**:3.18.0 首发及更早的外壳读到那个名字会按 macOS 的办法去替换程序。
+    - 发过新的运行时 tag 后,把 CI 里的 `PREVIOUS_RUNTIME` 改成它。
 
 ## Linux 上的布局(与 macOS 的对应)
 
@@ -94,7 +105,7 @@ bash packaging/build_linux.sh        # 产物在 dist/:运行时 tar.gz + deb + 
 
 ## 已知缺口
 
-- 应用自更新:只提示去发布页下载(Mac 的 .app 替换流程不适用);运行时更新走原流程。
+- 应用自更新:只提示去发布页下载(Mac 的 .app 替换流程不适用);运行时在换上新安装包后的首次启动更新,只下变了的部分。
 - API 密钥:主密钥在系统密钥环(Secret Service:GNOME Keyring / KWallet,`platform/secret_service.rs`);没有密钥环服务的系统退回明文兼容路径。界面与帮助按这个事实写(文案层)。
 - 报告导出 PDF:`platform/report_pdf.rs` 用离屏的 WebKitGTK 视图排版,经 GTK「打印到文件」输出;系统缺这个打印后端时自动退回页面内导出。
 - arm64 只在 CI 的原生 runner 上构建与冒烟,没有真机长期使用的反馈。

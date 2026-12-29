@@ -233,7 +233,11 @@ Whether a patch is present is decided by whether it reverse-applies cleanly, not
 
 **Do I need Python or Java?** No — the runtime carries its own Python 3.12 and JRE 17.
 
-**Stuck at "preparing local components" on first launch?** It is downloading the ~650 MB runtime with resumable retries. If it keeps failing, export a diagnostics bundle from the menu.
+**Stuck at "preparing local components" on first launch?** It is downloading the ~650 MB runtime. A dropped connection is picked up again by itself and nothing already downloaded is lost, even if you quit Horosa or restart the computer. Proxies set in the environment or in the desktop settings are used automatically. If no data arrives for 3 minutes it stops and offers to continue, to download with your browser, or to choose a file you already have.
+
+**The download keeps failing, or this computer has no network?** Download `horosa-runtime-linux-x64.tar.gz` (`arm64` on ARM computers; do not unpack it) from the [{{RT}} release page]({{GH}}/releases/tag/v{{RT}}) with a browser or on another computer, put it in this computer's Downloads folder and open Horosa: it is found and verified automatically. If it is somewhere else, use **Choose Downloaded File** on the page that reports the failed download. If it still does not work, export a diagnostics bundle from the menu; it records why each connection dropped.
+
+**What does an update download?** After you install a newer package, Horosa checks the components already on this computer and downloads only the parts that changed.
 
 **How do I change the interface language?** In Settings (top right), choose Simplified Chinese, Traditional Chinese, English or Japanese. The menu bar and system dialogs follow.
 

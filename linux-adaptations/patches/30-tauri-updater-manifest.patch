@@ -1,7 +1,38 @@
 diff --git a/Horosa_Desktop_Installer/src-tauri/src/updater_manifest.rs b/Horosa_Desktop_Installer/src-tauri/src/updater_manifest.rs
 --- a/Horosa_Desktop_Installer/src-tauri/src/updater_manifest.rs
 +++ b/Horosa_Desktop_Installer/src-tauri/src/updater_manifest.rs
-@@ -197,9 +197,19 @@
+@@ -1,6 +1,7 @@
+ //! 更新清单、发布信息与更新计划,校验和与网络客户端。
+ 
+ use super::*;
++use crate::download::{self, DownloadError, Host, Job, Trouble};
+ 
+ #[derive(Debug, Deserialize)]
+ pub(crate) struct GithubRelease {
+@@ -115,6 +116,22 @@
+ }
+ 
+ impl UpdatePlan {
++    pub(crate) fn app_job(&self, dest: &Path) -> Job<'static> {
++        Job {
++            size: self.app_size_bytes,
++            sha256: self.app_sha256.clone(),
++            ..Job::new(&self.app_url, dest)
++        }
++    }
++
++    pub(crate) fn runtime_job(&self, url: &str, dest: &Path) -> Job<'static> {
++        Job {
++            size: self.runtime_size_bytes,
++            sha256: self.runtime_sha256.clone(),
++            ..Job::new(url, dest)
++        }
++    }
++
+     /// 只通知不自动下载时给用户看的那句(原因不同,话不同;按当前显示语言)
+     pub(crate) fn notify_only_message(&self) -> String {
+         self.notify_only_message_in(shell_script())
+@@ -197,9 +214,19 @@
  }
  
  fn current_platform_key() -> &'static str {
@@ -24,3 +55,169 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/updater_manifest.rs b/Horosa
      }
  }
  
+@@ -221,73 +248,27 @@
+         .filter(|text| !text.is_empty())
+ }
+ 
+-pub(crate) fn build_github_client(timeout_secs: u64) -> Result<Client> {
+-    Client::builder()
+-        .timeout(Duration::from_secs(timeout_secs))
+-        .build()
+-        .context("build http client")
+-}
+-
+ pub(crate) fn sha256_digest(path: &Path) -> Result<String> {
+-    let mut file = File::open(path).with_context(|| format!("open {}", path.display()))?;
+-    let mut hasher = Sha256::new();
+-    let mut buffer = [0u8; 64 * 1024];
+-    loop {
+-        let read = file.read(&mut buffer)?;
+-        if read == 0 {
+-            break;
+-        }
+-        hasher.update(&buffer[..read]);
+-    }
+-    Ok(format!("{:x}", hasher.finalize()))
++    File::open(path)
++        .and_then(|mut file| download::sha256_of(&mut file))
++        .with_context(|| format!("read {}", path.display()))
+ }
+ 
+-pub(crate) fn verify_sha256(path: &Path, expected: Option<&str>, label: &str) -> Result<()> {
+-    let Some(expected) = expected.map(|value| value.trim().to_ascii_lowercase()) else {
+-        return Ok(());
+-    };
+-    if expected.is_empty() {
+-        return Ok(());
+-    }
+-    let actual = sha256_digest(path)?;
+-    if actual != expected {
+-        return Err(anyhow!(
+-            "{} 校验失败: expected {}, got {}",
+-            label,
+-            expected,
+-            actual
+-        ));
+-    }
+-    Ok(())
+-}
+-
+-// manifest 获取(签名制度已于 2026-07-04 应用户决定取消——信任模型回到
+-// HTTPS + GitHub 账号 + 资产 sha256;签名制度已取消):
+-// Fetched=清单可用;Absent=不存在/网络失败/JSON 异常 → 允许走 GitHub API fallback。
++// 信任模型 = HTTPS + GitHub 账号 + 资产 sha256。
+ pub(crate) enum ManifestFetch {
+     Fetched(UpdateManifest),
++    /// 发布里没有清单,或清单读不懂
+     Absent,
++    /// 连不上:有没有清单还不知道
++    Unreachable(DownloadError),
+ }
+ 
+-pub(crate) fn fetch_update_manifest(client: &Client, manifest_url: &str) -> ManifestFetch {
+-    let Ok(response) = client
+-        .get(manifest_url)
+-        .header("User-Agent", "HorosaDesktop")
+-        .header("Cache-Control", "no-cache")
+-        .header("Pragma", "no-cache")
+-        .send()
+-    else {
+-        return ManifestFetch::Absent;
+-    };
+-    if !response.status().is_success() {
+-        return ManifestFetch::Absent;
+-    }
+-    let Ok(manifest_bytes) = response.bytes() else {
+-        return ManifestFetch::Absent;
+-    };
+-    match serde_json::from_slice::<UpdateManifest>(&manifest_bytes) {
+-        Ok(manifest) => ManifestFetch::Fetched(manifest),
+-        Err(_) => ManifestFetch::Absent,
++pub(crate) fn fetch_update_manifest(host: &Host, manifest_url: &str) -> ManifestFetch {
++    match fetch_bytes(host, manifest_url) {
++        Ok(text) => serde_json::from_slice::<UpdateManifest>(&text)
++            .map_or(ManifestFetch::Absent, ManifestFetch::Fetched),
++        Err(err) if matches!(err.trouble, Trouble::Gone(_)) => ManifestFetch::Absent,
++        Err(err) => ManifestFetch::Unreachable(err),
+     }
+ }
+ 
+@@ -343,7 +324,7 @@
+ // API 回退时,先在 release assets 里找 manifest 资产并取回真 manifest
+ // (horosa-latest.json 本身就是 release 的一个 asset,发布脚本随包上传)。
+ pub(crate) fn fetch_manifest_via_release_asset(
+-    client: &Client,
++    host: &Host,
+     release: &GithubRelease,
+     manifest_name: &str,
+ ) -> Option<UpdateManifest> {
+@@ -351,47 +332,49 @@
+         return None;
+     }
+     let asset = release.assets.iter().find(|a| a.name == manifest_name)?;
+-    match fetch_update_manifest(client, &cache_busted_url(&asset.browser_download_url)) {
++    match fetch_update_manifest(host, &cache_busted_url(&asset.browser_download_url)) {
+         ManifestFetch::Fetched(manifest) => Some(manifest),
+-        ManifestFetch::Absent => None,
++        _ => None,
+     }
+ }
+ 
+-pub(crate) fn resolve_update_plan(client: &Client, app: &AppHandle) -> Result<UpdatePlan> {
+-    let mut plan = resolve_update_plan_from_sources(client, app)?;
++pub(crate) fn resolve_update_plan(app: &AppHandle) -> Result<UpdatePlan> {
++    let mut plan = resolve_update_plan_from_sources(app)?;
++    apply_platform_update_policy(&mut plan);
+     apply_shared_tree_policy(&mut plan, legacy_open_shared_tree());
+     Ok(plan)
+ }
+ 
+-fn resolve_update_plan_from_sources(client: &Client, app: &AppHandle) -> Result<UpdatePlan> {
++fn resolve_update_plan_from_sources(app: &AppHandle) -> Result<UpdatePlan> {
++    let host = app_download_host(app);
+     let config = load_release_config(app)?;
+     let platform_key = current_platform_key();
+ 
+     let manifest_url = cache_busted_url(&update_manifest_url(&config));
+-    if let ManifestFetch::Fetched(manifest) = fetch_update_manifest(client, &manifest_url) {
+-        if let Some(plan) =
+-            plan_from_manifest(manifest, &config, platform_key, UpdateSource::Manifest)
+-        {
+-            return Ok(plan);
++    let unreachable = match fetch_update_manifest(&host, &manifest_url) {
++        ManifestFetch::Fetched(manifest) => {
++            if let Some(plan) =
++                plan_from_manifest(manifest, &config, platform_key, UpdateSource::Manifest)
++            {
++                return Ok(plan);
++            }
++            None
+         }
+-    }
++        ManifestFetch::Absent => None,
++        // github.com 连不上时 api.github.com 常常还通;两边都不通就报前一个的原因
++        ManifestFetch::Unreachable(err) => Some(err),
++    };
+ 
+     let api = format!(
+         "https://api.github.com/repos/{}/{}/releases/latest",
+         config.repo_owner, config.repo_name
+     );
+-    let release = client
+-        .get(&api)
+-        .header("User-Agent", "HorosaDesktop")
+-        .header("Cache-Control", "no-cache")
+-        .header("Pragma", "no-cache")
+-        .send()?
+-        .error_for_status()?
+-        .json::<GithubRelease>()?;
++    let release = fetch_bytes(&host, &api).map_err(|err| unreachable.unwrap_or(err))?;
++    let release: GithubRelease = serde_json::from_slice(&release).context("解析发布信息")?;
+ 
+     // 一级回退:经 API 定位 manifest asset → 取回真 manifest → 走含 sha 的正常通道。
+     if let Some(manifest) =
+-        fetch_manifest_via_release_asset(client, &release, &config.update_manifest_name)
++        fetch_manifest_via_release_asset(&host, &release, &config.update_manifest_name)
+     {
+         if let Some(plan) = plan_from_manifest(
+             manifest,

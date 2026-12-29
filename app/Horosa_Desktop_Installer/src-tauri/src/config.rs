@@ -1,6 +1,7 @@
 //! 常量、发布配置、偏好(读写与页面载荷)、安装来源。
 
 use super::*;
+use crate::download::runtime_pack::RuntimeAsset;
 
 pub(crate) const MAIN_WINDOW_LABEL: &str = "main";
 pub(crate) const PREFERENCES_WINDOW_LABEL: &str = "preferences";
@@ -45,7 +46,6 @@ const DEFAULT_SUPPORTED_ARCH: &str = "arm64";
 #[cfg(not(target_os = "macos"))]
 const DEFAULT_SUPPORTED_ARCH: &str = "x64";
 const DEFAULT_RELEASE_TAG_PREFIX: &str = "v";
-pub(crate) const DOWNLOAD_MAX_ATTEMPTS: usize = 4;
 pub(crate) const DEFAULT_FRONTEND_PORT: u16 = 38991;
 // 修法1:backend/chart 端口冲突时最多换口重试的总尝试次数。
 pub(crate) const PORT_RETRY_MAX: u32 = 5;
@@ -382,6 +382,17 @@ pub(crate) fn merge_window_preferences(
 const RELEASE_CONFIG_FILE: &str = "release_config.json";
 #[cfg(not(target_os = "macos"))]
 const RELEASE_CONFIG_FILE: &str = "release_config.linux.json";
+
+/// 打包时放进来的运行环境归档信息(大小、哈希、文件清单的位置);开发构建没有。
+pub(crate) fn load_runtime_asset(app: &AppHandle, config: &ReleaseConfig) -> Option<RuntimeAsset> {
+    let resources = app.path().resource_dir().ok()?;
+    let text = ["_up_/config", "config"]
+        .iter()
+        .find_map(|dir| fs::read(resources.join(dir).join("runtime_asset.json")).ok())?;
+    let asset: RuntimeAsset = serde_json::from_slice(&text).ok()?;
+    (asset.name == config.runtime_asset_name && asset.version == config.runtime_version)
+        .then_some(asset)
+}
 
 pub(crate) fn load_release_config(app: &AppHandle) -> Result<ReleaseConfig> {
     let resource_dir = app.path().resource_dir().context("missing resource dir")?;

@@ -1,7 +1,96 @@
 diff --git a/Horosa_Desktop_Installer/src-tauri/src/ui_launcher.rs b/Horosa_Desktop_Installer/src-tauri/src/ui_launcher.rs
 --- a/Horosa_Desktop_Installer/src-tauri/src/ui_launcher.rs
 +++ b/Horosa_Desktop_Installer/src-tauri/src/ui_launcher.rs
-@@ -640,9 +640,7 @@
+@@ -1,6 +1,7 @@
+ //! 启动页:状态载荷、覆盖层渲染与各类启动事件。
+ 
+ use super::*;
++use crate::download::{DownloadError, Trouble};
+ 
+ #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+ #[serde(rename_all = "snake_case")]
+@@ -20,6 +21,7 @@
+     OfflineReinstallRequired,
+     RepairAvailable,
+     GenericFailure,
++    DownloadFailed,
+ }
+ 
+ #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+@@ -29,6 +31,9 @@
+     OpenDiagnostics,
+     RevealData,
+     RevealRuntime,
++    ContinueDownload,
++    DownloadInBrowser,
++    ChooseRuntimeFile,
+ }
+ 
+ #[derive(Debug, Clone, Serialize, Deserialize)]
+@@ -162,6 +167,48 @@
+     }
+ }
+ 
++/// 运行环境没下完:说清原因、已下载多少,给出继续、用浏览器下、选已下好的文件三条路。
++fn build_download_failed_state(
++    err: &DownloadError,
++    asset_name: &str,
++    raw_error: &str,
++) -> LauncherStatePayload {
++    let mb = |bytes: u64| bytes / 1_048_576;
++    LauncherStatePayload {
++        kind: LauncherStateKind::RepairInProgress,
++        badge: "下载中断".to_string(),
++        title: "本机组件还没有下完".to_string(),
++        summary: download_failure_text("本机组件", err),
++        detail: match err.trouble {
++            Trouble::DiskFull { .. } => {
++                "腾出空间后，点「继续下载」再试；已下载的会保留。".to_string()
++            }
++            _ if err.done > 0 => format!(
++                "已下载 {} MB，共 {} MB，都留着；点「继续下载」从这里接着下。",
++                mb(err.done),
++                mb(err.total)
++            ),
++            Trouble::Offline => {
++                "还没有收到数据。检查网络或代理设置后，点「继续下载」再试。".to_string()
++            }
++            _ => "点「继续下载」再试一次；还是不行，就用下面的办法。".to_string(),
++        },
++        recommendation: Some(format!(
++            "也可以用浏览器或另一台电脑下载 {asset_name}，再点「选择已下好的文件」；放在「下载」文件夹里会自动找到。\n下载地址：{}",
++            err.url
++        )),
++        install_source: None,
++        recovery_kind: Some(RecoveryKind::DownloadFailed),
++        primary_action: Some(LauncherActionKind::ContinueDownload),
++        secondary_actions: vec![
++            LauncherActionKind::DownloadInBrowser,
++            LauncherActionKind::ChooseRuntimeFile,
++            LauncherActionKind::OpenDiagnostics,
++        ],
++        raw_error: Some(raw_error.to_string()),
++    }
++}
++
+ fn build_offline_repair_required_state(
+     config: &ReleaseConfig,
+     raw_error: &str,
+@@ -205,7 +252,12 @@
+                 break 'built build_offline_repair_required_state(&config, &raw_error);
+             }
+         }
+-        build_generic_launcher_error(&raw_error)
++        match (error.downcast_ref::<DownloadError>(), load_release_config(app)) {
++            (Some(err), Ok(config)) => {
++                build_download_failed_state(err, &config.runtime_asset_name, &raw_error)
++            }
++            _ => build_generic_launcher_error(&raw_error),
++        }
+     };
+     // 全球用户自助:失败面必须给出日志的确切路径(菜单「在文件管理器中显示日志」不一定被发现;
+     // 远程求助时用户只要把这个目录打包发来即可定位)。
+@@ -640,9 +692,7 @@
          .try_state::<AppState>()
          .and_then(|s| s.zoom_level.lock().ok().map(|z| *z))
          .unwrap_or(DEFAULT_ZOOM);
@@ -12,3 +101,18 @@ diff --git a/Horosa_Desktop_Installer/src-tauri/src/ui_launcher.rs b/Horosa_Desk
      let _ = window.eval(&format!(
          "window.__horosaPendingReadyUrl = {url}; \
  if (window.__horosaReady) {{ window.__horosaReady({url}); }} else {{ window.location.replace({url}); }}",
+@@ -718,5 +768,14 @@
+         }
+         LauncherActionKind::RevealData => reveal_special_path(app, "data".to_string()),
+         LauncherActionKind::RevealRuntime => reveal_special_path(app, "runtime".to_string()),
++        LauncherActionKind::ContinueDownload => {
++            start_bootstrap_again(app, false).map_err(str::to_string)
++        }
++        LauncherActionKind::DownloadInBrowser => {
++            let config = load_release_config(&app).map_err(|err| format!("{err:#}"))?;
++            open_external_url_command(expected_runtime_url(&config))
++        }
++        // 要等用户选文件,走 choose_runtime_archive_command
++        LauncherActionKind::ChooseRuntimeFile => Ok(()),
+     }
+ }

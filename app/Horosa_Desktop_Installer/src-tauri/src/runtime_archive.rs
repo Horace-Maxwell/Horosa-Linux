@@ -316,7 +316,8 @@ pub(crate) fn extract_tar_gz_native_with(
         inner: file,
         count: read_count.clone(),
     };
-    let gz = flate2::read::GzDecoder::new(counting);
+    // 归档可以由许多 gzip 段接成(Linux 的运行环境就是)
+    let gz = flate2::read::MultiGzDecoder::new(counting);
     let mut archive = tar::Archive::new(gz);
     let pool = if concurrency > 1 {
         Some(WriterPool::new(concurrency))

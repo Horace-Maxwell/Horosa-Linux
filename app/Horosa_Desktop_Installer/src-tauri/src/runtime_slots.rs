@@ -9,48 +9,32 @@ pub(crate) fn remove_dir_if_exists(path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// 目标路径所在卷的可用字节数(df -k,1024 块)。取不到时返回 None(调用方按"不拦"处理)。
+/// 目标路径所在卷的可用字节数。取不到时返回 None(调用方按"不拦"处理)。
 pub(crate) fn available_disk_bytes(path: &Path) -> Option<u64> {
-    let probe = if path.exists() {
-        path.to_path_buf()
-    } else {
-        path.parent()
-            .map(|p| p.to_path_buf())
-            .unwrap_or_else(|| PathBuf::from("/"))
-    };
-    let output = host_command("/bin/df")
-        .arg("-k")
-        .arg(&probe)
-        .output()
-        .ok()?;
-    if !output.status.success() {
+    use std::os::unix::ffi::OsStrExt;
+    let probe = path.ancestors().find(|p| p.exists())?;
+    let probe = std::ffi::CString::new(probe.as_os_str().as_bytes()).ok()?;
+    let mut stat: libc::statvfs = unsafe { std::mem::zeroed() };
+    if unsafe { libc::statvfs(probe.as_ptr(), &mut stat) } != 0 {
         return None;
     }
-    let text = String::from_utf8_lossy(&output.stdout);
-    let line = text.lines().nth(1)?;
-    // Filesystem 1024-blocks Used Available Capacity ... ; 第 4 列 = Available
-    let avail_kb: u64 = line.split_whitespace().nth(3)?.parse().ok()?;
-    Some(avail_kb.saturating_mul(1024))
+    Some((stat.f_bavail as u64).saturating_mul(stat.f_frsize as u64))
 }
 
 pub(crate) fn archive_runtime_version(archive_path: &Path) -> Result<String> {
-    let output = host_command("/usr/bin/tar")
-        .arg("-xOf")
-        .arg(archive_path)
-        .arg("runtime-payload/runtime-manifest.json")
-        .output()
-        .with_context(|| format!("read runtime manifest from {}", archive_path.display()))?;
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(anyhow!(
-            "runtime manifest missing in {}: {}",
-            archive_path.display(),
-            stderr.trim()
-        ));
-    }
-    let manifest: RuntimeManifest =
-        serde_json::from_slice(&output.stdout).context("parse runtime manifest json")?;
-    Ok(manifest.version)
+    let read = || -> Result<RuntimeManifest> {
+        let gz = flate2::read::MultiGzDecoder::new(File::open(archive_path)?);
+        for entry in tar::Archive::new(gz).entries()? {
+            let mut entry = entry?;
+            if entry.path()?.ends_with("runtime-payload/runtime-manifest.json") {
+                return Ok(serde_json::from_reader(&mut entry)?);
+            }
+        }
+        Err(anyhow!("runtime manifest missing"))
+    };
+    Ok(read()
+        .with_context(|| format!("read runtime manifest from {}", archive_path.display()))?
+        .version)
 }
 
 /// 把 previous 槽换回 current。previous 不在/不完整 → Ok(false) 不动 current。
@@ -467,7 +451,7 @@ pub(crate) fn cached_archive_trust_at(
             let name = archive.file_name().and_then(|n| n.to_str()).unwrap_or("");
             let want = mk.runtime_archive_sha256.as_deref().unwrap_or("").trim();
             if !want.is_empty() && mk.runtime_archive_name.as_deref() == Some(name) {
-                let got = sha256_file(archive)
+                let got = sha256_digest(archive)
                     .map_err(|e| format!("算不出 {} 的 sha256:{e:#}", archive.display()))?;
                 if !got.eq_ignore_ascii_case(want) {
                     return Err(format!(
@@ -515,22 +499,6 @@ pub(crate) fn cached_archive_trust(archive: &Path) -> std::result::Result<(), St
         marker.as_ref(),
         my_uid(),
     )
-}
-
-fn sha256_file(path: &Path) -> Result<String> {
-    use sha2::{Digest, Sha256};
-    use std::io::Read;
-    let mut f = fs::File::open(path)?;
-    let mut h = Sha256::new();
-    let mut buf = vec![0u8; 1 << 20];
-    loop {
-        let n = f.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
-        h.update(&buf[..n]);
-    }
-    Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
 /// 当前账户能不能往这里写(路径不存在时看最近一层已存在的上级;`/Users/Shared` 本身对所有人可建子目录)。
@@ -686,22 +654,9 @@ pub(crate) fn extract_runtime_archive_with(
 ) -> Result<()> {
     // required 锁:全量手术全程独占(_extract 建立→解压→互换→previous 挪位)。
     let _surgery = acquire_surgery_lock_required(dest_root)?;
-    let extract_root = dest_root.join("_extract");
-    remove_dir_if_exists(&extract_root)?;
-    // 磁盘预检:解压产物 ≈ 2.3× 压缩包;不足时 tar 写到一半才败,留半成品且报错难懂。
-    if let Ok(meta) = fs::metadata(archive_path) {
-        let need = meta.len().saturating_mul(5) / 2; // 2.5× 余量
-        if let Some(avail) = available_disk_bytes(dest_root) {
-            if avail < need {
-                return Err(anyhow!(
-                    "磁盘空间不足：解压本机组件约需 {:.1} GB 可用空间，当前仅 {:.1} GB。请清理磁盘后重试。",
-                    need as f64 / 1e9,
-                    avail as f64 / 1e9
-                ));
-            }
-        }
-    }
-    ensure_dir(&extract_root)?;
+    // 解压产物 ≈ 2.3× 压缩包,留到 2.5×
+    let need = fs::metadata(archive_path).map_or(0, |meta| meta.len().saturating_mul(5) / 2);
+    let extract_root = fresh_extract_root(dest_root, need)?;
     let mut extracted_ok = false;
     if extract_native_enabled() {
         match extract_tar_gz_native(archive_path, &extract_root, 0, progress) {
@@ -736,6 +691,30 @@ pub(crate) fn extract_runtime_archive_with(
         }
     }
 
+    install_extracted_runtime(dest_root, expected_version)
+}
+
+/// 清空 `_extract` 并查空间:之后在 `_extract/runtime-payload` 里摆出整棵新树,再交给 `install_extracted_runtime`。
+pub(crate) fn fresh_extract_root(dest_root: &Path, need: u64) -> Result<PathBuf> {
+    let extract_root = dest_root.join("_extract");
+    remove_dir_if_exists(&extract_root)?;
+    if let Some(avail) = available_disk_bytes(dest_root).filter(|avail| *avail < need) {
+        return Err(anyhow!(
+            "磁盘空间不足：解压本机组件约需 {:.1} GB 可用空间，当前仅 {:.1} GB。请清理磁盘后重试。",
+            need as f64 / 1e9,
+            avail as f64 / 1e9
+        ));
+    }
+    ensure_dir(&extract_root)?;
+    Ok(extract_root)
+}
+
+/// 把 `_extract/runtime-payload` 原子换成 current,旧的挪进 previous。调用方握着手术锁。
+pub(crate) fn install_extracted_runtime(
+    dest_root: &Path,
+    expected_version: Option<&str>,
+) -> Result<()> {
+    let extract_root = dest_root.join("_extract");
     let extracted_runtime = extract_root.join("runtime-payload");
     if !extracted_runtime.exists() {
         let _ = remove_dir_if_exists(&extract_root);

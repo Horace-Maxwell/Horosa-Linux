@@ -583,55 +583,6 @@ fn torn_slot_repair_promotes_complete_candidate() {
     }
 }
 
-// 部件级重试矩阵:下载错(留 .part 续传接力)/sha 失配(清 dest 全新下)/耗尽上抛
-#[test]
-fn component_download_retry_then_success_and_exhaust() {
-    let work = temp_test_dir("comp-retry");
-    let dest = work.join("comp-x.tar.gz");
-    // fail(下载),fail(校验),ok → 成功;共 3 次下载、2 次重试通知
-    let calls = std::cell::Cell::new(0u32);
-    let retries = std::cell::Cell::new(0u32);
-    let result = download_component_with_retry(
-        &dest,
-        &mut || {
-            calls.set(calls.get() + 1);
-            fs::write(&dest, format!("payload-{}", calls.get())).unwrap();
-            if calls.get() == 1 {
-                Err(anyhow!("network"))
-            } else {
-                Ok(())
-            }
-        },
-        &mut || {
-            if calls.get() == 2 {
-                Err(anyhow!("sha mismatch"))
-            } else {
-                Ok(())
-            }
-        },
-        &mut |_| retries.set(retries.get() + 1),
-    );
-    assert!(result.is_ok());
-    assert_eq!(calls.get(), 3);
-    assert_eq!(retries.get(), 2);
-
-    // 持续 sha 失配 → 1+COMPONENT_RETRY_MAX 次后 Err,坏资产不残留
-    let fails = std::cell::Cell::new(0u32);
-    let result = download_component_with_retry(
-        &dest,
-        &mut || {
-            fails.set(fails.get() + 1);
-            Ok(())
-        },
-        &mut || Err(anyhow!("sha mismatch")),
-        &mut |_| {},
-    );
-    assert!(result.is_err());
-    assert_eq!(fails.get(), 1 + COMPONENT_RETRY_MAX);
-    assert!(!dest.exists(), "sha 失配路径必须清掉坏资产");
-    let _ = fs::remove_dir_all(&work);
-}
-
 // 节流三态:无 stamp=查;窗内=跳;窗外=查(interval 作参数传入,测试不碰 env)
 #[test]
 fn auto_check_throttle_gate() {
@@ -2297,6 +2248,22 @@ fn manifest_json(version: &str, with_sha: bool) -> String {
 
 /// 极简 raw HTTP:按 path 返回预置 body(200)或 404。返回 (base_url, 命中计数)。
 /// 用 raw TcpListener 而非 tiny_http:与 §7.1 规矩一致,协议级可控。
+/// 下载核心的测试配置:时限都很短。
+fn quick_host() -> download::Host {
+    download::Host {
+        routes: Arc::new(|_| vec![download::Route::direct()]),
+        free_space: |_| None,
+        log: Arc::new(|_| {}),
+        user_agent: "test".into(),
+        tuning: download::Tuning {
+            stall: Duration::from_millis(500),
+            give_up: Duration::from_millis(1500),
+            backoff: (Duration::from_millis(20), Duration::from_millis(80)),
+            ..Default::default()
+        },
+    }
+}
+
 fn spawn_asset_server(
     routes: Vec<(String, String)>,
 ) -> (String, Arc<AtomicUsize>, Arc<AtomicBool>) {
@@ -2356,9 +2323,9 @@ fn api_fallback_fetches_manifest_asset_and_keeps_sha() {
                     "browser_download_url": format!("{base}/horosa-latest.json")}],
     }))
     .unwrap();
-    let client = build_github_client(5).unwrap();
+    let host = quick_host();
     let manifest =
-        fetch_manifest_via_release_asset(&client, &release, "horosa-latest.json").unwrap();
+        fetch_manifest_via_release_asset(&host, &release, "horosa-latest.json").unwrap();
     let plan = plan_from_manifest(
         manifest,
         &test_release_config("horosa-latest.json"),
@@ -2381,9 +2348,9 @@ fn api_fallback_manifest_asset_missing_yields_none() {
         "assets": [{"name": "Horosa-Desktop.zip", "browser_download_url": "https://x/app.zip"}],
     }))
     .unwrap();
-    let client = build_github_client(2).unwrap();
+    let host = quick_host();
     // assets 里没有 manifest 名 → None(上游据此降级 notify-only)
-    assert!(fetch_manifest_via_release_asset(&client, &release, "horosa-latest.json").is_none());
+    assert!(fetch_manifest_via_release_asset(&host, &release, "horosa-latest.json").is_none());
 }
 
 #[test]
@@ -2397,9 +2364,9 @@ fn api_fallback_manifest_asset_bad_json_yields_none() {
                     "browser_download_url": format!("{base}/horosa-latest.json")}],
     }))
     .unwrap();
-    let client = build_github_client(5).unwrap();
+    let host = quick_host();
     assert!(
-        fetch_manifest_via_release_asset(&client, &release, "horosa-latest.json").is_none(),
+        fetch_manifest_via_release_asset(&host, &release, "horosa-latest.json").is_none(),
         "坏 JSON 必须降级(不 panic)"
     );
     stop.store(true, Ordering::SeqCst);
@@ -2418,9 +2385,9 @@ fn api_manifest_fetch_killswitch_forces_notify_only_path() {
                     "browser_download_url": format!("{base}/horosa-latest.json")}],
     }))
     .unwrap();
-    let client = build_github_client(5).unwrap();
+    let host = quick_host();
     std::env::set_var("HOROSA_UPDATE_API_MANIFEST_FETCH", "0");
-    let got = fetch_manifest_via_release_asset(&client, &release, "horosa-latest.json");
+    let got = fetch_manifest_via_release_asset(&host, &release, "horosa-latest.json");
     std::env::remove_var("HOROSA_UPDATE_API_MANIFEST_FETCH");
     assert!(got.is_none(), "开关下跳过 asset 取回");
     assert_eq!(hits.load(Ordering::SeqCst), 0, "开关下不得触网");
@@ -2484,8 +2451,6 @@ fn spawn_identity_stub(body: &'static str) -> u16 {
 // proto 门代数差免疫:旧对端(proto 1/无 deep 字段)在深探轮按通过处理,绝不误杀
 #[test]
 fn probe_identity_deep_unsupported_on_proto1() {
-    use std::io::{Read, Write};
-    let _ = (Read::read as fn(&mut std::net::TcpStream, &mut [u8]) -> std::io::Result<usize>);
     let port = spawn_identity_stub(r#"{"app":"horosa-backend","proto":1,"nonce":"n-1"}"#);
     let got = probe_identity(port, "horosa-backend", "n-1", Duration::from_secs(2), true);
     assert_eq!(got, IdentityProbe::DeepUnsupported);
@@ -4923,17 +4888,15 @@ fn component_diff_gates_and_change_detection() {
     let _ = fs::remove_dir_all(&work);
 }
 
-// ---- WS-1b 断点续传下载核:tiny_http 本地矩阵 ----
-// 全部走真实 HTTP(127.0.0.1 随机端口),allow_resume 走参数注入(不碰 env,测试可并行)。
+// ---- 清单获取与归档解压(下载核心自己的测试在 download/) ----
 
-mod download_resume {
+mod archives {
     use super::super::*;
     use super::temp_test_dir;
     use flate2::write::GzEncoder;
     use flate2::Compression;
     use std::io::{Read, Write};
     use std::net::{Shutdown, TcpListener, TcpStream};
-    use std::sync::{Arc, Mutex};
     use std::thread;
     use tar::Builder;
 
@@ -4960,50 +4923,6 @@ mod download_resume {
         String::from_utf8_lossy(&req).to_string()
     }
 
-    fn range_of(req: &str) -> Option<String> {
-        req.lines().find_map(|line| {
-            line.to_ascii_lowercase()
-                .strip_prefix("range:")
-                .map(|v| v.trim().to_string())
-        })
-    }
-
-    fn parse_range_offset(range: &str) -> usize {
-        range
-            .trim_start_matches("bytes=")
-            .trim_end_matches('-')
-            .parse()
-            .unwrap()
-    }
-
-    /// 200 响应:声明完整长度但只发 body 前缀,随即硬断连接(真·下载中断)。
-    fn write_200_interrupted(stream: &mut TcpStream, full_len: usize, prefix: &[u8], etag: &str) {
-        let head = format!(
-            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nETag: {}\r\nConnection: close\r\n\r\n",
-            full_len, etag
-        );
-        let _ = stream.write_all(head.as_bytes());
-        let _ = stream.write_all(prefix);
-        let _ = stream.flush();
-        let _ = stream.shutdown(Shutdown::Both);
-    }
-
-    fn write_206(stream: &mut TcpStream, full: &[u8], offset: usize, etag: &str) {
-        let body = &full[offset..];
-        let head = format!(
-            "HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {}-{}/{}\r\nETag: {}\r\nConnection: close\r\n\r\n",
-            body.len(),
-            offset,
-            full.len() - 1,
-            full.len(),
-            etag
-        );
-        let _ = stream.write_all(head.as_bytes());
-        let _ = stream.write_all(body);
-        let _ = stream.flush();
-        let _ = stream.shutdown(Shutdown::Both);
-    }
-
     fn write_200_full(stream: &mut TcpStream, full: &[u8], etag: &str) {
         let head = format!(
             "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nETag: {}\r\nConnection: close\r\n\r\n",
@@ -5021,168 +4940,6 @@ mod download_resume {
         let port = listener.local_addr().unwrap().port();
         let url = format!("http://127.0.0.1:{}/asset.bin", port);
         (listener, url)
-    }
-
-    #[test]
-    fn resume_completes_via_range_206() {
-        let full = test_payload(300_000);
-        let (server, url) = spawn_server();
-        let ranges: Arc<Mutex<Vec<Option<String>>>> = Arc::new(Mutex::new(Vec::new()));
-        let (ranges_srv, full_srv) = (ranges.clone(), full.clone());
-        let handle = thread::spawn(move || {
-            let mut s = server.accept().unwrap().0;
-            let req = read_request(&mut s);
-            ranges_srv.lock().unwrap().push(range_of(&req));
-            write_200_interrupted(&mut s, full_srv.len(), &full_srv[..131_072], "\"v1\"");
-            let mut s = server.accept().unwrap().0;
-            let req = read_request(&mut s);
-            let range = range_of(&req);
-            let offset = parse_range_offset(range.as_deref().unwrap());
-            ranges_srv.lock().unwrap().push(range);
-            write_206(&mut s, &full_srv, offset, "\"v1\"");
-        });
-        let dir = temp_test_dir("dl-resume-206");
-        let dest = dir.join("asset.bin");
-        let (part, meta) = download_part_paths(&dest);
-
-        let first = download_resumable_once(&url, &dest, true, |_, _| {}, |_| {});
-        assert!(first.is_err(), "被中断的下载必须失败");
-        assert!(part.exists() && meta.exists(), "part/meta 必须保留供续传");
-        assert!(!dest.exists(), "finalize 前 dest 绝不出现");
-
-        let mut resumed_from = 0u64;
-        download_resumable_once(&url, &dest, true, |off, _| resumed_from = off, |_| {})
-            .expect("续传应成功");
-        assert!(resumed_from > 0, "第二次必须走续传而非全新");
-        assert_eq!(fs::read(&dest).unwrap(), full, "拼合内容必须逐字节一致");
-        assert!(
-            !part.exists() && !meta.exists(),
-            "完成后 part/meta 必须清除"
-        );
-        let seen = ranges.lock().unwrap();
-        assert!(seen[0].is_none(), "首个请求必须无 Range");
-        assert!(seen[1].as_deref().unwrap_or("").starts_with("bytes="));
-        drop(seen);
-        handle.join().unwrap();
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn server_ignoring_range_falls_back_to_full_200() {
-        let full = test_payload(220_000);
-        let (server, url) = spawn_server();
-        let ranges: Arc<Mutex<Vec<Option<String>>>> = Arc::new(Mutex::new(Vec::new()));
-        let (ranges_srv, full_srv) = (ranges.clone(), full.clone());
-        let handle = thread::spawn(move || {
-            let mut s = server.accept().unwrap().0;
-            let req = read_request(&mut s);
-            ranges_srv.lock().unwrap().push(range_of(&req));
-            write_200_interrupted(&mut s, full_srv.len(), &full_srv[..100_000], "\"v1\"");
-            // 无视 Range 回 200 全量:客户端应就地当全新流消费(截断重写)
-            let mut s = server.accept().unwrap().0;
-            let req = read_request(&mut s);
-            ranges_srv.lock().unwrap().push(range_of(&req));
-            write_200_full(&mut s, &full_srv, "\"v1\"");
-        });
-        let dir = temp_test_dir("dl-resume-200");
-        let dest = dir.join("asset.bin");
-
-        assert!(download_resumable_once(&url, &dest, true, |_, _| {}, |_| {}).is_err());
-        let mut resumed_from = 42u64;
-        download_resumable_once(&url, &dest, true, |off, _| resumed_from = off, |_| {})
-            .expect("降级全新下载应成功");
-        assert_eq!(resumed_from, 0, "200 降级后按全新下载起算");
-        assert_eq!(fs::read(&dest).unwrap(), full);
-        let seen = ranges.lock().unwrap();
-        assert!(
-            seen[1].as_deref().unwrap_or("").starts_with("bytes="),
-            "第二次应先尝试 Range"
-        );
-        drop(seen);
-        handle.join().unwrap();
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn etag_change_discards_part_and_redownloads() {
-        let old = test_payload(180_000);
-        let fresh: Vec<u8> = test_payload(180_000).iter().map(|b| b ^ 0x5a).collect();
-        let (server, url) = spawn_server();
-        let ranges: Arc<Mutex<Vec<Option<String>>>> = Arc::new(Mutex::new(Vec::new()));
-        let (ranges_srv, old_srv, fresh_srv) = (ranges.clone(), old.clone(), fresh.clone());
-        let handle = thread::spawn(move || {
-            let mut s = server.accept().unwrap().0;
-            let req = read_request(&mut s);
-            ranges_srv.lock().unwrap().push(range_of(&req));
-            write_200_interrupted(&mut s, old_srv.len(), &old_srv[..90_000], "\"v1\"");
-            // 内容已换版:206 但 etag 变 → 客户端必须弃续传
-            let mut s = server.accept().unwrap().0;
-            let req = read_request(&mut s);
-            let range = range_of(&req);
-            let offset = parse_range_offset(range.as_deref().unwrap());
-            ranges_srv.lock().unwrap().push(range);
-            write_206(&mut s, &fresh_srv, offset, "\"v2\"");
-            // 客户端随即发全新请求
-            let mut s = server.accept().unwrap().0;
-            let req = read_request(&mut s);
-            ranges_srv.lock().unwrap().push(range_of(&req));
-            write_200_full(&mut s, &fresh_srv, "\"v2\"");
-        });
-        let dir = temp_test_dir("dl-resume-etag");
-        let dest = dir.join("asset.bin");
-
-        assert!(download_resumable_once(&url, &dest, true, |_, _| {}, |_| {}).is_err());
-        let mut resumed_from = 42u64;
-        download_resumable_once(&url, &dest, true, |off, _| resumed_from = off, |_| {})
-            .expect("etag 变化后全新重下应成功");
-        assert_eq!(resumed_from, 0, "etag 冲突必须放弃续传");
-        assert_eq!(
-            fs::read(&dest).unwrap(),
-            fresh,
-            "必须拿到新版内容，绝不混拼"
-        );
-        let seen = ranges.lock().unwrap();
-        assert_eq!(seen.len(), 3);
-        assert!(seen[2].is_none(), "第三个请求必须是全新(无 Range)");
-        drop(seen);
-        handle.join().unwrap();
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn no_resume_flag_forces_fresh_download() {
-        let full = test_payload(160_000);
-        let (server, url) = spawn_server();
-        let ranges: Arc<Mutex<Vec<Option<String>>>> = Arc::new(Mutex::new(Vec::new()));
-        let (ranges_srv, full_srv) = (ranges.clone(), full.clone());
-        let handle = thread::spawn(move || {
-            let mut s = server.accept().unwrap().0;
-            let req = read_request(&mut s);
-            ranges_srv.lock().unwrap().push(range_of(&req));
-            write_200_interrupted(&mut s, full_srv.len(), &full_srv[..80_000], "\"v1\"");
-            let mut s = server.accept().unwrap().0;
-            let req = read_request(&mut s);
-            ranges_srv.lock().unwrap().push(range_of(&req));
-            write_200_full(&mut s, &full_srv, "\"v1\"");
-        });
-        let dir = temp_test_dir("dl-resume-off");
-        let dest = dir.join("asset.bin");
-        let (part, meta) = download_part_paths(&dest);
-
-        assert!(download_resumable_once(&url, &dest, true, |_, _| {}, |_| {}).is_err());
-        assert!(part.exists());
-        download_resumable_once(&url, &dest, false, |_, _| {}, |_| {})
-            .expect("kill-switch 全新下载应成功");
-        assert_eq!(fs::read(&dest).unwrap(), full);
-        let seen = ranges.lock().unwrap();
-        assert!(
-            seen[1].is_none(),
-            "HOROSA_DOWNLOAD_NO_RESUME 语义：第二次不得带 Range"
-        );
-        assert!(!part.exists() && !meta.exists());
-        drop(seen);
-        handle.join().unwrap();
-        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -5505,78 +5262,45 @@ mod download_resume {
     }
 
     #[test]
-    fn manifest_fetch_three_outcomes() {
-        // 200+合法 JSON → Fetched;404 → Absent;200+坏 JSON → Absent(掉 API fallback)
-        let client = build_github_client(10).unwrap();
-        let cases: Vec<(Option<&[u8]>, bool)> = vec![
+    fn manifest_fetch_tells_missing_from_unreachable() {
+        let host = super::quick_host();
+        let cases: [(Option<&[u8]>, &str); 3] = [
             (
                 Some(br#"{"version":"9.9.9","tag":"v9.9.9","platforms":{}}"#),
-                true,
+                "fetched",
             ),
-            (None, false),
-            (Some(b"not-json"), false),
+            (None, "absent"),
+            (Some(b"not-json"), "absent"),
         ];
-        for (idx, (body, expect_fetched)) in cases.into_iter().enumerate() {
+        for (body, want) in cases {
             let (server, base) = spawn_server();
-            let manifest_url = base.replace("/asset.bin", "/horosa-latest.json");
-            let handle = thread::spawn(move || {
-                let mut s = server.accept().unwrap().0;
-                let _ = read_request(&mut s);
-                match body {
-                    Some(bytes) => write_200_full(&mut s, bytes, "\"m\""),
-                    None => {
-                        let head = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
-                        let _ = s.write_all(head.as_bytes());
-                        let _ = s.shutdown(Shutdown::Both);
+            thread::spawn(move || {
+                for mut s in server.incoming().flatten() {
+                    let _ = read_request(&mut s);
+                    match body {
+                        Some(bytes) => write_200_full(&mut s, bytes, "\"m\""),
+                        None => {
+                            let head = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                            let _ = s.write_all(head.as_bytes());
+                            let _ = s.shutdown(Shutdown::Both);
+                        }
                     }
                 }
             });
-            let got = fetch_update_manifest(&client, &manifest_url);
-            assert_eq!(
-                matches!(got, ManifestFetch::Fetched(_)),
-                expect_fetched,
-                "case {} 结果不符",
-                idx + 1
-            );
-            handle.join().unwrap();
+            let got = match fetch_update_manifest(&host, &base) {
+                ManifestFetch::Fetched(_) => "fetched",
+                ManifestFetch::Absent => "absent",
+                ManifestFetch::Unreachable(_) => "unreachable",
+            };
+            assert_eq!(got, want);
         }
-    }
-
-    #[test]
-    fn resume_attempts_cap_forces_fresh() {
-        let full = test_payload(140_000);
-        let (server, url) = spawn_server();
-        let ranges: Arc<Mutex<Vec<Option<String>>>> = Arc::new(Mutex::new(Vec::new()));
-        let (ranges_srv, full_srv) = (ranges.clone(), full.clone());
-        let handle = thread::spawn(move || {
-            let mut s = server.accept().unwrap().0;
-            let req = read_request(&mut s);
-            ranges_srv.lock().unwrap().push(range_of(&req));
-            write_200_full(&mut s, &full_srv, "\"v1\"");
-        });
-        let dir = temp_test_dir("dl-resume-cap");
-        let dest = dir.join("asset.bin");
-        let (part, meta) = download_part_paths(&dest);
-        // 预造「续传次数已封顶」的病态 part:必须直接全新,防续传死循环
-        fs::write(&part, &full[..70_000]).unwrap();
-        save_part_meta(
-            &meta,
-            &PartMeta {
-                url: url.clone(),
-                etag: Some("\"v1\"".to_string()),
-                total: full.len() as u64,
-                resume_attempts: RESUME_MAX_ATTEMPTS,
-            },
-        );
-
-        download_resumable_once(&url, &dest, true, |_, _| {}, |_| {})
-            .expect("封顶后全新下载应成功");
-        assert_eq!(fs::read(&dest).unwrap(), full);
-        let seen = ranges.lock().unwrap();
-        assert!(seen[0].is_none(), "封顶后不得再发 Range");
-        drop(seen);
-        handle.join().unwrap();
-        let _ = fs::remove_dir_all(&dir);
+        // 没人听的端口:是连不上,不是没有清单
+        let (server, base) = spawn_server();
+        drop(server);
+        assert!(matches!(
+            fetch_update_manifest(&host, &base),
+            ManifestFetch::Unreachable(_)
+        ));
     }
 }
 

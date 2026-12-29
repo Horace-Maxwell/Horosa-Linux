@@ -447,3 +447,179 @@ fn the_guard_stops_the_backends_only_when_the_app_vanishes() {
     assert!(!stopped.exists());
     let _ = fs::remove_dir_all(&dir);
 }
+
+fn url(text: &str) -> reqwest::Url {
+    reqwest::Url::parse(text).unwrap()
+}
+
+fn proxies(routes: Vec<crate::download::Route>) -> Vec<Option<String>> {
+    routes.into_iter().map(|route| route.proxy).collect()
+}
+
+#[test]
+fn proxy_environment_variables_in_either_case() {
+    let read = |vars: &[(&str, &str)], address: &str| {
+        let vars: HashMap<String, String> = vars
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
+        proxy::from_env(&url(address), &|name| vars.get(name).cloned()).map(proxies)
+    };
+    let github = "https://github.com/x";
+    let via = |text: &str| Some(vec![Some(text.to_string())]);
+    assert_eq!(read(&[], github), None);
+    assert_eq!(read(&[("https_proxy", "")], github), None);
+    assert_eq!(read(&[("http_proxy", "http://p:1")], github), None);
+    assert_eq!(read(&[("https_proxy", "p:1")], github), via("http://p:1"));
+    assert_eq!(
+        read(&[("HTTPS_PROXY", "http://p:1/")], github),
+        via("http://p:1/")
+    );
+    assert_eq!(
+        read(&[("ALL_PROXY", "http://p:1")], github),
+        via("http://p:1")
+    );
+    assert_eq!(
+        read(&[("all_proxy", "socks5://u:w@p:1")], github),
+        Some(vec![
+            Some("socks5h://u:w@p:1".into()),
+            Some("socks5://u:w@p:1".into())
+        ])
+    );
+    let direct = Some(vec![None]);
+    for list in ["github.com", ".github.com", "a.b, GitHub.com:443", "*"] {
+        let vars = [("https_proxy", "http://p:1"), ("NO_PROXY", list)];
+        assert_eq!(read(&vars, github), direct, "{list}");
+    }
+    for list in ["hub.com", "github.com:80", "10.0.0.0/8"] {
+        let vars = [("https_proxy", "http://p:1"), ("no_proxy", list)];
+        assert_eq!(read(&vars, github), via("http://p:1"), "{list}");
+    }
+}
+
+#[test]
+fn proxy_never_applies_to_this_machine() {
+    for address in [
+        "http://127.0.0.1:8899/x",
+        "http://localhost:1/",
+        "http://[::1]:1/",
+        "http://a.localhost/",
+        "http://127.9.9.9/",
+    ] {
+        assert_eq!(proxies(proxy_routes(&url(address))), [None], "{address}");
+    }
+}
+
+#[test]
+fn proxy_passwords_stay_out_of_what_is_logged() {
+    for route in proxy::candidates("http://me:secret@proxy.example:3128", "环境变量") {
+        assert!(route.via.contains("proxy.example:3128"));
+        assert!(!route.via.contains("secret") && !route.via.contains("me:"));
+        assert!(route.proxy.unwrap().contains("secret"));
+    }
+}
+
+#[test]
+fn bypass_lists_understand_networks_and_ports() {
+    let hit = |address: &str, list: &str| proxy::bypassed(&url(address), list.split(','));
+    assert!(hit("http://10.1.2.3/", "10.0.0.0/8"));
+    assert!(!hit("http://11.1.2.3/", "10.0.0.0/8"));
+    assert!(hit("http://[fd00::1]/", "fd00::/8"));
+    assert!(hit("http://a.example.com:8080/", "*.example.com:8080"));
+    assert!(!hit("http://a.example.com:8081/", "*.example.com:8080"));
+    assert!(!hit("http://notexample.com/", "example.com"));
+    assert!(hit("http://10.1.2.3/", "0.0.0.0/0"));
+}
+
+#[test]
+fn gnome_proxy_settings_without_the_glib_module() {
+    use proxy::Desktop::{Direct, Proxy, Script};
+    let github = url("https://github.com/x");
+    let text = |mode: &str| {
+        format!(
+            "org.gnome.system.proxy autoconfig-url ''\n\
+             org.gnome.system.proxy ignore-hosts ['localhost', '127.0.0.0/8', '::1', '*.corp']\n\
+             org.gnome.system.proxy mode '{mode}'\n\
+             org.gnome.system.proxy.http host 'h'\n\
+             org.gnome.system.proxy.http port 1\n\
+             org.gnome.system.proxy.https host 's'\n\
+             org.gnome.system.proxy.https port 2\n\
+             org.gnome.system.proxy.socks host 'k'\n\
+             org.gnome.system.proxy.socks port 3\n"
+        )
+    };
+    let read = |text: &str, address: &reqwest::Url| proxy::from_gsettings(text, address);
+    assert_eq!(read(&text("none"), &github), None);
+    assert_eq!(
+        read(&text("manual"), &github),
+        Some(Proxy("http://s:2".into()))
+    );
+    assert_eq!(read(&text("manual"), &url("https://a.corp/")), Some(Direct));
+    assert_eq!(read(&text("auto"), &github), Some(Script("wpad://".into())));
+    let only_socks = text("manual").replace("https host 's'", "https host ''");
+    assert_eq!(
+        read(&only_socks, &github),
+        Some(Proxy("socks://k:3".into()))
+    );
+    let with_login = text("manual")
+        + "org.gnome.system.proxy.http use-authentication true\n\
+           org.gnome.system.proxy.http authentication-user 'a b'\n\
+           org.gnome.system.proxy.http authentication-password 'p@:'\n";
+    assert_eq!(
+        read(&with_login, &github),
+        Some(Proxy("http://a%20b:p%40%3A@s:2".into()))
+    );
+}
+
+#[test]
+fn kde_proxy_settings() {
+    use proxy::Desktop::{Direct, Proxy, Script};
+    let github = url("https://github.com/x");
+    let read = |body: &str| {
+        let text = format!("PersistentProxyConnection=false\n[Proxy Settings][$Version]\nx=1\n[Proxy Settings]\n{body}\n[Other]\nProxyType=1\n");
+        proxy::from_kioslaverc(&text, &github)
+    };
+    assert_eq!(read("ProxyType=0\nhttpsProxy=http://p 1"), None);
+    assert_eq!(
+        read("ProxyType=1\nhttpsProxy=http://p 1"),
+        Some(Proxy("http://p:1".into()))
+    );
+    assert_eq!(
+        read("ProxyType=1\nhttpsProxy=http://p:1"),
+        Some(Proxy("http://p:1".into()))
+    );
+    assert_eq!(
+        read("ProxyType=1\nsocksProxy=socks://p 1"),
+        Some(Proxy("socks://p:1".into()))
+    );
+    assert_eq!(
+        read("ProxyType=1\nhttpsProxy=p 1\nNoProxyFor=.github.com,x"),
+        Some(Direct)
+    );
+    assert_eq!(
+        read("ProxyType=2\nProxy Config Script=http://w/p.pac"),
+        Some(Script("http://w/p.pac".into()))
+    );
+    assert_eq!(read("ProxyType=3"), Some(Script("wpad://".into())));
+}
+
+#[test]
+fn a_linux_update_only_ever_notifies() {
+    let manifest = serde_json::json!({
+        "version": "9.9.9", "platforms": {"x": {"appUrl": "https://x/a", "appSha256": "aa",
+            "runtimeUrl": "https://x/r", "runtimeVersion": "9.9.9-runtime1", "runtimeSha256": "bb"}},
+    });
+    let config: ReleaseConfig =
+        serde_json::from_str(include_str!("../../../config/release_config.linux.json")).unwrap();
+    let mut plan = plan_from_manifest(
+        serde_json::from_value(manifest).unwrap(),
+        &config,
+        "x",
+        UpdateSource::Manifest,
+    )
+    .unwrap();
+    apply_platform_update_policy(&mut plan);
+    if cfg!(target_os = "linux") {
+        assert!(plan.notify_only && plan.runtime_version.is_none());
+    }
+}
