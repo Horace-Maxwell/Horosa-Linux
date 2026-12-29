@@ -1,0 +1,16 @@
+diff --git a/Horosa_Desktop_Installer/src-tauri/vendor/tiny_http/PATCHES.md b/Horosa_Desktop_Installer/src-tauri/vendor/tiny_http/PATCHES.md
+--- a/Horosa_Desktop_Installer/src-tauri/vendor/tiny_http/PATCHES.md
++++ b/Horosa_Desktop_Installer/src-tauri/vendor/tiny_http/PATCHES.md
+@@ -46,6 +46,12 @@
+   同一端口上已经起了新服务时,导航落在旧连接上就是白页)。已经被 `recv()` 交出去、还没回应的请求不受影响,
+   写方向照旧、回应照常送达。关闭之后才登记的连接当场关读方向。
+ 
++## 一口气来的几条连接都马上有人答(`src/util/task_pool.rs`)
++
++- 上游只在「没有空闲线程」时另起线程。刚被叫醒、还没醒来的线程仍算空闲,于是紧接着来的下一条连接会排进队列、没有线程可给;
++  连接是长连接,它要等到某条连接关掉或又有新连接进来才轮到,浏览器就空等二三十秒。
++- 现在按「空闲线程数 ≤ 已排队数」判断:排队的每一条都一定有一个线程来取。
++
+ ## 其它
+ 
+ - 去掉两处上游自带的编译告警(未用到的导出、未用到的标记 trait),不影响行为。

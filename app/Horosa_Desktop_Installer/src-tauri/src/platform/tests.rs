@@ -623,3 +623,39 @@ fn a_linux_update_only_ever_notifies() {
         assert!(plan.notify_only && plan.runtime_version.is_none());
     }
 }
+
+/// 浏览器一口气开几条长连接,每条都要马上有人答。上游的连接线程池只看「有没有空闲线程」、不看已经排了几个,
+/// 会把两条连接交给同一个线程:后一条要等前一条关掉,界面就空等二三十秒。
+#[test]
+fn a_burst_of_connections_is_answered_at_once() {
+    use std::io::{Read, Write};
+    let mut late = 0;
+    for _ in 0..200 {
+        let server = Arc::new(tiny_http::Server::http("127.0.0.1:0").unwrap());
+        let address = server.server_addr().to_ip().unwrap();
+        let answering = server.clone();
+        thread::spawn(move || {
+            while let Ok(request) = answering.recv() {
+                let _ = request.respond(tiny_http::Response::from_string("ok"));
+            }
+        });
+        let mut open: Vec<_> = (0..8)
+            .map(|_| std::net::TcpStream::connect(address).unwrap())
+            .collect();
+        for stream in &mut open {
+            stream
+                .write_all(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+                .unwrap();
+        }
+        // 都答完才一起关:连接一直开着,和浏览器一样
+        for stream in &mut open {
+            stream
+                .set_read_timeout(Some(Duration::from_secs(1)))
+                .unwrap();
+            let answered = stream.read(&mut [0u8; 512]).is_ok_and(|count| count > 0);
+            late += usize::from(!answered);
+        }
+        server.unblock();
+    }
+    assert_eq!(late, 0, "有连接迟迟没人答");
+}

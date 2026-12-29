@@ -70,7 +70,9 @@ impl TaskPool {
     pub fn spawn(&self, code: Box<dyn FnMut() + Send>) -> bool {
         let mut queue = self.sharing.todo.lock().unwrap();
 
-        if self.sharing.waiting_tasks.load(Ordering::Acquire) == 0 {
+        // 排着的每一个都已经有一个空闲线程要来取(叫醒了、还没醒的仍算在 waiting 里),再多就得另起线程:
+        // 只看「有没有空闲线程」会把两条连接交给同一个,后一条要等前一条长连接关掉才轮到
+        if self.sharing.waiting_tasks.load(Ordering::Acquire) <= queue.len() {
             self.add_thread(Some(code))
         } else {
             queue.push_back(code);
