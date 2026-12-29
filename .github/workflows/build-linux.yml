@@ -148,7 +148,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb xdotool dbus gsettings-desktop-schemas libglib2.0-bin dconf-gsettings-backend glib-networking \
-            rpm2cpio cpio fonts-noto-cjk python3-gi gir1.2-gtk-3.0 ./dist/Horosa-Desktop-linux-${{ matrix.arch }}.deb
+            libarchive-tools fonts-noto-cjk python3-gi gir1.2-gtk-3.0 ./dist/Horosa-Desktop-linux-${{ matrix.arch }}.deb
       - name: 上一版的运行时
         env:
           GH_TOKEN: ${{ github.token }}

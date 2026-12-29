@@ -6,7 +6,7 @@
 # dist 目录:build_linux.sh 的产物。测试外壳:同一份源码多开一个 update-url-override 开关编出来的可执行文件(下载地址能指到本机的
 # 坏网络服务器),替换掉安装包里的那一个,其余文件原样:
 #   cargo build --release --features update-url-override,tauri/custom-protocol
-# 要有 Xvfb、xdotool、dbus-run-session、gsettings、glib-networking、cc、openssl、curl、wget,以及 WebKitGTK 4.1。
+# 要有 Xvfb、xdotool、dbus-run-session、gsettings、glib-networking、bsdtar、cc、openssl、curl、wget,以及 WebKitGTK 4.1。
 # HOROSA_BADNET_SHOTS=<目录>:把界面截图留在那里。
 set -euo pipefail
 
@@ -24,12 +24,12 @@ ln -s "${DIST}/horosa-runtime-linux-${HOROSA_ARCH_TAG}.json" "${WORK}/www/runtim
 echo "── 拆开安装包"
 mkdir "${WORK}/deb" "${WORK}/rpm" "${WORK}/ai"
 dpkg-deb --fsys-tarfile "${BASE}.deb" | tar -x -C "${WORK}/deb"
-if command -v rpm2cpio >/dev/null 2>&1 && command -v cpio >/dev/null 2>&1; then
-  (cd "${WORK}/rpm" && rpm2cpio "${BASE}.rpm" | cpio -idm --quiet)
-  cmp "${WORK}/deb/usr/bin/horosa-desktop-installer" "${WORK}/rpm/usr/bin/horosa-desktop-installer"
-  diff -r "${WORK}/deb/usr/lib/horosa" "${WORK}/rpm/usr/lib/horosa"
-  echo "deb 与 rpm 里的程序和校验信息相同"
-fi
+bsdtar -xf "${BASE}.rpm" -C "${WORK}/rpm"
+# 两个包里的程序只差 Tauri 写进去的包类型标记
+LC_ALL=C sed 's/__TAURI_BUNDLE_TYPE_VAR_RPM/__TAURI_BUNDLE_TYPE_VAR_DEB/' "${WORK}/rpm/usr/bin/horosa-desktop-installer" \
+  | cmp - "${WORK}/deb/usr/bin/horosa-desktop-installer"
+diff -r "${WORK}/deb/usr/lib/horosa" "${WORK}/rpm/usr/lib/horosa"
+echo "deb 与 rpm 里的程序和校验信息相同"
 cp "${BASE}.AppImage" "${WORK}/ai/app"; chmod +x "${WORK}/ai/app"
 (cd "${WORK}/ai" && ./app --appimage-extract >/dev/null && rm app)
 for root in "${WORK}/deb" "${WORK}/ai/squashfs-root"; do
