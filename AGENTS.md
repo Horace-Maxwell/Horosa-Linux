@@ -79,7 +79,8 @@
     - 运行时归档由 `pack_runtime.py` 打成一段段独立的 gzip,末尾是文件清单;升级时壳按内容复用本机已有的文件,只取变了的段。
       大小、sha256、清单位置随安装包走(`config/runtime_asset.json`,`build_linux.sh` 放进去),所以运行时与安装包必须来自同一次构建。
     - 发布时运行 `python3 packaging/update_list.py <dist> --notes <发布说明>`,把 `horosa-linux-latest.json` 一起上传。**不能叫 `horosa-latest.json`**:3.18.0 首发及更早的外壳读到那个名字会按 macOS 的办法去替换程序。
-    - 发过新的运行时 tag 后,把 CI 里的 `PREVIOUS_RUNTIME` 改成它。
+    - 换运行时版本号时,把 CI 里的 `PREVIOUS_RUNTIME` 改成换之前那一版(必须已发布、且不是正在打的这一版)。
+    - 旧外壳只读得懂旧格式的归档,也只会去下它自己那个 tag:**已发布的运行时 tag 不能删,也不能换内容**。
 
 ## Linux 上的布局(与 macOS 的对应)
 
