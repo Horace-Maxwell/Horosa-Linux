@@ -65,6 +65,8 @@ class Case:
         # 测试机自己的磁盘卡住,也会让连接「没有数据」
         if self.net.stats()["slowest_read"] > 3:
             self.facts["服务器读盘最久"] = f"{self.net.stats()['slowest_read']:.0f} 秒"
+        for gap in app.idle_gaps():
+            self.facts.setdefault("启动时空等", []).append(gap)
         return done
 
     def close(self):

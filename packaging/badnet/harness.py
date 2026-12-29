@@ -167,6 +167,21 @@ class App:
                    for path in self.data.glob("logs/r*/horosa-startup-ledger.jsonl")
                    if path.stat().st_mtime + 1 >= self.started)
 
+    def idle_gaps(self, limit=10_000):
+        """启动账本里相邻两步隔了多久;只报下完以后、空等超过 limit 毫秒的。"""
+        gaps = []
+        for path in self.data.glob("logs/r*/horosa-startup-ledger.jsonl"):
+            steps = [json.loads(line) for line in path.read_text(errors="replace").splitlines() if line.startswith("{")]
+            steps = sorted((s for s in steps if "t_ms" in s), key=lambda s: s["t_ms"])
+            for one, two in zip(steps, steps[1:]):
+                if two["t_ms"] - one["t_ms"] > limit and one["seg"] != "rust.bootstrap_begin":
+                    gaps.append(f"{one['seg']} → {two['seg']} {(two['t_ms'] - one['t_ms']) / 1000:.0f} 秒")
+            if gaps:
+                print("\n".join(json.dumps(s, ensure_ascii=False)[:400] for s in steps))
+                for log in sorted(path.parent.rglob("*.log")):
+                    print(f"── {log.relative_to(self.data)}\n" + "\n".join(log.read_text(errors="replace").splitlines()[-60:]), flush=True)
+        return gaps
+
     def download_log(self):
         path = self.data / "logs/download.log"
         return path.read_text(errors="replace") if path.exists() else ""
