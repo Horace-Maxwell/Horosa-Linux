@@ -1,0 +1,56 @@
+diff --git a/Horosa-Web/astrostudyui/scripts/inject-preload.js b/Horosa-Web/astrostudyui/scripts/inject-preload.js
+--- a/Horosa-Web/astrostudyui/scripts/inject-preload.js
++++ b/Horosa-Web/astrostudyui/scripts/inject-preload.js
+@@ -29,6 +29,35 @@
+ // 首屏清单随之换成前者;后者若又出现在首屏批次,check-chunk-dup ⑦ 段当场红。
+ const CRITICAL_PREFIXES = ['layouts__index', 'vendors~layouts__index', 'vendors~p__index', 'p__index', 'shared-first-screen', 'vendors-d3'];
+ 
++// 界面语言的文件只有选了那种语言才用得上:按本机存的语言预载(存储键 = scriptMode.js 的 SCRIPT_LS_KEY);对照表直接取好,交给 packedTable.js
++const LANGUAGE_FILES = {
++	hant: /^(script-common|(vendors~[\w~-]*)?script-hant)\.\w+\.async\.js$|^hant-words\.\w+\.bin$/,
++	en: /^(script-common|ui-en(-help)?)\.\w+\.async\.js$|^en-[\w-]+\.\w+\.bin$/,
++	ja: /^(script-common|(vendors~[\w~-]*)?script-hant|ui-ja(-help)?|ja-locale)\.\w+\.async\.js$|^(hant-words|ja-[\w-]+)\.\w+\.bin$/,
++};
++function startLanguage(files){
++	var early = window.__horosaEarlyTables = {};
++	try{
++		(files[localStorage.getItem('horosa.ui.script')] || []).forEach(function(url){
++			if(/bin$/.test(url)){ early[url] = fetch(url).then(function(r){ return r.ok ? r.arrayBuffer() : null; }).catch(function(){ return null; }); return; }
++			var link = document.createElement('link');
++			link.rel = 'preload'; link.as = 'script'; link.href = url;
++			document.head.appendChild(link);
++		});
++	}catch(e){ /* 存储不可用:照常等脚本自己取 */ }
++}
++function languageScript(files, publicPath){
++	const lists = {};
++	Object.keys(LANGUAGE_FILES).forEach((lang)=>{
++		lists[lang] = files.filter((f)=>LANGUAGE_FILES[lang].test(f)).map((f)=>publicPath + f);
++		if(!lists[lang].some((f)=>f.endsWith('.bin')) || !lists[lang].some((f)=>f.endsWith('.js'))){
++			console.error(`[inject-preload] 找不到界面语言 ${lang} 的文件 —— 分包或对照表的名字变了,先修 LANGUAGE_FILES`);
++			process.exit(1);
++		}
++	});
++	return `<script>(${startLanguage})(${JSON.stringify(lists)});</script>`;
++}
++
+ function main(){
+ 	const distName = process.argv[2] || (process.env.BUILD_FOR_FILE === '1' ? 'dist-file' : 'dist');
+ 	const outDir = path.resolve(__dirname, '..', distName);
+@@ -116,6 +145,7 @@
+ 		}
+ 	}
+ 
++	links.push(languageScript(files, publicPath));
+ 	const block = `\t${MARK_BEGIN}\n\t${links.join('\n\t')}\n\t${MARK_END}\n`;
+ 	if(!html.includes('</head>')){
+ 		console.error('[inject-preload] html 缺 </head>,无处注入');
+@@ -130,7 +160,7 @@
+ 		console.error('[inject-preload] 回读校验失败 —— 注入不完整');
+ 		process.exit(1);
+ 	}
+-	console.log(`[inject-preload] ✓ 注入 ${links.length} 条 preload(${distName};publicPath=${publicPath})`);
++	console.log(`[inject-preload] ✓ 注入 ${links.length - 1} 条 preload 与按语言的一段(${distName};publicPath=${publicPath})`);
+ }
+ 
+ main();

@@ -1,0 +1,222 @@
+diff --git a/Horosa-Web/astrostudyui/src/utils/scriptMode.js b/Horosa-Web/astrostudyui/src/utils/scriptMode.js
+--- a/Horosa-Web/astrostudyui/src/utils/scriptMode.js
++++ b/Horosa-Web/astrostudyui/src/utils/scriptMode.js
+@@ -15,20 +15,21 @@
+ //     (「天后」逐字画仍是「天后」,缩写「后」带全称「天后」)。d3 逐字画字只走 GraphHelper.appendPerCharText
+ //     (静态守卫 perCharTextHelper.test.js);React 里单字成节点的(奇门九星 / 八门、天将缩写)展开 scriptWordAttrs(全名, 位次)。
+ // 设置存 localStorage「horosa.ui.script」(hans / hant,登记在 storageKeyRegistry,随备份);
+-// 开机回放:global.js 首帧前 prebootScriptMode(繁体先遮住页面、提前加载转换器),layouts/app.js 再 bootScriptMode。
++// 开机回放:global.js 首帧前 prebootScriptMode(先遮住页面、换好档),layouts/index.js 等它换好才画第一帧,layouts/app.js 再 bootScriptMode。
+ import { safeLocalStorageSet } from './safeStorage';
+ import {
+ 	matchAcrossScripts, indexAcrossScripts, equalsAcrossScripts, queryVariantsAcrossScripts,
+ } from './scriptConvert/scriptMatch';
+ import { spanAcrossScripts, mapUnitIndexBetween } from './scriptConvert/scriptMatch';
+ import { mixedKids, outerSeam, RUN_MAX, spaceAtSeams, textGroupOf } from './scriptModeSeams';
+-import { CJK_RE, LATIN_FONT_ATTR, guardGlyphFontOf, clearGlyphFontGuards } from './scriptModeGlyphFont';
++import { CJK_RE, LATIN_FONT_ATTR, guardGlyphFontOf, clearGlyphFontGuards, dropLatinFont, withFontsRead } from './scriptModeGlyphFont';
+ import { clearWholeWords, markWholeWords, nameBreaks } from './scriptModeWholeWords';
+ import { onGlyphFace, i18nScopeOf, inHelpBook, I18N_SCOPE_ATTR, OWN_TEXT_ATTR } from './scriptModeScope';
+ import { createOptionSearch } from './scriptModeOptionSearch';
+ import { queueTabStrips, relayoutTables, rememberTabStrips } from './scriptModeLayout';
+ import { addJaFormVariants, jaMatchConvOf } from './scriptConvert/jaMatch';
+-import { setScriptFonts } from './scriptConvert/scriptFontsLoader';
++import { openTable, prepared } from './scriptConvert/packedTable';
++import { PENDING_MAX_MS, clearPending, setPending, setRootAttrs } from './scriptModeRoot';
+ import { SCRIPT_WORD_ATTR, SCRIPT_IDX_ATTR } from './scriptModeWordAttrs';
+ export { LATIN_FONT_ATTR };
+ 
+@@ -61,9 +62,6 @@
+ const SKIP_SELECTOR = `script,style,noscript,textarea,pre,${EDIT_SURFACE},.${SCRIPT_KEEP_CLASS}`;
+ const SKIP_ATTR_SELECTOR = `script,style,noscript,pre,${EDIT_SURFACE},.${SCRIPT_KEEP_CLASS}`;
+ const SKIP_LOCAL_NAMES = { script: 1, style: 1, noscript: 1, textarea: 1, pre: 1 };
+-// 开机为繁体时,转换器到位前先遮住页面(免得先闪一下简体);最多遮这么久,到点无论如何放开。
+-const PENDING_ATTR = 'data-horosa-script-pending';
+-const PENDING_MAX_MS = 2500;
+ 
+ export function normalizeScriptMode(mode){
+ 	return mode === SCRIPT_HANT || mode === UI_EN || mode === UI_JA ? mode : SCRIPT_HANS;
+@@ -183,7 +181,7 @@
+ 	try{ return conv.pattern(s, scope) || ''; }catch(_){ return ''; }
+ }
+ 
+-const importConverter = ()=>import(/* webpackChunkName: "script-hant" */ './scriptConvert/hantConverter');
++const importConverter = ()=>import(/* webpackChunkName: "script-hant" */ './scriptConvert/hantConverter').then(prepared);
+ let converterLoader = importConverter;
+ 
+ // 古籍原文、干支这类只换字形、不翻译的文字(导出文档用):繁体 / 日文档换成当地字形,简体与英文档照原样
+@@ -202,12 +200,12 @@
+ 	return loadConverter().then(()=>true, ()=>false);
+ }
+ 
+-const importEnConverter = ()=>import(/* webpackChunkName: "ui-en" */ './scriptConvert/enConverter');
++const importEnConverter = ()=>import(/* webpackChunkName: "ui-en" */ './scriptConvert/enConverter').then(prepared);
+ let enConverterLoader = importEnConverter;
+ // 帮助手册对照量大,单独一块。它也是全站对照的最后一层(见 enConverter 的 exact),所以等它到了再换字:
+ // 先换再补的话,同一段字第一次切英文按逐段拼的译法、以后按整段的译法,两次不一样,行高也跟着变。
+ // 与英文对照同时开始取(都是本机文件);迟迟不到就先换字,到了再把页面过一遍(手册里没换上的字这时换上)
+-const importEnHelp = ()=>import(/* webpackChunkName: "ui-en-help" */ './scriptConvert/en/help.json');
++const importEnHelp = ()=>import(/* webpackChunkName: "ui-en-help" */ './scriptConvert/en/help.json').then(openTable);
+ let enHelpLoader = importEnHelp;
+ let enHelpLoading = null;
+ const EN_HELP_WAIT_MS = 2000;
+@@ -243,10 +241,10 @@
+ 	return enLoading;
+ }
+ 
+-const importJaConverter = ()=>import(/* webpackChunkName: "ui-ja" */ './scriptConvert/jaConverter');
++const importJaConverter = ()=>import(/* webpackChunkName: "ui-ja" */ './scriptConvert/jaConverter').then(prepared);
+ let jaConverterLoader = importJaConverter;
+ // 日文手册对照:与英文手册同理,单独一块、同时开始取、迟迟不到就先换字,到了再把页面过一遍
+-const importJaHelp = ()=>import(/* webpackChunkName: "ui-ja-help" */ './scriptConvert/ja/help.json');
++const importJaHelp = ()=>import(/* webpackChunkName: "ui-ja-help" */ './scriptConvert/ja/help.json').then(openTable);
+ let jaHelpLoader = importJaHelp;
+ let jaHelpLoading = null;
+ function loadJaHelp(m, table){
+@@ -351,7 +349,9 @@
+ 	if((v.match(HAN_ALL_RE) || []).length < BOARD_SENTENCE_MIN || typeof jaConvert.whole !== 'function'){ return ''; }
+ 	try{ return jaConvert.whole(v, i18nScopeOf(p)) || ''; }catch(_){ return ''; }
+ }
++const PLAIN = /^[\x00-\x7f]*$/;   // 数字、拉丁字母、半角符号:哪一档都照原样
+ function convertInContext(node, v){
++	if(PLAIN.test(v)){ return v; }
+ 	const p = node.parentElement;
+ 	if(displayMode === UI_JA){
+ 		// 逐字出图:按整词换字形再取那一位(换形逐码点等长)
+@@ -677,7 +677,7 @@
+ function recheckGlyphFont(start){
+ 	const el = start && typeof start.closest === 'function' ? start.closest(`[${LATIN_FONT_ATTR}]`) : null;
+ 	if(!el){ return; }
+-	el.removeAttribute(LATIN_FONT_ATTR);
++	dropLatinFont(el);
+ 	if(guardGlyphFont(el)){ return; }
+ 	const revert = (n)=>{
+ 		for(let c = n.firstChild; c; c = c.nextSibling){
+@@ -736,9 +736,23 @@
+ 	}
+ }
+ 
++// 这些节点(连同子孙)里有中文的元素
++function textHosts(nodes){
++	const hosts = new Set();
++	nodes.forEach((node)=>{
++		const walker = document.createTreeWalker(node, 4);
++		for(let n = node.nodeType === 3 ? node : walker.nextNode(); n; n = walker.nextNode()){
++			if(n.parentElement && CJK_RE.test(n.nodeValue)){ hosts.add(n.parentElement); }
++		}
++	});
++	return hosts;
++}
+ // 子树:文字节点 + 元素显示属性;跳过不该碰的子树(整棵不进)
+ function convertSubtree(root){
+ 	if(!root){ return; }
++	if(displayMode === UI_EN){ withFontsRead(()=>textHosts([root]), ()=>convertNodes(root)); }else{ convertNodes(root); }
++}
++function convertNodes(root){
+ 	if(root.nodeType === 3){
+ 		if(!skippedElement(root.parentElement)){ convertTextNode(root); }
+ 		return;
+@@ -794,6 +808,11 @@
+ 	}
+ }
+ 
++function touchedNodes(all, r){
++	if(r.type === 'characterData'){ all.push(r.target); }
++	if(r.type === 'childList'){ all.push(...r.addedNodes, ...Array.from(r.target.childNodes).filter((n)=>n.nodeType === 3)); }
++	return all;
++}
+ function handleBatch(records){
+ 	const doneText = new Set();     // 同一批里同一节点只按它此刻的值处理一次
+ 	const outerDone = batchDone;
+@@ -801,7 +820,8 @@
+ 	batchDone = doneText;
+ 	batchAttrs = new Map();
+ 	try{
+-		handleBatchRecords(records, doneText);
++		if(displayMode === UI_EN){ withFontsRead(()=>textHosts(records.reduce(touchedNodes, [])), ()=>handleBatchRecords(records, doneText)); }
++		else{ handleBatchRecords(records, doneText); }
+ 	}finally{
+ 		batchDone = outerDone;
+ 		batchAttrs = outerAttrs;
+@@ -964,34 +984,6 @@
+ 	canvasOrig = null;
+ }
+ 
+-// 根属性:data-horosa-script 标当前档;lang 四档各标各的 —— 简体也要标:不标时系统按「首选语言」的先后挑中文字体,
+-// 首选里繁体在前的机器会把简体界面画成台湾字形、逗号句号居中
+-const ROOT_LANG = { [SCRIPT_HANS]: 'zh-Hans', [SCRIPT_HANT]: 'zh-Hant', [UI_EN]: 'en', [UI_JA]: 'ja' };
+-function setRootAttrs(mode){
+-	if(typeof document === 'undefined' || !document.documentElement){ return; }
+-	const root = document.documentElement;
+-	root.setAttribute('data-horosa-script', mode);
+-	root.setAttribute('lang', ROOT_LANG[mode] || 'zh-Hans');
+-	setScriptFonts(mode === UI_JA ? 'ja' : (mode === SCRIPT_HANT ? 'hant' : ''));
+-}
+-
+-function setPending(){
+-	const root = document.documentElement;
+-	if(root.hasAttribute(PENDING_ATTR)){ return; }
+-	root.setAttribute(PENDING_ATTR, '1');
+-	root.style.visibility = 'hidden';
+-	setTimeout(clearPending, PENDING_MAX_MS);
+-}
+-
+-function clearPending(){
+-	if(typeof document === 'undefined' || !document.documentElement){ return; }
+-	const root = document.documentElement;
+-	if(root.hasAttribute(PENDING_ATTR)){
+-		root.removeAttribute(PENDING_ATTR);
+-		root.style.visibility = '';
+-	}
+-}
+-
+ function broadcast(mode, extra){
+ 	scriptGen += 1;   // 档 / 对照换过:下拉搜索的译名重取
+ 	try{
+@@ -1049,7 +1041,8 @@
+ }
+ 
+ // 应用模式(不写存储);回 Promise<实际模式>。转换器加载失败 → 留在简体,不遮页面,并广播实际模式(菜单文字跟着对)。
+-export function applyScriptMode(mode, { boot = false } = {}){
++// hold = 换好后先不露出页面(首帧画完由 bootScriptMode 放开)
++export function applyScriptMode(mode, { boot = false, hold = false } = {}){
+ 	const want = normalizeScriptMode(mode);
+ 	wanted = want;
+ 	if(typeof document === 'undefined' || !document.documentElement){ return Promise.resolve(SCRIPT_HANS); }
+@@ -1071,7 +1064,7 @@
+ 	return loaderFor(want).then(()=>{
+ 		if(wanted === want && ready()){ enableNow(want); }
+ 		if(wanted === want){ loadingWanted = false; }
+-		clearPending();
++		if(!hold || currentScriptMode() !== want){ clearPending(); }
+ 		return currentScriptMode();
+ 	}).catch(()=>{
+ 		if(wanted === want){ loadingWanted = false; }
+@@ -1126,13 +1119,16 @@
+ 	}catch(_){ return SCRIPT_HANS; }
+ }
+ 
+-// 首帧前(global.js 里同步调用):存的是繁体就先遮住页面、提前加载转换器;bootScriptMode 再接手。
++// 首帧前(global.js 里同步调用):存的不是简体就先遮住页面、换档。先画简体再换的话,整页要多画一遍、每张盘都要重画
++let booting = null;
++// 开机换档还没完 = Promise(最多等到遮罩的时限);用不着等 = null
++export function scriptBootPending(){ return booting; }
+ export function prebootScriptMode(){
+ 	if(typeof window === 'undefined' || typeof document === 'undefined' || !document.documentElement){ return; }
+ 	const stored = bootStoredScriptMode();
+ 	if(stored === SCRIPT_HANS){ return; }
+-	setPending();
+-	loaderFor(stored).catch(()=>{ clearPending(); });
++	const wait = Promise.race([applyScriptMode(stored, { boot: true, hold: true }), new Promise((r)=>setTimeout(r, PENDING_MAX_MS))]).then(()=>{ if(booting === wait){ booting = null; } });
++	booting = wait;
+ }
+ 
+ // 开机回放 + 跟随别的窗口改了设置(同源多窗口共用 localStorage;别处整个清空存储 = 复位到简体)
+@@ -1443,6 +1439,7 @@
+ 	pageOwnedCanvas = new WeakMap();
+ 	if(typeof document !== 'undefined' && document.documentElement){ document.documentElement.removeAttribute('lang'); }
+ 	bootDone = false;
++	booting = null;
+ }
+ 
+ // 测试用:换掉转换器。extra = 转换器的其余导出(isTradOnlyChar / hansCandidatesOf / hantCandidatesOf / matchFormsOf …;

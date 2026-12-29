@@ -5,6 +5,7 @@
 // 繁体:与玄学史古籍原文同一档(scriptConvert/hantConverter.toHantClassic:通用词典 + 术数用字逐位校正,「范 / 里」保留原字)。
 // 字数不变:整段换出来长度与原文不等时退回逐字换(换出来不是一个字的保留原字)—— 划线、查找高亮、段内字位都按原文数,长度必须一致。
 // 两份词典都按需异步加载(繁 → 简约 65 KB;简 → 繁与界面繁体共用一份)。
+import { prepared } from './scriptConvert/packedTable';
 
 export const DIANJI_SCRIPT_VIEWS = Object.freeze([
 	{ value: 'orig', label: '原文' },
@@ -69,7 +70,7 @@ export function loadDianjiScriptView(view){
 				const O = (m && m.ConverterFactory) ? m : (m && m.default);
 				return cached('hans', lengthSafe(protectedT2s(O.ConverterFactory(...O.Locale.from.hk, ...O.Locale.to.cn))));
 			})
-			: import(/* webpackChunkName: "script-hant" */ './scriptConvert/hantConverter').then((m)=>cached('hant', lengthSafe(m.toHantClassic))))
+			: import(/* webpackChunkName: "script-hant" */ './scriptConvert/hantConverter').then(prepared).then((m)=>cached('hant', lengthSafe(m.toHantClassic))))
 			.catch(()=>{ loaded[v] = null; return null; });
 	}
 	return loaded[v];

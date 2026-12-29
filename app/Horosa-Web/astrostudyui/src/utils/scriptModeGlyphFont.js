@@ -19,15 +19,38 @@ export function guardGlyphFontOf(el, origOf){
 	if(glyphHosts === null || glyphHosts.indexOf(el) >= 0){ return false; }
 	if(!ours){
 		el.setAttribute(LATIN_FONT_ATTR, '');
+		forgetFonts(el);
 		if(glyphHosts.some((h)=>!GLYPH_FONT.test(computedFont(h)))){
-			el.removeAttribute(LATIN_FONT_ATTR);
+			dropLatinFont(el);
 			return false;
 		}
 	}
 	return true;
 }
+export function dropLatinFont(el){
+	el.removeAttribute(LATIN_FONT_ATTR);
+	forgetFonts(el);
+}
+// 读字体要先把样式算好:写一个字读一次,整页样式就反复重算。所以一批字开写之前,把要用到的一次读齐
+let fonts = null;
+export function withFontsRead(hostsOf, write){
+	if(fonts){ write(); return; }
+	fonts = new Map();
+	try{
+		hostsOf().forEach(computedFont);
+		write();
+	}finally{ fonts = null; }
+}
+// 换过字体的元素:它里面记下的都不算数了
+function forgetFonts(el){
+	if(fonts){ fonts.forEach((f, k)=>{ if(el.contains(k)){ fonts.delete(k); } }); }
+}
 function computedFont(el){
-	try{ return window.getComputedStyle(el).fontFamily || ''; }catch(_){ return ''; }
+	if(fonts && fonts.has(el)){ return fonts.get(el); }
+	let font = '';
+	try{ font = window.getComputedStyle(el).fontFamily || ''; }catch(_){ /* 当正文字体 */ }
+	if(fonts){ fonts.set(el, font); }
+	return font;
 }
 // el 子树里写着拉丁字母(且不含中文)、按符号字体画的文字节点所在元素;节点太多回 null(保守:不换字体)
 const GLYPH_SCAN_MAX = 200;

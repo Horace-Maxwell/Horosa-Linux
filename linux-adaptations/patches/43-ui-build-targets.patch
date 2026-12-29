@@ -14,3 +14,16 @@ diff --git a/Horosa-Web/astrostudyui/.umirc.js b/Horosa-Web/astrostudyui/.umirc.
  	// antd 文字三色接主题变量(变量在 layouts/app/01-base.less 亮 / 暗两个 :root 各定义一份;兜底 = antd 原值)。
  	// 不接时 antd 把 rgba(0,0,0,.85) / #bfbfbf 编译死在样式表里:暗色下 h1–h6、提示条标题、未单独着色的正文是黑字隐身,
  	// 亮色下选择框 / 输入框占位符在宣纸底只有 1.6–1.8:1。只接这三个 —— 它们在 antd 源码里不进任何颜色函数
+@@ -175,6 +180,12 @@
+ 			.enforce('pre')
+ 			.use('plain-loops')
+ 			.loader(require('path').join(__dirname, 'scripts/plain-loops-loader.js'));
++		// 界面语言的大张对照表:编译时排成能直接查的二进制,开机不再整张解析、建索引(读法见 scriptConvert/packedTable.js)
++		config.module.rule('packed-tables')
++			.test(/[\\/]scriptConvert[\\/](ja|en)[\\/](phrases|help|templates)\.json$|[\\/]opencc-js[\\/]dist[\\/]umd[\\/]cn2t\.js$/)
++			.type('javascript/auto')
++			.use('packed-table')
++			.loader(require('path').join(__dirname, 'scripts/packed-table-loader.js'));
+ 	},
+ 	title: '星阙 - 玄学与星座云平台',
+ }

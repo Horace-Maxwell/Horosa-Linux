@@ -15,6 +15,7 @@ import { isUiEnglish, isUiPhraseMode, subscribeUiScript } from '../../utils/uiEn
 import { currentScriptMode, EN_KEEP_CLASS, scriptMatchKey, UI_JA } from '../../utils/scriptMode';
 import styles from './GeoCoordSelector.less';
 import { datePartOf } from '../../utils/dateStrSafe';
+import { prepared } from '../../utils/scriptConvert/packedTable';
 import { zoneOffsetsWith, zoneOptionLabel } from '../../utils/zoneOptions';
 
 const { Option } = Select;
@@ -291,7 +292,7 @@ class GeoCoordSelector extends Component{
 
 	loadJaMod(){
 		if(this._jaMod || this._jaModLoading){ return; }
-		this._jaModLoading = import(/* webpackChunkName: "ui-ja" */ '../../utils/scriptConvert/jaConverter')
+		this._jaModLoading = import(/* webpackChunkName: "ui-ja" */ '../../utils/scriptConvert/jaConverter').then(prepared)
 			.then((m)=>{ this._jaMod = m; this.forceUpdate(); })
 			.catch(()=>{ this._jaModLoading = null; });
 	}

@@ -8,13 +8,15 @@
 // 只改显示:存储、导出、发给 AI 的内容不经过这里(数据层永远是中文原文)。
 // 对照来源(先查先得):该页分区(手写 enCatalog.SCOPED → 生成 en/scoped.json)→ 全站(手写 enCatalog.PHRASES → 生成 en/phrases.json)
 // → 帮助手册(en/help.json,量大,单独一块:打开英文档后由 scriptMode 后台加载、setHelpTable 交进来,到之前查不到就保持原文)。
-// en/*.json 是生成物,不手改。
+// en/*.json 是生成物,不手改。import 之后先等 prepare()(两张大表另取,见 packedTable.js)。
 import { PHRASES, PATTERNS, SKY_PATTERNS, PATTERN_MISS, SCOPED, TEMPLATES, TPL_MAPS, WEST_PLANET_CHARS, WEST_PLANET_PAGES, ELEMENT_PAGES, ELEMENT_CHARS } from './enCatalog';
 import { BOARD_SCOPE, GLYPH_PAGES, GLYPH_SCOPE, glyphTextEn } from './enGlyphText';
 import { yearSpanEn } from './catalog/common';
 import { enT2s } from './enT2s';
 import { foldedOf } from './foldedKeys';
 import { byMarkWidth } from './markWidth';
+import { openTable, tableGet, tableSize } from './packedTable';
+import { bareOf, makeTemplateIndex } from './templateIndex';
 import { heluoEn } from './enHeluo';
 import { shaoziKeyEn } from './enShaoziKeys';
 import { vedicCondEn } from './enVedicCond';
@@ -24,10 +26,14 @@ import GEN_PHRASES from './en/phrases.json';
 import GEN_SCOPED from './en/scoped.json';
 import GEN_TEMPLATES from './en/templates.json';
 
-// 附加对照(缺省为空)
-let EXTRA_PHRASES = {};
-let EXTRA_TEMPLATES = [];
-let EXTRA_SCOPED = {};
+let phrases = GEN_PHRASES;
+let templates = null;
+export function prepare(){
+	return Promise.all([openTable(GEN_PHRASES), openTable(GEN_TEMPLATES)]).then(([p, t])=>{
+		phrases = p;
+		templates = makeTemplateIndex([TEMPLATES, t], wrapTemplate);
+	});
+}
 
 const CJK = /[㐀-鿿豈-﫿]/;
 const HAS = Object.prototype.hasOwnProperty;
@@ -87,7 +93,7 @@ const STAR_STATE = /^[金木水火土][庙旺平落陷弱]$/;
 const ZERI_COND_FIRST = new Set(['利主', '利客']);
 function enterScopes(scopes, inHelp){
 	scopeTables = [];
-	scopes.forEach((sc)=>[SCOPED, GEN_SCOPED, EXTRA_SCOPED].forEach((t)=>{ if(HAS.call(t, sc)){ scopeTables.push(t[sc]); } }));
+	scopes.forEach((sc)=>[SCOPED, GEN_SCOPED].forEach((t)=>{ if(HAS.call(t, sc)){ scopeTables.push(t[sc]); } }));
 	curScope = scopes[0];
 	curScopes = scopes;
 	curHelp = !!inHelp;
@@ -97,11 +103,13 @@ function exact(core){
 	// 先整轮原样查(各分区 → 全站 → 手册,与原先同一先后),都没有才整轮按「键折成简体」再查一遍:
 	// 典籍页的书名、作者留原字,不折(同 toEn 的繁体重查)。
 	// 不让某一页的繁体键(灵棋「太陽 = Greater Yang」)抢在全站简体原样键(太阳 = Sun)前面
-	const tables = scopeTables.concat([PHRASES, GEN_PHRASES, EXTRA_PHRASES]);
+	const tables = scopeTables.concat([PHRASES, phrases]);
 	for(let i = 0; i < tables.length; i += 1){
-		if(HAS.call(tables[i], core)){ return tables[i][core]; }
+		const v = tableGet(tables[i], core);
+		if(v !== undefined){ return v; }
 	}
-	if(HAS.call(HELP, core)){ return HELP[core]; }
+	const inManual = tableGet(HELP, core);
+	if(inManual !== undefined){ return inManual; }
 	if(curScopes.indexOf('dianji') >= 0 || !CJK.test(core)){ return undefined; }
 	let folded;
 	for(let i = 0; i < tables.length; i += 1){
@@ -117,7 +125,7 @@ function exact(core){
 	if(simp === core){ return undefined; }
 	// 原文是繁体、译文收在简体写法下:照简体写法查(日文档同)。单字不查 —— 後 / 后、發 / 髮 折成同一个字
 	if(core.length > 1){
-		for(let i = 0; i < all.length; i += 1){ if(HAS.call(all[i], simp)){ return all[i][simp]; } }
+		for(let i = 0; i < all.length; i += 1){ const v = tableGet(all[i], simp); if(v !== undefined){ return v; } }
 	}
 	return byMarkWidth(simp, all);
 }
@@ -129,24 +137,17 @@ const PAGE_SCOPES = ['astrochart', 'auxchart', 'astrochart3D', 'astrodata', 'dir
 	'dongya', 'fengshui', 'mingother', 'shusuan', 'tarot', 'verify', 'xuanshi', 'yizhangjing', 'zeri', 'aianalysis', 'dianji'];
 // 建除十二日(「平日」「成日」)在黄历以外多半是普通话里的意思,不外借
 const ANYWHERE_SKIP = /^[建除满滿平定执執破危成收开開闭閉]日$/;
-let anywhereMap = null;
+const PAGES = [SCOPED, GEN_SCOPED].reduce((all, tbl)=>all.concat(PAGE_SCOPES.filter((pg)=>tbl[pg]).map((pg)=>tbl[pg])), []);
 function anywhere(core){
 	if(core.length < 2 || !CJK.test(core) || ANYWHERE_SKIP.test(core)){ return undefined; }
-	if(!anywhereMap){
-		anywhereMap = new Map();   // 原文 → 译文;译法不一 = null
-		[SCOPED, GEN_SCOPED, EXTRA_SCOPED].forEach((tbl)=>PAGE_SCOPES.forEach((pg)=>{
-			const t = tbl[pg];
-			if(!t){ return; }
-			Object.keys(t).forEach((k)=>{
-				const v = t[k];
-				if(!anywhereMap.has(k)){ anywhereMap.set(k, v); return; }
-				const old = anywhereMap.get(k);
-				if(old !== null && `${old}`.toLowerCase() !== `${v}`.toLowerCase()){ anywhereMap.set(k, null); }
-			});
-		}));
+	let v;
+	for(let i = 0; i < PAGES.length; i += 1){
+		if(!HAS.call(PAGES[i], core)){ continue; }
+		const own = PAGES[i][core];
+		if(own === null || (v !== undefined && v.toLowerCase() !== own.toLowerCase())){ return undefined; }
+		if(v === undefined){ v = own; }
 	}
-	const v = anywhereMap.get(core);
-	return v === null ? undefined : v;
+	return v;
 }
 
 // whole:只认从头到尾整条命中的写法(并列整句里带全角标点的一条用:只配上中间一段的写法会把其余的字丢掉)
@@ -209,7 +210,6 @@ function hasLiterals(core, lits){
 	}
 	return true;
 }
-let templateIndex = null;   // 汉字 → 含这个字的句式(每条只挂在它最少见的那个汉字下);一段字只试它含有的汉字名下的句式
 const GZ_PY = { 甲: 'Jia', 乙: 'Yi', 丙: 'Bing', 丁: 'Ding', 戊: 'Wu', 己: 'Ji', 庚: 'Geng', 辛: 'Xin', 壬: 'Ren', 癸: 'Gui', 子: 'Zi', 丑: 'Chou', 寅: 'Yin', 卯: 'Mao', 辰: 'Chen', 巳: 'Si', 午: 'Wu', 未: 'Wei', 申: 'Shen', 酉: 'You', 戌: 'Xu', 亥: 'Hai' };
 function templateSlot(x, map){
 	const v = x.trim();
@@ -297,30 +297,13 @@ function looseSlot(x, lit){
 	const out = items.map((t, i)=>(i % 2 === 1 ? (/[、，]/.test(t) ? ', ' : t) : one(t)));
 	return out.every((t)=>t !== undefined && t !== null) ? out.join('') : undefined;
 }
-function buildTemplateIndex(){
-	// 手写的排在生成的前面;同一句式手写优先
-	const seen = new Set();
-	// 限定了页面的句式与别处的同一句式并存(各自认自己的页);不限定的只留先写的那条
-	const fresh = ([zh, , only])=>{ const k = only ? `${zh}\u0000${only.join(' ')}` : zh; return !seen.has(k) && !!seen.add(k); };
-	const rows = [...TEMPLATES, ...GEN_TEMPLATES, ...EXTRA_TEMPLATES].filter(fresh);
-	// 写死的字越多越先试:宽的句式(「月 {0} {1}」)不抢具体的(「月 接下来会 {0}（{1}）」);一样多的按书写顺序
-	const bare = (zh)=>zh.replace(/\{[^}]*\}|\s/g, '');
-	const hanOf = (t)=>[...new Set([...t].filter((ch)=>CJK.test(ch)))];
-	const freq = new Map();
-	const list = rows.map(([zh, en, only], i)=>{
-		const han = hanOf(bare(zh));
-		han.forEach((ch)=>freq.set(ch, (freq.get(ch) || 0) + 1));
-		return { zh, en, only, w: bare(zh).length, i, han, one: [...bare(zh)].filter((ch)=>CJK.test(ch)).length === 1, few: !only && [...bare(zh)].filter((ch)=>CJK.test(ch)).length <= 2 && !SENTENCE_SLOT.test(zh), lits: zh.replace(/\{[^}]*\}/g, '\n').match(/[\u3400-\u4dbf\u4e00-\u9fff]+/g) || [], re: null, names: null };
-	});
-	const index = new Map();
-	list.forEach((t)=>{
-		const key = t.han.reduce((a, b)=>(a === null || freq.get(b) < freq.get(a) ? b : a), null);
-		if(key === null){ return; }
-		if(!index.has(key)){ index.set(key, []); }
-		index.get(key).push(t);
-	});
-	return index;
+// 写死的字越多越先试:宽的句式(「月 {0} {1}」)不抢具体的(「月 接下来会 {0}（{1}）」);一样多的按书写顺序,手写的在生成的前面
+function wrapTemplate([zh, en, only], i){
+	const bare = bareOf(zh);
+	const han = [...bare].filter((ch)=>CJK.test(ch)).length;
+	return { zh, en, only, w: bare.length, i, one: han === 1, few: !only && han <= 2 && !SENTENCE_SLOT.test(zh), lits: zh.replace(/\{[^}]*\}/g, '\n').match(/[\u3400-\u4dbf\u4e00-\u9fff]+/g) || [], re: null, names: null };
 }
+const templateIndex = ()=>{ templates = templates || makeTemplateIndex([TEMPLATES, GEN_TEMPLATES], wrapTemplate); return templates; };
 // 「{0}天后」「{0}小时」「{0}周岁」:量词前只能是数(阿拉伯或汉字数)。「…→天后」的天后是神名,不是几天之后
 const COUNT_TPL = /\}\s*(?:(?:天|日|年|个月|周|小时|分钟|秒)(?:后|前)|小时|分钟|周岁|岁起)$/;
 // (私有区字符 = 夹在句中的行内元素占位,「约 <b>3</b> 小时」里包着的就是数)
@@ -335,9 +318,8 @@ function slotsMisfit(t, m){
 // semiOnly:只用本身就写着「；」的整句模板(手写的并列整句译文),不让别的模板的槽跨分号吞句
 function byTemplate(core, semiOnly){
 	if(core.length > TPL_CORE_MAX){ return undefined; }
-	if(!templateIndex){ templateIndex = buildTemplateIndex(); }
 	const cand = [];
-	new Set(core).forEach((ch)=>{ const l = templateIndex.get(ch); if(l){ cand.push(...l); } });
+	new Set(core).forEach((ch)=>{ cand.push(...templateIndex().of(ch)); });
 	if(!cand.length){ return undefined; }
 	cand.sort((x, y)=>y.w - x.w || (y.only ? 1 : 0) - (x.only ? 1 : 0) || x.i - y.i);   // 写死的字一样多:本页专用的先于全站的
 	for(let i = 0; i < cand.length; i += 1){
@@ -770,7 +752,7 @@ toEn.whole = (text, scope)=>{
 // 占位处要放图形、不能先填成字再译的地方用。本页分区登记的优先,再看不限页面的。没有 → undefined
 toEn.pattern = (zh, scope)=>{
 	const pages = scope ? `${scope}`.split(/\s+/).filter(Boolean) : [];
-	const same = [...TEMPLATES, ...GEN_TEMPLATES, ...EXTRA_TEMPLATES].filter((r)=>r[0] === zh);
+	const same = templateIndex().rowsOf(zh);
 	const hit = same.find((r)=>r[2] && r[2].some((p)=>pages.indexOf(p) >= 0)) || same.find((r)=>!r[2]);
 	return hit && !CJK.test(hit[1]) ? hit[1] : undefined;
 };
@@ -796,7 +778,7 @@ export function resetEnMisses(){
 	partials.clear();
 }
 if(typeof window !== 'undefined'){
-	window.__horosaI18n = { misses: enMisses, partials: enPartials, reset: resetEnMisses, phraseCount: ()=>Object.keys(PHRASES).length + Object.keys(GEN_PHRASES).length + Object.keys(EXTRA_PHRASES).length };
+	window.__horosaI18n = { misses: enMisses, partials: enPartials, reset: resetEnMisses, phraseCount: ()=>Object.keys(PHRASES).length + tableSize(phrases) };
 }
 
 export default toEn;

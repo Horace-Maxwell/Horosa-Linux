@@ -9,7 +9,7 @@
 // 日文与中文同用汉字、排版相近,所以和英文档不同:没有译文的段不必整段保持原文,逐段回落即可。
 // 回落过的段记进「未翻译清单」(window.__horosaI18nJa.misses()),那张清单就是日文译文工作量的实测仪表。
 // 只改显示:存储、导出、发给 AI 的内容不经过这里(数据层永远是中文原文)。
-// ja/*.json 是生成物(scripts/i18n-ja.js build),不手改;kanji.json 由 scripts/build-ja-kanji.js 生成。
+// ja/*.json 是生成物(scripts/i18n-ja.js build),不手改;kanji.json 由 scripts/build-ja-kanji.js 生成。import 之后先等 prepare()(两张大表另取,见 packedTable.js)。
 import KANJI from './ja/kanji.json';
 import GEN_PHRASES from './ja/phrases.json';
 import GEN_SCOPED from './ja/scoped.json';
@@ -18,15 +18,21 @@ import GEN_PATTERNS from './ja/patterns.json';
 import { enT2s } from './enT2s';
 import { foldedOf } from './foldedKeys';
 import { byMarkWidth } from './markWidth';
+import { openTable, tableEach, tableGet, tableSize } from './packedTable';
+import { bareOf, makeTemplateIndex } from './templateIndex';
 import { makeJaPatterns, crossClause } from './jaPatterns';
 import { taiyiJa } from './taiyiJa';
 import { skyJa } from './skyJa';
 import { vedicCondJa } from './jaVedicCond';
 
-let EXTRA_PHRASES = {};
-let EXTRA_TEMPLATES = [];
-let EXTRA_SCOPED = {};
-let EXTRA_PATTERNS = [];
+let phrases = GEN_PHRASES;
+let templates = null;
+export function prepare(){
+	return Promise.all([openTable(GEN_PHRASES), openTable(GEN_TEMPLATES)]).then(([p, t])=>{
+		phrases = p;
+		templates = makeTemplateIndex([t], wrapTemplate);
+	});
+}
 
 const CJK = /[\u3400-\u9fff\uf900-\ufaff\u{20000}-\u{3FFFF}]/u;
 const HAS = Object.prototype.hasOwnProperty;
@@ -142,7 +148,6 @@ function noteMiss(raw, scope){
 // 合参页里摆的是各单术页的同一批卡片:本页对照之后依次查所含单术页的分区
 const SCOPE_PARENTS = { sanshiunited: ['dunjia', 'taiyi', 'liureng'] };
 let scopeTables = [];
-const nullGivesWay = new WeakMap();   // 公用分区表 → 同一分区的补充表:公用表里只占个空位(null)的句子,补充表译了就用译文
 let curScopes = [];
 let curScope;
 function enterScope(scope){
@@ -150,7 +155,7 @@ function enterScope(scope){
 	const all = scopes.slice();
 	scopes.forEach((sc)=>(SCOPE_PARENTS[sc] || []).forEach((p)=>{ if(all.indexOf(p) < 0){ all.push(p); } }));
 	scopeTables = [];
-	all.forEach((sc)=>[GEN_SCOPED, EXTRA_SCOPED].forEach((t)=>{ if(HAS.call(t, sc)){ scopeTables.push(t[sc]); nullGivesWay.set(t[sc], t === GEN_SCOPED ? EXTRA_SCOPED[sc] : undefined); } }));
+	all.forEach((sc)=>{ if(HAS.call(GEN_SCOPED, sc)){ scopeTables.push(GEN_SCOPED[sc]); } });
 	curScopes = scopes;
 	curScope = scopes[0];
 }
@@ -159,15 +164,10 @@ function enterScope(scope){
 // 返回:字符串 = 日文;null = 对照明写「按汉字回落」(古籍原文之类);undefined = 没有这条
 function lookup(key){
 	for(let i = 0; i < scopeTables.length; i += 1){
-		if(HAS.call(scopeTables[i], key)){
-			const v = scopeTables[i][key], extra = v === null ? nullGivesWay.get(scopeTables[i]) : undefined;
-			return extra && HAS.call(extra, key) ? extra[key] : v;
-		}
+		if(HAS.call(scopeTables[i], key)){ return scopeTables[i][key]; }
 	}
-	if(HAS.call(GEN_PHRASES, key)){ return GEN_PHRASES[key]; }
-	if(HAS.call(EXTRA_PHRASES, key)){ return EXTRA_PHRASES[key]; }
-	if(HAS.call(HELP, key)){ return HELP[key]; }
-	return undefined;
+	const v = tableGet(phrases, key);
+	return v === undefined ? tableGet(HELP, key) : v;
 }
 function exact(core){
 	const v = lookup(core);
@@ -175,7 +175,7 @@ function exact(core){
 	const folded = enT2s(core);
 	const f = folded === core ? undefined : lookup(folded);
 	if(f !== undefined){ return f; }
-	const tables = scopeTables.concat([GEN_PHRASES, EXTRA_PHRASES]);
+	const tables = scopeTables.concat([phrases]);
 	const hit = CJK.test(core) ? tables.find((t)=>foldedOf(t).has(folded)) : undefined;
 	return hit ? foldedOf(hit).get(folded) : byMarkWidth(folded, tables.concat([HELP]));
 }
@@ -232,27 +232,12 @@ function slotPlanets(v){
 	if(!PLANET_LIST.test(v) || WEST_PAGES.indexOf(curScope) < 0){ return undefined; }
 	return shapeOnly(v).replace(/[日月水金火木土天海冥]/g, (c)=>PLANET_SHORT[c]);
 }
-let templateIndex = null;
-function buildTemplateIndex(){
-	const seen = new Set();
-	const rows = [...GEN_TEMPLATES, ...EXTRA_TEMPLATES].filter((r)=>Array.isArray(r) && typeof r[0] === 'string' && typeof r[1] === 'string' && !seen.has(`${r[0]}\u0000${(r[2] || []).join(' ')}`) && seen.add(`${r[0]}\u0000${(r[2] || []).join(' ')}`));
-	const bare = (zh)=>zh.replace(/\{[^}]*\}|\s/g, '');
-	const freq = new Map();
-	const list = rows.map(([zh, ja, only], i)=>{
-		const han = [...new Set([...bare(zh)].filter((ch)=>CJK.test(ch)))];
-		han.forEach((ch)=>freq.set(ch, (freq.get(ch) || 0) + 1));
-		const lits = zh.replace(/\{[^}]*\}/g, '\n').match(/[㐀-䶿一-鿿]+/g) || [];
-		return { zh, ja, only, w: bare(zh).length, i, han, lits, one: han.length <= 1, re: null, names: null };
-	});
-	const index = new Map();
-	list.forEach((t)=>{
-		const key = t.han.reduce((a, b)=>(a === null || freq.get(b) < freq.get(a) ? b : a), null);
-		if(key === null){ return; }
-		if(!index.has(key)){ index.set(key, []); }
-		index.get(key).push(t);
-	});
-	return index;
+const LITS = /[㐀-䶿一-鿿]+/g;
+function wrapTemplate([zh, ja, only], i){
+	const bare = bareOf(zh);
+	return { zh, ja, only, w: bare.length, i, lits: zh.replace(/\{[^}]*\}/g, '\n').match(LITS) || [], one: new Set([...bare].filter((ch)=>CJK.test(ch))).size <= 1, re: null, names: null };
 }
+const templateIndex = ()=>{ templates = templates || makeTemplateIndex([GEN_TEMPLATES], wrapTemplate); return templates; };
 function hasLiterals(core, lits){
 	let at = 0;
 	for(let i = 0; i < lits.length; i += 1){
@@ -274,9 +259,8 @@ function slotsMisfit(t, m){
 // 只写死一个汉字的句式(「行{0}」「{0}位」)太宽:槽里的中文必须整条有译文才用
 function byTemplate(core){
 	if(core.length > TPL_CORE_MAX){ return undefined; }
-	if(!templateIndex){ templateIndex = buildTemplateIndex(); }
 	const cand = [];
-	new Set(core).forEach((ch)=>{ const l = templateIndex.get(ch); if(l){ cand.push(...l); } });
+	new Set(core).forEach((ch)=>{ cand.push(...templateIndex().of(ch)); });
 	if(!cand.length){ return undefined; }
 	cand.sort((x, y)=>y.w - x.w || (y.only ? 1 : 0) - (x.only ? 1 : 0) || x.i - y.i);   // 写死的字一样多:本页专用的先于全站的
 	for(let i = 0; i < cand.length; i += 1){
@@ -392,7 +376,7 @@ const SLOT_CONV = {
 };
 function byPattern(core){
 	if(core.length > TPL_CORE_MAX){ return undefined; }
-	if(!patterns){ patterns = makeJaPatterns([...GEN_PATTERNS, ...EXTRA_PATTERNS]); }
+	if(!patterns){ patterns = makeJaPatterns(GEN_PATTERNS); }
 	const ty = taiyiJa(core, SLOT_CONV.kanji);
 	return ty !== undefined ? ty : patterns(core, curScopes, SLOT_CONV);
 }
@@ -400,18 +384,20 @@ function byPattern(core){
 // 建除十二日(「平日」「成日」)在黄历以外多半是普通话里的意思,不外借
 const ANYWHERE_SKIP = /^[建除满滿平定执執破危成收开開闭閉]日$/;
 const AMBIGUOUS = Symbol('ambiguous');
-let anywhereMap = null;
+const PAGES = Object.keys(GEN_SCOPED).map((pg)=>GEN_SCOPED[pg]);
+function onOtherPages(key){
+	let v;
+	for(let i = 0; i < PAGES.length; i += 1){
+		if(!HAS.call(PAGES[i], key) || PAGES[i][key] === v){ continue; }
+		if(v !== undefined){ return AMBIGUOUS; }
+		v = PAGES[i][key];
+	}
+	return v;
+}
 function anywhere(core){
 	if(Array.from(core).length < 2 || ANYWHERE_SKIP.test(core)){ return undefined; }
-	if(!anywhereMap){
-		anywhereMap = new Map();
-		[GEN_SCOPED, EXTRA_SCOPED].forEach((tbl)=>Object.keys(tbl).forEach((pg)=>Object.keys(tbl[pg]).forEach((k)=>{
-			const v = tbl[pg][k];
-			if(!anywhereMap.has(k) || (anywhereMap.get(k) === null && v !== null && tbl === EXTRA_SCOPED && HAS.call(GEN_SCOPED, pg) && GEN_SCOPED[pg][k] === null)){ anywhereMap.set(k, v); return; }
-			if(anywhereMap.get(k) !== v){ anywhereMap.set(k, AMBIGUOUS); }
-		})));
-	}
-	const v = anywhereMap.has(core) ? anywhereMap.get(core) : anywhereMap.get(enT2s(core));
+	const same = onOtherPages(core);
+	const v = same === undefined ? onOtherPages(enT2s(core)) : same;
 	return v === AMBIGUOUS ? undefined : v;
 }
 // 两头的图形符号(「▾ 月亮」「← 返回」):符号照原样,只查中间的字
@@ -658,14 +644,14 @@ toJa.whole = (text, scope)=>{
 // 带占位的句子原样取它的日文句式(占位处要放图形的地方用;与英文那份同一口径)
 toJa.pattern = (zh, scope)=>{
 	const pages = `${scope || ''}`.split(/\s+/).filter(Boolean);
-	const same = [...GEN_TEMPLATES, ...EXTRA_TEMPLATES].filter((r)=>r[0] === zh);
+	const same = templateIndex().rowsOf(zh);
 	const hit = same.find((r)=>r[2] && r[2].some((p)=>pages.indexOf(p) >= 0)) || same.find((r)=>!r[2]);
 	return hit ? jaDots(hit[1]) : undefined;
 };
 // 这几个分区里自己写了译法的字(含「照汉字」):显示层据此不再连前面的字形整行去套「{0} 月 → {0} か月」一类句式
 toJa.keepsInScope = (text, scope)=>{
 	const key = `${text || ''}`.trim();
-	return !!key && `${scope || ''}`.split(/\s+/).some((sc)=>sc && [GEN_SCOPED, EXTRA_SCOPED].some((t)=>HAS.call(t, sc) && HAS.call(t[sc], key)));
+	return !!key && `${scope || ''}`.split(/\s+/).some((sc)=>sc && HAS.call(GEN_SCOPED, sc) && HAS.call(GEN_SCOPED[sc], key));
 };
 
 // 未翻译清单(按出现次数排;scope = 首次出现所在的页面分区);reset 清零。只读本次运行的统计
@@ -676,7 +662,7 @@ export function resetJaMisses(){
 	misses.clear();
 }
 export function jaPhraseCount(){
-	return Object.keys(GEN_PHRASES).length + Object.keys(EXTRA_PHRASES).length;
+	return tableSize(phrases);
 }
 // 反查:屏幕上显示成假名的词(ニューヨーク / アメリカ)对应的原文(纽约 / 美国)。只收全站对照里原文是纯汉字短词、
 // 译文带假名的条目(地名 / 国名一类),供日文档按屏幕所见检索(城市快搜)。先收前缀命中,不够再收包含命中
@@ -685,7 +671,7 @@ const SHORT_HAN_RE = /^[\u3400-\u9fff]{1,12}$/;
 let kanaRev = null;
 // 某个中文原词有没有假名译文(日文档城市列表:有就显示原词、交显示层换成片假名;没有就显示英文名,不出中文音译)
 export function jaPhraseHasKana(zh){
-	const v = HAS.call(GEN_PHRASES, zh) ? GEN_PHRASES[zh] : (HAS.call(EXTRA_PHRASES, zh) ? EXTRA_PHRASES[zh] : null);
+	const v = tableGet(phrases, zh);
 	return typeof v === 'string' && KANA_RE.test(v);
 }
 // accept(原词) 为真的才收(城市检索只收城市名 / 地区名,不让「パ」「シ」先撞上一串术语占满名额)
@@ -694,10 +680,7 @@ export function jaPhraseSources(query, limit = 20, accept){
 	if(!q){ return []; }
 	if(!kanaRev){
 		kanaRev = [];
-		[GEN_PHRASES, EXTRA_PHRASES].forEach((tab)=>Object.keys(tab).forEach((k)=>{
-			const v = tab[k];
-			if(typeof v === 'string' && SHORT_HAN_RE.test(k) && KANA_RE.test(v)){ kanaRev.push([v, k]); }
-		}));
+		tableEach(phrases, (v, k)=>{ if(typeof v === 'string' && SHORT_HAN_RE.test(k) && KANA_RE.test(v)){ kanaRev.push([v, k]); } });
 	}
 	const head = [];
 	const mid = [];

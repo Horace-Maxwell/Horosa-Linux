@@ -180,6 +180,12 @@ export default {
 			.enforce('pre')
 			.use('plain-loops')
 			.loader(require('path').join(__dirname, 'scripts/plain-loops-loader.js'));
+		// 界面语言的大张对照表:编译时排成能直接查的二进制,开机不再整张解析、建索引(读法见 scriptConvert/packedTable.js)
+		config.module.rule('packed-tables')
+			.test(/[\\/]scriptConvert[\\/](ja|en)[\\/](phrases|help|templates)\.json$|[\\/]opencc-js[\\/]dist[\\/]umd[\\/]cn2t\.js$/)
+			.type('javascript/auto')
+			.use('packed-table')
+			.loader(require('path').join(__dirname, 'scripts/packed-table-loader.js'));
 	},
 	title: '星阙 - 玄学与星座云平台',
 }
